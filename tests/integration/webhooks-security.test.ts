@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Route } from "../../src/routes/api/public/hooks/whatsapp-inbound";
 
-vi.mock("../../src/lib/rate-limit.server", () => ({
+vi.mock("../../src/lib/infra/rate-limit.server", () => ({
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
   tooManyRequests: vi.fn().mockReturnValue(new Response("Too Many Requests", { status: 429 })),

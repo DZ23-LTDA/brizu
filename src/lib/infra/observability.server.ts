@@ -1,6 +1,6 @@
 // Server-only observability helper: structured error logging + DB persistence.
 // Use in catch blocks of payments, webhooks, agenda. Best-effort: never throws.
-import { logger as baseLogger } from "@/lib/logger";
+import { logger as baseLogger } from "@/lib/infra/logger";
 
 const SENSITIVE_KEYS =
   /^(authorization|cookie|api[_-]?key|secret|token|password|cpf|cnpj|card|cvv|cvc|access_token|refresh_token)$/i;

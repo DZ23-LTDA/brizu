@@ -1,7 +1,7 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { confirmacaoDeHorario, confirmacaoDeSerie } from "@/lib/mensagens-whatsapp";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -10,7 +10,7 @@ import {
 } from "@/lib/appointment-delivery.server";
 import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment-pages.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { criarLinkDoHorario } from "@/lib/link-do-horario.server";

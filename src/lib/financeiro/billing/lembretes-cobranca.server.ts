@@ -11,7 +11,7 @@
  * retomada pela execução das 10:00 — no pior caso sai repetido.
  */
 import { DEFAULT_TZ } from "@/lib/datetime";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export type TipoLembrete =
   | "vence_em_2_dias"
@@ -220,7 +220,7 @@ export async function enviarLembretesCobranca(
       // segue para o push
     }
     try {
-      const { sendPushToUser } = await import("@/lib/push.server");
+      const { sendPushToUser } = await import("@/lib/infra/push.server");
       const push = await sendPushToUser(loja.owner_id, {
         title: assunto,
         body: mensagem,

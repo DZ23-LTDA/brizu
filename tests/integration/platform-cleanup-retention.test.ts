@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { checkRateLimit } from "@/lib/rate-limit.server";
+import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 
 import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
 
@@ -39,15 +39,15 @@ const autorizado = () =>
     headers: { Authorization: "Bearer qa-synthetic-token" },
   });
 
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   getClientIp: () => "qa-client",
   tooManyRequests: vi.fn(),
 }));
-vi.mock("@/lib/quest/secrets.server", () => ({
+vi.mock("@/lib/infra/secrets.server", () => ({
   timingSafeEqualStr: (actual: string, expected: string) => actual === expected,
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 

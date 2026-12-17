@@ -38,7 +38,7 @@ const state = vi.hoisted(() => ({
 vi.mock("web-push", () => ({
   default: { setVapidDetails: state.configure, sendNotification: state.send },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: state.log } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: state.log } }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return state.sb;
@@ -58,7 +58,7 @@ const deOutro = { ...subscription, id: "sub-outro", user_id: "user-z" };
 // Aquece a compilação fora do tempo dos casos: sem isto os primeiros casos
 // importavam o módulo e passavam de 5 s no contêiner cheio. O beforeEach segue
 // reavaliando o módulo a cada caso (resetModules).
-await import("@/lib/push.server");
+await import("@/lib/infra/push.server");
 
 function montar(
   subs: Array<Record<string, unknown>>,
@@ -85,7 +85,7 @@ describe("push provider and persistence receipts", () => {
     ["leitura sem confirmação (data null)", { vazios: ["push_subscriptions.select"] }],
   ] as const)("propagates subscriptions query failure before dispatch: %s", async (_, extra) => {
     montar([subscription], extra);
-    const { sendPushToUser } = await import("@/lib/push.server");
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
     await expect(sendPushToUser("user-a", { title: "QA" })).rejects.toThrow(
       "push_subscriptions_read_failed",
     );
@@ -94,7 +94,7 @@ describe("push provider and persistence receipts", () => {
 
   it("accepts a confirmed empty subscription list (só há inscrições de OUTRO usuário)", async () => {
     montar([deOutro]);
-    const { sendPushToUser } = await import("@/lib/push.server");
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
     await expect(sendPushToUser("user-a", { title: "QA" })).resolves.toMatchObject({
       subscriptions: 0,
       sent: 0,
@@ -109,7 +109,7 @@ describe("push provider and persistence receipts", () => {
       body: "provider-secret",
       endpoint: subscription.endpoint,
     });
-    const { sendPushToUser } = await import("@/lib/push.server");
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
     await expect(sendPushToUser("user-a", { title: "QA" })).rejects.toThrow(
       "outbox_delivery_uncertain",
     );
@@ -124,7 +124,7 @@ describe("push provider and persistence receipts", () => {
     state.send
       .mockResolvedValueOnce({ statusCode: 201 })
       .mockRejectedValueOnce({ statusCode: 410 });
-    const { sendPushToUser } = await import("@/lib/push.server");
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
     await expect(sendPushToUser("user-a", { title: "QA" })).resolves.toMatchObject({
       subscriptions: 2,
       sent: 1,
@@ -140,7 +140,7 @@ describe("push provider and persistence receipts", () => {
     state.send
       .mockResolvedValueOnce({ statusCode: 201 })
       .mockRejectedValueOnce({ statusCode: 410 });
-    const { sendPushToUser } = await import("@/lib/push.server");
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
     await expect(sendPushToUser("user-a", { title: "QA" })).rejects.toThrow(
       "outbox_delivery_uncertain",
     );
@@ -148,7 +148,7 @@ describe("push provider and persistence receipts", () => {
   });
 
   it("confirms all deliveries (só as inscrições do próprio usuário)", async () => {
-    const { sendPushToUser } = await import("@/lib/push.server");
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
     await expect(sendPushToUser("user-a", { title: "QA" })).resolves.toMatchObject({
       configured: true,
       subscriptions: 1,
@@ -164,7 +164,7 @@ describe("push provider and persistence receipts", () => {
 
   it("sem VAPID: nada é lido nem enviado", async () => {
     vi.stubEnv("VAPID_PRIVATE_KEY", "");
-    const { sendPushToUser } = await import("@/lib/push.server");
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
     await expect(sendPushToUser("user-a", { title: "QA" })).resolves.toEqual({
       configured: false,
       subscriptions: 0,
@@ -206,7 +206,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
       },
       { gravar: true },
     );
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(sendPushToShop(LOJA, { title: "QA" })).resolves.toMatchObject({
       ok: true,
       sent: 2,
@@ -216,7 +216,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
 
   it("id de loja fora do formato não chega ao filtro do banco", async () => {
     montarLoja();
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(sendPushToShop("x),user_id.neq.0", { title: "QA" })).resolves.toMatchObject({
       ok: false,
     });
@@ -225,7 +225,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
 
   it("envia para dono e membros, e devolve quantos foram", async () => {
     montarLoja();
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toEqual({
@@ -239,7 +239,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
   it("parte recebeu e parte não: entrega parcial explícita (não é sucesso), com as contagens", async () => {
     montarLoja();
     state.send.mockRejectedValueOnce(Object.assign(new Error("boom"), { statusCode: 500 }));
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(sendPushToShop(LOJA, { title: "QA" })).resolves.toEqual({
       ok: false,
       motivo: "entrega_parcial",
@@ -252,7 +252,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
   it("ninguém recebeu: falha de envio (não sucesso)", async () => {
     montarLoja();
     state.send.mockRejectedValue(Object.assign(new Error("boom"), { statusCode: 500 }));
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toEqual({
@@ -267,7 +267,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
   it("todas as inscrições vencidas (410): limpa e NÃO confirma sucesso", async () => {
     montarLoja();
     state.send.mockRejectedValue(Object.assign(new Error("gone"), { statusCode: 410 }));
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toMatchObject({
@@ -283,7 +283,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
   it("uma entrega e um aparelho vencido (410): entrega parcial, não repetível, e a vencida sai", async () => {
     montarLoja();
     state.send.mockRejectedValueOnce(Object.assign(new Error("gone"), { statusCode: 410 }));
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toEqual({
@@ -299,7 +299,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
   it("uma entrega, um vencido e a limpeza falha: continua entrega parcial (não repete)", async () => {
     montarLoja({ erros: { "push_subscriptions.delete": { message: "unavailable" } } });
     state.send.mockRejectedValueOnce(Object.assign(new Error("gone"), { statusCode: 410 }));
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toMatchObject({ ok: false, motivo: "entrega_parcial", repetivel: false });
@@ -308,7 +308,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
   it("todas vencidas e a limpeza falha: falha de envio (ninguém recebeu)", async () => {
     montarLoja({ erros: { "push_subscriptions.delete": { message: "unavailable" } } });
     state.send.mockRejectedValue(Object.assign(new Error("gone"), { statusCode: 410 }));
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toMatchObject({
@@ -327,7 +327,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
       },
       { gravar: true },
     );
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toEqual({
@@ -345,7 +345,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
       { shops: [], shop_members: [], push_subscriptions: [subscription] },
       { gravar: true },
     );
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("22222222-2222-4222-8222-222222222222", { title: "QA" }),
     ).resolves.toMatchObject({
@@ -357,7 +357,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
 
   it("erro ao ler os membros ou as inscrições volta como falha de leitura", async () => {
     montarLoja({ erros: { "shop_members.select": { message: "unavailable" } } });
-    let mod = await import("@/lib/push.server");
+    let mod = await import("@/lib/infra/push.server");
     await expect(
       mod.sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toMatchObject({
@@ -366,7 +366,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
     });
     vi.resetModules();
     montarLoja({ erros: { "push_subscriptions.select": { message: "unavailable" } } });
-    mod = await import("@/lib/push.server");
+    mod = await import("@/lib/infra/push.server");
     await expect(
       mod.sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toMatchObject({
@@ -379,7 +379,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
   it("sem VAPID válido: não configurado, nada lido nem enviado", async () => {
     vi.stubEnv("VAPID_PRIVATE_KEY", "");
     montarLoja();
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await expect(
       sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" }),
     ).resolves.toEqual({
@@ -397,7 +397,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
     vi.stubEnv("VAPID_PUBLIC_KEY", `${padrao(PAR_SINTETICO.publica)}`);
     vi.stubEnv("VAPID_PRIVATE_KEY", padrao(PAR_SINTETICO.privada));
     montarLoja();
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" });
     expect(state.configure).toHaveBeenCalledWith(
       expect.any(String),
@@ -414,7 +414,7 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
     vi.stubEnv("VAPID_PUBLIC_KEY", par.publica);
     vi.stubEnv("VAPID_PRIVATE_KEY", privada32.subarray(1).toString("base64url"));
     montarLoja();
-    const { sendPushToShop } = await import("@/lib/push.server");
+    const { sendPushToShop } = await import("@/lib/infra/push.server");
     await sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" });
     expect(state.configure).toHaveBeenCalledWith(expect.any(String), par.publica, par.privada);
     expect(Buffer.from(state.configure.mock.calls[0]![2] as string, "base64url")).toHaveLength(32);
@@ -430,7 +430,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("aparelho novo: grava em nome de quem pediu, com a loja informada", async () => {
     montar([]);
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(
       gravarInscricaoDoAparelho("ana", { ...segredo, shopId: "loja-ana", assumir: true }),
     ).resolves.toEqual({ ok: true });
@@ -439,7 +439,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("conferência ao abrir o app sem linha no servidor: não recria (sem loja) a inscrição", async () => {
     montar([]);
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(gravarInscricaoDoAparelho("ana", segredo)).resolves.toEqual({
       ok: false,
       error: "sem_inscricao",
@@ -449,7 +449,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("Ativar sem loja deixa o aparelho pessoal (quem tem várias lojas recebe de todas)", async () => {
     montar([ana()]);
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(gravarInscricaoDoAparelho("ana", { ...segredo, assumir: true })).resolves.toEqual({
       ok: true,
     });
@@ -458,14 +458,14 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("mesma pessoa regravando sem loja: mantém a loja que já estava", async () => {
     montar([ana()]);
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(gravarInscricaoDoAparelho("ana", segredo)).resolves.toEqual({ ok: true });
     expect(linha()).toMatchObject({ user_id: "ana", shop_id: "loja-ana" });
   });
 
   it("outra pessoa no MESMO aparelho clica em Ativar (tem o segredo): passa para ela e zera a loja", async () => {
     montar([ana()]);
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(gravarInscricaoDoAparelho("bia", { ...segredo, assumir: true })).resolves.toEqual({
       ok: true,
     });
@@ -474,7 +474,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("só abrir o app logada como outra pessoa NÃO troca o dono da inscrição", async () => {
     montar([ana()]);
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(gravarInscricaoDoAparelho("bia", segredo)).resolves.toEqual({
       ok: false,
       error: "de_outra_pessoa",
@@ -484,7 +484,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("atualização e remoção só valem para a MESMA linha conferida (corrida de troca de dono)", async () => {
     montar([ana()]);
-    const mod = await import("@/lib/push.server");
+    const mod = await import("@/lib/infra/push.server");
     await mod.gravarInscricaoDoAparelho("bia", { ...segredo, assumir: true });
     await mod.removerInscricaoDoAparelho("bia", segredo);
     const mutacoes = state.sb!.chamadas.filter(
@@ -499,7 +499,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("outra pessoa só com o endpoint (sem o segredo): recusado, linha intacta", async () => {
     montar([ana()]);
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(
       gravarInscricaoDoAparelho("intrusa", { ...segredo, auth: "outro", p256dh: "outro" }),
     ).resolves.toEqual({ ok: false, error: "forbidden" });
@@ -508,7 +508,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("remover: a dona remove; quem tem o segredo remove a de outra; sem segredo não", async () => {
     montar([ana()]);
-    let mod = await import("@/lib/push.server");
+    let mod = await import("@/lib/infra/push.server");
     await expect(
       mod.removerInscricaoDoAparelho("intrusa", { ...segredo, auth: "x", p256dh: "x" }),
     ).resolves.toEqual({ ok: false, error: "forbidden" });
@@ -519,7 +519,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
     });
     expect(ids()).toEqual([]);
     vi.resetModules();
-    mod = await import("@/lib/push.server");
+    mod = await import("@/lib/infra/push.server");
     await expect(mod.removerInscricaoDoAparelho("ana", segredo)).resolves.toEqual({
       ok: true,
       removidas: 0,
@@ -528,7 +528,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
 
   it("remoção com as chaves ANTIGAS da mesma pessoa não apaga a inscrição nova (mesmo endereço)", async () => {
     montar([ana()]);
-    const { removerInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { removerInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(
       removerInscricaoDoAparelho("ana", { ...segredo, auth: "velha", p256dh: "velha" }),
     ).resolves.toEqual({ ok: true, removidas: 0 });
@@ -566,7 +566,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
         },
       });
     }) as NonNullable<typeof state.sb>["from"];
-    const { gravarInscricaoDoAparelho } = await import("@/lib/push.server");
+    const { gravarInscricaoDoAparelho } = await import("@/lib/infra/push.server");
     await expect(gravarInscricaoDoAparelho("ana", { ...segredo, assumir: true })).resolves.toEqual({
       ok: true,
     });
@@ -575,7 +575,7 @@ describe("inscrição do aparelho: aparelho compartilhado sem tomar a de outro",
   it("falha ao ler a inscrição: não grava nem remove", async () => {
     montar([ana()], { erros: { "push_subscriptions.select": { message: "unavailable" } } });
     const { gravarInscricaoDoAparelho, removerInscricaoDoAparelho } =
-      await import("@/lib/push.server");
+      await import("@/lib/infra/push.server");
     await expect(gravarInscricaoDoAparelho("ana", segredo)).resolves.toEqual({
       ok: false,
       error: "falha_gravacao",

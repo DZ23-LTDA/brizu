@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastMock }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 import { marcarFalta, mensagemDaFaltaRegistrada } from "@/lib/marcar-falta";
 import { valorDaFalta } from "@/lib/financeiro/revenue-protection.functions";

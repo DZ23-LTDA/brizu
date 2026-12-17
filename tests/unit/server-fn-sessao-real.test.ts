@@ -51,10 +51,12 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
+vi.mock("@/lib/infra/rate-limit.server", () => ({
+  checkRateLimit: async () => ({ allowed: true }),
+}));
 
 import {
   aplicarModeloExpediente,

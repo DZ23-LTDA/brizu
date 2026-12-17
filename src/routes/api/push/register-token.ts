@@ -53,7 +53,7 @@ export const Route = createFileRoute("/api/push/register-token")({
           });
         }
         // teto por pessoa: o DELETE não vira ferramenta de desligar aparelhos em massa
-        const { checkRateLimit } = await import("@/lib/rate-limit.server");
+        const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
         const limite = await checkRateLimit(`push-token-remover:${userData.user.id}`, 20, 60);
         if (!limite.allowed) {
           return new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {

@@ -47,7 +47,7 @@ vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: (
 vi.mock("sonner", () => ({
   toast: { error: mocks.toastErro, success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/financeiro/entitlements", () => ({
   fetchEntitlements: () => Promise.resolve(null),
 }));

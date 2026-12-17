@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { buildPublicProfileUrl } from "@/lib/public-url";
+import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 
 /**
  * "Clientes que sumiram" (F27-5). A regra (ciclo de volta, quem fica de fora,

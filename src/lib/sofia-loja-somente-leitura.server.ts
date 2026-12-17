@@ -3,7 +3,7 @@ import {
   MOTIVO_LOJA_SOMENTE_LEITURA,
   encaminharParaEquipe,
 } from "@/lib/ficha-pelo-whatsapp.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 /**
  * Loja somente leitura (F26, etapa 5, migração 20261124002450): o banco recusa a

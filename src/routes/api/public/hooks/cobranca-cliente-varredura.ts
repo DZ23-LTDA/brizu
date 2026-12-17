@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 /**

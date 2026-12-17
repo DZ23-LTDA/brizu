@@ -8,7 +8,7 @@ import {
   ultimoAtendimento,
   type ClienteQueSumiu,
 } from "@/lib/clientes/clientes-que-sumiram";
-import { buildPublicProfileUrl } from "@/lib/public-url";
+import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 
 function cliente(mudancas: Partial<ClienteQueSumiu> = {}): ClienteQueSumiu {
   return {

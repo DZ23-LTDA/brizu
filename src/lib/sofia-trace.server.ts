@@ -1,7 +1,7 @@
 // Sofia Trace Mode — cognitive observability (dev/staging).
 // Zero behavior impact. Activated via SOFIA_TRACE_MODE=true.
 // Records ONLY technical fields. Never logs PII, prompts, tokens or secrets.
-import { logger } from "@/lib/observability.server";
+import { logger } from "@/lib/infra/observability.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 export type SofiaTraceEvent =

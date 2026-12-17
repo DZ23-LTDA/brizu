@@ -1,9 +1,9 @@
 import { codigoDeAcesso } from "@/lib/mensagens-whatsapp";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { getClientIp as getTrustedClientIp } from "@/lib/rate-limit.server";
+import { getClientIp as getTrustedClientIp } from "@/lib/infra/rate-limit.server";
 import { z } from "zod";
 import { telefoneLoginBR } from "@/lib/comum/phone";
 
@@ -45,7 +45,7 @@ async function hmacCode(code: string, phone: string): Promise<string> {
 
 async function rateLimit(key: string, limit: number, windowSeconds: number) {
   try {
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
     return await checkRateLimit(key, limit, windowSeconds);
   } catch {
     // Fail-closed for OTP

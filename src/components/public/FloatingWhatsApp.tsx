@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useState, useEffect } from "react";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { MascoteSofia } from "@/components/public/MascoteSofia";
 import { useRouterState } from "@tanstack/react-router";
 import { emRotaDeVitrine } from "@/lib/vitrine-isolada";

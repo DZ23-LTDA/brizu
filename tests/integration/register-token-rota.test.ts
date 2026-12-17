@@ -29,7 +29,7 @@ vi.mock("@/lib/realtime/push-orchestration.server", () => ({
   },
 }));
 
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: estado.permitido }),
 }));
 vi.mock("@/lib/realtime/observability.server", () => ({ logEvent: () => undefined }));

@@ -46,7 +46,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { textoDoLembrete } from "@/lib/lembrete-texto";
 import { cn } from "@/lib/utils";
 

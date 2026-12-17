@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   habilitar: vi.fn(),
 }));
 
-vi.mock("@/lib/push-client", () => ({
+vi.mock("@/lib/infra/push-client", () => ({
   enablePush: (...a: unknown[]) => mocks.habilitar(...a),
   disablePush: (...a: unknown[]) => mocks.desabilitar(...a),
   isPushSupported: () => true,

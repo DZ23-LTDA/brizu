@@ -68,7 +68,7 @@ const PRAZO_PUSH_NO_LOGOUT_MS = 5_000;
 
 async function desativarPushDoNavegador(): Promise<boolean> {
   try {
-    const { disablePush, isPushSupported } = await import("@/lib/push-client");
+    const { disablePush, isPushSupported } = await import("@/lib/infra/push-client");
     if (!isPushSupported()) return true;
     // servidor lento ou outra aba segurando a fila não podem prender o logout:
     // passado o prazo, conta como não confirmado e a saída segue
@@ -84,7 +84,7 @@ async function desativarPushDoNavegador(): Promise<boolean> {
       // prazo esgotado ou falha: desliga no aparelho mesmo assim, ANTES de sair
       // (a remoção no servidor fica guardada e é concluída depois); o logout
       // segue "não confirmado"
-      const { desligarNoAparelho } = await import("@/lib/push-client");
+      const { desligarNoAparelho } = await import("@/lib/infra/push-client");
       await desligarNoAparelho();
       return false;
     } finally {

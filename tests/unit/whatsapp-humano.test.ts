@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { linkWhatsappHumano } from "@/lib/whatsapp-humano";
 
 /*

@@ -26,7 +26,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-vi.mock("@/lib/push-client", () => ({
+vi.mock("@/lib/infra/push-client", () => ({
   isPushSupported: () => mocks.pushWeb,
   disablePush: async () => {
     mocks.ordem.push("push-web");

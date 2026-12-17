@@ -1,4 +1,4 @@
-import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/app-nativo";
+import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/infra/app-nativo";
 import { lerAmbientePublico } from "@/lib/config/publico";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -13,8 +13,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import "../styles.css";
-import { reportLovableError } from "../lib/lovable-error-reporting";
-import { isCurrentHostCanonical } from "../lib/canonical-host";
+import { reportLovableError } from "../lib/infra/lovable-error-reporting";
+import { isCurrentHostCanonical } from "../lib/infra/canonical-host";
 import { Toaster } from "@/components/ui/sonner";
 import { PwaShell } from "@/components/pwa/PwaShell";
 import { AvisoNovaVersao } from "@/components/pwa/AvisoNovaVersao";
@@ -24,8 +24,8 @@ import { NativeShell } from "@/components/mobile/native-shell";
 import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
 import { AvisoCookies } from "@/components/public/aviso-cookies";
 import { ThemeProvider } from "@/components/theme-provider";
-import { logger } from "@/lib/logger";
-import { recoverFailedRoute } from "@/lib/route-error-recovery";
+import { logger } from "@/lib/infra/logger";
+import { recoverFailedRoute } from "@/lib/infra/route-error-recovery";
 
 /**
  * Injeta <meta name="robots" content="noindex,nofollow"> quando o host
@@ -243,7 +243,7 @@ function RootShell({ children }: { children: ReactNode }) {
           que ele usa estão liberados na CSP em src/server.ts.
         */}
 
-        {/* app nativo: marca <html data-app-nativo> antes da primeira pintura (src/lib/app-nativo.ts) */}
+        {/* app nativo: marca <html data-app-nativo> antes da primeira pintura (src/lib/infra/app-nativo.ts) */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARCA_APP_NATIVO }} />
         <script
           dangerouslySetInnerHTML={{

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import {
   carregarPassoDeDados,
   type ModuloDoPasso,

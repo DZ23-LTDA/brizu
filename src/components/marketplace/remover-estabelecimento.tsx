@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { normalizarContato } from "@/lib/marketplace/indicacao";
 import {
   PRAZO_RESPOSTA_REMOCAO_DIAS,

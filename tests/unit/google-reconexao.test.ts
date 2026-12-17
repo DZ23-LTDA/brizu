@@ -36,7 +36,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/quest/secrets.server", () => ({
+vi.mock("@/lib/infra/secrets.server", () => ({
   decryptSecret: async (v: string | null) => v,
   encryptSecret: async (v: string) => `cifra-${v}`,
   generateInviteToken: () => "t",

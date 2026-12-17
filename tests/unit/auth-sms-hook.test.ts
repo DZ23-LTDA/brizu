@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * {"error":{"http_code","message"}}: os erros para a tela saem assim.
  */
 const registro = vi.hoisted(() => ({ linhas: [] as string[] }));
-vi.mock("@/lib/logger", () => {
+vi.mock("@/lib/infra/logger", () => {
   const guardar =
     () =>
     (...args: unknown[]) => {
@@ -21,7 +21,7 @@ vi.mock("@/lib/logger", () => {
     };
   return { logger: { info: guardar(), warn: guardar(), error: guardar(), debug: guardar() } };
 });
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => {
     throw new Error("o teste injeta o limitador; o real não pode ser chamado");
   },

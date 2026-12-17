@@ -29,14 +29,14 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("http://x") }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async (chave: string) => {
     estado.chaves.push(chave);
     return { allowed: estado.permitido };
   },
   getClientIp: () => "1.2.3.4",
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: async (nome: string, args: Record<string, unknown>) => {

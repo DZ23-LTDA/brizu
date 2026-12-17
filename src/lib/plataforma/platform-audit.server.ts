@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 /**
  * Helpers server-only para registrar eventos no platform_audit_log.
  * Importar APENAS dentro de .handler() de server functions (uso de supabaseAdmin).

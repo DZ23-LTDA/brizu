@@ -79,7 +79,7 @@ vi.mock("@tanstack/react-start/server", () => ({
     new Request("https://brizu.com.br/x", { headers: { authorization: "Bearer jwt-1" } }),
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return m.sb;

@@ -18,7 +18,7 @@ import {
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import Stripe from "stripe";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // Schema pós-215 (migrations 216/217) ainda não está nos tipos gerados do

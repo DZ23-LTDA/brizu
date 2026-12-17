@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { normalizarOrigem, origemDoSite, origensDivergentes } from "@/lib/config/publico";
 
 // Correção 2 (parte a): a origem do site vinha de cada arquivo, cada um lendo uma
@@ -121,14 +121,14 @@ describe("origemDoSite: uma fonte só para URL absoluta no servidor", () => {
     // Quantidade EXATA permitida por arquivo (uma nova ocorrência quebra o teste):
     // a fonte (marca.ts) e listas de hosts/origens aceitos com regra própria.
     const permitidos: Record<string, number> = {
-      "lib/marca.ts": 3,
+      "lib/infra/marca.ts": 3,
       "lib/google-calendar.functions.ts": 2,
       "lib/google-calendar.server.ts": 1,
       "lib/quest/google-calendar-api.server.ts": 3,
       "lib/email/templates.ts": 2,
-      "lib/canonical-host.ts": 1,
+      "lib/infra/canonical-host.ts": 1,
       "lib/consentimento.ts": 2,
-      "lib/pwa-register.ts": 1,
+      "lib/infra/pwa-register.ts": 1,
       "routes/__root.tsx": 1,
     };
 

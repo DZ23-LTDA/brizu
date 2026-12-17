@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildPublicProfileUrl } from "@/lib/public-url";
+import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 
 export interface PublicBookingLinkProps {
   slug: string;

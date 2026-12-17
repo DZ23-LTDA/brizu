@@ -23,7 +23,7 @@ describe("getAuthRedirectBase acompanha a origem do navegador", () => {
       configurable: true,
       value: { ...window.location, origin: origem, href: `${origem}/login` },
     });
-    const { getAuthRedirectBase } = await import("@/lib/public-url");
+    const { getAuthRedirectBase } = await import("@/lib/infra/public-url");
     return getAuthRedirectBase();
   };
 
@@ -40,7 +40,7 @@ describe("getAuthRedirectBase acompanha a origem do navegador", () => {
   });
 
   it("concentra callbacks no login e preserva o destino interno codificado", async () => {
-    const { buildAuthCallbackUrl } = await import("@/lib/public-url");
+    const { buildAuthCallbackUrl } = await import("@/lib/infra/public-url");
     expect(
       buildAuthCallbackUrl("/admin/agenda?profissional=qa#hoje", "https://www.brizu.com.br"),
     ).toBe("https://www.brizu.com.br/login?redirect=%2Fadmin%2Fagenda%3Fprofissional%3Dqa%23hoje");

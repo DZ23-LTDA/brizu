@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCents, formatMoney, linkWhatsApp } from "@/lib/format";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { BLOG_BRANDS, PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 
 // o Intl pt-BR separa "R$" do número com espaço não separável (NBSP ou NNBSP)

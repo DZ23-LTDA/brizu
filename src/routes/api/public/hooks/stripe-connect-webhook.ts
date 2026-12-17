@@ -13,12 +13,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
 
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 type StripeConnectEvent = {
   id: string;

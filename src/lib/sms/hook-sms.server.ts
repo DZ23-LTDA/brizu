@@ -55,9 +55,9 @@
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { soDigitos, telefoneNacional } from "@/lib/comum/phone";
-import { checkRateLimit, type RateLimitResult } from "@/lib/rate-limit.server";
+import { checkRateLimit, type RateLimitResult } from "@/lib/infra/rate-limit.server";
 import { conferirAssinaturaStandardWebhooks } from "@/lib/seguranca/assinatura.server";
 import { enviarSmsDev, PRAZO_SMSDEV_MS, type ResultadoSmsDev } from "@/lib/sms/smsdev.server";
 

@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 /**
  * Web Push client helper — gerencia subscription do navegador + sincronização com backend.
  *

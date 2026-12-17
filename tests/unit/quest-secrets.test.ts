@@ -28,7 +28,7 @@ import {
   generateInviteToken,
   hashInviteToken,
   timingSafeEqualStr,
-} from "../../src/lib/quest/secrets.server";
+} from "../../src/lib/infra/secrets.server";
 
 describe("timingSafeEqualStr", () => {
   it("aceita strings idênticas", () => {

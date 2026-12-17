@@ -1,4 +1,4 @@
-import { EMPRESA, MARCA } from "@/lib/marca";
+import { EMPRESA, MARCA } from "@/lib/infra/marca";
 
 /** Identificação da empresa controladora dos dados, para as páginas legais. */
 export function ControladorDados() {

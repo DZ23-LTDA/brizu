@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { initNativeBridge, stopNativeBridge } from "@/lib/mobile/native-bridge";
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 /**
  * Liga a ponte nativa ao ciclo de vida da aplicação.

@@ -41,7 +41,7 @@ vi.mock("@/lib/financeiro/billing/subscription-state.server", () => ({
   updateSubscriptionState: state.update,
   toBillingCycle: (value: string) => (value === "yearly" ? "yearly" : "monthly"),
 }));
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 // lembretes de cobrança têm teste próprio (tests/unit/carencia-lembretes.test.ts)
 vi.mock("@/lib/financeiro/billing/lembretes-cobranca.server", () => ({
   enviarLembretesCobranca: vi

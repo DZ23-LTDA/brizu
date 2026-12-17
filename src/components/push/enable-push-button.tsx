@@ -9,10 +9,10 @@ import {
   pushNativoDisponivel,
   getPermission,
   inscricaoComChaveAtual,
-} from "@/lib/push-client";
+} from "@/lib/infra/push-client";
 import { useAuth } from "@/hooks/use-auth";
 import { platform } from "@/lib/secure-storage";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 interface Props {
   shopId?: string;

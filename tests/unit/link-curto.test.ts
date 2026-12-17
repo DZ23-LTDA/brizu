@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { SLUGS_RESERVADOS, slugReservado } from "@/lib/slugs-reservados";
-import { buildPublicProfileUrl } from "@/lib/public-url";
+import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 import { migracao } from "../support/schema-brizu";
 import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-legados";
 

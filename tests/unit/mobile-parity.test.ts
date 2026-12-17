@@ -52,7 +52,7 @@ describe("Paridade e segurança do aplicativo", () => {
   });
 
   it("NO_CLIENT_SIDE_PUSH_SECRETS — nenhuma chave privada no bundle", () => {
-    const files = ["src/lib/push-client.ts", "src/lib/mobile/native-bridge.ts"];
+    const files = ["src/lib/infra/push-client.ts", "src/lib/mobile/native-bridge.ts"];
     for (const f of files) {
       if (!existsSync(resolve(process.cwd(), f))) continue;
       const src = read(f);

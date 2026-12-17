@@ -1,4 +1,4 @@
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { linkWhatsApp } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { buscaDoContato } from "@/lib/comum/buscas-das-rotas";

@@ -7,10 +7,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
 
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/quest/secrets.server", () => ({
+vi.mock("@/lib/infra/secrets.server", () => ({
   decryptSecret: async (v: string | null) => v,
   encryptSecret: async (v: string) => v,
   timingSafeEqualStr: (a: string, b: string) => a === b,

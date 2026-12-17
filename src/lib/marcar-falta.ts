@@ -1,6 +1,6 @@
 import { toast } from "sonner";
-import { logger } from "@/lib/logger";
-import { resumoDoErro } from "@/lib/resumo-do-erro";
+import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 /*
  * Marcar falta, o MESMO caminho na Agenda e na Operação de Hoje (falha F18 da

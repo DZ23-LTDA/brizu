@@ -16,7 +16,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { drenarFila, type StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 /** encerrado: a ficha foi apagada ou passou a outra conta com o pedido aberto. */

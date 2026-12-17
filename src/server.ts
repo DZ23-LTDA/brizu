@@ -1,11 +1,11 @@
-import { comprimirResposta } from "@/lib/compressao-http";
+import { comprimirResposta } from "@/lib/infra/compressao-http";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
-import { MARCA } from "@/lib/marca";
-import "./lib/error-capture";
+import { logger } from "@/lib/infra/logger";
+import { MARCA } from "@/lib/infra/marca";
+import "./lib/infra/error-capture";
 
-import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import { consumeLastCapturedError } from "./lib/infra/error-capture";
+import { renderErrorPage } from "./lib/infra/error-page";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -15,7 +15,7 @@ let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 const HASHED_BUILD_ASSET = /^\/assets\//;
 const PUBLIC_MEDIA_ASSET = /^\/(?:brand|images|marketing|screenshots)\//;
-// Brizu: o endereço principal é sem www (src/lib/marca.ts); www é redirecionado.
+// Brizu: o endereço principal é sem www (src/lib/infra/marca.ts); www é redirecionado.
 const REDIRECT_HOST = MARCA.hostWww;
 const CANONICAL_ORIGIN = MARCA.origem;
 

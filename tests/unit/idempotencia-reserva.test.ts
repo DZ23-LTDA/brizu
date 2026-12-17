@@ -9,7 +9,7 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 // brizu_idempotencia_renovar/retomar com o relógio do teste.
 
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 

@@ -5,7 +5,7 @@
  * Pode ser sobrescrita por VITE_PUBLIC_APP_URL (build) ou
  * PUBLIC_APP_URL (server runtime), mas o default é o domínio oficial.
  */
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { lerAmbientePublico, normalizarOrigem } from "@/lib/config/publico";
 
 const FALLBACK = MARCA.origem;

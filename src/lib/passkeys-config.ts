@@ -9,7 +9,7 @@
  * - RP ID: WEBAUTHN_RP_ID se for um host puro (sem esquema, porta ou caminho) e
  *   compatível com a origem; senão o host da origem.
  */
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 type Ambiente = {
   WEBAUTHN_ORIGIN?: string;

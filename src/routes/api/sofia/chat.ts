@@ -1,7 +1,7 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
 import { createFileRoute } from "@tanstack/react-router";
 import {
@@ -15,7 +15,7 @@ import {
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getModelForTask } from "@/lib/ai/ai-router.server";
-import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia-trace.server";
 import { telefoneNacional } from "@/lib/comum/phone";

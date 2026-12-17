@@ -30,8 +30,8 @@ vi.mock("@tanstack/react-router", () => ({
     return options;
   },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: mocks.checkRateLimit,
   getClientIp: () => "192.0.2.1",
   tooManyRequests: () => new Response(null, { status: 429 }),

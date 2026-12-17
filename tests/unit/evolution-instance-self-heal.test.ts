@@ -516,7 +516,7 @@ vi.mock("@/lib/evolution.functions", () => ({
   garantirWebhookDaInstancia: mocks.garantirWebhookDaInstancia,
 }));
 
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   // o logger inteiro: getEvolutionStatus usa debug quando o fence descarta um
   // probe antigo (sem ele o status virava ERROR em vez de DISCONNECTED)
   logger: { error: mocks.logError, warn: mocks.logWarn, info: vi.fn(), debug: vi.fn() },

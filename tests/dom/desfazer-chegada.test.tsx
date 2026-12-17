@@ -16,7 +16,7 @@ vi.mock("@/lib/agenda-v2.functions", () => ({
   desfazerChegada: (a: unknown) => mocks.desfazer(a),
 }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toastOk, error: mocks.toastErro } }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 const { DesfazerChegada } = await import("@/components/agenda/desfazer-chegada");
 

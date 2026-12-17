@@ -4,8 +4,8 @@
  */
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
-import { MARCA } from "@/lib/marca";
+import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { MARCA } from "@/lib/infra/marca";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
 

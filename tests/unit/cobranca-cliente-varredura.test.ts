@@ -35,7 +35,7 @@ vi.mock("@/lib/financeiro/cobranca-cliente-webhook.server", () => ({
     },
   ),
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({

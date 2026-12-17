@@ -14,7 +14,7 @@
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export type TaskType = "fast" | "primary" | "reasoning" | "image";
 export type ProviderId = "ollama" | "openai" | "gemini" | "groq" | "deepseek" | "lovable";

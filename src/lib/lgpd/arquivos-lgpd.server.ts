@@ -12,7 +12,7 @@
  * de chamadas por rodada; o que sobrar continua na próxima.
  * Log só com o código do erro, nunca o caminho.
  */
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 const BUCKETS = new Set(["before-after", "whatsapp-media"]);
 const PAGINA = 100;

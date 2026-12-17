@@ -16,7 +16,7 @@ const fence = vi.hoisted(() => ({
     generation: 7,
   })),
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: log } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: log } }));
 // Mock único do Supabase em modo estrito (correção 11), sem tabelas: o envio
 // não lê o banco (o estado da instância vem da cerca de status, simulada acima);
 // qualquer acesso direto falharia e o afterEach confere que nada foi chamado.

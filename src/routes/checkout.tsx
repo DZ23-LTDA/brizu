@@ -149,7 +149,7 @@ function CheckoutPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-      {/* no app nativo os planos não são vendidos (src/lib/app-nativo.ts) */}
+      {/* no app nativo os planos não são vendidos (src/lib/infra/app-nativo.ts) */}
       <AvisoPlanosNoApp className="w-full max-w-lg" />
       <Card className="so-web w-full max-w-lg">
         <CardHeader>

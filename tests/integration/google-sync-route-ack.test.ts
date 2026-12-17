@@ -35,7 +35,7 @@ vi.mock("@/lib/google-calendar.server", () => ({
   reconcileCalendarEvents: mocks.reconcile,
   watchProfessionalCalendar: mocks.watch,
 }));
-vi.mock("@/lib/quest/secrets.server", () => ({
+vi.mock("@/lib/infra/secrets.server", () => ({
   decryptSecret: async (v: string | null) => v,
   encryptSecret: async (v: string) => v,
   generateInviteToken: () => ({ token: "t", tokenHash: "h" }),

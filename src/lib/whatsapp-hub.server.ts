@@ -85,7 +85,7 @@ async function marcarIncerto(shopId: string, externalId: string, motivo: string)
     _motivo: motivo,
   });
   if (error) {
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     logger.error("[whatsapp-hub] desfecho incerto não registrado na trava", {
       shopId,
       externalId,
@@ -101,7 +101,7 @@ async function concluirEnvio(shopId: string, externalId: string, id: string): Pr
   // queda passageira do banco: tenta gravar o recibo mais uma vez
   if (error) ({ error } = await rpcDoHub("brizu_whatsapp_concluir_envio", args));
   if (error) {
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     logger.error("[whatsapp-hub] envio feito, mas a trava não registrou o recibo", {
       shopId,
       externalId,
@@ -119,7 +119,7 @@ async function liberarEnvio(shopId: string, externalId: string, motivo: string):
   });
   if (error) {
     // sem liberar, a chave fica reservada: o pior caso é não reenviar (seguro)
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     logger.error("[whatsapp-hub] falha definitiva, mas a trava não foi liberada", {
       shopId,
       externalId,

@@ -16,7 +16,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/login-recente";
 import { pedidosDeExclusao, tabela } from "@/lib/plataforma/exclusao-de-conta.server";
 import {

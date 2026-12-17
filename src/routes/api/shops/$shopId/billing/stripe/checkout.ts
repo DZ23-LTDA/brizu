@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
   server: {
     handlers: {
       POST: withApiError(async ({ request, params }) => {
-        // regra das lojas: o app nativo não vende planos (src/lib/app-nativo.ts)
+        // regra das lojas: o app nativo não vende planos (src/lib/infra/app-nativo.ts)
         recusarCompraDePlanoNoApp(request);
         const ctx = await requireApiAuth(request);
         await assertShopOwner(ctx, params.shopId);

@@ -4,7 +4,7 @@ const rpc = vi.fn();
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a) },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const { criarLinkDoHorario, hashDoToken } = await import("@/lib/link-do-horario.server");
 const { chamarLink, porqueNaoRemarcou, tokenDoEndereco } = await import("@/lib/link-do-horario");

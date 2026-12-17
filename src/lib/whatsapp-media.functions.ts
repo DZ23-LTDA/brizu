@@ -234,7 +234,7 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
      * `whatsapp-media` além de queimar a cota do provedor.
      */
     try {
-      const { checkRateLimit } = await import("@/lib/rate-limit.server");
+      const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
       const [byUser, byShop] = await Promise.all([
         checkRateLimit(`wa:media:user:${userId}`, 15, 60),
         checkRateLimit(`wa:media:shop:${conv.shop_id}`, 60, 60),

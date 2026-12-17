@@ -174,7 +174,7 @@ describe("leitura na hora", () => {
   });
 
   it("o /health mostra a marca do modo de teste sem banco, e só com a válvula", async () => {
-    const { createReadinessResponse } = await import("@/lib/health.server");
+    const { createReadinessResponse } = await import("@/lib/infra/health.server");
     for (const n of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"]) {
       vi.stubEnv(n, "");
     }
@@ -230,7 +230,7 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
     expect(consumidores.sort()).toEqual(
       [
         "src/lib/passkeys.functions.ts",
-        "src/lib/push.server.ts",
+        "src/lib/infra/push.server.ts",
         "src/lib/financeiro/cobranca-cliente.server.ts",
         "src/lib/financeiro/stripe.server.ts",
       ].sort(),
@@ -247,7 +247,7 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
       [
         "src/integrations/supabase/auth-middleware.ts",
         "src/integrations/supabase/client.ts",
-        "src/lib/public-url.ts",
+        "src/lib/infra/public-url.ts",
         "src/routes/[.]well-known/indexnow[.]txt.ts",
         "src/routes/__root.tsx",
       ].sort(),

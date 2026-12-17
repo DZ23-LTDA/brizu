@@ -17,7 +17,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import {
   BUCKET_DA_FOTO,
   MAX_BYTES_DA_FOTO,
@@ -62,7 +62,7 @@ async function eProfissional(userId: string) {
 
 /** Teto de trocas e remoções de foto por pessoa (cada envio grava até 2 MB). */
 async function limitarTrocas(userId: string) {
-  const { checkRateLimit } = await import("@/lib/rate-limit.server");
+  const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
   const rl = await checkRateLimit(`foto-de-perfil:${userId}`, 20, 3600);
   if (!rl.allowed)
     throw new Error("Muitas trocas de foto em pouco tempo. Tente de novo mais tarde.");

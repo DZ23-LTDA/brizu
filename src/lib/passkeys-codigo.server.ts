@@ -16,7 +16,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 function clienteDeAuthDescartavel() {
   const url = lerAmbiente("SUPABASE_URL");

@@ -45,8 +45,10 @@ vi.mock("@/lib/plataforma/platform-auth.server", () => ({
     if (!estado.superAdmin) throw new Error("Forbidden: super_admin only");
   },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
+  checkRateLimit: async () => ({ allowed: true }),
+}));
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client.server", () => {

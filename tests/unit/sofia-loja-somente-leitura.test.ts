@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   info: vi.fn(),
 }));
 
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { warn: mocks.aviso, info: mocks.info, error: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({

@@ -10,7 +10,7 @@ const rpc = vi.fn();
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a) },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 const equipe = vi.fn();
 vi.mock("@/lib/ficha-pelo-whatsapp.server", async (original) => ({
   ...(await original<typeof import("@/lib/ficha-pelo-whatsapp.server")>()),

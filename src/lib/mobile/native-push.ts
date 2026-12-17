@@ -14,7 +14,7 @@
  * fica bloqueado só pela credencial.
  *
  * Na web tudo aqui é no-op: o push do navegador é outro caminho
- * (`src/lib/push-client.ts` → `push_subscriptions` → `web-push`).
+ * (`src/lib/infra/push-client.ts` → `push_subscriptions` → `web-push`).
  */
 import { platform } from "@/lib/secure-storage";
 

@@ -11,7 +11,7 @@
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 const SLUG = /^[a-z0-9-]{1,160}$/;
 

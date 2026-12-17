@@ -1,4 +1,4 @@
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 
 export type PublicBrandKey = "barber" | "beauty";

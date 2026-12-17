@@ -14,7 +14,7 @@ const db = vi.hoisted(() => ({
   calls: [] as Call[],
   failures: {} as Record<string, "error" | "empty">,
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/quest/google-calendar-api.server", () => ({
   getCalendarTokenRow: vi.fn().mockResolvedValue({ calendar_id: "primary" }),
   getValidAccessToken: vi.fn().mockResolvedValue("synthetic-token"),

@@ -21,7 +21,7 @@ import type {
   verifyAuthenticationResponse as VerifyAuthenticationResponseFn,
 } from "@simplewebauthn/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { configuracaoPasskey } from "@/lib/passkeys-config";
 
 /**
@@ -36,7 +36,7 @@ async function dentroDoLimite(
   janelaSegundos: number,
 ): Promise<boolean> {
   try {
-    const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit, getClientIp } = await import("@/lib/infra/rate-limit.server");
     let ip = "unknown";
     try {
       const req = getRequest();

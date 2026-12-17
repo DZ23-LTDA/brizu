@@ -10,7 +10,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 

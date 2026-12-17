@@ -16,7 +16,7 @@
 import { diaTemExpediente } from "@/lib/business-hours";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export type LinhaExpediente = {
   weekday: number;

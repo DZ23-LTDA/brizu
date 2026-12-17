@@ -7,7 +7,7 @@ const erros = vi.fn();
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a) },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: (...a: unknown[]) => limite(...a),
   getClientIp: () => "203.0.113.9",
 }));
@@ -16,7 +16,7 @@ vi.mock("@/lib/availability.server", async (original) => ({
   ...(await original<typeof import("@/lib/availability.server")>()),
   computeShopAvailability: (...a: unknown[]) => motor(...a),
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: erros, warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: erros, warn: vi.fn(), info: vi.fn() } }));
 
 const { responderPeloLink } = await import("@/lib/link-do-horario-rota.server");
 const { hashDoToken } = await import("@/lib/link-do-horario.server");

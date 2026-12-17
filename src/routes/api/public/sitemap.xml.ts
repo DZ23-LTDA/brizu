@@ -1,6 +1,6 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
-import { getPublicAppUrl } from "@/lib/public-url";
+import { getPublicAppUrl } from "@/lib/infra/public-url";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 const STATIC_ROUTES = [

@@ -1,6 +1,6 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { prettyFromSlug } from "@/lib/marketplace/verticals";
 import {
   esquemaDaIndicacao,
@@ -34,7 +34,7 @@ export const indicarSalao = createServerFn({ method: "POST" })
   .validator((d: EntradaDaIndicacao) => esquemaDaIndicacao.parse(d))
   .handler(async ({ data }): Promise<RespostaDaIndicacao> => {
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit, getClientIp } = await import("@/lib/infra/rate-limit.server");
     const segredo = lerAmbiente("OTP_HMAC_SECRET") || lerAmbiente("CRON_SECRET");
     if (!segredo) {
       // sem segredo não há como cifrar o IP: não grava a chave (falha fechada)

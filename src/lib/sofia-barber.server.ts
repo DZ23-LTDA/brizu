@@ -2,7 +2,7 @@ import { INSTABILIDADE_DA_SOFIA } from "@/lib/mensagens-whatsapp";
 import { FILTRO_LIBERA_HORARIO, liberaHorario } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Sofia — núcleo tenant-aware compartilhado por Barber e Beleza.
 // Consulta agenda real, oferece horários, cria agendamentos. Só passa para humano

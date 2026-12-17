@@ -32,7 +32,7 @@ export async function unregisterDeviceToken(token: string, userId: string): Prom
 // chave da Apple (APNs), mais o código de envio. O stub que havia aqui
 // (`dispatchPushToUser`, que só lançava erro) e o montador de payload que só
 // ele usava foram apagados na correção 12: nada os chamava. O push que funciona
-// hoje é o Web Push, em `src/lib/push.server.ts` (`sendPushToUser`), usado pelo
+// hoje é o Web Push, em `src/lib/infra/push.server.ts` (`sendPushToUser`), usado pelo
 // canal `push` do outbox.
 //
 // Quando o envio nativo for escrito: o corpo da notificação NÃO leva dado

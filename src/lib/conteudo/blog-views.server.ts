@@ -2,7 +2,7 @@ import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp } from "@/lib/infra/rate-limit.server";
 
 /** Count a public Barber article at most once per IP/slug/30 minutes.
  * Privileged RPCs stay server-side. Missing credentials/dependency errors skip

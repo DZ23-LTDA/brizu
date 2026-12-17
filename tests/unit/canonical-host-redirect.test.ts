@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isCanonicalHost } from "@/lib/canonical-host";
+import { isCanonicalHost } from "@/lib/infra/canonical-host";
 import { withCanonicalHostRedirect } from "@/server";
 
 describe("canonical host redirect", () => {

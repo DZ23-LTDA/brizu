@@ -102,7 +102,7 @@ async function auditar(
   } catch (e) {
     // a ação já aconteceu (a desistência fica na linha do pedido): não a
     // transforma em erro para quem operou — só registra
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     logger.error("[platform-exclusoes] auditoria não gravada", {
       acao,
       pedidoId,

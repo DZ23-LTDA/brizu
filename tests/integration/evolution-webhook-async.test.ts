@@ -112,7 +112,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
   };
 });
 
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true }),
   getClientIp: () => "127.0.0.1",
   tooManyRequests: () => new Response("rate", { status: 429 }),
@@ -131,7 +131,7 @@ vi.mock("@/lib/sofia-barber.server", () => ({
   }),
 }));
 
-vi.mock("@/lib/observability.server", () => ({
+vi.mock("@/lib/infra/observability.server", () => ({
   reportError: async () => {},
 }));
 
@@ -140,7 +140,7 @@ vi.mock("@/lib/observability.server", () => ({
 await import("@/routes/api/public/evolution-webhook/$instanceId");
 // a rota carrega estes sob demanda dentro do tratador; sem isto o primeiro caso que os alcança paga a carga
 await import("@/lib/evolution.server");
-await import("@/lib/observability.server");
+await import("@/lib/infra/observability.server");
 await import("@/integrations/supabase/client.server");
 
 describe("evolution-webhook (durable Sofia outbox)", () => {
@@ -408,7 +408,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
           data: { state: estadoConexao },
         }),
       });
-      const { logger } = await import("@/lib/logger");
+      const { logger } = await import("@/lib/infra/logger");
       const info = vi.spyOn(logger, "info");
       const response = await handler({ request, params: { instanceId: "inst-A" } });
       expect(response.status).toBe(200);

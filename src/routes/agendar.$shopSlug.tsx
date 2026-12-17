@@ -20,7 +20,7 @@ import { toast } from "sonner";
 
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agendar";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
 import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/datetime";
 import { contatosDaLoja, enderecoEscrito } from "@/lib/contato-loja";

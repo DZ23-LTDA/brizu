@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EVENTO_NOVA_VERSAO, haNovaVersao } from "@/lib/pwa-register";
+import { EVENTO_NOVA_VERSAO, haNovaVersao } from "@/lib/infra/pwa-register";
 
 /**
  * Versão nova do Brizu assumiu esta aba (service worker): em vez de recarregar

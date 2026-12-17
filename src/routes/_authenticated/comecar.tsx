@@ -18,7 +18,7 @@ import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 import { slugReservado } from "@/lib/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /**

@@ -45,7 +45,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/config/ambiente.server", () => ({
   lerAmbiente: (k: string) => (k === "SUPABASE_URL" ? m.origem : undefined),
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: {
     error: (...a: unknown[]) => m.logs.push(a),
     warn: (...a: unknown[]) => m.logs.push(a),

@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { avisoDeFaltaCobrada } from "@/lib/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria

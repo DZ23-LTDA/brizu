@@ -7,7 +7,7 @@ import {
   iniciarCapturaInstalacao,
   instalarApp,
   usePwaInstall,
-} from "@/lib/pwa-install";
+} from "@/lib/infra/pwa-install";
 
 function pickArea(pathname: string): "admin" | "app" | "site" {
   if (pathname.startsWith("/admin")) return "admin";
@@ -75,7 +75,7 @@ export function PwaShell() {
 
   // Register guarded service worker (offline cache for static assets).
   useEffect(() => {
-    void import("@/lib/pwa-register").then((m) => m.registerPwa());
+    void import("@/lib/infra/pwa-register").then((m) => m.registerPwa());
   }, []);
 
   // Swap manifest on every route change

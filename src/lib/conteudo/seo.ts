@@ -9,7 +9,7 @@
  */
 
 import { resolvePublicBrand } from "@/lib/conteudo/discoverability";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 /**
  * Texto de um `<script type="application/ld+json">`. O conteúdo vai cru para o

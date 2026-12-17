@@ -11,12 +11,12 @@ const mocks = vi.hoisted(() => ({
   unsubscribe: vi.fn(),
   log: vi.fn(),
 }));
-vi.mock("@/lib/push.functions", () => ({
+vi.mock("@/lib/infra/push.functions", () => ({
   pushConfigFn: () => mocks.config(),
   subscribePushFn: (a: unknown) => mocks.subscribe(a),
   unsubscribePushFn: (a: unknown) => mocks.unsubscribe(a),
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: mocks.log } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: mocks.log } }));
 
 const CHAVE_NOVA = Buffer.alloc(65, 7);
 CHAVE_NOVA[0] = 4;
@@ -89,7 +89,7 @@ describe("pedido de permissão e conferência com o servidor", () => {
       ordem.push("config");
       return { ativo: true, chavePublica: CHAVE_NOVA.toString("base64url") };
     });
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toEqual({ ok: false, error: "denied" });
     expect(ordem).toEqual(["permissao"]);
   });
@@ -97,7 +97,7 @@ describe("pedido de permissão e conferência com o servidor", () => {
   it("inscrição local com a chave atual é regravada no servidor uma vez por página", async () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(true);
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(true);
     expect(mocks.subscribe).toHaveBeenCalledOnce();
@@ -113,7 +113,7 @@ describe("pedido de permissão e conferência com o servidor", () => {
       atual = inscricao(CHAVE_NOVA);
       mocks.subscribe.mockResolvedValueOnce({ ok: true });
       mocks.subscribe.mockResolvedValueOnce({ ok: false, error: "sem_inscricao" });
-      const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+      const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
       await expect(inscricaoComChaveAtual("u1")).resolves.toBe(true);
       await expect(inscricaoComChaveAtual("u1")).resolves.toBe(true);
       expect(mocks.subscribe).toHaveBeenCalledTimes(1);
@@ -129,7 +129,7 @@ describe("pedido de permissão e conferência com o servidor", () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.subscribe.mockResolvedValueOnce({ ok: false, error: "db" });
     mocks.subscribe.mockResolvedValueOnce({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(false);
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(true);
     expect(mocks.subscribe).toHaveBeenCalledTimes(2);
@@ -140,7 +140,7 @@ describe("conferência por usuário, rede instável e desativação", () => {
   it("outra pessoa entra no mesmo aparelho: regrava em nome dela", async () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await inscricaoComChaveAtual("pessoa-a");
     await inscricaoComChaveAtual("pessoa-b");
     await inscricaoComChaveAtual("pessoa-b");
@@ -150,7 +150,7 @@ describe("conferência por usuário, rede instável e desativação", () => {
   it("o navegador troca o endereço da inscrição: regrava a nova", async () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await inscricaoComChaveAtual("u1");
     atual = { ...inscricao(CHAVE_NOVA), endpoint: "https://push.invalid/trocado" };
     await inscricaoComChaveAtual("u1");
@@ -162,13 +162,13 @@ describe("conferência por usuário, rede instável e desativação", () => {
 
   it("servidor sem resposta na configuração: 'não sei' (o botão mantém o que mostrava)", async () => {
     mocks.config.mockRejectedValue(new Error("offline"));
-    const { pushDisponivel } = await import("@/lib/push-client");
+    const { pushDisponivel } = await import("@/lib/infra/push-client");
     await expect(pushDisponivel()).resolves.toBeNull();
   });
 
   it("sem login não regrava nada no servidor", async () => {
     atual = inscricao(CHAVE_NOVA);
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await expect(inscricaoComChaveAtual(null)).resolves.toBe(true);
     expect(mocks.subscribe).not.toHaveBeenCalled();
   });
@@ -177,7 +177,7 @@ describe("conferência por usuário, rede instável e desativação", () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.subscribe.mockRejectedValueOnce(new Error("offline"));
     mocks.subscribe.mockResolvedValueOnce({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await expect(inscricaoComChaveAtual("u1")).resolves.toBeNull();
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(true);
   });
@@ -185,7 +185,7 @@ describe("conferência por usuário, rede instável e desativação", () => {
   it("desativar com o servidor fora do ar: desativa no aparelho e avisa que o servidor ficou pendente", async () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.unsubscribe.mockRejectedValue(new Error("offline"));
-    const { disablePush } = await import("@/lib/push-client");
+    const { disablePush } = await import("@/lib/infra/push-client");
     await expect(disablePush()).resolves.toEqual({ ok: true, pendenteNoServidor: true });
     expect(atual!.unsubscribe).toHaveBeenCalledOnce();
   });
@@ -193,7 +193,7 @@ describe("conferência por usuário, rede instável e desativação", () => {
   it("remoção pendente é tentada de novo na próxima conferência e some quando dá certo", async () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.unsubscribe.mockRejectedValueOnce(new Error("offline"));
-    const { disablePush, inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { disablePush, inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await disablePush();
     expect(localStorage.getItem("brizu:push-remocao-pendente")).not.toBeNull();
     atual = null;
@@ -209,7 +209,7 @@ describe("conferência por usuário, rede instável e desativação", () => {
   it("desativar: se o aparelho não desfaz, o servidor não é tocado e volta erro", async () => {
     atual = inscricao(CHAVE_NOVA);
     atual.unsubscribe.mockRejectedValue(new Error("falhou"));
-    const { disablePush } = await import("@/lib/push-client");
+    const { disablePush } = await import("@/lib/infra/push-client");
     await expect(disablePush()).resolves.toEqual({ ok: false });
     expect(mocks.unsubscribe).not.toHaveBeenCalled();
   });
@@ -218,7 +218,7 @@ describe("conferência por usuário, rede instável e desativação", () => {
 describe("logout que esgotou o prazo: desligar no aparelho", () => {
   it("desinscreve neste navegador e guarda a remoção do servidor para depois", async () => {
     atual = inscricao(CHAVE_NOVA);
-    const { desligarNoAparelho } = await import("@/lib/push-client");
+    const { desligarNoAparelho } = await import("@/lib/infra/push-client");
     await expect(desligarNoAparelho()).resolves.toBe(true);
     expect(atual!.unsubscribe).toHaveBeenCalledOnce();
     expect(localStorage.getItem("brizu:push-remocao-pendente")).toContain("push.invalid/antigo");
@@ -231,7 +231,7 @@ describe("logout que esgotou o prazo: desligar no aparelho", () => {
       throw new Error("QuotaExceededError");
     });
     try {
-      const { desligarNoAparelho } = await import("@/lib/push-client");
+      const { desligarNoAparelho } = await import("@/lib/infra/push-client");
       await expect(desligarNoAparelho()).resolves.toBe(false);
       expect(atual!.unsubscribe).toHaveBeenCalledOnce();
     } finally {
@@ -242,7 +242,7 @@ describe("logout que esgotou o prazo: desligar no aparelho", () => {
   it("desinscrição recusada: NÃO guarda a pendência (a conferência a trataria como reativação)", async () => {
     atual = inscricao(CHAVE_NOVA);
     atual.unsubscribe.mockResolvedValue(false);
-    const { desligarNoAparelho } = await import("@/lib/push-client");
+    const { desligarNoAparelho } = await import("@/lib/infra/push-client");
     await expect(desligarNoAparelho()).resolves.toBe(false);
     expect(localStorage.getItem("brizu:push-remocao-pendente")).toBeNull();
   });
@@ -256,7 +256,7 @@ describe("remoção pendente x reativação", () => {
     );
     atual = null;
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toMatchObject({ ok: true });
     expect(localStorage.getItem("brizu:push-remocao-pendente")).toBeNull();
     expect(mocks.subscribe.mock.calls[0]?.[0]).not.toHaveProperty("data.shopId");
@@ -269,7 +269,7 @@ describe("remoção pendente x reativação", () => {
       JSON.stringify({ endpoint: "https://push.invalid/antigo", p256dh: "AQID", auth: "AQID" }),
     );
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await inscricaoComChaveAtual("u1");
     expect(mocks.unsubscribe).not.toHaveBeenCalled();
     expect(localStorage.getItem("brizu:push-remocao-pendente")).toBeNull();
@@ -285,7 +285,7 @@ describe("remoção pendente x reativação", () => {
     mocks.unsubscribe.mockImplementationOnce(() => new Promise((r) => (soltar = r)));
     mocks.subscribe.mockResolvedValue({ ok: true });
     const ordem: string[] = [];
-    const { enablePush, inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { enablePush, inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     const conferencia = inscricaoComChaveAtual("u1");
     await new Promise((r) => setTimeout(r, 0));
     const ativacao = enablePush().then(() => ordem.push("ativou"));
@@ -310,7 +310,7 @@ describe("remoção pendente x reativação", () => {
     const pedido = vi.fn(async () => "granted");
     vi.stubGlobal("Notification", { permission: "default", requestPermission: pedido });
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { enablePush, inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { enablePush, inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     const conferencia = inscricaoComChaveAtual("u1");
     await new Promise((r) => setTimeout(r, 0));
     const ativacao = enablePush();
@@ -328,7 +328,7 @@ describe("remoção pendente x reativação", () => {
     mocks.subscribe.mockImplementationOnce(() => new Promise((r) => (soltar = r)));
     mocks.unsubscribe.mockResolvedValue({ ok: true, removidas: 1 });
     const ordem: string[] = [];
-    const { disablePush, inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { disablePush, inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     const conferencia = inscricaoComChaveAtual("u1").then(() => ordem.push("conferiu"));
     await new Promise((r) => setTimeout(r, 0));
     const desativacao = disablePush().then(() => ordem.push("desativou"));
@@ -347,7 +347,7 @@ describe("remoção pendente x reativação", () => {
       let soltar: (v: unknown) => void = () => undefined;
       mocks.subscribe.mockImplementationOnce(() => new Promise((r) => (soltar = r)));
       mocks.unsubscribe.mockResolvedValue({ ok: true, removidas: 1 });
-      const { disablePush, inscricaoComChaveAtual } = await import("@/lib/push-client");
+      const { disablePush, inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
       const conferencia = inscricaoComChaveAtual("u1");
       await vi.advanceTimersByTimeAsync(0);
       const desativacao = disablePush();
@@ -372,7 +372,7 @@ describe("remoção pendente x reativação", () => {
       JSON.stringify({ endpoint: "https://push.invalid/x", p256dh: "a", auth: "b" }),
     );
     atual = null;
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await inscricaoComChaveAtual("u1");
     expect(mocks.unsubscribe).not.toHaveBeenCalled();
     expect(localStorage.getItem("brizu:push-remocao-pendente")).not.toBeNull();
@@ -383,7 +383,7 @@ describe("remoção pendente x reativação", () => {
       configurable: true,
       value: { getRegistration: async () => undefined },
     });
-    const { disablePush } = await import("@/lib/push-client");
+    const { disablePush } = await import("@/lib/infra/push-client");
     await expect(disablePush()).resolves.toEqual({ ok: true });
     expect(mocks.unsubscribe).not.toHaveBeenCalled();
   });
@@ -391,7 +391,7 @@ describe("remoção pendente x reativação", () => {
   it("desativar com o servidor respondendo 'não é sua': não guarda remoção pendente", async () => {
     atual = inscricao(CHAVE_NOVA);
     mocks.unsubscribe.mockResolvedValue({ ok: false, error: "forbidden" });
-    const { disablePush } = await import("@/lib/push-client");
+    const { disablePush } = await import("@/lib/infra/push-client");
     await expect(disablePush()).resolves.toEqual({ ok: true });
     expect(localStorage.getItem("brizu:push-remocao-pendente")).toBeNull();
   });
@@ -413,7 +413,7 @@ describe("remoção pendente x reativação", () => {
       return { endpoint: "https://push.invalid/novo", getKey: () => new Uint8Array([4]).buffer };
     });
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toMatchObject({ ok: true });
     expect(ordem).toEqual(["remove-pendente", "cria-nova"]);
     expect(localStorage.getItem("brizu:push-remocao-pendente")).toBeNull();
@@ -424,7 +424,7 @@ describe("remoção pendente x reativação", () => {
     const criada = { ...inscricao(CHAVE_NOVA), endpoint: "https://push.invalid/novo" };
     novaInscricao.mockResolvedValueOnce(criada);
     mocks.subscribe.mockResolvedValueOnce({ ok: false, error: "falha_gravacao" });
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toEqual({ ok: false, error: "server_error" });
     expect(criada.unsubscribe).toHaveBeenCalledOnce();
   });
@@ -432,7 +432,7 @@ describe("remoção pendente x reativação", () => {
   it("o navegador recusa criar a inscrição: subscribe_failed, sem erro no tratamento", async () => {
     atual = null;
     novaInscricao.mockRejectedValueOnce(new DOMException("recusado", "NotAllowedError"));
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toEqual({ ok: false, error: "subscribe_failed" });
     expect(mocks.subscribe).not.toHaveBeenCalled();
   });
@@ -445,7 +445,7 @@ describe("remoção pendente x reativação", () => {
     );
     mocks.unsubscribe.mockResolvedValue({ ok: true, removidas: 0 });
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await inscricaoComChaveAtual("u1");
     expect(mocks.unsubscribe).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -467,7 +467,7 @@ describe("remoção pendente x reativação", () => {
           }),
       );
       mocks.unsubscribe.mockResolvedValue({ ok: true, removidas: 1 });
-      const { inscricaoComChaveAtual, disablePush } = await import("@/lib/push-client");
+      const { inscricaoComChaveAtual, disablePush } = await import("@/lib/infra/push-client");
       const conferencia = inscricaoComChaveAtual("u1");
       await vi.advanceTimersByTimeAsync(0);
       const desativacao = disablePush();
@@ -489,7 +489,7 @@ describe("remoção pendente x reativação", () => {
       JSON.stringify({ endpoint: "https://push.invalid/x", p256dh: "", auth: "" }),
     );
     atual = null;
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await inscricaoComChaveAtual("u1");
     expect(mocks.unsubscribe).not.toHaveBeenCalled();
     expect(localStorage.getItem("brizu:push-remocao-pendente")).toBeNull();
@@ -505,7 +505,7 @@ describe("navegador que não informa a chave da inscrição (iOS)", () => {
 
   it("sem chave guardada na ativação: conta como antiga (não diz 'ativas')", async () => {
     atual = semChave();
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(false);
     expect(mocks.subscribe).not.toHaveBeenCalled();
   });
@@ -515,7 +515,7 @@ describe("navegador que não informa a chave da inscrição (iOS)", () => {
     atual = semChave();
     mocks.unsubscribe.mockResolvedValue({ ok: true });
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { enablePush, inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { enablePush, inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(false);
     await expect(enablePush()).resolves.toMatchObject({ ok: true });
     expect(atual!.unsubscribe).toHaveBeenCalledOnce();
@@ -529,7 +529,7 @@ describe("navegador que não informa a chave da inscrição (iOS)", () => {
     localStorage.setItem("brizu:push-chave-da-inscricao", CHAVE_NOVA.toString("base64url"));
     atual = semChave();
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { inscricaoComChaveAtual } = await import("@/lib/push-client");
+    const { inscricaoComChaveAtual } = await import("@/lib/infra/push-client");
     await expect(inscricaoComChaveAtual("u1")).resolves.toBe(true);
   });
 });
@@ -537,7 +537,7 @@ describe("navegador que não informa a chave da inscrição (iOS)", () => {
 describe("enablePush com inscrição da chave antiga", () => {
   it("servidor recusa remover a antiga: devolve erro e não mexe na inscrição local", async () => {
     mocks.unsubscribe.mockResolvedValue({ ok: false, error: "db" });
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toEqual({ ok: false, error: "server_error" });
     expect(atual!.unsubscribe).not.toHaveBeenCalled();
     expect(novaInscricao).not.toHaveBeenCalled();
@@ -546,7 +546,7 @@ describe("enablePush com inscrição da chave antiga", () => {
 
   it("falha de rede ao remover a antiga: mesmo comportamento", async () => {
     mocks.unsubscribe.mockRejectedValue(new Error("offline"));
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toEqual({ ok: false, error: "server_error" });
     expect(atual!.unsubscribe).not.toHaveBeenCalled();
   });
@@ -554,7 +554,7 @@ describe("enablePush com inscrição da chave antiga", () => {
   it("servidor remove a antiga: desfaz a local e refaz com a chave nova", async () => {
     mocks.unsubscribe.mockResolvedValue({ ok: true });
     mocks.subscribe.mockResolvedValue({ ok: true });
-    const { enablePush } = await import("@/lib/push-client");
+    const { enablePush } = await import("@/lib/infra/push-client");
     await expect(enablePush()).resolves.toMatchObject({ ok: true });
     // remoção leva o segredo da inscrição (prova de que é ESTE aparelho)
     expect(mocks.unsubscribe).toHaveBeenCalledWith(

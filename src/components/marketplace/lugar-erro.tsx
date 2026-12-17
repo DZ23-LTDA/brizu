@@ -4,9 +4,9 @@ import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
-import { logger } from "@/lib/logger";
-import { reportLovableError } from "@/lib/lovable-error-reporting";
-import { recoverFailedRoute } from "@/lib/route-error-recovery";
+import { logger } from "@/lib/infra/logger";
+import { reportLovableError } from "@/lib/infra/lovable-error-reporting";
+import { recoverFailedRoute } from "@/lib/infra/route-error-recovery";
 
 /**
  * Tela de falha das páginas do marketplace por lugar (cidade com UF, cidade,

@@ -4,7 +4,7 @@ import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { hojeNaLoja } from "@/lib/shop-clock";
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({

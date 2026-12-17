@@ -143,12 +143,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           : tabelaQualquer(),
   },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
   tooManyRequests: vi.fn(),
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/financeiro/billing.server", () => ({

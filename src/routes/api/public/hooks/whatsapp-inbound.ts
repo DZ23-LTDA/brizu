@@ -1,9 +1,9 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 const WebhookPayloadSchema = z.object({
   from: z.string().min(8),

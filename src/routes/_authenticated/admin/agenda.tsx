@@ -11,8 +11,8 @@ import {
 } from "@/lib/shop-clock";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { fetchEntitlements } from "@/lib/financeiro/entitlements";
-import { logger } from "@/lib/logger";
-import { resumoDoErro } from "@/lib/resumo-do-erro";
+import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import {
   MENSAGEM_SESSAO_EXPIRADA,
   MENSAGEM_TENTE_DE_NOVO,
@@ -31,7 +31,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, ChevronLeft, ChevronRight, Loader2, Plus, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { buildPublicUrl } from "@/lib/public-url";
+import { buildPublicUrl } from "@/lib/infra/public-url";
 import {
   Dialog,
   DialogContent,

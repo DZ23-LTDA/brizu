@@ -3,8 +3,8 @@ import { z } from "zod";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
-import { logger } from "@/lib/logger";
+import { checkRateLimit, getClientIp } from "@/lib/infra/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
 
 const PublicEvent = z.object({
   event: z.enum([

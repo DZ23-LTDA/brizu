@@ -29,7 +29,7 @@
  * Texto renderizado nos dois lados (React) NÃO deve usar isto: no navegador não
  * há process.env e o valor divergiria do servidor; ali use MARCA.origem.
  */
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 /**
  * Nomes públicos (sem segredo) que os arquivos isomórficos leem do processo.

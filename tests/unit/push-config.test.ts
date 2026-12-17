@@ -1,6 +1,6 @@
 import { createECDH } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { configDoPush } from "@/lib/push.server";
+import { configDoPush } from "@/lib/infra/push.server";
 
 /*
  * PWA: o botão de notificações só é funcional com um PAR VAPID válido e
@@ -96,7 +96,7 @@ describe("configDoPush", () => {
 
   it("o cliente não tem mais chave VAPID fixa no código", async () => {
     const { readFileSync } = await import("node:fs");
-    const cliente = readFileSync("src/lib/push-client.ts", "utf8");
+    const cliente = readFileSync("src/lib/infra/push-client.ts", "utf8");
     expect(cliente).not.toMatch(/export const VAPID_PUBLIC_KEY/);
     expect(cliente).toMatch(/config\.chavePublica/);
   });

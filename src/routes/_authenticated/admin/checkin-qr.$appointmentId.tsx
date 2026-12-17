@@ -6,7 +6,7 @@ import { Loader2, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Button } from "@/components/ui/button";
-import { PUBLIC_APP_URL } from "@/lib/public-url";
+import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
 
 export const Route = createFileRoute("/_authenticated/admin/checkin-qr/$appointmentId")({
   component: CheckinQrPage,

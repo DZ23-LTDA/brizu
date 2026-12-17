@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return state.sb;
   },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 import { updateSubscriptionState } from "@/lib/financeiro/billing/subscription-state.server";
 
 const update = () =>

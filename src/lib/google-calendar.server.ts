@@ -1,5 +1,5 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { createHash, randomUUID } from "node:crypto";
 import { calendarInstant, calendarTimeZone } from "@/lib/google-calendar-time.server";
 // Server-only helpers to talk to Google Calendar v3 on behalf of a professional.

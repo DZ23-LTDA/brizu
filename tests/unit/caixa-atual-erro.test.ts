@@ -28,7 +28,9 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 const log = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: log.error } }));
+vi.mock("@/lib/infra/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: log.error },
+}));
 
 const { currentCashSession, closeCashSession } = await import("@/lib/financeiro/finance.functions");
 

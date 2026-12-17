@@ -16,8 +16,8 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import type { StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
-import { logger } from "@/lib/logger";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/lgpd-arquivos")({

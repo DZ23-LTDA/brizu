@@ -5,7 +5,7 @@
  * que vira estado INCERTO em resolverDiasFechadosComEstado.
  */
 import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import {
   CACHE_MS,
   CACHE_NEGATIVO_MS,
@@ -21,7 +21,7 @@ export async function consultarDiasFechados(
   // Estourou: não consulta, não bloqueia nada e NÃO grava cache (não deixa
   // um abusador "envenenar" a resposta de todos).
   const { getRequest } = await import("@tanstack/react-start/server");
-  const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+  const { checkRateLimit, getClientIp } = await import("@/lib/infra/rate-limit.server");
   // O limite só conta quando o cache por loja não tem a resposta: uma rede
   // inteira atrás do mesmo IP divide o cache. Esgota só quem varre muitas
   // lojas diferentes em pouco tempo (robô).

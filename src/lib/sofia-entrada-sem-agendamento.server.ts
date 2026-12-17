@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/ficha-pelo-whatsapp.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 /**
  * Loja com o WhatsApp no plano, mas com a agenda ou o agendamento online

@@ -13,7 +13,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { setCookie } from "@tanstack/react-start/server";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 /** Token do convite: só caracteres de URL seguros (nunca vai cru para HTML). */
 const TOKEN_VALIDO = /^[A-Za-z0-9_-]{16,200}$/;

@@ -53,7 +53,10 @@ vi.mock("@/lib/realtime/observability.server", () => ({
   },
 }));
 vi.mock("@/lib/whatsapp-hub.server", () => ({ sendText: state.sendText }));
-vi.mock("@/lib/push.server", () => ({ sendPushToUser: state.push, isPushConfigured: () => true }));
+vi.mock("@/lib/infra/push.server", () => ({
+  sendPushToUser: state.push,
+  isPushConfigured: () => true,
+}));
 vi.mock("@/lib/google-calendar.server", () => ({
   upsertEventForAppointment: state.upsert,
   deleteEventForAppointment: state.remove,

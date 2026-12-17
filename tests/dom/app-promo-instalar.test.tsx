@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   instalar: vi.fn(async () => true),
 }));
 
-vi.mock("@/lib/pwa-install", () => ({
+vi.mock("@/lib/infra/pwa-install", () => ({
   usePwaInstall: () => mocks.estado,
   instalarApp: mocks.instalar,
 }));

@@ -26,7 +26,7 @@ import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { recusaDoPix } from "@/lib/financeiro/billing/pix-automatico";
 import { ambienteStripe, origemDoCheckout } from "@/lib/financeiro/stripe.server";
 import { computePlatformFeeCents, type PlatformFeeConfig } from "@/lib/financeiro/payments.server";
@@ -143,7 +143,7 @@ export function marcaDoCheckout(
 ): NonNullable<Stripe.Checkout.SessionCreateParams["branding_settings"]> {
   const nome = (nomeDaLoja ?? "").trim().slice(0, 100) || "Brizu";
   // campo omitido herda o da conta (marca DZ23): cores, ícone e logo vão sempre
-  // que possível. Cores de src/lib/marca.ts (creme e marinho).
+  // que possível. Cores de src/lib/infra/marca.ts (creme e marinho).
   const imagem = `${site}/brand/icon-512.png`;
   return {
     display_name: nome,

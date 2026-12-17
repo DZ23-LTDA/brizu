@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { KeyRound, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 // Quem entrou por código/link numa conta que tinha senha perde a senha na mesma
 // hora (mitigação do pré-sequestro, migração 20261124002130). O aviso vale até

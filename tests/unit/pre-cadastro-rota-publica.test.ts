@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/plataforma/pre-registration.server", () => ({
   inspectPreRegistrationToken: async () => estado.resultado,
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   getClientIp: () => "203.0.113.9",
   checkRateLimit: async () => ({ allowed: estado.permitido, retryAfter: 60 }),
   tooManyRequests: (s: number) =>

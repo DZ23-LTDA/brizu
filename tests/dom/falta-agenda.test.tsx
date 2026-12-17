@@ -55,7 +55,7 @@ vi.mock("sonner", () => ({
     warning: mocks.toastAviso,
   },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/financeiro/entitlements", () => ({
   fetchEntitlements: () => Promise.resolve(null),
 }));

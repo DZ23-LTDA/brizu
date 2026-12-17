@@ -26,12 +26,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.send }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: state.rate,
   getClientIp: () => "synthetic-loopback",
   tooManyRequests: () => new Response(null, { status: 429 }),
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), info: state.info, warn: vi.fn() },
 }));
 import { Route as Reviews } from "@/routes/api/public/hooks/review-requests";

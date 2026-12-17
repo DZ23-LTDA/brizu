@@ -48,12 +48,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.send }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: state.rate,
   getClientIp: () => "synthetic-loopback",
   tooManyRequests: () => new Response(null, { status: 429 }),
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 import { Route as Reviews } from "@/routes/api/public/hooks/review-requests";
 import { Route as Reminders } from "@/routes/api/public/hooks/barber-reminders";
 type Post = (context: { request: Request }) => Promise<Response>;

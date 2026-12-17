@@ -390,7 +390,7 @@ export function QuickBookingDialog({
       }
       try {
         // O conteúdo da notificação é montado no servidor a partir do registro real.
-        const { notifyAppointmentFn } = await import("@/lib/push.functions");
+        const { notifyAppointmentFn } = await import("@/lib/infra/push.functions");
         void notifyAppointmentFn({
           data: {
             shopId: p.loja,

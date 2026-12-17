@@ -10,8 +10,8 @@
 import { BLOG_BRANDS } from "@/lib/contracts/blog.contract";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { logger } from "@/lib/logger";
-import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/blog-cron")({

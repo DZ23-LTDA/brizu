@@ -64,7 +64,7 @@
 :root {
   --radius: 1rem;
 
-  /* Brizu — marinho e coral (src/lib/marca.ts), tema claro com fundo creme */
+  /* Brizu — marinho e coral (src/lib/infra/marca.ts), tema claro com fundo creme */
   --background: oklch(0.968 0.007 80.7);
   --foreground: oklch(0.225 0.037 267.2);
   --surface: oklch(0.985 0.004 80);
@@ -393,7 +393,7 @@ html:has(nav[data-barra-de-abas]) {
   }
 }
 
-/* App nativo (src/lib/app-nativo.ts): sem compra de plano dentro do app.
+/* App nativo (src/lib/infra/app-nativo.ts): sem compra de plano dentro do app.
    <html data-app-nativo> é marcado antes da primeira pintura. */
 html[data-app-nativo] a[href="/planos"],
 html[data-app-nativo] a[href^="/planos?"],

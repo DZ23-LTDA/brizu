@@ -24,7 +24,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 type RpcSolto = (
   fn: string,

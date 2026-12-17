@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Text-to-Speech via Lovable AI Gateway (openai/gpt-4o-mini-tts).
 // Retorna o áudio MP3 em base64 — pronto para enviar via Evolution sendWhatsAppAudio.

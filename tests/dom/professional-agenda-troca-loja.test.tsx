@@ -24,7 +24,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const logs = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn() }));
-vi.mock("@/lib/logger", () => ({ logger: { error: logs.error, warn: logs.warn, info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({
+  logger: { error: logs.error, warn: logs.warn, info: vi.fn() },
+}));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
     shop: mocks.shop,

@@ -28,7 +28,7 @@ vi.mock("@tanstack/react-start", async (original) => ({
   useServerFn: <T,>(fn: T) => fn,
 }));
 const { aviso } = vi.hoisted(() => ({ aviso: vi.fn() }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { warn: aviso, error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 

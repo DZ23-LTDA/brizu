@@ -1,7 +1,7 @@
 /**
  * Server functions para gerenciar inscrições de Web Push e disparar notificações.
  */
-import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE } from "@/lib/titulos-de-push";
+import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE } from "@/lib/infra/titulos-de-push";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -25,7 +25,7 @@ export const pushConfigFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
     // a validação usa o crypto do Node: fica no arquivo só de servidor
-    const { configDoPush } = await import("@/lib/push.server");
+    const { configDoPush } = await import("@/lib/infra/push.server");
     // push nativo: a rota de gravação do token responde 503 até existir a troca
     // atômica de dono no banco e o envio FCM/APNs; o app não oferece o botão
     return { ...configDoPush(), nativo: false };
@@ -135,7 +135,7 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
 
     // teto de avisos por pessoa (a função é chamável direto da web); sem trava
     // por evento, para uma falha passageira poder ser tentada de novo
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
     const porPessoa = await checkRateLimit(`push-notificar:${userId}`, 30, 60);
     if (!porPessoa.allowed)
       return { ok: false as const, error: "limite", sent: 0, failed: 0, repetivel: true };

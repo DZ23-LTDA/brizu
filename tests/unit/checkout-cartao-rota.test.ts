@@ -24,7 +24,7 @@ const estado = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -205,7 +205,7 @@ describe("checkout REST: sessão e dono reais", () => {
   });
 
   it("dentro do app nativo: 403 antes até da sessão (regra das lojas)", async () => {
-    const { MARCA_APP_NATIVO } = await import("@/lib/app-nativo");
+    const { MARCA_APP_NATIVO } = await import("@/lib/infra/app-nativo");
     const r = await postar({ ua: `Mozilla/5.0 ${MARCA_APP_NATIVO}` });
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ error: { code: "PURCHASE_UNAVAILABLE_IN_APP" } });
@@ -407,7 +407,7 @@ describe("checkout REST: códigos de erro = contrato", () => {
 
     await conferir("sem sessão", await postar({ token: null }));
     await conferir("dona de outra loja", await postar({ token: "h.p.token-dono-b" }));
-    const { MARCA_APP_NATIVO } = await import("@/lib/app-nativo");
+    const { MARCA_APP_NATIVO } = await import("@/lib/infra/app-nativo");
     await conferir("app nativo", await postar({ ua: `Mozilla/5.0 ${MARCA_APP_NATIVO}` }));
     await conferir("sem Idempotency-Key", await postar({ chave: null }));
     await conferir("plano inválido", await postar({ corpo: { planCode: "ouro_vitalicio" } }));

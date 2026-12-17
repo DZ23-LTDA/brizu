@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { EMPRESA, MARCA } from "@/lib/marca";
+import { EMPRESA, MARCA } from "@/lib/infra/marca";
 import { abrirPreferenciasDeCookies } from "@/lib/consentimento";
 import { ShieldCheck, Lock, RefreshCw, Headphones, Globe, ArrowRightLeft } from "lucide-react";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
-import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { sofiaBarberReply } from "@/lib/sofia-barber.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 

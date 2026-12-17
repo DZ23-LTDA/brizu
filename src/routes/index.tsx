@@ -22,7 +22,7 @@ import {
   organizationJsonLd,
   softwareApplicationJsonLd,
 } from "@/lib/conteudo/discoverability";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { FAQ_HOME } from "@/lib/conteudo/faq-publico";
 import { listarNovidades } from "@/lib/conteudo/novidades.functions";
 import { Button } from "@/components/ui/button";

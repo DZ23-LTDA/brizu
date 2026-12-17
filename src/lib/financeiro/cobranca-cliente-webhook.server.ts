@@ -26,7 +26,7 @@
  */
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 const EVENTOS_COBRANCA_CLIENTE = [
   "checkout.session.completed",

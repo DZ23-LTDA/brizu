@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { ehPedidoDoApp } from "@/lib/app-nativo";
+import { ehPedidoDoApp } from "@/lib/infra/app-nativo";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CICLOS_VENDIDOS, TIERS } from "@/lib/financeiro/billing/catalog";
@@ -37,7 +37,7 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
       tier: data.plan,
       ciclo: data.cycle,
       caminho: "app",
-      // regra das lojas: o app nativo não vende planos (src/lib/app-nativo.ts)
+      // regra das lojas: o app nativo não vende planos (src/lib/infra/app-nativo.ts)
       doAppNativo: ehPedidoDoApp(getRequest().headers.get("user-agent")),
     });
     const nada = { url: null, id: null, aviso: null } as const;

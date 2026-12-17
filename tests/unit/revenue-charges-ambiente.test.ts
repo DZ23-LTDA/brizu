@@ -12,7 +12,7 @@ vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
     return { fake: true };
   },
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 

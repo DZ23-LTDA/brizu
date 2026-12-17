@@ -6,7 +6,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { linhaDeAgendarDeNovo } from "@/lib/link-de-agendamento";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 async function slugPublicado(shopId: string): Promise<string | null> {
   try {

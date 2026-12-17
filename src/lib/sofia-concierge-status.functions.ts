@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
-import { logger } from "@/lib/observability.server";
+import { logger } from "@/lib/infra/observability.server";
 import {
   evaluateSofiaConciergeHealth,
   type SofiaConciergeHealth,

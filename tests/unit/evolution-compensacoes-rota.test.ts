@@ -30,13 +30,13 @@ vi.mock("@/lib/seguranca/assinatura.server", async (importar) => {
   };
 });
 
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true, retryAfter: 0 }),
   getClientIp: () => "ip-de-teste",
   tooManyRequests: () => new Response(null, { status: 429 }),
 }));
 
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 

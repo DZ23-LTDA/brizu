@@ -36,7 +36,7 @@ import type Stripe from "stripe";
 import type { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 type Admin = typeof supabaseAdmin;
 type StripeDaConferencia = Pick<Stripe, "paymentIntents" | "customers">;

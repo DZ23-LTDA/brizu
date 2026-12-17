@@ -1,6 +1,10 @@
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { comprimirResposta, escolherCodificacao, TAMANHO_MINIMO } from "@/lib/compressao-http";
+import {
+  comprimirResposta,
+  escolherCodificacao,
+  TAMANHO_MINIMO,
+} from "@/lib/infra/compressao-http";
 
 /*
  * G6 item 9 (b): HTML do SSR e JSON comprimidos pelo próprio app, com brotli ou

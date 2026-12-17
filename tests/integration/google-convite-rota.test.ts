@@ -18,7 +18,7 @@ const g = vi.hoisted(() => ({
   rate: vi.fn(),
 }));
 
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: g.rate,
   getClientIp: () => "synthetic-loopback",
   tooManyRequests: () => new Response(null, { status: 429 }),

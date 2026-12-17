@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resumoDoErro } from "@/lib/resumo-do-erro";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 describe("resumoDoErro", () => {
   it("Error de rede: tipo e mensagem (não vira {})", () => {

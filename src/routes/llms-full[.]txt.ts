@@ -12,7 +12,7 @@ import { FAQ } from "@/lib/conteudo/faq-publico";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
 import { RAMOS } from "@/lib/ramos";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { siteOrigin } from "@/lib/conteudo/seo";
 import { slugReservado } from "@/lib/slugs-reservados";
 

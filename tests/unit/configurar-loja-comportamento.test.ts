@@ -54,12 +54,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.admin;
   },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async (chave: string) => ({ allowed: !estado.limitado.includes(chave) }),
   getClientIp: () => "127.0.0.1",
   tooManyRequests: () => new Response("rate", { status: 429 }),
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 

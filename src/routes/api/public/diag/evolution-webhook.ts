@@ -1,7 +1,7 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 /**
  * Diagnóstico do webhook Evolution.

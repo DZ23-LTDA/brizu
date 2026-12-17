@@ -57,7 +57,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     }),
   },
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: estado.info, warn: vi.fn(), error: vi.fn() },
 }));
 

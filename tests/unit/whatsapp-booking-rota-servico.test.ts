@@ -28,7 +28,7 @@ vi.mock("@/lib/realtime/whatsapp-booking.server", () => ({
   limites: estado.limites,
   relogio: { agora: () => estado.agora },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 import { Route } from "@/routes/api/whatsapp/booking";
 

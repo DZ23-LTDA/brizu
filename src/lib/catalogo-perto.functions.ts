@@ -45,7 +45,7 @@ export const buscarCatalogoPerto = createServerFn({ method: "POST" })
   .validator((value: unknown) => entradaSchema.parse(value))
   .handler(async ({ data }): Promise<CatalogoPertoResult> => {
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit, getClientIp } = await import("@/lib/infra/rate-limit.server");
     /*
      * Baldes:
      *  - por IP (30/5 min): `getClientIp` usa o header que o NOSSO proxy grava

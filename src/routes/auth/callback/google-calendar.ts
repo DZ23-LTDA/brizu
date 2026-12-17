@@ -30,7 +30,7 @@
  * Agora delega tudo à lib: state com nonce, HMAC, TTL e cookie de correlação, e
  * `storeGoogleTokens` (criptografa e zera o plaintext). Uma fonte da verdade.
  */
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { deleteCookie, getCookie } from "@tanstack/react-start/server";
 

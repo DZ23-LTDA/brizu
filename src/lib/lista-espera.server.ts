@@ -1,5 +1,5 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { ofertaDeVaga } from "@/lib/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 

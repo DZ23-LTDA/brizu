@@ -29,7 +29,7 @@
  */
 import { pipeline, Readable } from "node:stream";
 import { constants, createBrotliCompress, createGzip } from "node:zlib";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 /** Abaixo disso o cabeçalho e o custo de CPU não compensam. */
 export const TAMANHO_MINIMO = 1024;

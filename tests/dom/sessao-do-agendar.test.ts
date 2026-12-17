@@ -31,7 +31,7 @@ vi.mock("@/integrations/supabase/client-sob-demanda", () => ({
           },
         }),
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const { useSessaoDoAgendar, PRAZO_DA_LEITURA_MS } =
   await import("@/components/booking-wizard/sessao-do-agendar");

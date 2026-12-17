@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   MoreVertical,
 } from "lucide-react";
-import { instalarApp, usePwaInstall } from "@/lib/pwa-install";
+import { instalarApp, usePwaInstall } from "@/lib/infra/pwa-install";
 import { cn } from "@/lib/utils";
 import { getStoreLinks, type StoreLinks } from "@/lib/mobile/store-links";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";

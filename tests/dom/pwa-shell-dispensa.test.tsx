@@ -5,8 +5,8 @@ vi.mock("@tanstack/react-router", () => ({
   useRouterState: ({ select }: { select: (s: unknown) => unknown }) =>
     select({ location: { pathname: "/admin/hoje" } }),
 }));
-vi.mock("@/lib/pwa-register", () => ({ registerPwa: vi.fn() }));
-vi.mock("@/lib/pwa-install", () => ({
+vi.mock("@/lib/infra/pwa-register", () => ({ registerPwa: vi.fn() }));
+vi.mock("@/lib/infra/pwa-install", () => ({
   usePwaInstall: () => "pronto",
   instalarApp: vi.fn(),
   iniciarCapturaInstalacao: vi.fn(),

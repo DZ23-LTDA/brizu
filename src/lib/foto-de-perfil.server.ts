@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { BUCKET_DA_FOTO, type TipoDeFoto } from "@/lib/foto-de-perfil";
 
 type Rpc = (

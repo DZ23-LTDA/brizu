@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export function hashDoToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");

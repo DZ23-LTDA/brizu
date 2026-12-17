@@ -15,7 +15,7 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   desfazerFalta: (a: unknown) => mocks.desfazer(a),
 }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toastOk, error: mocks.toastErro } }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 const { DesfazerFalta } = await import("@/components/agenda/desfazer-falta");
 const { mensagemDoDesfazer } = await import("@/lib/desfazer-falta");

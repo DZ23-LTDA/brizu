@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 // FASE 5 — Financeiro Enterprise (caixa, fluxo, DRE, KPIs)
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";

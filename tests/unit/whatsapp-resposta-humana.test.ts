@@ -40,7 +40,9 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
+vi.mock("@/lib/infra/rate-limit.server", () => ({
+  checkRateLimit: async () => ({ allowed: true }),
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return estado.sb;

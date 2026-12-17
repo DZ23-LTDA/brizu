@@ -15,7 +15,7 @@
  */
 import { useEffect, useState } from "react";
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 /** Quanto a tela espera cliente + leitura da sessão antes de seguir sem ela. */
 export const PRAZO_DA_LEITURA_MS = 5_000;

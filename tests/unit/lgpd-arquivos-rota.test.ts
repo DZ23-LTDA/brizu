@@ -25,12 +25,12 @@ vi.mock("@tanstack/react-router", () => ({
     return options;
   },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/config/ambiente.server", () => ({ lerAmbiente: () => "segredo-de-teste" }));
 vi.mock("@/lib/seguranca/assinatura.server", () => ({
   conferirSegredoDoPedido: () => mocks.segredo,
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true, retryAfter: 0 }),
   getClientIp: () => "192.0.2.1",
   tooManyRequests: () => new Response(null, { status: 429 }),

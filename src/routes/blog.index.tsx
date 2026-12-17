@@ -7,7 +7,7 @@ import { buscaDoBlog } from "@/lib/comum/buscas-das-rotas";
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { PublicLayout } from "@/components/public/public-layout";
 import { BlogPostCard, BlogEmptyState, type BlogCardPost } from "@/components/blog/blog-post-card";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 // renderizado nos dois lados: endereço fixo da marca, não o do ambiente
 const SITE_URL = MARCA.origem;

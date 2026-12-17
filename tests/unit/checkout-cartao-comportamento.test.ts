@@ -71,7 +71,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/financeiro/stripe.server", () => ({
@@ -348,7 +348,7 @@ describe("checkout de cartão — só na tela", () => {
   });
 
   it("dentro do app nativo não vende plano (regra das lojas)", async () => {
-    const { MARCA_APP_NATIVO } = await import("@/lib/app-nativo");
+    const { MARCA_APP_NATIVO } = await import("@/lib/infra/app-nativo");
     estado.userAgent = `Mozilla/5.0 ${MARCA_APP_NATIVO}`;
     expect(await tela()).toMatchObject({ url: null, falha: "indisponivel" });
     expect(estado.criarSessao).not.toHaveBeenCalled();

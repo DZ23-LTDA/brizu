@@ -19,7 +19,7 @@
  */
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { clienteStripeDaPlataforma } from "@/lib/financeiro/payments.server";
 import {
   COLUNAS_DA_RODADA,

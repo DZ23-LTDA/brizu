@@ -25,7 +25,7 @@ const g = vi.hoisted(() => ({
   marcar: vi.fn(),
 }));
 
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@tanstack/react-start/server", () => ({
   getCookie: g.getCookie,
   deleteCookie: g.deleteCookie,
@@ -45,7 +45,7 @@ vi.mock("@/lib/google-calendar.server", () => ({
 import { Route as Logado } from "@/routes/auth/callback/google-calendar";
 import { Route as Convite } from "@/routes/api/public/google-calendar/callback";
 import { nomeCookieOAuth, signOAuthState } from "@/lib/quest/google-calendar-api.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 /** tudo o que foi para o log nesta chamada, como texto */
 const textoDoLog = () =>

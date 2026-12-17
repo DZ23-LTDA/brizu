@@ -21,12 +21,15 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return mocks.admin;
   },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: mocks.limit,
   getClientIp: () => "fixture",
 }));
-import { recordCompletedBooking, recordMarketplaceEvent } from "@/lib/marketplace-analytics.server";
-import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
+import {
+  recordCompletedBooking,
+  recordMarketplaceEvent,
+} from "@/lib/infra/marketplace-analytics.server";
+import { trackMarketplaceEvent } from "@/lib/infra/marketplace-analytics";
 
 const shopId = "8168d0a4-7279-4359-8454-242311f7d2e3";
 const lojaOculta = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";

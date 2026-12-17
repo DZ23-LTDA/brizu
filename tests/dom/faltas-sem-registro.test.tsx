@@ -25,7 +25,7 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
 vi.mock("sonner", () => ({
   toast: { success: mocks.toastOk, error: mocks.toastErro, info: mocks.toastInfo },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 const { FaltasSemRegistro } = await import("@/components/agenda/faltas-sem-registro");
 

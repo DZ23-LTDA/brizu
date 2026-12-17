@@ -43,7 +43,7 @@ vi.mock("@/lib/plataforma/platform-auth.server", () => ({
 vi.mock("@/lib/plataforma/platform-audit.server", () => ({
   logPlatformAudit: async () => undefined,
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({

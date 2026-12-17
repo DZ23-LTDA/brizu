@@ -10,7 +10,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 const Input = z.object({
   shop_id: z.string().uuid(),

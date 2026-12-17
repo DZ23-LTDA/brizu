@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /** Erro quando a loja gravou mas a auditoria não (a auditoria vem depois). */
@@ -141,7 +141,7 @@ export async function liberarMeio(shopId: string, dono: string): Promise<void> {
   });
   if (error) {
     // não liberar só atrasa o outro meio até a reserva vencer — não é perigoso
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     logger.error("[checkout] falha ao liberar a reserva do meio", { shopId });
   }
 }

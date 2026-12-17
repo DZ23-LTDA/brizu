@@ -13,12 +13,12 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { computeShopAvailability, opcoesDaRemarcacao } from "@/lib/availability.server";
-import { lerCorpoAte } from "@/lib/corpo-limitado";
+import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { hashDoToken } from "@/lib/link-do-horario.server";
 import type { HorarioDoLink, HorarioLivre, RespostaDoLink } from "@/lib/link-do-horario";
-import { logger } from "@/lib/logger";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp } from "@/lib/infra/rate-limit.server";
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/);
 const Pedido = z.discriminatedUnion("acao", [

@@ -29,7 +29,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       consulta(() => (tabela === "shops" ? respostas.loja : respostas.expediente)),
   },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: vi.fn(async () => ({ allowed: true })),
   getClientIp: () => "1.2.3.4",
 }));
@@ -96,7 +96,7 @@ describe("dias fechados: erro do banco vira incerto", () => {
   });
 
   it("limite por IP atingido: incerto", async () => {
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false } as Awaited<
       ReturnType<typeof checkRateLimit>
     >);

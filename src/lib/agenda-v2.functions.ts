@@ -1,6 +1,6 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { encerrado } from "@/lib/estados-agendamento";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 // Sprint 3 — Agenda V2: blocks, recurrence, check-in, conflict checking.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -225,7 +225,7 @@ export const checkInByToken = createServerFn({ method: "POST" })
      * consulta ao banco, e o padrão do produto tem que ser um só.
      */
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit, getClientIp } = await import("@/lib/infra/rate-limit.server");
     const ip = getClientIp(getRequest());
     const rl = await checkRateLimit(`checkin:token:${ip}`, 30, 300);
     if (!rl.allowed) throw new Error("Muitas tentativas. Aguarde um instante.");
@@ -408,7 +408,7 @@ export const cancelByToken = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit, getClientIp } = await import("@/lib/infra/rate-limit.server");
     const ip = getClientIp(getRequest());
     const rl = await checkRateLimit(`cancel:token:${ip}`, 20, 300);
     if (!rl.allowed) throw new Error("Muitas tentativas. Aguarde um instante.");

@@ -3,7 +3,7 @@ import { EyeOff } from "lucide-react";
 import { RemoverEstabelecimento } from "@/components/marketplace/remover-estabelecimento";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { perfilParaRemocao } from "@/lib/marketplace/remocao.functions";
 
 /*

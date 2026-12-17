@@ -23,7 +23,7 @@ const SendSchema = z.object({
  */
 async function assertSendAllowed(userId: string, shopId: string): Promise<void> {
   try {
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
     const [byUser, byShop] = await Promise.all([
       checkRateLimit(`wa:send:user:${userId}`, 60, 60),
       checkRateLimit(`wa:send:shop:${shopId}`, 240, 60),

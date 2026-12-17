@@ -14,8 +14,8 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { logger } from "@/lib/logger";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 const UUID = z.string().uuid();
 const Corpo = z.object({

@@ -84,7 +84,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), message: (...a: unknown[]) => mocks.aviso(...a) },
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/whatsapp-inbox.functions", () => ({
   sendWhatsAppReply: { __impl: (...a: unknown[]) => mocks.send(...a) },
   markConversationRead: { __impl: async () => ({ ok: true }) },

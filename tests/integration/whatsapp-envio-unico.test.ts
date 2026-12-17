@@ -25,7 +25,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.evolution }));
 vi.mock("@/lib/meta-whatsapp.server", () => ({ sendMetaText: state.meta }));
-vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 type Envio = {
   shop_id: string;

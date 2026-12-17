@@ -123,7 +123,7 @@ vi.mock("@/lib/seguranca/assinatura.server", async (importar) => {
   };
 });
 
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true, retryAfter: 0 }),
   getClientIp: () => "ip-de-teste",
   tooManyRequests: () => new Response(null, { status: 429 }),

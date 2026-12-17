@@ -7,8 +7,8 @@
  * are never removed.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { logger } from "@/lib/logger";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 

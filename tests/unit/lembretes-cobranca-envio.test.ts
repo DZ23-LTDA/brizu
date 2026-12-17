@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/email/send.server", () => ({
@@ -28,7 +28,7 @@ vi.mock("@/lib/email/send.server", () => ({
 vi.mock("@/lib/email/templates", () => ({
   renderTemplate: (_nome: string, dados: { message: string }) => ({ html: dados.message }),
 }));
-vi.mock("@/lib/push.server", () => ({
+vi.mock("@/lib/infra/push.server", () => ({
   sendPushToUser: (...a: unknown[]) => estado.push(...a),
 }));
 

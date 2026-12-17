@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 /**
  * Webhook Stripe (cartão) — endpoint público fixo.
  *

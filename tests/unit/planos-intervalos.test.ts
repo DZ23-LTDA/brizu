@@ -5,7 +5,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
   // mock único em modo estrito, sem tabelas: qualquer acesso ao banco falharia
   return { supabaseAdmin: makeSupabaseMock({}, { gravar: true }) };
 });
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import { listPlans } from "@/lib/financeiro/billing.server";
 

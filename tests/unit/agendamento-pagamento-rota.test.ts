@@ -26,10 +26,10 @@ vi.mock("@tanstack/react-router", () => ({
       return opcoes;
     },
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: (...a: unknown[]) => estado.limite(...a),
   getClientIp: () => "192.0.2.10",
   tooManyRequests: () => new Response(null, { status: 429 }),
@@ -47,7 +47,7 @@ vi.mock("@/lib/financeiro/payments.server", async (orig) => ({
   ...(await orig<typeof import("@/lib/financeiro/payments.server")>()),
   clienteStripeDaPlataforma: () => estado.fabrica(),
 }));
-vi.mock("@/lib/marketplace-analytics.server", () => ({ recordCompletedBooking: vi.fn() }));
+vi.mock("@/lib/infra/marketplace-analytics.server", () => ({ recordCompletedBooking: vi.fn() }));
 
 const LOJA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OUTRA_LOJA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

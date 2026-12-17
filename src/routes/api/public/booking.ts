@@ -11,8 +11,8 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { logger } from "@/lib/logger";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { belongsToVertical } from "@/lib/marketplace/verticals";
 
@@ -229,7 +229,8 @@ export const Route = createFileRoute("/api/public/booking")({
         }
 
         if (row.appointment_id) {
-          const { recordCompletedBooking } = await import("@/lib/marketplace-analytics.server");
+          const { recordCompletedBooking } =
+            await import("@/lib/infra/marketplace-analytics.server");
           await recordCompletedBooking(row.appointment_id, body.shop_id);
 
           /*

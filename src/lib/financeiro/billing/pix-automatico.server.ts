@@ -140,7 +140,7 @@ function repositorioNoBanco(): RepositorioIntencoes {
       if (!gravou) {
         // a sessão existe na Stripe com chave estável: a nova tentativa recebe a
         // MESMA sessão pela idempotência e tenta gravar de novo
-        const { logger } = await import("@/lib/logger");
+        const { logger } = await import("@/lib/infra/logger");
         logger.error("[checkout] sessão criada mas não gravada na intenção", { id, sessionId });
       }
       return gravou;
@@ -169,7 +169,7 @@ function repositorioNoBanco(): RepositorioIntencoes {
         .eq("criando_dono", dono);
       // não soltar só atrasa a próxima tentativa até a trava vencer (5 min)
       if (error) {
-        const { logger } = await import("@/lib/logger");
+        const { logger } = await import("@/lib/infra/logger");
         logger.error("[checkout] falha ao soltar a trava de criação", { id });
       }
     },
@@ -247,7 +247,7 @@ function classificarErroDeLeitura(e: unknown): ResultadoCheckout | null {
 
 async function registrarIndisponivel(r: ResultadoCheckout, i: Intencao) {
   if (r.tipo !== "indisponivel") return r;
-  const { logger } = await import("@/lib/logger");
+  const { logger } = await import("@/lib/infra/logger");
   logger.error("[checkout] credencial da Stripe recusada ao criar a sessão", {
     ambiente: i.ambiente,
     shopId: i.loja,
@@ -373,7 +373,7 @@ export async function criarSessaoCartaoEPix(
           if (Date.now() - atual.created * 1000 < SESSAO_STRIPE_MS) {
             return { tipo: "aguardando_pagamento" };
           }
-          const { logger } = await import("@/lib/logger");
+          const { logger } = await import("@/lib/infra/logger");
           logger.error("[checkout] sessão Stripe concluída sem assinatura — conferir", {
             ambiente: intencao.ambiente,
             shopId: intencao.loja,
@@ -392,7 +392,7 @@ export async function criarSessaoCartaoEPix(
           }
           // encerrada: só abre outra quando a Stripe confirma o fim
           if (!assinaturaTerminou(ass)) {
-            const { logger } = await import("@/lib/logger");
+            const { logger } = await import("@/lib/infra/logger");
             logger.error("[checkout] assinatura sem término confirmado — conferir", {
               ambiente: intencao.ambiente,
               shopId: intencao.loja,
@@ -406,7 +406,7 @@ export async function criarSessaoCartaoEPix(
       // conta/chave Stripe): ela pode estar aberta ou paga na conta anterior —
       // não abre outra no escuro; precisa de conferência manual
       if ((e as { code?: string })?.code === "resource_missing") {
-        const { logger } = await import("@/lib/logger");
+        const { logger } = await import("@/lib/infra/logger");
         logger.error("[checkout] sessão gravada não existe nesta conta Stripe — conferir", {
           ambiente: intencao.ambiente,
           shopId: intencao.loja,
@@ -512,7 +512,7 @@ async function criarComTrava(
     if (c) return registrarIndisponivel(c, intencao);
     if (!recusouPix) throw e;
     // a Stripe recusou a parte do Pix: alerta — a venda segue no cartão
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     logger.error("[checkout] Stripe recusou o Pix Automático; seguindo só com cartão", {
       code: (e as { code?: string }).code,
       param: (e as { param?: string }).param,

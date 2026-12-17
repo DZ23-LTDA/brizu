@@ -495,8 +495,7 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 
 - **Esperado:** sem linhas. O Brizu ainda não está em produção, então o
   esperado é vazio; a conferência vale para o corte.
-- **Se der diferente:** linhas são lojas que tiveram leitura do status antes da
-  002760. Não é bloqueador só se a decisão de não reparar (registrada no commit
+- **Se der diferente:** linhas são lojas que tiveram leitura do status antes da 002760. Não é bloqueador só se a decisão de não reparar (registrada no commit
   48af053, aprovada pelo orquestrador) continuar valendo; senão, decidir antes
   do corte.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
@@ -509,8 +508,7 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   sessão, sem forma de pagamento e sem autor) e os da RPC (descrição, o mesmo formato antes e depois da 2790: "Comanda xxxxxxxx (forma)").
 - **Esperado:** `lancamentos_do_gatilho_antigo` = 0. O Brizu ainda não está em
   produção, então o esperado é vazio; a conferência vale para o corte.
-- **Se der diferente:** são lançamentos do gatilho antigo gravados antes da
-  2790. Com caixa aberto, cada um é a duplicata do lançamento da RPC da mesma
+- **Se der diferente:** são lançamentos do gatilho antigo gravados antes da 2790. Com caixa aberto, cada um é a duplicata do lançamento da RPC da mesma
   comanda; com caixa fechado, é o único lançamento da comanda, com o desconto
   subtraído duas vezes e sem forma de pagamento (não é duplicata, é valor
   errado). A 2790 não as corrige. Não
@@ -1073,7 +1071,7 @@ esta trava de novo (R12).
 ### 6.9d Compressão: o app e o Traefik não podem comprimir duas vezes
 
 - **Por quê:** desde o G6 item 9, o próprio app comprime o HTML do SSR e o JSON
-  (`src/lib/compressao-http.ts`, brotli ou gzip com `Vary: Accept-Encoding`).
+  (`src/lib/infra/compressao-http.ts`, brotli ou gzip com `Vary: Accept-Encoding`).
   Os arquivos de `/assets` também saem pré-comprimidos (`.br`/`.gz` do
   Nitro). Se o Traefik do Coolify tiver o middleware `compress` ligado, ele
   pula as respostas que já trazem `Content-Encoding`. Mesmo assim, é preciso

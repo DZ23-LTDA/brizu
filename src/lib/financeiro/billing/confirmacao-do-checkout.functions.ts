@@ -26,9 +26,9 @@ export const confirmarCheckoutDoPlano = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<{ estado: EstadoDaConfirmacao | "indisponivel" }> => {
     const { ambienteStripe, createStripeClient } = await import("@/lib/financeiro/stripe.server");
     const { decidirConfirmacao } = await import("@/lib/financeiro/billing/confirmacao-do-checkout");
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     // cada chamada consulta a Stripe: limite por usuário (a tela pergunta a cada 5 s)
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
     const rl = await checkRateLimit(`checkout-retorno:${context.userId}`, 30, 60);
     if (!rl.allowed) return { estado: "indisponivel" };
     let sessao;

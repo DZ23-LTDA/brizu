@@ -31,7 +31,7 @@ import { MODELOS_EXPEDIENTE, type ModeloExpedienteId } from "@/lib/expediente-mo
 import { sugestoesParaRamos, type ServicoSugerido } from "@/lib/servicos-sugeridos";
 import { ramosDaEmpresa } from "@/lib/ramos";
 import { googleCalendarApi } from "@/lib/contracts/google-calendar.contract";
-import { buildPublicProfileUrl } from "@/lib/public-url";
+import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { extensaoDaFoto } from "@/lib/fotos-assistente";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";

@@ -16,7 +16,7 @@ const reivindicacao = readFileSync(
   "supabase/migrations/20261124001360_brizu_teste_gratis_7_dias.sql",
   "utf8",
 );
-const limite = readFileSync("src/lib/rate-limit.server.ts", "utf8");
+const limite = readFileSync("src/lib/infra/rate-limit.server.ts", "utf8");
 
 function codigos(texto: string, padrao: RegExp): string[] {
   return [...texto.matchAll(padrao)].map((m) => m[1]!);

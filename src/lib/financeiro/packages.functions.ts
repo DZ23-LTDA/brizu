@@ -3,7 +3,7 @@ import { hojeNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import type { MeuPacote } from "@/lib/cliente/meus-pacotes";
 
 export const listShopPackages = createServerFn({ method: "POST" })

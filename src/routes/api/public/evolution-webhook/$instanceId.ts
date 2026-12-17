@@ -1,10 +1,10 @@
 import { CHAMANDO_ATENDENTE } from "@/lib/mensagens-whatsapp";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { perguntaSeERobo } from "@/lib/sofia-apresentacao";
-import { lerCorpoAte } from "@/lib/corpo-limitado";
+import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Json } from "@/integrations/supabase/types-helpers";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { ehRespostaDeConfirmacao, textoDaPresencaConfirmada } from "@/lib/presenca";
 import {
   countWebhookMessages as parseCountWebhookMessages,
@@ -657,7 +657,7 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
           if (e instanceof SyntaxError || e instanceof InvalidEvolutionWebhookPayloadError) {
             return new Response("Bad Request", { status: 400 });
           }
-          const { reportError } = await import("@/lib/observability.server");
+          const { reportError } = await import("@/lib/infra/observability.server");
           await reportError("evolution-webhook", e, { extra: { instanceId } });
           return new Response("Internal Server Error", { status: 500 });
         }

@@ -1,7 +1,7 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { listPublicPosts } from "@/lib/conteudo/blog.server";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 // SEO (canonical, sitemap, RSS): sempre o domínio canônico fixo
 const ORIGIN = MARCA.origem;

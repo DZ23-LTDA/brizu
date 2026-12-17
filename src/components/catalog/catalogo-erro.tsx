@@ -4,9 +4,9 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
-import { logger } from "@/lib/logger";
-import { reportLovableError } from "@/lib/lovable-error-reporting";
-import { recoverFailedRoute } from "@/lib/route-error-recovery";
+import { logger } from "@/lib/infra/logger";
+import { reportLovableError } from "@/lib/infra/lovable-error-reporting";
+import { recoverFailedRoute } from "@/lib/infra/route-error-recovery";
 
 /**
  * Tela de erro da busca em /sou-cliente. Fica fora do arquivo da rota porque

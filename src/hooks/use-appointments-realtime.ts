@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 /**
  * Assina as mudanças de agenda em tempo real e avisa quem depende delas.

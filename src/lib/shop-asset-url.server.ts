@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
 /**
  * Server-only helpers for resolving shop logo/cover URLs.

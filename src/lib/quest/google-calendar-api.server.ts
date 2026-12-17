@@ -1,5 +1,5 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 /**
  * Backend Google Calendar (missão Quest §2–§6).
  *
@@ -23,7 +23,7 @@ import {
   generateInviteToken,
   hashInviteToken,
   timingSafeEqualStr,
-} from "./secrets.server";
+} from "../infra/secrets.server";
 
 /**
  * Um consentimento só para Agenda E Contatos: o dono conecta uma vez e o Brizu

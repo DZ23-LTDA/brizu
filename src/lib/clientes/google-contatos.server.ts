@@ -9,7 +9,7 @@
  *  - token inválido ou cliente arquivado/sem dados → ignora sem repetir.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { OutboxAdiarEntregaError } from "@/lib/realtime/adiar-entrega.server";
 import { paraContatoGoogle, soDigitos } from "@/lib/comum/phone";
 

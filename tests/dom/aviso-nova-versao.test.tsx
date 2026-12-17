@@ -27,7 +27,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 const { AvisoNovaVersao } = await import("@/components/pwa/AvisoNovaVersao");
-const { EVENTO_NOVA_VERSAO } = await import("@/lib/pwa-register");
+const { EVENTO_NOVA_VERSAO } = await import("@/lib/infra/pwa-register");
 
 describe("aviso de nova versão do app", () => {
   const reload = vi.fn();

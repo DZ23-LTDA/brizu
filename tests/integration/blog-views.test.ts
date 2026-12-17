@@ -22,7 +22,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.admin;
   },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: (...a: unknown[]) => estado.checkRateLimit(...a),
   getClientIp: () => "127.0.0.1",
 }));

@@ -10,8 +10,8 @@ import {
 } from "@/lib/financeiro/revenue-protection.functions";
 import { registrarFaltaPendente } from "@/lib/marcar-falta";
 import { formatDateBR, formatTimeBR } from "@/lib/format";
-import { logger } from "@/lib/logger";
-import { resumoDoErro } from "@/lib/resumo-do-erro";
+import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 type FaltaPendente = { id: string; starts_at: string; cliente: string | null };
 

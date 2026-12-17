@@ -11,8 +11,8 @@ vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   useRouter: () => ({ invalidate: mocks.invalidate }),
 }));
-vi.mock("@/lib/lovable-error-reporting", () => ({ reportLovableError: mocks.report }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/lovable-error-reporting", () => ({ reportLovableError: mocks.report }));
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: mocks.logError, info: vi.fn(), warn: vi.fn() },
 }));
 vi.mock("@/components/public/public-header", () => ({ PublicHeader: () => null }));

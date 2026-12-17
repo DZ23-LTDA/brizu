@@ -6,7 +6,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
   return { supabaseAdmin: makeSupabaseMock({}, { gravar: true }) };
 });
 
-import { getClientIp } from "@/lib/rate-limit.server";
+import { getClientIp } from "@/lib/infra/rate-limit.server";
 
 const req = (headers: Record<string, string>) => new Request("http://x/", { headers });
 

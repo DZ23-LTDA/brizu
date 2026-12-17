@@ -14,13 +14,13 @@
  *   grava só o intervalo, com o título fixo "Indisponível — Agenda pessoal";
  *   nada do evento do Google (teste em tests/integration/google-sync.test.ts).
  */
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { reconcileCalendarEvents } from "@/lib/google-calendar.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { timingSafeEqualStr } from "@/lib/infra/secrets.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { channelTokenFor } from "@/lib/google-calendar-channel-token.server";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 /**
  * Webhook de push do Google Calendar.

@@ -7,7 +7,7 @@ import {
   PUBLIC_BRANDS,
   softwareApplicationJsonLd,
 } from "@/lib/conteudo/discoverability";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { useState, useMemo } from "react";
 import { Check, X, ArrowRight, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -102,7 +102,7 @@ function PlansPage() {
         Pular para o conteúdo
       </a>
       <PublicHeader />
-      {/* no app nativo os planos não são vendidos (src/lib/app-nativo.ts) */}
+      {/* no app nativo os planos não são vendidos (src/lib/infra/app-nativo.ts) */}
       <AvisoPlanosNoApp className="mx-auto mt-12 max-w-lg" />
       <main id="main-content" className="so-web">
         {/* Hero */}

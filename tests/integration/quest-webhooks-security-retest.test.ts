@@ -50,12 +50,12 @@ const supabaseFrom = vi.fn((table: string) => queryProxy(table));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (...args: unknown[]) => supabaseFrom(...(args as [string])) },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
   tooManyRequests: vi.fn().mockReturnValue(new Response("Too Many Requests", { status: 429 })),
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/whatsapp-inbound.server", () => ({

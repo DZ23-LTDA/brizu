@@ -1,6 +1,6 @@
 import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
-import { MARCA } from "@/lib/marca";
-import { logger } from "@/lib/logger";
+import { MARCA } from "@/lib/infra/marca";
+import { logger } from "@/lib/infra/logger";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 /**
  * Web Push server-side helper (server-only).

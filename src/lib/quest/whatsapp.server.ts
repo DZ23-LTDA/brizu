@@ -10,10 +10,10 @@
  */
 import { jsonOu } from "@/integrations/supabase/types-helpers";
 import { z } from "zod";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
-import { credentialMetadata, decryptSecret, encryptSecret } from "./secrets.server";
+import { credentialMetadata, decryptSecret, encryptSecret } from "../infra/secrets.server";
 import {
   applyEvolutionStatusSnapshot,
   captureEvolutionStatusSnapshot,

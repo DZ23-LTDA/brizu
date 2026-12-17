@@ -37,7 +37,7 @@ vi.mock("@/lib/config/ambiente.server", () => ({
   lerAmbiente: (n: string) =>
     ({ SUPABASE_URL: "http://127.0.0.1:8100", SUPABASE_SERVICE_ROLE_KEY: "chave-de-teste" })[n],
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     auth: {
@@ -124,7 +124,7 @@ describe("conferir o código", () => {
 
   it("revogação recusada pelo Auth ({ error }, sem lançar): fica no log, e a conferência segue", async () => {
     m.saidaFalha = true;
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     expect(await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1")).toBe("valido");
     expect(logger.warn).toHaveBeenCalledWith(
       "[passkeys] não revoguei a sessão criada pela conferência do código",

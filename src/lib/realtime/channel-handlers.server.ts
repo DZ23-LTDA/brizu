@@ -20,7 +20,7 @@ import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { origemDoSite } from "@/lib/config/publico";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
-import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/titulos-de-push";
+import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/infra/titulos-de-push";
 import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/mensagens-whatsapp";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
@@ -242,7 +242,7 @@ registerChannelHandler("push", async (event) => {
   if (payload.shop_id && payload.shop_id !== event.tenant_id)
     throw new Error("outbox_shop_scope_mismatch");
 
-  const { sendPushToUser, isPushConfigured } = await import("@/lib/push.server");
+  const { sendPushToUser, isPushConfigured } = await import("@/lib/infra/push.server");
 
   // Sem VAPID o envio é impossível. Falhar aqui faz o outbox reter o evento
   // (retry e, no limite, dead-letter) em vez de declarar entrega falsa.

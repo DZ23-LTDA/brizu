@@ -62,7 +62,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     },
   };
 });
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 const { sugerirDeNovo } = await import("@/lib/sofia-agendar-de-novo.server");
 

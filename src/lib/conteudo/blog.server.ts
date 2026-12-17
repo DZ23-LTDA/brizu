@@ -9,8 +9,8 @@
  */
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
-import { MARCA } from "@/lib/marca";
+import { logger } from "@/lib/infra/logger";
+import { MARCA } from "@/lib/infra/marca";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";

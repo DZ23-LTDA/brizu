@@ -12,18 +12,18 @@ const MIGRADOS = [
   "src/server.ts",
   // A5: Supabase e infraestrutura do servidor
   "src/integrations/supabase/client.server.ts",
-  "src/lib/health.server.ts",
+  "src/lib/infra/health.server.ts",
   "src/lib/conteudo/blog-views.server.ts",
-  "src/lib/marketplace-analytics.server.ts",
+  "src/lib/infra/marketplace-analytics.server.ts",
   "src/lib/quest/auth-api.server.ts",
-  "src/lib/rate-limit.server.ts",
+  "src/lib/infra/rate-limit.server.ts",
   "src/lib/auth-otp.functions.ts",
   // A5b: arquivos que rodam nos dois lados (leem por lerAmbientePublico).
   // src/lib/mobile/store-links.ts fica de fora: é compartilhado byte a byte com o
   // outro repositório; muda junto com ele (A9).
   "src/integrations/supabase/client.ts",
   "src/integrations/supabase/auth-middleware.ts",
-  "src/lib/public-url.ts",
+  "src/lib/infra/public-url.ts",
   "src/routes/__root.tsx",
   "src/routes/[.]well-known/indexnow[.]txt.ts",
   // A6: cobrança (Stripe, Woovi, taxa da plataforma)
@@ -85,7 +85,7 @@ const MIGRADOS = [
   "src/lib/google-calendar.functions.ts",
   "src/lib/google-calendar.server.ts",
   "src/lib/passkeys.functions.ts",
-  "src/lib/push.server.ts",
+  "src/lib/infra/push.server.ts",
   "src/lib/quest/google-calendar-api.server.ts",
   "src/lib/quest/token-agendamento.server.ts",
   "src/lib/clientes/review-notifications.functions.ts",

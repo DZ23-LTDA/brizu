@@ -17,7 +17,7 @@ import { Card } from "@/components/ui/card";
 import { handleBlogCoverError, getBlogCover } from "@/lib/conteudo/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { articleJsonLd, PUBLIC_BRANDS } from "@/lib/conteudo/discoverability";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 // renderizado nos dois lados: endereço fixo da marca, não o do ambiente
 const SITE_URL = MARCA.origem;

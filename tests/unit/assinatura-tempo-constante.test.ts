@@ -15,7 +15,7 @@ vi.mock("node:crypto", async (importOriginal) => {
 
 const { iguaisEmTempoConstante, hmacSha256Hex, conferirAssinaturaStripe } =
   await import("@/lib/seguranca/assinatura.server");
-const { timingSafeEqualStr } = await import("@/lib/quest/secrets.server");
+const { timingSafeEqualStr } = await import("@/lib/infra/secrets.server");
 
 beforeEach(() => {
   espiao.chamadas = 0;

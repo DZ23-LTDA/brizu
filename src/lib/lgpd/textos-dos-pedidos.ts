@@ -1,6 +1,6 @@
 /** Textos dos pedidos LGPD nas telas do cliente e do painel da loja. */
 import { dataCurta } from "@/lib/lgpd/datas";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import type { PedidoDaLoja, PedidoResumo } from "@/lib/lgpd/pedidos.functions";
 
 /**

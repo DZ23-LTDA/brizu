@@ -25,7 +25,7 @@
  *   nunca um "desligado" silencioso.
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 // chaves de teste públicas da Cloudflare (troubleshooting/testing)

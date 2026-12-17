@@ -1,9 +1,9 @@
 /**
  * Recusa criar cobrança de plano quando o pedido vem do app nativo (regra das
- * lojas: ver src/lib/app-nativo.ts). A tela já esconde a compra no app; isto
+ * lojas: ver src/lib/infra/app-nativo.ts). A tela já esconde a compra no app; isto
  * garante que nenhum caminho do app crie a cobrança mesmo assim.
  */
-import { ehPedidoDoApp } from "@/lib/app-nativo";
+import { ehPedidoDoApp } from "@/lib/infra/app-nativo";
 import { ApiError } from "../quest/auth-api.server";
 
 export function recusarCompraDePlanoNoApp(request: Request): void {

@@ -4,7 +4,7 @@ import {
   telefoneDoContato,
   type EvolutionMessageContent,
 } from "@/lib/evolution-message-parse";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";

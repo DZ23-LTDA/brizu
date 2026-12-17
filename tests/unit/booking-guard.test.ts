@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { warn: estado.warn, error: estado.error, info: vi.fn() },
 }));
 vi.mock("@/lib/quest/google-calendar-api.server", () => ({

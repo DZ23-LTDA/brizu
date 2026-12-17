@@ -9,7 +9,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { VitrineSistema } from "@/components/marketing/vitrine-sistema";
 import { textoDoLembrete } from "@/lib/lembrete-texto";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 let avisarIntersecao: ((visivel: boolean) => void) | null = null;
 

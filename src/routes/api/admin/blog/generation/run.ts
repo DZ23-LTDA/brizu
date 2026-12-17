@@ -14,7 +14,7 @@ import {
   withApiError,
   withIdempotency,
 } from "@/lib/quest/auth-api.server";
-import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 export const Route = createFileRoute("/api/admin/blog/generation/run")({
   server: {

@@ -16,9 +16,9 @@
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { hmacSha256Hex } from "@/lib/seguranca/assinatura.server";
-import { logger } from "@/lib/logger";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { decryptSecret, timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { decryptSecret, timingSafeEqualStr } from "@/lib/infra/secrets.server";
 import { createFileRoute } from "@tanstack/react-router";
 
 const REPLAY_WINDOW_SECONDS = 10 * 60;

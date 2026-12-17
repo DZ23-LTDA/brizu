@@ -4,7 +4,7 @@
  * A exclusão em si acontece em /conta/excluir (exige login) —
  * src/lib/plataforma/exclusao-de-conta.functions.ts.
  */
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
 import { seoMeta } from "@/lib/conteudo/seo";

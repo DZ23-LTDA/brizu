@@ -12,7 +12,7 @@
 import { ErroConfigStripe, ambienteStripe, origemDoCheckout } from "@/lib/financeiro/stripe.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import Stripe from "stripe";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   DIAS_DO_CICLO,

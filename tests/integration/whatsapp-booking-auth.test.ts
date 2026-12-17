@@ -55,7 +55,7 @@ describe("guarda de /api/whatsapp/booking", () => {
 
 describe("origem do IP no rate limit", () => {
   const src = semComentarios(
-    readFileSync(resolve(__dirname, "../../src/lib/rate-limit.server.ts"), "utf8"),
+    readFileSync(resolve(__dirname, "../../src/lib/infra/rate-limit.server.ts"), "utf8"),
   );
 
   it("não confia em cf-connecting-ip sem proxy que o escreva", () => {

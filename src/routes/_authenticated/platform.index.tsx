@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { platformAnalyticsOverview } from "@/lib/plataforma/platform-ops.functions";
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 export const Route = createFileRoute("/_authenticated/platform/")({
   component: PlatformDashboard,

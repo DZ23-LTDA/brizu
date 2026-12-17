@@ -7,13 +7,13 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
 
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { timingSafeEqualStr } from "@/lib/infra/secrets.server";
 
 /**
  * Claim "em andamento" mais velho que isto é considerado parado (processo caiu).

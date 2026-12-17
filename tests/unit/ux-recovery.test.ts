@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { logoutWithLocalCleanup } from "@/lib/logout";
 import { assertRoleSourcesAvailable } from "@/lib/plataforma/rbac.functions";
-import { recoverFailedRoute } from "@/lib/route-error-recovery";
+import { recoverFailedRoute } from "@/lib/infra/route-error-recovery";
 
 describe("recuperação de UX", () => {
   it("limpa estado local mesmo quando o logout remoto falha", async () => {

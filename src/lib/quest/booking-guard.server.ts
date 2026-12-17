@@ -8,7 +8,7 @@
  * a disponibilidade ANTES do insert, evitando agendar sobre evento pessoal.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export interface SlotAvailability {
   available: boolean;

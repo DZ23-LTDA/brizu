@@ -17,7 +17,7 @@ vi.mock("@/lib/financeiro/entitlements", () => ({
     detail: "Escolha um plano para voltar a alterar.",
   })),
 }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const { TrialBanner } = await import("@/components/trial-banner");
 

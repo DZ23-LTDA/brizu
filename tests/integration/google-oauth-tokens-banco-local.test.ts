@@ -57,7 +57,7 @@ describe.runIf(LIGADO)("retorno do OAuth grava os tokens cifrados no banco local
     // este cliente alcança tem de ser o banco local em que o roteiro gravou o
     // segredo de prova desta execução (outro banco não o tem). A variável
     // sozinha não liga o teste.
-    const { getVaultSecret } = await import("@/lib/quest/secrets.server");
+    const { getVaultSecret } = await import("@/lib/infra/secrets.server");
     const numero = process.env.BRIZU_TESTE_BANCO_LOCAL ?? "";
     const prova = await getVaultSecret(`brizu_teste_oauth_local_${numero}`).catch(() => null);
     if (!prova || prova !== numero) {
@@ -82,7 +82,7 @@ describe.runIf(LIGADO)("retorno do OAuth grava os tokens cifrados no banco local
     prof = (p.data as { id: string }).id;
 
     // tudo que vai para log e console fica guardado para a conferência
-    const { logger } = await import("@/lib/logger");
+    const { logger } = await import("@/lib/infra/logger");
     type Alvo = Record<string, (...a: unknown[]) => unknown>;
     for (const alvo of [logger, console] as unknown as Alvo[]) {
       for (const m of ["debug", "info", "warn", "error", "log"]) {
@@ -202,7 +202,7 @@ describe.runIf(LIGADO)("retorno do OAuth grava os tokens cifrados no banco local
     expect(String(l.scope)).toContain("https://www.googleapis.com/auth/contacts");
 
     // o envelope é o de produção: abre de volta com a chave do Vault
-    const { decryptSecret } = await import("@/lib/quest/secrets.server");
+    const { decryptSecret } = await import("@/lib/infra/secrets.server");
     expect((await decryptSecret(String(l.access_token_enc))) === ACESSO, "o acesso não abre").toBe(
       true,
     );

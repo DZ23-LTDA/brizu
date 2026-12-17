@@ -33,7 +33,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/quest/secrets.server", () => ({
+vi.mock("@/lib/infra/secrets.server", () => ({
   // "cifra-ilegivel" simula envelope que não abre (configuração errada)
   decryptSecret: async (v: string | null) => {
     estado.aoDecifrar?.();

@@ -12,7 +12,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
 import { loginSchema, type LoginInput } from "@/lib/comum/validation";
-import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/public-url";
+import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/infra/public-url";
 import { sendWhatsAppOtp, verifyWhatsAppOtp } from "@/lib/auth-otp.functions";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";

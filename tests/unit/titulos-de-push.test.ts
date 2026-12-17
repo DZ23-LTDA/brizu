@@ -5,7 +5,7 @@ import {
   TITULO_DO_PUSH_DA_EQUIPE,
   TITULO_DO_PUSH_DO_CLIENTE,
   TITULO_DO_PUSH_PADRAO,
-} from "@/lib/titulos-de-push";
+} from "@/lib/infra/titulos-de-push";
 
 describe("notificações push lidas em voz alta", () => {
   const titulos = [

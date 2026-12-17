@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 // Sprint 2 — Revenue Protection Engine
 // Server functions for no-show charging, cancellation policy, and waiting list.
 // Reuses existing infra: appointments, clients, services, shops,

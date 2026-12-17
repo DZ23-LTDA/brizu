@@ -1,12 +1,12 @@
 import { conviteParaAvaliar } from "@/lib/mensagens-whatsapp";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 // Cron: pede avaliação 2h após appointment.status='completed'. Claim persistido por atendimento.
 // pg_cron deve chamar este endpoint a cada 15 minutos.
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";

@@ -15,8 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { desfazerChegada } from "@/lib/agenda-v2.functions";
 import { MOTIVO_MINIMO_DESFAZER_CHEGADA, mensagemDoDesfazerChegada } from "@/lib/agenda-acoes";
-import { logger } from "@/lib/logger";
-import { resumoDoErro } from "@/lib/resumo-do-erro";
+import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 /**
  * "Desfazer chegada" no detalhe do atendimento (Agenda): para um "Chegou" registrado por

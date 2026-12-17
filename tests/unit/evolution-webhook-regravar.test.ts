@@ -38,7 +38,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/logger", () => ({
+vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: m.warn, debug: vi.fn() },
 }));
 vi.mock("@/lib/evolution.server", () => ({

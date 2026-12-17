@@ -37,7 +37,7 @@ describe("registro do service worker: aviso de versão nova", () => {
 
   it("primeira visita: a instalação não vira aviso; a troca seguinte vira", async () => {
     const { disparar, sw } = prepararServiceWorker(false);
-    const mod = await import("@/lib/pwa-register");
+    const mod = await import("@/lib/infra/pwa-register");
     const avisos = vi.fn();
     window.addEventListener(mod.EVENTO_NOVA_VERSAO, avisos);
     mod.registerPwa();
@@ -54,7 +54,7 @@ describe("registro do service worker: aviso de versão nova", () => {
 
   it("aba já controlada: a primeira troca já é versão nova", async () => {
     const { disparar } = prepararServiceWorker(true);
-    const mod = await import("@/lib/pwa-register");
+    const mod = await import("@/lib/infra/pwa-register");
     mod.registerPwa();
     disparar("controllerchange");
     expect(mod.haNovaVersao()).toBe(true);
@@ -63,7 +63,7 @@ describe("registro do service worker: aviso de versão nova", () => {
 
   it("parte antiga do app que sumiu (vite:preloadError) mostra o aviso", async () => {
     prepararServiceWorker(true);
-    const mod = await import("@/lib/pwa-register");
+    const mod = await import("@/lib/infra/pwa-register");
     mod.registerPwa();
     window.dispatchEvent(new Event("vite:preloadError"));
     expect(mod.haNovaVersao()).toBe(true);

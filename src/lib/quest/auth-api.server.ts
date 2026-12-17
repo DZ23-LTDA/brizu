@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export type ApiAuthContext = {
   userId: string;

@@ -134,7 +134,7 @@ test.describe("barra do sistema e cabeçalho de aplicativo", () => {
 /** Registra o service worker de produção e espera ele controlar a página. */
 async function instalarServiceWorker(page: Page) {
   // Fora do teste, o app não registra o service worker em localhost (e DESREGISTRA o que achar,
-  // src/lib/pwa-register.ts). Aqui o registro é nosso: o app não pode enxergar nem desfazer.
+  // src/lib/infra/pwa-register.ts). Aqui o registro é nosso: o app não pode enxergar nem desfazer.
   await page.addInitScript(() => {
     navigator.serviceWorker.getRegistrations = async () => [];
   });

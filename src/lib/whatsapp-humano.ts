@@ -1,4 +1,4 @@
-import { MARCA } from "@/lib/marca";
+import { MARCA } from "@/lib/infra/marca";
 
 /**
  * Link para falar com uma PESSOA no WhatsApp do atendimento do Brizu (G6, item 5).

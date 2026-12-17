@@ -64,7 +64,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return m.sb;
   },
 }));
-vi.mock("@/lib/rate-limit.server", () => ({
+vi.mock("@/lib/infra/rate-limit.server", () => ({
   getClientIp: () => "203.0.113.9",
   checkRateLimit: async (chave: string) => {
     m.chavesDeLimite.push(chave);

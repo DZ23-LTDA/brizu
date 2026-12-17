@@ -20,9 +20,9 @@ import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { logger } from "@/lib/logger";
-import { MARCA } from "@/lib/marca";
-import { getClientIp } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/infra/logger";
+import { MARCA } from "@/lib/infra/marca";
+import { getClientIp } from "@/lib/infra/rate-limit.server";
 import type { ArquivoDoTitular } from "@/lib/lgpd/arquivo-do-titular";
 
 export type ResultadoExportacao =
