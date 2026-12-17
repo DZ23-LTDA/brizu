@@ -61,6 +61,24 @@ describe("barra de passos", () => {
   });
 });
 
+describe("botões do agendamento em tela de toque", () => {
+  it("'Trocar data' tem 44 px com ponteiro grosso (medido no navegador: 44)", () => {
+    render(
+      <StepTime
+        service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
+        professional={{ id: "p", name: "Ana" } as never}
+        professionals={[]}
+        date={new Date()}
+        onPick={() => {}}
+        onTrocarData={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Trocar data" }).className).toContain(
+      "any-pointer-coarse:h-11",
+    );
+  });
+});
+
 describe("esqueleto da grade", () => {
   it("usa as mesmas colunas e a altura do botão", () => {
     render(
