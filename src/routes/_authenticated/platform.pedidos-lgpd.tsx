@@ -3,6 +3,7 @@
  * atrasado (10 dias ou mais, ainda no prazo) e vencido (o prazo de 15 dias
  * passou; o vencido não conta como atrasado). Sem dado da
  * ficha: a resposta é da loja (controladora); a plataforma cobra a loja.
+ * Abaixo, os prazos de retenção da LGPD (F4), que só a dona aprova.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PrazosDeRetencao } from "@/components/platform/prazos-de-retencao";
 import { dataCurta } from "@/lib/lgpd/datas";
 import {
   listarPedidosLgpdPlataforma,
@@ -109,6 +111,7 @@ function PlatformPedidosLgpdPage() {
           </div>
         )}
       </div>
+      <PrazosDeRetencao />
     </div>
   );
 }

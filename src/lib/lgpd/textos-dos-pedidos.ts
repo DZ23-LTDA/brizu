@@ -4,15 +4,36 @@ import { MARCA } from "@/lib/marca";
 import type { PedidoDaLoja, PedidoResumo } from "@/lib/lgpd/pedidos.functions";
 
 /**
- * Por quanto tempo ficam os registros técnicos e os consentimentos de uma ficha
- * anonimizada. PROPOSTA pendente de aprovação da dona (pendência "prazos de
- * retenção da LGPD"); a F4 usa o mesmo número como parâmetro.
+ * O prazo dos registros técnicos como a tela o leu: meses aprovados, null (ainda
+ * não aprovado) ou "indisponivel" (a leitura falhou; a tela segue sem ele).
  */
-export const ANOS_DOS_REGISTROS_TECNICOS = 5;
+export type PrazoLido = number | null | "indisponivel";
+
+/**
+ * Por quanto tempo ficam os registros técnicos e os consentimentos de uma ficha
+ * anonimizada: o prazo APROVADO pela dona na plataforma (lgpd_prazo_aprovado),
+ * em meses. Sem aprovação, ou sem conseguir ler, o texto não promete número.
+ */
+export function duracaoDosRegistros(meses: PrazoLido): string {
+  if (meses === null) return "até o fim do prazo de guarda, que ainda está em definição";
+  if (meses === "indisponivel")
+    return "até o fim do prazo de guarda (não conseguimos mostrar o prazo agora)";
+  return `por ${tempoEmMeses(meses)}`;
+}
+
+/** "5 anos", "1 ano", "18 meses", "1 mês". */
+export function tempoEmMeses(meses: number): string {
+  if (meses % 12 === 0) {
+    const anos = meses / 12;
+    return `${anos} ${anos === 1 ? "ano" : "anos"}`;
+  }
+  return `${meses} ${meses === 1 ? "mês" : "meses"}`;
+}
 
 /** O que a linha da loja diz sobre um pedido (semCadastro: a ficha ou a loja sumiu). */
 export function textoDoPedido(
   p: PedidoResumo,
+  mesesDosRegistros: PrazoLido,
   agora: Date = new Date(),
   semCadastro = false,
 ): string {
@@ -34,7 +55,7 @@ export function textoDoPedido(
         `A loja apagou seus dados em ${dataCurta(p.respondido_em ?? p.pedido_em)}. ` +
         "Ficam os registros de venda, sem identificar você (obrigação fiscal), e, como estão, os " +
         "registros técnicos e os consentimentos dos procedimentos, inclusive anotações feitas na " +
-        `época, por ${ANOS_DOS_REGISTROS_TECNICOS} anos, como prova em caso de reclamação ` +
+        `época, ${duracaoDosRegistros(mesesDosRegistros)}, como prova em caso de reclamação ` +
         "(LGPD art. 16, I; art. 7, VI; art. 8, §2)."
       );
     case "encerrado":
@@ -70,11 +91,14 @@ export const SAI_NA_ANONIMIZACAO = [
   "Textos livres de agendamentos, comandas e avaliações",
 ];
 
-/** O que fica, sem nada que identifique a pessoa, e por quê. */
-export const FICA_NA_ANONIMIZACAO = [
-  "Agendamentos, comandas, pagamentos, pacotes e assinaturas (registros de venda, por obrigação fiscal), como “Cliente removido”",
-  `Anamnese, fichas técnicas (química, cor, mapeamentos e registros de cílios, sobrancelha e unha), procedimentos e consentimentos, como estão, inclusive o que estiver escrito neles: são a prova do que foi feito e do consentimento em caso de reclamação (LGPD art. 16, I; art. 7, VI; art. 8, §2). Ficam por ${ANOS_DOS_REGISTROS_TECNICOS} anos, como estão.`,
-];
+/** O que fica, sem nada que identifique a pessoa, e por quê (com o prazo aprovado, ou null). */
+export function ficaNaAnonimizacao(mesesDosRegistros: PrazoLido): string[] {
+  const duracao = duracaoDosRegistros(mesesDosRegistros);
+  return [
+    "Agendamentos, comandas, pagamentos, pacotes e assinaturas (registros de venda, por obrigação fiscal), como “Cliente removido”",
+    `Anamnese, fichas técnicas (química, cor, mapeamentos e registros de cílios, sobrancelha e unha), procedimentos e consentimentos, como estão, inclusive o que estiver escrito neles: são a prova do que foi feito e do consentimento em caso de reclamação (LGPD art. 16, I; art. 7, VI; art. 8, §2). Ficam ${duracao}, como estão.`,
+  ];
+}
 
 /** Linha extra do pedido aberto sozinho quando a pessoa apagou a conta. */
 export const ORIGEM_CONTA_EXCLUIDA =

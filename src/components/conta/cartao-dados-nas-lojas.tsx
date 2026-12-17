@@ -18,6 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AvisoPrazoIndisponivel } from "@/components/conta/aviso-prazo-indisponivel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -28,12 +29,13 @@ import {
   type PedidoResumo,
 } from "@/lib/lgpd/pedidos.functions";
 import { dataCurta } from "@/lib/lgpd/datas";
-import { textoDoPedido } from "@/lib/lgpd/textos-dos-pedidos";
+import { prazoDosRegistrosTecnicos } from "@/lib/lgpd/prazos.functions";
+import { textoDoPedido, type PrazoLido } from "@/lib/lgpd/textos-dos-pedidos";
 
 type Estado =
   | { tipo: "carregando" }
   | { tipo: "erro" }
-  | { tipo: "pronto"; lojas: LojaDoTitular[] };
+  | { tipo: "pronto"; lojas: LojaDoTitular[]; mesesDosRegistros: PrazoLido };
 
 /** Chave estável da linha: a ficha ou, sem ficha, o nome da loja. */
 function chave(loja: LojaDoTitular): string {
@@ -42,24 +44,40 @@ function chave(loja: LojaDoTitular): string {
 
 export function CartaoDadosNasLojas() {
   const meus = useServerFn(meusPedidosLgpd);
+  const prazo = useServerFn(prazoDosRegistrosTecnicos);
   const pedir = useServerFn(pedirExclusaoNaLoja);
   const cancelar = useServerFn(cancelarPedidoLgpd);
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<LojaDoTitular | null>(null);
+  const [lendoPrazo, setLendoPrazo] = useState(false);
 
   const carregar = useCallback(async () => {
     setEstado({ tipo: "carregando" });
     try {
-      setEstado({ tipo: "pronto", lojas: await meus() });
+      // o prazo só entra no texto do pedido atendido: se a leitura dele falhar, os pedidos
+      // continuam na tela e o texto não promete número
+      const [lojas, mesesDosRegistros] = await Promise.all([
+        meus(),
+        prazo().catch((): PrazoLido => "indisponivel"),
+      ]);
+      setEstado({ tipo: "pronto", lojas, mesesDosRegistros });
     } catch {
       setEstado({ tipo: "erro" });
     }
-  }, [meus]);
+  }, [meus, prazo]);
 
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  // tenta ler só o prazo de novo, sem recarregar os pedidos
+  async function lerPrazoDeNovo() {
+    setLendoPrazo(true);
+    const mesesDosRegistros = await prazo().catch((): PrazoLido => "indisponivel");
+    setEstado((e) => (e.tipo === "pronto" ? { ...e, mesesDosRegistros } : e));
+    setLendoPrazo(false);
+  }
 
   async function enviarPedido(loja: LojaDoTitular) {
     setConfirmar(null);
@@ -135,6 +153,11 @@ export function CartaoDadosNasLojas() {
         {estado.tipo === "pronto" && estado.lojas.length === 0 && (
           <p className="text-muted-foreground">Você ainda não tem cadastro em nenhuma loja.</p>
         )}
+        {estado.tipo === "pronto" &&
+          estado.mesesDosRegistros === "indisponivel" &&
+          estado.lojas.some((l) => l.pedidos.some((p) => p.situacao === "anonimizado")) && (
+            <AvisoPrazoIndisponivel onTentar={() => void lerPrazoDeNovo()} tentando={lendoPrazo} />
+          )}
         {estado.tipo === "pronto" && estado.lojas.length > 0 && (
           <ul className="divide-y">
             {estado.lojas.map((loja) => {
@@ -152,7 +175,7 @@ export function CartaoDadosNasLojas() {
                   )}
                   {atual && (
                     <p className="text-xs text-muted-foreground">
-                      {textoDoPedido(atual, undefined, loja.sem_cadastro)}
+                      {textoDoPedido(atual, estado.mesesDosRegistros, undefined, loja.sem_cadastro)}
                     </p>
                   )}
                   {anteriores.length > 0 && (
@@ -163,7 +186,14 @@ export function CartaoDadosNasLojas() {
                       <ul className="mt-1 space-y-1">
                         {anteriores.map((p) => (
                           <li key={p.id} className="space-y-1">
-                            <span>{textoDoPedido(p, undefined, loja.sem_cadastro)}</span>
+                            <span>
+                              {textoDoPedido(
+                                p,
+                                estado.mesesDosRegistros,
+                                undefined,
+                                loja.sem_cadastro,
+                              )}
+                            </span>
                             {/* só sem ficha pode haver mais de um aberto (lojas homônimas) */}
                             {p.situacao === "aberto" && (
                               <Button

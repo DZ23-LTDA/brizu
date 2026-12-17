@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   listar: vi.fn(),
   recusar: vi.fn(),
   anonimizar: vi.fn(),
+  prazo: vi.fn(),
   sucesso: vi.fn(),
   erro: vi.fn(),
   info: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/lgpd/pedidos.functions", () => ({
   PALAVRA_DE_CONFIRMACAO: "ANONIMIZAR",
   SEM_PERMISSAO: "Você não tem permissão para isso.",
 }));
+vi.mock("@/lib/lgpd/prazos.functions", () => ({ prazoDosRegistrosTecnicos: mocks.prazo }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: { id: "loja-1" } }) }));
 vi.mock("sonner", () => ({
   toast: { success: mocks.sucesso, error: mocks.erro, info: mocks.info },
@@ -52,6 +54,8 @@ const aberto = {
 
 beforeEach(() => {
   for (const f of Object.values(mocks)) f.mockReset();
+  // prazo dos registros técnicos aprovado pela dona: 60 meses
+  mocks.prazo.mockResolvedValue(60);
   // relógio fixo: os prazos dos exemplos (30/12/2026) não vencem com o tempo
   vi.useFakeTimers({ now: new Date("2026-12-16T12:00:00Z"), toFake: ["Date"] });
 });
@@ -240,6 +244,48 @@ describe("CartaoDadosNasLojas", () => {
     expect(texto).toContain("consentimentos");
   });
 
+  it("dados apagados sem prazo aprovado: não promete número", async () => {
+    mocks.prazo.mockResolvedValue(null);
+    mocks.meus.mockResolvedValue([
+      {
+        ficha_id: null,
+        loja: "Barbearia Um",
+        sem_cadastro: true,
+        pedidos: [{ ...aberto, situacao: "anonimizado", respondido_em: "2026-12-20T12:00:00Z" }],
+      },
+    ]);
+    render(<CartaoDadosNasLojas />);
+    const texto = (await screen.findByText(/A loja apagou seus dados/)).textContent ?? "";
+    expect(texto).toContain("até o fim do prazo de guarda, que ainda está em definição");
+    expect(texto).not.toMatch(/por \d+ (anos|meses)/);
+  });
+
+  it("falha ao ler o prazo não esconde os pedidos e o texto não promete número", async () => {
+    mocks.prazo.mockRejectedValue(new Error("x"));
+    mocks.meus.mockResolvedValue([
+      {
+        ficha_id: null,
+        loja: "Barbearia Um",
+        sem_cadastro: true,
+        pedidos: [{ ...aberto, situacao: "anonimizado", respondido_em: "2026-12-20T12:00:00Z" }],
+      },
+    ]);
+    render(<CartaoDadosNasLojas />);
+    const texto = (await screen.findByText(/A loja apagou seus dados/)).textContent ?? "";
+    expect(texto).toContain("não conseguimos mostrar o prazo agora");
+    expect(texto).not.toMatch(/por \d+ (anos|meses)/);
+    expect(screen.queryByText(/Não conseguimos carregar suas lojas/)).toBeNull();
+    // tentar de novo lê só o prazo e o texto passa a mostrar o aprovado
+    mocks.prazo.mockReset();
+    mocks.prazo.mockResolvedValue(60);
+    fireEvent.click(screen.getByRole("button", { name: "Tentar mostrar o prazo de novo" }));
+    await waitFor(() =>
+      expect(screen.getByText(/A loja apagou seus dados/).textContent).toContain("por 5 anos"),
+    );
+    expect(mocks.meus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Tentar mostrar o prazo de novo" })).toBeNull();
+  });
+
   it("recusa sem motivo não deixa dois-pontos soltos", async () => {
     mocks.meus.mockResolvedValue([
       {
@@ -269,6 +315,52 @@ describe("CartaoDadosNasLojas", () => {
 });
 
 describe("Página Pedidos LGPD (painel)", () => {
+  it("falha ao ler o prazo não esconde a fila da loja", async () => {
+    mocks.prazo.mockRejectedValue(new Error("x"));
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana", origem: "titular" }],
+    });
+    render(<PaginaDaLoja />);
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar os dados" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(
+      within(dialogo).getByText(/Anamnese.*não conseguimos mostrar o prazo agora/),
+    ).toBeTruthy();
+  });
+
+  it("a loja pode tentar ler o prazo de novo sem recarregar a fila", async () => {
+    mocks.prazo.mockRejectedValueOnce(new Error("x")).mockResolvedValueOnce(24);
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana", origem: "titular" }],
+    });
+    render(<PaginaDaLoja />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tentar mostrar o prazo de novo" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Tentar mostrar o prazo de novo" })).toBeNull(),
+    );
+    expect(mocks.listar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Apagar os dados" }));
+    expect(within(await screen.findByRole("dialog")).getByText(/Ficam por 2 anos/)).toBeTruthy();
+  });
+
+  it("sem prazo aprovado, a confirmação de apagar não promete número", async () => {
+    mocks.prazo.mockResolvedValue(null);
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana", origem: "titular" }],
+    });
+    render(<PaginaDaLoja />);
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar os dados" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(
+      within(dialogo).getByText(
+        /Anamnese.*até o fim do prazo de guarda, que ainda está em definição/,
+      ),
+    ).toBeTruthy();
+  });
+
   it("sem permissão", async () => {
     mocks.listar.mockRejectedValue(new Error("Você não tem permissão para isso."));
     render(<PaginaDaLoja />);

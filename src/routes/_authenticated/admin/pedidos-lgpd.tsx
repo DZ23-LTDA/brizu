@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { AvisoPrazoIndisponivel } from "@/components/conta/aviso-prazo-indisponivel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,11 +26,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import {
-  FICA_NA_ANONIMIZACAO,
+  ficaNaAnonimizacao,
   linhaDoPedido,
   ORIGEM_CONTA_EXCLUIDA,
   ROTULO,
   SAI_NA_ANONIMIZACAO,
+  type PrazoLido,
 } from "@/lib/lgpd/textos-dos-pedidos";
 import {
   anonimizarFichaLgpd,
@@ -39,6 +41,7 @@ import {
   SEM_PERMISSAO,
   type PedidoDaLoja,
 } from "@/lib/lgpd/pedidos.functions";
+import { prazoDosRegistrosTecnicos } from "@/lib/lgpd/prazos.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/pedidos-lgpd")({
   component: PedidosLgpdPage,
@@ -49,11 +52,17 @@ type Estado =
   | { tipo: "erro" }
   | { tipo: "sem_permissao" }
   | { tipo: "sem_loja" }
-  | { tipo: "pronto"; total: number; pedidos: PedidoDaLoja[] };
+  | {
+      tipo: "pronto";
+      total: number;
+      pedidos: PedidoDaLoja[];
+      mesesDosRegistros: PrazoLido;
+    };
 
 function PedidosLgpdPage() {
   const { shop } = useActiveShop({ kind: "admin" });
   const listar = useServerFn(listarPedidosLgpdDaLoja);
+  const prazo = useServerFn(prazoDosRegistrosTecnicos);
   const recusar = useServerFn(recusarPedidoLgpd);
   const anonimizar = useServerFn(anonimizarFichaLgpd);
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
@@ -62,19 +71,33 @@ function PedidosLgpdPage() {
   const [enviando, setEnviando] = useState(false);
   const [anonimizando, setAnonimizando] = useState<PedidoDaLoja | null>(null);
   const [palavra, setPalavra] = useState("");
+  const [lendoPrazo, setLendoPrazo] = useState(false);
+
+  // tenta ler só o prazo de novo, sem recarregar a fila
+  async function lerPrazoDeNovo() {
+    setLendoPrazo(true);
+    const mesesDosRegistros = await prazo().catch((): PrazoLido => "indisponivel");
+    setEstado((e) => (e.tipo === "pronto" ? { ...e, mesesDosRegistros } : e));
+    setLendoPrazo(false);
+  }
 
   const carregar = useCallback(
     async (shopId: string, cancelado: () => boolean = () => false) => {
       setEstado({ tipo: "carregando" });
       try {
-        const r = await listar({ data: { shopId } });
-        if (!cancelado()) setEstado({ tipo: "pronto", total: r.total, pedidos: r.pedidos });
+        // sem o prazo, a fila (prazo legal de 15 dias) continua na tela; só o texto fica sem número
+        const [r, mesesDosRegistros] = await Promise.all([
+          listar({ data: { shopId } }),
+          prazo().catch((): PrazoLido => "indisponivel"),
+        ]);
+        if (!cancelado())
+          setEstado({ tipo: "pronto", total: r.total, pedidos: r.pedidos, mesesDosRegistros });
       } catch (e) {
         if (cancelado()) return;
         setEstado({ tipo: (e as Error).message === SEM_PERMISSAO ? "sem_permissao" : "erro" });
       }
     },
-    [listar],
+    [listar, prazo],
   );
 
   const shopId = shop?.id ?? null;
@@ -175,6 +198,16 @@ function PedidosLgpdPage() {
             </Button>
           </Card>
         )}
+        {estado.tipo === "pronto" &&
+          estado.mesesDosRegistros === "indisponivel" &&
+          estado.pedidos.some((p) => p.situacao === "aberto") && (
+            <div className="mb-2">
+              <AvisoPrazoIndisponivel
+                onTentar={() => void lerPrazoDeNovo()}
+                tentando={lendoPrazo}
+              />
+            </div>
+          )}
         {estado.tipo === "pronto" && estado.pedidos.length === 0 && (
           <Card className="p-5 text-sm text-muted-foreground">Nenhum pedido até agora.</Card>
         )}
@@ -252,7 +285,9 @@ function PedidosLgpdPage() {
             <div>
               <p className="font-medium">Fica, sem identificar a pessoa</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
-                {FICA_NA_ANONIMIZACAO.map((t) => (
+                {ficaNaAnonimizacao(
+                  estado.tipo === "pronto" ? estado.mesesDosRegistros : "indisponivel",
+                ).map((t) => (
                   <li key={t}>{t}</li>
                 ))}
               </ul>
