@@ -1,5 +1,7 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 
+import { blocosDaPrimeiraTela } from "../support/fontes-reserva";
+
 /**
  * CLS das páginas públicas: até a Inter e a Sora ficarem prontas, o texto pinta
  * nas reservas "Inter Fallback" e "Sora Fallback" (styles.css: a Arial do
@@ -158,9 +160,8 @@ for (const largura of LARGURAS) {
       // as duas aberturas têm de mostrar os mesmos blocos, na mesma ordem, para o
       // pareamento abaixo comparar o mesmo elemento
       expect(reserva.blocos.map((b) => b.chave)).toEqual(marca.blocos.map((b) => b.chave));
-      const naTela = marca.blocos
-        .map((b, i) => ({ ...b, reserva: reserva.blocos[i]! }))
-        .filter((b) => b.y < ALTURA_DA_TELA);
+      // na primeira tela com a marca OU com a reserva (tests/support/fontes-reserva.ts)
+      const naTela = blocosDaPrimeiraTela(marca.blocos, reserva.blocos, ALTURA_DA_TELA);
       expect(naTela.length).toBeGreaterThan(0);
       const mudaram = naTela
         .filter(

@@ -272,6 +272,9 @@
   descent-override: 21.87%;
   line-gap-override: 0%;
 }
+/* o espaço da Inter 500 na Liberation fica com o valor da Arial: medido no CI
+   (workflow de medida, run 49733169995), os espaços da Inter 500 somam 636 px com
+   a marca e 636 px com esta reserva; o desvio da regular só aparece na 400 */
 @font-face {
   font-family: "Inter Fallback Liberation";
   font-style: normal;
