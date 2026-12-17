@@ -1,0 +1,241 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Stripe from "stripe";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+// A2 (G0 da J6), fatia 2: o contrato da Stripe simulada do e2e
+// (scripts/e2e/stripe-simulada.mjs), conferido com o SDK da Stripe do projeto,
+// configurado como o createStripeClient o configura com a válvula.
+
+const CHAVE = `sk_test_e2e${"ab12".repeat(8)}`;
+const RAIZ = join(__dirname, "..", "..");
+let pasta = "";
+let processo: ChildProcess | null = null;
+let porta = 0;
+let enderecoDeEscuta = "";
+
+const ESTADO = {
+  payment_intents: {
+    pi_e2e_1: {
+      id: "pi_e2e_1",
+      object: "payment_intent",
+      amount: 5000,
+      currency: "brl",
+      latest_charge: "ch_e2e_1",
+      metadata: { brizu_pagamento: "e3800000-0000-4000-8000-0000000000c1" },
+    },
+  },
+  charges: {
+    ch_e2e_1: { id: "ch_e2e_1", object: "charge", payment_method_details: { type: "card" } },
+  },
+  refunds: {
+    re_e2e_1: { id: "re_e2e_1", object: "refund", charge: "ch_e2e_1", amount: 5000 },
+    re_e2e_2: { id: "re_e2e_2", object: "refund", charge: "ch_outro", amount: 100 },
+    re_pag_1: { id: "re_pag_1", object: "refund", charge: "ch_paginas", amount: 1, created: 1 },
+    re_pag_2: { id: "re_pag_2", object: "refund", charge: "ch_paginas", amount: 2, created: 2 },
+    re_pag_3: { id: "re_pag_3", object: "refund", charge: "ch_paginas", amount: 3, created: 3 },
+  },
+};
+
+const log = () =>
+  readFileSync(join(pasta, "log.jsonl"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { metodo: string; caminho: string; status: number });
+
+const cliente = (chave = CHAVE) =>
+  new Stripe(chave, {
+    apiVersion: "2026-03-25.dahlia",
+    host: "127.0.0.1",
+    port: porta,
+    protocol: "http",
+    maxNetworkRetries: 0,
+    telemetry: false,
+  });
+
+beforeAll(async () => {
+  pasta = mkdtempSync(join(tmpdir(), "stripe-simulada-"));
+  writeFileSync(join(pasta, "estado.json"), JSON.stringify(ESTADO));
+  writeFileSync(join(pasta, "log.jsonl"), "");
+  processo = spawn(process.execPath, [join(RAIZ, "scripts", "e2e", "stripe-simulada.mjs")], {
+    env: {
+      PATH: process.env.PATH,
+      STRIPE_SIMULADA_CHAVE: CHAVE,
+      STRIPE_SIMULADA_ESTADO: join(pasta, "estado.json"),
+      STRIPE_SIMULADA_LOG: join(pasta, "log.jsonl"),
+      STRIPE_SIMULADA_PORTA: "0",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  porta = await new Promise<number>((ok, falha) => {
+    const relogio = setTimeout(() => {
+      // mata o filho e espera ele sair antes de falhar: nada fica órfão
+      processo!.once("exit", () => falha(new Error("a simulada não subiu em 10 s")));
+      processo!.kill();
+    }, 10_000);
+    let saida = "";
+    processo!.stdout!.on("data", (b: Buffer) => {
+      // acumula: a linha do anúncio pode chegar em mais de um pedaço
+      saida += b.toString();
+      const m = saida.match(/em (\S+) na porta (\d+)/);
+      if (m) {
+        clearTimeout(relogio);
+        enderecoDeEscuta = m[1]!;
+        ok(Number(m[2]));
+      }
+    });
+    processo!.once("exit", (c) => {
+      clearTimeout(relogio);
+      falha(new Error(`a simulada saiu com ${c}`));
+    });
+  });
+}, 20_000);
+
+afterAll(async () => {
+  // espera o filho sair antes de apagar a pasta (o Windows prende arquivo aberto)
+  if (processo && processo.exitCode === null) {
+    const saiu = new Promise((ok) => processo!.once("exit", ok));
+    processo.kill();
+    await saiu;
+  }
+  if (pasta) rmSync(pasta, { recursive: true, force: true });
+});
+
+describe("Stripe simulada: o contrato mínimo do webhook", () => {
+  it("paymentIntents.retrieve com expand de latest_charge devolve o PI e o charge", async () => {
+    const pi = await cliente().paymentIntents.retrieve("pi_e2e_1", {
+      expand: ["latest_charge"],
+    });
+    expect(pi.amount).toBe(5000);
+    expect(pi.metadata.brizu_pagamento).toBe("e3800000-0000-4000-8000-0000000000c1");
+    expect((pi.latest_charge as Stripe.Charge).payment_method_details?.type).toBe("card");
+  });
+
+  it("refunds.retrieve e a lista de refunds por charge (paginação do SDK termina)", async () => {
+    const r = await cliente().refunds.retrieve("re_e2e_1");
+    expect(r.amount).toBe(5000);
+    const ids: string[] = [];
+    for await (const x of cliente().refunds.list({ charge: "ch_e2e_1", limit: 100 }))
+      ids.push(x.id);
+    expect(ids).toEqual(["re_e2e_1"]);
+  });
+
+  it("a lista pagina como a da Stripe: o SDK busca as páginas seguintes (limit 2, 3 refunds)", async () => {
+    const antes = log().filter((l) => l.caminho === "/v1/refunds" && l.status === 200).length;
+    const ids: string[] = [];
+    for await (const x of cliente().refunds.list({ charge: "ch_paginas", limit: 2 }))
+      ids.push(x.id);
+    // do mais novo para o mais antigo, como a Stripe
+    expect(ids).toEqual(["re_pag_3", "re_pag_2", "re_pag_1"]);
+    // só as páginas DESTA listagem: 3 refunds com limit 2 pedem exatamente 2 páginas
+    const depois = log().filter((l) => l.caminho === "/v1/refunds" && l.status === 200).length;
+    expect(depois - antes).toBe(2);
+  });
+
+  it("objeto que não está no estado: 404 no formato da Stripe (resource_missing)", async () => {
+    await expect(cliente().paymentIntents.retrieve("pi_nao_existe")).rejects.toMatchObject({
+      code: "resource_missing",
+      statusCode: 404,
+    });
+  });
+
+  it("id que é chave do protótipo (__proto__, constructor): 404, nunca um objeto herdado", async () => {
+    for (const id of ["__proto__", "constructor", "toString"]) {
+      await expect(cliente().refunds.retrieve(id)).rejects.toMatchObject({ statusCode: 404 });
+    }
+  });
+
+  it("PaymentIntent sem charge (latest_charge null) com expand: 200 com null, como a Stripe", async () => {
+    const estado = JSON.parse(readFileSync(join(pasta, "estado.json"), "utf8"));
+    estado.payment_intents.pi_sem_cobranca = {
+      ...ESTADO.payment_intents.pi_e2e_1,
+      id: "pi_sem_cobranca",
+      latest_charge: null,
+    };
+    writeFileSync(join(pasta, "estado.json"), JSON.stringify(estado));
+    try {
+      const pi = await cliente().paymentIntents.retrieve("pi_sem_cobranca", {
+        expand: ["latest_charge"],
+      });
+      expect(pi.latest_charge).toBeNull();
+    } finally {
+      writeFileSync(join(pasta, "estado.json"), JSON.stringify(ESTADO));
+    }
+  });
+
+  it("expand de um charge que não está no estado: erro, nunca 200 com latest_charge em texto", async () => {
+    const estado = JSON.parse(readFileSync(join(pasta, "estado.json"), "utf8"));
+    estado.payment_intents.pi_sem_charge = {
+      ...ESTADO.payment_intents.pi_e2e_1,
+      id: "pi_sem_charge",
+      latest_charge: "ch_ausente",
+    };
+    writeFileSync(join(pasta, "estado.json"), JSON.stringify(estado));
+    try {
+      await expect(
+        cliente().paymentIntents.retrieve("pi_sem_charge", { expand: ["latest_charge"] }),
+      ).rejects.toMatchObject({ statusCode: 500 });
+    } finally {
+      writeFileSync(join(pasta, "estado.json"), JSON.stringify(ESTADO));
+    }
+  });
+
+  it("estado ilegível: /health 503, pedido autenticado 500 e no registro", async () => {
+    writeFileSync(join(pasta, "estado.json"), "{ isto não é json");
+    try {
+      const saude = await fetch(`http://127.0.0.1:${porta}/health`);
+      expect(saude.status).toBe(503);
+      await expect(cliente().refunds.retrieve("re_e2e_1")).rejects.toMatchObject({
+        statusCode: 500,
+      });
+      expect(log().some((l) => l.caminho === "/v1/refunds/re_e2e_1" && l.status === 500)).toBe(
+        true,
+      );
+    } finally {
+      writeFileSync(join(pasta, "estado.json"), JSON.stringify(ESTADO));
+    }
+    expect((await fetch(`http://127.0.0.1:${porta}/health`)).status).toBe(200);
+  });
+
+  it("chave errada: 401, sem responder o objeto", async () => {
+    await expect(
+      cliente(`sk_test_e2e${"ff00".repeat(8)}`).paymentIntents.retrieve("pi_e2e_1"),
+    ).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  it("rota fora do contrato (ex.: criar estorno): 404, e fica no registro", async () => {
+    await expect(
+      cliente().refunds.create({ payment_intent: "pi_e2e_1", amount: 100 }),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    const fora = log().filter((l) => l.status === 404 && l.metodo === "POST");
+    expect(fora.map((l) => l.caminho)).toContain("/v1/refunds");
+  });
+
+  it("o registro guarda só método, caminho e status (nada de chave nem consulta)", () => {
+    const texto = readFileSync(join(pasta, "log.jsonl"), "utf8");
+    expect(texto).not.toContain(CHAVE);
+    expect(texto).not.toContain("charge=");
+    expect(log().every((l) => Object.keys(l).sort().join() === "caminho,em,metodo,status")).toBe(
+      true,
+    );
+  });
+
+  it("escuta só em 127.0.0.1 e recusa subir com chave fora do formato do e2e", async () => {
+    const r = spawn(process.execPath, [join(RAIZ, "scripts", "e2e", "stripe-simulada.mjs")], {
+      env: {
+        PATH: process.env.PATH,
+        STRIPE_SIMULADA_CHAVE: "sk_test_51RealDeVerdade",
+        STRIPE_SIMULADA_ESTADO: join(pasta, "estado.json"),
+        STRIPE_SIMULADA_LOG: join(pasta, "outro.jsonl"),
+        STRIPE_SIMULADA_PORTA: "0",
+      },
+      stdio: "ignore",
+    });
+    const codigo = await new Promise<number | null>((ok) => r.on("exit", ok));
+    expect(codigo).toBe(2);
+    // o endereço que o servidor de fato abriu (servidor.address()), não o fonte
+    expect(enderecoDeEscuta).toBe("127.0.0.1");
+  });
+});
