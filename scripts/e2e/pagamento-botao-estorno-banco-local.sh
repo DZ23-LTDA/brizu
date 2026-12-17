@@ -150,7 +150,7 @@ node -e '
   } catch {
     falha("o estado da Stripe simulada não é JSON");
   }
-  const chaves = ["payment_intents", "charges", "refunds"];
+  const chaves = ["payment_intents", "charges", "refunds", "forcar_post_refunds"];
   if (!e || typeof e !== "object" || Array.isArray(e) || Object.keys(e).some((k) => !chaves.includes(k))) {
     falha("o estado da Stripe simulada não tem o formato dela");
   }

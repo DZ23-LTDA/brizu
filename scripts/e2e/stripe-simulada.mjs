@@ -13,7 +13,11 @@
  *                                       Stripe (limit, starting_after)
  *   POST /v1/refunds                    cria o refund (o botão "Estornar" do
  *                                       painel): exige Idempotency-Key, um
- *                                       PaymentIntent do estado e valor no saldo
+ *                                       PaymentIntent do estado e valor no saldo.
+ *                                       O estado pode forçar a resposta
+ *                                       (forcar_post_refunds): "recusar" (400,
+ *                                       nada criado) ou "criar_e_falhar" (cria,
+ *                                       mas o 1º POST de cada chave dá 500)
  * Qualquer outra rota ou método recebe 404 no formato de erro da Stripe e fica no
  * registro (o e2e reprova se aparecer alguma). Toda chamada sem "Authorization: Bearer
  * <STRIPE_SIMULADA_CHAVE>" recebe 401.
@@ -67,6 +71,8 @@ function estado() {
     payment_intents: lido.payment_intents ?? {},
     charges: lido.charges ?? {},
     refunds: lido.refunds ?? {},
+    // só o executor do e2e escreve: força a resposta do POST de refunds (fatia 4c)
+    forcar: lido.forcar_post_refunds ?? null,
   };
 }
 
@@ -100,6 +106,8 @@ const proprio = (mapa, id) => (Object.hasOwn(mapa, id) ? mapa[id] : undefined);
  */
 const criados = new Map();
 const porChave = new Map();
+/** As chaves cujo 1º POST já teve a resposta "perdida" (forcar_post_refunds). */
+const jaFalhou = new Set();
 /** Os refunds do estado (arquivo) mais os criados aqui. */
 const todosOsRefunds = () => ({ ...estado().refunds, ...Object.fromEntries(criados) });
 const LIMITE_CORPO = 16 * 1024;
@@ -140,6 +148,17 @@ function criarRefund(req, corpo, fim) {
         type: "invalid_request_error",
         code: "idempotency_key_required",
         message: "a Stripe simulada exige Idempotency-Key no POST de refunds",
+      },
+    });
+  }
+  const forcar = estado().forcar;
+  if (forcar === "recusar") {
+    // a recusa de negócio da Stripe (400 invalid_request_error), sem criar nada
+    return fim(400, {
+      error: {
+        type: "invalid_request_error",
+        code: "charge_disputed",
+        message: "recusa forçada pelo e2e (forcar_post_refunds)",
       },
     });
   }
@@ -208,6 +227,14 @@ function criarRefund(req, corpo, fim) {
   };
   criados.set(refund.id, refund);
   porChave.set(chave, { id: refund.id, assinatura });
+  if (forcar === "criar_e_falhar" && !jaFalhou.has(chave)) {
+    // o refund foi CRIADO (fica na lista e no retrieve), mas a resposta "se perde":
+    // 500 só no 1º POST desta chave; o mesmo pedido depois devolve o mesmo refund
+    jaFalhou.add(chave);
+    return fim(500, {
+      error: { type: "api_error", message: "resposta perdida, forçada pelo e2e" },
+    });
+  }
   return fim(200, refund);
 }
 

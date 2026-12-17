@@ -316,6 +316,75 @@ describe("Stripe simulada: o contrato mínimo do webhook", () => {
     ).rejects.toMatchObject({ statusCode: 400, type: "StripeIdempotencyError" });
   });
 
+  it("forcar_post_refunds 'recusar': 400 invalid_request_error e nada criado", async () => {
+    const listar = async () => {
+      const ids: string[] = [];
+      for await (const x of cliente().refunds.list({ payment_intent: "pi_e2e_1", limit: 100 })) {
+        ids.push(x.id);
+      }
+      return ids;
+    };
+    const antes = await listar();
+    writeFileSync(
+      join(pasta, "estado.json"),
+      JSON.stringify({ ...ESTADO, forcar_post_refunds: "recusar" }),
+    );
+    try {
+      await expect(
+        cliente().refunds.create(
+          { payment_intent: "pi_e2e_1", amount: 1 },
+          { idempotencyKey: "dz23_estorno_recusa" },
+        ),
+      ).rejects.toMatchObject({ statusCode: 400, type: "StripeInvalidRequestError" });
+    } finally {
+      writeFileSync(join(pasta, "estado.json"), JSON.stringify(ESTADO));
+    }
+    // nenhum refund novo no PaymentIntent
+    expect(await listar()).toEqual(antes);
+  });
+
+  it("forcar_post_refunds 'criar_e_falhar': o 1º POST cria e dá 500; o mesmo pedido devolve o mesmo refund", async () => {
+    const pi = {
+      id: "pi_incerto",
+      object: "payment_intent",
+      amount: 3000,
+      currency: "brl",
+      latest_charge: "ch_incerto",
+      metadata: {},
+    };
+    const base = {
+      ...ESTADO,
+      payment_intents: { ...ESTADO.payment_intents, pi_incerto: pi },
+      charges: { ...ESTADO.charges, ch_incerto: { id: "ch_incerto", object: "charge" } },
+    };
+    writeFileSync(
+      join(pasta, "estado.json"),
+      JSON.stringify({ ...base, forcar_post_refunds: "criar_e_falhar" }),
+    );
+    const pedido = { payment_intent: "pi_incerto", amount: 3000 };
+    try {
+      await expect(
+        cliente().refunds.create(pedido, { idempotencyKey: "dz23_estorno_incerto" }),
+      ).rejects.toMatchObject({ statusCode: 500 });
+      // criado mesmo assim: a lista por PaymentIntent mostra um só
+      const antes: string[] = [];
+      for await (const x of cliente().refunds.list({ payment_intent: "pi_incerto", limit: 100 })) {
+        antes.push(x.id);
+      }
+      expect(antes).toHaveLength(1);
+      // o mesmo pedido (mesma chave): o mesmo refund, 200, sem criar outro
+      const r = await cliente().refunds.create(pedido, { idempotencyKey: "dz23_estorno_incerto" });
+      expect(r.id).toBe(antes[0]);
+      const depois: string[] = [];
+      for await (const x of cliente().refunds.list({ payment_intent: "pi_incerto", limit: 100 })) {
+        depois.push(x.id);
+      }
+      expect(depois).toEqual(antes);
+    } finally {
+      writeFileSync(join(pasta, "estado.json"), JSON.stringify(ESTADO));
+    }
+  });
+
   it("o registro guarda só método, caminho, status e se veio a chave (nada de chave nem consulta)", () => {
     const texto = readFileSync(join(pasta, "log.jsonl"), "utf8");
     expect(texto).not.toContain(CHAVE);
