@@ -38,6 +38,7 @@ const EQUIPE = [
   { id: "p2", name: "Bia", photo_url: null, service_ids: ["sa", "sb"] },
 ];
 let equipeResposta: { data: unknown; error: unknown } = { data: EQUIPE, error: null };
+let equipeNuncaResponde = false;
 const pedidos: string[] = [];
 const CHAVE_DO_RASCUNHO = "bookingDraft";
 
@@ -72,7 +73,9 @@ vi.mock("@/integrations/supabase/client", () => ({
             ? { data: EQUIPE, error: null }
             : { data: true, error: null },
       );
-      return Object.assign(r, { abortSignal: () => r });
+      const pedido =
+        equipeNuncaResponde && nome === "list_public_booking_team" ? new Promise(() => {}) : r;
+      return Object.assign(pedido, { abortSignal: () => pedido });
     },
     auth: {
       getSession: () => Promise.resolve({ data: { session: null } }),
@@ -97,6 +100,7 @@ beforeEach(() => {
   localStorage.clear();
   pedidos.length = 0;
   equipeResposta = { data: EQUIPE, error: null };
+  equipeNuncaResponde = false;
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 afterEach(cleanup);
@@ -211,6 +215,13 @@ describe("profissional primeiro", () => {
     await tocar(/Trocar profissional/);
     await titulo("Escolha o profissional");
     expect(screen.queryByRole("button", { name: /Trocar serviço/ })).toBeNull();
+  });
+
+  it("enquanto a equipe não chega mostra o esqueleto dos cartões", async () => {
+    equipeNuncaResponde = true;
+    render(<Tela />);
+    expect(await screen.findByText("Carregando a equipe")).toBeTruthy();
+    expect(screen.getAllByTestId("esqueleto-de-cartao")).toHaveLength(3);
   });
 
   it("equipe que não carrega: segue pelo serviço, sem travar", async () => {

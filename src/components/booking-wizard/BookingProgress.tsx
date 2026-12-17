@@ -16,7 +16,7 @@ export function BookingProgress({
   bloqueado = false,
   profissionalPrimeiro = false,
 }: {
-  /** A loja pede o profissional antes do serviço: chips e resumo seguem a ordem. */
+  /** A loja pede o profissional antes do serviço: o resumo segue a ordem. */
   profissionalPrimeiro?: boolean;
   step: Step;
   service: Service | null;
@@ -28,17 +28,7 @@ export function BookingProgress({
   /** Envio em curso: os atalhos esperam a resposta (TEC-23). */
   bloqueado?: boolean;
 }) {
-  // data e horário são uma tela só (G6, Parte C c): a etapa interna 4 não aparece
   const posicao = posicoes(profissionalPrimeiro);
-  const primeiros: [string, number][] = [
-    ["Serviço", posicao.servico],
-    ["Profissional", posicao.profissional],
-  ];
-  const items: [string, number][] = [
-    ...primeiros.sort((a, b) => a[1] - b[1]),
-    ["Data e horário", 3],
-    ["Confirmação", 6],
-  ];
   const resumoDoServico = (
     <ItemResumo
       rotulo="Serviço"
@@ -59,63 +49,40 @@ export function BookingProgress({
     />
   );
   return (
-    <>
-      <div className="mb-3 flex flex-wrap gap-1 pb-1">
-        {items.map(([item, etapa]) => {
-          const active = step === etapa || (etapa === 3 && step === 4);
-          const done = step > etapa && !active;
-          return (
-            <div
-              key={item}
-              className={[
-                "min-w-fit rounded-md border px-3 py-1.5 text-xs font-medium",
-                active || done
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground",
-              ].join(" ")}
-            >
-              {done ? "✓ " : ""}
-              {item}
-            </div>
-          );
-        })}
-      </div>
-      {/* campo vazio aparece sem ✓ e por extenso; o ✓ só quando preenchido (proposta Hallmark, item 6) */}
-      {/* fica no topo enquanto a pessoa rola: fora do bloco dos chips, para o
-          "sticky" valer pela página da etapa; sem mudar o que já ocupava */}
-      <Card className="sticky top-0 z-10 mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground">
-        {profissionalPrimeiro ? (
-          <>
-            {resumoDoProfissional}
-            {resumoDoServico}
-          </>
-        ) : (
-          <>
-            {resumoDoServico}
-            {resumoDoProfissional}
-          </>
-        )}
-        <ItemResumo
-          rotulo="Data"
-          onTrocar={trocas.data}
-          bloqueado={bloqueado}
-          valor={date ? format(date, "dd/MM/yyyy") : null}
-          vazio={step === 3 ? "escolha abaixo" : "ainda não escolhida"}
-        />
-        <ItemResumo
-          rotulo="Horário"
-          onTrocar={trocas.horario}
-          bloqueado={bloqueado}
-          valor={slot?.label ?? null}
-          vazio={step === 3 && date ? "escolha abaixo" : "ainda não escolhido"}
-        />
-        <ItemResumo
-          rotulo="Valor"
-          valor={service ? formatMoney(service.price) : null}
-          vazio="depende do serviço"
-        />
-      </Card>
-    </>
+    // campo vazio aparece sem ✓ e por extenso; o ✓ só quando preenchido (proposta Hallmark, item 6).
+    // O cartão fica no topo enquanto a pessoa rola a etapa; o número do passo está no cabeçalho.
+    <Card className="sticky top-0 z-10 mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground">
+      {profissionalPrimeiro ? (
+        <>
+          {resumoDoProfissional}
+          {resumoDoServico}
+        </>
+      ) : (
+        <>
+          {resumoDoServico}
+          {resumoDoProfissional}
+        </>
+      )}
+      <ItemResumo
+        rotulo="Data"
+        onTrocar={trocas.data}
+        bloqueado={bloqueado}
+        valor={date ? format(date, "dd/MM/yyyy") : null}
+        vazio={step === 3 ? "escolha abaixo" : "ainda não escolhida"}
+      />
+      <ItemResumo
+        rotulo="Horário"
+        onTrocar={trocas.horario}
+        bloqueado={bloqueado}
+        valor={slot?.label ?? null}
+        vazio={step === 3 && date ? "escolha abaixo" : "ainda não escolhido"}
+      />
+      <ItemResumo
+        rotulo="Valor"
+        valor={service ? formatMoney(service.price) : null}
+        vazio="depende do serviço"
+      />
+    </Card>
   );
 }
 

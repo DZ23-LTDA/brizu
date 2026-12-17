@@ -42,6 +42,7 @@ import { getBarberCatalogProfile } from "@/lib/loja/barber-catalog.server";
 import { lerCatalogoParaAgendar } from "@/lib/loja/catalogo-para-agendar";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
+import { EsqueletoDeCartoes } from "@/components/booking-wizard/Esqueletos";
 import {
   camposTrocaveis,
   planoDaTroca,
@@ -1015,11 +1016,8 @@ function BookingWizard() {
     return (
       <div className="min-h-screen flex flex-col bg-background">
         {identidadeDoPerfil ? <VitrineCabecalho loja={identidadeDoPerfil} /> : null}
-        <main className="flex flex-1 items-center justify-center" aria-busy="true">
-          <Loader2
-            className="h-6 w-6 animate-spin text-muted-foreground motion-reduce:animate-none"
-            aria-label="Carregando o agendamento"
-          />
+        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6" aria-busy="true">
+          <EsqueletoDeCartoes rotulo="Carregando o agendamento" />
         </main>
         <VitrineRodape />
       </div>
@@ -1323,10 +1321,7 @@ function BookingWizard() {
         )}
 
         {profissionalPrimeiro && step <= 2 && !equipe && (
-          <div role="status" className="flex justify-center p-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
-            <span className="sr-only">Carregando a equipe</span>
-          </div>
+          <EsqueletoDeCartoes rotulo="Carregando a equipe" comFoto />
         )}
         {profissionalPrimeiro && equipe && step === 1 && (
           <StepProfessional professionals={equipe} onPick={escolherProfissionalAntes} />

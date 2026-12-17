@@ -4,6 +4,7 @@ import { ptBR } from "date-fns/locale";
 import { useMemo, useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/aviso";
+import { EsqueletoDeHorarios } from "./Esqueletos";
 import { useServerFn } from "@tanstack/react-start";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
@@ -457,9 +458,7 @@ export function StepTime({
       </div>
 
       {loading ? (
-        <div className="flex justify-center p-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <EsqueletoDeHorarios />
       ) : (
         <div className="space-y-4">
           {availabilityFailed && (

@@ -86,7 +86,7 @@ const ADIANTADOS = {
     ],
   },
 };
-const semCarregando = () => screen.queryByLabelText("Carregando o agendamento");
+const semCarregando = () => screen.queryByText("Carregando o agendamento");
 function servico(html: string) {
   const caixa = document.createElement("div");
   caixa.innerHTML = html;

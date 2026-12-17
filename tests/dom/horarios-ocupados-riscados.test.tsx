@@ -29,6 +29,13 @@ afterEach(() => {
 });
 
 describe("horários ocupados riscados", () => {
+  it("enquanto carrega mostra o esqueleto da grade, com o aviso para leitor de tela", async () => {
+    resposta.mockReturnValue(new Promise(() => {}));
+    montar();
+    expect((await screen.findByRole("status")).textContent).toBe("Carregando os horários");
+    expect(screen.getAllByTestId("esqueleto-de-horario")).toHaveLength(12);
+  });
+
   it("aparecem na ordem, riscados e não clicáveis", async () => {
     resposta.mockResolvedValue({
       estado: "com_horarios",

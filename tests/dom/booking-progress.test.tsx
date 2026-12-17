@@ -1,53 +1,47 @@
 // @vitest-environment jsdom
-// G6, Parte C (c): data e horário são uma tela só. A barra mostra 4 itens e
-// "Data e horário" fica ativa nas etapas internas 3 (escolher o dia) e 4.
+// O número do passo está no cabeçalho da página; aqui fica só o resumo do que já
+// foi escolhido, na ordem em que a loja pergunta.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
-import type { Step } from "@/components/booking-wizard/types";
 
 afterEach(cleanup);
 
-function itens(step: Step) {
-  render(
-    <BookingProgress step={step} service={null} professional={null} date={null} slot={null} />,
-  );
-  return screen
-    .getAllByText(/Serviço|Profissional|Data e horário|Confirmação/, {
-      selector: ".min-w-fit",
-    })
-    .map((el) => el.textContent?.trim());
-}
+const rotulos = (container: HTMLElement) =>
+  [...container.querySelectorAll("span")]
+    .map((el) => /^(?:✓ )?([^:]+):/.exec(el.textContent ?? "")?.[1])
+    .filter(Boolean);
 
-describe("BookingProgress com data e horário juntos", () => {
-  it("mostra 4 itens, sem 'Data' e 'Horário' separados", () => {
-    expect(itens(1)).toEqual(["Serviço", "Profissional", "Data e horário", "Confirmação"]);
-  });
-
-  it("nas etapas 3 e 4 'Data e horário' é a atual, e o que vem antes está feito", () => {
-    for (const step of [3, 4] as Step[]) {
-      expect(itens(step)).toEqual(["✓ Serviço", "✓ Profissional", "Data e horário", "Confirmação"]);
-      cleanup();
+describe("BookingProgress só com o resumo", () => {
+  it("não repete os passos em chips", () => {
+    render(<BookingProgress step={3} service={null} professional={null} date={null} slot={null} />);
+    for (const passo of ["Data e horário", "Confirmação"]) {
+      expect(screen.queryByText(new RegExp(passo))).toBeNull();
     }
   });
 
-  // WCAG 2.1.1: faixa rolável sem nada focável não se percorre pelo teclado; os
-  // passos quebram a linha e ficam todos à vista (axe scrollable-region-focusable)
-  it("os passos quebram a linha em vez de formar faixa rolável", () => {
-    render(<BookingProgress step={1} service={null} professional={null} date={null} slot={null} />);
-    const faixa = screen.getByText("Confirmação", { selector: ".min-w-fit" }).parentElement!;
-    expect(faixa.className).toContain("flex-wrap");
-    expect(faixa.className).not.toContain("overflow-");
-  });
-
-  it("os dados (6) são o último passo, sem marcá-lo como feito", () => {
-    for (const step of [6] as Step[]) {
-      expect(itens(step).at(-1)).toBe("Confirmação");
-      cleanup();
-    }
-  });
-
-  it("nos dados, 'Data e horário' fica marcada como feita", () => {
-    expect(itens(6)).toEqual(["✓ Serviço", "✓ Profissional", "✓ Data e horário", "Confirmação"]);
+  it("segue a ordem da loja: serviço primeiro ou profissional primeiro", () => {
+    const normal = render(
+      <BookingProgress step={1} service={null} professional={null} date={null} slot={null} />,
+    );
+    expect(rotulos(normal.container)).toEqual([
+      "Serviço",
+      "Profissional",
+      "Data",
+      "Horário",
+      "Valor",
+    ]);
+    cleanup();
+    const invertido = render(
+      <BookingProgress
+        profissionalPrimeiro
+        step={1}
+        service={null}
+        professional={null}
+        date={null}
+        slot={null}
+      />,
+    );
+    expect(rotulos(invertido.container).slice(0, 2)).toEqual(["Profissional", "Serviço"]);
   });
 });

@@ -58,7 +58,9 @@ for (const tema of TEMAS)
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`/agendar/${LOJA}`));
         await expect(tituloAtual(page)).toHaveText("Escolha o serviço");
-        await expect(page.locator(".animate-spin")).toHaveCount(0, { timeout: 30_000 });
+        await expect(page.locator(".animate-spin, .animate-pulse")).toHaveCount(0, {
+          timeout: 30_000,
+        });
         await axe("serviço");
 
         await tabAte(page, page.getByRole("button", { name: /Corte da semente/i }).first());
@@ -172,7 +174,9 @@ for (const tema of TEMAS)
         await expect(escolha).toBeFocused();
         const livre = page.getByRole("button", { name: /^\d{2}:\d{2}$/ }).first();
         await expect(page.getByLabel("Nova data")).toBeVisible();
-        await expect(page.locator(".animate-spin")).toHaveCount(0, { timeout: 30_000 });
+        await expect(page.locator(".animate-spin, .animate-pulse")).toHaveCount(0, {
+          timeout: 30_000,
+        });
         await conferirAxe(page, `remarcar pelo link ${tema}`);
         // o claro (primeiro) remarca; o escuro só abre e fecha, e depois cancela
         if (tema === "light") {
@@ -409,7 +413,9 @@ for (const tema of TEMAS)
       await page.keyboard.press("Enter");
       const janela = page.getByRole("dialog");
       await expect(janela).toBeVisible();
-      await expect(janela.locator(".animate-spin")).toHaveCount(0, { timeout: 30_000 });
+      await expect(janela.locator(".animate-spin, .animate-pulse")).toHaveCount(0, {
+        timeout: 30_000,
+      });
       await conferirAxe(page, `remarcar ${tema}`);
       await page.keyboard.press("Escape");
       await expect(remarcar).toBeFocused();
@@ -418,7 +424,9 @@ for (const tema of TEMAS)
       await tabAte(page, cancelar, 3);
       await page.keyboard.press("Enter");
       await expect(janela).toBeVisible();
-      await expect(janela.locator(".animate-spin")).toHaveCount(0, { timeout: 30_000 });
+      await expect(janela.locator(".animate-spin, .animate-pulse")).toHaveCount(0, {
+        timeout: 30_000,
+      });
       await conferirAxe(page, `cancelar ${tema}`);
       // a reserva é uma: o tema claro (primeiro) só abre e fecha; o escuro cancela
       if (tema === "light") {
