@@ -6,9 +6,9 @@ import { citySlug, prettyFromSlug, segmentForCategory, normalizeTerm } from "./v
 /**
  * Núcleo de dados do marketplace público.
  *
- * ARQUIVO COMPARTILHADO: idêntico byte a byte em `dz23barber` e `dz23-beleza`.
- * A única diferença entre os dois produtos é `CURRENT_VERTICAL`, resolvida em
- * tempo de build por `current-vertical.ts`.
+ * O Brizu divergiu de `dz23barber` e `dz23-beleza` no R35: falha de leitura
+ * auxiliar passou a ir para o log. O produto vem de `CURRENT_VERTICAL`
+ * (`current-vertical.ts`, resolvida no build).
  *
  * DECISÃO DE SEGURANÇA: a vertical NUNCA vem do cliente. Ela é lida da
  * constante do próprio build. Se viesse no payload, uma requisição forjada no
