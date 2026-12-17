@@ -391,6 +391,11 @@ psql_db < "$RAIZ/tests/e2e/fixtures/cliente-fidelidade.sql" > /dev/null
 # teste cancela a reserva do cliente comum (já conferida no banco acima)
 # shellcheck disable=SC2086
 $PW test tests/e2e/axe-cliente.spec.ts --project=desktop-chromium --retries=0
+# "Avisos e ofertas" (F27-8): o cliente comum liga e desliga o consentimento de
+# marketing no /app/perfil, no celular. A fixture confirma o telefone da ficha dele
+psql_db < "$RAIZ/tests/e2e/fixtures/avisos-e-ofertas.sql" > /dev/null
+# shellcheck disable=SC2086
+$PW test tests/e2e/avisos-e-ofertas.spec.ts --project=desktop-chromium --retries=0
 # PWA com experiência de app: manifestos, cor da barra nos dois temas e o modo sem
 # rede (página do service worker no /agendar, painel e /app; aviso dentro do app).
 # Não grava no banco: roda contra o build de produção, que traz o sw.js

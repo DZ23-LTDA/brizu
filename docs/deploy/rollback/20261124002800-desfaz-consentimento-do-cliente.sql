@@ -7,6 +7,11 @@
 -- escreveu na tabela (só brizu_nao_chamar_mais, por função), e reabri-la
 -- deixaria gravar aceite por cima de recusa. Publicar antes o app sem o cartão
 -- "Avisos e ofertas".
+--
+-- DEPOIS de desfazer, para o próximo push não reaplicar a 2800 enquanto o
+-- arquivo dela estiver no repositório:
+--   supabase migration repair --status applied 20261124002800
+-- ("applied" grava a versão no histórico; "reverted" a apaga e o push reaplica.)
 BEGIN;
 SET LOCAL lock_timeout = '15s';
 

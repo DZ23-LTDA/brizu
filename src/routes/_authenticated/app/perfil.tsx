@@ -1,3 +1,4 @@
+import { CartaoAvisosEOfertas } from "@/components/conta/cartao-avisos-e-ofertas";
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoDadosNasLojas } from "@/components/conta/cartao-dados-nas-lojas";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
@@ -183,6 +184,7 @@ function ProfilePage() {
        * ligação sem código de posse foi fechada no R4 (20261124002250). Volta
        * na F23, com código.
        */}
+      <CartaoAvisosEOfertas />
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />
       <CartaoDadosNasLojas />

@@ -35,6 +35,11 @@ BEGIN
     -- outbox sai em cascata com o domain_events e o que sobrar, direto)
     DELETE FROM public.domain_events WHERE tenant_id = ANY (v_lojas);
     DELETE FROM public.outbox_events WHERE tenant_id = ANY (v_lojas);
+    -- os consentimentos são imutáveis (a guarda barra até a cascata): saem antes,
+    -- só os das lojas da semente
+    SET LOCAL session_replication_role = replica;
+    DELETE FROM public.client_consents WHERE shop_id = ANY (v_lojas);
+    SET LOCAL session_replication_role = origin;
     DELETE FROM public.shops WHERE id = ANY (v_lojas);
   END IF;
   DELETE FROM auth.users

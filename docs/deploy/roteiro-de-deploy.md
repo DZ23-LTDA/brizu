@@ -601,6 +601,20 @@ vier errado, o limite ou não vale nada ou barra clientes de verdade.
 - **Voltar atrás:** primeiro o app sem o limite, depois
   `docs/deploy/rollback/20261124002820-desfaz-limpeza-dos-baldes-de-horarios.sql`.
 
+### 1.14 Consentimento de marketing do cliente (migração 002800)
+
+- **Antes:** o passo 0c do pré-voo tem de vir vazio (texto do aceite aprovado
+  pela dona).
+- **Voltar atrás:** primeiro o app sem o cartão "Avisos e ofertas", depois
+  `docs/deploy/rollback/20261124002800-desfaz-consentimento-do-cliente.sql`
+  (a campanha deixa de considerar qualquer aceite) e, em seguida:
+  `supabase migration repair --status applied 20261124002800`
+  Sem isso o próximo push reaplica a 2800. `--status reverted` NÃO serve: apaga o
+  registro e o push reaplica do mesmo jeito. Para aplicar de novo, de propósito,
+  aí sim `--status reverted` e o push.
+  **Sempre com a versão escrita:** `migration repair` sem versão reescreve o
+  histórico inteiro.
+
 ### 1.15 Alertas de log (R35 e R22)
 
 Falhas que não derrubam a página e por isso só aparecem no log do servidor. No
