@@ -18,6 +18,15 @@ let enderecoDeEscuta = "";
 
 const ESTADO = {
   payment_intents: {
+    // só do teste do saldo (sem refund no estado): o teste não depende dos outros
+    pi_saldo: {
+      id: "pi_saldo",
+      object: "payment_intent",
+      amount: 5000,
+      currency: "brl",
+      latest_charge: "ch_saldo",
+      metadata: {},
+    },
     pi_e2e_1: {
       id: "pi_e2e_1",
       object: "payment_intent",
@@ -28,6 +37,7 @@ const ESTADO = {
     },
   },
   charges: {
+    ch_saldo: { id: "ch_saldo", object: "charge", payment_method_details: { type: "card" } },
     ch_e2e_1: { id: "ch_e2e_1", object: "charge", payment_method_details: { type: "card" } },
   },
   refunds: {
@@ -43,7 +53,10 @@ const log = () =>
   readFileSync(join(pasta, "log.jsonl"), "utf8")
     .split("\n")
     .filter(Boolean)
-    .map((l) => JSON.parse(l) as { metodo: string; caminho: string; status: number });
+    .map(
+      (l) =>
+        JSON.parse(l) as { metodo: string; caminho: string; status: number; idempotencia: boolean },
+    );
 
 const cliente = (chave = CHAVE) =>
   new Stripe(chave, {
@@ -205,21 +218,112 @@ describe("Stripe simulada: o contrato mínimo do webhook", () => {
     ).rejects.toMatchObject({ statusCode: 401 });
   });
 
-  it("rota fora do contrato (ex.: criar estorno): 404, e fica no registro", async () => {
-    await expect(
-      cliente().refunds.create({ payment_intent: "pi_e2e_1", amount: 100 }),
-    ).rejects.toMatchObject({ statusCode: 404 });
+  it("rota fora do contrato (ex.: criar cliente): 404, e fica no registro", async () => {
+    await expect(cliente().customers.create({ name: "x" })).rejects.toMatchObject({
+      statusCode: 404,
+    });
     const fora = log().filter((l) => l.status === 404 && l.metodo === "POST");
-    expect(fora.map((l) => l.caminho)).toContain("/v1/refunds");
+    expect(fora.map((l) => l.caminho)).toContain("/v1/customers");
   });
 
-  it("o registro guarda só método, caminho e status (nada de chave nem consulta)", () => {
+  it("POST de refund sem Idempotency-Key: 400 (prova que o produto manda a chave)", async () => {
+    await expect(
+      cliente().refunds.create({ payment_intent: "pi_e2e_1", amount: 100 }),
+    ).rejects.toMatchObject({ statusCode: 400, code: "idempotency_key_required" });
+  });
+
+  it("POST de refund com a chave: cria, a mesma chave devolve o mesmo, e a lista por PaymentIntent o mostra", async () => {
+    const pedido = {
+      payment_intent: "pi_e2e_1",
+      amount: 1000,
+      reverse_transfer: true,
+      refund_application_fee: true,
+      metadata: { brizu_estorno: "reserva-1", brizu_pagamento: "pagamento-1" },
+    };
+    const r1 = await cliente().refunds.create(pedido, { idempotencyKey: "dz23_estorno_reserva-1" });
+    expect(r1).toMatchObject({
+      amount: 1000,
+      status: "succeeded",
+      charge: "ch_e2e_1",
+      payment_intent: "pi_e2e_1",
+      metadata: { brizu_estorno: "reserva-1", brizu_pagamento: "pagamento-1" },
+    });
+    const r2 = await cliente().refunds.create(pedido, { idempotencyKey: "dz23_estorno_reserva-1" });
+    expect(r2.id).toBe(r1.id);
+    const doPi: string[] = [];
+    for await (const x of cliente().refunds.list({ payment_intent: "pi_e2e_1", limit: 100 })) {
+      doPi.push(x.id);
+    }
+    expect(doPi.filter((id) => id === r1.id)).toHaveLength(1);
+    expect((await cliente().refunds.retrieve(r1.id)).id).toBe(r1.id);
+    const posts = log().filter((l) => l.metodo === "POST" && l.caminho === "/v1/refunds");
+    expect(posts.filter((l) => l.status === 200).every((l) => l.idempotencia)).toBe(true);
+  });
+
+  it("POST de refund acima do saldo: 400 (amount_too_large; sem saldo, charge_already_refunded)", async () => {
+    // pi_saldo (5000), só deste teste: devolve 1000, recusa 5000 (saldo 4000), devolve
+    // o resto e não sobra saldo nenhum
+    await cliente().refunds.create(
+      { payment_intent: "pi_saldo", amount: 1000 },
+      { idempotencyKey: "dz23_estorno_saldo-1" },
+    );
+    await expect(
+      cliente().refunds.create(
+        { payment_intent: "pi_saldo", amount: 5000 },
+        { idempotencyKey: "dz23_estorno_saldo-2" },
+      ),
+    ).rejects.toMatchObject({ statusCode: 400, code: "amount_too_large" });
+    await cliente().refunds.create(
+      { payment_intent: "pi_saldo", amount: 4000 },
+      { idempotencyKey: "dz23_estorno_saldo-3" },
+    );
+    await expect(
+      cliente().refunds.create(
+        { payment_intent: "pi_saldo", amount: 1 },
+        { idempotencyKey: "dz23_estorno_saldo-4" },
+      ),
+    ).rejects.toMatchObject({ statusCode: 400, code: "charge_already_refunded" });
+  });
+
+  it("POST de refund com valor que não é inteiro: 400 parameter_invalid_integer (não o de saldo)", async () => {
+    await expect(
+      cliente().refunds.create(
+        { payment_intent: "pi_e2e_1", amount: 10.5 },
+        { idempotencyKey: "dz23_estorno_decimal" },
+      ),
+    ).rejects.toMatchObject({ statusCode: 400, code: "parameter_invalid_integer" });
+  });
+
+  it("a mesma Idempotency-Key com outros parâmetros: 400 idempotency_error (como a Stripe)", async () => {
+    const r = await cliente()
+      .refunds.create(
+        { payment_intent: "pi_saldo_2", amount: 100 },
+        { idempotencyKey: "dz23_estorno_conflito" },
+      )
+      .catch((e: { statusCode?: number }) => e);
+    // pi_saldo_2 não existe: a primeira chamada falha e não guarda a chave
+    expect((r as { statusCode?: number }).statusCode).toBe(400);
+    const ok = await cliente().refunds.create(
+      { payment_intent: "pi_e2e_1", amount: 100 },
+      { idempotencyKey: "dz23_estorno_conflito" },
+    );
+    expect(ok.amount).toBe(100);
+    await expect(
+      cliente().refunds.create(
+        { payment_intent: "pi_e2e_1", amount: 200 },
+        { idempotencyKey: "dz23_estorno_conflito" },
+      ),
+    ).rejects.toMatchObject({ statusCode: 400, type: "StripeIdempotencyError" });
+  });
+
+  it("o registro guarda só método, caminho, status e se veio a chave (nada de chave nem consulta)", () => {
     const texto = readFileSync(join(pasta, "log.jsonl"), "utf8");
     expect(texto).not.toContain(CHAVE);
     expect(texto).not.toContain("charge=");
-    expect(log().every((l) => Object.keys(l).sort().join() === "caminho,em,metodo,status")).toBe(
-      true,
-    );
+    expect(texto).not.toContain("dz23_estorno_");
+    expect(
+      log().every((l) => Object.keys(l).sort().join() === "caminho,em,idempotencia,metodo,status"),
+    ).toBe(true);
   });
 
   it("escuta só em 127.0.0.1 e recusa subir com chave fora do formato do e2e", async () => {
