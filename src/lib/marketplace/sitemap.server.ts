@@ -5,7 +5,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CURRENT_VERTICAL } from "./current-vertical";
-import { SLUGS_RESERVADOS } from "@/lib/slugs-reservados";
+import { SLUGS_RESERVADOS } from "@/lib/loja/slugs-reservados";
 import {
   type AvisoDoSitemap,
   buildMarketplaceSitemapEntries,

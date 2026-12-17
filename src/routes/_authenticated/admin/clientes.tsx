@@ -5,7 +5,7 @@ import { Loader2, UsersRound } from "lucide-react";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
-import { gerenciaALoja } from "@/lib/gerencia-da-loja";
+import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

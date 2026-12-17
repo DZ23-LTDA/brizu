@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import type { UserContext } from "@/lib/active-context";
+import type { UserContext } from "@/lib/loja/active-context";
 import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
 
 import { permissoes, SCHEMA_INICIAL } from "../support/schema-brizu";
@@ -58,7 +58,7 @@ describe("Barber operational integrity", () => {
 
   it("o Início lê os atendimentos de hoje da loja ativa", () => {
     const dashboard = read("src/routes/_authenticated/admin/index.tsx");
-    const leitura = read("src/lib/inicio-hoje.ts");
+    const leitura = read("src/lib/loja/inicio-hoje.ts");
 
     expect(dashboard).toContain("useAtendimentosDeHoje(shop?.id, user?.id)");
     expect(dashboard).toContain("<HojeNoInicio {...blocoDeHoje} />");

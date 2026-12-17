@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
-import { perfilUnico } from "@/lib/vitrine-loja";
+import { perfilUnico } from "@/lib/loja/vitrine-loja";
 
 const filtersSchema = z.object({
   query: z.string().trim().max(120).default(""),
@@ -118,7 +118,7 @@ async function signCatalogImages(
   }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { signShopAssetPaths } = await import("@/lib/shop-asset-url.server");
+  const { signShopAssetPaths } = await import("@/lib/loja/shop-asset-url.server");
   const [urlsCatalogo, urlsEmpresa] = await Promise.all([
     doCatalogo.size
       ? createOptimizedSignedImageUrlMap({

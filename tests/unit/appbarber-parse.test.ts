@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAppBarberText } from "@/lib/appbarber-parse";
+import { parseAppBarberText } from "@/lib/loja/appbarber-parse";
 
 describe("parseAppBarberText", () => {
   it("extrai rating + nome + endereço + bairro + CEP + cidade + UF de linha BR canônica", () => {

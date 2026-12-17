@@ -5,7 +5,7 @@
  * escolha dele. Preços são só um ponto de partida (média de mercado em
  * capitais brasileiras, arredondada) e sempre editáveis.
  */
-import type { RamoId } from "@/lib/ramos";
+import type { RamoId } from "@/lib/loja/ramos";
 
 export type ServicoSugerido = {
   nome: string;

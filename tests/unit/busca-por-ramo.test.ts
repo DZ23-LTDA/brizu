@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { RAMO_IDS } from "@/lib/ramos";
+import { RAMO_IDS } from "@/lib/loja/ramos";
 import { migracao } from "../support/schema-brizu";
 
 const sql = migracao("20261124000700_brizu_busca_por_ramo.sql");

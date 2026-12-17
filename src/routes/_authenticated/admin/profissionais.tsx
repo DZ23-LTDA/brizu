@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { professionalSchema, type ProfessionalInput } from "@/lib/comum/validation";
 import type { Professional } from "@/integrations/supabase/types-helpers";
-import { syncProfessionalServices } from "@/lib/professionals-core.functions";
+import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
 import { textoAlternativoDaFoto } from "@/lib/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";

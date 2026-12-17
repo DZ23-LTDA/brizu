@@ -1,6 +1,6 @@
 // Centralized RBAC matrix. Server-side enforced via beforeLoad gates.
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
-import type { UserContext } from "@/lib/active-context";
+import type { UserContext } from "@/lib/loja/active-context";
 
 export const ADMIN_BASE: AppRoleStr[] = ["super_admin", "owner", "admin", "manager", "reception"];
 export const ADMIN_PRIVILEGED: AppRoleStr[] = ["super_admin", "owner", "admin", "manager"];

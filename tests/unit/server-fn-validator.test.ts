@@ -13,7 +13,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { runWithStartContext } from "@tanstack/start-storage-context";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { buscarCatalogoPerto } from "@/lib/catalogo-perto.functions";
+import { buscarCatalogoPerto } from "@/lib/loja/catalogo-perto.functions";
 
 type Execucao = { result: unknown; error: unknown };
 type FuncaoDoServidor = { __executeServer: (o: object) => Promise<Execucao> };

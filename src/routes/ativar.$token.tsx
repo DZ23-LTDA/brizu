@@ -9,7 +9,7 @@ import {
   claimPreRegistration,
   type PublicPreRegistration,
 } from "@/lib/plataforma/pre-registration.server";
-import { mensagemDeAtivacao, type MensagemDeAtivacao } from "@/lib/mensagem-de-ativacao";
+import { mensagemDeAtivacao, type MensagemDeAtivacao } from "@/lib/loja/mensagem-de-ativacao";
 
 type ViewState =
   | { kind: "loading" }

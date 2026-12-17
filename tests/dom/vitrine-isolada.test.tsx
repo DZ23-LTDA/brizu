@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as matchers from "@testing-library/jest-dom/matchers";
 import { ThemeProviderContext } from "@/components/theme-context";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
-import { iniciais } from "@/lib/vitrine-isolada";
+import { iniciais } from "@/lib/loja/vitrine-isolada";
 import {
   guardarLojaDoPagamento,
   guardarToken,

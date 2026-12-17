@@ -52,7 +52,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     for (const file of [
       "src/lib/financeiro/stripe-checkout.functions.ts",
       "src/lib/financeiro/finance.functions.ts",
-      "src/lib/shop-access.functions.ts",
+      "src/lib/loja/shop-access.functions.ts",
       "src/lib/whatsapp-hub.functions.ts",
       "src/lib/quest/auth-api.server.ts",
     ]) {

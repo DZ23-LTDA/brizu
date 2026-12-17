@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { UserContext } from "@/lib/active-context";
+import type { UserContext } from "@/lib/loja/active-context";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 

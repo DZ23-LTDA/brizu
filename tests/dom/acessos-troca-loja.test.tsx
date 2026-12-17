@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
-vi.mock("@/lib/shop-access.functions", () => ({ inviteShopMember: vi.fn() }));
+vi.mock("@/lib/loja/shop-access.functions", () => ({ inviteShopMember: vi.fn() }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({

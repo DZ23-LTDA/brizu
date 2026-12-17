@@ -29,7 +29,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, shopId: "shop-a", loading: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mocks.erro } }));
-vi.mock("@/lib/inventory-core.functions", () => ({
+vi.mock("@/lib/loja/inventory-core.functions", () => ({
   listInventoryItems: () =>
     Promise.resolve({
       items: [

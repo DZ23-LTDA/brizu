@@ -220,7 +220,7 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
         a.name.localeCompare(b.name, "pt-BR"),
     );
 
-    const { resolveShopAssetsForRows } = await import("@/lib/shop-asset-url.server");
+    const { resolveShopAssetsForRows } = await import("@/lib/loja/shop-asset-url.server");
     const resolved = await resolveShopAssetsForRows(shops);
 
     // todas as linhas já são da cidade pedida (filtro no banco)
@@ -423,7 +423,7 @@ export const getMarketplaceShopProfile = createServerFn({ method: "GET" })
       segments,
     };
 
-    const { resolveShopAssetsForRows } = await import("@/lib/shop-asset-url.server");
+    const { resolveShopAssetsForRows } = await import("@/lib/loja/shop-asset-url.server");
     const [resolved] = (await resolveShopAssetsForRows([base])) as MarketplaceShop[];
 
     return {

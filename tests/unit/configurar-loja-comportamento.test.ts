@@ -68,7 +68,7 @@ import {
   criarServicosIniciais,
   ligarAgendamentoOnline,
   montarEquipeInicial,
-} from "@/lib/configurar-loja.functions";
+} from "@/lib/loja/configurar-loja.functions";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const DONO = "dono-1";

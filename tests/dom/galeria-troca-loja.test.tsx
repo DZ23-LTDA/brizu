@@ -22,7 +22,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/shop-photo-url", () => ({ resolveMany: async () => [] }));
+vi.mock("@/lib/loja/shop-photo-url", () => ({ resolveMany: async () => [] }));
 vi.mock("@/components/shop/address-autocomplete", async () => {
   const { useState } = await import("react");
   return {

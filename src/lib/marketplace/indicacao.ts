@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { telefoneBrasileiro } from "@/lib/contato-loja";
+import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
 
 /**
  * G4 (parte 2): indicação de salão numa cidade com poucas lojas. Regras puras

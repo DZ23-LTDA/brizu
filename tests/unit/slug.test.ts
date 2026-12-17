@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { slugify } from "@/lib/slug";
+import { slugify } from "@/lib/loja/slug";
 
 describe("slugify", () => {
   it("normaliza acentos e espaços", () => {

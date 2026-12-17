@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # G6-9-P3 / G0-2400: tempo da consulta pública do perfil (loader de /$slug e do
-# agendamento, src/lib/barber-catalog.server.ts) num banco com disco nativo, em
+# agendamento, src/lib/loja/barber-catalog.server.ts) num banco com disco nativo, em
 # escala: 1.000 lojas públicas e 5.000 pré-cadastros publicados. Mede a
 # PRIMEIRA consulta de uma conexão nova (o caso que dava 500 por
 # statement_timeout no PC) e a mesma consulta a quente, e imprime as medianas.

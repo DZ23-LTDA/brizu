@@ -9,8 +9,8 @@ const migration = readFileSync(
   "utf8",
 );
 const serverSigners = [
-  "src/lib/barber-catalog.server.ts",
-  "src/lib/shop-asset-url.server.ts",
+  "src/lib/loja/barber-catalog.server.ts",
+  "src/lib/loja/shop-asset-url.server.ts",
   "src/lib/sofia-content.server.ts",
 ].map((path) => [path, readFileSync(path, "utf8")] as const);
 

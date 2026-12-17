@@ -8,7 +8,7 @@ import {
   receitaConcluida,
   resumoDoDia,
   type AtendimentoDeHoje,
-} from "@/lib/inicio-hoje";
+} from "@/lib/loja/inicio-hoje";
 
 const linha = (extra: Partial<AtendimentoDeHoje> = {}): AtendimentoDeHoje => ({
   id: "1",

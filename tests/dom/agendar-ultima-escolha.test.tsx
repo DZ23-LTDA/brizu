@@ -23,7 +23,7 @@ vi.mock("@/components/vitrine/vitrine-isolada", () => ({
   VitrineRodape: () => <footer>rodapé</footer>,
 }));
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
-vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
+vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
 const toast = { error: vi.fn(), dismiss: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 const envios: EnvioEmCurso[] = [];

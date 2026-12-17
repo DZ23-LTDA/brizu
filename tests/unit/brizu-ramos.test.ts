@@ -7,7 +7,7 @@ import {
   nomesDosRamos,
   ramoPrincipal,
   ramosDaEmpresa,
-} from "@/lib/ramos";
+} from "@/lib/loja/ramos";
 import { funcao, migracao, permissoes } from "../support/schema-brizu";
 
 const migracaoRamos = migracao("20261124000400_brizu_ramos.sql");

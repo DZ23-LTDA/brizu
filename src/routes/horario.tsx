@@ -15,7 +15,7 @@ import {
 import { Remarcar } from "@/components/horario/remarcar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { enderecoEscrito, telefoneBrasileiro } from "@/lib/contato-loja";
+import { enderecoEscrito, telefoneBrasileiro } from "@/lib/loja/contato-loja";
 import {
   chamarLink,
   PORQUE_NAO_CANCELA,

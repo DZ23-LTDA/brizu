@@ -1,5 +1,5 @@
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
-import type { AdminRole, UserContext } from "@/lib/active-context";
+import type { AdminRole, UserContext } from "@/lib/loja/active-context";
 import { getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
 import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 

@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { useAuth } from "@/hooks/use-auth";
-import { getBarberClaimProfile, requestBarberProfileClaim } from "@/lib/barber-catalog.server";
+import { getBarberClaimProfile, requestBarberProfileClaim } from "@/lib/loja/barber-catalog.server";
 
 export const Route = createFileRoute("/reivindicar/$slug")({
   loader: async ({ params }) => {

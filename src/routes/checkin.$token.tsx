@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
-import { contatosDaLoja } from "@/lib/contato-loja";
+import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { privatePageMeta } from "@/lib/conteudo/seo";
-import { slugReservado } from "@/lib/slugs-reservados";
+import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/checkin/$token")({

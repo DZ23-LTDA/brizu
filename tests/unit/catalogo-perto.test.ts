@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { arredondarCoordenada, RAIOS_KM } from "@/lib/catalogo-perto.functions";
+import { arredondarCoordenada, RAIOS_KM } from "@/lib/loja/catalogo-perto.functions";
 
 describe("busca perto de mim: privacidade da posição", () => {
   it("arredonda para 3 casas (~100 m) antes de ir ao banco", () => {

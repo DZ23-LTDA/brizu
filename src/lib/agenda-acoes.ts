@@ -4,7 +4,7 @@
  * chegada. `authenticated` só lê
  * appointments; quem decide é o banco, a tela só explica a resposta.
  */
-import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja-somente-leitura";
+import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja/loja-somente-leitura";
 import { horarioNaLoja } from "@/lib/shop-clock";
 
 export type RespostaMover =

@@ -18,7 +18,7 @@ export const previewVoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d) => Schema.parse(d))
   .handler(async ({ data }) => {
-    const { generateSpeechBase64 } = await import("./tts.server");
+    const { generateSpeechBase64 } = await import("../tts.server");
     const text =
       data.text?.trim() ||
       "Olá! Sou a Sofia, sua atendente virtual. Posso agendar, remarcar e tirar suas dúvidas a qualquer hora.";

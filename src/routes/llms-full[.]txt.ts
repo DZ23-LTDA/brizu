@@ -11,10 +11,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FAQ } from "@/lib/conteudo/faq-publico";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
-import { RAMOS } from "@/lib/ramos";
+import { RAMOS } from "@/lib/loja/ramos";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { siteOrigin } from "@/lib/conteudo/seo";
-import { slugReservado } from "@/lib/slugs-reservados";
+import { slugReservado } from "@/lib/loja/slugs-reservados";
 
 type Empresa = {
   source_kind?: string | null;

@@ -11,7 +11,7 @@ import { ContextSwitcher } from "@/components/context-switcher";
 
 import { type AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { guardaDePapel } from "@/lib/route-role-guard";
-import { setActiveContextKey } from "@/lib/active-context";
+import { setActiveContextKey } from "@/lib/loja/active-context";
 import { logoutWithLocalCleanup } from "@/lib/logout";
 
 const APP_ALLOW: AppRoleStr[] = [

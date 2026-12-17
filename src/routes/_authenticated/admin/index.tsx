@@ -31,7 +31,7 @@ import { findLeaf, reordenarFavoritosVisiveis } from "@/components/admin-nav-ite
 import { useRoles } from "@/hooks/use-role";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { MedicaoDeRetorno } from "@/components/admin/medicao-de-retorno";
-import { gerenciaALoja } from "@/lib/gerencia-da-loja";
+import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
@@ -40,8 +40,8 @@ import { getDashboardIntegrationHealth } from "@/lib/plataforma/dashboard-health
 import { SinalEFaltas } from "@/components/admin/sinal-e-faltas";
 import { FaturamentoDoPeriodo } from "@/components/admin/faturamento-do-periodo";
 import { faturamentoPorDia } from "@/lib/financeiro/faturamento-diario";
-import { receitaConcluida } from "@/lib/inicio-hoje";
-import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/inicio-periodo";
+import { receitaConcluida } from "@/lib/loja/inicio-hoje";
+import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/loja/inicio-periodo";
 import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
 import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
@@ -108,7 +108,7 @@ function AdminDashboard() {
         const { hoje, primeiroDia, desde: periodStart } = janelaDoPeriodo(period, now);
 
         const [periodList, clients] = await Promise.all([
-          // por cursor e fechado em agora (src/lib/inicio-periodo.ts)
+          // por cursor e fechado em agora (src/lib/loja/inicio-periodo.ts)
           lerAtendimentosDoPeriodo(shop.id, periodStart, now),
           supabase
             .from("clients")

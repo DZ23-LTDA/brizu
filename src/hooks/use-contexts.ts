@@ -8,7 +8,7 @@ import {
   buildContextKey,
   getActiveContextKey,
   setActiveContextKey,
-} from "@/lib/active-context";
+} from "@/lib/loja/active-context";
 
 const ADMIN_ROLES: AdminRole[] = ["owner", "admin", "manager", "reception"];
 

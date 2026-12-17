@@ -42,7 +42,7 @@ const rpc = vi.fn((nome: string, _args: unknown) =>
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc } }));
 
 const { lerCatalogoParaAgendar, MAXIMO_DE_SERVICOS_ADIANTADOS } =
-  await import("@/lib/catalogo-para-agendar");
+  await import("@/lib/loja/catalogo-para-agendar");
 
 const LOJA = { id: "loja-1", slug: "loja", name: "Loja" };
 const SERVICOS = [{ id: "s1", name: "Corte" }];

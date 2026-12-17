@@ -11,8 +11,8 @@ const getBarberCatalogProfile = vi.fn();
 const lerCatalogoParaAgendar = vi.fn();
 
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados }));
-vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile }));
-vi.mock("@/lib/catalogo-para-agendar", () => ({ lerCatalogoParaAgendar }));
+vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile }));
+vi.mock("@/lib/loja/catalogo-para-agendar", () => ({ lerCatalogoParaAgendar }));
 
 const { Route } = await import("@/routes/agendar.$shopSlug");
 

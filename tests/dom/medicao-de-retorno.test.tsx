@@ -9,7 +9,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 const { MedicaoDeRetorno } = await import("@/components/admin/medicao-de-retorno");
-const { gerenciaALoja } = await import("@/lib/gerencia-da-loja");
+const { gerenciaALoja } = await import("@/lib/loja/gerencia-da-loja");
 
 const tela = () =>
   render(

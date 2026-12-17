@@ -67,7 +67,7 @@ import {
 import {
   MENSAGEM_CLIENTE_JA_CHEGOU,
   MENSAGEM_LOJA_SOMENTE_LEITURA,
-} from "@/lib/loja-somente-leitura";
+} from "@/lib/loja/loja-somente-leitura";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
 import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";

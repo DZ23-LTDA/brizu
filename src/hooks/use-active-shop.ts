@@ -1,4 +1,4 @@
-import type { ContextKind, UserContext } from "@/lib/active-context";
+import type { ContextKind, UserContext } from "@/lib/loja/active-context";
 import { useAuth } from "./use-auth";
 import { useUserContexts } from "./use-contexts";
 import { useCurrentShop } from "./use-current-shop";

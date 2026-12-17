@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CODIGOS_DE_ATIVACAO, mensagemDeAtivacao } from "@/lib/mensagem-de-ativacao";
+import { CODIGOS_DE_ATIVACAO, mensagemDeAtivacao } from "@/lib/loja/mensagem-de-ativacao";
 
 // A página /ativar/$token traduz TODO código que a abertura do convite e a
 // reivindicação devolvem (pendência da auditoria da migração 20261124002050).

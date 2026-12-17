@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("@/lib/catalogo-perto.functions", () => ({
+vi.mock("@/lib/loja/catalogo-perto.functions", () => ({
   RAIOS_KM: [5, 10, 25, 50],
   buscarCatalogoPerto: mocks.buscar,
 }));

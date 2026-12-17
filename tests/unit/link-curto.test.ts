@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { SLUGS_RESERVADOS, slugReservado } from "@/lib/slugs-reservados";
+import { SLUGS_RESERVADOS, slugReservado } from "@/lib/loja/slugs-reservados";
 import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 import { migracao } from "../support/schema-brizu";
 import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-legados";
@@ -56,7 +56,7 @@ describe("link curto da empresa (brizu.com.br/<slug>)", () => {
   });
 
   it("foto do perfil: empresa de verdade é assinada na pasta da empresa", () => {
-    const servidor = readFileSync("src/lib/barber-catalog.server.ts", "utf8");
+    const servidor = readFileSync("src/lib/loja/barber-catalog.server.ts", "utf8");
     expect(servidor).toContain('profile.source_kind === "SHOP" ? daEmpresa : doCatalogo');
     expect(servidor).toContain("signShopAssetPaths([...daEmpresa])");
   });

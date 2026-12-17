@@ -28,21 +28,21 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { EvolutionConnector } from "@/components/admin/EvolutionConnector";
 import { MODELOS_EXPEDIENTE, type ModeloExpedienteId } from "@/lib/expediente-modelos";
-import { sugestoesParaRamos, type ServicoSugerido } from "@/lib/servicos-sugeridos";
-import { ramosDaEmpresa } from "@/lib/ramos";
+import { sugestoesParaRamos, type ServicoSugerido } from "@/lib/loja/servicos-sugeridos";
+import { ramosDaEmpresa } from "@/lib/loja/ramos";
 import { googleCalendarApi } from "@/lib/contracts/google-calendar.contract";
 import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
-import { extensaoDaFoto } from "@/lib/fotos-assistente";
+import { extensaoDaFoto } from "@/lib/loja/fotos-assistente";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
-import { getOnboardingState } from "@/lib/onboarding.functions";
+import { getOnboardingState } from "@/lib/loja/onboarding.functions";
 import {
   aplicarModeloExpediente,
   criarServicosIniciais,
   ligarAgendamentoOnline,
   montarEquipeInicial,
   textoDoErroDoAssistente,
-} from "@/lib/configurar-loja.functions";
+} from "@/lib/loja/configurar-loja.functions";
 import { LogoMarca, IconeWhatsApp, IconeGoogle } from "@/components/logo-marca";
 import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";

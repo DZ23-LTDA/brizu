@@ -45,7 +45,7 @@ import {
   bulkGenerateClaimInvites,
   runAppBarberImport,
   finalizeAppBarberImport,
-} from "@/lib/marketplace-import.functions";
+} from "@/lib/loja/marketplace-import.functions";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const SYSTEM_FIELDS = [

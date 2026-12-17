@@ -13,7 +13,7 @@ import {
   posicaoDoAgora,
   resumoDoDia,
   type AtendimentoDeHoje,
-} from "@/lib/inicio-hoje";
+} from "@/lib/loja/inicio-hoje";
 import { horarioNaLoja, rotuloDia } from "@/lib/shop-clock";
 import { cn } from "@/lib/utils";
 

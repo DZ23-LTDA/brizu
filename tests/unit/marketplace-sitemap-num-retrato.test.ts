@@ -49,7 +49,7 @@ describe("sitemap num retrato só (R22)", () => {
     const { marketplaceSitemapEntries } = await import("@/lib/marketplace/sitemap.server");
     const { MAXIMO_DE_PERFIS, MAXIMO_DE_LUGARES } = await import("@/lib/marketplace/sitemap");
     const { CURRENT_VERTICAL } = await import("@/lib/marketplace/current-vertical");
-    const { SLUGS_RESERVADOS } = await import("@/lib/slugs-reservados");
+    const { SLUGS_RESERVADOS } = await import("@/lib/loja/slugs-reservados");
     resposta = {
       data: {
         perfis: [perfil("loja-a", "2026-11-02T10:00:00+00:00"), perfil("loja-b")],

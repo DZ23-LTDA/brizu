@@ -22,7 +22,7 @@ vi.mock("@/components/vitrine/vitrine-isolada", () => ({
   VitrineRodape: () => <footer>rodapé</footer>,
 }));
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
-vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
+vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
 vi.mock("@tanstack/react-start", async (original) => ({
   ...(await original<typeof import("@tanstack/react-start")>()),
   useServerFn: <T,>(fn: T) => fn,

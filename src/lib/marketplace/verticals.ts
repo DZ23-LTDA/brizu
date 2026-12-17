@@ -201,7 +201,7 @@ export const VERTICALS: Record<VerticalId, VerticalDef> = {
   brizu: {
     id: "brizu",
     // motor de regras herdado: toda empresa do Brizu é gravada com 'barbearia'
-    // (o ramo de verdade fica em shops.ramos; ver src/lib/ramos.ts)
+    // (o ramo de verdade fica em shops.ramos; ver src/lib/loja/ramos.ts)
     businessTypes: ["barbearia"],
     productName: "Brizu",
     businessAudienceLabel: "Sou empresa ou profissional",

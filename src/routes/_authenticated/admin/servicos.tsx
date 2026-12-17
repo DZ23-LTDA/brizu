@@ -25,7 +25,7 @@ import {
 import { serviceSchema, type ServiceInput } from "@/lib/comum/validation";
 import { formatMoney } from "@/lib/format";
 import type { Service } from "@/integrations/supabase/types-helpers";
-import { listInventoryItems } from "@/lib/inventory-core.functions";
+import { listInventoryItems } from "@/lib/loja/inventory-core.functions";
 import {
   listConsumptionTemplates,
   replaceConsumptionTemplates,

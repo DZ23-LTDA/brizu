@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { MARCA } from "@/lib/infra/marca";
 import { MascoteSofia } from "@/components/public/MascoteSofia";
 import { useRouterState } from "@tanstack/react-router";
-import { emRotaDeVitrine } from "@/lib/vitrine-isolada";
+import { emRotaDeVitrine } from "@/lib/loja/vitrine-isolada";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/ui/alvo-toque";
 

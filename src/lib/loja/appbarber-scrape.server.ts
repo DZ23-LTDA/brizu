@@ -4,7 +4,7 @@
  * a Vercel anti-bot layer so most requests will return 429/HTML challenge
  * and we silently fall back to DZ23 defaults.
  */
-import { isPlaceholderImage } from "@/lib/marketplace-import.functions";
+import { isPlaceholderImage } from "@/lib/loja/marketplace-import.functions";
 import {
   imageExtensionForMime,
   MEDIA_BUCKET_UPLOAD_LIMIT_BYTES,

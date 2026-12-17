@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAppBarberText } from "@/lib/appbarber-parse";
+import { parseAppBarberText } from "@/lib/loja/appbarber-parse";
 
 /**
  * Smoke do project "unit" — valida que:

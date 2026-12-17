@@ -1,4 +1,4 @@
-import { slugReservado } from "@/lib/slugs-reservados";
+import { slugReservado } from "@/lib/loja/slugs-reservados";
 
 /**
  * Rotas da VITRINE ISOLADA (frente G1): o que o cliente abre a partir de um link

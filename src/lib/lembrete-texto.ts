@@ -11,7 +11,7 @@
  *   loja sem conta não teria como entrar lá: recebe só "responda esta mensagem",
  *   e o lembrete sai do WhatsApp da própria loja, então a resposta chega a ela.
  */
-import { contatosDaLoja } from "@/lib/contato-loja";
+import { contatosDaLoja } from "@/lib/loja/contato-loja";
 
 export type LojaDoLembrete = {
   name?: string | null;

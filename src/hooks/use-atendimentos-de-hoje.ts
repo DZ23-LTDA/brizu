@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { lerAtendimentosDoDia } from "@/lib/inicio-hoje";
+import { lerAtendimentosDoDia } from "@/lib/loja/inicio-hoje";
 import { hojeNaLoja } from "@/lib/shop-clock";
 
 const UM_MINUTO = 60_000;

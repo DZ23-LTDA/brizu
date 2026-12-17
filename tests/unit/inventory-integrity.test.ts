@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { compacto, funcao, permissoes, SCHEMA_BRIZU } from "../support/schema-brizu";
 
 const route = readFileSync("src/routes/_authenticated/admin/estoque.tsx", "utf8");
-const inventoryFunctions = readFileSync("src/lib/inventory-core.functions.ts", "utf8");
+const inventoryFunctions = readFileSync("src/lib/loja/inventory-core.functions.ts", "utf8");
 const consumptionFunctions = readFileSync("src/lib/financeiro/consumption.functions.ts", "utf8");
 // O Brizu começa no schema inicial (estado final da produção): as regras abaixo
 // eram escritas nas migrações legadas 20260921030000_inventory_integrity e

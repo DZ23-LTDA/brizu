@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contatosDaLoja, telefoneBrasileiro } from "@/lib/contato-loja";
+import { contatosDaLoja, telefoneBrasileiro } from "@/lib/loja/contato-loja";
 
 /*
  * Plano Vitrine: loja sem plano pago nem teste ativo não recebe agendamento

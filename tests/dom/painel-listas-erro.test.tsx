@@ -38,8 +38,8 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/components/admin/professional-google-calendar", () => ({
   ProfessionalGoogleCalendar: () => null,
 }));
-vi.mock("@/lib/professionals-core.functions", () => ({ syncProfessionalServices: vi.fn() }));
-vi.mock("@/lib/inventory-core.functions", () => ({ listInventoryItems: vi.fn() }));
+vi.mock("@/lib/loja/professionals-core.functions", () => ({ syncProfessionalServices: vi.fn() }));
+vi.mock("@/lib/loja/inventory-core.functions", () => ({ listInventoryItems: vi.fn() }));
 vi.mock("@/lib/financeiro/consumption.functions", () => ({
   listConsumptionTemplates: vi.fn(),
   replaceConsumptionTemplates: vi.fn(),

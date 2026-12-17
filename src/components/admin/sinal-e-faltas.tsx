@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
-import { janelaDoPeriodo } from "@/lib/inicio-periodo";
+import { janelaDoPeriodo } from "@/lib/loja/inicio-periodo";
 import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 

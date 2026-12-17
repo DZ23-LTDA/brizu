@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Loader2, Building2, Scissors, User, Shield, ChevronRight } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserContexts } from "@/hooks/use-contexts";
-import type { UserContext } from "@/lib/active-context";
+import type { UserContext } from "@/lib/loja/active-context";
 import { Card } from "@/components/ui/card";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 

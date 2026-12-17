@@ -6,7 +6,7 @@ import {
   AVISO_SO_O_DONO,
   mensagemDoAssistente,
   textoDoErroDoAssistente,
-} from "@/lib/configurar-loja.functions";
+} from "@/lib/loja/configurar-loja.functions";
 
 // /configurar (PLANO-BRIZU 2.3, conferência na tela em 2026-12-08): loja sem
 // escrita (teste encerrado ou assinatura inativa) era barrada pela RLS com 42501

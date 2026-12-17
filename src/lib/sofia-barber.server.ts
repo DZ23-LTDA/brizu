@@ -26,7 +26,7 @@ import {
   respostaLojaSemAgendamento,
 } from "./sofia-loja-somente-leitura.server";
 import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
-import { ramosDaEmpresa } from "./ramos";
+import { ramosDaEmpresa } from "./loja/ramos";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,

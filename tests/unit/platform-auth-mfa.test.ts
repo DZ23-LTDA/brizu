@@ -89,9 +89,9 @@ describe("guarda da plataforma exige o segundo fator", () => {
 
 // Módulos cujas server functions servem a área /platform.
 const MODULOS = [
-  "src/lib/barber-catalog.server.ts",
+  "src/lib/loja/barber-catalog.server.ts",
   "src/lib/plataforma/billing-override.functions.ts",
-  "src/lib/marketplace-import.functions.ts",
+  "src/lib/loja/marketplace-import.functions.ts",
   "src/lib/plataforma/platform-centers.functions.ts",
   "src/lib/plataforma/platform-errors.functions.ts",
   "src/lib/plataforma/platform-exclusoes.functions.ts",

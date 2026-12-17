@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { slugReservado } from "@/lib/slugs-reservados";
-import { nomesDosRamos, capaPadraoDaEmpresa } from "@/lib/ramos";
+import { slugReservado } from "@/lib/loja/slugs-reservados";
+import { nomesDosRamos, capaPadraoDaEmpresa } from "@/lib/loja/ramos";
 import {
   CalendarDays,
   Clock3,
@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
-import { contatosDaLoja } from "@/lib/contato-loja";
+import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
@@ -22,7 +22,7 @@ import {
   getBarberCatalogProfile,
   getVitrineDaLoja,
   type BarberCatalogProfile,
-} from "@/lib/barber-catalog.server";
+} from "@/lib/loja/barber-catalog.server";
 import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
 import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/conteudo/seo";
 import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/conteudo/seo-loja";
@@ -44,7 +44,7 @@ import {
   servicosDaLoja,
   telefoneParaExibir,
   type VitrineDaLoja,
-} from "@/lib/vitrine-loja";
+} from "@/lib/loja/vitrine-loja";
 
 /*
  * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
@@ -61,7 +61,7 @@ const PAYMENT_LABELS: Record<string, string> = {
  * Endereço público da empresa: https://brizu.com.br/<slug> (link curto para
  * WhatsApp e redes). /barbearia/<slug> e /b/<slug> redirecionam para cá.
  * Páginas fixas do site têm prioridade sobre esta rota; nomes reservados
- * (src/lib/slugs-reservados.ts) nunca viram empresa.
+ * (src/lib/loja/slugs-reservados.ts) nunca viram empresa.
  */
 export const Route = createFileRoute("/$slug")({
   loader: async ({ params }) => {

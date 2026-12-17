@@ -48,6 +48,7 @@ const FONTE_DA_TRAVA = readFileSync("src/lib/plataforma/rbac-matrix.ts", "utf8")
  */
 const IMPORTS_QUE_MUDARAM_DE_PASTA: Array<[atual: string, naFoto: string]> = [
   ['from "@/lib/plataforma/rbac.functions"', 'from "@/lib/rbac.functions"'],
+  ['from "@/lib/loja/active-context"', 'from "@/lib/active-context"'],
 ];
 
 /** O código da trava sem a função do menu, com os imports no caminho que a foto guardou. */

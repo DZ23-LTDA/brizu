@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
-import { inviteShopMember } from "@/lib/shop-access.functions";
+import { inviteShopMember } from "@/lib/loja/shop-access.functions";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";

@@ -14,7 +14,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
-import { caminhoDoAssistente } from "@/lib/fotos-assistente";
+import { caminhoDoAssistente } from "@/lib/loja/fotos-assistente";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 const HORAS = 24;

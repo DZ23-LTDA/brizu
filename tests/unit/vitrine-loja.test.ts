@@ -15,7 +15,7 @@ import {
   servicosDaLoja,
   telefoneParaExibir,
   urlSegura,
-} from "@/lib/vitrine-loja";
+} from "@/lib/loja/vitrine-loja";
 
 const nbsp = (s: string) => s.replaceAll(String.fromCharCode(160), " ");
 
@@ -239,7 +239,10 @@ describe("perfilUnico (slug publicado precisa ser único)", () => {
     expect(perfilUnico(null)).toBeNull();
   });
   it("a busca do perfil público usa a regra (até 2 linhas, sem maybeSingle)", () => {
-    const fonte = readFileSync(resolve(process.cwd(), "src/lib/barber-catalog.server.ts"), "utf8");
+    const fonte = readFileSync(
+      resolve(process.cwd(), "src/lib/loja/barber-catalog.server.ts"),
+      "utf8",
+    );
     const trecho = fonte.slice(
       fonte.indexOf("export const getBarberCatalogProfile"),
       fonte.indexOf("export const getVitrineDaLoja"),

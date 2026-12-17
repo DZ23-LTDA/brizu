@@ -52,7 +52,7 @@ export const Route = createFileRoute("/api/public/loja-imagem/$slug")({
         const rl = await checkRateLimit(`loja-imagem:${getClientIp(request)}`, 3000, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const { getBarberCatalogProfile } = await import("@/lib/barber-catalog.server");
+        const { getBarberCatalogProfile } = await import("@/lib/loja/barber-catalog.server");
         let perfil: Awaited<ReturnType<typeof getBarberCatalogProfile>> | null = null;
         try {
           perfil = await getBarberCatalogProfile({ data: { slug: params.slug } });

@@ -23,7 +23,7 @@ import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agenda
 import { logger } from "@/lib/infra/logger";
 import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
 import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/datetime";
-import { contatosDaLoja, enderecoEscrito } from "@/lib/contato-loja";
+import { contatosDaLoja, enderecoEscrito } from "@/lib/loja/contato-loja";
 import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
 import { type Slot } from "@/lib/slots";
 import { contarPassoDoAgendamento } from "@/lib/agendar-passos";
@@ -32,8 +32,8 @@ import { Button } from "@/components/ui/button";
 import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { seoMeta } from "@/lib/conteudo/seo";
-import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
-import { lerCatalogoParaAgendar } from "@/lib/catalogo-para-agendar";
+import { getBarberCatalogProfile } from "@/lib/loja/barber-catalog.server";
+import { lerCatalogoParaAgendar } from "@/lib/loja/catalogo-para-agendar";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import {

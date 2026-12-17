@@ -31,7 +31,7 @@ import {
   listInventoryItems,
   recordStockMovement,
   upsertInventoryItem,
-} from "@/lib/inventory-core.functions";
+} from "@/lib/loja/inventory-core.functions";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/estoque")({

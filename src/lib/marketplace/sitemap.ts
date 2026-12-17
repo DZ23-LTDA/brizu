@@ -15,7 +15,7 @@
  */
 
 import { citySlug } from "./verticals";
-import { slugReservado } from "@/lib/slugs-reservados";
+import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { cidadeIndexavel } from "./indice-de-cidades";
 
 export type SitemapEntry = {

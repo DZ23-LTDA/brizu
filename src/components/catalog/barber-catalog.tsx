@@ -12,13 +12,13 @@ import {
 import { FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { nomesDosRamos } from "@/lib/ramos";
-import type { BarberCatalogResult } from "@/lib/barber-catalog.server";
+import { nomesDosRamos } from "@/lib/loja/ramos";
+import type { BarberCatalogResult } from "@/lib/loja/barber-catalog.server";
 import {
   RAIOS_KM,
   buscarCatalogoPerto,
   type CatalogoPertoResult,
-} from "@/lib/catalogo-perto.functions";
+} from "@/lib/loja/catalogo-perto.functions";
 
 type Posicao = { latitude: number; longitude: number };
 type EstadoPerto =

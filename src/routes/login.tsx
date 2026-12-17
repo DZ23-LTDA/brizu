@@ -2,7 +2,7 @@ import { CHAVE_LEMBRAR_EMAIL } from "@/lib/comum/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoMeta } from "@/lib/conteudo/seo";
 import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
-import { paginaDaLojaDoRetorno } from "@/lib/vitrine-isolada";
+import { paginaDaLojaDoRetorno } from "@/lib/loja/vitrine-isolada";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -242,7 +242,7 @@ function LoginPage() {
       if (remember) window.localStorage.setItem(REMEMBER_KEY, values.email);
       else window.localStorage.removeItem(REMEMBER_KEY);
       toast.success("Bem-vindo!");
-      const { setActiveContextKey } = await import("@/lib/active-context");
+      const { setActiveContextKey } = await import("@/lib/loja/active-context");
       setActiveContextKey(null);
       leaving = true;
       goNext();
@@ -309,7 +309,7 @@ function LoginPage() {
       const res = await passkeySignIn(getValues("email") || undefined);
       if (remember && res.email) window.localStorage.setItem(REMEMBER_KEY, res.email);
       toast.success("Autenticado por biometria!");
-      const { setActiveContextKey } = await import("@/lib/active-context");
+      const { setActiveContextKey } = await import("@/lib/loja/active-context");
       setActiveContextKey(null);
       leaving = true;
       goNext();

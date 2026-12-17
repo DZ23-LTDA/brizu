@@ -30,7 +30,7 @@ vi.mock("@/components/vitrine/vitrine-isolada", () => ({
   VitrineRodape: () => <footer>rodapé</footer>,
 }));
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
-vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
+vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
 // a etapa de dados vira um dublê que conclui o agendamento
 vi.mock("@/components/booking-wizard/StepClientInfo", () => ({
   StepClientInfo: ({ onBooked }: { onBooked: (c: object) => void }) => (

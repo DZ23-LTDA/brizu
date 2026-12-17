@@ -12,7 +12,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { BarberCatalogProfile, BarberCatalogResult } from "@/lib/barber-catalog.server";
+import type { BarberCatalogProfile, BarberCatalogResult } from "@/lib/loja/barber-catalog.server";
 
 export const RAIOS_KM = [5, 10, 25, 50] as const;
 
@@ -83,7 +83,7 @@ export const buscarCatalogoPerto = createServerFn({ method: "POST" })
     if (error) throw new Error("catalog_nearby_failed");
 
     const result = raw as unknown as CatalogoPertoResult;
-    const { assinarImagensDoCatalogo } = await import("@/lib/barber-catalog.server");
+    const { assinarImagensDoCatalogo } = await import("@/lib/loja/barber-catalog.server");
     const assinados = await assinarImagensDoCatalogo(result.items ?? []);
     // Coordenadas das empresas não precisam ir ao navegador: só a distância.
     const items = (assinados as CatalogoPertoProfile[]).map((item) => {

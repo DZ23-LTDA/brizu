@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const NA_CARGA_INICIAL = [
   "src/integrations/supabase/auth-attacher.ts",
   "src/components/mobile/native-shell.tsx",
-  "src/lib/catalogo-para-agendar.ts",
+  "src/lib/loja/catalogo-para-agendar.ts",
   "src/routes/agendar.$shopSlug.tsx",
   "src/routes/blog.index.tsx",
   "src/routes/blog.$slug.tsx",

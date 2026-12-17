@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useUserContexts } from "@/hooks/use-contexts";
-import type { UserContext } from "@/lib/active-context";
+import type { UserContext } from "@/lib/loja/active-context";
 
 function kindIcon(kind: UserContext["kind"]) {
   switch (kind) {

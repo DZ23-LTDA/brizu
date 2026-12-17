@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { UserContext } from "@/lib/active-context";
+import type { UserContext } from "@/lib/loja/active-context";
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: "dono" } as { id: string } | null, loading: false },

@@ -7,7 +7,7 @@ import {
   getCustomerAvatar,
   getBlogCover,
 } from "@/lib/conteudo/default-images";
-import { isPlaceholderImage } from "@/lib/marketplace-import.functions";
+import { isPlaceholderImage } from "@/lib/loja/marketplace-import.functions";
 
 describe("default-images getters", () => {
   it("getShopLogo usa logo_url do objeto", () => {

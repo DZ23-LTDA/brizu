@@ -28,7 +28,7 @@ import {
   getPreRegistrationMetrics,
   listPreRegistrations,
 } from "@/lib/plataforma/pre-registration.server";
-import { getBarberCatalogMetrics, updateCatalogReview } from "@/lib/barber-catalog.server";
+import { getBarberCatalogMetrics, updateCatalogReview } from "@/lib/loja/barber-catalog.server";
 import { EmitirConvite } from "@/components/platform/emitir-convite";
 import {
   rotulo,

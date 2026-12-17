@@ -25,7 +25,7 @@ vi.mock("@/components/vitrine/vitrine-isolada", () => ({
   VitrineRodape: () => <footer>rodapé</footer>,
 }));
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
-vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
+vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
 const { buscarHorarios } = vi.hoisted(() => ({
   buscarHorarios: vi.fn(async (_: unknown) => ({
     slots: [],

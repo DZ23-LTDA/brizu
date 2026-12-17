@@ -965,7 +965,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    const { parseAppBarberText } = await import("@/lib/appbarber-parse");
+    const { parseAppBarberText } = await import("@/lib/loja/appbarber-parse");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Reuse or create one umbrella import record for this batch series.
@@ -1034,7 +1034,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
         if (data.enrich) {
           try {
             const { scrapeAndUploadAppBarberPhotos } =
-              await import("@/lib/appbarber-scrape.server");
+              await import("@/lib/loja/appbarber-scrape.server");
             const photos = await scrapeAndUploadAppBarberPhotos({ profileUrl: row.url, slug });
             if (photos.length > 0) {
               logoPath = photos[0].storagePath;

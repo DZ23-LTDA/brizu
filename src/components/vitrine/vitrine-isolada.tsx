@@ -4,7 +4,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { LogoMarca } from "@/components/logo-marca";
 import { abrirPreferenciasDeCookies } from "@/lib/consentimento";
 import { cn } from "@/lib/utils";
-import { iniciais } from "@/lib/vitrine-isolada";
+import { iniciais } from "@/lib/loja/vitrine-isolada";
 
 /*
  * MODO VITRINE ISOLADA (frente G1 do PLANO).

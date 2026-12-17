@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/inicio-periodo";
+import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/loja/inicio-periodo";
 import { instanteNaLoja } from "@/lib/shop-clock";
 
 /*

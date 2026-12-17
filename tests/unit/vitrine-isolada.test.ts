@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emRotaDeVitrine, paginaDaLojaDoRetorno, ROTAS_DA_VITRINE } from "@/lib/vitrine-isolada";
+import {
+  emRotaDeVitrine,
+  paginaDaLojaDoRetorno,
+  ROTAS_DA_VITRINE,
+} from "@/lib/loja/vitrine-isolada";
 
 /*
  * Vitrine isolada (G1): as superfícies que o cliente abre a partir de um link da

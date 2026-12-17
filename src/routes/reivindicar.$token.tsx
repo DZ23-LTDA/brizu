@@ -12,7 +12,7 @@ import {
   claimShopAsAuthedUser,
   inspectShopClaimInvite,
   redeemShopClaimInvite,
-} from "@/lib/shop-claim.functions";
+} from "@/lib/loja/shop-claim.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";

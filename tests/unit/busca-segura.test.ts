@@ -182,7 +182,7 @@ describe("todo .or() com texto da pessoa passa pelo helper (F24)", () => {
   });
 
   it("importação do marketplace: valores do arquivo entre aspas escapadas", () => {
-    const src = ler("src/lib/marketplace-import.functions.ts");
+    const src = ler("src/lib/loja/marketplace-import.functions.ts");
     expect(src).toContain("sourceUrls.map(valorEntreAspas)");
     expect(src).toContain("cnpjs.map(valorEntreAspas)");
   });
