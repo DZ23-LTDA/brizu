@@ -47,9 +47,13 @@ const ESPERA_SEM_CONSULTA_MS = 3_000;
 const TITULO_DEPOIS_DO_HORARIO = "Seus dados";
 const AVISO_PARCIAL = "Não foi possível carregar todos os horários.";
 
-/** Roda no navegador: em que passo a tela está (data e horário dividem uma tela). */
+/**
+ * Roda no navegador: em que passo a tela está (data e horário dividem uma tela).
+ * Desde 0550acfc a tela de data e horário tem um só h1, e "Escolha o horário" é h2:
+ * os títulos das etapas são procurados em h1 e h2 (aqui e nas esperas abaixo).
+ */
 function passoDaTela() {
-  const titulos = [...document.querySelectorAll("main h1")].map((h) => h.textContent);
+  const titulos = [...document.querySelectorAll("main h1, main h2")].map((h) => h.textContent);
   if (titulos.includes("Escolha o horário")) return "horario";
   if (titulos.includes("Escolha a data")) return "data";
   if (titulos.includes("Escolha o profissional")) return "profissional";
@@ -147,7 +151,9 @@ async function medirUmaVez(navegador, traco) {
           horarioFunciona = await pagina
             .waitForFunction(
               (titulo, hora) =>
-                [...document.querySelectorAll("main h1")].some((h) => h.textContent === titulo) &&
+                [...document.querySelectorAll("main h1, main h2")].some(
+                  (h) => h.textContent === titulo,
+                ) &&
                 new RegExp("(^|\\D)" + hora + "(\\D|$)").test(
                   document.querySelector("main").innerText,
                 ),
@@ -187,7 +193,7 @@ async function medirUmaVez(navegador, traco) {
         );
         await pagina.waitForFunction(
           () =>
-            ![...document.querySelectorAll("main h1")].some(
+            ![...document.querySelectorAll("main h1, main h2")].some(
               (h) => h.textContent === "Escolha o horário",
             ),
           { timeout: 15_000, polling: 100 },
