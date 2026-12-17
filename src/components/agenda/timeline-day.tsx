@@ -333,13 +333,15 @@ export function TimelineDay({
                         data-atendimento={a.id}
                         data-status={a.status}
                         className={cn(
-                          "absolute left-1 right-1 overflow-hidden rounded border text-left px-2 py-1 text-xs hover:shadow-md transition cursor-grab active:cursor-grabbing",
+                          "absolute left-1 right-1 overflow-hidden rounded border text-left px-2 text-xs hover:shadow-md transition cursor-grab active:cursor-grabbing",
+                          height >= ALTURA_DO_CARTAO_INTEIRO ? "py-1" : "py-0.5",
                           STATUS_SHELL[a.status],
                           a.status === "canceled" && "line-through",
                         )}
                         style={{ top: Math.max(0, top), height, zIndex: 5 }}
                       >
                         <CartaoConteudo
+                          altura={height}
                           appt={a}
                           dia={date}
                           clubeLigado={clubeLigado}
@@ -367,15 +369,23 @@ export function TimelineDay({
   );
 }
 
-/** Conteúdo do cartão: cliente e selos, serviço, e linha de status com
- * duração e preço. Cartões curtos (15 min) mostram só o que cabe. */
+/** Três linhas (16 + 16 + 18 px) com a folga e a borda. */
+const ALTURA_DO_CARTAO_INTEIRO = 60;
+/** Duas linhas (cliente; situação, duração e valor). */
+const ALTURA_DO_CARTAO_COMPACTO = 40;
+
+/** Conteúdo do cartão: cliente e selos, serviço, e linha de status com duração e
+ * preço. No cartão baixo o serviço fica só para o leitor de tela (e no detalhe):
+ * no dia, a situação e o valor é que se precisa ver. No mais baixo, só o cliente. */
 function CartaoConteudo({
   appt: a,
+  altura,
   dia,
   clubeLigado,
   lojaId,
 }: {
   appt: TimelineAppt;
+  altura: number;
   dia: string;
   clubeLigado: boolean;
   lojaId: string | null;
@@ -402,14 +412,26 @@ function CartaoConteudo({
           );
         })}
       </div>
-      <div className={cn("truncate font-medium", texto)}>{a.service?.name ?? "Serviço"}</div>
-      <div className={cn("flex items-center gap-1.5 truncate", texto)}>
+      {altura >= ALTURA_DO_CARTAO_INTEIRO && (
+        <div className={cn("truncate font-medium", texto)}>{a.service?.name ?? "Serviço"}</div>
+      )}
+      <div
+        className={
+          altura >= ALTURA_DO_CARTAO_COMPACTO
+            ? cn("flex items-center gap-1.5 truncate", texto)
+            : "sr-only"
+        }
+      >
         <span className="shrink-0 rounded-sm border border-current px-1 text-[11px] font-semibold leading-4">
           {ROTULO_STATUS[a.status]}
         </span>
         {duracao && <span className="shrink-0">{duracao}</span>}
         {Number(a.price) > 0 && <span className="truncate">{formatMoney(Number(a.price))}</span>}
       </div>
+      {/* escondido vai para o fim: o nome do botão começa pelo que se vê (comando de voz) */}
+      {altura < ALTURA_DO_CARTAO_INTEIRO && (
+        <div className="sr-only">{a.service?.name ?? "Serviço"}</div>
+      )}
     </>
   );
 }
