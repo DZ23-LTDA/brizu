@@ -412,6 +412,58 @@ jobs:
           : "${E2E_STRIPE_WEBHOOK_SEGREDO:?o segredo de teste do webhook não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/pagamento-online-banco-local.sh
+      # G0-E2E J6-B (A2): o pago e o estorno da cobrança online, sem rede. Este passo
+      # sobe, SÓ para ele, a Stripe simulada (scripts/e2e/stripe-simulada.mjs, em
+      # 127.0.0.1:4020, chave de teste sk_test_e2e gerada agora e mascarada) e uma
+      # SEGUNDA instância do app (o mesmo build, em 127.0.0.1:3101) com a válvula
+      # STRIPE_API_SIMULADA_URL e as seis condições dela; o app do job (3100), que os
+      # outros e2e usam, continua sem a válvula. O executor assina os eventos com o
+      # segredo de teste do job e confere o banco a cada um: destino errado só
+      # alerta, o pagamento fecha em PAID, o estorno (com a reserva que o botão do
+      # painel criaria) em REFUNDED, a dona vê cada estado, e a simulada só recebe as
+      # consultas do contrato. As duas instâncias saem no fim do passo.
+      - name: Online payment paid and refunded e2e (simulated Stripe, second app instance)
+        # sobe a simulada e a segunda instância (até 2 min) e roda três testes
+        # curtos com quatro chamadas ao webhook: ~1,5 min no PC
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          : "${E2E_STRIPE_WEBHOOK_SEGREDO:?o segredo de teste do webhook não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          CHAVE="sk_test_e2e$(openssl rand -hex 32)"
+          echo "::add-mask::$CHAVE"
+          ESTADO="$RUNNER_TEMP/stripe-simulada-estado.json"
+          REGISTRO="$RUNNER_TEMP/stripe-simulada.jsonl"
+          echo '{}' > "$ESTADO"
+          : > "$REGISTRO"
+          STRIPE_SIMULADA_CHAVE="$CHAVE" STRIPE_SIMULADA_ESTADO="$ESTADO" STRIPE_SIMULADA_LOG="$REGISTRO" \
+            STRIPE_SIMULADA_PORTA=4020 nohup node scripts/e2e/stripe-simulada.mjs \
+            > "$RUNNER_TEMP/stripe-simulada.txt" 2>&1 &
+          SIMULADA=$!
+          NODE_ENV=production HOST=127.0.0.1 PORT=3101 TURNSTILE_DESLIGADO=1 \
+          PUBLIC_SITE_URL=http://127.0.0.1:3101 PUBLIC_APP_URL=http://127.0.0.1:3101 \
+          STRIPE_ENV=sandbox PAYMENTS_SANDBOX_WEBHOOK_SECRET="$E2E_STRIPE_WEBHOOK_SEGREDO" \
+          STRIPE_SANDBOX_API_KEY="$CHAVE" STRIPE_API_SIMULADA_URL=http://127.0.0.1:4020 \
+            nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-stripe-simulada.log" 2>&1 &
+          APP=$!
+          trap 'kill "$APP" "$SIMULADA" 2> /dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:4020/health && break
+            [ "$i" = 20 ] && { echo "::error::Stripe simulada não respondeu em 20 s"; cat "$RUNNER_TEMP/stripe-simulada.txt"; exit 1; }
+            sleep 1
+          done
+          for i in $(seq 1 60); do
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3101/ && break
+            [ "$i" = 60 ] && { echo "::error::a segunda instância do app não respondeu em 120 s"; cat "$RUNNER_TEMP/app-stripe-simulada.log"; exit 1; }
+            sleep 2
+          done
+          # a partida reconheceu a válvula (as seis condições): sem isto o e2e não vale
+          grep -q "STRIPE SIMULADA (STRIPE_API_SIMULADA_URL)" "$RUNNER_TEMP/app-stripe-simulada.log" \
+            || { echo "::error::a segunda instância não subiu com a Stripe simulada"; exit 1; }
+          E2E_BASE_URL=http://127.0.0.1:3101 E2E_STRIPE_SIMULADA_ESTADO="$ESTADO" \
+            E2E_STRIPE_SIMULADA_LOG="$REGISTRO" bash scripts/e2e/pagamento-pago-estorno-banco-local.sh
       # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
       # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
       # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
