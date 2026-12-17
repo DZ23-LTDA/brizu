@@ -175,8 +175,9 @@ describe("leitura na hora", () => {
 
   it("o /health mostra a marca do modo de teste sem banco, e só com a válvula", async () => {
     const { createReadinessResponse } = await import("@/lib/infra/health.server");
-    for (const n of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"]) {
-      vi.stubEnv(n, "");
+    // zera o domínio supabase inteiro do esquema (inclui VITE_*, que o .env.local traz no PC)
+    for (const [n, regra] of Object.entries(ESQUEMA)) {
+      if (regra.dominio === "supabase") vi.stubEnv(n, "");
     }
     vi.stubEnv("BRIZU_TESTE_SEM_BANCO", "1");
     const comValvula = await (await createReadinessResponse()).json();
