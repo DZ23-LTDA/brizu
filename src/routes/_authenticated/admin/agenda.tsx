@@ -26,7 +26,7 @@ import {
   ConfirmarConflitoGoogle,
   type MotivoDoAviso,
 } from "@/components/agenda/confirmar-conflito-google";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, ChevronLeft, ChevronRight, Loader2, Plus, QrCode } from "lucide-react";
@@ -104,6 +104,12 @@ type PedidoDeMover = {
 };
 
 export const Route = createFileRoute("/_authenticated/admin/agenda")({
+  // atalhos de outras telas: o telefone do alerta humano e a aba dos bloqueios
+  validateSearch: (s: Record<string, unknown>): { phone?: string; aba?: "bloqueios" } => ({
+    // só o que parece telefone: o resto do endereço não entra no cadastro
+    ...(/^\+?\d{8,15}$/.test(String(s.phone ?? "")) ? { phone: String(s.phone) } : {}),
+    ...(s.aba === "bloqueios" ? { aba: "bloqueios" as const } : {}),
+  }),
   pendingComponent: () => (
     <div className="p-8 space-y-4">
       <div className="flex justify-between items-center">
@@ -228,6 +234,8 @@ function AgendaPage() {
   // loja cujos agendamentos não carregaram (vale só para a loja em vigor)
   const [erroAgenda, setErroAgenda] = useState<string | null>(null);
   const agendaFalhou = erroAgenda !== null && erroAgenda === (shop?.id ?? null);
+  // loja cujos profissionais e expediente já foram lidos (a lista é limpa antes de ler)
+  const [cadastroLidoDe, setCadastroLidoDe] = useState<string | null>(null);
   // profissionais ou expediente que não carregaram: "Novo" não pode dizer
   // "cadastre um profissional" nem a grade cair no horário padrão calada
   const [erroCadastro, setErroCadastro] = useState<{
@@ -241,6 +249,8 @@ function AgendaPage() {
   const [loading, setLoading] = useState(true);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const atalho = Route.useSearch();
+  const navegar = useNavigate();
   // trocou de loja: fecha o agendamento rápido e o detalhe abertos, que guardam
   // profissional/horário/agendamento da loja anterior
   const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
@@ -273,7 +283,12 @@ function AgendaPage() {
   const blocksLoadVersionRef = useRef(0);
   const clubeLoadVersionRef = useRef(0);
   const lojaCarregadaRef = useRef<string | null>(null);
-  const [bookingSlot, setBookingSlot] = useState<{ profId: string; time: string }>({
+  const [bookingSlot, setBookingSlot] = useState<{
+    profId: string;
+    time: string;
+    /** só quando o agendamento vem do alerta humano: toda outra abertura o descarta */
+    telefone?: string;
+  }>({
     profId: "",
     time: "09:00",
   });
@@ -316,7 +331,7 @@ function AgendaPage() {
   // loja sem horário NÃO são recusados aqui: quem decide é o banco (20261124002370),
   // e o diálogo mostra o mesmo aviso de todos os pontos de entrada (encaixe com
   // confirmação da equipe, ou o caminho por papel na loja sem horário)
-  function novoAgendamento() {
+  function novoAgendamento(telefone?: string) {
     const prof = professionals[0]?.id ?? "";
     if (!prof) {
       toast.error(
@@ -339,9 +354,36 @@ function AgendaPage() {
     }
     const hh = String(Math.floor(minutos / 60)).padStart(2, "0");
     const mm = String(minutos % 60).padStart(2, "0");
-    setBookingSlot({ profId: prof, time: `${hh}:${mm}` });
+    setBookingSlot({ profId: prof, time: `${hh}:${mm}`, telefone });
     setBookingOpen(true);
   }
+
+  // o atalho do endereço vale uma vez e sai da barra na hora (recarregar não repete, e o
+  // telefone não fica no endereço). O agendamento espera os profissionais da loja.
+  // guarda a loja em que o atalho chegou (se já havia uma): não abre em outra
+  const [telefonePendente, setTelefonePendente] = useState<{
+    telefone: string;
+    loja: string | undefined;
+  } | null>(null);
+  useEffect(() => {
+    if (!atalho.phone && !atalho.aba) return;
+    if (atalho.aba === "bloqueios") setView("blocks");
+    if (atalho.phone) {
+      setTelefonePendente({ telefone: atalho.phone, loja: lojaVivaRef.current ?? undefined });
+    }
+    void navegar({ to: "/admin/agenda", search: {}, replace: true });
+  }, [atalho.phone, atalho.aba, navegar]);
+
+  const abrirNovoRef = useRef(novoAgendamento);
+  abrirNovoRef.current = novoAgendamento;
+  const cadastroPronto = Boolean(shop?.id) && blocosValem && cadastroLidoDe === shop?.id;
+  useEffect(() => {
+    if (!telefonePendente || !cadastroPronto) return;
+    // sem como abrir (loja sem profissional, dia acabado), o telefone é descartado
+    setTelefonePendente(null);
+    if (telefonePendente.loja && telefonePendente.loja !== shop?.id) return;
+    abrirNovoRef.current(telefonePendente.telefone);
+  }, [telefonePendente, cadastroPronto, shop?.id]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -539,6 +581,8 @@ function AgendaPage() {
       else logger.warn("loadBlocks: bloqueios falharam", bsR.reason);
       const profsOk = profsR.status === "fulfilled" && !profsR.value.error;
       const horasOk = hoursR.status === "fulfilled" && !hoursR.value.error;
+      // a leitura terminou (com ou sem falha): o atalho do endereço pode seguir
+      setCadastroLidoDe(shop.id);
       setErroCadastro(
         profsOk && horasOk && blocosOk
           ? null
@@ -846,7 +890,7 @@ function AgendaPage() {
               <CalendarCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
               Hoje
             </Button>
-            <Button className="h-11 min-w-11" onClick={novoAgendamento}>
+            <Button className="h-11 min-w-11" onClick={() => novoAgendamento()}>
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
               Novo
             </Button>
@@ -1128,6 +1172,7 @@ function AgendaPage() {
       <QuickBookingDialog
         open={bookingOpen}
         onOpenChange={setBookingOpen}
+        telefoneInicial={bookingSlot.telefone ?? null}
         shopId={shop?.id}
         date={diaExibido}
         professionalId={bookingSlot.profId || null}

@@ -109,6 +109,8 @@ interface SimpleCrudProps<T extends Record<string, unknown> = Record<string, unk
   readOnly?: boolean;
   /** Entidades com histórico/referências devem ser desativadas por edição. */
   allowDelete?: boolean;
+  /** Muda quando outra ação da tela gravou na tabela: a lista é lida de novo. */
+  versao?: number;
 }
 
 type Row = Record<string, unknown> & { id: string };
@@ -123,6 +125,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   orderBy,
   readOnly = false,
   allowDelete = true,
+  versao,
 }: SimpleCrudProps<T>) {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
@@ -244,7 +247,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, versao]);
 
   /*
    * Dinheiro no formulário é TEXTO em reais ("1.234,56"); vira centavos só ao salvar.

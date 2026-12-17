@@ -32,15 +32,17 @@ const mocks = vi.hoisted(() => ({
   expediente: [] as Array<Record<string, unknown>>,
   horaDaCelula: "10:00",
   toastInfo: vi.fn(),
+  busca: {} as { phone?: string; aba?: "bloqueios" },
+  navegar: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;
-    return opcoes;
+    return { ...opcoes, useSearch: () => mocks.busca };
   },
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => mocks.navegar,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 const LOJA = vi.hoisted(() => ({ id: "loja-a", name: "Loja A" }));
@@ -111,11 +113,24 @@ vi.mock("@/components/agenda/week-view", () => ({
   ),
 }));
 vi.mock("@/components/agenda/month-view", () => ({ MonthView: () => null }));
-vi.mock("@/components/agenda/blocks-panel", () => ({ BlocksPanel: () => null }));
+vi.mock("@/components/agenda/blocks-panel", () => ({ BlocksPanel: () => <p>bloqueios</p> }));
 vi.mock("@/components/agenda/agenda-side-panel", () => ({ AgendaSidePanel: () => null }));
 vi.mock("@/components/agenda/quick-booking-dialog", () => ({
-  QuickBookingDialog: ({ open, startTime }: { open: boolean; startTime: string }) =>
-    open ? <div role="dialog">Novo agendamento às {startTime}</div> : null,
+  QuickBookingDialog: ({
+    open,
+    startTime,
+    telefoneInicial,
+  }: {
+    open: boolean;
+    startTime: string;
+    telefoneInicial?: string | null;
+  }) =>
+    open ? (
+      <div role="dialog">
+        Novo agendamento às {startTime}
+        {telefoneInicial ? ` para ${telefoneInicial}` : ""}
+      </div>
+    ) : null,
 }));
 vi.mock("@/components/agenda/pagamento-do-agendamento", () => ({
   PagamentoDoAgendamento: () => null,
@@ -162,6 +177,8 @@ beforeEach(() => {
   mocks.expediente = [];
   mocks.horaDaCelula = "10:00";
   mocks.toastInfo.mockReset();
+  mocks.navegar.mockReset();
+  mocks.busca = {};
 });
 afterEach(() => {
   cleanup();
@@ -259,5 +276,44 @@ describe("Agenda: todo ponto de entrada abre o diálogo; o banco decide", () => 
       "Não há mais horário hoje. Escolha outro dia para agendar.",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("Agenda aberta por um atalho de outra tela (?phone e ?aba)", () => {
+  it("o 'Agendar' do alerta humano abre o novo agendamento com o telefone e o tira do endereço", async () => {
+    mocks.busca = { phone: "5511999998888" };
+    mocks.expediente = semana(true);
+    await abrir();
+    expect((await screen.findByRole("dialog")).textContent).toContain("para 5511999998888");
+    expect(mocks.navegar).toHaveBeenCalledWith({
+      to: "/admin/agenda",
+      search: {},
+      replace: true,
+    });
+  });
+
+  it("o telefone do alerta não sobra para o agendamento aberto depois", async () => {
+    mocks.busca = { phone: "5511999998888" };
+    mocks.expediente = semana(true);
+    await abrir();
+    expect((await screen.findByRole("dialog")).textContent).toContain("para 5511999998888");
+    mocks.busca = {};
+    await clicar("aba Semana");
+    await clicar("célula da semana");
+    expect(screen.getByRole("dialog").textContent).not.toContain("para ");
+  });
+
+  it("sem telefone no endereço, nada abre sozinho", async () => {
+    mocks.expediente = semana(true);
+    await abrir();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mocks.navegar).not.toHaveBeenCalled();
+  });
+
+  it("?aba=bloqueios abre direto na aba Bloqueios", async () => {
+    mocks.busca = { aba: "bloqueios" };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByText("bloqueios")).toBeTruthy();
   });
 });

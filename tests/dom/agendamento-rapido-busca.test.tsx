@@ -280,3 +280,92 @@ describe("agendamento rápido: busca de cliente", () => {
     expect(nomes()).toEqual([expect.stringContaining("Bia")]);
   });
 });
+
+const dialogoFechado = (
+  <QuickBookingDialog
+    open={false}
+    onOpenChange={() => {}}
+    shopId="loja-a"
+    date="2031-11-10"
+    professionalId="prof-1"
+    startTime="10:00"
+    onCreated={() => {}}
+  />
+);
+
+// F4: o "Agendar" do alerta humano chega com o telefone do WhatsApp (com o 55)
+describe("agendamento rápido aberto com o telefone do alerta", () => {
+  const comTelefone = (telefone: string) => (
+    <QuickBookingDialog
+      open
+      onOpenChange={() => {}}
+      shopId="loja-a"
+      date="2031-11-10"
+      professionalId="prof-1"
+      startTime="10:00"
+      onCreated={() => {}}
+      telefoneInicial={telefone}
+    />
+  );
+
+  it("cliente conhecido: já aparece na busca", async () => {
+    render(comTelefone("5521988887777"));
+    await passar();
+    await passar(1000);
+    expect((campo() as HTMLInputElement).value).toBe("21988887777");
+    expect(nomes().join()).toContain("João Último");
+    expect(screen.queryByLabelText("Nome")).toBeNull();
+  });
+
+  it("número novo: abre o cadastro com o telefone preenchido", async () => {
+    render(comTelefone("5531977776666"));
+    await passar();
+    await passar(1000);
+    await passar();
+    expect((screen.getByLabelText("Telefone") as HTMLInputElement).value).toBe("(31) 97777-6666");
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("");
+  });
+
+  it("reaberto depois de a ficha existir, não decide pela busca da vez anterior", async () => {
+    const tela = render(comTelefone("5531977776666"));
+    await passar();
+    await passar(1000);
+    await passar();
+    expect(screen.getByLabelText("Telefone")).toBeTruthy();
+    tela.rerender(dialogoFechado);
+    mocks.lojas["loja-a"] = [...clientes, { id: "novo", name: "Nova", phone: "31977776666" }];
+    mocks.segurar = "%31977776666%";
+    tela.rerender(comTelefone("5531977776666"));
+    await passar(1000);
+    // a consulta ainda não respondeu: nada de cadastro
+    expect(screen.queryByLabelText("Telefone")).toBeNull();
+    await act(async () => mocks.soltar.splice(0).forEach((s) => s()));
+    await passar(1000);
+    expect(nomes().join()).toContain("Nova");
+    expect(screen.queryByLabelText("Telefone")).toBeNull();
+  });
+
+  it("lista vazia de um texto anterior não abre o cadastro do telefone que tem ficha", async () => {
+    mocks.segurar = "%21988887777%";
+    render(comTelefone("5521988887777"));
+    await passar();
+    await passar(1000);
+    // a pessoa procura outra coisa, não acha, e volta ao telefone
+    digitar("zzz");
+    await passar(1000);
+    expect(opcoes()).toHaveLength(0);
+    digitar("21988887777");
+    await passar(1000);
+    expect(screen.queryByLabelText("Telefone")).toBeNull();
+  });
+
+  it("voltando à busca depois, o cadastro não reabre sozinho", async () => {
+    render(comTelefone("5531977776666"));
+    await passar();
+    await passar(1000);
+    await passar();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar existente" }));
+    await passar(1000);
+    expect(screen.queryByLabelText("Telefone")).toBeNull();
+  });
+});

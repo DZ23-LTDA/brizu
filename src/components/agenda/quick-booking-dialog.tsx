@@ -75,6 +75,7 @@ export function QuickBookingDialog({
   onCreated,
   professionals,
   onProfessionalChange,
+  telefoneInicial,
 }: {
   open: boolean;
   onOpenChange: (b: boolean) => void;
@@ -89,6 +90,8 @@ export function QuickBookingDialog({
    */
   professionals?: ReadonlyArray<{ id: string; name: string }>;
   onProfessionalChange?: (id: string) => void;
+  /** Aberto a partir de um alerta humano: já procura o telefone e, sem ficha, oferece cadastrar. */
+  telefoneInicial?: string | null;
 }) {
   const [services, setServices] = useState<ServiceLite[]>([]);
   // o escolhido vem preso à loja em que foi escolhido: em outra ele não existe,
@@ -151,6 +154,33 @@ export function QuickBookingDialog({
   const [lendoListas, setLendoListas] = useState(false);
   const busca = useBuscaDeClientes(open, shopId, releitura);
   const campoDaBusca = useRef<HTMLInputElement>(null);
+  // o telefone do alerta entra na busca uma vez por abertura; sem ficha com ele,
+  // o cadastro abre preenchido (também uma vez: quem voltar à busca fica nela)
+  const telefoneDaBusca = telefoneInicial
+    ? (telefoneNacional(telefoneInicial) ?? telefoneInicial)
+    : null;
+  const ofereceuCadastroRef = useRef(false);
+  const { setTermo } = busca;
+  useEffect(() => {
+    ofereceuCadastroRef.current = false;
+    if (open && telefoneDaBusca) setTermo(telefoneDaBusca);
+  }, [open, shopId, telefoneDaBusca, setTermo]);
+  const semFicha =
+    open &&
+    telefoneDaBusca !== null &&
+    // o cadastro só se oferece com número que a loja aceita
+    telefoneNacional(telefoneDaBusca) !== null &&
+    busca.termo === telefoneDaBusca &&
+    busca.respondido === telefoneDaBusca &&
+    !busca.buscando &&
+    !busca.erro &&
+    busca.clientes.length === 0;
+  useEffect(() => {
+    if (!semFicha || !telefoneDaBusca || ofereceuCadastroRef.current) return;
+    ofereceuCadastroRef.current = true;
+    setNewClientPhone(formatPhone(telefoneDaBusca));
+    setNewClientMode(true);
+  }, [semFicha, telefoneDaBusca]);
   const erroListas =
     busca.erro || erroServicos ? { clientes: busca.erro, servicos: erroServicos } : null;
 

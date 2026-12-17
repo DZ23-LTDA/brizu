@@ -7,7 +7,14 @@ import {
   type ClienteAchado,
 } from "@/lib/clientes/busca-de-cliente";
 
-type Lido = { loja: string; linhas: ClienteAchado[]; mais: boolean; erro: boolean };
+type Lido = {
+  loja: string;
+  /** o texto a que esta lista responde */
+  termo: string;
+  linhas: ClienteAchado[];
+  mais: boolean;
+  erro: boolean;
+};
 
 /**
  * Busca de cliente no servidor enquanto se digita. A resposta atrasada de um
@@ -40,6 +47,7 @@ export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, 
         const linhas = (data ?? []) as unknown as ClienteAchado[];
         setLido({
           loja: shopId,
+          termo: termoLido,
           linhas: linhas.slice(0, CLIENTES_NA_LISTA),
           mais: linhas.length > CLIENTES_NA_LISTA,
           erro: Boolean(error),
@@ -56,6 +64,7 @@ export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, 
     termo,
     setTermo,
     clientes: daLoja?.linhas ?? [],
+    respondido: daLoja?.termo,
     mais: daLoja?.mais ?? false,
     // digitou e a resposta deste texto ainda não chegou
     buscando: lendo || termo !== termoLido,
