@@ -238,6 +238,111 @@ function valorDe(fonte: Fonte, nome: string): string | undefined {
 }
 
 /**
+ * Válvula SÓ do e2e: aponta o cliente da Stripe (createStripeClient, a fábrica
+ * única) para a Stripe SIMULADA local (scripts/e2e/stripe-simulada.mjs), que
+ * responde às poucas consultas do webhook da cobrança do cliente final. Nunca em
+ * produção: fica fora do `.env.example` e do esquema, o roteiro de deploy confere
+ * que está ausente e, presente, ela só vale com as SEIS condições juntas (senão a
+ * partida do servidor falha, e toda criação do cliente da Stripe também):
+ *   1. o servidor escuta no endereço local (NITRO_HOST ou HOST: 127.0.0.1,
+ *      localhost ou ::1; produção escuta em 0.0.0.0);
+ *   2. a URL é http://127.0.0.1:<porta> (ou localhost), sem caminho,
+ *      consulta nem credencial;
+ *   3. STRIPE_ENV declarado como sandbox;
+ *   4. nenhuma chave live da Stripe configurada;
+ *   5. toda chave da Stripe configurada tem o formato da chave do e2e
+ *      (sk_test_e2e + hex): nenhuma chave de teste de verdade vai para a simulada,
+ *      e a simulada nunca convive com uma chave que fale com a Stripe.
+ *   6. o segredo do webhook de sandbox tem o formato do e2e (whsec_e2e + hex) e não
+ *      há segredo de webhook live: um deploy de verdade (mesmo escutando em
+ *      127.0.0.1 atrás de um proxy) nunca tem a configuração inteira da Stripe
+ *      falsa, então nunca passa por aqui.
+ * Só do servidor: nada de VITE_, e nenhum código de cliente lê este nome.
+ */
+export const STRIPE_SIMULADA = "STRIPE_API_SIMULADA_URL";
+const CHAVE_DO_E2E = /^sk_test_e2e[0-9a-f]{32,}$/;
+const SEGREDO_DO_E2E = /^whsec_e2e[0-9a-f]{32,}$/;
+const CHAVES_DA_STRIPE = ["STRIPE_LIVE_API_KEY", "STRIPE_SANDBOX_API_KEY", "STRIPE_SECRET_KEY"];
+// só IPv4 local e localhost: o SDK monta a URL com o host sem colchetes (IPv6 quebraria)
+const HOSTS_DA_SIMULADA = new Set(["127.0.0.1", "localhost"]);
+
+export type DestinoDaStripe =
+  | { simulada: false }
+  | { simulada: true; host: string; port: number; protocol: "http" };
+
+/**
+ * Para onde o cliente da Stripe fala: a Stripe de verdade (sem a válvula) ou a
+ * simulada local (com a válvula e as seis condições). Lança, só com NOMES (nunca
+ * valores), quando a válvula está presente e alguma condição falta.
+ */
+export function conferirStripeSimulada(fonte: Fonte = process.env): DestinoDaStripe {
+  const bruto = valorDe(fonte, STRIPE_SIMULADA);
+  if (bruto === undefined) return { simulada: false };
+  const problemas: string[] = [];
+  if (!HOSTS_LOCAIS.has(enderecoDeEscuta(fonte))) {
+    problemas.push(
+      "o servidor não escuta no endereço local (NITRO_HOST ou HOST: 127.0.0.1, localhost ou ::1)",
+    );
+  }
+  let url: URL | null = null;
+  try {
+    url = new URL(bruto.trim());
+  } catch {
+    url = null;
+  }
+  const urlLocal =
+    url !== null &&
+    url.protocol === "http:" &&
+    HOSTS_DA_SIMULADA.has(url.hostname) &&
+    url.port !== "" &&
+    url.username === "" &&
+    url.password === "" &&
+    (url.pathname === "/" || url.pathname === "") &&
+    url.search === "" &&
+    url.hash === "";
+  if (!urlLocal) {
+    problemas.push(
+      `${STRIPE_SIMULADA} não é http://127.0.0.1:<porta> (ou localhost) sem caminho, consulta nem credencial`,
+    );
+  }
+  if ((fonte.STRIPE_ENV ?? "").trim().toLowerCase() !== "sandbox") {
+    problemas.push("STRIPE_ENV não está declarado como sandbox");
+  }
+  const chaves = CHAVES_DA_STRIPE.map((n) => [n, (fonte[n] ?? "").trim()] as const).filter(
+    ([, v]) => v !== "",
+  );
+  if (chaves.some(([, v]) => /^(sk|rk)_live_/.test(v))) {
+    problemas.push("há chave live da Stripe configurada");
+  }
+  if (chaves.length === 0) {
+    problemas.push("nenhuma chave da Stripe configurada (a do e2e: sk_test_e2e + hex)");
+  }
+  const foraDoFormato = chaves.filter(([, v]) => !CHAVE_DO_E2E.test(v)).map(([n]) => n);
+  if (foraDoFormato.length) {
+    problemas.push(
+      `chave fora do formato do e2e (sk_test_e2e + hex) em ${foraDoFormato.join(", ")}`,
+    );
+  }
+  if (!SEGREDO_DO_E2E.test((fonte.PAYMENTS_SANDBOX_WEBHOOK_SECRET ?? "").trim())) {
+    problemas.push("PAYMENTS_SANDBOX_WEBHOOK_SECRET fora do formato do e2e (whsec_e2e + hex)");
+  }
+  if ((fonte.PAYMENTS_LIVE_WEBHOOK_SECRET ?? "").trim() !== "") {
+    problemas.push("há segredo de webhook live (PAYMENTS_LIVE_WEBHOOK_SECRET) configurado");
+  }
+  if (problemas.length || url === null) {
+    throw new Error(
+      `[ambiente] ${STRIPE_SIMULADA} recusada: ${problemas.join("; ")}; remova-a em produção`,
+    );
+  }
+  return {
+    simulada: true,
+    host: url.hostname,
+    port: Number(url.port),
+    protocol: "http",
+  };
+}
+
+/**
  * O ambiente inteiro do processo, SÓ para as funções puras que recebem a fonte
  * por parâmetro (os testes injetam outra): ambienteStripe, chaveDaStripe,
  * stripeDeProducaoBloqueada. Para ler um nome, use lerAmbiente.
@@ -301,6 +406,12 @@ export function conferirAmbienteNaPartida(
   registro: Registro = { aviso: console.warn, erro: console.error },
 ): void {
   const { faltando, invalidas, valvula } = validarAmbiente(fonte);
+  // a Stripe simulada do e2e: presente sem as seis condições, a partida falha
+  if (conferirStripeSimulada(fonte).simulada) {
+    registro.erro(
+      `[ambiente] STRIPE SIMULADA (${STRIPE_SIMULADA}): o cliente da Stripe fala só com a simulada local; nunca use em produção`,
+    );
+  }
   if (valvula === "valor-invalido") {
     throw new Error(`[ambiente] ${VALVULA_SEM_BANCO} só aceita "1"; remova-a em produção`);
   }

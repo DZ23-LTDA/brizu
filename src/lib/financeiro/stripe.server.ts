@@ -1,5 +1,10 @@
 import Stripe from "stripe";
-import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
+import {
+  ambienteDoProcesso,
+  conferirStripeSimulada,
+  lerAmbiente,
+  type DestinoDaStripe,
+} from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 
@@ -65,7 +70,8 @@ export class ErroConfigStripe extends Error {
       | "STRIPE_ENV_INVALID"
       | "STRIPE_KEY_INVALID"
       | "STRIPE_KEY_ENV_MISMATCH"
-      | "STRIPE_KEY_CONFLICT",
+      | "STRIPE_KEY_CONFLICT"
+      | "STRIPE_SIMULADA_RECUSADA",
     message: string,
   ) {
     super(message);
@@ -146,8 +152,9 @@ export function chaveDaStripe(env: StripeEnv, fonte: FonteEnv = ambienteDoProces
 
 /**
  * Cliente da Stripe — fábrica única: mesma chave, mesmo ambiente, mesma versão da
- * API, SEMPRE direto com api.stripe.com (checkout, webhook, billing, Connect,
- * cobrança do cliente final, estorno, varredura).
+ * API, direto com api.stripe.com (checkout, webhook, billing, Connect, cobrança do
+ * cliente final, estorno, varredura). A única exceção é o e2e com a Stripe
+ * simulada local (STRIPE_API_SIMULADA_URL), recusada fora das seis condições.
  *
  * Decisão (2026-11-30): o Brizu não usa mais o gateway Stripe da Lovable. Ele era
  * ligado pela mera presença de LOVABLE_API_KEY — que é a chave da IA (Sofia,
@@ -155,7 +162,43 @@ export function chaveDaStripe(env: StripeEnv, fonte: FonteEnv = ambienteDoProces
  * uma chave de conexão cujo ambiente e conta não dá para verificar.
  */
 export function createStripeClient(env: StripeEnv): Stripe {
-  return new Stripe(chaveDaStripe(env), { apiVersion: STRIPE_API_VERSION });
+  const destino = destinoDaStripe(env);
+  const chave = chaveDaStripe(env);
+  if (!destino.simulada) return new Stripe(chave, { apiVersion: STRIPE_API_VERSION });
+  // só no e2e: a Stripe SIMULADA local (STRIPE_API_SIMULADA_URL, seis condições
+  // conferidas em conferirStripeSimulada); sem novas tentativas nem telemetria
+  return new Stripe(chave, {
+    apiVersion: STRIPE_API_VERSION,
+    host: destino.host,
+    port: destino.port,
+    protocol: destino.protocol,
+    maxNetworkRetries: 0,
+    telemetry: false,
+  });
+}
+
+/**
+ * Para onde o cliente fala, conferido a CADA criação (em dev e nos testes a
+ * partida do servidor não roda): a válvula da Stripe simulada presente sem as
+ * seis condições, ou com um ambiente que não seja sandbox, é recusada.
+ */
+function destinoDaStripe(env: StripeEnv): DestinoDaStripe {
+  let destino: DestinoDaStripe;
+  try {
+    destino = conferirStripeSimulada(ambienteDoProcesso());
+  } catch (e) {
+    throw new ErroConfigStripe(
+      "STRIPE_SIMULADA_RECUSADA",
+      e instanceof Error ? e.message : "Stripe simulada recusada",
+    );
+  }
+  if (destino.simulada && env !== "sandbox") {
+    throw new ErroConfigStripe(
+      "STRIPE_SIMULADA_RECUSADA",
+      "a Stripe simulada do e2e só vale no ambiente sandbox",
+    );
+  }
+  return destino;
 }
 
 export function getStripeErrorMessage(error: unknown): string {

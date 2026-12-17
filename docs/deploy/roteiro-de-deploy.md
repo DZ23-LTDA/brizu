@@ -123,6 +123,15 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
     `SUPABASE_SERVICE_ROLE_KEY`: se faltar uma, ele não sobe e o log diz o nome
     (`src/lib/config/ambiente.server.ts`). Opcional com formato errado aparece
     no log como aviso, com o nome e sem o valor.
+  - `STRIPE_API_SIMULADA_URL` **ausente** (bloqueador, como a válvula sem banco).
+    É a válvula que só o e2e usa para o cliente da Stripe falar com a Stripe
+    simulada local; em produção ela não pode existir. Se aparecer, a partida
+    falha e toda criação do cliente da Stripe também: ela só vale com as seis
+    condições juntas (servidor no endereço local, URL http local, `STRIPE_ENV`
+    sandbox, nenhuma chave live, só a chave do e2e, `sk_test_e2e` + hex, e só o
+    segredo de webhook do e2e, `whsec_e2e` + hex, sem segredo live), e produção
+    não tem a configuração da Stripe inteira falsa
+    (`src/lib/config/ambiente.server.ts`, `conferirStripeSimulada`);
   - **Linha vazia (`NOME=`) agora vale o padrão** (M10-A, A7), não "desligado".
     Confira as duas que têm custo: `AI_ENABLE_FALLBACKS` vazia passa a ligar os
     provedores reservas de IA (use `false` para desligar) e `BLOG_IMAGE_PROVIDER`

@@ -2,7 +2,12 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { ESQUEMA, OBRIGATORIAS, VALVULA_SEM_BANCO } from "@/lib/config/ambiente.server";
+import {
+  ESQUEMA,
+  OBRIGATORIAS,
+  STRIPE_SIMULADA,
+  VALVULA_SEM_BANCO,
+} from "@/lib/config/ambiente.server";
 
 /**
  * O esquema (`src/lib/config/ambiente.server.ts`) diz quais variáveis o app lê;
@@ -60,7 +65,7 @@ const NO_ESQUEMA = new Set(Object.keys(ESQUEMA));
 describe("provisionamento: esquema, código e .env.example batem", () => {
   it("todo nome que o código lê está no esquema", () => {
     const fora = [...lidosPeloCodigo()]
-      .filter((n) => !NO_ESQUEMA.has(n) && n !== VALVULA_SEM_BANCO)
+      .filter((n) => !NO_ESQUEMA.has(n) && n !== VALVULA_SEM_BANCO && n !== STRIPE_SIMULADA)
       .sort();
     expect(fora, `ponha no ESQUEMA de ambiente.server.ts: ${fora.join(", ")}`).toEqual([]);
   });
@@ -92,6 +97,11 @@ describe("provisionamento: esquema, código e .env.example batem", () => {
   it("a válvula de teste sem banco NÃO está no .env.example nem no esquema", () => {
     expect(DOCUMENTADOS.has(VALVULA_SEM_BANCO)).toBe(false);
     expect(NO_ESQUEMA.has(VALVULA_SEM_BANCO)).toBe(false);
+  });
+
+  it("a válvula da Stripe simulada do e2e NÃO está no .env.example nem no esquema", () => {
+    expect(DOCUMENTADOS.has(STRIPE_SIMULADA)).toBe(false);
+    expect(NO_ESQUEMA.has(STRIPE_SIMULADA)).toBe(false);
   });
 
   it("o detector encontra as formas de leitura", () => {
