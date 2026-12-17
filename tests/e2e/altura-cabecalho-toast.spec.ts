@@ -4,21 +4,15 @@
  * Configurações chama o servidor); só a resposta do PATCH em `shops` é simulada, com 500
  * (page.route), para o aviso de erro aparecer sem depender do banco.
  *
- * Entra pela API (sessaoPelaApi), sem tela de login. Precisa de E2E_DONA_EMAIL,
- * E2E_DONA_SENHA, E2E_LOJA_ID, E2E_SUPABASE_URL e a chave pública (ver support/sessao-pela-api).
+ * Entra pela API (sessaoAoAbrir, support/equipe-de-teste.ts), sem tela de login. Precisa de
+ * E2E_DONA_EMAIL, E2E_DONA_SENHA, E2E_LOJA_ID, E2E_SUPABASE_URL e a chave pública (ver
+ * support/sessao-pela-api).
  */
 import { expect, test, type Route } from "@playwright/test";
 
 import { requireE2EEnv, assertMutableE2ETarget } from "./support/safety";
 import { abrirContexto, LARGURAS, TEMAS } from "./support/axe";
-import {
-  chaveDaSessao,
-  sessaoPelaApi,
-  urlDoSupabase,
-  valorDaSessao,
-} from "./support/sessao-pela-api";
-
-const CONTEXTO_CHAVE = "dz23.active_context_key";
+import { sessaoAoAbrir } from "./support/equipe-de-teste";
 
 test.describe("aviso de erro no painel fica abaixo do cabeçalho", () => {
   for (const tema of TEMAS) {
@@ -26,25 +20,15 @@ test.describe("aviso de erro no painel fica abaixo do cabeçalho", () => {
       test(`${tema}, ${largura.nome}: aviso de erro não cruza o cabeçalho`, async ({ browser }) => {
         test.setTimeout(180_000);
         assertMutableE2ETarget("aviso de erro no painel");
-        const sessao = await sessaoPelaApi(
-          requireE2EEnv("E2E_DONA_EMAIL"),
-          requireE2EEnv("E2E_DONA_SENHA"),
-        );
         const loja = requireE2EEnv("E2E_LOJA_ID");
         const ctx = await abrirContexto(browser, largura, tema);
         try {
-          // a sessão entra no mesmo lugar em que o supabase-js do app a guarda
-          await ctx.addInitScript(
-            ({ chave, valor, contexto, contextoChave }) => {
-              localStorage.setItem(chave, valor);
-              localStorage.setItem(contextoChave, contexto);
-            },
-            {
-              chave: chaveDaSessao(urlDoSupabase()),
-              valor: valorDaSessao(sessao),
-              contexto: `admin:owner:${loja}`,
-              contextoChave: CONTEXTO_CHAVE,
-            },
+          // a sessão e o contexto de dona entram onde o app os guarda, antes da 1ª página
+          await sessaoAoAbrir(
+            ctx,
+            requireE2EEnv("E2E_DONA_EMAIL"),
+            requireE2EEnv("E2E_DONA_SENHA"),
+            `admin:owner:${loja}`,
           );
           const page = await ctx.newPage();
           // o caminho do produto é o real. Gravações que a ação "Salvar tudo" pode disparar no

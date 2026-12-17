@@ -23,12 +23,7 @@ import {
 import { focoEncoberto } from "./support/foco";
 import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { esperarSemBotao } from "./support/botao-de-suporte";
-import {
-  chaveDaSessao,
-  sessaoPelaApi,
-  urlDoSupabase,
-  valorDaSessao,
-} from "./support/sessao-pela-api";
+import { injetarSessao } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 import { codigoTotp, msAteTrocar } from "./support/totp";
 
@@ -88,15 +83,11 @@ function sessaoComSegundoFator(): Estado {
 
 /** Sessão da conta de teste (primeiro fator) injetada como o supabase-js a guarda. */
 async function entrarSemSegundoFator(page: Page) {
-  const sessao = await sessaoPelaApi(
+  await injetarSessao(
+    page,
     requireE2EEnv("E2E_PLATAFORMA_EMAIL"),
     requireE2EEnv("E2E_PLATAFORMA_SENHA"),
   );
-  await page.goto("/login", { timeout: 120_000 });
-  await page.evaluate(([chave, valor]) => window.localStorage.setItem(chave, valor), [
-    chaveDaSessao(urlDoSupabase()),
-    valorDaSessao(sessao),
-  ] as const);
 }
 
 /** Espera o código atual valer por tempo suficiente para o envio. */

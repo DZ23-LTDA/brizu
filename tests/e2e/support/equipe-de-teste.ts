@@ -1,7 +1,7 @@
 /**
  * Login da EQUIPE DE TESTE no e2e: o único módulo de login dos specs.
  *
- * Três usos:
+ * Usos (todo login dos specs passa por aqui; nenhum spec monta a sessão à mão):
  *   1. a dona da semente do CI, numa sessão por worker (axe-logado, mídia):
  *
  *        import { test, expect } from "./support/equipe-de-teste";
@@ -11,7 +11,12 @@
  *
  *   2. qualquer conta num navegador novo, com o tamanho de tela pedido (a dona e
  *      a recepção da agenda): navegadorLogado(browser, { email, senha, contexto });
- *   3. o login numa página já aberta (o agendamento): entrar(page, email, senha, contexto).
+ *   3. o login numa página já aberta (o agendamento): entrar(page, email, senha, contexto);
+ *   4. o fluxo inteiro num navegador logado que fecha no fim (as jornadas de
+ *      pagamento): comoConta(browser, { email, senha, contexto }, async (page) => {...});
+ *   5. só a sessão, sem escolher contexto: injetarSessao(page, email, senha) (a
+ *      plataforma, que ainda pede o segundo fator) e sessaoAoAbrir(ctx, email,
+ *      senha, contextoAtivo) (a sessão e o contexto gravados antes de a página abrir).
  *
  * As contas e as senhas vêm das fixtures do banco local, que sorteiam a senha NO
  * BANCO pelo trecho comum tests/e2e/fixtures/login-por-senha.sql; o executor de
@@ -27,6 +32,7 @@ import {
   expect,
   test as base,
   type Browser,
+  type BrowserContext,
   type BrowserContextOptions,
   type Locator,
   type Page,
@@ -56,17 +62,7 @@ export async function entrar(page: Page, email: string, senha: string, pedido: R
   // sem as flags g e y: com elas, RegExp.test guarda posição entre chamadas
   const contexto = new RegExp(pedido.source, pedido.flags.replace(/[gy]/g, ""));
   try {
-    const sessao = await sessaoPelaApi(email, senha);
-    // a origem do app, ainda sem sessão (/login não redireciona quem não entrou);
-    // sai também um contexto ativo antigo, para a conferência do fim valer
-    await page.goto("/login", { timeout: 120_000 });
-    await page.evaluate(
-      ([chave, valor]) => {
-        window.localStorage.setItem(chave, valor);
-        window.localStorage.removeItem("dz23.active_context_key");
-      },
-      [chaveDaSessao(urlDoSupabase()), valorDaSessao(sessao)] as const,
-    );
+    const sessao = await gravarSessao(page, email, senha);
     await page.goto("/escolher-contexto", { timeout: 120_000 });
     // com um contexto só o app entra sozinho; com mais de um, a escolha é pela tela
     const opcoes = page.getByText(contexto);
@@ -124,6 +120,76 @@ export async function entrar(page: Page, email: string, senha: string, pedido: R
   } catch (erro) {
     throw new Error(`o login falhou: ${semSenha(erro, senha)}`);
   }
+}
+
+/** Chave em que o app guarda o contexto ativo (perfil e loja). */
+const CONTEXTO_ATIVO = "dz23.active_context_key";
+
+/**
+ * Pede a sessão pela API e a grava no localStorage do app, sem contexto ativo.
+ * A página vai antes à origem do app, ainda sem sessão (/login não redireciona
+ * quem não entrou). Sem a proteção da senha nos erros: quem chama protege.
+ */
+async function gravarSessao(page: Page, email: string, senha: string) {
+  const sessao = await sessaoPelaApi(email, senha);
+  await page.goto("/login", { timeout: 120_000 });
+  // sai também um contexto ativo antigo, para a conferência do entrar() valer
+  await page.evaluate(
+    ([chave, valor, contextoAtivo]) => {
+      window.localStorage.setItem(chave, valor);
+      window.localStorage.removeItem(contextoAtivo);
+    },
+    [chaveDaSessao(urlDoSupabase()), valorDaSessao(sessao), CONTEXTO_ATIVO] as const,
+  );
+  return sessao;
+}
+
+/**
+ * Só a sessão, sem escolher contexto (a página fica em /login, com a sessão
+ * gravada): para quem ainda tem um passo antes do painel, como o segundo fator
+ * da plataforma. Erro sai sem a senha.
+ */
+export async function injetarSessao(page: Page, email: string, senha: string) {
+  try {
+    await gravarSessao(page, email, senha);
+  } catch (erro) {
+    throw new Error(`o login falhou: ${semSenha(erro, senha)}`);
+  }
+}
+
+/**
+ * A sessão e o contexto ativo gravados no localStorage por um init script do
+ * contexto do navegador: a primeira tela já carrega logada no contexto pedido,
+ * sem passar por /escolher-contexto. O script roda a CADA carregamento de página
+ * (é assim no Playwright): um fluxo que troque de contexto ou saia e recarregue
+ * volta a esta sessão; para isso, use entrar(). `contextoAtivo` é a chave que o
+ * app grava (ex.: "admin:owner:<loja>"). Erro do login sai sem a senha.
+ */
+export async function sessaoAoAbrir(
+  ctx: BrowserContext,
+  email: string,
+  senha: string,
+  contextoAtivo: string,
+) {
+  let sessao: Awaited<ReturnType<typeof sessaoPelaApi>>;
+  try {
+    sessao = await sessaoPelaApi(email, senha);
+  } catch (erro) {
+    throw new Error(`o login falhou: ${semSenha(erro, senha)}`);
+  }
+  // o script leva a sessão, nunca a senha: o erro dele sobe como veio
+  await ctx.addInitScript(
+    ({ chave, valor, contexto, chaveDoContexto }) => {
+      localStorage.setItem(chave, valor);
+      localStorage.setItem(chaveDoContexto, contexto);
+    },
+    {
+      chave: chaveDaSessao(urlDoSupabase()),
+      valor: valorDaSessao(sessao),
+      contexto: contextoAtivo,
+      chaveDoContexto: CONTEXTO_ATIVO,
+    },
+  );
 }
 
 /** Texto do erro (mensagem e pilha) com toda ocorrência da senha trocada por um marcador. */
@@ -217,6 +283,23 @@ export async function navegadorLogado(
   } catch (erro) {
     await contexto.close();
     throw erro;
+  }
+}
+
+/**
+ * Roda `fluxo` num navegador novo, logado no contexto pedido (navegadorLogado), e
+ * fecha o navegador no fim, com ou sem erro.
+ */
+export async function comoConta(
+  browser: Browser,
+  opcoes: Parameters<typeof navegadorLogado>[1],
+  fluxo: (page: Page) => Promise<void>,
+) {
+  const { contexto, page } = await navegadorLogado(browser, opcoes);
+  try {
+    await fluxo(page);
+  } finally {
+    await contexto.close();
   }
 }
 

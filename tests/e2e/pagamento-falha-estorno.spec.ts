@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
-import { navegadorLogado } from "./support/equipe-de-teste";
+import { comoConta } from "./support/equipe-de-teste";
 import { chavePublica, sessaoPelaApi, urlDoSupabase } from "./support/sessao-pela-api";
 
 /**
@@ -68,20 +68,20 @@ async function seloDoPagamento(page: Page) {
   return detalhe;
 }
 
+/** O fluxo num navegador novo, logado como a dona da loja desta execução. */
 async function comoDona(
-  browser: Parameters<typeof navegadorLogado>[0],
+  browser: Parameters<typeof comoConta>[0],
   fluxo: (page: Page) => Promise<void>,
 ) {
-  const { contexto, page } = await navegadorLogado(browser, {
-    email: "e2e-pagfalha-dona@teste.invalid",
-    senha: requireE2EEnv("E2E_FALHA_SENHA"),
-    contexto: new RegExp(`${LOJA} \\(Dono\\)`),
-  });
-  try {
-    await fluxo(page);
-  } finally {
-    await contexto.close();
-  }
+  await comoConta(
+    browser,
+    {
+      email: "e2e-pagfalha-dona@teste.invalid",
+      senha: requireE2EEnv("E2E_FALHA_SENHA"),
+      contexto: new RegExp(`${LOJA} \\(Dono\\)`),
+    },
+    fluxo,
+  );
 }
 
 /** O selo do detalhe tem só o texto esperado (nenhum dos outros estados). */

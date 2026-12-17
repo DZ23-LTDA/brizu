@@ -11,10 +11,13 @@
  *   C4  anexa um PDF sintético e a chamada que leva o arquivo cai (uma vez):
  *       "Não confirmamos o envio"; depois de recarregar, a tela mostra o MESMO
  *       pedido, e Repetir com o mesmo PDF o põe na fila.
- * O provedor fica de fora (sem Evolution no job): o e2e para no 'queued'. O
- * executor (scripts/e2e/agendamento-banco-local.sh) confere no banco o conjunto
+ * O executor (scripts/e2e/agendamento-banco-local.sh) confere no banco o conjunto
  * exato: 3 mensagens na fila e 3 pedidos enfileirados por conversa (imagem com
- * reenvio 0 e 1, PDF com reenvio 0), nenhum pedido aberto ou cancelado.
+ * reenvio 0 e 1, PDF com reenvio 0), nenhum pedido aberto ou cancelado. No CI
+ * (E2E_ENTREGA_MIDIA=1, 6ae62d4d) ele segue até a entrega: chama o cron do outbox
+ * até DELIVERED, confere as 6 mensagens 'sent' com external_id e, no registro da
+ * Evolution simulada (scripts/e2e/evolution-simulada.mjs), os 6 envios com o
+ * sha256 dos bytes anexados. No PC, sem as variáveis de entrega, para no 'queued'.
  *
  * Os arquivos são gerados aqui (imagem de cor sólida e um PDF mínimo): nada de
  * foto real nem dado pessoal.
