@@ -218,6 +218,8 @@ jobs:
     # +10 min (G0-E2E J5): e2e da recepção que agenda por telefone
     # +10 min (G0-E2E J7): e2e da loja em modo de leitura
     # +10 min (G0-E2E J4): e2e do profissional isolado
+    # O "Booking e2e + axe" foi para o job paralelo e2e-agendamento-axe; o limite
+    # deste job não baixa (a regra proíbe reduzir timeout)
     timeout-minutes: 140
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -257,44 +259,6 @@ jobs:
         uses: ./.github/actions/banco-descartavel-pronto
         with:
           parte: subir-app
-      # Tempos do run 49745148256 (banco-descartavel, 20 min 12 s de passo; estourou o limite de 20):
-      # contraste-campos 3 s; agendar-ultima-escolha 8 s; agendar-disputa 12 s (celular e desktop);
-      # agendamento 7 s; axe-logado (43 testes) 2,4 min; medidas-profissional 1,2 min;
-      # medidas-admin-operacao 3,1 min; medidas-admin-cadastros 5,5 min; axe-cliente (26) 6,7 min;
-      # pwa-offline (14) ~0,5 min; altura-cabecalho-toast (4) ~45 s (ainda não estava no run).
-      # Sem o altura, a soma é o 20 min 12 s medido; com ele, ~21 min: o limite antigo não cabia.
-      # 35 min deixam margem para o crescimento dos e2e desta frente (a cada fatia que entra aqui).
-      - name: Booking e2e, then accessibility (axe) on shop, booking and owner panel
-        timeout-minutes: 35
-        env:
-          E2E_BASE_URL: http://127.0.0.1:3100
-          # banco recriado neste job: a semente do passo anterior é reaproveitada
-          E2E_BANCO_DESCARTAVEL: "1"
-          # entrega da mídia (2410): liga a conferência do worker e da Evolution
-          # simulada; CRON_SECRET e EVOLUTION_SIMULADA_LOG vêm do GITHUB_ENV do passo anterior
-          E2E_ENTREGA_MIDIA: "1"
-        run: |
-          # SUPABASE_DB_CONTAINER vem do passo "Restore the CLI database..."
-          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
-          echo "banco do e2e: $SUPABASE_DB_CONTAINER"
-          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
-          bash scripts/e2e/agendamento-banco-local.sh
-      # violações moderate e minor não reprovam: ficam no relatório
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          if-no-files-found: ignore
-          name: axe-logado-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/axe/
-          retention-days: 14
-      # recortes da tela visível (Clientes em 390 e 1280 px, claro e escuro) e o aviso do 409
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          if-no-files-found: ignore
-          name: visual-banco-descartavel-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/visual/
-          retention-days: 14
       # F26: agenda do painel no navegador real, com a dona e a recepção, no
       # desktop (1280) e no celular (390): encaixe fora do expediente, conflito
       # com o Google, os dois juntos (duas confirmações), o "Voltar" que não grava
@@ -488,6 +452,95 @@ jobs:
             playwright-report/
           retention-days: 14
 
+  # Job paralelo do banco descartável: a MESMA preparação do banco-descartavel
+  # (.github/actions/banco-descartavel-pronto: Supabase, migrações, marcas, semente,
+  # build e app) e só o "Booking e2e + axe" (o passo mais longo, ~28 min no run
+  # 49979158455), que saiu do banco-descartavel. O executor desse passo reaplica
+  # a semente idempotente e as fixtures dele (scripts/e2e/agendamento-banco-local.sh)
+  # e não depende do que as verificações SQL do outro job deixam no banco.
+  # Bloqueante como o banco-descartavel: o release-gate exige sucesso em todo evento.
+  e2e-agendamento-axe:
+    runs-on: ubuntu-24.04
+    # 35 min do passo do e2e (o mesmo limite de antes) + até 8 min de subir o app
+    # + a preparação (Supabase, migrações, semente, Chromium e build: ~4 min no run
+    # 49979158455), com folga
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Node, dependências, Supabase sem migrações, migrações pelo psql, marcas de
+      # banco local e semente mínima: a mesma sequência do job banco-descartavel
+      # (.github/actions/banco-descartavel-pronto)
+      - name: Prepare the disposable database (Node, Supabase, migrations, local marks, seed)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: banco
+      # O nome do contêiner da CLI de volta (a API e o Auth do stack procuram
+      # supabase_db_<project_id>), o Chromium e o build do app contra este banco
+      - name: Prepare the e2e app (CLI container name, Chromium, build)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: preparar-app
+      # A Evolution simulada, os segredos de TESTE do job (mascarados) e o app
+      # servido na porta 3100
+      - name: Start built app against the disposable Supabase
+        # até 160 s esperando Auth e API, mais até 120 s esperando o app
+        timeout-minutes: 8
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: subir-app
+      # Tempos do run 49745148256 (banco-descartavel, 20 min 12 s de passo; estourou o limite de 20):
+      # contraste-campos 3 s; agendar-ultima-escolha 8 s; agendar-disputa 12 s (celular e desktop);
+      # agendamento 7 s; axe-logado (43 testes) 2,4 min; medidas-profissional 1,2 min;
+      # medidas-admin-operacao 3,1 min; medidas-admin-cadastros 5,5 min; axe-cliente (26) 6,7 min;
+      # pwa-offline (14) ~0,5 min; altura-cabecalho-toast (4) ~45 s (ainda não estava no run).
+      # Sem o altura, a soma é o 20 min 12 s medido; com ele, ~21 min: o limite antigo não cabia.
+      # 35 min deixam margem para o crescimento dos e2e desta frente (a cada fatia que entra aqui).
+      - name: Booking e2e, then accessibility (axe) on shop, booking and owner panel
+        timeout-minutes: 35
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+          # banco recriado neste job: a semente do passo anterior é reaproveitada
+          E2E_BANCO_DESCARTAVEL: "1"
+          # entrega da mídia (2410): liga a conferência do worker e da Evolution
+          # simulada; CRON_SECRET e EVOLUTION_SIMULADA_LOG vêm do GITHUB_ENV do passo anterior
+          E2E_ENTREGA_MIDIA: "1"
+        run: |
+          # SUPABASE_DB_CONTAINER vem do passo "Restore the CLI database..."
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          echo "banco do e2e: $SUPABASE_DB_CONTAINER"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/agendamento-banco-local.sh
+      # violações moderate e minor não reprovam: ficam no relatório
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: axe-logado-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/axe/
+          retention-days: 14
+      # recortes da tela visível (Clientes em 390 e 1280 px, claro e escuro) e o aviso do 409
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: visual-banco-descartavel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/visual/
+          retention-days: 14
+      - name: Booking e2e server log
+        if: failure() || cancelled()
+        run: mkdir -p test-results && cp "$RUNNER_TEMP/app-e2e.log" test-results/app-e2e.log || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() || cancelled()
+        with:
+          if-no-files-found: ignore
+          name: e2e-agendamento-axe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
   # TEC-14: a voz Piper e o Whisper da Sofia (revisões e SHA-256 lidos do Dockerfile
   # do speech-gateway) ainda têm os bytes registrados; hash errado é recusado.
   # Job próprio, em paralelo: baixa cerca de 210 MB do Hugging Face e, no pior
@@ -650,7 +703,15 @@ jobs:
   release-gate:
     if: ${{ always() && !cancelled() }}
     needs:
-      [quality-gate, modelos-sofia, arm64-package, banco-local, banco-descartavel, contraste-e2e]
+      [
+        quality-gate,
+        modelos-sofia,
+        arm64-package,
+        banco-local,
+        banco-descartavel,
+        e2e-agendamento-axe,
+        contraste-e2e,
+      ]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -658,6 +719,7 @@ jobs:
         env:
           QUALITY_RESULT: ${{ needs.quality-gate.result }}
           DESCARTAVEL_RESULT: ${{ needs.banco-descartavel.result }}
+          AGENDAMENTO_AXE_RESULT: ${{ needs.e2e-agendamento-axe.result }}
           ARM64_RESULT: ${{ needs.arm64-package.result }}
           BANCO_RESULT: ${{ needs.banco-local.result }}
           CONTRASTE_RESULT: ${{ needs.contraste-e2e.result }}
@@ -669,6 +731,12 @@ jobs:
           # em todo evento (PR, push e release).
           test "$DESCARTAVEL_RESULT" = success || {
             echo "::error::banco descartável: $DESCARTAVEL_RESULT"
+            exit 1
+          }
+          # o e2e do agendamento e o axe, no job paralelo do banco descartável:
+          # bloqueiam em todo evento, como o banco descartável
+          test "$AGENDAMENTO_AXE_RESULT" = success || {
+            echo "::error::e2e do agendamento e axe (banco descartável): $AGENDAMENTO_AXE_RESULT"
             exit 1
           }
           # Contraste de texto sobre foto medido com pixels reais: bloqueia em
