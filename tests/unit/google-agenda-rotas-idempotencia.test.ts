@@ -117,6 +117,7 @@ async function chamar(
 beforeAll(async () => {
   await import("@/routes/api/professionals/$professionalId/google-calendar/calendar");
   await import("@/routes/api/professionals/$professionalId/google-calendar/sync");
+  await import("@/lib/quest/google-calendar-api.server");
 }, 60_000);
 
 beforeEach(() => {

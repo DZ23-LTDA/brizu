@@ -7,6 +7,12 @@ beforeAll(() => {
   process.env.GOOGLE_CLIENT_SECRET = "segredo-de-teste-do-state";
 });
 
+// a 1ª importação do módulo é lenta sob carga (vários segundos): aquecida aqui, depois do segredo de teste
+// acima, com orçamento próprio, para nenhum caso estourar o limite de 5 s ao importá-lo dentro de si
+beforeAll(async () => {
+  await import("@/lib/quest/google-calendar-api.server");
+}, 60_000);
+
 describe("Google num clique: volta segura ao assistente", () => {
   it("um consentimento pede Agenda E Contatos", async () => {
     const g = await import("@/lib/quest/google-calendar-api.server");

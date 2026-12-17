@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -158,6 +158,12 @@ vi.mock("@/lib/quest/google-calendar-api.server", () => ({
 type Chamada = { url: string; method: string; body?: Record<string, unknown> };
 let chamadas: Chamada[] = [];
 let respostas: ((c: Chamada) => Response | null)[] = [];
+
+// a 1ª importação do módulo é lenta sob carga (vários segundos): aquecida aqui, com orçamento próprio,
+// para nenhum caso estourar o limite de 5 s ao importá-lo dentro de si
+beforeAll(async () => {
+  await import("@/lib/clientes/google-contatos.server");
+}, 60_000);
 
 beforeEach(() => {
   for (const k of Object.keys(erros)) delete erros[k];

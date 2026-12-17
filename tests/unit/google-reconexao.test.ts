@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
 
 /*
@@ -200,6 +200,13 @@ const base = {
   email: "a@gmail.com",
 };
 const api = () => import("@/lib/quest/google-calendar-api.server");
+
+// a 1ª importação do módulo é lenta sob carga (vários segundos): aquecida aqui, com orçamento próprio,
+// para nenhum caso estourar o limite de 5 s ao importá-lo dentro de si (o módulo só lê ambiente
+// dentro das funções, então aquecer antes do beforeEach não muda o que os casos exercitam)
+beforeAll(async () => {
+  await import("@/lib/quest/google-calendar-api.server");
+}, 60_000);
 
 beforeEach(() => {
   estado.respostaForcada = null;

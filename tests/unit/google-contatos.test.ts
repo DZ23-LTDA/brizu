@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 /*
@@ -23,6 +23,14 @@ vi.mock("@/lib/infra/secrets.server", () => ({
   hashInviteToken: () => "h",
   timingSafeEqualStr: (a: string, b: string) => a === b,
 }));
+
+// a 1ª importação do módulo é lenta sob carga (vários segundos): aquecida aqui, com orçamento próprio,
+// para nenhum caso estourar o limite de 5 s ao importá-lo dentro de si
+beforeAll(async () => {
+  await import("@/lib/clientes/google-contatos.server");
+  // o módulo de sincronização importa o cliente da API do Google sob demanda: aquecido também aqui
+  await import("@/lib/quest/google-calendar-api.server");
+}, 60_000);
 
 beforeEach(() => {
   estado.sb = makeSupabaseMock({}, { gravar: true });
