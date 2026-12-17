@@ -128,6 +128,9 @@ const USUARIO = new Map([
   // para postgres; o teste precisa de OUTRO papel que ignora RLS para provar que
   // o GUC forjado não basta (20261124002780)
   ["tests/sql/lgpd-descarte-apos-prazo.sql", "supabase_admin"],
+  // feriados-regionais-importacao: authenticated lê os feriados e não importa nem grava
+  // (20261124002740), via authenticator
+  ["tests/sql/feriados-regionais-importacao.sql", "supabase_admin"],
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],
