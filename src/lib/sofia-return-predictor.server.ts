@@ -16,7 +16,7 @@ import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import type {
   CustomerHistoryPoint,
   SofiaCustomerProfile,
-} from "@/lib/sofia-customer-profile.server";
+} from "@/lib/sofia/sofia-customer-profile.server";
 import type { RelationshipHealth } from "@/lib/sofia-relationship-engine.server";
 
 export type ReturnUrgency = "none" | "low" | "medium" | "high" | "critical";

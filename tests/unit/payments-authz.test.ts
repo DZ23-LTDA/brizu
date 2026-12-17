@@ -99,13 +99,16 @@ describe("AI_USAGE_STATUS — o registro de uso de IA fala a língua do banco", 
    * cego justamente no caminho feliz.
    */
   it("o tipo de status do logUsage só admite valores aceitos pela CHECK", () => {
-    const src = read("src/lib/sofia-content.server.ts");
+    const src = read("src/lib/sofia/sofia-content.server.ts");
     expect(src).toMatch(/status:\s*"ok"\s*\|\s*"error";/);
     expect(src).not.toMatch(/status:\s*"success"\s*\|/);
   });
 
   it("nenhuma escrita em ai_usage_logs usa 'success' ou 'blocked'", () => {
-    for (const arquivo of ["src/lib/sofia-content.server.ts", "src/routes/api/sofia/chat.ts"]) {
+    for (const arquivo of [
+      "src/lib/sofia/sofia-content.server.ts",
+      "src/routes/api/sofia/chat.ts",
+    ]) {
       const src = read(arquivo);
       const i = src.indexOf('from("ai_usage_logs")');
       if (i === -1) continue;

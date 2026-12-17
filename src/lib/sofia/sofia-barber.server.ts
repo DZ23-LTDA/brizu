@@ -24,11 +24,8 @@ import {
 import {
   CODIGO_SHOP_READ_ONLY,
   respostaLojaSemAgendamento,
-} from "../sofia-loja-somente-leitura.server";
-import {
-  buildGroundedServiceCatalogReply,
-  looksLikeServiceCatalogIntent,
-} from "../sofia-grounding";
+} from "./sofia-loja-somente-leitura.server";
+import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
 import { ramosDaEmpresa } from "../loja/ramos";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
@@ -346,7 +343,7 @@ export async function sofiaBarberReply(
   }
   // loja sem agendamento (WhatsApp liberado): frase neutra uma vez, sem a IA
   if (semAgendamento) {
-    const { responderLojaSemAgendamento } = await import("../sofia-entrada-sem-agendamento.server");
+    const { responderLojaSemAgendamento } = await import("./sofia-entrada-sem-agendamento.server");
     return responderLojaSemAgendamento(shopId, conversationId, c.phone);
   }
   const mensagemId = latestInbound.id;

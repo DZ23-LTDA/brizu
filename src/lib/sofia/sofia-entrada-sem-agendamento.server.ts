@@ -159,7 +159,7 @@ export async function responderLojaSemAgendamento(
     return { ok: false, skipped: PULO_SEM_REGISTRO };
   }
 
-  const { sendTextForShop } = await import("./evolution.server");
+  const { sendTextForShop } = await import("../evolution.server");
   const envio = await sendTextForShop(shopId, telefone, texto);
   // 'send_error' é INCERTO (o pedido saiu, sem confirmação de recebimento): a
   // linha fica 'queued' com a marca que o Atendimento mostra como "Confirmação

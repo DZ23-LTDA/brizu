@@ -142,17 +142,17 @@ describe("a lista dos sempre ativos é uma só e bate com o código", () => {
     // cada item sempre ativo -> o arquivo que o chat importa. O journey_engine é a
     // etapa da jornada calculada pelo próprio classificador de intenção.
     const arquivoDe: Record<(typeof MODULOS_SEMPRE_ATIVOS)[number], string> = {
-      intent_engine: "sofia-intent-classifier.server",
-      journey_engine: "sofia-intent-classifier.server",
-      conversation_state: "sofia-conversation-state.server",
-      hydration: "sofia-conversation-hydration.server",
-      conversation_quality: "sofia-conversation-quality.server",
+      intent_engine: "sofia/sofia-intent-classifier.server",
+      journey_engine: "sofia/sofia-intent-classifier.server",
+      conversation_state: "sofia/sofia-conversation-state.server",
+      hydration: "sofia/sofia-conversation-hydration.server",
+      conversation_quality: "sofia/sofia-conversation-quality.server",
     };
     const chat = readFileSync("src/routes/api/sofia/chat.ts", "utf8");
     for (const chave of MODULOS_SEMPRE_ATIVOS) {
       expect(chat, chave).toContain(`import("@/lib/${arquivoDe[chave]}")`);
     }
-    const classificador = readFileSync("src/lib/sofia-intent-classifier.server.ts", "utf8");
+    const classificador = readFileSync("src/lib/sofia/sofia-intent-classifier.server.ts", "utf8");
     expect(classificador).toContain("journey_stage");
   });
 });

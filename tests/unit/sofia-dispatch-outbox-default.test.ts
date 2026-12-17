@@ -16,7 +16,7 @@ vi.mock("@/lib/sofia/sofia-barber.server", () => ({
 import {
   dispatchBarberSofiaOutboxItem,
   type SofiaDispatchOutboxItem,
-} from "@/lib/sofia-dispatch-outbox.server";
+} from "@/lib/sofia/sofia-dispatch-outbox.server";
 
 const payload = {
   event: "messages.upsert",

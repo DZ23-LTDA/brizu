@@ -101,7 +101,7 @@ const MODULOS = [
   "src/lib/plataforma/pre-registration.server.ts",
   "src/lib/sofia/sofia-action-review-list.functions.ts",
   "src/lib/sofia/sofia-concierge-status.functions.ts",
-  "src/lib/sofia-manager-alerts.functions.ts",
+  "src/lib/sofia/sofia-manager-alerts.functions.ts",
   "src/lib/sofia-manager-timeline.functions.ts",
   "src/lib/sofia-manager-trend.functions.ts",
   "src/lib/sofia-manager.functions.ts",

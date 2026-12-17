@@ -49,7 +49,7 @@ vi.mock("@/lib/sofia/sofia-acao-agenda.functions", () => ({
   confirmarAcaoSofia: () => {},
   cancelarAcaoSofiaFn: () => {},
 }));
-vi.mock("@/lib/sofia-envio-whatsapp.functions", () => ({
+vi.mock("@/lib/sofia/sofia-envio-whatsapp.functions", () => ({
   confirmarEnvioWhatsappSofia: () => {},
   cancelarEnvioWhatsappSofia: () => {},
 }));

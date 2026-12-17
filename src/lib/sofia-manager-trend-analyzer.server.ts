@@ -9,7 +9,7 @@
 //  - Returns only aggregates and enums. Never PII.
 
 import type { ManagerSnapshotRow } from "@/lib/sofia-manager-timeseries.server";
-import type { SofiaManagerStatus } from "@/lib/sofia-manager-core.server";
+import type { SofiaManagerStatus } from "@/lib/sofia/sofia-manager-core.server";
 
 /* -------------------------------------------------------------------------- */
 /* Public types                                                               */

@@ -28,7 +28,7 @@ import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 import { buildSofiaBriefing } from "@/lib/sofia/sofia-briefing-builder.server";
-import { receitaDosAtendimentos, resumoDosPagamentos } from "@/lib/sofia-faturamento.server";
+import { receitaDosAtendimentos, resumoDosPagamentos } from "@/lib/sofia/sofia-faturamento.server";
 import {
   validateSofiaBriefing,
   emitBriefingValidationTrace,
@@ -38,7 +38,7 @@ import {
   evaluateSofiaTurn,
   emitEvaluationTrace,
   estimateTokens,
-} from "@/lib/sofia-evaluation.server";
+} from "@/lib/sofia/sofia-evaluation.server";
 
 type SofiaContext = "customer" | "professional" | "reception" | "owner" | "platform_admin";
 
@@ -119,10 +119,10 @@ export const Route = createFileRoute("/api/sofia/chat")({
         // PR-012 state computation is deferred until after PR-013 hydration
         // so it can consume real (briefing + resolved context) data.
         let pr011Classification: Awaited<
-          ReturnType<typeof import("@/lib/sofia-intent-classifier.server").classifySofiaTurn>
+          ReturnType<typeof import("@/lib/sofia/sofia-intent-classifier.server").classifySofiaTurn>
         > | null = null;
         try {
-          const { classifySofiaTurn } = await import("@/lib/sofia-intent-classifier.server");
+          const { classifySofiaTurn } = await import("@/lib/sofia/sofia-intent-classifier.server");
           const classification = classifySofiaTurn(messages, {
             isFirstTurn: messages.length <= 1,
             hasIdentifiedClient: requestedContext === "customer",
@@ -456,10 +456,11 @@ export const Route = createFileRoute("/api/sofia/chat")({
         let evalInjectionApplied = false;
         // PR-016 conversation quality inputs (observability only).
         let qualityState:
-          | import("@/lib/sofia-conversation-state.server").SofiaConversationState
+          | import("@/lib/sofia/sofia-conversation-state.server").SofiaConversationState
           | null = null;
-        let qualityHints: import("@/lib/sofia-decision-hints.server").SofiaDecisionHints | null =
-          null;
+        let qualityHints:
+          | import("@/lib/sofia/sofia-decision-hints.server").SofiaDecisionHints
+          | null = null;
         let qualityGuidance:
           | import("@/lib/sofia-prompt-guidance.server").SofiaPromptGuidance
           | null = null;
@@ -527,8 +528,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
           try {
             const [{ hydrateStateEngineContext }, { computeConversationState }] = await Promise.all(
               [
-                import("@/lib/sofia-conversation-hydration.server"),
-                import("@/lib/sofia-conversation-state.server"),
+                import("@/lib/sofia/sofia-conversation-hydration.server"),
+                import("@/lib/sofia/sofia-conversation-state.server"),
               ],
             );
             const hydration = hydrateStateEngineContext({
@@ -567,7 +568,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
             // PR-014: Decision Hint Engine. Advisory-only; no tool execution,
             // no prompt mutation in this PR. Gated by SOFIA_DECISION_HINTS_ENABLED.
             try {
-              const { generateDecisionHints } = await import("@/lib/sofia-decision-hints.server");
+              const { generateDecisionHints } =
+                await import("@/lib/sofia/sofia-decision-hints.server");
               const hints = generateDecisionHints({
                 state,
                 briefingQuality: evalBriefingScore,
@@ -623,7 +625,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
         // response, never alters Sofia behavior.
         try {
           const { runCustomerProfilePersistence, isCustomerProfilePersistenceEnabled } =
-            await import("@/lib/sofia-customer-profile-pipeline.server");
+            await import("@/lib/sofia/sofia-customer-profile-pipeline.server");
           if (isCustomerProfilePersistenceEnabled() && shopId && currentClientId) {
             void runCustomerProfilePersistence({
               shopId,
@@ -1068,7 +1070,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   // Só a prévia: grava no banco e devolve o nonce do botão. O envio
                   // acontece no clique de "Confirmar envio" (uso único, no servidor).
                   const { emitirConfirmacaoEnvio } =
-                    await import("@/lib/sofia-envio-whatsapp.server");
+                    await import("@/lib/sofia/sofia-envio-whatsapp.server");
                   const previa = await emitirConfirmacaoEnvio(
                     { shopId, userId, threadId },
                     { to: destino.telefone, text },
@@ -1570,7 +1572,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             // PR-018: Persist finished snapshot for the quality dashboard.
             try {
               const { evaluateConversationQuality, emitConversationQualityTrace } =
-                await import("@/lib/sofia-conversation-quality.server");
+                await import("@/lib/sofia/sofia-conversation-quality.server");
               const quality = evaluateConversationQuality({
                 state: qualityState,
                 hints: qualityHints,

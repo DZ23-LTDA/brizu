@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import {
   cancelarEnvioWhatsappSofia,
   confirmarEnvioWhatsappSofia,
-} from "@/lib/sofia-envio-whatsapp.functions";
+} from "@/lib/sofia/sofia-envio-whatsapp.functions";
 import type { PreviaWhatsapp } from "./previa-whatsapp-dados";
 
 const MOTIVOS: Record<string, string> = {

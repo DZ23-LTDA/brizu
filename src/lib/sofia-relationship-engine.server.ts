@@ -15,7 +15,7 @@ import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import type {
   CustomerHistoryPoint,
   SofiaCustomerProfile,
-} from "@/lib/sofia-customer-profile.server";
+} from "@/lib/sofia/sofia-customer-profile.server";
 
 export type RelationshipBand = "excellent" | "good" | "regular" | "attention" | "critical";
 

@@ -43,7 +43,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 const { CODIGO_SHOP_READ_ONLY, respostaLojaSemAgendamento } =
-  await import("@/lib/sofia-loja-somente-leitura.server");
+  await import("@/lib/sofia/sofia-loja-somente-leitura.server");
 const {
   MENSAGEM_LOJA_SEM_AGENDAMENTO,
   MOTIVO_AMBIGUO,

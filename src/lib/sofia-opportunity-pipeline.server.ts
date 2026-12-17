@@ -13,7 +13,7 @@ import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import {
   buildSofiaCustomerProfile,
   type CustomerHistoryPoint,
-} from "@/lib/sofia-customer-profile.server";
+} from "@/lib/sofia/sofia-customer-profile.server";
 import {
   detectSofiaOpportunities,
   type OpportunityDetectionContext,

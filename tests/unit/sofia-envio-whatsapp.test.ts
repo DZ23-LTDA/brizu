@@ -22,7 +22,7 @@ import {
   confirmarEnvioSofia,
   emitirConfirmacaoEnvio,
   hashConteudoEnvio,
-} from "@/lib/sofia-envio-whatsapp.server";
+} from "@/lib/sofia/sofia-envio-whatsapp.server";
 
 const ctx = {
   shopId: "11111111-1111-4111-8111-111111111111",

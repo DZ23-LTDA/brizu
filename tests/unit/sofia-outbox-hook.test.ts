@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
   return { supabaseAdmin: estado.sb };
 });
 
-vi.mock("@/lib/sofia-dispatch-outbox.server", () => ({
+vi.mock("@/lib/sofia/sofia-dispatch-outbox.server", () => ({
   createSupabaseSofiaDispatchOutboxStore: createStoreMock,
   processSofiaDispatchOutbox: processMock,
 }));

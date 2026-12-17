@@ -17,7 +17,7 @@ import type {
   SalesProfile,
   RecommendationProfile,
   LtvBand,
-} from "@/lib/sofia-customer-profile.server";
+} from "@/lib/sofia/sofia-customer-profile.server";
 
 const CUSTOMER_TYPES: ReadonlySet<CustomerType> = new Set([
   "new",

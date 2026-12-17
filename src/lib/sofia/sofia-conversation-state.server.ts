@@ -14,7 +14,7 @@ import type {
   SofiaClassification,
   SofiaIntent,
   SofiaJourneyStage,
-} from "@/lib/sofia-intent-classifier.server";
+} from "@/lib/sofia/sofia-intent-classifier.server";
 
 export type SofiaNextStep =
   | "ask_service"

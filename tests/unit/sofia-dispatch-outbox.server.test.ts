@@ -4,7 +4,7 @@ import {
   processSofiaDispatchOutbox,
   type SofiaDispatchOutboxItem,
   type SofiaDispatchOutboxStore,
-} from "@/lib/sofia-dispatch-outbox.server";
+} from "@/lib/sofia/sofia-dispatch-outbox.server";
 
 const item: SofiaDispatchOutboxItem = {
   id: "outbox-1",

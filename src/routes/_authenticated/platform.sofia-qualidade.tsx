@@ -48,7 +48,7 @@ import {
 import {
   getSofiaManagerAlerts,
   type SofiaManagerAlertsResult,
-} from "@/lib/sofia-manager-alerts.functions";
+} from "@/lib/sofia/sofia-manager-alerts.functions";
 import {
   getSofiaShopHealthIndex,
   type SofiaShopHealthResult,

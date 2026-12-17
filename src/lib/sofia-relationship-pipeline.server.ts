@@ -12,8 +12,8 @@
 //  - Gated by SOFIA_RELATIONSHIP_ENGINE_ENABLED (default OFF).
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
-import { buildSofiaCustomerProfile } from "@/lib/sofia-customer-profile.server";
-import type { CustomerHistoryPoint } from "@/lib/sofia-customer-profile.server";
+import { buildSofiaCustomerProfile } from "@/lib/sofia/sofia-customer-profile.server";
+import type { CustomerHistoryPoint } from "@/lib/sofia/sofia-customer-profile.server";
 import { computeRelationshipHealth } from "@/lib/sofia-relationship-engine.server";
 import { computeReturnPrediction } from "@/lib/sofia-return-predictor.server";
 import {

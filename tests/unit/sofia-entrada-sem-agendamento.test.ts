@@ -45,7 +45,7 @@ import {
   PULO_JA_AVISADA,
   PULO_SEM_REGISTRO,
   responderLojaSemAgendamento,
-} from "@/lib/sofia-entrada-sem-agendamento.server";
+} from "@/lib/sofia/sofia-entrada-sem-agendamento.server";
 
 const TELEFONE = "5511988887777";
 let seq = 0;

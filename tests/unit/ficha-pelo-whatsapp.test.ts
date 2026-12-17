@@ -297,7 +297,7 @@ describe("todo caminho da Sofia revalida o vínculo antes de usá-lo", () => {
     const chamadores = [
       "src/lib/sofia/sofia-barber.functions.ts",
       "src/routes/api/internal/sofia/reply.ts",
-      "src/lib/sofia-dispatch-outbox.server.ts",
+      "src/lib/sofia/sofia-dispatch-outbox.server.ts",
     ];
     for (const arquivo of chamadores) {
       expect(readFileSync(arquivo, "utf8")).toMatch(/sofiaBarberReply\(/);

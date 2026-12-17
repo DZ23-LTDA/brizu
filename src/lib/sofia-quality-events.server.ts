@@ -13,7 +13,7 @@
 //   - Only the final aggregated `conversation_quality_finished` event is
 //     persisted; the `started` event is not stored.
 
-import type { SofiaConversationQuality } from "@/lib/sofia-conversation-quality.server";
+import type { SofiaConversationQuality } from "@/lib/sofia/sofia-conversation-quality.server";
 
 export type PersistQualityEventInput = {
   shopId: string;

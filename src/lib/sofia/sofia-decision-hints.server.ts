@@ -10,7 +10,7 @@
 //
 // Safety: no PII; only enum-like fields and quality scores.
 
-import type { SofiaConversationState } from "@/lib/sofia-conversation-state.server";
+import type { SofiaConversationState } from "@/lib/sofia/sofia-conversation-state.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 export type SofiaDecisionHints = {

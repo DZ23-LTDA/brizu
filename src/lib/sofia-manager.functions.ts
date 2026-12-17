@@ -11,7 +11,7 @@ import {
   buildSofiaManagerSnapshot,
   SOFIA_MANAGER_VERSION,
   type SofiaManagerSnapshot,
-} from "@/lib/sofia-manager-core.server";
+} from "@/lib/sofia/sofia-manager-core.server";
 
 import {
   getSofiaQualityDashboard,
@@ -39,8 +39,8 @@ import {
 } from "@/lib/sofia-sales-status.functions";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
-export type { SofiaManagerSnapshot } from "@/lib/sofia-manager-core.server";
-export { SOFIA_MANAGER_VERSION } from "@/lib/sofia-manager-core.server";
+export type { SofiaManagerSnapshot } from "@/lib/sofia/sofia-manager-core.server";
+export { SOFIA_MANAGER_VERSION } from "@/lib/sofia/sofia-manager-core.server";
 
 function emitManagerTrace(
   event: "manager_snapshot_generated" | "manager_health_evaluated",

@@ -5,7 +5,7 @@ import {
   PAGAMENTOS_COM_COMANDA_SEM_DATA,
   receitaDosAtendimentos,
   resumoDosPagamentos,
-} from "@/lib/sofia-faturamento.server";
+} from "@/lib/sofia/sofia-faturamento.server";
 
 /**
  * Faturamento pela Sofia só da dona (PLANO-BRIZU R24 C). O banco de mentira só

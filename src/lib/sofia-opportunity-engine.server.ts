@@ -12,14 +12,14 @@
 //
 // References:
 //  - docs/SOFIA_SALES_ENGINE.md (§ PR-024 Opportunity Engine)
-//  - src/lib/sofia-customer-profile.server.ts (profile contract)
+//  - src/lib/sofia/sofia-customer-profile.server.ts (profile contract)
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import type {
   SofiaCustomerProfile,
   RecommendationProfile,
   CustomerType,
-} from "@/lib/sofia-customer-profile.server";
+} from "@/lib/sofia/sofia-customer-profile.server";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types

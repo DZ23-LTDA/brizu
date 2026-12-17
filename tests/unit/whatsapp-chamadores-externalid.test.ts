@@ -78,7 +78,7 @@ describe("todo chamador do sendText do hub passa externalId", () => {
   it("acha os chamadores conhecidos (a varredura não ficou vazia)", () => {
     const nomes = usuarios.map((f) => f.rel);
     for (const esperado of [
-      "src/lib/sofia-envio-whatsapp.server.ts",
+      "src/lib/sofia/sofia-envio-whatsapp.server.ts",
       "src/lib/realtime/channel-handlers.server.ts",
       "src/lib/realtime/campanha-whatsapp.server.ts",
       "src/lib/clientes/review-notifications.functions.ts",

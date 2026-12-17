@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   createSupabaseSofiaDispatchOutboxStore,
   processSofiaDispatchOutbox,
-} from "@/lib/sofia-dispatch-outbox.server";
+} from "@/lib/sofia/sofia-dispatch-outbox.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/sofia-outbox")({

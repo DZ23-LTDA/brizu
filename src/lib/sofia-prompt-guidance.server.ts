@@ -10,9 +10,9 @@
 //   - no PII (phone, name, message text, tokens, secrets) is read or emitted;
 //   - when SOFIA_PROMPT_GUIDANCE_ENABLED !== "true", returns a no-op result.
 
-import type { SofiaConversationState } from "@/lib/sofia-conversation-state.server";
+import type { SofiaConversationState } from "@/lib/sofia/sofia-conversation-state.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import type { SofiaDecisionHints } from "@/lib/sofia-decision-hints.server";
+import type { SofiaDecisionHints } from "@/lib/sofia/sofia-decision-hints.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 
 const GUIDANCE_MAX_TOKENS = 250;

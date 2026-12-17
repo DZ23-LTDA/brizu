@@ -10,12 +10,12 @@
 //  - No generative AI. Deterministic rules only.
 //  - Aggregates / enums only. Never PII.
 
-import type { SofiaManagerSnapshot } from "@/lib/sofia-manager-core.server";
+import type { SofiaManagerSnapshot } from "@/lib/sofia/sofia-manager-core.server";
 import type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
 import type {
   SofiaManagerAlertsResult,
   SofiaManagerAlertSourceModule,
-} from "@/lib/sofia-manager-alerts.server";
+} from "@/lib/sofia/sofia-manager-alerts.server";
 import { rotulo, TENDENCIA } from "@/lib/comum/rotulos";
 
 /* -------------------------------------------------------------------------- */

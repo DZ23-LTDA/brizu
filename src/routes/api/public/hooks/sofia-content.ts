@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-content")({
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         try {
-          const { runSofiaContentEngine } = await import("@/lib/sofia-content.server");
+          const { runSofiaContentEngine } = await import("@/lib/sofia/sofia-content.server");
           const result = await runSofiaContentEngine();
           return new Response(JSON.stringify(result), {
             status: result.ok ? 200 : 500,

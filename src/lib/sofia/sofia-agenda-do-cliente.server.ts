@@ -15,7 +15,7 @@ import {
 import {
   respostaLojaSemAgendamento,
   type RespostaLojaSemAgendamento,
-} from "@/lib/sofia-loja-somente-leitura.server";
+} from "@/lib/sofia/sofia-loja-somente-leitura.server";
 
 export type Conversa = { shopId: string; conversaId: string; telefone: string };
 

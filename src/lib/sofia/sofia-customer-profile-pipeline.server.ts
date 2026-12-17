@@ -15,8 +15,8 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   buildSofiaCustomerProfile,
   type CustomerHistoryPoint,
-} from "@/lib/sofia-customer-profile.server";
-import { persistSofiaCustomerProfile } from "@/lib/sofia-customer-profile-persistence.server";
+} from "@/lib/sofia/sofia-customer-profile.server";
+import { persistSofiaCustomerProfile } from "@/lib/sofia/sofia-customer-profile-persistence.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

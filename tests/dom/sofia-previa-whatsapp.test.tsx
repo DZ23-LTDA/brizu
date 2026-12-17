@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/sofia-envio-whatsapp.functions", () => ({
+vi.mock("@/lib/sofia/sofia-envio-whatsapp.functions", () => ({
   confirmarEnvioWhatsappSofia: mocks.confirmar,
   cancelarEnvioWhatsappSofia: mocks.cancelar,
 }));

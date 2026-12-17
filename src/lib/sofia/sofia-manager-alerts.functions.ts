@@ -15,7 +15,7 @@ import { logger } from "@/lib/infra/observability.server";
 import {
   evaluateManagerAlerts,
   type SofiaManagerAlertsResult,
-} from "@/lib/sofia-manager-alerts.server";
+} from "@/lib/sofia/sofia-manager-alerts.server";
 import { getSofiaManagerSnapshot, type SofiaManagerSnapshot } from "@/lib/sofia-manager.functions";
 import {
   getSofiaManagerTrendAnalysis,
@@ -30,7 +30,7 @@ export type {
   SofiaManagerAlertType,
   SofiaManagerAlertsResult,
   ManagerAlertsAggregate,
-} from "@/lib/sofia-manager-alerts.server";
+} from "@/lib/sofia/sofia-manager-alerts.server";
 
 const InputSchema = z.object({
   windowDays: z.number().int().min(1).max(365).optional(),

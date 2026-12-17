@@ -11,7 +11,7 @@ const migration = readFileSync(
 const serverSigners = [
   "src/lib/loja/barber-catalog.server.ts",
   "src/lib/loja/shop-asset-url.server.ts",
-  "src/lib/sofia-content.server.ts",
+  "src/lib/sofia/sofia-content.server.ts",
 ].map((path) => [path, readFileSync(path, "utf8")] as const);
 
 describe("Barber image bucket contract", () => {

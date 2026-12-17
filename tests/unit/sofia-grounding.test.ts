@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildGroundedServiceCatalogReply,
   looksLikeServiceCatalogIntent,
-} from "../../src/lib/sofia-grounding";
+} from "../../src/lib/sofia/sofia-grounding";
 
 describe("Sofia service catalog grounding", () => {
   it.each([
