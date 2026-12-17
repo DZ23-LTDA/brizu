@@ -26,8 +26,6 @@ import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from
 import { contatosDaLoja, enderecoEscrito } from "@/lib/contato-loja";
 import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
 import { type Slot } from "@/lib/slots";
-import { releaseHold } from "@/lib/slot-holds";
-import { devolverHold } from "@/components/booking-wizard/devolver-hold";
 import { contarPassoDoAgendamento } from "@/lib/agendar-passos";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -63,7 +61,6 @@ import {
   StepProfessional,
   StepDate,
   StepTime,
-  StepSummary,
   type DadosDigitados,
   type EnvioEmCurso,
   type RespostaDeHorarios,
@@ -360,8 +357,6 @@ function BookingWizard() {
   // se desenha com eles). Sem isso, um login logo depois de uma troca de escolha
   // podia abrir a confirmação com a escolha já descartada (TEC-15).
   const [pedeConfirmacao, setPedeConfirmacao] = useState(false);
-  const [holdId, setHoldId] = useState<string | null>(null);
-  const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<BookingConfirmationData | null>(null);
   // lido na abertura; só aparece na tela final, que é do navegador
   const [veioDeLa] = useState(
@@ -433,23 +428,6 @@ function BookingWizard() {
       },
     };
   };
-  const releaseRef = useRef<string | null>(null);
-  releaseRef.current = holdId;
-
-  const handleRelease = useCallback(async () => {
-    if (releaseRef.current) {
-      const id = releaseRef.current;
-      // zera já: o cleanup de desmontagem não devolve o mesmo hold de novo
-      releaseRef.current = null;
-      setHoldId(null);
-      setHoldExpiresAt(null);
-      // até 3 tentativas: o horário não fica preso até expirar numa falha passageira
-      if (await devolverHold(id, releaseHold)) return;
-      logger.warn("[agendar] não foi possível devolver o horário reservado; ele expira sozinho", {
-        holdId: id,
-      });
-    }
-  }, []);
 
   async function escolherServico(s: Service, shopId: string) {
     const aindaVale = escolhaDeServico.iniciar();
@@ -528,14 +506,12 @@ function BookingWizard() {
    */
   useEffect(() => {
     if (!dataEmDiaFechado(date, diasFechados)) return;
-    // o horário reservado (hold) desse dia também é devolvido, não fica preso até expirar
-    void handleRelease();
     setDate(null);
     setSlot(null);
     setStep((atual) => etapaSemData(atual));
     const rascunho = readBookingDraft(shopSlug);
     if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
-  }, [diasFechados, date, shopSlug, handleRelease]);
+  }, [diasFechados, date, shopSlug]);
 
   /*
    * Virada do dia NO FUSO DA LOJA com o assistente aberto (ou rascunho antigo):
@@ -622,31 +598,12 @@ function BookingWizard() {
     if (!date || !fusoDaLoja) return;
     const hojeDaLoja = format(hojeNoFuso(fusoDaLoja), "yyyy-MM-dd");
     if (!diaJaPassou(date, hojeDaLoja)) return;
-    // no fluxo com reserva de horário, devolve a reserva; sem reserva, não faz nada
-    void handleRelease();
     setDate(null);
     setSlot(null);
     setStep((atual) => (atual > 3 ? 3 : atual));
     const rascunho = readBookingDraft(shopSlug);
     if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
-  }, [minuto, fusoDaLoja, date, shopSlug, handleRelease]);
-
-  useEffect(() => {
-    return () => {
-      if (releaseRef.current) {
-        // mesmas tentativas do handleRelease: o hold não fica preso numa falha passageira
-        const id = releaseRef.current;
-        releaseRef.current = null;
-        void devolverHold(id, releaseHold).then((ok) => {
-          if (!ok) {
-            logger.warn("[agendar] horário reservado não devolvido ao sair; ele expira sozinho", {
-              holdId: id,
-            });
-          }
-        });
-      }
-    };
-  }, []);
+  }, [minuto, fusoDaLoja, date, shopSlug]);
 
   // logada ao chegar, ou acabou de entrar: o rascunho pronto vai para a confirmação.
   // Sem o fuso da loja (ainda carregando) não promove: a assinatura é refeita quando
@@ -1208,12 +1165,11 @@ function BookingWizard() {
     contarPassoDoAgendamento(shop.id, "service_selected");
   };
 
-  // "Trocar" do resumo: solta o horário (e a reserva) e volta ao passo do campo
+  // "Trocar" do resumo: solta o horário e volta ao passo do campo
   const trocar = (campo: CampoDoResumo) => () => {
     const plano = planoDaTroca(campo, { semPreferencia, profissionalPrimeiro });
     escolhaDeServico.invalidar();
     setHorarioOcupado(false);
-    void handleRelease();
     setSlot(null);
     if (plano.limparData) setDate(null);
     if (plano.limparProfissional) setProfessional(null);
@@ -1341,9 +1297,8 @@ function BookingWizard() {
             disabled={enviando}
             onClick={() => {
               escolhaDeServico.invalidar();
-              if (step === 5) {
-                void handleRelease();
-                // o horário do resumo foi descartado: um reload não pode ressuscitá-lo
+              if (step === 6) {
+                // o horário escolhido é descartado: um reload não pode ressuscitá-lo
                 setSlot(null);
                 esquecerHorarioDoRascunho(shopSlug);
               }
@@ -1351,8 +1306,8 @@ function BookingWizard() {
               setStep((s) =>
                 s === 3 && !profissionalPrimeiro && professionals.length === 1
                   ? 1
-                  : s === 5
-                    ? 3 // o resumo volta para a tela de data e horário
+                  : s === 6
+                    ? 3 // dos dados volta para a tela de data e horário
                     : ((s - 1) as Step),
               );
             }}
@@ -1462,36 +1417,18 @@ function BookingWizard() {
                 duration: service.duration_minutes,
                 price: service.price,
               });
-              setStep(5);
+              setStep(6);
             }}
           />
         )}
-        {step === 5 && service && slot && (
-          <StepSummary
-            shop={shop}
-            service={service}
-            professional={professional!}
-            slot={slot}
-            holdId={holdId}
-            holdExpiresAt={holdExpiresAt}
-            authResolved={authResolved}
-            canHold={false}
-            onHoldCreated={(id, exp) => {
-              setHoldId(id);
-              setHoldExpiresAt(exp);
-            }}
-            onHoldExpired={() => {
-              setHoldId(null);
-              setHoldExpiresAt(null);
-              setSlot(null);
-              esquecerHorarioDoRascunho(shopSlug);
-              setStep(3);
-              toast.error("Reserva expirada.");
-            }}
-            onContinue={() => setStep(6)}
-          />
+        {/* sem a sessão lida o envio sairia como visitante e sem o e-mail da conta */}
+        {step === 6 && service && slot && !authResolved && (
+          <div role="status" className="flex justify-center p-8">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+            <span className="sr-only">Conferindo sua conta</span>
+          </div>
         )}
-        {step === 6 && service && slot && (
+        {step === 6 && service && slot && authResolved && (
           <PassoDeDadosSobDemanda
             shop={shop}
             service={service}
@@ -1511,14 +1448,9 @@ function BookingWizard() {
               // rolagem: o aviso recebe o foco e já entra na tela.
               voltarPorHorarioOcupado(
                 dados,
-                { holdId, semPreferencia },
+                { semPreferencia },
                 {
                   guardarDados: setDadosDigitados,
-                  devolverHold: (id) => void devolverHold(id, releaseHold),
-                  limparHold: () => {
-                    setHoldId(null);
-                    setHoldExpiresAt(null);
-                  },
                   limparProfissional: () => setProfessional(null),
                   limparHorario: () => setSlot(null),
                   ajustarRascunho: ({ semPreferencia: sem }) => {

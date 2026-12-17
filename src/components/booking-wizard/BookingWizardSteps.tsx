@@ -1,11 +1,11 @@
 import { logger } from "@/lib/infra/logger";
-import { format, differenceInSeconds } from "date-fns";
+import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useMemo, useState, useEffect, useRef, useSyncExternalStore } from "react";
-import { Loader2, Timer } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { Service, Professional, Shop } from "@/integrations/supabase/types-helpers";
+import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,10 @@ import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
 import { formatMoney } from "@/lib/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
-import { holdSlot, releaseHold } from "@/lib/slot-holds";
-import { devolverHold } from "@/components/booking-wizard/devolver-hold";
-import { DEFAULT_TZ, formatQuando, hojeNoFuso } from "@/lib/datetime";
-import { Row } from "./BookingProgress";
+import { DEFAULT_TZ, hojeNoFuso } from "@/lib/datetime";
 import { ENTRADA_DA_ETAPA } from "./passos";
 import { porPeriodo } from "./periodos";
 import { diasOferecidos, type HorariosAdiantados } from "./horarios-adiantados";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const semInscricao = () => () => {};
 
@@ -555,150 +551,6 @@ export function StepTime({
             ))}
         </div>
       )}
-    </div>
-  );
-}
-
-export function StepSummary({
-  shop,
-  service,
-  professional,
-  slot,
-  holdId,
-  holdExpiresAt,
-  authResolved,
-  canHold,
-  onHoldCreated,
-  onHoldExpired,
-  onContinue,
-}: {
-  shop: Shop;
-  service: Service;
-  professional: Professional;
-  slot: Slot;
-  holdId: string | null;
-  holdExpiresAt: string | null;
-  authResolved: boolean;
-  canHold: boolean;
-  onHoldCreated: (id: string, exp: string) => void;
-  onHoldExpired: () => void;
-  onContinue: () => void;
-}) {
-  const [holding, setHolding] = useState(!authResolved || (canHold && !holdId));
-  const [timeLeft, setTimeLeft] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!authResolved) {
-      setHolding(true);
-      return;
-    }
-    // O visitante ainda não autenticado segue para o login. O hold é criado
-    // somente para usuários autenticados, como exige a RPC protegida.
-    if (!canHold) {
-      setHolding(false);
-      return;
-    }
-    if (!holdId) {
-      let cancelled = false;
-      (async () => {
-        setHolding(true);
-        const res = await holdSlot({
-          shopId: shop.id,
-          professionalId: professional.id,
-          serviceId: service.id,
-          startsAt: slot.start.toISOString(),
-          endsAt: slot.end.toISOString(),
-          ttlSeconds: 300,
-        });
-        if (cancelled) {
-          // hold criado depois de sair da tela: mesmas tentativas do resto do fluxo
-          if (res.holdId) {
-            const id = res.holdId;
-            void devolverHold(id, releaseHold).then((ok) => {
-              if (!ok)
-                logger.warn("[agendar] hold tardio não devolvido; ele expira sozinho", {
-                  holdId: id,
-                });
-            });
-          }
-          return;
-        }
-        if (res.ok && res.holdId && res.expiresAt) {
-          onHoldCreated(res.holdId, res.expiresAt);
-        } else {
-          toast.error(
-            mensagemDeErroParaTela(res.error, "Este horário não está mais disponível.", {
-              publico: true,
-            }),
-          );
-          onHoldExpired();
-        }
-        setHolding(false);
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }
-  }, [
-    authResolved,
-    canHold,
-    holdId,
-    shop.id,
-    professional.id,
-    service.id,
-    slot,
-    onHoldCreated,
-    onHoldExpired,
-  ]);
-
-  useEffect(() => {
-    if (!holdExpiresAt) return;
-    const interval = setInterval(() => {
-      const diff = differenceInSeconds(new Date(holdExpiresAt), new Date());
-      if (diff <= 0) {
-        clearInterval(interval);
-        onHoldExpired();
-      } else {
-        setTimeLeft(diff);
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [holdExpiresAt, onHoldExpired]);
-
-  const formatTimeLeft = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
-  return (
-    <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
-      <h1 className="text-2xl font-bold">Resumo do agendamento</h1>
-      <Card className="space-y-2 p-4 text-sm">
-        <Row label="Estabelecimento" value={shop.name} />
-        <Row label="Serviço" value={service.name} />
-        <Row label="Profissional" value={professional.name} />
-        <Row label="Quando" value={formatQuando(slot.start, shop.timezone || DEFAULT_TZ)} />
-        <Row label="Valor" value={formatMoney(service.price)} />
-      </Card>
-
-      {holdId && timeLeft !== null && (
-        <div className="flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-gold/10 border border-gold/20 text-gold-ink text-xs font-medium animate-pulse">
-          <Timer className="h-3.5 w-3.5" />
-          <span>Horário reservado por {formatTimeLeft(timeLeft)}</span>
-        </div>
-      )}
-
-      <Button className="w-full" onClick={onContinue} disabled={holding || (canHold && !holdId)}>
-        {holding ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            Reservando horário...
-          </>
-        ) : (
-          "Continuar para confirmação"
-        )}
-      </Button>
     </div>
   );
 }

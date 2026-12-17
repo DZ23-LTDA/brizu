@@ -69,8 +69,7 @@ test("o visitante agenda pelo /agendar e o pedido sai para a confirmação", asy
   await escolherDiaNoAgendar(page, dia);
   await page.getByRole("button", { name: "10:00", exact: true }).click({ timeout: 30_000 });
 
-  await expect(page.getByRole("heading", { name: /resumo do agendamento/i })).toBeVisible();
-  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
+  await expect(page.getByRole("heading", { name: /seus dados/i })).toBeVisible();
   await page.getByLabel(/^nome$/i).fill("Cliente E2E Confirmacao");
   await page.getByLabel(/^telefone$/i).fill(telefone);
 

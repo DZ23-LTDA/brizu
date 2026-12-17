@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.fetchAvailability }));
 vi.mock("@/lib/availability.functions", () => ({ getPublicAvailability: vi.fn() }));
-vi.mock("@/lib/slot-holds", () => ({ holdSlot: vi.fn(), releaseHold: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },
 }));

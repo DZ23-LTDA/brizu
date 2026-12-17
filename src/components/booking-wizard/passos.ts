@@ -13,11 +13,11 @@ export const TOTAL_DE_PASSOS = 4;
 
 /**
  * Passo mostrado ao cliente. Data e horário são a mesma tela (a 4 interna não
- * aparece); o resumo (5) e os dados (6) são o último passo, a confirmação. A tela
- * de agendamento feito é outra, sem contador.
+ * aparece); os dados (6) são o último passo, a confirmação. A tela de agendamento
+ * feito é outra, sem contador.
  */
 export function passoVisivel(step: Step): number {
-  const PASSO_DA_ETAPA: Record<Step, number> = { 1: 1, 2: 2, 3: 3, 4: 3, 5: 4, 6: 4 };
+  const PASSO_DA_ETAPA: Record<Step, number> = { 1: 1, 2: 2, 3: 3, 4: 3, 6: 4 };
   return PASSO_DA_ETAPA[step];
 }
 

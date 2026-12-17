@@ -32,7 +32,6 @@ async function ateOsHorarios(page: Page) {
 
 async function irAosDados(page: Page, hora: string) {
   await page.getByRole("button", { name: hora, exact: true }).click();
-  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
 }
 
 async function preencher(page: Page, nome: string, telefone: string) {

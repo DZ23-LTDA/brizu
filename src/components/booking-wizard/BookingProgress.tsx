@@ -37,7 +37,7 @@ export function BookingProgress({
   const items: [string, number][] = [
     ...primeiros.sort((a, b) => a[1] - b[1]),
     ["Data e horário", 3],
-    ["Confirmação", 5],
+    ["Confirmação", 6],
   ];
   const resumoDoServico = (
     <ItemResumo
@@ -62,8 +62,7 @@ export function BookingProgress({
     <>
       <div className="mb-3 flex flex-wrap gap-1 pb-1">
         {items.map(([item, etapa]) => {
-          const active =
-            step === etapa || (etapa === 3 && step === 4) || (etapa === 5 && step === 6);
+          const active = step === etapa || (etapa === 3 && step === 4);
           const done = step > etapa && !active;
           return (
             <div

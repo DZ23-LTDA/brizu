@@ -43,7 +43,8 @@ const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const ESPERA_DO_TOQUE_MS = 500;
 // escolher o profissional só redesenha a tela: sem consulta, não há como ver a reação antes
 const ESPERA_SEM_CONSULTA_MS = 3_000;
-const TITULO_DO_RESUMO = "Resumo do agendamento";
+// depois do horário vem a etapa de dados (a tela de resumo saiu)
+const TITULO_DEPOIS_DO_HORARIO = "Seus dados";
 const AVISO_PARCIAL = "Não foi possível carregar todos os horários.";
 
 /** Roda no navegador: em que passo a tela está (data e horário dividem uma tela). */
@@ -151,7 +152,7 @@ async function medirUmaVez(navegador, traco) {
                   document.querySelector("main").innerText,
                 ),
               { timeout: 15_000, polling: 100 },
-              TITULO_DO_RESUMO,
+              TITULO_DEPOIS_DO_HORARIO,
               alvo.rotulo,
             )
             .then(() => true)

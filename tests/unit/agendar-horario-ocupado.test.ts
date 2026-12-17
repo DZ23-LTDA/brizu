@@ -18,8 +18,6 @@ function acoesFalsas() {
       ordem.push(args.length ? `${nome}:${JSON.stringify(args[0])}` : nome);
   const acoes: AcoesDoHorarioOcupado = {
     guardarDados: vi.fn(marca("guardarDados")),
-    devolverHold: vi.fn(marca("devolverHold")),
-    limparHold: vi.fn(marca("limparHold")),
     limparProfissional: vi.fn(marca("limparProfissional")),
     limparHorario: vi.fn(marca("limparHorario")),
     ajustarRascunho: vi.fn(marca("ajustarRascunho")),
@@ -34,7 +32,7 @@ const dados = { name: "Ana Teste", phone: "(11) 98888-7777" };
 describe("F16: voltarPorHorarioOcupado", () => {
   it("guarda os dados, esquece o horário, liga o aviso e volta à etapa do horário", () => {
     const { acoes, ordem } = acoesFalsas();
-    voltarPorHorarioOcupado(dados, { holdId: null, semPreferencia: false }, acoes);
+    voltarPorHorarioOcupado(dados, { semPreferencia: false }, acoes);
     expect(acoes.guardarDados).toHaveBeenCalledWith(dados);
     expect(acoes.limparHorario).toHaveBeenCalledTimes(1);
     expect(acoes.ajustarRascunho).toHaveBeenCalledWith({ semPreferencia: false });
@@ -45,29 +43,15 @@ describe("F16: voltarPorHorarioOcupado", () => {
 
   it("com profissional escolhido, mantém o profissional", () => {
     const { acoes } = acoesFalsas();
-    voltarPorHorarioOcupado(dados, { holdId: null, semPreferencia: false }, acoes);
+    voltarPorHorarioOcupado(dados, { semPreferencia: false }, acoes);
     expect(acoes.limparProfissional).not.toHaveBeenCalled();
   });
 
   it("com 'sem preferência', volta a mostrar os horários de todos", () => {
     const { acoes } = acoesFalsas();
-    voltarPorHorarioOcupado(dados, { holdId: null, semPreferencia: true }, acoes);
+    voltarPorHorarioOcupado(dados, { semPreferencia: true }, acoes);
     expect(acoes.limparProfissional).toHaveBeenCalledTimes(1);
     expect(acoes.ajustarRascunho).toHaveBeenCalledWith({ semPreferencia: true });
-  });
-
-  it("devolve o hold do horário perdido e zera o contador", () => {
-    const { acoes } = acoesFalsas();
-    voltarPorHorarioOcupado(dados, { holdId: "hold-1", semPreferencia: false }, acoes);
-    expect(acoes.devolverHold).toHaveBeenCalledWith("hold-1");
-    expect(acoes.limparHold).toHaveBeenCalledTimes(1);
-  });
-
-  it("sem hold, não tenta devolver nada", () => {
-    const { acoes } = acoesFalsas();
-    voltarPorHorarioOcupado(dados, { holdId: null, semPreferencia: false }, acoes);
-    expect(acoes.devolverHold).not.toHaveBeenCalled();
-    expect(acoes.limparHold).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -157,7 +141,7 @@ describe("F16: ligação na rota do agendamento", () => {
     // a escolha de data (lista de dias e "próximo dia com horário") passa por um só lugar
     expect(trecho("const escolherData", "const trocar")).toContain("setHorarioOcupado(false)");
     expect(trecho("<StepDate", "<StepTime")).toContain("onPick={escolherData}");
-    const tempo = trecho("<StepTime", "<StepSummary");
+    const tempo = trecho("<StepTime", "<PassoDeDadosSobDemanda");
     expect(tempo).toContain("onOutraData={escolherData}");
     expect(tempo.match(/setHorarioOcupado\(false\)/g)?.length).toBe(2);
   });

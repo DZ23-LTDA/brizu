@@ -34,7 +34,7 @@ test.skip(!process.env.E2E_BOOK_TOKEN, "sem a fixture do agendamento");
     await page.goto(`/agendar/${LOJA}`);
     await page.getByText(SERVICO).first().click();
     await page.getByRole("button", { name: /voltar/i }).click();
-    // o nome do serviço também aparece no resumo: o toque é no botão da lista
+    // o nome do serviço também aparece no resumo fixo: o toque é no botão da lista
     const servico = page.getByRole("button", { name: new RegExp(SERVICO) });
     await servico.click();
     await expect.poll(() => !!presa).toBe(true);
@@ -48,14 +48,14 @@ test.skip(!process.env.E2E_BOOK_TOKEN, "sem a fixture do agendamento");
       .click();
     const hora = process.env.E2E_HORA_LIVRE ?? "10:30";
     await page.getByRole("button", { name: hora, exact: true }).click();
-    const resumo = page.getByRole("heading", { name: /resumo do agendamento/i });
-    await expect(resumo).toBeVisible();
+    const dados = page.getByRole("heading", { name: /seus dados/i });
+    await expect(dados).toBeVisible();
 
     const chegou = page.waitForResponse((r) => r.request() === presa);
     soltar();
     await chegou;
     await page.waitForTimeout(500);
-    await expect(resumo).toBeVisible();
+    await expect(dados).toBeVisible();
     await expect(page.getByText(/profissional atrasado/i)).toHaveCount(0);
     await expect(page.getByText(/não foi possível carregar os profissionais/i)).toHaveCount(0);
 
@@ -93,7 +93,6 @@ test("celular: envio em curso segura o Voltar e o conflito mantém os dados", as
     .click();
   const hora = process.env.E2E_HORA_LIVRE ?? "10:30";
   await page.getByRole("button", { name: hora, exact: true }).click();
-  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
   await page.getByLabel(/^nome$/i).fill("Cliente E2E espera");
   await page.getByLabel(/^telefone$/i).fill("61988887777");
   await page.getByRole("button", { name: /finalizar agendamento/i }).click();
@@ -104,6 +103,5 @@ test("celular: envio em curso segura o Voltar e o conflito mantém os dados", as
   await expect(page.getByTestId("aviso-horario-ocupado")).toBeVisible();
   await expect(page.getByTestId("aviso-horario-ocupado")).toBeFocused();
   await page.getByRole("button", { name: hora, exact: true }).click();
-  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
   await expect(page.getByLabel(/^nome$/i)).toHaveValue("Cliente E2E espera");
 });

@@ -10,9 +10,9 @@ import {
 import type { Step } from "@/components/booking-wizard/types";
 
 describe("Passo X de 4 do /agendar", () => {
-  it("conta 4 passos; data e horário juntos, resumo e dados no último", () => {
-    const textos = ([1, 2, 3, 4, 5, 6] as Step[]).map(textoDoPasso);
-    expect(textos).toEqual([1, 2, 3, 3, 4, 4].map((n) => `Passo ${n} de 4`));
+  it("conta 4 passos; data e horário juntos, os dados no último", () => {
+    const textos = ([1, 2, 3, 4, 6] as Step[]).map(textoDoPasso);
+    expect(textos).toEqual([1, 2, 3, 3, 4].map((n) => `Passo ${n} de 4`));
   });
 
   it("a etapa de dados (antes de enviar) nunca se diz confirmada", () => {
@@ -20,7 +20,7 @@ describe("Passo X de 4 do /agendar", () => {
   });
 
   it("nunca mostra um passo maior que o total", () => {
-    for (const s of [1, 2, 3, 4, 5, 6] as Step[]) {
+    for (const s of [1, 2, 3, 4, 6] as Step[]) {
       const m = /Passo (\d) de (\d)/.exec(textoDoPasso(s));
       if (m) expect(Number(m[1])).toBeLessThanOrEqual(Number(m[2]));
     }
@@ -66,7 +66,7 @@ describe("Trocar do resumo", () => {
     expect(camposTrocaveis({ ...base, step: 1 })).toEqual([]);
     expect(camposTrocaveis({ ...base, step: 2 })).toEqual(["servico"]);
     expect(camposTrocaveis({ ...base, step: 3 })).toEqual(["servico", "profissional"]);
-    expect(camposTrocaveis({ ...base, step: 5 })).toEqual([
+    expect(camposTrocaveis({ ...base, step: 6 })).toEqual([
       "servico",
       "profissional",
       "data",
@@ -74,7 +74,7 @@ describe("Trocar do resumo", () => {
     ]);
   });
   it("com um profissional só não há o que trocar", () => {
-    expect(camposTrocaveis({ ...base, step: 5, quantosProfissionais: 1 })).not.toContain(
+    expect(camposTrocaveis({ ...base, step: 6, quantosProfissionais: 1 })).not.toContain(
       "profissional",
     );
   });
@@ -107,7 +107,7 @@ describe("transição das etapas (só CSS)", () => {
 
   it("as etapas seguintes entram; a lista de serviços (vinda do servidor) não", () => {
     const passos = readFileSync("src/components/booking-wizard/BookingWizardSteps.tsx", "utf8");
-    expect(passos.match(/\$\{ENTRADA_DA_ETAPA\}/g)).toHaveLength(4);
+    expect(passos.match(/\$\{ENTRADA_DA_ETAPA\}/g)).toHaveLength(3);
     const servico = passos.slice(
       passos.indexOf("export function StepService"),
       passos.indexOf("export function StepProfessional"),

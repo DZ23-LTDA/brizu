@@ -34,17 +34,12 @@ const horario: Slot = {
   iso: inicio.toISOString(),
   label: "10:00",
 };
-// horário e resumo viram dublês: o que se mede aqui é o rótulo de cada passo
+// o horário vira dublê: o que se mede aqui é o rótulo de cada passo
 vi.mock("@/components/booking-wizard/BookingWizardSteps", async (original) => ({
   ...(await original<object>()),
   StepTime: ({ onPick }: { onPick: (s: Slot) => void }) => (
     <button type="button" onClick={() => onPick(horario)}>
       escolher 10:00
-    </button>
-  ),
-  StepSummary: ({ onContinue }: { onContinue: () => void }) => (
-    <button type="button" onClick={onContinue}>
-      continuar para os dados
     </button>
   ),
 }));
@@ -126,7 +121,6 @@ describe("/agendar montado: o rótulo de cada passo", () => {
       fireEvent.click(dia);
     });
     await tocar(/escolher 10:00/);
-    await tocar(/continuar para os dados/);
     await screen.findByText("formulário de dados");
   };
 
@@ -169,6 +163,24 @@ describe("/agendar montado: o rótulo de cada passo", () => {
     expect(screen.queryByRole("button", { name: /^Trocar/ })).toBeNull();
   });
 
+  it("Voltar dos dados leva à data e horário e descarta o horário do rascunho", async () => {
+    await atePassoQuatro();
+    await tocar(/^Voltar$/);
+    expect(rotulo()).toBe("Passo 3 de 4");
+    await screen.findByRole("button", { name: /escolher 10:00/ });
+    const rascunho = JSON.parse(window.sessionStorage.getItem("bookingDraft")!);
+    expect(rascunho).toMatchObject({ serviceId: "sa", professionalId: "p1", time: null });
+    expect(rascunho.date).not.toBeNull();
+  });
+
+  it("rascunho salvo com o horário escolhido reabre direto nos dados", async () => {
+    await atePassoQuatro();
+    cleanup();
+    render(<Tela />);
+    await screen.findByText("formulário de dados");
+    expect(rotulo()).toBe("Passo 4 de 4");
+  });
+
   it("conta 1 a 4 e só diz 'Agendamento confirmado' depois do sucesso", async () => {
     render(<Tela />);
     await screen.findByText("Escolha o serviço");
@@ -194,12 +206,8 @@ describe("/agendar montado: o rótulo de cada passo", () => {
     expect(rotulo()).toBe("Passo 3 de 4");
     naoConfirmado();
 
+    // escolhido o horário, vai direto aos dados: não há tela de resumo no meio
     await tocar(/escolher 10:00/);
-    await screen.findByRole("button", { name: /continuar para os dados/ });
-    expect(rotulo()).toBe("Passo 4 de 4");
-    naoConfirmado();
-
-    await tocar(/continuar para os dados/);
     await screen.findByText("formulário de dados");
     expect(rotulo()).toBe("Passo 4 de 4");
     naoConfirmado();

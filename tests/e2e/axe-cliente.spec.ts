@@ -84,12 +84,6 @@ for (const tema of TEMAS)
         await tabAte(page, horario);
         await page.keyboard.press("Enter");
 
-        await expect(tituloAtual(page)).toHaveText(/resumo do agendamento/i);
-        await expect(tituloAtual(page)).toBeFocused();
-        await axe("resumo");
-        await tabAte(page, page.getByRole("button", { name: /continuar para confirmação/i }));
-        await page.keyboard.press("Enter");
-
         const nome = page.getByLabel(/^nome$/i);
         await expect(nome).toBeVisible({ timeout: 30_000 });
         await expect(tituloAtual(page)).toBeFocused();

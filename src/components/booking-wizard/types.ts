@@ -1,4 +1,4 @@
-export type Step = 1 | 2 | 3 | 4 | 5 | 6;
+export type Step = 1 | 2 | 3 | 4 | 6;
 
 export type BookingDraft = {
   /** Último envio feito com este rascunho (TEC-23). */

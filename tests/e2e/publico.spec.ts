@@ -83,8 +83,6 @@ test("agendamento público chega aos horários e ao formulário sem criar reserv
   }
 
   expect(slotSelected, "a loja pública deve oferecer ao menos um horário em 14 dias").toBe(true);
-  await expect(page.getByRole("heading", { name: /resumo do agendamento/i })).toBeVisible();
-  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
   await expect(page.getByRole("heading", { name: /seus dados/i })).toBeVisible();
   await expect(page.getByLabel(/^nome$/i)).toBeVisible();
   await expect(page.getByLabel(/^telefone$/i)).toBeVisible();

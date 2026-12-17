@@ -171,8 +171,7 @@ test("cliente sem vínculo não vê o horário ocupado, reserva o livre e a dona
   await expect(livre).toBeEnabled();
   await livre.click();
 
-  await expect(page.getByRole("heading", { name: /resumo do agendamento/i })).toBeVisible();
-  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
+  await expect(page.getByRole("heading", { name: /seus dados/i })).toBeVisible();
   await page.getByLabel(/^nome$/i).fill(nomeCliente);
   await page.getByLabel(/^telefone$/i).fill("61988887777");
 

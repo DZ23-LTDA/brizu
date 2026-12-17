@@ -13,10 +13,6 @@ vi.mock("@/lib/availability.functions", () => ({ getPublicAvailability: vi.fn() 
 vi.mock("@/lib/turnstile.functions", () => ({
   obterConfigTurnstile: vi.fn(async () => ({ chave: null })),
 }));
-vi.mock("@/lib/slot-holds", () => ({
-  holdSlot: vi.fn(),
-  releaseHold: vi.fn(),
-}));
 
 import { StepTime } from "@/components/booking-wizard/BookingWizardSteps";
 

@@ -27,8 +27,6 @@ export function rascunhoAposHorarioOcupado(
  */
 export type AcoesDoHorarioOcupado = {
   guardarDados: (dados: DadosDigitados) => void;
-  devolverHold: (holdId: string) => void;
-  limparHold: () => void;
   limparProfissional: () => void;
   limparHorario: () => void;
   /** Grava `rascunhoAposHorarioOcupado` no rascunho guardado, se houver. */
@@ -39,14 +37,11 @@ export type AcoesDoHorarioOcupado = {
 
 export function voltarPorHorarioOcupado(
   dados: DadosDigitados,
-  estado: { holdId: string | null; semPreferencia: boolean },
+  estado: { semPreferencia: boolean },
   acoes: AcoesDoHorarioOcupado,
 ) {
   // o que a pessoa digitou volta preenchido (só na memória da página)
   acoes.guardarDados(dados);
-  // hold do horário perdido não fica preso nem contando tempo de outro horário
-  if (estado.holdId) acoes.devolverHold(estado.holdId);
-  acoes.limparHold();
   acoes.limparHorario();
   // "sem preferência": o horário tinha fixado um profissional; a volta mostra
   // de novo os horários de todos

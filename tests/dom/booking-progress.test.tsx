@@ -40,14 +40,14 @@ describe("BookingProgress com data e horário juntos", () => {
     expect(faixa.className).not.toContain("overflow-");
   });
 
-  it("o resumo (5) e os dados (6) são o último passo, sem marcá-lo como feito", () => {
-    for (const step of [5, 6] as Step[]) {
+  it("os dados (6) são o último passo, sem marcá-lo como feito", () => {
+    for (const step of [6] as Step[]) {
       expect(itens(step).at(-1)).toBe("Confirmação");
       cleanup();
     }
   });
 
-  it("no resumo, 'Data e horário' fica marcada como feita", () => {
-    expect(itens(5)).toEqual(["✓ Serviço", "✓ Profissional", "✓ Data e horário", "Confirmação"]);
+  it("nos dados, 'Data e horário' fica marcada como feita", () => {
+    expect(itens(6)).toEqual(["✓ Serviço", "✓ Profissional", "✓ Data e horário", "Confirmação"]);
   });
 });
