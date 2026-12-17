@@ -210,8 +210,16 @@ export function BarberCatalog({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (perto.fase === "pronto") {
-      void buscarPerto(perto.posicao, raioKm, 0, true);
+    // perto de mim ligado: os filtros valem para a busca por GPS, nunca pela URL
+    if (perto.fase !== "desligado") {
+      if (perto.fase === "localizando") return; // a posição, quando chegar, já usa o painel
+      if (perto.posicao) {
+        // pronto, em andamento ou falha depois do GPS: refaz com a mesma posição (a
+        // geração nova descarta a resposta de uma busca ainda em voo)
+        void buscarPerto(perto.posicao, raioKm, 0, true);
+      } else {
+        ativarPertoDeMim(); // localização negada ou indisponível: pede de novo
+      }
       return;
     }
     navigate({
