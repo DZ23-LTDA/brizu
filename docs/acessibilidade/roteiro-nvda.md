@@ -46,7 +46,7 @@ Para as partes 4 a 7 (opcionais, se quiser ir além), peça também ao orquestra
 | 1.4   | Tab até o serviço                                           | "`<serviço>` `<duração>` `<preço>`, botão" (nome, duração e preço juntos)                                                                                                                |             |
 | 1.5   | Enter                                                       | Se houver mais de um profissional, "Escolha o profissional"; escolha com Enter. Depois, **sem apertar nada**: "Escolha a data, título nível 1"                                           |             |
 | 1.6   | Ler a tela com a seta para baixo                            | Onde você está ("Passo 3 de 4"), o serviço e o profissional escolhidos, cada um com "Trocar …, botão"                                                                                    |             |
-| 1.7   | Tab até um dia e Enter                                      | "`<dia da semana>` `<dia>` `<mês>`, botão"; depois "Horários de `<dia/mês>` logo abaixo dos dias, neste passo"                                                                           |             |
+| 1.7   | Tab até um dia e Enter                                      | "`<dia da semana>` `<dia>` `<mês>`, botão"; depois "Horários de `<dia/mês>` logo abaixo dos dias, neste passo". Apertando H: "Escolha o horário, título nível 2"                         |             |
 | 1.8   | Tab até um horário e Enter                                  | "`<hora>`, botão", agrupado em "Manhã", "Tarde" ou "Noite"; depois "Resumo do agendamento, título nível 1"                                                                               |             |
 | 1.9   | Seta para baixo                                             | Estabelecimento, Serviço, Profissional, Quando (data e hora) e Valor                                                                                                                     |             |
 | 1.10  | Tab até "Continuar para confirmação" e Enter                | "Seus dados, título nível 1"                                                                                                                                                             |             |
@@ -55,6 +55,11 @@ Para as partes 4 a 7 (opcionais, se quiser ir além), peça também ao orquestra
 | 1.13  | Preencher Nome e Telefone; Tab até o fim                    | "Lembrar meus dados neste aparelho, caixa de seleção"; "Pagar no estabelecimento Pague após o atendimento, botão de opção, marcado"; "Finalizar Agendamento · `<preço>` no local, botão" |             |
 | 1.14  | Enter em "Finalizar Agendamento"                            | **Sozinho:** "Agendamento solicitado!, título nível 1" (ou "Agendamento confirmado!")                                                                                                    |             |
 | 1.15  | Seta para baixo e Tab                                       | "A empresa recebeu sua solicitação…"; "Adicionar ao calendário, agrupamento", "Salvar no calendário", "Google Agenda", "Fazer novo agendamento"                                          |             |
+
+**Se a loja ligou "Clientes escolhem primeiro o profissional"** (ajuste da dona no painel), os passos
+1.3 a 1.5 mudam de ordem: primeiro "Escolha o profissional, título nível 1" (há também "Sem
+preferência") e depois "Escolha o serviço, título nível 1". O resto é igual. Anote qual das duas
+ordens a sua loja de teste usa.
 
 ## 2. Entrar no painel
 
@@ -141,7 +146,6 @@ Insert + Q.
 
 - Na grade do dia há um botão a cada 15 minutos (o atalho do passo 3.4 pula todos).
 - Depois de trocar de tela pelo menu, o foco continua no menu (use D ou H para ir ao conteúdo).
-- No passo de escolher a data e a hora há dois títulos de nível 1.
 - A região de avisos do sistema se chama "Avisos alt+T".
 
 Os passos 4 a 7 são os itens 5.9 a 5.12 da pendência do NVDA.
