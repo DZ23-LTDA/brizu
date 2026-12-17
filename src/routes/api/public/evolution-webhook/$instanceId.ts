@@ -1,4 +1,6 @@
 import { CHAMANDO_ATENDENTE } from "@/lib/atendimento/mensagens-whatsapp";
+import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
+import type { Saida } from "@/lib/atendimento/sair-das-ofertas.server";
 import { logger } from "@/lib/infra/logger";
 import { perguntaSeERobo } from "@/lib/sofia/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
@@ -229,6 +231,20 @@ async function enviarAvisoDePresenca(
   }
 }
 
+/**
+ * "falhou" = não gravou: a mensagem segue para a equipe, sem confirmação, e a
+ * entrega é recusada no fim para a Evolution mandar de novo.
+ */
+async function registrarPedidoDeSair(shopId: string, phone: string) {
+  try {
+    const { registrarSaida } = await import("@/lib/atendimento/sair-das-ofertas.server");
+    return await registrarSaida(shopId, phone);
+  } catch (e) {
+    logger.error("[evolution-webhook] pedido de saída não registrado", e);
+    return "falhou" as const;
+  }
+}
+
 async function processMessagesUpsert(
   admin: AdminClient,
   shopId: string,
@@ -254,6 +270,7 @@ async function processMessagesUpsert(
     if (candidatePhone) lastInboundByPhone.set(candidatePhone, candidate);
   }
 
+  let saidaNaoGravada = false;
   for (const msg of list) {
     const phone = extractPhone(msg.key);
     if (!phone) continue;
@@ -298,6 +315,27 @@ async function processMessagesUpsert(
       throw convErr ?? new Error("whatsapp_conversation_upsert_returned_no_row");
     }
 
+    // SAIR (F27-9): vale qualquer mensagem do lote, não só a última. Áudio não
+    // conta: a transcrição pode trocar uma palavra. O pedido nunca vai para a
+    // Sofia; se a gravação falhar, a equipe vê a mensagem, sem dizer que saiu.
+    const pedidoDeSaida = direction === "inbound" && !media_type && ehPedidoDeSair(body);
+    let saida: Saida | null = null;
+    if (pedidoDeSaida) {
+      const pedido = await registrarPedidoDeSair(shopId, phone);
+      if (pedido !== "falhou") saida = pedido;
+      else {
+        saidaNaoGravada = true;
+        const { error: semRastro } = await admin.from("whatsapp_message_logs").insert({
+          shop_id: shopId,
+          conversation_id: conv.id,
+          kind: "marketing:opt_out_falhou",
+          level: "error",
+          source: "webhook",
+          payload: {},
+        });
+        if (semRastro) logger.warn("[evolution-webhook] falha do SAIR não anotada", { shopId });
+      }
+    }
     const handoffRequested = direction === "inbound" && isHumanHandoffRequest(body);
     const respondeuAoLembrete =
       direction === "inbound" &&
@@ -309,6 +347,7 @@ async function processMessagesUpsert(
       direction === "inbound" &&
       !handoffRequested &&
       !presenca &&
+      !pedidoDeSaida &&
       lastInboundByPhone.get(phone) === msg;
     const sofiaPayload = shouldEnqueueSofia
       ? ({ event: "messages.upsert", instance: instanceName, data: msg } as unknown as Json)
@@ -365,6 +404,17 @@ async function processMessagesUpsert(
     }
     const duplicateMsg = !persistedMessage.message_inserted;
 
+    if (saida && externalId) {
+      const { responderSaida } = await import("@/lib/atendimento/sair-das-ofertas.server");
+      await responderSaida({
+        shopId,
+        phone,
+        conversationId: conv.id,
+        mensagemId: externalId,
+        saida,
+      });
+    }
+
     // Handoff humano tem prioridade sobre a Sofia. O trigger do banco marca a
     // conversa, mas fazemos a confirmação/notificação aqui para não depender de
     // polling nem deixar o cliente sem resposta quando a IA é pausada.
@@ -415,6 +465,8 @@ async function processMessagesUpsert(
       continue;
     }
   }
+  // depois do lote inteiro, para não segurar as outras mensagens
+  if (saidaNaoGravada) throw new Error("sair_nao_registrado");
 }
 
 async function processContactsUpsert(admin: AdminClient, shopId: string, payload: unknown) {

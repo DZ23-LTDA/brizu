@@ -1,6 +1,7 @@
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
+import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 
 export async function processWhatsAppInbound(payload: {
   from: string;
@@ -86,6 +87,21 @@ export async function processWhatsAppInbound(payload: {
       error: msgErr.message,
     });
     return { error: msgErr.message, ok: false };
+  }
+
+  // SAIR (F27-9). Se a gravação falhar, o erro sobe: a Meta reentrega e o
+  // pedido não se perde
+  if (!payload.media_type && ehPedidoDeSair(payload.body)) {
+    const { registrarSaida, responderSaida } =
+      await import("@/lib/atendimento/sair-das-ofertas.server");
+    const saida = await registrarSaida(shopId, phoneRaw);
+    await responderSaida({
+      shopId,
+      phone,
+      conversationId: conv.id,
+      mensagemId: payload.external_id,
+      saida,
+    });
   }
 
   tracer.emit("whatsapp_inbound_processed", { shopId, phone, externalId: payload.external_id });

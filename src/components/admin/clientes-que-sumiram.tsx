@@ -98,8 +98,8 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Quem veio há menos tempo aparece primeiro. Nada é enviado sozinho: a equipe copia a mensagem
-        e envia quando quiser. Se a pessoa responder SAIR ou pedir para não receber, toque em “Não
-        chamar mais”: a resposta não é registrada sozinha.
+        e envia quando quiser. Se a pessoa responder só SAIR (ou PARAR), o pedido é registrado
+        sozinho. Se pedir de outro jeito, toque em “Não chamar mais”.
       </p>
       <ul className="grid gap-2">
         {clientes.map((c) => {

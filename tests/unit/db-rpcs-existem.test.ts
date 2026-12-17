@@ -24,6 +24,8 @@ const FUNCOES_NO_BANCO = new Set([
   // Brizu: consentimento de marketing do próprio cliente (20261124002800).
   "brizu_meus_consentimentos",
   "brizu_definir_meu_consentimento",
+  // Brizu: responder SAIR no WhatsApp (20261124002860).
+  "brizu_sair_das_ofertas",
   // Brizu: lista de Recebimentos e receita da Sofia só da dona (R24 B+C, 20261124002680).
   "brizu_financeiro_recebimentos_lista",
   "brizu_sessao_viva",

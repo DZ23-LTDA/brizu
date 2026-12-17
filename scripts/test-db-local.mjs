@@ -204,6 +204,8 @@ const USUARIO = new Map([
   ["tests/sql/agendado-por.sql", "supabase_admin"],
   // consentimento-do-cliente: por papel, equipe sem escrita direta (20261124002800)
   ["supabase/verificacoes/consentimento-do-cliente.sql", "supabase_admin"],
+  // sair-no-whatsapp: troca de papel e verificação só do servidor (20261124002860)
+  ["supabase/verificacoes/sair-no-whatsapp.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {

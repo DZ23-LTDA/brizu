@@ -16308,6 +16308,10 @@ export type Database = {
         Args: { _hash: string; _starts_at: string }
         Returns: string
       }
+      brizu_sair_das_ofertas: {
+        Args: { _shop_id: string; _telefone: string }
+        Returns: Json
+      }
       brizu_sessao_viva: { Args: never; Returns: boolean }
       brizu_whatsapp_cancelar: {
         Args: {

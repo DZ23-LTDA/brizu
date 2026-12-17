@@ -29,6 +29,11 @@ vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
   ...(await original<typeof import("@/lib/atendimento/evolution.server")>()),
   sendTextForShop: (loja: string, fone: string, texto: string) => enviar(loja, fone, texto),
 }));
+let saida: { data: unknown; error: unknown } = { data: null, error: null };
+const enviarPeloHub = vi.fn(async (_entrada: unknown) => ({ id: "prov-1", status: "sent" }));
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
+  sendText: (entrada: unknown) => enviarPeloHub(entrada),
+}));
 let persistRpcResult = [
   {
     message_id: "msg-1",
@@ -94,6 +99,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       rpc: async (name: string, params: Record<string, unknown>) => {
         rpcCalls.push({ name, params });
         if (name === "brizu_confirmar_presenca") return presenca;
+        if (name === "brizu_sair_das_ofertas") return saida;
         if (name === "persist_whatsapp_message_with_sofia_outbox") {
           return {
             data: persistRpcError
@@ -230,7 +236,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     });
   }, 10_000);
 
-  const receber = async (texto: string, extra: Record<string, unknown> = {}) => {
+  const receber = async (texto: string, extra: Record<string, unknown> = {}, status = 200) => {
     const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
     const handler = (
       mod.Route.options as unknown as {
@@ -259,7 +265,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         },
       }),
     });
-    expect((await handler({ request, params: { instanceId: "inst-A" } })).status).toBe(200);
+    expect((await handler({ request, params: { instanceId: "inst-A" } })).status).toBe(status);
   };
   const chaveDaSofia = () =>
     rpcCalls.find((c) => c.name === "persist_whatsapp_message_with_sofia_outbox")!.params
@@ -349,6 +355,68 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     )!.params;
     expect(guardado.p_sofia_payload).not.toBeNull();
     expect(JSON.stringify(writeCalls)).not.toContain("chamando alguém");
+  });
+
+  const saiu = {
+    data: { resultado: "registrado", loja: "Barbearia Azul" },
+    error: null,
+  };
+  const aviso =
+    "Pronto. Barbearia Azul não vai mais te mandar ofertas. Os avisos dos seus horários continuam.";
+
+  it("SAIR: registra a recusa, confirma uma vez e não chama a Sofia", async () => {
+    saida = saiu;
+    enviarPeloHub.mockClear();
+    await receber("Sair!");
+    expect(rpcCalls[0]).toEqual({
+      name: "brizu_sair_das_ofertas",
+      params: { _shop_id: "shop-1", _telefone: "5561999990000" },
+    });
+    expect(chaveDaSofia()).toBeNull();
+    expect(enviarPeloHub.mock.calls).toEqual([
+      [{ shopId: "shop-1", to: "5561999990000", text: aviso, externalId: "sair:ext-9" }],
+    ]);
+    expect(writeCalls).toContainEqual({
+      table: "whatsapp_messages",
+      op: "upsert",
+      row: expect.objectContaining({ body: aviso, status: "sent", direction: "outbound" }),
+    });
+    expect(writeCalls).toContainEqual({
+      table: "whatsapp_message_logs",
+      op: "insert",
+      row: expect.objectContaining({ kind: "marketing:opt_out" }),
+    });
+  });
+
+  it("SAIR que o banco não gravou: a equipe vê, não diz que saiu e pede reentrega", async () => {
+    saida = { data: null, error: { message: "fora do ar" } };
+    enviarPeloHub.mockClear();
+    await receber("parar", {}, 500);
+    expect(chaveDaSofia()).toBeNull();
+    expect(writeCalls).toContainEqual({
+      table: "whatsapp_message_logs",
+      op: "insert",
+      row: expect.objectContaining({ kind: "marketing:opt_out_falhou", level: "error" }),
+    });
+    expect(enviarPeloHub).not.toHaveBeenCalled();
+  });
+
+  it.each(["não quero", "cancelar", "quero sair mais cedo"])(
+    "%j não é pedido de saída",
+    async (texto) => {
+      saida = saiu;
+      await receber(texto);
+      expect(rpcCalls.map((c) => c.name)).not.toContain("brizu_sair_das_ofertas");
+      expect(chaveDaSofia()).toBe("evolution:inst-A:ext-9");
+    },
+  );
+
+  it("SAIR mandado pela própria loja não revoga nada", async () => {
+    saida = saiu;
+    await receber("sair", {
+      key: { id: "ext-9", remoteJid: "5561999990000@s.whatsapp.net", fromMe: true },
+    });
+    expect(rpcCalls.map((c) => c.name)).not.toContain("brizu_sair_das_ofertas");
   });
 
   it("mensagem da própria loja não confirma nada", async () => {
