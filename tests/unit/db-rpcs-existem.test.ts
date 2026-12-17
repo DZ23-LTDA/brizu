@@ -15,6 +15,9 @@ import { resolve, join } from "node:path";
  * divergência entre os dois que este teste existe para pegar.
  */
 const FUNCOES_NO_BANCO = new Set([
+  // Brizu: a gestão corrige o telefone da ficha e lê os grupos de conciliação (R40, 20261124002840).
+  "brizu_ficha_corrigir_telefone",
+  "brizu_conciliacao_da_loja",
   // Brizu: pacotes do próprio cliente em /app/pacotes (20261124002720).
   "brizu_barrar_sessao_revogada",
   // Brizu: o código do WhatsApp prova o telefone (R48, 20261124002870).

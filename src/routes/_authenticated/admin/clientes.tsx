@@ -12,7 +12,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
 import { ClientesQueSumiram } from "@/components/admin/clientes-que-sumiram";
+import { ClientesPossiveisDuplicadas } from "@/components/admin/clientes-possiveis-duplicadas";
+import { CorrigirTelefoneDialog } from "@/components/admin/corrigir-telefone-dialog";
 import { NewClientDialog } from "@/components/admin/new-client-dialog";
+import { telefoneInvalido, useQuantasDuplicadas } from "@/lib/clientes/conciliacao-de-telefones";
+import { dataCurta } from "@/lib/clientes/data-curta";
 import { formatMoney, formatPhone } from "@/lib/comum/format";
 import {
   MINIMO_DA_BUSCA,
@@ -52,6 +56,7 @@ const SEGMENT_VARIANT: Record<string, "default" | "secondary" | "destructive" | 
 const ABAS = [
   ["todos", "Todos os clientes"],
   ["sumidos", "Sumiram"],
+  ["duplicadas", "Possíveis duplicadas"],
 ] as const;
 
 /** Espera depois da última tecla antes de buscar no servidor. */
@@ -94,14 +99,6 @@ function montarLinha(c: FichaDaLista | undefined, i: IndicadorDoCliente | undefi
   };
 }
 
-function dataCurta(iso: string | null): string {
-  if (!iso) return "Sem visita";
-  const soData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (soData) return `${soData[3]}/${soData[2]}/${soData[1]}`;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "Sem visita" : d.toLocaleDateString("pt-BR");
-}
-
 /** Valor ausente: o cliente ainda não tem indicadores (nenhum atendimento contado). */
 function SemDado() {
   return <span className="text-muted-foreground">Sem dados</span>;
@@ -126,6 +123,38 @@ function SeloFaltas({ n }: { n: number | null }) {
   );
 }
 
+/** Ficha com telefone fora do padrão: o selo para todos, a ação só para a gestão. */
+function SeloTelefone({
+  linha,
+  podeCorrigir,
+  onCorrigir,
+}: {
+  linha: LinhaCliente;
+  podeCorrigir: boolean;
+  onCorrigir: () => void;
+}) {
+  // ficha anonimizada fica sem telefone: não é "inválida"
+  if (!linha.temCadastro || !linha.phone.trim() || !telefoneInvalido(linha.phone)) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2">
+      <span className="inline-flex rounded-md bg-status-aviso-bg px-2 py-0.5 text-xs font-medium text-status-aviso-fg">
+        Telefone inválido
+      </span>
+      {podeCorrigir && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-label={`Corrigir telefone de ${linha.name}`}
+          onClick={onCorrigir}
+        >
+          Corrigir telefone
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ClientsPage() {
   const { shop, loading: carregandoLoja } = useActiveShop({ kind: "admin" });
   const shopId = shop?.id ?? null;
@@ -133,6 +162,15 @@ function ClientsPage() {
   const { contexts } = useUserContexts();
   const gerencia = gerenciaALoja(contexts, shopId);
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>("todos");
+  const [corrigir, setCorrigir] = useState<{
+    id: string;
+    name: string;
+    phone: string;
+    loja: string;
+  } | null>(null);
+  if (corrigir && corrigir.loja !== shopId) setCorrigir(null);
+  // só a gestão lê as duplicadas (a RLS também recusa a recepção)
+  const duplicadas = useQuantasDuplicadas(gerencia ? shopId : null);
   const [q, setQ] = useState("");
   // F24: a busca vai ao servidor, 300 ms depois da última tecla e com 2+ caracteres
   const [busca, setBusca] = useState("");
@@ -246,12 +284,22 @@ function ClientsPage() {
               )}
             >
               {rotulo}
+              {valor === "duplicadas" && duplicadas.data ? ` (${duplicadas.data})` : ""}
             </button>
           ))}
         </div>
       )}
     </>
   );
+
+  if (aba === "duplicadas" && gerencia && shop) {
+    return (
+      <div className="space-y-6">
+        {topo}
+        <ClientesPossiveisDuplicadas key={shop.id} shopId={shop.id} />
+      </div>
+    );
+  }
 
   if (aba === "sumidos" && gerencia && shop) {
     return (
@@ -411,6 +459,14 @@ function ClientsPage() {
                       <div className="font-medium">{l.name}</div>
                       <div className="text-xs text-muted-foreground">{formatPhone(l.phone)}</div>
                       {l.email && <div className="text-xs text-muted-foreground">{l.email}</div>}
+                      <SeloTelefone
+                        linha={l}
+                        podeCorrigir={gerencia}
+                        onCorrigir={() =>
+                          shop &&
+                          setCorrigir({ id: l.id, name: l.name, phone: l.phone, loja: shop.id })
+                        }
+                      />
                     </td>
                     <td className="py-3 pr-4">
                       <SeloSegmento segment={l.segment} />
@@ -475,6 +531,14 @@ function ClientsPage() {
                         {l.email}
                       </div>
                     )}
+                    <SeloTelefone
+                      linha={l}
+                      podeCorrigir={gerencia}
+                      onCorrigir={() =>
+                        shop &&
+                        setCorrigir({ id: l.id, name: l.name, phone: l.phone, loja: shop.id })
+                      }
+                    />
                   </div>
                   <SeloSegmento segment={l.segment} />
                 </div>
@@ -562,6 +626,14 @@ function ClientsPage() {
             </div>
           )}
         </>
+      )}
+
+      {shop && (
+        <CorrigirTelefoneDialog
+          shopId={shop.id}
+          cliente={corrigir && corrigir.loja === shop.id ? corrigir : null}
+          onOpenChange={(aberto) => !aberto && setCorrigir(null)}
+        />
       )}
 
       {groupsClient && shop && groupsClient.loja === shop.id && (

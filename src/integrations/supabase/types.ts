@@ -16232,6 +16232,19 @@ export type Database = {
           conversa_id: string | null
         }[]
       }
+      brizu_conciliacao_da_loja: {
+        Args: { _loja: string }
+        Returns: {
+          criado_em: string
+          fichas: Json
+          grupo: string
+          motivo: string
+        }[]
+      }
+      brizu_ficha_corrigir_telefone: {
+        Args: { _ficha: string; _telefone: string }
+        Returns: undefined
+      }
       brizu_nao_chamar_mais: {
         Args: {
           _shop_id: string
