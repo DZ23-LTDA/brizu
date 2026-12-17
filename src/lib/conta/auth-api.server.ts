@@ -11,6 +11,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
+import { estadoDaSessao } from "@/lib/conta/sessao-viva";
 
 export type ApiAuthContext = {
   userId: string;
@@ -103,6 +104,11 @@ export async function requireApiAuth(request: Request): Promise<ApiAuthContext> 
     throw new ApiError(503, "AUTH_UNAVAILABLE", "auth_unavailable");
   }
   if (error || !data?.claims?.sub) throw unauthorized("invalid_token");
+  const sessao = await estadoDaSessao(supabase, data.claims);
+  if (sessao === "indisponivel") {
+    throw new ApiError(503, "AUTH_UNAVAILABLE", "auth_unavailable");
+  }
+  if (sessao === "encerrada") throw unauthorized("invalid_token");
 
   return {
     userId: data.claims.sub as string,

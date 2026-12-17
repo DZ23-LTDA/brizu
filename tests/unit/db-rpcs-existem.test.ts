@@ -16,6 +16,7 @@ import { resolve, join } from "node:path";
  */
 const FUNCOES_NO_BANCO = new Set([
   // Brizu: pacotes do próprio cliente em /app/pacotes (20261124002720).
+  "brizu_barrar_sessao_revogada",
   "brizu_definir_inicio_pelo_profissional",
   "brizu_meus_pacotes",
   // Brizu: consentimento de marketing do próprio cliente (20261124002800).
@@ -23,6 +24,7 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_definir_meu_consentimento",
   // Brizu: lista de Recebimentos e receita da Sofia só da dona (R24 B+C, 20261124002680).
   "brizu_financeiro_recebimentos_lista",
+  "brizu_sessao_viva",
   "brizu_sofia_receita_atendimentos",
   // Brizu: link do horário sem conta (20261124002540).
   "brizu_criar_link_do_horario",

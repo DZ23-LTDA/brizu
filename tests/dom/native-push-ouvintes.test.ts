@@ -247,6 +247,30 @@ describe("registro de push nativo: ouvintes por tentativa", () => {
     expect(deletes.length).toBe(antesDoLogout);
   });
 
+  it("remoção que chega depois do Sair volta 401 (R18): fica pendente e a próxima sessão conclui", async () => {
+    localStorage.setItem(
+      "brizu:push-nativo-tokens",
+      JSON.stringify([{ token: "token-x", usuarioId: "ana", pendente: true }]),
+    );
+    const autorizacoes: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const quem = new Headers(init.headers).get("Authorization") ?? "";
+        autorizacoes.push(quem);
+        const encerrada = quem === "Bearer sessao-encerrada";
+        return new Response("{}", { status: encerrada ? 401 : 200 });
+      }),
+    );
+    const mod = await import("@/lib/mobile/native-push");
+    const guardado = () => JSON.parse(localStorage.getItem("brizu:push-nativo-tokens") ?? "[]");
+    await mod.concluirRemocoesNativasPendentes("sessao-encerrada", "ana");
+    expect(guardado()).toEqual([{ token: "token-x", usuarioId: "ana", pendente: true }]);
+    await mod.concluirRemocoesNativasPendentes("sessao-nova", "ana");
+    expect(guardado()).toEqual([]);
+    expect(autorizacoes).toEqual(["Bearer sessao-encerrada", "Bearer sessao-nova"]);
+  });
+
   it("a mesma pessoa registra de novo o token pendente: deixa de estar pendente (não apaga o novo)", async () => {
     localStorage.setItem(
       "brizu:push-nativo-tokens",

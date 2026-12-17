@@ -16196,6 +16196,7 @@ export type Database = {
         Args: { _entrega: string }
         Returns: string
       }
+      brizu_barrar_sessao_revogada: { Args: never; Returns: undefined }
       brizu_cancelar_desconexao_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
@@ -16303,6 +16304,7 @@ export type Database = {
         Args: { _hash: string; _starts_at: string }
         Returns: string
       }
+      brizu_sessao_viva: { Args: never; Returns: boolean }
       brizu_whatsapp_cancelar: {
         Args: {
           _appointment_id: string

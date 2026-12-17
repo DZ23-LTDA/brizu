@@ -630,6 +630,30 @@ monitoramento, criar um alerta para cada começo de mensagem (texto fixo):
 - **Esperado:** nenhuma ocorrência em operação normal.
 - **Se disparar:** olhar o `code` no log e a saúde do banco e do PostgREST.
 
+### 1.16 Sessão revogada barrada (migração 002830)
+
+Token de quem saiu (ou de sessão desarmada) deixa de valer na hora, no app e na
+API direta.
+
+- **Ordem:** migração ANTES do app. O app novo chama `brizu_sessao_viva` em toda
+  função logada; sem a função, todas respondem "Unavailable".
+- **Fazer:** depois de aplicar, o passo 24 do pré-voo.
+- **Esperado:** `funcoes` = 2 e `gancho_ligado` = true.
+- **Se `gancho_ligado` = false** (o banco recusou o `ALTER ROLE authenticator`):
+  o app continua barrando sozinho (servidor), mas a API do Supabase aceita o token
+  antigo até ele expirar. Ligar o gancho pelo painel ou pelo suporte do Supabase
+  (`pgrst.db_pre_request = public.brizu_barrar_sessao_revogada` no papel
+  `authenticator`, depois `NOTIFY pgrst, 'reload config'`) e rodar o passo 24 de
+  novo. Enquanto não ligar, manter o JWT curto (600 s, etapa 0.6).
+- **Prova no ar:** entrar com uma conta de teste, copiar o token, sair, e repetir
+  um pedido à API com ele: **esperado** 401 com `gancho_ligado` = true. Com
+  false, a API direta ainda responde 200 até o token expirar; o que tem de
+  recusar é uma função logada do app.
+- **Se a API logada passar a responder 401 ou 500 para todos:** desligar o gancho
+  com `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';`.
+- **Fica de fora:** Storage e Realtime aceitam o token até expirar (600 s).
+- **Voltar atrás:** `docs/deploy/rollback/20261124002830-desfaz-barrar-sessao-revogada.sql`.
+
 ---
 
 ## Etapa 2 — Abrir a janela
