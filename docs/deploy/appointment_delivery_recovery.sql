@@ -15,6 +15,7 @@ DECLARE
   v_field text;
   v_state text;
   v_marker timestamptz;
+  v_claimed_at timestamptz;
 BEGIN
   IF v_shop IS NULL OR v_appointment IS NULL OR v_kind IS NULL OR v_resolution IS NULL OR v_proof IS NULL
     OR v_kind NOT IN ('review', 'confirmation', 'reminder_24h', 'reminder_2h')
@@ -25,10 +26,15 @@ BEGIN
   v_field := CASE v_kind WHEN 'review' THEN 'review_request_sent_at' WHEN 'confirmation' THEN 'confirmation_sent_at'
     WHEN 'reminder_24h' THEN 'reminder_24h_sent_at' ELSE 'reminder_2h_sent_at' END;
   v_key := 'barber-appointment-delivery:v1:' || v_shop || ':' || v_appointment || ':' || v_kind;
-  SELECT response_body->>'state' INTO v_state FROM public.idempotency_keys
+  SELECT response_body->>'state', created_at INTO v_state, v_claimed_at FROM public.idempotency_keys
     WHERE key = v_key AND scope = 'barber_appointment_delivery_v1' FOR UPDATE;
   IF NOT FOUND OR v_state IS NULL OR v_state NOT IN ('processing', 'delivery_uncertain', 'provider_acknowledged') THEN
     RAISE EXCEPTION 'appointment_delivery_recovery_claim_not_pending';
+  END IF;
+  -- A send in flight holds no lock on this row: never touch a claim that may
+  -- still be sending. Under the same FOR UPDATE, so the age check is atomic.
+  IF v_state = 'processing' AND v_claimed_at > now() - interval '30 minutes' THEN
+    RAISE EXCEPTION 'appointment_delivery_recovery_claim_recent';
   END IF;
   EXECUTE format('SELECT %I FROM public.appointments WHERE id = $1 AND shop_id = $2 FOR UPDATE', v_field)
     INTO v_marker USING v_appointment, v_shop;

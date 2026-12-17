@@ -1168,11 +1168,126 @@ esta trava de novo (R12).
     do pedido antes de repassar ao app.
 - **Voltar atrás:** não se aplica (só conferência).
 
+### 6.9e Monitor de disponibilidade externo (M09)
+
+- **Antes (decisão da dona, pendente):** o serviço de monitoramento e quem
+  recebe os alertas. Qualquer serviço que faça GET por HTTPS e avise por
+  e-mail ou WhatsApp serve. Sem essa decisão, esta etapa não tem como ser
+  feita: o deploy não para por isso, mas fecha registrado como **sem monitor
+  externo** (6.10), e o site fica sem aviso de queda até a etapa ser feita.
+- **Fazer:** cadastrar o site no monitor escolhido, que roda fora do servidor
+  do Brizu, para saber da queda antes das lojas.
+- **Comando:** no serviço escolhido, criar duas checagens a cada 1 a 5
+  minutos, com alerta para a dona e o responsável técnico:
+  - `GET https://<domínio do Brizu>/api/public/health`, esperando `200`;
+  - `GET https://<domínio do Brizu>/`, esperando `200`.
+- **Esperado:** as duas verdes, e um alerta de teste (pausar e retomar uma
+  checagem, ou o botão de teste do serviço) chega a quem deve receber.
+- **Se der diferente:**
+  - **`/api/public/health` fora do ar com a página inicial no ar:** o app
+    subiu sem conseguir falar com o banco; confira as variáveis (0.1) e o
+    Supabase.
+  - **o alerta de teste não chega:** corrija o contato no serviço antes de
+    fechar o deploy.
+  - **ainda sem serviço escolhido:** registre no fechamento (6.10) que o site
+    está sem monitor externo.
+- **O que o monitor não vê:** `/api/public/health` confere o app e o banco
+  (Supabase), não o Storage. Uma subida de foto quebrada não derruba as duas
+  checagens. Por isso, na liberação (6.9), suba uma foto pelo painel e confira
+  que ela aparece; uma sentinela contínua do Storage (subir, ler e apagar um
+  arquivo pequeno) fica para o monitoramento definitivo (M09).
+- **Voltar atrás:** não se aplica.
+
 ### 6.10 Fechar
 
 - **Fazer:** registrar no `PLANO-BRIZU.md` a data do deploy, o resultado da
   trava 6.3 e o que ficou pendente. Atualizar os riscos R2, R7 e R9.
+- **Se a 6.9e não foi feita:** registre também "sem monitor externo: o site
+  fica sem aviso de queda até a etapa 6.9e (M09)".
 - **Esperado:** o plano mostra o deploy como feito, com evidência.
+
+---
+
+## Operação: recuperações manuais
+
+Rotinas que ninguém roda sozinho. Só o responsável técnico, como `postgres`,
+depois de ler o passo inteiro.
+
+### Mensagem de agendamento presa (`delivery_uncertain`)
+
+- **Quando:** uma confirmação, lembrete (24 h ou 2 h) ou pedido de avaliação
+  de um agendamento ficou preso: o envio pode ter saído, mas o provedor não
+  confirmou. O app não reenvia sozinho, para não mandar duas vezes.
+- **Fazer:** decidir, com prova independente (o histórico do WhatsApp da loja
+  ou o painel do provedor), se a mensagem saiu ou não, e registrar a decisão.
+  O script não chama o provedor.
+- **Antes (trava):** a mensagem tem de estar parada, não em envio: um envio em
+  curso não trava a linha, e liberá-lo com `confirmed_not_dispatched` mandaria
+  a mensagem duas vezes. O script recusa `processing` com menos de 30 minutos
+  (`appointment_delivery_recovery_claim_recent`); confira antes o estado e a
+  idade da chave, para decidir com a prova certa:
+  `select response_body->>'state' as estado, created_at from public.idempotency_keys where scope = 'barber_appointment_delivery_v1' and key = 'barber-appointment-delivery:v1:<shop_id>:<appointment_id>:<tipo>';`
+- **Comando:** na raiz do checkout do Brizu (o `\i` abaixo procura o arquivo
+  a partir da pasta em que o `psql` foi aberto), numa sessão `psql`, com os
+  valores do caso:
+
+  ```sql
+  set dz23.delivery_shop = '<shop_id>';
+  set dz23.delivery_appointment = '<appointment_id>';
+  set dz23.delivery_kind = 'confirmation'; -- ou review, reminder_24h, reminder_2h
+  set dz23.delivery_resolution = 'confirmed_sent'; -- ou confirmed_not_dispatched
+  set dz23.delivery_proof = '<referência curta da prova, sem dado pessoal>';
+  \i docs/deploy/appointment_delivery_recovery.sql
+  ```
+
+  - `confirmed_sent`: marca a mensagem como enviada; nada sai de novo.
+  - `confirmed_not_dispatched`: libera o envio para a próxima execução da
+    rotina que manda esse tipo de mensagem (o agendamento dessas rotinas é o
+    R45). Guarda um recibo da decisão em `idempotency_keys`
+    (escopo `barber_appointment_delivery_recovery_v1`).
+
+- **Esperado:** `DO` sem erro.
+- **Se der diferente:**
+  - **`appointment_delivery_recovery_parameters_invalid`:** falta um valor ou
+    a prova tem caractere fora de `A-Z a-z 0-9 . _ : / -` (até 160).
+  - **`invalid input syntax for type uuid`:** `delivery_shop` ou
+    `delivery_appointment` não é um UUID; confira o valor copiado.
+  - **`appointment_delivery_recovery_appointment_not_found`:** o agendamento
+    não existe nessa loja; confira os dois IDs (nada foi gravado).
+  - **`appointment_delivery_recovery_claim_recent`:** a mensagem está em
+    `processing` há menos de 30 minutos, talvez ainda em envio; espere e
+    confira de novo (nada foi gravado).
+  - **`appointment_delivery_recovery_claim_not_pending`:** não há mensagem
+    presa para esse agendamento e tipo; nada a fazer.
+  - **`appointment_delivery_recovery_cannot_release_acknowledged`:** o
+    provedor já confirmou ou o agendamento já tem a marca de enviado; não
+    libere, use `confirmed_sent`.
+- **Voltar atrás:** não se aplica: a decisão fica registrada de propósito.
+- **Prova do script:** `node scripts/test-appointment-delivery-postgres.mjs`
+  (Postgres descartável em contêiner, sem nuvem e sem provedor).
+
+### Limpeza diária da plataforma (`platform-cleanup`)
+
+- **Situação:** a rota `/api/public/hooks/platform-cleanup` não é agendada por
+  nenhuma migração. O único agendador é
+  `docs/deploy/platform_cleanup_job.sql`, que cria ou repara a rotina
+  `platform-cleanup-daily` (03:00) e usa os segredos `CORE_HOOK_BASE_URL` e
+  `PLATFORM_CLEANUP_SECRET` do Vault, diferentes dos da 0.2. As rotas de
+  rotina ainda sem agendador são tratadas no R45; até lá, não rode este
+  script sem o responsável técnico.
+- **O agendador não vê a resposta:** `net.http_post` só enfileira a chamada,
+  e hoje não há como provar pelo banco que a limpeza rodou:
+  `net._http_response` não guarda a URL, e a fila de saída também responde
+  `200` a cada minuto. O que dá para ver:
+  - `select status, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'platform-cleanup-daily') order by start_time desc limit 3;`
+    mostra se a chamada foi enfileirada (o horário do pg_cron é UTC: `0 3 * * *`
+    é meia-noite em Brasília);
+  - o log do app depois desse horário: a rota só escreve quando uma etapa
+    falha (`[platform-cleanup] ... failed`, resposta `503`); `401` é segredo
+    diferente entre o Vault e o app; `503` sem essas linhas é o app sem
+    `PLATFORM_CLEANUP_SECRET`.
+    A prova de ponta a ponta (cada chamada ligada à sua resposta) fica para o
+    R45.
 
 ---
 

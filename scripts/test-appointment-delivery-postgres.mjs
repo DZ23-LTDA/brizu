@@ -18,7 +18,7 @@ const report = {
 // Tabela como está no schema inicial do Brizu (antes: migração antiga quest216).
 // Sem as permissões: este teste não cria os papéis do Supabase.
 const ddl = trechoDoSchema({ tabelas: ["idempotency_keys"], permissoes: false });
-const recovery = readFileSync("ops/cutover/appointment_delivery_recovery.sql", "utf8").replace(
+const recovery = readFileSync("docs/deploy/appointment_delivery_recovery.sql", "utf8").replace(
   /^\uFEFF/,
   "",
 );
@@ -161,6 +161,19 @@ try {
     "both_cleanup_predicates_preserve_infinite_claim",
     sql("SELECT count(*) FROM public.idempotency_keys") === "1",
   );
+  const recentKey = `barber-appointment-delivery:v1:${shop}:${appointment}:confirmation`;
+  sql(
+    `INSERT INTO public.idempotency_keys(key,scope,expires_at,response_status,response_body) VALUES('${recentKey}','barber_appointment_delivery_v1','infinity',202,'{"state":"processing","kind":"confirmation"}');`,
+  );
+  check(
+    "recent_processing_claim_is_refused",
+    fails(invokeRecovery("confirmed_not_dispatched", { kind: "confirmation" })) &&
+      fails(invokeRecovery("confirmed_sent", { kind: "confirmation" })) &&
+      sql(
+        `SELECT response_body->>'state' FROM public.idempotency_keys WHERE key='${recentKey}'`,
+      ) === "processing",
+  );
+  sql(`DELETE FROM public.idempotency_keys WHERE key='${recentKey}';`);
   check(
     "foreign_shop_cannot_resolve",
     fails(invokeRecovery("confirmed_sent", { shop: other })) &&
