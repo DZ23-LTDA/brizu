@@ -13,6 +13,7 @@ import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
 import { formatMoney } from "@/lib/comum/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
+import { NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import { DEFAULT_TZ, hojeNoFuso } from "@/lib/comum/datetime";
 import { ENTRADA_DA_ETAPA } from "./passos";
 import { porPeriodo } from "./periodos";
@@ -256,6 +257,7 @@ export function StepTime({
   const [slotsByProf, setSlotsByProf] = useState<Record<string, AgendaDoDia>>({});
   const [loading, setLoading] = useState(false);
   const [availabilityFailed, setAvailabilityFailed] = useState(false);
+  const [limitado, setLimitado] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const fetchAvailability = useServerFn(getPublicAvailability);
   // o botão "Finalizar" some ao voltar para cá: o foco vai para o aviso, para o
@@ -275,6 +277,7 @@ export function StepTime({
       const profs = professional ? [professional] : professionals;
       const result: Record<string, AgendaDoDia> = {};
       let requestFailed = false;
+      let barrado = false;
       await Promise.all(
         profs.map(async (p) => {
           try {
@@ -303,6 +306,7 @@ export function StepTime({
               res.estado === "com_horarios" ||
               res.estado === "sem_horarios" ||
               (res.estado === undefined && (res.slots?.length ?? 0) > 0);
+            if (res.notes?.includes(NOTA_DE_LIMITE)) barrado = true;
             if (!verdadeira) throw new Error("availability_failed");
             result[p.id] = {
               prof: p,
@@ -333,6 +337,7 @@ export function StepTime({
       if (!cancelled) {
         setSlotsByProf(result);
         setAvailabilityFailed(requestFailed);
+        setLimitado(barrado);
         setLoading(false);
       }
     })();
@@ -389,6 +394,7 @@ export function StepTime({
             onOutraData?.(d);
             return;
           }
+          if (r.notes?.includes(NOTA_DE_LIMITE)) throw new Error(NOTA_DE_LIMITE);
           if (r.estado === "falha") falhou = true;
         }
         // dia não confirmado não é dia sem horário: não pula por cima dele
@@ -399,7 +405,11 @@ export function StepTime({
     } catch (e) {
       if (busca !== buscaRef.current) return;
       logger.error("[agendar] próximo dia não encontrado", e);
-      toast.error("Não foi possível procurar agora. Tente de novo.");
+      toast.error(
+        e instanceof Error && e.message === NOTA_DE_LIMITE
+          ? "Muitas consultas em pouco tempo. Aguarde alguns minutos."
+          : "Não foi possível procurar agora. Tente de novo.",
+      );
       setProcurando(false);
     }
   }
@@ -457,9 +467,15 @@ export function StepTime({
               role="alert"
               className="rounded-md border border-destructive/30 bg-destructive/5 p-3"
             >
-              <p className="text-sm font-medium">Não foi possível carregar todos os horários.</p>
+              <p className="text-sm font-medium">
+                {limitado
+                  ? "Muitas consultas em pouco tempo."
+                  : "Não foi possível carregar todos os horários."}
+              </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Verifique sua conexão e tente novamente. Nenhum horário foi descartado como ocupado.
+                {limitado
+                  ? "Aguarde alguns minutos e tente novamente. Isso não quer dizer que a agenda está cheia."
+                  : "Verifique sua conexão e tente novamente. Nenhum horário foi descartado como ocupado."}
               </p>
               <Button
                 type="button"

@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   falharEspera: false,
   rejeitarEspera: false,
   falharLivres: false,
+  limitarLivres: false,
+  notaDeBarrada: "too_many_requests",
   leiturasEspera: 0,
   leiturasLivres: 0,
 }));
@@ -15,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 // função estável (o efeito depende dela, como o useServerFn real)
 const disponibilidade = vi.hoisted(() => () => {
   mocks.leiturasLivres += 1;
+  if (mocks.limitarLivres) return Promise.resolve({ slots: [], notes: [mocks.notaDeBarrada] });
   return mocks.falharLivres
     ? Promise.reject(new Error("rede"))
     : Promise.resolve({ slots: [{ label: "10:00" }, { label: "10:30" }] });
@@ -53,6 +56,7 @@ beforeEach(() => {
   mocks.falharEspera = false;
   mocks.rejeitarEspera = false;
   mocks.falharLivres = false;
+  mocks.limitarLivres = false;
   mocks.leiturasEspera = 0;
   mocks.leiturasLivres = 0;
 });
@@ -111,4 +115,19 @@ describe("Painel lateral da agenda", () => {
     expect(await screen.findByText("Lista vazia.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it.each(["too_many_requests", "availability_dependency_error"])(
+    "consulta barrada (%s): aviso de erro, não 'Nenhum horário livre.'",
+    async (nota) => {
+      mocks.notaDeBarrada = nota;
+      mocks.limitarLivres = true;
+      renderizar();
+      const mensagem =
+        nota === "too_many_requests"
+          ? "Muitas consultas em pouco tempo. Aguarde alguns minutos."
+          : "Não foi possível consultar os horários livres.";
+      expect(await screen.findByText(mensagem)).toBeTruthy();
+      expect(screen.queryByText("Nenhum horário livre.")).toBeNull();
+    },
+  );
 });

@@ -92,6 +92,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon,
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_lgpd_arquivos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_lgpd_arquivos() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_baldes_de_horarios() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_baldes_de_horarios() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() FROM PUBLIC, anon, authenticated, service_role;
@@ -240,6 +242,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_liberar_renovacao_google(uuid,uuid,intege
 GRANT EXECUTE ON ROUTINE public.brizu_liberar_renovacao_google(uuid,uuid,integer,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_liberar_reserva_vencida(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_liberar_reserva_vencida(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_limpar_baldes_de_horarios() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_limpar_baldes_de_horarios() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() TO PUBLIC, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_link_cancelar(text) FROM PUBLIC, anon, authenticated, service_role;

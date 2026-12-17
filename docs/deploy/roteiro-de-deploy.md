@@ -545,6 +545,42 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 - **Voltar atrás:** `docs/deploy/rollback/20261124002810-desfaz-sai-trava-de-horario.sql`
   e reverter o commit da 2810.
 
+### 1.13 Limite da consulta de horários (migração 002820) e IP atrás de proxy
+
+A consulta pública de horários limita pedidos por IP (IPv6 por /64). Se o IP
+vier errado, o limite ou não vale nada ou barra clientes de verdade.
+
+- **Só Traefik/Coolify (o desenho atual):** `TRUSTED_IP_HEADER` vazio; vale o
+  último salto do `x-forwarded-for`.
+- **Porta do Node publicada sem proxy:** o `x-forwarded-for` é todo do cliente e
+  o limite é inútil. Não publicar a porta do contêiner para fora.
+- **Cloudflare na frente:** o último salto é a borda da Cloudflare, e muitos
+  clientes cairiam no mesmo balde. Preencher
+  `TRUSTED_IP_HEADER=cf-connecting-ip` E restringir a origem às faixas da
+  Cloudflare; sem a restrição, qualquer um escreve o cabeçalho.
+- **Fazer (antes):** `node --env-file=<ambiente> scripts/deploy/conferir-proxy.mjs`.
+  Saída 1 é BLOQUEADOR: `TRUSTED_IP_HEADER` preenchido sem
+  `TRUSTED_IP_ORIGEM_RESTRITA` dizendo como a origem foi restringida. Saída 0 só
+  diz que a declaração existe; não prova a restrição.
+- **Fazer (depois de publicar), com `TRUSTED_IP_HEADER` preenchido,
+  OBRIGATÓRIO:** de uma rede fora do proxy, pedir a página direto no IP do
+  servidor (`curl -skI --resolve <domínio>:443:<ip-do-servidor> https://<domínio>/`).
+  **Esperado:** a conexão é recusada ou expira. Se responder, a origem está
+  aberta: esvaziar `TRUSTED_IP_HEADER` ou fechar o firewall antes de seguir.
+- **Fazer (depois de publicar), prova no ar:** abrir o agendamento de uma loja,
+  escolher uma data e rodar no banco
+  `select key, count from public.rate_limit_buckets where key like 'horarios:%' order by updated_at desc limit 4;`.
+  Repetir o mesmo pedido pelo terminal com `-H 'x-forwarded-for: 198.51.100.77'`
+  (e, com Cloudflare, `-H 'cf-connecting-ip: 198.51.100.77'`) e rodar de novo.
+- **Esperado:** as chaves têm o seu IP, o pedido com cabeçalho inventado soma no
+  MESMO balde e nenhuma chave contém `198.51.100.77`.
+- **Se der diferente:** não anunciar o limite como proteção; conferir o proxy.
+  Chave `horarios:ip-desconhecido` = o cabeçalho configurado não está chegando.
+- **Rotina:** `select public.brizu_agendar_limpeza_baldes_de_horarios();` devolve
+  true (ver 002820 em `supabase/verificacoes/deploy-rotinas-agendadas.sql`).
+- **Voltar atrás:** primeiro o app sem o limite, depois
+  `docs/deploy/rollback/20261124002820-desfaz-limpeza-dos-baldes-de-horarios.sql`.
+
 ---
 
 ## Etapa 2 — Abrir a janela

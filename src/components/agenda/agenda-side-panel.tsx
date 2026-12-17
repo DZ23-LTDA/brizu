@@ -7,6 +7,7 @@ import { Clock, Users } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getPublicAvailability } from "@/lib/availability.functions";
+import { NOTA_DE_DEPENDENCIA, NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import { TimelineLegend } from "./timeline-day";
 import type { TimelineAppt } from "./timeline-day";
 
@@ -38,6 +39,7 @@ export function AgendaSidePanel({
   const [releituraEspera, setReleituraEspera] = useState(0);
   const [releituraLivres, setReleituraLivres] = useState(0);
   const availabilityFn = useServerFn(getPublicAvailability);
+  const [limitado, setLimitado] = useState(false);
 
   useEffect(() => {
     if (!shopId) {
@@ -85,12 +87,22 @@ export function AgendaSidePanel({
       try {
         const res = await availabilityFn({ data: { shopId, dateISO: date } });
         if (cancelled) return;
+        // barrada pelo limite ou sem uma leitura necessária não é "nenhum horário
+        // livre": cai no aviso de erro
+        const barrada = res.notes?.includes(NOTA_DE_LIMITE) ?? false;
+        setLimitado(barrada);
+        if (barrada || res.notes?.includes(NOTA_DE_DEPENDENCIA)) {
+          setFree([]);
+          setEstadoLivres("erro");
+          return;
+        }
         const uniq = Array.from(new Set(res.slots.map((s) => s.label))).sort();
         setFree(uniq);
         setEstadoLivres("ok");
       } catch {
         if (cancelled) return;
         setFree([]);
+        setLimitado(false);
         setEstadoLivres("erro");
       }
     })();
@@ -122,7 +134,11 @@ export function AgendaSidePanel({
         ) : estadoLivres === "erro" ? (
           <AvisoDeErro
             className="p-3 text-xs"
-            mensagem="Não foi possível consultar os horários livres."
+            mensagem={
+              limitado
+                ? "Muitas consultas em pouco tempo. Aguarde alguns minutos."
+                : "Não foi possível consultar os horários livres."
+            }
             onTentar={() => setReleituraLivres((n) => n + 1)}
           />
         ) : free.length === 0 ? (

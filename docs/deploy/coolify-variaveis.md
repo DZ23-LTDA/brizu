@@ -72,7 +72,8 @@ pode impedir a instalação das dependências de compilação), `SITE_ORIGIN`,
 
 `TRUSTED_IP_HEADER`: deixe **vazio** (o código usa o último salto do
 `x-forwarded-for`, que o Traefik do Coolify escreve). Só preencha com
-`cf-connecting-ip` se o tráfego passar SEMPRE pela Cloudflare (proxy laranja).
+`cf-connecting-ip` se o tráfego passar SEMPRE pela Cloudflare (proxy laranja). Nesse caso,
+restrinja a origem às faixas da Cloudflare e rode `scripts/deploy/conferir-proxy.mjs` (roteiro 1.13).
 
 ## 4. Atenção no dia do deploy
 

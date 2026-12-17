@@ -12,6 +12,7 @@
 --   select public.brizu_agendar_retencao_remocoes();   -- tem de devolver true
 --   select private.brizu_agendar_retencao_telefone_antes();   -- tem de devolver true
 --   select private.lgpd_agendar_descarte();   -- tem de devolver true
+--   select public.brizu_agendar_limpeza_baldes_de_horarios(); -- tem de devolver true
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
@@ -166,6 +167,18 @@ BEGIN
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-lgpd-descarte ativa e correta (chame private.lgpd_agendar_descarte())');
   END IF;
+  -- Contadores do limite da consulta de horários (migração 20261124002820):
+  -- guardam IP; sem a rotina eles nunca saem da tabela.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-limpeza-baldes-de-horarios'
+         AND active
+         AND schedule = '23 * * * *'
+         AND command = 'SELECT public.brizu_limpar_baldes_de_horarios();'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-baldes-de-horarios ativa e correta (chame brizu_agendar_limpeza_baldes_de_horarios())');
+  END IF;
   -- Compensações pendentes da Evolution (migração 20261124002090): a rotina
   -- confirma a ausência da instância e libera a loja para conectar; sem ela, a
   -- loja só sai da pendência quando o dono tenta conectar de novo.
@@ -268,6 +281,8 @@ BEGIN
       ('brizu-lgpd-arquivos', '*/10 * * * *', 'a7b27ff55a8a8b323f4f25db722c6976'),
       -- descarte depois do prazo aprovado (20261124002780)
       ('brizu-lgpd-descarte', '47 4 * * *', '9101d39365e574ac38c4dde3bfafe4d9'),
+      -- contadores do limite da consulta de horários (20261124002820)
+      ('brizu-limpeza-baldes-de-horarios', '23 * * * *', '04b7696928c93027ab0fb8f5cf711677'),
       ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
       -- ligação conta-cliente que falhou no cadastro/confirmação (20261124002020)
       ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),

@@ -7,15 +7,17 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { belongsToVertical } from "@/lib/marketplace/verticals";
 import {
   estadoDaDisponibilidade,
+  NOTA_DE_LIMITE,
   type EstadoDaDisponibilidade,
 } from "@/lib/disponibilidade-estado";
 
-const unavailable = () => ({
+const semResposta = (nota: string) => ({
   slots: [],
-  notes: ["shop_not_available"],
-  // loja não confirmada para reservas: não é um dia sem horário
+  notes: [nota],
+  // loja não confirmada ou consulta barrada: não é um dia sem horário
   estado: "falha" as EstadoDaDisponibilidade,
 });
+const unavailable = () => semResposta("shop_not_available");
 
 export const getPublicAvailability = createServerFn({ method: "POST" })
   .validator(
@@ -38,14 +40,25 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { jaBarrado, liberadoPeloLimite } = await import("./limite-de-horarios.server");
+    const barrar = async () => {
+      const { setResponseStatus } = await import("@tanstack/react-start/server");
+      setResponseStatus(429);
+      return semResposta(NOTA_DE_LIMITE);
+    };
+    // quem já passou do teto nesta janela não gera nenhuma leitura
+    if (await jaBarrado(data.shopId)) return barrar();
     // Uma ida ao banco para todas as checagens (antes eram duas em sequência):
     // a elegibilidade do profissional corre junto; o resultado só vale se a loja passar.
+    // O limite é contado junto, para não somar espera ao cliente.
     const [
+      liberado,
       { data: shop, error: shopError },
       { data: ready, error: readyError },
       serviceResult,
       eligibleResult,
     ] = await Promise.all([
+      liberadoPeloLimite(data.shopId),
       supabaseAdmin
         .from("shops")
         .select("business_type, marketplace_visible, plan_status, bookings_enabled, timezone")
@@ -74,6 +87,9 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
           ).catch((erro: unknown) => ({ data: null, error: erro }))
         : Promise.resolve({ data: null, error: null }),
     ]);
+
+    // barrado: o cálculo da agenda (a parte cara) não roda
+    if (!liberado) return barrar();
 
     const businessType = shop?.business_type?.trim().toLowerCase();
     const service = serviceResult.data as {

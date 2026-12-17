@@ -9,6 +9,11 @@
  */
 export type EstadoDaDisponibilidade = "com_horarios" | "sem_horarios" | "falha";
 
+/** A consulta passou do limite de pedidos: a tela pede para aguardar. */
+export const NOTA_DE_LIMITE = "too_many_requests";
+/** Alguma leitura necessária não respondeu. */
+export const NOTA_DE_DEPENDENCIA = "availability_dependency_error";
+
 /** Notas que o motor dá quando o dia está mesmo sem horário (nada deu errado). */
 export const NOTAS_DE_DIA_SEM_HORARIO: ReadonlySet<string> = new Set([
   "fully_booked",
@@ -26,12 +31,13 @@ export const NOTAS_DE_DIA_SEM_HORARIO: ReadonlySet<string> = new Set([
  * das duas listas, para uma nota nova não ser classificada por engano.
  */
 export const NOTAS_DE_FALHA: ReadonlySet<string> = new Set([
-  "availability_dependency_error",
+  NOTA_DE_DEPENDENCIA,
   "shop_not_available",
   "shop_timezone_invalid",
   "invalid_date",
   "no_active_professionals",
   "professional_not_found",
+  NOTA_DE_LIMITE,
 ]);
 
 export function estadoDaDisponibilidade(resposta: {

@@ -88,4 +88,30 @@ describe("disponibilidade do agendamento", () => {
     expect(await screen.findByRole("button", { name: "10:00" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("consulta barrada pelo limite: pede para aguardar, sem dizer que não há horários", async () => {
+    mocks.fetchAvailability.mockResolvedValue({
+      slots: [],
+      notes: ["too_many_requests"],
+      estado: "falha",
+    });
+
+    render(
+      <StepTime
+        service={service}
+        professional={professional}
+        professionals={[professional]}
+        date={new Date("2026-10-10T12:00:00-03:00")}
+        onPick={vi.fn()}
+      />,
+    );
+
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent("Muitas consultas em pouco tempo.");
+    expect(aviso).toHaveTextContent("Aguarde alguns minutos e tente novamente.");
+    expect(screen.queryByText("Sem horários livres neste dia.")).not.toBeInTheDocument();
+    // uma consulta só: a tela não repete sozinha o que acabou de ser barrado
+    expect(mocks.fetchAvailability).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+  });
 });
