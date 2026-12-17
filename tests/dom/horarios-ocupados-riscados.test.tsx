@@ -75,6 +75,20 @@ describe("horários ocupados riscados", () => {
     expect(screen.getByText("Sem horários livres neste dia.")).toBeTruthy();
   });
 
+  it("o título do período diz quantos estão livres e quantos ocupados", async () => {
+    resposta.mockResolvedValue({
+      estado: "com_horarios",
+      slots: [{ starts_at: hora("13:00"), ends_at: hora("13:30"), label: "10:00" }],
+      ocupados: [
+        { starts_at: hora("12:00"), professional_id: "p1", label: "09:00" },
+        { starts_at: hora("12:30"), professional_id: "p1", label: "09:30" },
+      ],
+    });
+    montar();
+    await screen.findByRole("button", { name: "10:00" });
+    expect(screen.getByText(/^Manhã/).textContent).toBe("Manhã: 1 livre, 2 ocupados");
+  });
+
   it("resposta sem a lista (servidor antigo) continua funcionando", async () => {
     resposta.mockResolvedValue({
       estado: "com_horarios",
@@ -169,5 +183,35 @@ describe("profissional não atende no dia", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ver o próximo dia com horário" }));
     expect(await screen.findByText(/Sem horários nos próximos dias/)).toBeTruthy();
     expect(onOutraData).not.toHaveBeenCalled();
+  });
+});
+
+const lotado = {
+  estado: "sem_horarios",
+  slots: [],
+  ocupados: [{ starts_at: hora("12:00"), professional_id: "p1", label: "09:00" }],
+};
+
+describe("dia atendido e lotado", () => {
+  it("oferece o próximo dia com horário e leva até ele", async () => {
+    resposta.mockResolvedValueOnce(lotado).mockResolvedValue(livre);
+    const onOutraData = vi.fn();
+    montarComBusca(onOutraData);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver o próximo dia com horário" }));
+    await waitFor(() => expect(onOutraData).toHaveBeenCalledTimes(1));
+  });
+
+  it("com um horário livre não oferece outro dia", async () => {
+    resposta.mockResolvedValue(livre);
+    montarComBusca(vi.fn());
+    await screen.findByRole("button", { name: "10:00" });
+    expect(screen.queryByRole("button", { name: "Ver o próximo dia com horário" })).toBeNull();
+  });
+
+  it("falha na consulta não vira oferta de outro dia", async () => {
+    resposta.mockResolvedValue({ estado: "falha", slots: [] });
+    montarComBusca(vi.fn());
+    expect(await screen.findByText("Horários indisponíveis no momento.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ver o próximo dia com horário" })).toBeNull();
   });
 });

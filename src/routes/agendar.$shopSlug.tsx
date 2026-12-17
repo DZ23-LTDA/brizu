@@ -571,6 +571,8 @@ function BookingWizard() {
   }, [lojaComEquipe, shopSlug]);
   const equipeDaLoja = equipeLida && equipeLida.loja === lojaComEquipe ? equipeLida : null;
   const profissionalPrimeiro = pedeProfissionalPrimeiro && equipeDaLoja?.equipe !== null;
+  // um só profissional faz o serviço: a etapa 2 não existe (contagem e "Voltar")
+  const etapaDoProfissionalPulada = !profissionalPrimeiro && professionals.length === 1;
   const equipe = equipeDaLoja?.equipe ?? null;
   const buscarHorarios = useServerFn(getPublicAvailability);
   useEffect(() => {
@@ -1245,7 +1247,10 @@ function BookingWizard() {
         <div className="mx-auto max-w-2xl px-4 py-3 flex items-center gap-3">
           <Scissors className="h-5 w-5 text-primary" aria-hidden="true" />
           {/* data e horário são uma tela só (G6, Parte C c): 4 passos para o cliente */}
-          <div className="text-sm text-muted-foreground">{textoDoPasso(step)}</div>
+          <div className="text-sm text-muted-foreground">
+            {/* no passo do serviço ainda não se sabe quantos o fazem */}
+            {textoDoPasso(step, step > 1 && etapaDoProfissionalPulada)}
+          </div>
         </div>
       </div>
 
@@ -1308,7 +1313,7 @@ function BookingWizard() {
               }
               // com um profissional só, a etapa 2 foi pulada: voltar da data é voltar ao serviço
               setStep((s) =>
-                s === 3 && !profissionalPrimeiro && professionals.length === 1
+                s === 3 && etapaDoProfissionalPulada
                   ? 1
                   : s === 6
                     ? 3 // dos dados volta para a tela de data e horário

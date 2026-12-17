@@ -11,7 +11,7 @@ import type { Step } from "@/components/booking-wizard/types";
 
 describe("Passo X de 4 do /agendar", () => {
   it("conta 4 passos; data e horário juntos, os dados no último", () => {
-    const textos = ([1, 2, 3, 4, 6] as Step[]).map(textoDoPasso);
+    const textos = ([1, 2, 3, 4, 6] as Step[]).map((s) => textoDoPasso(s));
     expect(textos).toEqual([1, 2, 3, 3, 4].map((n) => `Passo ${n} de 4`));
   });
 
@@ -24,6 +24,13 @@ describe("Passo X de 4 do /agendar", () => {
       const m = /Passo (\d) de (\d)/.exec(textoDoPasso(s));
       if (m) expect(Number(m[1])).toBeLessThanOrEqual(Number(m[2]));
     }
+  });
+});
+
+describe("sem a etapa do profissional", () => {
+  it("conta três passos, sem pular número", () => {
+    const textos = ([1, 3, 4, 6] as Step[]).map((s) => textoDoPasso(s, true));
+    expect(textos).toEqual(["Passo 1 de 3", "Passo 2 de 3", "Passo 2 de 3", "Passo 3 de 3"]);
   });
 });
 
@@ -52,7 +59,7 @@ describe("total no botão de envio", () => {
 
   it("a rota usa o texto do passo e o módulo não puxa código de pagamento", () => {
     const rota = readFileSync("src/routes/agendar.$shopSlug.tsx", "utf8");
-    expect(rota).toContain("textoDoPasso(step)");
+    expect(rota).toContain("textoDoPasso(step, step > 1 && etapaDoProfissionalPulada)");
     expect(rota).not.toMatch(/Etapa \{|etapaVisivel|Etapa \d+ de 5/);
     const modulo = readFileSync("src/components/booking-wizard/passos.ts", "utf8");
     const importacoes = [...modulo.matchAll(/^import .* from "(.*)";$/gm)].map((m) => m[1]);

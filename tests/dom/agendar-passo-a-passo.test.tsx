@@ -66,6 +66,7 @@ const PROFISSIONAIS = [
   { id: "p1", name: "Ana" },
   { id: "p2", name: "Bia" },
 ];
+let daLoja = PROFISSIONAIS;
 const tabela = (nome: string) => {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "in", "order", "abortSignal"]) q[m] = () => q;
@@ -79,7 +80,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: tabela,
     rpc: (nome: string) => {
       const r = Promise.resolve({
-        data: nome === "dz23_shop_ready_for_booking" ? true : PROFISSIONAIS,
+        data: nome === "dz23_shop_ready_for_booking" ? true : daLoja,
         error: null,
       });
       return Object.assign(r, { abortSignal: () => r });
@@ -105,7 +106,10 @@ const naoConfirmado = () =>
   expect(screen.queryByText(/agendamento (confirmado|solicitado)/i)).toBeNull();
 
 describe("/agendar montado: o rótulo de cada passo", () => {
-  beforeEach(() => window.sessionStorage.clear());
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    daLoja = PROFISSIONAIS;
+  });
   afterEach(cleanup);
 
   const atePassoQuatro = async () => {
@@ -123,6 +127,33 @@ describe("/agendar montado: o rótulo de cada passo", () => {
     await tocar(/escolher 10:00/);
     await screen.findByText("formulário de dados");
   };
+
+  it("com um profissional só a etapa é pulada e a contagem vira 'de 3'", async () => {
+    daLoja = [PROFISSIONAIS[0]!];
+    render(<Tela />);
+    await screen.findByText("Escolha o serviço");
+    // antes de escolher o serviço não se sabe quantos o fazem
+    expect(rotulo()).toBe("Passo 1 de 4");
+    await tocar(/Corte/);
+    await screen.findByText("Escolha a data");
+    expect(rotulo()).toBe("Passo 2 de 3");
+    const dia = screen
+      .getAllByRole("button")
+      .find((b) => !b.hasAttribute("disabled") && /min-w-\[64px\]/.test(b.className))!;
+    await act(async () => {
+      fireEvent.click(dia);
+    });
+    await tocar(/escolher 10:00/);
+    await screen.findByText("formulário de dados");
+    expect(rotulo()).toBe("Passo 3 de 3");
+    // reaberto pelo rascunho, a contagem continua a mesma
+    cleanup();
+    render(<Tela />);
+    await screen.findByText("formulário de dados");
+    expect(rotulo()).toBe("Passo 3 de 3");
+    await tocar(/^Voltar$/);
+    expect(rotulo()).toBe("Passo 2 de 3");
+  });
 
   it("Trocar horário: volta à data e horário mantendo serviço, profissional e dia", async () => {
     await atePassoQuatro();

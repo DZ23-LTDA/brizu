@@ -14,16 +14,19 @@ export const TOTAL_DE_PASSOS = 4;
 /**
  * Passo mostrado ao cliente. Data e horário são a mesma tela (a 4 interna não
  * aparece); os dados (6) são o último passo, a confirmação. A tela de agendamento
- * feito é outra, sem contador.
+ * feito é outra, sem contador. Com a etapa do profissional pulada (um só faz o
+ * serviço), o que vem depois dela anda uma posição e o total cai junto.
  */
-export function passoVisivel(step: Step): number {
+export function passoVisivel(step: Step, semEtapaDoProfissional = false): number {
   const PASSO_DA_ETAPA: Record<Step, number> = { 1: 1, 2: 2, 3: 3, 4: 3, 6: 4 };
-  return PASSO_DA_ETAPA[step];
+  const passo = PASSO_DA_ETAPA[step];
+  return semEtapaDoProfissional && passo > 2 ? passo - 1 : passo;
 }
 
 /** "Passo 2 de 4". */
-export function textoDoPasso(step: Step): string {
-  return `Passo ${passoVisivel(step)} de ${TOTAL_DE_PASSOS}`;
+export function textoDoPasso(step: Step, semEtapaDoProfissional = false): string {
+  const total = semEtapaDoProfissional ? TOTAL_DE_PASSOS - 1 : TOTAL_DE_PASSOS;
+  return `Passo ${passoVisivel(step, semEtapaDoProfissional)} de ${total}`;
 }
 
 /**

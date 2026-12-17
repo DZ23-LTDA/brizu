@@ -225,6 +225,16 @@ type AgendaDoDia = {
   ausente?: boolean;
 };
 
+/** "2 livres, 1 ocupado": os riscados são os que têm a marca "ocupado". */
+function contagemDoPeriodo(itens: Slot[]): string {
+  const ocupados = itens.filter((s) => "ocupado" in s).length;
+  const livres = itens.length - ocupados;
+  const texto = livres === 0 ? "nenhum livre" : `${livres} ${livres === 1 ? "livre" : "livres"}`;
+  return ocupados === 0
+    ? texto
+    : `${texto}, ${ocupados} ${ocupados === 1 ? "ocupado" : "ocupados"}`;
+}
+
 export type RespostaDeHorarios = Awaited<ReturnType<typeof getPublicAvailability>>;
 
 export function StepTime({
@@ -240,7 +250,7 @@ export function StepTime({
   tz = DEFAULT_TZ,
   diasFechados = [],
 }: {
-  /** Leva para o próximo dia com horário, quando o profissional não atende. */
+  /** Leva para o próximo dia com horário, quando este não tem nenhum livre. */
   onOutraData?: (date: Date) => void;
   tz?: string;
   diasFechados?: readonly number[];
@@ -416,10 +426,9 @@ export function StepTime({
   }
 
   const agendas = Object.values(slotsByProf);
+  // dia lotado ou sem atendimento; falha não é agenda cheia
   const ofereceOutroDia =
-    !!onOutraData &&
-    agendas.some((a) => a.ausente) &&
-    agendas.every((a) => a.slots.length === 0 && !a.failed);
+    !!onOutraData && agendas.length > 0 && agendas.every((a) => a.slots.length === 0 && !a.failed);
 
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
@@ -514,6 +523,8 @@ export function StepTime({
                         <div key={periodo}>
                           <div className="mb-1.5 text-xs font-medium text-muted-foreground">
                             {periodo}
+                            {/* quem não vê a grade sabe o que há sem percorrer item a item */}
+                            <span className="sr-only">: {contagemDoPeriodo(itens)}</span>
                           </div>
                           <div className="grid grid-cols-4 gap-2">
                             {itens.map((s) =>
