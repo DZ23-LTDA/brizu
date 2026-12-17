@@ -113,6 +113,10 @@ produção (num Supabase próprio, são as variáveis do serviço `auth`).
   `scripts/deploy/conferir-auth.mjs` (roteiro, etapa 0.6). Com ela desligada, o
   cadastro por e-mail e por telefone exige um provedor de e-mail (SMTP) e de SMS
   configurado no Auth: decisão da dona e pré-requisito de lançamento.
+- **SSO SAML DESLIGADO** (`GOTRUE_SAML_ENABLED` ausente ou `false`; no painel,
+  o provedor SAML desligado): o Brizu não usa SSO corporativo e a regra que o
+  exclui da ligação conta-ficha não tem prova no GoTrue real (R20). Conferido
+  pelo mesmo script da etapa 0.6. Ligar exige antes o lote do R20.
 - **JWT de 600 s** (`GOTRUE_JWT_EXP=600`; no painel, "JWT expiry"): o desarme
   da conta apaga as sessões e os refresh tokens, e o GoTrue passa a recusá-los,
   mas o JWT já emitido continua aceito pelo PostgREST e pelo Realtime até

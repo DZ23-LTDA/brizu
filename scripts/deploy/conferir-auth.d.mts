@@ -5,6 +5,7 @@
 
 /**
  * Recebe a resposta de `GET /auth/v1/settings` e devolve a lista de problemas:
- * vazia só quando `mailer_autoconfirm` e `phone_autoconfirm` são `false`.
+ * vazia só quando `mailer_autoconfirm`, `phone_autoconfirm` e `saml_enabled`
+ * são `false`.
  */
 export function problemasDoAuth(configuracoes: unknown): string[];

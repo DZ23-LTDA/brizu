@@ -10,10 +10,16 @@
  * por código faz login, não confirmação, e usa uma conta cuja senha o outro
  * conhece. Ver docs/deploy/roteiro-de-deploy.md (0.6).
  *
+ * E o SSO corporativo (SAML) tem de estar DESLIGADO (R20): o Brizu não o usa e
+ * a regra "conta de SSO nunca é alvo da ligação" (is_sso_user) só está provada
+ * na suíte SQL, sem prova pelo GoTrue real. Ligar o SAML exige antes o lote do
+ * R20 (IdP de teste e prova no GoTrue).
+ *
  * Lê só GET /auth/v1/settings com a chave PÚBLICA (nunca imprime a chave):
  *   SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=... \
  *     node scripts/deploy/conferir-auth.mjs
- * Saída 0 = ok; 1 = confirmação automática ligada (BLOQUEADOR); 2 = não
+ * Saída 0 = ok; 1 = BLOQUEADOR (confirmação automática ligada, SAML ligado ou
+ * saml_enabled ausente, sem prova de que o SAML está desligado); 2 = não
  * conseguiu ler as configurações.
  */
 import { pathToFileURL } from "node:url";
@@ -30,6 +36,16 @@ export function problemasDoAuth(configuracoes) {
   }
   if (configuracoes.phone_autoconfirm !== false) {
     problemas.push("confirmação automática de telefone ligada (phone_autoconfirm)");
+  }
+  // o mesmo para o SAML: ausente também bloqueia (não prova que está desligado)
+  if (configuracoes.saml_enabled === true) {
+    problemas.push(
+      "SSO SAML ligado sem prova no GoTrue real (saml_enabled; R20): desligue o SAML; religar exige antes o lote do R20 e uma versão nova deste script",
+    );
+  } else if (configuracoes.saml_enabled !== false) {
+    problemas.push(
+      "a resposta não traz saml_enabled igual a false: não dá para provar que o SSO SAML está desligado (R20)",
+    );
   }
   return problemas;
 }
@@ -58,7 +74,7 @@ async function principal() {
     console.error("BLOQUEADOR:\n- " + problemas.join("\n- "));
     return 1;
   }
-  console.log("ok: confirmação automática desligada para e-mail e telefone");
+  console.log("ok: confirmação automática desligada para e-mail e telefone; SAML desligado");
   return 0;
 }
 

@@ -236,12 +236,28 @@ credenciais do WhatsApp oficial; sem ela, conectar qualquer um dos dois falha):
   `SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=<chave pública> node scripts/deploy/conferir-auth.mjs`
   (só lê `GET /auth/v1/settings`; ou, à mão,
   `curl -fsS -H "apikey: <chave pública>" https://<projeto>.supabase.co/auth/v1/settings`
-  e conferir `"mailer_autoconfirm":false` e `"phone_autoconfirm":false`). O
-  JWT de 600 s é conferido no painel (o `settings` não o mostra).
-- **Esperado:** `ok: confirmação automática desligada para e-mail e telefone`
-  (saída 0) e o JWT em 600 s.
+  e conferir `"mailer_autoconfirm":false`, `"phone_autoconfirm":false` e
+  `"saml_enabled":false`). O JWT de 600 s é conferido no painel (o `settings`
+  não o mostra). O SSO corporativo (SAML) fica desligado: o Brizu não o usa e
+  a regra que o exclui da ligação conta-ficha não tem prova no GoTrue real
+  (R20). O script bloqueia se `saml_enabled` não vier `false`, inclusive se o
+  campo faltar.
+- **Esperado:** saída 0, com a linha
+  `ok: confirmação automática desligada para e-mail e telefone; SAML desligado`,
+  e o JWT em 600 s.
 - **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática
-  e rodar de novo. Atenção: com ela desligada, o cadastro por e-mail e por
+  e rodar de novo. Se o bloqueio for "SSO SAML ligado", desligar o SSO SAML
+  no painel e rodar de novo; religá-lo exige antes o lote do R20 e uma versão
+  nova do script. Se for "não dá para provar que o SSO SAML está desligado", o
+  Auth não devolveu `saml_enabled`: rodar o `curl` acima e ver se o campo
+  aparece. Referência: o GoTrue v2.197 devolve `"saml_enabled":false` com o
+  SAML desligado (provado num Supabase descartável em 2026-12-17, R20). Se o
+  campo faltar, anotar a versão do Auth do projeto (painel) e escalar ao
+  responsável técnico. Esta etapa só lê: atualizar o Auth de produção não se
+  faz aqui; é uma mudança própria, com versão-alvo, backup e volta. Até lá o
+  deploy fica bloqueado; não pular a etapa.
+  Guardar a saída do `curl` (sem a chave) como evidência da etapa.
+  Atenção: com a confirmação automática desligada, o cadastro por e-mail e por
   telefone só funciona com um provedor de e-mail e de SMS configurado no Auth
   (decisão da dona, pré-requisito de lançamento; ver o PLANO-BRIZU).
 - **Voltar atrás:** não se aplica ao comando, que só lê. A configuração do
@@ -1411,7 +1427,7 @@ depois de ler o passo inteiro.
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                             |
 | 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                             |
-| 0.6   | confirmação automática do Auth ligada (`conferir-auth.mjs` com saída 1)                                                                                      |
+| 0.6   | confirmação automática do Auth, SAML ligado ou `saml_enabled` ausente (`conferir-auth.mjs` com saída 1)                                                      |
 | 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                |
 | 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                          |
 | 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                |
