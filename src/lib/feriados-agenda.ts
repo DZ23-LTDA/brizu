@@ -39,6 +39,15 @@ export function dataDaMarcaDiaFechado(reason: string | null | undefined): string
   return dataDaMarcaDe(MARCA_DIA_FECHADO, reason);
 }
 
+/**
+ * Data de qualquer dia em que a LOJA fecha (feriado nacional, feriado regional ou
+ * "Outro dia fechado"): as três marcas de bloqueio da loja inteira da migração
+ * 20261124002750. Nulo para qualquer outro bloqueio.
+ */
+export function dataDoDiaFechado(reason: string | null | undefined): string | null {
+  return dataDaMarca(reason) ?? dataDaMarcaRegional(reason) ?? dataDaMarcaDiaFechado(reason);
+}
+
 function dataDaMarcaDe(prefixo: string, reason: string | null | undefined): string | null {
   if (!reason || !reason.startsWith(prefixo)) return null;
   const data = reason.slice(prefixo.length);

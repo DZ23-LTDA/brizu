@@ -9,7 +9,7 @@
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { diaTemExpediente } from "@/lib/business-hours";
 import { dataValida, diaDaSemana } from "@/lib/shop-clock";
-import { dataDaMarca } from "./feriados-agenda";
+import { dataDoDiaFechado } from "./feriados-agenda";
 
 export type SlotOut = {
   starts_at: string;
@@ -427,9 +427,11 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     return { slots: [], notes };
   }
 
-  // Feriado em que a loja fecha (Funcionamento > Feriados nacionais): bloqueio da
-  // loja inteira. Os horários já sairiam vazios pelo bloqueio; a nota diz o porquê.
-  // Só vale se o bloqueio cobre o dia local inteiro (a marca sozinha não basta).
+  // Dia em que a loja fecha (Funcionamento: feriado nacional, feriado da cidade ou
+  // do estado, ou "Outro dia fechado"): bloqueio da loja inteira. Os horários já
+  // sairiam vazios pelo bloqueio; a nota diz o porquê (sem ela, o bloqueio da loja
+  // viraria "o profissional não atende neste dia"). Só vale se o bloqueio cobre o
+  // dia local inteiro (a marca sozinha não basta).
   const feriadoFechado = (
     (blocksR.data ?? []) as Array<{
       professional_id: string | null;
@@ -440,7 +442,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   ).some(
     (b) =>
       !b.professional_id &&
-      dataDaMarca(b.reason) === dateISO &&
+      dataDoDiaFechado(b.reason) === dateISO &&
       new Date(b.starts_at).getTime() <= dayStartEpoch &&
       new Date(b.ends_at).getTime() >= dayEndEpoch,
   );

@@ -237,6 +237,56 @@ describe("computeShopAvailability", () => {
     expect(out.notes).toEqual(["shop_closed_holiday"]);
   });
 
+  it.each([
+    ["feriado da cidade ou do estado", "feriado_regional"],
+    ["outro dia fechado", "dia_fechado"],
+  ])("%s (bloqueio da loja inteira) fecha o dia como o nacional", async (_nome, marca) => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "12:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [
+        {
+          shop_id: "s1",
+          professional_id: null,
+          starts_at: new Date(`${DATE}T00:00:00-03:00`).toISOString(),
+          ends_at: new Date("2026-07-05T00:00:00-03:00").toISOString(),
+          reason: `${marca}:${DATE}`,
+        },
+      ],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.slots).toEqual([]);
+    // a loja fechou: nunca "o profissional não atende neste dia"
+    expect(out.notes).toEqual(["shop_closed_holiday"]);
+  });
+
+  it("bloqueio da loja inteira com outro motivo não vira dia fechado", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "12:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [
+        {
+          shop_id: "s1",
+          professional_id: null,
+          starts_at: new Date(`${DATE}T00:00:00-03:00`).toISOString(),
+          ends_at: new Date("2026-07-05T00:00:00-03:00").toISOString(),
+          reason: "reforma",
+        },
+      ],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.slots).toEqual([]);
+    expect(out.notes).not.toContain("shop_closed_holiday");
+  });
+
   it("marca de feriado com intervalo parcial não zera o dia inteiro", async () => {
     fixtures = {
       business_hours: [

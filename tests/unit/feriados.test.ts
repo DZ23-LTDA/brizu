@@ -12,6 +12,7 @@ import {
   dataDaMarca,
   dataDaMarcaDiaFechado,
   dataDaMarcaRegional,
+  dataDoDiaFechado,
   hojeNoFuso,
   juntarRegionaisPorData,
   marcaDiaFechado,
@@ -214,5 +215,21 @@ describe("juntarRegionaisPorData (um interruptor por dia)", () => {
       { data: "2026-12-08", nome: "Padroeira", tipo: "municipal" },
     ]);
     expect(juntarRegionaisPorData([])).toEqual([]);
+  });
+});
+
+describe("dataDoDiaFechado (as três marcas de dia em que a loja fecha)", () => {
+  it("lê a data das três marcas", () => {
+    expect(dataDoDiaFechado("feriado_nacional:2026-12-25")).toBe("2026-12-25");
+    expect(dataDoDiaFechado("feriado_regional:2026-07-09")).toBe("2026-07-09");
+    expect(dataDoDiaFechado("dia_fechado:2026-03-03")).toBe("2026-03-03");
+  });
+
+  it("nulo para outro motivo, marca sem data válida ou vazio", () => {
+    expect(dataDoDiaFechado("reforma")).toBeNull();
+    expect(dataDoDiaFechado("google:2026-12-25")).toBeNull();
+    expect(dataDoDiaFechado("dia_fechado:2026-3-3")).toBeNull();
+    expect(dataDoDiaFechado(null)).toBeNull();
+    expect(dataDoDiaFechado(undefined)).toBeNull();
   });
 });

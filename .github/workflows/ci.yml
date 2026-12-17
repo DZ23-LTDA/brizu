@@ -220,7 +220,8 @@ jobs:
     # +10 min (G0-E2E J4): e2e do profissional isolado
     # O "Booking e2e + axe" foi para o job paralelo e2e-agendamento-axe; o limite
     # deste job não baixa (a regra proíbe reduzir timeout)
-    timeout-minutes: 140
+    # +10 min (feriados, fatia 4): e2e do feriado municipal fechado
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -379,6 +380,21 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/profissional-isolado-banco-local.sh
+      # Feriados regionais, fatia 4: a dona (login por senha) de uma loja em
+      # Campinas liga, em Funcionamento, o feriado municipal da cidade; o visitante
+      # do /agendar lê "Sem horários livres neste dia." nesse dia e vê horários no
+      # seguinte. O executor confere no banco o único bloqueio, o da loja inteira
+      # cobrindo o dia local, e nenhum agendamento. Fixture própria com IDs fixos
+      # (e o feriado de teste), apagada no fim pelo executor.
+      - name: Municipal holiday e2e (owner closes the day, no public booking)
+        # um caso só: ~40 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/feriado-municipal-banco-local.sh
       # G0-E2E J6 (opção A1, sem rede e sem chave da Stripe): a cobrança online
       # pendente de um agendamento; o executor assina eventos do Checkout com o
       # segredo de TESTE do app deste job (E2E_STRIPE_WEBHOOK_SEGREDO, do GITHUB_ENV)
