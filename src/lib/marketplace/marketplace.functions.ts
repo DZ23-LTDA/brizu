@@ -20,6 +20,11 @@ import { citySlug, prettyFromSlug, segmentForCategory, normalizeTerm } from "./v
  * cliente, ficha técnica ou configuração de integração é tocada aqui.
  */
 
+/** Leitura que não derruba a página, mas tem de aparecer no log (alerta no deploy). */
+function avisarLeituraAuxiliar(o_que: string, erro: { code?: string } | null): void {
+  if (erro) console.error("[marketplace] leitura auxiliar falhou", { o_que, code: erro.code });
+}
+
 export type MarketplaceShop = {
   id: string;
   slug: string;
@@ -161,6 +166,9 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
           .in("shop_id", ids)
           .eq("active", true),
       ]);
+      // a página sai sem avaliações ou segmentos (200): sem o log ninguém saberia
+      avisarLeituraAuxiliar("avaliações da lista", statsRes.error);
+      avisarLeituraAuxiliar("serviços da lista", servicesRes.error);
 
       for (const r of statsRes.data ?? []) {
         if (!r.shop_id) continue;
@@ -375,6 +383,8 @@ export const getMarketplaceShopProfile = createServerFn({ method: "GET" })
         segment: segmentForCategory(vertical, s.category),
       }));
 
+    avisarLeituraAuxiliar("avaliações da loja", statsRes.error);
+    avisarLeituraAuxiliar("serviços da loja", servicesRes.error);
     if (prosRes.error)
       console.error("[marketplace] profissionais da loja não carregaram", {
         shopId,

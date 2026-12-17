@@ -601,6 +601,21 @@ vier errado, o limite ou não vale nada ou barra clientes de verdade.
 - **Voltar atrás:** primeiro o app sem o limite, depois
   `docs/deploy/rollback/20261124002820-desfaz-limpeza-dos-baldes-de-horarios.sql`.
 
+### 1.15 Alertas de log (R35 e R22)
+
+Falhas que não derrubam a página e por isso só aparecem no log do servidor. No
+monitoramento, criar um alerta para cada começo de mensagem (texto fixo):
+
+| Começo da mensagem                  | O que aconteceu                                      | O que o cliente vê                      |
+| ----------------------------------- | ---------------------------------------------------- | --------------------------------------- |
+| `[vitrine-da-loja]`                 | a vitrine da loja não carregou                       | página sem fidelidade, clubes e pacotes |
+| `[marketplace]`                     | avaliações, serviços ou profissionais não carregaram | lista ou loja sem esses dados           |
+| `[sitemap]`                         | o sitemap saiu incompleto ou com aviso de teto       | nada (afeta a busca)                    |
+| `[sessao] conferência indisponível` | o app não conseguiu conferir a sessão (R18)          | "indisponível" nas telas logadas        |
+
+- **Esperado:** nenhuma ocorrência em operação normal.
+- **Se disparar:** olhar o `code` no log e a saúde do banco e do PostgREST.
+
 ---
 
 ## Etapa 2 — Abrir a janela
