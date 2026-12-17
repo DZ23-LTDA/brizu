@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2, Plus, ArrowUpCircle, ArrowDownCircle, Lock, Unlock } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,7 +34,7 @@ import {
   lerRespostaDoFechamento,
 } from "@/lib/financeiro/fechamento-de-caixa";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
+import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -231,9 +231,12 @@ function CaixaPage() {
                   <Metric label="Abertura" value={s.opening_amount_cents} />
                   <Metric label="Suprimentos" value={suprimentos} positive />
                   <Metric label="Sangrias" value={-sangrias} />
-                  <Metric label="Saldo estimado" value={saldoEstimado} bold />
+                  {/* só no histórico: no caixa aberto entregaria o esperado antes da contagem */}
                   {s.status === "closed" && (
-                    <Metric label="Diferença" value={s.difference_cents ?? 0} bold />
+                    <>
+                      <Metric label="Saldo estimado" value={saldoEstimado} bold />
+                      <Metric label="Diferença" value={s.difference_cents ?? 0} bold />
+                    </>
                   )}
                 </div>
 
@@ -301,17 +304,9 @@ function CaixaPage() {
       )}
       {closeDialog && shop && (
         <CloseSessionDialog
+          key={closeDialog.id}
           session={closeDialog}
           shopId={shop.id}
-          expectedCents={
-            closeDialog.opening_amount_cents +
-            (movements[closeDialog.id] ?? [])
-              .filter((m) => m.kind === "suprimento")
-              .reduce((a, b) => a + b.amount_cents, 0) -
-            (movements[closeDialog.id] ?? [])
-              .filter((m) => m.kind === "sangria")
-              .reduce((a, b) => a + b.amount_cents, 0)
-          }
           onClose={() => setCloseDialog(null)}
           onSaved={reload}
         />
@@ -540,16 +535,17 @@ function MovementDialog({
   );
 }
 
+/** Quanto se espera pela leitura dos lançamentos antes de seguir sem ela. */
+const PRAZO_DA_PREVIA_MS = 8_000;
+
 function CloseSessionDialog({
   session,
   shopId,
-  expectedCents,
   onClose,
   onSaved,
 }: {
   session: Session;
   shopId: string;
-  expectedCents: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -558,24 +554,32 @@ function CloseSessionDialog({
   // entradas/saídas em dinheiro + suprimentos − sangrias. Quem fecha e grava o
   // esperado de verdade é a RPC dz23_close_cash_session, numa transação com a
   // sessão travada: um movimento lançado em outra aba entra no cálculo dela.
-  const [esperado, setEsperado] = useState(expectedCents);
-  const [closingAmount, setClosingAmount] = useState(centavosParaTexto(expectedCents));
+  // só existe depois de lido inteiro: uma conta parcial (sem as vendas em dinheiro) enganaria
+  const [esperado, setEsperado] = useState<number | null>(null);
+  // contagem às cegas: o campo vem vazio; "Conferir" trava o valor contado e só então
+  // o esperado e a diferença aparecem
+  const [closingAmount, setClosingAmount] = useState("");
+  const [conferido, setConferido] = useState(false);
   const [notes, setNotes] = useState(session.notes ?? "");
   const [saving, setSaving] = useState(false);
-  // a prévia só preenche o campo enquanto o operador não digitou nada nele
-  const valorEditadoRef = useRef(false);
-  const [valorEditado, setValorEditado] = useState(false);
   const [previa, setPrevia] = useState<"lendo" | "ok" | "falhou">("lendo");
 
   const closingCents = centavosDoCampo(closingAmount);
   const fechamentoValido =
     closingCents !== null && Number.isFinite(closingCents) && closingCents >= 0;
-  // sem valor legível, a diferença não é mostrada (não inventa um número)
-  const difference = fechamentoValido ? closingCents - esperado : null;
+  // com a prévia ainda lendo, não há o que mostrar: "Conferir" espera
+  const podeConferir = fechamentoValido && previa !== "lendo";
+  const difference =
+    conferido && fechamentoValido && esperado !== null ? closingCents - esperado : null;
 
   useEffect(() => {
     let cancelado = false;
-    void (async () => {
+    // leitura que trava não pode prender o fechamento: passado o prazo, segue sem o
+    // esperado e com a ressalva (quem calcula o valor gravado é o banco)
+    const prazo = setTimeout(() => {
+      if (!cancelado) setPrevia((atual) => (atual === "lendo" ? "falhou" : atual));
+    }, PRAZO_DA_PREVIA_MS);
+    const ler = async () => {
       const [movs, entradas] = await Promise.all([
         supabase
           .from("cash_movements")
@@ -609,10 +613,16 @@ function CloseSessionDialog({
         );
       setEsperado(valor);
       setPrevia("ok");
-      if (!valorEditadoRef.current) setClosingAmount(centavosParaTexto(valor));
-    })();
+    };
+    void ler()
+      // falha de rede (promessa rejeitada) é o mesmo "não deu para conferir"
+      .catch(() => {
+        if (!cancelado) setPrevia("falhou");
+      })
+      .finally(() => clearTimeout(prazo));
     return () => {
       cancelado = true;
+      clearTimeout(prazo);
     };
   }, [session.id, shopId, session.opening_amount_cents]);
 
@@ -681,10 +691,13 @@ function CloseSessionDialog({
         <DialogHeader>
           <DialogTitle>Fechar caixa</DialogTitle>
           <DialogDescription>
-            Esperado em caixa: {formatMoney(esperado / 100)}
-            {previa === "lendo" && " (conferindo os lançamentos…)"}
-            {previa === "falhou" &&
-              " (prévia incompleta: não foi possível ler todos os lançamentos; o valor certo é calculado no fechamento)"}
+            {!conferido
+              ? fechamentoValido && previa === "lendo"
+                ? "Conferindo os lançamentos…"
+                : "Conte o dinheiro do caixa, digite o valor e toque em Conferir."
+              : esperado !== null
+                ? `Esperado em caixa: ${formatMoney(esperado / 100)}`
+                : "Não foi possível conferir o esperado agora. O banco calcula no fechamento e mostra a diferença em seguida."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -694,11 +707,8 @@ function CloseSessionDialog({
               id="caixa-fechamento-valor"
               value={closingAmount}
               dicaQuandoVazio="Digite o valor contado no caixa."
-              onValueChange={(texto) => {
-                valorEditadoRef.current = true;
-                setValorEditado(true);
-                setClosingAmount(texto);
-              }}
+              onValueChange={setClosingAmount}
+              readOnly={conferido}
               autoFocus
             />
           </div>
@@ -731,10 +741,23 @@ function CloseSessionDialog({
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
-          <Button
-            onClick={submit}
-            disabled={saving || !fechamentoValido || (previa !== "ok" && !valorEditado)}
-          >
+          {conferido ? (
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={() => {
+                setClosingAmount("");
+                setConferido(false);
+              }}
+            >
+              Contar de novo
+            </Button>
+          ) : (
+            <Button variant="secondary" disabled={!podeConferir} onClick={() => setConferido(true)}>
+              Conferir
+            </Button>
+          )}
+          <Button onClick={submit} disabled={saving || !conferido}>
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Fechar caixa
           </Button>

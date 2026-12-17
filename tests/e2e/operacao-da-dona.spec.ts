@@ -114,10 +114,14 @@ async function fecharCaixa(page: Page) {
   await page.getByRole("button", { name: "Fechar caixa" }).click();
   const dialogo = page.getByRole("dialog", { name: "Fechar caixa" });
   // troco de R$ 100 + a comanda em dinheiro de R$ 45 (R$ 50 menos R$ 5)
+  // contagem às cegas: o campo vem vazio; o esperado só aparece depois de digitar
+  await expect(dialogo.getByLabel("Valor conferido (R$)")).toHaveValue("");
+  await expect(dialogo.getByText(/Esperado em caixa/)).toHaveCount(0);
+  await dialogo.getByLabel("Valor conferido (R$)").fill("145,00");
+  await dialogo.getByRole("button", { name: "Conferir" }).click();
   await expect(dialogo.getByText(/Esperado em caixa: R\$\s*145,00/)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(dialogo.getByLabel("Valor conferido (R$)")).toHaveValue("145,00");
   await dialogo.getByRole("button", { name: "Fechar caixa", exact: true }).click();
   await expect(dialogo).toBeHidden({ timeout: 30_000 });
 }

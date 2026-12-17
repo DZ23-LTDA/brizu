@@ -41,8 +41,8 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   it("P1-FIN-RBAC — todo handler financeiro confere o dono no servidor", () => {
     const src = read("src/lib/financeiro/finance.functions.ts");
     const handlers = src.split(".handler(async ({ data, context }) => {").slice(1);
-    // caixa (abrir, fechar, atual) e DRE: os 4 handlers vivos
-    expect(handlers.length).toBeGreaterThanOrEqual(4);
+    // o caixa saiu daqui (mora em /admin/caixa, com RLS e a RPC de fechamento); fica a DRE
+    expect(handlers.length).toBeGreaterThanOrEqual(1);
     for (const h of handlers) {
       expect(h.slice(0, 900)).toMatch(/assertShopOwner\(context,/);
     }

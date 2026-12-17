@@ -1,7 +1,6 @@
 /**
- * Leitura ÚNICA da resposta de public.dz23_close_cash_session, usada pelo
- * Financeiro (closeCashSession, servidor) e por /admin/caixa (navegador). A
- * RPC trava a sessão, recalcula o esperado e grava o fechamento; quando ela
+ * Leitura ÚNICA da resposta de public.dz23_close_cash_session, usada por
+ * /admin/caixa (navegador). A RPC trava a sessão, recalcula o esperado e grava o fechamento; quando ela
  * responde ok, o caixa JÁ está fechado (PLANO-BRIZU 2.3f e 2.3i):
  *  - ok com os dois valores: fechado, com o esperado e a diferença do banco;
  *  - ok sem algum deles: fechado com os valores indisponíveis — nunca "R$ 0,00"

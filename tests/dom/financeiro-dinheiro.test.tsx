@@ -33,11 +33,6 @@ vi.mock("@/components/ui/tabs", () => {
   const Passa = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return { Tabs: Passa, TabsList: Passa, TabsTrigger: Passa, TabsContent: Passa };
 });
-vi.mock("@/lib/financeiro/finance.functions", () => ({
-  currentCashSession: () => Promise.resolve(mocks.sessao),
-  openCashSession: (arg: unknown) => mocks.abrir(arg),
-  closeCashSession: (arg: unknown) => mocks.fechar(arg),
-}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
@@ -112,91 +107,5 @@ describe("Financeiro: lançamento", () => {
     await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
     expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/^Use o formato 1\.234,56/);
     expect(mocks.inserts).toHaveLength(0);
-  });
-});
-
-describe("Financeiro: sessão de caixa", () => {
-  it("abertura '1.234,56' vai ao servidor como 123456; '1,234' não abre", async () => {
-    renderizar();
-    const campo = await screen.findByLabelText("Valor abertura (R$)");
-    fireEvent.change(campo, { target: { value: "1,234" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
-    });
-    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
-    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/^Valor de abertura: Use o formato/);
-    expect(mocks.abrir).not.toHaveBeenCalled();
-
-    fireEvent.change(campo, { target: { value: "1.234,56" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
-    });
-    await waitFor(() => expect(mocks.abrir).toHaveBeenCalledTimes(1));
-    expect(mocks.abrir.mock.calls[0]![0]).toMatchObject({
-      data: { shopId: "shop-a", openingAmountCents: 123456 },
-    });
-  });
-
-  it("fechamento '1.234,56' vai ao servidor como 123456", async () => {
-    mocks.sessao = {
-      id: "sessao-1",
-      opened_at: "2026-12-02T12:00:00Z",
-      opening_amount_cents: 10000,
-    };
-    renderizar();
-    fireEvent.change(await screen.findByLabelText("Valor fechamento (R$)"), {
-      target: { value: "1.234,56" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /fechar caixa/i }));
-    });
-    await waitFor(() => expect(mocks.fechar).toHaveBeenCalledTimes(1));
-    expect(mocks.fechar.mock.calls[0]![0]).toMatchObject({
-      data: { sessionId: "sessao-1", closingAmountCents: 123456 },
-    });
-  });
-  it("fechamento vazio não grava R$ 0,00: pede o valor conferido", async () => {
-    mocks.sessao = {
-      id: "sessao-1",
-      opened_at: "2026-12-02T12:00:00Z",
-      opening_amount_cents: 10000,
-    };
-    renderizar();
-    fireEvent.change(await screen.findByLabelText("Valor fechamento (R$)"), {
-      target: { value: "" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /fechar caixa/i }));
-    });
-    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
-    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(
-      /^Valor de fechamento: informe o valor/,
-    );
-    expect(mocks.fechar).not.toHaveBeenCalled();
-  });
-  it("abertura e fechamento começam VAZIOS: clicar sem digitar não grava R$ 0,00", async () => {
-    renderizar();
-    const abertura = (await screen.findByLabelText("Valor abertura (R$)")) as HTMLInputElement;
-    expect(abertura.value).toBe("");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
-    });
-    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
-    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(
-      /^Valor de abertura: informe o valor/,
-    );
-    expect(mocks.abrir).not.toHaveBeenCalled();
-    cleanup();
-
-    mocks.erro.mockReset();
-    mocks.sessao = { id: "sessao-1", opened_at: "2026-12-02T12:00:00Z", opening_amount_cents: 0 };
-    renderizar();
-    const fechamento = (await screen.findByLabelText("Valor fechamento (R$)")) as HTMLInputElement;
-    expect(fechamento.value).toBe("");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /fechar caixa/i }));
-    });
-    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
-    expect(mocks.fechar).not.toHaveBeenCalled();
   });
 });

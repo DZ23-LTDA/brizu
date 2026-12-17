@@ -1,17 +1,7 @@
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import {
-  DollarSign,
-  Plus,
-  Loader2,
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  LockOpen,
-  Lock,
-} from "lucide-react";
+import { DollarSign, Plus, Loader2, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -19,11 +9,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { formatDateBR } from "@/lib/comum/format";
-import { AVISO_FECHADO_SEM_VALORES } from "@/lib/financeiro/fechamento-de-caixa";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -33,11 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  openCashSession,
-  closeCashSession,
-  currentCashSession,
-} from "@/lib/financeiro/finance.functions";
+
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro")({
@@ -247,16 +231,13 @@ function FinanceiroGeral() {
           <TabsTrigger value="recebimentos" asChild>
             <Link to="/admin/financeiro/recebimentos">Recebimentos Clientes</Link>
           </TabsTrigger>
-          <TabsTrigger value="sessao">Sessão de Caixa</TabsTrigger>
+          {/* o caixa mora numa tela só (/admin/caixa); a aba é o atalho */}
+          <TabsTrigger value="sessao" asChild>
+            <Link to="/admin/caixa">Sessão de Caixa</Link>
+          </TabsTrigger>
           <TabsTrigger value="dre">DRE</TabsTrigger>
           <TabsTrigger value="categorias">Categorias</TabsTrigger>
         </TabsList>
-
-        {shop && (
-          <TabsContent value="sessao" className="mt-4">
-            <CashSessionPanel shopId={shop.id} />
-          </TabsContent>
-        )}
 
         <TabsContent value="caixa" className="mt-4 space-y-4">
           <Card className="p-4">
@@ -445,166 +426,5 @@ function FinanceiroGeral() {
         </TabsContent>
       </Tabs>
     </div>
-  );
-}
-
-/**
- * Centavos do valor digitado no caixa. Vazio NÃO vira R$ 0,00 (o fechamento gravaria uma
- * diferença igual ao esperado): pede o valor escrito. Ambíguo ou inválido também não grava.
- */
-function brlInput(v: string, rotulo: string): number {
-  const c = centavosDoCampo(v);
-  if (c === null) throw new Error(`${rotulo}: informe o valor (0,00 se for zero).`);
-  if (Number.isNaN(c)) throw new Error(`${rotulo}: ${AVISO_FORMATO_REAIS}`);
-  return c;
-}
-
-function CashSessionPanel({ shopId }: { shopId: string }) {
-  const qc = useQueryClient();
-  const curFn = useServerFn(currentCashSession);
-  const openFn = useServerFn(openCashSession);
-  const closeFn = useServerFn(closeCashSession);
-
-  const current = useQuery({
-    queryKey: ["cash-session", shopId],
-    queryFn: () => curFn({ data: { shopId } }),
-  });
-
-  // começam VAZIOS: abrir ou fechar sem digitar não grava R$ 0,00 (zero é "0,00", escrito)
-  const [opening, setOpening] = useState("");
-  const [closing, setClosing] = useState("");
-  const [notes, setNotes] = useState("");
-
-  const open = useMutation({
-    mutationFn: () =>
-      openFn({
-        data: {
-          shopId,
-          openingAmountCents: brlInput(opening, "Valor de abertura"),
-          notes: notes || undefined,
-        },
-      }),
-    onSuccess: () => {
-      toast.success("Caixa aberto");
-      setNotes("");
-      qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
-    },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
-  });
-
-  const close = useMutation({
-    mutationFn: (sessionId: string) =>
-      closeFn({
-        data: {
-          sessionId,
-          closingAmountCents: brlInput(closing, "Valor de fechamento"),
-          notes: notes || undefined,
-        },
-      }),
-    onSuccess: (r: { differenceCents: number | null }) => {
-      if (r.differenceCents === null) {
-        // o banco fechou, mas não devolveu o esperado: fechado, sem inventar R$ 0,00
-        toast.warning(AVISO_FECHADO_SEM_VALORES);
-      } else {
-        toast.success(`Caixa fechado. Diferença: ${brl(r.differenceCents)}`);
-      }
-      setNotes("");
-      qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
-    },
-    onError: (e: Error) => {
-      toast.error(mensagemDeErroParaTela(e));
-      // a resposta pode ter se perdido depois de o banco fechar: relê o caixa
-      // para a tela mostrar o estado real (PLANO-BRIZU 2.3f)
-      void qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
-    },
-  });
-
-  // "Abrir caixa" só com a leitura concluída e sem sessão: pendente também espera
-  if (current.isPending) return <Loader2 className="h-4 w-4 animate-spin" />;
-
-  // Sem saber se há caixa aberto, não oferece "Abrir caixa": a dona abriria um
-  // segundo caixa ou não acharia o "Fechar caixa" (PLANO-BRIZU 2.3).
-  if (current.isError) {
-    return (
-      <Card role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-        <span>Não foi possível conferir o caixa agora.</span>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void current.refetch()}
-          disabled={current.isFetching}
-        >
-          Tentar de novo
-        </Button>
-      </Card>
-    );
-  }
-
-  const sess = current.data;
-
-  if (!sess) {
-    return (
-      <Card className="p-4 space-y-3">
-        <div className="font-semibold flex items-center gap-2">
-          <LockOpen className="h-4 w-4" /> Abrir caixa
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-2">
-          <div>
-            <Label htmlFor="financeiro-caixa-abertura">Valor abertura (R$)</Label>
-            <CampoDeReais
-              id="financeiro-caixa-abertura"
-              value={opening}
-              onValueChange={setOpening}
-              dicaQuandoVazio="Digite o valor em caixa (0,00 se abre sem troco)."
-            />
-          </div>
-          <div>
-            <Label>Observações</Label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
-          <div className="flex items-end">
-            <Button onClick={() => open.mutate()} disabled={open.isPending}>
-              {open.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Abrir"}
-            </Button>
-          </div>
-        </div>
-      </Card>
-    );
-  }
-
-  return (
-    <Card className="p-4 space-y-3">
-      <div className="font-semibold flex items-center gap-2">
-        <Lock className="h-4 w-4" /> Caixa aberto desde{" "}
-        {new Date(sess.opened_at).toLocaleString("pt-BR")}
-      </div>
-      <div className="text-sm text-muted-foreground">
-        Abertura: {brl(sess.opening_amount_cents ?? 0)}
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-2">
-        <div>
-          <Label htmlFor="financeiro-caixa-fechamento">Valor fechamento (R$)</Label>
-          <CampoDeReais
-            id="financeiro-caixa-fechamento"
-            value={closing}
-            onValueChange={setClosing}
-            dicaQuandoVazio="Digite o valor contado no caixa."
-          />
-        </div>
-        <div>
-          <Label>Observações</Label>
-          <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </div>
-        <div className="flex items-end">
-          <Button
-            variant="destructive"
-            onClick={() => close.mutate(sess.id)}
-            disabled={close.isPending}
-          >
-            {close.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Fechar caixa"}
-          </Button>
-        </div>
-      </div>
-    </Card>
   );
 }

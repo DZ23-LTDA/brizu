@@ -110,7 +110,10 @@ async function fechar(resposta: Resposta) {
   render(<C />);
   fireEvent.click(await screen.findByRole("button", { name: /fechar caixa/i }));
   const campo = (await screen.findByLabelText("Valor conferido (R$)")) as HTMLInputElement;
-  await waitFor(() => expect(campo.value).toBe("100,00"));
+  fireEvent.change(campo, { target: { value: "100,00" } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Conferir" }));
+  });
   const antes = mocks.leiturasDeSessoes;
   const botoes = screen.getAllByRole("button", { name: /fechar caixa/i });
   await act(async () => {

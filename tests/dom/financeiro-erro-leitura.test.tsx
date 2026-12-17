@@ -32,14 +32,6 @@ vi.mock("@/components/ui/tabs", () => {
   const Passa = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return { Tabs: Passa, TabsList: Passa, TabsTrigger: Passa, TabsContent: Passa };
 });
-vi.mock("@/lib/financeiro/finance.functions", () => ({
-  currentCashSession: () => {
-    mocks.leiturasCaixa += 1;
-    return mocks.falharCaixa ? Promise.reject(new Error("rede")) : Promise.resolve(null);
-  },
-  openCashSession: vi.fn(),
-  closeCashSession: vi.fn(),
-}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
@@ -127,25 +119,6 @@ describe("Financeiro: leitura que falha", () => {
     expect(await screen.findByText("08/12/2026")).toBeTruthy();
     expect(screen.queryByText("2026-12-08")).toBeNull();
     expect(screen.queryAllByText("—").length).toBe(0);
-  });
-
-  it("caixa indisponível: não oferece 'Abrir caixa', oferece Tentar de novo", async () => {
-    mocks.falharCaixa = true;
-    renderizar();
-    const aviso = await screen.findByText("Não foi possível conferir o caixa agora.");
-    expect(aviso.closest("[role=alert]")).toBeTruthy();
-    expect(screen.queryByText("Abrir caixa")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Abrir" })).toBeNull();
-
-    mocks.falharCaixa = false;
-    const antes = mocks.leiturasCaixa;
-    fireEvent.click(
-      screen
-        .getAllByRole("button", { name: "Tentar de novo" })
-        .find((b) => b.closest("[role=alert]")?.textContent?.includes("caixa"))!,
-    );
-    await screen.findByText("Abrir caixa");
-    expect(mocks.leiturasCaixa).toBeGreaterThan(antes);
   });
 
   it("sem falha: o mês vazio continua mostrando o estado vazio", async () => {

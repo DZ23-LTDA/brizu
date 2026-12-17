@@ -159,13 +159,16 @@ describe("Caixa: dinheiro digitado", () => {
     });
   });
 
-  it("fechamento: a prévia preenche '100,00'; '1.234,56' vai à RPC como 123456", async () => {
+  it("fechamento: o campo vem vazio; '1.234,56' vai à RPC como 123456", async () => {
     mocks.sessoes = [ABERTA];
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /fechar caixa/i }));
     const campo = (await screen.findByLabelText("Valor conferido (R$)")) as HTMLInputElement;
-    await waitFor(() => expect(campo.value).toBe("100,00"));
+    expect(campo.value).toBe("");
     fireEvent.change(campo, { target: { value: "1.234,56" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Conferir" }));
+    });
     const botoes = screen.getAllByRole("button", { name: /fechar caixa/i });
     await act(async () => {
       fireEvent.click(botoes[botoes.length - 1]!);
@@ -177,12 +180,11 @@ describe("Caixa: dinheiro digitado", () => {
     });
   });
 
-  it("fechamento ilegível: diferença '—', botão travado e nada vai à RPC", async () => {
+  it("fechamento ilegível: diferença '—', sem Conferir nem Fechar, e nada vai à RPC", async () => {
     mocks.sessoes = [ABERTA];
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /fechar caixa/i }));
     const campo = (await screen.findByLabelText("Valor conferido (R$)")) as HTMLInputElement;
-    await waitFor(() => expect(campo.value).toBe("100,00"));
     fireEvent.change(campo, { target: { value: "12abc" } });
     expect(screen.getByText("—")).toBeTruthy();
     const botoes = screen.getAllByRole("button", { name: /fechar caixa/i });

@@ -3,7 +3,6 @@ import { logger } from "@/lib/infra/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { lerRespostaDoFechamento } from "@/lib/financeiro/fechamento-de-caixa";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 /**
@@ -43,107 +42,6 @@ async function assertShopOwner(
     throw new Error("forbidden: financeiro é restrito ao dono da loja");
   }
 }
-
-export const openCashSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string; openingAmountCents: number; notes?: string }) =>
-    z
-      .object({
-        shopId: z.string().uuid(),
-        openingAmountCents: z.number().int().min(0),
-        notes: z.string().max(500).optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertShopOwner(context, data.shopId);
-
-    const { data: existing } = await context.supabase
-      .from("cash_register_sessions")
-      .select("id")
-      .eq("shop_id", data.shopId)
-      .eq("status", "open")
-      .maybeSingle();
-    if (existing) throw new Error("Já existe um caixa aberto");
-
-    const { data: sess, error } = await context.supabase
-      .from("cash_register_sessions")
-      .insert({
-        shop_id: data.shopId,
-        opened_by: context.userId,
-        opening_amount_cents: data.openingAmountCents,
-        notes: data.notes ?? null,
-      })
-      .select("id, opened_at, opening_amount_cents")
-      .single();
-    if (error) throw error;
-    return sess;
-  });
-
-export const closeCashSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { sessionId: string; closingAmountCents: number; notes?: string }) =>
-    z
-      .object({
-        sessionId: z.string().uuid(),
-        closingAmountCents: z.number().int().min(0),
-        notes: z.string().max(500).optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    // AUDITORIA BLOCO 4: Adicionando snapshot de auditoria no fechamento
-    logger.info(
-      `[FinanceAudit] Cash session ${data.sessionId} closing by ${context.userId} at ${new Date().toISOString()}`,
-    );
-
-    const { data: sess, error: sErr } = await context.supabase
-      .from("cash_register_sessions")
-      .select("id, shop_id")
-      .eq("id", data.sessionId)
-      .single();
-    if (sErr || !sess) throw new Error("sessão não encontrada");
-    await assertShopOwner(context, sess.shop_id);
-
-    // Fecha pela RPC transacional (a mesma de /admin/caixa): trava a sessão,
-    // recalcula o esperado no banco e recusa sessão já fechada. O UPDATE direto
-    // que havia aqui não tem permissão para `authenticated` (só SELECT, INSERT)
-    // e, quando tinha, gravava um esperado zerado se a leitura dos lançamentos
-    // falhasse (PLANO-BRIZU 2.3, ALTO do Codex).
-    const { data: res, error } = await context.supabase.rpc("dz23_close_cash_session", {
-      _session_id: data.sessionId,
-      _closing_amount_cents: data.closingAmountCents,
-      _notes: data.notes?.trim() || undefined,
-    });
-    if (error) throw error;
-    // leitura única da resposta, a mesma de /admin/caixa (src/lib/financeiro/fechamento-de-caixa.ts):
-    // ok sem os valores é FECHADO com valores indisponíveis, nunca erro nem R$ 0,00
-    const r = lerRespostaDoFechamento(res);
-    if (r.tipo === "recusado") throw new Error(r.mensagem);
-    return {
-      ok: true,
-      expectedCents: r.tipo === "fechado" ? r.expectedCents : null,
-      differenceCents: r.tipo === "fechado" ? r.differenceCents : null,
-    };
-  });
-
-export const currentCashSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    await assertShopOwner(context, data.shopId);
-
-    const { data: sess, error } = await context.supabase
-      .from("cash_register_sessions")
-      .select("*")
-      .eq("shop_id", data.shopId)
-      .eq("status", "open")
-      .maybeSingle();
-    // Leitura que falha NÃO é "sem caixa aberto": a tela mostraria "Abrir caixa"
-    // com um caixa já aberto (PLANO-BRIZU 2.3).
-    if (error) throw error;
-    return sess;
-  });
 
 export const dre = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
