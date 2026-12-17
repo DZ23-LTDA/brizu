@@ -1,3 +1,4 @@
+import { TELAS_INTERNAS_DA_SOFIA_LIBERADAS } from "@/lib/sofia/sofia-telas-internas";
 import {
   CalendarDays,
   DollarSign,
@@ -146,7 +147,10 @@ export const NAV: NavEntry[] = [
       // gera /admin/sofia/$threadId e não tem índice nem lista de conversas.
       // O item apontava para 404. A tela de Sofia que existe de verdade no
       // admin é o painel de impacto — o destino agora é ele, e o rótulo diz isso.
-      { to: "/admin/sofia-impacto", label: "Sofia (IA) · Impacto", icon: Bot },
+      // fechada até o I1 fechar (sofia-telas-internas.ts)
+      ...(TELAS_INTERNAS_DA_SOFIA_LIBERADAS
+        ? [{ to: "/admin/sofia-impacto", label: "Sofia (IA) · Impacto", icon: Bot }]
+        : []),
       // O blog do produto e INSTITUCIONAL, nao da loja: `blog_posts` nao tem
       // shop_id — e uma tabela unica, separada por `brand`, que alimenta o site
       // de marketing. O item vivia no menu de cada barbearia, e as policies
@@ -252,6 +256,11 @@ const TELAS_FORA_DO_MENU: { to: string; label: string; soAbaixo?: boolean }[] = 
   // sem o identificador do agendamento não há tela
   { to: "/admin/checkin-qr", label: "Check-in por QR", soAbaixo: true },
   { to: "/admin/sofia", label: "Sofia" },
+  // fechada até o I1 fechar: sem item de menu, mas com nome próprio para o título e o anúncio
+  // (ao reabrir, o item volta ao menu e esta entrada sai, para a rota ter uma fonte só)
+  ...(TELAS_INTERNAS_DA_SOFIA_LIBERADAS
+    ? []
+    : [{ to: "/admin/sofia-impacto", label: "Sofia (IA) · Impacto" }]),
 ];
 
 /** Nome da tela pelo endereço: o item de menu mais específico que o cobre. */

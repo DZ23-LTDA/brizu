@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   soltarHistorico: null as null | (() => void),
 }));
 
+// a tela de verdade só monta com a chave ligada; este teste cobre o comportamento dela
+vi.mock("@/lib/sofia/sofia-telas-internas", () => ({ TELAS_INTERNAS_DA_SOFIA_LIBERADAS: true }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;

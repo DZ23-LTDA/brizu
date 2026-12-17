@@ -52,9 +52,8 @@ const RECEPTION_ALLOWED = new Set<string>([
   "/admin/preferencias",
   // Prefixo, não rota: libera /admin/checkin-qr/$appointmentId
   "/admin/checkin-qr",
-  // Prefixo, não rota: /admin/sofia em si não existe, mas isReceptionAllowed
-  // libera as subrotas — aqui é o que autoriza /admin/sofia/$threadId.
-  "/admin/sofia",
+  // /admin/sofia/$threadId (a conversa da Sofia) saiu daqui em 17/12/2026 (I1, decisão do
+  // orquestrador): fechada até o I1 fechar; ver src/lib/sofia/sofia-telas-internas.ts.
 ]);
 
 // Rotas restritas a owner (financeiro, integrações, configurações sensíveis)

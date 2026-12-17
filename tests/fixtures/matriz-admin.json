@@ -1,83 +1,23 @@
 {
   "origem": {
-    "decisao": "LGPD fase 2, F2 (20261124002610), aprovada pelo orquestrador em 15/12/2026: rota nova /admin/pedidos-lgpd com a política padrão do painel (dona, admin e gerente entram; recepção volta para /admin). A trava (rbac-matrix.ts) não mudou. Decisão anterior (02/12/2026, recepção) no commit a3b3ae7. Mudar só com aval do orquestrador.",
-    "commit_anterior": "fd400d8",
+    "decisao": "I1 (Sofia no WhatsApp), F2, aprovada pelo orquestrador em 17/12/2026: a recepção deixa de abrir a conversa da Sofia no painel (/admin/sofia/$threadId e a rota-prefixo /admin/sofia) e volta para /admin; dona, administrador e gerente seguem entrando, e as duas telas mostram \"Em breve\" até o I1 fechar. Só saiu \"/admin/sofia\" da lista da recepção. Decisão anterior (LGPD fase 2, F2, 15/12/2026: rota /admin/pedidos-lgpd com a política padrão) está no commit 87b2f1d1; a de 02/12/2026 (recepção) no commit a3b3ae7. Mudar só com aval do orquestrador.",
+    "commit_anterior": "4610b5b2",
     "foto_anterior": "tests/fixtures/matriz-admin.json",
     "como_ler_a_foto_anterior": "git show <commit_anterior>:<foto_anterior> (o conteúdo do arquivo naquele commit, não o atual); é o que tests/unit/menu-admin-matriz.test.ts faz.",
     "arquivo": "src/lib/plataforma/rbac-matrix.ts",
-    "sha256_sem_podeAbrirRotaAdmin": "3e3beeddce6ab3b2b48f96d3b63206ab6a42ff531dff15d4bbc9195d5a02de65",
+    "sha256_sem_podeAbrirRotaAdmin": "f57a7c9494ee87ed257fe6c3ef4b4add36e21c7c9219528808dba4d9f08cfda8",
     "mudancas": [
       {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "sem_papel",
-        "antes": "(sem)",
-        "depois": "->/login"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "owner",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "admin",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "manager",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
+        "rota": "/admin/sofia",
         "papel": "reception",
-        "antes": "(sem)",
+        "antes": "ok",
         "depois": "->/admin"
       },
       {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "super_admin",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "super_admin_e_owner",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "super_admin_e_admin",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "super_admin_e_manager",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "super_admin_e_reception",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "professional",
-        "antes": "(sem)",
-        "depois": "->/app"
-      },
-      {
-        "rota": "/admin/pedidos-lgpd",
-        "papel": "client",
-        "antes": "(sem)",
-        "depois": "->/app"
+        "rota": "/admin/sofia/exemplo-threadId",
+        "papel": "reception",
+        "antes": "ok",
+        "depois": "->/admin"
       }
     ]
   },
@@ -689,7 +629,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "ok",
+      "reception": "->/admin",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",
@@ -717,7 +657,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "ok",
+      "reception": "->/admin",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",

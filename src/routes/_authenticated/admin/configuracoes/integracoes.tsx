@@ -1,3 +1,4 @@
+import { TELAS_INTERNAS_DA_SOFIA_LIBERADAS } from "@/lib/sofia/sofia-telas-internas";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -109,7 +110,12 @@ function IntegrationCenterPage() {
     note: "A conexão é individual, por profissional.",
   };
 
-  const cards: IntegrationState[] = [whatsapp, googleCalendar, payments, ai, email];
+  // até o I1 fechar o cartão da Sofia não mostra o status real da IA ao lado de "Em breve"
+  const sofia: IntegrationState = TELAS_INTERNAS_DA_SOFIA_LIBERADAS
+    ? ai
+    : { kind: "unknown", note: "Disponível quando a Sofia atender pelo WhatsApp." };
+
+  const cards: IntegrationState[] = [whatsapp, googleCalendar, payments, sofia, email];
   const connectedCount = cards.filter((s) => s.kind === "connected").length;
   const knownCount = cards.filter((s) => s.kind !== "unknown").length;
 
@@ -170,10 +176,15 @@ function IntegrationCenterPage() {
           icon={<Bot className="h-5 w-5" aria-hidden="true" />}
           name="Sofia IA"
           description="Inteligência artificial para atendimento e análise de perfil."
-          state={ai}
-          // /admin/sofia não existe como rota; a única tela de Sofia no admin é o
-          // painel de impacto.
-          action={<Link to="/admin/sofia-impacto">Impacto da Sofia</Link>}
+          state={sofia}
+          // as telas da Sofia no painel ficam fechadas até o I1 fechar
+          action={
+            TELAS_INTERNAS_DA_SOFIA_LIBERADAS ? (
+              <Link to="/admin/sofia-impacto">Impacto da Sofia</Link>
+            ) : (
+              <span className="text-xs text-muted-foreground">Em breve</span>
+            )
+          }
         />
         <IntegrationCard
           icon={<Mail className="h-5 w-5" aria-hidden="true" />}

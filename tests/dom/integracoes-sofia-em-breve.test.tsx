@@ -1,0 +1,52 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ComponentType, ReactNode } from "react";
+
+/**
+ * I1/F2: na Central de Integrações o cartão da Sofia não mostra o status real da IA
+ * nem link para a tela fechada: diz "Em breve", mesmo com a IA conectada no banco.
+ */
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: object) => ({ options: opcoes }),
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: { id: "loja-1" }, loading: false, error: null }),
+}));
+vi.mock("@/lib/plataforma/integration-hub.functions", async (original) => ({
+  ...(await original<object>()),
+  listProviders: async () => [
+    { kind: "ai", provider: "openai", enabled: true, last_status: "ok", last_checked_at: null },
+  ],
+}));
+vi.mock("@tanstack/react-start", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-start")>()),
+  useServerFn: <T,>(fn: T) => fn,
+}));
+
+afterEach(cleanup);
+
+describe("Central de Integrações: cartão da Sofia", () => {
+  it("mostra 'Em breve', sem status de conectada e sem link para a tela fechada", async () => {
+    const m = (await import("@/routes/_authenticated/admin/configuracoes/integracoes")) as {
+      Route: { options: { component: ComponentType } };
+    };
+    const Pagina = m.Route.options.component;
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={cliente}>
+        <Pagina />
+      </QueryClientProvider>,
+    );
+    const titulo = await screen.findByText("Sofia IA");
+    const cartao = titulo.closest("[class*='border-gold']") as HTMLElement;
+    // a consulta terminou: o cartão da Sofia saiu de "Verificando"
+    await waitFor(() => expect(within(cartao).queryByText("Verificando")).toBeNull(), {
+      timeout: 8000,
+    });
+    expect(within(cartao).getByText("Em breve")).toBeInTheDocument();
+    expect(within(cartao).queryByText(/Conectad/i)).toBeNull();
+    expect(cartao.querySelector("a[href='/admin/sofia-impacto']")).toBeNull();
+  });
+});

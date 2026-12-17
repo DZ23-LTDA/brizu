@@ -16,6 +16,8 @@ import { CartaoPreviaAcao } from "@/components/sofia/previa-acao";
 import { previasAcaoDaConversa } from "@/components/sofia/previa-acao-dados";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
+import { SofiaEmBreve } from "@/components/sofia/sofia-em-breve";
+import { TELAS_INTERNAS_DA_SOFIA_LIBERADAS } from "@/lib/sofia/sofia-telas-internas";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,8 +31,12 @@ import { cn } from "@/lib/utils";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/sofia/$threadId")({
-  component: SofiaThreadPage,
+  component: PaginaDaConversaDaSofia,
 });
+
+function PaginaDaConversaDaSofia() {
+  return TELAS_INTERNAS_DA_SOFIA_LIBERADAS ? <SofiaThreadPage /> : <SofiaEmBreve />;
+}
 
 const PERSONAS = [
   { id: "default", label: "Padrão" },

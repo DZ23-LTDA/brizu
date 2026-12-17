@@ -12,6 +12,8 @@ const SofiaImpactDashboard = lazy(() =>
   })),
 );
 import { Card } from "@/components/ui/card";
+import { SofiaEmBreve } from "@/components/sofia/sofia-em-breve";
+import { TELAS_INTERNAS_DA_SOFIA_LIBERADAS } from "@/lib/sofia/sofia-telas-internas";
 import { SofiaAutoReplyToggle } from "@/components/sofia/SofiaAutoReplyToggle";
 import {
   Select,
@@ -22,8 +24,12 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/admin/sofia-impacto")({
-  component: SofiaImpactPage,
+  component: PaginaDeImpactoDaSofia,
 });
+
+function PaginaDeImpactoDaSofia() {
+  return TELAS_INTERNAS_DA_SOFIA_LIBERADAS ? <SofiaImpactPage /> : <SofiaEmBreve />;
+}
 
 function SofiaImpactPage() {
   const { shop } = useActiveShop({ kind: "admin" });
