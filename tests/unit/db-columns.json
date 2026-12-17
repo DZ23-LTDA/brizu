@@ -492,6 +492,24 @@
 "gateway",
 "shop_id"
 ],
+"brizu_feriados_regionais": [
+"ano",
+"codigo_ibge",
+"data",
+"id",
+"nome",
+"tipo",
+"uf"
+],
+"brizu_feriados_regionais_cargas": [
+"ano",
+"carregado_em",
+"descartados",
+"estaduais",
+"fonte",
+"municipais",
+"versao"
+],
 "brizu_marcos": [
 "em",
 "nome"

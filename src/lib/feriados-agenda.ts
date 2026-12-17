@@ -15,8 +15,33 @@ export function marcaFeriado(data: string): string {
 }
 
 export function dataDaMarca(reason: string | null | undefined): string | null {
-  if (!reason || !reason.startsWith(MARCA_FERIADO)) return null;
-  const data = reason.slice(MARCA_FERIADO.length);
+  return dataDaMarcaDe(MARCA_FERIADO, reason);
+}
+
+/** Feriado da cidade ou do estado fechado (migração 20261124002750). */
+const MARCA_REGIONAL = "feriado_regional:";
+/** Dia fechado à mão pela gestão ("Outro dia fechado"). */
+const MARCA_DIA_FECHADO = "dia_fechado:";
+
+export function marcaRegional(data: string): string {
+  return `${MARCA_REGIONAL}${data}`;
+}
+
+export function marcaDiaFechado(data: string): string {
+  return `${MARCA_DIA_FECHADO}${data}`;
+}
+
+export function dataDaMarcaRegional(reason: string | null | undefined): string | null {
+  return dataDaMarcaDe(MARCA_REGIONAL, reason);
+}
+
+export function dataDaMarcaDiaFechado(reason: string | null | undefined): string | null {
+  return dataDaMarcaDe(MARCA_DIA_FECHADO, reason);
+}
+
+function dataDaMarcaDe(prefixo: string, reason: string | null | undefined): string | null {
+  if (!reason || !reason.startsWith(prefixo)) return null;
+  const data = reason.slice(prefixo.length);
   return /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : null;
 }
 
@@ -49,6 +74,8 @@ export type RespostaFeriados = {
   ano: number;
   /** Anos que dá para escolher (atual e próximo, no fuso da loja). */
   anos: number[];
+  /** A pessoa é da gestão da loja (dona, admin, gerente) e pode fechar e reabrir. */
+  podeEditar: boolean;
   /** false = BrasilAPI fora do ar e sem cache; a tela avisa e não oferece ações. */
   disponivel: boolean;
   feriados: FeriadoDaLoja[];
@@ -62,4 +89,55 @@ export function rotuloData(data: string): string {
   const [a, m, d] = data.split("-").map(Number);
   const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
   return `${DIAS[dia]}, ${d} de ${MESES[m - 1]}`;
+}
+
+/** Feriado estadual ou municipal (conjunto aberto feriados-brasil) com a situação da loja. */
+export type FeriadoRegionalDaLoja = FeriadoDaLoja & { tipo: "estadual" | "municipal" };
+
+/** Dia fechado à mão pela gestão, com o nome que ela deu. */
+export type DiaFechadoDaLoja = {
+  data: string;
+  nome: string;
+  passado: boolean;
+  agendamentos: number;
+};
+
+export type RespostaFeriadosRegionais = {
+  ano: number;
+  anos: number[];
+  podeEditar: boolean;
+  /** Município da loja na lista do IBGE; nulo = a dona ainda não escolheu. */
+  municipio: { codigo: number; nome: string; uf: string } | null;
+  /** O ano já foi importado da fonte (sem carga, só "Outro dia fechado"). */
+  carregado: boolean;
+  feriados: FeriadoRegionalDaLoja[];
+  /**
+   * Feriados regionais fechados que não estão mais na lista da loja (o município
+   * mudou ou a fonte corrigiu a data): continuam bloqueando e só dá para reabrir.
+   */
+  foraDaLista: DiaFechadoDaLoja[];
+  diasFechados: DiaFechadoDaLoja[];
+};
+
+type RegionalLido = { data: string; nome: string; tipo: string };
+
+/**
+ * Um dia, uma linha: estadual e municipal na mesma data fecham o mesmo bloqueio
+ * (feriado_regional:AAAA-MM-DD), então os nomes se juntam e vale "estadual".
+ */
+export function juntarRegionaisPorData(
+  linhas: RegionalLido[],
+): Array<{ data: string; nome: string; tipo: "estadual" | "municipal" }> {
+  const porData = new Map<string, { data: string; nome: string; tipo: "estadual" | "municipal" }>();
+  for (const f of linhas) {
+    const dia = String(f.data).slice(0, 10);
+    const tipo = f.tipo === "estadual" ? "estadual" : "municipal";
+    const ja = porData.get(dia);
+    if (!ja) porData.set(dia, { data: dia, nome: f.nome, tipo });
+    else {
+      if (!ja.nome.split(" / ").includes(f.nome)) ja.nome = `${ja.nome} / ${f.nome}`;
+      if (tipo === "estadual") ja.tipo = "estadual";
+    }
+  }
+  return [...porData.values()].sort((a, b) => a.data.localeCompare(b.data));
 }

@@ -38,12 +38,20 @@ BEGIN
     RAISE EXCEPTION 'RPC da agenda sem a trava única: %', v_antigas;
   END IF;
   SELECT string_agg(f, ', ' ORDER BY f) INTO v_antigas
-    FROM unnest(ARRAY['book_appointment_guest', 'brizu_definir_feriados_fechados']) f
+    FROM unnest(ARRAY['book_appointment_guest', 'brizu_definir_dias_fechados']) f
    WHERE NOT EXISTS (SELECT 1 FROM pg_proc p
                       WHERE p.pronamespace = 'public'::regnamespace AND p.proname = f
                         AND p.prosrc LIKE '%hashtextextended(''booking-professional:'' || %');
   IF v_antigas IS NOT NULL THEN
     RAISE EXCEPTION 'função sem a chave canônica escrita direto: %', v_antigas;
+  END IF;
+  -- a dos nacionais (brizu_definir_feriados_fechados) não trava sozinha desde a
+  -- 20261124002750: ela só repassa para brizu_definir_dias_fechados, que trava
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p
+                  WHERE p.pronamespace = 'public'::regnamespace
+                    AND p.proname = 'brizu_definir_feriados_fechados'
+                    AND p.prosrc LIKE '%public.brizu_definir_dias_fechados(%') THEN
+    RAISE EXCEPTION 'brizu_definir_feriados_fechados não passa por brizu_definir_dias_fechados';
   END IF;
 
   -- 3. a trava única pega EXATAMENTE a trava da chave escrita direto

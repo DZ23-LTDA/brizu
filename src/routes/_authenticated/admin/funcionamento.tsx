@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
+import { FeriadosRegionaisDaLoja } from "@/components/admin/feriados-regionais-da-loja";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /** "09:00:00" (formato do Postgres) vira "09:00" na tela. */
@@ -171,10 +172,11 @@ function FuncionamentoPage() {
       </div>
 
       {shop?.id && <FeriadosDaLoja shopId={shop.id} />}
+      {shop?.id && <FeriadosRegionaisDaLoja shopId={shop.id} />}
 
       <Card className="p-4 bg-muted/30 border-dashed text-xs text-muted-foreground">
         <p>
-          <strong>Dica:</strong> Para feriados municipais ou folgas pontuais, utilize a seção de
+          <strong>Dica:</strong> Para fechar só um profissional ou parte do dia, utilize a seção de
           <a href="/admin/configuracoes" className="text-primary underline mx-1">
             Bloqueios de Agenda
           </a>

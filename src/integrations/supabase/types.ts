@@ -2252,6 +2252,76 @@ export type Database = {
           },
         ]
       }
+      brizu_feriados_regionais: {
+        Row: {
+          ano: number
+          codigo_ibge: number | null
+          data: string
+          id: number
+          nome: string
+          tipo: string
+          uf: string
+        }
+        ComputedFields: never
+        Insert: {
+          ano: number
+          codigo_ibge?: number | null
+          data: string
+          id?: never
+          nome: string
+          tipo: string
+          uf: string
+        }
+        Update: {
+          ano?: number
+          codigo_ibge?: number | null
+          data?: string
+          id?: never
+          nome?: string
+          tipo?: string
+          uf?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_feriados_regionais_codigo_ibge_fkey"
+            columns: ["codigo_ibge"]
+            isOneToOne: false
+            referencedRelation: "brizu_municipios"
+            referencedColumns: ["codigo_ibge"]
+          },
+        ]
+      }
+      brizu_feriados_regionais_cargas: {
+        Row: {
+          ano: number
+          carregado_em: string
+          descartados: Json
+          estaduais: number
+          fonte: string
+          municipais: number
+          versao: string
+        }
+        ComputedFields: never
+        Insert: {
+          ano: number
+          carregado_em?: string
+          descartados: Json
+          estaduais: number
+          fonte: string
+          municipais: number
+          versao: string
+        }
+        Update: {
+          ano?: number
+          carregado_em?: string
+          descartados?: Json
+          estaduais?: number
+          fonte?: string
+          municipais?: number
+          versao?: string
+        }
+        Relationships: []
+      }
       brizu_marcos: {
         Row: {
           em: string

@@ -18,9 +18,9 @@ function mensagem(erro: unknown, padrao: string): string {
 }
 
 /**
- * Feriados nacionais do ano (BrasilAPI). Para cada um a dona/o dono escolhe se a
- * loja fecha; fechar vira um bloqueio da loja inteira no dia, que a agenda
- * pública e a Sofia já respeitam.
+ * Feriados nacionais do ano (BrasilAPI). Para cada um a gestão (dona, admin,
+ * gerente) escolhe se a loja fecha; fechar vira um bloqueio da loja inteira no
+ * dia, que a agenda pública e a Sofia já respeitam. A recepção só vê.
  */
 export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInicial?: number }) {
   const listar = useServerFn(listarFeriadosDaLoja);
@@ -76,6 +76,7 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
     }
   }
 
+  const podeEditar = resposta?.podeEditar ?? false;
   const futuros = resposta?.feriados.filter((f) => f.podeFechar) ?? [];
   const abertos = futuros.filter((f) => !f.fechado).map((f) => f.data);
 
@@ -87,7 +88,9 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
             <CalendarOff className="h-4 w-4" aria-hidden /> Feriados nacionais
           </h2>
           <p className="text-sm text-muted-foreground">
-            Escolha em quais feriados a loja fecha. Nesses dias ninguém consegue agendar.
+            {podeEditar || !resposta
+              ? "Escolha em quais feriados a loja fecha. Nesses dias ninguém consegue agendar."
+              : "Só a gestão da loja muda os feriados. Aqui você vê em quais a loja fecha."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -106,15 +109,17 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
               </Button>
             ))}
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={carregando || salvando || abertos.length === 0}
-            onClick={() => void aplicar(abertos, true)}
-          >
-            Fechar em todos
-          </Button>
+          {podeEditar && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={carregando || salvando || abertos.length === 0}
+              onClick={() => void aplicar(abertos, true)}
+            >
+              Fechar em todos
+            </Button>
+          )}
         </div>
       </div>
 
@@ -168,12 +173,14 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
                   <Badge variant={f.fechado ? "destructive" : "outline"}>
                     {f.fechado ? "Fechado" : "Aberto"}
                   </Badge>
-                  <Switch
-                    checked={f.fechado}
-                    disabled={!f.podeFechar || salvando || carregando}
-                    aria-label={`Fechar a loja em ${rotulo}`}
-                    onCheckedChange={(v) => void aplicar([f.data], v)}
-                  />
+                  {podeEditar && (
+                    <Switch
+                      checked={f.fechado}
+                      disabled={!f.podeFechar || salvando || carregando}
+                      aria-label={`Fechar a loja em ${rotulo}`}
+                      onCheckedChange={(v) => void aplicar([f.data], v)}
+                    />
+                  )}
                 </div>
               </li>
             );

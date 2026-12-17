@@ -8,7 +8,17 @@ import {
   lerFeriados,
   urlFeriados,
 } from "@/lib/feriados.server";
-import { dataDaMarca, hojeNoFuso, marcaFeriado, rotuloData } from "@/lib/feriados-agenda";
+import {
+  dataDaMarca,
+  dataDaMarcaDiaFechado,
+  dataDaMarcaRegional,
+  hojeNoFuso,
+  juntarRegionaisPorData,
+  marcaDiaFechado,
+  marcaFeriado,
+  marcaRegional,
+  rotuloData,
+} from "@/lib/feriados-agenda";
 
 const RESPOSTA_2026 = [
   { date: "2026-01-01", name: "Confraternização mundial", type: "national" },
@@ -153,6 +163,16 @@ describe("regras puras dos feriados na agenda", () => {
     expect(dataDaMarca("feriado_nacional:natal")).toBeNull();
   });
 
+  it("marcas do feriado regional e do dia fechado não se confundem com a nacional", () => {
+    expect(marcaRegional("2026-12-08")).toBe("feriado_regional:2026-12-08");
+    expect(marcaDiaFechado("2026-03-03")).toBe("dia_fechado:2026-03-03");
+    expect(dataDaMarcaRegional("feriado_regional:2026-12-08")).toBe("2026-12-08");
+    expect(dataDaMarcaDiaFechado("dia_fechado:2026-03-03")).toBe("2026-03-03");
+    expect(dataDaMarca("feriado_regional:2026-12-08")).toBeNull();
+    expect(dataDaMarcaRegional("feriado_nacional:2026-12-25")).toBeNull();
+    expect(dataDaMarcaDiaFechado("dia_fechado:amanha")).toBeNull();
+  });
+
   it("hoje no fuso da loja (São Paulo ainda é dia 23 às 01h UTC do dia 24)", () => {
     expect(hojeNoFuso("America/Sao_Paulo", new Date("2026-11-24T01:00:00Z"))).toBe("2026-11-23");
     expect(hojeNoFuso("UTC", new Date("2026-11-24T01:00:00Z"))).toBe("2026-11-24");
@@ -161,5 +181,38 @@ describe("regras puras dos feriados na agenda", () => {
   it("rótulo da data em português", () => {
     expect(rotuloData("2026-12-25")).toBe("sexta, 25 de dez");
     expect(rotuloData("2027-01-01")).toBe("sexta, 1 de jan");
+  });
+});
+
+describe("juntarRegionaisPorData (um interruptor por dia)", () => {
+  it("estadual e municipal na mesma data viram uma linha, com os dois nomes, como estadual", () => {
+    expect(
+      juntarRegionaisPorData([
+        { data: "2026-07-09", nome: "Aniversário da cidade", tipo: "municipal" },
+        { data: "2026-07-09", nome: "Revolução Constitucionalista", tipo: "estadual" },
+        { data: "2026-12-08", nome: "Nossa Senhora da Conceição", tipo: "municipal" },
+      ]),
+    ).toEqual([
+      {
+        data: "2026-07-09",
+        nome: "Aniversário da cidade / Revolução Constitucionalista",
+        tipo: "estadual",
+      },
+      { data: "2026-12-08", nome: "Nossa Senhora da Conceição", tipo: "municipal" },
+    ]);
+  });
+
+  it("não repete o mesmo nome, ordena por data e trata tipo desconhecido como municipal", () => {
+    expect(
+      juntarRegionaisPorData([
+        { data: "2026-12-08", nome: "Padroeira", tipo: "outro" },
+        { data: "2026-01-25", nome: "Aniversário", tipo: "municipal" },
+        { data: "2026-12-08", nome: "Padroeira", tipo: "municipal" },
+      ]),
+    ).toEqual([
+      { data: "2026-01-25", nome: "Aniversário", tipo: "municipal" },
+      { data: "2026-12-08", nome: "Padroeira", tipo: "municipal" },
+    ]);
+    expect(juntarRegionaisPorData([])).toEqual([]);
   });
 });

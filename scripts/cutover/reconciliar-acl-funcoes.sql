@@ -160,6 +160,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_criar_override(uuid,text,text,text,text,i
 GRANT EXECUTE ON ROUTINE public.brizu_criar_override(uuid,text,text,text,text,integer,timestamp with time zone,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[]) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_definir_dias_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_definir_dias_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_inicio_pelo_profissional(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;

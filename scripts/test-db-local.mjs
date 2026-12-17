@@ -131,6 +131,9 @@ const USUARIO = new Map([
   // feriados-regionais-importacao: authenticated lê os feriados e não importa nem grava
   // (20261124002740), via authenticator
   ["tests/sql/feriados-regionais-importacao.sql", "supabase_admin"],
+  // dias-fechados-regionais-e-proprios: dona e gerente fecham feriado nacional,
+  // regional e "Outro dia fechado"; a recepção e o cliente não (20261124002750)
+  ["tests/sql/dias-fechados-regionais-e-proprios.sql", "supabase_admin"],
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],

@@ -20,10 +20,11 @@ import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
 
 const SHOP = "00000000-0000-0000-0000-000000000001";
 
-function resposta(fechadoNatal = false, agendamentos = 0) {
+function resposta(fechadoNatal = false, agendamentos = 0, podeEditar = true) {
   return {
     ano: 2026,
     anos: [2026, 2027],
+    podeEditar,
     disponivel: true,
     feriados: [
       {
@@ -76,6 +77,16 @@ describe("FeriadosDaLoja", () => {
     expect(screen.getByRole("switch", { name: /Dia da consciência negra/ })).toBeDisabled();
     expect(screen.getByText(/já passou/)).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /Natal \(sexta, 25 de dez\)/ })).toBeEnabled();
+  });
+
+  it("quem não é da gestão (recepção) só vê: sem interruptor nem “Fechar em todos”", async () => {
+    mocks.listar.mockResolvedValue(resposta(true, 0, false));
+    render(<FeriadosDaLoja shopId={SHOP} anoInicial={2026} />);
+    expect(await screen.findByText("Natal")).toBeInTheDocument();
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Fechar em todos" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Só a gestão da loja muda os feriados/)).toBeInTheDocument();
+    expect(screen.getAllByText("Fechado")).toHaveLength(1);
   });
 
   it("fecha um feriado pelo interruptor e recarrega a lista", async () => {
@@ -144,6 +155,7 @@ describe("FeriadosDaLoja", () => {
     mocks.listar.mockResolvedValue({
       ano: 2026,
       anos: [2026, 2027],
+      podeEditar: true,
       disponivel: false,
       feriados: [],
     });
@@ -155,10 +167,10 @@ describe("FeriadosDaLoja", () => {
   it("mostra erro do servidor sem mudar o estado", async () => {
     render(<FeriadosDaLoja shopId={SHOP} anoInicial={2026} />);
     const natal = await screen.findByRole("switch", { name: /Natal/ });
-    mocks.definir.mockRejectedValue(new Error("Só a dona ou o dono da loja pode fazer isso."));
+    mocks.definir.mockRejectedValue(new Error("Só a gestão da loja pode mudar os feriados."));
     fireEvent.click(natal);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Só a dona ou o dono da loja pode fazer isso.",
+      "Só a gestão da loja pode mudar os feriados.",
     );
     expect(screen.getByRole("switch", { name: /Natal/ })).toHaveAttribute("aria-checked", "false");
   });
