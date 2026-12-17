@@ -52,7 +52,7 @@ jobs:
       - name: Build
         env:
           NITRO_PRESET: node-server
-          NODE_OPTIONS: --max-old-space-size=2400
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build:container
       - name: Compressed public assets (.br/.gz) present
         run: node scripts/conferir-compressao-assets.mjs
@@ -360,7 +360,7 @@ jobs:
         shell: bash
         env:
           NITRO_PRESET: node-server
-          NODE_OPTIONS: --max-old-space-size=2400
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           set -euo pipefail
           SB="$RUNNER_TEMP/supabase-sem-migracoes"
@@ -720,7 +720,7 @@ jobs:
       - name: Build
         env:
           NITRO_PRESET: node-server
-          NODE_OPTIONS: --max-old-space-size=2400
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build:container
       - name: Start built app (no production credentials)
         timeout-minutes: 3

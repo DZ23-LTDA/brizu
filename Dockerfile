@@ -5,7 +5,7 @@ COPY package.json package-lock.json .npmrc ./
 COPY scripts/verify-lock.mjs ./scripts/verify-lock.mjs
 RUN node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
-ENV NODE_ENV=production NITRO_PRESET=node-server NODE_OPTIONS=--max-old-space-size=2400
+ENV NODE_ENV=production NITRO_PRESET=node-server NODE_OPTIONS=--max-old-space-size=4096
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
 ARG VITE_PAYMENTS_CLIENT_TOKEN

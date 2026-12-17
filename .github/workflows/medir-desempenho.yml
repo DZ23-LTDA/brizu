@@ -86,7 +86,7 @@ jobs:
         shell: bash
         env:
           NITRO_PRESET: node-server
-          NODE_OPTIONS: --max-old-space-size=2400
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           set -euo pipefail
           # chaves de demonstração do Supabase local deste job (não são segredo)
