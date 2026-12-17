@@ -1,7 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { diaAlvo, diasAte, LOJA, PROFISSIONAL, SERVICO } from "./support/agendamento";
+import { recusaDoCaptcha } from "./support/captcha";
 import { entrar } from "./support/equipe-de-teste";
+import { chavePublica, sessaoPelaApi, urlDoSupabase } from "./support/sessao-pela-api";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -46,44 +48,92 @@ async function outroNavegador(browser: Browser) {
 }
 
 /**
+ * Linhas que a API (PostgREST, com a RLS) entrega a quem tem este token. 403
+ * conta como nenhuma linha (recusa por privilégio); outro status derruba o teste,
+ * inclusive 401: token inválido não pode passar por negação.
+ */
+async function linhasPelaApi(token: string, tabela: string): Promise<number> {
+  const r = await fetch(`${urlDoSupabase()}/rest/v1/${tabela}?select=id&limit=50`, {
+    headers: { apikey: chavePublica(), authorization: `Bearer ${token}` },
+  });
+  if (r.status === 403) return 0;
+  expect(r.status, `leitura de ${tabela} pela API`).toBe(200);
+  return ((await r.json()) as unknown[]).length;
+}
+
+// o que o cliente sem vínculo não pode ler de loja nenhuma: agendamentos (o
+// ocupado das 10:00 é de outra ficha), fichas de clientes e a equipe
+const TABELAS_DA_LOJA = ["appointments", "clients", "shop_members"];
+
+/**
+ * Prazo total do finalizar(): a jornada tem 240 s e ainda precisa da Agenda da
+ * dona depois da reserva. Nenhuma espera passa do que resta dele.
+ */
+const PRAZO_FINALIZAR_MS = 120_000;
+
+/**
  * Clica em "Finalizar Agendamento" até a reserva sair. Com o captcha (Turnstile)
  * ligado, o clique antes de o token chegar só mostra "Confirme que você não é um
- * robô": espera e tenta de novo. Sem captcha, a primeira tentativa vale.
+ * robô", e o servidor pode recusar o token (403 CAPTCHA_REQUIRED, 503
+ * CAPTCHA_UNAVAILABLE) antes de reservar: nos dois casos espera e tenta de novo.
+ * Sem captcha, a primeira tentativa vale. Tudo dentro de PRAZO_FINALIZAR_MS.
  */
 async function finalizar(page: Page) {
+  const fim = Date.now() + PRAZO_FINALIZAR_MS;
+  const resta = () => Math.max(0, fim - Date.now());
   const robo = page.getByText(/confirme que você não é um robô/i).first();
   const ehReserva = (url: string, metodo: string) =>
     new URL(url).pathname === "/api/public/booking" && metodo === "POST";
-  // um POST que já saiu nunca é repetido por outro clique (seria outra reserva)
+  // um POST que já saiu nunca é repetido por outro clique (seria outra reserva),
+  // salvo a recusa do captcha, que sai antes de qualquer reserva
   let enviado: import("@playwright/test").Request | null = null;
   page.on("request", (r) => {
     if (!enviado && ehReserva(r.url(), r.method())) enviado = r;
   });
-  for (let tentativa = 0; tentativa < 20; tentativa += 1) {
+  while (resta() > 0) {
+    const espera = Math.max(1, Math.min(30_000, resta()));
     const reserva = page
-      .waitForResponse((r) => ehReserva(r.url(), r.request().method()), { timeout: 30_000 })
+      .waitForResponse((r) => ehReserva(r.url(), r.request().method()), { timeout: espera })
       .catch(() => null);
     // as duas esperas têm catch próprio: a que perder a corrida não vira
     // rejeição sem tratamento depois
     const aviso = robo
-      .waitFor({ timeout: 30_000 })
+      .waitFor({ timeout: espera })
       .then(() => "captcha" as const)
       .catch(() => null);
-    await page.getByRole("button", { name: /finalizar agendamento/i }).click();
+    await page
+      .getByRole("button", { name: /finalizar agendamento/i })
+      .click({ timeout: Math.max(1, Math.min(15_000, resta())) });
     const primeiro = await Promise.race([reserva, aviso]);
-    if (primeiro && primeiro !== "captcha") return primeiro;
+    let resposta = primeiro && primeiro !== "captcha" ? primeiro : null;
     const jaFoi = enviado as import("@playwright/test").Request | null;
-    if (jaFoi) {
-      const resposta = await jaFoi.response();
-      if (resposta) return resposta;
-      throw new Error("a reserva foi enviada e ficou sem resposta");
+    if (!resposta && jaFoi) {
+      // a espera pela resposta do POST que já saiu também cabe no prazo
+      let relogio: ReturnType<typeof setTimeout> | undefined;
+      resposta = await Promise.race([
+        jaFoi.response().catch(() => null),
+        new Promise<null>((ok) => {
+          relogio = setTimeout(() => ok(null), Math.max(1, resta()));
+        }),
+      ]).finally(() => clearTimeout(relogio));
+      if (!resposta) throw new Error("a reserva foi enviada e ficou sem resposta no prazo");
     }
-    if (primeiro === null)
+    if (resposta) {
+      const corpo: unknown = await resposta.json().catch(() => null);
+      if (!recusaDoCaptcha(resposta.status(), corpo)) return resposta;
+      // recusada pelo captcha: nada foi reservado; o próximo clique pode enviar
+      enviado = null;
+    } else if (primeiro === null) {
+      // as esperas venceram junto com o prazo total: é o prazo, não o clique
+      if (resta() === 0) break;
       throw new Error("o clique em Finalizar não enviou a reserva nem pediu o captcha");
-    await robo.waitFor({ state: "detached", timeout: 15_000 }).catch(() => undefined);
-    await page.waitForTimeout(2_000);
+    }
+    await robo
+      .waitFor({ state: "detached", timeout: Math.max(1, Math.min(15_000, resta())) })
+      .catch(() => undefined);
+    await page.waitForTimeout(Math.min(2_000, resta()));
   }
-  throw new Error("o captcha não liberou a reserva em 20 tentativas");
+  throw new Error(`o captcha não liberou a reserva em ${PRAZO_FINALIZAR_MS / 1000} s`);
 }
 
 test("visitante anônimo carrega o catálogo real da loja", async ({ page }) => {
@@ -119,6 +169,19 @@ test("cliente sem vínculo não vê o horário ocupado, reserva o livre e a dona
   // cliente comum: sem loja, o único contexto é "Minha conta"
   await entrar(page, clienteEmail, clienteSenha, /minha conta/i);
   await expect(page).not.toHaveURL(/\/admin/);
+
+  // negação no SERVIDOR (TEC-12, MÉDIO do Codex r3), antes de reservar: com a
+  // sessão do cliente sem vínculo, a API não entrega nenhuma linha de agendamento,
+  // ficha ou equipe. Controle: a dona lê as mesmas tabelas e recebe linhas (a
+  // leitura vazia do cliente não é tabela errada nem filtro vazio)
+  const tokenCliente = (await sessaoPelaApi(clienteEmail, clienteSenha)).access_token;
+  const tokenDona = (await sessaoPelaApi(donaEmail, donaSenha)).access_token;
+  for (const tabela of TABELAS_DA_LOJA) {
+    expect(await linhasPelaApi(tokenDona, tabela), `controle: a dona lê ${tabela}`).toBeGreaterThan(
+      0,
+    );
+    expect(await linhasPelaApi(tokenCliente, tabela), `o cliente sem vínculo lê ${tabela}`).toBe(0);
+  }
 
   await page.goto(`/agendar/${LOJA}`);
   await page.getByText(SERVICO).first().click();

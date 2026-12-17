@@ -75,6 +75,22 @@ describe("tela de retorno do checkout do plano (TEC-11)", () => {
     expect(mocks.chamadas[0]).toEqual({ loja: LOJA, sessao: SESSAO });
   });
 
+  it("retorno repetido (recarregar ou abrir de novo o mesmo endereço): cada abertura só consulta, com o mesmo resultado", async () => {
+    // o evento "voltei do checkout" chega duas vezes para a mesma sessão: a tela
+    // não aprova nada por conta própria, só pergunta ao servidor de novo, com os
+    // mesmos dados, e mostra o mesmo estado (a confirmação é só leitura)
+    mocks.respostas = [{ estado: "aprovado" }];
+    const primeira = renderizar();
+    expect(await screen.findByText("Pagamento aprovado")).toBeInTheDocument();
+    primeira.unmount();
+    renderizar();
+    expect(await screen.findByText("Pagamento aprovado")).toBeInTheDocument();
+    expect(mocks.chamadas).toEqual([
+      { loja: LOJA, sessao: SESSAO },
+      { loja: LOJA, sessao: SESSAO },
+    ]);
+  });
+
   it("sem sessão no endereço (loja já em teste ou ativa): não afirma pagamento", async () => {
     mocks.search = { loja: LOJA };
     renderizar();

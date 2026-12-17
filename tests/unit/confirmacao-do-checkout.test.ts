@@ -27,6 +27,22 @@ describe("decidirConfirmacao (TEC-11)", () => {
     expect(decidirConfirmacao(sessao(), esperado)).toBe("aprovado");
   });
 
+  it("o mesmo retorno duas vezes (evento duplicado): mesma resposta e nada muda na entrada", () => {
+    // a decisão é pura: repetir a conferência da mesma sessão não aprova de novo
+    // nada nem altera a sessão lida; o resultado é o mesmo nas duas vezes
+    const lida = Object.freeze({
+      ...sessao(),
+      metadata: Object.freeze({ shop_id: LOJA, plan: "pro", price_id: "price_x" }),
+    });
+    const quem = Object.freeze({ ...esperado });
+    const primeira = decidirConfirmacao(lida, quem);
+    expect(decidirConfirmacao(lida, quem)).toBe(primeira);
+    expect(primeira).toBe("aprovado");
+    const pendente = Object.freeze(sessao({ status: "open", payment_status: "unpaid" }));
+    expect(decidirConfirmacao(pendente, quem)).toBe(decidirConfirmacao(pendente, quem));
+    expect(decidirConfirmacao(pendente, quem)).not.toBe("aprovado");
+  });
+
   it("período de teste sem cobrança agora também é aprovado", () => {
     expect(decidirConfirmacao(sessao({ payment_status: "no_payment_required" }), esperado)).toBe(
       "aprovado",
