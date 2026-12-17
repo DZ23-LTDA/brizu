@@ -359,6 +359,20 @@ describe("agendamento rápido aberto com o telefone do alerta", () => {
     expect(screen.queryByLabelText("Telefone")).toBeNull();
   });
 
+  it("o que a pessoa já digitou no cadastro não é trocado pelo telefone do alerta", async () => {
+    mocks.segurar = "%31977776666%";
+    render(comTelefone("5531977776666"));
+    await passar();
+    await passar(1000);
+    fireEvent.click(screen.getByRole("button", { name: "+ Cadastrar novo" }));
+    fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "11988887777" } });
+    const digitado = (screen.getByLabelText("Telefone") as HTMLInputElement).value;
+    await act(async () => mocks.soltar.splice(0).forEach((s) => s()));
+    await passar(1000);
+    await passar();
+    expect((screen.getByLabelText("Telefone") as HTMLInputElement).value).toBe(digitado);
+  });
+
   it("voltando à busca depois, o cadastro não reabre sozinho", async () => {
     render(comTelefone("5531977776666"));
     await passar();

@@ -109,7 +109,12 @@ export function CopiarHorario({ shopId, onCopiado }: { shopId: string; onCopiado
       >
         <Copy className="h-3 w-3 mr-2" /> Copiar p/ todos os dias
       </Button>
-      <AlertDialog open={dias !== null} onOpenChange={(aberto) => !aberto && setDias(null)}>
+      {/* gravando, nem o Esc fecha: a cópia terminaria de todo jeito, como se não tivesse sido
+          cancelada */}
+      <AlertDialog
+        open={dias !== null}
+        onOpenChange={(aberto) => !aberto && !ocupado && setDias(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Copiar para todos os dias</AlertDialogTitle>

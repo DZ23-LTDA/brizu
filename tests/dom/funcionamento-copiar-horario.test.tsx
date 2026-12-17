@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Funcionamento (F13): "Copiar p/ todos os dias" copiava uma linha qualquer, sem
 // perguntar, e recarregava a página.
 const mocks = vi.hoisted(() => ({
+  segurarGravacao: false,
   loja: "loja-a",
   componente: null as null | (() => ReactNode),
   linhas: [] as Array<Record<string, unknown>>,
@@ -49,7 +50,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       q.single = () => Promise.resolve({ data: mocks.linhas[0] ?? null, error: null });
       q.upsert = (linhas: Array<Record<string, unknown>>) => {
         mocks.gravado = linhas;
-        return Promise.resolve({ error: null });
+        return mocks.segurarGravacao ? new Promise(() => {}) : Promise.resolve({ error: null });
       };
       q.then = (ok: (v: unknown) => unknown) =>
         Promise.resolve({ data: mocks.linhas, error: null }).then(ok);
@@ -74,6 +75,7 @@ beforeEach(() => {
   mocks.linhas = [linha(1, "09:00:00"), linha(2, "13:00:00")];
   mocks.loja = "loja-a";
   mocks.gravado = null;
+  mocks.segurarGravacao = false;
   mocks.versoes = [];
   recarregar.mockReset();
   vi.stubGlobal("location", { ...window.location, reload: recarregar });
@@ -130,6 +132,18 @@ describe("copiar o horário para todos os dias", () => {
     await act(async () => rerender(<Tela />));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(mocks.gravado).toBeNull();
+  });
+
+  it("com a gravação em curso, o Esc não fecha a confirmação", async () => {
+    mocks.segurarGravacao = true;
+    await abrirACopia();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
+    });
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape", code: "Escape" });
+    });
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
   });
 
   it("cancelar não grava nada", async () => {

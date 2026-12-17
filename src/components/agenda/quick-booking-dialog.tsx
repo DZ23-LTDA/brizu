@@ -178,7 +178,10 @@ export function QuickBookingDialog({
   useEffect(() => {
     if (!semFicha || !telefoneDaBusca || ofereceuCadastroRef.current) return;
     ofereceuCadastroRef.current = true;
-    setNewClientPhone(formatPhone(telefoneDaBusca));
+    // quem já abriu o cadastro e digitou outro número fica com o que digitou
+    setNewClientPhone((atual) =>
+      atual && telefoneNacional(atual) !== telefoneDaBusca ? atual : formatPhone(telefoneDaBusca),
+    );
     setNewClientMode(true);
   }, [semFicha, telefoneDaBusca]);
   const erroListas =
