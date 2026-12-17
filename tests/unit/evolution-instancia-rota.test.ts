@@ -12,7 +12,7 @@
  * chaves diferentes, a proteção é a cerca de operação da central
  * (EVOLUTION_OPERATION_IN_PROGRESS → 409).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const estado = vi.hoisted(() => ({
@@ -91,6 +91,13 @@ async function chamar(
     params: { shopId: loja },
   });
 }
+
+// aquecimento: a primeira importação da rota (transformação a frio) não entra no tempo de
+// um caso. No contêiner ela passou de 5 s e o caso estourado deixava promessa viva
+// mexendo no estado compartilhado, o que fazia o caso seguinte receber 404.
+beforeAll(async () => {
+  await import("@/routes/api/shops/$shopId/whatsapp/evolution/index");
+}, 60_000);
 
 beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "https://supabase.test");
