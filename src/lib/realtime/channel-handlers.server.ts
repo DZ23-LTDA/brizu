@@ -21,7 +21,7 @@ import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/p
 import { origemDoSite } from "@/lib/config/publico";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/infra/titulos-de-push";
-import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/mensagens-whatsapp";
+import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/atendimento/mensagens-whatsapp";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
 //
@@ -445,14 +445,14 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
   }
 
   // URL assinada de curta duração, só para este envio; nunca gravada
-  const { createProviderHandoffUrl } = await import("@/lib/whatsapp-media-reference");
+  const { createProviderHandoffUrl } = await import("@/lib/atendimento/whatsapp-media-reference");
   const url = await createProviderHandoffUrl({
     value: mensagem.media_url,
     authorizedShopId: event.tenant_id,
     storage: supabaseAdmin.storage,
   });
 
-  const { sendMedia } = await import("@/lib/whatsapp-hub.server");
+  const { sendMedia } = await import("@/lib/atendimento/whatsapp-hub.server");
   const result = await sendMedia({
     to,
     shopId: event.tenant_id,
@@ -554,7 +554,7 @@ registerChannelHandler("whatsapp", async (event) => {
     if (!queued) throw new Error("whatsapp_reply_not_found");
     if ((queued as { status: string }).status === "sent") return;
 
-    const { sendText } = await import("@/lib/whatsapp-hub.server");
+    const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
     const result = await sendText({
       to: payload.to,
       text: payload.text,
@@ -645,7 +645,7 @@ registerChannelHandler("whatsapp", async (event) => {
   // cache shops.whatsapp_status não participa do gate: pode estar atrasado.
   // Falha anterior ao envio permite retry pelo outbox. Resultado externo
   // incerto conserva PROCESSING para reconciliação, sem reenvio automático.
-  const { sendText } = await import("@/lib/whatsapp-hub.server");
+  const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
   const result = await sendText({
     to: phone,
     text,

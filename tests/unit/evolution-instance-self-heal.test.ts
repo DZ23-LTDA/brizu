@@ -499,7 +499,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-vi.mock("@/lib/evolution.server", () => ({
+vi.mock("@/lib/atendimento/evolution.server", () => ({
   getConnectionState: mocks.getConnectionState,
   createInstance: mocks.createInstance,
   connectInstance: mocks.connectInstance,
@@ -511,7 +511,7 @@ vi.mock("@/lib/evolution.server", () => ({
   EvolutionApiError: mocks.EvolutionApiError,
 }));
 
-vi.mock("@/lib/evolution.functions", () => ({
+vi.mock("@/lib/atendimento/evolution.functions", () => ({
   ensureShopWebhookSecret: mocks.ensureShopWebhookSecret,
   garantirWebhookDaInstancia: mocks.garantirWebhookDaInstancia,
 }));
@@ -531,7 +531,7 @@ import {
   disconnectEvolution,
   getEvolutionStatus,
   refreshEvolutionQr,
-} from "@/lib/quest/whatsapp.server";
+} from "@/lib/atendimento/whatsapp.server";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -1382,7 +1382,8 @@ describe("Evolution instance self-heal", () => {
       }) as typeof rpc;
       vi.useFakeTimers({ toFake: ["Date"] });
       try {
-        const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+        const { reconciliarCompensacoesPendentes } =
+          await import("@/lib/atendimento/whatsapp.server");
         // o orçamento esgotado marca a rodada como truncada
         await expect(reconciliarCompensacoesPendentes()).resolves.toMatchObject({
           truncado: true,
@@ -1414,7 +1415,8 @@ describe("Evolution instance self-heal", () => {
           });
         return rpc(nome, args as never);
       }) as typeof rpc;
-      const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+      const { reconciliarCompensacoesPendentes } =
+        await import("@/lib/atendimento/whatsapp.server");
       await expect(reconciliarCompensacoesPendentes(2)).resolves.toMatchObject({
         total: 2,
         truncado: true,
@@ -1491,7 +1493,8 @@ describe("Evolution instance self-heal", () => {
         return rpc(nome, args as never);
       }) as typeof rpc;
 
-      const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+      const { reconciliarCompensacoesPendentes } =
+        await import("@/lib/atendimento/whatsapp.server");
       await expect(reconciliarCompensacoesPendentes()).resolves.toEqual({
         falhou: false,
         total: 1,
@@ -1525,7 +1528,8 @@ describe("Evolution instance self-heal", () => {
           return Promise.resolve({ data: null, error: { message: "boom" } });
         return rpc(nome, args as never);
       }) as typeof rpc;
-      const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+      const { reconciliarCompensacoesPendentes } =
+        await import("@/lib/atendimento/whatsapp.server");
       await expect(reconciliarCompensacoesPendentes()).resolves.toMatchObject({ falhou: true });
     });
   });

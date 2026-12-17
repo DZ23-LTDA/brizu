@@ -23,11 +23,11 @@ const estado = vi.hoisted(() => ({
   baixar: vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ data: null, error: null })),
 }));
 // o envio ao provedor e o link para ele: só o que a conferência de posse precisa
-vi.mock("@/lib/whatsapp-media-reference", async (original) => ({
-  ...(await original<typeof import("@/lib/whatsapp-media-reference")>()),
+vi.mock("@/lib/atendimento/whatsapp-media-reference", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/whatsapp-media-reference")>()),
   createProviderHandoffUrl: async () => "https://provedor.invalid/arquivo",
 }));
-vi.mock("@/lib/evolution.server", () => ({
+vi.mock("@/lib/atendimento/evolution.server", () => ({
   sendMediaForShop: (...a: unknown[]) => estado.enviarAoProvedor(...a),
   sendAudioForShop: (...a: unknown[]) => estado.enviarAoProvedor(...a),
 }));
@@ -72,26 +72,32 @@ vi.mock("@/lib/sofia/sofia-barber.server", () => ({
   sofiaBarberReply: (...a: unknown[]) => estado.aiChat(...a),
 }));
 
-import { sendWhatsAppReply, markConversationRead } from "@/lib/whatsapp-inbox.functions";
-import { assumeConversation, releaseConversation } from "@/lib/conversation-handoff.functions";
+import {
+  sendWhatsAppReply,
+  markConversationRead,
+} from "@/lib/atendimento/whatsapp-inbox.functions";
+import {
+  assumeConversation,
+  releaseConversation,
+} from "@/lib/atendimento/conversation-handoff.functions";
 import {
   cancelWhatsAppMediaRequest,
   openWhatsAppMediaRequest,
   sendWhatsAppMedia,
-} from "@/lib/whatsapp-media.functions";
-import { suggestConversationReply } from "@/lib/conversation-copilot.functions";
-import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/whatsapp-media-fila-erros";
+} from "@/lib/atendimento/whatsapp-media.functions";
+import { suggestConversationReply } from "@/lib/atendimento/conversation-copilot.functions";
+import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 import {
   pauseConversationAi,
   sendSofiaWhatsAppVoiceTest,
   testSofiaBarberReply,
 } from "@/lib/sofia/sofia-barber.functions";
-import { analyzeContactAI } from "@/lib/contact-ai.functions";
+import { analyzeContactAI } from "@/lib/atendimento/contact-ai.functions";
 import {
   RECUSA_CONFERENCIA,
   RECUSA_OUTRA_LOJA,
   RECUSA_SEM_EQUIPE,
-} from "@/lib/whatsapp-conversa-da-loja";
+} from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const LOJA_A = "3a674076-695b-4c1c-8350-96920ad25824";
 const LOJA_B = "5e922af7-e7c2-4ec3-a2e9-8a6a881e79cb";

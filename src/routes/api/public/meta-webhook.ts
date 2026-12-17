@@ -205,7 +205,8 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
             return json(400, { error: "not_whatsapp_payload" });
           }
 
-          const { processWhatsAppInbound } = await import("@/lib/whatsapp-inbound.server");
+          const { processWhatsAppInbound } =
+            await import("@/lib/atendimento/whatsapp-inbound.server");
           // 'to' vem do tenant resolvido no banco quando existe; o valor do
           // payload só é usado como fallback após assinatura válida.
           const tenantConfig = (tenant?.config ?? {}) as Record<string, unknown>;

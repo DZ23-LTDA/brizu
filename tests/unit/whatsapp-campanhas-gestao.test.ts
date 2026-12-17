@@ -61,7 +61,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   ),
 }));
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   getEvolutionStatus: (...a: unknown[]) => estado.vivo(...a),
   createEvolutionInstance: (...a: unknown[]) => estado.criar(...a),
   refreshEvolutionQr: (...a: unknown[]) => estado.criar(...a),
@@ -75,8 +75,12 @@ vi.mock("@/lib/quest/whatsapp.server", () => ({
         : "falha_desconhecida",
 }));
 
-import { getWhatsAppStatus } from "@/lib/whatsapp-hub.functions";
-import { evolutionConnect, evolutionLogout, evolutionStatus } from "@/lib/evolution.functions";
+import { getWhatsAppStatus } from "@/lib/atendimento/whatsapp-hub.functions";
+import {
+  evolutionConnect,
+  evolutionLogout,
+  evolutionStatus,
+} from "@/lib/atendimento/evolution.functions";
 import { createCampaign, listCampaigns, startCampaign } from "@/lib/clientes/campaigns.functions";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";

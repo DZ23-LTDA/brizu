@@ -17,7 +17,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-import { ensureShopWebhookSecret } from "@/lib/evolution.functions";
+import { ensureShopWebhookSecret } from "@/lib/atendimento/evolution.functions";
 
 type Loja = { id: string; whatsapp_instance_name: string | null };
 

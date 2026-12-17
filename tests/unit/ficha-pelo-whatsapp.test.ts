@@ -66,7 +66,7 @@ import {
   encaminharParaEquipe,
   fichaPeloWhatsApp,
   vinculoQueVale,
-} from "@/lib/ficha-pelo-whatsapp.server";
+} from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 
 function linha(client_id: string | null, motivo: string | null, nacional: string | null) {
   return { client_id, client_name: client_id ? "Fulana" : null, nacional, motivo };

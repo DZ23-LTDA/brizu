@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { arquivoIcs, linkDoGoogleAgenda, type Compromisso } from "@/lib/calendario";
-import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
+import { veioDoWhatsApp } from "@/lib/atendimento/origem-whatsapp";
 
 const base: Compromisso = {
   id: "ag-1",

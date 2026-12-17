@@ -10,7 +10,7 @@ import {
   evolutionLogout,
   evolutionSyncHistory,
   evolutionConferirWebhook,
-} from "@/lib/evolution.functions";
+} from "@/lib/atendimento/evolution.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 interface EvolutionConnectorProps {

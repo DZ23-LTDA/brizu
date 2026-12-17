@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/meta/")({
           .json()
           .catch(() => null);
         return withIdempotency(ctx, request, `wa:meta:save:${params.shopId}`, async () => {
-          const hub = await import("@/lib/quest/whatsapp.server");
+          const hub = await import("@/lib/atendimento/whatsapp.server");
           const parsed = hub.metaCredentialsSchema.safeParse(body);
           if (!parsed.success) {
             return {
@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/meta/")({
           .json()
           .catch(() => null);
         return withIdempotency(ctx, request, `wa:meta:save:${params.shopId}`, async () => {
-          const hub = await import("@/lib/quest/whatsapp.server");
+          const hub = await import("@/lib/atendimento/whatsapp.server");
           const parsed = hub.metaCredentialsSchema.safeParse(body);
           if (!parsed.success) {
             return {
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/meta/")({
         await assertShopOwner(ctx, params.shopId);
 
         return withIdempotency(ctx, request, `wa:meta:remove:${params.shopId}`, async () => {
-          const hub = await import("@/lib/quest/whatsapp.server");
+          const hub = await import("@/lib/atendimento/whatsapp.server");
           const result = await hub.removeMeta(params.shopId, ctx.userId);
           return { status: 200, body: { ok: true, data: result } };
         });

@@ -5,7 +5,7 @@ import {
   applyEvolutionStatusSnapshot,
   captureEvolutionStatusSnapshot,
   type PersistedEvolutionStatus,
-} from "@/lib/evolution-status-fence.server";
+} from "@/lib/atendimento/evolution-status-fence.server";
 // SERVER-ONLY. Evolution API client.
 // Docs: https://doc.evolution-api.com/
 // Load via dynamic import inside server-function handlers.

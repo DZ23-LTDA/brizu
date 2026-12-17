@@ -1,5 +1,5 @@
 import { logger } from "@/lib/infra/logger";
-import { avisoDeFaltaCobrada } from "@/lib/mensagens-whatsapp";
+import { avisoDeFaltaCobrada } from "@/lib/atendimento/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria
 import { createServerFn } from "@tanstack/react-start";
@@ -149,7 +149,7 @@ async function customerDoCliente(
 }
 
 async function loadHub() {
-  return await import("../whatsapp-hub.server");
+  return await import("../atendimento/whatsapp-hub.server");
 }
 
 /**

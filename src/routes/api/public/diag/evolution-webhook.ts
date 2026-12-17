@@ -11,7 +11,7 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-l
  */
 
 async function run(instance: string, reset: boolean) {
-  const { diagnosticarWebhookEvolution } = await import("@/lib/evolution-diag.server");
+  const { diagnosticarWebhookEvolution } = await import("@/lib/atendimento/evolution-diag.server");
   return diagnosticarWebhookEvolution(instance, reset);
 }
 

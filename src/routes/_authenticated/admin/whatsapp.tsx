@@ -6,7 +6,7 @@ import {
   getWhatsAppStatus,
   switchWhatsAppProvider,
   updateMetaCredentials,
-} from "@/lib/whatsapp-hub.functions";
+} from "@/lib/atendimento/whatsapp-hub.functions";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";

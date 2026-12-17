@@ -27,7 +27,9 @@ vi.mock("@/hooks/use-contexts", () => ({
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: m.loja }, loading: false }),
 }));
-vi.mock("@/lib/conversation-handoff.functions", () => ({ assumeConversation: vi.fn() }));
+vi.mock("@/lib/atendimento/conversation-handoff.functions", () => ({
+  assumeConversation: vi.fn(),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,

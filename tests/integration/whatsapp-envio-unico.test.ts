@@ -6,7 +6,7 @@
  * define (mesmas transições), sobre a tabela `whatsapp_envios` do mock.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendText } from "@/lib/whatsapp-hub.server";
+import { sendText } from "@/lib/atendimento/whatsapp-hub.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -23,8 +23,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return state.sb;
   },
 }));
-vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.evolution }));
-vi.mock("@/lib/meta-whatsapp.server", () => ({ sendMetaText: state.meta }));
+vi.mock("@/lib/atendimento/evolution.server", () => ({ sendTextForShop: state.evolution }));
+vi.mock("@/lib/atendimento/meta-whatsapp.server", () => ({ sendMetaText: state.meta }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 type Envio = {

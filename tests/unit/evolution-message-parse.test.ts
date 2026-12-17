@@ -7,7 +7,7 @@ import {
   telefoneDoContato,
   normalizeTextForIntent,
   sanitizeWebhookPayload,
-} from "@/lib/evolution-message-parse";
+} from "@/lib/atendimento/evolution-message-parse";
 
 describe("extractPhoneFromJid", () => {
   it("extrai número de JID padrão", () => {

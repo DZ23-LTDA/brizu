@@ -47,7 +47,7 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
 vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/whatsapp-inbound.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp-inbound.server", () => ({
   processWhatsAppInbound: (...args: unknown[]) => processWhatsAppInbound(...args),
 }));
 vi.mock("@/lib/financeiro/billing.server", () => ({

@@ -27,8 +27,8 @@ vi.mock("ai", async (original) => ({
     return { text: "Certo!", steps: [], toolResults: [], finishReason: "stop" };
   }),
 }));
-vi.mock("@/lib/evolution.server", async (original) => ({
-  ...(await original<typeof import("@/lib/evolution.server")>()),
+vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/evolution.server")>()),
   sendTextForShop: vi.fn(async (_loja: string, _para: string, texto: string) => {
     estado.enviados.push(texto);
     return { sent: true, externalId: "ext-1" };
@@ -36,8 +36,8 @@ vi.mock("@/lib/evolution.server", async (original) => ({
 }));
 
 // a regra telefone → ficha é do banco (o simulador não faz rpc().maybeSingle)
-vi.mock("@/lib/ficha-pelo-whatsapp.server", async (original) => ({
-  ...(await original<typeof import("@/lib/ficha-pelo-whatsapp.server")>()),
+vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/ficha-pelo-whatsapp.server")>()),
   fichaPeloWhatsApp: vi.fn(async () => ({
     ficha: { id: "ficha-1", name: "Maria Aparecida Souza" },
     nacional: "11988887777",

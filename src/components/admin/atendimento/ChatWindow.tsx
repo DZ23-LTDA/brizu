@@ -17,16 +17,16 @@ import {
   MIDIA_SEM_POSSE,
   openWhatsAppMediaRequest,
   sendWhatsAppMedia,
-} from "@/lib/whatsapp-media.functions";
+} from "@/lib/atendimento/whatsapp-media.functions";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
-import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/whatsapp-media-fila-erros";
+import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 import { NomeDoArquivo } from "./nome-de-arquivo";
 import type { AvisoDeMidia } from "./avisos-de-midia";
 import {
   WHATSAPP_MEDIA_MIME_TYPES,
   type WhatsAppMediaKind,
   type WhatsAppMediaMimeType,
-} from "@/lib/whatsapp-media-content";
+} from "@/lib/atendimento/whatsapp-media-content";
 import {
   Send,
   Bot,

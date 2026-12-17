@@ -17,10 +17,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return state.sb;
   },
 }));
-vi.mock("@/lib/evolution.server", () => ({ sendMediaForShopNaFila: state.provedor }));
+vi.mock("@/lib/atendimento/evolution.server", () => ({ sendMediaForShopNaFila: state.provedor }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-import { sendMedia } from "@/lib/whatsapp-hub.server";
+import { sendMedia } from "@/lib/atendimento/whatsapp-hub.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 
 type Envio = { chave: string; situacao: string; recibo: string | null; tentativa: number };

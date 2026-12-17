@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/disc
         await assertShopOwner(ctx, params.shopId);
 
         return withIdempotency(ctx, request, `wa:evo:disconnect:${params.shopId}`, async () => {
-          const hub = await import("@/lib/quest/whatsapp.server");
+          const hub = await import("@/lib/atendimento/whatsapp.server");
           try {
             const status = await hub.disconnectEvolution(params.shopId, ctx.userId);
             return { status: 200, body: { ok: true, data: status } };

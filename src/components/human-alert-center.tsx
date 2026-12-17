@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { assumeConversation } from "@/lib/conversation-handoff.functions";
+import { assumeConversation } from "@/lib/atendimento/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

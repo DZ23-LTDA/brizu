@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = join(__dirname, "..", "..");
 const SRC = join(RAIZ, "src");
-const HUB = "src/lib/whatsapp-hub.server.ts";
+const HUB = "src/lib/atendimento/whatsapp-hub.server.ts";
 
 function arquivos(dir: string): string[] {
   const saida: string[] = [];
@@ -100,7 +100,7 @@ describe("todo chamador do sendText do hub passa externalId", () => {
   });
 
   it("uma chamada sem externalId é pega (a varredura funciona)", () => {
-    const quebrada = `const { sendText } = await import("@/lib/whatsapp-hub.server");
+    const quebrada = `const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
       const r = await sendText({ to, text, shopId });`;
     expect(conferirFonte(quebrada)).toHaveLength(1);
     expect(conferirFonte(`await hub.sendText(params);`)[0]).toMatch(/objeto literal/);

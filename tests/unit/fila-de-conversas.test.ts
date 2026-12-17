@@ -15,7 +15,7 @@ import {
   lerFilaDeConversas,
   type Aba,
   type JanelaDaFila,
-} from "@/lib/fila-de-conversas";
+} from "@/lib/atendimento/fila-de-conversas";
 
 const T0 = Date.parse("2026-12-14T10:00:00Z");
 const hora = (segundos: number) => new Date(T0 + segundos * 1000).toISOString();

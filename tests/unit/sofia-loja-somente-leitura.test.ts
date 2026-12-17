@@ -49,7 +49,7 @@ const {
   MOTIVO_AMBIGUO,
   MOTIVO_LOJA_SOMENTE_LEITURA,
   encaminharParaEquipe,
-} = await import("@/lib/ficha-pelo-whatsapp.server");
+} = await import("@/lib/atendimento/ficha-pelo-whatsapp.server");
 
 beforeEach(() => {
   mocks.update.mockReset();

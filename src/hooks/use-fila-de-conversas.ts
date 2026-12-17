@@ -12,7 +12,7 @@ import {
   type Aba,
   type JanelaDaFila,
   type LinhaDaFila,
-} from "@/lib/fila-de-conversas";
+} from "@/lib/atendimento/fila-de-conversas";
 
 const A_CADA = 8000;
 

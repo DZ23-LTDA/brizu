@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/ficha-pelo-whatsapp.server";
+import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
 
 /**
@@ -159,7 +159,7 @@ export async function responderLojaSemAgendamento(
     return { ok: false, skipped: PULO_SEM_REGISTRO };
   }
 
-  const { sendTextForShop } = await import("../evolution.server");
+  const { sendTextForShop } = await import("../atendimento/evolution.server");
   const envio = await sendTextForShop(shopId, telefone, texto);
   // 'send_error' é INCERTO (o pedido saiu, sem confirmação de recebimento): a
   // linha fica 'queued' com a marca que o Atendimento mostra como "Confirmação

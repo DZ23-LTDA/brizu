@@ -1,6 +1,6 @@
 import { LogoMarca } from "@/components/logo-marca";
 import { cn } from "@/lib/utils";
-import { linkWhatsappHumano } from "@/lib/whatsapp-humano";
+import { linkWhatsappHumano } from "@/lib/atendimento/whatsapp-humano";
 
 /**
  * Botão de falar com uma pessoa no WhatsApp (G6, item 5), dentro do conteúdo de

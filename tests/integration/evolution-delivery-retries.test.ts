@@ -28,11 +28,11 @@ vi.mock("@/integrations/supabase/client.server", async () => {
   banco.sb = makeSupabaseMock({}, { gravar: true });
   return { supabaseAdmin: banco.sb };
 });
-vi.mock("@/lib/evolution-status-fence.server", () => ({
+vi.mock("@/lib/atendimento/evolution-status-fence.server", () => ({
   captureEvolutionStatusSnapshot: fence.capture,
   applyEvolutionStatusSnapshot: fence.apply,
 }));
-import { sendMediaForShop, sendTextForShop } from "@/lib/evolution.server";
+import { sendMediaForShop, sendTextForShop } from "@/lib/atendimento/evolution.server";
 
 const openResponse = () => new Response(JSON.stringify({ state: "open" }), { status: 200 });
 beforeEach(() => {

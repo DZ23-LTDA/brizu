@@ -12,8 +12,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 const equipe = vi.fn();
-vi.mock("@/lib/ficha-pelo-whatsapp.server", async (original) => ({
-  ...(await original<typeof import("@/lib/ficha-pelo-whatsapp.server")>()),
+vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/ficha-pelo-whatsapp.server")>()),
   encaminharParaEquipe: (...a: unknown[]) => equipe(...a),
 }));
 

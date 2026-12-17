@@ -43,7 +43,8 @@ export const Route = createFileRoute("/api/public/hooks/evolution-compensacoes")
         const rl = await checkRateLimit("evolution-compensacoes:global", 30, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+        const { reconciliarCompensacoesPendentes } =
+          await import("@/lib/atendimento/whatsapp.server");
         const r = await reconciliarCompensacoesPendentes();
         if (r.falhou) return Response.json({ ok: false }, { status: 503 });
         logger.info("[evolution-compensacoes] concluída", r);

@@ -7,7 +7,7 @@ vi.mock("../../src/lib/infra/rate-limit.server", () => ({
   tooManyRequests: vi.fn().mockReturnValue(new Response("Too Many Requests", { status: 429 })),
 }));
 
-vi.mock("@/lib/whatsapp-inbound.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp-inbound.server", () => ({
   processWhatsAppInbound: vi.fn().mockResolvedValue({ ok: true }),
 }));
 

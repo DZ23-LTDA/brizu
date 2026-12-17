@@ -1,4 +1,4 @@
-import { CHAMANDO_ATENDENTE } from "@/lib/mensagens-whatsapp";
+import { CHAMANDO_ATENDENTE } from "@/lib/atendimento/mensagens-whatsapp";
 import { logger } from "@/lib/infra/logger";
 import { perguntaSeERobo } from "@/lib/sofia/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
@@ -13,7 +13,7 @@ import {
   extractPhoneFromJid as parseExtractPhoneFromJid,
   normalizeTextForIntent as parseNormalizeTextForIntent,
   sanitizeWebhookPayload as parseSanitizeWebhookPayload,
-} from "@/lib/evolution-message-parse";
+} from "@/lib/atendimento/evolution-message-parse";
 
 /**
  * Webhook Evolution API — recebe eventos de QUALQUER instância (URL inclui o instanceName).
@@ -75,7 +75,7 @@ async function readEvolutionWebhookBody(request: Request): Promise<string> {
   return corpo.replace(/(horario#t=)[A-Za-z0-9_-]+/g, "$1…");
 }
 
-// Helpers puros reexportados de @/lib/evolution-message-parse (mantém assinaturas internas)
+// Helpers puros reexportados de @/lib/atendimento/evolution-message-parse (mantém assinaturas internas)
 const extractPhoneFromJid = parseExtractPhoneFromJid;
 const extractPhone = parseExtractPhone;
 const extractBody = parseExtractBody;
@@ -220,7 +220,7 @@ async function enviarAvisoDePresenca(
   if (presenca.resultado !== "confirmado" || !presenca.inicio || !presenca.fuso) return null;
   try {
     const body = textoDaPresencaConfirmada(presenca.inicio, presenca.fuso);
-    const { sendTextForShop } = await import("@/lib/evolution.server");
+    const { sendTextForShop } = await import("@/lib/atendimento/evolution.server");
     const sent = await sendTextForShop(shopId, phone, body);
     return { body, status: sent.sent ? "sent" : "failed", external_id: sent.externalId ?? null };
   } catch (e) {
@@ -269,7 +269,7 @@ async function processMessagesUpsert(
     // STT: transcreve áudios recebidos (pt-BR via Deepgram) para a Sofia processar como texto.
     if (direction === "inbound" && media_type === "audio" && msg.key && instanceName) {
       try {
-        const { transcribeWhatsAppAudio } = await import("@/lib/stt.server");
+        const { transcribeWhatsAppAudio } = await import("@/lib/atendimento/stt.server");
         const transcript = await transcribeWhatsAppAudio(instanceName, msg.key);
         if (transcript) body = `🎙️ ${transcript}`;
       } catch (e) {
@@ -385,7 +385,7 @@ async function processMessagesUpsert(
           (error) => logger.error("[evolution-webhook] falha ao marcar handoff", error),
         );
       try {
-        const { sendTextForShop } = await import("@/lib/evolution.server");
+        const { sendTextForShop } = await import("@/lib/atendimento/evolution.server");
         const sent = await sendTextForShop(shopId, phone, confirmation);
         await admin.from("whatsapp_messages").insert({
           conversation_id: conv.id,

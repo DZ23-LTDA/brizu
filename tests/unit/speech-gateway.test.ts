@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { transcribeAudioBase64 } from "../../src/lib/stt.server";
-import { generateSpeechBase64 } from "../../src/lib/tts.server";
+import { transcribeAudioBase64 } from "../../src/lib/atendimento/stt.server";
+import { generateSpeechBase64 } from "../../src/lib/atendimento/tts.server";
 
 const originalEnv = { ...process.env };
 

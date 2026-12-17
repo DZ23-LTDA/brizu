@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendMetaText } from "@/lib/meta-whatsapp.server";
+import { sendMetaText } from "@/lib/atendimento/meta-whatsapp.server";
 
 const envio = { phoneNumberId: "p1", accessToken: "t", to: "5511900000000", text: "Oi" };
 const resposta = (status: number) =>

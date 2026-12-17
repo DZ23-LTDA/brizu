@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/qr")
         const rl = await checkRateLimit(`wa-evo-qr:${params.shopId}:${ip}`, 15, 300);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const hub = await import("@/lib/quest/whatsapp.server");
+        const hub = await import("@/lib/atendimento/whatsapp.server");
         try {
           return apiOk(await hub.refreshEvolutionQr(params.shopId, ctx.userId));
         } catch (e) {

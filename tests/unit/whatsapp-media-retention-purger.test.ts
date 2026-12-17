@@ -4,7 +4,7 @@ import {
   WHATSAPP_MEDIA_BUCKET,
   type WhatsAppStorageObject,
   purgeExpiredWhatsAppMedia,
-} from "@/lib/whatsapp-media-retention.server";
+} from "@/lib/atendimento/whatsapp-media-retention.server";
 
 const expired = "2026-10-01T00:00:00.000Z";
 const future = "2026-12-01T00:00:00.000Z";

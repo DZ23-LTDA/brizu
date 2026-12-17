@@ -23,12 +23,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/whatsapp-hub.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
   sendMedia: (...a: unknown[]) => estado.sendMedia(...a),
   sendText: (...a: unknown[]) => estado.sendText(...a),
 }));
-vi.mock("@/lib/whatsapp-media-reference", async (original) => ({
-  ...(await original<typeof import("@/lib/whatsapp-media-reference")>()),
+vi.mock("@/lib/atendimento/whatsapp-media-reference", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/whatsapp-media-reference")>()),
   createProviderHandoffUrl: (...a: unknown[]) => estado.assinar(...a),
 }));
 vi.mock("@/lib/realtime/observability.server", () => ({
@@ -41,7 +41,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
 import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import "@/lib/realtime/channel-handlers.server";
-import { parseWhatsAppMediaReference } from "@/lib/whatsapp-media-reference";
+import { parseWhatsAppMediaReference } from "@/lib/atendimento/whatsapp-media-reference";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const OUTRA_LOJA = "5e922af7-e7c2-4ec3-a2e9-8a6a881e79cb";

@@ -2,7 +2,7 @@ import {
   MENSAGEM_LOJA_SEM_AGENDAMENTO,
   MOTIVO_LOJA_SOMENTE_LEITURA,
   encaminharParaEquipe,
-} from "@/lib/ficha-pelo-whatsapp.server";
+} from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
 
 /**

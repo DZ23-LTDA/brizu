@@ -57,14 +57,14 @@ describe("os 6 caminhos de envio usam a regra única", () => {
 describe("a ficha do remetente do WhatsApp vem só da regra do banco", () => {
   // as 5 consultas antigas por texto (.eq("phone", …)) da Sofia e da entrada
   // saíram; não podem voltar (condição do orquestrador, 2026-12-10)
-  it.each(["src/lib/sofia/sofia-barber.server.ts", "src/lib/whatsapp-inbound.server.ts"])(
-    "%s",
-    (arquivo) => {
-      const src = readFileSync(arquivo, "utf8");
-      expect(src).toContain("fichaPeloWhatsApp(");
-      expect(src).not.toMatch(/\.eq\(\s*"phone"/);
-    },
-  );
+  it.each([
+    "src/lib/sofia/sofia-barber.server.ts",
+    "src/lib/atendimento/whatsapp-inbound.server.ts",
+  ])("%s", (arquivo) => {
+    const src = readFileSync(arquivo, "utf8");
+    expect(src).toContain("fichaPeloWhatsApp(");
+    expect(src).not.toMatch(/\.eq\(\s*"phone"/);
+  });
 });
 
 describe("ficha fora do padrão não gera destino", () => {

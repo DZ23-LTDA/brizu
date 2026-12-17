@@ -19,7 +19,7 @@ function sourceFiles(directory: string): string[] {
  */
 describe("Regressões de segurança — DZ23 Barber", () => {
   it("P0-WA-META — updateMetaCredentials confere o dono antes de usar service role", () => {
-    const src = read("src/lib/whatsapp-hub.functions.ts");
+    const src = read("src/lib/atendimento/whatsapp-hub.functions.ts");
     const fn = src.slice(src.indexOf("export const updateMetaCredentials"));
     expect(fn).toMatch(/is_shop_primary_owner/);
     // A checagem precisa vir ANTES de o cliente admin ser sequer carregado.
@@ -53,12 +53,12 @@ describe("Regressões de segurança — DZ23 Barber", () => {
       "src/lib/financeiro/stripe-checkout.functions.ts",
       "src/lib/financeiro/finance.functions.ts",
       "src/lib/loja/shop-access.functions.ts",
-      "src/lib/whatsapp-hub.functions.ts",
+      "src/lib/atendimento/whatsapp-hub.functions.ts",
       "src/lib/conta/auth-api.server.ts",
     ]) {
       expect(read(file), file).toMatch(/is_shop_primary_owner/);
     }
-    expect(read("src/lib/evolution.functions.ts")).toMatch(
+    expect(read("src/lib/atendimento/evolution.functions.ts")).toMatch(
       /requireOwner \? "is_shop_primary_owner" : "is_shop_manager"/,
     );
     // estorno: só o proprietário real (assertShopOwner -> is_shop_primary_owner)
@@ -120,8 +120,8 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   });
 
   it("SEC-RATE-LIMIT — envio de WhatsApp e begin de passkey têm freio", () => {
-    expect(read("src/lib/whatsapp-inbox.functions.ts")).toMatch(/wa:send:user:/);
-    expect(read("src/lib/whatsapp-media.functions.ts")).toMatch(/wa:media:user:/);
+    expect(read("src/lib/atendimento/whatsapp-inbox.functions.ts")).toMatch(/wa:send:user:/);
+    expect(read("src/lib/atendimento/whatsapp-media.functions.ts")).toMatch(/wa:media:user:/);
     expect(read("src/lib/conta/passkeys.functions.ts")).toMatch(/passkey:begin:/);
   });
 

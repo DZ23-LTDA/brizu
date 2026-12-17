@@ -12,7 +12,7 @@ const estado = vi.hoisted(() => ({
   comparacoes: [] as Array<[string, string]>,
 }));
 
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   reconciliarCompensacoesPendentes: async () => {
     estado.chamadas += 1;
     return estado.resultado;

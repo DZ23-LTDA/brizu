@@ -1,4 +1,4 @@
-import { WHATSAPP_MEDIA_RETENTION_CONTRACT } from "@/lib/whatsapp-media-retention";
+import { WHATSAPP_MEDIA_RETENTION_CONTRACT } from "@/lib/atendimento/whatsapp-media-retention";
 
 export const WHATSAPP_MEDIA_BUCKET = "whatsapp-media";
 const PAGE_SIZE = 100;

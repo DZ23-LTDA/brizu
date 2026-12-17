@@ -1,4 +1,4 @@
-import { codigoDeAcesso } from "@/lib/mensagens-whatsapp";
+import { codigoDeAcesso } from "@/lib/atendimento/mensagens-whatsapp";
 import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
@@ -123,7 +123,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       logger.error("[otp] OTP_WA_INSTANCE não configurada");
       return { ok: false, error: "serviço de OTP indisponível" };
     }
-    const { sendText } = await import("@/lib/evolution.server");
+    const { sendText } = await import("@/lib/atendimento/evolution.server");
     try {
       await sendText(instance, phone, codigoDeAcesso(code));
     } catch (e) {

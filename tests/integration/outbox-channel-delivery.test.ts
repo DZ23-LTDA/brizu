@@ -52,7 +52,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
     PUSH_FAILED: "push-failed",
   },
 }));
-vi.mock("@/lib/whatsapp-hub.server", () => ({ sendText: state.sendText }));
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({ sendText: state.sendText }));
 vi.mock("@/lib/infra/push.server", () => ({
   sendPushToUser: state.push,
   isPushConfigured: () => true,

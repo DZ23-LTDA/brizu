@@ -8,12 +8,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
-vi.mock("@/lib/evolution-status-fence.server", () => ({
+vi.mock("@/lib/atendimento/evolution-status-fence.server", () => ({
   applyEvolutionStatusSnapshot: vi.fn(),
   captureEvolutionStatusSnapshot: vi.fn(),
 }));
 
-import { baseDoWebhookEvolution, buildWebhookUrl } from "@/lib/evolution.server";
+import { baseDoWebhookEvolution, buildWebhookUrl } from "@/lib/atendimento/evolution.server";
 
 function ambiente(base: string | undefined) {
   vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example");

@@ -18,7 +18,7 @@ import {
   applyEvolutionStatusSnapshot,
   captureEvolutionStatusSnapshot,
   type PersistedEvolutionStatus,
-} from "@/lib/evolution-status-fence.server";
+} from "@/lib/atendimento/evolution-status-fence.server";
 import type {
   EvolutionInstanceStatus,
   MetaCredentialsInput,
@@ -350,7 +350,7 @@ export async function getEvolutionStatus(shopId: string): Promise<EvolutionInsta
     return result.applied;
   };
   try {
-    const evolution = await import("@/lib/evolution.server");
+    const evolution = await import("@/lib/atendimento/evolution.server");
     const live = await evolution.getConnectionState(instanceName);
     const liveState = live?.instance?.state ?? live?.state;
     base.state = EVOLUTION_STATE_MAP[liveState ?? ""] ?? "DISCONNECTED";
@@ -374,7 +374,7 @@ export async function getEvolutionStatus(shopId: string): Promise<EvolutionInsta
           : "disconnected";
     await reconcile(persistido);
   } catch (e) {
-    const evolution = await import("@/lib/evolution.server");
+    const evolution = await import("@/lib/atendimento/evolution.server");
     if (evolution.isEvolutionInstanceMissing(e)) {
       // Mantém o nome visível para create/refresh autorrecuperarem a referência.
       base.state = "DISCONNECTED";
@@ -532,7 +532,7 @@ async function releaseEvolutionOperation(
  * lease, que só libera com a ausência confirmada.
  */
 async function compensateEvolutionInstance(
-  evolution: typeof import("@/lib/evolution.server"),
+  evolution: typeof import("@/lib/atendimento/evolution.server"),
   instanceName: string,
   shopId: string,
 ): Promise<"conclusivo" | "desconhecido"> {
@@ -560,7 +560,7 @@ async function compensateEvolutionInstance(
  * apagado.
  */
 async function confirmarCompensacao(
-  evolution: typeof import("@/lib/evolution.server"),
+  evolution: typeof import("@/lib/atendimento/evolution.server"),
   instanceName: string,
   shopId: string,
   renovar: () => Promise<boolean>,
@@ -652,7 +652,7 @@ async function concluirCompensacao(
  * adota a instância que ficou).
  */
 async function compensarComLease(
-  evolution: typeof import("@/lib/evolution.server"),
+  evolution: typeof import("@/lib/atendimento/evolution.server"),
   shopId: string,
   instanceName: string,
   lease: EvolutionOperationLease,
@@ -813,7 +813,7 @@ async function reconciliarCompensacaoPendente(shopId: string): Promise<Resultado
     return "pendente";
   }
 
-  const evolution = await import("@/lib/evolution.server");
+  const evolution = await import("@/lib/atendimento/evolution.server");
   let existe: boolean | null;
   try {
     await evolution.getConnectionState(instanceName);
@@ -924,7 +924,7 @@ async function provisionEvolutionInstance(
   action: "instance_created" | "instance_recreated",
   existingLease?: EvolutionOperationLease,
 ): Promise<EvolutionInstanceStatus> {
-  const evolution = await import("@/lib/evolution.server");
+  const evolution = await import("@/lib/atendimento/evolution.server");
   const lease = existingLease ?? (await claimEvolutionOperation(shopId, "present", instanceName));
   let created: Awaited<ReturnType<typeof evolution.createInstance>> | undefined;
   let finalized = false;
@@ -942,7 +942,7 @@ async function provisionEvolutionInstance(
       }
     }
 
-    const { ensureShopWebhookSecret } = await import("@/lib/evolution.functions");
+    const { ensureShopWebhookSecret } = await import("@/lib/atendimento/evolution.functions");
     const webhookSecret = await ensureShopWebhookSecret(instanceName, shopId);
     await evolution.setWebhook(instanceName, evolution.buildWebhookUrl(instanceName), {
       Authorization: `Bearer ${webhookSecret}`,
@@ -1003,7 +1003,7 @@ async function regravarWebhookSobLease(
   timeoutMs?: number,
 ): Promise<{ ok: true; situacao: "ok" | "regravado" } | { ok: false; categoria: string }> {
   try {
-    const { garantirWebhookDaInstancia } = await import("@/lib/evolution.functions");
+    const { garantirWebhookDaInstancia } = await import("@/lib/atendimento/evolution.functions");
     const situacao = await garantirWebhookDaInstancia(instanceName, shopId, {
       forcar: true,
       timeoutMs,
@@ -1074,7 +1074,7 @@ export async function createEvolutionInstance(
     .maybeSingle();
   if (!shop) throw new Error("SHOP_NOT_FOUND");
 
-  const evolution = await import("@/lib/evolution.server");
+  const evolution = await import("@/lib/atendimento/evolution.server");
   const persistedName = (shop.whatsapp_instance_name as string | null)?.trim();
   if (persistedName) {
     try {
@@ -1144,7 +1144,7 @@ export async function refreshEvolutionQr(
     }
     throw error;
   }
-  const evolution = await import("@/lib/evolution.server");
+  const evolution = await import("@/lib/atendimento/evolution.server");
   let connected;
   try {
     connected = await evolution.connectInstance(instanceName);
@@ -1206,7 +1206,7 @@ export async function disconnectEvolution(
   if (!instanceName) throw new Error("NO_INSTANCE");
 
   const lease = await claimEvolutionOperation(shopId, "disconnecting", instanceName);
-  const evolution = await import("@/lib/evolution.server");
+  const evolution = await import("@/lib/atendimento/evolution.server");
   try {
     await evolution.logoutInstance(instanceName);
   } catch (error) {
@@ -1260,7 +1260,7 @@ export async function deleteEvolutionInstance(
   if (!shop) throw new Error("SHOP_NOT_FOUND");
   const instanceName = (shop.whatsapp_instance_name as string | null)?.trim() ?? null;
   const lease = await claimEvolutionOperation(shopId, "absent", instanceName);
-  const evolution = await import("@/lib/evolution.server");
+  const evolution = await import("@/lib/atendimento/evolution.server");
 
   if (instanceName) {
     try {

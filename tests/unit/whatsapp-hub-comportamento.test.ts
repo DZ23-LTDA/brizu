@@ -39,7 +39,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   getEvolutionStatus: (...a: unknown[]) => estado.vivo(...a),
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -52,7 +52,7 @@ import {
   getWhatsAppStatus,
   switchWhatsAppProvider,
   updateMetaCredentials,
-} from "@/lib/whatsapp-hub.functions";
+} from "@/lib/atendimento/whatsapp-hub.functions";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const USUARIO = "user-1";

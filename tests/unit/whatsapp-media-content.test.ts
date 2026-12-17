@@ -4,7 +4,7 @@ import {
   assertWhatsAppMediaContent,
   decodeWhatsAppMediaBase64,
   WhatsAppMediaContentError,
-} from "@/lib/whatsapp-media-content";
+} from "@/lib/atendimento/whatsapp-media-content";
 
 const encoder = new TextEncoder();
 

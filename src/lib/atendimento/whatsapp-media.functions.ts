@@ -9,19 +9,19 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { whatsappMediaRetentionMetadata } from "@/lib/whatsapp-media-retention";
+import { whatsappMediaRetentionMetadata } from "@/lib/atendimento/whatsapp-media-retention";
 import {
   assertWhatsAppMediaContent,
   decodeWhatsAppMediaBase64,
   WHATSAPP_MEDIA_MIME_TYPES,
   type WhatsAppMediaKind,
   type WhatsAppMediaMimeType,
-} from "@/lib/whatsapp-media-content";
-import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
+} from "@/lib/atendimento/whatsapp-media-content";
+import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 import {
   ehRecusaPermanenteDaFila,
   MIDIA_RECUSADA_PELA_FILA,
-} from "@/lib/whatsapp-media-fila-erros";
+} from "@/lib/atendimento/whatsapp-media-fila-erros";
 import type { Database } from "@/integrations/supabase/types";
 
 // ~10 MB de base64 ≈ ~7.5 MB binário. Limita custo/abuso de storage.

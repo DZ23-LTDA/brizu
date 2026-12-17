@@ -1,6 +1,6 @@
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
-import { ofertaDeVaga } from "@/lib/mensagens-whatsapp";
+import { ofertaDeVaga } from "@/lib/atendimento/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 
 /**
@@ -41,7 +41,7 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
   if (error) throw new Error(`lista_espera_leitura: ${error.message}`);
   if (!candidatos || candidatos.length === 0) return { offered: 0, falhas: 0 };
 
-  const { sendText } = await import("./whatsapp-hub.server");
+  const { sendText } = await import("./atendimento/whatsapp-hub.server");
   let offered = 0;
   let falhas = 0;
   for (const c of candidatos) {

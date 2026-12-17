@@ -54,7 +54,7 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
     let liveStatus: "connected" | "connecting" | "disconnected" | null = null;
     if (shop.active_whatsapp_provider === "evolution") {
       try {
-        const { getEvolutionStatus } = await import("@/lib/quest/whatsapp.server");
+        const { getEvolutionStatus } = await import("@/lib/atendimento/whatsapp.server");
         const live = await getEvolutionStatus(data.shopId);
         liveStatus =
           live.state === "CONNECTED"

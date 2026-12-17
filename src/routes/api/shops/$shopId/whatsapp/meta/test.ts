@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/meta/test")({
         const rl = await checkRateLimit(`wa-meta-test:${params.shopId}:${ip}`, 10, 300);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const hub = await import("@/lib/quest/whatsapp.server");
+        const hub = await import("@/lib/atendimento/whatsapp.server");
         try {
           return apiOk(await hub.testMetaConnection(params.shopId, ctx.userId));
         } catch (e) {

@@ -34,7 +34,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   createEvolutionInstance: (...a: unknown[]) => estado.criar(...a),
   deleteEvolutionInstance: (...a: unknown[]) => estado.excluir(...a),
 }));

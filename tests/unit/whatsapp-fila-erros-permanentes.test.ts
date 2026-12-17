@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   ehRecusaPermanenteDaFila,
   MIDIA_RECUSADA_PELA_FILA,
-} from "@/lib/whatsapp-media-fila-erros";
+} from "@/lib/atendimento/whatsapp-media-fila-erros";
 
 describe("fila de mídia: recusas permanentes", () => {
   it("22023 (dado inválido) e 23505 (duplicado) são recusa definitiva", () => {

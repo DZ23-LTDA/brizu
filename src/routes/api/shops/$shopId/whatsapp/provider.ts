@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/provider")({
         if (!parsed.success) throw badRequest("invalid_provider");
 
         return withIdempotency(ctx, request, `wa:provider:${params.shopId}`, async () => {
-          const hub = await import("@/lib/quest/whatsapp.server");
+          const hub = await import("@/lib/atendimento/whatsapp.server");
           try {
             const result = await hub.switchProvider(
               params.shopId,

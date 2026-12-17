@@ -9,7 +9,7 @@ import {
 import {
   WHATSAPP_MEDIA_RETENTION_DAYS,
   whatsappMediaRetentionMetadata,
-} from "@/lib/whatsapp-media-retention";
+} from "@/lib/atendimento/whatsapp-media-retention";
 import { ImageValidationError } from "@/lib/media/image-security";
 
 function pngBytes(length = 24): Uint8Array {

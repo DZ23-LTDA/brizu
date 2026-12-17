@@ -27,7 +27,7 @@ vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
     throw new Error("a IA não pode ser chamada na loja sem agendamento");
   }),
 }));
-vi.mock("@/lib/evolution.server", () => ({
+vi.mock("@/lib/atendimento/evolution.server", () => ({
   sendTextForShop: vi.fn(async (shopId: string, para: string, texto: string) => {
     estado.envios.push({ shopId, para, texto });
     if (estado.envioIncerto) return { sent: false, skipped: "send_error" };
@@ -37,7 +37,7 @@ vi.mock("@/lib/evolution.server", () => ({
   }),
 }));
 
-import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/ficha-pelo-whatsapp.server";
+import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 import {
   JANELA_DO_AVISO_MS,

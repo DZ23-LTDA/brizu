@@ -6,7 +6,7 @@ describe("WhatsApp Provider Concurrency", () => {
     let updates = 0;
 
     const switchProvider = async (target: "meta" | "evolution") => {
-      // Logic from switchWhatsAppProvider in src/lib/whatsapp-hub.functions.ts
+      // Logic from switchWhatsAppProvider in src/lib/atendimento/whatsapp-hub.functions.ts
       if (activeProvider === target) return { ok: true, skipped: true };
 
       // Atomic Update simulation

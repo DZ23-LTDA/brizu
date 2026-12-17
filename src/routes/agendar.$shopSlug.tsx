@@ -30,7 +30,7 @@ import {
   hojeNoFuso,
 } from "@/lib/comum/datetime";
 import { contatosDaLoja, enderecoEscrito } from "@/lib/loja/contato-loja";
-import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
+import { veioDoWhatsApp } from "@/lib/atendimento/origem-whatsapp";
 import { type Slot } from "@/lib/slots";
 import { contarPassoDoAgendamento } from "@/lib/agendar-passos";
 import { Card } from "@/components/ui/card";

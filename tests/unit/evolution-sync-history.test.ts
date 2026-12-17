@@ -51,7 +51,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
-vi.mock("@/lib/evolution.server", () => ({
+vi.mock("@/lib/atendimento/evolution.server", () => ({
   MENSAGENS_POR_PAGINA: 500,
   findWebhook: async () => ({ enabled: true, url: "https://x" }),
   setWebhook: m.setWebhook,
@@ -82,7 +82,7 @@ const OUTRA_LOJA = "22222222-2222-4222-8222-222222222222";
 /** dono principal da LOJA (o único com acesso à sincronização) */
 const DONO = "u1";
 
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   conferirWebhookEvolution: m.conferir,
   categoriaFalhaWebhook: () => "falha_desconhecida",
 }));
@@ -143,7 +143,7 @@ const enviadas = () =>
     .sb!.chamadas.filter((c) => c.tabela === "whatsapp_messages" && c.operacao === "upsert")
     .flatMap((c) => c.dados as Linha[]);
 
-import { evolutionSyncHistory } from "@/lib/evolution.functions";
+import { evolutionSyncHistory } from "@/lib/atendimento/evolution.functions";
 
 type Resultado = {
   ok: boolean;

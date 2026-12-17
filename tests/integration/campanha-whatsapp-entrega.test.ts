@@ -22,7 +22,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return st.sb;
   },
 }));
-vi.mock("@/lib/whatsapp-hub.server", () => ({ sendText: st.sendText }));
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({ sendText: st.sendText }));
 
 import {
   entregarCampanha,

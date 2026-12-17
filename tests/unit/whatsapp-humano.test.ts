@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MARCA } from "@/lib/infra/marca";
-import { linkWhatsappHumano } from "@/lib/whatsapp-humano";
+import { linkWhatsappHumano } from "@/lib/atendimento/whatsapp-humano";
 
 /*
  * G6, item 5: botão de falar com uma pessoa em /planos e no cadastro da empresa,

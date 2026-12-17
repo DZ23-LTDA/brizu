@@ -1,4 +1,4 @@
-import { inspectImageBytes } from "./media/image-security";
+import { inspectImageBytes } from "../media/image-security";
 
 export const WHATSAPP_MEDIA_MIME_TYPES = [
   "image/jpeg",

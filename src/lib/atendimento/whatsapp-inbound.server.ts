@@ -1,6 +1,6 @@
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { fichaPeloWhatsApp } from "@/lib/ficha-pelo-whatsapp.server";
+import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 
 export async function processWhatsAppInbound(payload: {
   from: string;

@@ -8,7 +8,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
-import { fichaPeloWhatsApp } from "@/lib/ficha-pelo-whatsapp.server";
+import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 

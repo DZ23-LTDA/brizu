@@ -1,4 +1,4 @@
-import { conviteParaAvaliar } from "@/lib/mensagens-whatsapp";
+import { conviteParaAvaliar } from "@/lib/atendimento/mensagens-whatsapp";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";

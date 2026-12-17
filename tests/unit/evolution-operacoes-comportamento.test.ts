@@ -59,11 +59,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   getEvolutionStatus: (...a: unknown[]) => estado.vivo(...a),
   disconnectEvolution: (...a: unknown[]) => estado.desconectar(...a),
 }));
-vi.mock("@/lib/evolution.server", () => ({
+vi.mock("@/lib/atendimento/evolution.server", () => ({
   logoutInstance: (...a: unknown[]) => estado.logoutInstance(...a),
 }));
 vi.mock("@/lib/plataforma/platform-audit.server", () => ({
@@ -103,8 +103,12 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
   };
 });
 
-import * as evolucao from "@/lib/evolution.functions";
-import { evolutionLogout, evolutionStatus, evolutionSyncHistory } from "@/lib/evolution.functions";
+import * as evolucao from "@/lib/atendimento/evolution.functions";
+import {
+  evolutionLogout,
+  evolutionStatus,
+  evolutionSyncHistory,
+} from "@/lib/atendimento/evolution.functions";
 import { platformWhatsAppResetStatus } from "@/lib/plataforma/platform-ops.functions";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";

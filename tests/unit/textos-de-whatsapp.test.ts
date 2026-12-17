@@ -15,7 +15,7 @@ import {
   pedidoDeAvaliacao,
   respostaDaAvaliacao,
   saudacao,
-} from "@/lib/mensagens-whatsapp";
+} from "@/lib/atendimento/mensagens-whatsapp";
 import { buildGroundedServiceCatalogReply } from "@/lib/sofia/sofia-grounding";
 import { textoDoSms } from "@/lib/sms/hook-sms.server";
 

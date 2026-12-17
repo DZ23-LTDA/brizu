@@ -47,7 +47,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return state.sb;
   },
 }));
-vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.send }));
+vi.mock("@/lib/atendimento/evolution.server", () => ({ sendTextForShop: state.send }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: state.rate,
   getClientIp: () => "synthetic-loopback",

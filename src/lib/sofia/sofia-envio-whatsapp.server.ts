@@ -129,7 +129,7 @@ export async function confirmarEnvioSofia(
     return { status: "not_sent", motivo: "conteudo_alterado" };
   }
   try {
-    const { sendText } = await import("@/lib/whatsapp-hub.server");
+    const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
     const enviado = await sendText({
       to: r.destino,
       text: r.texto,

@@ -3,7 +3,7 @@ import {
   extractPhone,
   telefoneDoContato,
   type EvolutionMessageContent,
-} from "@/lib/evolution-message-parse";
+} from "@/lib/atendimento/evolution-message-parse";
 import { logger } from "@/lib/infra/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -75,7 +75,7 @@ export const evolutionStatus = createServerFn({ method: "POST" })
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, false);
     if (!access.ok) return { ok: false as const, error: access.error };
     try {
-      const { getEvolutionStatus } = await import("@/lib/quest/whatsapp.server");
+      const { getEvolutionStatus } = await import("@/lib/atendimento/whatsapp.server");
       const status = await getEvolutionStatus(data.shopId);
       return { ok: true as const, status };
     } catch (e) {
@@ -177,12 +177,12 @@ export const evolutionConferirWebhook = createServerFn({ method: "POST" })
     }
     let categoria: string;
     try {
-      const hub = await import("@/lib/quest/whatsapp.server");
+      const hub = await import("@/lib/atendimento/whatsapp.server");
       const r = await hub.conferirWebhookEvolution(data.shopId);
       if (r.ok) return { ok: true as const, situacao: r.situacao };
       categoria = r.categoria;
     } catch (e) {
-      const hub = await import("@/lib/quest/whatsapp.server");
+      const hub = await import("@/lib/atendimento/whatsapp.server");
       categoria = hub.categoriaFalhaWebhook(e);
     }
     // só a categoria vai ao log: o pedido leva o segredo do webhook
@@ -204,7 +204,7 @@ export const evolutionConnect = createServerFn({ method: "POST" })
     const { evolutionConfigurada, EVOLUTION_NAO_CONFIGURADA } = await import("./evolution.server");
     if (!evolutionConfigurada()) return { ok: false as const, error: EVOLUTION_NAO_CONFIGURADA };
     try {
-      const hub = await import("@/lib/quest/whatsapp.server");
+      const hub = await import("@/lib/atendimento/whatsapp.server");
       let status = await hub.createEvolutionInstance(data.shopId, context.userId);
       if (status.state !== "CONNECTED" && !status.qrCode) {
         status = await hub.refreshEvolutionQr(data.shopId, context.userId);
@@ -221,7 +221,7 @@ export const evolutionConnect = createServerFn({ method: "POST" })
       const message = (e as Error).message ?? "";
       // nunca o texto bruto: o erro do provedor pode ecoar o pedido do webhook,
       // que leva o segredo da loja. Tela e log recebem só a categoria.
-      const { categoriaFalhaWebhook } = await import("@/lib/quest/whatsapp.server");
+      const { categoriaFalhaWebhook } = await import("@/lib/atendimento/whatsapp.server");
       const categoria = isPermissionError(message) ? "sem_permissao" : categoriaFalhaWebhook(e);
       logger.warn("[evolution] conectar falhou", { shopId: data.shopId, categoria });
       return {
@@ -250,7 +250,7 @@ export const evolutionLogout = createServerFn({ method: "POST" })
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true, true);
     if (!access.ok) return { ok: false as const, error: access.error };
     try {
-      const { disconnectEvolution } = await import("@/lib/quest/whatsapp.server");
+      const { disconnectEvolution } = await import("@/lib/atendimento/whatsapp.server");
       const status = await disconnectEvolution(data.shopId, context.userId);
       return { ok: true as const, status };
     } catch (e) {
@@ -357,7 +357,7 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
       // regravar só sob o lease da operação (a mesma regra do botão Status):
       // com delete/logout em curso ou vínculo trocado, nada é escrito no provedor.
       // Tempo-limite curto: a configuração do webhook não come o orçamento das mensagens
-      const hub = await import("@/lib/quest/whatsapp.server");
+      const hub = await import("@/lib/atendimento/whatsapp.server");
       let categoria: string;
       try {
         const r = await hub.conferirWebhookEvolution(data.shopId, { timeoutMs: 5_000 });

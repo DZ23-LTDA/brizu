@@ -17,7 +17,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-import { resolveEvolutionShopAccess } from "@/lib/evolution.functions";
+import { resolveEvolutionShopAccess } from "@/lib/atendimento/evolution.functions";
 
 const DONOS: Record<string, string[]> = { "owner-1": ["shop-1"], "owner-2": ["shop-2"] };
 const MEMBROS: Record<string, string[]> = { "member-1": ["shop-1"], "manager-1": ["shop-1"] };

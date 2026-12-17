@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/")({
         const ctx = await requireApiAuth(request);
         await assertShopMember(ctx, params.shopId);
 
-        const hub = await import("@/lib/quest/whatsapp.server");
+        const hub = await import("@/lib/atendimento/whatsapp.server");
         return apiOk(await hub.getHubStatus(params.shopId));
       }),
     },

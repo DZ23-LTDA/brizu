@@ -39,7 +39,8 @@ export const Route = createFileRoute("/api/public/hooks/whatsapp-media-retention
         if (!rate.allowed) return tooManyRequests(rate.retryAfter);
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { purgeExpiredWhatsAppMedia } = await import("@/lib/whatsapp-media-retention.server");
+        const { purgeExpiredWhatsAppMedia } =
+          await import("@/lib/atendimento/whatsapp-media-retention.server");
         try {
           const result = await purgeExpiredWhatsAppMedia({ storage: supabaseAdmin.storage });
           logger.info("[whatsapp-media-retention] done", result);

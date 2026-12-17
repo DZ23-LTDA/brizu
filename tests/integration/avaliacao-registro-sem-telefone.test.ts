@@ -44,7 +44,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return m.admin;
   },
 }));
-vi.mock("@/lib/whatsapp-hub.server", () => ({ sendText: m.enviar }));
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({ sendText: m.enviar }));
 
 import { notifyReviewReply } from "@/lib/clientes/review-notifications.functions";
 

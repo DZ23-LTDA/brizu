@@ -22,16 +22,18 @@ vi.mock("@tanstack/react-router", () => ({
   }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
-vi.mock("@/lib/whatsapp-inbox.functions", () => ({
+vi.mock("@/lib/atendimento/whatsapp-inbox.functions", () => ({
   sendWhatsAppReply: vi.fn(),
   markConversationRead: vi.fn(),
 }));
-vi.mock("@/lib/contact-ai.functions", () => ({ analyzeContactAI: vi.fn() }));
-vi.mock("@/lib/conversation-handoff.functions", () => ({
+vi.mock("@/lib/atendimento/contact-ai.functions", () => ({ analyzeContactAI: vi.fn() }));
+vi.mock("@/lib/atendimento/conversation-handoff.functions", () => ({
   assumeConversation: vi.fn(),
   releaseConversation: vi.fn(),
 }));
-vi.mock("@/lib/conversation-copilot.functions", () => ({ suggestConversationReply: vi.fn() }));
+vi.mock("@/lib/atendimento/conversation-copilot.functions", () => ({
+  suggestConversationReply: vi.fn(),
+}));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "user-1" } }) }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, loading: false }),

@@ -18,7 +18,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,
-} from "@/lib/ficha-pelo-whatsapp.server";
+} from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { createRequestContext, setRequestContext } from "./correlation.server";
 import { logEvent, metricCounter, METRICS } from "./observability.server";
 import { DEFAULT_TZ, formatTimeLocal, formatDateTimeLocal } from "@/lib/comum/datetime";

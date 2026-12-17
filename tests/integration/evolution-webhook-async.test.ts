@@ -25,8 +25,8 @@ const enviar = vi.fn(async (_loja: string, _fone: string, _texto: string) => ({
   sent: true,
   externalId: "resp-1",
 }));
-vi.mock("@/lib/evolution.server", async (original) => ({
-  ...(await original<typeof import("@/lib/evolution.server")>()),
+vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/evolution.server")>()),
   sendTextForShop: (loja: string, fone: string, texto: string) => enviar(loja, fone, texto),
 }));
 let persistRpcResult = [
@@ -139,7 +139,7 @@ vi.mock("@/lib/infra/observability.server", () => ({
 // primeiro caso, estourava o limite de 5 s com a máquina disputada. Pagar aqui deixa cada caso medindo só a regra.
 await import("@/routes/api/public/evolution-webhook/$instanceId");
 // a rota carrega estes sob demanda dentro do tratador; sem isto o primeiro caso que os alcança paga a carga
-await import("@/lib/evolution.server");
+await import("@/lib/atendimento/evolution.server");
 await import("@/lib/infra/observability.server");
 await import("@/integrations/supabase/client.server");
 

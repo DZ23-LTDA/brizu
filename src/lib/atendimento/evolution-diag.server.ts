@@ -7,9 +7,9 @@
  */
 export async function diagnosticarWebhookEvolution(instance: string, reset: boolean) {
   const { findWebhook, buildWebhookUrl, getConnectionState } =
-    await import("@/lib/evolution.server");
+    await import("@/lib/atendimento/evolution.server");
   const { categoriaFalhaWebhook, conferirWebhookEvolution } =
-    await import("@/lib/quest/whatsapp.server");
+    await import("@/lib/atendimento/whatsapp.server");
   const out: Record<string, unknown> = { instance };
   // erros só como categoria: a resposta do provedor pode ecoar a chave ou o
   // segredo do webhook (o pedido leva Authorization: Bearer <segredo>)

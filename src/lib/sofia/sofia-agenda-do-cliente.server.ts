@@ -11,7 +11,7 @@ import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,
   encaminharParaEquipe,
-} from "@/lib/ficha-pelo-whatsapp.server";
+} from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import {
   respostaLojaSemAgendamento,
   type RespostaLojaSemAgendamento,

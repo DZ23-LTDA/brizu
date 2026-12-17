@@ -50,7 +50,8 @@ export const Route = createFileRoute("/api/public/hooks/whatsapp-inbound")({
           );
         }
 
-        const { processWhatsAppInbound } = await import("@/lib/whatsapp-inbound.server");
+        const { processWhatsAppInbound } =
+          await import("@/lib/atendimento/whatsapp-inbound.server");
         const procResult = await processWhatsAppInbound(result.data);
 
         return Response.json(procResult, {

@@ -1,4 +1,4 @@
-import { INSTABILIDADE_DA_SOFIA } from "@/lib/mensagens-whatsapp";
+import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
 import { FILTRO_LIBERA_HORARIO, liberaHorario } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
@@ -33,7 +33,7 @@ import {
   encaminharParaEquipe,
   fichaPeloWhatsApp,
   vinculoQueVale,
-} from "../ficha-pelo-whatsapp.server";
+} from "../atendimento/ficha-pelo-whatsapp.server";
 
 const DEFAULT_PROMPT = `Você é a Sofia, recepcionista da {SHOP_NAME}. Fala como brasileira de verdade — leve, simpática, direta. Nunca soa robótica.
 
@@ -354,7 +354,7 @@ export async function sofiaBarberReply(
     !latestInbound.body?.startsWith("🎙️")
   ) {
     try {
-      const { transcribeWhatsAppAudio } = await import("../stt.server");
+      const { transcribeWhatsAppAudio } = await import("../atendimento/stt.server");
       const transcript = await transcribeWhatsAppAudio(s.whatsapp_instance_name, {
         id: latestInbound.external_id,
         remoteJid: `${c.phone}@s.whatsapp.net`,
@@ -530,7 +530,7 @@ export async function sofiaBarberReply(
     s.whatsapp_instance_name
   ) {
     try {
-      const { fetchWhatsAppMediaBase64 } = await import("../stt.server");
+      const { fetchWhatsAppMediaBase64 } = await import("../atendimento/stt.server");
       const media = await fetchWhatsAppMediaBase64(
         s.whatsapp_instance_name,
         { id: lastMsg.external_id, remoteJid: `${c.phone}@s.whatsapp.net`, fromMe: false },
@@ -874,7 +874,7 @@ export async function sofiaBarberReply(
       }
     })();
 
-    const { sendTextForShop } = await import("../evolution.server");
+    const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendRes = await sendTextForShop(shopId, c.phone, finalText);
     await supabaseAdmin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
@@ -1448,7 +1448,7 @@ export async function sofiaBarberReply(
     kind: string,
     extra: Record<string, number>,
   ): Promise<ReplyResult> {
-    const { sendTextForShop } = await import("../evolution.server");
+    const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendResult = await sendTextForShop(shopId, c.phone, texto);
 
     await supabaseAdmin.from("whatsapp_messages").insert({
@@ -1643,7 +1643,7 @@ export async function sofiaBarberReply(
   if (replyText.length > 1500) replyText = replyText.slice(0, 1500);
 
   // 8. Envio — política de canal (texto/áudio) conforme ai_voice_mode + inclusive mode
-  const { sendTextForShop, sendAudioForShop } = await import("../evolution.server");
+  const { sendTextForShop, sendAudioForShop } = await import("../atendimento/evolution.server");
 
   // Modo inclusivo: cliente que SÓ manda áudio nas últimas 5 mensagens → priorizar voz e frases curtas
   const recentInbound = msgs.filter((m) => m.direction === "inbound").slice(-5);
@@ -1714,7 +1714,7 @@ export async function sofiaBarberReply(
   }
   if (sendAudio) {
     try {
-      const { generateSpeechBase64 } = await import("../tts.server");
+      const { generateSpeechBase64 } = await import("../atendimento/tts.server");
       const audio = await generateSpeechBase64(finalText.replace(/[*_`#]/g, ""), {
         voice: voiceId,
       });

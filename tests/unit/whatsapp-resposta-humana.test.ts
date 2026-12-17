@@ -48,7 +48,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/whatsapp-hub.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
   sendText: (...a: unknown[]) => estado.sendText(...a),
 }));
 vi.mock("@/lib/realtime/observability.server", () => ({
@@ -58,7 +58,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
   METRICS: new Proxy({}, { get: (_t, k) => String(k) }),
 }));
 
-import { sendWhatsAppReply } from "@/lib/whatsapp-inbox.functions";
+import { sendWhatsAppReply } from "@/lib/atendimento/whatsapp-inbox.functions";
 import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
 import "@/lib/realtime/channel-handlers.server";
 

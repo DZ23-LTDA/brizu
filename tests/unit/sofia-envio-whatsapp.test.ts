@@ -14,7 +14,7 @@ const st = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: st.rpc },
 }));
-vi.mock("@/lib/whatsapp-hub.server", () => ({ sendText: st.sendText }));
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({ sendText: st.sendText }));
 
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import {

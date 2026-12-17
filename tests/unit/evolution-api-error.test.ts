@@ -8,7 +8,7 @@ import {
   isEvolutionInstanceMissing,
   logoutInstance,
   setWebhook,
-} from "@/lib/evolution.server";
+} from "@/lib/atendimento/evolution.server";
 
 afterEach(() => {
   vi.useRealTimers();

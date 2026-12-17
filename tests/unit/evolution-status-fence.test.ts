@@ -6,7 +6,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc }
 import {
   applyEvolutionStatusSnapshot,
   captureEvolutionStatusSnapshot,
-} from "@/lib/evolution-status-fence.server";
+} from "@/lib/atendimento/evolution-status-fence.server";
 
 const LOJA = "aaaaaaaa-0000-4000-8000-00000000000a";
 

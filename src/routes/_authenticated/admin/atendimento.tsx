@@ -8,11 +8,17 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { sendWhatsAppReply, markConversationRead } from "@/lib/whatsapp-inbox.functions";
-import { analyzeContactAI } from "@/lib/contact-ai.functions";
-import { assumeConversation, releaseConversation } from "@/lib/conversation-handoff.functions";
+import {
+  sendWhatsAppReply,
+  markConversationRead,
+} from "@/lib/atendimento/whatsapp-inbox.functions";
+import { analyzeContactAI } from "@/lib/atendimento/contact-ai.functions";
+import {
+  assumeConversation,
+  releaseConversation,
+} from "@/lib/atendimento/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
-import { suggestConversationReply } from "@/lib/conversation-copilot.functions";
+import { suggestConversationReply } from "@/lib/atendimento/conversation-copilot.functions";
 import { buscaDoAtendimento } from "@/lib/comum/buscas-das-rotas";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

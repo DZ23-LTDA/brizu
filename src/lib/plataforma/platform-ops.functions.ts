@@ -449,7 +449,7 @@ export const platformWhatsAppResetStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    const { getEvolutionStatus } = await import("@/lib/quest/whatsapp.server");
+    const { getEvolutionStatus } = await import("@/lib/atendimento/whatsapp.server");
     const status = await getEvolutionStatus(data.shop_id);
     if (status.state === "ERROR") {
       throw new Error(status.errorMessage || "Evolution indisponível para reconciliação");

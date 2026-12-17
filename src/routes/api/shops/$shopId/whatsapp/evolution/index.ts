@@ -57,11 +57,11 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/")({
         await assertShopOwner(ctx, params.shopId);
 
         return withIdempotency(ctx, request, `wa:evo:create:${params.shopId}`, async () => {
-          const { evolutionConfigurada } = await import("@/lib/evolution.server");
+          const { evolutionConfigurada } = await import("@/lib/atendimento/evolution.server");
           if (!evolutionConfigurada()) {
             return evolutionNotConfigured();
           }
-          const hub = await import("@/lib/quest/whatsapp.server");
+          const hub = await import("@/lib/atendimento/whatsapp.server");
           try {
             const status = await hub.createEvolutionInstance(params.shopId, ctx.userId);
             return { status: 200, body: { ok: true, data: status } };
@@ -83,7 +83,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/")({
         await assertShopOwner(ctx, params.shopId);
 
         return withIdempotency(ctx, request, `wa:evo:delete:${params.shopId}`, async () => {
-          const hub = await import("@/lib/quest/whatsapp.server");
+          const hub = await import("@/lib/atendimento/whatsapp.server");
           try {
             const result = await hub.deleteEvolutionInstance(params.shopId, ctx.userId);
             return { status: 200, body: { ok: true, data: result } };

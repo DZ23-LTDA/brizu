@@ -41,13 +41,13 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: m.warn, debug: vi.fn() },
 }));
-vi.mock("@/lib/evolution.server", () => ({
+vi.mock("@/lib/atendimento/evolution.server", () => ({
   findWebhook: m.findWebhook,
   setWebhook: m.setWebhook,
   buildWebhookUrl: m.buildWebhookUrl,
   EVOLUTION_MUTATION_TIMEOUT_MS: 15_000,
 }));
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   conferirWebhookEvolution: m.conferir,
   // a mesma regra do módulo real (provada em evolution-instance-self-heal.test.ts)
   categoriaFalhaWebhook: (e: unknown) =>
@@ -64,7 +64,10 @@ const DONO = "u1";
 const SEGREDO = "segredo-de-teste-0123456789";
 const NOVA = "http://host.docker.internal:3100/api/public/evolution-webhook/inst-1";
 
-import { evolutionConferirWebhook, garantirWebhookDaInstancia } from "@/lib/evolution.functions";
+import {
+  evolutionConferirWebhook,
+  garantirWebhookDaInstancia,
+} from "@/lib/atendimento/evolution.functions";
 
 const conferir = (userId = DONO) =>
   (evolutionConferirWebhook as unknown as (a: unknown) => Promise<Record<string, unknown>>)({

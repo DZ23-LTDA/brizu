@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendTextForShop } from "@/lib/evolution.server";
+import { sendTextForShop } from "@/lib/atendimento/evolution.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 
 export type AppointmentDeliveryKind =

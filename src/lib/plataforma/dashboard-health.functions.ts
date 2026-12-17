@@ -49,7 +49,7 @@ export const getDashboardIntegrationHealth = createServerFn({ method: "GET" })
       whatsapp = { status: "NOT_CONFIGURED", detail: "Nenhuma instância configurada" };
     } else {
       try {
-        const { getConnectionState } = await import("@/lib/evolution.server");
+        const { getConnectionState } = await import("@/lib/atendimento/evolution.server");
         const providerState = await getConnectionState(instance);
         const state = providerState.instance?.state ?? providerState.state ?? "unknown";
         whatsapp =

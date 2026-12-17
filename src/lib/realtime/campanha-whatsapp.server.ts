@@ -126,7 +126,7 @@ export async function entregarCampanha(event: EventoDeCampanha): Promise<void> {
   }
 
   // 4) envio pela trava durável do hub
-  const { sendText } = await import("@/lib/whatsapp-hub.server");
+  const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
   let recibo: string | undefined;
   try {
     const r = await sendText({

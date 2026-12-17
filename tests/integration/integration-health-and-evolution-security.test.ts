@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const evolutionFunctions = readFileSync("src/lib/evolution.functions.ts", "utf8");
+const evolutionFunctions = readFileSync("src/lib/atendimento/evolution.functions.ts", "utf8");
 const evolutionConnector = readFileSync("src/components/admin/EvolutionConnector.tsx", "utf8");
 const dashboard = readFileSync("src/routes/_authenticated/admin/index.tsx", "utf8");
 const dashboardHealth = readFileSync("src/lib/plataforma/dashboard-health.functions.ts", "utf8");

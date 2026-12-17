@@ -17,13 +17,13 @@ const m = vi.hoisted(() => ({
   buildWebhookUrl: vi.fn((i: string) => `http://host.docker.internal:3100/w/${i}`),
 }));
 
-vi.mock("@/lib/evolution.server", () => ({
+vi.mock("@/lib/atendimento/evolution.server", () => ({
   findWebhook: m.findWebhook,
   setWebhook: m.setWebhook,
   buildWebhookUrl: m.buildWebhookUrl,
   getConnectionState: m.getConnectionState,
 }));
-vi.mock("@/lib/quest/whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   conferirWebhookEvolution: m.conferir,
   categoriaFalhaWebhook: (e: { status?: number }) =>
     typeof e?.status === "number" ? `provedor_${e.status}` : "falha_desconhecida",
@@ -34,7 +34,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-import { diagnosticarWebhookEvolution } from "@/lib/evolution-diag.server";
+import { diagnosticarWebhookEvolution } from "@/lib/atendimento/evolution-diag.server";
 
 const LOJA = "11111111-1111-4111-8111-111111111111";
 const SEGREDO = "segredo-de-teste-0123456789";

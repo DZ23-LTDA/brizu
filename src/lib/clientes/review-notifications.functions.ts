@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mascararTelefone, paraEnvioWhatsApp, semTelefone } from "@/lib/comum/phone";
-import { respostaDaAvaliacao } from "@/lib/mensagens-whatsapp";
+import { respostaDaAvaliacao } from "@/lib/atendimento/mensagens-whatsapp";
 import { renderTemplate } from "@/lib/email/templates";
 
 type LogRow = {
@@ -92,7 +92,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
       });
     } else {
       try {
-        const hub = await import("../whatsapp-hub.server");
+        const hub = await import("../atendimento/whatsapp-hub.server");
         const result = await hub.sendText({
           to: phone,
           text,

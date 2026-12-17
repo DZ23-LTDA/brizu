@@ -55,7 +55,7 @@ describe("pendente: telas do atendimento (texto)", () => {
     const alerts = read("src/components/human-alert-center.tsx");
     // "Meus" é o responsável e "Fila" é sem responsável, na consulta do servidor e
     // na atualização incremental (o comportamento: tests/unit/fila-de-conversas)
-    const fila = read("src/lib/fila-de-conversas.ts");
+    const fila = read("src/lib/atendimento/fila-de-conversas.ts");
     expect(page).toContain("pessoa: user?.id");
     expect(fila).toContain('consulta.eq("assigned_to", aba.pessoa)');
     expect(fila).toContain('consulta.is("assigned_to", null)');

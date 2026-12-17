@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
-import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/whatsapp-media-fila-erros";
+import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 
 /*
  * Defeito achado pela auditoria da dona: ao trocar de conversa na mesma loja,
@@ -85,19 +85,21 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), message: (...a: unknown[]) => mocks.aviso(...a) },
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/whatsapp-inbox.functions", () => ({
+vi.mock("@/lib/atendimento/whatsapp-inbox.functions", () => ({
   sendWhatsAppReply: { __impl: (...a: unknown[]) => mocks.send(...a) },
   markConversationRead: { __impl: async () => ({ ok: true }) },
 }));
-vi.mock("@/lib/contact-ai.functions", () => ({ analyzeContactAI: { __impl: vi.fn() } }));
-vi.mock("@/lib/conversation-handoff.functions", () => ({
+vi.mock("@/lib/atendimento/contact-ai.functions", () => ({
+  analyzeContactAI: { __impl: vi.fn() },
+}));
+vi.mock("@/lib/atendimento/conversation-handoff.functions", () => ({
   assumeConversation: { __impl: (...a: unknown[]) => mocks.assume(...a) },
   releaseConversation: { __impl: (...a: unknown[]) => mocks.release(...a) },
 }));
-vi.mock("@/lib/conversation-copilot.functions", () => ({
+vi.mock("@/lib/atendimento/conversation-copilot.functions", () => ({
   suggestConversationReply: { __impl: (...a: unknown[]) => mocks.suggest(...a) },
 }));
-vi.mock("@/lib/whatsapp-media.functions", () => ({
+vi.mock("@/lib/atendimento/whatsapp-media.functions", () => ({
   MIDIA_SEM_POSSE: "Assuma a conversa para enviar arquivos.",
   MIDIA_CANCELADA: "Este envio foi descartado. Anexe o arquivo de novo para enviar.",
   MIDIA_PEDIDO_AUSENTE: "Este envio não existe mais. Anexe o arquivo de novo.",

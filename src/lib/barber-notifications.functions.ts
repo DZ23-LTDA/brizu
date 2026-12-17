@@ -1,13 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { paraEnvioWhatsApp } from "@/lib/comum/phone";
-import { pedidoDeAvaliacao } from "@/lib/mensagens-whatsapp";
+import { pedidoDeAvaliacao } from "@/lib/atendimento/mensagens-whatsapp";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function loadDeps() {
   const [{ supabaseAdmin }, evo] = await Promise.all([
     import("@/integrations/supabase/client.server"),
-    import("./evolution.server"),
+    import("./atendimento/evolution.server"),
   ]);
   return { supabaseAdmin, evo };
 }

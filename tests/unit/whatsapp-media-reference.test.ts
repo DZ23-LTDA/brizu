@@ -6,7 +6,7 @@ import {
   createProviderHandoffUrl,
   createWhatsAppStorageReference,
   parseWhatsAppMediaReference,
-} from "@/lib/whatsapp-media-reference";
+} from "@/lib/atendimento/whatsapp-media-reference";
 
 const shopA = "shop_a";
 const shopB = "shop_b";

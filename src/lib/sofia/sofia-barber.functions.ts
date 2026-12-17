@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
-import { conversaDaLoja, exigirEquipeDaLoja } from "@/lib/whatsapp-conversa-da-loja";
+import { conversaDaLoja, exigirEquipeDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const ToggleInput = z.object({
   shop_id: z.string().uuid(),

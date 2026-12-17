@@ -2,7 +2,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
-import { confirmacaoDeHorario, confirmacaoDeSerie } from "@/lib/mensagens-whatsapp";
+import { confirmacaoDeHorario, confirmacaoDeSerie } from "@/lib/atendimento/mensagens-whatsapp";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   deliverAppointmentMessage,

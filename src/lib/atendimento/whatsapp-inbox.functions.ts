@@ -2,7 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
+import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const SendSchema = z.object({
   conversationId: z.string().uuid(),

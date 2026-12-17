@@ -148,8 +148,8 @@ describe("WHATSAPP_RECONCILIATION — bidirecional e no vocabulário do banco", 
    * instâncias em `connecting` na Evolution e `disconnected` no banco.
    */
   const ACEITOS = ["connected", "connecting", "disconnected"];
-  const src = read("src/lib/quest/whatsapp.server.ts");
-  const fence = read("src/lib/evolution-status-fence.server.ts");
+  const src = read("src/lib/atendimento/whatsapp.server.ts");
+  const fence = read("src/lib/atendimento/evolution-status-fence.server.ts");
   const migration = read("supabase/migrations/20261124000000_brizu_schema_inicial.sql");
 
   it("sobe e desce o estado, não só desce", () => {

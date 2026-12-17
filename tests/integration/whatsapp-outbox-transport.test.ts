@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendText } from "@/lib/whatsapp-hub.server";
+import { sendText } from "@/lib/atendimento/whatsapp-hub.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 const state = vi.hoisted(() => ({
@@ -12,8 +12,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return state.sb;
   },
 }));
-vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.evolution }));
-vi.mock("@/lib/meta-whatsapp.server", () => ({ sendMetaText: state.meta }));
+vi.mock("@/lib/atendimento/evolution.server", () => ({ sendTextForShop: state.evolution }));
+vi.mock("@/lib/atendimento/meta-whatsapp.server", () => ({ sendMetaText: state.meta }));
 const usarProvedor = (provider: string) => {
   state.sb!.tabelas.shops!.find((l) => l.id === "shop-a")!.active_whatsapp_provider = provider;
 };

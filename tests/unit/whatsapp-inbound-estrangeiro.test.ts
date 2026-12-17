@@ -18,11 +18,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/sofia/sofia-trace.server", () => ({
   createSofiaTracer: () => ({ emit: vi.fn() }),
 }));
-vi.mock("@/lib/ficha-pelo-whatsapp.server", () => ({
+vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", () => ({
   fichaPeloWhatsApp: estado.ficha,
 }));
 
-import { processWhatsAppInbound } from "@/lib/whatsapp-inbound.server";
+import { processWhatsAppInbound } from "@/lib/atendimento/whatsapp-inbound.server";
 
 const LOJA = "loja-1";
 

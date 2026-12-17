@@ -13,7 +13,7 @@ const m = {
 };
 
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-vi.mock("@/lib/whatsapp-hub.server", () => ({
+vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
   sendText: async (a: { externalId: string }) => {
     if (m.falharEnvioPara && a.externalId.startsWith(`waitlist:${m.falharEnvioPara}:`)) {
       throw new Error("evolution down");
