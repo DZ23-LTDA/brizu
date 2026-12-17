@@ -46,7 +46,7 @@ describe("Agenda, visão Semana", () => {
         onSlotClick={() => {}}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Ana, Corte, Confirmado/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ana, Confirmado.*Corte$/ }));
     expect(onApptClick).toHaveBeenCalledWith("a1");
   });
 
@@ -89,10 +89,10 @@ describe("Agenda, visão Semana", () => {
         onReload={() => {}}
       />,
     );
-    const chegou = screen.getByRole("button", { name: /Ana, Corte, Chegou/ });
+    const chegou = screen.getByRole("button", { name: /^Ana, Chegou.*Corte$/ });
     expect(chegou.getAttribute("data-status")).toBe("arrived");
     expect(chegou.className).toContain("bg-status-chegou-bg");
-    const cancelado = screen.getByRole("button", { name: /Bia, Corte, Cancelado/ });
+    const cancelado = screen.getByRole("button", { name: /^Bia, Cancelado.*Corte$/ });
     expect(cancelado.className).toContain("line-through");
     expect(cancelado.className).toContain("bg-status-neutro-bg");
   });
@@ -135,7 +135,7 @@ describe("Agenda, visão Semana", () => {
         onApptClick={onApptClick}
       />,
     );
-    const cartao = screen.getByRole("button", { name: /Ana, Corte, Confirmado/ });
+    const cartao = screen.getByRole("button", { name: /^Ana, Confirmado.*Corte$/ });
     // arrasta mais que a distância mínima e solta fora de qualquer célula
     fireEvent.pointerDown(cartao, { clientX: 10, clientY: 10, button: 0, isPrimary: true });
     fireEvent.pointerMove(document, { clientX: 40, clientY: 40 });

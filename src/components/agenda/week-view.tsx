@@ -70,6 +70,12 @@ const SLOT_MINUTES = 15;
 const DEFAULT_DAY_START_HOUR = 8;
 const DEFAULT_DAY_END_HOUR = 22;
 const SLOT_PX = 14;
+/** Abaixo disto (15 min) até a linha única precisa de altura menor. */
+const ALTURA_DA_LINHA_NORMAL = 26;
+/** Cartão baixo: abaixo disto, uma linha (cliente e situação). */
+const ALTURA_DE_DUAS_LINHAS = 42;
+/** A partir disto cabem cliente, serviço e situação com valor. */
+const ALTURA_DE_TRES_LINHAS = 60;
 
 export function WeekView({
   appointments,
@@ -435,11 +441,15 @@ function ApptBlock({
       {...attributes}
       onClick={() => onApptClick?.(appt.id)}
       data-atendimento={appt.id}
-      aria-label={`${appt.client?.name ?? "Cliente"}, ${appt.service?.name ?? "Serviço"}, ${situacao.label}`}
       data-testid="agenda-semana-appt"
       data-status={situacao.status}
       className={cn(
-        "absolute left-1 right-1 overflow-hidden rounded-md border p-1 text-left text-xs shadow-sm cursor-grab",
+        "absolute left-1 right-1 overflow-hidden rounded-md border px-1 text-left text-xs shadow-sm cursor-grab",
+        height >= ALTURA_DE_DUAS_LINHAS
+          ? "py-1"
+          : height >= ALTURA_DA_LINHA_NORMAL
+            ? "py-0.5"
+            : "py-0 leading-3",
         situacao.bgClass,
         situacao.borderClass,
         situacao.colorClass,
@@ -452,10 +462,38 @@ function ApptBlock({
         transform: CSS.Translate.toString(transform),
       }}
     >
-      <span className="block truncate font-semibold">{appt.client?.name ?? "Cliente"}</span>
-      <span className="block truncate">{appt.service?.name ?? "Serviço"}</span>
-      <span className="block">
-        {situacao.label} · {formatMoney(appt.price)}
+      {/* o nome do botão é o próprio conteúdo (WCAG 2.5.3): o que não cabe fica só para
+          o leitor de tela, e os separadores visuais não entram no nome */}
+      <span className={height < ALTURA_DE_DUAS_LINHAS ? "flex gap-1" : "block"}>
+        <span
+          className={cn(
+            "font-semibold truncate",
+            height < ALTURA_DE_DUAS_LINHAS ? "min-w-0" : "block",
+          )}
+        >
+          {appt.client?.name ?? "Cliente"}
+          <span className="sr-only">,</span>
+        </span>{" "}
+        {height >= ALTURA_DE_TRES_LINHAS && (
+          <>
+            <span className="block truncate">
+              {appt.service?.name ?? "Serviço"}
+              <span className="sr-only">,</span>
+            </span>{" "}
+          </>
+        )}
+        <span className={height < ALTURA_DE_DUAS_LINHAS ? "shrink-0" : "block truncate"}>
+          {height < ALTURA_DE_DUAS_LINHAS && <span aria-hidden="true">· </span>}
+          {situacao.label}
+          <span className={height < ALTURA_DE_DUAS_LINHAS ? "sr-only" : undefined}>
+            <span aria-hidden="true"> · </span>
+            <span className="sr-only">,</span> {formatMoney(appt.price)}
+          </span>
+        </span>
+        {/* escondido vai para o fim: o nome começa pelo que se vê (comando de voz) */}
+        {height < ALTURA_DE_TRES_LINHAS && (
+          <span className="sr-only">, {appt.service?.name ?? "Serviço"}</span>
+        )}
       </span>
     </button>
   );

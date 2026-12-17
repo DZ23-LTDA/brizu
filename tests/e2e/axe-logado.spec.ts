@@ -92,7 +92,42 @@ for (const tela of PAINEL)
               timeout: 30_000,
             });
           }
+          // nenhum cartão do dia corta o que mostra (30 min cortava situação e valor)
+          if (tela.caminho === "/admin/agenda") {
+            // sem cartão na tela a conferência passaria vazia
+            await expect(page.getByTestId("agenda-appt").first()).toBeVisible();
+            expect(
+              await page.getByTestId("agenda-appt").evaluateAll((cartoes) =>
+                cartoes.flatMap((cartao) => {
+                  const limite = cartao.getBoundingClientRect().bottom;
+                  return [...cartao.children]
+                    .filter((linha) => !linha.classList.contains("sr-only"))
+                    .filter((linha) => linha.getBoundingClientRect().bottom > limite + 0.5)
+                    .map((linha) => linha.textContent ?? "");
+                }),
+              ),
+              "linha cortada no cartão",
+            ).toEqual([]);
+          }
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
+          if (tela.caminho === "/admin/agenda") {
+            // a semana tem outra escala: nenhuma linha passa da borda do cartão
+            await page.getByRole("tab", { name: "Semana" }).click();
+            const cartoes = page.getByTestId("agenda-semana-appt");
+            await expect(cartoes.first()).toBeVisible({ timeout: 30_000 });
+            expect(
+              await cartoes.evaluateAll((todos) =>
+                todos.flatMap((cartao) => {
+                  const limite = cartao.getBoundingClientRect().bottom;
+                  return [...cartao.children]
+                    .filter((linha) => linha.getBoundingClientRect().bottom > limite + 0.5)
+                    .map((linha) => linha.textContent ?? "");
+                }),
+              ),
+              "linha cortada no cartão da semana",
+            ).toEqual([]);
+            await conferirAxe(page, `agenda semana ${l.nome} ${tema}`);
+          }
         } finally {
           await ctx.close();
         }
