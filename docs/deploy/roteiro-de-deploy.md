@@ -946,13 +946,20 @@ volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
      - `select public.brizu_agendar_varredura_cobranca_cliente();`
      - `select public.brizu_agendar_expiracao_pedidos_de_midia();` (a migração
        20261124002410 já agenda; chamar de novo não muda nada)
+     - as rotinas do app que a migração 20261124002850 já agenda (chamar de
+       novo não muda nada): `select public.brizu_agendar_lembretes();`,
+       `select public.brizu_agendar_pedidos_de_avaliacao();`,
+       `select public.brizu_agendar_rotinas_da_sofia();`,
+       `select public.brizu_agendar_fila_da_sofia();`,
+       `select public.brizu_agendar_blog();` e
+       `select public.brizu_agendar_limpeza_plataforma();`
   2. A trava:
      `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/deploy-rotinas-agendadas.sql`
   3. Para ver rotina por rotina: passo 10 de
      `scripts/deploy/pre-checagens.sql`.
 - **Esperado:**
   - A trava mostra `NOTICE: Rotinas agendadas OK`.
-  - O passo 10 mostra `ok` nas dez rotinas. Ele confere, por MD5 do comando,
+  - O passo 10 mostra `ok` em todas as rotinas. Ele confere, por MD5 do comando,
     cada rotina: única, ativa, no horário certo e com o comando exato.
 - **Se der diferente:** `DEPLOY BLOQUEADO: falta ...`.
   - **Segredo inválido ou faltando:** corrija no Vault (0.2) e chame de novo
@@ -966,6 +973,19 @@ volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
     por uma função. Não improvise: pare e chame o responsável técnico.
   - **"conexoes Google com Contatos sem token criptografado":** peça a
     reconexão do Google a esses profissionais.
+  - **Agendador fora deste banco:** a trava só enxerga o `cron.job` deste
+    banco. No dz23barber, os lembretes e o blog rodavam por timers systemd do
+    servidor antigo. Antes de liberar, confirme com o responsável técnico que
+    nenhum agendador externo (timer ou crontab do servidor antigo, workflow,
+    outro projeto) ainda chama `/api/public/hooks/` de lembretes, avaliações,
+    Sofia, blog ou faxina. Se chamar junto com a rotina nova, a cliente recebe
+    mensagem em dobro.
+  - **"nenhuma outra rotina chamando as rotas do app":** sobrou uma rotina
+    antiga que chama a rota de lembretes, avaliações, Sofia, blog ou faxina, e
+    ela rodaria junto com a nova (mensagem em dobro). A mensagem traz o nome
+    e o `jobid` de cada sobra. Confira o comando com
+    `select jobid, jobname, schedule, command from cron.job where jobid = <jobid>;`
+    e, com o responsável técnico, desagende com `select cron.unschedule(<jobid>);`.
 - **Voltar atrás:** `select cron.unschedule('<nome>');` desagenda uma rotina.
   Só faça isso a pedido do responsável técnico, porque a trava volta a
   bloquear.
@@ -986,6 +1006,33 @@ esta trava de novo (R12).
   - `brizu-evolution-compensacoes`, a cada 5 min;
   - `brizu-renovar-canais-google`, no minuto 15 de cada hora;
   - a varredura da cobrança do cliente, a cada minuto.
+
+  A consulta acima não diz qual rota respondeu (`net._http_response` não
+  guarda a URL, e `public.saude_dos_hooks_de_cron()` só soma as respostas).
+  Para ligar a chamada à resposta de uma rotina, use o método do 6.5: dispare
+  o comando gravado dela, anote o número que volta e leia a resposta por ele.
+  Faça isso com a fila da Sofia e com a faxina da plataforma, que podem rodar
+  de novo sem efeito a mais (a fila só entrega o que está pendente, e a faxina
+  só apaga o que já passou do prazo):
+
+  ```
+  select command from cron.job where jobname = 'brizu-fila-da-sofia' and active limit 1 \gexec
+  select command from cron.job where jobname = 'brizu-limpeza-plataforma' and active limit 1 \gexec
+  ```
+
+  Depois de 1 minuto, para cada número:
+  `select status_code, timed_out, content from net._http_response where id = <número>;`
+  O blog e a faxina passaram a usar o mesmo `CRON_SECRET` das outras rotinas
+  (antes, `BLOG_CRON_SECRET` e `PLATFORM_CLEANUP_SECRET`, que saíram do app).
+  Entre a migração (etapa 3) e o servidor novo (etapa 5), o app está parado
+  (2.1): as rotinas que dispararem nessa janela falham na conexão e não fazem
+  nada, sem chamada em dobro (uma instância só, etapa 5). Nada se perde: os
+  lembretes e os pedidos de avaliação saem na execução seguinte (15 min e 1 h),
+  a fila da Sofia guarda a mensagem até o minuto seguinte, e a faxina e o blog
+  rodam de novo no dia seguinte. Uma resposta antiga nessa janela, sem status
+  ou com erro de conexão, não é falha; o teste acima, feito depois do servidor
+  novo, é o que vale.
+
 - **Esperado:** `200`.
 - **Se der diferente:**
   - **`401`:** o segredo do Vault difere do app. Iguale os dois (0.1 e 0.2) e
@@ -1295,8 +1342,8 @@ depois de ler o passo inteiro.
 
   - `confirmed_sent`: marca a mensagem como enviada; nada sai de novo.
   - `confirmed_not_dispatched`: libera o envio para a próxima execução da
-    rotina que manda esse tipo de mensagem (o agendamento dessas rotinas é o
-    R45). Guarda um recibo da decisão em `idempotency_keys`
+    rotina que manda esse tipo de mensagem (`brizu-lembretes`, a cada 15 min,
+    ou `brizu-pedidos-de-avaliacao`, de hora em hora). Guarda um recibo da decisão em `idempotency_keys`
     (escopo `barber_appointment_delivery_recovery_v1`).
 
 - **Esperado:** `DO` sem erro.
@@ -1321,26 +1368,18 @@ depois de ler o passo inteiro.
 
 ### Limpeza diária da plataforma (`platform-cleanup`)
 
-- **Situação:** a rota `/api/public/hooks/platform-cleanup` não é agendada por
-  nenhuma migração. O único agendador é
-  `docs/deploy/platform_cleanup_job.sql`, que cria ou repara a rotina
-  `platform-cleanup-daily` (03:00) e usa os segredos `CORE_HOOK_BASE_URL` e
-  `PLATFORM_CLEANUP_SECRET` do Vault, diferentes dos da 0.2. As rotas de
-  rotina ainda sem agendador são tratadas no R45; até lá, não rode este
-  script sem o responsável técnico.
-- **O agendador não vê a resposta:** `net.http_post` só enfileira a chamada,
-  e hoje não há como provar pelo banco que a limpeza rodou:
-  `net._http_response` não guarda a URL, e a fila de saída também responde
-  `200` a cada minuto. O que dá para ver:
-  - `select status, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'platform-cleanup-daily') order by start_time desc limit 3;`
-    mostra se a chamada foi enfileirada (o horário do pg_cron é UTC: `0 3 * * *`
-    é meia-noite em Brasília);
-  - o log do app depois desse horário: a rota só escreve quando uma etapa
-    falha (`[platform-cleanup] ... failed`, resposta `503`); `401` é segredo
-    diferente entre o Vault e o app; `503` sem essas linhas é o app sem
-    `PLATFORM_CLEANUP_SECRET`.
-    A prova de ponta a ponta (cada chamada ligada à sua resposta) fica para o
-    R45.
+- **Situação:** a migração 20261124002850 agenda a rotina
+  `brizu-limpeza-plataforma` (`0 3 * * *`, meia-noite em Brasília, porque o
+  pg_cron usa UTC), com o `BARBER_HOOK_BASE_URL` e o `CRON_SECRET` do Vault
+  (0.2), como as outras rotinas. A migração também desagenda a rotina antiga
+  `platform-cleanup-daily` e qualquer outra que chame a mesma rota. O segredo
+  próprio `PLATFORM_CLEANUP_SECRET` e o script `platform_cleanup_job.sql` não
+  existem mais.
+- **Prova de que rodou:** dispare o comando gravado e leia a resposta pelo
+  número (6.4). A faxina pode rodar de novo sem efeito a mais. `200` traz as
+  contagens por tipo; `503` é uma etapa que falhou (o log do app mostra
+  `[platform-cleanup] ... failed`) ou o app sem `CRON_SECRET`; `401` é o
+  segredo do Vault diferente do app.
 
 ---
 

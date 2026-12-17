@@ -171,8 +171,6 @@ export const ESQUEMA = {
   // Rotinas e segurança
   CRON_SECRET: r("rotinas"),
   OTP_HMAC_SECRET: r("rotinas"),
-  PLATFORM_CLEANUP_SECRET: r("rotinas"),
-  BLOG_CRON_SECRET: r("rotinas"),
   BLOG_GENERATION_ENABLED: r("rotinas", booleano),
   BLOG_GENERATION_TIME: r("rotinas"),
   BLOG_GENERATION_TIMEZONE: r("rotinas"),

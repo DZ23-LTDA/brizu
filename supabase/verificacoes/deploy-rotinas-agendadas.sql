@@ -18,11 +18,19 @@
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
 --   select public.brizu_agendar_expiracao_pedidos_de_midia(); -- tem de devolver true
 --   select public.brizu_agendar_conferencia_faltas(); -- tem de devolver true
+--   -- as rotinas do app (a migração 20261124002850 já agenda):
+--   select public.brizu_agendar_lembretes();            -- tem de devolver true
+--   select public.brizu_agendar_pedidos_de_avaliacao(); -- tem de devolver true
+--   select public.brizu_agendar_rotinas_da_sofia();     -- tem de devolver true
+--   select public.brizu_agendar_fila_da_sofia();        -- tem de devolver true
+--   select public.brizu_agendar_blog();                 -- tem de devolver true
+--   select public.brizu_agendar_limpeza_plataforma();   -- tem de devolver true
 
 DO $$
 DECLARE
   v_faltando text[] := '{}';
   v_rotina record;
+  v_sobras text;
   v_cron_secret text;
   v_base_url text;
 BEGIN
@@ -272,6 +280,16 @@ BEGIN
   FOR v_rotina IN
     SELECT * FROM (VALUES
       ('barber-outbox-process', '* * * * *', '5157e594e00e6914f71310b7ad01613d'),
+      -- rotinas do app: lembretes, avaliações, Sofia, blog e faxina (20261124002850)
+      ('brizu-blog', '0 11 * * *', 'c9ee36a9d74c8228d367d456f0bf9274'),
+      ('brizu-fila-da-sofia', '* * * * *', '3c81f3314846a8faff1dd704b9c74e19'),
+      ('brizu-lembretes', '*/15 * * * *', '47cb60365ec87cd20359672b033c572b'),
+      ('brizu-limpeza-plataforma', '0 3 * * *', '4c9eed6c129903c9038cee1e3a1d138e'),
+      ('brizu-pedidos-de-avaliacao', '0 * * * *', 'f9814c4de1d1be1e36e0a74d1a71f7f0'),
+      ('brizu-sofia-alertas-retorno', '15 3 * * *', 'dbf2139f910ded2fe1f5d5d28cf28d0c'),
+      ('brizu-sofia-backtest-retorno', '45 4 * * 0', '5a0a2bd098e1da0117abb19b015265d7'),
+      ('brizu-sofia-conteudo', '0 4 * * *', '31911de9542d7fd80389c83ac4a3740b'),
+      ('brizu-sofia-insights', '0 3 * * *', '448f24c36e711b434670cd1507621f1e'),
       ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
       -- compensações pendentes da Evolution (20261124002090)
       ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
@@ -312,6 +330,28 @@ BEGIN
         format('rotina %s ativa, única, às %s e com o comando exato esperado', v_rotina.nome, v_rotina.agenda));
     END IF;
   END LOOP;
+
+  -- Nenhuma OUTRA rotina chamando as rotas do app (20261124002850): uma sobra do
+  -- legado que monte a URL de outro jeito (ex.: concatenando '/hooks/' com o
+  -- nome) escaparia da limpeza da migração e a rota rodaria duas vezes
+  -- (lembrete ou resposta da Sofia em dobro). A busca é pelo nome da rota com
+  -- borda dos dois lados em qualquer lugar do comando: uma rota de nome
+  -- parecido (barber-reminders-extra) não conta. A mensagem diz quais são.
+  IF to_regclass('cron.job') IS NOT NULL THEN
+    SELECT string_agg(format('%s (jobid %s)', coalesce(j.jobname, '(sem nome)'), j.jobid), ', ' ORDER BY j.jobid)
+      INTO v_sobras
+      FROM cron.job j
+     WHERE j.command ~ '(^|[^a-z0-9-])(barber-reminders|review-requests|sofia-auto-insights|sofia-content|sofia-return-drift-alerts|sofia-return-drift-backtest|sofia-outbox|blog-cron|platform-cleanup)([^a-z0-9-]|$)'
+       -- rotina sem nome (jobname nulo) também conta: NULL NOT IN (...) não é true
+       AND coalesce(j.jobname, '') NOT IN ('brizu-lembretes', 'brizu-pedidos-de-avaliacao', 'brizu-sofia-insights',
+                             'brizu-sofia-conteudo', 'brizu-sofia-alertas-retorno', 'brizu-sofia-backtest-retorno',
+                             'brizu-fila-da-sofia', 'brizu-blog', 'brizu-limpeza-plataforma');
+    IF v_sobras IS NOT NULL THEN
+      v_faltando := array_append(v_faltando,
+        'nenhuma outra rotina chamando as rotas do app (lembretes, avaliações, Sofia, blog, faxina); sobra: '
+        || v_sobras || ' (desagende com cron.unschedule(jobid))');
+    END IF;
+  END IF;
 
   -- Contatos exigem o token criptografado (o texto puro não é usado).
   IF EXISTS (

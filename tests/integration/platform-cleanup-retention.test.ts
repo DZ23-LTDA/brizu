@@ -36,7 +36,7 @@ const daysAhead = (days: number) => new Date(Date.now() + days * 86400000).toISO
 const autorizado = () =>
   new Request("https://qa.example.invalid/api/public/hooks/platform-cleanup", {
     method: "POST",
-    headers: { Authorization: "Bearer qa-synthetic-token" },
+    headers: { "x-cron-secret": "qa-synthetic-token" },
   });
 
 vi.mock("@/lib/infra/rate-limit.server", () => ({
@@ -62,12 +62,12 @@ const post = (
 afterEach(() => {
   // cada teste monta o próprio banco: nada de fixtures/erros herdados
   estado.sb = null;
-  delete process.env.PLATFORM_CLEANUP_SECRET;
+  delete process.env.CRON_SECRET;
   vi.mocked(checkRateLimit).mockClear();
 });
 
 it("preserves unexpired, unfinished and recent idempotency keys", async () => {
-  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  process.env.CRON_SECRET = "qa-synthetic-token";
   montar({
     idempotency_keys: [
       {
@@ -99,15 +99,24 @@ it("preserves unexpired, unfinished and recent idempotency keys", async () => {
 });
 
 it("rejects missing and incorrect secrets without consuming the authenticated cron limit", async () => {
-  const request = (authorization?: string) =>
+  const request = (headers: Record<string, string> = {}) =>
     new Request("https://qa.example.invalid/api/public/hooks/platform-cleanup", {
       method: "POST",
-      headers: authorization ? { Authorization: authorization } : {},
+      headers,
     });
 
-  expect((await post({ request: request() })).status).toBe(503);
-  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
-  expect((await post({ request: request("Bearer wrong-token") })).status).toBe(401);
+  // sem CRON_SECRET no app: nunca executa
+  expect((await post({ request: request({ "x-cron-secret": "qa-synthetic-token" }) })).status).toBe(
+    503,
+  );
+  process.env.CRON_SECRET = "qa-synthetic-token";
+  expect((await post({ request: request({ "x-cron-secret": "wrong-token" }) })).status).toBe(401);
+  expect((await post({ request: request() })).status).toBe(401);
+  // o Bearer do segredo próprio antigo (PLATFORM_CLEANUP_SECRET) não vale mais,
+  // nem com o valor certo: a rotina brizu-limpeza-plataforma usa x-cron-secret
+  expect(
+    (await post({ request: request({ Authorization: "Bearer qa-synthetic-token" }) })).status,
+  ).toBe(401);
   expect(vi.mocked(checkRateLimit)).toHaveBeenCalledWith(
     "platform-cleanup:unauth:qa-client",
     10,
@@ -117,7 +126,7 @@ it("rejects missing and incorrect secrets without consuming the authenticated cr
 });
 
 it("reports a failed cleanup with HTTP 503 so response monitoring can detect it", async () => {
-  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  process.env.CRON_SECRET = "qa-synthetic-token";
   montar(
     {
       idempotency_keys: [
@@ -140,7 +149,7 @@ it("reports a failed cleanup with HTTP 503 so response monitoring can detect it"
 });
 
 it("reports a failed count with HTTP 503", async () => {
-  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  process.env.CRON_SECRET = "qa-synthetic-token";
   montar({}, { "idempotency_keys.select": { message: "synthetic read failed" } });
 
   const response = await post({ request: autorizado() });
@@ -150,7 +159,7 @@ it("reports a failed count with HTTP 503", async () => {
 });
 
 it("eventos de pagamento: só os processados/ignorados com mais de 90 dias saem", async () => {
-  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  process.env.CRON_SECRET = "qa-synthetic-token";
   montar({
     payment_provider_events: [
       { id: "velho-processado", processing_status: "processed", received_at: daysAgo(91) },
@@ -175,7 +184,7 @@ it("eventos de pagamento: só os processados/ignorados com mais de 90 dias saem"
 });
 
 it("auditoria do WhatsApp: só o que passou de 180 dias sai", async () => {
-  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  process.env.CRON_SECRET = "qa-synthetic-token";
   montar({
     whatsapp_audit_logs: [
       { id: "velho", created_at: daysAgo(181) },
@@ -191,7 +200,7 @@ it("auditoria do WhatsApp: só o que passou de 180 dias sai", async () => {
 });
 
 it("segredo errado não toca no banco", async () => {
-  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  process.env.CRON_SECRET = "qa-synthetic-token";
   montar({
     idempotency_keys: [
       { key: "x", created_at: daysAgo(40), expires_at: daysAgo(1), response_status: 200 },

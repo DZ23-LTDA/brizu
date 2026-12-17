@@ -89,7 +89,7 @@ beforeEach(() => {
   delete process.env.META_VERIFY_TOKEN;
   delete process.env.DZ23_META_APP_SECRET;
   delete process.env.WOOVI_WEBHOOK_AUTHORIZATION;
-  delete process.env.BLOG_CRON_SECRET;
+  delete process.env.CRON_SECRET;
   delete process.env.GOOGLE_CALENDAR_WEBHOOK_SECRET;
   delete process.env.BLOG_GENERATION_ENABLED;
 });
@@ -303,48 +303,42 @@ describe("§16 Woovi webhook", () => {
 // ------------------------------------------------------------------
 // §25 — Blog cron (scheduler no Core)
 // ------------------------------------------------------------------
+// A rotina brizu-blog (migração 20261124002850) manda o CRON_SECRET no
+// cabeçalho x-cron-secret, como as outras rotinas; o Bearer do segredo próprio
+// antigo (BLOG_CRON_SECRET) não existe mais.
 describe("§25 Blog cron endpoint", () => {
-  it("sem BLOG_CRON_SECRET → 503 (fail-closed)", async () => {
-    const res = await blogCronPost({
-      request: new Request("http://x", { method: "POST", body: "{}" }),
-    });
+  const pedido = (headers: Record<string, string> = {}) =>
+    new Request("http://x", { method: "POST", headers, body: "{}" });
+  it("sem CRON_SECRET no app → 503 (fail-closed)", async () => {
+    const res = await blogCronPost({ request: pedido({ "x-cron-secret": "cron-secret" }) });
     expect(res.status).toBe(503);
+    expect(publishScheduledPosts).not.toHaveBeenCalled();
   });
-  it("bearer errado → 401", async () => {
-    process.env.BLOG_CRON_SECRET = "cron-secret";
-    const res = await blogCronPost({
-      request: new Request("http://x", {
-        method: "POST",
-        headers: { authorization: "Bearer hacker" },
-        body: "{}",
-      }),
-    });
+  it("segredo errado ou ausente → 401", async () => {
+    process.env.CRON_SECRET = "cron-secret";
+    expect((await blogCronPost({ request: pedido({ "x-cron-secret": "hacker" }) })).status).toBe(
+      401,
+    );
+    expect((await blogCronPost({ request: pedido() })).status).toBe(401);
+    expect(publishScheduledPosts).not.toHaveBeenCalled();
+  });
+  it("o Bearer antigo é recusado, mesmo com o valor certo", async () => {
+    process.env.CRON_SECRET = "cron-secret";
+    const res = await blogCronPost({ request: pedido({ authorization: "Bearer cron-secret" }) });
     expect(res.status).toBe(401);
     expect(publishScheduledPosts).not.toHaveBeenCalled();
   });
-  it("bearer correto publica agendados; geração só com flag", async () => {
-    process.env.BLOG_CRON_SECRET = "cron-secret";
-    const res = await blogCronPost({
-      request: new Request("http://x", {
-        method: "POST",
-        headers: { authorization: "Bearer cron-secret" },
-        body: "{}",
-      }),
-    });
+  it("segredo correto publica agendados; geração só com flag", async () => {
+    process.env.CRON_SECRET = "cron-secret";
+    const res = await blogCronPost({ request: pedido({ "x-cron-secret": "cron-secret" }) });
     expect(res.status).toBe(200);
     expect(publishScheduledPosts).toHaveBeenCalledTimes(1);
     expect(runBlogGeneration).not.toHaveBeenCalled(); // flag desligada
   });
   it("flag BLOG_GENERATION_ENABLED=true dispara geração das duas brands", async () => {
-    process.env.BLOG_CRON_SECRET = "cron-secret";
+    process.env.CRON_SECRET = "cron-secret";
     process.env.BLOG_GENERATION_ENABLED = "true";
-    const res = await blogCronPost({
-      request: new Request("http://x", {
-        method: "POST",
-        headers: { authorization: "Bearer cron-secret" },
-        body: "{}",
-      }),
-    });
+    const res = await blogCronPost({ request: pedido({ "x-cron-secret": "cron-secret" }) });
     expect(res.status).toBe(200);
     expect(runBlogGeneration).toHaveBeenCalledTimes(2);
   });

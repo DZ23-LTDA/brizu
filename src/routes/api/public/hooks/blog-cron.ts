@@ -2,7 +2,8 @@
  * Quest §25 — Scheduler do blog NO CORE (não cron do host).
  *
  * POST /api/public/hooks/blog-cron
- * Chamado por pg_cron + pg_net (migration 216) com Bearer BLOG_CRON_SECRET.
+ * Chamado pela rotina brizu-blog (pg_cron + pg_net, migração 20261124002850)
+ * com o cabeçalho x-cron-secret = CRON_SECRET, o mesmo das outras rotinas.
  * - Publica posts agendados vencidos (idempotente).
  * - Se BLOG_GENERATION_ENABLED=true, dispara a geração diária por brand
  *   (locks internos garantem máx 1/dia por brand).
@@ -23,9 +24,9 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
 
         const segredo = conferirSegredoDoPedido(
           request,
-          "authorization",
-          lerAmbiente("BLOG_CRON_SECRET"),
-          { aceitaSemBearer: true, aparar: true },
+          "x-cron-secret",
+          lerAmbiente("CRON_SECRET"),
+          { aparar: true },
         );
         if (segredo === "sem_segredo") {
           return new Response("Cron secret not configured", { status: 503 });

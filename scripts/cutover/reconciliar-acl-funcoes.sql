@@ -82,6 +82,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_blog() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_blog() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() FROM PUBLIC, anon, authenticated, service_role;
@@ -90,12 +92,20 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_expiracao_pedidos_de_midia() FROM
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_expiracao_pedidos_de_midia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_fila_da_sofia() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_fila_da_sofia() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_lembretes() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_lembretes() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_lgpd_arquivos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_lgpd_arquivos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_baldes_de_horarios() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_baldes_de_horarios() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_plataforma() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_plataforma() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_pedidos_de_avaliacao() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_pedidos_de_avaliacao() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() FROM PUBLIC, anon, authenticated, service_role;
@@ -106,6 +116,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_retencao_remocoes() FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_retencao_remocoes() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_rotina_cobranca() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_rotina_cobranca() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_rotinas_da_sofia() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_rotinas_da_sofia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_bloqueio_google(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;

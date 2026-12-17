@@ -24,6 +24,14 @@
 #    no PC e no CI, mesmo se o teste falhar; só remove a loja com o token desta
 #    execução; falha da remoção não é engolida.
 #
+# Do passo 2 ao fim, a rotina agendada brizu-lembretes (migração
+# 20261124002850, a cada 15 min, a mesma rota barber-reminders) fica PAUSADA:
+# se o pg_cron a disparasse no meio, a confirmação sairia antes do passo 4 e o
+# teste falharia de vez em quando. A pausa é devolvida no fim, também na falha.
+# Se o processo morrer sem rodar o trap (kill -9, fim do tempo do job), a
+# rotina fica pausada: no CI o banco é descartável; no PC, despause com
+#   SELECT cron.alter_job(jobid, active := true) FROM cron.job WHERE jobname = 'brizu-lembretes';
+#
 # Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (o VITE_SUPABASE_URL do app) e
 # SUPABASE_PUBLISHABLE_KEY (o mesmo contrato dos outros executores),
 # CRON_SECRET (o do app) e EVOLUTION_SIMULADA_LOG (o arquivo da Evolution
@@ -95,6 +103,8 @@ TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(6).toString
 # mesmo que a resposta dela se perca depois do commit; só apaga o que é DESTA
 # execução (o token vai no nome da loja)
 TENTOU=0
+# 1 = esta execução pausou a rotina brizu-lembretes e tem de despausar no fim
+PAUSOU=0
 # arquivos temporários desta execução (apagados também na falha)
 RESULTADO=""
 CORPO_ROTINA=""
@@ -108,6 +118,12 @@ limpar() {
   if [ "$TENTOU" = "1" ]; then
     if ! { printf "\\set e2e_dono '%s'\n" "$TOKEN"; cat "$RAIZ/scripts/e2e/remover-confirmacao-do-agendamento.sql"; } | psql_db; then
       echo "ERRO: os dados do e2e da confirmação ficaram no banco; remova com scripts/e2e/remover-confirmacao-do-agendamento.sql" >&2
+      status=1
+    fi
+  fi
+  if [ "$PAUSOU" = "1" ]; then
+    if ! psql_db -c "SELECT cron.alter_job(jobid, active := true) FROM cron.job WHERE jobname = 'brizu-lembretes'" > /dev/null; then
+      echo "ERRO: a rotina brizu-lembretes ficou pausada; rode: SELECT cron.alter_job(jobid, active := true) FROM cron.job WHERE jobname = 'brizu-lembretes';" >&2
       status=1
     fi
   fi
@@ -137,6 +153,26 @@ DIA=$(psql_db -c "SELECT ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 2)::t
 TELEFONE="2397$(node -e 'process.stdout.write(String(require("crypto").randomInt(1000000, 9999999)))')"
 NUMERO="55$TELEFONE"
 RESULTADO="$(mktemp)"
+
+# pausa só a rotina que está ativa (banco sem a 20261124002850: nada a pausar);
+# PAUSOU antes do comando, para o trap devolver mesmo se a resposta se perder
+ativa=$(psql_db -c "SELECT count(*) FROM cron.job WHERE jobname = 'brizu-lembretes' AND active")
+if [ "$ativa" != "0" ]; then
+  PAUSOU=1
+  psql_db -c "SELECT cron.alter_job(jobid, active := false) FROM cron.job WHERE jobname = 'brizu-lembretes'" > /dev/null
+fi
+# uma execução que já começou antes da pausa ainda pode estar na rota: a
+# chamada do pg_net tem limite de 55 s, então espera até a última execução ter
+# começado há mais de 60 s (ou nunca ter havido uma) antes de criar a fixture
+livre=""
+for _ in $(seq 1 15); do
+  livre=$(psql_db -c "SELECT coalesce(max(d.start_time) < now() - interval '60 seconds', true)
+                        FROM cron.job_run_details d JOIN cron.job j ON j.jobid = d.jobid
+                       WHERE j.jobname = 'brizu-lembretes'")
+  [ "$livre" = "t" ] && break
+  sleep 5
+done
+[ "$livre" = "t" ] || { echo "recusado: a rotina brizu-lembretes ainda pode estar rodando" >&2; exit 1; }
 
 TENTOU=1
 {

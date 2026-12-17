@@ -2,7 +2,8 @@
  * Quest §43 — Job de manutenção/cleanup da plataforma.
  *
  * POST /api/public/hooks/platform-cleanup
- * Chamado por pg_cron + pg_net com Bearer PLATFORM_CLEANUP_SECRET.
+ * Chamado pela rotina brizu-limpeza-plataforma (pg_cron + pg_net, migração
+ * 20261124002850) com o cabeçalho x-cron-secret = CRON_SECRET.
  * Retenção idempotente e tenant-safe (só dados de plataforma, nunca dados
  * de negócio do tenant):
  * - idempotency_keys processadas > 30 dias
@@ -27,9 +28,9 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
         // Fail-closed: sem secret configurado, nunca executa.
         const segredo = conferirSegredoDoPedido(
           request,
-          "authorization",
-          lerAmbiente("PLATFORM_CLEANUP_SECRET"),
-          { aceitaSemBearer: true, aparar: true },
+          "x-cron-secret",
+          lerAmbiente("CRON_SECRET"),
+          { aparar: true },
         );
         if (segredo === "sem_segredo") {
           return new Response("Cron secret not configured", { status: 503 });
