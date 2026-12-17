@@ -1335,7 +1335,11 @@ function BookingWizard() {
           <EsqueletoDeCartoes rotulo="Carregando a equipe" comFoto />
         )}
         {profissionalPrimeiro && equipe && step === 1 && (
-          <StepProfessional professionals={equipe} onPick={escolherProfissionalAntes} />
+          <StepProfessional
+            shopId={shop.id}
+            professionals={equipe}
+            onPick={escolherProfissionalAntes}
+          />
         )}
         {profissionalPrimeiro && equipe && step === 2 && (
           <StepService
@@ -1357,6 +1361,7 @@ function BookingWizard() {
         )}
         {!profissionalPrimeiro && step === 2 && service && (
           <StepProfessional
+            shopId={shop.id}
             professionals={professionals}
             onPick={(p) => {
               novoAgendamento();

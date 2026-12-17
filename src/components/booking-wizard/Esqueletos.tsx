@@ -22,7 +22,7 @@ export function EsqueletoDeCartoes({
           data-testid="esqueleto-de-cartao"
           className="flex items-center gap-3 rounded-lg border border-border bg-card p-4"
         >
-          {comFoto && <Skeleton className={`h-10 w-10 shrink-0 rounded-full ${PARADO}`} />}
+          {comFoto && <Skeleton className={`h-14 w-14 shrink-0 rounded-full ${PARADO}`} />}
           <div className="space-y-2">
             <Skeleton className={`h-4 w-36 ${PARADO}`} />
             <Skeleton className={`h-3 w-24 ${PARADO}`} />

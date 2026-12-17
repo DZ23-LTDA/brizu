@@ -10,14 +10,14 @@ import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
 import { formatMoney } from "@/lib/comum/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import { DEFAULT_TZ, hojeNoFuso } from "@/lib/comum/datetime";
 import { GRADE_DE_HORARIOS, TOQUE, ENTRADA_DA_ETAPA } from "./passos";
 import { porPeriodo } from "./periodos";
+import { AvatarDoProfissional } from "./AvatarDoProfissional";
+import { useFotosProprias } from "./use-fotos-proprias";
 import { diasOferecidos, type HorariosAdiantados } from "./horarios-adiantados";
 
 const semInscricao = () => () => {};
@@ -71,22 +71,16 @@ export function StepService({
   );
 }
 
-/** "Ana Maria Souza" vira "AS"; um nome só vira uma letra. */
-function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
-  const letras = [partes[0], partes.length > 1 ? partes[partes.length - 1] : undefined]
-    .map((p) => (p ? Array.from(p)[0] : ""))
-    .join("");
-  return letras.toLocaleUpperCase("pt-BR");
-}
-
 export function StepProfessional({
+  shopId,
   professionals,
   onPick,
 }: {
+  shopId: string;
   professionals: Professional[];
   onPick: (p: Professional | null) => void;
 }) {
+  const fotos = useFotosProprias(shopId);
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="text-2xl font-bold">Escolha o profissional</h1>
@@ -111,26 +105,7 @@ export function StepProfessional({
               onClick={() => onPick(p)}
               className={`text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition flex items-center gap-3 ${TOQUE}`}
             >
-              {p.photo_url ? (
-                <div className="h-10 w-10 shrink-0 rounded-full bg-muted overflow-hidden flex items-center justify-center text-sm text-muted-foreground">
-                  <ResponsiveImage
-                    src={getBarberAvatar(p)}
-                    alt={p.name}
-                    width={40}
-                    height={40}
-                    onError={handleBarberAvatarError}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              ) : (
-                <div
-                  aria-hidden="true"
-                  data-testid="monograma"
-                  className="h-10 w-10 shrink-0 rounded-full border border-primary/30 bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary"
-                >
-                  {iniciais(p.name)}
-                </div>
-              )}
+              <AvatarDoProfissional profissional={p} fotos={fotos} />
               <div>
                 <div className="font-medium">{p.name}</div>
                 {p.specialty && <div className="text-xs text-muted-foreground">{p.specialty}</div>}

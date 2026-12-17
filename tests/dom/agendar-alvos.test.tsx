@@ -10,6 +10,10 @@ vi.mock("@tanstack/react-start", async (original) => ({
   useServerFn: () => vi.fn(() => new Promise(() => {})),
 }));
 
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { from: () => ({ select: () => ({ eq: () => new Promise(() => {}) }) }) },
+}));
+
 const { StepDate, StepProfessional, StepService, StepTime } =
   await import("@/components/booking-wizard/BookingWizardSteps");
 const { BarraDePassos } = await import("@/components/booking-wizard/BookingProgress");
@@ -26,7 +30,11 @@ describe("toque nas escolhas", () => {
           services={[{ id: "s", name: "Corte", price: 40, duration_minutes: 30 } as never]}
           onPick={() => {}}
         />
-        <StepProfessional professionals={[{ id: "p", name: "Ana" } as never]} onPick={() => {}} />
+        <StepProfessional
+          shopId="loja-1"
+          professionals={[{ id: "p", name: "Ana" } as never]}
+          onPick={() => {}}
+        />
         <StepDate date={null} onPick={() => {}} />
       </>,
     );
