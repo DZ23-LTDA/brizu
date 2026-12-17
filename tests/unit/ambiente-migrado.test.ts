@@ -19,8 +19,9 @@ const MIGRADOS = [
   "src/lib/infra/rate-limit.server.ts",
   "src/lib/conta/auth-otp.functions.ts",
   // A5b: arquivos que rodam nos dois lados (leem por lerAmbientePublico).
-  // src/lib/mobile/store-links.ts fica de fora: é compartilhado byte a byte com o
-  // outro repositório; muda junto com ele (A9).
+  // src/lib/mobile/store-links.ts fica de fora: é de origem compartilhada com o
+  // outro repositório; a igualdade não é conferida aqui, então a mudança nos dois
+  // é feita à mão (A9).
   "src/integrations/supabase/client.ts",
   "src/integrations/supabase/auth-middleware.ts",
   "src/lib/infra/public-url.ts",

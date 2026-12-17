@@ -6,7 +6,10 @@ import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
 /**
  * Faixa de público: lado do negócio × lado do cliente final.
  *
- * ARQUIVO COMPARTILHADO: idêntico byte a byte nos dois repositórios. Os rótulos
+ * ORIGEM COMPARTILHADA com `dz23barber` e `dz23-beleza`. Nada confere que os
+ * repositórios sigam iguais. Este arquivo mudou aqui depois da origem (último
+ * ajuste, pelo histórico do git: 2026-12-01): não presuma igualdade; ao copiar
+ * para lá, compare antes. Os rótulos
  * vêm da vertical — "Sou Barbearia" no Barber, "Sou Salão ou Profissional" no
  * Beleza — então o mesmo componente serve os dois sem `if` de produto.
  *

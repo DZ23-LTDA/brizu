@@ -4,7 +4,10 @@ import { cn } from "@/lib/utils";
 /**
  * Imagem de um estabelecimento, com fallback de monograma.
  *
- * ARQUIVO COMPARTILHADO: idêntico byte a byte nos dois repositórios.
+ * ORIGEM COMPARTILHADA com `dz23barber` e `dz23-beleza`. Nada confere que os
+ * repositórios sigam iguais. Este arquivo mudou aqui depois da origem (último
+ * ajuste, pelo histórico do git: 2026-11-25): não presuma igualdade; ao copiar
+ * para lá, compare antes.
  *
  * Não usamos foto genérica de banco de imagens como placeholder. Uma foto de
  * salão que não é o salão daquele lojista mente para o cliente que está

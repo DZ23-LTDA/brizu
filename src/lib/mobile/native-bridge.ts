@@ -4,7 +4,10 @@ import { sanitizeInternalRedirect } from "@/lib/conta/safe-redirect";
 /**
  * Ponte entre o shell nativo (Capacitor) e a aplicação.
  *
- * ARQUIVO COMPARTILHADO: idêntico byte a byte nos dois repositórios.
+ * ORIGEM COMPARTILHADA com `dz23barber` e `dz23-beleza`. Nada confere que os
+ * repositórios sigam iguais. Este arquivo mudou aqui depois da origem (último
+ * ajuste, pelo histórico do git: 2026-12-17): não presuma igualdade; ao copiar
+ * para lá, compare antes.
  *
  * CONTEXTO: os plugins `@capacitor/app`, `@capacitor/push-notifications`,
  * `@capacitor/status-bar` e `@capacitor/splash-screen` estavam instalados e

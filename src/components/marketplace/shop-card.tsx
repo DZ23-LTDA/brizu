@@ -9,7 +9,10 @@ import type { VerticalDef } from "@/lib/marketplace/verticals";
 /**
  * Card de estabelecimento no marketplace.
  *
- * ARQUIVO COMPARTILHADO: idêntico byte a byte nos dois repositórios.
+ * ORIGEM COMPARTILHADA com `dz23barber` e `dz23-beleza`. Nada confere que os
+ * repositórios sigam iguais. Este arquivo mudou aqui depois da origem (último
+ * ajuste, pelo histórico do git: 2026-11-27): não presuma igualdade; ao copiar
+ * para lá, compare antes.
  *
  * Usa apenas tokens semânticos que existem nos DOIS temas (`primary`,
  * `muted-foreground`, `border`, `card`). Nada de `gold-ink` aqui: a identidade

@@ -15,7 +15,10 @@ import type { MarketplaceShop } from "@/lib/marketplace/marketplace.functions";
 /**
  * Explorador de estabelecimentos: busca, segmento, UF, cidade e proximidade.
  *
- * ARQUIVO COMPARTILHADO: idêntico byte a byte nos dois repositórios.
+ * ORIGEM COMPARTILHADA com `dz23barber` e `dz23-beleza`. Nada confere que os
+ * repositórios sigam iguais. Este arquivo mudou aqui depois da origem (último
+ * ajuste, pelo histórico do git: 2026-12-16): não presuma igualdade; ao copiar
+ * para lá, compare antes.
  *
  * Recebe a lista JÁ filtrada por vertical pelo servidor. O filtro fino
  * (texto, segmento, UF, cidade, distância) roda no cliente sobre esse conjunto,
