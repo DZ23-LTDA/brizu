@@ -16,7 +16,7 @@
     "build:dev": "node scripts/clean-build.mjs && vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node scripts/typecheck.mjs",
     "check": "npm run typecheck && npm run lint",
     "ci": "npm ci --ignore-scripts && npm run check && npm test && npm run build",
     "test": "vitest run",

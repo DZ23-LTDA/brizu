@@ -47,6 +47,7 @@ jobs:
           set -o pipefail
           mkdir -p .tmp/ci-evidence
           node --test scripts/owned-docker-probe.test.mjs
+          node --test scripts/typecheck.test.mjs
           node scripts/test-booking-readiness.mjs | tee .tmp/ci-evidence/booking-pg17.jsonl
       - name: Build
         env:
