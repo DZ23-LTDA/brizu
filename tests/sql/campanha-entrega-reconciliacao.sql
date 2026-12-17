@@ -36,9 +36,30 @@ INSERT INTO public.clients (id, shop_id, name, phone) VALUES
   ('00000000-0000-4000-8000-00000000f517', :'loja', 'Incerto24', '5511900001927'),
   ('00000000-0000-4000-8000-00000000f518', :'loja', 'Enviando24', '5511900001928'),
   ('00000000-0000-4000-8000-00000000f519', :'loja', 'Incerto1h', '5511900001929');
-INSERT INTO public.client_consents (shop_id, client_id, consent_type, document_reference, document_version, status, accepted_at, created_at)
-SELECT :'loja', c.id, 'marketing', 'termo', 'v1', 'accepted', now() - interval '3 days', now() - interval '3 days'
+INSERT INTO public.client_consents (shop_id, client_id, consent_type, document_reference, document_version, status, accepted_at, created_at, origem, actor_user_id)
+SELECT :'loja', c.id, 'marketing', 'termo', '1', 'accepted', now() - interval '3 days', now() - interval '3 days', 'app', c.id
   FROM public.clients c WHERE c.shop_id = :'loja';
+-- cada aceite é da conta do próprio cliente, com o telefone da ficha confirmado
+-- (a regra de envio confere isso; 20261124002800)
+INSERT INTO auth.users (id, instance_id, aud, role, email, phone, phone_confirmed_at, created_at, updated_at)
+SELECT c.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+       'conta-' || c.id || '@teste.invalid', '55' || private.brizu_cadastro_fone_nacional(c.phone),
+       now(), now(), now()
+  FROM public.clients c
+ WHERE c.id IN (SELECT client_id FROM public.client_consents WHERE origem = 'app' AND status = 'accepted')
+   AND private.brizu_cadastro_fone_nacional(c.phone) IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = c.id);
+INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor)
+SELECT u.id, 'phone', private.brizu_cadastro_fone_da_conta(u.phone)
+  FROM public.clients c JOIN auth.users u ON u.id = c.id
+ WHERE c.id IN (SELECT client_id FROM public.client_consents WHERE origem = 'app' AND status = 'accepted')
+   AND private.brizu_cadastro_fone_da_conta(u.phone) IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM private.brizu_cadastro_prova_canal p
+                    WHERE p.user_id = u.id AND p.canal = 'phone');
+UPDATE public.clients SET auth_user_id = id
+ WHERE auth_user_id IS NULL
+   AND EXISTS (SELECT 1 FROM auth.users u WHERE u.id = clients.id)
+   AND id IN (SELECT client_id FROM public.client_consents WHERE origem = 'app' AND status = 'accepted');
 INSERT INTO public.whatsapp_campaigns (id, shop_id, name, message, status, created_by) VALUES
   ('00000000-0000-4000-8000-00000000f520', :'loja', 'Promo R', 'Promo R', 'draft', '00000000-0000-4000-8000-00000000f501');
 SET LOCAL session_replication_role = origin;

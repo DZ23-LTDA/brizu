@@ -198,6 +198,8 @@ const USUARIO = new Map([
   // agendado-por: quem agenda logado em ficha que não é da conta vê, cancela
   // e remarca sem ver a ficha (20261124002330), via authenticator
   ["tests/sql/agendado-por.sql", "supabase_admin"],
+  // consentimento-do-cliente: por papel, equipe sem escrita direta (20261124002800)
+  ["supabase/verificacoes/consentimento-do-cliente.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {

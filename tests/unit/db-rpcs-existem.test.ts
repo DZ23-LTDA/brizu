@@ -18,6 +18,9 @@ const FUNCOES_NO_BANCO = new Set([
   // Brizu: pacotes do próprio cliente em /app/pacotes (20261124002720).
   "brizu_definir_inicio_pelo_profissional",
   "brizu_meus_pacotes",
+  // Brizu: consentimento de marketing do próprio cliente (20261124002800).
+  "brizu_meus_consentimentos",
+  "brizu_definir_meu_consentimento",
   // Brizu: lista de Recebimentos e receita da Sofia só da dona (R24 B+C, 20261124002680).
   "brizu_financeiro_recebimentos_lista",
   "brizu_sofia_receita_atendimentos",

@@ -3221,10 +3221,12 @@ export type Database = {
           expires_at: string | null
           id: string
           notes: string | null
+          origem: string | null
           revoked_at: string | null
           shop_id: string
           status: string
           supersedes_id: string | null
+          texto_apresentado: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3238,10 +3240,12 @@ export type Database = {
           expires_at?: string | null
           id?: string
           notes?: string | null
+          origem?: string | null
           revoked_at?: string | null
           shop_id: string
           status: string
           supersedes_id?: string | null
+          texto_apresentado?: string | null
         }
         Update: {
           accepted_at?: string | null
@@ -3254,10 +3258,12 @@ export type Database = {
           expires_at?: string | null
           id?: string
           notes?: string | null
+          origem?: string | null
           revoked_at?: string | null
           shop_id?: string
           status?: string
           supersedes_id?: string | null
+          texto_apresentado?: string | null
         }
         Relationships: [
           {
@@ -16252,6 +16258,18 @@ export type Database = {
         Args: { _dias?: number; _shop_id: string };
         Returns: Json;
       };
+      brizu_meus_consentimentos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          aceito: boolean
+          atualizado_em: string | null
+          impedimento: string | null
+          loja: string
+          shop_id: string
+          texto: string
+          versao: string
+        }[]
+      }
       brizu_meus_pacotes: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -16346,6 +16364,10 @@ export type Database = {
       brizu_definir_feriados_fechados: {
         Args: { _fechado: boolean; _itens: Json; _shop_id: string }
         Returns: number
+      }
+      brizu_definir_meu_consentimento: {
+        Args: { _aceito: boolean; _shop_id: string; _versao?: string }
+        Returns: undefined
       }
       brizu_desconectar_google: {
         Args: { p_email: string; p_professional: string; p_refresh_enc: string }
