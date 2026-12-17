@@ -12,14 +12,14 @@
 //    owners/staff/super_admin and forbids client writes.
 //  - Gated by SOFIA_RETURN_PREDICTION_PERSISTENCE_ENABLED (default OFF).
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type {
   SofiaReturnPrediction,
   ReturnUrgency,
   ReturnRecurrencePattern,
   ReturnRecommendation,
-} from "@/lib/sofia-return-predictor.server";
+} from "@/lib/sofia/sofia-return-predictor.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

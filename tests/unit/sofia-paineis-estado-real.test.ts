@@ -7,7 +7,7 @@ import {
   evaluateSofiaConciergeHealth,
 } from "@/lib/sofia/sofia-concierge-health.server";
 import { evaluateSofiaConciergeReadiness } from "@/lib/sofia/sofia-concierge-readiness.server";
-import { isTurnCacheEnabled } from "@/lib/sofia-turn-cache.server";
+import { isTurnCacheEnabled } from "@/lib/sofia/sofia-turn-cache.server";
 
 /**
  * Os painéis de saúde e prontidão da Sofia mostram o estado REAL (decisão do

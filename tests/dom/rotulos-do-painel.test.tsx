@@ -31,7 +31,7 @@ import {
   SITUACAO_DO_PLANO,
 } from "@/lib/comum/rotulos";
 import type { ConversationQualityBand } from "@/lib/sofia/sofia-conversation-quality.server";
-import type { ShopHealthBand } from "@/lib/sofia-shop-health.server";
+import type { ShopHealthBand } from "@/lib/sofia/sofia-shop-health.server";
 
 const cupons = await import("@/routes/_authenticated/admin/cupons");
 const equipamentos = await import("@/routes/_authenticated/admin/equipamentos");

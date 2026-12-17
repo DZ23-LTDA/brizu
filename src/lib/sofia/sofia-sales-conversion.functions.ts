@@ -39,7 +39,7 @@ export const notifyBookingForConversion = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<NotifyBookingForConversionResult> => {
     try {
       const { attemptOpportunityConversion } =
-        await import("@/lib/sofia-sales-hint-persistence.server");
+        await import("@/lib/sofia/sofia-sales-hint-persistence.server");
       const res = await attemptOpportunityConversion({
         shopId: data.shopId,
         customerId: data.customerId,

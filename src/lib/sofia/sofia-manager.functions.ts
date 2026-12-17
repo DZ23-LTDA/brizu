@@ -24,7 +24,7 @@ import {
 import {
   getSofiaSalesDashboard,
   type SofiaSalesDashboard,
-} from "@/lib/sofia-sales-dashboard.functions";
+} from "@/lib/sofia/sofia-sales-dashboard.functions";
 import {
   getSofiaOpportunityDashboard,
   type SofiaOpportunityDashboard,
@@ -36,7 +36,7 @@ import {
 import {
   getSofiaSalesEngineStatus,
   type SofiaSalesReadiness,
-} from "@/lib/sofia-sales-status.functions";
+} from "@/lib/sofia/sofia-sales-status.functions";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type { SofiaManagerSnapshot } from "@/lib/sofia/sofia-manager-core.server";

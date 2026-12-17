@@ -19,7 +19,7 @@
 import type { SofiaBriefingV1 } from "@/lib/sofia/sofia-briefing-builder.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaBriefingValidationResult } from "@/lib/sofia/sofia-briefing-validator.server";
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 // ── Limits ───────────────────────────────────────────────────────────────────
 // ── Limits (shadow mode — PR-008) ────────────────────────────────────────────

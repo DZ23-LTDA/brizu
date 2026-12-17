@@ -162,7 +162,7 @@ vi.mock("@/lib/booking-admin.functions", () => ({
 vi.mock("@/lib/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve(),
 }));
-vi.mock("@/lib/sofia-sales-conversion.functions", () => ({
+vi.mock("@/lib/sofia/sofia-sales-conversion.functions", () => ({
   notifyBookingForConversion: () => Promise.resolve(),
 }));
 vi.mock("@/lib/infra/push.functions", () => ({ notifyAppointmentFn: () => Promise.resolve() }));

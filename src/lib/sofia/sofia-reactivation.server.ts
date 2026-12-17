@@ -9,7 +9,7 @@
 //  - Trace events carry no PII (no phone, name, message, prompt, token).
 //  - On error, returns an empty summary instead of throwing.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 export type ReactivationUrgencyKey = "none" | "low" | "medium" | "high" | "critical";
 

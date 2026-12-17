@@ -457,7 +457,7 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
 
     // PR-034 — historical prediction drift aggregates (best-effort).
     try {
-      const { computeReturnDriftSummary } = await import("@/lib/sofia-return-drift.server");
+      const { computeReturnDriftSummary } = await import("@/lib/sofia/sofia-return-drift.server");
       const driftCore = await computeReturnDriftSummary(90);
       out.drift = { ...out.drift, ...driftCore };
     } catch {

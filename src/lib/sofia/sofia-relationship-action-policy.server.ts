@@ -12,7 +12,7 @@
 //     Engine, Conversation Quality).
 //   - Trace emits technical fields only.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Action types

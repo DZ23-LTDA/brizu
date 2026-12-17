@@ -9,7 +9,7 @@ import ReactMarkdown from "react-markdown";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
-import { getSofiaThreadMessages } from "@/lib/sofia-threads.functions";
+import { getSofiaThreadMessages } from "@/lib/sofia/sofia-threads.functions";
 import { CartaoPreviaWhatsapp } from "@/components/sofia/previa-whatsapp";
 import { previasDaConversa } from "@/components/sofia/previa-whatsapp-dados";
 import { CartaoPreviaAcao } from "@/components/sofia/previa-acao";

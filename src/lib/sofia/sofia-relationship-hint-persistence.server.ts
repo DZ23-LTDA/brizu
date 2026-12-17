@@ -12,7 +12,7 @@
 //    owners/staff/super_admin and forbids client writes.
 //  - Gated by SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED (default OFF).
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type {
   RelationshipHintType,

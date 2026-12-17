@@ -1,4 +1,4 @@
-import { createSofiaTracer } from "@/lib/sofia-trace.server";
+import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fichaPeloWhatsApp } from "@/lib/ficha-pelo-whatsapp.server";
 

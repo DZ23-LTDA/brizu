@@ -13,7 +13,7 @@ import {
   generateExecutiveInsights,
   type ExecutiveInsights,
   type SofiaShopHealthIndex,
-} from "@/lib/sofia-shop-health.server";
+} from "@/lib/sofia/sofia-shop-health.server";
 import {
   getSofiaManagerSnapshot,
   type SofiaManagerSnapshot,
@@ -34,7 +34,7 @@ export type {
   ExecutiveInsights,
   ExecutiveInsight,
   ExecutiveInsightKind,
-} from "@/lib/sofia-shop-health.server";
+} from "@/lib/sofia/sofia-shop-health.server";
 
 export interface SofiaShopHealthResult {
   shop_id: string | null;

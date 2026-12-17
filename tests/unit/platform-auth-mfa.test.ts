@@ -108,9 +108,9 @@ const MODULOS = [
   "src/lib/sofia/sofia-opportunity-dashboard.functions.ts",
   "src/lib/sofia/sofia-quality-dashboard.functions.ts",
   "src/lib/sofia/sofia-relationship-dashboard.functions.ts",
-  "src/lib/sofia-sales-dashboard.functions.ts",
-  "src/lib/sofia-sales-status.functions.ts",
-  "src/lib/sofia-shop-health.functions.ts",
+  "src/lib/sofia/sofia-sales-dashboard.functions.ts",
+  "src/lib/sofia/sofia-sales-status.functions.ts",
+  "src/lib/sofia/sofia-shop-health.functions.ts",
 ];
 
 // Públicas de propósito (não são da plataforma), com o motivo.

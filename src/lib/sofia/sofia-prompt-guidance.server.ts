@@ -13,7 +13,7 @@
 import type { SofiaConversationState } from "@/lib/sofia/sofia-conversation-state.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaDecisionHints } from "@/lib/sofia/sofia-decision-hints.server";
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 const GUIDANCE_MAX_TOKENS = 250;
 const GUIDANCE_MAX_CHARS = GUIDANCE_MAX_TOKENS * 4;

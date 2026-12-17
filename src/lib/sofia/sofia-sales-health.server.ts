@@ -3,7 +3,7 @@
 // Pure-function aggregation of the Sales Engine state. No PII, never reads
 // customer content. Safe to call from server functions and dashboards.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 
 export const SOFIA_SALES_ENGINE_VERSION = "phase-3.PR-028";

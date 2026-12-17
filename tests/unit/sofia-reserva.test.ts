@@ -1,5 +1,5 @@
 /**
- * Reserva da Sofia com marcador por mensagem (src/lib/sofia-reserva.server.ts).
+ * Reserva da Sofia com marcador por mensagem (src/lib/sofia/sofia-reserva.server.ts).
  * A regra do marcador (trava da mensagem, casamento pelo conteúdo, ordinal,
  * execução, atomicidade com a reserva) é do banco e está provada em
  * tests/sql/sofia-reserva-por-mensagem-comportamento.sql; aqui, o que o app faz
@@ -7,7 +7,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
-import { reservarPelaSofia, type PedidoDaSofia } from "@/lib/sofia-reserva.server";
+import { reservarPelaSofia, type PedidoDaSofia } from "@/lib/sofia/sofia-reserva.server";
 
 type Linha = Record<string, unknown>;
 let resposta: unknown;

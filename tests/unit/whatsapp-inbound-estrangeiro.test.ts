@@ -15,7 +15,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/sofia-trace.server", () => ({
+vi.mock("@/lib/sofia/sofia-trace.server", () => ({
   createSofiaTracer: () => ({ emit: vi.fn() }),
 }));
 vi.mock("@/lib/ficha-pelo-whatsapp.server", () => ({

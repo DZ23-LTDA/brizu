@@ -33,7 +33,8 @@ export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-backt
           // ignore — default window
         }
 
-        const { runReturnDriftBacktest } = await import("@/lib/sofia-return-drift-backtest.server");
+        const { runReturnDriftBacktest } =
+          await import("@/lib/sofia/sofia-return-drift-backtest.server");
         const result = await runReturnDriftBacktest(windowDays);
 
         return new Response(JSON.stringify({ ok: true, ...result }), {

@@ -9,7 +9,7 @@
 //  - Never alters Sofia decisions, prompts, tools, or rules.
 //  - Never persists PII (phone, name, email, message, prompt, token, secret).
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import {
   buildSofiaCustomerProfile,
   type CustomerHistoryPoint,

@@ -42,7 +42,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/sofia-sales-hint-persistence.server", () => ({
+vi.mock("@/lib/sofia/sofia-sales-hint-persistence.server", () => ({
   attemptOpportunityConversion: vi.fn(),
 }));
 

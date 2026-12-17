@@ -14,7 +14,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types-helpers";
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { temSegundoFator } from "@/lib/plataforma/platform-auth.server";
 
 export type SofiaRecommendationStatus = "recommended" | "completed" | "dismissed" | "expired";

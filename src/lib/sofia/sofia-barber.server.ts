@@ -10,7 +10,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
-import { reservarPelaSofia } from "../sofia-reserva.server";
+import { reservarPelaSofia } from "./sofia-reserva.server";
 import { cancelarPeloWhatsApp, remarcarPeloWhatsApp } from "./sofia-agenda-do-cliente.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
 import {

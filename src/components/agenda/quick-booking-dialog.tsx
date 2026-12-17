@@ -423,7 +423,7 @@ export function QuickBookingDialog({
       }
       try {
         const { notifyBookingForConversion } =
-          await import("@/lib/sofia-sales-conversion.functions");
+          await import("@/lib/sofia/sofia-sales-conversion.functions");
         void notifyBookingForConversion({
           data: {
             shopId: p.loja,

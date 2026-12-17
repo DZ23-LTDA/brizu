@@ -15,13 +15,13 @@
 //    matching booking signal in the same thread/customer within a short
 //    window AND the opportunity type is compatible with booking-like flows.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type {
   OpportunityType,
   SofiaOpportunity,
 } from "@/lib/sofia/sofia-opportunity-engine.server";
-import type { SofiaHintMoment, SofiaSalesHint } from "@/lib/sofia-sales-hints.server";
+import type { SofiaHintMoment, SofiaSalesHint } from "@/lib/sofia/sofia-sales-hints.server";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants & validation

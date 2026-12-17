@@ -22,7 +22,7 @@ import type { SofiaConversationState } from "@/lib/sofia/sofia-conversation-stat
 import type { SofiaDecisionHints } from "@/lib/sofia/sofia-decision-hints.server";
 import type { SofiaPromptGuidance } from "@/lib/sofia/sofia-prompt-guidance.server";
 import type { CacheMetricsSnapshot } from "@/lib/sofia/sofia-cache-metrics.server";
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 export type ConversationQualityBand = "excellent" | "very_good" | "good" | "fair" | "poor";
 

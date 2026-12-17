@@ -21,7 +21,7 @@
 // - src/lib/sofia/sofia-briefing-builder.server.ts (primary source)
 
 import type { SofiaBriefingV1 } from "@/lib/sofia/sofia-briefing-builder.server";
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type { StateEngineContext } from "@/lib/sofia/sofia-conversation-state.server";
 
 export type HydrationSource = "briefing" | "turn_cache" | "resolve_context" | "empty";

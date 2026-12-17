@@ -12,7 +12,7 @@
 //    technical issue), low score, low confidence, or missing scope.
 //  - Output is advisory copy only — no prices, promos, names, or promises.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { RelationshipHealth } from "@/lib/sofia/sofia-relationship-engine.server";
 

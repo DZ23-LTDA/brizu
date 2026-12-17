@@ -23,7 +23,7 @@ import { getSofiaConciergeStatus } from "@/lib/sofia/sofia-concierge-status.func
 import {
   getSofiaSalesDashboard,
   type SofiaSalesDashboard,
-} from "@/lib/sofia-sales-dashboard.functions";
+} from "@/lib/sofia/sofia-sales-dashboard.functions";
 import {
   getSofiaOpportunityDashboard,
   type SofiaOpportunityDashboard,
@@ -31,7 +31,7 @@ import {
 import {
   getSofiaSalesEngineStatus,
   type SofiaSalesReadiness,
-} from "@/lib/sofia-sales-status.functions";
+} from "@/lib/sofia/sofia-sales-status.functions";
 import {
   getSofiaRelationshipDashboard,
   type SofiaRelationshipDashboard,
@@ -55,7 +55,7 @@ import {
 import {
   getSofiaShopHealthIndex,
   type SofiaShopHealthResult,
-} from "@/lib/sofia-shop-health.functions";
+} from "@/lib/sofia/sofia-shop-health.functions";
 import {
   rotulo,
   CHECAGEM,

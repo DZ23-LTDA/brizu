@@ -6,7 +6,7 @@ import {
   conferirThreadDaLoja,
   podeUsarEscopo,
   temVinculoComLoja,
-} from "@/lib/sofia-thread-escopo.server";
+} from "@/lib/sofia/sofia-thread-escopo.server";
 
 type Banco = {
   threads: Array<{ id: string; user_id: string; shop_id: string | null }>;
@@ -226,7 +226,7 @@ describe("Escopo para listar, criar e apagar conversas", () => {
 });
 describe("Onde a conferência roda", () => {
   const chat = readFileSync("src/routes/api/sofia/chat.ts", "utf8");
-  const threads = readFileSync("src/lib/sofia-threads.functions.ts", "utf8");
+  const threads = readFileSync("src/lib/sofia/sofia-threads.functions.ts", "utf8");
 
   it("a rota do chat confere a conversa logo depois de resolver a loja, antes de briefing e ferramentas", () => {
     const resolvido = chat.indexOf("} = resolved;");

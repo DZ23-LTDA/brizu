@@ -14,7 +14,7 @@
 // - docs/SOFIA_SALES_ENGINE.md
 // - src/lib/sofia/sofia-briefing-builder.server.ts (data source contract)
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 export type CustomerType = "new" | "returning" | "loyal" | "inactive" | "vip_candidate" | "vip";
 

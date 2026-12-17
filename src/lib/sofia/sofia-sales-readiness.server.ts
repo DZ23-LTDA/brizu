@@ -3,13 +3,13 @@
 // Reports operational readiness without blocking execution. Each item is a
 // boolean signal; CI handles typecheck/lint/build verification.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 import {
   evaluateSofiaSalesEngineHealth,
   SOFIA_SALES_ENGINE_VERSION,
   type SofiaSalesEngineHealth,
-} from "@/lib/sofia-sales-health.server";
+} from "@/lib/sofia/sofia-sales-health.server";
 
 export type SalesReadinessStatus = "pass" | "warn" | "fail" | "unknown";
 

@@ -10,7 +10,7 @@
 //  - Writes use `supabaseAdmin` (service role); RLS allows only owners/staff
 //    + super_admin to read the resulting rows.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   bandForScore,

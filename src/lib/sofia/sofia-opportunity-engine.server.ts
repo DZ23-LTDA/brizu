@@ -14,7 +14,7 @@
 //  - docs/SOFIA_SALES_ENGINE.md (§ PR-024 Opportunity Engine)
 //  - src/lib/sofia/sofia-customer-profile.server.ts (profile contract)
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type {
   SofiaCustomerProfile,
   RecommendationProfile,

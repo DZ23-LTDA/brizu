@@ -2,7 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { conferirEscopoDaThread, podeUsarEscopo } from "@/lib/sofia-thread-escopo.server";
+import { conferirEscopoDaThread, podeUsarEscopo } from "@/lib/sofia/sofia-thread-escopo.server";
 
 // Todas as operações aplicam a regra do app (sofia-thread-escopo.server): com loja,
 // só quem tem vínculo com ela (os critérios do chat); sem loja, só super_admin. O

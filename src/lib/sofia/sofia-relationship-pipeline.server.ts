@@ -11,11 +11,11 @@
 //  - Never reads/logs PII (phone, name, email, message, prompt, token, secret).
 //  - Gated by SOFIA_RELATIONSHIP_ENGINE_ENABLED (default OFF).
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { buildSofiaCustomerProfile } from "@/lib/sofia/sofia-customer-profile.server";
 import type { CustomerHistoryPoint } from "@/lib/sofia/sofia-customer-profile.server";
 import { computeRelationshipHealth } from "@/lib/sofia/sofia-relationship-engine.server";
-import { computeReturnPrediction } from "@/lib/sofia-return-predictor.server";
+import { computeReturnPrediction } from "@/lib/sofia/sofia-return-predictor.server";
 import {
   persistRelationshipHealth,
   isRelationshipPersistenceEnabled,
@@ -33,7 +33,7 @@ import {
 import {
   isReturnPredictionPersistenceEnabled,
   persistReturnPrediction,
-} from "@/lib/sofia-return-prediction-persistence.server";
+} from "@/lib/sofia/sofia-return-prediction-persistence.server";
 import { evaluateRelationshipActionPolicy } from "@/lib/sofia/sofia-relationship-action-policy.server";
 import {
   isActionRecommendationPersistenceEnabled,

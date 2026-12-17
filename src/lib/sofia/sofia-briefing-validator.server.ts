@@ -24,7 +24,7 @@ import {
   type SofiaBriefingV1,
   type BriefingSectionSource,
 } from "@/lib/sofia/sofia-briefing-builder.server";
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 // ── Thresholds ───────────────────────────────────────────────────────────────
 /** Hard upper bound on estimated tokens before the briefing is rejected. */

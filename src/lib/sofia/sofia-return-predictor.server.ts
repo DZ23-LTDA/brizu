@@ -12,7 +12,7 @@
 //    secrets. Traces only opaque aggregates.
 //  - Output is advisory copy only — no prices, promos, names, or promises.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type {
   CustomerHistoryPoint,
   SofiaCustomerProfile,

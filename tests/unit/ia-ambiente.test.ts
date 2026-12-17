@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getProviderChain } from "@/lib/sofia/ai/ai-router.server";
-import { isTurnCacheEnabled } from "@/lib/sofia-turn-cache.server";
+import { isTurnCacheEnabled } from "@/lib/sofia/sofia-turn-cache.server";
 
 /**
  * A7 (M10-A): o roteador de IA lê pelo esquema. A única mudança de comportamento é

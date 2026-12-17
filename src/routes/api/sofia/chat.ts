@@ -17,15 +17,15 @@ import { z } from "zod";
 import { getModelForTask } from "@/lib/sofia/ai/ai-router.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
-import { createSofiaTracer } from "@/lib/sofia-trace.server";
+import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { telefoneNacional } from "@/lib/comum/phone";
 import {
   REGRAS_DE_PRIVACIDADE_DO_CHAT,
   resolverDestinoDoEnvio,
   visaoDoModelo,
 } from "@/lib/sofia/sofia-chat-visao-do-modelo";
-import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
-import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
+import { conferirEscopoDaThread } from "@/lib/sofia/sofia-thread-escopo.server";
+import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 import { buildSofiaBriefing } from "@/lib/sofia/sofia-briefing-builder.server";
 import { receitaDosAtendimentos, resumoDosPagamentos } from "@/lib/sofia/sofia-faturamento.server";
@@ -650,7 +650,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           const { runOpportunityPipeline } =
             await import("@/lib/sofia/sofia-opportunity-pipeline.server");
           const { isSalesHintsEnabled, buildSofiaSalesHints, markSalesHintApplied } =
-            await import("@/lib/sofia-sales-hints.server");
+            await import("@/lib/sofia/sofia-sales-hints.server");
           if (shopId && currentClientId) {
             if (isSalesHintsEnabled()) {
               const pipelineResult = await runOpportunityPipeline({
@@ -680,7 +680,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 // PR-027: persist generated + applied events (best-effort).
                 try {
                   const { persistGeneratedHint } =
-                    await import("@/lib/sofia-sales-hint-persistence.server");
+                    await import("@/lib/sofia/sofia-sales-hint-persistence.server");
                   void persistGeneratedHint({
                     shopId,
                     customerId: currentClientId,
@@ -698,7 +698,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 // PR-027: persist skipped event with context for funnel metrics.
                 try {
                   const { persistSkippedHint } =
-                    await import("@/lib/sofia-sales-hint-persistence.server");
+                    await import("@/lib/sofia/sofia-sales-hint-persistence.server");
                   void persistSkippedHint({
                     shopId,
                     customerId: currentClientId,
@@ -734,7 +734,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
         // campaigns, NEVER alters Sofia behavior. Trace-only surface.
         try {
           const { runRelationshipPipeline } =
-            await import("@/lib/sofia-relationship-pipeline.server");
+            await import("@/lib/sofia/sofia-relationship-pipeline.server");
           if (shopId && currentClientId) {
             void runRelationshipPipeline({
               shopId,

@@ -11,7 +11,7 @@
 //  - Best-effort: failures are isolated and traced; never throws.
 //  - Read-only against `sofia_return_drift_snapshots`.
 
-import { createSofiaTracer } from "@/lib/sofia-trace.server";
+import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 const DAY_MS = 86_400_000;
 

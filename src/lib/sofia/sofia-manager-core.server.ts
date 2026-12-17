@@ -11,11 +11,11 @@
 //    the server function caller, not here.
 
 import type { SofiaQualityDashboard } from "@/lib/sofia/sofia-quality-dashboard.functions";
-import type { SofiaSalesDashboard } from "@/lib/sofia-sales-dashboard.functions";
+import type { SofiaSalesDashboard } from "@/lib/sofia/sofia-sales-dashboard.functions";
 import type { SofiaOpportunityDashboard } from "@/lib/sofia/sofia-opportunity-dashboard.functions";
 import type { SofiaRelationshipDashboard } from "@/lib/sofia/sofia-relationship-dashboard.functions";
 import type { SofiaConciergeStatus } from "@/lib/sofia/sofia-concierge-status.functions";
-import type { SofiaSalesReadiness } from "@/lib/sofia-sales-status.functions";
+import type { SofiaSalesReadiness } from "@/lib/sofia/sofia-sales-status.functions";
 
 export const SOFIA_MANAGER_VERSION = "1.0.0-pr041";
 

@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-alert
         }
 
         const { evaluateReturnDriftAlerts } =
-          await import("@/lib/sofia-return-drift-alerts.server");
+          await import("@/lib/sofia/sofia-return-drift-alerts.server");
         const result = await evaluateReturnDriftAlerts();
 
         // Strip raw alerts from HTTP body — only aggregates leave the worker.

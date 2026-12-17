@@ -11,7 +11,7 @@
 //  - Never logs/traces PII: phone, email, name, messages, prompts, tokens,
 //    secrets. Traces only opaque aggregates.
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type {
   CustomerHistoryPoint,
   SofiaCustomerProfile,

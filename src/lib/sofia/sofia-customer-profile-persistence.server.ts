@@ -10,7 +10,7 @@
 //  - Writes use `supabaseAdmin` (service role) and respect RLS by isolating
 //    rows per (shop_id, customer_id).
 
-import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type {
   SofiaCustomerProfile,
   CustomerType,

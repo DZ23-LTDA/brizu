@@ -9,8 +9,8 @@
 //  - Best-effort per shop. Failures are isolated and logged via trace; the
 //    global job never throws.
 
-import { createSofiaTracer } from "@/lib/sofia-trace.server";
-import { computeReturnDriftSummary } from "@/lib/sofia-return-drift.server";
+import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
+import { computeReturnDriftSummary } from "@/lib/sofia/sofia-return-drift.server";
 
 const DAY_MS = 86_400_000;
 const DEFAULT_WINDOW = 90;

@@ -199,7 +199,7 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
     if (created > 0 && parent?.client_id && parent?.shop_id) {
       try {
         const { attemptOpportunityConversion } =
-          await import("@/lib/sofia-sales-hint-persistence.server");
+          await import("@/lib/sofia/sofia-sales-hint-persistence.server");
         void attemptOpportunityConversion({
           shopId: parent.shop_id,
           customerId: parent.client_id as string,
