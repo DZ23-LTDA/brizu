@@ -132,7 +132,7 @@ describe("Avisos e ofertas no perfil (F27-8)", () => {
   it("telefone não confirmado: explica e não oferece o controle", async () => {
     banco.lojas = [loja({ impedimento: "telefone_nao_confirmado" })];
     render(<CartaoAvisosEOfertas />);
-    expect(await screen.findByText(/precisa estar confirmado por SMS/)).toBeInTheDocument();
+    expect(await screen.findByText(/precisa estar confirmado na sua conta/)).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 

@@ -32,7 +32,7 @@ type Loja = {
 const MOTIVO: Record<string, string> = {
   equipe: "Você faz parte da equipe desta loja, então o aceite não é oferecido aqui.",
   telefone_nao_confirmado:
-    "Para ligar, o telefone do seu cadastro nesta loja precisa estar confirmado por SMS na sua conta.",
+    "Para ligar, o telefone do seu cadastro nesta loja precisa estar confirmado na sua conta, com o código recebido no próprio número.",
 };
 
 type Estado = { tipo: "carregando" } | { tipo: "erro" } | { tipo: "pronto"; lojas: Loja[] };

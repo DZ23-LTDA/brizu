@@ -654,6 +654,28 @@ API direta.
 - **Fica de fora:** Storage e Realtime aceitam o token até expirar (600 s).
 - **Voltar atrás:** `docs/deploy/rollback/20261124002830-desfaz-barrar-sessao-revogada.sql`.
 
+### 1.17 O código do WhatsApp prova o telefone (migração 002870)
+
+Entrar por WhatsApp passa a confirmar o telefone e a ligar a ficha da loja com o
+mesmo número. Ficha sem atividade há mais de 12 meses não liga sozinha (número
+que mudou de dono); a equipe liga à mão.
+
+- **Ordem:** migração ANTES do app. O app novo chama
+  `brizu_confirmar_telefone_whatsapp`; sem a função, ninguém entra por WhatsApp.
+- **Credencial sensível:** o WhatsApp da instância `OTP_WA_INSTANCE`. Quem lê as
+  mensagens dele entra como qualquer cliente. Só a plataforma opera esse número
+  (nunca o de uma loja: o app recusa enviar), acesso restrito, sem histórico
+  guardado no aparelho quando der, e ele entra na lista de segredos do deploy.
+- **Fazer:** o passo 25 do pré-voo, com o nome da instância.
+- **Esperado:** `funcoes` = 2 e `instancia_de_loja` = 0.
+- **Prova no ar:** entrar por WhatsApp com um número de teste que tenha ficha
+  criada numa loja de teste e ver a ficha em `/app`.
+- **Se ninguém conseguir entrar por WhatsApp:** procurar no log
+  `[otp] prova do telefone falhou` e o `codigo`.
+- **Voltar atrás:** primeiro o app anterior, depois
+  `docs/deploy/rollback/20261124002870-desfaz-whatsapp-prova-o-telefone.sql`.
+  Telefones confirmados e fichas ligadas ficam.
+
 ---
 
 ## Etapa 2 — Abrir a janela

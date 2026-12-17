@@ -53,6 +53,29 @@ async function rateLimit(key: string, limit: number, windowSeconds: number) {
   }
 }
 
+/**
+ * O código prova o telefone (R48): se saísse pela instância de uma loja, a
+ * equipe o leria e confirmaria o número de outra pessoa. Sem conseguir
+ * conferir, não envia.
+ */
+async function instanciaEhDaPlataforma(instancia: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  for (const coluna of ["whatsapp_instance_name", "whatsapp_instance"] as const) {
+    const { data, error } = await supabaseAdmin
+      .from("shops")
+      .select("id")
+      .eq(coluna, instancia)
+      .limit(1);
+    if (error || !data || data.length > 0) {
+      logger.error("[otp] OTP_WA_INSTANCE não é da plataforma ou não deu para conferir", {
+        codigo: error?.code,
+      });
+      return false;
+    }
+  }
+  return true;
+}
+
 export const sendWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => SendInput.parse(d))
   .handler(async ({ data }) => {
@@ -91,6 +114,16 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       return { ok: false, error: "muitas solicitações, aguarde" };
     }
 
+    // a instância é conferida antes de gravar qualquer código
+    const instance = lerAmbiente("OTP_WA_INSTANCE");
+    if (!instance) {
+      logger.error("[otp] OTP_WA_INSTANCE não configurada");
+      return { ok: false, error: "serviço de OTP indisponível" };
+    }
+    if (!(await instanciaEhDaPlataforma(instance))) {
+      return { ok: false, error: "serviço de OTP indisponível" };
+    }
+
     const rand = new Uint32Array(1);
     crypto.getRandomValues(rand);
     const code = String(100000 + (rand[0]! % 900000)).padStart(6, "0");
@@ -118,11 +151,6 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       return { ok: false, error: "falha ao gerar código" };
     }
 
-    const instance = lerAmbiente("OTP_WA_INSTANCE");
-    if (!instance) {
-      logger.error("[otp] OTP_WA_INSTANCE não configurada");
-      return { ok: false, error: "serviço de OTP indisponível" };
-    }
     const { sendText } = await import("@/lib/atendimento/evolution.server");
     try {
       await sendText(instance, phone, codigoDeAcesso(code));
@@ -170,20 +198,29 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
       return { ok: false, error: "tentativas excedidas" };
     }
 
-    const matches = (latest.code_hash as string) === code_hash;
-    if (!matches) {
-      await supabaseAdmin
-        .from("wa_otp_codes")
-        .update({ attempts: (latest.attempts ?? 0) + 1 })
-        .eq("id", latest.id);
-      return { ok: false, error: "código inválido" };
-    }
+    // Reserva a tentativa ANTES de comparar: pedidos ao mesmo tempo leem o mesmo
+    // número, e só um consegue passar dele (o limite vale de verdade).
+    const tentativas = latest.attempts ?? 0;
+    const { data: reservada, error: erroReserva } = await supabaseAdmin
+      .from("wa_otp_codes")
+      .update({ attempts: tentativas + 1 })
+      .eq("id", latest.id)
+      .eq("attempts", tentativas)
+      .select("id");
+    if (erroReserva || !reservada?.length) return { ok: false, error: "código inválido" };
 
-    // Invalida o OTP imediatamente para impedir replay.
-    await supabaseAdmin
+    const matches = (latest.code_hash as string) === code_hash;
+    if (!matches) return { ok: false, error: "código inválido" };
+
+    // Invalida o OTP imediatamente para impedir replay: só quem muda a linha de
+    // "não consumido" para consumido segue (dois pedidos ao mesmo tempo).
+    const { data: consumido, error: erroConsumo } = await supabaseAdmin
       .from("wa_otp_codes")
       .update({ consumed_at: new Date().toISOString() })
-      .eq("id", latest.id);
+      .eq("id", latest.id)
+      .is("consumed_at", null)
+      .select("id");
+    if (erroConsumo || !consumido?.length) return { ok: false, error: "código inválido" };
 
     const email = syntheticEmail(phone);
 
@@ -191,7 +228,8 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
     const created = await supabaseAdmin.auth.admin.createUser({
       email,
       email_confirm: true,
-      phone,
+      // sem `phone` aqui: se outra conta segurar o número, a criação falharia; o
+      // banco grava o telefone junto com a prova, logo abaixo
       user_metadata: { phone, source: "whatsapp_otp" },
     });
     if (created.error && !/already|exists|registered/i.test(created.error.message)) {
@@ -205,6 +243,18 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
     });
     if (linkErr || !link?.properties?.hashed_token) {
       logger.error("[otp] generateLink falhou", linkErr);
+      return { ok: false, error: "falha ao criar sessão" };
+    }
+
+    // O código provou o número: grava a prova e liga a ficha ANTES de existir
+    // sessão (na 1ª vez, o que outra pessoa tenha deixado na conta cai). Sem
+    // isso ter dado certo, não há sessão.
+    const { data: prova, error: erroProva } = await supabaseAdmin.rpc(
+      "brizu_confirmar_telefone_whatsapp",
+      { _user_id: link.user.id, _fone: phone },
+    );
+    if (erroProva || !prova || prova === "sem_desarme") {
+      logger.error("[otp] prova do telefone falhou", { codigo: erroProva?.code, prova });
       return { ok: false, error: "falha ao criar sessão" };
     }
 

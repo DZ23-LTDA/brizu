@@ -16259,6 +16259,10 @@ export type Database = {
         Args: { _dias?: number; _shop_id: string };
         Returns: Json;
       };
+      brizu_confirmar_telefone_whatsapp: {
+        Args: { _fone: string; _user_id: string }
+        Returns: string
+      }
       brizu_meus_consentimentos: {
         Args: Record<PropertyKey, never>
         Returns: {

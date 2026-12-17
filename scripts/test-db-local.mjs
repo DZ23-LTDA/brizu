@@ -169,6 +169,8 @@ const USUARIO = new Map([
   ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],
   // sessao-revogada: token de sessão apagada barrado, viva e servidor passam (2830)
   ["tests/sql/sessao-revogada.sql", "supabase_admin"],
+  // whatsapp-prova-telefone: o código do WhatsApp prova o número; ficha parada não liga (2870)
+  ["tests/sql/whatsapp-prova-telefone.sql", "supabase_admin"],
   // pacotes-do-cliente: /app/pacotes pela API como cliente (20261124002720)
   ["tests/sql/pacotes-do-cliente.sql", "supabase_admin"],
   // comandas-leitura-por-papel: RLS de comandas e comanda_items por papel e

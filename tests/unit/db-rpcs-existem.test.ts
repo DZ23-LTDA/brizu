@@ -17,6 +17,8 @@ import { resolve, join } from "node:path";
 const FUNCOES_NO_BANCO = new Set([
   // Brizu: pacotes do próprio cliente em /app/pacotes (20261124002720).
   "brizu_barrar_sessao_revogada",
+  // Brizu: o código do WhatsApp prova o telefone (R48, 20261124002870).
+  "brizu_confirmar_telefone_whatsapp",
   "brizu_definir_inicio_pelo_profissional",
   "brizu_meus_pacotes",
   // Brizu: consentimento de marketing do próprio cliente (20261124002800).
