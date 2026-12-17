@@ -7,6 +7,17 @@ export type QuickCreateClientInput = {
   phone: string;
 };
 
+/**
+ * O telefone já é de uma ficha da loja (sem marca de conciliação: o índice
+ * único ignora as marcadas) que esta pessoa não consegue ver pela RLS: em vez
+ * do erro cru do Postgres (23505), uma mensagem que diz o que fazer.
+ */
+export const MENSAGEM_TELEFONE_DE_OUTRA_FICHA =
+  "Este telefone já está em outra ficha desta empresa. Procure o cliente pelo nome ou peça à gestão para conferir as fichas.";
+
+/** O índice único do telefone da ficha (20261124002390). */
+const UNICO_DO_TELEFONE = "clients_shop_fone_nacional_uniq";
+
 export type QuickCreateClientResult = {
   id: string;
   name: string;
@@ -60,6 +71,9 @@ export async function findOrCreateClientByPhone(
     if (insErr.code === "23505") {
       const outra = await fichaPeloTelefone(input.shopId, telefone);
       if (outra) return { id: outra.id, name: outra.name, phone: outra.phone, reused: true };
+      // só o único do telefone vira a mensagem; outra violação sobe como veio
+      if (`${insErr.message ?? ""} ${insErr.details ?? ""}`.includes(UNICO_DO_TELEFONE))
+        throw Object.assign(new Error(MENSAGEM_TELEFONE_DE_OUTRA_FICHA), { code: "23505" });
     }
     throw insErr;
   }

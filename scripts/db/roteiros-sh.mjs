@@ -20,6 +20,7 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/cadastro-marca-concorrencia.sh", "ok: marca de cadastro concorrência"],
   ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
   ["tests/sql/cliente-remarca-concorrencia.sh", "ok: remarca concorrência"],
+  ["tests/sql/conciliacao-das-fichas-trava.sh", "OK: conciliação das fichas sob concorrência"],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   ["tests/sql/registrar-token-concorrencia.sh", "ok: token concorrência"],

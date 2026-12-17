@@ -4,6 +4,7 @@
  * roteiro terminou (no Git Bash, um sh morto por falha fatal do cygwin pode
  * sair 0 no meio da prova).
  */
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -32,6 +33,27 @@ describe("roteiros .sh do test-db-local", () => {
     expect(fonte).toContain('from "./db/roteiros-sh.mjs"');
     expect(fonte).not.toMatch(/const SH_PERMITIDOS\s*=/);
     expect(fonte).toMatch(/!semLinhaFinal &&/);
+  });
+
+  it("o test-db-local passa o contêiner explícito aos roteiros", () => {
+    const fonte = readFileSync(join(raiz, "scripts", "test-db-local.mjs"), "utf8");
+    expect(fonte).toMatch(/const ambienteSh = \{[^]*?BRIZU_DB_CONTAINER: CONTAINER,[^]*?\};/);
+  });
+
+  it("o roteiro da conciliação falha fechado sem o contêiner, antes de tocar em banco", () => {
+    // sem BRIZU_DB_CONTAINER nem docker no PATH: se o roteiro tentasse o banco
+    // padrão, o erro seria outro (docker não encontrado), não o da variável
+    const ambiente: NodeJS.ProcessEnv = { ...process.env, PATH: "/nenhum" };
+    delete ambiente.BRIZU_DB_CONTAINER;
+    for (const args of [[], ["--limpar"]]) {
+      const r = spawnSync(
+        "/bin/sh",
+        [join(raiz, "tests", "sql", "conciliacao-das-fichas-trava.sh"), ...args],
+        { encoding: "utf8", env: ambiente },
+      );
+      expect(r.status, args.join(" ")).not.toBe(0);
+      expect(`${r.stdout}${r.stderr}`, args.join(" ")).toContain("defina BRIZU_DB_CONTAINER");
+    }
   });
 });
 

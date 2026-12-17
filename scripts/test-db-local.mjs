@@ -358,9 +358,14 @@ const exigirTimeoutGnu = () => {
     : "o prazo dos roteiros .sh exige o `timeout` do GNU coreutils (com --foreground, --verbose e --kill-after) no PATH do sh";
 };
 const scriptsSh = lista("tests/sql", ".sh");
-const ambienteSh = Object.fromEntries(
-  Object.entries(process.env).filter(([k]) => !/^PG|^DATABASE_URL$/i.test(k)),
-);
+// o contêiner vai explícito: roteiro que o exige (sem padrão) falha fechado
+// quando rodado à mão sem ele, em vez de cair no banco compartilhado
+const ambienteSh = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !/^PG|^DATABASE_URL$/i.test(k)),
+  ),
+  BRIZU_DB_CONTAINER: CONTAINER,
+};
 
 // ── uma execução por vez (trava de sessão no banco) ─────────────────────────────
 // psql aberto segurando pg_advisory_lock até o fim do script; a 2ª cópia espera.
