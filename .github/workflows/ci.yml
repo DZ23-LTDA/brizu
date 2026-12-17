@@ -216,7 +216,8 @@ jobs:
     # +10 min (G0-E2E J1): e2e da confirmação do agendamento (WhatsApp simulado)
     # +10 min (G0-E2E J5): e2e da recepção que agenda por telefone
     # +10 min (G0-E2E J7): e2e da loja em modo de leitura
-    timeout-minutes: 130
+    # +10 min (G0-E2E J4): e2e do profissional isolado
+    timeout-minutes: 140
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -574,6 +575,21 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/loja-somente-leitura-banco-local.sh
+      # G0-E2E J4: o profissional A (login por senha) vê na "Minha agenda" e em
+      # "Minhas comissões" só o que é dele; pela API, com a sessão dele, o
+      # agendamento e a comissão do colega B não vêm; ele conclui o atendimento e a
+      # comissão de R$ 20,00 aparece. O executor confere no banco o atendimento
+      # concluído com a comissão do A e o do B intacto. Fixture própria com IDs
+      # fixos, apagada no fim pelo executor.
+      - name: Professional isolation e2e (own agenda and commissions, completes)
+        # um caso só: ~40 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/profissional-isolado-banco-local.sh
       # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
       # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
       # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
