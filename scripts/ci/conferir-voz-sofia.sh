@@ -161,7 +161,9 @@ fi
 MARCADOR="metadados-conferidos-$PIPER_REV-$WHISPER_REV"
 
 # os arquivos que o cache já tem com os bytes certos (o hash do Dockerfile);
-# um arquivo errado no cache é apagado e baixado de novo
+# um arquivo errado (ou um link) no cache é apagado, sem recursão e só com um dos
+# nomes fixos da lista, e baixado de novo; uma PASTA com o nome de um deles não é
+# usada nem apagada (aviso) e o arquivo é baixado do mesmo jeito
 do_cache=0
 if [ -n "$CACHE" ]; then
   for item in "${ARQUIVOS[@]}"; do
@@ -171,9 +173,10 @@ if [ -n "$CACHE" ]; then
       cp "$CACHE/$var" "$TMP/$var"
       do_cache=$((do_cache + 1))
       echo "do cache: $var"
-    else
-      # entrada errada (bytes, link ou pasta): sai do cache e é baixada de novo
-      rm -rf -- "${CACHE:?}/${var:?}"
+    elif [ -d "$CACHE/$var" ] && [ ! -L "$CACHE/$var" ]; then
+      echo "::warning::o cache da voz da Sofia tem uma pasta no lugar de $var; ela fica e o arquivo é baixado"
+    elif [ -e "$CACHE/$var" ] || [ -L "$CACHE/$var" ]; then
+      rm -f -- "${CACHE:?}/${var:?}"
     fi
   done
 fi
@@ -278,8 +281,11 @@ conferir "$DOCKERFILE"
 if [ -n "$CACHE" ]; then
   for item in "${ARQUIVOS[@]}"; do
     IFS='|' read -r var _ _ <<< "$item"
-    [ -f "$CACHE/$var" ] || cp "$TMP/$var" "$CACHE/$var" \
-      || echo "::warning::não consegui guardar $var no cache da voz da Sofia"
+    # só onde não há nada com esse nome (uma pasta que ficou não recebe o arquivo dentro)
+    if [ ! -e "$CACHE/$var" ] && [ ! -L "$CACHE/$var" ]; then
+      cp "$TMP/$var" "$CACHE/$var" \
+        || echo "::warning::não consegui guardar $var no cache da voz da Sofia"
+    fi
   done
   # o marcador só nasce de uma conferência de metadados que respondeu e bateu
   if [ "$metadados" -eq 0 ] && [ ! -L "$CACHE/$MARCADOR" ]; then
