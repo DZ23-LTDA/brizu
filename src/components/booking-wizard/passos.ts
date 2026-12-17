@@ -8,6 +8,9 @@ import type { Step } from "./types";
 export const ENTRADA_DA_ETAPA =
   "motion-safe:animate-in motion-safe:fade-in-60 motion-safe:slide-in-from-bottom-1 motion-safe:duration-150";
 
+/** O cartão do resumo, no topo; o título dos dados o aponta para o leitor de tela. */
+export const ID_DO_RESUMO = "resumo-do-agendamento";
+
 /** O botão "afunda" ao toque; parado para quem pediu menos movimento. */
 export const TOQUE = "motion-safe:active:scale-[0.98]";
 

@@ -14,11 +14,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Service, Professional, Shop } from "@/integrations/supabase/types-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { Slot } from "@/lib/slots";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
+import { ID_DO_RESUMO, TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/comum/format";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/comum/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
@@ -347,17 +346,10 @@ export function StepClientInfo({
 
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
-      <h1 className="text-2xl font-bold">Seus dados</h1>
+      <h1 className="text-2xl font-bold" aria-describedby={ID_DO_RESUMO}>
+        Seus dados
+      </h1>
       <>
-        <Card className="p-4 text-sm text-muted-foreground">
-          <div>
-            <span className="text-foreground font-medium">{service.name}</span>,{" "}
-            {formatMoney(service.price)}
-          </div>
-          <div>
-            {professional.name}, {formatQuando(slot.start, shop.timezone || DEFAULT_TZ)}
-          </div>
-        </Card>
         <p role="status" className="text-sm text-muted-foreground empty:hidden">
           {isSubmitting ? "Confirmando agendamento…" : ""}
         </p>

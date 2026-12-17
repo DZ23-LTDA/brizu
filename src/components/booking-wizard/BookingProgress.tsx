@@ -4,7 +4,7 @@ import { formatMoney } from "@/lib/comum/format";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { Step } from "./types";
-import { posicoes, type CampoDoResumo } from "./passos";
+import { ID_DO_RESUMO, posicoes, type CampoDoResumo } from "./passos";
 
 export function BookingProgress({
   step,
@@ -51,7 +51,13 @@ export function BookingProgress({
   return (
     // campo vazio aparece sem ✓ e por extenso; o ✓ só quando preenchido (proposta Hallmark, item 6).
     // O cartão fica no topo enquanto a pessoa rola a etapa; o número do passo está no cabeçalho.
-    <Card className="sticky top-0 z-10 mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground">
+    <Card
+      id={ID_DO_RESUMO}
+      role="region"
+      aria-label="Resumo do agendamento"
+      // nos dados não fica preso ao topo: com o teclado aberto cobriria o campo
+      className={`${step === 6 ? "" : "sticky top-0 z-10 "}mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground`}
+    >
       {profissionalPrimeiro ? (
         <>
           {resumoDoProfissional}
@@ -110,8 +116,8 @@ function ItemResumo({
           onClick={onTrocar}
           disabled={bloqueado}
           aria-label={`Trocar ${rotulo.toLowerCase()}`}
-          // área de toque maior que o texto, sem aumentar o cartão
-          className="relative ml-1 underline underline-offset-2 text-primary after:absolute after:-inset-x-2 after:-inset-y-1 disabled:opacity-50"
+          // mouse: área um pouco maior que o texto; dedo: caixa de 44 px, sem sobrepor as vizinhas
+          className="relative ml-1 underline underline-offset-2 text-primary after:absolute after:-inset-x-2 after:-inset-y-1 disabled:opacity-50 any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 any-pointer-coarse:items-center any-pointer-coarse:justify-center any-pointer-coarse:after:hidden"
         >
           Trocar
         </button>
