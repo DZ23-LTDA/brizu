@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Fidelidade em loja com mais contas do que a lista mostra: antes, do 201º em
 // diante (por pontos) o cliente não aparecia nem podia resgatar.
@@ -130,7 +130,7 @@ function montar() {
 
 const passar = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-beforeEach(() => {
+function preparar() {
   vi.useFakeTimers();
   vi.stubGlobal(
     "ResizeObserver",
@@ -148,12 +148,29 @@ beforeEach(() => {
   mocks.falhar = false;
   mocks.loja = "shop-a";
   mocks.redeem.mockReset().mockResolvedValue({ ok: true });
-});
-afterEach(() => {
+}
+function desfazer() {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-});
+}
+
+// a 1ª montagem da tela é lenta sob carga (vários segundos: o React, os componentes e
+// a lista de 200 contas rodam frios pela primeira vez): uma montagem de aquecimento
+// aqui, com orçamento próprio e o mesmo preparo dos casos, para o primeiro caso não
+// pagar esse custo dentro do seu limite; desfeita antes dos casos
+beforeAll(async () => {
+  preparar();
+  try {
+    montar();
+    await passar();
+  } finally {
+    desfazer();
+  }
+}, 60_000);
+
+beforeEach(preparar);
+afterEach(desfazer);
 
 describe("Fidelidade: mais contas do que a lista mostra", () => {
   it("lista: 200 por pontos com aviso, e a busca acha o 250º", async () => {

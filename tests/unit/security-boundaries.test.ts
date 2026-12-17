@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { funcao, permissoes } from "../support/schema-brizu";
 
 const banco = vi.hoisted(() => ({
@@ -17,6 +17,17 @@ afterEach(() => {
   expect(banco.sb?.chamadas ?? []).toEqual([]);
   expect(banco.sb?.chamadasRpc ?? []).toEqual([]);
 });
+
+// a 1ª importação destes módulos é lenta sob carga (o do Google, ~5 s, puxa o cliente
+// do Supabase e o logger; o da Stripe, o SDK; o do servidor, as rotas): aquecida aqui,
+// com orçamento próprio, para nenhum caso estourar o limite de 5 s ao importá-los dentro
+// de si. Nenhum deles lê o segredo do Google ao carregar (só ao assinar), e nenhum toca
+// o banco ao carregar (o afterEach confere)
+beforeAll(async () => {
+  await import("@/lib/quest/google-calendar-api.server");
+  await import("@/lib/financeiro/stripe.server");
+  await import("@/server");
+}, 60_000);
 
 describe("security boundaries", () => {
   beforeEach(() => {
