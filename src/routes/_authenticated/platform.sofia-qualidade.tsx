@@ -670,7 +670,8 @@ function SofiaQualityDashboardPage() {
             <div className="flex flex-wrap gap-2 text-xs">
               {status.health.modules.map((m) => (
                 <Badge key={m.key} variant={m.enabled ? "default" : "outline"}>
-                  {m.key}: {m.enabled ? "ligado" : "desligado"}
+                  {m.key}:{" "}
+                  {m.enabled ? "ligado" : m.porDecisao ? "desligado (decisão)" : "desligado"}
                 </Badge>
               ))}
             </div>

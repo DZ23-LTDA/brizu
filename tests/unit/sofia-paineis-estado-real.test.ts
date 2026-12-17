@@ -22,10 +22,10 @@ afterEach(() => vi.unstubAllEnvs());
 const SEMPRE_ATIVOS: readonly string[] = MODULOS_SEMPRE_ATIVOS;
 
 function moduloDoCache() {
-  return evaluateSofiaConciergeHealth().modules.find((m) => m.key === "turn_cache");
+  return evaluateSofiaConciergeHealth({ decisoes: {} }).modules.find((m) => m.key === "turn_cache");
 }
 function itemDoCache() {
-  return evaluateSofiaConciergeReadiness().items.find((i) => i.key === "turn_cache");
+  return evaluateSofiaConciergeReadiness({}, {}).items.find((i) => i.key === "turn_cache");
 }
 
 describe("painéis da Sofia: estado real do cache de turno", () => {
@@ -92,33 +92,33 @@ describe("nota de saúde: só os itens configuráveis contam", () => {
 
   it("tudo ligado: 100 e HEALTHY", () => {
     configurar({ decision: true, guidance: true, briefing: true, cache: true });
-    const saude = evaluateSofiaConciergeHealth();
+    const saude = evaluateSofiaConciergeHealth({ decisoes: {} });
     expect(saude.score).toBe(100);
     expect(saude.status).toBe("HEALTHY");
   });
 
   it("tudo desligado: o mínimo (só dashboard, persistência e retenção) e WARNING", () => {
     configurar({ decision: false, guidance: false, briefing: false, cache: false });
-    const saude = evaluateSofiaConciergeHealth();
+    const saude = evaluateSofiaConciergeHealth({ decisoes: {} });
     expect(saude.score).toBe(Math.round((3 / 7) * 100));
     expect(saude.status).toBe("WARNING");
   });
 
   it("intermediário: duas desligadas ainda é HEALTHY; três desligadas é WARNING", () => {
     configurar({ decision: true, guidance: true, briefing: false, cache: false });
-    let saude = evaluateSofiaConciergeHealth();
+    let saude = evaluateSofiaConciergeHealth({ decisoes: {} });
     expect(saude.score).toBe(Math.round((5 / 7) * 100));
     expect(saude.status).toBe("HEALTHY");
 
     configurar({ decision: true, guidance: false, briefing: false, cache: false });
-    saude = evaluateSofiaConciergeHealth();
+    saude = evaluateSofiaConciergeHealth({ decisoes: {} });
     expect(saude.score).toBe(Math.round((4 / 7) * 100));
     expect(saude.status).toBe("WARNING");
   });
 
   it("os sempre ativos não mudam a nota (aparecem na lista, fora da conta)", () => {
     configurar({ decision: true, guidance: true, briefing: true, cache: true });
-    const saude = evaluateSofiaConciergeHealth();
+    const saude = evaluateSofiaConciergeHealth({ decisoes: {} });
     expect(saude.modules).toHaveLength(12);
     expect(saude.modules.filter((m) => m.sempreAtivo)).toHaveLength(5);
   });

@@ -933,6 +933,44 @@ volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
   respondendo 503 de propósito (R16). Ela só volta na segunda fatia do push
   nativo.
 
+### 5.1 Sofia: as opções (flags) no lançamento
+
+Decisão do orquestrador (2026-12-17; a dona pode mudar): **nenhuma opção da
+Sofia fica ligada no lançamento.** A Sofia responde com o núcleo que roda sem
+opção (intenção, jornada, estado da conversa, hidratação, qualidade). As
+opções que gravam perfil ou relação de cliente são inferência sobre pessoa e
+precisam de base legal e de decisão da dona antes de ligar. O painel de
+qualidade trata "desligada por decisão" como estado bom e avisa se QUALQUER
+opção aparecer ligada (item "Opções no lançamento"; a nota de saúde cai).
+
+- **Fazer:** conferir no Coolify que nenhuma destas variáveis está `true`
+  (ausente vale desligada). Em **homologação**, `SOFIA_TRACE_MODE` pode ficar
+  `true`; em produção não, até revisar o que o rastro guarda.
+- **Esperado:** painel da Sofia com o item "Opções no lançamento" em verde e
+  nota de saúde 100. Em homologação com o diagnóstico ligado o item avisa de
+  propósito: o app não distingue homologação de produção.
+- **Se aparecer ligada:** a coluna "Se ligada" diz o que fazer.
+
+| Opção                                           | O que liga                                                                                       | Lançamento | Se ligada         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------- | ----------------- |
+| `SOFIA_BRIEFING_ENABLED`                        | Monta um resumo estável da loja (dados básicos, profissionais, serviços) e o registra no rastro. | desligada  | **evitar**        |
+| `SOFIA_BRIEFING_INJECT_PROMPT`                  | Entrega esse resumo ao modelo de IA como contexto da conversa.                                   | desligada  | **evitar**        |
+| `SOFIA_BRIEFING_SHADOW_PROMPT`                  | Monta o prompt com o resumo só para comparar, sem enviar ao modelo.                              | desligada  | **evitar**        |
+| `SOFIA_DECISION_HINTS_ENABLED`                  | Gera dicas de decisão (só observação, nunca executa nada).                                       | desligada  | **evitar**        |
+| `SOFIA_PROMPT_GUIDANCE_ENABLED`                 | Gera um bloco de orientação auxiliar a partir das dicas de decisão.                              | desligada  | **evitar**        |
+| `SOFIA_TURN_CACHE`                              | Guarda por pouco tempo dados estáveis da loja entre as mensagens da mesma conversa.              | desligada  | **evitar**        |
+| `SOFIA_TRACE_MODE`                              | Emite eventos de diagnóstico da conversa. Ligar só em homologação.                               | desligada  | só em homologação |
+| `SOFIA_CUSTOMER_PROFILE_PERSISTENCE_ENABLED`    | Calcula e GRAVA um perfil do cliente a partir das conversas.                                     | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_PERSISTENCE_ENABLED`        | GRAVA a saúde da relação com cada cliente.                                                       | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED`   | GRAVA dicas de relacionamento por cliente.                                                       | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_ACTION_PERSISTENCE_ENABLED` | GRAVA ações recomendadas de relacionamento por cliente.                                          | desligada  | **evitar**        |
+| `SOFIA_RETURN_PREDICTION_PERSISTENCE_ENABLED`   | GRAVA a previsão de retorno de cada cliente.                                                     | desligada  | **evitar**        |
+| `SOFIA_MANAGER_SNAPSHOT_PERSISTENCE_ENABLED`    | GRAVA retratos periódicos da carteira de clientes para o painel.                                 | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_ENGINE_ENABLED`             | Calcula a saúde da relação e uma dica por cliente durante a conversa.                            | desligada  | **evitar**        |
+| `SOFIA_OPPORTUNITY_ENGINE_ENABLED`              | Detecta oportunidades comerciais por cliente.                                                    | desligada  | **evitar**        |
+| `SOFIA_SALES_HINTS_ENABLED`                     | Mostra ao modelo uma dica de oportunidade comercial.                                             | desligada  | **evitar**        |
+| `SOFIA_CENTRAL_ADAPTER_ENABLED`                 | Ponte para a Sofia central do DZ23 Beleza (não usada no Brizu).                                  | desligada  | **evitar**        |
+
 ---
 
 ## Etapa 6 — Depois do deploy
