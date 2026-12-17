@@ -147,6 +147,16 @@ function LoginPage() {
     }
     return false;
   };
+  // R19: a primeira confirmação pode esvaziar a senha de quem cadastrou em outro
+  // aparelho; o aviso sai para QUALQUER credencial errada (não revela se há conta)
+  const [senhaRecusada, setSenhaRecusada] = useState(false);
+  // cada envio e cada edição do e-mail abrem uma "tentativa" nova: resposta
+  // atrasada de uma tentativa velha não mexe no aviso
+  const tentativa = useRef(0);
+  const descartarAviso = useCallback(() => {
+    tentativa.current += 1;
+    setSenhaRecusada(false);
+  }, []);
   const [magicSending, setMagicSending] = useState(false);
   const [remember, setRemember] = useState(true);
   const [isSignup, setIsSignup] = useState(search.cadastro === true);
@@ -158,6 +168,8 @@ function LoginPage() {
   const [waMode, setWaMode] = useState<"hidden" | "phone" | "code">("hidden");
   const [waPhone, setWaPhone] = useState("");
   const [waCode, setWaCode] = useState("");
+  // o aviso é da tentativa que falhou: trocar de tela o descarta
+  useEffect(() => descartarAviso(), [isSignup, waMode, descartarAviso]);
   const [waBusy, setWaBusy] = useState(false);
 
   const sendOtp = useServerFn(sendWhatsAppOtp);
@@ -200,6 +212,8 @@ function LoginPage() {
     const captchaToken = captcha ?? undefined;
     let leaving = false;
     setSubmitting(true);
+    descartarAviso();
+    const estaTentativa = tentativa.current;
     try {
       if (isSignup) {
         const { data, error } = await supabase.auth.signUp({
@@ -232,6 +246,9 @@ function LoginPage() {
         options: { captchaToken },
       });
       if (error) {
+        if (error.code === "invalid_credentials" && estaTentativa === tentativa.current) {
+          setSenhaRecusada(true);
+        }
         avisarErroAuth(error);
         return;
       }
@@ -595,7 +612,7 @@ function LoginPage() {
                     autoComplete="email"
                     disabled={!hydrated}
                     className="h-11 bg-muted/40"
-                    {...register("email")}
+                    {...register("email", { onChange: descartarAviso })}
                     aria-invalid={errors.email ? true : undefined}
                     aria-describedby={errors.email ? "email-erro" : undefined}
                   />
@@ -659,14 +676,43 @@ function LoginPage() {
                   onToken={setCaptcha}
                   onAtivo={setCaptchaAtivo}
                 />
-                <Button
-                  type="submit"
-                  disabled={!hydrated || submitting}
-                  className="h-11 w-full bg-gold hover:bg-gold/90 text-gold-foreground font-bold"
-                >
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  {isSignup ? "Criar conta" : "Entrar"}
-                </Button>
+                <div>
+                  <Button
+                    type="submit"
+                    disabled={!hydrated || submitting}
+                    className="h-11 w-full bg-gold hover:bg-gold/90 text-gold-foreground font-bold"
+                  >
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                    {isSignup ? "Criar conta" : "Entrar"}
+                  </Button>
+
+                  <div
+                    className={
+                      senhaRecusada && !isSignup
+                        ? "mt-4 rounded-md border border-border bg-muted/40 p-3 text-sm"
+                        : undefined
+                    }
+                  >
+                    {/* a região existe antes do texto, para o leitor de tela anunciar */}
+                    <div role="status">
+                      {senhaRecusada && !isSignup && (
+                        <p>
+                          Confirmou o cadastro em outro aparelho? Por segurança, a senha pode ter
+                          sido redefinida.
+                        </p>
+                      )}
+                    </div>
+                    {senhaRecusada && !isSignup && (
+                      <button
+                        type="button"
+                        onClick={handleForgotPassword}
+                        className="mt-1 font-semibold text-primary underline underline-offset-4 any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+                      >
+                        Esqueci minha senha
+                      </button>
+                    )}
+                  </div>
+                </div>
 
                 {!isSignup && (
                   <button
