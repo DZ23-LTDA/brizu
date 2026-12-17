@@ -9,6 +9,17 @@
 # Python pesadas ficam para o build da imagem).
 #
 #   bash scripts/ci/conferir-voz-sofia.sh
+#
+# Cache (VOZ_SOFIA_CACHE=<pasta>, o job modelos-sofia usa o actions/cache com a
+# chave pelo hash do Dockerfile e deste gate): cada arquivo só é aproveitado do
+# cache se o SHA-256 dele bater com o do Dockerfile (senão é baixado de novo) e,
+# no fim, todos passam pela MESMA conferência dos bytes; o cache nunca é fonte de
+# confiança. As três consultas de metadados ao Hugging Face (a tag do Piper, a
+# revisão e a lista de arquivos do Whisper) rodam SEMPRE: uma resposta diferente
+# (a tag movida, por exemplo) derruba o gate. Só quando os seis arquivos vieram do
+# cache e uma rodada completa anterior, com estas mesmas revisões, deixou o
+# marcador, o Hugging Face FORA DO AR (rede, 429 ou 5xx) vira aviso e o
+# gate passa com os bytes conferidos: o release-gate não depende dele no ar.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -141,26 +152,102 @@ estrutura() {
 }
 estrutura "$DOCKERFILE"
 
+CACHE="${VOZ_SOFIA_CACHE:-}"
+if [ -n "$CACHE" ]; then
+  mkdir -p "$CACHE"
+  [ -d "$CACHE" ] && [ ! -L "$CACHE" ] || { echo "o cache da voz da Sofia não é uma pasta comum: $CACHE" >&2; exit 1; }
+fi
+# o marcador vale só para as revisões lidas agora do Dockerfile
+MARCADOR="metadados-conferidos-$PIPER_REV-$WHISPER_REV"
+
+# os arquivos que o cache já tem com os bytes certos (o hash do Dockerfile);
+# um arquivo errado no cache é apagado e baixado de novo
+do_cache=0
+if [ -n "$CACHE" ]; then
+  for item in "${ARQUIVOS[@]}"; do
+    IFS='|' read -r var _ _ <<< "$item"
+    if [ -f "$CACHE/$var" ] && [ ! -L "$CACHE/$var" ] \
+      && printf '%s  %s\n' "$(arg_de "$DOCKERFILE" "$var")" "$CACHE/$var" | sha256sum -c - > /dev/null 2>&1; then
+      cp "$CACHE/$var" "$TMP/$var"
+      do_cache=$((do_cache + 1))
+      echo "do cache: $var"
+    else
+      # entrada errada (bytes, link ou pasta): sai do cache e é baixada de novo
+      rm -rf -- "${CACHE:?}/${var:?}"
+    fi
+  done
+fi
+# o cache cheio e já conferido: só então o Hugging Face fora do ar não derruba o gate
+cache_conferido=0
+if [ "$do_cache" -eq "$N" ] && [ -f "$CACHE/$MARCADOR" ] && [ ! -L "$CACHE/$MARCADOR" ]; then
+  cache_conferido=1
+  echo "os $N arquivos vieram do cache com os hashes do Dockerfile; os metadados destas revisões já foram conferidos uma vez"
+fi
+
+# uma consulta à API do Hugging Face: 0 com HTTP 200, 2 se ele não respondeu
+# (rede, 429 ou 5xx) e 1 para outra resposta (404, 403...: a revisão ou o
+# repositório mudou, nunca é "fora do ar")
+consultar() {
+  local codigo saida=0
+  codigo="$(curl -sSL --retry 3 --max-time 30 -o "$2" -w '%{http_code}' "$1")" || saida=$?
+  # falha de REDE do curl (DNS, conexão, tempo, TLS, resposta vazia ou cortada) é
+  # "fora do ar"; outra falha do curl (opção, escrita em disco) derruba o gate
+  case "$saida" in
+    0) ;;
+    6 | 7 | 28 | 35 | 52 | 56) return 2 ;;
+    *)
+      echo "o curl falhou com o código $saida em $1" >&2
+      return 1
+      ;;
+  esac
+  case "$codigo" in
+    200) return 0 ;;
+    429 | 5??) return 2 ;;
+    *)
+      echo "o Hugging Face respondeu HTTP $codigo para $1" >&2
+      return 1
+      ;;
+  esac
+}
+
+# as três consultas de metadados. Sai 0 se tudo confere, 1 se uma resposta difere
+# (sempre derruba o gate) e 2 se o Hugging Face não respondeu
+conferir_metadados() {
+local r
 # a revisão do Piper é a da tag v1.0.0 (API de refs do Hugging Face)
-curl -fsSL --retry 3 --max-time 30 -o "$TMP/refs.json" \
-  https://huggingface.co/api/models/rhasspy/piper-voices/refs
+r=0; consultar https://huggingface.co/api/models/rhasspy/piper-voices/refs "$TMP/refs.json" || r=$?
+[ "$r" -eq 0 ] || return "$r"
 ALVO="$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const t=(r.tags||[]).find(x=>x.name==="v1.0.0");process.stdout.write(t?t.targetCommit:"")' "$TMP/refs.json")"
-[ "$ALVO" = "$PIPER_REV" ] || { echo "a tag v1.0.0 aponta para '$ALVO', não para a revisão fixada $PIPER_REV" >&2; exit 1; }
+[ "$ALVO" = "$PIPER_REV" ] || { echo "a tag v1.0.0 aponta para '$ALVO', não para a revisão fixada $PIPER_REV" >&2; return 1; }
 
 # a revisão do Whisper é um commit existente do Systran/faster-whisper-base (o
 # repositório não tem tags), e os arquivos de modelo desse commit são EXATAMENTE
 # os quatro baixados: não há preprocessor_config.json nem outro arquivo que o
 # faster-whisper leria e o build deixaria de fora (README e .gitattributes não
 # são lidos)
-curl -fsSL --retry 3 --max-time 30 -o "$TMP/whisper-rev.json" \
-  "https://huggingface.co/api/models/Systran/faster-whisper-base/revision/$WHISPER_REV"
+r=0; consultar "https://huggingface.co/api/models/Systran/faster-whisper-base/revision/$WHISPER_REV" "$TMP/whisper-rev.json" || r=$?
+[ "$r" -eq 0 ] || return "$r"
 SHA_REV="$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(r.sha||"")' "$TMP/whisper-rev.json")"
-[ "$SHA_REV" = "$WHISPER_REV" ] || { echo "o Hugging Face resolveu a revisão do Whisper para '$SHA_REV', não para $WHISPER_REV" >&2; exit 1; }
-curl -fsSL --retry 3 --max-time 30 -o "$TMP/whisper-tree.json" \
-  "https://huggingface.co/api/models/Systran/faster-whisper-base/tree/$WHISPER_REV?recursive=true"
+[ "$SHA_REV" = "$WHISPER_REV" ] || { echo "o Hugging Face resolveu a revisão do Whisper para '$SHA_REV', não para $WHISPER_REV" >&2; return 1; }
+r=0; consultar "https://huggingface.co/api/models/Systran/faster-whisper-base/tree/$WHISPER_REV?recursive=true" "$TMP/whisper-tree.json" || r=$?
+[ "$r" -eq 0 ] || return "$r"
 NO_COMMIT="$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(r.filter(x=>x.type==="file"&&!["README.md",".gitattributes"].includes(x.path)).map(x=>x.path).sort().join(" "))' "$TMP/whisper-tree.json")"
 [ "$NO_COMMIT" = "config.json model.bin tokenizer.json vocabulary.txt" ] \
-  || { echo "o commit do Whisper tem arquivos de modelo diferentes dos baixados: $NO_COMMIT" >&2; exit 1; }
+  || { echo "o commit do Whisper tem arquivos de modelo diferentes dos baixados: $NO_COMMIT" >&2; return 1; }
+return 0
+}
+metadados=0
+conferir_metadados || metadados=$?
+if [ "$metadados" -eq 1 ]; then
+  exit 1
+elif [ "$metadados" -eq 2 ]; then
+  if [ "$cache_conferido" -eq 1 ]; then
+    echo "::warning::o Hugging Face não respondeu às consultas de metadados; os $N arquivos vieram do cache e passam pela conferência de SHA-256 abaixo"
+  else
+    echo "o Hugging Face não respondeu às consultas de metadados (sem cache conferido para seguir)" >&2
+    exit 1
+  fi
+fi
 
 # cada download tem até 240 s de novas tentativas, mais a tentativa em curso (até
 # 120 s): no pior caso, 6 x 360 s = 36 min; as três consultas à API (até 4 x 30 s
@@ -169,7 +256,9 @@ NO_COMMIT="$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv
 # No caminho normal, os seis arquivos (cerca de 210 MB) levam por volta de 1,5 min.
 for item in "${ARQUIVOS[@]}"; do
   IFS='|' read -r var _ esperada <<< "$item"
+  [ -f "$TMP/$var" ] && continue
   curl -fsSL --retry 3 --max-time 120 --retry-max-time 240 -o "$TMP/$var" "$esperada"
+  echo "baixado: $var"
 done
 
 # confere os bytes baixados com os hashes lidos do Dockerfile indicado
@@ -181,6 +270,22 @@ conferir() {
   done | (cd "$TMP" && sha256sum -c -)
 }
 conferir "$DOCKERFILE"
+
+# só depois da conferência: o cache recebe os bytes certos e, se os metadados
+# foram conferidos nesta rodada, o marcador destas revisões
+# Gravar no cache é só otimização: uma falha aqui (disco cheio, permissão) vira
+# aviso e não derruba o gate, que já passou
+if [ -n "$CACHE" ]; then
+  for item in "${ARQUIVOS[@]}"; do
+    IFS='|' read -r var _ _ <<< "$item"
+    [ -f "$CACHE/$var" ] || cp "$TMP/$var" "$CACHE/$var" \
+      || echo "::warning::não consegui guardar $var no cache da voz da Sofia"
+  done
+  # o marcador só nasce de uma conferência de metadados que respondeu e bateu
+  if [ "$metadados" -eq 0 ] && [ ! -L "$CACHE/$MARCADOR" ]; then
+    : > "$CACHE/$MARCADOR" || echo "::warning::não consegui gravar o marcador do cache da voz da Sofia"
+  fi
+fi
 
 # Provas de mutação, sobre cópias do Dockerfile:
 # 1) a MESMA conferência, com um dos hashes trocado (último dígito alterado),
