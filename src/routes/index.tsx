@@ -307,7 +307,7 @@ function Hero() {
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/80 to-marinho/30 max-sm:via-marinho/85 max-sm:to-marinho/80"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/90 to-marinho/30 max-sm:via-marinho/85 max-sm:to-marinho/80"
       />
       <div className="mx-auto w-full max-w-6xl px-4">
         <div className="max-w-2xl">

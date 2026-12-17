@@ -83,22 +83,25 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
     pagina: "/funcionalidades",
     seletor: '[data-conferido="funcionalidades-hero"]',
   },
-  // home, hero: foto sob degradê marinho (mais escuro no celular)
+  // home, hero: foto sob degradê marinho (mais escuro no celular). O meio do
+  // degradê no desktop foi de 80% a 90% quando o balance dos títulos públicos
+  // (reservas métricas, CLS) levou "perto de você." ao meio da foto (3,22), medido
+  // de novo (2026-12-17)
   {
-    camada: "145bbb1db1",
+    camada: "8ce4600de6",
     id: "home-hero",
     chaves: ["white|", "gold|", "white/80|", "white/90|", "white/90|white/10"],
     modo: "bloco",
-    medidas: m(4.05, 4.05, 3.8, 3.8),
+    medidas: m(4.43, 4.43, 3.8, 3.8),
     pagina: "/",
     seletor: '[data-conferido="home-hero"]',
   },
   {
-    camada: "145bbb1db1",
+    camada: "8ce4600de6",
     chaves: ["white/90|white/10"],
     modo: "elemento",
     minimo: 4.5,
-    medidas: m(6.53, 6.53, 9.02, 9.02),
+    medidas: m(8.3, 8.3, 9.02, 9.02),
     pagina: "/",
     seletor: "ul[aria-label='Buscas populares'] a",
   },
