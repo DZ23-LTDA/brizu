@@ -634,7 +634,9 @@ jobs:
   # cabe no limite do quality-gate.
   modelos-sofia:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # o gate (até 55 min no pior caso de rede), o build real da imagem com o smoke
+    # (até 25 min sem cache) e o salvamento dos caches: 60 -> 100 min (só sobe)
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -652,6 +654,19 @@ jobs:
         timeout-minutes: 55
         # a mesma pasta do actions/cache acima
         run: VOZ_SOFIA_CACHE="$HOME/.cache/voz-sofia" bash scripts/ci/conferir-voz-sofia.sh
+      # build REAL da imagem do speech-gateway (TEC-14(a)): fecha a diferença entre
+      # a leitura do Dockerfile pelo gate e o Docker; a imagem sobe sem rede, fica
+      # saudável, recusa sem token e sintetiza e transcreve com token. Camadas em
+      # cache pelo conteúdo do serviço: com o cache cheio, o build não baixa os
+      # pacotes nem os modelos de novo
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/buildx-speech-gateway
+          key: buildx-speech-gateway-${{ hashFiles('services/speech-gateway/**') }}
+          restore-keys: buildx-speech-gateway-
+      - name: Sofia speech gateway real image build and smoke (offline)
+        timeout-minutes: 25
+        run: BUILDX_CACHE="$RUNNER_TEMP/buildx-speech-gateway" bash scripts/ci/smoke-speech-gateway.sh
 
   # Contraste de texto sobre foto, degradê ou textura, medido com pixels reais
   # (tests/e2e/contraste-foto.spec.ts: desktop e celular, claro e escuro). As
