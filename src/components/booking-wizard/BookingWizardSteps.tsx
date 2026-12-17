@@ -16,7 +16,7 @@ import { formatMoney } from "@/lib/comum/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import { DEFAULT_TZ, hojeNoFuso } from "@/lib/comum/datetime";
-import { ENTRADA_DA_ETAPA } from "./passos";
+import { GRADE_DE_HORARIOS, TOQUE, ENTRADA_DA_ETAPA } from "./passos";
 import { porPeriodo } from "./periodos";
 import { diasOferecidos, type HorariosAdiantados } from "./horarios-adiantados";
 
@@ -52,7 +52,7 @@ export function StepService({
               key={s.id}
               onClick={() => onPick(s)}
               disabled={!hidratado || ocupado}
-              className="text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition disabled:cursor-progress"
+              className={`text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition disabled:cursor-progress ${TOQUE}`}
             >
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -98,7 +98,7 @@ export function StepProfessional({
         <div className="grid gap-2">
           <button
             onClick={() => onPick(null)}
-            className="text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition"
+            className={`text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition ${TOQUE}`}
           >
             <div className="font-medium">Sem preferência</div>
             <div className="text-xs text-muted-foreground">
@@ -109,7 +109,7 @@ export function StepProfessional({
             <button
               key={p.id}
               onClick={() => onPick(p)}
-              className="text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition flex items-center gap-3"
+              className={`text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition flex items-center gap-3 ${TOQUE}`}
             >
               {p.photo_url ? (
                 <div className="h-10 w-10 shrink-0 rounded-full bg-muted overflow-hidden flex items-center justify-center text-sm text-muted-foreground">
@@ -194,6 +194,7 @@ export function StepDate({
               onClick={() => onPick(d)}
               className={[
                 "flex-shrink-0 rounded-lg border px-4 py-3 text-center min-w-[64px]",
+                fechado ? "" : TOQUE,
                 fechado
                   ? "cursor-not-allowed border-dashed border-border bg-muted/40 text-muted-foreground"
                   : active
@@ -526,13 +527,13 @@ export function StepTime({
                             {/* quem não vê a grade sabe o que há sem percorrer item a item */}
                             <span className="sr-only">: {contagemDoPeriodo(itens)}</span>
                           </div>
-                          <div className="grid grid-cols-4 gap-2">
+                          <div className={GRADE_DE_HORARIOS}>
                             {itens.map((s) =>
                               "ocupado" in s ? (
                                 <span
                                   key={`${prof.id}-${s.iso}`}
                                   data-testid="horario-ocupado"
-                                  className="rounded-md border border-dashed border-border bg-muted/40 py-2 text-center text-sm tabular-nums text-muted-foreground line-through"
+                                  className="flex min-h-11 items-center justify-center rounded-md border border-dashed border-border bg-muted/40 text-sm tabular-nums text-muted-foreground line-through"
                                 >
                                   {s.label}
                                   <span className="sr-only">, ocupado</span>
@@ -542,7 +543,7 @@ export function StepTime({
                                   key={`${prof.id}-${s.iso}`}
                                   type="button"
                                   onClick={() => onPick(s, prof)}
-                                  className="rounded-md border border-border bg-card py-2 text-sm tabular-nums transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
+                                  className={`min-h-11 rounded-md border border-border bg-card text-sm tabular-nums transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted ${TOQUE}`}
                                 >
                                   {s.label}
                                 </button>

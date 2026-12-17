@@ -120,6 +120,20 @@ function ItemResumo({
   );
 }
 
+/** Uma parte por passo; o texto "Passo X de N" ao lado é quem informa. */
+export function BarraDePassos({ atual, total }: { atual: number; total: number }) {
+  return (
+    <div aria-hidden="true" className="mt-1.5 flex gap-1">
+      {Array.from({ length: total }, (_, i) => (
+        <span
+          key={i}
+          className={`h-1 flex-1 rounded-full ${i < atual ? "bg-primary" : "bg-muted"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3">

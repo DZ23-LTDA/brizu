@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { GRADE_DE_HORARIOS } from "./passos";
 
 // Formas cinzas do tamanho do que vai chegar: a tela não pula ao carregar.
 // O leitor de tela recebe só o nome do que está carregando.
@@ -36,13 +37,13 @@ export function EsqueletoDeHorarios() {
   return (
     <div role="status">
       <span className="sr-only">Carregando os horários</span>
-      <div aria-hidden="true" className="grid grid-cols-4 gap-2">
+      <div aria-hidden="true" className={GRADE_DE_HORARIOS}>
         {Array.from({ length: 12 }, (_, i) => (
           <Skeleton
             key={i}
             data-testid="esqueleto-de-horario"
-            // a altura do botão de horário (texto, respiro e contorno)
-            className={`h-[2.375rem] ${PARADO}`}
+            // a altura do botão de horário
+            className={`h-11 ${PARADO}`}
           />
         ))}
       </div>

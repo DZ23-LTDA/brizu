@@ -8,6 +8,16 @@ import type { Step } from "./types";
 export const ENTRADA_DA_ETAPA =
   "motion-safe:animate-in motion-safe:fade-in-60 motion-safe:slide-in-from-bottom-1 motion-safe:duration-150";
 
+/** O botão "afunda" ao toque; parado para quem pediu menos movimento. */
+export const TOQUE = "motion-safe:active:scale-[0.98]";
+
+/**
+ * Grade de horários: 4, 3 ou 2 colunas pelo espaço que há (celular estreito ou
+ * texto ampliado), nunca mais que 4.
+ */
+export const GRADE_DE_HORARIOS =
+  "grid gap-2 grid-cols-[repeat(auto-fill,minmax(max(min(4.25rem,calc(50%_-_0.25rem)),calc(25%_-_0.375rem)),1fr))]";
+
 /** Quantos passos o cliente conta até agendar (a confirmação é o fim, não um passo). */
 export const TOTAL_DE_PASSOS = 4;
 
@@ -23,10 +33,13 @@ export function passoVisivel(step: Step, semEtapaDoProfissional = false): number
   return semEtapaDoProfissional && passo > 2 ? passo - 1 : passo;
 }
 
+export function totalDePassos(semEtapaDoProfissional = false): number {
+  return semEtapaDoProfissional ? TOTAL_DE_PASSOS - 1 : TOTAL_DE_PASSOS;
+}
+
 /** "Passo 2 de 4". */
 export function textoDoPasso(step: Step, semEtapaDoProfissional = false): string {
-  const total = semEtapaDoProfissional ? TOTAL_DE_PASSOS - 1 : TOTAL_DE_PASSOS;
-  return `Passo ${passoVisivel(step, semEtapaDoProfissional)} de ${total}`;
+  return `Passo ${passoVisivel(step, semEtapaDoProfissional)} de ${totalDePassos(semEtapaDoProfissional)}`;
 }
 
 /**

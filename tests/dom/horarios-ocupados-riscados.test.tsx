@@ -75,6 +75,20 @@ describe("horários ocupados riscados", () => {
     expect(screen.getByText("Sem horários livres neste dia.")).toBeTruthy();
   });
 
+  it("horário livre e ocupado têm 44 px e a grade se ajusta ao espaço", async () => {
+    resposta.mockResolvedValue({
+      estado: "com_horarios",
+      slots: [{ starts_at: hora("13:00"), ends_at: hora("13:30"), label: "10:00" }],
+      ocupados: [{ starts_at: hora("12:00"), professional_id: "p1", label: "09:00" }],
+    });
+    montar();
+    const livreAgora = await screen.findByRole("button", { name: "10:00" });
+    expect(livreAgora.className).toContain("min-h-11");
+    expect(livreAgora.className).toContain("motion-safe:active:scale-[0.98]");
+    expect(screen.getByTestId("horario-ocupado").className).toContain("min-h-11");
+    expect(livreAgora.parentElement!.className).toContain("repeat(auto-fill");
+  });
+
   it("o título do período diz quantos estão livres e quantos ocupados", async () => {
     resposta.mockResolvedValue({
       estado: "com_horarios",

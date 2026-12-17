@@ -41,12 +41,14 @@ import { seoMeta } from "@/lib/conteudo/seo";
 import { getBarberCatalogProfile } from "@/lib/loja/barber-catalog.server";
 import { lerCatalogoParaAgendar } from "@/lib/loja/catalogo-para-agendar";
 
-import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
+import { BarraDePassos, BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import { EsqueletoDeCartoes } from "@/components/booking-wizard/Esqueletos";
 import {
   camposTrocaveis,
   planoDaTroca,
   textoDoPasso,
+  passoVisivel,
+  totalDePassos,
   type CampoDoResumo,
 } from "@/components/booking-wizard/passos";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
@@ -1247,9 +1249,13 @@ function BookingWizard() {
         <div className="mx-auto max-w-2xl px-4 py-3 flex items-center gap-3">
           <Scissors className="h-5 w-5 text-primary" aria-hidden="true" />
           {/* data e horário são uma tela só (G6, Parte C c): 4 passos para o cliente */}
-          <div className="text-sm text-muted-foreground">
+          <div className="flex-1 text-sm text-muted-foreground">
             {/* no passo do serviço ainda não se sabe quantos o fazem */}
             {textoDoPasso(step, step > 1 && etapaDoProfissionalPulada)}
+            <BarraDePassos
+              atual={passoVisivel(step, step > 1 && etapaDoProfissionalPulada)}
+              total={totalDePassos(step > 1 && etapaDoProfissionalPulada)}
+            />
           </div>
         </div>
       </div>

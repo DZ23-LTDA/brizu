@@ -102,6 +102,11 @@ const tocar = async (nome: RegExp) => {
   });
 };
 const rotulo = () => screen.queryByText(/^Passo \d de \d$/)?.textContent ?? null;
+// partes da barra ao lado do rótulo: [preenchidas, total]
+const barra = () => {
+  const partes = [...screen.getByText(/^Passo \d de \d$/).querySelectorAll("span")];
+  return [partes.filter((p) => p.className.includes("bg-primary")).length, partes.length];
+};
 const naoConfirmado = () =>
   expect(screen.queryByText(/agendamento (confirmado|solicitado)/i)).toBeNull();
 
@@ -137,6 +142,7 @@ describe("/agendar montado: o rótulo de cada passo", () => {
     await tocar(/Corte/);
     await screen.findByText("Escolha a data");
     expect(rotulo()).toBe("Passo 2 de 3");
+    expect(barra()).toEqual([2, 3]);
     const dia = screen
       .getAllByRole("button")
       .find((b) => !b.hasAttribute("disabled") && /min-w-\[64px\]/.test(b.className))!;

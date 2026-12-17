@@ -18,7 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
+import { TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/comum/format";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/comum/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
@@ -490,7 +490,7 @@ export function StepClientInfo({
           <Button
             type="submit"
             disabled={isSubmitting || consultandoPrevisao}
-            className="h-12 text-base"
+            className={`h-12 text-base ${TOQUE}`}
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             {rotuloDoEnvio({
