@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ confirmar: vi.fn(), cancelar: vi.fn() }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/sofia-acao-agenda.functions", () => ({
+vi.mock("@/lib/sofia/sofia-acao-agenda.functions", () => ({
   confirmarAcaoSofia: mocks.confirmar,
   cancelarAcaoSofiaFn: mocks.cancelar,
 }));

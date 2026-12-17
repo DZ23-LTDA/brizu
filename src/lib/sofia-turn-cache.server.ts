@@ -13,7 +13,7 @@
 import { createHash } from "crypto";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
-import type { SofiaCacheMetrics } from "@/lib/sofia-cache-metrics.server";
+import type { SofiaCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 
 export type SofiaCacheableResource = "services" | "professionals" | "shop_basic";
 

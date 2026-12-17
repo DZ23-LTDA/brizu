@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/ai/ai-router.server", () => ({
+vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   getModelForTask: vi.fn(() => ({})),
   getProviderChain: vi.fn(() => [{ id: "openai", apiKey: "x", models: { fast: "m" } }]),
 }));
@@ -47,7 +47,7 @@ vi.mock("@/lib/ficha-pelo-whatsapp.server", async (original) => ({
   })),
 }));
 
-import { sofiaBarberReply } from "@/lib/sofia-barber.server";
+import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 
 const TELEFONE = "5511988887777";
 const NOME = "Maria Aparecida Souza";

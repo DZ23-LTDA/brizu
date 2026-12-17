@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { previewVoice } from "@/lib/loja/voice-preview.functions";
-import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia-barber.functions";
+import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia/sofia-barber.functions";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { useServerFn } from "@tanstack/react-start";

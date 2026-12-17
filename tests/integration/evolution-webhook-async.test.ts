@@ -123,7 +123,7 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
 let sofiaCallCount = 0;
 let liberarSofia: () => void = () => {};
 let portaoSofia = new Promise<void>((r) => (liberarSofia = r));
-vi.mock("@/lib/sofia-barber.server", () => ({
+vi.mock("@/lib/sofia/sofia-barber.server", () => ({
   sofiaBarberReply: vi.fn(async () => {
     sofiaCallCount++;
     await portaoSofia;

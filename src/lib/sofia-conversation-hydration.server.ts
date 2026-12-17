@@ -18,9 +18,9 @@
 // Refs:
 // - docs/SOFIA_CONCIERGE_V1.md (PR-013 Context Hydration)
 // - src/lib/sofia-conversation-state.server.ts (consumer)
-// - src/lib/sofia-briefing-builder.server.ts (primary source)
+// - src/lib/sofia/sofia-briefing-builder.server.ts (primary source)
 
-import type { SofiaBriefingV1 } from "@/lib/sofia-briefing-builder.server";
+import type { SofiaBriefingV1 } from "@/lib/sofia/sofia-briefing-builder.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import type { StateEngineContext } from "@/lib/sofia-conversation-state.server";
 

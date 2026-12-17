@@ -18,12 +18,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/ai/ai-router.server", () => ({
+vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   getModelForTask: vi.fn(),
   getProviderChain: vi.fn(() => []),
 }));
 
-import { sofiaBarberReply } from "@/lib/sofia-barber.server";
+import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 
 beforeEach(() => {
   estado.liberado = { whatsapp: true, agenda: true, link_agendamento: true };

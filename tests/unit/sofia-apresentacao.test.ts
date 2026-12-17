@@ -6,7 +6,7 @@ import {
   primeiroNomeAoProvedor,
   semIdentidade,
   somenteAPergunta,
-} from "@/lib/sofia-apresentacao";
+} from "@/lib/sofia/sofia-apresentacao";
 
 describe("pergunta sobre quem responde", () => {
   it.each([

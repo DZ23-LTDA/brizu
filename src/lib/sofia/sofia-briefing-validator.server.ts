@@ -23,7 +23,7 @@ import {
   MAX_SERVICES,
   type SofiaBriefingV1,
   type BriefingSectionSource,
-} from "@/lib/sofia-briefing-builder.server";
+} from "@/lib/sofia/sofia-briefing-builder.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 
 // ── Thresholds ───────────────────────────────────────────────────────────────

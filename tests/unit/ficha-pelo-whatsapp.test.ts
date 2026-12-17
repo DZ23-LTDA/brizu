@@ -147,7 +147,7 @@ describe("número ambíguo na hora de agendar pela Sofia", () => {
   });
 
   it("a ferramenta de agendar encaminha ANTES de criar ficha ou reservar", () => {
-    const src = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
+    const src = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
     const encaminha = src.indexOf(
       "const marcou = await encaminharParaEquipe(shopId, conversationId);",
     );
@@ -163,7 +163,7 @@ describe("número ambíguo na hora de agendar pela Sofia", () => {
   });
 
   it("a confirmação rápida não agenda com número ambíguo nem com erro na consulta", () => {
-    const src = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
+    const src = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
     const reservaRapida = src.indexOf("const reserva = await reservarPelaSofia(supabaseAdmin, {");
     const consulta = src.lastIndexOf(
       "const achada = await fichaPeloWhatsApp(shopId, c.phone);",
@@ -295,7 +295,7 @@ describe("vinculoQueVale (vínculo antigo da conversa)", () => {
 describe("todo caminho da Sofia revalida o vínculo antes de usá-lo", () => {
   it("os 4 chamadores passam por sofiaBarberReply", () => {
     const chamadores = [
-      "src/lib/sofia-barber.functions.ts",
+      "src/lib/sofia/sofia-barber.functions.ts",
       "src/routes/api/internal/sofia/reply.ts",
       "src/lib/sofia-dispatch-outbox.server.ts",
     ];
@@ -305,7 +305,7 @@ describe("todo caminho da Sofia revalida o vínculo antes de usá-lo", () => {
   });
 
   it("sofiaBarberReply troca o vínculo pelo que vale logo depois de ler a conversa", () => {
-    const src = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
+    const src = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
     const inicio = src.indexOf("export async function sofiaBarberReply(");
     const conferencia = src.indexOf(
       "c.client_id = await vinculoQueVale(shopId, c.id, c.phone, c.client_id);",

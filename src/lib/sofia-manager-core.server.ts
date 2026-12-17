@@ -14,7 +14,7 @@ import type { SofiaQualityDashboard } from "@/lib/sofia-quality-dashboard.functi
 import type { SofiaSalesDashboard } from "@/lib/sofia-sales-dashboard.functions";
 import type { SofiaOpportunityDashboard } from "@/lib/sofia-opportunity-dashboard.functions";
 import type { SofiaRelationshipDashboard } from "@/lib/sofia-relationship-dashboard.functions";
-import type { SofiaConciergeStatus } from "@/lib/sofia-concierge-status.functions";
+import type { SofiaConciergeStatus } from "@/lib/sofia/sofia-concierge-status.functions";
 import type { SofiaSalesReadiness } from "@/lib/sofia-sales-status.functions";
 
 export const SOFIA_MANAGER_VERSION = "1.0.0-pr041";

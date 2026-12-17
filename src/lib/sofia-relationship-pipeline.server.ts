@@ -38,7 +38,7 @@ import { evaluateRelationshipActionPolicy } from "@/lib/sofia-relationship-actio
 import {
   isActionRecommendationPersistenceEnabled,
   persistActionRecommendation,
-} from "@/lib/sofia-action-recommendation-persistence.server";
+} from "@/lib/sofia/sofia-action-recommendation-persistence.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

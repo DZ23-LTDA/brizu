@@ -21,7 +21,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/ai/ai-router.server", () => ({
+vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   getModelForTask: vi.fn(),
   getProviderChain: vi.fn(() => {
     throw new Error("a IA não pode ser chamada na loja sem agendamento");
@@ -38,7 +38,7 @@ vi.mock("@/lib/evolution.server", () => ({
 }));
 
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/ficha-pelo-whatsapp.server";
-import { sofiaBarberReply } from "@/lib/sofia-barber.server";
+import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 import {
   JANELA_DO_AVISO_MS,
   PULO_CONFERENCIA_FALHOU,

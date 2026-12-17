@@ -1,4 +1,4 @@
-import { primeiroNomeAoProvedor } from "@/lib/sofia-apresentacao";
+import { primeiroNomeAoProvedor } from "@/lib/sofia/sofia-apresentacao";
 
 /**
  * F27-4D: o que o provedor de IA recebe das ferramentas do chat do painel.

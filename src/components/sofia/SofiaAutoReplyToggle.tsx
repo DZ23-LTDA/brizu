@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { setShopAiAutoReply } from "@/lib/sofia-barber.functions";
+import { setShopAiAutoReply } from "@/lib/sofia/sofia-barber.functions";
 
 const TOGGLE_TIMEOUT_MS = 8_000;
 

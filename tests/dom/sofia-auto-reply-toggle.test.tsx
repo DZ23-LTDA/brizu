@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ toggle: vi.fn() }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.toggle }));
-vi.mock("@/lib/sofia-barber.functions", () => ({
+vi.mock("@/lib/sofia/sofia-barber.functions", () => ({
   setShopAiAutoReply: Symbol("setShopAiAutoReply"),
 }));
 

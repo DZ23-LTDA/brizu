@@ -5,11 +5,11 @@ const { centralMock, localMock } = vi.hoisted(() => ({
   localMock: vi.fn(),
 }));
 
-vi.mock("@/lib/sofia-central-adapter.server", () => ({
+vi.mock("@/lib/sofia/sofia-central-adapter.server", () => ({
   dispatchBarberEvolutionEventToSofiaCentral: centralMock,
 }));
 
-vi.mock("@/lib/sofia-barber.server", () => ({
+vi.mock("@/lib/sofia/sofia-barber.server", () => ({
   sofiaBarberReply: localMock,
 }));
 

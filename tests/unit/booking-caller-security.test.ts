@@ -31,7 +31,7 @@ describe("booking caller security boundaries", () => {
   it("uses the customer contract and service-role staff contract in Sofia", () => {
     const sofia = read("src/routes/api/sofia/chat.ts");
     // o chat só PREPARA (prévia com nonce); a execução é do clique, no servidor
-    const acao = read("src/lib/sofia-acao-agenda.server.ts");
+    const acao = read("src/lib/sofia/sofia-acao-agenda.server.ts");
     expect(sofia).not.toMatch(
       /book_appointment_safe|book_appointment_admin|book_appointment_customer/,
     );

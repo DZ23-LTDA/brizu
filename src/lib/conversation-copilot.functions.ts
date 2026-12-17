@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { aiChat } from "@/lib/ai/ai-router.server";
-import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia-apresentacao";
+import { aiChat } from "@/lib/sofia/ai/ai-router.server";
+import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia/sofia-apresentacao";
 import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 
 const Input = z.object({

@@ -65,8 +65,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: (...a: unknown[]) => estado.adminFrom(...a),
   },
 }));
-vi.mock("@/lib/ai/ai-router.server", () => ({ aiChat: (...a: unknown[]) => estado.aiChat(...a) }));
-vi.mock("@/lib/sofia-barber.server", () => ({
+vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
+  aiChat: (...a: unknown[]) => estado.aiChat(...a),
+}));
+vi.mock("@/lib/sofia/sofia-barber.server", () => ({
   sofiaBarberReply: (...a: unknown[]) => estado.aiChat(...a),
 }));
 
@@ -83,7 +85,7 @@ import {
   pauseConversationAi,
   sendSofiaWhatsAppVoiceTest,
   testSofiaBarberReply,
-} from "@/lib/sofia-barber.functions";
+} from "@/lib/sofia/sofia-barber.functions";
 import { analyzeContactAI } from "@/lib/contact-ai.functions";
 import {
   RECUSA_CONFERENCIA,

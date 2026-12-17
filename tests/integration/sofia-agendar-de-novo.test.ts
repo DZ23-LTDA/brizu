@@ -64,7 +64,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-const { sugerirDeNovo } = await import("@/lib/sofia-agendar-de-novo.server");
+const { sugerirDeNovo } = await import("@/lib/sofia/sofia-agendar-de-novo.server");
 
 const EU = "5561999990001";
 const AGORA = new Date("2026-12-15T12:00:00Z"); // terça, 9h na loja
@@ -201,7 +201,7 @@ describe("Sofia: agendar de novo", () => {
   });
 
   it("a Sofia tem a ferramenta, com os serviços e profissionais ativos", () => {
-    const sofia = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
+    const sofia = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
     expect(sofia).toMatch(/sugerir_de_novo: tool\(\{[\s\S]+?livres: computeAvailability/);
     expect(sofia).toMatch(/\.from\("services"\)[\s\S]{0,200}\.eq\("active", true\)/);
     expect(sofia).toMatch(/\.from\("professionals"\)[\s\S]{0,200}\.eq\("active", true\)/);

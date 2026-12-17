@@ -38,14 +38,14 @@ const MIGRADOS = [
   "src/routes/api/public/hooks/stripe-connect-webhook.ts",
   "src/routes/api/public/hooks/woovi-webhook.ts",
   // A7: IA e Sofia
-  "src/lib/ai/ai-router.server.ts",
+  "src/lib/sofia/ai/ai-router.server.ts",
   "src/lib/conteudo/blog.server.ts",
-  "src/lib/sofia-action-recommendation-persistence.server.ts",
-  "src/lib/sofia-briefing-builder.server.ts",
-  "src/lib/sofia-central-adapter.server.ts",
-  "src/lib/sofia-concierge-health.server.ts",
-  "src/lib/sofia-concierge-readiness.server.ts",
-  "src/lib/sofia-concierge-status.functions.ts",
+  "src/lib/sofia/sofia-action-recommendation-persistence.server.ts",
+  "src/lib/sofia/sofia-briefing-builder.server.ts",
+  "src/lib/sofia/sofia-central-adapter.server.ts",
+  "src/lib/sofia/sofia-concierge-health.server.ts",
+  "src/lib/sofia/sofia-concierge-readiness.server.ts",
+  "src/lib/sofia/sofia-concierge-status.functions.ts",
   "src/lib/sofia-content.server.ts",
   "src/lib/sofia-customer-profile-pipeline.server.ts",
   "src/lib/sofia-decision-hints.server.ts",
@@ -113,7 +113,7 @@ const MIGRADOS = [
   "src/routes/api/shops/$shopId/whatsapp/evolution/index.ts",
   "src/routes/api/whatsapp/booking.ts",
   // depois da F26-5
-  "src/lib/sofia-barber.server.ts",
+  "src/lib/sofia/sofia-barber.server.ts",
 ];
 
 /**

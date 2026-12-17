@@ -14,7 +14,7 @@
 // dashboard described in docs/SOFIA_COGNITIVE_EVALUATION.md.
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
-import type { CacheMetricsSnapshot } from "@/lib/sofia-cache-metrics.server";
+import type { CacheMetricsSnapshot } from "@/lib/sofia/sofia-cache-metrics.server";
 
 export type ExperimentGroup = "baseline" | "briefing";
 

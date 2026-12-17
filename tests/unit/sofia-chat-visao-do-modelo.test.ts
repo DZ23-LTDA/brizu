@@ -15,7 +15,7 @@ import {
   REGRAS_DE_PRIVACIDADE_DO_CHAT,
   resolverDestinoDoEnvio,
   visaoDoModelo,
-} from "@/lib/sofia-chat-visao-do-modelo";
+} from "@/lib/sofia/sofia-chat-visao-do-modelo";
 
 /**
  * F27-4D: o chat do painel não manda ao provedor o telefone nem o nome completo

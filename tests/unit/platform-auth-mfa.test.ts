@@ -99,8 +99,8 @@ const MODULOS = [
   "src/lib/plataforma/platform-shops.functions.ts",
   "src/lib/plataforma/platform-users.functions.ts",
   "src/lib/plataforma/pre-registration.server.ts",
-  "src/lib/sofia-action-review-list.functions.ts",
-  "src/lib/sofia-concierge-status.functions.ts",
+  "src/lib/sofia/sofia-action-review-list.functions.ts",
+  "src/lib/sofia/sofia-concierge-status.functions.ts",
   "src/lib/sofia-manager-alerts.functions.ts",
   "src/lib/sofia-manager-timeline.functions.ts",
   "src/lib/sofia-manager-trend.functions.ts",
@@ -169,7 +169,7 @@ describe("toda server function da área /platform passa pela guarda com as claim
   });
 
   it("a revisão de recomendação da Sofia leva as claims de quem revisa", () => {
-    const fonte = readFileSync("src/lib/sofia-action-review.functions.ts", "utf8");
+    const fonte = readFileSync("src/lib/sofia/sofia-action-review.functions.ts", "utf8");
     expect(fonte).toMatch(/reviewerClaims: context\.claims/);
   });
 });
@@ -188,7 +188,7 @@ describe("revisão de recomendação da Sofia: super_admin só com o segundo fat
     );
   });
   const revisar = async (claims: unknown) => {
-    const { reviewRecommendation } = await import("@/lib/sofia-action-review.server");
+    const { reviewRecommendation } = await import("@/lib/sofia/sofia-action-review.server");
     return reviewRecommendation({
       recommendationId: REC,
       newStatus: "dismissed",

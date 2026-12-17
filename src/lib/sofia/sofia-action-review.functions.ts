@@ -51,7 +51,7 @@ export const updateSofiaActionRecommendationStatus = createServerFn({ method: "P
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => ReviewInputSchema.parse(data))
   .handler(async ({ data, context }): Promise<UpdateRecommendationStatusResponse> => {
-    const { reviewRecommendation } = await import("@/lib/sofia-action-review.server");
+    const { reviewRecommendation } = await import("@/lib/sofia/sofia-action-review.server");
     const result = await reviewRecommendation({
       recommendationId: data.recommendationId,
       newStatus: data.newStatus,

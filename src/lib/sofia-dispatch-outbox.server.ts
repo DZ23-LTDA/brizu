@@ -1,5 +1,5 @@
 import type { Json } from "@/integrations/supabase/types-helpers";
-import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia-central-adapter.server";
+import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia/sofia-central-adapter.server";
 
 type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
 type RpcError = { message: string; code?: string };
@@ -140,7 +140,7 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item
   );
   if (central.mode !== "disabled") return central;
 
-  const { sofiaBarberReply } = await import("@/lib/sofia-barber.server");
+  const { sofiaBarberReply } = await import("@/lib/sofia/sofia-barber.server");
   // a mensagem deste item: a Sofia reserva em nome dela (marcador por mensagem)
   const local = await sofiaBarberReply(item.shop_id, item.conversation_id, item.message_id);
   if (local.ok) return { mode: "accepted", statusCode: 200 };

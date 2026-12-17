@@ -20,7 +20,7 @@ import {
 import {
   getSofiaConciergeStatus,
   type SofiaConciergeStatus,
-} from "@/lib/sofia-concierge-status.functions";
+} from "@/lib/sofia/sofia-concierge-status.functions";
 import {
   getSofiaSalesDashboard,
   type SofiaSalesDashboard,

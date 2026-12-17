@@ -10,7 +10,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
-import { reservarPelaSofia } from "./sofia-reserva.server";
+import { reservarPelaSofia } from "../sofia-reserva.server";
 import { cancelarPeloWhatsApp, remarcarPeloWhatsApp } from "./sofia-agenda-do-cliente.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
 import {
@@ -24,16 +24,19 @@ import {
 import {
   CODIGO_SHOP_READ_ONLY,
   respostaLojaSemAgendamento,
-} from "./sofia-loja-somente-leitura.server";
-import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
-import { ramosDaEmpresa } from "./loja/ramos";
+} from "../sofia-loja-somente-leitura.server";
+import {
+  buildGroundedServiceCatalogReply,
+  looksLikeServiceCatalogIntent,
+} from "../sofia-grounding";
+import { ramosDaEmpresa } from "../loja/ramos";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,
   encaminharParaEquipe,
   fichaPeloWhatsApp,
   vinculoQueVale,
-} from "./ficha-pelo-whatsapp.server";
+} from "../ficha-pelo-whatsapp.server";
 
 const DEFAULT_PROMPT = `Você é a Sofia, recepcionista da {SHOP_NAME}. Fala como brasileira de verdade — leve, simpática, direta. Nunca soa robótica.
 
@@ -343,7 +346,7 @@ export async function sofiaBarberReply(
   }
   // loja sem agendamento (WhatsApp liberado): frase neutra uma vez, sem a IA
   if (semAgendamento) {
-    const { responderLojaSemAgendamento } = await import("./sofia-entrada-sem-agendamento.server");
+    const { responderLojaSemAgendamento } = await import("../sofia-entrada-sem-agendamento.server");
     return responderLojaSemAgendamento(shopId, conversationId, c.phone);
   }
   const mensagemId = latestInbound.id;
@@ -354,7 +357,7 @@ export async function sofiaBarberReply(
     !latestInbound.body?.startsWith("🎙️")
   ) {
     try {
-      const { transcribeWhatsAppAudio } = await import("./stt.server");
+      const { transcribeWhatsAppAudio } = await import("../stt.server");
       const transcript = await transcribeWhatsAppAudio(s.whatsapp_instance_name, {
         id: latestInbound.external_id,
         remoteJid: `${c.phone}@s.whatsapp.net`,
@@ -530,7 +533,7 @@ export async function sofiaBarberReply(
     s.whatsapp_instance_name
   ) {
     try {
-      const { fetchWhatsAppMediaBase64 } = await import("./stt.server");
+      const { fetchWhatsAppMediaBase64 } = await import("../stt.server");
       const media = await fetchWhatsAppMediaBase64(
         s.whatsapp_instance_name,
         { id: lastMsg.external_id, remoteJid: `${c.phone}@s.whatsapp.net`, fromMe: false },
@@ -619,7 +622,7 @@ export async function sofiaBarberReply(
     serviceId: string | null,
     professionalId: string | null,
   ): Promise<Slot[]> {
-    const { computeShopAvailability } = await import("./availability.server");
+    const { computeShopAvailability } = await import("../availability.server");
     const { slots, notes } = await computeShopAvailability({
       shopId,
       dateISO,
@@ -854,7 +857,7 @@ export async function sofiaBarberReply(
     // upsertEventForAppointment faz PATCH quando a reserva já tem google_event_id.
     void (async () => {
       try {
-        const { upsertEventForAppointment } = await import("./google-calendar.server");
+        const { upsertEventForAppointment } = await import("../google-calendar.server");
         await upsertEventForAppointment(row.appointment_id!, shopId);
       } catch (err) {
         await supabaseAdmin
@@ -874,7 +877,7 @@ export async function sofiaBarberReply(
       }
     })();
 
-    const { sendTextForShop } = await import("./evolution.server");
+    const { sendTextForShop } = await import("../evolution.server");
     const sendRes = await sendTextForShop(shopId, c.phone, finalText);
     await supabaseAdmin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
@@ -1288,7 +1291,7 @@ export async function sofiaBarberReply(
         );
         // Best-effort Google Calendar sync — never break the conversation.
         try {
-          const { upsertEventForAppointment } = await import("./google-calendar.server");
+          const { upsertEventForAppointment } = await import("../google-calendar.server");
           await upsertEventForAppointment(appointment_id, shopId);
         } catch (err) {
           try {
@@ -1341,7 +1344,7 @@ export async function sofiaBarberReply(
         }
         // Best-effort Google Calendar delete.
         try {
-          const { deleteEventForAppointment } = await import("./google-calendar.server");
+          const { deleteEventForAppointment } = await import("../google-calendar.server");
           await deleteEventForAppointment(appointment_id, shopId);
         } catch (err) {
           try {
@@ -1448,7 +1451,7 @@ export async function sofiaBarberReply(
     kind: string,
     extra: Record<string, number>,
   ): Promise<ReplyResult> {
-    const { sendTextForShop } = await import("./evolution.server");
+    const { sendTextForShop } = await import("../evolution.server");
     const sendResult = await sendTextForShop(shopId, c.phone, texto);
 
     await supabaseAdmin.from("whatsapp_messages").insert({
@@ -1643,7 +1646,7 @@ export async function sofiaBarberReply(
   if (replyText.length > 1500) replyText = replyText.slice(0, 1500);
 
   // 8. Envio — política de canal (texto/áudio) conforme ai_voice_mode + inclusive mode
-  const { sendTextForShop, sendAudioForShop } = await import("./evolution.server");
+  const { sendTextForShop, sendAudioForShop } = await import("../evolution.server");
 
   // Modo inclusivo: cliente que SÓ manda áudio nas últimas 5 mensagens → priorizar voz e frases curtas
   const recentInbound = msgs.filter((m) => m.direction === "inbound").slice(-5);
@@ -1714,7 +1717,7 @@ export async function sofiaBarberReply(
   }
   if (sendAudio) {
     try {
-      const { generateSpeechBase64 } = await import("./tts.server");
+      const { generateSpeechBase64 } = await import("../tts.server");
       const audio = await generateSpeechBase64(finalText.replace(/[*_`#]/g, ""), {
         voice: voiceId,
       });

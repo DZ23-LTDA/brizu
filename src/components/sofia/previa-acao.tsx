@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cancelarAcaoSofiaFn, confirmarAcaoSofia } from "@/lib/sofia-acao-agenda.functions";
+import { cancelarAcaoSofiaFn, confirmarAcaoSofia } from "@/lib/sofia/sofia-acao-agenda.functions";
 import type { AcaoAgenda, PreviaAcao } from "./previa-acao-dados";
 
 const TITULO: Record<AcaoAgenda, string> = {

@@ -497,7 +497,7 @@ async function pickTopic(brand: BlogBrand, vertical: BlogVertical): Promise<stri
     emAlta = [];
   }
 
-  const { aiChat } = await import("@/lib/ai/ai-router.server");
+  const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
   const result = await aiChat({
     system:
       "Você é editor de conteúdo SEO. Responda SOMENTE com JSON válido: " +
@@ -534,7 +534,7 @@ async function generateContent(
   brand: BlogBrand,
   vertical: BlogVertical,
 ): Promise<GeneratedContent> {
-  const { aiChat } = await import("@/lib/ai/ai-router.server");
+  const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
   const result = await aiChat({
     system:
       "Você é redator profissional. Responda SOMENTE com JSON válido no formato: " +

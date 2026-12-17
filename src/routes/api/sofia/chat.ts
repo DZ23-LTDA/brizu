@@ -14,7 +14,7 @@ import {
 } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { getModelForTask } from "@/lib/ai/ai-router.server";
+import { getModelForTask } from "@/lib/sofia/ai/ai-router.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia-trace.server";
@@ -23,16 +23,16 @@ import {
   REGRAS_DE_PRIVACIDADE_DO_CHAT,
   resolverDestinoDoEnvio,
   visaoDoModelo,
-} from "@/lib/sofia-chat-visao-do-modelo";
+} from "@/lib/sofia/sofia-chat-visao-do-modelo";
 import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
-import { createCacheMetrics } from "@/lib/sofia-cache-metrics.server";
-import { buildSofiaBriefing } from "@/lib/sofia-briefing-builder.server";
+import { createCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
+import { buildSofiaBriefing } from "@/lib/sofia/sofia-briefing-builder.server";
 import { receitaDosAtendimentos, resumoDosPagamentos } from "@/lib/sofia-faturamento.server";
 import {
   validateSofiaBriefing,
   emitBriefingValidationTrace,
-} from "@/lib/sofia-briefing-validator.server";
+} from "@/lib/sofia/sofia-briefing-validator.server";
 import { assembleShadowPrompt, assembleInjectionPrompt } from "@/lib/sofia-prompt-assembler.server";
 import {
   evaluateSofiaTurn,
@@ -814,7 +814,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
         // Prévia das ações de agenda (agendar, cancelar, remarcar): normaliza no
         // servidor, grava no banco e devolve o nonce do botão "Confirmar". Nada é
         // executado aqui: só o clique do usuário executa (sofia-acao-agenda).
-        type ModuloAcao = typeof import("@/lib/sofia-acao-agenda.server");
+        type ModuloAcao = typeof import("@/lib/sofia/sofia-acao-agenda.server");
         async function prepararAcaoDaSofia(
           acao: "agendar" | "cancelar" | "remarcar",
           preparar: (
@@ -841,7 +841,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           ) {
             return { ok: false, error: "sofia_acao_sem_permissao" };
           }
-          const m = await import("@/lib/sofia-acao-agenda.server");
+          const m = await import("@/lib/sofia/sofia-acao-agenda.server");
           const escopo = { shopId, userId, threadId };
           try {
             const { pedido, resumo } = await preparar(escopo, currentContext, m);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assertAutoReplyPersistence } from "@/lib/sofia-barber.functions";
+import { assertAutoReplyPersistence } from "@/lib/sofia/sofia-barber.functions";
 
 const shopId = "00000000-0000-0000-0000-000000000001";
 

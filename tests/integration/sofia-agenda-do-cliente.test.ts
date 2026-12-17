@@ -18,7 +18,7 @@ vi.mock("@/lib/ficha-pelo-whatsapp.server", async (original) => ({
 }));
 
 const { cancelarPeloWhatsApp, remarcarPeloWhatsApp } =
-  await import("@/lib/sofia-agenda-do-cliente.server");
+  await import("@/lib/sofia/sofia-agenda-do-cliente.server");
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const EU = { shopId: "loja-1", conversaId: "conv-1", telefone: "5561999990001" };
@@ -127,7 +127,7 @@ describe("Sofia: cancelar e remarcar", () => {
 
 describe("as ferramentas da Sofia passam por aqui", () => {
   it("não há cancelamento nem remarcação direta no banco, por identificador do modelo", () => {
-    const sofia = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
+    const sofia = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
     expect(sofia).not.toMatch(/rpc\(\s*"(cancel_appointment|reschedule_appointment)/);
     expect(sofia).toContain("await cancelarPeloWhatsApp(");
     expect(sofia).toContain("await remarcarPeloWhatsApp(");

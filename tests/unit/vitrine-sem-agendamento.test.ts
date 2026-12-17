@@ -70,7 +70,7 @@ describe("regra no banco", () => {
 
 describe("Sofia e agenda no servidor", () => {
   it("não atende pelo WhatsApp em loja Vitrine (mesma regra da agenda)", () => {
-    const sofia = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
+    const sofia = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
     expect(sofia).toContain('(["whatsapp", "agenda", "link_agendamento"] as const)');
     expect(sofia).toContain('skipped: "plan_vitrine"');
   });
@@ -81,7 +81,7 @@ describe("Sofia e agenda no servidor", () => {
     expect(confere).toBeGreaterThan(0);
     expect(confere).toBeLessThan(chat.indexOf("prepararAcaoDaSofia("));
     // e a execução pelo botão confere o plano de novo antes de agendar
-    const acao = readFileSync("src/lib/sofia-acao-agenda.server.ts", "utf8");
+    const acao = readFileSync("src/lib/sofia/sofia-acao-agenda.server.ts", "utf8");
     const confereNoClique = acao.indexOf('_feature: "agenda"');
     expect(confereNoClique).toBeGreaterThan(0);
     expect(confereNoClique).toBeLessThan(acao.indexOf('"book_appointment_admin_authorized"'));

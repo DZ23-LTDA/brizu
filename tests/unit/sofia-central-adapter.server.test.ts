@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia-central-adapter.server";
+import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia/sofia-central-adapter.server";
 
 const adapterToken = "barber-adapter-token-6af4d2b8c3e1097f5a2d4e6b";
 

@@ -3,7 +3,7 @@
  * Mocka fetch global e variáveis de env.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import type { AIChatParams } from "@/lib/ai/ai-router.server";
+import type { AIChatParams } from "@/lib/sofia/ai/ai-router.server";
 
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -79,7 +79,7 @@ afterEach(() => {
 
 describe("ai-router :: aiChat", () => {
   it("retorna no_provider_available quando nenhuma key está setada", async () => {
-    const { aiChat } = await import("@/lib/ai/ai-router.server");
+    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
     const res = await aiChat(params);
     expect(res.ok).toBe(false);
     expect(res.error).toBe("no_provider_available");
@@ -91,7 +91,7 @@ describe("ai-router :: aiChat", () => {
     process.env.OPENAI_API_KEY = "sk-test";
     const fetchSpy = vi.fn(async () => jsonResponse(200, okBody("oi")));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
-    const { aiChat } = await import("@/lib/ai/ai-router.server");
+    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
     const res = await aiChat(params);
     expect(res.ok).toBe(true);
     expect(res.provider).toBe("openai");
@@ -120,7 +120,7 @@ describe("ai-router :: aiChat", () => {
     globalThis.fetch = vi.fn(async () =>
       jsonResponse(200, okBody("oi")),
     ) as unknown as typeof fetch;
-    const { aiChat } = await import("@/lib/ai/ai-router.server");
+    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
     const res = await aiChat(params);
     expect(res).toMatchObject({ ok: true, provider: "openai", text: "oi" });
     // tentou gravar (e engoliu o erro): a falha não some em silêncio por desvio
@@ -137,7 +137,7 @@ describe("ai-router :: aiChat", () => {
   it("habilita o router Ollama privado somente quando a URL foi configurada", async () => {
     process.env.OLLAMA_OPENAI_BASE_URL = "http://10.0.2.1:8080/v1";
     process.env.AI_PRIMARY_PROVIDER = "ollama";
-    const { getProviderChain } = await import("@/lib/ai/ai-router.server");
+    const { getProviderChain } = await import("@/lib/sofia/ai/ai-router.server");
     const chain = getProviderChain("fast");
     expect(chain[0]?.id).toBe("ollama");
     expect(chain[0]?.baseURL).toBe("http://10.0.2.1:8080/v1");
@@ -152,7 +152,7 @@ describe("ai-router :: aiChat", () => {
     }
     process.env.OLLAMA_OPENAI_BASE_URL = "http://10.0.2.1:8080/v1";
     if (pedida) process.env.AI_FALLBACK_PROVIDERS = pedida;
-    const { getProviderChain } = await import("@/lib/ai/ai-router.server");
+    const { getProviderChain } = await import("@/lib/sofia/ai/ai-router.server");
     expect(getProviderChain("fast").map((p) => p.id)).toEqual(esperada);
   });
 
@@ -164,7 +164,7 @@ describe("ai-router :: aiChat", () => {
       .mockResolvedValueOnce(jsonResponse(429, { error: "rate limited" }))
       .mockResolvedValueOnce(jsonResponse(200, okBody("from gemini")));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
-    const { aiChat } = await import("@/lib/ai/ai-router.server");
+    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
     const res = await aiChat(params);
     expect(res.ok).toBe(true);
     expect(res.provider).toBe("gemini");
@@ -184,7 +184,7 @@ describe("ai-router :: aiChat", () => {
     process.env.GEMINI_API_KEY = "g-test";
     const fetchSpy = vi.fn().mockResolvedValue(jsonResponse(401, { error: "auth" }));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
-    const { aiChat } = await import("@/lib/ai/ai-router.server");
+    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
     const res = await aiChat(params);
     expect(res.ok).toBe(false);
     expect(res.provider).toBe("openai");
@@ -196,7 +196,7 @@ describe("ai-router :: aiChat", () => {
     process.env.OPENAI_API_KEY = "sk";
     process.env.LOVABLE_API_KEY = "lov";
     process.env.AI_ALLOW_LOVABLE_FALLBACK = "false";
-    const { getProviderChain } = await import("@/lib/ai/ai-router.server");
+    const { getProviderChain } = await import("@/lib/sofia/ai/ai-router.server");
     const chain = getProviderChain("primary").map((p) => p.id);
     expect(chain).toContain("openai");
     expect(chain).not.toContain("lovable");
@@ -206,7 +206,7 @@ describe("ai-router :: aiChat", () => {
     process.env.OPENAI_API_KEY = "sk";
     process.env.LOVABLE_API_KEY = "lov";
     process.env.AI_ALLOW_LOVABLE_FALLBACK = "true";
-    const { getProviderChain } = await import("@/lib/ai/ai-router.server");
+    const { getProviderChain } = await import("@/lib/sofia/ai/ai-router.server");
     const chain = getProviderChain("primary").map((p) => p.id);
     expect(chain).toContain("lovable");
   });
@@ -215,7 +215,7 @@ describe("ai-router :: aiChat", () => {
     process.env.OPENAI_API_KEY = "sk";
     process.env.GEMINI_API_KEY = "g";
     process.env.AI_ENABLE_FALLBACKS = "false";
-    const { getProviderChain } = await import("@/lib/ai/ai-router.server");
+    const { getProviderChain } = await import("@/lib/sofia/ai/ai-router.server");
     const chain = getProviderChain("primary").map((p) => p.id);
     expect(chain).toEqual(["openai"]);
   });

@@ -17,12 +17,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/ai/ai-router.server", () => ({
+vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   getModelForTask: vi.fn(),
   getProviderChain: vi.fn(() => []),
 }));
 
-import { sofiaBarberReply } from "@/lib/sofia-barber.server";
+import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 
 const mensagem = (id: string, direction: string, minuto: number) => ({
   id,

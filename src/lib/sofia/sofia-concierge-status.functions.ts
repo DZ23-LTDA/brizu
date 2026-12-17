@@ -11,11 +11,11 @@ import { logger } from "@/lib/infra/observability.server";
 import {
   evaluateSofiaConciergeHealth,
   type SofiaConciergeHealth,
-} from "@/lib/sofia-concierge-health.server";
+} from "@/lib/sofia/sofia-concierge-health.server";
 import {
   evaluateSofiaConciergeReadiness,
   type SofiaConciergeReadiness,
-} from "@/lib/sofia-concierge-readiness.server";
+} from "@/lib/sofia/sofia-concierge-readiness.server";
 
 const CONCIERGE_VERSION = "2.0.0-pr020";
 

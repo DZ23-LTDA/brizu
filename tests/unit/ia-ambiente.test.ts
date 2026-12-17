@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getProviderChain } from "@/lib/ai/ai-router.server";
+import { getProviderChain } from "@/lib/sofia/ai/ai-router.server";
 import { isTurnCacheEnabled } from "@/lib/sofia-turn-cache.server";
 
 /**

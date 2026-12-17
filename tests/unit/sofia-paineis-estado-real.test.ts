@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import {
   MODULOS_SEMPRE_ATIVOS,
   evaluateSofiaConciergeHealth,
-} from "@/lib/sofia-concierge-health.server";
-import { evaluateSofiaConciergeReadiness } from "@/lib/sofia-concierge-readiness.server";
+} from "@/lib/sofia/sofia-concierge-health.server";
+import { evaluateSofiaConciergeReadiness } from "@/lib/sofia/sofia-concierge-readiness.server";
 import { isTurnCacheEnabled } from "@/lib/sofia-turn-cache.server";
 
 /**

@@ -44,7 +44,7 @@ alteradas. Esta redação é uma proposta técnica, não um parecer jurídico.
 ## O que o código já garante
 
 - Ao provedor de texto vão só o primeiro nome (ou "cliente"); o nome completo e o telefone são
-  retirados do histórico enviado (`src/lib/sofia-apresentacao.ts`).
+  retirados do histórico enviado (`src/lib/sofia/sofia-apresentacao.ts`).
 - A reserva automática usa só OpenAI e Gemini, salvo configuração explícita
   (`AI_FALLBACK_PROVIDERS`).
 - Documentos vão para a equipe, sem passar pelo provedor.
@@ -52,7 +52,7 @@ alteradas. Esta redação é uma proposta técnica, não um parecer jurídico.
 - No assistente de chat do painel (usado pela equipe), as ferramentas que listam ou consultam
   clientes entregam ao provedor só o primeiro nome e uma referência interna (`client_id`), sem
   telefone, sobrenome nem o código do botão de confirmação; ao preparar uma mensagem, o servidor
-  resolve o telefone pela ficha da própria loja (`src/lib/sofia-chat-visao-do-modelo.ts`).
+  resolve o telefone pela ficha da própria loja (`src/lib/sofia/sofia-chat-visao-do-modelo.ts`).
 
 ## O que o código NÃO garante
 

@@ -23,7 +23,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
-import type { SofiaCacheMetrics } from "@/lib/sofia-cache-metrics.server";
+import type { SofiaCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
 
 export type SofiaContextRole =

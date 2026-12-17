@@ -24,8 +24,8 @@ import {
 import {
   listSofiaActionRecommendations,
   type RecommendationRow,
-} from "@/lib/sofia-action-review-list.functions";
-import { updateSofiaActionRecommendationStatus } from "@/lib/sofia-action-review.functions";
+} from "@/lib/sofia/sofia-action-review-list.functions";
+import { updateSofiaActionRecommendationStatus } from "@/lib/sofia/sofia-action-review.functions";
 import {
   rotulo,
   ACAO_DA_SOFIA,

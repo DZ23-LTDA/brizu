@@ -5,7 +5,7 @@
 // No PII; aggregated metadata only.
 
 import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
-import type { MODULOS_SEMPRE_ATIVOS } from "@/lib/sofia-concierge-health.server";
+import type { MODULOS_SEMPRE_ATIVOS } from "@/lib/sofia/sofia-concierge-health.server";
 
 export type ReadinessItemStatus = "pass" | "warn" | "fail" | "unknown";
 

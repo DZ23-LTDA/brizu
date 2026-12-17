@@ -45,7 +45,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/lib/sofia-threads.functions", () => ({ getSofiaThreadMessages: () => {} }));
-vi.mock("@/lib/sofia-acao-agenda.functions", () => ({
+vi.mock("@/lib/sofia/sofia-acao-agenda.functions", () => ({
   confirmarAcaoSofia: () => {},
   cancelarAcaoSofiaFn: () => {},
 }));

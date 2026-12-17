@@ -39,7 +39,7 @@ import {
   PreviaRecusada,
   prepararAgendar,
   prepararRemarcar,
-} from "@/lib/sofia-acao-agenda.server";
+} from "@/lib/sofia/sofia-acao-agenda.server";
 
 const escopo = {
   shopId: "11111111-1111-4111-8111-111111111111",

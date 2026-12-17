@@ -75,7 +75,7 @@ async function loadRouter() {
     },
   }));
   vi.resetModules();
-  return await import("@/lib/ai/ai-router.server");
+  return await import("@/lib/sofia/ai/ai-router.server");
 }
 
 describe("ai-router fallback chain", () => {

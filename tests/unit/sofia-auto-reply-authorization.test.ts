@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { assertShopOwner } from "@/lib/sofia-barber.functions";
+import { assertShopOwner } from "@/lib/sofia/sofia-barber.functions";
 
 type RpcResult = { data: boolean | null; error: { message: string } | null };
 

@@ -67,7 +67,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
     reading_minutes: number;
   };
   try {
-    const { aiChat } = await import("@/lib/ai/ai-router.server");
+    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
     const aiRes = await aiChat({
       system: "Responda APENAS JSON válido, sem markdown.",
       messages: [{ role: "user", content: prompt }],

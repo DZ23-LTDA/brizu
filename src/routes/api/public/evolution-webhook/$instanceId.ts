@@ -1,6 +1,6 @@
 import { CHAMANDO_ATENDENTE } from "@/lib/mensagens-whatsapp";
 import { logger } from "@/lib/infra/logger";
-import { perguntaSeERobo } from "@/lib/sofia-apresentacao";
+import { perguntaSeERobo } from "@/lib/sofia/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Json } from "@/integrations/supabase/types-helpers";

@@ -19,7 +19,7 @@ import {
   type SofiaQualityDashboard,
   type QualityBand,
 } from "@/lib/sofia-quality-dashboard.functions";
-import { getSofiaConciergeStatus } from "@/lib/sofia-concierge-status.functions";
+import { getSofiaConciergeStatus } from "@/lib/sofia/sofia-concierge-status.functions";
 import {
   getSofiaSalesDashboard,
   type SofiaSalesDashboard,
