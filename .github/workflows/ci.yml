@@ -422,10 +422,17 @@ jobs:
       # alerta, o pagamento fecha em PAID, o estorno (com a reserva que o botão do
       # painel criaria) em REFUNDED, a dona vê cada estado, e a simulada só recebe as
       # consultas do contrato. As duas instâncias saem no fim do passo.
+      #
+      # G0-E2E J6-C (A2 fatia 4), na mesma instância e na mesma simulada: a recepção
+      # (não é dona) pede o estorno pela API e é recusada sem chegar à simulada; a
+      # dona estorna pelo botão "Estornar" e vê "Estornado"; o mesmo pedido de novo
+      # (mesma chave de idempotência) não estorna de novo; a simulada recebe
+      # EXATAMENTE um POST /v1/refunds, com a chave.
       - name: Online payment paid and refunded e2e (simulated Stripe, second app instance)
-        # sobe a simulada e a segunda instância (até 2 min) e roda três testes
-        # curtos com quatro chamadas ao webhook: ~1,5 min no PC
-        timeout-minutes: 8
+        # sobe a simulada e a segunda instância (até 2 min) e roda a J6-B (três testes
+        # curtos, quatro chamadas ao webhook, ~1,5 min no PC) e a J6-C (dois testes,
+        # ~30 s no PC); 8 -> 12 min com a J6-C (só sobe)
+        timeout-minutes: 12
         shell: bash
         run: |
           set -euo pipefail
@@ -464,6 +471,8 @@ jobs:
             || { echo "::error::a segunda instância não subiu com a Stripe simulada"; exit 1; }
           E2E_BASE_URL=http://127.0.0.1:3101 E2E_STRIPE_SIMULADA_ESTADO="$ESTADO" \
             E2E_STRIPE_SIMULADA_LOG="$REGISTRO" bash scripts/e2e/pagamento-pago-estorno-banco-local.sh
+          E2E_BASE_URL=http://127.0.0.1:3101 E2E_STRIPE_SIMULADA_ESTADO="$ESTADO" \
+            E2E_STRIPE_SIMULADA_LOG="$REGISTRO" bash scripts/e2e/pagamento-botao-estorno-banco-local.sh
       # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
       # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
       # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.

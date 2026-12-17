@@ -126,6 +126,52 @@ para_nativo() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; el
 MARCA_N="$(para_nativo "$MARCA")"
 ESTADO_N="$(para_nativo "$E2E_STRIPE_SIMULADA_ESTADO")"
 LOG_N="$(para_nativo "$E2E_STRIPE_SIMULADA_LOG")"
+
+# antes de gravar o estado e zerar o registro: os dois têm de ser os arquivos da
+# Stripe simulada (comuns, já existentes, diferentes, com o formato dela); um
+# caminho errado ou herdado do ambiente nunca sobrescreve outro arquivo
+node -e '
+  const fs = require("fs");
+  const path = require("path");
+  const [estado, registro] = process.argv.slice(1);
+  const falha = (m) => {
+    console.error("recusado: " + m);
+    process.exit(1);
+  };
+  for (const [nome, p] of [["estado", estado], ["registro", registro]]) {
+    let st;
+    try {
+      st = fs.lstatSync(p);
+    } catch {
+      falha("o " + nome + " da Stripe simulada não existe (quem sobe a simulada o cria)");
+    }
+    if (!st.isFile()) falha("o " + nome + " da Stripe simulada não é um arquivo comum");
+  }
+  if (path.resolve(estado) === path.resolve(registro)) {
+    falha("o estado e o registro da Stripe simulada são o mesmo arquivo");
+  }
+  let e;
+  try {
+    e = JSON.parse(fs.readFileSync(estado, "utf8"));
+  } catch {
+    falha("o estado da Stripe simulada não é JSON");
+  }
+  const chaves = ["payment_intents", "charges", "refunds"];
+  if (!e || typeof e !== "object" || Array.isArray(e) || Object.keys(e).some((k) => !chaves.includes(k))) {
+    falha("o estado da Stripe simulada não tem o formato dela");
+  }
+  for (const l of fs.readFileSync(registro, "utf8").split("\n").filter(Boolean)) {
+    let o = null;
+    try {
+      o = JSON.parse(l);
+    } catch {
+      o = null;
+    }
+    if (!o || typeof o.metodo !== "string" || typeof o.caminho !== "string") {
+      falha("o registro da Stripe simulada tem linha que não é dela");
+    }
+  }
+' "$ESTADO_N" "$LOG_N"
 CORPO_N="$(para_nativo "$CORPO")"
 CABECALHO_N="$(para_nativo "$CABECALHO")"
 RESPOSTA_N="$(para_nativo "$RESPOSTA")"
