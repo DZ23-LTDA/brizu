@@ -17,7 +17,10 @@
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import type { OpportunityType, SofiaOpportunity } from "@/lib/sofia-opportunity-engine.server";
+import type {
+  OpportunityType,
+  SofiaOpportunity,
+} from "@/lib/sofia/sofia-opportunity-engine.server";
 import type { SofiaHintMoment, SofiaSalesHint } from "@/lib/sofia-sales-hints.server";
 
 // ─────────────────────────────────────────────────────────────────────────────

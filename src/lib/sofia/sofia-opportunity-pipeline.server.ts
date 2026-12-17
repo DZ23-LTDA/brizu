@@ -18,11 +18,11 @@ import {
   detectSofiaOpportunities,
   type OpportunityDetectionContext,
   type SofiaOpportunity,
-} from "@/lib/sofia-opportunity-engine.server";
+} from "@/lib/sofia/sofia-opportunity-engine.server";
 import {
   isOpportunityEngineEnabled,
   persistSofiaOpportunities,
-} from "@/lib/sofia-opportunity-persistence.server";
+} from "@/lib/sofia/sofia-opportunity-persistence.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

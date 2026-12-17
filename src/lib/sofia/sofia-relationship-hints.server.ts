@@ -14,7 +14,7 @@
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import type { RelationshipHealth } from "@/lib/sofia-relationship-engine.server";
+import type { RelationshipHealth } from "@/lib/sofia/sofia-relationship-engine.server";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Public types

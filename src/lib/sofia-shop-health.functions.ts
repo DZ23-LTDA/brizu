@@ -14,11 +14,14 @@ import {
   type ExecutiveInsights,
   type SofiaShopHealthIndex,
 } from "@/lib/sofia-shop-health.server";
-import { getSofiaManagerSnapshot, type SofiaManagerSnapshot } from "@/lib/sofia-manager.functions";
+import {
+  getSofiaManagerSnapshot,
+  type SofiaManagerSnapshot,
+} from "@/lib/sofia/sofia-manager.functions";
 import {
   getSofiaManagerTrendAnalysis,
   type SofiaManagerTrendAnalysis,
-} from "@/lib/sofia-manager-trend.functions";
+} from "@/lib/sofia/sofia-manager-trend.functions";
 import {
   getSofiaManagerAlerts,
   type SofiaManagerAlertsResult,

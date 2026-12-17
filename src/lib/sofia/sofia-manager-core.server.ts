@@ -10,10 +10,10 @@
 //  - Pure function over already-aggregated inputs. Network I/O lives in
 //    the server function caller, not here.
 
-import type { SofiaQualityDashboard } from "@/lib/sofia-quality-dashboard.functions";
+import type { SofiaQualityDashboard } from "@/lib/sofia/sofia-quality-dashboard.functions";
 import type { SofiaSalesDashboard } from "@/lib/sofia-sales-dashboard.functions";
-import type { SofiaOpportunityDashboard } from "@/lib/sofia-opportunity-dashboard.functions";
-import type { SofiaRelationshipDashboard } from "@/lib/sofia-relationship-dashboard.functions";
+import type { SofiaOpportunityDashboard } from "@/lib/sofia/sofia-opportunity-dashboard.functions";
+import type { SofiaRelationshipDashboard } from "@/lib/sofia/sofia-relationship-dashboard.functions";
 import type { SofiaConciergeStatus } from "@/lib/sofia/sofia-concierge-status.functions";
 import type { SofiaSalesReadiness } from "@/lib/sofia-sales-status.functions";
 

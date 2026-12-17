@@ -19,7 +19,7 @@ import type {
   RelationshipActionRecommendation,
   RelationshipActionType,
   RelationshipActionPriority,
-} from "@/lib/sofia-relationship-action-policy.server";
+} from "@/lib/sofia/sofia-relationship-action-policy.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

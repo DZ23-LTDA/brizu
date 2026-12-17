@@ -19,7 +19,7 @@ import type {
   RelationshipHintPriority,
   RelationshipHintMoment,
   SofiaRelationshipHint,
-} from "@/lib/sofia-relationship-hints.server";
+} from "@/lib/sofia/sofia-relationship-hints.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -16,11 +16,14 @@ import {
   evaluateManagerAlerts,
   type SofiaManagerAlertsResult,
 } from "@/lib/sofia/sofia-manager-alerts.server";
-import { getSofiaManagerSnapshot, type SofiaManagerSnapshot } from "@/lib/sofia-manager.functions";
+import {
+  getSofiaManagerSnapshot,
+  type SofiaManagerSnapshot,
+} from "@/lib/sofia/sofia-manager.functions";
 import {
   getSofiaManagerTrendAnalysis,
   type SofiaManagerTrendAnalysis,
-} from "@/lib/sofia-manager-trend.functions";
+} from "@/lib/sofia/sofia-manager-trend.functions";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type {

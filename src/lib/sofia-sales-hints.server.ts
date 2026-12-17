@@ -19,7 +19,7 @@ import type {
   OpportunityType,
   OpportunityPriority,
   SofiaOpportunity,
-} from "@/lib/sofia-opportunity-engine.server";
+} from "@/lib/sofia/sofia-opportunity-engine.server";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Public types

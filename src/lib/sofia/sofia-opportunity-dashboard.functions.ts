@@ -8,7 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { OpportunityType } from "@/lib/sofia-opportunity-engine.server";
+import type { OpportunityType } from "@/lib/sofia/sofia-opportunity-engine.server";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type OpportunityBandKey = "ignore" | "low" | "medium" | "high" | "very_high";

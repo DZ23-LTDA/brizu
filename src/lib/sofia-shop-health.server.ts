@@ -11,7 +11,7 @@
 //  - Aggregates / enums only. Never PII.
 
 import type { SofiaManagerSnapshot } from "@/lib/sofia/sofia-manager-core.server";
-import type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
+import type { SofiaManagerTrendAnalysis } from "@/lib/sofia/sofia-manager-trend-analyzer.server";
 import type {
   SofiaManagerAlertsResult,
   SofiaManagerAlertSourceModule,

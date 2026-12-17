@@ -13,7 +13,7 @@ import type {
   SofiaManagerSnapshot,
   SofiaManagerStatus,
 } from "@/lib/sofia/sofia-manager-core.server";
-import type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
+import type { SofiaManagerTrendAnalysis } from "@/lib/sofia/sofia-manager-trend-analyzer.server";
 import { MODULO, rotulo, SAUDE_DA_SOFIA, TENDENCIA } from "@/lib/comum/rotulos";
 
 /* -------------------------------------------------------------------------- */

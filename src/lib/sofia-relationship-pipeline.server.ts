@@ -14,27 +14,27 @@
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import { buildSofiaCustomerProfile } from "@/lib/sofia/sofia-customer-profile.server";
 import type { CustomerHistoryPoint } from "@/lib/sofia/sofia-customer-profile.server";
-import { computeRelationshipHealth } from "@/lib/sofia-relationship-engine.server";
+import { computeRelationshipHealth } from "@/lib/sofia/sofia-relationship-engine.server";
 import { computeReturnPrediction } from "@/lib/sofia-return-predictor.server";
 import {
   persistRelationshipHealth,
   isRelationshipPersistenceEnabled,
-} from "@/lib/sofia-relationship-persistence.server";
+} from "@/lib/sofia/sofia-relationship-persistence.server";
 import {
   buildSofiaRelationshipHints,
   isRelationshipEngineEnabled,
   type RelationshipHintsResult,
-} from "@/lib/sofia-relationship-hints.server";
+} from "@/lib/sofia/sofia-relationship-hints.server";
 import {
   isRelationshipHintPersistenceEnabled,
   persistGeneratedRelationshipHint,
   persistSkippedRelationshipHint,
-} from "@/lib/sofia-relationship-hint-persistence.server";
+} from "@/lib/sofia/sofia-relationship-hint-persistence.server";
 import {
   isReturnPredictionPersistenceEnabled,
   persistReturnPrediction,
 } from "@/lib/sofia-return-prediction-persistence.server";
-import { evaluateRelationshipActionPolicy } from "@/lib/sofia-relationship-action-policy.server";
+import { evaluateRelationshipActionPolicy } from "@/lib/sofia/sofia-relationship-action-policy.server";
 import {
   isActionRecommendationPersistenceEnabled,
   persistActionRecommendation,

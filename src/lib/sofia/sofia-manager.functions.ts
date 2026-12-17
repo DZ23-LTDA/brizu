@@ -16,7 +16,7 @@ import {
 import {
   getSofiaQualityDashboard,
   type SofiaQualityDashboard,
-} from "@/lib/sofia-quality-dashboard.functions";
+} from "@/lib/sofia/sofia-quality-dashboard.functions";
 import {
   getSofiaConciergeStatus,
   type SofiaConciergeStatus,
@@ -28,11 +28,11 @@ import {
 import {
   getSofiaOpportunityDashboard,
   type SofiaOpportunityDashboard,
-} from "@/lib/sofia-opportunity-dashboard.functions";
+} from "@/lib/sofia/sofia-opportunity-dashboard.functions";
 import {
   getSofiaRelationshipDashboard,
   type SofiaRelationshipDashboard,
-} from "@/lib/sofia-relationship-dashboard.functions";
+} from "@/lib/sofia/sofia-relationship-dashboard.functions";
 import {
   getSofiaSalesEngineStatus,
   type SofiaSalesReadiness,

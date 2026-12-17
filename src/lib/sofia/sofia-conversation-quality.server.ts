@@ -20,7 +20,7 @@
 
 import type { SofiaConversationState } from "@/lib/sofia/sofia-conversation-state.server";
 import type { SofiaDecisionHints } from "@/lib/sofia/sofia-decision-hints.server";
-import type { SofiaPromptGuidance } from "@/lib/sofia-prompt-guidance.server";
+import type { SofiaPromptGuidance } from "@/lib/sofia/sofia-prompt-guidance.server";
 import type { CacheMetricsSnapshot } from "@/lib/sofia/sofia-cache-metrics.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 

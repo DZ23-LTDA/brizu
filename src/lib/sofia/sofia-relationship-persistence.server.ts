@@ -21,7 +21,7 @@ import type {
   EngagementLevel,
   RecurrenceLevel,
   RelationshipRecommendation,
-} from "@/lib/sofia-relationship-engine.server";
+} from "@/lib/sofia/sofia-relationship-engine.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

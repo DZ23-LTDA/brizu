@@ -33,7 +33,10 @@ import {
   validateSofiaBriefing,
   emitBriefingValidationTrace,
 } from "@/lib/sofia/sofia-briefing-validator.server";
-import { assembleShadowPrompt, assembleInjectionPrompt } from "@/lib/sofia-prompt-assembler.server";
+import {
+  assembleShadowPrompt,
+  assembleInjectionPrompt,
+} from "@/lib/sofia/sofia-prompt-assembler.server";
 import {
   evaluateSofiaTurn,
   emitEvaluationTrace,
@@ -462,7 +465,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           | import("@/lib/sofia/sofia-decision-hints.server").SofiaDecisionHints
           | null = null;
         let qualityGuidance:
-          | import("@/lib/sofia-prompt-guidance.server").SofiaPromptGuidance
+          | import("@/lib/sofia/sofia-prompt-guidance.server").SofiaPromptGuidance
           | null = null;
         const briefingT0 = Date.now();
         try {
@@ -594,7 +597,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 // block appended to system prompt when SOFIA_PROMPT_GUIDANCE_ENABLED.
                 try {
                   const { buildPromptGuidance, markGuidanceApplied } =
-                    await import("@/lib/sofia-prompt-guidance.server");
+                    await import("@/lib/sofia/sofia-prompt-guidance.server");
                   const guidance = buildPromptGuidance({
                     state,
                     hints,
@@ -645,7 +648,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
         // response, never alters Sofia behavior, prompts, tools, or rules.
         try {
           const { runOpportunityPipeline } =
-            await import("@/lib/sofia-opportunity-pipeline.server");
+            await import("@/lib/sofia/sofia-opportunity-pipeline.server");
           const { isSalesHintsEnabled, buildSofiaSalesHints, markSalesHintApplied } =
             await import("@/lib/sofia-sales-hints.server");
           if (shopId && currentClientId) {
@@ -1586,7 +1589,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               emitConversationQualityTrace(tracer, quality);
               if (shopId) {
                 const { persistConversationQualityFinished } =
-                  await import("@/lib/sofia-quality-events.server");
+                  await import("@/lib/sofia/sofia-quality-events.server");
                 await persistConversationQualityFinished({
                   shopId,
                   userId,

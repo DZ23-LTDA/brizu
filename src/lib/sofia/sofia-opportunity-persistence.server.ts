@@ -18,7 +18,7 @@ import {
   type OpportunityPriority,
   type OpportunityType,
   type SofiaOpportunity,
-} from "@/lib/sofia-opportunity-engine.server";
+} from "@/lib/sofia/sofia-opportunity-engine.server";
 
 const OPPORTUNITY_TYPES: ReadonlySet<OpportunityType> = new Set([
   "beard_combo",

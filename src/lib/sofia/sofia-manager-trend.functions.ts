@@ -10,11 +10,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   buildManagerTrendAnalysis,
   type SofiaManagerTrendAnalysis,
-} from "@/lib/sofia-manager-trend-analyzer.server";
-import type { ManagerSnapshotRow } from "@/lib/sofia-manager-timeseries.server";
+} from "@/lib/sofia/sofia-manager-trend-analyzer.server";
+import type { ManagerSnapshotRow } from "@/lib/sofia/sofia-manager-timeseries.server";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
-export type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
+export type { SofiaManagerTrendAnalysis } from "@/lib/sofia/sofia-manager-trend-analyzer.server";
 
 const InputSchema = z.object({
   windowDays: z.number().int().min(1).max(365).optional(),

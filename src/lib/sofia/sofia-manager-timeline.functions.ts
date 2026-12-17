@@ -10,10 +10,10 @@ import {
   buildManagerTimeseries,
   type ManagerSnapshotRow,
   type ManagerTimeseries,
-} from "@/lib/sofia-manager-timeseries.server";
+} from "@/lib/sofia/sofia-manager-timeseries.server";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
-export type { ManagerTimeseries } from "@/lib/sofia-manager-timeseries.server";
+export type { ManagerTimeseries } from "@/lib/sofia/sofia-manager-timeseries.server";
 
 const InputSchema = z.object({
   windowDays: z.number().int().min(1).max(365).optional(),

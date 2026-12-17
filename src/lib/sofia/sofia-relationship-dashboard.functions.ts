@@ -555,7 +555,7 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
 
     // PR-033 — closed-loop reactivation aggregates (best-effort).
     try {
-      const { computeReactivationSummary } = await import("@/lib/sofia-reactivation.server");
+      const { computeReactivationSummary } = await import("@/lib/sofia/sofia-reactivation.server");
       const reactivation = await computeReactivationSummary();
       out.predictor = {
         ...out.predictor,

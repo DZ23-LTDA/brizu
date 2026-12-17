@@ -18,7 +18,7 @@ import {
   getSofiaQualityDashboard,
   type SofiaQualityDashboard,
   type QualityBand,
-} from "@/lib/sofia-quality-dashboard.functions";
+} from "@/lib/sofia/sofia-quality-dashboard.functions";
 import { getSofiaConciergeStatus } from "@/lib/sofia/sofia-concierge-status.functions";
 import {
   getSofiaSalesDashboard,
@@ -27,7 +27,7 @@ import {
 import {
   getSofiaOpportunityDashboard,
   type SofiaOpportunityDashboard,
-} from "@/lib/sofia-opportunity-dashboard.functions";
+} from "@/lib/sofia/sofia-opportunity-dashboard.functions";
 import {
   getSofiaSalesEngineStatus,
   type SofiaSalesReadiness,
@@ -35,16 +35,19 @@ import {
 import {
   getSofiaRelationshipDashboard,
   type SofiaRelationshipDashboard,
-} from "@/lib/sofia-relationship-dashboard.functions";
-import { getSofiaManagerSnapshot, type SofiaManagerSnapshot } from "@/lib/sofia-manager.functions";
+} from "@/lib/sofia/sofia-relationship-dashboard.functions";
+import {
+  getSofiaManagerSnapshot,
+  type SofiaManagerSnapshot,
+} from "@/lib/sofia/sofia-manager.functions";
 import {
   getSofiaManagerTimeline,
   type ManagerTimeseries,
-} from "@/lib/sofia-manager-timeline.functions";
+} from "@/lib/sofia/sofia-manager-timeline.functions";
 import {
   getSofiaManagerTrendAnalysis,
   type SofiaManagerTrendAnalysis,
-} from "@/lib/sofia-manager-trend.functions";
+} from "@/lib/sofia/sofia-manager-trend.functions";
 import {
   getSofiaManagerAlerts,
   type SofiaManagerAlertsResult,

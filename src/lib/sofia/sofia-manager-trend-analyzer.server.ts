@@ -8,7 +8,7 @@
 //  - Read-only. No I/O, no automation, no message dispatch.
 //  - Returns only aggregates and enums. Never PII.
 
-import type { ManagerSnapshotRow } from "@/lib/sofia-manager-timeseries.server";
+import type { ManagerSnapshotRow } from "@/lib/sofia/sofia-manager-timeseries.server";
 import type { SofiaManagerStatus } from "@/lib/sofia/sofia-manager-core.server";
 
 /* -------------------------------------------------------------------------- */
