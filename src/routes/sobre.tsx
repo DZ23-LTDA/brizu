@@ -54,7 +54,13 @@ function AboutPage() {
             <div className="grid md:grid-cols-2 gap-16 items-center max-w-6xl mx-auto">
               <div className="space-y-8">
                 <div className="prose prose-neutral dark:prose-invert max-w-none text-lg leading-relaxed text-muted-foreground">
-                  <p>
+                  {/* No celular a medida fica em 333,5 px: a 18 px o espaço da Liberation
+                      (reserva do Linux) arredonda para 6 px e o da Inter para 5 px, e na
+                      largura cheia (358 px em 390) a quinta linha encostava na borda e
+                      quebrava diferente na troca de fonte. Nesta medida as duas fontes
+                      quebram nas mesmas 8 linhas com 3,5 px de folga ou mais, medido
+                      palavra por palavra no CI (workflow de medida, run 50095873982). */}
+                  <p className="max-w-[333.5px] sm:max-w-none">
                     A <strong className="text-foreground font-black">Brizu</strong> é uma plataforma
                     brasileira que combina agenda inteligente, sinal via Pix, lembretes automáticos
                     no WhatsApp e gestão financeira em um único produto, pensado para salões,
