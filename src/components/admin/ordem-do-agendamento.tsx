@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export function OrdemDoAgendamento({ shopId }: { shopId: string }) {
   // null: ainda não sabemos, ou a pessoa não pode mudar; nos dois casos nada aparece

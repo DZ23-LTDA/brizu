@@ -4,7 +4,7 @@
  */
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import type { Professional, Service } from "@/integrations/supabase/types-helpers";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 
 export type MembroDaEquipe = Professional & { service_ids: string[] };
 

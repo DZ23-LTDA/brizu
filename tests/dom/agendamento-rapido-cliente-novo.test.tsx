@@ -113,7 +113,7 @@ vi.mock("@/lib/google-calendar.functions", () => ({
 vi.mock("@/lib/sofia-sales-conversion.functions", () => ({
   notifyBookingForConversion: () => Promise.resolve(),
 }));
-vi.mock("@/lib/push.functions", () => ({ notifyAppointmentFn: () => Promise.resolve() }));
+vi.mock("@/lib/infra/push.functions", () => ({ notifyAppointmentFn: () => Promise.resolve() }));
 
 const { QuickBookingDialog } = await import("@/components/agenda/quick-booking-dialog");
 
