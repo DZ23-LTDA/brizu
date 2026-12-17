@@ -7,7 +7,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
 });
 
 import { temasEmAlta } from "@/lib/conteudo/blog.server";
-import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";
+import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/comum/data-do-rascunho";
 
 describe("radar de pautas do blog", () => {
   it("só devolve rótulos da lista fechada, nunca o texto da manchete", () => {

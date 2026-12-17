@@ -37,7 +37,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 const { CommandPalette } = await import("@/components/command-palette");
-const { abrirBuscaDoPainel } = await import("@/lib/busca-do-painel");
+const { abrirBuscaDoPainel } = await import("@/lib/comum/busca-do-painel");
 
 async function buscar(texto: string) {
   mocks.ors = [];

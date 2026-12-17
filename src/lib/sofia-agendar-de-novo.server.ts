@@ -7,7 +7,7 @@
  * do serviço e do profissional e os horários novos: nada do histórico.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { DEFAULT_TZ } from "@/lib/datetime";
+import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { fichaPeloWhatsApp } from "@/lib/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";

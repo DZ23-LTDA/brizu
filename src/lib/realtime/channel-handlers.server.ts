@@ -14,7 +14,7 @@
 import { registerChannelHandler } from "./outbox-consumer.server";
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { formatDateTimeLocal } from "@/lib/datetime";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";

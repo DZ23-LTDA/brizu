@@ -42,7 +42,7 @@ import {
   Loader2,
   X,
 } from "lucide-react";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /*
  * Anexos: o botão do clipe agora envia de verdade.

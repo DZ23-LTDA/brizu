@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { listCustomerReceipts, type CustomerReceipt } from "@/lib/financeiro/receivables.functions";

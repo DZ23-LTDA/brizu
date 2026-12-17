@@ -19,7 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/remocoes-do-catalogo")({
   component: PlatformRemocoesPage,

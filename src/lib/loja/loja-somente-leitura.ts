@@ -1,4 +1,4 @@
-import { AVISO_CONTA_SO_LEITURA } from "@/lib/mensagem-de-erro";
+import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
 // Loja com plano vencido fica em modo leitura (public.dz23_can_write). As funções do
 // banco que mudam status e registram chegada recusam com LOJA_SOMENTE_LEITURA
 // (migração 20261124001920); o servidor devolve isso à tela como READ_ONLY.

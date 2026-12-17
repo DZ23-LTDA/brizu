@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createScheduleBlock, deleteScheduleBlock } from "@/lib/agenda-v2.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 type Block = {
   id: string;

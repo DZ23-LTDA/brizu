@@ -1,4 +1,4 @@
-import { formatCents } from "@/lib/format";
+import { formatCents } from "@/lib/comum/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useActiveShop } from "@/hooks/use-active-shop";
@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/assinaturas")({
   component: AssinaturasPage,

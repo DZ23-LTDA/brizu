@@ -20,7 +20,7 @@ import {
   disconnectMyCalendar,
   getGoogleAuthUrl,
 } from "@/lib/google-calendar.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/professional/perfil")({
   validateSearch: (s: Record<string, unknown>) => ({

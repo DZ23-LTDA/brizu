@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import {
   getCancellationPolicy,
   updateCancellationPolicy,
@@ -26,7 +26,7 @@ import {
 } from "@/lib/financeiro/revenue-charges.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rotulo, LISTA_DE_ESPERA } from "@/lib/comum/rotulos";
-import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/protecao")({
   component: ProtectionPage,

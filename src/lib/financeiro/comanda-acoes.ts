@@ -9,7 +9,7 @@
  * só para o log.
  */
 
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export type AcaoDeComanda = "abrir" | "cancelar" | "remover_item" | "incluir_item";
 

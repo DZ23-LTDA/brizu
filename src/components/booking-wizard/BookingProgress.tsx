@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { Card } from "@/components/ui/card";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { Step } from "./types";

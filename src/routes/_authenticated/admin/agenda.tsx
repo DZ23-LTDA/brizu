@@ -54,7 +54,7 @@ import {
   RemarcadoPeloCliente,
 } from "@/components/agenda/presenca-do-cliente";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { formatMoney, formatTimeBR } from "@/lib/format";
+import { formatMoney, formatTimeBR } from "@/lib/comum/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { getStatusDef, toUiStatus, type UiAppointmentStatus } from "@/lib/appointment-status";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
@@ -76,7 +76,7 @@ import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
 import { MonthView } from "@/components/agenda/month-view";
-import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/leitura-paginada";
+import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-paginada";
 import { BlocksPanel } from "@/components/agenda/blocks-panel";
 import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
 import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";

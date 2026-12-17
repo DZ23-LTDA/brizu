@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LeituraGrandeDemais, lerTodasAsPaginas } from "@/lib/leitura-paginada";
+import { LeituraGrandeDemais, lerTodasAsPaginas } from "@/lib/comum/leitura-paginada";
 
 // Leitura por páginas da Agenda (PLANO-BRIZU 2.3g): Semana e Mês usam a mesma
 // função, por cursor; teto em linhas com sentinela (exatamente o teto cabe, um a

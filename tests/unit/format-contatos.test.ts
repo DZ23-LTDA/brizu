@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, formatMoney, linkWhatsApp } from "@/lib/format";
+import { formatCents, formatMoney, linkWhatsApp } from "@/lib/comum/format";
 import { MARCA } from "@/lib/infra/marca";
 import { BLOG_BRANDS, PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 

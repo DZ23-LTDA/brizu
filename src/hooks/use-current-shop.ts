@@ -2,7 +2,7 @@ import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Shop } from "@/integrations/supabase/types-helpers";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 // Safe column list — explicitly excludes sensitive columns
 // (email, cnpj, legal_name, mp_preapproval_id, whatsapp_instance, whatsapp_instance_name)

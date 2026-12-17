@@ -1,4 +1,4 @@
-import { formatCents } from "@/lib/format";
+import { formatCents } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -36,7 +36,7 @@ import {
   cancelClientPackage,
 } from "@/lib/financeiro/packages.functions";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/pacotes-vendidos")({
   component: PacotesVendidosPage,

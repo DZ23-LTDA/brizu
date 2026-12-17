@@ -1,5 +1,5 @@
 import { addDays, format } from "date-fns";
-import { hojeNoFuso } from "@/lib/datetime";
+import { hojeNoFuso } from "@/lib/comum/datetime";
 
 /**
  * Horários do primeiro dia aberto, pedidos enquanto a pessoa ainda olha a lista

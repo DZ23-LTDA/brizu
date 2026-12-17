@@ -15,7 +15,7 @@ import {
 } from "@/lib/loja/shop-claim.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { privatePageMeta } from "@/lib/conteudo/seo";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 type InspectShop = {
   id?: string;

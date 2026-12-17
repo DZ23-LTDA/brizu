@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { toUiStatus } from "@/lib/appointment-status";
 import { emAberto } from "@/lib/estados-agendamento";
-import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/leitura-paginada";
+import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-paginada";
 import { instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
 // price: numeric do PostgREST pode chegar como texto; quem soma usa Number()

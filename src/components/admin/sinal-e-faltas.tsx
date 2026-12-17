@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { janelaDoPeriodo } from "@/lib/loja/inicio-periodo";
-import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { lerTodasAsPaginas } from "@/lib/comum/leitura-paginada";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /**
  * Card "Sinal e faltas" do painel da dona (frente G3 do PLANO-BRIZU; título e
@@ -50,7 +50,7 @@ type LinhaSinal = {
 /**
  * O PostgREST corta cada resposta em max-rows (1000): lê a consulta inteira
  * por CURSOR na ordem (paid_at, id), com o leitor comum
- * (src/lib/leitura-paginada.ts): um pagamento que sai no meio da leitura não
+ * (src/lib/comum/leitura-paginada.ts): um pagamento que sai no meio da leitura não
  * desloca as páginas seguintes. A janela fecha em `ate`, fixado ANTES da 1ª
  * página: um sinal pago durante a leitura tem paid_at depois de `ate`, fica de
  * fora de todas as páginas e entra na próxima atualização do card (um id

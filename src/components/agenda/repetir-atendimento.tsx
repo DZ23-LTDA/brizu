@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { Loader2, Repeat } from "lucide-react";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { DEFAULT_TZ } from "@/lib/datetime";
+import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {

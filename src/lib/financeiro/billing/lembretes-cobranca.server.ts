@@ -10,7 +10,7 @@
  * hora. Reserva não entregue há mais de 15 minutos (processo caiu no meio) é
  * retomada pela execução das 10:00 — no pior caso sai repetido.
  */
-import { DEFAULT_TZ } from "@/lib/datetime";
+import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 
 export type TipoLembrete =

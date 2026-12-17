@@ -14,7 +14,7 @@ import {
   platformResolveNotification,
 } from "@/lib/plataforma/platform-centers.functions";
 import { rotulo, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/notifications")({
   component: NotificationsPage,

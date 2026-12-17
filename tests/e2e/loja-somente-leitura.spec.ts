@@ -31,7 +31,7 @@ test.beforeEach(() => {
 const TOKEN = process.env.E2E_LEITURA_TOKEN ?? "";
 const LOJA = `CI E2E Leitura ${TOKEN}`;
 const CLIENTE = "Cliente E2E Leitura";
-// o texto único da área da loja para o modo de leitura (src/lib/mensagem-de-erro.ts)
+// o texto único da área da loja para o modo de leitura (src/lib/comum/mensagem-de-erro.ts)
 const AVISO = "Sua conta está em modo de leitura — escolha um plano para alterar";
 
 test.beforeAll(() => {

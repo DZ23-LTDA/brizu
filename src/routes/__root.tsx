@@ -19,7 +19,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { PwaShell } from "@/components/pwa/PwaShell";
 import { AvisoNovaVersao } from "@/components/pwa/AvisoNovaVersao";
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
-import { COR_DA_BARRA } from "@/lib/tema-cor";
+import { COR_DA_BARRA } from "@/lib/comum/tema-cor";
 import { NativeShell } from "@/components/mobile/native-shell";
 import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
 import { AvisoCookies } from "@/components/public/aviso-cookies";

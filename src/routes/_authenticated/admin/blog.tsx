@@ -56,7 +56,7 @@ import {
   normalizeBlogVertical,
   type BlogPostStatus,
 } from "@/lib/contracts/blog.contract";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/blog")({
   head: () => ({ meta: [{ title: "Blog — Admin Brizu" }] }),

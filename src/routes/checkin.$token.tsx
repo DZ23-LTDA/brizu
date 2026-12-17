@@ -11,7 +11,7 @@ import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
 import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/checkin/$token")({
   head: () => privatePageMeta("Check-in — Brizu"),

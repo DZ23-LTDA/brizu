@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { paraContatoGoogle, paraEnvioWhatsApp, telefoneLoginBR } from "@/lib/comum/phone";
-import { linkWhatsApp, normalizePhone } from "@/lib/format";
+import { linkWhatsApp, normalizePhone } from "@/lib/comum/format";
 import { mesclarContato, montarContato } from "@/lib/clientes/google-contatos.server";
 
 /*
@@ -37,7 +37,7 @@ function antigoGoogle(phone: string | null): string | null {
           : bruto;
 }
 
-// src/lib/format.ts (linkWhatsApp, só a parte do número)
+// src/lib/comum/format.ts (linkWhatsApp, só a parte do número)
 function antigoLink(telefone: string | null | undefined, texto?: string): string {
   const digitos = (telefone ?? "").replace(/\D/g, "");
   const q = texto ? `?text=${encodeURIComponent(texto)}` : "";

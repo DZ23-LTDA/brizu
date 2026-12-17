@@ -18,7 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
-import { formatDateBR } from "@/lib/format";
+import { formatDateBR } from "@/lib/comum/format";
 import { AVISO_FECHADO_SEM_VALORES } from "@/lib/financeiro/fechamento-de-caixa";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
@@ -38,7 +38,7 @@ import {
   closeCashSession,
   currentCashSession,
 } from "@/lib/financeiro/finance.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro")({
   head: () => ({ meta: [{ title: "Financeiro — Brizu" }] }),

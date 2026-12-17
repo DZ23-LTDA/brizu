@@ -23,14 +23,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { serviceSchema, type ServiceInput } from "@/lib/comum/validation";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import type { Service } from "@/integrations/supabase/types-helpers";
 import { listInventoryItems } from "@/lib/loja/inventory-core.functions";
 import {
   listConsumptionTemplates,
   replaceConsumptionTemplates,
 } from "@/lib/financeiro/consumption.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/servicos")({
   component: ServicesPage,

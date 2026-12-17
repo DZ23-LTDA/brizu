@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepDate } from "@/components/booking-wizard/BookingWizardSteps";
-import { hojeNoFuso } from "@/lib/datetime";
+import { hojeNoFuso } from "@/lib/comum/datetime";
 
 describe("Agendamento: etapa de data", () => {
   it("dias em que a loja não abre aparecem desabilitados e não são escolhidos", () => {

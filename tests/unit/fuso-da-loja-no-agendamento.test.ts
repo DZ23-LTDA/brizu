@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { format } from "date-fns";
-import { diaJaPassou, formatQuando, fusoValido, hojeNoFuso } from "@/lib/datetime";
+import { diaJaPassou, formatQuando, fusoValido, hojeNoFuso } from "@/lib/comum/datetime";
 
 /*
  * TEC-15: data e hora do agendamento ficam no fuso da LOJA em todas as etapas
@@ -54,7 +54,8 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
   });
 
   it("rascunho antigo (dia gravado no fuso do navegador) volta no dia da loja, pelo instante", async () => {
-    const { dataEfetivaDoRascunho, rascunhoComDataRuim } = await import("@/lib/data-do-rascunho");
+    const { dataEfetivaDoRascunho, rascunhoComDataRuim } =
+      await import("@/lib/comum/data-do-rascunho");
     // navegador em UTC às 22:30 de São Paulo gravava o dia SEGUINTE (09/12)
     const antigo = { date: "2026-12-09", time: INSTANTE };
     const dia = dataEfetivaDoRascunho(antigo, "America/Sao_Paulo");
@@ -81,7 +82,7 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
   });
 
   it("só um instante completo, com fuso explícito, vale como horário do rascunho", async () => {
-    const { instanteDoRascunho } = await import("@/lib/data-do-rascunho");
+    const { instanteDoRascunho } = await import("@/lib/comum/data-do-rascunho");
     // o formato do servidor (starts_at) e o de toISOString
     expect(instanteDoRascunho("2026-12-09T01:30:00+00:00")?.toISOString()).toBe(INSTANTE);
     expect(instanteDoRascunho(INSTANTE)?.toISOString()).toBe(INSTANTE);
@@ -116,7 +117,7 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
   });
 
   it("a duração do horário só vale como número de minutos positivo e finito", async () => {
-    const { duracaoDoRascunho } = await import("@/lib/data-do-rascunho");
+    const { duracaoDoRascunho } = await import("@/lib/comum/data-do-rascunho");
     expect(duracaoDoRascunho(30)).toBe(30);
     expect(duracaoDoRascunho(1440)).toBe(1440);
     // 1e308 é finito, mas o fim do horário não seria uma data representável
@@ -137,7 +138,7 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
   });
 
   it("a etapa de confirmação só volta com o fuso da loja, o horário e a duração válidos", async () => {
-    const { rascunhoProntoParaConfirmar } = await import("@/lib/data-do-rascunho");
+    const { rascunhoProntoParaConfirmar } = await import("@/lib/comum/data-do-rascunho");
     // rascunho antigo: dia do navegador UTC (09/12, quarta), instante de 08/12 22:30
     // em São Paulo (terça). Com a loja fechada às terças, não pode confirmar...
     const antigo = { date: "2026-12-09", time: INSTANTE, duration: 30 };

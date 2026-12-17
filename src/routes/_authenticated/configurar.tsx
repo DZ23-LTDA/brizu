@@ -48,7 +48,7 @@ import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /**
  * Assistente "Configure sua loja": depois de criar a empresa (/comecar), o

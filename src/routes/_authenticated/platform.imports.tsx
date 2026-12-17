@@ -46,7 +46,7 @@ import {
   runAppBarberImport,
   finalizeAppBarberImport,
 } from "@/lib/loja/marketplace-import.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const SYSTEM_FIELDS = [
   { value: "", label: "— Ignorar —" },

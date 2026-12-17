@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PROVIDER_SWITCH_NOTICE } from "@/lib/contracts/whatsapp.contract";
 import { cn } from "@/lib/utils";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const ROTULOS_STATUS: Record<string, string> = {
   open: "Conectado",

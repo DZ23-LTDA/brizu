@@ -9,7 +9,7 @@ import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useUserContexts } from "@/hooks/use-contexts";
-import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
+import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
 import { AppointmentActions } from "@/components/app/appointment-actions";
 import {
   filtroDeAgendamentosDoUsuario,

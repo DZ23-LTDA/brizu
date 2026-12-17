@@ -32,7 +32,7 @@ import {
   recordStockMovement,
   upsertInventoryItem,
 } from "@/lib/loja/inventory-core.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/estoque")({
   head: () => ({ meta: [{ title: "Estoque & Produtos — Brizu" }] }),

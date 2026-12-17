@@ -9,7 +9,7 @@ import {
   recordNoShow,
 } from "@/lib/financeiro/revenue-protection.functions";
 import { registrarFaltaPendente } from "@/lib/marcar-falta";
-import { formatDateBR, formatTimeBR } from "@/lib/format";
+import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 

@@ -3,7 +3,7 @@
  * M25 Analytics, M26 Security. Todas as funções exigem super_admin.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { cnpjValido, normalizarCnpj } from "@/lib/cnpj";
+import { cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";

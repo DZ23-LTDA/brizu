@@ -5,7 +5,7 @@ import {
   instanteDoRascunho,
   rascunhoComDataRuim,
   rascunhoProntoParaConfirmar,
-} from "@/lib/data-do-rascunho";
+} from "@/lib/comum/data-do-rascunho";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { ChevronLeft, Loader2, Scissors } from "lucide-react";
@@ -22,7 +22,13 @@ import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agendar";
 import { logger } from "@/lib/infra/logger";
 import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
-import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/datetime";
+import {
+  DEFAULT_TZ,
+  diaJaPassou,
+  formatTimeLocal,
+  fusoValido,
+  hojeNoFuso,
+} from "@/lib/comum/datetime";
 import { contatosDaLoja, enderecoEscrito } from "@/lib/loja/contato-loja";
 import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
 import { type Slot } from "@/lib/slots";

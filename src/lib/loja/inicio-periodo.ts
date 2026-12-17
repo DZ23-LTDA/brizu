@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/leitura-paginada";
+import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-paginada";
 import { hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
 /**

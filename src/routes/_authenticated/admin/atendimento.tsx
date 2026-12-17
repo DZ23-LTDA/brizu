@@ -44,7 +44,7 @@ import {
   type PainelNoCelular,
 } from "@/components/admin/atendimento/colunas-no-celular";
 import { useFilaDeConversas } from "@/hooks/use-fila-de-conversas";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   validateSearch: buscaDoAtendimento,

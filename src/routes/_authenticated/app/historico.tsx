@@ -5,7 +5,7 @@ import { Loader2, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
-import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
+import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
 import {
   filtroDeAgendamentosDoUsuario,
   idsDeClienteDoUsuario,

@@ -28,7 +28,7 @@ import {
   type TipoDeFoto,
 } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /** Validade da URL assinada da foto do cliente (segundos). */
 const VALIDADE_URL_ASSINADA = 5 * 60;

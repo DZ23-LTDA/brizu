@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { UiAppointmentStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import {
   ROTULO_SELO,
   rotuloDuracao,

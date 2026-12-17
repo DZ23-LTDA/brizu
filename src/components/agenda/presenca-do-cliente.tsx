@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { formatDateBR, formatTimeBR } from "@/lib/format";
+import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 
 /**
  * O que o cliente disse sobre vir (resposta ao lembrete). Não é o status da

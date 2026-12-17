@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
-import { aplicarCorDaBarra, COR_DA_BARRA } from "@/lib/tema-cor";
+import { aplicarCorDaBarra, COR_DA_BARRA } from "@/lib/comum/tema-cor";
 
 /*
  * PWA sem rede: a faixa só aparece com o aparelho offline, avisa quando a

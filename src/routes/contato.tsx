@@ -1,5 +1,5 @@
 import { MARCA } from "@/lib/infra/marca";
-import { linkWhatsApp } from "@/lib/format";
+import { linkWhatsApp } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { buscaDoContato } from "@/lib/comum/buscas-das-rotas";
 import { seoMeta } from "@/lib/conteudo/seo";

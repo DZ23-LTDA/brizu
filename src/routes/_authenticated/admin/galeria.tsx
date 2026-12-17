@@ -44,7 +44,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 // Geocode an address using the same provider as AddressAutocomplete (Nominatim).
 async function geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {

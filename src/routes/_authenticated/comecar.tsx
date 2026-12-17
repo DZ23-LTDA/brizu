@@ -14,12 +14,12 @@ import { Label } from "@/components/ui/label";
 import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 import { slugify } from "@/lib/loja/slug";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
-import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
+import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/loja/ramos";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { logger } from "@/lib/infra/logger";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /**
  * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:

@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { ThemeProviderContext, type Theme } from "@/components/theme-context";
-import { aplicarCorDaBarra } from "@/lib/tema-cor";
+import { aplicarCorDaBarra } from "@/lib/comum/tema-cor";
 
 export function ThemeProvider({
   children,

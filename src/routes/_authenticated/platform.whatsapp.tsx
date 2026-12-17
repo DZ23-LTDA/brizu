@@ -9,7 +9,7 @@ import {
   platformWhatsAppOverview,
   platformWhatsAppResetStatus,
 } from "@/lib/plataforma/platform-ops.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/whatsapp")({
   component: WhatsAppOpsPage,

@@ -1,4 +1,4 @@
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 // Fidelidade: níveis e tradução das recusas do resgate.
 //
 // A hierarquia é a do CHECK de loyalty_accounts.tier / loyalty_rewards.min_tier

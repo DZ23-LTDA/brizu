@@ -5,7 +5,7 @@ import { Loader2, Sparkles, Coins, Award } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { maiorNivel, somarContasPorLoja } from "@/lib/cliente/contas-de-fidelidade";

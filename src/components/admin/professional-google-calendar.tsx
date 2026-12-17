@@ -37,7 +37,7 @@ import {
   type GoogleCalendarStatus,
   type GoogleConnectInvite,
 } from "@/lib/contracts/google-calendar.contract";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const STATE_TONE: Record<GoogleCalendarState, string> = {
   NOT_CONNECTED: "bg-muted text-muted-foreground border-border",

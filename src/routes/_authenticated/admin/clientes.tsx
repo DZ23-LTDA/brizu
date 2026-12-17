@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
 import { ClientesQueSumiram } from "@/components/admin/clientes-que-sumiram";
 import { NewClientDialog } from "@/components/admin/new-client-dialog";
-import { formatMoney, formatPhone } from "@/lib/format";
+import { formatMoney, formatPhone } from "@/lib/comum/format";
 import {
   MINIMO_DA_BUSCA,
   SEGMENTOS,

@@ -24,7 +24,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/components/admin-nav-state";
 import { findLeaf, reordenarFavoritosVisiveis } from "@/components/admin-nav-items";
@@ -45,7 +45,7 @@ import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/l
 import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
 import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   component: AdminDashboard,

@@ -27,7 +27,7 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/comum/phone";
 import { mensagemDeErroDeAuth } from "@/lib/conta/erro-de-autenticacao";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 

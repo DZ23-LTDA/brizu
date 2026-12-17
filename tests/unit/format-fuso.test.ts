@@ -3,7 +3,7 @@
  * (o servidor roda em UTC). Bug 3 do diagnóstico de desemaranho.
  */
 import { describe, expect, it } from "vitest";
-import { formatDateBR, formatTimeBR } from "@/lib/format";
+import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 
 describe("formatTimeBR / formatDateBR no fuso da loja", () => {
   it("hora em São Paulo, mesmo com o processo em UTC", () => {

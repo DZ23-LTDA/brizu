@@ -33,7 +33,7 @@ import { NotificationCenter } from "@/components/notification-center";
 import { EnablePushButton } from "@/components/push/enable-push-button";
 import { HumanAlertCenter } from "@/components/human-alert-center";
 import { CommandPalette } from "@/components/command-palette";
-import { abrirBuscaDoPainel } from "@/lib/busca-do-painel";
+import { abrirBuscaDoPainel } from "@/lib/comum/busca-do-painel";
 import { useFavorites, useRecents, useSidebarCollapsed } from "@/components/admin-nav-state";
 import {
   NAV,

@@ -7,7 +7,7 @@ import {
   AVISO_SESSAO_VENCIDA,
   ERRO_PADRAO,
   mensagemDeErroParaTela,
-} from "@/lib/mensagem-de-erro";
+} from "@/lib/comum/mensagem-de-erro";
 
 describe("mensagemDeErroParaTela", () => {
   it("a trava dz23_write_gate vira o aviso do modo de leitura", () => {

@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -35,9 +35,9 @@ import { listClientPackagesForService } from "@/lib/financeiro/packages.function
 import { findOrCreateClientByPhone } from "@/lib/clientes/clients-quick-create";
 import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
 import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
-import { formatPhone, normalizePhone } from "@/lib/format";
+import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 type ClientLite = { id: string; name: string };
 /** Um agendamento rápido já validado, do jeito que vai ao banco (e se repete igual). */

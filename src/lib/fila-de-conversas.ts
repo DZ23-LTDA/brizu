@@ -67,7 +67,7 @@ export function depoisDe(ultima: Pick<LinhaDaFila, "id" | "last_message_at">): s
  * Até `quantas` conversas abertas da aba, depois de `depois` (ou do começo), da
  * mais recente para a mais antiga. Segue por cursor até encher ou a página vir
  * vazia: o teto do servidor pode ser menor que o pedido (como em
- * src/lib/leitura-paginada.ts), então página curta não é o fim.
+ * src/lib/comum/leitura-paginada.ts), então página curta não é o fim.
  */
 export async function lerFilaDeConversas<T extends LinhaDaFila>(
   shopId: string,

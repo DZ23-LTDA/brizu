@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatMoney } from "@/lib/format";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { formatMoney } from "@/lib/comum/format";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/comissoes")({
   component: ComissoesPage,

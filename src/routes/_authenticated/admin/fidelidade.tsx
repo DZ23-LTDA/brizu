@@ -1,4 +1,4 @@
-import { formatCents } from "@/lib/format";
+import { formatCents } from "@/lib/comum/format";
 import { reaisParaCentavos } from "@/lib/financeiro/dinheiro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -46,7 +46,7 @@ import {
   nomeDoNivel,
   type Nivel,
 } from "@/lib/clientes/loyalty-mensagens";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/fidelidade")({
   head: () => ({ meta: [{ title: "Fidelidade — Brizu" }] }),

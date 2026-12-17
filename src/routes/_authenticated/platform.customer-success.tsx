@@ -1,4 +1,4 @@
-import { linkWhatsApp } from "@/lib/format";
+import { linkWhatsApp } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";

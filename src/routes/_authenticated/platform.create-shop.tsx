@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { cnpjValido, normalizarCnpj } from "@/lib/cnpj";
+import { cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
@@ -21,7 +21,7 @@ import {
   platformCreateShopWizard,
 } from "@/lib/plataforma/platform-ops.functions";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({
   component: CreateShopWizardPage,

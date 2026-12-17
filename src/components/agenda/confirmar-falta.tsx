@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { previaDaFalta } from "@/lib/financeiro/revenue-protection.functions";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 
 export type AlvoDaFalta = {
   shopId: string;

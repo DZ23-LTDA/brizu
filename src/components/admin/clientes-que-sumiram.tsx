@@ -24,7 +24,7 @@ import {
   type ClienteQueSumiu,
   type CursorDeSumidos,
 } from "@/lib/clientes/clientes-que-sumiram";
-import { formatPhone } from "@/lib/format";
+import { formatPhone } from "@/lib/comum/format";
 
 async function copiar(mensagem: string) {
   try {

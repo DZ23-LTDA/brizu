@@ -12,9 +12,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { formatPhone, normalizePhone } from "@/lib/format";
+import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { findOrCreateClientByPhone } from "@/lib/clientes/clients-quick-create";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export function NewClientDialog({
   shopId,

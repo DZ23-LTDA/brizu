@@ -13,7 +13,7 @@
  * Fuso: contrato atual é `America/Sao_Paulo` para toda loja (migração
  * 20261124001480). Onde o fuso da loja já estiver carregado, passe-o.
  */
-import { DEFAULT_TZ } from "@/lib/datetime";
+import { DEFAULT_TZ } from "@/lib/comum/datetime";
 
 export { DEFAULT_TZ as FUSO_PLATAFORMA };
 

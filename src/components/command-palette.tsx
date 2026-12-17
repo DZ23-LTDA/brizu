@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { EVENTO_ABRIR_BUSCA } from "@/lib/busca-do-painel";
+import { EVENTO_ABRIR_BUSCA } from "@/lib/comum/busca-do-painel";
 import { filtroContemTexto, termoDeBuscaSeguro } from "@/lib/comum/busca-segura";
 
 type NavLeaf = { to: string; label: string };

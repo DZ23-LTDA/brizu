@@ -1,6 +1,6 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
-import { DEFAULT_TZ } from "@/lib/datetime";
+import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 import { confirmacaoDeHorario, confirmacaoDeSerie } from "@/lib/mensagens-whatsapp";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";

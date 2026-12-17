@@ -13,7 +13,7 @@ import {
   platformRecoveryFixRoles,
 } from "@/lib/plataforma/platform-ops.functions";
 import { platformListShopsEnriched } from "@/lib/plataforma/platform-centers.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/recovery")({
   component: RecoveryPage,

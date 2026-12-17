@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { supabase } from "@/integrations/supabase/client";
-import { formatTimeBR, formatMoney } from "@/lib/format";
+import { formatTimeBR, formatMoney } from "@/lib/comum/format";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ import {
 import { MENSAGEM_SESSAO_EXPIRADA } from "@/lib/agenda-acoes";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/hoje")({
   component: TodayOperationalPage,

@@ -18,7 +18,7 @@ import { paymentsClient } from "@/lib/financeiro/payments-api";
 import type { StripeAccountStatus } from "@/lib/contracts/payments-core.contract";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/recebimentos")({
   head: () => ({ meta: [{ title: "Recebimentos — Configurações" }] }),

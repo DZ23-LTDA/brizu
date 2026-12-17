@@ -11,7 +11,7 @@ import {
   evolutionSyncHistory,
   evolutionConferirWebhook,
 } from "@/lib/evolution.functions";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 interface EvolutionConnectorProps {
   shopId: string;

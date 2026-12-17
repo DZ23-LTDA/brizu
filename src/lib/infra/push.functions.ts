@@ -5,7 +5,7 @@ import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE } from "@/lib/infra/titulos-de-pu
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { formatDateTimeLocal } from "@/lib/datetime";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 
 const SubscribeSchema = z.object({
   endpoint: z.string().url().max(1024),

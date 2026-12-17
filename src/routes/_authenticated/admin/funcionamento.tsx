@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
 import { FeriadosRegionaisDaLoja } from "@/components/admin/feriados-regionais-da-loja";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /** "09:00:00" (formato do Postgres) vira "09:00" na tela. */
 function hhmm(v: unknown): string {

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { enderecoDoIcs, linkDoGoogleAgenda, type Compromisso } from "@/lib/calendario";
 import { copyPixCode } from "@/lib/financeiro/pix-clipboard";
 import { Row } from "./BookingProgress";

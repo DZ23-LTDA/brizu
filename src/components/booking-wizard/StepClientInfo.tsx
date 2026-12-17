@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
-import { formatMoney, formatPhone, normalizePhone } from "@/lib/format";
+import { formatMoney, formatPhone, normalizePhone } from "@/lib/comum/format";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/comum/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
 import {
@@ -39,10 +39,10 @@ import {
   type PrevisaoDaCobranca,
   type RespostaDoPagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
-import { DEFAULT_TZ, formatQuando } from "@/lib/datetime";
+import { DEFAULT_TZ, formatQuando } from "@/lib/comum/datetime";
 import { criarTentativa } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export function StepClientInfo({
   shop,

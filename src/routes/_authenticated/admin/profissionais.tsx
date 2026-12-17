@@ -31,7 +31,7 @@ import type { Professional } from "@/integrations/supabase/types-helpers";
 import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
 import { textoAlternativoDaFoto } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 type ServiceOption = { id: string; name: string; active: boolean; public_visible: boolean };
 

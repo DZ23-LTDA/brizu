@@ -13,7 +13,7 @@ import {
 import { Bot, Clock, MoonStar, CalendarCheck2, Loader2 } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/comum/format";
 import { getSofiaImpactMetrics } from "@/lib/sofia-impact.functions";
 
 type Props = {

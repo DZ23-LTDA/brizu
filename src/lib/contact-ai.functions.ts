@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/ai/ai-router.server";
-import { formatDateLocal } from "@/lib/datetime";
+import { formatDateLocal } from "@/lib/comum/datetime";
 import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia-apresentacao";
 import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 

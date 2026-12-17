@@ -7,7 +7,7 @@
  *   capa sem provider = post DRAFT + flag BLOG_IMAGE_PROVIDER_REQUIRED (§23).
  * - Geração 100% server-side via AI Router (§26 — Ollama intocado).
  */
-import { DEFAULT_TZ } from "@/lib/datetime";
+import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { MARCA } from "@/lib/infra/marca";

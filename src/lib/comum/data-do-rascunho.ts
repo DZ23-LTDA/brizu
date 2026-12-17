@@ -1,4 +1,4 @@
-import { hojeNoFuso } from "@/lib/datetime";
+import { hojeNoFuso } from "@/lib/comum/datetime";
 
 /**
  * Data salva no rascunho do agendamento ("AAAA-MM-DD") convertida para Date

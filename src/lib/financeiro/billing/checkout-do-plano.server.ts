@@ -24,7 +24,7 @@
  * (pix-automatico.ts) NÃO muda: lá "indisponível" tem outro sentido.
  */
 import type Stripe from "stripe";
-import { DEFAULT_TZ } from "@/lib/datetime";
+import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 import { ALLOWED_PRICE_IDS, STRIPE_CATALOG, recorrenciaDoCiclo } from "@/data/stripe-catalog";
 import {

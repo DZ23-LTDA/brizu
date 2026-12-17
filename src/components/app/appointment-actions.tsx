@@ -40,8 +40,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export type AppointmentForActions = {
   id: string;

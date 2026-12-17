@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cnpjValido, normalizarCnpj } from "@/lib/cnpj";
+import { cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 
 /*
  * TEC-09: o CNPJ é texto. O alfanumérico (manual da Receita) não pode perder as

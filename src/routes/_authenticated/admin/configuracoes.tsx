@@ -25,7 +25,7 @@ import {
 import { previewVoice } from "@/lib/loja/voice-preview.functions";
 import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia-barber.functions";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
-import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
+import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { useServerFn } from "@tanstack/react-start";
 import type { NoShowRule } from "@/integrations/supabase/types-helpers";
 import type { TablesInsert } from "@/integrations/supabase/types";
@@ -42,7 +42,7 @@ import {
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
-import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 type VoiceMode = "auto" | "audio_only" | "text_only" | "audio_plus_text";
 type VoiceProfile = "premium" | "moderna" | "tradicional";

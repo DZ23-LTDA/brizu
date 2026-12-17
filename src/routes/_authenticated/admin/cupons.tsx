@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SimpleCrud } from "@/components/admin/simple-crud";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTimeLocal } from "@/lib/datetime";
-import { formatMoney } from "@/lib/format";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
+import { formatMoney } from "@/lib/comum/format";
 import { rotulo, TIPO_DE_CUPOM } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/cupons")({

@@ -21,7 +21,7 @@ import {
 } from "@/lib/ficha-pelo-whatsapp.server";
 import { createRequestContext, setRequestContext } from "./correlation.server";
 import { logEvent, metricCounter, METRICS } from "./observability.server";
-import { DEFAULT_TZ, formatTimeLocal, formatDateTimeLocal } from "@/lib/datetime";
+import { DEFAULT_TZ, formatTimeLocal, formatDateTimeLocal } from "@/lib/comum/datetime";
 import { zonedLocalEpoch } from "@/lib/availability.server";
 
 // ─── Types ─────────────────────────────────────────────────────────────────

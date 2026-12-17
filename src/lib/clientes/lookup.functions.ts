@@ -1,6 +1,6 @@
 // Public lookups: CEP (ViaCEP/BrasilAPI) + CNPJ (BrasilAPI). Sem chave, server-side para evitar CORS.
 import { createServerFn } from "@tanstack/react-start";
-import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
+import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 
 const onlyDigits = (s: string) => (s || "").replace(/\D+/g, "");
 
