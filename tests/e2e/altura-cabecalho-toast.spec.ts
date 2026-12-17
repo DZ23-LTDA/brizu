@@ -68,18 +68,22 @@ test.describe("aviso de erro no painel fica abaixo do cabeçalho", () => {
 
           await page.goto("/admin/configuracoes", { waitUntil: "domcontentloaded" });
           await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
-          // o botão só aparece com a loja carregada; sem spinner-check (há carregamentos que ficam ativos)
-          await expect(page.getByRole("button", { name: "Salvar tudo" })).toBeVisible({
+          // o botão só HABILITA com o formulário desta loja carregado (antes disso fica
+          // desabilitado, dizendo que está carregando); sem spinner-check (há
+          // carregamentos que ficam ativos)
+          await expect(page.getByRole("button", { name: "Salvar tudo" })).toBeEnabled({
             timeout: 90_000,
           });
           // o aviso CRÍTICO da semente fica no canto superior direito e cobre o botão no
           // desktop: o clique vai pelo DOM (o mesmo onClick do React), sem teste de cobertura
           await page.getByRole("button", { name: "Salvar tudo" }).dispatchEvent("click");
 
-          // o aviso de erro do salvamento (o CRÍTICO da semente não conta)
+          // o aviso de erro do salvamento (o CRÍTICO da semente e o erro de CARGA da tela
+          // não contam: o de carga daria verde sem o salvamento ter falhado)
           const aviso = page
             .locator("[data-sonner-toast][data-type='error']")
             .filter({ hasNotText: "CRÍTICO" })
+            .filter({ hasNotText: "Não foi possível carregar" })
             .first();
           await expect(aviso).toBeVisible({ timeout: 15_000 });
           // o cabeçalho fixo do painel (o único sticky no topo)

@@ -2,7 +2,7 @@ import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dad
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Loader2, Upload, Play, Send, Bot } from "lucide-react";
 import { toast } from "sonner";
 
@@ -141,6 +141,9 @@ function ConfiguracoesGerais() {
   // levaria os dados da anterior para a nova
   const [lojaDoFormulario, setLojaDoFormulario] = useState<string | null>(null);
   const formularioDaLoja = !!shop && lojaDoFormulario === shop.id;
+  // a carga do formulário desta loja falhou: o "Salvar tudo" fica desabilitado e
+  // diz que é preciso recarregar (sem a regra de no-show, gravar a sobrescreveria)
+  const [falhaNaCarga, setFalhaNaCarga] = useState<string | null>(null);
   /** gravar só com o formulário desta loja já carregado; senão avisa */
   function formularioPronto(): boolean {
     if (formularioDaLoja) return true;
@@ -156,6 +159,17 @@ function ConfiguracoesGerais() {
   // responder depois da troca não preenche o formulário da loja nova
   const lojaAtualRef = useRef<string | null>(shop?.id ?? null);
   lojaAtualRef.current = shop?.id ?? null;
+  // a carga do formulário segue o ID da loja, não o objeto: a releitura do
+  // contexto que traz outro objeto da MESMA loja não pode zerar o que a dona
+  // digitou nem deixar o "Salvar tudo" travado numa carga desnecessária. O efeito
+  // lê a loja do render que chegou à tela por esta referência, atualizada no
+  // commit (useLayoutEffect roda antes dos efeitos): um render que não chega à
+  // tela não troca a loja que o efeito lê
+  const idDaLoja = shop?.id ?? null;
+  const lojaRef = useRef(shop);
+  useLayoutEffect(() => {
+    lojaRef.current = shop;
+  });
 
   // Identidade
   const [name, setName] = useState("");
@@ -331,6 +345,7 @@ function ConfiguracoesGerais() {
 
   useEffect(() => {
     if (loadingShop) return;
+    const shop = lojaRef.current;
     if (!shop) {
       setLoading(false);
       return;
@@ -339,6 +354,7 @@ function ConfiguracoesGerais() {
     // nada da loja anterior fica no formulário enquanto esta carrega; e as
     // gravações só voltam quando a carga terminar (setLojaDoFormulario no fim)
     setLojaDoFormulario(null);
+    setFalhaNaCarga(null);
     setSensiveisDaLoja(null);
     setRule(null);
     setPenalty(0);
@@ -431,6 +447,7 @@ function ConfiguracoesGerais() {
         // sem a carga completa as gravações continuam bloqueadas: liberar aqui
         // gravaria valores padrão por cima da regra de no-show de verdade
         if (cancelado) return;
+        setFalhaNaCarga(shop.id);
         toast.error("Não foi possível carregar as configurações desta loja. Recarregue a página.");
       } finally {
         if (!cancelado) setLoading(false);
@@ -439,7 +456,7 @@ function ConfiguracoesGerais() {
     return () => {
       cancelado = true;
     };
-  }, [shop, loadingShop]);
+  }, [idDaLoja, loadingShop]);
 
   async function uploadAsset(file: File, kind: "logo" | "cover") {
     if (!shop || !formularioPronto()) return;
@@ -788,10 +805,27 @@ function ConfiguracoesGerais() {
             Identidade, endereço, redes, horários, branding e regras operacionais.
           </p>
         </div>
-        <Button onClick={saveAll} disabled={saving}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-          Salvar tudo
-        </Button>
+        <div className="flex flex-col items-end gap-1">
+          <Button
+            onClick={saveAll}
+            disabled={saving || !formularioDaLoja}
+            aria-describedby={formularioDaLoja ? undefined : "salvar-tudo-motivo"}
+          >
+            {/* gira só enquanto há algo em andamento; na falha de carga, não */}
+            {(saving || (!formularioDaLoja && !(shop && falhaNaCarga === shop.id))) && (
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            )}
+            Salvar tudo
+          </Button>
+          {/* sempre montada: o leitor de tela anuncia quando o texto muda */}
+          <p id="salvar-tudo-motivo" role="status" className="text-xs text-muted-foreground">
+            {formularioDaLoja
+              ? ""
+              : shop && falhaNaCarga === shop.id
+                ? "Não foi possível carregar as configurações. Recarregue a página para salvar."
+                : "Carregando as configurações desta loja…"}
+          </p>
+        </div>
       </div>
 
       <Tabs value={abaAtual} onValueChange={setAbaAtual}>
