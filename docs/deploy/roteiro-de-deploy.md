@@ -533,6 +533,18 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   versão `20261124002790` da lista do passo 0 de `docs/deploy/pre-voo-migracoes.sql`.
   Sem isso, o pré-voo acusa a versão faltando e o CLI tenta reaplicá-la.
 
+### 1.12 Trava temporária de horário (migração 002810)
+
+- **Fazer:** depois de aplicar, o passo 22 do pré-voo (só leitura).
+- **Esperado:** `funcoes_de_trava` = 0, e `travas_validas` = 0 em até 10 minutos
+  (a migração não apaga travas: elas vencem sozinhas).
+- **Ordem:** a migração vai junto ou depois do app sem a tela Resumo; um app
+  anterior chamaria `hold_slot` e o agendamento público falharia. Uma aba aberta
+  antes do deploy ainda tem o app anterior e falha ao segurar o horário até
+  recarregar.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002810-desfaz-sai-trava-de-horario.sql`
+  e reverter o commit da 2810.
+
 ---
 
 ## Etapa 2 — Abrir a janela

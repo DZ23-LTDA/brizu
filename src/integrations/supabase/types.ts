@@ -17650,40 +17650,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      hold_slot: {
-        Args: {
-          _client_id: string
-          _ends_at: string
-          _professional_id: string
-          _service_id: string
-          _shop_id: string
-          _starts_at: string
-          _ttl_seconds?: number
-        }
-        Returns: {
-          error: string
-          expires_at: string
-          hold_id: string
-          ok: boolean
-        }[]
-      }
-      hold_slot_guest: {
-        Args: {
-          _ends_at: string
-          _professional_id: string
-          _service_id: string
-          _shop_id: string
-          _starts_at: string
-          _ttl_seconds?: number
-          _visitor_key: string
-        }
-        Returns: {
-          error: string
-          expires_at: string
-          hold_id: string
-          ok: boolean
-        }[]
-      }
       increment_blog_post_views: { Args: { _slug: string }; Returns: undefined }
       increment_blog_view: { Args: { _post_id: string }; Returns: undefined }
       increment_sync_version: {
@@ -18097,11 +18063,6 @@ export type Database = {
       release_evolution_instance_operation: {
         Args: { _generation: number; _shop_id: string; _token: string }
         Returns: Json
-      }
-      release_hold: { Args: { _hold_id: string }; Returns: boolean }
-      release_hold_guest: {
-        Args: { _hold_id: string; _visitor_key: string }
-        Returns: boolean
       }
       replace_service_consumption_templates: {
         Args: { _items: Json; _service_id: string; _shop_id: string }

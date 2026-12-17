@@ -4,7 +4,7 @@
  * Feriado fechado = um bloqueio da LOJA INTEIRA em barber_schedule_blocks
  * (professional_id nulo) cobrindo o dia local da loja. Esse bloqueio já é
  * respeitado pelo motor de disponibilidade (availability.server.ts) e pelas
- * funções SQL de reserva (hold_slot, check_slot_conflict, ...). O campo reason
+ * funções SQL de reserva (book_appointment_*, check_slot_conflict, ...). O campo reason
  * guarda a marca "feriado_nacional:AAAA-MM-DD" para achar/desfazer o bloqueio.
  */
 

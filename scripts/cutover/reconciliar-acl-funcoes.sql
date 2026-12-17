@@ -643,10 +643,6 @@ REVOKE EXECUTE ON ROUTINE public.has_active_plan(uuid,text) FROM PUBLIC, anon, a
 GRANT EXECUTE ON ROUTINE public.has_active_plan(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.has_role(uuid,public.app_role) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.has_role(uuid,public.app_role) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.hold_slot_guest(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.hold_slot_guest(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.hold_slot(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.hold_slot(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.increment_blog_post_views(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.increment_blog_post_views(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.increment_blog_view(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -793,10 +789,6 @@ REVOKE EXECUTE ON ROUTINE public.release_conversation(uuid) FROM PUBLIC, anon, a
 GRANT EXECUTE ON ROUTINE public.release_conversation(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.release_evolution_instance_operation(uuid,uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.release_evolution_instance_operation(uuid,uuid,bigint) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.release_hold_guest(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.release_hold_guest(uuid,uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.release_hold(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.release_hold(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.replace_service_consumption_templates(uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.replace_service_consumption_templates(uuid,uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.request_refund(uuid,uuid,integer,text,text) FROM PUBLIC, anon, authenticated, service_role;

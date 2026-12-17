@@ -1,7 +1,7 @@
 #!/bin/sh
 # Teste de concorrência da migração 20261124000800_brizu_feriados (Supabase local).
 # Uma "reserva" (conexão A) segura a trava do profissional, como book_appointment_*/
-# hold_slot/reschedule fazem; o fechamento do feriado (conexão B) tem de ESPERAR
+# reschedule fazem; o fechamento do feriado (conexão B) tem de ESPERAR
 # essa trava, e não inserir o bloqueio no meio da reserva.
 # Rodar: sh tests/sql/brizu-feriados-concorrencia.sh   (apaga os dados no fim)
 set -eu

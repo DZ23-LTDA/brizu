@@ -9,8 +9,7 @@
 --     modo leitura não (42501).
 --   check_slot_conflict: membro consulta; outra loja e profissional de outra loja
 --     não (42501).
---   hold_slot / release_hold: cliente logado trava e solta a própria trava; outro
---     usuário não solta a trava alheia.
+--   hold_slot, release_hold e as de visitante não existem mais (20261124002810).
 --   anon não executa nenhuma delas.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -212,46 +211,30 @@ BEGIN
   END;
 END $$;
 
--- ===== trava de horário do agendamento online
+-- ===== a trava temporária de horário saiu (20261124002810): nenhuma conta segura horário
 DO $$
-DECLARE r record; solto boolean; i integer;
 BEGIN
+  PERFORM pg_temp.confere(NOT EXISTS (
+    SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+      AND p.proname IN ('hold_slot', 'hold_slot_guest', 'release_hold', 'release_hold_guest')),
+    'as funções de trava de horário deveriam ter saído');
+  -- e sem as funções a sessão também não grava a trava direto na tabela (RLS)
   PERFORM pg_temp.como(pg_temp.id('cliente'));
-  SELECT * INTO r FROM public.hold_slot(pg_temp.id('loja'), pg_temp.id('prof_a'), pg_temp.id('serv'), NULL,
-    now() + interval '2 days', now() + interval '2 days 1 hour', 90);
-  RESET ROLE;
-  PERFORM pg_temp.confere(r.ok AND r.hold_id IS NOT NULL, 'o cliente logado deveria travar o horário, veio ' || coalesce(r.error, '?'));
-  INSERT INTO ids VALUES ('trava', r.hold_id);
-  -- outro usuário não solta a trava alheia
-  PERFORM pg_temp.como(pg_temp.id('outro'));
-  solto := public.release_hold(pg_temp.id('trava'));
-  RESET ROLE;
-  PERFORM pg_temp.confere(solto IS FALSE, 'outro usuário não pode soltar a trava alheia');
-  PERFORM pg_temp.como(pg_temp.id('cliente'));
-  solto := public.release_hold(pg_temp.id('trava'));
-  RESET ROLE;
-  PERFORM pg_temp.confere(solto IS TRUE, 'o cliente deveria soltar a própria trava');
-
-  -- o que a função recusa por dentro (por isso o grant é seguro)
-  PERFORM pg_temp.como(pg_temp.id('cliente'));
-  -- profissional de OUTRA loja
-  SELECT * INTO r FROM public.hold_slot(pg_temp.id('loja'), pg_temp.id('prof_b'), pg_temp.id('serv'), NULL,
-    now() + interval '2 days', now() + interval '2 days 1 hour', 90);
-  PERFORM pg_temp.confere(NOT r.ok AND r.error = 'invalid_professional', 'profissional de outra loja, veio ' || coalesce(r.error, 'ok'));
-  -- loja fechada a agendamento online, para quem não é da loja
-  SELECT * INTO r FROM public.hold_slot(pg_temp.id('loja_b'), pg_temp.id('prof_b'), NULL, NULL,
-    now() + interval '2 days', now() + interval '2 days 1 hour', 90);
-  PERFORM pg_temp.confere(NOT r.ok AND r.error = 'bookings_closed', 'loja fechada, veio ' || coalesce(r.error, 'ok'));
-  -- teto de 3 travas por usuário
-  FOR i IN 1..3 LOOP
-    SELECT * INTO r FROM public.hold_slot(pg_temp.id('loja'), pg_temp.id('prof_a'), pg_temp.id('serv'), NULL,
-      now() + make_interval(days => 3, hours => i * 2), now() + make_interval(days => 3, hours => i * 2 + 1), 90);
-    PERFORM pg_temp.confere(r.ok, 'trava ' || i || ' de 3 deveria passar, veio ' || coalesce(r.error, '?'));
-  END LOOP;
-  SELECT * INTO r FROM public.hold_slot(pg_temp.id('loja'), pg_temp.id('prof_a'), pg_temp.id('serv'), NULL,
-    now() + interval '3 days 10 hours', now() + interval '3 days 11 hours', 90);
-  PERFORM pg_temp.confere(NOT r.ok AND r.error = 'too_many_holds', '4ª trava deveria esbarrar no teto, veio ' || coalesce(r.error, 'ok'));
-  RESET ROLE;
+  -- o privilégio de tabela existe: quem barra tem de ser o RLS, sem política de INSERT
+  PERFORM pg_temp.confere(has_table_privilege('public.appointment_holds', 'INSERT'),
+    'sem o privilégio de tabela a prova não exercita o RLS');
+  PERFORM pg_temp.confere(row_security_active('public.appointment_holds'::regclass),
+    'appointment_holds sem RLS para a sessão');
+  BEGIN
+    INSERT INTO public.appointment_holds (shop_id, professional_id, held_by, starts_at, ends_at, expires_at)
+    VALUES (pg_temp.id('loja'), pg_temp.id('prof_a'), pg_temp.id('cliente'),
+      now() + interval '2 days', now() + interval '2 days 1 hour', now() + interval '1 hour');
+    RESET ROLE;
+    RAISE EXCEPTION 'FALHOU: a sessão gravou uma trava direto na tabela';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RESET ROLE;
+    PERFORM pg_temp.confere(SQLERRM LIKE '%row-level security%', 'recusa por outro motivo: ' || SQLERRM);
+  END;
 END $$;
 
 RESET SESSION AUTHORIZATION;
@@ -302,14 +285,12 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.consume_package_session(uuid)',
     'public.seed_default_business_hours(uuid)',
-    'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)',
-    'public.hold_slot(uuid,uuid,uuid,uuid,timestamptz,timestamptz,integer)',
-    'public.release_hold(uuid)'] LOOP
+    'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)'] LOOP
     PERFORM pg_temp.confere(NOT has_function_privilege('anon', f, 'EXECUTE'), 'anon não pode executar ' || f);
     PERFORM pg_temp.confere(has_function_privilege('authenticated', f, 'EXECUTE')
       AND has_function_privilege('service_role', f, 'EXECUTE'), 'authenticated e service_role executam ' || f);
   END LOOP;
-  RAISE NOTICE 'OK: RPCs da sessão (pacote, horário, conflito, trava)';
+  RAISE NOTICE 'OK: RPCs da sessão (pacote, horário, conflito)';
 END $$;
 
 ROLLBACK;
