@@ -10,8 +10,12 @@
 
 /** Lado do quadrado gravado (px). */
 export const LADO_DA_FOTO = 512;
-/** Teto do arquivo gravado (bytes): o mesmo dos buckets (2 MB). */
-export const MAX_BYTES_DA_FOTO = 2 * 1024 * 1024;
+/** Teto do arquivo que o servidor grava (os buckets seguem em 2 MB). */
+export const MAX_BYTES_DA_FOTO = 100 * 1024;
+/** O que o navegador procura ao reduzir a qualidade. */
+export const ALVO_BYTES_DA_FOTO = 50 * 1024;
+/** Qualidades tentadas, da melhor à mínima aceitável. */
+const QUALIDADES_DA_FOTO = [0.85, 0.75, 0.65, 0.55];
 /** O que a pessoa pode escolher na tela (o resultado é sempre WebP). */
 export const TIPOS_DE_ENTRADA = ["image/jpeg", "image/png", "image/webp"] as const;
 /** Teto do arquivo escolhido, antes do reencode (2 MB, regra do orquestrador). */
@@ -43,6 +47,21 @@ export function novoNomeDaFoto(): string {
 export const CAMINHO_OPACO =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{32}\.webp$/;
 
+/**
+ * Primeira qualidade que cabe no alvo; sem nenhuma, vale a da mínima se ainda
+ * couber no teto. `null`: a foto tem detalhe demais para ser gravada.
+ */
+export async function comprimirAteOAlvo(
+  codificar: (qualidade: number) => Promise<Uint8Array>,
+): Promise<Uint8Array | null> {
+  let ultima: Uint8Array | null = null;
+  for (const qualidade of QUALIDADES_DA_FOTO) {
+    ultima = await codificar(qualidade);
+    if (ultima.length <= ALVO_BYTES_DA_FOTO) return ultima;
+  }
+  return ultima && ultima.length <= MAX_BYTES_DA_FOTO ? ultima : null;
+}
+
 export type ValidacaoDaFoto = { ok: true } | { ok: false; motivo: string };
 
 const ascii = (b: Uint8Array, i: number) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
@@ -59,12 +78,12 @@ const VP8X_PROIBIDAS = 0x20 | 0x08 | 0x04 | 0x02;
  * declarado igual ao do arquivo; só os chunks VP8, VP8L, VP8X e ALPH, nesta
  * forma (VP8X primeiro, se houver; ALPH só com VP8X e antes de um VP8; uma
  * única imagem); nenhum EXIF, XMP, ICCP, animação ou chunk desconhecido, nem
- * pela flag do VP8X; dimensão exata de 512×512; no máximo 2 MB; nada depois do
+ * pela flag do VP8X; dimensão exata de 512×512; no máximo 100 KB; nada depois do
  * último chunk.
  */
 export function validarWebpDaFoto(bytes: Uint8Array): ValidacaoDaFoto {
   const falha = (motivo: string): ValidacaoDaFoto => ({ ok: false, motivo });
-  if (bytes.length > MAX_BYTES_DA_FOTO) return falha("arquivo maior que 2 MB");
+  if (bytes.length > MAX_BYTES_DA_FOTO) return falha("arquivo maior que 100 KB");
   if (bytes.length < 12 + 8) return falha("arquivo curto demais para ser WebP");
   if (ascii(bytes, 0) !== "RIFF" || ascii(bytes, 8) !== "WEBP") return falha("não é um WebP");
   if (u32(bytes, 4) !== bytes.length - 8) return falha("tamanho do RIFF não confere");

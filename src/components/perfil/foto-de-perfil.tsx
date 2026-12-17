@@ -25,6 +25,7 @@ import {
   TIPOS_DE_ENTRADA,
   textoAlternativoDaFoto,
   webpSoComAImagem,
+  comprimirAteOAlvo,
   type TipoDeFoto,
 } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
@@ -57,12 +58,16 @@ async function prepararFoto(arquivo: File): Promise<Uint8Array> {
       LADO_DA_FOTO,
       LADO_DA_FOTO,
     );
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.85));
-    if (!blob || blob.type !== "image/webp")
-      throw new Error("Seu navegador não gera WebP. Tente outro navegador.");
-    const limpo = webpSoComAImagem(new Uint8Array(await blob.arrayBuffer()));
-    if (!limpo) throw new Error("Não conseguimos preparar a foto.");
-    return limpo;
+    const foto = await comprimirAteOAlvo(async (qualidade) => {
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", qualidade));
+      if (!blob || blob.type !== "image/webp")
+        throw new Error("Seu navegador não gera WebP. Tente outro navegador.");
+      const limpo = webpSoComAImagem(new Uint8Array(await blob.arrayBuffer()));
+      if (!limpo) throw new Error("Não conseguimos preparar a foto.");
+      return limpo;
+    });
+    if (!foto) throw new Error("Essa foto tem detalhes demais; tente outra.");
+    return foto;
   } finally {
     bitmap.close();
   }

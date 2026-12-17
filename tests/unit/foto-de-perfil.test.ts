@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   LADO_DA_FOTO,
   MAX_BYTES_DA_FOTO,
+  ALVO_BYTES_DA_FOTO,
+  comprimirAteOAlvo,
   CAMINHO_OPACO,
   bytesDoBase64,
   caminhoDaFoto,
@@ -141,7 +143,7 @@ describe("validarWebpDaFoto (servidor não confia no navegador)", () => {
     expect(validarWebpDaFoto(jpeg)).toMatchObject({ ok: false });
   });
 
-  it("recusa arquivo maior que 2 MB e arquivo curto", () => {
+  it("recusa arquivo maior que o teto e arquivo curto", () => {
     const grande = riff(junta(corpoDe(REAL), chunk("ZZZZ", new Uint8Array(MAX_BYTES_DA_FOTO))));
     expect(validarWebpDaFoto(grande)).toMatchObject({ ok: false });
     expect(validarWebpDaFoto(REAL.slice(0, 15))).toMatchObject({ ok: false });
@@ -150,6 +152,53 @@ describe("validarWebpDaFoto (servidor não confia no navegador)", () => {
   it("recusa duas imagens no mesmo arquivo", () => {
     const dois = riff(junta(corpoDe(vp8l(512, 512)), corpoDe(vp8l(512, 512))));
     expect(validarWebpDaFoto(dois)).toMatchObject({ ok: false });
+  });
+});
+
+describe("tamanho da foto gravada", () => {
+  // WebP válido com exatamente `total` bytes (par)
+  const deTamanho = (total: number) => {
+    const dados = new Uint8Array(total - 20);
+    dados.set(vp8l(512, 512).slice(20, 25));
+    return riff(chunk("VP8L", dados));
+  };
+
+  it("o servidor aceita até 100 KB e recusa acima", () => {
+    expect(MAX_BYTES_DA_FOTO).toBe(100 * 1024);
+    expect(deTamanho(MAX_BYTES_DA_FOTO)).toHaveLength(MAX_BYTES_DA_FOTO);
+    expect(validarWebpDaFoto(deTamanho(MAX_BYTES_DA_FOTO))).toEqual({ ok: true });
+    expect(validarWebpDaFoto(deTamanho(MAX_BYTES_DA_FOTO + 2))).toEqual({
+      ok: false,
+      motivo: "arquivo maior que 100 KB",
+    });
+  });
+
+  const codificador = (tamanhos: number[]) => {
+    const pedidas: number[] = [];
+    return {
+      pedidas,
+      codificar: async (q: number) => {
+        pedidas.push(q);
+        return new Uint8Array(tamanhos[pedidas.length - 1]!);
+      },
+    };
+  };
+
+  it("para na primeira qualidade que cabe em 50 KB", async () => {
+    const c = codificador([ALVO_BYTES_DA_FOTO + 1, ALVO_BYTES_DA_FOTO]);
+    expect(await comprimirAteOAlvo(c.codificar)).toHaveLength(ALVO_BYTES_DA_FOTO);
+    expect(c.pedidas).toEqual([0.85, 0.75]);
+  });
+
+  it("sem caber em 50 KB, fica a de 0,55 se não passar de 100 KB", async () => {
+    const c = codificador([90_000, 80_000, 70_000, MAX_BYTES_DA_FOTO]);
+    expect(await comprimirAteOAlvo(c.codificar)).toHaveLength(MAX_BYTES_DA_FOTO);
+    expect(c.pedidas).toEqual([0.85, 0.75, 0.65, 0.55]);
+  });
+
+  it("acima de 100 KB na menor qualidade não há foto", async () => {
+    const c = codificador([200_000, 180_000, 150_000, MAX_BYTES_DA_FOTO + 1]);
+    expect(await comprimirAteOAlvo(c.codificar)).toBeNull();
   });
 });
 

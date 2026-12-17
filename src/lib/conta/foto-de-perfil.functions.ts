@@ -41,7 +41,7 @@ import {
 const tipo = z.enum(["profissional", "cliente"]);
 const envio = z.object({
   tipo,
-  // base64 de até 2 MB (4/3 do tamanho, arredondado)
+  // base64 de até MAX_BYTES_DA_FOTO (4/3 do tamanho, arredondado)
   webpBase64: z
     .string()
     .min(1)
@@ -60,7 +60,7 @@ async function eProfissional(userId: string) {
   return (count ?? 0) > 0;
 }
 
-/** Teto de trocas e remoções de foto por pessoa (cada envio grava até 2 MB). */
+/** Teto de trocas e remoções de foto por pessoa (cada envio grava até 100 KB). */
 async function limitarTrocas(userId: string) {
   const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
   const rl = await checkRateLimit(`foto-de-perfil:${userId}`, 20, 3600);
