@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { Check } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { TAMANHO_DA_BUSCA, type ClienteAchado } from "@/lib/clientes/busca-de-cliente";
 import { mascararTelefone } from "@/lib/comum/phone";
@@ -28,12 +29,15 @@ export function BuscaDeCliente<T extends ClienteAchado>({
   onEscolher,
   detalhe = (c) => mascararTelefone(c.phone),
   campoRef,
+  onCadastrar,
 }: {
   busca: EstadoDaBusca<T>;
   escolhido: { id: string; name: string } | null;
   onEscolher: (cliente: T) => void;
   detalhe?: (cliente: T) => ReactNode;
   campoRef?: Ref<HTMLInputElement>;
+  /** Com a busca vazia, oferece cadastrar (recebe o que foi digitado). */
+  onCadastrar?: (termo: string) => void;
 }) {
   const { clientes, buscando, erro, mais, termo, setTermo } = busca;
   return (
@@ -82,6 +86,16 @@ export function BuscaDeCliente<T extends ClienteAchado>({
                 ? "Há mais clientes: continue digitando para achar."
                 : ""}
       </p>
+      {onCadastrar && !buscando && !erro && clientes.length === 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full"
+          onClick={() => onCadastrar(termo.trim())}
+        >
+          Cadastrar novo cliente
+        </Button>
+      ) : null}
       {escolhido ? (
         <p className="text-sm">
           Escolhido: <strong>{escolhido.name}</strong>

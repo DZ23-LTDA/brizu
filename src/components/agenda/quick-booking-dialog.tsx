@@ -36,6 +36,7 @@ import { findOrCreateClientByPhone } from "@/lib/clientes/clients-quick-create";
 import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
 import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
 import { formatPhone, normalizePhone } from "@/lib/format";
+import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type ClientLite = { id: string; name: string };
@@ -100,6 +101,9 @@ export function QuickBookingDialog({
   const [newClientMode, setNewClientMode] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const [newClientPhone, setNewClientPhone] = useState("");
+  // o telefone digitado já é de uma ficha da loja: nada é marcado sem a resposta
+  const [jaExiste, setJaExiste] = useState<(ClientLite & { loja: string }) | null>(null);
+  const campoDoTelefone = useRef<HTMLInputElement>(null);
   const [serviceId, setServiceId] = useState<string>("");
   const [time, setTime] = useState<string>(startTime);
   const [saving, setSaving] = useState(false);
@@ -116,10 +120,15 @@ export function QuickBookingDialog({
   // chamada da abertura anterior que chegue atrasada não instala o aviso nesta, e
   // a confirmação só repete pedido da geração em vigor
   const geracaoRef = useRef(0);
-  // fechar o diálogo ou trocar de loja esquece o aviso pendente
+  // fechar o diálogo ou trocar de loja esquece o aviso pendente e o cliente novo
+  // digitado pela metade
   useEffect(() => {
     geracaoRef.current += 1;
     setPedeAviso(null);
+    setNewClientMode(false);
+    setNewClientName("");
+    setNewClientPhone("");
+    setJaExiste(null);
   }, [open, shopId]);
   const [packages, setPackages] = useState<PackageOption[]>([]);
   const [usePackageId, setUsePackageId] = useState<string>("");
@@ -196,7 +205,8 @@ export function QuickBookingDialog({
     })();
   }, [shopId, clientId, serviceId]);
 
-  async function save() {
+  /** `confirmado`: a ficha que a equipe aceitou usar no lugar do cadastro. */
+  async function save(confirmado?: string) {
     if (!shopId || !serviceId || !professionalId) {
       toast.error("Selecione serviço e profissional.");
       return;
@@ -212,8 +222,8 @@ export function QuickBookingDialog({
     }
     // a abertura em que ESTE pedido nasceu, capturada antes de qualquer espera
     const geracao = geracaoRef.current;
-    let effectiveClientId = clientId;
-    if (newClientMode) {
+    let effectiveClientId = confirmado ?? clientId;
+    if (newClientMode && !confirmado) {
       try {
         setSaving(true);
         const res = await findOrCreateClientByPhone({
@@ -227,10 +237,14 @@ export function QuickBookingDialog({
           setSaving(false);
           return;
         }
+        if (res.reused) {
+          setSaving(false);
+          setJaExiste({ id: res.id, name: res.name, loja: shopId });
+          return;
+        }
         effectiveClientId = res.id;
         setEscolhido({ id: res.id, name: res.name });
         setNewClientMode(false);
-        if (res.reused) toast.info("Cliente já existia nesta loja e foi reutilizado.");
       } catch (e) {
         setSaving(false);
         toast.error(mensagemDeErroParaTela(e));
@@ -406,6 +420,9 @@ export function QuickBookingDialog({
     onCreated();
   }
 
+  // número completo que o banco recusaria: o aviso fica no campo
+  const telefoneRuim =
+    normalizePhone(newClientPhone).length >= 10 && !telefoneNacional(newClientPhone);
   // liga cada rótulo ao seu campo: sem isso o leitor de tela anuncia só "caixa"
   const idCampo = useId();
 
@@ -477,6 +494,7 @@ export function QuickBookingDialog({
                 className="h-7 px-2 text-xs"
                 onClick={() => {
                   setNewClientMode((v) => !v);
+                  setJaExiste(null);
                   if (!newClientMode) setEscolhido(null);
                 }}
               >
@@ -503,17 +521,59 @@ export function QuickBookingDialog({
                   </Label>
                   <Input
                     id={`${idCampo}-telefone`}
+                    ref={campoDoTelefone}
                     value={newClientPhone}
-                    onChange={(e) => setNewClientPhone(formatPhone(e.target.value))}
+                    onChange={(e) => {
+                      setNewClientPhone(formatPhone(e.target.value));
+                      setJaExiste(null);
+                    }}
+                    aria-invalid={telefoneRuim}
+                    aria-describedby={`${idCampo}-telefone-dica`}
                     placeholder="(11) 91234-5678"
                     inputMode="tel"
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {normalizePhone(newClientPhone).length >= 10
-                      ? "Telefone OK"
-                      : "Inclua DDD + número"}
+                  <p
+                    id={`${idCampo}-telefone-dica`}
+                    className={`text-xs ${telefoneRuim ? "text-destructive" : "text-muted-foreground"}`}
+                  >
+                    {telefoneRuim
+                      ? MENSAGEM_TELEFONE_INVALIDO
+                      : normalizePhone(newClientPhone).length >= 10
+                        ? "Telefone OK"
+                        : "Inclua DDD + número"}
                   </p>
                 </div>
+                {jaExiste && jaExiste.loja === shopId && (
+                  <div className="grid gap-2">
+                    <p role="alert" className="break-words text-sm">
+                      Este telefone já é de <strong>{jaExiste.name}</strong>.
+                    </p>
+                    <Button
+                      type="button"
+                      className="h-auto min-h-11 whitespace-normal"
+                      disabled={saving}
+                      onClick={() => {
+                        setEscolhido({ id: jaExiste.id, name: jaExiste.name });
+                        setNewClientMode(false);
+                        setJaExiste(null);
+                        void save(jaExiste.id);
+                      }}
+                    >
+                      Marcar para {jaExiste.name}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => {
+                        setJaExiste(null);
+                        campoDoTelefone.current?.focus();
+                      }}
+                    >
+                      Corrigir telefone
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <BuscaDeCliente
@@ -521,6 +581,14 @@ export function QuickBookingDialog({
                 campoRef={campoDaBusca}
                 escolhido={escolhido}
                 onEscolher={setEscolhido}
+                onCadastrar={(termo) => {
+                  // só número e sinais é telefone (mesma regra da busca)
+                  const telefone = /^[\d\s()+.-]+$/.test(termo);
+                  setNewClientName(telefone ? "" : termo);
+                  setNewClientPhone(telefone ? formatPhone(telefoneNacional(termo) ?? termo) : "");
+                  setEscolhido(null);
+                  setNewClientMode(true);
+                }}
               />
             )}
           </div>
