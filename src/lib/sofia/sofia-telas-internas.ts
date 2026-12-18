@@ -7,6 +7,11 @@
  * gerente que as abrirem veem "Em breve". Quem tem texto de cliente na tela é a
  * conversa, por isso a recepção e o profissional ficam de fora.
  *
+ * O chat (`/api/sofia/chat`) fecha junto, para todos os papéis, com a mesma resposta de
+ * recurso indisponível (404). Nenhuma tela lançada o usa: só a conversa do painel, que
+ * está fechada, e o script manual scripts/provas/prova-mfa-plataforma.mjs (que só vale
+ * com a chave ligada).
+ *
  * Ao fechar o I1, esta chave volta a `true` e a trava de acesso (rbac-matrix.ts) é
  * decidida de novo, com a foto da matriz (tests/fixtures/matriz-admin.json).
  */

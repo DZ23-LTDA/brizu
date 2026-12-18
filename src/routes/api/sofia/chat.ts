@@ -1,3 +1,4 @@
+import { TELAS_INTERNAS_DA_SOFIA_LIBERADAS } from "@/lib/sofia/sofia-telas-internas";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
@@ -82,6 +83,14 @@ export const Route = createFileRoute("/api/sofia/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // Fechado até o I1 fechar (sofia-telas-internas.ts), para TODOS os papéis: mesma
+        // resposta, antes de qualquer leitura (nem diz se a pessoa estaria logada).
+        if (!TELAS_INTERNAS_DA_SOFIA_LIBERADAS) {
+          return new Response("Recurso indisponível", {
+            status: 404,
+            headers: { "cache-control": "no-store" },
+          });
+        }
         const authHeader = request.headers.get("authorization");
         if (!authHeader?.startsWith("Bearer ")) {
           return new Response("Unauthorized", { status: 401 });

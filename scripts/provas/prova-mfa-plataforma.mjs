@@ -11,6 +11,11 @@
  *      confirma (challenge + verify): a sessão passa a aal2;
  *   4. a mesma server function, agora com a sessão aal2: aceita;
  *   5. um código errado não eleva a sessão.
+ *
+ * ATENÇÃO: a prova do chat da Sofia (passo da rota /api/sofia/chat) só vale com a chave
+ * TELAS_INTERNAS_DA_SOFIA_LIBERADAS ligada (src/lib/sofia/sofia-telas-internas.ts). Com
+ * ela desligada, até o I1 fechar, a rota responde 404 para todos e a prova do chat não
+ * chega a conferir a recusa do papel.
  * Na rota da Sofia (/api/sofia/chat) pedindo o contexto platform_admin: com
  * aal1, 403 da regra do papel; com aal2, HTTP 200.
  * E uma conta SEM o papel, mesmo depois de completar o MFA (aal2), é recusada
@@ -218,6 +223,8 @@ async function chamarChatDePlataforma(token) {
   return {
     status: r.status,
     recusaDoPapel: r.status === 403 && corpo.includes("platform_admin requires super_admin"),
+    // chat fechado até o I1 fechar (chave das telas internas desligada): não prova nada
+    fechado: r.status === 404 && corpo.includes("Recurso indisponível"),
   };
 }
 
@@ -240,11 +247,16 @@ try {
   );
 
   const chatSemMfa = await chamarChatDePlataforma(admin.token);
-  confere(
-    "Sofia: contexto de plataforma, super_admin SEM segundo fator",
-    chatSemMfa.recusaDoPapel,
-    `HTTP ${chatSemMfa.status}`,
-  );
+  if (chatSemMfa.fechado) {
+    naoProvados.push("Sofia sem segundo fator: o chat está fechado (chave desligada)");
+    console.log("NÃO PROVADO  Sofia: super_admin SEM segundo fator  (chat fechado, HTTP 404)");
+  } else {
+    confere(
+      "Sofia: contexto de plataforma, super_admin SEM segundo fator",
+      chatSemMfa.recusaDoPapel,
+      `HTTP ${chatSemMfa.status}`,
+    );
+  }
 
   const { fator, segredo } = await cadastrarTotp(admin.token);
   const errado = await verificar(
@@ -270,8 +282,13 @@ try {
   // Aceite só com HTTP 200 (a Sofia respondeu no contexto de plataforma). Sem
   // provedor de IA no ambiente local a rota cai DEPOIS da autorização com 500:
   // isso fica "não provado", nunca "passa"; qualquer outro status é falha.
-  const chatComMfa = aal2 ? await chamarChatDePlataforma(aal2) : { status: 0, recusaDoPapel: true };
-  if (chatComMfa.status === 500) {
+  const chatComMfa = aal2
+    ? await chamarChatDePlataforma(aal2)
+    : { status: 0, recusaDoPapel: true, fechado: false };
+  if (chatComMfa.fechado) {
+    naoProvados.push("Sofia com aal2: o chat está fechado (chave desligada)");
+    console.log("NÃO PROVADO  Sofia: super_admin COM segundo fator  (chat fechado, HTTP 404)");
+  } else if (chatComMfa.status === 500) {
     naoProvados.push(
       "Sofia com aal2: HTTP 500 (sem provedor de IA neste ambiente); a autorização do contexto não foi observada",
     );
