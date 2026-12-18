@@ -30,6 +30,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+/** Classe do aviso crítico, que o CSS esconde atrás de diálogos no celular. */
+const AVISO_CRITICO_CLASSE = "aviso-critico";
+
 type Pending = {
   id: string;
   phone: string;
@@ -392,6 +395,9 @@ export function HumanAlertCenter() {
             toast.error(`🚨 CRÍTICO — ${who} há ${m} min sem atendimento`, {
               id: `human-crit-${p.id}`,
               duration: Infinity,
+              // sem fim, ele cobria o título dos diálogos no celular: com um diálogo aberto
+              // fica oculto (src/styles.css) e volta quando fecha; o sino do cabeçalho segue
+              className: AVISO_CRITICO_CLASSE,
             });
           }
         }

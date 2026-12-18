@@ -830,3 +830,16 @@ html[data-app-nativo] .so-app {
   --info-border: var(--status-info-fg);
   --info-text: var(--status-info-fg);
 }
+
+/* Aviso CRÍTICO do atendimento humano: não some sozinho e, no celular, cobria o título dos
+   diálogos (z-index do sonner acima do deles). Com um diálogo modal aberto (o Radix marca
+   o body com data-scroll-locked) ele fica recortado (invisível) e sem toque (continua na árvore
+   de acessibilidade, que o Radix já esconde por trás do diálogo) e volta ao fechar. O sino do cabeçalho
+   continua mostrando o pedido. */
+@media (max-width: 767px) {
+  body[data-scroll-locked] [data-sonner-toast].aviso-critico {
+    /* o sonner fixa a opacidade do aviso; recortar esconde sem tirar da árvore de acessibilidade */
+    clip-path: inset(100%);
+    pointer-events: none;
+  }
+}
