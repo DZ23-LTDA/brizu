@@ -122,16 +122,24 @@ async function capturar(
 
 /**
  * A Agenda na aba pedida, montada: no Dia, a coluna do profissional da fixture;
- * nas outras (no celular a Semana mostra só os clientes; o Mês, a contagem por
- * dia), a aba selecionada e o painel dela com os atendimentos da fixture.
+ * nas outras (no celular a Semana é uma lista por dia e a aba Lista é a tela
+ * nova; o Mês, a contagem por dia), a aba selecionada e o painel dela com os
+ * atendimentos da fixture. No celular o Dia mostra UMA coluna, a do seletor de
+ * profissional: a captura escolhe o profissional da fixture nele.
  */
 async function agendaNaAba(page: Page, tema: Tema, aba: string) {
   await carregarTela(page, "/admin/agenda", /^Agenda$/, tema);
   const guia = page.getByRole("tab", { name: aba, exact: true });
   await guia.click();
   await expect(guia).toHaveAttribute("aria-selected", "true");
+  if (aba === "Dia" && (page.viewportSize()?.width ?? Infinity) <= 767) {
+    // o seletor só existe no celular (campo nativo "Profissional")
+    await page
+      .getByRole("combobox", { name: "Profissional", exact: true })
+      .selectOption({ label: "Rafael Exemplo" });
+  }
   if (aba === "Dia") {
-    await expect(page.getByText("Rafael Exemplo").first()).toBeVisible({ timeout: 30_000 });
+    await expect(colunaDoRafael(page)).toBeVisible({ timeout: 30_000 });
   } else {
     await expect(page.getByRole("tabpanel").first()).toContainText(/Exemplo|\d+ agend\./, {
       timeout: 30_000,
@@ -139,6 +147,15 @@ async function agendaNaAba(page: Page, tema: Tema, aba: string) {
   }
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
   await expect(page.locator(".animate-spin, .animate-pulse")).toHaveCount(0, { timeout: 30_000 });
+}
+
+/**
+ * O nome do profissional da fixture na grade do Dia. No celular o seletor de
+ * profissional (campo nativo) também traz o nome numa <option> escondida: ela
+ * não conta como "a coluna na tela".
+ */
+function colunaDoRafael(page: Page): Locator {
+  return page.getByText("Rafael Exemplo").and(page.locator(":not(option)")).first();
 }
 
 /** Amanhã no fuso da loja, "AAAA-MM-DD" (dia aberto na fixture). */
@@ -156,7 +173,7 @@ function amanhaNaLoja(): string {
 async function novoAgendamento(page: Page, tema: Tema, hora: string) {
   await agendaNaAba(page, tema, "Dia");
   await page.getByLabel("Data").fill(amanhaNaLoja());
-  await expect(page.getByText("Rafael Exemplo").first()).toBeVisible({ timeout: 30_000 });
+  await expect(colunaDoRafael(page)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Novo", exact: true }).click();
   const dialogo = page.getByRole("dialog", { name: "Novo agendamento" });
   await expect(dialogo).toBeVisible();
@@ -205,7 +222,12 @@ for (const tema of TEMAS)
         await saude.scrollIntoViewIfNeeded();
         await capturar(page, l, tema, "inicio", "saude-do-sistema", saude);
 
-        // Agenda: Dia, Semana, Mês e "Por situação"
+        // Agenda: no celular a Lista do dia (a tela nova), depois Dia, Semana, Mês e
+        // "Por situação"
+        if (l.celular) {
+          await agendaNaAba(page, tema, "Lista");
+          await capturar(page, l, tema, "agenda", "lista");
+        }
         await agendaNaAba(page, tema, "Dia");
         await capturar(page, l, tema, "agenda", "dia");
         await agendaNaAba(page, tema, "Semana");
