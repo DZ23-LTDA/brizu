@@ -67,8 +67,10 @@ BEGIN
   END LOOP;
   PERFORM pg_temp.confere(
     pg_get_functiondef('private.brizu_cadastro_ficha_liga_conta()'::regprocedure) NOT LIKE '%u.phone IN (''55'' || _fone, _fone)%'
-      AND pg_get_functiondef('private.brizu_cadastro_ficha_liga_conta()'::regprocedure) LIKE '%WHERE u.phone = ''55'' || _fone%',
-    'a ficha nova ainda procura a conta pelo número sem o 55');
+      AND pg_get_functiondef('private.brizu_cadastro_ficha_liga_conta()'::regprocedure) NOT LIKE '%WHERE u.phone = ''55'' || _fone%'
+      AND pg_get_functiondef('private.brizu_cadastro_ficha_liga_conta()'::regprocedure)
+            LIKE '%u.phone = ANY (private.brizu_fone_na_conta(_fone))%',
+    'a ficha nova procura a conta pelo número com o 55, com e sem o nono dígito (R49)');
   FOR r IN SELECT * FROM (VALUES
       ('5511987654321', '11987654321'),
       ('+55 (11) 98765-4321', '11987654321'),

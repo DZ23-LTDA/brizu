@@ -4,6 +4,7 @@
 // separam.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { extractPhoneFromJid } from "@/lib/atendimento/evolution-message-parse";
 import { MENSAGEM_TELEFONE_INVALIDO, paraEnvioWhatsApp, telefoneNacional } from "@/lib/comum/phone";
 import { bookingClientSchema } from "@/lib/comum/validation";
 
@@ -30,6 +31,28 @@ describe("telefoneNacional (espelho do banco)", () => {
 
   it.each(casos)("$entrada", ({ entrada, nacional, valido }) => {
     expect(telefoneNacional(entrada)).toBe(valido ? nacional : null);
+  });
+
+  it("número antigo sem o 9 envia com o 9; dois números diferentes não viram um", () => {
+    expect(paraEnvioWhatsApp("6181234567")).toBe("5561981234567");
+    expect(telefoneNacional("6181234567")).not.toBe(telefoneNacional("6131234567"));
+    expect(telefoneNacional("61981234567")).not.toBe(telefoneNacional("61971234567"));
+    // o rádio (prefixo 7) também ganhou o 9: 7xxxxxxx vira 97xxxxxxx
+    expect(telefoneNacional("6171234567")).toBe("61971234567");
+    expect(paraEnvioWhatsApp("6171234567")).toBe("5561971234567");
+    expect(telefoneNacional("6171234567")).not.toBe(telefoneNacional("6131234567"));
+  });
+
+  it("o JID antigo (sem o 9) chega ao banco como está e a forma canônica traz o 9", () => {
+    // a mensagem que entra: o servidor só tira o que não é dígito; quem casa com a
+    // ficha é o banco (supabase/verificacoes/nono-digito.sql), pela mesma regra
+    const recebido = extractPhoneFromJid("556181234567@s.whatsapp.net");
+    expect(recebido).toBe("556181234567");
+    expect(telefoneNacional(recebido)).toBe("61981234567");
+    // com o 9 (número novo) a forma canônica é a mesma: uma só ficha
+    expect(telefoneNacional(extractPhoneFromJid("5561981234567@s.whatsapp.net"))).toBe(
+      "61981234567",
+    );
   });
 
   it("nulo e indefinido são inválidos", () => {

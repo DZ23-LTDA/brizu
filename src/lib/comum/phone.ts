@@ -12,8 +12,12 @@
  * Forma canônica do telefone da ficha (F23, migração 20261124002390): DDD +
  * número, 10 ou 11 dígitos, sem 55 nem "+". Espelho de
  * private.brizu_cadastro_fone_nacional + private.brizu_fone_nacional_valido:
- * tira o que não é dígito, tira o 55 quando sobram 10 ou 11, e só aceita
- * número do Brasil (DDD sem zero; celular 9 + 8 dígitos; fixo 2 a 8 + 7).
+ * tira o que não é dígito, tira o 55 quando sobram 10 ou 11, põe o nono dígito
+ * no celular antigo que chega sem ele (10 dígitos, o 3º de 6 a 9; R49) e só
+ * aceita número do Brasil (DDD sem zero; celular 9 + 8 dígitos; fixo 2 a 5 + 7).
+ * Celular antigo sem o nono dígito (8 dígitos depois do DDD começando em 6 a 9)
+ * ganha o 9; fixo começa em 2 a 5. O rádio (SME, prefixo 7) foi absorvido pelo
+ * celular (SMP) e também ganhou o 9: DD7xxxxxxx é celular sem o 9 (R49).
  * "+" com DDI que não é o 55 é estrangeiro, nunca DDD ("+7 999 123 4567" não é
  * DDD 79). Fora do padrão: null. A lista de casos é a mesma do banco
  * (tests/fixtures/telefones-canonicos.json).
@@ -21,8 +25,9 @@
 export function telefoneNacional(valor: string | null | undefined): string | null {
   const digitos = soDigitos(valor);
   if ((valor ?? "").trim().startsWith("+") && !digitos.startsWith("55")) return null;
-  const nacional = /^55\d{10,11}$/.test(digitos) ? digitos.slice(2) : digitos;
-  return /^[1-9]{2}(9\d{8}|[2-8]\d{7})$/.test(nacional) ? nacional : null;
+  const semDdi = /^55\d{10,11}$/.test(digitos) ? digitos.slice(2) : digitos;
+  const nacional = semDdi.replace(/^([1-9]{2})([6-9]\d{7})$/, "$19$2");
+  return /^[1-9]{2}(9\d{8}|[2-5]\d{7})$/.test(nacional) ? nacional : null;
 }
 
 /** Mensagem para quem digita um telefone fora do padrão (decisão Q1 da F23). */

@@ -692,6 +692,19 @@ que mudou de dono); a equipe liga à mão.
   `docs/deploy/rollback/20261124002870-desfaz-whatsapp-prova-o-telefone.sql`.
   Telefones confirmados e fichas ligadas ficam.
 
+### 1.18 Nono dígito do celular (migração 002880)
+
+- **Antes:** passos 26 e 26b do pré-voo (só contagens). Muitas fichas em colisão
+  pedem conversa com a dona antes.
+- **Fazer (depois de publicar), OBRIGATÓRIO, com um número antigo de verdade**
+  (cujo WhatsApp ainda não mostra o 9): pedir que ele mande uma mensagem à loja e
+  conferir que ela aparece ligada à ficha; e enviar uma mensagem da loja para a
+  ficha (com o 9) e conferir que chega. Sem esta conferência, o envio e o
+  casamento com número antigo NÃO estão provados.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002880-desfaz-nono-digito.sql` e
+  depois `supabase migration repair --status applied 20261124002880` (sempre com
+  a versão).
+
 ---
 
 ## Etapa 2 — Abrir a janela

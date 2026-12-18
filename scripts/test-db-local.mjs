@@ -206,6 +206,8 @@ const USUARIO = new Map([
   ["supabase/verificacoes/consentimento-do-cliente.sql", "supabase_admin"],
   // sair-no-whatsapp: troca de papel e verificação só do servidor (20261124002860)
   ["supabase/verificacoes/sair-no-whatsapp.sql", "supabase_admin"],
+  // nono-dígito: a canônica insere o 9, conciliação sem fusão, prova e conta (20261124002880)
+  ["supabase/verificacoes/nono-digito.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {
