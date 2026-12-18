@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { abrirAbaDaAgenda } from "./support/abas-da-agenda";
 import { navegadorLogado } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
@@ -85,8 +86,7 @@ async function comoEquipe(
 async function abrirDetalhe(page: Page, hora: "10:00" | "15:00") {
   await page.goto("/admin/agenda");
   await expect(page).toHaveURL((url) => url.pathname === "/admin/agenda");
-  const aba = page.getByRole("tab", { name: "Dia", exact: true });
-  if (await aba.isVisible()) await aba.click();
+  await abrirAbaDaAgenda(page, "Dia");
   await page.getByLabel("Data").fill(requireE2EEnv("E2E_REPETIR_DIA"));
   // "Outro Cliente E2E Repetir" também contém o nome: fica fora pelo hasNotText
   const cartoes = page
