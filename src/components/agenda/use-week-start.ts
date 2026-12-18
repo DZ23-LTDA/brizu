@@ -30,6 +30,8 @@ export function useWeekStart() {
     prev: () => setInicio((d) => somarDias(d, -7)),
     next: () => setInicio((d) => somarDias(d, 7)),
     today: () => setInicio(domingoDe(hojeNaLoja())),
+    /** Leva a semana para a que contém o dia (a data escolhida no Dia). */
+    irPara: (dataISO: string) => setInicio(domingoDe(dataISO)),
     label: `${rotuloDia(inicio, { day: "2-digit", month: "short" })} – ${rotuloDia(fim, { day: "2-digit", month: "short" })}`,
   };
 }

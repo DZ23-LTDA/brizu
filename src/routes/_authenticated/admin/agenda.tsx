@@ -224,6 +224,9 @@ function AgendaPage() {
   // na loja): consulta, grade, bloqueios, arraste e reserva usam o mesmo
   const diaExibido = dataValida(date) ? date : hojeNaLoja();
   const week = useWeekStart();
+  // o dia que a Semana já acompanhou: ela só vai para a semana do dia escolhido
+  // quando o dia mudou (as setas e o "Hoje" da Semana não são desfeitos na volta)
+  const diaDaSemanaSincronizada = useRef(hojeNaLoja());
   // agendamentos AMARRADOS à loja em que foram lidos: no render da troca de loja
   // (antes de qualquer efeito limpar o estado) a grade já não mostra a anterior
   const [linhasLidas, setLinhasLidas] = useState<{ loja: string | null; rows: Row[] }>({
@@ -936,7 +939,17 @@ function AgendaPage() {
         />
       )}
 
-      <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
+      <Tabs
+        value={view}
+        onValueChange={(v) => {
+          // a Semana abre na semana do dia escolhido no Dia (o Mês já segue esse dia)
+          if (v === "week" && diaDaSemanaSincronizada.current !== diaExibido) {
+            diaDaSemanaSincronizada.current = diaExibido;
+            week.irPara(diaExibido);
+          }
+          setView(v as typeof view);
+        }}
+      >
         {/* Abas em caixa normal com sublinhado no item ativo, sem pílula (proposta Hallmark, item 11);
             o sublinhado usa a cor do texto, nunca coral (item 8). */}
         <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
