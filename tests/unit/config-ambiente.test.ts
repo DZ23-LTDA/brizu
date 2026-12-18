@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ESQUEMA,
   conferirAmbienteNaPartida,
+  ehDesenvolvimento,
+  ehProducao,
   lerAmbiente,
   modoTesteSemBanco,
   validarAmbiente,
@@ -269,6 +271,35 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("modo de execução (NODE_ENV): lido na hora, só pelo módulo de configuração", () => {
+  it.each([
+    ["production", true, false],
+    ["development", false, true],
+    ["test", false, false],
+    ["", false, false],
+  ])("NODE_ENV=%j: ehProducao=%s, ehDesenvolvimento=%s", (valor, producao, desenvolvimento) => {
+    vi.stubEnv("NODE_ENV", valor);
+    expect(ehProducao()).toBe(producao);
+    expect(ehDesenvolvimento()).toBe(desenvolvimento);
+  });
+
+  // só os dois arquivos de configuração e o store-links (navegador e servidor) leem o processo
+  const PODEM_LER_PROCESS_ENV = [
+    "src/lib/config/ambiente.server.ts",
+    "src/lib/config/publico.ts",
+    "src/lib/mobile/store-links.ts",
+  ];
+
+  it("nenhum arquivo de src lê process.env fora do módulo de configuração (store-links, que roda no navegador e no servidor, fica)", () => {
+    const fora = arquivosDe("src").filter(
+      (f) =>
+        !PODEM_LER_PROCESS_ENV.includes(f) &&
+        /\bprocess(\.env\b|\s*\[\s*["']env["']\s*\])/.test(readFileSync(f, "utf8")),
+    );
+    expect(fora.sort()).toEqual([]);
   });
 });
 

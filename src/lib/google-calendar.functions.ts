@@ -1,4 +1,4 @@
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { ehProducao, lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -46,9 +46,7 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
       "https://brizu.com.br",
       "https://www.brizu.com.br",
       ...(appPublico ? [appPublico] : []),
-      ...(process.env.NODE_ENV !== "production"
-        ? ["http://localhost:3000", "http://localhost:5173"]
-        : []),
+      ...(!ehProducao() ? ["http://localhost:3000", "http://localhost:5173"] : []),
     ]);
 
     let origin: string;

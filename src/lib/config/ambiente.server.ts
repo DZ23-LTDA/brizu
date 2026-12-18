@@ -457,6 +457,20 @@ export function ambienteDoProcesso(): Readonly<Record<string, string | undefined
   return process.env;
 }
 
+/**
+ * Modo de execução do processo (NODE_ENV), lido NA HORA (os testes o trocam). É a única
+ * leitura de NODE_ENV do app: o resto pergunta por aqui. Produção é exatamente
+ * "production"; desenvolvimento, exatamente "development"; qualquer outro valor
+ * (test, vazio, ausente) não é nenhum dos dois.
+ */
+export function ehProducao(): boolean {
+  return process.env["NODE_ENV"] === "production";
+}
+
+export function ehDesenvolvimento(): boolean {
+  return process.env["NODE_ENV"] === "development";
+}
+
 /** Valor atual da variável; vazio ou só espaços conta como ausente. */
 export function lerAmbiente(nome: NomeDoAmbiente): string | undefined {
   return valorDe(process.env, nome);

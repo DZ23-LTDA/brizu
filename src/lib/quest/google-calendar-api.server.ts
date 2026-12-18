@@ -1,4 +1,4 @@
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { ehProducao, lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 /**
  * Backend Google Calendar (missão Quest §2–§6).
@@ -141,7 +141,7 @@ export function nomeCookieOAuth(state: string | null): string {
 export function oauthStateCookieOptions() {
   return {
     httpOnly: true,
-    secure: process.env["NODE_ENV"] === "production",
+    secure: ehProducao(),
     sameSite: "lax" as const,
     path: "/",
     maxAge: Math.floor(STATE_TTL_MS / 1000),
@@ -843,7 +843,7 @@ export function origemGoogleConfiavel(candidata: string | null | undefined): str
   );
   const o = origemDe(candidata);
   if (o && permitidas.has(o)) return o;
-  if (o && process.env.NODE_ENV !== "production") {
+  if (o && !ehProducao()) {
     const host = new URL(o).hostname;
     if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost")) return o;
   }

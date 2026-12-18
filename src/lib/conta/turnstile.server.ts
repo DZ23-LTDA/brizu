@@ -24,7 +24,7 @@
  *   só uma das duas chaves configurada é erro de configuração (log de erro),
  *   nunca um "desligado" silencioso.
  */
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { ehDesenvolvimento, lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -62,7 +62,7 @@ export function configTurnstile(): {
   chaveDoSite: string;
   supabase: boolean;
 } {
-  const dev = process.env["NODE_ENV"] === "development";
+  const dev = ehDesenvolvimento();
   let segredo = lerAmbiente("TURNSTILE_SECRET")?.trim() ?? "";
   let chaveDoSite = lerAmbiente("TURNSTILE_SITE_KEY")?.trim() ?? "";
   const supabaseDeclaradoCedo = lerAmbiente("TURNSTILE_SUPABASE")?.trim() === "1";
