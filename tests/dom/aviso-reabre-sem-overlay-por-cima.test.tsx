@@ -21,6 +21,7 @@ vi.mock("@/hooks/use-contexts", () => ({
 }));
 
 const { ConfirmarConflitoGoogle } = await import("@/components/agenda/confirmar-conflito-google");
+const { Sheet, SheetContent, SheetDescription, SheetTitle } = await import("@/components/ui/sheet");
 
 let abrir: (valor: boolean) => void = () => {};
 
@@ -119,5 +120,27 @@ describe("aviso da Agenda que reabre no meio da animação de saída", () => {
     const conteudo = screen.getByRole("alertdialog");
     expect(conteudo.getAttribute("class")).toContain("duration-200");
     expect(overlay.getAttribute("class")).toContain("duration-200");
+  });
+
+  it("a folha: o overlay entra e sai nos mesmos tempos do painel (500 e 300 ms)", () => {
+    render(
+      <Sheet open>
+        <SheetContent>
+          <SheetTitle>Menu</SheetTitle>
+          <SheetDescription>Folha de teste</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    const painel = screen.getByRole("dialog");
+    const tempos = (el: Element) =>
+      (el.getAttribute("class") ?? "")
+        .split(/\s+/)
+        .filter((c) => /^data-\[state=(open|closed)\]:duration-\d+$/.test(c))
+        .sort();
+    expect(tempos(painel)).toEqual([
+      "data-[state=closed]:duration-300",
+      "data-[state=open]:duration-500",
+    ]);
+    expect(tempos(overlays()[0]!)).toEqual(tempos(painel));
   });
 });
