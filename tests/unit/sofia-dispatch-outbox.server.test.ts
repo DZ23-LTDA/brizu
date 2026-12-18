@@ -5,6 +5,7 @@ import {
   type SofiaDispatchOutboxItem,
   type SofiaDispatchOutboxStore,
 } from "@/lib/sofia/sofia-dispatch-outbox.server";
+import type { ConferirPrazo } from "@/lib/sofia/sofia-prazo";
 
 const item: SofiaDispatchOutboxItem = {
   id: "outbox-1",
@@ -23,6 +24,7 @@ function storeFor(rows: SofiaDispatchOutboxItem[], failureStatus: "retry" | "dea
     claim: vi.fn(async () => rows),
     complete: vi.fn(async () => {}),
     fail: vi.fn(async () => ({ status: failureStatus, nextAttemptAt: null })),
+    noPrazo: vi.fn(async () => true),
   } satisfies SofiaDispatchOutboxStore;
 }
 
@@ -64,6 +66,35 @@ describe("Sofia durable dispatch outbox", () => {
       "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE",
     );
     expect(store.complete).not.toHaveBeenCalled();
+  });
+
+  it("R50: o dispatch recebe a conferência do prazo com a vez desta linha", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async (_payload, _row, noPrazo: ConferirPrazo) => {
+      expect(await noPrazo()).toBe(true);
+      expect(await noPrazo("confirmar")).toBe(true);
+      return { mode: "accepted" as const, statusCode: 200 };
+    });
+
+    await processSofiaDispatchOutbox(store, dispatch);
+
+    expect(store.noPrazo).toHaveBeenNthCalledWith(1, "outbox-1", "lock-1", undefined);
+    expect(store.noPrazo).toHaveBeenNthCalledWith(2, "outbox-1", "lock-1", "confirmar");
+    expect(store.complete).toHaveBeenCalledWith("outbox-1", "lock-1");
+  });
+
+  it("R50: fora do prazo a linha já morreu no banco; não completa nem falha (perderia a vez)", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async () => ({ mode: "expired" as const }));
+
+    await expect(processSofiaDispatchOutbox(store, dispatch)).resolves.toEqual({
+      claimed: 1,
+      succeeded: 0,
+      retry: 0,
+      dead: 1,
+    });
+    expect(store.complete).not.toHaveBeenCalled();
+    expect(store.fail).not.toHaveBeenCalled();
   });
 
   it("não despacha payload não-objeto e preserva a lease para retry", async () => {

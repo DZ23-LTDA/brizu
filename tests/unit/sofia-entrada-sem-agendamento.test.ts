@@ -39,6 +39,7 @@ vi.mock("@/lib/atendimento/evolution.server", () => ({
 
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
+import { PULO_FORA_DO_PRAZO } from "@/lib/sofia/sofia-prazo";
 import {
   JANELA_DO_AVISO_MS,
   PULO_CONFERENCIA_FALHOU,
@@ -247,6 +248,18 @@ describe("loja sem agendamento, com WhatsApp no plano", () => {
     expect(r).toEqual({ ok: false, skipped: PULO_CONFERENCIA_FALHOU });
     expect(estado.envios).toEqual([]);
     expect(conversa().human_requested).toBe(false);
+  });
+
+  it("R50: fora do prazo não reserva a conversa nem envia a frase", async () => {
+    const noPrazo = vi.fn(async () => false);
+    const r = await responderLojaSemAgendamento("loja-1", "conv-1", TELEFONE, new Date(), noPrazo);
+    expect(r).toEqual({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.envios).toEqual([]);
+    expect(conversa().human_requested).toBe(false);
+    // e o item da fila passa o prazo adiante pela Sofia
+    const viaSofia = await sofiaBarberReply("loja-1", "conv-1", chegou("oi"), noPrazo);
+    expect(viaSofia).toEqual({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.envios).toEqual([]);
   });
 
   it("sem conseguir reservar a conversa, não envia (a fila tenta de novo)", async () => {

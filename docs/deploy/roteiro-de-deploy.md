@@ -768,6 +768,49 @@ Os passos:
   antiga e deixa passar duplicadas.
 - **Voltar atrás:** não se aplica (só leitura).
 
+### 1.20 Idade máxima da fila da Sofia e limpeza diária (migração 002960, R50)
+
+A resposta da Sofia recebida há mais de 15 minutos não sai mais (conferido no
+claim e de novo no banco logo antes de reservar e de cada envio): depois de uma
+queda do app, o cliente não recebe resposta fora de contexto. A mensagem dele
+continua no Atendimento para a equipe responder à mão, e a página de saúde da
+Sofia (`/platform/sofia-qualidade`) mostra quantas expiraram nas últimas 24 h.
+A rotina `brizu-limpeza-sofia` (03:30 no fuso do pg_cron, GMT no Supabase; só
+SQL) zera em 7 dias a cópia da
+mensagem nas respostas já entregues ou mortas e apaga em 30 dias as prévias de
+envio e de ação usadas ou vencidas. As outras limpezas da Sofia ficam
+desligadas até a dona dar o prazo (a Política de Privacidade não promete
+prazo); ligar uma é uma migração nova.
+
+- **Ordem:** migração ANTES do app. O painel novo chama
+  `brizu_saude_da_fila_da_sofia`; sem ela, a limpeza aparece "estado não lido".
+- **Fazer:** os índices no passo 2.4 (antes do push); depois das migrações, o
+  passo 27 do pré-voo e a trava de rotinas (passo 10).
+- **Esperado:** `funcoes` = 4, `tabela_de_prazos` = 1, `itens_ligados` = 2,
+  `indices_validos` = 3, `fuso_do_cron` = GMT ou UTC, `rotina` = 1 e
+  `velhas_na_fila` = 0 um minuto depois de a fila rodar. Outro fuso muda só o
+  horário da rotina (não o prazo); a página mostra o fuso real.
+- **Prontidão:** até a primeira execução da limpeza (03:30 GMT), o painel
+  mostra "em espera" (item da rotina "unknown"). Depois, sem execução
+  bem-sucedida em 30 h, com falha ou desagendada, o item vira "fail", a
+  prontidão fica "em espera" e a limpeza aparece desligada, com o motivo.
+- **Prova no ar, logo depois do deploy:** na página de saúde da Sofia,
+  "Limpeza" mostra `rotina brizu-limpeza-sofia agendada (03:30, fuso do
+pg_cron: GMT), ainda sem execução concluída` (não "não lido" nem "não
+  agendada") e a linha de expiradas mostra um número.
+- **Prova no ar, depois das 03:30 GMT seguintes:** "Limpeza" mostra
+  `brizu-limpeza-sofia diária às 03:30 (fuso do pg_cron: GMT)` com a data da
+  última execução
+  bem-sucedida, e a prontidão fica "pronta".
+- **Se a página mostrar a limpeza "não agendada":** `select
+public.brizu_agendar_limpeza_sofia();` tem de devolver true. **Se mostrar
+  "a última execução falhou":** ver o erro em `cron.job_run_details` da rotina.
+- **Voltar atrás:** primeiro o app anterior, depois
+  `docs/deploy/rollback/20261124002960-desfaz-idade-e-limpeza-da-sofia.sql`.
+  Payloads já zerados não voltam. Os índices ficam (não atrapalham); para
+  tirá-los sem travar a fila,
+  `docs/deploy/rollback/20261124002960-desfaz-indices-concurrently.sql`.
+
 ---
 
 ## Etapa 2 — Abrir a janela
@@ -815,6 +858,25 @@ Os passos:
   `idx_outbox_fila_recuperacao_campanha`). Se a migração 20261124002670 já
   tiver rodado, o rollback dela (`docs/deploy/rollback/20261124002670-volta-para-2660.sql`)
   já remove os índices.
+
+### 2.4 Índices da fila da Sofia antes do push (20261124002960, CONCURRENTLY)
+
+- **Fazer:** antes do `supabase db push`, com o app parado, criar os três
+  índices de `sofia_dispatch_outbox` sem bloquear escrita. O arquivo não tem
+  transação. Depois, a migração 20261124002960 não constrói nada (`IF NOT
+EXISTS`).
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pre-voo-indices-20261124002960-concurrently.sql`
+- **Esperado:** três `CREATE INDEX`, sem erro; o bloco do fim do arquivo
+  falha se algum índice ficou faltando ou inválido (e a migração também).
+  Conferir depois:
+  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ('sofia_dispatch_outbox_expirada_por_idade_idx', 'sofia_dispatch_outbox_em_processamento_idx', 'sofia_dispatch_outbox_payload_a_zerar_idx');`
+  com três linhas e `indisvalid = t` em todas.
+- **Se der diferente:** índice inválido de uma tentativa anterior: `DROP INDEX
+CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
+  a etapa 3.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002960-desfaz-indices-concurrently.sql`
+  (sem transação, `DROP INDEX CONCURRENTLY`). Os índices não atrapalham o app
+  anterior; tirá-los é opcional.
 
 ---
 
@@ -1098,6 +1160,8 @@ opção aparecer ligada (item "Opções no lançamento"; a nota de saúde cai).
      - `select public.brizu_agendar_varredura_cobranca_cliente();`
      - `select public.brizu_agendar_expiracao_pedidos_de_midia();` (a migração
        20261124002410 já agenda; chamar de novo não muda nada)
+     - `select public.brizu_agendar_limpeza_sofia();` (a migração
+       20261124002960 já agenda; chamar de novo não muda nada)
      - as rotinas do app que a migração 20261124002850 já agenda (chamar de
        novo não muda nada): `select public.brizu_agendar_lembretes();`,
        `select public.brizu_agendar_pedidos_de_avaliacao();`,

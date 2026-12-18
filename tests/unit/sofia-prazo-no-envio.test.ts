@@ -1,0 +1,265 @@
+/**
+ * R50: a resposta da Sofia só sai até 15 min depois do recebimento. O claim não
+ * basta (o modelo pode levar minutos): o item da fila confere o prazo no banco
+ * logo antes de enviar, e fora do prazo nada sai, mesmo com a vez válida.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
+const estado = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  pedidos: 0,
+  enviados: [] as string[],
+  // o "modelo" chama a ferramenta de cancelar (uma ou mais vezes) antes de responder
+  cancelarAntes: false,
+  vezesQueCancela: 1,
+  respostasDaFerramenta: [] as unknown[],
+  audios: 0,
+  cancelamento: { ok: true } as Record<string, unknown>,
+  cancelou: 0,
+  respostaDaFerramenta: null as unknown,
+}));
+
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return estado.sb;
+  },
+}));
+vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
+  getModelForTask: vi.fn(() => ({})),
+  getProviderChain: vi.fn(() => [{ id: "openai", apiKey: "x", models: { fast: "m" } }]),
+}));
+vi.mock("ai", async (original) => ({
+  ...(await original<typeof import("ai")>()),
+  generateText: vi.fn(
+    async (pedido: {
+      tools: Record<string, { execute: (...args: unknown[]) => Promise<unknown> }>;
+    }) => {
+      estado.pedidos += 1;
+      if (estado.cancelarAntes) {
+        for (let i = 0; i < estado.vezesQueCancela; i++) {
+          estado.respostaDaFerramenta = await pedido.tools.cancel_appointment!.execute(
+            { appointment_id: `ag-${i + 1}`, reason: null },
+            {},
+          );
+          estado.respostasDaFerramenta.push(estado.respostaDaFerramenta);
+        }
+      }
+      return {
+        text: "Tenho horário amanhã às 10h.",
+        steps: [],
+        toolResults: [],
+        finishReason: "stop",
+      };
+    },
+  ),
+}));
+vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/evolution.server")>()),
+  sendTextForShop: vi.fn(async (_loja: string, _para: string, texto: string) => {
+    estado.enviados.push(texto);
+    return { sent: true, externalId: "ext-1" };
+  }),
+  sendAudioForShop: vi.fn(async () => {
+    estado.audios += 1;
+    return { sent: true };
+  }),
+}));
+vi.mock("@/lib/atendimento/tts.server", () => ({
+  generateSpeechBase64: vi.fn(async () => ({ base64: "voz", mimetype: "audio/mpeg" })),
+}));
+vi.mock("@/lib/sofia/sofia-agenda-do-cliente.server", async (original) => ({
+  ...(await original<typeof import("@/lib/sofia/sofia-agenda-do-cliente.server")>()),
+  cancelarPeloWhatsApp: vi.fn(async () => {
+    estado.cancelou += 1;
+    return estado.cancelamento;
+  }),
+}));
+vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/ficha-pelo-whatsapp.server")>()),
+  fichaPeloWhatsApp: vi.fn(async () => ({
+    ficha: null,
+    nacional: "11988887777",
+    podeCriar: false,
+    ambiguo: false,
+    erro: null,
+  })),
+}));
+
+import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
+import { PULO_FORA_DO_PRAZO, type ModoDoPrazo } from "@/lib/sofia/sofia-prazo";
+
+function montar(loja: Record<string, unknown> = {}) {
+  estado.sb = makeSupabaseMock(
+    {
+      shops: [{ id: "loja-1", name: "Studio X", ai_auto_reply_enabled: true, ...loja }],
+      shop_secrets: [],
+      whatsapp_conversations: [
+        {
+          id: "conv-1",
+          shop_id: "loja-1",
+          phone: "5511988887777",
+          contact_name: "Ana",
+          ai_paused_until: null,
+          status: "open",
+          assigned_to: null,
+          client_id: null,
+          human_requested: false,
+        },
+      ],
+      whatsapp_messages: [
+        {
+          id: "m-1",
+          conversation_id: "conv-1",
+          shop_id: "loja-1",
+          direction: "inbound",
+          body: "tem horário amanhã?",
+          media_type: null,
+          external_id: null,
+          created_at: "2026-12-02T10:00:00.000Z",
+        },
+      ],
+      appointments: [],
+      services: [],
+      professionals: [],
+      business_hours: [],
+      barber_schedule_blocks: [],
+      whatsapp_message_logs: [],
+    },
+    {
+      rpc: { brizu_recurso_liberado: () => ({ data: true, error: null }) },
+      gravar: true,
+    },
+  );
+}
+
+const respostasDaSofia = () =>
+  estado.sb!.tabelas.whatsapp_messages!.filter((m) => m.direction === "outbound");
+
+beforeEach(() => {
+  estado.pedidos = 0;
+  estado.enviados.length = 0;
+  estado.cancelarAntes = false;
+  estado.vezesQueCancela = 1;
+  estado.respostasDaFerramenta = [];
+  estado.audios = 0;
+  estado.cancelamento = { ok: true };
+  estado.cancelou = 0;
+  estado.respostaDaFerramenta = null;
+  montar();
+});
+
+describe("prazo de 15 min conferido na hora do envio (R50)", () => {
+  it("fora do prazo: o modelo já respondeu, mas nada sai e nada é gravado como enviado", async () => {
+    const noPrazo = vi.fn(async () => false);
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.pedidos).toBe(1);
+    expect(noPrazo).toHaveBeenCalledTimes(1);
+    expect(estado.enviados).toEqual([]);
+    expect(respostasDaSofia()).toEqual([]);
+  });
+
+  it("no prazo: confere uma vez, logo antes do envio, e a resposta sai", async () => {
+    const noPrazo = vi.fn(async () => true);
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(r.ok).toBe(true);
+    expect(noPrazo).toHaveBeenCalledTimes(1);
+    expect(estado.enviados).toEqual(["Tenho horário amanhã às 10h."]);
+  });
+
+  it("chamada manual (sem item da fila): não há prazo e a resposta sai", async () => {
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1");
+    expect(r.ok).toBe(true);
+    expect(estado.enviados).toHaveLength(1);
+  });
+
+  it("a conferência que falha (banco fora) não envia: o erro vai para a fila tentar de novo", async () => {
+    const noPrazo = vi.fn(async () => {
+      throw new Error("caiu");
+    });
+    await expect(sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo)).rejects.toThrow("caiu");
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it("ação na agenda: fora do prazo, a ferramenta nem cancela e a resposta não sai", async () => {
+    estado.cancelarAntes = true;
+    const noPrazo = vi.fn(async () => false);
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(estado.cancelou).toBe(0);
+    expect(estado.respostaDaFerramenta).toEqual({ ok: false, error: PULO_FORA_DO_PRAZO });
+    expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it("ação que FALHOU no prazo não libera o envio: o prazo é conferido de novo e vence", async () => {
+    estado.cancelarAntes = true;
+    estado.cancelamento = { ok: false, error: "nao_encontrado" };
+    const noPrazo = vi.fn(async () => noPrazo.mock.calls.length <= 1);
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(estado.cancelou).toBe(1);
+    expect(noPrazo).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it("ação FEITA no prazo libera a resposta que a confirma, mesmo se o prazo vencer depois", async () => {
+    estado.cancelarAntes = true;
+    // no prazo antes de cancelar; depois o prazo vence, mas a vez segue desta
+    // tentativa: a confirmação (modo "confirmar") passa
+    const noPrazo = vi.fn(async (modo?: ModoDoPrazo) =>
+      modo === "confirmar" ? true : noPrazo.mock.calls.length <= 1,
+    );
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(estado.cancelou).toBe(1);
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["confirmar"]]);
+    expect(r.ok).toBe(true);
+    expect(estado.enviados).toHaveLength(1);
+  });
+
+  it("ação feita no prazo, mas outro worker assumiu a vez: a confirmação NÃO sai (ele responde)", async () => {
+    estado.cancelarAntes = true;
+    const noPrazo = vi.fn(async (modo?: ModoDoPrazo) => modo !== "confirmar");
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(estado.cancelou).toBe(1);
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["confirmar"]]);
+    expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it("segunda ação depois do prazo não acontece, e a confirmação da primeira sai", async () => {
+    estado.cancelarAntes = true;
+    estado.vezesQueCancela = 2;
+    // 1ª ação no prazo; a 2ª já passou do prazo; a vez segue desta tentativa
+    const noPrazo = vi.fn(async (modo?: ModoDoPrazo) => modo !== "agir_apos_acao");
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(estado.cancelou).toBe(1);
+    expect(estado.respostasDaFerramenta[1]).toEqual({ ok: false, error: PULO_FORA_DO_PRAZO });
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["agir_apos_acao"], ["confirmar"]]);
+    expect(r.ok).toBe(true);
+    expect(estado.enviados).toHaveLength(1);
+  });
+
+  it("texto e áudio: a vez vence depois do texto; o áudio não sai, o texto fica registrado e a resposta conta como entregue", async () => {
+    montar({ ai_voice_enabled: true, ai_voice_mode: "audio_plus_text" });
+    const noPrazo = vi.fn(async (modo?: ModoDoPrazo) => modo === "agir");
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["confirmar"]]);
+    expect(estado.enviados).toHaveLength(1);
+    expect(estado.audios).toBe(0);
+    // ok: o worker completa a linha; o próximo claim não manda o texto de novo
+    expect(r.ok).toBe(true);
+    expect(respostasDaSofia()).toHaveLength(1);
+    expect(respostasDaSofia()[0]!.media_type).toBeNull();
+  });
+
+  it("texto e áudio no prazo, com a vez viva: os dois saem e a vez é conferida antes do áudio", async () => {
+    montar({ ai_voice_enabled: true, ai_voice_mode: "audio_plus_text" });
+    const noPrazo = vi.fn(async () => true);
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["confirmar"]]);
+    expect(estado.enviados).toHaveLength(1);
+    expect(estado.audios).toBe(1);
+    expect(r.ok).toBe(true);
+  });
+});

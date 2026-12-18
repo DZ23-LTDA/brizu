@@ -44,7 +44,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002500'), ('20261124002580'), ('20261124002590'), ('20261124002650'), ('20261124002660'), ('20261124002640'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002610'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002760'), ('20261124002620'), ('20261124002790'), ('20261124002780'), ('20261124002740'), ('20261124002770'), ('20261124002750'), ('20261124002810'), ('20261124002820'), ('20261124002800'), ('20261124002830'), ('20261124002850'), ('20261124002870'), ('20261124002860'), ('20261124002880'), ('20261124002840'), ('20261124002930'), ('20261124002950'), ('20261124002910'), ('20261124002920')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002500'), ('20261124002580'), ('20261124002590'), ('20261124002650'), ('20261124002660'), ('20261124002640'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002610'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002760'), ('20261124002620'), ('20261124002790'), ('20261124002780'), ('20261124002740'), ('20261124002770'), ('20261124002750'), ('20261124002810'), ('20261124002820'), ('20261124002800'), ('20261124002830'), ('20261124002850'), ('20261124002870'), ('20261124002860'), ('20261124002880'), ('20261124002840'), ('20261124002930'), ('20261124002950'), ('20261124002910'), ('20261124002920'), ('20261124002960')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -721,3 +721,45 @@ with c as (
 select count(*) filter (where sem_o_9) as contas_sem_o_9,
        (select count(*) from (select nova from c group by nova having count(*) > 1) d) as numeros_em_duas_contas
   from c;
+
+-- 27) Idade máxima da fila da Sofia e limpeza diária (20261124002960, R50).
+--     SOMENTE LEITURA. funcoes: 0 antes da migração, 4 depois (a limpeza, o
+--     agendamento, a saúde e o prazo no envio). itens_ligados: 2 (fila_payload e confirmacoes; os
+--     outros esperam o prazo da dona). rotina: 1 com pg_cron. velhas_na_fila:
+--     respostas na fila recebidas há mais de 15 min que ainda podem sair; 0
+--     depois do primeiro minuto com a rotina brizu-fila-da-sofia rodando.
+--     -1 em itens_ligados = a migração ainda não rodou. indices_validos: 3 (os
+--     do passo 2.4 do roteiro; menos que 3 = índice inválido ou faltando: DROP
+--     INDEX CONCURRENTLY do inválido e o passo 2.4 de novo). fuso_do_cron:
+--     GMT ou UTC (o '30 3 * * *' da limpeza é nesse fuso; outro valor muda o
+--     horário, não o prazo, e a página de saúde mostra o fuso real).
+select (select count(*) from pg_proc p
+         where (p.pronamespace = 'public'::regnamespace
+                and p.proname in ('brizu_agendar_limpeza_sofia', 'brizu_saude_da_fila_da_sofia',
+                                  'brizu_sofia_resposta_no_prazo'))
+            or (p.pronamespace = to_regnamespace('private') and p.proname = 'brizu_limpar_sofia'))
+         as funcoes,
+       (select count(*) from pg_class c
+         where c.relnamespace = to_regnamespace('private') and c.relname = 'brizu_retencao_sofia')
+         as tabela_de_prazos,
+       (select case when to_regclass('private.brizu_retencao_sofia') is null then -1
+                    else (xpath('/row/n/text()',
+                            query_to_xml($q$select count(*) as n from private.brizu_retencao_sofia
+                                             where ligado$q$, false, true, '')))[1]::text::int end)
+         as itens_ligados,
+       (select count(*) from pg_index i join pg_class c on c.oid = i.indexrelid
+         where c.relname in ('sofia_dispatch_outbox_expirada_por_idade_idx',
+                             'sofia_dispatch_outbox_em_processamento_idx',
+                             'sofia_dispatch_outbox_payload_a_zerar_idx')
+           and c.relnamespace = 'public'::regnamespace
+           and i.indisvalid) as indices_validos,
+       current_setting('cron.timezone', true) as fuso_do_cron,
+       (select count(*) from public.sofia_dispatch_outbox
+         where status in ('pending', 'retry') and created_at < now() - interval '15 minutes')
+         as velhas_na_fila,
+       (select case when to_regclass('cron.job') is null then -1
+                    else (xpath('/row/n/text()',
+                            query_to_xml($q$select count(*) as n from cron.job
+                                             where jobname = 'brizu-limpeza-sofia'$q$,
+                                         false, true, '')))[1]::text::int end)
+         as rotina;

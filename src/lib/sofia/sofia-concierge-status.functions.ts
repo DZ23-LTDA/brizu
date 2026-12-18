@@ -10,6 +10,9 @@ import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { logger } from "@/lib/infra/observability.server";
 import {
   evaluateSofiaConciergeHealth,
+  lerEstadoDaLimpezaDaSofia,
+  rotinaDaLimpezaParaProntidao,
+  type EstadoDaLimpezaDaSofia,
   type SofiaConciergeHealth,
 } from "@/lib/sofia/sofia-concierge-health.server";
 import {
@@ -41,6 +44,30 @@ function emitTrace(
   }
 }
 
+type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
+// a assinatura real do rpc, sem os nomes gerados (mesmo padrão de sofia-reserva)
+type RpcSemTipo = (nome: string) => Promise<{ data: unknown; error: { message: string } | null }>;
+
+async function lerLimpeza(admin: SupabaseAdmin): Promise<EstadoDaLimpezaDaSofia | null> {
+  // a RPC é nova (20261124002960) e os tipos gerados ainda não a trazem
+  const rpc = admin.rpc as unknown as RpcSemTipo;
+  try {
+    const { data, error } = await rpc.call(admin, "brizu_saude_da_fila_da_sofia");
+    if (error) {
+      logger.warn("sofia_concierge", "limpeza_estado_nao_lido", { motivo: error.message });
+      return null;
+    }
+    const estado = lerEstadoDaLimpezaDaSofia(data);
+    if (!estado) logger.warn("sofia_concierge", "limpeza_estado_invalido", {});
+    return estado;
+  } catch (e) {
+    logger.warn("sofia_concierge", "limpeza_estado_nao_lido", {
+      motivo: e instanceof Error ? e.message : "desconhecido",
+    });
+    return null;
+  }
+}
+
 export const getSofiaConciergeStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SofiaConciergeStatus> => {
@@ -49,6 +76,9 @@ export const getSofiaConciergeStatus = createServerFn({ method: "GET" })
     // Probe persistence/dashboard via a 1-row select.
     let persistence_ok = true;
     let dashboard_ok = true;
+    // R50: estado real da limpeza e da fila; falha na leitura = não lido (null),
+    // e o painel mostra a limpeza desligada em vez de afirmar que ela roda.
+    let limpeza: EstadoDaLimpezaDaSofia | null = null;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error } = await supabaseAdmin
@@ -59,15 +89,17 @@ export const getSofiaConciergeStatus = createServerFn({ method: "GET" })
         persistence_ok = false;
         dashboard_ok = false;
       }
+      limpeza = await lerLimpeza(supabaseAdmin);
     } catch {
       persistence_ok = false;
       dashboard_ok = false;
     }
 
-    const health = evaluateSofiaConciergeHealth();
+    const health = evaluateSofiaConciergeHealth({ limpeza });
     const readiness = evaluateSofiaConciergeReadiness({
       persistence_ok,
       dashboard_ok,
+      cron_ok: rotinaDaLimpezaParaProntidao(limpeza),
     });
 
     emitTrace("concierge_health_evaluated", {

@@ -13,6 +13,7 @@
 --   select private.brizu_agendar_retencao_telefone_antes();   -- tem de devolver true
 --   select private.lgpd_agendar_descarte();   -- tem de devolver true
 --   select public.brizu_agendar_limpeza_baldes_de_horarios(); -- tem de devolver true
+--   select public.brizu_agendar_limpeza_sofia();   -- tem de devolver true
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
@@ -187,6 +188,18 @@ BEGIN
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-baldes-de-horarios ativa e correta (chame brizu_agendar_limpeza_baldes_de_horarios())');
   END IF;
+  -- Limpeza diária da Sofia (migração 20261124002960, R50): sem ela, a cópia
+  -- das mensagens dos clientes fica na fila sem prazo.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-limpeza-sofia'
+         AND active
+         AND schedule = '30 3 * * *'
+         AND command = 'SELECT private.brizu_limpar_sofia();'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-sofia ativa e correta (chame brizu_agendar_limpeza_sofia())');
+  END IF;
   -- Compensações pendentes da Evolution (migração 20261124002090): a rotina
   -- confirma a ausência da instância e libera a loja para conectar; sem ela, a
   -- loja só sai da pendência quando o dono tenta conectar de novo.
@@ -302,6 +315,8 @@ BEGIN
       -- contadores do limite da consulta de horários (20261124002820)
       ('brizu-limpeza-baldes-de-horarios', '23 * * * *', '04b7696928c93027ab0fb8f5cf711677'),
       ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
+      -- limpeza diária da Sofia (20261124002960)
+      ('brizu-limpeza-sofia', '30 3 * * *', 'b1c1cadce2ba2200085e9cce89e20cea'),
       -- ligação conta-cliente que falhou no cadastro/confirmação (20261124002020)
       ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
       ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),

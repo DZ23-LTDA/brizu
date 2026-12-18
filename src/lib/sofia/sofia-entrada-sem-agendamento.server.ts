@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
+import { PULO_FORA_DO_PRAZO, type ConferirPrazo } from "@/lib/sofia/sofia-prazo";
 
 /**
  * Loja com o WhatsApp no plano, mas com a agenda ou o agendamento online
@@ -108,6 +109,8 @@ export async function responderLojaSemAgendamento(
   conversaId: string,
   telefone: string,
   agora: Date = new Date(),
+  /** Item da fila: o prazo de 15 min do recebimento (R50), conferido antes de agir. */
+  noPrazo?: ConferirPrazo,
 ): Promise<Resultado> {
   const jaSaiu = await avisoNaEntradaJaSaiu(shopId, conversaId, agora);
   if (jaSaiu === null) {
@@ -120,6 +123,9 @@ export async function responderLojaSemAgendamento(
     });
     return { ok: false, skipped: PULO_CONFERENCIA_FALHOU };
   }
+  // fora do prazo: nem reserva a conversa nem envia a frase (a mensagem segue
+  // no Atendimento para a equipe)
+  if (noPrazo && !(await noPrazo())) return { ok: false, skipped: PULO_FORA_DO_PRAZO };
   const reservou = await reservarConversa(shopId, conversaId, agora);
   if (reservou === null) {
     logger.warn("[sofia] loja sem agendamento: não consegui reservar a conversa", {

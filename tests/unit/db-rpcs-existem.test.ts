@@ -35,6 +35,10 @@ const FUNCOES_NO_BANCO = new Set([
   // Brizu: lista de Recebimentos e receita da Sofia só da dona (R24 B+C, 20261124002680).
   "brizu_financeiro_recebimentos_lista",
   "brizu_sessao_viva",
+  // Brizu: estado real da fila e da limpeza da Sofia (R50, 20261124002960).
+  "brizu_saude_da_fila_da_sofia",
+  // e o prazo de 15 min conferido logo antes de cada envio da resposta
+  "brizu_sofia_resposta_no_prazo",
   "brizu_sofia_receita_atendimentos",
   // Brizu: link do horário sem conta (20261124002540).
   "brizu_criar_link_do_horario",

@@ -196,6 +196,9 @@ const USUARIO = new Map([
   ["tests/sql/sessao-revogada.sql", "supabase_admin"],
   // whatsapp-prova-telefone: o código do WhatsApp prova o número; ficha parada não liga (2870)
   ["tests/sql/whatsapp-prova-telefone.sql", "supabase_admin"],
+  // idade-e-limpeza-da-sofia: idade máxima da fila, reentrega sem resposta dupla e
+  // limpeza só do que está ligado (R50, 2960)
+  ["tests/sql/idade-e-limpeza-da-sofia.sql", "supabase_admin"],
   // pacotes-do-cliente: /app/pacotes pela API como cliente (20261124002720)
   ["tests/sql/pacotes-do-cliente.sql", "supabase_admin"],
   // comandas-leitura-por-papel: RLS de comandas e comanda_items por papel e

@@ -48,6 +48,8 @@ export type SofiaConciergeHealth = {
   alerts: ConciergeAlert[];
   /** opções ligadas apesar da decisão de lançamento (só os nomes) */
   opcoes_fora_da_decisao: string[];
+  /** Respostas mortas por idade em 24 h e paradas na fila; null = estado não lido. */
+  fila: { expiradas_por_idade_24h: number | null; paradas_na_fila: number | null };
   evaluated_at: string;
 };
 
@@ -86,10 +88,279 @@ function moduleState(
   };
 }
 
+/**
+ * Estado REAL da fila e da limpeza da Sofia, lido do banco por
+ * public.brizu_saude_da_fila_da_sofia (R50). Antes o painel afirmava, fixo, uma
+ * limpeza diária que nada agendava.
+ */
+export type EstadoDaLimpezaDaSofia = {
+  limpezaAgendada: boolean;
+  limpezaUltimoStatus: string | null;
+  limpezaUltimaExecucao: string | null;
+  /** Quando a rotina foi (re)agendada: base para acusar a que nunca rodou. */
+  limpezaAgendadaEm: string | null;
+  /** Fuso do pg_cron (cron.timezone): o 03:30 do agendamento é nele. */
+  limpezaFuso: string | null;
+  expiradasPorIdade24h: number;
+  /** Recebidas há mais de 17 min que ainda podem sair e nenhum claim matou: a fila está parada. */
+  paradasNaFila: number;
+};
+
+const ROTINA_DA_LIMPEZA = "brizu-limpeza-sofia";
+
+/** A rotina é diária: sem execução bem-sucedida em 30 h, ela não está funcionando. */
+const JANELA_DA_LIMPEZA_MS = 30 * 60 * 60 * 1000;
+
+/** Folga de relógio entre o banco e o servidor; além dela, data no futuro não vale como prova. */
+const FOLGA_DE_RELOGIO_MS = 5 * 60 * 1000;
+
+/** Os 14 itens da tabela de prazos (private.brizu_retencao_sofia, CHECK na migração). */
+const ITENS_DA_RETENCAO = [
+  "action_recommendations",
+  "audit_log",
+  "confirmacoes",
+  "customer_profiles",
+  "fila_payload",
+  "manager_snapshots",
+  "opportunities",
+  "quality_events",
+  "relationship_health",
+  "relationship_hint_events",
+  "return_drift_snapshots",
+  "return_predictions",
+  "sofia_actions",
+  "threads_equipe",
+] as const;
+
+/** Os itens que o R50 liga: sem eles ligados, a limpeza não cumpre o prazo decidido. */
+const ITENS_OBRIGATORIOS = ["fila_payload", "confirmacoes"] as const;
+
+/**
+ * Os prazos vieram completos: os 14 itens, cada um uma vez, bem formados, e os
+ * obrigatórios ligados. Configuração parcial (linha apagada) não pode passar
+ * por limpeza funcionando.
+ */
+function prazosCompletos(bruto: unknown): boolean {
+  if (!Array.isArray(bruto) || bruto.length !== ITENS_DA_RETENCAO.length) return false;
+  const ligados = new Map<string, boolean>();
+  for (const linha of bruto) {
+    if (!linha || typeof linha !== "object") return false;
+    const { item, ligado, dias } = linha as Record<string, unknown>;
+    if (
+      typeof item !== "string" ||
+      typeof ligado !== "boolean" ||
+      typeof dias !== "number" ||
+      !Number.isInteger(dias) ||
+      dias < 1 ||
+      ligados.has(item)
+    ) {
+      return false;
+    }
+    ligados.set(item, ligado);
+  }
+  return (
+    ITENS_DA_RETENCAO.every((i) => ligados.has(i)) &&
+    ITENS_OBRIGATORIOS.every((i) => ligados.get(i) === true)
+  );
+}
+
+/** Valida a resposta da RPC; qualquer formato inesperado vira null (estado não lido). */
+export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofia | null {
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+  const r = bruto as Record<string, unknown>;
+  const textoOuNulo = (v: unknown) => (typeof v === "string" ? v : v === null ? null : undefined);
+  const contagem = (v: unknown): v is number =>
+    typeof v === "number" && Number.isInteger(v) && v >= 0;
+  const status = textoOuNulo(r.limpeza_ultimo_status);
+  const execucao = textoOuNulo(r.limpeza_ultima_execucao);
+  const agendadaEm = textoOuNulo(r.limpeza_agendada_em);
+  const fuso = textoOuNulo(r.limpeza_fuso);
+  const expiradas = r.expiradas_por_idade_24h;
+  const paradas = r.paradas_na_fila;
+  if (
+    typeof r.limpeza_agendada !== "boolean" ||
+    status === undefined ||
+    execucao === undefined ||
+    agendadaEm === undefined ||
+    fuso === undefined ||
+    !contagem(expiradas) ||
+    !contagem(paradas) ||
+    !prazosCompletos(r.itens)
+  ) {
+    return null;
+  }
+  return {
+    limpezaAgendada: r.limpeza_agendada,
+    limpezaUltimoStatus: status,
+    limpezaUltimaExecucao: execucao,
+    limpezaAgendadaEm: agendadaEm,
+    limpezaFuso: fuso,
+    expiradasPorIdade24h: expiradas,
+    paradasNaFila: paradas,
+  };
+}
+
+type SituacaoDaLimpeza =
+  | "nao_lida"
+  | "nao_agendada"
+  | "falhou"
+  | "sem_execucao"
+  | "nunca_rodou"
+  | "sem_sucesso"
+  | "antiga"
+  | "data_futura"
+  | "funciona";
+
+function situacaoDaLimpeza(
+  estado: EstadoDaLimpezaDaSofia | null | undefined,
+  agora: Date,
+): SituacaoDaLimpeza {
+  if (!estado) return "nao_lida";
+  if (!estado.limpezaAgendada) return "nao_agendada";
+  if (estado.limpezaUltimoStatus === "failed") return "falhou";
+  if (estado.limpezaUltimoStatus === null) {
+    // em espera só nas primeiras 30 h de um agendamento com data; sem a data
+    // (rotina posta fora da função de agendar) ou depois disso, é falha
+    const agendada = estado.limpezaAgendadaEm ? Date.parse(estado.limpezaAgendadaEm) : NaN;
+    return Number.isFinite(agendada) && agora.getTime() - agendada <= JANELA_DA_LIMPEZA_MS
+      ? "sem_execucao"
+      : "nunca_rodou";
+  }
+  if (estado.limpezaUltimoStatus !== "succeeded") return "sem_sucesso";
+  const fim = estado.limpezaUltimaExecucao ? Date.parse(estado.limpezaUltimaExecucao) : NaN;
+  if (!Number.isFinite(fim) || agora.getTime() - fim > JANELA_DA_LIMPEZA_MS) return "antiga";
+  if (fim - agora.getTime() > FOLGA_DE_RELOGIO_MS) return "data_futura";
+  return "funciona";
+}
+
+/**
+ * A limpeza só conta como funcionando com prova: agendada E a última execução
+ * terminou com sucesso há no máximo 30 h. Sem execução ainda, em andamento ou
+ * antiga não conta (o painel não afirma o que não foi visto acontecer).
+ */
+export function limpezaDaSofiaFunciona(
+  estado: EstadoDaLimpezaDaSofia | null | undefined,
+  agora: Date = new Date(),
+): boolean {
+  return situacaoDaLimpeza(estado, agora) === "funciona";
+}
+
+/**
+ * Para a prontidão: true = funciona; false = não agendada, falhou, sem sucesso
+ * confirmado, antiga ou agendada há mais de 30 h sem nunca ter rodado;
+ * undefined = não lida ou ainda sem execução concluída dentro das primeiras
+ * 30 h do agendamento ("em espera", não falha).
+ */
+export function rotinaDaLimpezaParaProntidao(
+  estado: EstadoDaLimpezaDaSofia | null | undefined,
+  agora: Date = new Date(),
+): boolean | undefined {
+  const situacao = situacaoDaLimpeza(estado, agora);
+  if (situacao === "nao_lida" || situacao === "sem_execucao") return undefined;
+  return situacao === "funciona";
+}
+
+/** O 03:30 do agendamento é no fuso do pg_cron; a página diz qual, sem supor UTC. */
+function horarioDoCron(estado: EstadoDaLimpezaDaSofia | null | undefined): string {
+  return estado?.limpezaFuso
+    ? `fuso do pg_cron: ${estado.limpezaFuso}`
+    : "fuso do pg_cron não lido";
+}
+
+function moduloDaLimpeza(
+  estado: EstadoDaLimpezaDaSofia | null | undefined,
+  agora: Date,
+): ConciergeModuleState {
+  const rotina = ROTINA_DA_LIMPEZA;
+  switch (situacaoDaLimpeza(estado, agora)) {
+    case "nao_lida":
+      return moduleState("retention", false, `estado da rotina ${rotina} não lido`);
+    case "nao_agendada":
+      return moduleState("retention", false, `rotina ${rotina} não agendada`);
+    case "falhou":
+      return moduleState(
+        "retention",
+        false,
+        `rotina ${rotina} agendada, mas a última execução falhou`,
+      );
+    case "sem_execucao":
+      return moduleState(
+        "retention",
+        false,
+        `rotina ${rotina} agendada (03:30, ${horarioDoCron(estado)}), ainda sem execução concluída`,
+      );
+    case "nunca_rodou":
+      return moduleState(
+        "retention",
+        false,
+        estado?.limpezaAgendadaEm
+          ? `rotina ${rotina} agendada em ${estado.limpezaAgendadaEm}, mas nunca concluiu uma execução`
+          : `rotina ${rotina} agendada sem data de agendamento registrada e nunca concluiu uma execução`,
+      );
+    case "data_futura":
+      return moduleState(
+        "retention",
+        false,
+        `rotina ${rotina}: a última execução tem data no futuro (${estado?.limpezaUltimaExecucao}); relógio do banco a conferir`,
+      );
+    case "sem_sucesso":
+      return moduleState(
+        "retention",
+        false,
+        `rotina ${rotina} agendada, última execução sem sucesso confirmado (${estado?.limpezaUltimoStatus})`,
+      );
+    case "antiga":
+      return moduleState(
+        "retention",
+        false,
+        `rotina ${rotina} agendada, mas sem execução bem-sucedida nas últimas 30 h`,
+      );
+    case "funciona":
+      return moduleState(
+        "retention",
+        true,
+        `${rotina} diária às 03:30 (${horarioDoCron(estado)}); última execução bem-sucedida ${estado?.limpezaUltimaExecucao}`,
+      );
+  }
+}
+
+function alertasDaFila(estado: EstadoDaLimpezaDaSofia | null | undefined): ConciergeAlert[] {
+  const alertas: ConciergeAlert[] = [];
+  const expiradas = estado?.expiradasPorIdade24h ?? 0;
+  if (expiradas > 0) {
+    alertas.push({
+      id: "sofia_fila_expirada_por_idade",
+      metric: "expiradas_por_idade_24h",
+      severity: "warning",
+      message: `${expiradas} resposta(s) da Sofia expirada(s) por idade nas últimas 24 h (mais de 15 min na fila): a mensagem do cliente segue no Atendimento para a equipe responder`,
+      value: expiradas,
+      threshold: 0,
+      direction: "spike",
+    });
+  }
+  const paradas = estado?.paradasNaFila ?? 0;
+  if (paradas > 0) {
+    alertas.push({
+      id: "sofia_fila_parada",
+      metric: "paradas_na_fila",
+      severity: "warning",
+      message: `${paradas} resposta(s) da Sofia parada(s) na fila há mais de 17 min (o prazo é 15): a rotina brizu-fila-da-sofia não está rodando; a mensagem do cliente segue no Atendimento`,
+      value: paradas,
+      threshold: 0,
+      direction: "spike",
+    });
+  }
+  return alertas;
+}
+
 export type HealthEvaluationInput = {
   metrics?: Parameters<typeof evaluateConciergeAlerts>[0];
   /** decisões de lançamento; padrão: a tabela. `{}` = nenhuma decisão (nota de antes) */
   decisoes?: Decisoes;
+  /** Estado lido do banco; ausente ou null = não lido (a limpeza aparece desligada). */
+  limpeza?: EstadoDaLimpezaDaSofia | null;
+  /** Relógio da avaliação (testes); padrão: agora. */
+  agora?: Date;
 };
 
 export function evaluateSofiaConciergeHealth(
@@ -122,24 +393,24 @@ export function evaluateSofiaConciergeHealth(
     // a mesma flag que o cache de verdade lê (sofia-turn-cache.server.ts)
     opcao("turn_cache", "SOFIA_TURN_CACHE"),
     moduloSempreAtivo("conversation_quality"),
-    // Dashboard / persistence / retention are always available once tables exist.
     moduleState("dashboard", true, "exposed via /platform/sofia-qualidade"),
     moduleState("persistence", true, "sofia_quality_events"),
-    moduleState("retention", true, "cleanup_sofia_quality_events daily"),
+    // a limpeza pelo estado real da rotina no banco (R50), nunca fixa em ligado
+    moduloDaLimpeza(input.limpeza, input.agora ?? new Date()),
   ];
 
-  const alerts = evaluateConciergeAlerts(input.metrics ?? {});
+  const alerts = [...evaluateConciergeAlerts(input.metrics ?? {}), ...alertasDaFila(input.limpeza)];
   // qualquer opção ligada fora da decisão de lançamento rebaixa a saúde, como um aviso
   const foraDaDecisao = opcoesLigadasForaDaDecisao(decisoes, (nome) => flagOn(nome));
   const critical = alerts.some((a) => a.severity === "critical");
   const warning = alerts.some((a) => a.severity === "warning") || foraDaDecisao.length > 0;
 
   // A nota não conta os módulos sempre ativos (sem flag): eles aparecem na lista,
-  // mas ficam fora do numerador E do denominador. Contam as 4 flags e dashboard,
-  // persistência e retenção (fixos em ligado). Flag desligada POR DECISÃO de
-  // lançamento conta como boa (com a decisão padrão a nota é 100); flag ligada
-  // fora da decisão rebaixa para WARNING. Só sem decisão registrada (`decisoes: {}`)
-  // vale a conta de antes: o piso é 3/7 e, com as 4 flags ligadas, a nota é 100.
+  // mas ficam fora do numerador E do denominador. Contam as 4 flags, dashboard e
+  // persistência (fixos em ligado) e a limpeza (pelo estado real da rotina, R50).
+  // Flag desligada POR DECISÃO de lançamento conta como boa; flag ligada fora da
+  // decisão rebaixa para WARNING. Sem a limpeza comprovada (dever de retenção), o
+  // estado nunca é HEALTHY.
   const contados = modules.filter((m) => !m.sempreAtivo);
   // desligada por decisão conta como boa (a nota mede o que foge do combinado)
   const enabledCount = contados.filter((m) => m.enabled || m.porDecisao).length;
@@ -147,9 +418,10 @@ export function evaluateSofiaConciergeHealth(
   const penalty = critical ? 30 : warning ? 15 : 0;
   const score = Math.max(0, Math.min(100, baseScore - penalty));
 
+  const limpezaComprovada = modules.some((m) => m.key === "retention" && m.enabled);
   const status: HealthStatus = critical
     ? "CRITICAL"
-    : warning || enabledCount < contados.length - 2
+    : warning || !limpezaComprovada || enabledCount < contados.length - 2
       ? "WARNING"
       : "HEALTHY";
 
@@ -159,6 +431,10 @@ export function evaluateSofiaConciergeHealth(
     modules,
     alerts,
     opcoes_fora_da_decisao: foraDaDecisao,
+    fila: {
+      expiradas_por_idade_24h: input.limpeza ? input.limpeza.expiradasPorIdade24h : null,
+      paradas_na_fila: input.limpeza ? input.limpeza.paradasNaFila : null,
+    },
     evaluated_at: new Date().toISOString(),
   };
 }

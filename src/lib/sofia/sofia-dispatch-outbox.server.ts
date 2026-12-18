@@ -1,5 +1,6 @@
 import type { Json } from "@/integrations/supabase/types-helpers";
 import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia/sofia-central-adapter.server";
+import { PULO_FORA_DO_PRAZO, type ConferirPrazo, type ModoDoPrazo } from "@/lib/sofia/sofia-prazo";
 
 type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
 type RpcError = { message: string; code?: string };
@@ -29,15 +30,25 @@ export interface SofiaDispatchOutboxStore {
   claim(batchSize: number): Promise<SofiaDispatchOutboxItem[]>;
   complete(id: string, lockToken: string): Promise<void>;
   fail(id: string, lockToken: string, error: string): Promise<SofiaDispatchFailure>;
+  /**
+   * R50: no prazo de 15 min do recebimento (conforme o modo) e com a vez desta
+   * tentativa, viva? false = não age (a linha morreu por idade, ou a vez venceu
+   * ou é de outra tentativa).
+   */
+  noPrazo(id: string, lockToken: string, modo?: ModoDoPrazo): Promise<boolean>;
 }
 
 export type SofiaDispatch = (
   payload: Record<string, unknown>,
   item: SofiaDispatchOutboxItem,
+  /** confere o prazo de 15 min no banco; chamar logo antes de agir */
+  noPrazo: ConferirPrazo,
 ) => Promise<
   | { mode: "accepted"; statusCode: number }
   | { mode: "disabled" }
   | { mode: "failed"; code: string; statusCode?: number }
+  // fora do prazo: a linha já está morta por idade (ou é de outra tentativa)
+  | { mode: "expired" }
 >;
 
 function payloadObject(payload: Json): Record<string, unknown> {
@@ -47,7 +58,9 @@ function payloadObject(payload: Json): Record<string, unknown> {
   return payload as Record<string, unknown>;
 }
 
-function dispatchFailureReason(result: Awaited<ReturnType<SofiaDispatch>>): string | null {
+function dispatchFailureReason(
+  result: Exclude<Awaited<ReturnType<SofiaDispatch>>, { mode: "expired" }>,
+): string | null {
   if (result.mode === "accepted") return null;
   if (result.mode === "disabled") return "SOFIA_DISPATCH_DISABLED";
   return `${result.code}${typeof result.statusCode === "number" ? `:${result.statusCode}` : ""}`;
@@ -129,10 +142,22 @@ export function createSupabaseSofiaDispatchOutboxStore(
       }
       return { status: result.status, nextAttemptAt: result.next_attempt_at };
     },
+
+    async noPrazo(id, lockToken, modo = "agir") {
+      const { data, error } = await callRpc<boolean>(admin, "brizu_sofia_resposta_no_prazo", {
+        p_id: id,
+        p_lock_token: lockToken,
+        p_modo: modo,
+      });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
   };
 }
 
-export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item) => {
+export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item, noPrazo) => {
+  // a central responde ela mesma: o prazo é conferido antes de entregar a ela
+  if (!(await noPrazo())) return { mode: "expired" };
   const central = await dispatchBarberEvolutionEventToSofiaCentral(
     payload,
     fetch,
@@ -142,8 +167,14 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item
 
   const { sofiaBarberReply } = await import("@/lib/sofia/sofia-barber.server");
   // a mensagem deste item: a Sofia reserva em nome dela (marcador por mensagem)
-  const local = await sofiaBarberReply(item.shop_id, item.conversation_id, item.message_id);
+  const local = await sofiaBarberReply(
+    item.shop_id,
+    item.conversation_id,
+    item.message_id,
+    noPrazo,
+  );
   if (local.ok) return { mode: "accepted", statusCode: 200 };
+  if (local.skipped === PULO_FORA_DO_PRAZO) return { mode: "expired" };
   if (local.skipped && terminalLocalSkips.has(local.skipped)) {
     return { mode: "accepted", statusCode: 204 };
   }
@@ -161,7 +192,16 @@ export async function processSofiaDispatchOutbox(
   for (const row of rows) {
     let failure: string | null;
     try {
-      failure = dispatchFailureReason(await dispatch(payloadObject(row.payload), row));
+      const result = await dispatch(payloadObject(row.payload), row, (modo) =>
+        store.noPrazo(row.id, row.lock_token, modo),
+      );
+      // fora do prazo: brizu_sofia_resposta_no_prazo já matou a linha por idade
+      // (ou ela é de outra tentativa); completar ou falhar perderia a vez
+      if (result.mode === "expired") {
+        stats.dead++;
+        continue;
+      }
+      failure = dispatchFailureReason(result);
     } catch (error) {
       failure = error instanceof Error ? error.message : "SOFIA_DISPATCH_CRASH";
     }

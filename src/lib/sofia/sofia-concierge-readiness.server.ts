@@ -122,10 +122,19 @@ export function evaluateSofiaConciergeReadiness(
       label: "Persistência sofia_quality_events",
       status: probes.persistence_ok === false ? "fail" : "pass",
     },
+    // R50: pela rotina real no banco (brizu-limpeza-sofia). Sem prova de que a
+    // limpeza roda, "fail" (e a prontidão cai); sem leitura, "unknown", que
+    // também tira o "pronta" (antes passava sem ninguém conferir)
     {
       key: "cron",
-      label: "Cron de retenção (90d)",
-      status: probes.cron_ok === false ? "warn" : "pass",
+      label: "Rotina de limpeza da Sofia (brizu-limpeza-sofia)",
+      status: probes.cron_ok === true ? "pass" : probes.cron_ok === false ? "fail" : "unknown",
+      detail:
+        probes.cron_ok === true
+          ? "agendada e com execução bem-sucedida nas últimas 30 h"
+          : probes.cron_ok === false
+            ? "não agendada, com falha ou sem execução bem-sucedida nas últimas 30 h"
+            : "em espera: estado não lido ou ainda sem execução concluída",
     },
     {
       key: "rls",
@@ -142,6 +151,9 @@ export function evaluateSofiaConciergeReadiness(
     { key: "build", label: "Build verde", status: "unknown", detail: "verificado em CI" },
   ];
 
-  const ready = !items.some((i) => i.status === "fail");
+  // pronta só sem falha E com a limpeza comprovada (a retenção é dever de LGPD)
+  const ready =
+    !items.some((i) => i.status === "fail") &&
+    items.some((i) => i.key === "cron" && i.status === "pass");
   return { ready, items, evaluated_at: new Date().toISOString() };
 }

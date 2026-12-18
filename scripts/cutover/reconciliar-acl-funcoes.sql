@@ -104,6 +104,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLI
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_plataforma() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_plataforma() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_sofia() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_sofia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_pedidos_de_avaliacao() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_pedidos_de_avaliacao() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() FROM PUBLIC, anon, authenticated, service_role;
@@ -357,6 +359,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sair_das_ofertas(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sair_das_ofertas(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_saude_da_fila_da_sofia() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_saude_da_fila_da_sofia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_viva() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sessao_viva() TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_shops_fuso_unico() FROM PUBLIC, anon, authenticated, service_role;
@@ -389,6 +393,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sofia_receita_atendimentos(uuid,timestamp
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_receita_atendimentos(uuid,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_resposta_no_prazo(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_resposta_no_prazo(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_ativacao_pix(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_soltar_ativacao_pix(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_reserva_sem_cobranca(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

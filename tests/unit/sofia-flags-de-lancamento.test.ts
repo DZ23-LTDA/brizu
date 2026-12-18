@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { evaluateSofiaConciergeHealth } from "@/lib/sofia/sofia-concierge-health.server";
+import {
+  evaluateSofiaConciergeHealth,
+  type EstadoDaLimpezaDaSofia,
+} from "@/lib/sofia/sofia-concierge-health.server";
 import { evaluateSofiaConciergeReadiness } from "@/lib/sofia/sofia-concierge-readiness.server";
 import { DECISAO_DE_LANCAMENTO, FLAGS_DA_SOFIA } from "@/lib/sofia/sofia-flags-de-lancamento";
 
@@ -111,16 +114,32 @@ describe("prontidão: desligada por decisão é ok", () => {
   });
 });
 
+/** A limpeza da Sofia comprovada (R50): sem ela a saúde nunca é HEALTHY. */
+const AGORA = new Date("2026-12-17T12:00:00Z");
+const LIMPEZA_OK: EstadoDaLimpezaDaSofia = {
+  limpezaAgendada: true,
+  limpezaUltimoStatus: "succeeded",
+  limpezaUltimaExecucao: "2026-12-17T03:30:05Z",
+  limpezaAgendadaEm: "2026-12-10T15:00:00Z",
+  limpezaFuso: "GMT",
+  expiradasPorIdade24h: 0,
+  paradasNaFila: 0,
+};
+
 describe("saúde: desligada por decisão não derruba a nota", () => {
   it("lançamento com tudo desligado: 100 e HEALTHY, com o motivo no módulo", () => {
-    const saude = evaluateSofiaConciergeHealth();
+    const saude = evaluateSofiaConciergeHealth({ limpeza: LIMPEZA_OK, agora: AGORA });
     expect(saude.score).toBe(100);
     expect(saude.status).toBe("HEALTHY");
     expect(saude.modules.find((m) => m.key === "turn_cache")?.note).toMatch(/por decisão/);
   });
 
   it("sem decisão registrada, a nota de antes vale", () => {
-    const saude = evaluateSofiaConciergeHealth({ decisoes: {} });
+    const saude = evaluateSofiaConciergeHealth({
+      decisoes: {},
+      limpeza: LIMPEZA_OK,
+      agora: AGORA,
+    });
     expect(saude.score).toBe(Math.round((3 / 7) * 100));
     expect(saude.status).toBe("WARNING");
   });
@@ -129,7 +148,7 @@ describe("saúde: desligada por decisão não derruba a nota", () => {
     "%s ligada rebaixa a saúde para WARNING e aparece pelo nome",
     (nome) => {
       vi.stubEnv(nome, "true");
-      const saude = evaluateSofiaConciergeHealth();
+      const saude = evaluateSofiaConciergeHealth({ limpeza: LIMPEZA_OK, agora: AGORA });
       expect(saude.status).toBe("WARNING");
       expect(saude.score).toBeLessThan(100);
       expect(saude.opcoes_fora_da_decisao).toEqual([nome]);

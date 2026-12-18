@@ -675,6 +675,31 @@ function SofiaQualityDashboardPage() {
                 </Badge>
               ))}
             </div>
+            <dl className="text-xs space-y-1">
+              <div>
+                <dt className="inline font-medium">Limpeza: </dt>
+                <dd className="inline text-muted-foreground">
+                  {status.health.modules.find((m) => m.key === "retention")?.note ??
+                    "estado não lido"}
+                </dd>
+              </div>
+              <div>
+                <dt className="inline font-medium">Respostas expiradas por idade (24 h): </dt>
+                <dd className="inline text-muted-foreground">
+                  {status.health.fila.expiradas_por_idade_24h === null
+                    ? "não lido"
+                    : `${fmtNum(status.health.fila.expiradas_por_idade_24h)} (a mensagem do cliente segue no Atendimento para a equipe responder)`}
+                </dd>
+              </div>
+              <div>
+                <dt className="inline font-medium">Paradas na fila há mais de 17 min: </dt>
+                <dd className="inline text-muted-foreground">
+                  {status.health.fila.paradas_na_fila === null
+                    ? "não lido"
+                    : fmtNum(status.health.fila.paradas_na_fila)}
+                </dd>
+              </div>
+            </dl>
             {status.health.alerts.length > 0 ? (
               <ul className="text-xs space-y-1">
                 {status.health.alerts.map((a) => (

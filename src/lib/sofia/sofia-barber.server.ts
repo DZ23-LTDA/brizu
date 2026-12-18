@@ -11,6 +11,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
+import { PULO_FORA_DO_PRAZO, type ConferirPrazo } from "./sofia-prazo";
 import { reservarPelaSofia } from "./sofia-reserva.server";
 import { cancelarPeloWhatsApp, remarcarPeloWhatsApp } from "./sofia-agenda-do-cliente.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
@@ -206,7 +207,33 @@ export async function sofiaBarberReply(
   conversationId: string,
   /** whatsapp_messages.id da mensagem de entrada do item da fila (sem ela, a mais recente) */
   mensagemAlvo?: string,
+  /**
+   * Item da fila: confere no banco se a resposta ainda está nos 15 min do
+   * recebimento (brizu_sofia_resposta_no_prazo). Sem ele (chamada manual), não
+   * há prazo.
+   */
+  noPrazo?: ConferirPrazo,
 ): Promise<ReplyResult> {
+  // R50: o prazo é conferido no banco antes de cada ação na agenda (reservar,
+  // remarcar, cancelar) e antes de cada envio, na hora dela, e não só no claim:
+  // o modelo e a agenda podem levar minutos. Só uma ação FEITA depois de
+  // conferido o prazo libera, com a idade vencida, a resposta que a confirma
+  // (sem ela o cliente não saberia do horário marcado, remarcado ou
+  // cancelado); a conferência sozinha não libera nada e uma ação que falhou
+  // exige o prazo de novo. A vez é conferida sempre: se outro worker assumiu a
+  // linha, ele é quem responde.
+  let agiuNoPrazo = false;
+  // antes de uma ação na agenda: o prazo conta sempre (uma segunda ação depois
+  // do prazo não acontece, sem perder a confirmação da primeira)
+  const conferirAntesDeAgir = async (): Promise<boolean> =>
+    !noPrazo || noPrazo(agiuNoPrazo ? "agir_apos_acao" : "agir");
+  // antes de um envio: confirmando uma ação feita no prazo, ou continuando uma
+  // resposta que já começou a sair (o áudio depois do texto), só a vez conta
+  const conferirAntesDeEnviar = async (continuando = false): Promise<boolean> =>
+    !noPrazo || noPrazo(agiuNoPrazo || continuando ? "confirmar" : "agir");
+  const acaoFeitaNoPrazo = () => {
+    agiuNoPrazo = true;
+  };
   // Provedor de IA agora resolvido pelo router central (OpenAI primário + fallbacks).
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -345,7 +372,7 @@ export async function sofiaBarberReply(
   // loja sem agendamento (WhatsApp liberado): frase neutra uma vez, sem a IA
   if (semAgendamento) {
     const { responderLojaSemAgendamento } = await import("./sofia-entrada-sem-agendamento.server");
-    return responderLojaSemAgendamento(shopId, conversationId, c.phone);
+    return responderLojaSemAgendamento(shopId, conversationId, c.phone, new Date(), noPrazo);
   }
   const mensagemId = latestInbound.id;
   if (
@@ -767,6 +794,7 @@ export async function sofiaBarberReply(
     }
     if (!clientId) return null;
 
+    if (!(await conferirAntesDeAgir())) return { ok: false, skipped: PULO_FORA_DO_PRAZO };
     // Mesma RPC da ferramenta: reserva, débito do pacote e marcador da mensagem
     // numa transação só (o retry da fila não reserva nem debita de novo).
     const reserva = await reservarPelaSofia(supabaseAdmin, {
@@ -805,6 +833,8 @@ export async function sofiaBarberReply(
     ) {
       return null;
     }
+    // reserva feita agora ou já feita e viva (retry da fila): a confirmação sai
+    acaoFeitaNoPrazo();
     // reserva já feita e viva (retry da fila): confirma, sem reservar de novo
     const repeticao = reserva.situacao === "ja_processada";
     const row = { appointment_id: reserva.appointmentId };
@@ -875,6 +905,9 @@ export async function sofiaBarberReply(
       }
     })();
 
+    // a reserva foi feita no prazo: a confirmação só não sai se outro worker
+    // assumiu a vez (ele confirma, pelo marcador da mensagem)
+    if (!(await conferirAntesDeEnviar())) return { ok: false, skipped: PULO_FORA_DO_PRAZO };
     const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
     await supabaseAdmin.from("whatsapp_messages").insert({
@@ -1119,6 +1152,10 @@ export async function sofiaBarberReply(
         // já feita — sem reservar de novo, nem consumir o pacote de novo.
         let chosenProId = professional_id ?? null;
         let chosenProName = pro?.name ?? "profissional disponível";
+        // fora do prazo não reserva; o envio final também recusa (a linha morreu)
+        if (!consulta && !(await conferirAntesDeAgir())) {
+          return { ok: false, error: PULO_FORA_DO_PRAZO };
+        }
         const reserva =
           consulta ??
           (await reservarPelaSofia(supabaseAdmin, {
@@ -1174,6 +1211,7 @@ export async function sofiaBarberReply(
                 "O agendamento pedido nesta mensagem já foi feito e depois cancelado. Não marque de novo sem o cliente confirmar um novo pedido.",
             };
           }
+          acaoFeitaNoPrazo();
           return {
             ok: true,
             appointment_id: reserva.appointmentId,
@@ -1220,6 +1258,7 @@ export async function sofiaBarberReply(
           }
           return { ok: false, error: outcome.error, message: outcome.rawError ?? undefined };
         }
+        acaoFeitaNoPrazo();
         const row = { ok: true as const, appointment_id: reserva.appointmentId };
 
         // O pacote foi debitado NA transação da reserva (sofia_reservar_por_mensagem):
@@ -1271,12 +1310,14 @@ export async function sofiaBarberReply(
         new_starts_at: z.string().describe("ISO 8601 com timezone."),
       }),
       execute: async ({ appointment_id, new_starts_at }) => {
+        if (!(await conferirAntesDeAgir())) return { ok: false, error: PULO_FORA_DO_PRAZO };
         const resposta = await remarcarPeloWhatsApp(
           { shopId, conversaId: conversationId, telefone: c.phone },
           appointment_id,
           new_starts_at,
         );
         if (!resposta.ok) return resposta;
+        acaoFeitaNoPrazo();
         const start = new Date(new_starts_at);
         const { data: appt } = await supabaseAdmin
           .from("appointments")
@@ -1331,12 +1372,14 @@ export async function sofiaBarberReply(
         reason: z.string().nullable().optional(),
       }),
       execute: async ({ appointment_id, reason }) => {
+        if (!(await conferirAntesDeAgir())) return { ok: false, error: PULO_FORA_DO_PRAZO };
         const resposta = await cancelarPeloWhatsApp(
           { shopId, conversaId: conversationId, telefone: c.phone },
           appointment_id,
           reason,
         );
         if (!resposta.ok) return resposta;
+        acaoFeitaNoPrazo();
         if ("jaEstavaCancelado" in resposta && resposta.jaEstavaCancelado) {
           return { ok: true, summary: "Já estava cancelado." };
         }
@@ -1449,6 +1492,7 @@ export async function sofiaBarberReply(
     kind: string,
     extra: Record<string, number>,
   ): Promise<ReplyResult> {
+    if (!(await conferirAntesDeEnviar())) return { ok: false, skipped: PULO_FORA_DO_PRAZO };
     const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendResult = await sendTextForShop(shopId, c.phone, texto, { finalidade: OPERACIONAL });
 
@@ -1691,7 +1735,14 @@ export async function sofiaBarberReply(
   };
   const voiceId = voiceByProfile[s.ai_voice_profile] ?? s.ai_voice_id ?? "alloy";
 
+  // o texto e o áudio são uma resposta só: o prazo é conferido antes do primeiro
+  if (!(await conferirAntesDeEnviar()))
+    return { ok: false, skipped: PULO_FORA_DO_PRAZO, text: finalText };
   let externalId: string | null = null;
+  let textoSaiu = false;
+  // o áudio que não sai porque a vez venceu (ou outro worker a assumiu) depois
+  // do texto: a resposta já foi entregue pelo texto
+  let audioDispensado = false;
   if (sendText) {
     const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
     // o portão do envio (F27-10) recusou o texto: o áudio da mesma mensagem não sai
@@ -1702,6 +1753,7 @@ export async function sofiaBarberReply(
       return { ok: false, skipped: sendRes.skipped, text: finalText };
     if (!sendRes.sent && !sendAudio)
       return { ok: false, skipped: sendRes.skipped, text: finalText };
+    textoSaiu = sendRes.sent;
     externalId = sendRes.externalId ?? null;
     await supabaseAdmin
       .from("whatsapp_message_logs")
@@ -1726,8 +1778,16 @@ export async function sofiaBarberReply(
         voice: voiceId,
       });
       if (!audio) return { ok: false, error: "tts_failed", text: finalText };
-      const audioRes = await sendAudioForShop(shopId, c.phone, audio.base64, OPERACIONAL);
-      if (!audioRes.sent) return { ok: false, skipped: audioRes.skipped, text: finalText };
+      // o envio do texto e a voz levam tempo: a vez (e, sem o texto, o prazo) é
+      // conferida de novo logo antes do áudio
+      if (!(await conferirAntesDeEnviar(textoSaiu))) {
+        if (!textoSaiu) return { ok: false, skipped: PULO_FORA_DO_PRAZO, text: finalText };
+        // o texto já saiu: ele fica registrado abaixo; o áudio não sai
+        audioDispensado = true;
+      } else {
+        const audioRes = await sendAudioForShop(shopId, c.phone, audio.base64, OPERACIONAL);
+        if (!audioRes.sent) return { ok: false, skipped: audioRes.skipped, text: finalText };
+      }
     } catch (e) {
       logger.warn("[sofia-barber] tts/envio áudio falhou", e);
       return { ok: false, error: (e as Error).message, text: finalText };
@@ -1742,7 +1802,7 @@ export async function sofiaBarberReply(
     status: "sent",
     external_id: externalId,
     sent_by: null,
-    media_type: sendAudio ? "audio" : null,
+    media_type: sendAudio && !audioDispensado ? "audio" : null,
   });
 
   await supabaseAdmin
@@ -1771,6 +1831,9 @@ export async function sofiaBarberReply(
       () => {},
     );
 
+  // sem o áudio, a resposta saiu pelo texto: a linha é completada (devolver
+  // "fora do prazo" deixaria a linha viva e o próximo claim mandaria o texto de
+  // novo); se outro worker já assumiu a vez, o complete recusa a vez perdida
   return { ok: true, text: finalText };
 }
 

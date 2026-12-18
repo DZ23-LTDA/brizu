@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import {
   MODULOS_SEMPRE_ATIVOS,
   evaluateSofiaConciergeHealth,
+  lerEstadoDaLimpezaDaSofia,
+  limpezaDaSofiaFunciona,
+  rotinaDaLimpezaParaProntidao,
+  type EstadoDaLimpezaDaSofia,
 } from "@/lib/sofia/sofia-concierge-health.server";
 import { evaluateSofiaConciergeReadiness } from "@/lib/sofia/sofia-concierge-readiness.server";
 import { isTurnCacheEnabled } from "@/lib/sofia/sofia-turn-cache.server";
@@ -20,6 +24,38 @@ import { isTurnCacheEnabled } from "@/lib/sofia/sofia-turn-cache.server";
 afterEach(() => vi.unstubAllEnvs());
 
 const SEMPRE_ATIVOS: readonly string[] = MODULOS_SEMPRE_ATIVOS;
+
+/** Os 14 itens como a RPC devolve depois da 20261124002960 (ligados: fila e confirmações). */
+const ITENS_OK = [
+  ["action_recommendations", false, 365],
+  ["audit_log", false, 90],
+  ["confirmacoes", true, 30],
+  ["customer_profiles", false, 365],
+  ["fila_payload", true, 7],
+  ["manager_snapshots", false, 365],
+  ["opportunities", false, 180],
+  ["quality_events", false, 90],
+  ["relationship_health", false, 365],
+  ["relationship_hint_events", false, 180],
+  ["return_drift_snapshots", false, 365],
+  ["return_predictions", false, 365],
+  ["sofia_actions", false, 365],
+  ["threads_equipe", false, 365],
+].map(([item, ligado, dias]) => ({ item, ligado, dias }));
+
+/** Relógio fixo das provas da limpeza. */
+const AGORA = new Date("2026-12-17T12:00:00Z");
+
+/** A limpeza agendada e bem-sucedida há 8 h e meia, como a RPC devolve depois da 20261124002960. */
+const LIMPEZA_OK: EstadoDaLimpezaDaSofia = {
+  limpezaAgendada: true,
+  limpezaUltimoStatus: "succeeded",
+  limpezaUltimaExecucao: "2026-12-17T03:30:05Z",
+  limpezaAgendadaEm: "2026-12-10T15:00:00Z",
+  limpezaFuso: "GMT",
+  expiradasPorIdade24h: 0,
+  paradasNaFila: 0,
+};
 
 function moduloDoCache() {
   return evaluateSofiaConciergeHealth({ decisoes: {} }).modules.find((m) => m.key === "turn_cache");
@@ -75,8 +111,9 @@ describe("painéis da Sofia: módulos sem flag aparecem ligados", () => {
 describe("nota de saúde: só os itens configuráveis contam", () => {
   /**
    * Itens que contam (7): as 4 flags reais (decision hints, prompt guidance,
-   * briefing, cache de turno) e dashboard, persistência e retenção. Os 5 sempre
-   * ativos ficam fora da conta. Sem alertas, a nota é a fração ligada.
+   * briefing, cache de turno), dashboard, persistência e a limpeza (pelo estado
+   * real da rotina, R50). Os 5 sempre ativos ficam fora da conta. Sem alertas,
+   * a nota é a fração ligada.
    */
   function configurar(ligadas: {
     decision: boolean;
@@ -92,26 +129,53 @@ describe("nota de saúde: só os itens configuráveis contam", () => {
 
   it("tudo ligado: 100 e HEALTHY", () => {
     configurar({ decision: true, guidance: true, briefing: true, cache: true });
-    const saude = evaluateSofiaConciergeHealth({ decisoes: {} });
+    const saude = evaluateSofiaConciergeHealth({ decisoes: {}, limpeza: LIMPEZA_OK, agora: AGORA });
     expect(saude.score).toBe(100);
     expect(saude.status).toBe("HEALTHY");
   });
 
-  it("tudo desligado: o mínimo (só dashboard, persistência e retenção) e WARNING", () => {
+  it("tudo desligado: o mínimo (dashboard, persistência e a limpeza) e WARNING", () => {
     configurar({ decision: false, guidance: false, briefing: false, cache: false });
-    const saude = evaluateSofiaConciergeHealth({ decisoes: {} });
+    const saude = evaluateSofiaConciergeHealth({ decisoes: {}, limpeza: LIMPEZA_OK, agora: AGORA });
     expect(saude.score).toBe(Math.round((3 / 7) * 100));
     expect(saude.status).toBe("WARNING");
   });
 
+  it("sem a limpeza (estado não lido), o piso cai para 2/7: ela não conta como ligada", () => {
+    configurar({ decision: false, guidance: false, briefing: false, cache: false });
+    // sem decisão registrada: a conta de antes, flag desligada não conta como boa
+    expect(evaluateSofiaConciergeHealth({ decisoes: {} }).score).toBe(Math.round((2 / 7) * 100));
+    configurar({ decision: true, guidance: true, briefing: true, cache: true });
+    const saude = evaluateSofiaConciergeHealth({ decisoes: {} });
+    expect(saude.score).toBe(Math.round((6 / 7) * 100));
+    // com as 4 flags ligadas, a limpeza sem prova impede o HEALTHY
+    expect(saude.status).toBe("WARNING");
+  });
+
+  it("com as 4 flags ligadas, qualquer limpeza sem prova deixa o estado em WARNING", () => {
+    configurar({ decision: true, guidance: true, briefing: true, cache: true });
+    for (const mudanca of [
+      { limpezaAgendada: false },
+      { limpezaUltimoStatus: "failed" },
+      { limpezaUltimaExecucao: "2026-12-16T05:59:00Z" },
+      { limpezaUltimoStatus: null, limpezaUltimaExecucao: null },
+    ]) {
+      const saude = evaluateSofiaConciergeHealth({
+        limpeza: { ...LIMPEZA_OK, ...mudanca },
+        agora: AGORA,
+      });
+      expect(saude.status, JSON.stringify(mudanca)).toBe("WARNING");
+    }
+  });
+
   it("intermediário: duas desligadas ainda é HEALTHY; três desligadas é WARNING", () => {
     configurar({ decision: true, guidance: true, briefing: false, cache: false });
-    let saude = evaluateSofiaConciergeHealth({ decisoes: {} });
+    let saude = evaluateSofiaConciergeHealth({ decisoes: {}, limpeza: LIMPEZA_OK, agora: AGORA });
     expect(saude.score).toBe(Math.round((5 / 7) * 100));
     expect(saude.status).toBe("HEALTHY");
 
     configurar({ decision: true, guidance: false, briefing: false, cache: false });
-    saude = evaluateSofiaConciergeHealth({ decisoes: {} });
+    saude = evaluateSofiaConciergeHealth({ decisoes: {}, limpeza: LIMPEZA_OK, agora: AGORA });
     expect(saude.score).toBe(Math.round((4 / 7) * 100));
     expect(saude.status).toBe("WARNING");
   });
@@ -154,5 +218,247 @@ describe("a lista dos sempre ativos é uma só e bate com o código", () => {
     }
     const classificador = readFileSync("src/lib/sofia/sofia-intent-classifier.server.ts", "utf8");
     expect(classificador).toContain("journey_stage");
+  });
+});
+
+describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
+  function limpeza(estado?: EstadoDaLimpezaDaSofia | null, agora: Date = AGORA) {
+    return evaluateSofiaConciergeHealth({ limpeza: estado, agora }).modules.find(
+      (m) => m.key === "retention",
+    );
+  }
+
+  it("sem o estado lido do banco, a limpeza aparece desligada e não afirma rotina diária", () => {
+    // teste de quebra: antes o módulo era fixo em ligado, "cleanup_sofia_quality_events daily"
+    const m = limpeza();
+    expect(m?.enabled).toBe(false);
+    expect(m?.note).toMatch(/não lido/);
+    expect(m?.note).not.toMatch(/daily|diária/);
+    expect(limpeza(null)?.enabled).toBe(false);
+    expect(evaluateSofiaConciergeHealth().fila).toEqual({
+      expiradas_por_idade_24h: null,
+      paradas_na_fila: null,
+    });
+  });
+
+  it("agendada e bem-sucedida nas últimas 30 h: ligada, com a rotina e a execução", () => {
+    const m = limpeza(LIMPEZA_OK);
+    expect(m?.enabled).toBe(true);
+    expect(m?.note).toContain("brizu-limpeza-sofia");
+    expect(m?.note).toContain("2026-12-17T03:30:05Z");
+    // o horário é dito no fuso real do pg_cron, sem supor UTC
+    expect(m?.note).toContain("fuso do pg_cron: GMT");
+    expect(limpeza({ ...LIMPEZA_OK, limpezaFuso: null })?.note).toContain(
+      "fuso do pg_cron não lido",
+    );
+    expect(limpezaDaSofiaFunciona(LIMPEZA_OK, AGORA)).toBe(true);
+  });
+
+  it("sem prova de execução bem-sucedida recente: desligada, com o motivo", () => {
+    const casos: Array<[Partial<EstadoDaLimpezaDaSofia>, RegExp]> = [
+      [{ limpezaAgendada: false }, /não agendada/],
+      [{ limpezaUltimoStatus: "failed" }, /falhou/],
+      [
+        { limpezaUltimoStatus: null, limpezaUltimaExecucao: null, limpezaAgendadaEm: null },
+        /sem data de agendamento registrada e nunca concluiu/,
+      ],
+      [
+        {
+          limpezaUltimoStatus: null,
+          limpezaUltimaExecucao: null,
+          limpezaAgendadaEm: "2026-12-17T09:00:00Z",
+        },
+        /ainda sem execução concluída/,
+      ],
+      [{ limpezaUltimoStatus: null, limpezaUltimaExecucao: null }, /nunca concluiu/],
+      [{ limpezaUltimoStatus: "running" }, /sem sucesso confirmado \(running\)/],
+      [{ limpezaUltimaExecucao: "2026-12-16T05:59:00Z" }, /últimas 30 h/],
+      [{ limpezaUltimaExecucao: null }, /últimas 30 h/],
+      [{ limpezaUltimaExecucao: "data ruim" }, /últimas 30 h/],
+      [{ limpezaUltimaExecucao: "2026-12-17T12:06:00Z" }, /data no futuro/],
+    ];
+    for (const [mudanca, motivo] of casos) {
+      const estado = { ...LIMPEZA_OK, ...mudanca };
+      const m = limpeza(estado);
+      expect(m?.enabled, JSON.stringify(mudanca)).toBe(false);
+      expect(m?.note, JSON.stringify(mudanca)).toMatch(motivo);
+      expect(limpezaDaSofiaFunciona(estado, AGORA), JSON.stringify(mudanca)).toBe(false);
+    }
+    // até 5 min no futuro é folga de relógio e vale
+    expect(limpeza({ ...LIMPEZA_OK, limpezaUltimaExecucao: "2026-12-17T12:04:00Z" })?.enabled).toBe(
+      true,
+    );
+    // 29 h depois da execução ainda vale; o limite é de 30 h
+    expect(limpeza(LIMPEZA_OK, new Date("2026-12-18T08:30:00Z"))?.enabled).toBe(true);
+    expect(limpezaDaSofiaFunciona(null)).toBe(false);
+  });
+
+  it("expiradas por idade e paradas na fila aparecem com a contagem e um alerta cada", () => {
+    const saude = evaluateSofiaConciergeHealth({
+      limpeza: { ...LIMPEZA_OK, expiradasPorIdade24h: 3, paradasNaFila: 2 },
+      agora: AGORA,
+    });
+    expect(saude.fila).toEqual({ expiradas_por_idade_24h: 3, paradas_na_fila: 2 });
+    const expirada = saude.alerts.find((a) => a.id === "sofia_fila_expirada_por_idade");
+    expect(expirada?.value).toBe(3);
+    expect(expirada?.severity).toBe("warning");
+    expect(expirada?.message).toMatch(/Atendimento/);
+    const parada = saude.alerts.find((a) => a.id === "sofia_fila_parada");
+    expect(parada?.value).toBe(2);
+    expect(parada?.message).toMatch(/brizu-fila-da-sofia/);
+    expect(saude.status).toBe("WARNING");
+
+    const limpa = evaluateSofiaConciergeHealth({ limpeza: LIMPEZA_OK, agora: AGORA });
+    expect(limpa.fila).toEqual({ expiradas_por_idade_24h: 0, paradas_na_fila: 0 });
+    expect(limpa.alerts.some((a) => a.id.startsWith("sofia_fila_"))).toBe(false);
+  });
+
+  it("lê a resposta da RPC e recusa formato inesperado (vira estado não lido)", () => {
+    const bruto = {
+      limpeza_agendada: true,
+      limpeza_ultimo_status: "succeeded",
+      limpeza_ultima_execucao: "2026-12-17T03:30:05Z",
+      limpeza_agendada_em: "2026-12-10T15:00:00Z",
+      limpeza_fuso: "GMT",
+      itens: ITENS_OK,
+      expiradas_por_idade_24h: 2,
+      paradas_na_fila: 0,
+    };
+    expect(lerEstadoDaLimpezaDaSofia(bruto)).toEqual({ ...LIMPEZA_OK, expiradasPorIdade24h: 2 });
+    expect(
+      lerEstadoDaLimpezaDaSofia({
+        ...bruto,
+        limpeza_ultimo_status: null,
+        limpeza_ultima_execucao: null,
+      }),
+    ).toMatchObject({ limpezaUltimoStatus: null, limpezaUltimaExecucao: null });
+    for (const ruim of [
+      null,
+      "x",
+      [],
+      { ...bruto, limpeza_agendada: "true" },
+      { ...bruto, expiradas_por_idade_24h: "2" },
+      { ...bruto, expiradas_por_idade_24h: -1 },
+      { ...bruto, expiradas_por_idade_24h: 1.5 },
+      { ...bruto, paradas_na_fila: undefined },
+      { ...bruto, paradas_na_fila: -3 },
+      { ...bruto, limpeza_ultimo_status: 1 },
+      { ...bruto, limpeza_agendada_em: undefined },
+      { ...bruto, limpeza_fuso: undefined },
+      // prazos incompletos ou divergentes: não lido, nunca "funciona"
+      { ...bruto, itens: undefined },
+      { ...bruto, itens: [] },
+      { ...bruto, itens: ITENS_OK.slice(1) },
+      { ...bruto, itens: [...ITENS_OK.slice(1), ITENS_OK[1]] },
+      {
+        ...bruto,
+        itens: ITENS_OK.map((i) => (i.item === "fila_payload" ? { ...i, ligado: false } : i)),
+      },
+      {
+        ...bruto,
+        itens: ITENS_OK.map((i) => (i.item === "confirmacoes" ? { ...i, ligado: false } : i)),
+      },
+      { ...bruto, itens: ITENS_OK.map((i) => (i.item === "audit_log" ? { ...i, dias: 0 } : i)) },
+      {
+        ...bruto,
+        itens: ITENS_OK.map((i) => (i.item === "audit_log" ? { ...i, ligado: "t" } : i)),
+      },
+      { limpeza_agendada: true },
+    ]) {
+      expect(lerEstadoDaLimpezaDaSofia(ruim), JSON.stringify(ruim)).toBeNull();
+    }
+  });
+
+  it("prontidão: só fica pronta com a limpeza comprovada; falha e estado não lido tiram o pronta", () => {
+    const prontidao = (cron_ok?: boolean) => evaluateSofiaConciergeReadiness({ cron_ok });
+    const item = (cron_ok?: boolean) => prontidao(cron_ok).items.find((i) => i.key === "cron");
+    expect(item(true)?.status).toBe("pass");
+    expect(prontidao(true).ready).toBe(true);
+    expect(item(false)?.status).toBe("fail");
+    expect(prontidao(false).ready).toBe(false);
+    expect(item()?.status).toBe("unknown");
+    expect(prontidao().ready).toBe(false);
+    expect(item()?.label).toContain("brizu-limpeza-sofia");
+  });
+});
+
+describe("prontidão pela situação da limpeza (R50)", () => {
+  it("sem execução ainda ou não lida = em espera; falha, antiga ou desagendada = falha", () => {
+    expect(rotinaDaLimpezaParaProntidao(LIMPEZA_OK, AGORA)).toBe(true);
+    expect(rotinaDaLimpezaParaProntidao(null, AGORA)).toBeUndefined();
+    const semExecucao = { ...LIMPEZA_OK, limpezaUltimoStatus: null, limpezaUltimaExecucao: null };
+    // agendada há 3 h: em espera
+    expect(
+      rotinaDaLimpezaParaProntidao(
+        { ...semExecucao, limpezaAgendadaEm: "2026-12-17T09:00:00Z" },
+        AGORA,
+      ),
+    ).toBeUndefined();
+    for (const mudanca of [
+      // agendada há 7 dias e nunca rodou: falha, não espera
+      { limpezaUltimoStatus: null, limpezaUltimaExecucao: null },
+      // sem a data do agendamento: falha fechada
+      { limpezaUltimoStatus: null, limpezaUltimaExecucao: null, limpezaAgendadaEm: null },
+      // execução com data no futuro não é prova
+      { limpezaUltimaExecucao: "2026-12-18T12:00:00Z" },
+      { limpezaAgendada: false },
+      { limpezaUltimoStatus: "failed" },
+      { limpezaUltimaExecucao: "2026-12-16T05:59:00Z" },
+    ]) {
+      expect(
+        rotinaDaLimpezaParaProntidao({ ...LIMPEZA_OK, ...mudanca }, AGORA),
+        JSON.stringify(mudanca),
+      ).toBe(false);
+    }
+  });
+});
+
+describe("rollback da 20261124002960: o claim devolvido é o de antes", () => {
+  it("o corpo do claim no rollback é igual ao do schema inicial (a única definição anterior)", () => {
+    const corpo = (texto: string) => {
+      const inicio = texto.indexOf("FUNCTION public.claim_sofia_dispatch_outbox");
+      return texto.slice(inicio, texto.indexOf("$$;", inicio));
+    };
+    const inicial = readFileSync(
+      "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "utf8",
+    );
+    const rollback = readFileSync(
+      "docs/deploy/rollback/20261124002960-desfaz-idade-e-limpeza-da-sofia.sql",
+      "utf8",
+    );
+    expect(corpo(inicial).length).toBeGreaterThan(1000);
+    expect(corpo(rollback)).toBe(corpo(inicial));
+    // nenhuma outra migração antes da 2960 redefine o claim
+    const outras = readdirSync("supabase/migrations").filter(
+      (f) =>
+        f < "20261124002960" &&
+        f !== "20261124000000_brizu_schema_inicial.sql" &&
+        readFileSync(`supabase/migrations/${f}`, "utf8").includes(
+          "FUNCTION public.claim_sofia_dispatch_outbox",
+        ),
+    );
+    expect(outras).toEqual([]);
+  });
+});
+
+describe("índices da 20261124002960: o passo CONCURRENTLY do deploy é o mesmo da migração", () => {
+  it("mesmos nomes e definições, só com CONCURRENTLY, e sem transação", () => {
+    const definicoes = (texto: string, prefixo: string) =>
+      [
+        ...texto.matchAll(new RegExp(`${prefixo} (\\w+)\\n  ON ([^\\n]+)\\n  WHERE ([^;]+);`, "g")),
+      ].map((m) => `${m[1]}|${m[2]}|${m[3]}`);
+    const migracao = readFileSync(
+      "supabase/migrations/20261124002960_brizu_idade_e_limpeza_da_sofia.sql",
+      "utf8",
+    );
+    const passo = readFileSync(
+      "docs/deploy/pre-voo-indices-20261124002960-concurrently.sql",
+      "utf8",
+    );
+    const daMigracao = definicoes(migracao, "CREATE INDEX IF NOT EXISTS");
+    expect(daMigracao).toHaveLength(3);
+    expect(definicoes(passo, "CREATE INDEX CONCURRENTLY IF NOT EXISTS")).toEqual(daMigracao);
+    expect(passo).not.toMatch(/^\s*(BEGIN|COMMIT)\s*;/im);
   });
 });
