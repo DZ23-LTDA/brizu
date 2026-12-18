@@ -16,7 +16,7 @@ import { getProviderChain } from "@/lib/sofia/ai/ai-router.server";
  * cair em silêncio na IA falsa.
  */
 const OK = {
-  [IA_SIMULADA]: "http://127.0.0.1:4020",
+  [IA_SIMULADA]: "http://127.0.0.1:4030",
   SOFIA_AMBIENTE_DE_TESTE: "e2e",
   HOST: "127.0.0.1",
   SUPABASE_URL: "http://127.0.0.1:54321",
@@ -34,7 +34,7 @@ describe("válvula da IA simulada", () => {
   it("com todas as condições: vale, apontando o /v1 da simulada", () => {
     expect(conferirIaSimulada({ ...OK })).toEqual({
       simulada: true,
-      baseURL: "http://127.0.0.1:4020/v1",
+      baseURL: "http://127.0.0.1:4030/v1",
     });
   });
 
@@ -47,12 +47,12 @@ describe("válvula da IA simulada", () => {
     ],
     [
       "URL com caminho",
-      { [IA_SIMULADA]: "http://127.0.0.1:4020/v1" },
+      { [IA_SIMULADA]: "http://127.0.0.1:4030/v1" },
       /não é http:\/\/127\.0\.0\.1/,
     ],
     [
       "URL com credencial",
-      { [IA_SIMULADA]: "http://u:p@127.0.0.1:4020" },
+      { [IA_SIMULADA]: "http://u:p@127.0.0.1:4030" },
       /não é http:\/\/127\.0\.0\.1/,
     ],
     [
@@ -132,7 +132,7 @@ describe("roteador de IA com a válvula", () => {
     for (const [nome, valor] of Object.entries(OK)) vi.stubEnv(nome, valor);
     const cadeia = getProviderChain("fast");
     expect(cadeia).toHaveLength(1);
-    expect(cadeia[0]?.baseURL).toBe("http://127.0.0.1:4020/v1");
+    expect(cadeia[0]?.baseURL).toBe("http://127.0.0.1:4030/v1");
     expect(cadeia[0]?.authHeader).toBe("none");
   });
 
@@ -148,6 +148,6 @@ describe("roteador de IA com a válvula", () => {
     vi.stubEnv("SOFIA_AMBIENTE_DE_TESTE", "");
     vi.stubEnv("OPENAI_API_KEY", "sk-teste-de-unidade");
     const cadeia = getProviderChain("fast");
-    expect(cadeia.some((p) => p.baseURL.startsWith("http://127.0.0.1:4020"))).toBe(false);
+    expect(cadeia.some((p) => p.baseURL.startsWith("http://127.0.0.1:4030"))).toBe(false);
   });
 });

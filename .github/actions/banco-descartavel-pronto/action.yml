@@ -237,10 +237,10 @@ runs:
         # SOFIA_IA_SIMULADA (e derruba a partida se faltar qualquer condição dela)
         IA_LOG="$RUNNER_TEMP/ia-simulada.jsonl"
         : > "$IA_LOG"
-        SOFIA_AMBIENTE_DE_TESTE=e2e IA_SIMULADA_LOG="$IA_LOG" IA_SIMULADA_PORTA=4020 \
+        SOFIA_AMBIENTE_DE_TESTE=e2e IA_SIMULADA_LOG="$IA_LOG" IA_SIMULADA_PORTA=4030 \
           nohup node scripts/e2e/ia-simulada.mjs > "$RUNNER_TEMP/ia-simulada.txt" 2>&1 &
         for i in $(seq 1 20); do
-          curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:4020/health && break
+          curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:4030/health && break
           [ "$i" = 20 ] && { echo "::error::IA simulada não respondeu em 20 s"; cat "$RUNNER_TEMP/ia-simulada.txt"; exit 1; }
           sleep 1
         done
@@ -256,7 +256,7 @@ runs:
         NODE_ENV=production HOST=127.0.0.1 PORT=3100 TURNSTILE_DESLIGADO=1 \
         PUBLIC_SITE_URL=http://127.0.0.1:3100 PUBLIC_APP_URL=http://127.0.0.1:3100 \
         EVOLUTION_API_URL=http://127.0.0.1:4010 EVOLUTION_API_KEY="$EVO_CHAVE" CRON_SECRET="$CRON_SEGREDO" \
-        SOFIA_IA_SIMULADA=http://127.0.0.1:4020 SOFIA_AMBIENTE_DE_TESTE=e2e \
+        SOFIA_IA_SIMULADA=http://127.0.0.1:4030 SOFIA_AMBIENTE_DE_TESTE=e2e \
         STRIPE_ENV=sandbox PAYMENTS_SANDBOX_WEBHOOK_SECRET="$STRIPE_WEBHOOK_TESTE" \
           nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-e2e.log" 2>&1 &
         for i in $(seq 1 60); do

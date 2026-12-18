@@ -17,7 +17,7 @@
  * que usa streamText, está fechado até o I1 fechar.
  *
  * Variáveis: SOFIA_AMBIENTE_DE_TESTE (=e2e, obrigatória), IA_SIMULADA_LOG (obrigatória),
- * IA_SIMULADA_PORTA (padrão 4020), IA_SIMULADA_RESPOSTA (texto fixo da resposta).
+ * IA_SIMULADA_PORTA (padrão 4030), IA_SIMULADA_RESPOSTA (texto fixo da resposta).
  */
 import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -27,7 +27,7 @@ if (process.env.SOFIA_AMBIENTE_DE_TESTE !== "e2e") {
   process.exit(2);
 }
 const arquivoDeLog = process.env.IA_SIMULADA_LOG ?? "";
-const porta = Number(process.env.IA_SIMULADA_PORTA || 4020);
+const porta = Number(process.env.IA_SIMULADA_PORTA || 4030);
 if (!arquivoDeLog || !Number.isInteger(porta) || porta < 0 || porta > 65535) {
   console.error("IA_SIMULADA_LOG e uma IA_SIMULADA_PORTA válida são obrigatórias");
   process.exit(2);

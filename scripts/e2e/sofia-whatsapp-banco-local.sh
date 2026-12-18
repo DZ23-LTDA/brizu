@@ -25,7 +25,7 @@
 # Variáveis (obrigatórias): E2E_BASE_URL, E2E_SUPABASE_URL (o VITE_SUPABASE_URL do app),
 # CRON_SECRET (o do app), EVOLUTION_SIMULADA_LOG (o arquivo da Evolution simulada que o
 # app usa) e IA_SIMULADA_LOG (o arquivo da IA simulada que o app usa).
-# Opcionais: IA_SIMULADA_PORTA (padrão 4020), SUPABASE_DB_CONTAINER (padrão
+# Opcionais: IA_SIMULADA_PORTA (padrão 4030), SUPABASE_DB_CONTAINER (padrão
 # brizu-supabase-db), E2E_PLAYWRIGHT (padrão "npx playwright"). Uma execução por vez.
 set -euo pipefail
 
@@ -36,7 +36,7 @@ set -euo pipefail
 : "${IA_SIMULADA_LOG:?IA_SIMULADA_LOG é obrigatória (o registro da IA simulada)}"
 DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
 PW="${E2E_PLAYWRIGHT:-npx playwright}"
-PORTA_IA="${IA_SIMULADA_PORTA:-4020}"
+PORTA_IA="${IA_SIMULADA_PORTA:-4030}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 LOJA='e17f0000-0000-4000-8000-0000000000a0'
 # a trava ÚNICA de quem grava no banco local (a do test-db-local): sem ela, este

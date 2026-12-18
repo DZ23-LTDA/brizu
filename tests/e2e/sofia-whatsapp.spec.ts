@@ -191,7 +191,7 @@ test("(c) segredo do webhook errado ou ausente: 401, nada gravado nem respondido
 
 /** liga ou desliga a falha da IA simulada (o modo vale para o servidor todo) */
 async function modoDaIa(modo: "ok" | "erro"): Promise<void> {
-  const porta = process.env.IA_SIMULADA_PORTA?.trim() || "4020";
+  const porta = process.env.IA_SIMULADA_PORTA?.trim() || "4030";
   const r = await fetch(`http://127.0.0.1:${porta}/controle`, {
     method: "POST",
     headers: { "content-type": "application/json" },
