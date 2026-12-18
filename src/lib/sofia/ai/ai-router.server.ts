@@ -13,7 +13,7 @@
  * Logs são gravados em `public.ai_usage_logs` (best-effort, nunca quebra a chamada).
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
+import { conferirIaSimulada, lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 
 export type TaskType = "fast" | "primary" | "reasoning" | "image";
@@ -109,6 +109,21 @@ function buildProviders(): ProviderCfg[] {
 }
 
 export function getProviderChain(task: TaskType): ProviderCfg[] {
+  // e2e da Sofia (I1/F3a): com a válvula, só a IA simulada local (conferida na partida e aqui)
+  const simulada = conferirIaSimulada();
+  if (simulada.simulada) {
+    // a simulada só responde texto: não há modelo de imagem (erro claro em getModelForTask)
+    if (task === "image") return [];
+    return [
+      {
+        id: "ollama",
+        apiKey: "ia-simulada",
+        baseURL: simulada.baseURL,
+        authHeader: "none",
+        models: { primary: "ia-simulada", reasoning: "ia-simulada", fast: "ia-simulada" },
+      },
+    ];
+  }
   const allowLovable = env("AI_ALLOW_LOVABLE_FALLBACK", "false") === "true";
   const enableFallbacks = env("AI_ENABLE_FALLBACKS", "true") === "true";
   const primary = (env("AI_PRIMARY_PROVIDER", "openai") as ProviderId) || "openai";

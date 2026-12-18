@@ -341,6 +341,114 @@ export function conferirStripeSimulada(fonte: Fonte = process.env): DestinoDaStr
 }
 
 /**
+ * Válvula SÓ do e2e da Sofia (I1/F3a): aponta o roteador de IA para a IA SIMULADA local
+ * (scripts/e2e/ia-simulada.mjs). Nunca em produção: fica fora do `.env.example` e do esquema
+ * e, presente, só vale com TODAS as condições juntas (senão a partida do servidor falha, e o
+ * roteador também), para um valor esquecido num ambiente de verdade derrubar o boot em vez de
+ * cair em silêncio na IA falsa:
+ *   1. o servidor escuta no endereço local (NITRO_HOST ou HOST: 127.0.0.1, localhost, ::1);
+ *   2. a URL é http://127.0.0.1:<porta> (ou localhost), sem caminho, consulta nem credencial;
+ *   3. SOFIA_AMBIENTE_DE_TESTE declarado como e2e;
+ *   4. nenhuma chave de IA de verdade: as chaves de IA ausentes ou no formato do e2e;
+ *   5. SUPABASE_URL presente e local;
+ *   6. PUBLIC_SITE_URL ou SITE_ORIGIN presente, e toda uma que exista, local (o site de um
+ *      deploy de verdade nunca é local; a ausência das duas não passa). NODE_ENV NÃO conta: o app do e2e é a build de produção, com
+ *      NODE_ENV=production, e é ela que se testa.
+ * Só do servidor: nada de VITE_, e nenhum código de cliente lê este nome.
+ */
+export const IA_SIMULADA = "SOFIA_IA_SIMULADA";
+const MARCA_DE_TESTE = "SOFIA_AMBIENTE_DE_TESTE";
+export const CHAVES_DE_IA = [
+  "OPENAI_API_KEY",
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY",
+  "GROQ_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "LOVABLE_API_KEY",
+  "OLLAMA_API_KEY",
+];
+const CHAVE_DE_IA_DO_E2E = /^ia_test_e2e[0-9a-f]{32,}$/;
+const SITES_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+export type DestinoDaIa = { simulada: false } | { simulada: true; baseURL: string };
+
+function urlLocal(bruto: string | undefined): boolean {
+  if (bruto === undefined) return false;
+  try {
+    const url = new URL(bruto.trim());
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      SITES_LOCAIS.has(url.hostname) &&
+      url.username === "" &&
+      url.password === ""
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Lança, só com NOMES (nunca valores), quando a válvula está presente e alguma condição falta. */
+export function conferirIaSimulada(fonte: Fonte = process.env): DestinoDaIa {
+  const bruto = valorDe(fonte, IA_SIMULADA);
+  if (bruto === undefined) return { simulada: false };
+  const problemas: string[] = [];
+  if (!HOSTS_LOCAIS.has(enderecoDeEscuta(fonte))) {
+    problemas.push(
+      "o servidor não escuta no endereço local (NITRO_HOST ou HOST: 127.0.0.1, localhost ou ::1)",
+    );
+  }
+  let url: URL | null = null;
+  try {
+    url = new URL(bruto.trim());
+  } catch {
+    url = null;
+  }
+  const urlDaSimulada =
+    url !== null &&
+    url.protocol === "http:" &&
+    HOSTS_DA_SIMULADA.has(url.hostname) &&
+    url.port !== "" &&
+    url.username === "" &&
+    url.password === "" &&
+    (url.pathname === "/" || url.pathname === "") &&
+    url.search === "" &&
+    url.hash === "";
+  if (!urlDaSimulada) {
+    problemas.push(
+      `${IA_SIMULADA} não é http://127.0.0.1:<porta> (ou localhost) sem caminho, consulta nem credencial`,
+    );
+  }
+  if ((fonte[MARCA_DE_TESTE] ?? "").trim() !== "e2e") {
+    problemas.push(`${MARCA_DE_TESTE} não está declarada como e2e`);
+  }
+  const deVerdade = CHAVES_DE_IA.filter((n) => {
+    const v = (fonte[n] ?? "").trim();
+    return v !== "" && !CHAVE_DE_IA_DO_E2E.test(v);
+  });
+  if (deVerdade.length) {
+    problemas.push(`há chave de IA de verdade configurada em ${deVerdade.join(", ")}`);
+  }
+  if (!urlLocal(valorDe(fonte, "SUPABASE_URL"))) {
+    problemas.push("SUPABASE_URL ausente ou não é local");
+  }
+  const sites = ["PUBLIC_SITE_URL", "SITE_ORIGIN"] as const;
+  if (sites.every((n) => valorDe(fonte, n) === undefined)) {
+    problemas.push("nem PUBLIC_SITE_URL nem SITE_ORIGIN declaram o site (devem ser locais)");
+  }
+  for (const nome of sites) {
+    const v = valorDe(fonte, nome);
+    if (v !== undefined && !urlLocal(v))
+      problemas.push(`${nome} não é local (o site é de verdade)`);
+  }
+  if (problemas.length || url === null) {
+    throw new Error(
+      `[ambiente] ${IA_SIMULADA} recusada: ${problemas.join("; ")}; remova-a em produção`,
+    );
+  }
+  return { simulada: true, baseURL: `http://${url.hostname}:${url.port}/v1` };
+}
+
+/**
  * O ambiente inteiro do processo, SÓ para as funções puras que recebem a fonte
  * por parâmetro (os testes injetam outra): ambienteStripe, chaveDaStripe,
  * stripeDeProducaoBloqueada. Para ler um nome, use lerAmbiente.
@@ -405,6 +513,12 @@ export function conferirAmbienteNaPartida(
 ): void {
   const { faltando, invalidas, valvula } = validarAmbiente(fonte);
   // a Stripe simulada do e2e: presente sem as seis condições, a partida falha
+  // a IA simulada do e2e da Sofia: presente sem as condições, a partida falha
+  if (conferirIaSimulada(fonte).simulada) {
+    registro.erro(
+      `[ambiente] IA SIMULADA (${IA_SIMULADA}): o roteador de IA fala só com a simulada local; nunca use em produção`,
+    );
+  }
   if (conferirStripeSimulada(fonte).simulada) {
     registro.erro(
       `[ambiente] STRIPE SIMULADA (${STRIPE_SIMULADA}): o cliente da Stripe fala só com a simulada local; nunca use em produção`,
