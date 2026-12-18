@@ -61,6 +61,13 @@ export function ConfirmarConflitoGoogle({
   useEffect(() => {
     if (aberto) confirmouRef.current = false;
   }, [aberto]);
+  // cada abertura monta um diálogo novo: reaberto no meio da animação de saída, o
+  // Radix remontava só o overlay (que sai antes) e ele ia para o fim do body, POR
+  // CIMA do conteúdo reaproveitado, e o aviso não recebia mais clique
+  const [aberturas, setAberturas] = useState({ aberto, n: 0 });
+  if (aberturas.aberto !== aberto) {
+    setAberturas({ aberto, n: aberto ? aberturas.n + 1 : aberturas.n });
+  }
 
   // loja que, na leitura DESTA abertura, não tinha nenhum dia aberto (a chave é a
   // loja: a leitura de outra loja nunca vale para esta)
@@ -95,6 +102,7 @@ export function ConfirmarConflitoGoogle({
 
   return (
     <AlertDialog
+      key={aberturas.n}
       open={aberto}
       onOpenChange={(abrir) => {
         if (abrir) return;
