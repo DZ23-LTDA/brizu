@@ -1,6 +1,9 @@
 import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/infra/app-nativo";
 import {
   SCRIPT_FONTES_ADIADAS,
+  ATRIBUTO_FONTES,
+  VALOR_ADIADAS,
+  agendarReservaDasFontes,
   carregarFontesAdiadas,
   rotaComFontesAdiadas,
   soltarFontesForaDaRota,
@@ -287,14 +290,18 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * Depois da hidratação, as fontes adiadas do /agendar entram; numa navegação
- * interna para outra página, a marca sai (src/lib/fontes-adiadas.ts).
+ * No /agendar, quem carrega as fontes adiadas é a própria página, depois de
+ * hidratar; aqui fica só o caminho de reserva (se a página não montar). Numa
+ * navegação interna para outra página, a marca sai (src/lib/fontes-adiadas.ts).
  */
 function CarregadorDeFontes() {
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
   useEffect(() => {
     if (soltarFontesForaDaRota(caminho)) return;
-    void carregarFontesAdiadas();
+    if (!rotaComFontesAdiadas(caminho)) return;
+    // sem a marca (segunda visita, fontes no cache), não há o que reservar
+    if (document.documentElement.getAttribute(ATRIBUTO_FONTES) !== VALOR_ADIADAS) return;
+    return agendarReservaDasFontes(() => void carregarFontesAdiadas());
   }, [caminho]);
   return null;
 }

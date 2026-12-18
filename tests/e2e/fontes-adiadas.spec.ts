@@ -6,7 +6,8 @@ import { test, expect, type BrowserContext, type Page } from "@playwright/test";
  * E2E_LOJA_FONTES, semeada por scripts/e2e/agendamento-banco-local.sh):
  * - primeira visita: sem preload das fontes, <html data-fontes="adiadas">
  *   desde a primeira pintura, e a Inter e a Sora só são pedidas depois que o
- *   serviço fica clicável; depois, a marca sai e o aparelho lembra;
+ *   React hidratou o serviço (o botão já tem o clique do app); depois, a marca
+ *   sai e o aparelho lembra;
  * - segunda visita: as fontes entram direto (sem a marca);
  * - economia de dados: a marca fica e as fontes nunca são pedidas;
  * - página pública de marca: o preload continua.
@@ -32,26 +33,36 @@ async function novoContexto(browser: import("@playwright/test").Browser, economi
         value: { saveData: true },
         configurable: true,
       });
-    // estado da marca logo depois do <head> (o script inline já rodou) e o
-    // instante em que o primeiro serviço ficou clicável
+    // estado da marca logo depois do <head> (o script inline já rodou)
     const w = window as unknown as Record<string, unknown>;
     document.addEventListener("DOMContentLoaded", () => {
       w["__fontesNoInicio"] = document.documentElement.getAttribute("data-fontes");
     });
-    // quando o carregador pede as fontes (document.fonts.load): o pedido de rede
-    // de cada fonte tem de sair depois disso, nunca da primeira pintura pelo CSS
+    // o primeiro serviço já está hidratado: o botão existe e o React já ligou o
+    // clique dele (a marca é do próprio app, não um relógio). Logo depois de
+    // hidratar ele ainda pode estar desabilitado (o rascunho sendo aplicado):
+    // para abrir a tela, o teste espera também que fique clicável.
+    const servicoHidratado = (exigeClicavel = false) => {
+      const b = document.querySelector<HTMLButtonElement>("main h1 + div button");
+      if (!b || (exigeClicavel && b.disabled)) return false;
+      const campos = b as unknown as Record<string, { onClick?: unknown } | undefined>;
+      return Object.keys(b).some(
+        (k) => k.startsWith("__reactProps$") && typeof campos[k]?.onClick === "function",
+      );
+    };
+    w["__servicoHidratado"] = servicoHidratado;
+    // quando o carregador pede as fontes (document.fonts.load), e se o serviço já
+    // estava hidratado nesse instante: o pedido de rede de cada fonte tem de sair
+    // depois disso, nunca da primeira pintura pelo CSS
     const prototipo = Object.getPrototypeOf(document.fonts) as FontFaceSet;
     const carregar = prototipo.load;
     prototipo.load = function (this: FontFaceSet, ...args: Parameters<FontFaceSet["load"]>) {
-      w["__pedidoEm"] ??= performance.now();
+      if (w["__pedidoEm"] === undefined) {
+        w["__pedidoEm"] = performance.now();
+        w["__hidratadoNoPedido"] = servicoHidratado();
+      }
       return carregar.apply(this, args);
     };
-    const olhar = () => {
-      const b = document.querySelector<HTMLButtonElement>("main h1 + div button");
-      if (b && !b.disabled) w["__clicavelEm"] = performance.now();
-      else requestAnimationFrame(olhar);
-    };
-    requestAnimationFrame(olhar);
   }, economia);
   return contexto;
 }
@@ -60,7 +71,13 @@ async function abrir(contexto: BrowserContext) {
   const page = await contexto.newPage();
   const resposta = await page.goto(ROTA);
   expect(resposta?.status(), `${ROTA} respondeu`).toBe(200);
-  await page.waitForFunction(() => (window as unknown as Record<string, unknown>)["__clicavelEm"]);
+  await page.waitForFunction(() =>
+    (
+      (window as unknown as Record<string, unknown>)["__servicoHidratado"] as (
+        c: boolean,
+      ) => boolean
+    )(true),
+  );
   return page;
 }
 
@@ -80,14 +97,14 @@ const estado = (page: Page) =>
     return {
       noInicio: w["__fontesNoInicio"] as string | null,
       agora: document.documentElement.getAttribute("data-fontes"),
-      clicavelEm: Math.round(w["__clicavelEm"] as number),
       pedidoEm: w["__pedidoEm"] as number | undefined,
+      hidratadoNoPedido: w["__hidratadoNoPedido"] as boolean | undefined,
       lembrou: localStorage.getItem("brizu-fontes-no-cache"),
       preloads: document.querySelectorAll('link[rel="preload"][as="font"]').length,
     };
   });
 
-test("primeira visita: as fontes só são pedidas depois de o serviço ficar clicável", async ({
+test("primeira visita: as fontes só são pedidas depois de o serviço estar hidratado", async ({
   browser,
 }) => {
   const contexto = await novoContexto(browser);
@@ -102,10 +119,12 @@ test("primeira visita: as fontes só são pedidas depois de o serviço ficar cli
     expect(e.lembrou).toMatch(/^\d{13}$/);
     const pedidos = await pedidosDeFonte(page);
     expect(pedidos).toHaveLength(2);
-    // quem pede as fontes é o carregador, depois da hidratação: sem o adiamento o
-    // CSS as pediria na primeira pintura, antes de document.fonts.load
+    // quem pede as fontes é o carregador, depois da hidratação: no instante do
+    // pedido o serviço já tinha o clique do React (ordem, sem folga de relógio);
+    // sem o adiamento o CSS as pediria na primeira pintura, antes de
+    // document.fonts.load
     expect(e.pedidoEm, "o carregador não pediu as fontes").toBeDefined();
-    expect(e.pedidoEm!).toBeGreaterThanOrEqual(e.clicavelEm - 50);
+    expect(e.hidratadoNoPedido, "as fontes foram pedidas antes de o serviço hidratar").toBe(true);
     for (const t of pedidos) expect(t).toBeGreaterThanOrEqual(Math.floor(e.pedidoEm!));
 
     // segunda visita: fontes no cache, entram direto, sem a marca
@@ -119,6 +138,36 @@ test("primeira visita: as fontes só são pedidas depois de o serviço ficar cli
         ),
       ),
     );
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("sem a lista de serviços (loja que não existe): as fontes carregam mesmo assim", async ({
+  browser,
+}) => {
+  const contexto = await novoContexto(browser);
+  try {
+    const page = await contexto.newPage();
+    await page.goto(`/agendar/e2e-loja-que-nao-existe-${Date.now()}`);
+    // a página do /agendar não monta a lista; a carga vem da tela de erro ou do
+    // caminho de reserva da raiz, e as fontes nunca ficam sem carregar
+    await page.waitForFunction(() => !document.documentElement.hasAttribute("data-fontes"), null, {
+      timeout: 30_000,
+    });
+    const e = await estado(page);
+    expect(e.noInicio).toBe("adiadas");
+    expect(e.pedidoEm, "o carregador não pediu as fontes").toBeDefined();
+    expect(
+      await page.evaluate(() =>
+        ["Inter", "Sora"].every((familia) =>
+          [...document.fonts].some(
+            (f) => f.family.replaceAll('"', "") === familia && f.status === "loaded",
+          ),
+        ),
+      ),
+      "a Inter e a Sora carregadas",
+    ).toBe(true);
   } finally {
     await contexto.close();
   }

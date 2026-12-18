@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ATRIBUTO_FONTES,
   CHAVE_FONTES_NO_CACHE,
+  RESERVA_DAS_FONTES_MS,
   SCRIPT_FONTES_ADIADAS,
   VALIDADE_DO_CACHE_MS,
   VALOR_ADIADAS,
+  agendarReservaDasFontes,
   carregarFontesAdiadas,
   rotaComFontesAdiadas,
   soltarFontesForaDaRota,
@@ -159,6 +161,118 @@ describe("carregador depois da hidratação", () => {
   });
 });
 
+describe("uma carga só por documento", () => {
+  it("a página e a reserva ao mesmo tempo dividem a carga (cada fonte pedida uma vez)", async () => {
+    const t = ambienteFalso({ marca: VALOR_ADIADAS });
+    const [a, b] = await Promise.all([
+      carregarFontesAdiadas(t.ambiente),
+      carregarFontesAdiadas(t.ambiente),
+    ]);
+    expect([a, b]).toEqual(["carregou", "carregou"]);
+    expect(t.load).toHaveBeenCalledTimes(2);
+    // terminada, uma nova chamada já encontra a marca fora
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("sem-adiamento");
+  });
+
+  it("depois de uma falha, a chamada seguinte tenta de novo", async () => {
+    const t = ambienteFalso({
+      marca: VALOR_ADIADAS,
+      estados: ["error", "loaded", "loaded", "loaded"],
+    });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("falhou");
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("carregou");
+  });
+});
+
+describe("caminho de reserva do /agendar (a página não montou)", () => {
+  function janelaFalsa(estado: DocumentReadyState, comOcioso = false) {
+    const ouvintes: Array<() => void> = [];
+    const timers = new Map<number, { fn: () => void; ms: number }>();
+    const ociosos = new Map<number, () => void>();
+    const prazosOciosos: number[] = [];
+    let proximo = 0;
+    return {
+      timers,
+      ociosos,
+      prazosOciosos,
+      disparaLoad: () => ouvintes.splice(0).forEach((f) => f()),
+      janela: {
+        ...(comOcioso
+          ? {
+              requestIdleCallback: (fn: () => void, opcoes: { timeout: number }) => {
+                prazosOciosos.push(opcoes.timeout);
+                ociosos.set(++proximo, fn);
+                return proximo;
+              },
+              cancelIdleCallback: (id: number) => void ociosos.delete(id),
+            }
+          : {}),
+        document: { readyState: estado },
+        addEventListener: (_t: "load", f: () => void) => void ouvintes.push(f),
+        removeEventListener: (_t: "load", f: () => void) => {
+          const i = ouvintes.indexOf(f);
+          if (i >= 0) ouvintes.splice(i, 1);
+        },
+        setTimeout: (fn: () => void, ms: number) => {
+          timers.set(++proximo, { fn, ms });
+          return proximo as unknown as ReturnType<typeof setTimeout>;
+        },
+        clearTimeout: (id: ReturnType<typeof setTimeout>) =>
+          void timers.delete(id as unknown as number),
+      },
+    };
+  }
+
+  it("depois do load da janela e da espera, carrega as fontes", () => {
+    const j = janelaFalsa("interactive");
+    const carregar = vi.fn();
+    agendarReservaDasFontes(carregar, j.janela);
+    expect(j.timers.size).toBe(0);
+    j.disparaLoad();
+    const [timer] = [...j.timers.values()];
+    expect(timer!.ms).toBe(RESERVA_DAS_FONTES_MS);
+    expect(carregar).not.toHaveBeenCalled();
+    timer!.fn();
+    expect(carregar).toHaveBeenCalledTimes(1);
+  });
+
+  it("com requestIdleCallback, ao fim da espera ainda aguarda o navegador ficar ocioso", () => {
+    const j = janelaFalsa("complete", true);
+    const carregar = vi.fn();
+    const cancelar = agendarReservaDasFontes(carregar, j.janela);
+    [...j.timers.values()][0]!.fn();
+    expect(carregar).not.toHaveBeenCalled();
+    expect(j.ociosos.size).toBe(1);
+    // com teto: numa página sempre ocupada, o navegador chama mesmo assim
+    expect(j.prazosOciosos).toEqual([RESERVA_DAS_FONTES_MS]);
+    [...j.ociosos.values()][0]!();
+    expect(carregar).toHaveBeenCalledTimes(1);
+    // e o cancelamento cobre também esse passo
+    const k = janelaFalsa("complete", true);
+    const cancelarK = agendarReservaDasFontes(vi.fn(), k.janela);
+    [...k.timers.values()][0]!.fn();
+    cancelarK();
+    expect(k.ociosos.size).toBe(0);
+    cancelar();
+  });
+
+  it("com a janela já carregada, começa a espera na hora", () => {
+    const j = janelaFalsa("complete");
+    agendarReservaDasFontes(vi.fn(), j.janela);
+    expect(j.timers.size).toBe(1);
+  });
+
+  it("saindo da rota antes, cancela (antes e depois do load)", () => {
+    const antes = janelaFalsa("loading");
+    agendarReservaDasFontes(vi.fn(), antes.janela)();
+    antes.disparaLoad();
+    expect(antes.timers.size).toBe(0);
+    const depois = janelaFalsa("complete");
+    agendarReservaDasFontes(vi.fn(), depois.janela)();
+    expect(depois.timers.size).toBe(0);
+  });
+});
+
 describe("saída do /agendar", () => {
   const documento = (marca?: string) =>
     ({ documentElement: raizFalsa(marca) }) as unknown as Document;
@@ -185,7 +299,13 @@ describe("ligação com a raiz e o CSS", () => {
     expect(raiz).toMatch(
       /<script dangerouslySetInnerHTML=\{\{ __html: SCRIPT_FONTES_ADIADAS \}\} \/>/,
     );
-    expect(raiz).toMatch(/carregarFontesAdiadas\(\)/);
+    // na raiz, só a reserva do /agendar; quem carrega é a página, depois de hidratar
+    expect(raiz).toMatch(/agendarReservaDasFontes\(\(\) => void carregarFontesAdiadas\(\)\)/);
+    const pagina = readFileSync(
+      new URL("../../src/routes/agendar.$shopSlug.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(pagina).toMatch(/if \(!shopLoading\) void carregarFontesAdiadas\(\);/);
     // a cada troca de rota: sai a marca fora do /agendar
     expect(raiz).toMatch(/if \(soltarFontesForaDaRota\(caminho\)\) return;/);
   });

@@ -20,7 +20,13 @@
  * - com economia de dados (Save-Data), a marca fica e as fontes nunca são
  *   baixadas: as reservas bastam;
  * - depois de hidratar, carregarFontesAdiadas baixa as duas, tira a marca e
- *   lembra quando carregou;
+ *   lembra quando carregou. Quem chama é a própria página do /agendar, no efeito
+ *   que roda depois de a subárvore dela hidratar (com a lista de serviços já com o
+ *   clique do React): o efeito da raiz rodava antes de a rota hidratar e as fontes
+ *   disputavam a banda com a hidratação. Se a página não montar (erro da rota),
+ *   a raiz tem um caminho de reserva (agendarReservaDasFontes): depois do load da
+ *   janela e de RESERVA_DAS_FONTES_MS, carrega do mesmo jeito; as fontes nunca
+ *   ficam sem carregar;
  * - fora do /agendar a marca nunca fica (soltarFontesForaDaRota): quem sai do
  *   /agendar sem as fontes (economia de dados, rede falhando) volta a ver a
  *   marca nas outras páginas.
@@ -75,14 +81,26 @@ function ambienteDoNavegador(): Ambiente {
   };
 }
 
+/** Uma carga em curso por documento: a página e a reserva não baixam duas vezes. */
+const cargasEmCurso = new WeakMap<Document, Promise<ResultadoDasFontes>>();
+
 /**
  * Chamada depois da hidratação. Baixa a Inter e a Sora e tira a marca do
  * <html>, quando ela estiver lá e a pessoa não pedir economia de dados. Se o
- * download falhar, a página segue nas reservas.
+ * download falhar, a página segue nas reservas. Chamadas ao mesmo tempo dividem
+ * a mesma carga; terminada (ou falhada), uma nova chamada tenta de novo.
  */
-export async function carregarFontesAdiadas(
+export function carregarFontesAdiadas(
   ambiente: Ambiente = ambienteDoNavegador(),
 ): Promise<ResultadoDasFontes> {
+  const emCurso = cargasEmCurso.get(ambiente.documento);
+  if (emCurso) return emCurso;
+  const carga = carregar(ambiente).finally(() => cargasEmCurso.delete(ambiente.documento));
+  cargasEmCurso.set(ambiente.documento, carga);
+  return carga;
+}
+
+async function carregar(ambiente: Ambiente): Promise<ResultadoDasFontes> {
   const raiz = ambiente.documento.documentElement;
   if (raiz.getAttribute(ATRIBUTO_FONTES) !== VALOR_ADIADAS) return "sem-adiamento";
   if (ambiente.conexao?.saveData) return "economia-de-dados";
@@ -99,6 +117,54 @@ export async function carregarFontesAdiadas(
     // sem armazenamento, a próxima visita só adia de novo
   }
   return "carregou";
+}
+
+/** Quanto a reserva espera depois do load da janela antes de carregar as fontes. */
+export const RESERVA_DAS_FONTES_MS = 4_000;
+
+interface Janela {
+  document: Pick<Document, "readyState">;
+  addEventListener: (tipo: "load", ouvinte: () => void, opcoes: { once: true }) => void;
+  removeEventListener: (tipo: "load", ouvinte: () => void) => void;
+  setTimeout: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  clearTimeout: (id: ReturnType<typeof setTimeout>) => void;
+  /** ausente no Safari antigo: lá a reserva carrega direto ao fim da espera */
+  requestIdleCallback?: (fn: () => void, opcoes: { timeout: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+}
+
+/**
+ * Caminho de reserva do /agendar: se a página não carregar as fontes (não
+ * montou, a rota deu erro), carrega depois do load da janela, de
+ * RESERVA_DAS_FONTES_MS e de o navegador ficar ocioso (requestIdleCallback): numa
+ * máquina lenta em que a rota ainda hidrata, a reserva espera a hidratação
+ * terminar em vez de disputar a banda com ela (com teto de
+ * RESERVA_DAS_FONTES_MS, para nunca ficar sem carregar). Com a página carregando antes, a
+ * chamada daqui só encontra a marca já fora (sem-adiamento). Devolve o
+ * cancelamento.
+ */
+export function agendarReservaDasFontes(
+  carregarAgora: () => void,
+  janela: Janela = window,
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let ocioso: number | undefined;
+  const depoisDaEspera = () => {
+    // com teto: numa página sempre ocupada, carrega mesmo assim depois dele
+    if (janela.requestIdleCallback)
+      ocioso = janela.requestIdleCallback(carregarAgora, { timeout: RESERVA_DAS_FONTES_MS });
+    else carregarAgora();
+  };
+  const depoisDoLoad = () => {
+    timer = janela.setTimeout(depoisDaEspera, RESERVA_DAS_FONTES_MS);
+  };
+  if (janela.document.readyState === "complete") depoisDoLoad();
+  else janela.addEventListener("load", depoisDoLoad, { once: true });
+  return () => {
+    janela.removeEventListener("load", depoisDoLoad);
+    if (timer !== undefined) janela.clearTimeout(timer);
+    if (ocioso !== undefined) janela.cancelIdleCallback?.(ocioso);
+  };
 }
 
 /**

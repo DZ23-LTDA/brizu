@@ -22,6 +22,7 @@ import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agendar";
 import { logger } from "@/lib/infra/logger";
 import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
+import { carregarFontesAdiadas } from "@/lib/fontes-adiadas";
 import {
   DEFAULT_TZ,
   diaJaPassou,
@@ -335,6 +336,12 @@ function BookingWizard() {
   const [shop, setShop] = useState<Shop | null>(doServidor?.shop ?? null);
   const [shopLoading, setShopLoading] = useState(!doServidor);
   const [shopError, setShopError] = useState<ErroCarga | null>(null);
+  // as fontes da marca entram depois que a tela hidratou e saiu do carregamento
+  // (lista de serviços, erro ou rascunho): este efeito roda depois dos filhos, já
+  // com o clique do React nos botões (src/lib/fontes-adiadas.ts)
+  useEffect(() => {
+    if (!shopLoading) void carregarFontesAdiadas();
+  }, [shopLoading]);
   // muda a cada "Tentar de novo" e refaz a carga da loja
   const [tentativa, setTentativa] = useState(0);
   const router = useRouter();
