@@ -69,7 +69,7 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<CustomerReceiptsResult> => {
     // Autorização explícita: nunca confiar apenas no shopId vindo do cliente.
     // O financeiro é da DONA (OWNER_ONLY_PATHS em rbac-matrix.ts): o mesmo
-    // predicado do Financeiro (finance.functions.ts). Antes bastava ser membro,
+    // predicado das telas do Financeiro. Antes bastava ser membro,
     // e a recepção ou um profissional chamando a função direto via valores e
     // indicadores da loja (PLANO-BRIZU 2.3j).
     const { data: ehDona, error: erroDona } = await context.supabase.rpc("is_shop_primary_owner", {

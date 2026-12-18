@@ -38,20 +38,32 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     expect(src).toMatch(/\.from\("passkey_challenges"\)\s*\n?\s*\.delete\(\)/);
   });
 
-  it("P1-FIN-RBAC — todo handler financeiro confere o dono no servidor", () => {
-    const src = read("src/lib/financeiro/finance.functions.ts");
-    const handlers = src.split(".handler(async ({ data, context }) => {").slice(1);
-    // o caixa saiu daqui (mora em /admin/caixa, com RLS e a RPC de fechamento); fica a DRE
+  it("P1-FIN-RBAC — todo handler financeiro da dona confere o dono no servidor, antes de ler", () => {
+    // /admin/financeiro é OWNER_ONLY em rbac-matrix.ts, mas isso só valia no beforeLoad (no
+    // navegador); a RLS deixa qualquer membro (inclusive a recepção) ler. O alvo é a lista de
+    // Recebimentos, a server function financeira viva da dona (a antiga finance.functions.ts,
+    // com a DRE sem chamador, foi removida)
+    const src = read("src/lib/financeiro/receivables.functions.ts");
+    const handlers = src.split(".handler(").slice(1);
     expect(handlers.length).toBeGreaterThanOrEqual(1);
     for (const h of handlers) {
-      expect(h.slice(0, 900)).toMatch(/assertShopOwner\(context,/);
+      // só código: comentário que cite a RPC não conta como conferência
+      const codigo = h.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      const chamada = codigo.indexOf('rpc("is_shop_primary_owner"');
+      expect(chamada, "a RPC da dona é CHAMADA no handler").toBeGreaterThan(-1);
+      // antes dela, nenhuma leitura nem escrita (autorizar antes de tocar no banco)
+      expect(codigo.slice(0, chamada)).not.toMatch(/\.(from|rpc|update|insert|delete|upsert)\(/);
+      // depois dela, fail-closed nos dois caminhos: erro técnico e "não é a dona" lançam
+      const depois = codigo.slice(chamada, chamada + 1400);
+      expect(depois).toMatch(/if \(erroDona\) \{[\s\S]*?throw new Error/);
+      expect(depois).toMatch(/if \(ehDona !== true\) \{\s*throw new Error/);
     }
   });
 
   it("P0-PRIMARY-OWNER — dinheiro, credenciais e acessos exigem o proprietário real", () => {
     for (const file of [
       "src/lib/financeiro/stripe-checkout.functions.ts",
-      "src/lib/financeiro/finance.functions.ts",
+      "src/lib/financeiro/receivables.functions.ts",
       "src/lib/loja/shop-access.functions.ts",
       "src/lib/atendimento/whatsapp-hub.functions.ts",
       "src/lib/conta/auth-api.server.ts",
