@@ -199,6 +199,10 @@ const USUARIO = new Map([
   // conexão do Auth (SET SESSION AUTHORIZATION pede superusuário;
   // 20261124002440, R43)
   ["tests/sql/cadastro-prova-de-envio.sql", "supabase_admin"],
+  // conciliacao-das-fichas: a correção do telefone e a leitura da conciliação
+  // por papel (dona x gerente x recepção x outra loja), via authenticator
+  // (20261124002840, R40)
+  ["tests/sql/conciliacao-das-fichas.sql", "supabase_admin"],
   // agendado-por: quem agenda logado em ficha que não é da conta vê, cancela
   // e remarca sem ver a ficha (20261124002330), via authenticator
   ["tests/sql/agendado-por.sql", "supabase_admin"],

@@ -128,9 +128,18 @@ BEGIN
     'link_current_auth_user_clients ainda existe');
   -- inventário, com as chamadas transitivas: função SECURITY DEFINER exposta a
   -- anon/authenticated que grava em public.clients, direto ou chamando (pelo
-  -- nome, em qualquer profundidade) outra que grava. Lista do que é permitido:
-  -- só a de arquivar (dona principal). Qualquer outra nessa lista precisa de
-  -- revisão (pode contornar o gatilho do R4 ou ligar conta sem prova).
+  -- nome, em qualquer profundidade) outra que grava. Lista do que é permitido,
+  -- cada uma revisada à mão:
+  --   - dz23_set_client_archived: arquivar (dona principal);
+  --   - brizu_ficha_corrigir_telefone (20261124002840, R40): só a gestão da
+  --     loja (is_shop_manager), só com a loja aceitando escrita, recusa ficha
+  --     com conta do cliente (telefone_de_ficha_com_conta_exige_codigo, regra
+  --     do R4) e só troca o telefone (o a01 normaliza);
+  --   - brizu_conciliacao_da_loja (20261124002840, R40): só a gestão; grava só
+  --     pela revisão sob demanda (tira a marca de quem ficou como único dono
+  --     do número e fecha grupo), nunca conta nem telefone.
+  -- Qualquer outra nessa lista precisa de revisão (pode contornar o gatilho do
+  -- R4 ou ligar conta sem prova).
   PERFORM pg_temp.confere(
     (WITH RECURSIVE f AS (
        SELECT p.oid, p.proname::text AS nome, p.prosrc, p.prosecdef
@@ -148,13 +157,23 @@ BEGIN
         WHERE c.prosrc ~* ('\y' || w.nome || '\s*\(')
      )
      SELECT coalesce(array_agg(DISTINCT f.oid::regprocedure::text ORDER BY f.oid::regprocedure::text)
-                       FILTER (WHERE f.oid <> 'public.dz23_set_client_archived(uuid,uuid,boolean)'::regprocedure), '{}')
+                       FILTER (WHERE f.oid NOT IN ('public.dz23_set_client_archived(uuid,uuid,boolean)'::regprocedure,
+                                                   'public.brizu_ficha_corrigir_telefone(uuid,text)'::regprocedure,
+                                                   'public.brizu_conciliacao_da_loja(uuid)'::regprocedure)), '{}')
        FROM w JOIN f ON f.oid = w.oid
       WHERE f.prosecdef
         AND (has_function_privilege('anon', f.oid, 'EXECUTE')
              OR has_function_privilege('authenticated', f.oid, 'EXECUTE')))
     = '{}'::text[],
     'função SECURITY DEFINER exposta ao cliente grava em public.clients (direto ou por outra): revisar');
+  -- as duas do R40 na lista acima valem só para quem está logado: anon nunca
+  -- executa (a exceção da lista não pode esconder uma exposição a anon)
+  PERFORM pg_temp.confere(
+    NOT has_function_privilege('anon', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE'),
+    'as funções do painel do R40 devem ser só de authenticated, nunca de anon');
   -- o inventário acima lê o texto das funções: SQL dinâmico (EXECUTE de texto
   -- montado) escapa dele. Por isso toda SECURITY DEFINER exposta a anon ou
   -- authenticated com SQL dinâmico precisa estar nesta lista, revisada à mão
