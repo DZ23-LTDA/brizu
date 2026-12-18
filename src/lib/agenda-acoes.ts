@@ -32,6 +32,16 @@ export function erroDeImpasse(e: unknown): boolean {
   );
 }
 
+/** Duas pessoas mexendo na mesma agenda: o Postgres derrubou uma (40P01 ou 40001). */
+export const MENSAGEM_AGENDA_MEXIDA = "Outra pessoa mexeu nessa agenda agora. Tente de novo.";
+
+/** O erro é o impasse (40P01) ou a falha de serialização (40001) de duas gravações juntas. */
+export function ehConflitoDeGravacaoNaAgenda(erro: unknown): boolean {
+  if (erroDeImpasse(erro)) return true;
+  const e = (erro ?? {}) as { code?: unknown };
+  return e.code === "40001";
+}
+
 /**
  * Horário segurado por uma reserva viva do pagamento online (decisão E1): a
  * equipe não marca nem move por cima. Com a validade, diz até que horas.

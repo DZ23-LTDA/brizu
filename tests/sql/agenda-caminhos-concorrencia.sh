@@ -6,7 +6,8 @@
 # profissional e tem de ficar PARADA numa trava (conferido em
 # pg_stat_activity); solto o porteiro, A vence e no horário fica UM atendimento.
 #
-# Cenários (cada um num dia diferente):
+# Cenários (cada um num dia diferente; as remarcações pelo painel, mover x mover e
+# mover x criar nos dois sentidos, são da A1 da Agenda):
 #   painel x painel      book_appointment_admin_authorized nas duas
 #   pacote x painel      brizu_agendar_com_pacote (A) e o painel (B)
 #   cliente x painel     book_appointment_customer (A) e o painel (B): desde a
@@ -202,11 +203,13 @@ DA_VEZ=1
 PROVA_TMP=$(mktemp -d "/tmp/$PFX.XXXXXX")
 
 # ids da loja novos a cada execução (a dona e o slug são o marcador)
-IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,14)")
-[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "14" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
+IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,18)")
+[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "18" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
 set -- $IDS
 LOJA=$1; PROF=$2; SERV=$3; CLI1=$4; CLI2=$5; CLIC=$6; PAC=$7; CP=$8; XREM=$9
 shift 9; XMOV=$1; XCLI=$2; XCS=$3; PROF2=$4; XPLANO=$5
+# os quatro atendimentos das corridas de remarcar pelo painel (A1 da Agenda)
+shift 5; XA=$1; XB=$2; XC=$3; XD=$4
 set --
 # dia D (horário de Brasília) às 10h, D dias à frente
 NO_DIA() { echo "((date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') + interval '$1 days $2 hours') AT TIME ZONE 'America/Sao_Paulo')"; }
@@ -249,6 +252,13 @@ VALUES ('$XREM', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 9 9), $(NO_DIA 9 9
 INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
 VALUES ('$LOJA', '$PROF', '$SERV', '$CLI1', $(NO_DIA 17 10), $(NO_DIA 17 10) + interval '30 minutes', 'confirmed', 50),
        ('$LOJA', '$PROF2', '$SERV', '$CLI1', $(NO_DIA 17 10), $(NO_DIA 17 10) + interval '30 minutes', 'confirmed', 50);
+-- remarcar pelo painel (A1 da Agenda): dois atendimentos que vão ao MESMO horário (dia
+-- 20, 9h e 11h), e um para cada corrida com a marcação do painel (dias 22 e 23, 9h)
+INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+VALUES ('$XA', '$LOJA', '$PROF', '$SERV', '$CLI1', $(NO_DIA 20 9), $(NO_DIA 20 9) + interval '30 minutes', 'confirmed', 50),
+       ('$XB', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 20 11), $(NO_DIA 20 11) + interval '30 minutes', 'confirmed', 50),
+       ('$XC', '$LOJA', '$PROF', '$SERV', '$CLI1', $(NO_DIA 22 9), $(NO_DIA 22 9) + interval '30 minutes', 'confirmed', 50),
+       ('$XD', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 23 9), $(NO_DIA 23 9) + interval '30 minutes', 'confirmed', 50);
 SET session_replication_role = origin;
 SQL
 [ "$($DB -c "select count(*) from public.shops where id='$LOJA' and slug='$SLUG' and owner_id='$DONO'")" = "1" ] \
@@ -419,6 +429,37 @@ mesma_linha arrastar-sofia "$XMOV" 13 "$COMO_DONA" \
   "SELECT coalesce(public.brizu_mover_atendimento('$XMOV', '$PROF', %s)->>'code', 'ok');"
 mesma_linha cliente-sofia "$XCS" 16 "$COMO_CLIENTE" \
   "SELECT ok, error FROM public.reschedule_appointment_authorized('$XCS', %s);"
+
+# ── remarcar pelo painel (A1 da Agenda): o botão "Remarcar" usa o MESMO
+# brizu_mover_atendimento do arrastar. Duas pessoas no mesmo horário do mesmo
+# profissional, com conexões de verdade: B espera a trava de A (que é do
+# profissional), A grava e B recusa; no horário fica UM atendimento.
+#   mover x mover      duas remarcações para o mesmo horário
+#   mover x criar      a remarcação (A) e a marcação do painel (B)
+#   criar x mover      a marcação do painel (A) e a remarcação (B)
+MOVER() { # $1 = atendimento, $2 = início: uma linha "t|" ou "f|<código>"
+  echo "SELECT (r->>'ok')::boolean, coalesce(r->>'code', '') FROM (SELECT public.brizu_mover_atendimento('$1', '$PROF', $2) AS r) s;"
+}
+H=$(NO_DIA 21 10)
+corrida mover-mover "$COMO_DONA" "$(MOVER "$XA" "$H")" "$COMO_DONA" "$(MOVER "$XB" "$H")" "$H"
+# B recusou por horário ocupado, e o atendimento recusado ficou onde estava
+grep -Eq '^f\|HORARIO_OCUPADO$' "$PROVA_TMP/mover-mover-B" \
+  || { echo "FALHOU: mover-mover, B devia recusar com HORARIO_OCUPADO: $(cat "$PROVA_TMP/mover-mover-B")"; exit 1; }
+[ "$($DB -c "select count(*) from public.appointments where id='$XB' and starts_at = $(NO_DIA 20 11)")" = "1" ] \
+  || { echo "FALHOU: mover-mover, o atendimento recusado saiu do horário dele"; exit 1; }
+
+H=$(NO_DIA 24 10)
+corrida mover-criar "$COMO_DONA" "$(MOVER "$XC" "$H")" "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H"
+# A (a remarcação) ganhou: o atendimento está no horário novo, e a marcação recusada não deixou nada
+[ "$($DB -c "select count(*) from public.appointments where id='$XC' and starts_at = $H")" = "1" ] \
+  || { echo "FALHOU: mover-criar, o atendimento remarcado não ficou no horário novo"; exit 1; }
+[ "$($DB -c "select count(*) from public.appointments where client_id='$CLI2' and starts_at = $H")" = "0" ] \
+  || { echo "FALHOU: mover-criar, a marcação recusada gravou uma linha"; exit 1; }
+
+H=$(NO_DIA 25 10)
+corrida criar-mover "$COMO_SERVICO" "$(PAINEL "$CLI1" "$H")" "$COMO_DONA" "$(MOVER "$XD" "$H")" "$H"
+grep -Eq '^f\|HORARIO_OCUPADO$' "$PROVA_TMP/criar-mover-B" \
+  || { echo "FALHOU: criar-mover, B devia recusar com HORARIO_OCUPADO: $(cat "$PROVA_TMP/criar-mover-B")"; exit 1; }
 
 # ── dois "qualquer profissional" do painel em ordens opostas (F26, 3a-bis) ──
 # book_appointment_any_professional_admin tenta os profissionais em ordem

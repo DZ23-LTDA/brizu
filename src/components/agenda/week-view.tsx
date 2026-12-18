@@ -1,6 +1,7 @@
 // Sprint 3 — Week view with drag-and-drop reschedule (dnd-kit).
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
+import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
 import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -101,7 +102,10 @@ export function WeekView({
   endHour?: number;
   onReload: () => void;
 }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  // no celular o arraste fica desligado (brigaria com a rolagem): remarca-se pelo detalhe
+  const arrasta = useArrastoNaAgenda();
+  const sensorDeArraste = useSensor(PointerSensor, { activationConstraint: { distance: 4 } });
+  const sensors = useSensors(...(arrasta ? [sensorDeArraste] : []));
   /*
    * Ao soltar um arraste, o navegador dispara um clique no próprio cartão: sem
    * esta guarda, mover um agendamento abria o detalhe dele. O clique que vem

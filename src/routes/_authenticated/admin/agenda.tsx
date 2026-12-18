@@ -71,6 +71,7 @@ import {
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
 import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
+import { RemarcarAtendimento } from "@/components/agenda/remarcar-atendimento";
 import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
@@ -1177,6 +1178,12 @@ function AgendaPage() {
                 void loadRef.current();
               }}
               onSerieCriada={() => void loadRef.current()}
+              onRemarcado={() => {
+                setSelectedAppointmentId(null);
+                void loadRef.current();
+              }}
+              onIncerto={() => void loadRef.current()}
+              lojaId={shop?.id}
             />
           )}
         </DialogContent>
@@ -1278,6 +1285,9 @@ function ApptCard({
   mostrarPagamento = false,
   onFaltaDesfeita,
   onSerieCriada,
+  onRemarcado,
+  onIncerto,
+  lojaId,
 }: {
   a: Row;
   onUpdate: (id: string, s: AppointmentStatus) => void;
@@ -1287,6 +1297,11 @@ function ApptCard({
   onFaltaDesfeita?: () => void;
   /** Só no detalhe: liga o "Repetir" (a série entrou; o banco decide quem pode). */
   onSerieCriada?: () => void;
+  /** Só no detalhe: liga o "Remarcar" (dia e horário novos; o banco decide quem pode). */
+  onRemarcado?: () => void;
+  /** Só no detalhe: o "Remarcar" perdeu a resposta; a grade é relida. */
+  onIncerto?: () => void;
+  lojaId?: string;
 }) {
   return (
     <Card className="p-4">
@@ -1329,6 +1344,19 @@ function ApptCard({
               >
                 Confirmar
               </Button>
+            )}
+            {onRemarcado && (a.status === "pending" || a.status === "confirmed") && (
+              <RemarcarAtendimento
+                appointmentId={a.id}
+                profissionalId={a.professional_id}
+                lojaId={lojaId}
+                inicio={a.starts_at}
+                descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+                  a.service?.name ? ` (${a.service.name})` : ""
+                }`}
+                onRemarcado={onRemarcado}
+                onIncerto={onIncerto}
+              />
             )}
             {a.status !== "completed" && (
               <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>

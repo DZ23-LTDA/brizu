@@ -1,3 +1,4 @@
+import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
 import {
   PX_PER_SLOT,
   SLOT_MIN,
@@ -128,6 +129,7 @@ export function TimelineDay({
   lojaId?: string | null;
 }) {
   const agora = useAgora();
+  const arrasta = useArrastoNaAgenda();
   const linhaAgora = posicaoDoAgora(agora, date, startHour, endHour);
   const faixaIntervalo = faixaDoIntervalo(intervalo, date, startHour, endHour);
   const cols = useMemo<Professional[]>(
@@ -318,7 +320,7 @@ export function TimelineDay({
                       <button
                         key={a.id}
                         type="button"
-                        draggable={Boolean(onApptMove)}
+                        draggable={Boolean(onApptMove) && arrasta}
                         onDragStart={(e) => {
                           e.dataTransfer.setData("text/appt", a.id);
                           e.dataTransfer.effectAllowed = "move";
