@@ -839,6 +839,8 @@ REVOKE EXECUTE ON ROUTINE public.resolve_public_booking_window(uuid,uuid,date,ti
 GRANT EXECUTE ON ROUTINE public.resolve_public_booking_window(uuid,uuid,date,time without time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.salvar_expediente_cas(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.salvar_expediente_cas(uuid,jsonb) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.saude_da_troca_de_telefone() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.saude_da_troca_de_telefone() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.saude_dos_hooks_de_cron(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.saude_dos_hooks_de_cron(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.save_idempotency(uuid,text,text,text,jsonb,integer) FROM PUBLIC, anon, authenticated, service_role;

@@ -19,6 +19,7 @@ const SERVICE_LABEL: Record<string, string> = {
   evolution: "Evolution (WhatsApp)",
   lovable_ai: "Lovable AI Gateway",
   cron_hooks: "Entrega dos hooks de cron",
+  troca_de_telefone: "Troca de telefone nas fichas",
 };
 
 function HealthPage() {

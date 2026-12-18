@@ -559,6 +559,8 @@ const FUNCOES_NO_BANCO = new Set([
   "reschedule_appointment_authorized",
   "reschedule_appointment_safe",
   "reserve_pre_registration_slug",
+  // Brizu: fila da troca de telefone na saúde da plataforma (F23, 20261124002950).
+  "saude_da_troca_de_telefone",
   "saude_dos_hooks_de_cron",
   "salvar_expediente_cas",
   "save_idempotency",

@@ -18173,6 +18173,15 @@ export type Database = {
         Args: { _dias: Json; _shop_id: string }
         Returns: undefined
       }
+      saude_da_troca_de_telefone: {
+        Args: never
+        Returns: {
+          com_muitas_tentativas: number
+          mais_antiga_horas: number
+          pendentes: number
+          ultimo_erro: string
+        }[]
+      }
       saude_dos_hooks_de_cron: {
         Args: { _horas?: number }
         Returns: {

@@ -466,6 +466,30 @@ export const platformHealthSnapshot = createServerFn({ method: "GET" })
           );
         }
       }),
+      // fila da troca de telefone (F23, 20261124002950): a linha guarda o número
+      // novo até a troca chegar a todas as fichas; parada há mais de 24 h ou
+      // com 5 tentativas ou mais, alguém precisa olhar. A leitura não traz
+      // telefone nem conta, e o último erro vem do banco por lista fechada
+      ping("troca_de_telefone", async () => {
+        const r = await supabaseAdmin.rpc("saude_da_troca_de_telefone");
+        if (r.error) throw new Error(r.error.message);
+        const linha = (Array.isArray(r.data) ? r.data[0] : r.data) as
+          | {
+              pendentes: number;
+              mais_antiga_horas: number | null;
+              com_muitas_tentativas: number;
+              ultimo_erro: string | null;
+            }
+          | null
+          | undefined;
+        if (!linha) throw new Error("sem leitura da fila");
+        if (linha.com_muitas_tentativas > 0 || (linha.mais_antiga_horas ?? 0) > 24) {
+          throw new Error(
+            `${linha.pendentes} troca(s) pendente(s), a mais antiga há ${linha.mais_antiga_horas ?? 0} h, ` +
+              `${linha.com_muitas_tentativas} com 5 tentativas ou mais: ${linha.ultimo_erro ?? "sem detalhe"}`,
+          );
+        }
+      }),
       ping("evolution", async () => {
         const url = lerAmbiente("EVOLUTION_API_URL");
         const key = lerAmbiente("EVOLUTION_API_KEY");
