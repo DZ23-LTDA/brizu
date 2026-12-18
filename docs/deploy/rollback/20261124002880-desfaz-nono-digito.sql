@@ -121,6 +121,8 @@ BEGIN
      SET auth_user_id = _user_id, updated_at = now()
     FROM candidatos AS k
    WHERE k.id = c.id AND k.na_loja = 1
+     -- ficha parada não liga sozinha a prova por WhatsApp (20261124002870)
+     AND (_fone IS NULL OR private.brizu_ficha_liga_sozinha(c.id, _user_id))
      AND c.auth_user_id IS NULL
      AND (c.user_id IS NULL OR c.user_id = _user_id);
   GET DIAGNOSTICS _n = ROW_COUNT;
