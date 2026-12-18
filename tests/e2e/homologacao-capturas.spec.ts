@@ -15,23 +15,27 @@ import { medirTela } from "./support/medidas-de-tela";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
- * Capturas para a homologação (item 15, fatia 15a: Agenda e Início), em 390 e
- * 1280 nos dois temas, com a dona da fixture sintética
- * (tests/e2e/fixtures/homologacao-capturas.sql). Cada captura:
+ * Capturas para a homologação (item 15: fatia 15a, Agenda e Início; fatia 15b,
+ * Clientes, Configurações, Integrações, Sofia "Em breve", a página pública da
+ * loja e o /agendar), em 390 e 1280 nos dois temas, com a dona da fixture
+ * sintética (tests/e2e/fixtures/homologacao-capturas.sql); as telas públicas
+ * num contexto sem sessão, como o cliente as vê. Cada captura:
  *   - espera a tela pronta (carregarTela: título, tema, nada carregando, sem
  *     animação) e confere o tema pedido e que não há rolagem horizontal;
  *   - grava a PNG e o TEXTO VISÍVEL da tela ao lado (o executor recusa token,
  *     chave ou endereço interno nesse texto: o artefato do CI é público);
  *   - acrescenta uma linha a registro.jsonl (o executor monta o índice e o
  *     manifest a partir dele).
- * Nada é gravado no banco: o aviso de fora do expediente sai pelo "Voltar".
+ * Nada é gravado no banco: o aviso de fora do expediente sai pelo "Voltar" e o
+ * /agendar para em "Seus dados", sem finalizar.
  * Executor: scripts/e2e/homologacao-capturas-banco-local.sh.
  */
 
 const LOJA_ID = "e5c00000-0000-4000-8000-0000000000a0";
 const TOKEN = process.env.E2E_HOMOLOG_TOKEN ?? "";
 
-test.describe.configure({ mode: "serial", timeout: 300_000 });
+// 18 estados por variação (painel e páginas públicas)
+test.describe.configure({ mode: "serial", timeout: 480_000 });
 
 type Captura = { tela: string; estado: string; arquivo: string; largura: number; tema: Tema };
 
@@ -189,9 +193,42 @@ async function novoAgendamento(page: Page, tema: Tema, hora: string) {
   return dialogo;
 }
 
+/** O botão da data do /agendar para o dia do mês pedido (texto "sábado19dez"). */
+function botaoDaData(page: Page, dia: number) {
+  return page
+    .getByRole("main")
+    .getByRole("button")
+    .filter({ hasText: new RegExp(`^[^\\d]+0?${dia}[^\\d]`) })
+    .first();
+}
+
+/** O /agendar da loja, como o cliente, até "Seus dados" (sem finalizar). */
+async function capturarAgendar(page: Page, l: Largura, tema: Tema) {
+  await carregarTela(page, "/agendar/e2e-homologacao-capturas", /^Escolha o serviço$/, tema);
+  await capturar(page, l, tema, "agendar", "servico");
+  await page.getByRole("button", { name: /Corte Exemplo/ }).click();
+  await expect(page.getByRole("heading", { name: "Escolha o profissional" })).toBeVisible();
+  await capturar(page, l, tema, "agendar", "profissional");
+  await page.getByRole("button", { name: /Rafael Exemplo/ }).click();
+  await expect(page.getByRole("heading", { name: "Escolha a data" })).toBeVisible();
+  // amanhã (dia aberto, com um confirmado às 10:00: o horário aparece ocupado)
+  const data = botaoDaData(page, Number(amanhaNaLoja().slice(8, 10)));
+  await data.click();
+  await expect(page.getByRole("heading", { name: "Escolha o horário" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "08:00" })).toBeVisible({ timeout: 30_000 });
+  // a faixa de datas rola na horizontal: o dia escolhido fica à vista na captura
+  await data.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "center" }));
+  await capturar(page, l, tema, "agendar", "horarios");
+  await page.getByRole("button", { name: "08:00" }).click();
+  await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible();
+  await capturar(page, l, tema, "agendar", "seus-dados");
+}
+
 for (const tema of TEMAS)
   for (const l of LARGURAS)
-    test(`capturas da homologação: Agenda e Início, ${l.nome}, ${tema}`, async ({ browser }) => {
+    test(`capturas da homologação: painel e páginas públicas, ${l.nome}, ${tema}`, async ({
+      browser,
+    }) => {
       assertMutableE2ETarget("capturas da homologação");
       requireE2EEnv("E2E_HOMOLOG_TOKEN");
       const ctx = await abrirContexto(browser, l, tema);
@@ -250,8 +287,56 @@ for (const tema of TEMAS)
         await dialogo.getByRole("button", { name: "Cancelar" }).click();
         await expect(dialogo).toBeHidden();
         await expect(page.getByText("Agendamento criado")).toHaveCount(0);
+
+        // Clientes: a lista com os clientes da fixture
+        await carregarTela(page, "/admin/clientes", /^Clientes$/, tema);
+        // no celular a lista vira cartões e a tabela fica oculta: vale o que está à vista
+        await expect(page.getByText("Ana Exemplo").filter({ visible: true }).first()).toBeVisible({
+          timeout: 30_000,
+        });
+        await capturar(page, l, tema, "clientes", "lista");
+
+        // Configurações: Identidade (a aba que abre) e Horários; Integrações
+        await carregarTela(page, "/admin/configuracoes", /^Configurações$/, tema);
+        await capturar(page, l, tema, "configuracoes", "identidade");
+        const horarios = page.getByRole("tab", { name: "Horários", exact: true });
+        await horarios.click();
+        await expect(horarios).toHaveAttribute("aria-selected", "true");
+        await capturar(page, l, tema, "configuracoes", "horarios");
+        await carregarTela(
+          page,
+          "/admin/configuracoes/integracoes",
+          /^Central de Integrações$/,
+          tema,
+        );
+        await capturar(page, l, tema, "configuracoes", "integracoes");
+
+        // Sofia: com as telas internas fechadas no lançamento (I1), a tela "Em breve"
+        // no lugar do Impacto (/admin/sofia leva à Central de Atendimento)
+        await carregarTela(page, "/admin/sofia-impacto", /^Sofia no WhatsApp: em breve$/, tema);
+        await capturar(page, l, tema, "sofia", "em-breve");
       } finally {
         await ctx.close();
+      }
+
+      // as páginas públicas, sem sessão, como o cliente as vê
+      const publico = await abrirContexto(browser, l, tema);
+      try {
+        const page = await publico.newPage();
+        // o h1 é o nome da loja com o token desta execução (só hexadecimal, validado no executor)
+        await carregarTela(
+          page,
+          "/e2e-homologacao-capturas",
+          new RegExp(`^Barbearia Exemplo ${TOKEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+          tema,
+        );
+        await expect(
+          page.getByText("Rafael Exemplo").filter({ visible: true }).first(),
+        ).toBeVisible();
+        await capturar(page, l, tema, "publica", "perfil-da-loja");
+        await capturarAgendar(page, l, tema);
+      } finally {
+        await publico.close();
       }
       appendFileSync(requireE2EEnv("E2E_HOMOLOG_MARCA"), `${l.width}-${tema}:${TOKEN}\n`);
     });

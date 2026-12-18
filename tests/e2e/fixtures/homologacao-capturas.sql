@@ -1,5 +1,6 @@
--- Fixture das capturas da homologação (item 15, fatia 15a: Agenda e Início), em
--- 390 e 1280 nos dois temas. O repositório é público e as capturas saem como
+-- Fixture das capturas da homologação (item 15: 15a, Agenda e Início; 15b,
+-- Clientes, Configurações, Sofia, página pública e /agendar), em 390 e 1280 nos
+-- dois temas. O repositório é público e as capturas saem como
 -- artefato do CI: TUDO aqui é sintético e claramente fictício (nomes "Exemplo",
 -- e-mails @exemplo.test, telefones 61 9 0000-01NN), sem token, chave nem URL.
 --

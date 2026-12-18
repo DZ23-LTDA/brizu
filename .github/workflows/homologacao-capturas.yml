@@ -1,7 +1,8 @@
 name: Capturas da homologação
 
-# Item 15 (fatia 15a): as capturas das telas que a homologação ainda não viu
-# (Agenda e Início), em 390 e 1280 nos dois temas, com dados 100% sintéticos, para
+# Item 15 (fatias 15a e 15b): as capturas das telas que a homologação ainda não
+# viu (Agenda, Início, Clientes, Configurações, Integrações, Sofia "Em breve", a
+# página pública da loja e o /agendar), em 390 e 1280 nos dois temas, com dados 100% sintéticos, para
 # a sessão de homologação (PROMPT DE HOMOLOGAÇÃO v2) percorrer por persona. Fora
 # do release-gate: não bloqueia PR nem deploy. Roda só nos ramos qa/** (a fila de
 # verificação do orquestrador). O repositório é público: o artefato pode ser
@@ -25,7 +26,8 @@ jobs:
   capturas:
     runs-on: ubuntu-24.04
     # o banco e o app (~15 min, como o banco-descartavel) e as 4 variações das capturas
-    timeout-minutes: 60
+    # (até 40 min no passo delas)
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,8 +48,9 @@ jobs:
         uses: ./.github/actions/banco-descartavel-pronto
         with:
           parte: subir-app
-      - name: Homologation captures (Agenda and Home, 390/1280, light and dark)
-        timeout-minutes: 30
+      - name: Homologation captures (admin and public pages, 390/1280, light and dark)
+        # 4 variações seriais de até 8 min cada (o teto do spec), com folga
+        timeout-minutes: 40
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
         run: |

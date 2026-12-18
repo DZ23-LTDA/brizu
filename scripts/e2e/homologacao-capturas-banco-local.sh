@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Capturas para a homologação (item 15, fatia 15a: Agenda e Início, 390 e 1280,
-# claro e escuro) contra um banco LOCAL: o do PC ou o descartável do CI. As
+# Capturas para a homologação (item 15: 15a, Agenda e Início; 15b, Clientes,
+# Configurações, Integrações, Sofia "Em breve", página pública e /agendar; 390 e
+# 1280, claro e escuro) contra um banco LOCAL: o do PC ou o descartável do CI. As
 # capturas NUNCA vão para o repositório: ficam na pasta E2E_CAPTURAS_DIR (fora do
 # repositório), que o workflow homologacao-capturas sobe como artefato. O
 # repositório é público: o artefato pode ser baixado por qualquer conta.

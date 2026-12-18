@@ -2,9 +2,16 @@
 
 ## Capturas das telas
 
-O workflow `.github/workflows/homologacao-capturas.yml` gera as capturas da Agenda e do
-Início (celular 390 e desktop 1280, temas claro e escuro) para quem faz a homologação
-percorrer as telas por persona, sem montar ambiente.
+O workflow `.github/workflows/homologacao-capturas.yml` gera as capturas (celular 390 e
+desktop 1280, temas claro e escuro) para quem faz a homologação percorrer as telas por
+persona, sem montar ambiente:
+
+- **painel da dona:** Início (indicadores e saúde do sistema), Agenda (dia, semana, mês,
+  por situação, novo agendamento e o aviso de fora do expediente), Clientes,
+  Configurações (Identidade e Horários), Central de Integrações e a Sofia, com as telas
+  internas fechadas no lançamento ("Em breve");
+- **como o cliente vê, sem conta:** a página pública da loja e o /agendar (serviço,
+  profissional, horários e "Seus dados", sem finalizar).
 
 - **De onde vêm os dados:** do banco descartável do próprio runner, com a fixture
   sintética `tests/e2e/fixtures/homologacao-capturas.sql`. São só nomes, e-mails
