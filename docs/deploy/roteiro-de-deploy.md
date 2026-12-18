@@ -705,6 +705,69 @@ que mudou de dono); a equipe liga à mão.
   depois `supabase migration repair --status applied 20261124002880` (sempre com
   a versão).
 
+### 1.19 Telefone da ficha e da conta: conferências antes (F23)
+
+Dois arquivos, os dois só de leitura (transação READ ONLY que termina em
+ROLLBACK; rodar como postgres, com `psql -v ON_ERROR_STOP=1 -f` ou no SQL
+Editor):
+
+- `docs/deploy/f23-conferencias.sql`, só em banco **já migrado** (staging aqui;
+  produção em 6.9f). Em produção antes do corte ele para no primeiro objeto
+  que ainda não existe. A D2a traz ids de ficha, conta e loja (dado pessoal
+  pseudonimizado): não copiar para fora do SQL Editor; para a dona, só pelo
+  canal interno, e apagar depois da conferência.
+- `docs/deploy/f23-antes-do-corte.sql`, em produção antes da janela: D5 e a
+  lista dos ids que o R43 vai desligar (mesmo cuidado com a saída).
+
+Os passos:
+
+- **Em staging, com as migrações aplicadas e o Auth no ar:** rodar
+  `f23-conferencias.sql`.
+  - **D2c, esperado:** pelo menos uma linha com
+    `usename = supabase_auth_admin`. É um retrato do instante: sem linha,
+    fazer um login por SMS de teste e rodar de novo.
+  - **Prova que decide (B3 da 2930):** criar em staging uma conta por SMS com
+    um número de teste que tenha ficha numa loja de teste, e conferir que a
+    ficha aparece em `/app`. A confirmação do cadastro por SMS só prova o
+    número e liga a ficha quando chega pela conexão do Auth
+    (`session_user = supabase_auth_admin`). Se a ficha não ligar: não
+    publicar até explicar.
+  - **D3 a D6:** o mesmo esperado de 6.9f; qualquer diferença em staging se
+    resolve antes da janela.
+- **Em produção, antes da janela (D5):** rodar `f23-antes-do-corte.sql`.
+  - **Esperado:** as quatro funções que a 2390 tira
+    (`upsert_public_booking_client`, `link_current_auth_user_clients`,
+    `link_my_client_records`, `link_clients_to_auth_user`) com
+    `existe = true`, `chamadas = 0` e `contagem_desde` há mais de 30 dias.
+  - **Sempre, e é a prova que vale quando `chamadas` diz `não verificável` ou a
+    contagem é recente:** o log da API do Supabase dos últimos 30 dias (Logs,
+    API) procurando `rpc/` com cada um dos quatro nomes, e a pergunta a quem
+    mantém integrações de fora (automação, conector do WhatsApp).
+  - **Se der diferente:** `chamadas` acima de 0 ou nome no log: alguém de fora
+    ainda chama a função; combinar a troca antes do corte (depois dele a
+    chamada falha com "função não existe"). `existe = false` numa delas: a
+    assinatura não bate (mudança à mão no banco) ou a função já saiu; parar e
+    conferir antes de seguir.
+- **R43:** antes do deploy, o passo 10 do pré-voo conta os vínculos de conta de
+  fora do Brasil, e a segunda consulta de `f23-antes-do-corte.sql` lista os
+  ids das fichas que a 2440 vai desligar (esperado: o mesmo número de
+  `fichas_a_desligar`). Guardar essa saída no canal interno do deploy: o
+  rollback não religa, e religar uma ficha é à mão, pela dona, depois de
+  conferir com a pessoa (os ids também ficam em
+  `private.brizu_r43_fichas_desligadas`). Os que ficam saem da D2a, em 6.9f.
+  Não trava o deploy.
+- **Canônica e índice (D6):** a 2390 trava `clients` em ACCESS EXCLUSIVE com
+  `lock_timeout` de 15 s (a janela é curta, mas nada grava fichas nem
+  agendamentos enquanto dura); se a trava não vier, a migração falha inteira e
+  é só rodar de novo (3.2). A 2880 muda o corpo da canônica e, por isso, tira o
+  índice único antes e o recria na mesma transação. **Regra para qualquer
+  migração futura que mude o corpo de `private.brizu_cadastro_fone_nacional`:**
+  passo 8 do pré-voo antes (com a cópia literal do corpo novo nele), e
+  `DROP INDEX` + recriação (ou `REINDEX`) de `clients_shop_fone_nacional_uniq`
+  na mesma migração, como a 2880. Sem isso, o índice guarda valores da regra
+  antiga e deixa passar duplicadas.
+- **Voltar atrás:** não se aplica (só leitura).
+
 ---
 
 ## Etapa 2 — Abrir a janela
@@ -1387,6 +1450,53 @@ esta trava de novo (R12).
   arquivo pequeno) fica para o monitoramento definitivo (M09).
 - **Voltar atrás:** não se aplica.
 
+### 6.9f Telefone da ficha e da conta: conferências depois (F23)
+
+- **Fazer, como postgres, logo depois do deploy:**
+  1. `SELECT private.brizu_r43_desligar_fichas();` (D2): a segunda rodada do
+     R43 pega as fichas que o app antigo ligou entre o pré-voo e a parada. A
+     função pode rodar de novo sem efeito duplicado (grava cada ficha uma vez
+     em `private.brizu_r43_fichas_desligadas`).
+  2. `docs/deploy/f23-conferencias.sql` (só leitura), com
+     `psql -v ON_ERROR_STOP=1 -f` ou no SQL Editor. A saída da D2a tem ids
+     (dado pessoal pseudonimizado): mesmo cuidado de 1.19.
+- **Esperado:**
+  - a função devolve `desligadas` 0 ou poucas; `ficam` igual à D2a;
+  - D2a: os ids dos vínculos que ficaram, para a dona conferir cada um (a
+    ficha é mesmo da pessoa da conta?);
+  - D2c: pelo menos uma linha com `usename = supabase_auth_admin`;
+  - D3: tudo `false`/`0`;
+  - D4: `gatilho_a01` igual a `O` ou `A` e `fichas_novas_invalidas = 0`
+    (ajustar o intervalo da consulta para "desde o deploy");
+  - D5: `restantes = 0` (nenhuma função com aqueles nomes, em assinatura
+    nenhuma);
+  - D6: `existe`, `indice_valido` e `definicao_certa` iguais a `true` e
+    `grupos_duplicados = 0`.
+- **Se der diferente:**
+  - **D2c sem linha:** fazer um login por SMS de teste e rodar de novo; se
+    continuar sem linha, a prova funcional de 1.19 decide antes de liberar
+    (6.9).
+  - **D5 com `restantes` acima de 0:** uma versão da função com outra
+    assinatura ficou (mudança à mão); conferir quem a usa (D5 de 1.19) e
+    tirá-la com migração nova.
+  - **D3 com algum `true`:** reaplicar a ACL do corte (4) e rodar de novo.
+  - **D4 com fichas novas inválidas:** algum caminho grava fichas com o
+    gatilho desligado (carga em modo réplica); achar o caminho pelo
+    `created_at`/`updated_at` e corrigir para a frente. Gatilho desligado (`D`): religar
+    com o comando abaixo. `A` também serve (dispara até em modo réplica);
+    não rebaixar para `O`. `gatilho_a01` vazio: o gatilho não existe (a 2390
+    não foi aplicada inteira ou alguém o tirou); parar e conferir as
+    migrações.
+
+    ```sql
+    ALTER TABLE public.clients ENABLE TRIGGER a01_brizu_ficha_fone_canonico;
+    ```
+
+  - **D6 com duplicadas ou índice inválido:** parar as gravações de fichas e
+    seguir o passo 8 do pré-voo (conciliação) antes de recriar o índice.
+- **Voltar atrás:** a função do R43 não religa (o rollback da 2440 também não);
+  o resto é só leitura.
+
 ### 6.10 Fechar
 
 - **Fazer:** registrar no `PLANO-BRIZU.md` a data do deploy, o resultado da
@@ -1474,21 +1584,23 @@ depois de ler o passo inteiro.
 
 ## Resumo dos bloqueadores
 
-| Etapa | Bloqueia se                                                                                                                                                  |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                             |
-| 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                             |
-| 0.6   | confirmação automática do Auth, SAML ligado ou `saml_enabled` ausente (`conferir-auth.mjs` com saída 1)                                                      |
-| 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                |
-| 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                          |
-| 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                |
-| 2.1   | alguma instância do app antigo ainda no ar                                                                                                                   |
-| 3.1   | lista do `--dry-run` diferente do pré-voo                                                                                                                    |
-| 3.2   | migração falhou por motivo que não é trava, ou a 001450 parou por vestígio do formato antigo                                                                 |
-| 3.4   | lote 001800 a 001840 incompleto                                                                                                                              |
-| 4     | ACL do corte com erro                                                                                                                                        |
-| 6.2   | `certo = false` ou índice inválido                                                                                                                           |
-| 3.3   | 001600 aplicada à mão com saída diferente de 0, ou conferência errada (não rodar o `repair`)                                                                 |
-| 6.3   | `DEPLOY BLOQUEADO` na trava das rotinas                                                                                                                      |
-| 6.5   | Pix pendente que não sai da conferência depois de disparos seguidos, `pix.failed` maior que 0, ou QR marcado para invalidar que ainda pode ser pago na Woovi |
-| 6.6   | Pix pago que não existe na Woovi ou com valor diferente (fraude)                                                                                             |
+| Etapa | Bloqueia se                                                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                                       |
+| 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                                       |
+| 0.6   | confirmação automática do Auth, SAML ligado ou `saml_enabled` ausente (`conferir-auth.mjs` com saída 1)                                                                |
+| 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                          |
+| 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                                    |
+| 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                          |
+| 1.19  | ficha de teste não ligada pelo cadastro por SMS em staging (B3), `anon` com escrita em `clients` (D3), ou chamada às 4 funções que saem (D5)                           |
+| 2.1   | alguma instância do app antigo ainda no ar                                                                                                                             |
+| 3.1   | lista do `--dry-run` diferente do pré-voo                                                                                                                              |
+| 3.2   | migração falhou por motivo que não é trava, ou a 001450 parou por vestígio do formato antigo                                                                           |
+| 3.4   | lote 001800 a 001840 incompleto                                                                                                                                        |
+| 4     | ACL do corte com erro                                                                                                                                                  |
+| 6.2   | `certo = false` ou índice inválido                                                                                                                                     |
+| 3.3   | 001600 aplicada à mão com saída diferente de 0, ou conferência errada (não rodar o `repair`)                                                                           |
+| 6.3   | `DEPLOY BLOQUEADO` na trava das rotinas                                                                                                                                |
+| 6.5   | Pix pendente que não sai da conferência depois de disparos seguidos, `pix.failed` maior que 0, ou QR marcado para invalidar que ainda pode ser pago na Woovi           |
+| 6.6   | Pix pago que não existe na Woovi ou com valor diferente (fraude)                                                                                                       |
+| 6.9f  | D2c sem linha e sem a prova funcional, D3 com `true`, D4 com ficha nova inválida ou gatilho desligado, D5 com `restantes` > 0, ou D6 com duplicadas ou índice inválido |
