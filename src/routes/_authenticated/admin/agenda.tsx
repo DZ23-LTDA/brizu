@@ -76,7 +76,11 @@ import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
+import { ListaDoDia } from "@/components/agenda/lista-do-dia";
 import { MonthView } from "@/components/agenda/month-view";
+import { SemanaEmLista } from "@/components/agenda/semana-em-lista";
+import { SeletorDeProfissional } from "@/components/agenda/seletor-de-profissional";
+import { useCelular } from "@/hooks/use-celular";
 import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-paginada";
 import { BlocksPanel } from "@/components/agenda/blocks-panel";
 import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
@@ -184,7 +188,12 @@ const KANBAN_COLUMNS: { status: UiAppointmentStatus; label: string }[] = (
 
 function AgendaPage() {
   const { shop } = useActiveShop({ kind: "admin" });
-  const [view, setView] = useState<"day" | "week" | "kanban" | "mes" | "blocks">("day");
+  const [view, setView] = useState<"lista" | "day" | "week" | "kanban" | "mes" | "blocks">("day");
+  // celular: a Agenda abre na Lista do dia (a grade de colunas pede rolagem lateral);
+  // o seletor de profissional vale para a Lista, a Semana em lista e o Dia
+  const celular = useCelular();
+  const [profissionalDoCelular, setProfissionalDoCelular] = useState<string | null>(null);
+  const abriuNaLista = useRef(false);
   // bloqueios, profissionais e expediente: só valem para a loja que os carregou
   // (no render da troca de loja, antes do efeito limpar, a grade sai vazia)
   const [lojaDosBlocos, setLojaDosBlocos] = useState<string | null>(null);
@@ -830,6 +839,42 @@ function AgendaPage() {
     load();
   }
 
+  // a lista de colunas do Dia (a de sempre) e o profissional escolhido no celular
+  const profissionaisDaGrade =
+    professionals.length > 0
+      ? professionals
+      : Array.from(
+          new Map(
+            rows
+              .filter((r) => r.professional_id)
+              .map((r) => [
+                r.professional_id!,
+                { id: r.professional_id!, name: r.professional?.name ?? "—" },
+              ]),
+          ).values(),
+        );
+  const profissionalEscolhido =
+    profissionalDoCelular && profissionaisDaGrade.some((p) => p.id === profissionalDoCelular)
+      ? profissionalDoCelular
+      : null;
+  // no celular o Dia é uma coluna por vez: o escolhido ou, sem escolha, o primeiro
+  const profissionaisDoDia =
+    celular && profissionaisDaGrade.length > 1
+      ? profissionaisDaGrade.filter(
+          (p) => p.id === (profissionalEscolhido ?? profissionaisDaGrade[0].id),
+        )
+      : profissionaisDaGrade;
+  // abre na Lista do dia no celular (uma vez), a menos que o atalho peça os Bloqueios
+  useEffect(() => {
+    if (!celular || abriuNaLista.current) return;
+    abriuNaLista.current = true;
+    setView((v) => (v === "day" ? "lista" : v));
+  }, [celular]);
+  // a tela cresceu (girou o aparelho, janela maior): a aba Lista some, volta para o Dia
+  useEffect(() => {
+    if (!celular) setView((v) => (v === "lista" ? "day" : v));
+  }, [celular]);
+
   return (
     <div ref={raizRef} className="space-y-6">
       <ConfirmarConflitoGoogle
@@ -871,7 +916,7 @@ function AgendaPage() {
             Por dia, por semana (arraste para remarcar), por mês ou por situação.
           </p>
         </div>
-        {view === "day" ? (
+        {view === "day" || view === "lista" ? (
           <div className="flex flex-wrap items-end gap-2">
             <div className="grid gap-1.5">
               <label className="text-xs text-muted-foreground" htmlFor="agenda-data">
@@ -956,6 +1001,7 @@ function AgendaPage() {
         <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
           {(
             [
+              ...(celular ? ([["lista", "Lista"]] as const) : []),
               ["day", "Dia"],
               ["week", "Semana"],
               ["mes", "Mês"],
@@ -973,6 +1019,28 @@ function AgendaPage() {
           ))}
         </TabsList>
 
+        <TabsContent value="lista" className="mt-4">
+          {loading ? (
+            <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
+          ) : (
+            <div className="space-y-3">
+              <SeletorDeProfissional
+                profissionais={profissionaisDaGrade}
+                valor={profissionalEscolhido}
+                onChange={setProfissionalDoCelular}
+                todos
+              />
+              <ListaDoDia
+                atendimentos={rows}
+                profissionalId={profissionalEscolhido}
+                onAbrir={setSelectedAppointmentId}
+              />
+            </div>
+          )}
+        </TabsContent>
+
         <TabsContent value="day" className="mt-4">
           {loading ? (
             <LoadingState />
@@ -980,24 +1048,19 @@ function AgendaPage() {
             erroDaGrade
           ) : (
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+              {celular && (
+                <SeletorDeProfissional
+                  profissionais={profissionaisDaGrade}
+                  valor={profissionalEscolhido ?? profissionaisDaGrade[0]?.id ?? null}
+                  onChange={setProfissionalDoCelular}
+                  todos={false}
+                />
+              )}
               <TimelineDay
                 date={diaExibido}
                 startHour={dayHours.startHour}
                 endHour={dayHours.endHour}
-                professionals={
-                  professionals.length > 0
-                    ? professionals
-                    : Array.from(
-                        new Map(
-                          rows
-                            .filter((r) => r.professional_id)
-                            .map((r) => [
-                              r.professional_id!,
-                              { id: r.professional_id!, name: r.professional?.name ?? "—" },
-                            ]),
-                        ).values(),
-                      )
-                }
+                professionals={profissionaisDoDia}
                 appointments={
                   rows.map((r) => ({
                     ...r,
@@ -1072,6 +1135,21 @@ function AgendaPage() {
             <LoadingState />
           ) : erroDaGrade ? (
             erroDaGrade
+          ) : celular ? (
+            <div className="space-y-3">
+              <SeletorDeProfissional
+                profissionais={profissionaisDaGrade}
+                valor={profissionalEscolhido}
+                onChange={setProfissionalDoCelular}
+                todos
+              />
+              <SemanaEmLista
+                atendimentos={rows}
+                semanaISO={week.weekStartISO}
+                profissionalId={profissionalEscolhido}
+                onAbrir={setSelectedAppointmentId}
+              />
+            </div>
           ) : (
             <WeekView
               appointments={rows as unknown as WeekAppt[]}
