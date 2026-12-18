@@ -54,6 +54,7 @@ BEGIN
   END IF;
   -- o que tem a loja sem chave estrangeira para ela (eventos) e, em cascata a partir
   -- da loja: conversas, mensagens, fila da Sofia, segredo e registros do webhook
+  DELETE FROM public.platform_notifications WHERE source_shop_id = v_loja;
   DELETE FROM public.domain_events WHERE tenant_id = v_loja;
   DELETE FROM public.outbox_events WHERE tenant_id = v_loja;
   DELETE FROM public.shops WHERE id = v_loja;
@@ -64,6 +65,7 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.whatsapp_messages WHERE shop_id = v_loja)
      OR EXISTS (SELECT 1 FROM public.sofia_dispatch_outbox WHERE shop_id = v_loja)
      OR EXISTS (SELECT 1 FROM public.whatsapp_message_logs WHERE shop_id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.platform_notifications WHERE source_shop_id = v_loja)
      OR EXISTS (SELECT 1 FROM public.shop_secrets WHERE shop_id = v_loja) THEN
     RAISE EXCEPTION 'a remoção do e2e da Sofia deixou sobra';
   END IF;

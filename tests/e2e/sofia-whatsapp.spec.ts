@@ -12,7 +12,11 @@
  *
  *   (a) caminho feliz: a mensagem entra, a fila é drenada e sai UMA resposta;
  *   (b) a MESMA mensagem entregue duas vezes (a Evolution reenvia): UMA resposta;
- *   (c) segredo do webhook errado ou ausente: 401, nada é gravado nem respondido.
+ *   (c) segredo do webhook errado ou ausente: 401, nada é gravado nem respondido;
+ *   (d) IA fora do ar (a simulada responde 503): a Sofia NÃO inventa resposta; o cliente
+ *       recebe UMA vez o aviso de instabilidade, que o próprio produto escolheu;
+ *   (e) pedido de atendente: o webhook responde sozinho "já estou chamando alguém", a
+ *       conversa vai para a equipe e a IA NÃO é chamada nem a fila da Sofia recebe item.
  *
  * Nenhum segredo, telefone ou texto de cliente vai para a saída: os cabeçalhos
  * ficam em variáveis e as chamadas usam fetch (fora do trace do Playwright).
@@ -25,6 +29,9 @@ import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 const INSTANCIA = "e2e-sofia";
 const RESPOSTA_DA_IA = "Resposta simulada da Sofia";
+// os textos fixos do produto (src/lib/atendimento/mensagens-whatsapp.ts), em pedaços estáveis
+const AVISO_DE_INSTABILIDADE = "Estou com uma instabilidade no sistema";
+const CHAMANDO_ATENDENTE = "já estou chamando alguém";
 
 // três chamadas à fila + espera da resposta: mais que os 30 s padrão
 test.describe.configure({ mode: "serial", timeout: 180_000 });
@@ -69,7 +76,12 @@ function chamadasDaIa(marcador: string): number {
 }
 
 /** o evento que a Evolution manda ao webhook; o instante é o de agora (data relativa) */
-function evento(telefone: string, idDaMensagem: string, marcador: string) {
+function evento(
+  telefone: string,
+  idDaMensagem: string,
+  marcador: string,
+  texto = "Oi, que horas vocês abrem hoje?",
+) {
   return {
     event: "messages.upsert",
     instance: INSTANCIA,
@@ -77,7 +89,7 @@ function evento(telefone: string, idDaMensagem: string, marcador: string) {
       key: { id: idDaMensagem, remoteJid: `55${telefone}@s.whatsapp.net`, fromMe: false },
       pushName: "Cliente E2E Sofia",
       messageTimestamp: Math.floor(Date.now() / 1000),
-      message: { conversation: `Oi, que horas vocês abrem hoje? [e2e:${marcador}]` },
+      message: { conversation: `${texto} [e2e:${marcador}]` },
     },
   };
 }
@@ -175,4 +187,66 @@ test("(c) segredo do webhook errado ou ausente: 401, nada gravado nem respondido
   await drenarUmaVez();
   expect(textosEnviados(telefone), "nada saiu").toHaveLength(0);
   expect(chamadasDaIa("segredo-errado"), "a IA nem foi chamada").toBe(0);
+});
+
+/** liga ou desliga a falha da IA simulada (o modo vale para o servidor todo) */
+async function modoDaIa(modo: "ok" | "erro"): Promise<void> {
+  const porta = process.env.IA_SIMULADA_PORTA?.trim() || "4020";
+  const r = await fetch(`http://127.0.0.1:${porta}/controle`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ modo }),
+  });
+  expect(r.status, "a IA simulada aceitou o modo").toBe(200);
+}
+
+test.afterAll(async () => {
+  // a IA nunca fica quebrada para quem vem depois, nem se um caso falhar
+  await modoDaIa("ok").catch(() => undefined);
+});
+
+test("(d) IA fora do ar: nenhuma resposta inventada, o cliente recebe UMA vez o aviso de instabilidade", async () => {
+  const segredo = requireE2EEnv("E2E_SOFIA_SEGREDO");
+  const telefone = requireE2EEnv("E2E_SOFIA_TEL_FORA_DO_AR");
+  const token = requireE2EEnv("E2E_SOFIA_TOKEN");
+
+  try {
+    await modoDaIa("erro");
+    const status = await postarNoWebhook(
+      evento(telefone, `E2E${token}FORA`, "fora-do-ar"),
+      segredo,
+    );
+    expect(status, "o webhook aceitou a mensagem").toBe(200);
+
+    await drenarAte(telefone, 1);
+    const enviados = textosEnviados(telefone);
+    expect(enviados, "o cliente recebeu uma mensagem só").toHaveLength(1);
+    expect(enviados[0]?.texto ?? "").toContain(AVISO_DE_INSTABILIDADE);
+    expect(enviados[0]?.texto ?? "").not.toContain(RESPOSTA_DA_IA);
+    expect(chamadasDaIa("fora-do-ar"), "a IA foi tentada").toBeGreaterThanOrEqual(1);
+    await confirmarQueNadaSaiuAMais(telefone, 1);
+  } finally {
+    await modoDaIa("ok");
+  }
+});
+
+test("(e) pedido de atendente: a conversa vai para a equipe e a IA não é chamada", async () => {
+  const segredo = requireE2EEnv("E2E_SOFIA_SEGREDO");
+  const telefone = requireE2EEnv("E2E_SOFIA_TEL_ATENDENTE");
+  const token = requireE2EEnv("E2E_SOFIA_TOKEN");
+
+  const status = await postarNoWebhook(
+    evento(telefone, `E2E${token}ATENDENTE`, "atendente", "Oi, quero falar com um atendente"),
+    segredo,
+  );
+  expect(status, "o webhook aceitou a mensagem").toBe(200);
+
+  // a confirmação sai do próprio webhook, sem a fila da Sofia
+  for (let i = 0; i < 10 && textosEnviados(telefone).length < 1; i++) await dormir(1_000);
+  const enviados = textosEnviados(telefone);
+  expect(enviados, "o cliente recebeu a confirmação").toHaveLength(1);
+  expect(enviados[0]?.texto ?? "").toContain(CHAMANDO_ATENDENTE);
+
+  await confirmarQueNadaSaiuAMais(telefone, 1);
+  expect(chamadasDaIa("atendente"), "a IA não foi chamada").toBe(0);
 });

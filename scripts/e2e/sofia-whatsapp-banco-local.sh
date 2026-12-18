@@ -13,7 +13,8 @@
 #    "e2e-sofia" e o segredo do webhook DESTA execução (gerado aqui, passado ao psql pela
 #    entrada padrão e ao spec pelo ambiente, mascarado no log do CI);
 # 3. roda tests/e2e/sofia-whatsapp.spec.ts (desktop; só API): (a) caminho feliz, (b) a
-#    mesma mensagem duas vezes, (c) segredo errado ou ausente;
+#    mesma mensagem duas vezes, (c) segredo errado ou ausente, (d) IA fora do ar e
+#    (e) pedido de atendente;
 # 4. confere no BANCO, por caso e por telefone, o estado exato (conversas, mensagens
 #    de entrada e de saída, itens da fila da Sofia e seus estados) e os registros de
 #    webhook não autorizado;
@@ -105,7 +106,9 @@ telefone() { printf '2397%s' "$(node -e 'process.stdout.write(String(require("cr
 TEL_FELIZ="$(telefone)"
 TEL_DUPLICADA="$(telefone)"
 TEL_SEGREDO="$(telefone)"
-[ "$TEL_FELIZ" != "$TEL_DUPLICADA" ] && [ "$TEL_FELIZ" != "$TEL_SEGREDO" ] && [ "$TEL_DUPLICADA" != "$TEL_SEGREDO" ] \
+TEL_FORA_DO_AR="$(telefone)"
+TEL_ATENDENTE="$(telefone)"
+[ "$(printf '%s\n' "$TEL_FELIZ" "$TEL_DUPLICADA" "$TEL_SEGREDO" "$TEL_FORA_DO_AR" "$TEL_ATENDENTE" | sort -u | wc -l | tr -d ' ')" = "5" ] \
   || { echo "telefones repetidos; rode de novo" >&2; exit 1; }
 
 # a remoção roda desde o momento em que a fixture PODE ter entrado (TENTOU=1),
@@ -135,6 +138,7 @@ TENTOU=1
 export E2E_MUTATION_TARGET=local E2E_SUPABASE_PROJECT_REF=local
 export E2E_SOFIA_TOKEN="$TOKEN" E2E_SOFIA_SEGREDO="$SEGREDO"
 export E2E_SOFIA_TEL_FELIZ="$TEL_FELIZ" E2E_SOFIA_TEL_DUPLICADA="$TEL_DUPLICADA" E2E_SOFIA_TEL_SEGREDO="$TEL_SEGREDO"
+export E2E_SOFIA_TEL_FORA_DO_AR="$TEL_FORA_DO_AR" E2E_SOFIA_TEL_ATENDENTE="$TEL_ATENDENTE" IA_SIMULADA_PORTA="$PORTA_IA"
 export E2E_BASE_URL E2E_SUPABASE_URL CRON_SECRET EVOLUTION_SIMULADA_LOG IA_SIMULADA_LOG
 
 cd "$RAIZ"
@@ -142,10 +146,10 @@ cd "$RAIZ"
 $PW test tests/e2e/sofia-whatsapp.spec.ts --project=desktop-chromium --retries=0 --reporter=list
 
 # o estado no BANCO de cada caso (por telefone, na loja da fixture):
-#   conversas | mensagens de entrada | respostas 'sent' com o id da Evolution e o texto da
-#   IA simulada | itens da fila da Sofia | itens 'succeeded'
+#   conversas | mensagens de entrada | respostas 'sent' com o id da Evolution e o texto
+#   esperado do caso (padrão LIKE) | itens da fila da Sofia | itens 'succeeded'
 retrato() {
-  psql_db -v tel="$1" -v loja="$LOJA" <<'SQL'
+  psql_db -v tel="$1" -v loja="$LOJA" -v padrao="$2" <<'SQL'
 SELECT (SELECT count(*) FROM public.whatsapp_conversations c
          WHERE c.shop_id = :'loja' AND right(c.phone, length(:'tel')) = :'tel')
   || '|' || (SELECT count(*) FROM public.whatsapp_messages m
@@ -156,7 +160,7 @@ SELECT (SELECT count(*) FROM public.whatsapp_conversations c
                JOIN public.whatsapp_conversations c ON c.id = m.conversation_id
               WHERE c.shop_id = :'loja' AND right(c.phone, length(:'tel')) = :'tel'
                 AND m.direction = 'outbound' AND m.status = 'sent'
-                AND m.external_id IS NOT NULL AND m.body LIKE '%Resposta simulada da Sofia%')
+                AND m.external_id IS NOT NULL AND m.body LIKE :'padrao')
   || '|' || (SELECT count(*) FROM public.sofia_dispatch_outbox o
                JOIN public.whatsapp_conversations c ON c.id = o.conversation_id
               WHERE c.shop_id = :'loja' AND right(c.phone, length(:'tel')) = :'tel')
@@ -168,8 +172,8 @@ SQL
 }
 erros=0
 confere() {
-  local caso="$1" tel="$2" esperado="$3" obtido
-  obtido=$(retrato "$tel")
+  local caso="$1" tel="$2" esperado="$3" padrao="${4:-%Resposta simulada da Sofia%}" obtido
+  obtido=$(retrato "$tel" "$padrao")
   if [ "$obtido" != "$esperado" ]; then
     echo "caso ($caso): banco diferente do esperado: conversas|entradas|respostas|fila|fila concluída = $obtido (esperado $esperado)" >&2
     erros=1
@@ -178,6 +182,30 @@ confere() {
 confere "a) caminho feliz" "$TEL_FELIZ" "1|1|1|1|1"
 confere "b) mesma mensagem duas vezes" "$TEL_DUPLICADA" "1|1|1|1|1"
 confere "c) segredo errado ou ausente" "$TEL_SEGREDO" "0|0|0|0|0"
+# (d) a IA caiu: o cliente recebeu o aviso de instabilidade (e não uma resposta da IA), a
+# fila concluiu o item e o registro da Sofia marca a falha da IA
+confere "d) IA fora do ar" "$TEL_FORA_DO_AR" "1|1|1|1|1" "%instabilidade no sistema%"
+# (e) pedido de atendente: a confirmação saiu do webhook, nada entrou na fila da Sofia
+confere "e) pedido de atendente" "$TEL_ATENDENTE" "1|1|1|0|0" "%já estou chamando alguém%"
+extras=$(psql_db -v loja="$LOJA" -v tel_d="$TEL_FORA_DO_AR" -v tel_e="$TEL_ATENDENTE" <<'SQL'
+SELECT (SELECT count(*) FROM public.whatsapp_message_logs l
+          JOIN public.whatsapp_conversations c ON c.id = l.conversation_id
+         WHERE c.shop_id = :'loja' AND right(c.phone, length(:'tel_d')) = :'tel_d'
+           AND l.kind = 'sofia:ai_generated' AND l.payload->>'ai_failed' = 'true')
+  || '|' || (SELECT count(*) FROM public.whatsapp_conversations c
+              WHERE c.shop_id = :'loja' AND right(c.phone, length(:'tel_e')) = :'tel_e'
+                AND c.human_requested IS TRUE AND c.ai_paused_until > now())
+  || '|' || (SELECT count(*) FROM public.platform_notifications n
+               JOIN public.whatsapp_conversations c ON c.id::text = n.metadata->>'conversation_id'
+              WHERE n.source_shop_id = :'loja' AND n.kind = 'whatsapp.human_handoff'
+                AND right(c.phone, length(:'tel_e')) = :'tel_e');
+SQL
+)
+# (d) 1 registro de IA que falhou; (e) a conversa pedida à equipe e a IA pausada, e 1 aviso
+if [ "$extras" != "1|1|1" ]; then
+  echo "casos (d) e (e): registro da IA que falhou | conversa na equipe | avisos de atendente = $extras (esperado 1|1|1)" >&2
+  erros=1
+fi
 
 # o segredo errado do caso (c) foi anotado UMA vez (a chamada sem segredo é recusada antes)
 recusados=$(psql_db -v loja="$LOJA" <<'SQL'
@@ -191,4 +219,4 @@ if [ "$recusados" != "1" ]; then
 fi
 [ "$erros" = "0" ] || exit 1
 
-echo "e2e da Sofia ok: uma resposta no caminho feliz, uma só na mensagem repetida, e nada gravado nem respondido com o segredo errado (conferido no banco)"
+echo "e2e da Sofia ok: uma resposta no caminho feliz, uma só na mensagem repetida, nada gravado nem respondido com o segredo errado, aviso de instabilidade com a IA fora do ar e conversa passada à equipe no pedido de atendente (tudo conferido no banco)"
