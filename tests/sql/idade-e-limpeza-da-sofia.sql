@@ -429,6 +429,14 @@ BEGIN
                   WHERE p.chave = 'entregue_8d') THEN
     RAISE EXCEPTION 'a limpeza apagou a linha da fila';
   END IF;
+  -- o payload da fila é só cópia operacional: zerado (conferido acima), o
+  -- texto do cliente continua em whatsapp_messages, a tabela que o Atendimento
+  -- lê (decisão do G0 do R50 para manter fila_payload ligado)
+  IF (SELECT count(*) FROM public.whatsapp_messages m JOIN prova p ON p.id = m.id
+       WHERE p.chave IN ('entregue_8d', 'morta_8d')
+         AND m.body = 'mensagem da prova ' || p.chave) <> 2 THEN
+    RAISE EXCEPTION 'zerar o payload tirou o texto do cliente de whatsapp_messages';
+  END IF;
   IF (SELECT array_agg(texto ORDER BY texto) FROM private.sofia_confirmacoes_envio WHERE thread_id = v_thread)
      IS DISTINCT FROM ARRAY['usada recente'] THEN
     RAISE EXCEPTION 'confirmações de envio erradas depois da limpeza';
