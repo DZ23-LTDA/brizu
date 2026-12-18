@@ -16,26 +16,33 @@ DECLARE
   v_r record;
   v_d record;
   v_hold timestamptz;
+  -- só para provar que a grade não depende da hora em que a verificação roda:
+  -- SET verif.agora = '2026-12-18 03:00:00+00' antes do arquivo (padrão: now())
+  v_agora timestamptz := coalesce(nullif(current_setting('verif.agora', true), '')::timestamptz, now());
   v_soltar text;
   v_assinatura constant text :=
     'public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid)'; -- 11 argumentos desde a 20261124001610
 BEGIN
   -- loja com 8 horários livres (validação pública aceita)
   FOR v_slots IN
-    SELECT s.id FROM public.shops s
+    SELECT s.id, coalesce(nullif(s.timezone, ''), 'America/Sao_Paulo') AS tz FROM public.shops s
      WHERE EXISTS (SELECT 1 FROM public.professionals p WHERE p.shop_id = s.id)
        AND EXISTS (SELECT 1 FROM public.services v WHERE v.shop_id = s.id AND v.active)
   LOOP
     SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.ini), '[]'::jsonb) INTO v_h FROM (
      -- um horário por DIA (nunca dois no mesmo dia): os oito não se atrapalham
-     SELECT * FROM (SELECT DISTINCT ON (date_trunc('day', z.ini)) z.pro, z.srv, z.ini, z.fim FROM (
+     SELECT * FROM (SELECT DISTINCT ON ((z.ini AT TIME ZONE v_slots.tz)::date) z.pro, z.srv, z.ini, z.fim FROM (
       SELECT c.pro, c.srv, t.ini, t.ini + make_interval(mins => coalesce(c.dur, 30)) AS fim
-        FROM (SELECT p.id pro, v.id srv, v.duration_minutes dur
+        FROM (SELECT DISTINCT ON (p.id) p.id pro, v.id srv, v.duration_minutes dur
                 FROM public.professionals p
                 JOIN public.services v ON v.shop_id = p.shop_id AND v.active
-               WHERE p.shop_id = v_slots.id LIMIT 2) c,
-             (SELECT date_trunc('hour', now()) + make_interval(days => d, hours => hh) ini
-                FROM generate_series(2, 16) d, generate_series(8, 20) hh) t,
+               WHERE p.shop_id = v_slots.id
+               ORDER BY p.id, v.id LIMIT 2) c,
+             -- as 24 horas de cada dia, ancoradas no INÍCIO DO DIA no fuso da loja (e
+             -- não na hora em que o teste roda)
+             (SELECT ((date_trunc('day', v_agora AT TIME ZONE v_slots.tz)
+                       + make_interval(days => d, hours => hh)) AT TIME ZONE v_slots.tz) ini
+                FROM generate_series(2, 16) d, generate_series(0, 23) hh) t,
              LATERAL public.dz23_validate_public_booking(
                v_slots.id, c.pro, c.srv, t.ini, t.ini + make_interval(mins => coalesce(c.dur, 30))) x
        WHERE x.reason IS NULL
@@ -62,7 +69,7 @@ BEGIN
             WHERE cb.professional_id = c.pro AND cb.start_time < t.ini + make_interval(mins => coalesce(c.dur, 30))
               AND cb.end_time > t.ini)
      ) z
-     ORDER BY date_trunc('day', z.ini), z.ini, z.pro) d
+     ORDER BY (z.ini AT TIME ZONE v_slots.tz)::date, z.ini, z.pro) d
      ORDER BY d.ini LIMIT 8
     ) q;
     IF jsonb_array_length(v_h) = 8 THEN v_loja := v_slots.id; EXIT; END IF;
