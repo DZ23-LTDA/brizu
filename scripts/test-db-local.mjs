@@ -33,6 +33,8 @@ import { pathToFileURL } from "node:url";
 import { SH_PERMITIDOS, temLinhaFinal } from "./db/roteiros-sh.mjs";
 
 const CONTAINER = process.env.BRIZU_DB_CONTAINER || "brizu-supabase-db";
+/** BRIZU_SEM_SH=1: só os .sql (ensaio no banco descartável); os .sh seguem no CI. */
+const SEM_SH = process.env.BRIZU_SEM_SH === "1";
 
 /** Verificação de DEPLOY em produção (exige Vault e cron agendados): não é teste local. */
 const FORA = new Set(["supabase/verificacoes/deploy-rotinas-agendadas.sql"]);
@@ -430,6 +432,13 @@ const filtro = process.argv[2];
 const resultados = [];
 for (const arquivo of [...sqls, ...scriptsSh]) {
   if (filtro && !arquivo.includes(filtro)) continue;
+  if (arquivo.endsWith(".sh") && SEM_SH) {
+    // ensaio no banco descartável (scripts/db/ensaio-descartavel.sh): os .sh usam
+    // brizu-supabase-db fixo e gravam de verdade; no PC esse nome é o banco
+    // compartilhado, então nenhum roda aqui. Eles seguem no CI e no banco do PC.
+    console.log(`PULA ${arquivo}\n      ensaio descartável: o .sh usa ${CONTAINER_DOS_SH} fixo`);
+    continue;
+  }
   if (arquivo.endsWith(".sh")) {
     let motivo = null;
     if (!SH_PERMITIDOS.has(arquivo)) motivo = "roteiro .sh fora da lista fechada (SH_PERMITIDOS)";
@@ -851,6 +860,11 @@ if (!filtro || "paridade".includes(filtro)) {
   resultados.push({ arquivo: "paridade-politicas-tabelas", ok });
 }
 
+if (resultados.length === 0) {
+  // filtro que não casa nada, ou BRIZU_SEM_SH com filtro só de .sh: verde sem prova
+  console.log("FALHA nenhuma verificação rodou (filtro vazio ou só .sh pulados)");
+  process.exit(1);
+}
 const falhas = resultados.filter((r) => !r.ok);
 console.log(
   `\n${resultados.length - falhas.length}/${resultados.length} verificações ok` +

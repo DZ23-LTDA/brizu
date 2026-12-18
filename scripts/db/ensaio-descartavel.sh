@@ -1,0 +1,160 @@
+#!/bin/sh
+# Ensaio no banco DESCARTÁVEL, o mesmo método para todas as sessões.
+#
+# Sobe um contêiner novo da imagem de banco que o PC já usa (a do contêiner
+# brizu-supabase-db, sem baixar nada), cria o banco do zero como o CI faz
+# (.github/actions/banco-descartavel-pronto): segredos de teste no Vault, TODAS as
+# migrações pelo psql como o dono postgres, as marcas de banco local e a semente
+# mínima. Depois roda o scripts/test-db-local.mjs apontado para ele, que traz sozinho
+# a lista de arquivos, o usuário de cada um, o PGOPTIONS e as exclusões (nada é
+# copiado aqui). O contêiner é apagado ao final, inclusive quando algo falha.
+#
+# Uso:  sh scripts/db/ensaio-descartavel.sh [filtro-do-test-db-local]
+# Variáveis: ENSAIO_IMAGEM (imagem; sem ela, a do brizu-supabase-db)
+#            ENSAIO_MANTER=1 (não apaga o contêiner; para depurar, apague depois)
+#
+# Não roda os .sh de tests/sql: eles usam brizu-supabase-db fixo e gravam de verdade
+# (no PC esse nome é o banco compartilhado). Eles seguem no CI e no banco do PC.
+# Nenhuma porta é publicada no host e o contêiner sobe SEM rede (--network none): o
+# acesso é só por docker exec. O caminho do migrador da Storage API (dist/scripts/
+# migrate-call.js) é o da imagem local; se uma imagem nova o mudar, o roteiro falha
+# com a mensagem do passo, sem seguir.
+set -u
+export MSYS_NO_PATHCONV=1
+
+RAIZ=$(cd "$(dirname "$0")/../.." && pwd) || exit 1
+cd "$RAIZ" || exit 1
+
+# nome com sufixo sorteado: nunca reaproveita (nem apaga) o contêiner de outra rodada
+NOME="brizu-ensaio-$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+CRIADO=0
+TMP=""
+limpar() {
+  if [ "$CRIADO" = "1" ]; then
+    if [ "${ENSAIO_MANTER:-}" != "1" ]; then
+      docker rm -f -v "$NOME" >/dev/null 2>&1
+    else
+      echo "contêiner mantido: $NOME (docker rm -f -v $NOME para apagar)"
+    fi
+  fi
+  [ -n "$TMP" ] && rm -rf "$TMP"
+}
+trap limpar EXIT
+trap 'exit 130' INT TERM
+
+TMP=$(mktemp -d)
+[ -n "$TMP" ] || exit 1
+
+IMAGEM=${ENSAIO_IMAGEM:-}
+if [ -z "$IMAGEM" ]; then
+  IMAGEM=$(docker inspect brizu-supabase-db --format '{{.Config.Image}}' 2>/dev/null)
+fi
+[ -n "$IMAGEM" ] || { echo "FALHA: sem imagem (ENSAIO_IMAGEM ou o contêiner brizu-supabase-db no ar)"; exit 2; }
+# nunca baixa imagem: sem ela aqui, o ensaio para
+docker image inspect "$IMAGEM" >/dev/null 2>&1 || {
+  echo "FALHA: a imagem $IMAGEM não está no PC e este roteiro não baixa imagem"
+  exit 2
+}
+
+# imagens dos serviços que criam os esquemas auth e storage no CI (o `supabase start`
+# deixa o GoTrue e a Storage API migrarem o banco): as mesmas do PC, sem baixar
+IMAGEM_AUTH=${ENSAIO_IMAGEM_AUTH:-$(docker inspect brizu-supabase-auth --format '{{.Config.Image}}' 2>/dev/null)}
+IMAGEM_STORAGE=${ENSAIO_IMAGEM_STORAGE:-$(docker inspect brizu-supabase-storage --format '{{.Config.Image}}' 2>/dev/null)}
+for img in "$IMAGEM_AUTH" "$IMAGEM_STORAGE"; do
+  [ -n "$img" ] && docker image inspect "$img" >/dev/null 2>&1 || {
+    echo "FALHA: imagem do GoTrue ou da Storage API ausente ($img); este roteiro não baixa imagem"
+    exit 2
+  }
+done
+
+# senhas sorteadas só para este contêiner: ficam em variável de ambiente, nunca em
+# argumento nem em log
+SENHA=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+SEGREDO_JWT=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+# sem rede e sem porta: o acesso é só por docker exec (e o GoTrue e a Storage API
+# entram na rede VAZIA deste contêiner); a senha vai pelo ambiente, não pelo argv
+POSTGRES_PASSWORD="$SENHA" docker run -d --name "$NOME" --pull=never --network none \
+  -e POSTGRES_PASSWORD "$IMAGEM" >/dev/null || exit 2
+CRIADO=1
+
+# espera o banco ficar de pé de verdade (o servidor reinicia uma vez ao subir)
+pronto() {
+  docker exec "$NOME" sh -c '
+    n=0; t=0
+    while [ $t -lt 120 ]; do
+      if psql -U supabase_admin -d postgres -qAtc "select 1" >/dev/null 2>&1; then n=$((n+1)); else n=0; fi
+      [ $n -ge 3 ] && exit 0
+      t=$((t+1)); sleep 2
+    done
+    exit 1'
+}
+pronto || { echo "FALHA: o banco do descartável não ficou pronto"; exit 2; }
+
+psql_pg() { docker exec -i "$NOME" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
+
+# os esquemas auth e storage nascem dos serviços, não das migrações do repositório:
+# o GoTrue e a Storage API migram o banco novo e saem (rede do próprio contêiner,
+# sem porta no host)
+GOTRUE_DB_DATABASE_URL="postgres://supabase_auth_admin:$SENHA@127.0.0.1:5432/postgres" \
+GOTRUE_JWT_SECRET="$SEGREDO_JWT" \
+docker run --rm --pull=never --network "container:$NOME" \
+  -e GOTRUE_DB_DATABASE_URL -e GOTRUE_JWT_SECRET \
+  -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_MIGRATIONS_PATH=/usr/local/etc/auth/migrations \
+  -e API_EXTERNAL_URL=http://localhost:9999 -e GOTRUE_SITE_URL=http://localhost \
+  -e GOTRUE_API_HOST=127.0.0.1 \
+  "$IMAGEM_AUTH" auth migrate >"$TMP/gotrue.txt" 2>&1 \
+  || { echo "FALHA: o GoTrue não migrou o esquema auth"; tail -3 "$TMP/gotrue.txt" | sed "s/$SENHA/***/g;s/$SEGREDO_JWT/***/g" | cut -c1-200; exit 2; }
+DATABASE_URL="postgres://supabase_storage_admin:$SENHA@127.0.0.1:5432/postgres" \
+AUTH_JWT_SECRET="$SEGREDO_JWT" \
+docker run --rm --pull=never --network "container:$NOME" \
+  -e DATABASE_URL -e AUTH_JWT_SECRET \
+  -e ANON_KEY=anon-de-teste -e SERVICE_KEY=service-de-teste -e TENANT_ID=ensaio -e REGION=local \
+  -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH=/tmp/storage -e GLOBAL_S3_BUCKET=ensaio \
+  -e STORAGE_PUBLIC_URL=http://localhost -e POSTGREST_URL=http://localhost:3000 \
+  -e S3_PROTOCOL_ACCESS_KEY_ID=ensaio -e S3_PROTOCOL_ACCESS_KEY_SECRET=ensaio \
+  --entrypoint node "$IMAGEM_STORAGE" dist/scripts/migrate-call.js >"$TMP/storage.txt" 2>&1 \
+  || { echo "FALHA: a Storage API não migrou o esquema storage"; tail -3 "$TMP/storage.txt" | sed "s/$SENHA/***/g;s/$SEGREDO_JWT/***/g" | cut -c1-200; exit 2; }
+unset SENHA SEGREDO_JWT
+
+# os segredos das rotinas agendadas (o valor é sorteado DENTRO do Postgres)
+psql_pg <<'SQL' || exit 2
+SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'CRON_SECRET');
+SELECT vault.create_secret('http://host.docker.internal:3100', 'BARBER_HOOK_BASE_URL');
+SQL
+
+# todas as migrações, em ordem, como o dono postgres, parando no primeiro erro
+ls supabase/migrations/*.sql 2>/dev/null | LC_ALL=C sort > "$TMP/migracoes.txt"
+TOTAL=$(wc -l < "$TMP/migracoes.txt")
+[ "$TOTAL" -gt 0 ] || { echo "FALHA: nenhuma migração em supabase/migrations"; exit 2; }
+N=0
+while IFS= read -r f; do
+  psql_pg < "$f" >"$TMP/saida.txt" 2>&1 || {
+    echo "FALHA: a migração $(basename "$f") não aplicou"
+    grep -m3 -E "ERROR|FATAL" "$TMP/saida.txt"
+    exit 2
+  }
+  N=$((N + 1))
+done < "$TMP/migracoes.txt"
+echo "migrações aplicadas: $N de $TOTAL"
+[ "$N" -eq "$TOTAL" ] || exit 2
+
+# as duas marcas de banco local (a guarda do test-db-local exige as duas)
+psql_pg <<'SQL' || exit 2
+CREATE SCHEMA IF NOT EXISTS private;
+CREATE TABLE IF NOT EXISTS private.ambiente_local (criado_em timestamptz NOT NULL DEFAULT now());
+SQL
+docker exec "$NOME" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q \
+  -c "ALTER DATABASE postgres SET app.ambiente = 'local'" || exit 2
+
+# a semente mínima que as verificações pressupõem (lojas e usuários de teste)
+[ -f scripts/ci/semear-banco-descartavel.sql ] || { echo "FALHA: falta scripts/ci/semear-banco-descartavel.sql"; exit 2; }
+psql_pg < scripts/ci/semear-banco-descartavel.sql || exit 2
+
+# o test-db-local escolhe arquivos, usuários, PGOPTIONS e exclusões; aqui só se aponta
+# para o contêiner e se pulam os .sh (nome fixo)
+BRIZU_DB_CONTAINER="$NOME" BRIZU_SEM_SH=1 node scripts/test-db-local.mjs "$@"
+CODIGO=$?
+if [ "$CODIGO" -eq 0 ]; then
+  echo "ok: ensaio no banco descartável"
+fi
+exit "$CODIGO"
