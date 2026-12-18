@@ -254,6 +254,8 @@ describe("Agenda no celular", () => {
     // o nome acessível é o texto do cartão (um aria-label diferente falha no axe)
     expect(cartao.hasAttribute("aria-label")).toBe(false);
     expect(screen.getByLabelText("Profissional")).toBeTruthy();
+    // no celular não há arraste: o subtítulo não promete
+    expect(screen.queryByText(/arraste/)).toBeNull();
     // a grade de colunas não é a visão aberta
     expect(screen.queryByTestId("grade-do-dia")).toBeNull();
   });
@@ -342,6 +344,31 @@ describe("Agenda ao mudar de tamanho", () => {
   });
 });
 
+describe("Agenda: toque na aba antes de saber que é celular", () => {
+  it("quem toca em Dia enquanto a tela ainda parece desktop não volta para a Lista", async () => {
+    let celular = false;
+    const ouvintes = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (consulta: string) => ({
+      get matches() {
+        return celular && consulta === "(max-width: 767px)";
+      },
+      media: consulta,
+      addEventListener: (_: string, f: () => void) => ouvintes.add(f),
+      removeEventListener: (_: string, f: () => void) => ouvintes.delete(f),
+    }));
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    // a hidratação ainda não soube que a tela é de celular: a pessoa toca em "Dia"
+    await trocarAba("Dia");
+    celular = true;
+    act(() => ouvintes.forEach((f) => f()));
+    // sem a guarda, o efeito "abrir na Lista" desfazia o toque
+    const dia = await screen.findByRole("tab", { name: "Dia" });
+    expect(dia.getAttribute("data-state")).toBe("active");
+    expect(screen.getByRole("tab", { name: "Lista" }).getAttribute("data-state")).toBe("inactive");
+  });
+});
+
 describe("Agenda no desktop", () => {
   it("não tem a aba Lista, abre no Dia com todas as colunas e a Semana segue em grade", async () => {
     simularTela(false);
@@ -350,6 +377,8 @@ describe("Agenda no desktop", () => {
     expect((await screen.findByTestId("colunas")).textContent).toBe("Bia,Caio");
     expect(screen.queryByRole("tab", { name: "Lista" })).toBeNull();
     expect(screen.queryByLabelText("Profissional")).toBeNull();
+    // no desktop o arraste existe e o subtítulo continua a dizer
+    expect(screen.getByText(/arraste para remarcar/)).toBeTruthy();
     await trocarAba("Semana");
     expect(await screen.findByTestId("grade-da-semana")).toBeTruthy();
     expect(screen.queryAllByTestId("semana-dia")).toHaveLength(0);

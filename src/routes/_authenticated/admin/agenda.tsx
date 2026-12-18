@@ -194,6 +194,8 @@ function AgendaPage() {
   const celular = useCelular();
   const [profissionalDoCelular, setProfissionalDoCelular] = useState<string | null>(null);
   const abriuNaLista = useRef(false);
+  // a pessoa já tocou numa aba: abrir na Lista depois da hidratação não pode desfazer a escolha
+  const escolheuAba = useRef(false);
   // bloqueios, profissionais e expediente: só valem para a loja que os carregou
   // (no render da troca de loja, antes do efeito limpar, a grade sai vazia)
   const [lojaDosBlocos, setLojaDosBlocos] = useState<string | null>(null);
@@ -864,10 +866,13 @@ function AgendaPage() {
           (p) => p.id === (profissionalEscolhido ?? profissionaisDaGrade[0].id),
         )
       : profissionaisDaGrade;
-  // abre na Lista do dia no celular (uma vez), a menos que o atalho peça os Bloqueios
+  // abre na Lista do dia no celular (uma vez), a menos que o atalho peça os Bloqueios ou a
+  // pessoa já tenha tocado numa aba: no servidor e na hidratação o celular ainda é "falso",
+  // e quem tocava em "Dia" logo ao abrir era levado de volta à Lista
   useEffect(() => {
     if (!celular || abriuNaLista.current) return;
     abriuNaLista.current = true;
+    if (escolheuAba.current) return;
     setView((v) => (v === "day" ? "lista" : v));
   }, [celular]);
   // a tela cresceu (girou o aparelho, janela maior): a aba Lista some, volta para o Dia
@@ -906,14 +911,14 @@ function AgendaPage() {
         onCancelar={() => setFaltaPara(null)}
         onConfirmar={(alvo) => void confirmarFalta(alvo)}
       />
-      {/* varredura da LOJA (não depende do dia/visão nem de a grade ter carregado);
-          relê a cada nova carga da grade */}
-      <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={rows} />
       <div className="flex flex-wrap items-end gap-4 justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>
           <p className="text-sm text-muted-foreground">
-            Por dia, por semana (arraste para remarcar), por mês ou por situação.
+            {/* no celular não há arraste (a remarcação é pelo detalhe do atendimento) */}
+            {celular
+              ? "Por dia, por semana, por mês ou por situação."
+              : "Por dia, por semana (arraste para remarcar), por mês ou por situação."}
           </p>
         </div>
         {view === "day" || view === "lista" ? (
@@ -985,6 +990,11 @@ function AgendaPage() {
         />
       )}
 
+      {/* varredura da LOJA (não depende do dia/visão nem de a grade ter carregado); relê a cada
+          nova carga da grade. Logo acima das abas, em todas as larguras, com a ordem do DOM igual à
+          visual: o aviso entra depois da leitura e, no topo, empurrava a página inteira (CLS); aqui só
+          empurra as abas e a lista, e o leitor de tela ouve o título "Agenda" antes dele */}
+      <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={rows} />
       <Tabs
         value={view}
         onValueChange={(v) => {
@@ -993,12 +1003,26 @@ function AgendaPage() {
             diaDaSemanaSincronizada.current = diaExibido;
             week.irPara(diaExibido);
           }
+          // qualquer troca de aba (qualquer origem) também conta como escolha da pessoa
+          escolheuAba.current = true;
           setView(v as typeof view);
         }}
       >
         {/* Abas em caixa normal com sublinhado no item ativo, sem pílula (proposta Hallmark, item 11);
             o sublinhado usa a cor do texto, nunca coral (item 8). */}
-        <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
+        <TabsList
+          onMouseDownCapture={() => {
+            escolheuAba.current = true;
+          }}
+          onKeyDownCapture={() => {
+            escolheuAba.current = true;
+          }}
+          // o Radix seleciona a aba ao receber o foco: quem chega pelo teclado também escolheu
+          onFocusCapture={() => {
+            escolheuAba.current = true;
+          }}
+          className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
+        >
           {(
             [
               ...(celular ? ([["lista", "Lista"]] as const) : []),

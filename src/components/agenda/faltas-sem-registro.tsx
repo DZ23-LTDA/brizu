@@ -149,8 +149,13 @@ export function FaltasSemRegistro({
     <div className="rounded-md border border-status-faltou-fg/40 bg-status-faltou-bg p-3 text-sm space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="alert" className="flex items-center gap-2 font-semibold text-status-faltou-fg">
-          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          {titulo}
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {/* até 767 px (o celular da Agenda) o aviso cabe em UMA linha: entra depois da leitura e
+              quanto menor, menos empurra a Agenda; o título inteiro fica para o leitor de tela e md+ */}
+          <span className="sr-only md:not-sr-only">{titulo}</span>
+          <span aria-hidden="true" className="md:hidden">
+            {pendentes.length === 1 ? "1 falta" : `${pendentes.length} faltas`} sem registro
+          </span>
         </p>
         <Button
           size="sm"

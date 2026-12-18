@@ -44,6 +44,7 @@ export function ContextSwitcher({ compact = false }: { compact?: boolean }) {
         <Button
           variant="outline"
           size="sm"
+          data-ctx
           className={compact ? "gap-2 min-w-0 max-w-32 md:max-w-[260px]" : "gap-2 max-w-[260px]"}
         >
           {kindIcon(current.kind)}

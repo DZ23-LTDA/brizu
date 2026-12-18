@@ -499,7 +499,7 @@ export function HumanAlertCenter() {
       <button
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition any-pointer-coarse:min-h-11",
+          "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold transition any-pointer-coarse:min-h-11",
           count > 0
             ? "bg-status-erro text-white shadow-lg animate-pulse hover:bg-status-erro/90"
             : falhou
@@ -517,6 +517,11 @@ export function HumanAlertCenter() {
           </span>
         )}
         {falhou && count === 0 && <AlertTriangle className="ml-1 h-3.5 w-3.5" aria-hidden="true" />}
+        {/* sem contagem, o lugar da bolinha fica reservado: a largura do botão não muda quando a
+            primeira solicitação chega (a fileira do cabeçalho não refaz a quebra de linha) */}
+        {count === 0 && !falhou && (
+          <span aria-hidden="true" className="ml-1 inline-block h-5 min-w-5" />
+        )}
       </button>
       {falhou && (
         <span id="human-alert-falha" className="sr-only">

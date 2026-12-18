@@ -1,17 +1,17 @@
 import { expect, type Page } from "@playwright/test";
 
 /**
- * Abre uma aba da Agenda e espera ela ficar selecionada. Antes de a página
- * hidratar o clique na aba não faz nada (o HTML do servidor já está na tela), e
- * no celular a Agenda abre na Lista: sem esta espera o teste seguia na aba errada.
- * Repete o clique até a aba ficar selecionada.
+ * Abre uma aba da Agenda e espera ela ficar selecionada: UM toque só, sem repetir. A Agenda
+ * decide "Lista" (celular) só depois da hidratação e respeita a aba que a pessoa já tocou
+ * (tests/dom/agenda-no-celular.test.tsx); se o toque não pega, o teste deve falhar e mostrar o bug.
  */
 export async function abrirAbaDaAgenda(page: Page, nome: string): Promise<void> {
   const aba = page.getByRole("tab", { name: nome, exact: true });
-  await expect(async () => {
-    await aba.click({ timeout: 5_000 });
-    await expect(aba).toHaveAttribute("aria-selected", "true", { timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+  await aba.click({ timeout: 30_000 });
+  await expect(aba).toHaveAttribute("aria-selected", "true", { timeout: 10_000 });
+  // dá tempo de um efeito tardio (hidratação) desfazer o toque: a aba segue selecionada
+  await page.waitForTimeout(1_500);
+  await expect(aba).toHaveAttribute("aria-selected", "true");
 }
 
 /**

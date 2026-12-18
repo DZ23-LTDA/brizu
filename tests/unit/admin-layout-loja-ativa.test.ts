@@ -31,7 +31,10 @@ describe("AdminLayout e a loja ativa", () => {
     expect(layout.indexOf("Não foi possível carregar a loja agora.")).toBeLessThan(
       layout.indexOf("Nenhuma loja encontrada para a sua conta."),
     );
-    expect(layout).toContain("{shop?.id && <HumanAlertCenter />}");
+    // a central humana só monta com loja: o comportamento está em
+    // tests/dom/central-humana-do-cabecalho.test.tsx; aqui só o layout a usa com a loja
+    expect(layout).toContain("<CentralHumanaDoCabecalho shopId={shop?.id} />");
+    expect(layout).not.toContain("<HumanAlertCenter");
     // o banner só recebe a loja; o botão de plano depende do papel (dona e gerência)
     expect(layout).toMatch(/<TrialBanner\s+shopId=\{shop\?\.id\}/);
   });

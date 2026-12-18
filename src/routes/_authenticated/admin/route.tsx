@@ -31,7 +31,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { NotificationCenter } from "@/components/notification-center";
 import { EnablePushButton } from "@/components/push/enable-push-button";
-import { HumanAlertCenter } from "@/components/human-alert-center";
+import { CentralHumanaDoCabecalho } from "@/components/admin/central-humana-do-cabecalho";
 import { CommandPalette } from "@/components/command-palette";
 import { abrirBuscaDoPainel } from "@/lib/comum/busca-do-painel";
 import { useFavorites, useRecents, useSidebarCollapsed } from "@/components/admin-nav-state";
@@ -293,7 +293,7 @@ function AdminLayout() {
               <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-xs">Ctrl K</kbd>
             </Button>
 
-            <div className="ml-auto flex w-full lg:w-auto min-w-0 flex-wrap lg:flex-nowrap justify-end items-center gap-1">
+            <div className="ml-auto flex w-full lg:w-auto min-w-0 flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&>*]:shrink-0 max-md:[&>[data-ctx]]:shrink md:flex-wrap lg:flex-nowrap max-md:justify-start max-md:[&>:first-child]:ml-auto md:justify-end items-center gap-1">
               {/* F3: no celular a busca some junto com o botão largo; fica o ícone */}
               <Button
                 variant="ghost"
@@ -320,7 +320,7 @@ function AdminLayout() {
               </Button>
               <EnablePushButton shopId={shop?.id} size="icon" variant="ghost" />
               {/* central humana: só com a loja resolvida (no estado "escolha a loja" nada de loja roda) */}
-              {shop?.id && <HumanAlertCenter />}
+              <CentralHumanaDoCabecalho shopId={shop?.id} />
               <NotificationCenter />
             </div>
           </header>
