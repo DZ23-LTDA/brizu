@@ -32,6 +32,8 @@ const m = vi.hoisted(() => ({
   historicoAposReuso: [] as string[],
   sinais: [] as AbortSignal[],
   pendurarRpc: false,
+  /** instante (performance.now) em que a RPC de reserva pendurada foi chamada */
+  rpcPenduradaEm: undefined as number | undefined,
   gravarEPendurar: false,
   pendurarLista: false,
   pendurarFuso: false,
@@ -276,7 +278,10 @@ async function rpcDublê(nome: string, args: Record<string, unknown>): Promise<u
         error: null,
       };
     }
-    if (m.pendurarRpc) return new Promise(() => {});
+    if (m.pendurarRpc) {
+      m.rpcPenduradaEm ??= performance.now();
+      return new Promise(() => {});
+    }
     if (m.erroPgNaRpc)
       return { data: null, error: { message: "connection terminated unexpectedly" } };
     if (m.gravarDepoisDoCorte) {
@@ -353,8 +358,12 @@ const pedido = () => ({
   conversationId: "conv-1",
 });
 
+/** o relógio do módulo: um teste que troca e pendura (sem chegar ao finally) não o deixa trocado */
+const relogioDoModulo = relogio.agora;
+
 describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
   beforeEach(() => {
+    relogio.agora = relogioDoModulo;
     // janela de conferência curta nos testes (produção: 3 s, a cada 0,5 s)
     Object.assign(limites, {
       prazoQualquerMs: 20_000,
@@ -370,6 +379,7 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
     m.historicoAposReuso = [];
     m.sinais = [];
     m.pendurarRpc = false;
+    m.rpcPenduradaEm = undefined;
     m.gravarEPendurar = false;
     m.pendurarLista = false;
     m.pendurarFuso = false;
@@ -507,7 +517,14 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
   it("RPC pendurada: o prazo corta, aborta o sinal e responde falha temporária", async () => {
     m.pendurarRpc = true;
     const original = limites.prazoQualquerMs;
+    const relogioOriginal = relogio.agora;
     limites.prazoQualquerMs = 50;
+    // O prazo das tentativas só começa a contar quando a RPC de reserva é chamada:
+    // até lá o relógio do pedido fica parado (sob a carga da suíte, os passos
+    // anteriores às vezes gastavam os 50 ms e a RPC nem era chamada); dali em
+    // diante ele anda junto com o tempo real, e o corte é o timer de verdade.
+    relogio.agora = () =>
+      m.rpcPenduradaEm === undefined ? 1_000_000 : 1_000_000 + performance.now() - m.rpcPenduradaEm;
     try {
       const inicio = Date.now();
       const r = await executeWhatsAppBooking(pedido(), 30);
@@ -520,6 +537,7 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
       expect(m.reservas.length).toBeLessThanOrEqual(1);
     } finally {
       limites.prazoQualquerMs = original;
+      relogio.agora = relogioOriginal;
     }
   });
 
