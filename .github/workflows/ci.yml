@@ -335,6 +335,21 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/confirmacao-do-agendamento-banco-local.sh
+      # I1/F3b: a Sofia no WhatsApp, só com as simuladas (Evolution e IA): a mensagem
+      # entra pelo webhook, a fila da Sofia é drenada pelo cron e a resposta sai pela
+      # Evolution simulada. Casos: (a) caminho feliz, (b) a mesma mensagem duas vezes,
+      # (c) segredo errado ou ausente; o executor confere o ESTADO NO BANCO de cada um.
+      # Fixture própria com IDs fixos e17f0000-…, apagada no fim pelo executor.
+      # CRON_SECRET, EVOLUTION_SIMULADA_LOG e IA_SIMULADA_LOG vêm do GITHUB_ENV do
+      # passo que sobe o app.
+      - name: Sofia WhatsApp e2e (simulated Evolution and AI, database state)
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/sofia-whatsapp-banco-local.sh
       # G0-E2E J5: a recepção (login por senha, papel Recepção) cadastra um cliente
       # novo em Clientes e marca o horário dele na célula das 10:00 da Agenda; um
       # visitante no /agendar não vê mais as 10:00 desse dia (as 10:30 continuam).
