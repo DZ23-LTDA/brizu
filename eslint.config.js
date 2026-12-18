@@ -71,9 +71,9 @@ export default tseslint.config(
         "error",
         {
           selector:
-            ":not(MemberExpression[property.name='NODE_ENV'], MemberExpression[property.value='NODE_ENV']) > MemberExpression:matches([object.name='process'], [object.property.name='process']):matches([property.name='env'], [property.value='env'])",
+            "MemberExpression:matches([object.name='process'], [object.property.name='process']):matches([property.name='env'], [property.value='env'])",
           message:
-            "Leia o ambiente por lerAmbiente (@/lib/config/ambiente.server); só NODE_ENV é direto.",
+            "Leia o ambiente por lerAmbiente e o modo de execução (NODE_ENV) por ehProducao()/ehDesenvolvimento(), ambos de @/lib/config/ambiente.server.",
         },
       ],
     },
