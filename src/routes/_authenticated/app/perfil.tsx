@@ -178,12 +178,6 @@ function ProfilePage() {
         </Card>
       )}
 
-      {/*
-       * Sem "vincular meus agendamentos" até a F23: o botão chamava
-       * link_my_client_records, que só o servidor executa (botão morto), e a
-       * ligação sem código de posse foi fechada no R4 (20261124002250). Volta
-       * na F23, com código.
-       */}
       <CartaoAvisosEOfertas />
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />

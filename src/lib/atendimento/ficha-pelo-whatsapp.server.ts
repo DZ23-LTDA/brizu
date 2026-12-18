@@ -147,11 +147,34 @@ export async function vinculoQueVale(
     });
     return null;
   }
-  await supabaseAdmin
-    .from("whatsapp_conversations")
-    .update({ client_id: null })
-    .eq("id", conversaId)
-    .eq("shop_id", shopId);
+  // o turno segue sem ficha de qualquer jeito; o log só diz "descartado" se o
+  // banco gravou (F23, rodadas 5 a 8)
+  let erroAoDescartar: string | null = null;
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("whatsapp_conversations")
+      .update({ client_id: null })
+      .eq("id", conversaId)
+      .eq("shop_id", shopId)
+      // só se a conversa ainda aponta para a ficha conferida: outro caminho
+      // pode ter gravado um vínculo novo entre a leitura e este update
+      .eq("client_id", clientId)
+      .select("id");
+    if (error) erroAoDescartar = error.message;
+    else if (!data || data.length === 0) erroAoDescartar = "nenhuma conversa atualizada";
+  } catch (e) {
+    erroAoDescartar = e instanceof Error ? e.message : String(e);
+  }
+  if (erroAoDescartar) {
+    logger.error("[ficha-pelo-whatsapp] vínculo ambíguo NÃO descartado, turno sem ficha", {
+      shopId,
+      conversaId,
+      motivo: MOTIVO_AMBIGUO,
+      final: soDigitos(telefone).slice(-4),
+      erro: erroAoDescartar,
+    });
+    return null;
+  }
   logger.info("[ficha-pelo-whatsapp] vínculo antigo descartado", {
     shopId,
     conversaId,

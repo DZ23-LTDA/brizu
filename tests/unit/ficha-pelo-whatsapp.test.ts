@@ -18,6 +18,7 @@ const estado = vi.hoisted(() => ({
   update: vi.fn(),
   filtros: [] as Array<[string, unknown]>,
   info: vi.fn(),
+  erro: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -43,6 +44,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
             ok({ error: estado.erroUpdate }),
           // update com retorno da linha (encaminharParaEquipe)
           select: () => ({
+            // update com retorno das linhas (descarte do vínculo ambíguo)
+            then: (
+              ok: (v: { data: unknown[] | null; error: null | { message: string } }) => unknown,
+            ) =>
+              ok({
+                data: estado.erroUpdate ? null : estado.semLinha ? [] : [{ id: "conv-1" }],
+                error: estado.erroUpdate,
+              }),
             maybeSingle: async () => {
               if (estado.lanca) throw estado.lanca;
               return {
@@ -58,7 +67,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 vi.mock("@/lib/infra/logger", () => ({
-  logger: { info: estado.info, warn: vi.fn(), error: vi.fn() },
+  logger: { info: estado.info, warn: vi.fn(), error: estado.erro },
 }));
 
 import {
@@ -76,6 +85,7 @@ beforeEach(() => {
   estado.rpc.mockReset();
   estado.update.mockReset();
   estado.info.mockReset();
+  estado.erro.mockReset();
   estado.filtros = [];
   estado.lanca = null;
   estado.erroUpdate = null;
@@ -181,10 +191,14 @@ describe("número ambíguo na hora de agendar pela Sofia", () => {
     expect(src).toContain('result.rawError === "telefone_ambiguo"');
     expect(src).toContain("message: MENSAGEM_ENCAMINHADO_PARA_EQUIPE");
     expect(src).toMatch(/RECUSA_DA_LOJA = new Set\(\[[\s\S]*"telefone_ambiguo"/);
-    // sem a conversa marcada pelo banco, não promete a equipe
+    // sem a conversa marcada pelo banco, não promete a equipe: a mensagem é a
+    // de "tente de novo" e o log não conta como encaminhamento; o código da
+    // resposta fica o de sempre (conector externo, sem teto provado contra a
+    // reentrega de um "tente de novo")
     expect(src).toMatch(
-      /rawError === "telefone_ambiguo_sem_conversa"\)\s*\{[\s\S]*?message: MENSAGEM_TENTE_DE_NOVO/,
+      /rawError === "telefone_ambiguo_sem_conversa"\)\s*\{[\s\S]*?logEvent\("whatsapp_booking_sem_encaminhamento"[\s\S]*?error: "handoff_to_team", message: MENSAGEM_TENTE_DE_NOVO/,
     );
+    expect(src).not.toContain("retry_later");
     expect(src).toMatch(/RECUSA_DA_LOJA = new Set\(\[[\s\S]*"telefone_ambiguo_sem_conversa"/);
   });
 });
@@ -284,11 +298,39 @@ describe("vinculoQueVale (vínculo antigo da conversa)", () => {
     };
     expect(await vinculoQueVale("loja-1", "conv-1", "5579991234567", "ficha-br")).toBeNull();
     expect(estado.update).toHaveBeenCalledWith("whatsapp_conversations", { client_id: null });
+    // só descarta se a conversa ainda aponta para a ficha conferida
     expect(estado.filtros).toEqual([
       ["id", "conv-1"],
       ["shop_id", "loja-1"],
+      ["client_id", "ficha-br"],
     ]);
     expect(JSON.stringify(estado.info.mock.calls)).not.toContain("79991234567");
+  });
+
+  it('o banco recusa o update: turno sem ficha, erro no log e nada de "descartado"', async () => {
+    estado.resposta = {
+      data: linha(null, "ambiguo_com_ficha_estrangeira", "79991234567"),
+      error: null,
+    };
+    estado.erroUpdate = { message: "sem permissão" };
+    expect(await vinculoQueVale("loja-1", "conv-1", "5579991234567", "ficha-br")).toBeNull();
+    expect(estado.erro).toHaveBeenCalledTimes(1);
+    const mensagens = estado.info.mock.calls.map(([m]) => String(m));
+    expect(mensagens.some((m) => m.includes("descartado"))).toBe(false);
+    expect(JSON.stringify(estado.erro.mock.calls)).not.toContain("79991234567");
+  });
+
+  it('o update não acha a conversa (zero linhas): turno sem ficha, erro no log e nada de "descartado"', async () => {
+    estado.resposta = {
+      data: linha(null, "ambiguo_com_ficha_estrangeira", "79991234567"),
+      error: null,
+    };
+    estado.semLinha = true;
+    expect(await vinculoQueVale("loja-1", "conv-1", "5579991234567", "ficha-br")).toBeNull();
+    expect(estado.erro).toHaveBeenCalledTimes(1);
+    const mensagens = estado.info.mock.calls.map(([m]) => String(m));
+    expect(mensagens.some((m) => m.includes("descartado"))).toBe(false);
+    expect(JSON.stringify(estado.erro.mock.calls)).not.toContain("79991234567");
   });
 });
 

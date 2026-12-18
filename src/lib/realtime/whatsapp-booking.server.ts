@@ -504,7 +504,11 @@ async function executarPedido(
     // ambíguo, mas a conversa não ficou marcada no Atendimento (apagada, de
     // outra loja): não promete a equipe
     if (result.error === "book_failed" && result.rawError === "telefone_ambiguo_sem_conversa") {
-      logEvent("whatsapp_booking_handoff", { reason: "telefone_ambiguo_sem_conversa" });
+      // o código da resposta fica handoff_to_team (status de sempre): quem chama
+      // a rota é um conector externo, e um código novo de "tente de novo" não
+      // tem teto provado contra a reentrega. Só o log diz a verdade: nada foi
+      // para a equipe (F23, rodadas 5 a 8)
+      logEvent("whatsapp_booking_sem_encaminhamento", { reason: "telefone_ambiguo_sem_conversa" });
       return { ok: false, error: "handoff_to_team", message: MENSAGEM_TENTE_DE_NOVO };
     }
 
