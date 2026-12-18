@@ -8,6 +8,7 @@
  * painel-do-profissional.sql (agendamentos e clientes de nome comprido na loja A).
  */
 import { mkdirSync } from "node:fs";
+import { abrirAbaDaAgenda } from "./support/abas-da-agenda";
 import { abrirContexto, carregarTela, conferirAxe, TEMAS } from "./support/axe";
 import { expect, test } from "./support/equipe-de-teste";
 import { focoEncoberto } from "./support/foco";
@@ -39,8 +40,17 @@ for (const tema of TEMAS)
         for (const tela of TELAS) {
           await carregarTela(page, tela.caminho, tela.titulo, tema);
           if (tela.dado) await expect(page.getByText(tela.dado).first()).toBeAttached();
+          // até 767 px a Agenda abre na Lista (a tela nova do celular); a grade do Dia, com a
+          // exceção de 24 px, é medida depois, na aba Dia. Acima disso o Dia é a aba inicial.
+          const agendaNoCelular = tela.caminho === "/admin/agenda" && l.width <= 767;
+          if (agendaNoCelular)
+            await expect(page.getByRole("tab", { name: "Lista", exact: true })).toHaveAttribute(
+              "aria-selected",
+              "true",
+              { timeout: 30_000 },
+            );
           // a exceção de 24 px só vale se a grade densa apareceu de verdade
-          if (tela.caminho === "/admin/agenda")
+          else if (tela.caminho === "/admin/agenda")
             await expect(page.locator("[data-alvo-denso]").first()).toBeAttached();
           // junta a violação à lista em vez de parar na primeira tela: uma execução mostra todas
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`).catch((erro: Error) =>
@@ -106,6 +116,26 @@ for (const tema of TEMAS)
           for (const a of m.alvosPequenos) problemas.push(`${tela.caminho}: toque pequeno ${a}`);
           for (const quem of await focoEncoberto(page))
             problemas.push(`${tela.caminho}: "${quem}" focado atrás de barra fixa`);
+          // celular: agora o Dia (uma coluna, a do primeiro profissional), com a grade densa
+          if (agendaNoCelular) {
+            await abrirAbaDaAgenda(page, "Dia");
+            await expect(page.locator("[data-alvo-denso]").first()).toBeAttached({
+              timeout: 30_000,
+            });
+            await conferirAxe(page, `${tela.caminho} dia ${l.nome} ${tema}`).catch((erro: Error) =>
+              problemas.push(
+                `${tela.caminho} dia: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,
+              ),
+            );
+            const dia = await medirTela(page, l.celular);
+            if (dia.estouro) problemas.push(`${tela.caminho} dia: rolagem horizontal`);
+            for (const f of dia.foraDaTela)
+              problemas.push(`${tela.caminho} dia: fora da tela ${f}`);
+            for (const a of dia.alvosPequenos)
+              problemas.push(`${tela.caminho} dia: toque pequeno ${a}`);
+            for (const quem of await focoEncoberto(page))
+              problemas.push(`${tela.caminho} dia: "${quem}" focado atrás de barra fixa`);
+          }
         }
         expect(problemas).toEqual([]);
       } finally {
