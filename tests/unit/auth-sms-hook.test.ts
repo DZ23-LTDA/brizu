@@ -352,8 +352,11 @@ describe("hook de SMS do Auth: envio", () => {
       // 8 dígitos começando em 0 ou 1 não é fixo (2 a 5) nem celular (6 a 9)
       "556101234567",
       "556111234567",
-      // DDD inexistente
-      "550001234567",
+      // DDD inexistente, com assinante válido (DDD começando em 0 ou terminando em 0)
+      "550198765432",
+      "559098765432",
+      // 9 dígitos que não começam por 9 não são celular
+      "5561812345678",
     ]) {
       const r = await tratar(pedido(corpoDoAuth({ phone })), { fetch: p.fetch });
       expect(await erroNaTela(r), phone).toEqual({
@@ -376,6 +379,31 @@ describe("hook de SMS do Auth: envio", () => {
       // nunca o número cru: 556198765432 ganha o 9 e vira o mesmo de 5561998765432
       expect(p.chamadas[0]!.corpo, phone).toMatchObject({ number: "5561998765432" });
     }
+    // o que fica gravado também é o número canônico: a contagem por número (o limite
+    // que protege o aparelho) é a MESMA para as três formas, e outro número é outra
+    // um limitador que CONTA por chave, compartilhado entre os pedidos
+    const contagem = new Map<string, number>();
+    const contador = vi.fn(async (chave: string, limite: number) => {
+      const n = (contagem.get(chave) ?? 0) + 1;
+      contagem.set(chave, n);
+      return { allowed: n <= limite, count: n, retryAfter: 0 };
+    });
+    const outraConta = "22222222-2222-4222-8222-222222222222"; // o limite por conta não esconde o do número
+    for (const [phone, userId] of [
+      ["5561998765432", USER_ID],
+      ["556198765432", USER_ID],
+      ["+556198765432", USER_ID],
+      ["5561998765431", outraConta],
+    ] as const) {
+      await tratar(pedido(corpoDoAuth({ phone, userId })), {
+        fetch: provedor(okDoProvedor).fetch,
+        entregas: entregasFalsas().entregas,
+        limitar: contador,
+      });
+    }
+    const porNumero = [...contagem.entries()].filter(([c]) => c.startsWith("auth-sms:numero:"));
+    // duas chaves: o número canônico (as três formas somam 3 no MESMO contador) e o outro
+    expect(porNumero.map(([, n]) => n).sort()).toEqual([1, 3]);
     // o prefixo 7 (rádio) também ganhou o 9; fixo (2 a 5) segue como está
     const radio = provedor(okDoProvedor);
     await tratar(pedido(corpoDoAuth({ phone: "556171234567" })), {
