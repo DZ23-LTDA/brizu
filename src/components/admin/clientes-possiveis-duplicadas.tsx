@@ -8,6 +8,7 @@ import { CorrigirTelefoneDialog } from "@/components/admin/corrigir-telefone-dia
 import {
   chaveDosGrupos,
   lerGruposAbertos,
+  mensagemDaConciliacao,
   type GrupoAberto,
 } from "@/lib/clientes/conciliacao-de-telefones";
 import { dataCurta } from "@/lib/clientes/data-curta";
@@ -43,7 +44,10 @@ export function ClientesPossiveisDuplicadas({ shopId }: { shopId: string }) {
   if (grupos.isError) {
     return (
       <div role="alert" className="py-12 text-center text-sm text-muted-foreground">
-        <p>Não foi possível carregar as possíveis duplicadas.</p>
+        <p>
+          {mensagemDaConciliacao(grupos.error) ??
+            "Não foi possível carregar as possíveis duplicadas."}
+        </p>
         <Button
           type="button"
           variant="outline"

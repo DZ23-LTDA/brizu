@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   corrigirTelefoneDaFicha,
+  ehConflitoDeGravacao,
   mensagemDaConciliacao,
 } from "@/lib/clientes/conciliacao-de-telefones";
 import { formatPhone } from "@/lib/comum/format";
@@ -63,6 +64,11 @@ export function CorrigirTelefoneDialog({
       setTelefone("");
       onOpenChange(false);
     } catch (e) {
+      // duas pessoas no mesmo grupo: o grupo pode ter mudado de forma, então a lista recarrega
+      if (ehConflitoDeGravacao(e)) {
+        void qc.invalidateQueries({ queryKey: ["conciliacao-de-telefones", shopId] });
+        void qc.invalidateQueries({ queryKey: ["clientes", shopId] });
+      }
       setErro(
         mensagemDaConciliacao(e) ??
           mensagemDeErroParaTela(e, "Não foi possível corrigir o telefone. Tente de novo."),

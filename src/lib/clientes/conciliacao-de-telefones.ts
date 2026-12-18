@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { erroDeImpasse } from "@/lib/agenda-acoes";
 import { telefoneNacional } from "@/lib/comum/phone";
 
 /**
@@ -99,10 +100,35 @@ const MENSAGENS: [RegExp, string][] = [
   [/sem_permissao/, "Só quem gerencia a loja pode corrigir o telefone de uma ficha."],
 ];
 
+/** Impasse detectado pelo Postgres (40P01): duas gestoras no mesmo grupo; ele aborta uma. */
+export const MENSAGEM_DE_OUTRA_PESSOA = "Outra pessoa mexeu nesse grupo agora. Tente de novo.";
+
+function codigoETexto(erro: unknown): { codigo: string; texto: string } {
+  const e = (erro ?? {}) as { code?: unknown; message?: unknown };
+  return {
+    codigo: typeof e.code === "string" ? e.code : "",
+    texto: erro instanceof Error ? erro.message : String(e.message ?? ""),
+  };
+}
+
+/**
+ * O erro é o impasse (40P01, o mesmo detector da agenda) ou a falha de serialização
+ * (40001) de duas gravações juntas; sem código, vale o texto do Postgres.
+ */
+export function ehConflitoDeGravacao(erro: unknown): boolean {
+  const { codigo, texto } = codigoETexto(erro);
+  return (
+    erroDeImpasse(erro) ||
+    codigo === "40001" ||
+    // o texto só vale sem código: um erro com outro código não vira "outra pessoa mexeu"
+    (codigo === "" && /deadlock detected|could not serialize access/i.test(texto))
+  );
+}
+
 /** A mensagem para a tela, a partir do erro do banco; `null` = usar a genérica. */
 export function mensagemDaConciliacao(erro: unknown): string | null {
-  const texto =
-    erro instanceof Error ? erro.message : String((erro as { message?: unknown })?.message ?? "");
+  if (ehConflitoDeGravacao(erro)) return MENSAGEM_DE_OUTRA_PESSOA;
+  const { texto } = codigoETexto(erro);
   return MENSAGENS.find(([marca]) => marca.test(texto))?.[1] ?? null;
 }
 

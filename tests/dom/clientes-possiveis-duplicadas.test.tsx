@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   gerencia: true,
   grupos: [] as unknown[],
-  gruposErro: false,
+  gruposErro: false as false | true | { code: string; message: string },
   chamadas: [] as { nome: string; args: unknown }[],
   rpcCorrigir: vi.fn(),
   lerPagina: vi.fn(),
@@ -41,7 +41,10 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (nome === "brizu_conciliacao_da_loja") {
         return Promise.resolve(
           mocks.gruposErro
-            ? { data: null, error: { message: "negado" } }
+            ? {
+                data: null,
+                error: mocks.gruposErro === true ? { message: "negado" } : mocks.gruposErro,
+              }
             : { data: mocks.grupos, error: null },
         );
       }
@@ -187,6 +190,19 @@ describe("aba Possíveis duplicadas", () => {
     expect(await screen.findByTestId("grupo-duplicado")).toBeTruthy();
   });
 
+  it("impasse na leitura da lista: frase própria e tentar de novo", async () => {
+    mocks.gruposErro = { code: "40P01", message: "deadlock detected" };
+    montar();
+    await abrirAba();
+    expect(
+      await screen.findByText("Outra pessoa mexeu nesse grupo agora. Tente de novo."),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/deadlock/i);
+    mocks.gruposErro = false;
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByTestId("grupo-duplicado")).toBeTruthy();
+  });
+
   it("motivo desconhecido e linha vazia são ignorados, sem título em branco", async () => {
     mocks.grupos = [
       null,
@@ -285,5 +301,52 @@ describe("Corrigir telefone", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar telefone" }));
     expect((await screen.findByRole("alert")).textContent).toBe(texto);
     expect(screen.getByLabelText("Telefone certo")).toBeTruthy();
+  });
+
+  it.each([
+    ["impasse detectado (40P01)", { code: "40P01", message: "deadlock detected" }],
+    ["40P01 só pelo código (o detector da agenda)", { code: "40P01", message: "falha" }],
+    ["40001 só pelo código", { code: "40001", message: "falha" }],
+    ["falha de serialização (40001)", { code: "40001", message: "could not serialize access" }],
+    ["impasse sem código, só o texto", { message: "deadlock detected" }],
+    ["serialização sem código, só o texto", { message: "could not serialize access" }],
+  ])("%s: frase própria, nunca a mensagem crua, e a lista é lida de novo", async (_nome, erro) => {
+    mocks.rpcCorrigir.mockResolvedValue({ data: null, error: erro });
+    montar();
+    fireEvent.change(await abrir(), { target: { value: "11 97000-1111" } });
+    const leiturasAntes = mocks.chamadas.filter(
+      (c) => c.nome === "brizu_conciliacao_da_loja",
+    ).length;
+    fireEvent.click(screen.getByRole("button", { name: "Salvar telefone" }));
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toBe("Outra pessoa mexeu nesse grupo agora. Tente de novo.");
+    expect(document.body.textContent).not.toMatch(/deadlock|serialize/i);
+    // a lista recarrega: o grupo pode ter mudado de forma
+    await waitFor(() =>
+      expect(
+        mocks.chamadas.filter((c) => c.nome === "brizu_conciliacao_da_loja").length,
+      ).toBeGreaterThan(leiturasAntes),
+    );
+  });
+
+  it("erro de outro código que só cita o texto do impasse NÃO vira a frase de conflito", async () => {
+    const { ehConflitoDeGravacao } = await import("@/lib/clientes/conciliacao-de-telefones");
+    expect(ehConflitoDeGravacao({ code: "23505", message: "deadlock detected" })).toBe(false);
+    expect(ehConflitoDeGravacao({ code: "22023", message: "could not serialize access" })).toBe(
+      false,
+    );
+    expect(ehConflitoDeGravacao(null)).toBe(false);
+    expect(ehConflitoDeGravacao("deadlock detected")).toBe(false);
+  });
+
+  it("a leitura dos grupos é POST (a função grava ao listar): sem get nem head no RPC", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fonte = readFileSync("src/lib/clientes/conciliacao-de-telefones.ts", "utf8");
+    const chamada = fonte.slice(fonte.indexOf('rpc("brizu_conciliacao_da_loja"'));
+    expect(chamada.split(";")[0]).not.toMatch(/\b(get|head)\s*:/);
+    // e nada guarda o resultado como se fosse leitura barata: a tela sempre pergunta ao abrir
+    expect(fonte).not.toMatch(/staleTime/);
+    // o impasse usa o detector que a agenda já usa (src/lib/agenda-acoes.ts)
+    expect(fonte).toMatch(/import \{ erroDeImpasse \} from "@\/lib\/agenda-acoes"/);
   });
 });
