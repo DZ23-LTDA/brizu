@@ -199,6 +199,7 @@ describe("outbox: entrega com recibo", () => {
       shopId: LOJA,
       externalId: "evento-1",
       deliveryRetries: 0,
+      finalidade: { tipo: "operacional" },
     });
     expect(mensagem()).toMatchObject({ status: "sent", external_id: "wamid-1", error: null });
     expect(outbox()).toMatchObject({ status: "DELIVERED" });

@@ -16321,6 +16321,14 @@ export type Database = {
         Args: { _hash: string; _starts_at: string }
         Returns: string
       }
+      brizu_pode_enviar_oferta: {
+        Args: { _client_id: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_pode_pedir_avaliacao: {
+        Args: { _client_id: string; _shop_id: string }
+        Returns: boolean
+      }
       brizu_sair_das_ofertas: {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json

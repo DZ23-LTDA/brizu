@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTextForShop } from "@/lib/atendimento/evolution.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { OPERACIONAL, type FinalidadeDoEnvio } from "@/lib/atendimento/finalidade-do-envio";
 
 export type AppointmentDeliveryKind =
   | "review"
@@ -15,6 +16,9 @@ const noDispatchReasons = new Set([
   "no_instance",
   "not_connected",
   "provider_not_configured",
+  // o portão do envio (F27-10) recusou antes de qualquer POST: nada saiu
+  "envio_bloqueado",
+  "portao_indisponivel",
 ]);
 
 /** Call only with appointment/shop IDs read by the authenticated server job.
@@ -28,6 +32,8 @@ export async function deliverAppointmentMessage(input: {
   reminderId?: string;
   phone: string;
   text: string;
+  /** OBRIGATÓRIA, sem valor padrão (F27-10): o pedido de avaliação leva "avaliacao". */
+  finalidade: FinalidadeDoEnvio;
 }): Promise<AppointmentDeliveryResult> {
   if (input.kind === "custom_reminder" && !input.reminderId) {
     throw new Error("custom_reminder_id_required");
@@ -73,7 +79,10 @@ export async function deliverAppointmentMessage(input: {
   let delivery: Awaited<ReturnType<typeof sendTextForShop>>;
   try {
     // POST retries could duplicate a message after a lost provider response.
-    delivery = await sendTextForShop(input.shopId, input.phone, input.text, { retries: 0 });
+    delivery = await sendTextForShop(input.shopId, input.phone, input.text, {
+      finalidade: input.finalidade,
+      retries: 0,
+    });
   } catch {
     await record("delivery_uncertain", 409);
     return "recovery_required";
@@ -203,6 +212,7 @@ export async function deliverSeriesConfirmation(input: {
       kind: "confirmation",
       phone: input.phone,
       text: await input.texto([(ag as { starts_at: string }).starts_at], input.appointmentId),
+      finalidade: OPERACIONAL,
     });
     return { result, cobertos: [input.appointmentId] };
   }
@@ -266,6 +276,7 @@ export async function deliverSeriesConfirmation(input: {
         datas[0]?.id ?? input.appointmentId,
       ),
       {
+        finalidade: OPERACIONAL,
         retries: 0,
       },
     );

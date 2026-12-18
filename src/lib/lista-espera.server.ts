@@ -1,4 +1,5 @@
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { logger } from "@/lib/infra/logger";
 import { ofertaDeVaga } from "@/lib/atendimento/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
@@ -97,6 +98,7 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
         text: texto,
         shopId: vaga.shopId,
         externalId: `waitlist:${linha.id}:${vaga.slotStart}`,
+        finalidade: OPERACIONAL,
       });
       if ((r as { status?: string } | undefined)?.status === "sent") offered++;
       else {

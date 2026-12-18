@@ -5,6 +5,7 @@
  * POST libera a chave. E nunca há repetição do POST dentro da chamada. As RPCs
  * da trava são simuladas com as mesmas transições da migração.
  */
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -74,6 +75,7 @@ const PEDIDO = {
   shopId: "loja-1",
   externalId: "evento-1",
   url: "https://storage.invalid/assinada",
+  finalidade: OPERACIONAL,
   midia: {
     kind: "image" as const,
     fileName: "foto.webp",
@@ -98,6 +100,7 @@ describe("sendMedia: a mídia nunca sai duas vezes", () => {
       mimetype: "image/webp",
       caption: "olha",
       media: "https://storage.invalid/assinada",
+      finalidade: OPERACIONAL,
     });
     expect(achar("evento-1")).toMatchObject({ situacao: "enviado", recibo: "wamid-1" });
   });

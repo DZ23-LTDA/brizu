@@ -1,4 +1,5 @@
 import { logger } from "@/lib/infra/logger";
+import type { FinalidadeDoEnvio, OpcoesDeEnvio } from "./finalidade-do-envio";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import {
@@ -294,8 +295,13 @@ export async function sendTextForShop(
   shopId: string,
   to: string,
   text: string,
-  options: { retries?: number } = {},
+  options: OpcoesDeEnvio,
 ): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
+  // portão da finalidade (F27-10): sem aceite vigente (oferta), sem quem pediu
+  // para sair (avaliação) e sem finalidade, nada sai
+  const { motivoDeBloqueio } = await import("./portao-do-envio.server");
+  const bloqueio = await motivoDeBloqueio(shopId, options?.finalidade);
+  if (bloqueio) return { sent: false, skipped: bloqueio };
   try {
     getConfig();
   } catch {
@@ -304,7 +310,12 @@ export async function sendTextForShop(
   const resolved = await getLiveShopInstance(shopId);
   if (!resolved.instance) return { sent: false, skipped: resolved.skipped };
   try {
-    const providerResponse = await sendText(resolved.instance, to, text, options);
+    const providerResponse = await sendText(
+      resolved.instance,
+      to,
+      text,
+      options.retries === undefined ? {} : { retries: options.retries },
+    );
     const response = providerResponse as {
       key?: { id?: string };
       message?: { key?: { id?: string } };
@@ -376,7 +387,7 @@ function sendWhatsAppAudio(
 export async function sendMediaForShopNaFila(
   shopId: string,
   to: string,
-  opts:
+  opts: (
     | { kind: "audio"; media: string }
     | {
         kind: "image" | "video" | "document";
@@ -384,8 +395,13 @@ export async function sendMediaForShopNaFila(
         fileName: string;
         mimetype: string;
         caption?: string;
-      },
+      }
+  ) & { finalidade: FinalidadeDoEnvio },
 ): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
+  // portão da finalidade (F27-10): áudio e mídia também
+  const { motivoDeBloqueio } = await import("./portao-do-envio.server");
+  const bloqueio = await motivoDeBloqueio(shopId, opts?.finalidade);
+  if (bloqueio) return { sent: false, skipped: bloqueio };
   try {
     getConfig();
   } catch {
@@ -483,12 +499,18 @@ export async function sendMediaForShop(
     fileName?: string;
     caption?: string;
     mimetype?: string;
+    finalidade: FinalidadeDoEnvio;
   },
 ): Promise<{ sent: boolean; skipped?: string }> {
+  const { motivoDeBloqueio } = await import("./portao-do-envio.server");
+  const bloqueio = await motivoDeBloqueio(shopId, opts?.finalidade);
+  if (bloqueio) return { sent: false, skipped: bloqueio };
   const instance = await getShopInstance(shopId);
   if (!instance) return { sent: false, skipped: "not_connected" };
   try {
-    await sendMedia(instance, to, opts);
+    const { finalidade: _finalidade, ...midia } = opts;
+    void _finalidade;
+    await sendMedia(instance, to, midia);
     return { sent: true };
   } catch (e) {
     logger.error("[evolution.sendMediaForShop] failed", e, { shopId });
@@ -500,7 +522,11 @@ export async function sendAudioForShop(
   shopId: string,
   to: string,
   audio: string,
+  finalidade: FinalidadeDoEnvio,
 ): Promise<{ sent: boolean; skipped?: string }> {
+  const { motivoDeBloqueio } = await import("./portao-do-envio.server");
+  const bloqueio = await motivoDeBloqueio(shopId, finalidade);
+  if (bloqueio) return { sent: false, skipped: bloqueio };
   const instance = await getShopInstance(shopId);
   if (!instance) return { sent: false, skipped: "not_connected" };
   try {

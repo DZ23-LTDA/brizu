@@ -3,6 +3,7 @@ import { SimpleCrud } from "@/components/admin/simple-crud";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { rotulo, CANAL } from "@/lib/comum/rotulos";
+import { AVISO_OFERTA_POR_CAMPANHAS } from "@/lib/lembretes-aviso";
 
 export const Route = createFileRoute("/_authenticated/admin/lembretes")({
   component: LembretesPage,
@@ -12,8 +13,7 @@ export const Route = createFileRoute("/_authenticated/admin/lembretes")({
 // não de quem não pode: um papel novo ou inesperado cai em só leitura.
 const PAPEIS_QUE_EDITAM = new Set(["owner", "admin", "manager"]);
 
-const DESCRICAO =
-  "Mensagens enviadas automaticamente pelo WhatsApp antes do agendamento. Use {cliente}, {data}, {hora} e {empresa}.";
+const DESCRICAO = `Mensagens enviadas automaticamente pelo WhatsApp antes do agendamento. Use {cliente}, {data}, {hora} e {empresa}. ${AVISO_OFERTA_POR_CAMPANHAS}`;
 
 function LembretesPage() {
   const { shop } = useActiveShop({ kind: "admin" });

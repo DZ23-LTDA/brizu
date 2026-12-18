@@ -1,4 +1,5 @@
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { FILTRO_LIBERA_HORARIO, liberaHorario } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
@@ -875,7 +876,7 @@ export async function sofiaBarberReply(
     })();
 
     const { sendTextForShop } = await import("../atendimento/evolution.server");
-    const sendRes = await sendTextForShop(shopId, c.phone, finalText);
+    const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
     await supabaseAdmin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
       shop_id: shopId,
@@ -1449,7 +1450,7 @@ export async function sofiaBarberReply(
     extra: Record<string, number>,
   ): Promise<ReplyResult> {
     const { sendTextForShop } = await import("../atendimento/evolution.server");
-    const sendResult = await sendTextForShop(shopId, c.phone, texto);
+    const sendResult = await sendTextForShop(shopId, c.phone, texto, { finalidade: OPERACIONAL });
 
     await supabaseAdmin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
@@ -1692,7 +1693,13 @@ export async function sofiaBarberReply(
 
   let externalId: string | null = null;
   if (sendText) {
-    const sendRes = await sendTextForShop(shopId, c.phone, finalText);
+    const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
+    // o portão do envio (F27-10) recusou o texto: o áudio da mesma mensagem não sai
+    if (
+      !sendRes.sent &&
+      (sendRes.skipped === "envio_bloqueado" || sendRes.skipped === "portao_indisponivel")
+    )
+      return { ok: false, skipped: sendRes.skipped, text: finalText };
     if (!sendRes.sent && !sendAudio)
       return { ok: false, skipped: sendRes.skipped, text: finalText };
     externalId = sendRes.externalId ?? null;
@@ -1719,7 +1726,7 @@ export async function sofiaBarberReply(
         voice: voiceId,
       });
       if (!audio) return { ok: false, error: "tts_failed", text: finalText };
-      const audioRes = await sendAudioForShop(shopId, c.phone, audio.base64);
+      const audioRes = await sendAudioForShop(shopId, c.phone, audio.base64, OPERACIONAL);
       if (!audioRes.sent) return { ok: false, skipped: audioRes.skipped, text: finalText };
     } catch (e) {
       logger.warn("[sofia-barber] tts/envio áudio falhou", e);

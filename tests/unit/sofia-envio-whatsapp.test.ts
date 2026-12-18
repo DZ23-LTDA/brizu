@@ -69,6 +69,7 @@ describe("confirmar envio (botão)", () => {
       shopId: ctx.shopId,
       externalId: `sofia-confirmacao:${NONCE}`,
       deliveryRetries: 0,
+      finalidade: { tipo: "operacional" },
     });
   });
 

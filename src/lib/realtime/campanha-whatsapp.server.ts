@@ -18,6 +18,7 @@
 //      evento em PROCESSING; a reconciliação do lote fecha pela trava do hub).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { paraEnvioWhatsApp } from "@/lib/comum/phone";
+import { oferta } from "@/lib/atendimento/finalidade-do-envio";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.server";
 
@@ -125,6 +126,35 @@ export async function entregarCampanha(event: EventoDeCampanha): Promise<void> {
     return;
   }
 
+  // a oferta é conferida de novo NO ENVIO (portão do hub, F27-10): precisa do
+  // cliente da linha da campanha; sem ele, nada sai
+  const { data: linha, error: linhaErro } = await supabaseAdmin
+    .from("whatsapp_campaign_recipients")
+    .select("client_id")
+    .eq("id", event.aggregate_id)
+    .eq("shop_id", event.tenant_id)
+    .maybeSingle();
+  if (linhaErro) {
+    const volta = await gravarDesfecho("brizu_campanha_devolver_a_fila", {
+      _recipient_id: event.aggregate_id,
+      _outbox_event_id: event.id,
+      _motivo: "campaign_recipient_read_failed",
+    });
+    if (volta.error) throw new OutboxDeliveryUncertainError("campaign_requeue_not_recorded");
+    if (primeira<string>(volta.data) === "devolvido") {
+      throw new OutboxAdiarEntregaError("campaign_recipient_read_failed", 60_000);
+    }
+    return;
+  }
+  if (!linha?.client_id) {
+    await rpc("dz23_fail_whatsapp_campaign_delivery", {
+      _recipient_id: event.aggregate_id,
+      _outbox_event_id: event.id,
+      _reason: "campaign_client_missing",
+    });
+    return;
+  }
+
   // 4) envio pela trava durável do hub
   const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
   let recibo: string | undefined;
@@ -135,6 +165,7 @@ export async function entregarCampanha(event: EventoDeCampanha): Promise<void> {
       text: alvo.message,
       externalId: `campaign-recipient:${event.aggregate_id}`,
       deliveryRetries: 0,
+      finalidade: oferta(linha.client_id),
     });
     recibo = r.id;
   } catch (e) {

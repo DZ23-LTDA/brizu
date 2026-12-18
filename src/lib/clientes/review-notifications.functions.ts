@@ -1,4 +1,5 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -98,6 +99,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
           text,
           shopId: review.shop_id,
           externalId: `review-reply:${review.id}`,
+          finalidade: OPERACIONAL,
         });
         // o registro (que os membros da loja leem) nunca leva o número inteiro:
         // destinatário mascarado (decisão do orquestrador, 2026-12-02); da

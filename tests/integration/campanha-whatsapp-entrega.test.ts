@@ -64,7 +64,9 @@ beforeEach(() => {
   st.ritmo = [{ allowed: true, current_count: 1, retry_after: 59 }];
   st.sendText.mockResolvedValue({ id: "wamid.1", status: "sent" });
   st.sb = makeSupabaseMock(
-    {},
+    {
+      whatsapp_campaign_recipients: [{ id: "recipient-1", shop_id: "shop-a", client_id: "cli-1" }],
+    },
     {
       gravar: true,
       rpc: {
@@ -113,12 +115,30 @@ describe("entrega de campanha pelo outbox", () => {
       text: "Promo de dezembro",
       externalId: "campaign-recipient:recipient-1",
       deliveryRetries: 0,
+      // a oferta é conferida de novo no envio, pelo cliente da linha (F27-10)
+      finalidade: { tipo: "marketing", clienteId: "cli-1" },
     });
     expect(ack).toEqual({
       _recipient_id: "recipient-1",
       _outbox_event_id: "outbox-1",
       _external_id: "wamid.1",
     });
+  });
+
+  it("sem o cliente na linha da campanha: o destinatário falha e nada sai (falha fechada)", async () => {
+    st.sb!.tabelas.whatsapp_campaign_recipients![0]!.client_id = null;
+    await entregarCampanha(evento());
+    expect(st.sendText).not.toHaveBeenCalled();
+    const falha = st.sb!.chamadasRpc.find((c) => c.nome === "dz23_fail_whatsapp_campaign_delivery");
+    expect(falha?.args).toMatchObject({ _reason: "campaign_client_missing" });
+  });
+
+  it("o portão do hub recusa no envio (revogou agora): nada sai e volta para a fila, sem falhar", async () => {
+    st.sendText.mockRejectedValue(new Error("envio_bloqueado"));
+    const erro = await entregarCampanha(evento()).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(OutboxAdiarEntregaError);
+    expect(chamadas()).toContain("brizu_campanha_devolver_a_fila");
+    expect(chamadas()).not.toContain("dz23_fail_whatsapp_campaign_delivery");
   });
 
   it("consentimento revogado antes do envio (preflight vazio): nada sai, nem conta no ritmo", async () => {

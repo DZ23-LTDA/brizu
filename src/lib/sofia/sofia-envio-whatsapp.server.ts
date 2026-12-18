@@ -18,6 +18,7 @@
  * emissão recusa enquanto um envio equivalente pode estar em voo ou ter saído)
  * e a tela troca o nonce do cartão.
  */
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
@@ -135,6 +136,7 @@ export async function confirmarEnvioSofia(
       text: r.texto,
       shopId: ctx.shopId,
       externalId: `sofia-confirmacao:${nonce}`,
+      finalidade: OPERACIONAL,
       // desfecho incerto (ex.: Meta sem recibo) vira erro explícito, nunca
       // um falso "enviado"
       deliveryRetries: 0,

@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   vazios: [] as string[],
   send: vi.fn(),
   rate: vi.fn(),
+  // portão do envio (F27-10): o banco decide; aqui cada teste escolhe a resposta
+  portao: vi.fn(),
 }));
 /** liga a falha de banco em "tabela.operação" (vazio = nenhuma) */
 const falhar = (alvo = "") => {
@@ -48,6 +50,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 vi.mock("@/lib/atendimento/evolution.server", () => ({ sendTextForShop: state.send }));
+vi.mock("@/lib/atendimento/portao-do-envio.server", () => ({ consultarPortao: state.portao }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: state.rate,
   getClientIp: () => "synthetic-loopback",
@@ -92,6 +95,7 @@ beforeEach(() => {
   vazio();
   montar([appointment()]);
   state.send.mockReset().mockResolvedValue({ sent: true });
+  state.portao.mockReset().mockResolvedValue("liberado");
   state.rate.mockReset().mockResolvedValue({ allowed: true });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -184,6 +188,48 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     await routes.review(request());
     expect(linhas()[0]!.review_request_sent_at).toBeNull();
   });
+  it("pedido de avaliação leva a finalidade avaliação do cliente; lembrete e confirmação, operacional", async () => {
+    await routes.review(request());
+    expect(state.portao).toHaveBeenCalledWith("shop-a", {
+      tipo: "avaliacao",
+      clienteId: "client-a",
+    });
+    expect(state.send.mock.calls[0]![3]).toMatchObject({
+      finalidade: { tipo: "avaliacao", clienteId: "client-a" },
+    });
+    state.send.mockClear();
+    montar([appointment("reminder")]);
+    await routes.reminder(request());
+    expect(state.send.mock.calls.length).toBeGreaterThan(0);
+    for (const c of state.send.mock.calls) {
+      expect((c[3] as { finalidade: unknown }).finalidade).toEqual({ tipo: "operacional" });
+    }
+  });
+  it("quem pediu para sair não recebe pedido de avaliação: nada sai e o pedido fica tratado", async () => {
+    state.portao.mockResolvedValue("bloqueado");
+    const response = await routes.review(request());
+    expect(state.send).not.toHaveBeenCalled();
+    expect(reservas().length).toBe(0);
+    expect(linhas()[0]!.review_request_sent_at).not.toBeNull();
+    expect(response.status).toBe(200);
+    await routes.review(request());
+    expect(state.send).not.toHaveBeenCalled();
+  });
+  it("portão fora do ar: nada sai e o pedido NÃO fica tratado (volta no próximo lote)", async () => {
+    state.portao.mockResolvedValue("indisponivel");
+    await routes.review(request());
+    expect(state.send).not.toHaveBeenCalled();
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    state.portao.mockResolvedValue("liberado");
+    await routes.review(request());
+    expect(state.send).toHaveBeenCalledOnce();
+  });
+  it("o portão recusa na hora de enviar: libera a reserva, não marca e não conta como falha", async () => {
+    state.send.mockResolvedValue({ sent: false, skipped: "envio_bloqueado" });
+    await routes.review(request());
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    expect(reservas().length).toBe(0);
+  });
   it("allows only one concurrent review delivery", async () => {
     await Promise.all([routes.review(request()), routes.review(request())]);
     expect(state.send).toHaveBeenCalledOnce();
@@ -219,9 +265,12 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       expect((await routes[kind](request())).status).toBe(503);
       expect((await routes[kind](request())).status).toBe(503);
       expect(state.send).toHaveBeenCalledOnce();
-      expect(state.send).toHaveBeenCalledWith("shop-a", expect.any(String), expect.any(String), {
-        retries: 0,
-      });
+      expect(state.send).toHaveBeenCalledWith(
+        "shop-a",
+        expect.any(String),
+        expect.any(String),
+        expect.objectContaining({ retries: 0 }),
+      );
       const claim = reservas()[0]!;
       expect(claim.expires_at).toBe("infinity");
       expect(claim.response_body).toMatchObject({ state: "delivery_uncertain" });
@@ -367,7 +416,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       "shop-a",
       "5511999990000",
       expect.stringMatching(/^Oi Sintético, seu horário na QA \(QA\) é /),
-      { retries: 0 },
+      expect.objectContaining({ retries: 0 }),
     );
     expect(reservas().map((r) => String(r.key))).toContain(
       "barber-appointment-delivery:v1:shop-a:appointment-a:custom_reminder:reminder-custom-a",

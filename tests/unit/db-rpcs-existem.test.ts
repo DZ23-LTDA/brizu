@@ -29,6 +29,9 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_definir_meu_consentimento",
   // Brizu: responder SAIR no WhatsApp (20261124002860).
   "brizu_sair_das_ofertas",
+  // Brizu: portão do envio de oferta e do pedido de avaliação (F27-10, 20261124002920).
+  "brizu_pode_enviar_oferta",
+  "brizu_pode_pedir_avaliacao",
   // Brizu: lista de Recebimentos e receita da Sofia só da dona (R24 B+C, 20261124002680).
   "brizu_financeiro_recebimentos_lista",
   "brizu_sessao_viva",

@@ -1,6 +1,8 @@
 import { conviteParaAvaliar } from "@/lib/atendimento/mensagens-whatsapp";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
+import { avaliacao } from "@/lib/atendimento/finalidade-do-envio";
+import { consultarPortao } from "@/lib/atendimento/portao-do-envio.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 // Cron: pede avaliação 2h após appointment.status='completed'. Claim persistido por atendimento.
@@ -106,6 +108,36 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
             }
             continue;
           }
+          // quem pediu para sair (SAIR, recusa no app ou no balcão) não recebe pedido
+          // de avaliação (portão do envio, F27-10): o pedido fica TRATADO. Sem
+          // resposta do banco, nada sai e ele volta no próximo lote
+          const portao = a.client_id
+            ? await consultarPortao(a.shop_id, avaliacao(a.client_id))
+            : "indisponivel";
+          if (portao !== "liberado") {
+            skipped++;
+            logger.info("[review-requests] envio pulado", {
+              appointmentId: a.id,
+              motivo: portao === "bloqueado" ? "opt_out" : "portao_indisponivel",
+            });
+            if (portao === "bloqueado") {
+              const tratado = await supabaseAdmin
+                .from("appointments")
+                .update({ review_request_sent_at: new Date().toISOString() })
+                .eq("id", a.id)
+                .eq("shop_id", a.shop_id)
+                .is("review_request_sent_at", null)
+                .select("id")
+                .maybeSingle();
+              if (tratado.error) {
+                logger.error("[review-requests] falha ao marcar pedido tratado", {
+                  appointmentId: a.id,
+                });
+                recoveryRequired++;
+              }
+            }
+            continue;
+          }
           const reviewUrl = a.shops?.slug ? `${origemDoSite()}/${a.shops.slug}#avaliar` : "";
           const text = conviteParaAvaliar({
             nome: a.clients?.name,
@@ -119,6 +151,7 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
               kind: "review",
               phone,
               text,
+              finalidade: avaliacao(a.client_id as string),
             });
             if (result === "sent") sent++;
             else if (result === "skipped") skipped++;

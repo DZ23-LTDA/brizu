@@ -2,6 +2,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { confirmacaoDeHorario, confirmacaoDeSerie } from "@/lib/atendimento/mensagens-whatsapp";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -192,6 +193,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 kind: field === "reminder_24h_sent_at" ? "reminder_24h" : "reminder_2h",
                 phone,
                 text,
+                finalidade: OPERACIONAL,
               });
               if (result === "sent") sent++;
               else if (result === "skipped") skipped++;
@@ -284,6 +286,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 kind: "confirmation",
                 phone,
                 text,
+                finalidade: OPERACIONAL,
               });
               if (result === "sent") sent++;
               else if (result === "skipped") skipped++;
@@ -341,6 +344,8 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                   reminderId: reminder.id,
                   phone,
                   text: renderTemplate(reminder.template, raw),
+                  // lembrete personalizado é operacional por declaração: oferta vai por Campanhas
+                  finalidade: OPERACIONAL,
                 });
                 if (result === "sent") sent++;
                 else if (result === "skipped") skipped++;

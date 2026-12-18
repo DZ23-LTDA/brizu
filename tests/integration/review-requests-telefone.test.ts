@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   send: vi.fn(),
   rate: vi.fn(),
   info: vi.fn(),
+  portao: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
@@ -26,6 +27,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 vi.mock("@/lib/atendimento/evolution.server", () => ({ sendTextForShop: state.send }));
+vi.mock("@/lib/atendimento/portao-do-envio.server", () => ({ consultarPortao: state.portao }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: state.rate,
   getClientIp: () => "synthetic-loopback",
@@ -84,6 +86,7 @@ beforeEach(() => {
   vi.stubEnv("CRON_SECRET", "qa-synthetic-cron");
   state.send.mockReset().mockResolvedValue({ sent: true });
   state.rate.mockReset().mockResolvedValue({ allowed: true });
+  state.portao.mockReset().mockResolvedValue("liberado");
   state.info.mockReset();
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -102,6 +105,7 @@ describe("pedido de avaliação: número entregue com o 55", () => {
     expect(corpo.sent).toBe(1);
     expect(state.send).toHaveBeenCalledTimes(1);
     expect(state.send).toHaveBeenCalledWith("shop-a", entregue, expect.any(String), {
+      finalidade: { tipo: "avaliacao", clienteId: expect.any(String) },
       retries: 0,
     });
   });
@@ -123,6 +127,7 @@ describe("sem telefone: a consulta tira e o atendimento segue elegível", () => 
     const { corpo } = await rodarUma();
     expect(corpo.sent).toBe(1);
     expect(state.send).toHaveBeenCalledWith("shop-a", "5511987654321", expect.any(String), {
+      finalidade: { tipo: "avaliacao", clienteId: expect.any(String) },
       retries: 0,
     });
   });

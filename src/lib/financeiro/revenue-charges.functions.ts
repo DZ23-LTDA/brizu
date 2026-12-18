@@ -1,4 +1,5 @@
 import { logger } from "@/lib/infra/logger";
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { avisoDeFaltaCobrada } from "@/lib/atendimento/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria
@@ -947,6 +948,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
               text,
               shopId: evt.shop_id,
               externalId: `no-show-charge:${evt.id}`,
+              finalidade: OPERACIONAL,
             });
           } catch (whErr) {
             logger.warn("notificação WhatsApp falhou", whErr);

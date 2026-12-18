@@ -32,6 +32,7 @@ vi.mock("@/lib/atendimento/evolution-status-fence.server", () => ({
   captureEvolutionStatusSnapshot: fence.capture,
   applyEvolutionStatusSnapshot: fence.apply,
 }));
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { sendMediaForShop, sendTextForShop } from "@/lib/atendimento/evolution.server";
 
 const openResponse = () => new Response(JSON.stringify({ state: "open" }), { status: 200 });
@@ -69,7 +70,10 @@ it("performs one POST only when job retries are disabled and sanitizes failure",
   });
   vi.stubGlobal("fetch", fetcher);
   expect(
-    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+      finalidade: OPERACIONAL,
+      retries: 0,
+    }),
   ).toEqual({ sent: false, skipped: "send_error" });
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(
@@ -82,7 +86,10 @@ it("does not call a provider when configuration is absent", async () => {
   const fetcher = vi.fn();
   vi.stubGlobal("fetch", fetcher);
   expect(
-    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+      finalidade: OPERACIONAL,
+      retries: 0,
+    }),
   ).toEqual({ sent: false, skipped: "provider_not_configured" });
   expect(fetcher).not.toHaveBeenCalled();
 });
@@ -93,7 +100,10 @@ it("probes the provider even when cached status says connected", async () => {
   vi.stubGlobal("fetch", fetcher);
 
   await expect(
-    sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+    sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+      finalidade: OPERACIONAL,
+      retries: 0,
+    }),
   ).resolves.toEqual({ sent: false, skipped: "not_connected" });
 
   expect(fetcher).toHaveBeenCalledOnce();
@@ -115,7 +125,10 @@ it("does not send when a disconnect supersedes the live provider probe", async (
   vi.stubGlobal("fetch", fetcher);
 
   await expect(
-    sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+    sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+      finalidade: OPERACIONAL,
+      retries: 0,
+    }),
   ).resolves.toEqual({ sent: false, skipped: "status_superseded:generation_changed" });
 
   expect(fetcher).toHaveBeenCalledOnce();
@@ -136,6 +149,7 @@ it("does not send media when getShopInstance loses the status fence", async () =
     sendMediaForShop("shop-a", "synthetic-destination", {
       mediatype: "image",
       media: "https://example.invalid/synthetic.png",
+      finalidade: OPERACIONAL,
     }),
   ).resolves.toEqual({ sent: false, skipped: "not_connected" });
 
@@ -150,7 +164,9 @@ it("preserves the default retry count for unchanged callers", async () => {
     throw new Error("synthetic");
   });
   vi.stubGlobal("fetch", fetcher);
-  const result = sendTextForShop("shop-a", "synthetic-destination", "synthetic-message");
+  const result = sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+    finalidade: OPERACIONAL,
+  });
   await vi.runAllTimersAsync();
   await expect(result).resolves.toEqual({ sent: false, skipped: "send_error" });
   expect(
@@ -168,7 +184,10 @@ it.each([{}, "not-a-receipt", { key: { id: " " } }, { id: 7 }])(
     });
     vi.stubGlobal("fetch", fetcher);
     expect(
-      await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+      await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+        finalidade: OPERACIONAL,
+        retries: 0,
+      }),
     ).toEqual({ sent: false, skipped: "send_error" });
     expect(
       fetcher.mock.calls.filter(([url]) => String(url).includes("/message/sendText/")),
@@ -186,6 +205,9 @@ it("acknowledges a provider response with a non-empty message identifier", async
     }),
   );
   expect(
-    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+      finalidade: OPERACIONAL,
+      retries: 0,
+    }),
   ).toEqual({ sent: true, externalId: "qa-message" });
 });

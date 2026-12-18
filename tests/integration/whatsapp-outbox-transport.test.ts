@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { sendText } from "@/lib/atendimento/whatsapp-hub.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import { makeSupabaseMock } from "../setup/supabase-mock";
@@ -51,16 +52,32 @@ beforeEach(() => {
     { gravar: true },
   );
 });
-const input = { to: "synthetic", text: "fixture", shopId: "shop-a", deliveryRetries: 0 };
+const input = {
+  to: "synthetic",
+  text: "fixture",
+  shopId: "shop-a",
+  deliveryRetries: 0,
+  finalidade: OPERACIONAL,
+};
 describe("WhatsApp outbox transport acknowledgements", () => {
   it("sends exactly once through Evolution with transport retries disabled", async () => {
     await expect(sendText(input)).resolves.toEqual({ id: "receipt-a", status: "sent" });
     expect(state.evolution).toHaveBeenCalledOnce();
-    expect(state.evolution).toHaveBeenCalledWith("shop-a", "synthetic", "fixture", { retries: 0 });
+    expect(state.evolution).toHaveBeenCalledWith("shop-a", "synthetic", "fixture", {
+      finalidade: OPERACIONAL,
+      retries: 0,
+    });
   });
   it("keeps the historical default retry behavior for other callers", async () => {
-    await sendText({ to: "synthetic", text: "fixture", shopId: "shop-a" });
-    expect(state.evolution).toHaveBeenCalledWith("shop-a", "synthetic", "fixture", {});
+    await sendText({
+      to: "synthetic",
+      text: "fixture",
+      shopId: "shop-a",
+      finalidade: OPERACIONAL,
+    });
+    expect(state.evolution).toHaveBeenCalledWith("shop-a", "synthetic", "fixture", {
+      finalidade: OPERACIONAL,
+    });
   });
   it("rejects a definitive pre-send missing provider without claiming delivery", async () => {
     state.evolution.mockResolvedValue({ sent: false, skipped: "provider_not_configured" });

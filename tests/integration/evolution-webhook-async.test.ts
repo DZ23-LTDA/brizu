@@ -374,7 +374,15 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     });
     expect(chaveDaSofia()).toBeNull();
     expect(enviarPeloHub.mock.calls).toEqual([
-      [{ shopId: "shop-1", to: "5561999990000", text: aviso, externalId: "sair:ext-9" }],
+      [
+        {
+          shopId: "shop-1",
+          to: "5561999990000",
+          text: aviso,
+          externalId: "sair:ext-9",
+          finalidade: { tipo: "operacional" },
+        },
+      ],
     ]);
     expect(writeCalls).toContainEqual({
       table: "whatsapp_messages",

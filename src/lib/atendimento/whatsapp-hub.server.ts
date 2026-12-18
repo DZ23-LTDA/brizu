@@ -1,6 +1,7 @@
 // SERVER-ONLY. Unified WhatsApp Hub for DZ23 Barber.
 // Routes messages to Meta Cloud API or Evolution API based on shop configuration.
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
+import type { FinalidadeDoEnvio } from "./finalidade-do-envio";
 
 export interface SendTextInput {
   to: string; // E.164
@@ -8,6 +9,11 @@ export interface SendTextInput {
   externalId?: string;
   /** The outbox owns retry scheduling; zero disables nested transport retries. */
   deliveryRetries?: number;
+  /**
+   * OBRIGATÓRIA, sem valor padrão (F27-10): oferta só sai com o aceite vigente,
+   * pedido de avaliação não vai a quem pediu para sair.
+   */
+  finalidade: FinalidadeDoEnvio;
   /**
    * OBRIGATÓRIO. Era opcional, e quando faltava a resolução caía em
    * `.eq("whatsapp_status", "connected").limit(1)` — ou seja, a mensagem saía
@@ -26,6 +32,8 @@ export interface SendTemplateInput {
   externalId?: string;
   /** OBRIGATÓRIO pelo mesmo motivo do SendTextInput. */
   shopId: string;
+  /** OBRIGATÓRIA, sem valor padrão (F27-10). */
+  finalidade: FinalidadeDoEnvio;
 }
 
 export interface SendResult {
@@ -213,6 +221,9 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
   if (!input.shopId) {
     throw new Error("whatsapp-hub.sendText: shopId é obrigatório");
   }
+  // portão da finalidade (F27-10), antes de qualquer reserva ou envio
+  const { exigirPortao } = await import("./portao-do-envio.server");
+  await exigirPortao(input.shopId, input.finalidade);
   const { data: shop, error: shopError } = await supabaseAdmin
     .from("shops")
     .select("id, active_whatsapp_provider, whatsapp_status")
@@ -286,10 +297,10 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
         // com a trava, nunca repetir o POST dentro da mesma chamada: um
         // timeout/5xx pode ter entregado e a repetição duplicaria
         chave
-          ? { retries: 0 }
+          ? { finalidade: input.finalidade, retries: 0 }
           : input.deliveryRetries === undefined
-            ? {}
-            : { retries: input.deliveryRetries },
+            ? { finalidade: input.finalidade }
+            : { finalidade: input.finalidade, retries: input.deliveryRetries },
       );
     } catch {
       // exceção do adaptador: o POST pode ter saído; nunca reenviar
@@ -327,6 +338,8 @@ export type SendMediaInput = {
   externalId: string;
   /** URL assinada de curta duração, gerada pelo worker na hora do envio. */
   url: string;
+  /** OBRIGATÓRIA, sem valor padrão (F27-10). */
+  finalidade: FinalidadeDoEnvio;
   midia:
     | { kind: "audio" }
     | {
@@ -349,6 +362,9 @@ export async function sendMedia(input: SendMediaInput): Promise<SendResult> {
   if (!input.shopId || !chave) {
     throw new Error("whatsapp-hub.sendMedia: shopId e externalId são obrigatórios");
   }
+  // portão da finalidade (F27-10), antes da reserva
+  const { exigirPortao } = await import("./portao-do-envio.server");
+  await exigirPortao(input.shopId, input.finalidade);
   // sempre com a trava e sem repetição aninhada (o outbox agenda as tentativas)
   const ja = await aplicarReserva(input.shopId, chave, 0);
   if (ja) return ja;
@@ -360,8 +376,8 @@ export async function sendMedia(input: SendMediaInput): Promise<SendResult> {
       input.shopId,
       input.to,
       input.midia.kind === "audio"
-        ? { kind: "audio", media: input.url }
-        : { ...input.midia, media: input.url },
+        ? { kind: "audio", media: input.url, finalidade: input.finalidade }
+        : { ...input.midia, media: input.url, finalidade: input.finalidade },
     );
   } catch {
     // exceção do adaptador: o POST pode ter saído; nunca reenviar
@@ -390,5 +406,11 @@ function applyVariables(template: string, vars: Record<string, string>): string 
 
 export async function sendTemplate(input: SendTemplateInput): Promise<SendResult> {
   const text = applyVariables(input.template, input.variables ?? {});
-  return sendText({ to: input.to, text, externalId: input.externalId, shopId: input.shopId });
+  return sendText({
+    to: input.to,
+    text,
+    externalId: input.externalId,
+    shopId: input.shopId,
+    finalidade: input.finalidade,
+  });
 }

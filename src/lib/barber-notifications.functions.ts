@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { pedidoDeAvaliacao } from "@/lib/atendimento/mensagens-whatsapp";
+import { avaliacao } from "@/lib/atendimento/finalidade-do-envio";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function loadDeps() {
@@ -17,6 +18,7 @@ type AppointmentCtx = {
   shop_id: string;
   starts_at: string;
   status: string;
+  client_id: string | null;
   client: { name: string; phone: string } | null;
   shop: { name: string } | null;
 };
@@ -27,7 +29,7 @@ async function loadAppointment(
 ): Promise<AppointmentCtx> {
   const { data, error } = await supabase
     .from("appointments")
-    .select("id, shop_id, starts_at, status, clients(name, phone), shops(name)")
+    .select("id, shop_id, starts_at, status, client_id, clients(name, phone), shops(name)")
     .eq("id", appointmentId)
     .single();
   if (error || !data) throw new Error(`appointment not found: ${appointmentId}`);
@@ -36,6 +38,7 @@ async function loadAppointment(
     shop_id: string;
     starts_at: string;
     status: string;
+    client_id: string | null;
     clients: { name: string; phone: string } | null;
     shops: { name: string } | null;
   };
@@ -44,6 +47,7 @@ async function loadAppointment(
     shop_id: d.shop_id,
     starts_at: d.starts_at,
     status: d.status,
+    client_id: d.client_id,
     client: d.clients ? { name: d.clients.name, phone: d.clients.phone } : null,
     shop: d.shops ? { name: d.shops.name } : null,
   };
@@ -72,7 +76,12 @@ export const sendPostServiceSurvey = createServerFn({ method: "POST" })
     const phone = paraEnvioWhatsApp(apt.client.phone);
     if (!phone) return { skipped: "invalid_phone" as const };
     const text = pedidoDeAvaliacao({ nome: apt.client.name, loja: apt.shop?.name });
-    const result = await evo.sendTextForShop(apt.shop_id, phone, text);
+    // quem pediu para sair não recebe pedido de avaliação (portão do envio, F27-10)
+    if (!apt.client_id) return { skipped: "no_client" as const };
+    const result = await evo.sendTextForShop(apt.shop_id, phone, text, {
+      finalidade: avaliacao(apt.client_id),
+    });
+    if (result.skipped === "envio_bloqueado") return { skipped: "opt_out" as const };
     if (result.sent) {
       await supabaseAdmin
         .from("appointments")

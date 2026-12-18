@@ -5,6 +5,7 @@
  * definitiva libera a chave. As três RPCs são simuladas como a migração as
  * define (mesmas transições), sobre a tabela `whatsapp_envios` do mock.
  */
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendText } from "@/lib/atendimento/whatsapp-hub.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
@@ -139,6 +140,7 @@ const envio = (extra: Record<string, unknown> = {}) => ({
   to: "5511900000000",
   text: "Obrigado pela avaliação!",
   shopId: "shop-a",
+  finalidade: OPERACIONAL,
   externalId: "review-reply:r1",
   ...extra,
 });
@@ -368,6 +370,7 @@ describe("trava durável do envio pelo externalId", () => {
         text: "Oi!",
         shopId: "shop-a",
         externalId: "sofia-confirmacao:44444444-4444-4444-8444-444444444444",
+        finalidade: OPERACIONAL,
       });
     await expect(sofia()).resolves.toEqual({ id: "recibo-1", status: "sent" });
     state.evolution.mockResolvedValue({ sent: true, externalId: "recibo-2" });
@@ -379,6 +382,7 @@ describe("trava durável do envio pelo externalId", () => {
     await sendText(envio()); // sem deliveryRetries (como a Sofia e a avaliação)
     expect(state.evolution).toHaveBeenCalledWith("shop-a", expect.any(String), expect.any(String), {
       retries: 0,
+      finalidade: OPERACIONAL,
     });
   });
 

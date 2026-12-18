@@ -11,6 +11,7 @@
  * These are registered with the outbox consumer at startup.
  */
 
+import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { registerChannelHandler } from "./outbox-consumer.server";
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -458,6 +459,7 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
     shopId: event.tenant_id,
     externalId: event.event_id,
     url,
+    finalidade: OPERACIONAL,
     midia:
       mediaType === "audio"
         ? { kind: "audio" }
@@ -561,6 +563,7 @@ registerChannelHandler("whatsapp", async (event) => {
       shopId: payload.shop_id,
       externalId: event.event_id,
       deliveryRetries: 0,
+      finalidade: OPERACIONAL,
     });
     if (result.status !== "sent" || !result.id) {
       throw new OutboxDeliveryUncertainError("whatsapp_delivery_receipt_missing");
@@ -652,6 +655,7 @@ registerChannelHandler("whatsapp", async (event) => {
     shopId: payload.shop_id,
     externalId: event.event_id,
     deliveryRetries: 0,
+    finalidade: OPERACIONAL,
   });
   if (result.status !== "sent")
     throw new OutboxDeliveryUncertainError("whatsapp_delivery_receipt_missing");
