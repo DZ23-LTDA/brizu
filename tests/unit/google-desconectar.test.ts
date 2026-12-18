@@ -368,7 +368,7 @@ describe("disconnectGoogleCalendar", () => {
     );
     expect(rota).toContain("GOOGLE_REVOKE_FAILED");
     expect(rota).toContain("GOOGLE_CONNECTION_CHANGED");
-    const fn = readFileSync("src/lib/google-calendar.functions.ts", "utf8");
+    const fn = readFileSync("src/lib/google/google-calendar.functions.ts", "utf8");
     expect(fn).toContain("O Google não confirmou a desconexão agora");
     expect(fn).toContain("Uma nova conta Google foi conectada enquanto desconectava");
   });

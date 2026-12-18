@@ -28,7 +28,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: st.rpc, from: (t: string) => consultaDe(t) },
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   upsertEventForAppointment: vi.fn(),
   deleteEventForAppointment: vi.fn(),
 }));

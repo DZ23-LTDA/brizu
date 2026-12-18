@@ -103,7 +103,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   });
 
   it("SEC-GCAL-ORIGIN — a allow-list de origem não contém a origem recebida", () => {
-    const src = read("src/lib/google-calendar.functions.ts");
+    const src = read("src/lib/google/google-calendar.functions.ts");
     const fn = src.slice(src.indexOf("export const getGoogleAuthUrl"));
     const list = fn.slice(fn.indexOf("ALLOWED_ORIGINS"), fn.indexOf("let origin"));
     expect(list).not.toMatch(/data\.origin/);
@@ -116,7 +116,9 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     expect(hook).toMatch(/timingSafeEqual/);
     expect(hook).toMatch(/checkRateLimit/);
     // E o `watch` precisa enviar o token, senão a verificação nunca casa.
-    expect(read("src/lib/google-calendar.server.ts")).toMatch(/channelTokenFor\(channelId\)/);
+    expect(read("src/lib/google/google-calendar.server.ts")).toMatch(
+      /channelTokenFor\(channelId\)/,
+    );
   });
 
   it("SEC-RATE-LIMIT — envio de WhatsApp e begin de passkey têm freio", () => {

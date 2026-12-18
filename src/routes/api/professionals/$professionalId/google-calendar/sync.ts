@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
 
           try {
             const { reconcileCalendarEvents, watchProfessionalCalendar } =
-              await import("@/lib/google-calendar.server");
+              await import("@/lib/google/google-calendar.server");
             // Canal primeiro, releitura depois: a troca marca a releitura como
             // pendente e só uma releitura iniciada depois dela a consome — assim
             // nenhum aviso da janela da troca se perde.

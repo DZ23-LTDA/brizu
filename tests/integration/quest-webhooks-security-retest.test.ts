@@ -61,7 +61,7 @@ vi.mock("@/lib/infra/logger", () => ({
 vi.mock("@/lib/atendimento/whatsapp-inbound.server", () => ({
   processWhatsAppInbound: (...args: unknown[]) => mockProcessWhatsAppInbound(...args),
 }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   reconcileCalendarEvents: (...args: unknown[]) => mockReconcileCalendarEvents(...args),
 }));
 vi.mock("@/lib/realtime/observability.server", () => ({

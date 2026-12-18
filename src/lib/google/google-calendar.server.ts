@@ -1,12 +1,12 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { createHash, randomUUID } from "node:crypto";
-import { calendarInstant, calendarTimeZone } from "@/lib/google-calendar-time.server";
+import { calendarInstant, calendarTimeZone } from "@/lib/google/google-calendar-time.server";
 // Server-only helpers to talk to Google Calendar v3 on behalf of a professional.
 // NEVER import this from a route/component or *.functions.ts at module scope.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { channelTokenFor } from "@/lib/google-calendar-channel-token.server";
+import { channelTokenFor } from "@/lib/google/google-calendar-channel-token.server";
 import {
   getCalendarTokenRow,
   getValidAccessToken,

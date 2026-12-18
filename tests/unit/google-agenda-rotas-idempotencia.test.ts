@@ -56,7 +56,7 @@ vi.mock("@/lib/quest/google-calendar-api.server", () => ({
   },
   getGoogleCalendarStatus: async () => ({ state: "CONNECTED" }),
 }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   reconcileCalendarEvents: (...a: unknown[]) => estado.reconciliar(...a),
   watchProfessionalCalendar: (...a: unknown[]) => estado.vigiar(...a),
 }));

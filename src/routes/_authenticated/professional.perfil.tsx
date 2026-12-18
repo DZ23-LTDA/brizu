@@ -19,7 +19,7 @@ import {
   getMyCalendarStatus,
   disconnectMyCalendar,
   getGoogleAuthUrl,
-} from "@/lib/google-calendar.functions";
+} from "@/lib/google/google-calendar.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/professional/perfil")({

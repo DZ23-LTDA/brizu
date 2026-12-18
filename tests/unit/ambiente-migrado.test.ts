@@ -82,9 +82,9 @@ const MIGRADOS = [
   // A8: Google, push, e-mail, captcha e rotinas
   "src/lib/agenda-v2.functions.ts",
   "src/lib/email/send.server.ts",
-  "src/lib/google-calendar-channel-token.server.ts",
-  "src/lib/google-calendar.functions.ts",
-  "src/lib/google-calendar.server.ts",
+  "src/lib/google/google-calendar-channel-token.server.ts",
+  "src/lib/google/google-calendar.functions.ts",
+  "src/lib/google/google-calendar.server.ts",
   "src/lib/conta/passkeys.functions.ts",
   "src/lib/infra/push.server.ts",
   "src/lib/quest/google-calendar-api.server.ts",

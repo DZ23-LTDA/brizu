@@ -428,7 +428,7 @@ export async function executarAcaoSofia(
     if (d.ok) {
       // sincronização com a Agenda do Google: melhor esforço, nunca derruba a resposta
       try {
-        const g = await import("@/lib/google-calendar.server");
+        const g = await import("@/lib/google/google-calendar.server");
         if (acao === "cancelar") {
           await g.deleteEventForAppointment(String(p.appointment_id), escopo.shopId);
         } else if (acao === "remarcar") {

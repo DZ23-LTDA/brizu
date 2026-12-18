@@ -24,7 +24,7 @@ vi.mock("@tanstack/react-start/server", () => ({
   getCookie: (nome: string) => g.cookies.get(nome),
   deleteCookie: (nome: string) => g.cookies.delete(nome),
 }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   watchProfessionalCalendar: async () => ({ ok: false, reason: "teste" }),
   reconcileCalendarEvents: async () => ({ ok: false }),
 }));

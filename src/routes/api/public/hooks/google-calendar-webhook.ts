@@ -16,10 +16,10 @@
  */
 import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { reconcileCalendarEvents } from "@/lib/google-calendar.server";
+import { reconcileCalendarEvents } from "@/lib/google/google-calendar.server";
 import { timingSafeEqualStr } from "@/lib/infra/secrets.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { channelTokenFor } from "@/lib/google-calendar-channel-token.server";
+import { channelTokenFor } from "@/lib/google/google-calendar-channel-token.server";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 /**

@@ -63,7 +63,7 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
 }));
 vi.mock("@/lib/clientes/clients-quick-create", () => ({ findOrCreateClientByPhone: vi.fn() }));
 vi.mock("@/lib/booking-admin.functions", () => ({ bookAppointmentAdmin: vi.fn() }));
-vi.mock("@/lib/google-calendar.functions", () => ({ syncAppointmentToGoogle: vi.fn() }));
+vi.mock("@/lib/google/google-calendar.functions", () => ({ syncAppointmentToGoogle: vi.fn() }));
 vi.mock("@/lib/sofia/sofia-sales-conversion.functions", () => ({
   notifyBookingForConversion: vi.fn(),
 }));

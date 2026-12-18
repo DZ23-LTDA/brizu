@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reconcileCalendarEvents, watchProfessionalCalendar } from "@/lib/google-calendar.server";
+import {
+  reconcileCalendarEvents,
+  watchProfessionalCalendar,
+} from "@/lib/google/google-calendar.server";
 
 type Row = Record<string, unknown>;
 type Call = {

@@ -161,7 +161,7 @@ export function RemarcarAtendimento({
       }
       toast.success(`Remarcado para ${formatDateBR(escolhido.starts_at)} às ${escolhido.label}`);
       try {
-        const { syncAppointmentToGoogle } = await import("@/lib/google-calendar.functions");
+        const { syncAppointmentToGoogle } = await import("@/lib/google/google-calendar.functions");
         void syncAppointmentToGoogle({ data: { appointmentId } }).catch(() => {});
       } catch {
         /* a sincronização é de melhor esforço */

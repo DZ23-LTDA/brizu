@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * comportamento, não texto). Os dois pontos que abrem o OAuth com login rodam
  * de verdade:
  *   - a rota POST /api/professionals/:id/google-calendar/connect;
- *   - a server function getGoogleAuthUrl (src/lib/google-calendar.functions.ts).
+ *   - a server function getGoogleAuthUrl (src/lib/google/google-calendar.functions.ts).
  * (O convite sem login está em google-convite-rota.test.ts.) Os dois chamam
  * iniciarOAuthGoogle, que registra a tentativa, e NUNCA assinam um state solto
  * com signOAuthState.
@@ -59,7 +59,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
 import { Route as Connect } from "@/routes/api/professionals/$professionalId/google-calendar/connect";
-import { getGoogleAuthUrl } from "@/lib/google-calendar.functions";
+import { getGoogleAuthUrl } from "@/lib/google/google-calendar.functions";
 import { forbidden, unauthorized } from "@/lib/conta/auth-api.server";
 import { nomeCookieOAuth, oauthStateCookieOptions } from "@/lib/quest/google-calendar-api.server";
 

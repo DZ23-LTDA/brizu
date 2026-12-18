@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarInstant, calendarTimeZone } from "@/lib/google-calendar-time.server";
+import { calendarInstant, calendarTimeZone } from "@/lib/google/google-calendar-time.server";
 
 describe("Google Calendar civil time", () => {
   it.each([

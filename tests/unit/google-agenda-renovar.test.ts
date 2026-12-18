@@ -129,7 +129,7 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
   tooManyRequests: () => new Response(null, { status: 429 }),
 }));
 
-vi.mock("@/lib/google-calendar-channel-token.server", () => ({
+vi.mock("@/lib/google/google-calendar-channel-token.server", () => ({
   channelTokenFor: (id: string) => (estado.segredo ? `tk-${id}` : null),
 }));
 
@@ -193,14 +193,16 @@ beforeEach(() => {
 });
 
 const renovar = async (
-  opcoes?: Parameters<typeof import("@/lib/google-calendar.server").renovarCanaisDoGoogle>[0],
-) => (await import("@/lib/google-calendar.server")).renovarCanaisDoGoogle(opcoes);
+  opcoes?: Parameters<
+    typeof import("@/lib/google/google-calendar.server").renovarCanaisDoGoogle
+  >[0],
+) => (await import("@/lib/google/google-calendar.server")).renovarCanaisDoGoogle(opcoes);
 
 const paradas = () => estado.chamadas.filter((c) => c.url.endsWith("/channels/stop"));
 
 // Aquecimento: a primeira carga do módulo real (e de tudo que ele puxa) custa vários segundos e, dentro do
 // primeiro caso, estourava o limite de 5 s com a máquina disputada. Pagar aqui deixa cada caso medindo só a regra.
-await import("@/lib/google-calendar.server");
+await import("@/lib/google/google-calendar.server");
 await import("@/routes/api/public/hooks/google-agenda-renovar");
 
 describe("renovação dos canais do Google Agenda", () => {
@@ -270,7 +272,7 @@ describe("renovação dos canais do Google Agenda", () => {
       }),
     );
     estado.manter = false;
-    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
     const r = await reconcileCalendarEvents("p1");
     expect(r.ok).toBe(false);
     expect(estado.escritas).toBe(0);
@@ -408,7 +410,7 @@ describe("renovação dos canais do Google Agenda", () => {
       });
     });
     estado.pedidos = [true];
-    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
     const r = await reconcileCalendarEvents("p1");
     expect(r.ok).toBe(true);
     expect(r.pendente).toBe(true);
@@ -427,7 +429,7 @@ describe("renovação dos canais do Google Agenda", () => {
       });
     });
     estado.pedidos = [true, false];
-    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
     const r = await reconcileCalendarEvents("p1");
     expect(r.ok).toBe(true);
     expect(estado.chamadas).toHaveLength(2);
@@ -451,7 +453,7 @@ describe("renovação dos canais do Google Agenda", () => {
       }),
     );
     estado.leituraLentaMs = 400;
-    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
     // prazo = agora + 15 s (janela de gravação) + 200 ms de leitura permitida
     const r = await reconcileCalendarEvents("p1", { prazo: Date.now() + 15_200 });
     expect(r.ok).toBe(false);
@@ -459,7 +461,7 @@ describe("renovação dos canais do Google Agenda", () => {
   });
 
   it("a releitura respeita o prazo: passou dele, desiste sem ler nem gravar", async () => {
-    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
     const r = await reconcileCalendarEvents("p1", { prazo: Date.now() - 1 });
     expect(r.ok).toBe(false);
     expect(estado.chamadas).toHaveLength(0);
@@ -530,7 +532,7 @@ describe("renovação dos canais do Google Agenda", () => {
         ],
       }),
     );
-    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
     const r = await reconcileCalendarEvents("p1");
     expect(r.ok).toBe(true);
     const remover = estado.sb!.chamadasRpc.filter(
@@ -590,7 +592,7 @@ describe("renovação dos canais do Google Agenda", () => {
         items: ["ev-meu", "ev-outra-loja", "ev-outro-prof", "ev-cancelado"].map(evento),
       }),
     );
-    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
     expect((await reconcileCalendarEvents("p1")).ok).toBe(true);
     const bloqueados = estado
       .sb!.chamadasRpc.filter((c) => c.nome === "brizu_aplicar_bloqueio_google")

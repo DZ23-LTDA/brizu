@@ -854,7 +854,7 @@ export async function sofiaBarberReply(
     // upsertEventForAppointment faz PATCH quando a reserva já tem google_event_id.
     void (async () => {
       try {
-        const { upsertEventForAppointment } = await import("../google-calendar.server");
+        const { upsertEventForAppointment } = await import("../google/google-calendar.server");
         await upsertEventForAppointment(row.appointment_id!, shopId);
       } catch (err) {
         await supabaseAdmin
@@ -1288,7 +1288,7 @@ export async function sofiaBarberReply(
         );
         // Best-effort Google Calendar sync — never break the conversation.
         try {
-          const { upsertEventForAppointment } = await import("../google-calendar.server");
+          const { upsertEventForAppointment } = await import("../google/google-calendar.server");
           await upsertEventForAppointment(appointment_id, shopId);
         } catch (err) {
           try {
@@ -1341,7 +1341,7 @@ export async function sofiaBarberReply(
         }
         // Best-effort Google Calendar delete.
         try {
-          const { deleteEventForAppointment } = await import("../google-calendar.server");
+          const { deleteEventForAppointment } = await import("../google/google-calendar.server");
           await deleteEventForAppointment(appointment_id, shopId);
         } catch (err) {
           try {

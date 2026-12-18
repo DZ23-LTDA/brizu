@@ -2,7 +2,7 @@
  * DEPRECATED endpoint.
  *
  * Replaced by the authenticated server function `getGoogleAuthUrl` in
- * `src/lib/google-calendar.functions.ts`. The previous public GET allowed any
+ * `src/lib/google/google-calendar.functions.ts`. The previous public GET allowed any
  * unauthenticated caller to initiate an OAuth flow under an arbitrary
  * `professional_id`, enabling token hijacking once the attacker completed
  * consent with their own Google account.

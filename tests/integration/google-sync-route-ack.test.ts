@@ -31,7 +31,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return mocks.sb;
   },
 }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   reconcileCalendarEvents: mocks.reconcile,
   watchProfessionalCalendar: mocks.watch,
 }));

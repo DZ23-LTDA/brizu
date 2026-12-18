@@ -93,7 +93,7 @@ registerChannelHandler("google_sync", async (event) => {
   try {
     // Dynamically import to avoid circular dependencies
     const { upsertEventForAppointment, deleteEventForAppointment } =
-      await import("@/lib/google-calendar.server");
+      await import("@/lib/google/google-calendar.server");
 
     switch (eventType) {
       case "APPOINTMENT_CREATED":

@@ -161,7 +161,7 @@ export const Route = createFileRoute("/auth/callback/google-calendar")({
         }
 
         try {
-          const sync = await import("@/lib/google-calendar.server");
+          const sync = await import("@/lib/google/google-calendar.server");
           // Canal primeiro, releitura depois (a troca marca a releitura como
           // pendente e só uma releitura iniciada depois a consome).
           const watch = await sync.watchProfessionalCalendar(professionalId);

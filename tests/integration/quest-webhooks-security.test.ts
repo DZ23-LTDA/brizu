@@ -57,7 +57,7 @@ vi.mock("@/lib/conteudo/blog.server", () => ({
   publishScheduledPosts: () => publishScheduledPosts(),
   runBlogGeneration: (...args: unknown[]) => runBlogGeneration(...args),
 }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   reconcileCalendarEvents: vi.fn().mockResolvedValue({ ok: true }),
 }));
 

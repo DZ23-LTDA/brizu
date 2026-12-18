@@ -57,7 +57,7 @@ vi.mock("@/lib/infra/push.server", () => ({
   sendPushToUser: state.push,
   isPushConfigured: () => true,
 }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   upsertEventForAppointment: state.upsert,
   deleteEventForAppointment: state.remove,
 }));
@@ -405,7 +405,7 @@ describe("outbox channel delivery acknowledgements", () => {
       deliver("google_sync", { ...event, event_type: "APPOINTMENT_CREATED" }),
     ).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
     // o Google recebe a loja DO EVENTO: upsertEventForAppointment filtra o
-    // agendamento por ela (src/lib/google-calendar.server.ts), então o de outra
+    // agendamento por ela (src/lib/google/google-calendar.server.ts), então o de outra
     // loja não é sincronizado — a fronteira é o shopId passado adiante
     expect(state.upsert).toHaveBeenCalledWith("appointment-a", "shop-a");
     expect(state.upsert.mock.calls.every((c) => c[1] === "shop-a")).toBe(true);

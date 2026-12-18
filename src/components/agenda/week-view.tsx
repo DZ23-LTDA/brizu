@@ -223,7 +223,7 @@ export function WeekView({
     toast.success("Reagendado");
     // Best-effort Google Calendar sync.
     try {
-      const { syncAppointmentToGoogle } = await import("@/lib/google-calendar.functions");
+      const { syncAppointmentToGoogle } = await import("@/lib/google/google-calendar.functions");
       void syncAppointmentToGoogle({ data: { appointmentId: aptId } }).catch(() => {});
     } catch {
       /* ignore */

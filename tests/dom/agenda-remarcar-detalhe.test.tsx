@@ -173,7 +173,7 @@ vi.mock("@/lib/availability.functions", () => ({
       ],
     }),
 }));
-vi.mock("@/lib/google-calendar.functions", () => ({
+vi.mock("@/lib/google/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve({}),
 }));
 

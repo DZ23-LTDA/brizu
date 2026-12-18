@@ -37,7 +37,7 @@ vi.mock("@/lib/quest/google-calendar-api.server", async (original) => ({
   enfileirarContatosDaLoja: g.enfileirar,
   markGoogleCalendarSynced: g.marcar,
 }));
-vi.mock("@/lib/google-calendar.server", () => ({
+vi.mock("@/lib/google/google-calendar.server", () => ({
   watchProfessionalCalendar: g.watch,
   reconcileCalendarEvents: g.reconcile,
 }));

@@ -4,7 +4,7 @@
  * POST /api/public/hooks/google-agenda-renovar
  * Chamado pelo pg_cron (migração 20261124001330) com Bearer CRON_SECRET,
  * de hora em hora. Cada canal do Google vence em até 7 dias; esta rota
- * troca os que vencem nas próximas 48 h (src/lib/google-calendar.server.ts).
+ * troca os que vencem nas próximas 48 h (src/lib/google/google-calendar.server.ts).
  * Falha fechada: sem segredo configurado, não roda.
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")(
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         try {
-          const { renovarCanaisDoGoogle } = await import("@/lib/google-calendar.server");
+          const { renovarCanaisDoGoogle } = await import("@/lib/google/google-calendar.server");
           const r = await renovarCanaisDoGoogle();
           logger.info("[google-agenda-renovar] concluída", r);
           // Falha de uma conexão (ex.: acesso revogado) é rotina e já espera

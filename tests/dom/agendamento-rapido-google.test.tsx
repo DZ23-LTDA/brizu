@@ -159,7 +159,7 @@ vi.mock("@/lib/booking-admin.functions", () => ({
     return Promise.resolve(mocks.respostasSemPacote.shift());
   },
 }));
-vi.mock("@/lib/google-calendar.functions", () => ({
+vi.mock("@/lib/google/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve(),
 }));
 vi.mock("@/lib/sofia/sofia-sales-conversion.functions", () => ({

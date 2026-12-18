@@ -150,7 +150,7 @@ describe("Google num clique: volta segura ao assistente", () => {
     for (const arq of [
       "src/routes/api/professionals/$professionalId/google-calendar/connect.ts",
       "src/routes/api/public/google-calendar/invite.ts",
-      "src/lib/google-calendar.functions.ts",
+      "src/lib/google/google-calendar.functions.ts",
       "src/routes/auth/callback/google-calendar.ts",
       "src/routes/api/public/google-calendar/callback.ts",
     ]) {

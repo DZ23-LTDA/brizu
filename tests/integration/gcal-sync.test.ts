@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   upsertEventForAppointment,
   deleteEventForAppointment,
-} from "../../src/lib/google-calendar.server";
+} from "../../src/lib/google/google-calendar.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import {
   iniciarEnvioGoogle,

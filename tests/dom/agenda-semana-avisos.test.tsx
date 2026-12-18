@@ -38,7 +38,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-vi.mock("@/lib/google-calendar.functions", () => ({
+vi.mock("@/lib/google/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve(),
 }));
 vi.mock("@dnd-kit/core", () => ({

@@ -21,7 +21,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/financeiro/packages.functions", () => ({
   listMyPackages: () => Promise.resolve(mocks.pacotes),
 }));
-vi.mock("@/lib/google-calendar.functions", () => ({
+vi.mock("@/lib/google/google-calendar.functions", () => ({
   getMyCalendarStatus: () => Promise.resolve({ connected: false }),
   disconnectMyCalendar: () => Promise.resolve({}),
   getGoogleAuthUrl: () => Promise.resolve({ url: "" }),

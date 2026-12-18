@@ -416,7 +416,7 @@ export function QuickBookingDialog({
     setSaving(false);
     if (createdId) {
       try {
-        const { syncAppointmentToGoogle } = await import("@/lib/google-calendar.functions");
+        const { syncAppointmentToGoogle } = await import("@/lib/google/google-calendar.functions");
         void syncAppointmentToGoogle({ data: { appointmentId: createdId } }).catch(() => {});
       } catch {
         /* ignore */

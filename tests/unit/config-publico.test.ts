@@ -122,8 +122,8 @@ describe("origemDoSite: uma fonte só para URL absoluta no servidor", () => {
     // a fonte (marca.ts) e listas de hosts/origens aceitos com regra própria.
     const permitidos: Record<string, number> = {
       "lib/infra/marca.ts": 3,
-      "lib/google-calendar.functions.ts": 2,
-      "lib/google-calendar.server.ts": 1,
+      "lib/google/google-calendar.functions.ts": 2,
+      "lib/google/google-calendar.server.ts": 1,
       "lib/quest/google-calendar-api.server.ts": 3,
       "lib/email/templates.ts": 2,
       "lib/infra/canonical-host.ts": 1,

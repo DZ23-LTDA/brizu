@@ -107,7 +107,7 @@ vi.mock("@/lib/booking-admin.functions", () => ({
     return Promise.resolve({ ok: true, appointment_id: "apt-1", error: null });
   },
 }));
-vi.mock("@/lib/google-calendar.functions", () => ({
+vi.mock("@/lib/google/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve(),
 }));
 vi.mock("@/lib/sofia/sofia-sales-conversion.functions", () => ({
