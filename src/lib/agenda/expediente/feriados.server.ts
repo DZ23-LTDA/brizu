@@ -10,7 +10,7 @@
 import { request } from "node:https";
 import { Readable } from "node:stream";
 
-import { lerComLimite, lookupSeguro } from "./conteudo/novidades.server";
+import { lerComLimite, lookupSeguro } from "../../conteudo/novidades.server";
 
 export type Feriado = {
   /** YYYY-MM-DD (data civil, sem fuso). */

@@ -10,7 +10,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/comum/format";
-import { enderecoDoIcs, linkDoGoogleAgenda, type Compromisso } from "@/lib/calendario";
+import {
+  enderecoDoIcs,
+  linkDoGoogleAgenda,
+  type Compromisso,
+} from "@/lib/agenda/expediente/calendario";
 import { copyPixCode } from "@/lib/financeiro/pix-clipboard";
 import { Row } from "./BookingProgress";
 import { TransactionStatus } from "@/lib/contracts/payments-core.contract";

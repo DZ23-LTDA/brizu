@@ -7,9 +7,9 @@
 // - Timezone: sempre a configurada na loja; datas YYYY-MM-DD são locais à loja.
 
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
-import { diaTemExpediente } from "@/lib/business-hours";
+import { diaTemExpediente } from "@/lib/agenda/expediente/business-hours";
 import { dataValida, diaDaSemana } from "@/lib/shop-clock";
-import { dataDoDiaFechado } from "./feriados-agenda";
+import { dataDoDiaFechado } from "./agenda/expediente/feriados-agenda";
 
 export type SlotOut = {
   starts_at: string;

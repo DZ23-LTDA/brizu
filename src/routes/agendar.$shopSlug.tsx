@@ -1,4 +1,4 @@
-import { buscarEstadoDiasFechados } from "@/lib/dias-fechados.functions";
+import { buscarEstadoDiasFechados } from "@/lib/agenda/expediente/dias-fechados.functions";
 import {
   dataEfetivaDoRascunho,
   duracaoDoRascunho,

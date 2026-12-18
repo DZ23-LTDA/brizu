@@ -27,7 +27,10 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { EvolutionConnector } from "@/components/admin/EvolutionConnector";
-import { MODELOS_EXPEDIENTE, type ModeloExpedienteId } from "@/lib/expediente-modelos";
+import {
+  MODELOS_EXPEDIENTE,
+  type ModeloExpedienteId,
+} from "@/lib/agenda/expediente/expediente-modelos";
 import { sugestoesParaRamos, type ServicoSugerido } from "@/lib/loja/servicos-sugeridos";
 import { ramosDaEmpresa } from "@/lib/loja/ramos";
 import { googleCalendarApi } from "@/lib/contracts/google-calendar.contract";

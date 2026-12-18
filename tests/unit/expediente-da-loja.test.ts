@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { temDiaAberto } from "@/lib/expediente-da-loja";
+import { temDiaAberto } from "@/lib/agenda/expediente/expediente-da-loja";
 
 describe("temDiaAberto", () => {
   it("só conta dia aberto com os dois horários", () => {

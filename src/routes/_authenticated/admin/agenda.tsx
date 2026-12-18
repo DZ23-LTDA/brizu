@@ -85,7 +85,7 @@ import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-pa
 import { BlocksPanel } from "@/components/agenda/blocks-panel";
 import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
 import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";
-import { computeDayHours, computeWeekHours } from "@/lib/business-hours";
+import { computeDayHours, computeWeekHours } from "@/lib/agenda/expediente/business-hours";
 
 import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
@@ -307,7 +307,7 @@ function AgendaPage() {
   });
 
   // Horário visual da grade vem de business_hours via helper compartilhado
-  // (src/lib/business-hours.ts). Aba "Dia" usa o weekday da data; aba "Semana"
+  // (src/lib/agenda/expediente/business-hours.ts). Aba "Dia" usa o weekday da data; aba "Semana"
   // usa a união (min/max) dos dias abertos da semana exibida.
   const dayHours = computeDayHours(businessHours, diaExibido);
   const weekHours = computeWeekHours(businessHours, week.weekStartLocal);

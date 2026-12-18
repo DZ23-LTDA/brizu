@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MODELOS_EXPEDIENTE, modeloExpediente } from "@/lib/expediente-modelos";
+import { MODELOS_EXPEDIENTE, modeloExpediente } from "@/lib/agenda/expediente/expediente-modelos";
 import { SERVICOS_SUGERIDOS, sugestoesParaRamos } from "@/lib/loja/servicos-sugeridos";
 import { RAMO_IDS } from "@/lib/loja/ramos";
-import { diasFechadosDoExpediente } from "@/lib/dias-fechados.functions";
+import { diasFechadosDoExpediente } from "@/lib/agenda/expediente/dias-fechados.functions";
 import { caminhoDoAssistente, extensaoDaFoto } from "@/lib/loja/fotos-assistente";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 

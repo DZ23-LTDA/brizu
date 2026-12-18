@@ -73,7 +73,7 @@ function conferirAno(ano: number, timeZone: string): void {
 
 /** Início e fim (ISO UTC) do dia local da loja. */
 async function diaLocal(data: string, timeZone: string): Promise<[string, string]> {
-  const { addLocalDays, zonedLocalEpoch } = await import("./availability.server");
+  const { addLocalDays, zonedLocalEpoch } = await import("../../availability.server");
   const ini = zonedLocalEpoch(data, "00:00", timeZone);
   const fim = zonedLocalEpoch(addLocalDays(data, 1), "00:00", timeZone);
   if (ini === null || fim === null || fim <= ini) throw new Error("Data fora do fuso da loja.");

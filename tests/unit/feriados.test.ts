@@ -7,7 +7,7 @@ import {
   dataValida,
   lerFeriados,
   urlFeriados,
-} from "@/lib/feriados.server";
+} from "@/lib/agenda/expediente/feriados.server";
 import {
   dataDaMarca,
   dataDaMarcaDiaFechado,
@@ -19,7 +19,7 @@ import {
   marcaFeriado,
   marcaRegional,
   rotuloData,
-} from "@/lib/feriados-agenda";
+} from "@/lib/agenda/expediente/feriados-agenda";
 
 const RESPOSTA_2026 = [
   { date: "2026-01-01", name: "Confraternização mundial", type: "national" },

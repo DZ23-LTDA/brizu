@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: symbol) => (fn === mocks.LISTAR ? mocks.listar : mocks.definir),
 }));
-vi.mock("@/lib/feriados.functions", () => ({
+vi.mock("@/lib/agenda/expediente/feriados.functions", () => ({
   listarFeriadosDaLoja: mocks.LISTAR,
   definirFeriadosFechados: mocks.DEFINIR,
 }));

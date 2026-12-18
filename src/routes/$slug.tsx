@@ -23,7 +23,7 @@ import {
   getVitrineDaLoja,
   type BarberCatalogProfile,
 } from "@/lib/loja/barber-catalog.server";
-import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
+import { formatOpeningDay, sortOpeningHours } from "@/lib/agenda/expediente/opening-hours";
 import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/conteudo/seo";
 import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/conteudo/seo-loja";
 import { LogoMarca } from "@/components/logo-marca";

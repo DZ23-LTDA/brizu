@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { MENSAGEM_CONFLITO_GOOGLE, MENSAGEM_FORA_DO_EXPEDIENTE } from "@/lib/agenda-acoes";
-import { temDiaAberto } from "@/lib/expediente-da-loja";
+import { temDiaAberto } from "@/lib/agenda/expediente/expediente-da-loja";
 
 // o caminho por papel só carrega (e só lê os papéis da conta) quando a loja está
 // sem horário: o resto da agenda não depende disso. Se o pedaço não carregar (rede

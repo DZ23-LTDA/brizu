@@ -40,7 +40,8 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { jaBarrado, liberadoPeloLimite } = await import("./limite-de-horarios.server");
+    const { jaBarrado, liberadoPeloLimite } =
+      await import("./agenda/expediente/limite-de-horarios.server");
     const barrar = async () => {
       const { setResponseStatus } = await import("@tanstack/react-start/server");
       setResponseStatus(429);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasFechadosDoExpediente } from "@/lib/dias-fechados.functions";
+import { diasFechadosDoExpediente } from "@/lib/agenda/expediente/dias-fechados.functions";
 
 const aberto = (weekday: number) => ({
   weekday,

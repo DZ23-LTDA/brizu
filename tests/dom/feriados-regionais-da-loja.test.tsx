@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
     <a href={to}>{children}</a>
   ),
 }));
-vi.mock("@/lib/feriados.functions", () => ({
+vi.mock("@/lib/agenda/expediente/feriados.functions", () => ({
   listarFeriadosRegionaisDaLoja: mocks.LISTAR,
   definirDiasFechados: mocks.DEFINIR,
 }));

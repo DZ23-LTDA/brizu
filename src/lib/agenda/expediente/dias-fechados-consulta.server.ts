@@ -12,7 +12,7 @@ import {
   diasFechadosDoExpediente,
   type LinhaExpediente,
   type ResultadoConsulta,
-} from "@/lib/dias-fechados.functions";
+} from "@/lib/agenda/expediente/dias-fechados.functions";
 export async function consultarDiasFechados(
   slug: string,
   sinal: AbortSignal,

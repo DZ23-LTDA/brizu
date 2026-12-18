@@ -10,7 +10,7 @@ const buscarEstadoDiasFechados = vi.fn();
 const getBarberCatalogProfile = vi.fn();
 const lerCatalogoParaAgendar = vi.fn();
 
-vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados }));
+vi.mock("@/lib/agenda/expediente/dias-fechados.functions", () => ({ buscarEstadoDiasFechados }));
 vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile }));
 vi.mock("@/lib/loja/catalogo-para-agendar", () => ({ lerCatalogoParaAgendar }));
 

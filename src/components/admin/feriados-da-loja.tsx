@@ -6,8 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { rotuloData, type RespostaFeriados } from "@/lib/feriados-agenda";
-import { definirFeriadosFechados, listarFeriadosDaLoja } from "@/lib/feriados.functions";
+import { rotuloData, type RespostaFeriados } from "@/lib/agenda/expediente/feriados-agenda";
+import {
+  definirFeriadosFechados,
+  listarFeriadosDaLoja,
+} from "@/lib/agenda/expediente/feriados.functions";
 
 function mensagem(erro: unknown, padrao: string): string {
   const texto = erro instanceof Error ? erro.message : "";

@@ -13,7 +13,7 @@
  * palavra final. A consulta ao banco fica em dias-fechados-consulta.server.ts
  * (só o servidor carrega, de dentro do handler).
  */
-import { diaTemExpediente } from "@/lib/business-hours";
+import { diaTemExpediente } from "@/lib/agenda/expediente/business-hours";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logger } from "@/lib/infra/logger";
@@ -221,6 +221,7 @@ export const buscarEstadoDiasFechados = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<EstadoDiasFechados> => {
     // import dinâmico DENTRO do handler: o código de servidor (service role,
     // getRequest) nunca entra no bundle do cliente
-    const { consultarDiasFechados } = await import("@/lib/dias-fechados-consulta.server");
+    const { consultarDiasFechados } =
+      await import("@/lib/agenda/expediente/dias-fechados-consulta.server");
     return resolverDiasFechadosComEstado(data.slug, consultarDiasFechados);
   });

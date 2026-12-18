@@ -36,8 +36,9 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("http://x") }));
 
 const { _limparCacheDiasFechados, resolverDiasFechadosComEstado } =
-  await import("@/lib/dias-fechados.functions");
-const { consultarDiasFechados } = await import("@/lib/dias-fechados-consulta.server");
+  await import("@/lib/agenda/expediente/dias-fechados.functions");
+const { consultarDiasFechados } =
+  await import("@/lib/agenda/expediente/dias-fechados-consulta.server");
 
 const SEG_A_SEX = [1, 2, 3, 4, 5].map((weekday) => ({
   weekday,

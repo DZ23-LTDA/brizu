@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { arquivoIcs, linkDoGoogleAgenda, type Compromisso } from "@/lib/calendario";
+import {
+  arquivoIcs,
+  linkDoGoogleAgenda,
+  type Compromisso,
+} from "@/lib/agenda/expediente/calendario";
 import { veioDoWhatsApp } from "@/lib/atendimento/origem-whatsapp";
 
 const base: Compromisso = {

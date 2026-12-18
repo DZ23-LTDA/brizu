@@ -72,7 +72,8 @@ vi.mock("@/lib/availability.server", () => ({
 
 const { getPublicAvailability } = await import("@/lib/availability.functions");
 const { logger } = await import("@/lib/infra/logger");
-const { MAXIMO_DE_BARRADOS, redeDoIp } = await import("@/lib/limite-de-horarios.server");
+const { MAXIMO_DE_BARRADOS, redeDoIp } =
+  await import("@/lib/agenda/expediente/limite-de-horarios.server");
 
 const consultar = (shopId = LOJA) =>
   getPublicAvailability({ data: { shopId, dateISO: "2026-12-20" } });

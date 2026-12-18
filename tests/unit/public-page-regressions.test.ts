@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { PublicLayout } from "@/components/public/public-layout";
-import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
+import { formatOpeningDay, sortOpeningHours } from "@/lib/agenda/expediente/opening-hours";
 
 vi.mock("@/components/public/public-header", () => ({ PublicHeader: () => null }));
 vi.mock("@/components/public/public-footer", () => ({ PublicFooter: () => null }));

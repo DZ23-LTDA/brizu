@@ -4,7 +4,7 @@ import {
   resolverDiasFechadosComEstado,
   type ConsultaDiasFechados,
   type ResultadoConsulta,
-} from "@/lib/dias-fechados.functions";
+} from "@/lib/agenda/expediente/dias-fechados.functions";
 
 /** Estes testes olham só a lista de dias; o estado incerto é coberto em
  * tests/unit/dias-fechados-incerto.test.ts. */

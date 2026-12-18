@@ -13,7 +13,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { modeloExpediente } from "@/lib/expediente-modelos";
+import { modeloExpediente } from "@/lib/agenda/expediente/expediente-modelos";
 import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
 
 const uuid = z.string().uuid();

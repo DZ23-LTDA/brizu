@@ -9,8 +9,14 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { rotuloData, type RespostaFeriadosRegionais } from "@/lib/feriados-agenda";
-import { definirDiasFechados, listarFeriadosRegionaisDaLoja } from "@/lib/feriados.functions";
+import {
+  rotuloData,
+  type RespostaFeriadosRegionais,
+} from "@/lib/agenda/expediente/feriados-agenda";
+import {
+  definirDiasFechados,
+  listarFeriadosRegionaisDaLoja,
+} from "@/lib/agenda/expediente/feriados.functions";
 
 const FONTE_URL = "https://github.com/joaopbini/feriados-brasil";
 
