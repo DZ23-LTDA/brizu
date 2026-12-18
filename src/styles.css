@@ -811,3 +811,22 @@ html[data-app-nativo] .so-web {
 html[data-app-nativo] .so-app {
   display: block;
 }
+
+/* Avisos (sonner com richColors): as cores de cada tipo vêm dos tokens de situação,
+   que já trocam com a classe .dark e têm razão >= 4,5:1 (tests/unit/contraste-tokens).
+   Sem isto o sonner usa o vermelho dele (4,35:1) e, sem o prop theme, fica claro até
+   no tema escuro. O :root sobe a especificidade acima da regra do sonner. */
+:root [data-sonner-toaster][data-sonner-theme] {
+  --success-bg: var(--status-sucesso-bg);
+  --success-border: var(--status-sucesso-fg);
+  --success-text: var(--status-sucesso-fg);
+  --warning-bg: var(--status-aviso-bg);
+  --warning-border: var(--status-aviso-fg);
+  --warning-text: var(--status-aviso-fg);
+  --error-bg: var(--status-erro-bg);
+  --error-border: var(--status-erro-fg);
+  --error-text: var(--status-erro-fg);
+  --info-bg: var(--status-info-bg);
+  --info-border: var(--status-info-fg);
+  --info-text: var(--status-info-fg);
+}
