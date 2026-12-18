@@ -10,7 +10,7 @@ export interface WhatsAppStorageObject {
   metadata?: unknown;
 }
 
-export interface WhatsAppStorageBucket {
+interface WhatsAppStorageBucket {
   list(
     path?: string,
     options?: {

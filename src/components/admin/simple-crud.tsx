@@ -76,7 +76,7 @@ export type FieldDef =
     }
   | { name: string; label: string; type: "money_cents"; required?: boolean };
 
-export type Column = {
+type Column = {
   key: string;
   label: string;
   render?: (v: unknown, row: Record<string, unknown>) => React.ReactNode;

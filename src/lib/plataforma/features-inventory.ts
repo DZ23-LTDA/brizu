@@ -17,12 +17,7 @@ import {
   Megaphone,
 } from "lucide-react";
 
-export type FeatureStatus =
-  | "IMPLEMENTED"
-  | "PARTIAL"
-  | "BLOCKED_EXTERNAL"
-  | "PLANNED"
-  | "NOT_FOUND";
+type FeatureStatus = "IMPLEMENTED" | "PARTIAL" | "BLOCKED_EXTERNAL" | "PLANNED" | "NOT_FOUND";
 
 export interface FeatureMetadata {
   id: string;

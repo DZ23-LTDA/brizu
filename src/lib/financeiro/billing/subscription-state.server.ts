@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 export const ERRO_AUDITORIA = "SUBSCRIPTION_AUDIT_PERSIST_FAILED";
 
 export type SubscriptionStatus = "active" | "past_due" | "canceled" | "unpaid" | "trialing";
-export type BillingGateway = "stripe" | "woovi" | "manual";
+type BillingGateway = "stripe" | "woovi" | "manual";
 export type BillingCycle = "monthly" | "sixMonth" | "yearly";
 
 /**

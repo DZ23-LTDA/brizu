@@ -52,7 +52,7 @@ const PREFIXO = `aviso-${Math.random().toString(36).slice(2, 8)}`;
  * Esperas entre as novas tentativas de download. Depois da última, segue tentando nesse
  * intervalo até dar certo; a volta da conexão (evento online) também tenta na hora.
  */
-export const ESPERAS_PARA_TENTAR_DE_NOVO_MS = [1000, 3000, 10_000, 30_000];
+const ESPERAS_PARA_TENTAR_DE_NOVO_MS = [1000, 3000, 10_000, 30_000];
 
 /**
  * Tenta de novo, sozinho, um download que falhou (rede que caiu, deploy novo), até dar

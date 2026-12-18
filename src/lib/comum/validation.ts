@@ -8,7 +8,6 @@ export const signupSchema = z.object({
   email: z.string().trim().email("E-mail inválido").max(160),
   password: z.string().min(6, "Senha deve ter ao menos 6 caracteres").max(72),
 });
-export type SignupInput = z.infer<typeof signupSchema>;
 
 export const loginSchema = z.object({
   email: z.string().trim().email("E-mail inválido"),

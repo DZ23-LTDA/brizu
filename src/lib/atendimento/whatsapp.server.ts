@@ -748,7 +748,7 @@ async function compensarComLease(
   }
 }
 
-export type ResultadoReconciliacao = "concluida" | "pendente" | "sem_pendencia" | "ocupada";
+type ResultadoReconciliacao = "concluida" | "pendente" | "sem_pendencia" | "ocupada";
 
 /**
  * Reconcilia a compensação pendente mais antiga da loja (migração

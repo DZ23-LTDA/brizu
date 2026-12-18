@@ -10,7 +10,7 @@ import { backendNotImplemented, type BackendResult } from "./backend-contract";
  * "WOOVI" fica SÓ para ler linhas antigas de customer_payments (o enum do banco
  * ainda tem o valor). Nada novo é criado com ele, e o estorno o recusa.
  */
-export type PaymentProvider = "STRIPE" | "WOOVI" | "LOCAL";
+type PaymentProvider = "STRIPE" | "WOOVI" | "LOCAL";
 
 export const STRIPE_ACCOUNT_STATUSES = [
   "NOT_CONNECTED",
@@ -36,7 +36,7 @@ export const TRANSACTION_STATUSES = [
 ] as const;
 export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
 
-export type PaymentPolicyType = "NONE" | "FULL" | "DEPOSIT";
+type PaymentPolicyType = "NONE" | "FULL" | "DEPOSIT";
 
 export interface TenantPaymentSettings {
   shopId: string;

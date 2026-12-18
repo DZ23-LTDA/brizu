@@ -1,4 +1,4 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 
 /**
  * Variantes de estilo do button.
@@ -37,5 +37,3 @@ export const buttonVariants = cva(
     },
   },
 );
-
-export type ButtonVariantsProps = VariantProps<typeof buttonVariants>;

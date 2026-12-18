@@ -12,7 +12,7 @@
  * (cookie/localStorage gerenciado por ele) — não duplicamos token por fora.
  */
 
-export type SecureStorageAvailability =
+type SecureStorageAvailability =
   | { available: true; backend: "ios-keychain" | "android-keystore" }
   | { available: false; reason: "web-no-secure-storage" | "plugin-unavailable" };
 
@@ -74,21 +74,6 @@ export async function setSecret(key: string, value: string): Promise<void> {
   if (!status.available) throw new SecureStorageUnavailableError(status.reason);
   const prefs = await loadPreferences();
   await prefs!.set({ key, value });
-}
-
-export async function getSecret(key: string): Promise<string | null> {
-  const status = await availability();
-  if (!status.available) return null;
-  const prefs = await loadPreferences();
-  const { value } = await prefs!.get({ key });
-  return value;
-}
-
-export async function removeSecret(key: string): Promise<void> {
-  const status = await availability();
-  if (!status.available) return;
-  const prefs = await loadPreferences();
-  await prefs!.remove({ key });
 }
 
 /** Limpa tudo — usar no logout do app nativo. */

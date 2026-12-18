@@ -17,7 +17,7 @@
 import type { supabase as ClienteSupabase } from "./client";
 
 /** Quanto a importação do cliente pode demorar antes de valer como falha. */
-export const PRAZO_DO_CLIENTE_MS = 15_000;
+const PRAZO_DO_CLIENTE_MS = 15_000;
 
 /**
  * Uma importação só (em voo ou concluída), compartilhada por todas as chamadas:

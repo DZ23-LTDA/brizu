@@ -193,7 +193,7 @@ export async function sessaoAoAbrir(
 }
 
 /** Texto do erro (mensagem e pilha) com toda ocorrência da senha trocada por um marcador. */
-export function semSenha(erro: unknown, senha: string): string {
+function semSenha(erro: unknown, senha: string): string {
   const texto = erro instanceof Error ? `${erro.message}\n${erro.stack ?? ""}` : String(erro);
   return senha ? texto.split(senha).join("<senha omitida>") : texto;
 }

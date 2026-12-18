@@ -12,7 +12,7 @@ const REFERENCE_PREFIX = "dz23-media:v1:";
 const SAFE_SEGMENT = /^[A-Za-z0-9_-]{1,128}$/;
 const SAFE_PATH = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9._-]+)+$/;
 
-export type WhatsAppStorageReference = Readonly<{
+type WhatsAppStorageReference = Readonly<{
   version: 1;
   bucket: typeof WHATSAPP_MEDIA_BUCKET;
   shopId: string;

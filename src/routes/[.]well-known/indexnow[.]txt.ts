@@ -11,7 +11,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbientePublico } from "@/lib/config/publico";
 
-export const CHAVE_INDEXNOW = /^[A-Za-z0-9-]{8,128}$/;
+const CHAVE_INDEXNOW = /^[A-Za-z0-9-]{8,128}$/;
 
 export const Route = createFileRoute("/.well-known/indexnow.txt")({
   server: {

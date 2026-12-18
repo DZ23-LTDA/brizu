@@ -31,7 +31,7 @@ const entradaSchema = z.object({
   pageSize: z.number().int().min(1).max(48).default(24),
 });
 
-export type CatalogoPertoProfile = BarberCatalogProfile & { distance_km: number | null };
+type CatalogoPertoProfile = BarberCatalogProfile & { distance_km: number | null };
 export type CatalogoPertoResult = Omit<BarberCatalogResult, "items"> & {
   items: CatalogoPertoProfile[];
 };

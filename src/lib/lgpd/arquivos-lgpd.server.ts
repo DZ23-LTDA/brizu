@@ -19,7 +19,7 @@ const PAGINA = 100;
 /** Chamadas ao Storage (listar ou apagar) por item numa rodada. */
 const CHAMADAS_POR_ITEM = 60;
 
-export type ItemDaFila = { id: number; bucket: string; caminho: string; prefixo: boolean };
+type ItemDaFila = { id: number; bucket: string; caminho: string; prefixo: boolean };
 
 type Objeto = { name: string; id: string | null };
 type Bucket = {

@@ -50,7 +50,7 @@ export function filtroDaBusca(termo: string): FiltroDaBusca | null {
   return { coluna: "name", operador: "imatch", valor: padrao };
 }
 
-export type ContaDeFidelidade = ClienteAchado & {
+type ContaDeFidelidade = ClienteAchado & {
   contaId: string;
   points: number;
   cashback_cents: number;

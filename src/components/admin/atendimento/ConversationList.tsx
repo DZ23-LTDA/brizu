@@ -12,7 +12,7 @@ import { Conv } from "./types";
  *  exatamente estes valores, e alargá-los para `string` deixava o componente
  *  aceitar um estado que o consumidor não sabe representar. */
 export type ConversationFilterKind = "all" | "mine" | "unassigned" | "dept";
-export type ConversationFilter = { kind: ConversationFilterKind; deptId?: string };
+type ConversationFilter = { kind: ConversationFilterKind; deptId?: string };
 
 const FILTER_KINDS: readonly ConversationFilterKind[] = ["all", "mine", "unassigned", "dept"];
 

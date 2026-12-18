@@ -6,7 +6,7 @@
  */
 import { AMENITY_DEFS } from "@/components/shop/amenity-defs";
 
-export type ServicoBruto = {
+type ServicoBruto = {
   nome?: string;
   name?: string;
   categoria?: string | null;
@@ -227,7 +227,7 @@ export function telefoneParaExibir(valor: string | null | undefined): string | n
   return null;
 }
 
-export type NivelDeFidelidade = "bronze" | "silver" | "gold" | "vip";
+type NivelDeFidelidade = "bronze" | "silver" | "gold" | "vip";
 
 const ROTULO_DO_NIVEL: Record<NivelDeFidelidade, string> = {
   bronze: "Bronze",

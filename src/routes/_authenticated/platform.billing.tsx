@@ -248,7 +248,7 @@ function OverrideRow({
 import type { Source, Action } from "@/lib/plataforma/billing-override.functions";
 import { rotulo, PLANO, ORIGEM_DO_ACESSO, ACAO_DE_COBRANCA } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-export type OverrideForm = {
+type OverrideForm = {
   shop_id: string;
   new_plan: string;
   source: Source;

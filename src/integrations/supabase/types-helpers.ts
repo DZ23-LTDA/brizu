@@ -24,9 +24,3 @@ export type Appointment = Tables<"appointments">;
 export type Client = Tables<"clients">;
 export type AppointmentStatus = Enums<"appointment_status">;
 export type NoShowRule = Tables<"no_show_rules">;
-
-export type DbResult<T> = T extends PromiseLike<infer U> ? U : never;
-export type DbResultOk<T> = T extends PromiseLike<{ data: infer U }> ? Exclude<U, null> : never;
-export type DbResultErr = {
-  error: { message: string; details: string; hint: string; code: string };
-};

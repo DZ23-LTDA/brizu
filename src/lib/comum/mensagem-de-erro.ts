@@ -27,7 +27,7 @@ import { mensagemConhecidaDeAuth } from "@/lib/conta/erro-de-autenticacao";
 export const AVISO_CONTA_SO_LEITURA =
   "Sua conta está em modo de leitura — escolha um plano para alterar";
 /** a mesma recusa, para quem não é da loja (cliente no agendamento e no check-in) */
-export const AVISO_LOJA_SEM_ALTERACOES_PUBLICO =
+const AVISO_LOJA_SEM_ALTERACOES_PUBLICO =
   "A loja não está aceitando agendamentos nem alterações pelo site agora. Fale com a loja.";
 export const AVISO_SESSAO_VENCIDA = "Sua sessão expirou. Entre de novo para continuar.";
 export const AVISO_SEM_PERMISSAO = "Você não tem permissão para fazer isso nesta loja.";

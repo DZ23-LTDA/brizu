@@ -52,7 +52,7 @@ export const BLOG_STATUS_LABEL: Record<BlogPostStatus, string> = {
 /* Modelos                                                             */
 /* ------------------------------------------------------------------ */
 
-export interface BlogCategoryRef {
+interface BlogCategoryRef {
   slug: string;
   name: string;
 }

@@ -52,57 +52,6 @@ export const OUTBOX_STATUSES = [
   "DEAD_LETTER",
 ] as const;
 
-export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
-
-export interface DomainEventPayload {
-  appointment_id?: string;
-  shop_id?: string;
-  professional_id?: string;
-  service_id?: string;
-  client_id?: string | null;
-  starts_at?: string;
-  ends_at?: string;
-  status?: string;
-  google_event_id?: string | null;
-  version?: number;
-  [key: string]: unknown;
-}
-
-export interface DomainEvent {
-  id: string;
-  tenant_id: string;
-  aggregate_type: string;
-  aggregate_id: string;
-  event_type: DomainEventType;
-  version: number;
-  source: string;
-  correlation_id: string;
-  request_id: string | null;
-  idempotency_key: string | null;
-  payload: DomainEventPayload;
-  created_at: string;
-  published_at: string | null;
-  attempt_count: number;
-  last_error: string | null;
-}
-
-export interface OutboxEvent {
-  id: string;
-  tenant_id: string;
-  event_id: string;
-  event_type: DomainEventType;
-  aggregate_id: string;
-  channel: OutboxChannel;
-  status: OutboxStatus;
-  payload: DomainEventPayload;
-  attempt_count: number;
-  max_attempts: number;
-  next_attempt_at: string | null;
-  last_error: string | null;
-  created_at: string;
-  processed_at: string | null;
-}
-
 export const EVENT_SOURCE = {
   WEB: "web",
   PWA: "pwa",
@@ -113,5 +62,3 @@ export const EVENT_SOURCE = {
   GOOGLE_SYNC: "google_sync",
   SYSTEM: "system",
 } as const;
-
-export type EventSource = (typeof EVENT_SOURCE)[keyof typeof EVENT_SOURCE];

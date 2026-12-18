@@ -93,7 +93,7 @@ export function resumoEstavel(valor: string): string {
   return createHash("sha256").update(`brizu:auth-sms:${valor}`, "utf8").digest("hex");
 }
 
-export const TAMANHO_MAXIMO_CORPO = 64 * 1024;
+const TAMANHO_MAXIMO_CORPO = 64 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Texto do SMS: sem acento de propósito (alfabeto GSM, 1 crédito por mensagem). */
@@ -101,19 +101,19 @@ export function textoDoSms(codigo: string): string {
   return `Brizu - seu PIN: ${codigo}. Vale por poucos minutos. Nunca repasse este PIN.`;
 }
 
-export type ReservaDaEntrega = "reservado" | "ja_enviado" | "em_andamento" | "incerto";
+type ReservaDaEntrega = "reservado" | "ja_enviado" | "em_andamento" | "incerto";
 /** Desfecho gravado: enviado, falha confirmada ou incerto (o SMS pode ter saído). */
-export type DesfechoDaEntrega = "enviado" | "falhou" | "incerto";
+type DesfechoDaEntrega = "enviado" | "falhou" | "incerto";
 
 const RESERVAS: readonly string[] = ["reservado", "ja_enviado", "em_andamento", "incerto"];
 
 /** Estado das entregas (migração 20261124002640); injetável nos testes. */
-export type EntregasSms = {
+type EntregasSms = {
   reservar: (entrega: string, sinal: AbortSignal) => Promise<ReservaDaEntrega>;
   concluir: (entrega: string, desfecho: DesfechoDaEntrega, sinal: AbortSignal) => Promise<void>;
 };
 
-export const entregasNoBanco: EntregasSms = {
+const entregasNoBanco: EntregasSms = {
   async reservar(entrega, sinal) {
     const { data, error } = await supabaseAdmin
       .rpc("brizu_auth_sms_reservar", { _entrega: entrega })

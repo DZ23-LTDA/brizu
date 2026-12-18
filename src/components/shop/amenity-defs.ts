@@ -33,5 +33,3 @@ export const AMENITY_DEFS: Array<{ key: string; label: string; icon: LucideIcon 
   { key: "waiting_area", label: "Área de espera", icon: Armchair },
   { key: "phone_charger", label: "Carregador", icon: BatteryCharging },
 ];
-
-export type AmenitiesMap = Record<string, boolean>;

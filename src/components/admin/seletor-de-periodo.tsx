@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 
 /** períodos do seletor do Início (F14a) */
-export const PERIODOS = [7, 30, 90] as const;
+const PERIODOS = [7, 30, 90] as const;
 export type Periodo = (typeof PERIODOS)[number];
 
 /**

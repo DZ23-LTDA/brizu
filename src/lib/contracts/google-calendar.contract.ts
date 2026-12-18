@@ -6,7 +6,7 @@
  */
 import type { BackendEndpointSpec, BackendError, BackendResult } from "./backend-contract";
 
-export const GOOGLE_CALENDAR_STATES = [
+const GOOGLE_CALENDAR_STATES = [
   "NOT_CONNECTED",
   "CONNECTING",
   "CONNECTED",
@@ -68,13 +68,6 @@ export interface GoogleConnectInvite {
   url: string;
   expiresAt: string;
   status: "PENDING" | "USED" | "EXPIRED" | "REVOKED";
-}
-
-export interface GoogleBusyBlock {
-  start: string;
-  end: string;
-  /** O backend NUNCA envia título, descrição, local ou participantes. */
-  source: "GOOGLE";
 }
 
 /* ------------------------------------------------------------------ */

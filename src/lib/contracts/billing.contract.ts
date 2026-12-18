@@ -23,9 +23,7 @@ export const PAYMENT_STATUSES = [
 ] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-export type PaymentMethodKind = "CARD_SUBSCRIPTION" | "PIX";
-
-export type PaymentStatusTone = "neutral" | "success" | "warning" | "danger";
+type PaymentMethodKind = "CARD_SUBSCRIPTION" | "PIX";
 
 /** Plano vindo do backend — o identificador do gateway nunca é escrito no código. */
 export interface BillingPlanOption {
@@ -46,16 +44,6 @@ export interface BillingSubscriptionSummary {
   currentPeriodEnd: string | null;
   /** Gateway responsável, apenas informativo. */
   gateway: "STRIPE" | "WOOVI" | null;
-}
-
-export interface PixChargeSummary {
-  chargeId: string;
-  status: PaymentStatus;
-  amountCents: number;
-  /** Copia-e-cola do PIX; gerado pelo backend. */
-  brCode: string | null;
-  qrCodeImage: string | null;
-  expiresAt: string | null;
 }
 
 export const billingApi = {

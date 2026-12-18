@@ -107,7 +107,7 @@ export type PedidoDeRemocao = {
 };
 
 /** Pedidos por página na lista da plataforma. */
-export const PEDIDOS_POR_PAGINA = 50;
+const PEDIDOS_POR_PAGINA = 50;
 
 const esquemaDaListaDaPlataforma = z
   .object({

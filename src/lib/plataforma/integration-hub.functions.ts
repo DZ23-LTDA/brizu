@@ -23,13 +23,6 @@ export type ProviderKind =
   | "tts"
   | "sms";
 
-export type IntegrationStatus = {
-  id: ProviderKind | string;
-  label: string;
-  connected: boolean;
-  detail: string;
-};
-
 export type ProviderRow = {
   id: string;
   shop_id: string;

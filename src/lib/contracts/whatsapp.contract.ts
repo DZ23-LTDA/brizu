@@ -34,7 +34,7 @@ export const EVOLUTION_STATES = [
 export type EvolutionState = (typeof EVOLUTION_STATES)[number];
 
 /** Metadata segura de credencial. O secret nunca trafega para o browser. */
-export interface CredentialMetadata {
+interface CredentialMetadata {
   configured: boolean;
   /** Últimos 4 caracteres, calculados NO BACKEND. Pode ser null. */
   last4: string | null;

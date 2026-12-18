@@ -32,7 +32,7 @@ const SYSTEM_FIELDS = [
   "images_json",
 ] as const;
 
-export type SystemField = (typeof SYSTEM_FIELDS)[number];
+type SystemField = (typeof SYSTEM_FIELDS)[number];
 
 type MappedRow = Partial<Record<SystemField, string | null>>;
 

@@ -1,4 +1,4 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 
 /**
  * Variantes de estilo do badge.
@@ -25,5 +25,3 @@ export const badgeVariants = cva(
     },
   },
 );
-
-export type BadgeVariantsProps = VariantProps<typeof badgeVariants>;

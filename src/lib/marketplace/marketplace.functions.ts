@@ -45,8 +45,7 @@ export type MarketplaceShop = {
   segments: string[];
 };
 
-export type MarketplaceCity = { slug: string; name: string; state: string | null; count: number };
-export type MarketplaceState = { uf: string; count: number };
+type MarketplaceCity = { slug: string; name: string; state: string | null; count: number };
 
 type ShopRow = {
   id: string | null;
@@ -274,32 +273,7 @@ export const listMarketplaceCities = createServerFn({ method: "GET" })
     return { ok: true as const, cities };
   });
 
-export const listMarketplaceStates = createServerFn({ method: "GET" }).handler(async () => {
-  const vertical = CURRENT_VERTICAL;
-  const { supabase } = await import("@/integrations/supabase/client");
-
-  const { data: rows, error } = await supabase
-    .from("marketplace_shops")
-    .select("state")
-    .in("business_type", [...vertical.businessTypes])
-    .not("state", "is", null)
-    .limit(2000);
-
-  if (error) return { ok: false as const, states: [] as MarketplaceState[] };
-
-  const counts = new Map<string, number>();
-  for (const r of (rows ?? []) as { state: string | null }[]) {
-    const uf = (r.state ?? "").trim().toUpperCase();
-    if (uf.length !== 2) continue;
-    counts.set(uf, (counts.get(uf) ?? 0) + 1);
-  }
-  const states = Array.from(counts.entries())
-    .map(([uf, count]) => ({ uf, count }))
-    .sort((a, b) => b.count - a.count || a.uf.localeCompare(b.uf));
-  return { ok: true as const, states };
-});
-
-export type MarketplaceService = {
+type MarketplaceService = {
   id: string;
   name: string;
   price: number | null;
@@ -308,7 +282,7 @@ export type MarketplaceService = {
   segment: string | null;
 };
 
-export type MarketplaceProfessional = {
+type MarketplaceProfessional = {
   id: string;
   name: string;
   photo_url: string | null;

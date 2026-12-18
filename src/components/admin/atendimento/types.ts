@@ -36,5 +36,4 @@ export type Message = {
   sent_by: string | null;
 };
 
-export type Dept = { id: string; name: string; color: string };
 export type Pro = { id: string; name: string; user_id: string | null };

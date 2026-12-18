@@ -17,9 +17,9 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
-export const CATEGORIAS_DE_PRAZO = ["registros_tecnicos", "pedidos_lgpd_encerrados"] as const;
+const CATEGORIAS_DE_PRAZO = ["registros_tecnicos", "pedidos_lgpd_encerrados"] as const;
 export type CategoriaDePrazo = (typeof CATEGORIAS_DE_PRAZO)[number];
-export type SituacaoDoPrazo = "proposto" | "aprovado";
+type SituacaoDoPrazo = "proposto" | "aprovado";
 
 export type PrazoDeRetencao = {
   categoria: CategoriaDePrazo;

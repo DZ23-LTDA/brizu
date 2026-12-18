@@ -24,7 +24,7 @@ export type HorarioDoLink = {
   nao_remarca: MotivoParaNaoRemarcar | null;
 };
 
-export type MotivoParaNaoRemarcar = MotivoParaNaoCancelar | "limite";
+type MotivoParaNaoRemarcar = MotivoParaNaoCancelar | "limite";
 
 export type HorarioLivre = { inicio: string; rotulo: string };
 

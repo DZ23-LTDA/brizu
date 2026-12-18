@@ -73,5 +73,3 @@ export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, 
     erro: daLoja?.erro ?? false,
   };
 }
-
-export type BuscaDeClientes = ReturnType<typeof useBuscaDeClientes>;

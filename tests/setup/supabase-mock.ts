@@ -86,7 +86,7 @@ export type ChamadaSupabase = {
   filtros: Array<[string, string, unknown]>;
 };
 
-export type ChamadaRpc = { nome: string; args: unknown };
+type ChamadaRpc = { nome: string; args: unknown };
 
 export type OpcoesSupabaseMock = {
   gravar?: boolean;

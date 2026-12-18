@@ -48,9 +48,9 @@ export type FeatureKey =
 
 /** FULL = plano pago em dia · TRIAL = dentro dos 7 dias de teste · GRACE = pagamento
  *  atrasado dentro da tolerância · RESTRICTED = modo de leitura. */
-export type EntitlementAccess = "FULL" | "TRIAL" | "GRACE" | "RESTRICTED";
+type EntitlementAccess = "FULL" | "TRIAL" | "GRACE" | "RESTRICTED";
 
-export interface PlanState {
+interface PlanState {
   vertical: "BARBER" | "BEAUTY";
   tier: string;
   status: string;

@@ -1,4 +1,4 @@
-export type MarketplaceEvent =
+type MarketplaceEvent =
   | "shop_view"
   | "whatsapp_click"
   | "book_click"

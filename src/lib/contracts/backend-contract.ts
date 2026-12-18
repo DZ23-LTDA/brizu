@@ -19,7 +19,7 @@ export type BackendAvailability =
   | "NOT_AVAILABLE"
   | "BACKEND_NOT_IMPLEMENTED";
 
-export type BackendOk<T> = { ok: true; data: T };
+type BackendOk<T> = { ok: true; data: T };
 
 export type BackendError = {
   ok: false;

@@ -20,7 +20,7 @@ export const URL_SMSDEV = "https://api.smsdev.com.br/v1/send";
 /** O Auth espera no máximo 5 s pelo hook inteiro (banco + provedor). */
 export const PRAZO_SMSDEV_MS = 3000;
 
-export type MotivoFalhaSmsDev = "recusado" | "prazo" | "rede" | "servidor" | "resposta";
+type MotivoFalhaSmsDev = "recusado" | "prazo" | "rede" | "servidor" | "resposta";
 
 export type ResultadoSmsDev =
   | { ok: true }

@@ -41,7 +41,7 @@ export type LojaDoTitular = {
 };
 
 /** titular: pedido feito pela pessoa; conta_excluida: aberto sozinho quando a conta foi apagada. */
-export type OrigemDoPedido = "titular" | "conta_excluida";
+type OrigemDoPedido = "titular" | "conta_excluida";
 
 export type PedidoDaLoja = PedidoResumo & {
   ficha_id: string | null;

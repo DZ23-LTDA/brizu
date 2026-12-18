@@ -213,7 +213,6 @@ function repositorioNoBanco(): RepositorioIntencoes {
 
 /** Assinatura em vigor (bloqueia nova). Incompleta não conta (tratada à parte). */
 // fonte única com o checkout da Woovi (subscription-state.server)
-export { STATUS_STRIPE_QUE_COBRA as ASSINATURA_EM_VIGOR } from "@/lib/financeiro/billing/subscription-state.server";
 import { STATUS_STRIPE_QUE_COBRA as ASSINATURA_EM_VIGOR } from "@/lib/financeiro/billing/subscription-state.server";
 
 /** Janela em que uma assinatura incompleta conta como "aguardando o banco". */

@@ -379,7 +379,7 @@ function tokenOverlapRatio(a: string, b: string): number {
   return common / Math.min(ta.size, tb.size);
 }
 
-export interface QualityGateResult {
+interface QualityGateResult {
   passed: boolean;
   failures: string[];
 }

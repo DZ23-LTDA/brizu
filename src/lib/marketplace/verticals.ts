@@ -39,7 +39,7 @@ export type VerticalId = "barber" | "beauty" | "brizu";
  * segmento só aparece na interface quando existe loja com serviço que casa.
  * Nada é inventado — se ninguém cadastrou "cílios", o filtro não aparece.
  */
-export type MarketplaceSegment = {
+type MarketplaceSegment = {
   id: string;
   label: string;
   match: readonly string[];
