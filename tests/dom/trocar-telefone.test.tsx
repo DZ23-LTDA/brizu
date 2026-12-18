@@ -1,0 +1,270 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/*
+ * F23 passo 2, fatia 3 (R101, R102, R109, R111): "Trocar telefone" em
+ * /app/perfil. O Auth é simulado; nenhum SMS sai. Nada muda antes do código
+ * certo: onTrocado só é chamado depois do verifyOtp sem erro.
+ */
+type Resposta = { data: { user: Record<string, unknown> | null }; error: unknown };
+
+const auth = vi.hoisted(() => ({
+  updateUser: vi.fn<(attrs: { phone: string }) => Promise<Resposta>>(),
+  verifyOtp: vi.fn<(params: { phone: string; token: string; type: string }) => Promise<Resposta>>(),
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
+
+import { TrocarTelefone } from "@/components/conta/trocar-telefone";
+import {
+  MENSAGEM_SMS_FORA_DO_BRASIL,
+  MENSAGEM_SMS_INDISPONIVEL,
+  MENSAGEM_SMS_MUITAS_TENTATIVAS,
+} from "@/lib/sms/mensagens";
+import {
+  MENSAGEM_CODIGO_INVALIDO,
+  MENSAGEM_CODIGO_VAZIO,
+  MENSAGEM_MESMO_TELEFONE,
+  MENSAGEM_NAO_CONFIRMOU,
+  MENSAGEM_TELEFONE_DE_OUTRA_CONTA,
+} from "@/lib/conta/trocar-telefone";
+
+const pendente = (novo: string): Resposta => ({
+  data: { user: { id: "u1", phone: "5561999990000", new_phone: novo } },
+  error: null,
+});
+
+let onTrocado: ReturnType<typeof vi.fn<(nacional: string) => void>>;
+let onAbrir: ReturnType<typeof vi.fn<() => void>>;
+
+function renderizar() {
+  onTrocado = vi.fn<(nacional: string) => void>();
+  onAbrir = vi.fn<() => void>();
+  render(
+    <TrocarTelefone
+      atuais={["61999990000", "5561999990000"]}
+      onTrocado={onTrocado}
+      onAbrir={onAbrir}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Trocar telefone" }));
+}
+
+function digitarNumero(valor: string) {
+  fireEvent.change(screen.getByLabelText("Número novo"), { target: { value: valor } });
+  fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
+}
+
+beforeEach(() => {
+  auth.updateUser.mockReset();
+  auth.verifyOtp.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("Trocar telefone: número novo", () => {
+  it("abrir o diálogo avisa a página (que tira o aviso da troca anterior)", () => {
+    renderizar();
+    expect(onAbrir).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("número fora do padrão: mensagem e nenhum SMS pedido", async () => {
+    renderizar();
+    digitarNumero("98765-4321");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_FORA_DO_BRASIL);
+    expect(screen.getByLabelText("Número novo").getAttribute("aria-invalid")).toBe("true");
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("o mesmo número de hoje: mensagem e nenhum SMS pedido", async () => {
+    renderizar();
+    digitarNumero("(61) 99999-0000");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_MESMO_TELEFONE);
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("número de outra conta: mensagem clara, fica no primeiro passo", async () => {
+    auth.updateUser.mockResolvedValue({
+      data: { user: null },
+      error: { code: "phone_exists", status: 422, message: "A user with this phone..." },
+    });
+    renderizar();
+    digitarNumero("61987654321");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_TELEFONE_DE_OUTRA_CONTA);
+    expect(screen.getByLabelText("Número novo")).toBeTruthy();
+  });
+
+  it("hook sem chave da SMS Dev: a frase do hook, nunca o texto cru", async () => {
+    auth.updateUser.mockResolvedValue({
+      data: { user: null },
+      error: { status: 503, message: MENSAGEM_SMS_INDISPONIVEL },
+    });
+    renderizar();
+    digitarNumero("61987654321");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_INDISPONIVEL);
+  });
+
+  it("limite do Auth: muitas tentativas e espera visível antes de pedir de novo", async () => {
+    auth.updateUser.mockResolvedValue({
+      data: { user: null },
+      error: {
+        code: "over_sms_send_rate_limit",
+        status: 429,
+        message: "For security purposes, you can only request this after 42 seconds.",
+      },
+    });
+    renderizar();
+    digitarNumero("61987654321");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_MUITAS_TENTATIVAS);
+    const botao = screen.getByRole("button", { name: "Enviar código em 42 s" });
+    expect((botao as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("Trocar telefone: código", () => {
+  async function chegarAoCodigo() {
+    auth.updateUser.mockResolvedValue(pendente("5561987654321"));
+    renderizar();
+    digitarNumero("(61) 98765-4321");
+    return (await screen.findByLabelText("Código do SMS")) as HTMLInputElement;
+  }
+
+  it("pede o SMS para 55 + número e mostra para onde foi", async () => {
+    await chegarAoCodigo();
+    expect(auth.updateUser).toHaveBeenCalledWith({ phone: "5561987654321" });
+    expect(screen.getByText(/Enviamos um código por SMS para \(61\) 98765-4321/)).toBeTruthy();
+    expect(onTrocado).not.toHaveBeenCalled();
+  });
+
+  it("código certo: confirma como phone_change e só então avisa a tela", async () => {
+    const campo = await chegarAoCodigo();
+    auth.verifyOtp.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    fireEvent.change(campo, { target: { value: "123 456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(onTrocado).toHaveBeenCalledWith("61987654321"));
+    expect(auth.verifyOtp).toHaveBeenCalledWith({
+      phone: "5561987654321",
+      token: "123456",
+      type: "phone_change",
+    });
+    // o diálogo fecha
+    await waitFor(() => expect(screen.queryByLabelText("Código do SMS")).toBeNull());
+  });
+
+  it("código errado: mensagem, campo limpo e nada muda", async () => {
+    const campo = await chegarAoCodigo();
+    auth.verifyOtp.mockResolvedValue({
+      data: { user: null },
+      error: { code: "otp_expired", status: 403, message: "Token has expired or is invalid" },
+    });
+    fireEvent.change(campo, { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_CODIGO_INVALIDO);
+    expect(campo.value).toBe("");
+    expect(onTrocado).not.toHaveBeenCalled();
+  });
+
+  it("código com menos ou mais de 6 números: pede os 6 sem chamar o Auth", async () => {
+    const campo = await chegarAoCodigo();
+    for (const errado of ["123", "1234567"]) {
+      fireEvent.change(campo, { target: { value: errado } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+      await waitFor(() =>
+        expect(screen.getByRole("alert").textContent).toBe(MENSAGEM_CODIGO_VAZIO),
+      );
+    }
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("reenviar só depois da espera, e reenvia para o mesmo número", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await chegarAoCodigo();
+    const reenviar = () =>
+      screen.getByRole("button", { name: /^Reenviar código/ }) as HTMLButtonElement;
+    expect(reenviar().disabled).toBe(true);
+    expect(reenviar().textContent).toBe("Reenviar código em 60 s");
+    for (let i = 0; i < 60; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+    }
+    expect(reenviar().disabled).toBe(false);
+    fireEvent.click(reenviar());
+    await waitFor(() => expect(auth.updateUser).toHaveBeenCalledTimes(2));
+    expect(auth.updateUser).toHaveBeenLastCalledWith({ phone: "5561987654321" });
+  });
+
+  it("usar outro número volta ao primeiro passo", async () => {
+    await chegarAoCodigo();
+    fireEvent.click(screen.getByRole("button", { name: "Usar outro número" }));
+    expect(await screen.findByLabelText("Número novo")).toBeTruthy();
+  });
+});
+
+describe("Trocar telefone: respostas inesperadas do Auth", () => {
+  it("clique duplo no envio: um pedido só ao Auth", async () => {
+    let soltar: (r: Resposta) => void = () => {};
+    auth.updateUser.mockReturnValue(new Promise<Resposta>((r) => (soltar = r)));
+    renderizar();
+    fireEvent.change(screen.getByLabelText("Número novo"), { target: { value: "61987654321" } });
+    const enviar = screen.getByRole("button", { name: "Enviar código" });
+    fireEvent.click(enviar);
+    fireEvent.click(enviar);
+    fireEvent.submit(enviar.closest("form") as HTMLFormElement);
+    soltar(pendente("5561987654321"));
+    expect(await screen.findByLabelText("Código do SMS")).toBeTruthy();
+    expect(auth.updateUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("rede caiu ao pedir o SMS: frase de indisponível e o botão volta", async () => {
+    auth.updateUser.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderizar();
+    digitarNumero("61987654321");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_INDISPONIVEL);
+    expect(
+      (screen.getByRole("button", { name: "Enviar código" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it("rede caiu ao confirmar: nada muda e a pessoa pode tentar de novo", async () => {
+    auth.updateUser.mockResolvedValue(pendente("5561987654321"));
+    auth.verifyOtp.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderizar();
+    digitarNumero("61987654321");
+    fireEvent.change(await screen.findByLabelText("Código do SMS"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_NAO_CONFIRMOU);
+    expect(onTrocado).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: "Confirmar" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("Auth local sem confirmação por SMS: já trocou, avisa a tela sem pedir código", async () => {
+    auth.updateUser.mockResolvedValue({
+      data: { user: { id: "u1", phone: "5561987654321" } },
+      error: null,
+    });
+    renderizar();
+    digitarNumero("61987654321");
+    await waitFor(() => expect(onTrocado).toHaveBeenCalledWith("61987654321"));
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("sem número pendente nem trocado: indisponível, sem passo de código", async () => {
+    auth.updateUser.mockResolvedValue({
+      data: { user: { id: "u1", phone: "5561999990000" } },
+      error: null,
+    });
+    renderizar();
+    digitarNumero("61987654321");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_INDISPONIVEL);
+    expect(screen.queryByLabelText("Código do SMS")).toBeNull();
+    expect(onTrocado).not.toHaveBeenCalled();
+  });
+});

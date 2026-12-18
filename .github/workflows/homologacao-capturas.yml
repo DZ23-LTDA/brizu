@@ -1,0 +1,66 @@
+name: Capturas da homologação
+
+# Item 15 (fatias 15a e 15b): as capturas das telas que a homologação ainda não
+# viu (Agenda, Início, Clientes, Configurações, Integrações, Sofia "Em breve", a
+# página pública da loja e o /agendar), em 390 e 1280 nos dois temas, com dados 100% sintéticos, para
+# a sessão de homologação (PROMPT DE HOMOLOGAÇÃO v2) percorrer por persona. Fora
+# do release-gate: não bloqueia PR nem deploy. Roda só nos ramos qa/** (a fila de
+# verificação do orquestrador). O repositório é público: o artefato pode ser
+# baixado por qualquer conta, então fica só 7 dias. A garantia de fundo é o
+# ambiente: banco descartável com a fixture sintética e nenhum segredo no job
+# (docs/homologacao/README.md). O executor ainda recusa (e não deixa nada para
+# subir) se o texto de qualquer captura, o manifest ou o índice tiver chave, token,
+# segredo, o domínio real ou endereço interno; o artefato só sobe com ele verde.
+on:
+  push:
+    branches: ["qa/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homologacao-capturas-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  capturas:
+    runs-on: ubuntu-24.04
+    # o banco e o app (~15 min, como o banco-descartavel) e as 4 variações das capturas
+    # (até 40 min no passo delas)
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Node, dependências, Supabase sem migrações, migrações pelo psql, marcas de
+      # banco local e semente mínima, o build e o app servido na 3100: a mesma
+      # sequência do banco-descartavel do CI
+      - name: Prepare the disposable database (Node, Supabase, migrations, local marks, seed)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: banco
+      - name: Prepare the e2e app (CLI container name, Chromium, build)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: preparar-app
+      - name: Start built app against the disposable Supabase
+        timeout-minutes: 8
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: subir-app
+      - name: Homologation captures (admin and public pages, 390/1280, light and dark)
+        # 4 variações seriais de até 8 min cada (o teto do spec), com folga
+        timeout-minutes: 40
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou}"
+          : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL não chegou}"
+          E2E_CAPTURAS_DIR="$RUNNER_TEMP/capturas-homologacao" \
+            bash scripts/e2e/homologacao-capturas-banco-local.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: capturas-homologacao-${{ github.sha }}
+          path: ${{ runner.temp }}/capturas-homologacao
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,357 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Agenda no celular (A2): abre na Lista do dia (cartões por horário), com seletor de
+// profissional; a Semana vira lista agrupada por dia; o Dia mostra uma coluna por vez.
+// No desktop nada disso aparece. As grades (Dia e Semana) são dublês: a lista é a de verdade.
+
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  loja: { id: "loja-a", name: "Loja A" },
+  status: vi.fn(),
+  registrar: vi.fn(),
+  previa: vi.fn(),
+  toastErro: vi.fn(),
+  toastOk: vi.fn(),
+  toastAviso: vi.fn(),
+  rpc: vi.fn(),
+  updates: 0,
+}));
+
+const inicio = new Date();
+inicio.setHours(15, 0, 0, 0);
+const fim = new Date(inicio.getTime() + 30 * 60000);
+const PROFISSIONAIS = [
+  { id: "prof-1", name: "Bia", active: true },
+  { id: "prof-2", name: "Caio", active: true },
+];
+const AGENDAMENTO = {
+  id: "ag-1",
+  starts_at: inicio.toISOString(),
+  ends_at: fim.toISOString(),
+  status: "confirmed" as string,
+  price: 80,
+  professional_id: "prof-1",
+  check_in_token: null,
+  professional: { name: "Bia" },
+  service: { name: "Corte" },
+  client: { id: "cli-1", name: "Ana", phone: "11999999999" },
+};
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componente = opcoes.component;
+    return { ...opcoes, useSearch: () => ({}) };
+  },
+  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  useNavigate: () => vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja.id, loading: false }),
+}));
+vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
+vi.mock("sonner", () => ({
+  toast: {
+    error: mocks.toastErro,
+    success: mocks.toastOk,
+    info: vi.fn(),
+    warning: mocks.toastAviso,
+  },
+}));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/financeiro/entitlements", () => ({
+  fetchEntitlements: () => Promise.resolve(null),
+}));
+vi.mock("@/lib/agenda-v2.functions", () => ({
+  listScheduleBlocks: () => Promise.resolve([]),
+}));
+vi.mock("@/lib/barber-notifications.functions", () => ({
+  sendPostServiceSurvey: () => Promise.resolve({}),
+}));
+vi.mock("@/lib/financeiro/consumption.functions", () => ({
+  setAppointmentStatusServer: (a: unknown) => mocks.status(a),
+}));
+vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
+  recordNoShow: (a: unknown) => mocks.registrar(a),
+  previaDaFalta: (a: unknown) => mocks.previa(a),
+  faltasSemRegistro: () => Promise.resolve({ ok: true, faltas: [], truncado: false }),
+  desfazerFalta: () => Promise.resolve({ ok: true, ja_desfeita: false }),
+  JANELA_FALTAS_SEM_REGISTRO_DIAS: 60,
+  applyCancellationPolicy: () => Promise.resolve({ amount: 0, percent: 0 }),
+}));
+// a linha do tempo vira um botão por atendimento (abre o detalhe, como o clique no cartão)
+vi.mock("@/components/agenda/timeline-day", () => ({
+  TimelineDay: ({
+    appointments,
+    professionals,
+    onApptClick,
+    onApptMove,
+  }: {
+    professionals: Array<{ id: string; name: string }>;
+    appointments: Array<{ id: string; client?: { name: string } | null }>;
+    onApptClick: (id: string) => void;
+    onApptMove: (id: string, profId: string, time: string) => void;
+  }) => (
+    <div data-testid="grade-do-dia">
+      <span data-testid="colunas">{professionals.map((p) => p.name).join(",")}</span>
+      {appointments.map((a) => (
+        <span key={a.id}>
+          <button type="button" onClick={() => onApptClick(a.id)}>
+            abrir {a.client?.name}
+          </button>
+          {/* o arrastar da grade: solta no profissional prof-2 às 16:00 */}
+          <button type="button" onClick={() => onApptMove(a.id, "prof-2", "16:00")}>
+            mover {a.client?.name}
+          </button>
+        </span>
+      ))}
+    </div>
+  ),
+}));
+vi.mock("@/components/agenda/week-view", () => ({
+  WeekView: () => <div data-testid="grade-da-semana" />,
+}));
+vi.mock("@/components/agenda/month-view", () => ({ MonthView: () => null }));
+vi.mock("@/components/agenda/blocks-panel", () => ({ BlocksPanel: () => null }));
+vi.mock("@/components/agenda/agenda-side-panel", () => ({ AgendaSidePanel: () => null }));
+vi.mock("@/components/agenda/quick-booking-dialog", () => ({ QuickBookingDialog: () => null }));
+vi.mock("@/components/agenda/pagamento-do-agendamento", () => ({
+  PagamentoDoAgendamento: () => null,
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: (tabela: string) => {
+      // expediente cadastrado (8h-22h todo dia): o aviso do expediente é o de sempre
+      const EXPEDIENTE = Array.from({ length: 7 }, (_, d) => ({
+        weekday: d,
+        opens_at: "08:00:00",
+        closes_at: "22:00:00",
+        closed: false,
+        break_start: null,
+        break_end: null,
+      }));
+      // página seguinte da leitura em páginas (cursor com .or): vazia, o que termina a leitura
+      let depoisDoCursor = false;
+      const resposta = () => ({
+        data:
+          tabela === "appointments"
+            ? depoisDoCursor
+              ? []
+              : [AGENDAMENTO]
+            : tabela === "business_hours"
+              ? EXPEDIENTE
+              : tabela === "professionals"
+                ? PROFISSIONAIS
+                : [],
+        error: null,
+      });
+      const q: Record<string, unknown> = {};
+      for (const m of [
+        "select",
+        "eq",
+        "neq",
+        "gte",
+        "gt",
+        "lt",
+        "lte",
+        "in",
+        "is",
+        "not",
+        "order",
+        "limit",
+        "range",
+      ]) {
+        q[m] = () => q;
+      }
+      q.or = () => {
+        depoisDoCursor = true;
+        return q;
+      };
+      q.update = () => {
+        mocks.updates += 1;
+        return q;
+      };
+      q.maybeSingle = () => Promise.resolve({ data: null, error: null });
+      q.single = () => Promise.resolve({ data: null, error: null });
+      q.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
+        Promise.resolve(resposta()).then(ok, erro);
+      return q;
+    },
+    rpc: (nome: string, args: unknown) => mocks.rpc(nome, args),
+  },
+}));
+
+vi.mock("@/lib/availability.functions", () => ({
+  getRescheduleAvailability: () =>
+    Promise.resolve({
+      slots: [
+        {
+          starts_at: "2099-01-10T14:00:00.000Z",
+          ends_at: "2099-01-10T14:30:00.000Z",
+          professional_id: "prof-1",
+          professional_name: "Bia",
+          label: "11:00",
+        },
+      ],
+    }),
+}));
+vi.mock("@/lib/google-calendar.functions", () => ({
+  syncAppointmentToGoogle: () => Promise.resolve({}),
+}));
+
+await import("@/routes/_authenticated/admin/agenda");
+
+beforeEach(() => {
+  mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
+  mocks.updates = 0;
+  // o banco grava o evento junto com a falta e o servidor devolve o valor gravado
+  mocks.status.mockReset().mockResolvedValue({
+    ok: true,
+    idempotentHit: false,
+    falta: { eventId: "evt-1", chargeAmount: 40 },
+  });
+  mocks.registrar.mockReset().mockResolvedValue({ ok: true, eventId: "evt-1" });
+  mocks.previa.mockReset().mockResolvedValue({
+    ok: true,
+    percent: 50,
+    amount: 40,
+    precoDoAtendimento: 80,
+    jaRegistrada: false,
+  });
+  mocks.toastErro.mockReset();
+  mocks.toastOk.mockReset();
+});
+afterEach(cleanup);
+
+function simularTela(celular: boolean) {
+  vi.stubGlobal("matchMedia", (consulta: string) => ({
+    matches: celular && consulta === "(max-width: 767px)",
+    media: consulta,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+afterEach(() => vi.unstubAllGlobals());
+
+const trocarAba = async (nome: string) => {
+  const aba = await screen.findByRole("tab", { name: nome });
+  fireEvent.mouseDown(aba, { button: 0 });
+  fireEvent.click(aba);
+};
+
+describe("Agenda no celular", () => {
+  it("abre na Lista do dia, com o atendimento em cartão e o seletor de profissional", async () => {
+    AGENDAMENTO.status = "confirmed";
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const aba = await screen.findByRole("tab", { name: "Lista" });
+    expect(aba.getAttribute("data-state")).toBe("active");
+    const cartao = await screen.findByTestId("agenda-lista-appt");
+    expect(cartao.textContent).toMatch(/Ana.*Corte.*Confirmado/);
+    // o nome acessível é o texto do cartão (um aria-label diferente falha no axe)
+    expect(cartao.hasAttribute("aria-label")).toBe(false);
+    expect(screen.getByLabelText("Profissional")).toBeTruthy();
+    // a grade de colunas não é a visão aberta
+    expect(screen.queryByTestId("grade-do-dia")).toBeNull();
+  });
+
+  it("tocar no cartão abre o detalhe do atendimento", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByTestId("agenda-lista-appt"));
+    expect(await screen.findByRole("dialog", { name: "Detalhes do atendimento" })).toBeTruthy();
+  });
+
+  it("filtrar por outro profissional esconde o atendimento e diz que não há nenhum", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    fireEvent.change(screen.getByLabelText("Profissional"), { target: { value: "prof-2" } });
+    expect(screen.queryByTestId("agenda-lista-appt")).toBeNull();
+    expect(screen.getByText("Nenhum atendimento neste dia para este profissional.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Profissional"), { target: { value: "" } });
+    expect(await screen.findByTestId("agenda-lista-appt")).toBeTruthy();
+  });
+
+  it("Semana vira lista por dia (7 dias), sem a grade de colunas", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    await trocarAba("Semana");
+    const dias = await screen.findAllByTestId("semana-dia");
+    expect(dias).toHaveLength(7);
+    expect(screen.queryByTestId("grade-da-semana")).toBeNull();
+    // o atendimento de hoje aparece no dia de hoje
+    const hoje = dias.find((d) => d.textContent?.includes("hoje"));
+    expect(hoje).toBeTruthy();
+    expect(within(hoje!).getByTestId("agenda-lista-appt")).toBeTruthy();
+  });
+
+  it("Dia de um profissional sem atendimentos diz de quem é o dia", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    await trocarAba("Dia");
+    // o atendimento da fixture é da Bia: o dia do Caio está vazio
+    const seletor = await screen.findByLabelText("Profissional");
+    expect(screen.queryByText(/Bia não tem atendimentos neste dia/)).toBeNull();
+    fireEvent.change(seletor, { target: { value: "prof-2" } });
+    expect(screen.getByText(/Caio não tem atendimentos neste dia/)).toBeTruthy();
+  });
+
+  it("Dia mostra uma coluna só, a escolhida no seletor", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    await trocarAba("Dia");
+    expect((await screen.findByTestId("colunas")).textContent).toBe("Bia");
+    // o seletor do Dia mostra a coluna que está na tela (não "Todos")
+    expect((screen.getByLabelText("Profissional") as HTMLSelectElement).value).toBe("prof-1");
+    fireEvent.change(screen.getByLabelText("Profissional"), { target: { value: "prof-2" } });
+    expect(screen.getByTestId("colunas").textContent).toBe("Caio");
+  });
+});
+
+describe("Agenda ao mudar de tamanho", () => {
+  it("tela que cresce com a Lista aberta volta para o Dia (a aba Lista some)", async () => {
+    let celular = true;
+    const ouvintes = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (consulta: string) => ({
+      get matches() {
+        return celular && consulta === "(max-width: 767px)";
+      },
+      media: consulta,
+      addEventListener: (_: string, f: () => void) => ouvintes.add(f),
+      removeEventListener: (_: string, f: () => void) => ouvintes.delete(f),
+    }));
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    celular = false;
+    act(() => ouvintes.forEach((f) => f()));
+    expect((await screen.findByTestId("colunas")).textContent).toBe("Bia,Caio");
+    expect(screen.queryByRole("tab", { name: "Lista" })).toBeNull();
+  });
+});
+
+describe("Agenda no desktop", () => {
+  it("não tem a aba Lista, abre no Dia com todas as colunas e a Semana segue em grade", async () => {
+    simularTela(false);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect((await screen.findByTestId("colunas")).textContent).toBe("Bia,Caio");
+    expect(screen.queryByRole("tab", { name: "Lista" })).toBeNull();
+    expect(screen.queryByLabelText("Profissional")).toBeNull();
+    await trocarAba("Semana");
+    expect(await screen.findByTestId("grade-da-semana")).toBeTruthy();
+    expect(screen.queryAllByTestId("semana-dia")).toHaveLength(0);
+  });
+});

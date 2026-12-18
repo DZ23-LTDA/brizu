@@ -1,0 +1,50 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+/*
+ * Texto das páginas públicas (decisões do orquestrador, 2026-12-09):
+ *  - o H1 de /planos serve a todo ramo, nada de "corte";
+ *  - o nome da loja aparece como foi cadastrado e os títulos de seção ficam no
+ *    padrão de frase: nenhum título (h1/h2) da busca e da página da loja força
+ *    maiúsculas por CSS (`uppercase`).
+ */
+const RAIZ = join(__dirname, "..", "..");
+const fonte = (arquivo: string) => readFileSync(join(RAIZ, arquivo), "utf8");
+
+/** classes de cada <h1>/<h2> do arquivo */
+function classesDosTitulos(texto: string): string[] {
+  return [...texto.matchAll(/<h[12]\b[^>]*?className=(?:"([^"]*)"|\{`([^`]*)`\})/g)].map(
+    (m) => m[1] ?? m[2] ?? "",
+  );
+}
+
+describe("texto das páginas públicas", () => {
+  it("o H1 de /planos é multi-ramo", () => {
+    const texto = fonte("src/routes/planos.tsx");
+    const h1 = /<h1[\s\S]*?<\/h1>/.exec(texto)?.[0] ?? "";
+    expect(h1).toContain("O preço de um atendimento.");
+    expect(h1).toContain("O retorno de uma agenda cheia.");
+    // só o texto visível (sem os comentários JSX)
+    const visivel = h1.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    expect(visivel).not.toMatch(/corte|barb/i);
+    // o título da aba também serve a todo ramo
+    // o title do seoMeta (o da aba), não um title qualquer do arquivo
+    const titulo = /seoMeta\(\{\s*title:\s*"([^"]*)"/.exec(texto)?.[1] ?? "";
+    expect(titulo).toContain("salões, estética e bem-estar");
+    expect(titulo).not.toMatch(/barb/i);
+  });
+
+  for (const arquivo of [
+    "src/routes/$slug.tsx",
+    "src/components/shop/secoes-da-loja.tsx",
+    "src/components/catalog/barber-catalog.tsx",
+  ]) {
+    it(`${arquivo}: nenhum título força maiúsculas`, () => {
+      const titulos = classesDosTitulos(fonte(arquivo));
+      expect(titulos.length, arquivo).toBeGreaterThan(0);
+      for (const c of titulos) expect(c, arquivo).not.toMatch(/\buppercase\b/);
+    });
+  }
+});

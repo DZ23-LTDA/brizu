@@ -1,0 +1,48 @@
+# E-mails do Supabase Auth (colar no painel de produção)
+
+Os e-mails de confirmação, convite, senha, link de entrada e troca de e-mail
+saem do Supabase Auth, não do app. O Supabase local e o banco do CI leem os
+modelos pelo `supabase/config.toml`; **em produção é colagem manual** (pendência
+da dona).
+
+Em **Authentication → Email Templates**, para cada linha: escolher o modelo, pôr
+o assunto e colar o **arquivo inteiro** como corpo.
+
+| Modelo no painel     | Assunto                             | Arquivo                                   |
+| -------------------- | ----------------------------------- | ----------------------------------------- |
+| Confirm signup       | Confirme seu e-mail no Brizu        | `supabase/templates/confirmacao.html`     |
+| Invite user          | Você foi convidado para o Brizu     | `supabase/templates/convite.html`         |
+| Reset password       | Redefinir a senha do Brizu          | `supabase/templates/recuperar-senha.html` |
+| Magic Link           | Seu acesso ao Brizu                 | `supabase/templates/link-magico.html`     |
+| Change email address | Confirme a troca de e-mail no Brizu | `supabase/templates/trocar-email.html`    |
+
+O **Magic Link** é obrigatório para o cadastro de passkey (traz o código):
+ver a etapa 0.7 do `roteiro-de-deploy.md`.
+
+## Como conferir depois de colar
+
+Pedir um e-mail de cada tipo para uma conta de teste (cadastro, "esqueci a
+senha", "entrar por link") e conferir: assunto em português, o botão abre o
+link, e o e-mail de acesso traz o código. Para voltar ao padrão, o painel tem
+"Reset to default" (no Magic Link, isso desliga o cadastro de passkey).
+
+## Como mudar um texto
+
+A fonte é `scripts/email/modelos-do-auth.ts`. Depois de editar:
+
+```bash
+GERAR_MODELOS=1 npx vitest run tests/unit/modelos-do-auth.test.ts
+```
+
+O teste reprova se os arquivos não baterem com a fonte. Depois do deploy, colar
+de novo no painel o modelo que mudou.
+
+## Sem versão em texto puro (decisão de 2026-12-16)
+
+O Auth envia **só HTML**: no código do GoTrue (`supabase/auth`,
+`internal/mailer/mailmeclient`), o envio faz apenas `SetBody("text/html", …)`,
+sem parte alternativa (conferido na v2.197.0, a do Supabase local, e no ramo
+`master`). Por isso não guardamos arquivos `.txt` destes modelos: nada os
+usaria. O que garante a leitura sem estilo é o próprio HTML (um título, frases
+inteiras, link com rótulo e o endereço por extenso). Se o e-mail do Auth passar a
+sair por um "Send Email Hook" nosso, a versão em texto volta a ser possível.

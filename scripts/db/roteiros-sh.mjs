@@ -1,0 +1,84 @@
+/**
+ * A lista fechada de roteiros .sh que o scripts/test-db-local.mjs roda, cada um
+ * com a LINHA FINAL DE SUCESSO que ele imprime quando termina de verdade.
+ *
+ * O código de saída sozinho não prova que o roteiro chegou ao fim: no Git Bash,
+ * um sh que morre por falha fatal do cygwin ("couldn't create signal pipe",
+ * "child_copy ... failed") pode devolver 0 no meio da prova. Por isso um .sh
+ * só passa com saída 0 E com a sua linha final na saída (stdout ou stderr; a
+ * linha pode vir de um RAISE NOTICE do psql, com o prefixo "NOTICE:").
+ *
+ * Roteiro novo: entra aqui (revisado), com o começo exato da linha que ele
+ * imprime por último quando tudo deu certo, sem a parte variável (contagens e
+ * tempos). tests/unit/roteiros-sh.test.ts confere que a lista bate com os .sh
+ * de tests/sql e que cada linha está, literal, no próprio roteiro.
+ */
+export const SH_PERMITIDOS = new Map([
+  ["tests/sql/acl-corte-espelha-migracoes.sh", "OK: roteiro de corte espelha as migrações"],
+  ["tests/sql/assistente-publicar-concorrencia.sh", "ok: assistente publicar concorrência"],
+  ["tests/sql/brizu-feriados-concorrencia.sh", "ok: feriados concorrência"],
+  ["tests/sql/cadastro-marca-concorrencia.sh", "ok: marca de cadastro concorrência"],
+  ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
+  ["tests/sql/cliente-remarca-concorrencia.sh", "ok: remarca concorrência"],
+  ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
+  ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
+  ["tests/sql/registrar-token-concorrencia.sh", "ok: token concorrência"],
+  ["tests/sql/token-aparelho-vinculo-concorrencia.sh", "ok: token vínculo concorrência"],
+  ["tests/sql/exclusao-de-conta-concorrencia.sh", "ok: exclusão de conta concorrência"],
+  [
+    "tests/sql/foto-exclusao-corrida.sh",
+    "OK: exclusão durante a primeira reserva esperou a reserva e registrou a limpeza com a pasta criada",
+  ],
+  ["tests/sql/google-bloqueio-concorrencia.sh", "ok: google bloqueio concorrência"],
+  ["tests/sql/google-contatos-concorrencia.sh", "ok: contatos concorrência"],
+  ["tests/sql/pedido-humano-concorrencia.sh", "ok: pedido humano concorrência"],
+  [
+    "tests/sql/pre-checagens-somente-leitura.sh",
+    "ok: depois do arquivo a sessão aceita escrita (não fica marcada)",
+  ],
+  [
+    "tests/sql/rate-limit-concorrencia.sh",
+    "OK: rate_limit_check autoriza exatamente o limite sob concorrência",
+  ],
+  ["tests/sql/sofia-acao-concorrencia.sh", "ok: ações da Sofia concorrência"],
+  ["tests/sql/sofia-confirmacao-concorrencia.sh", "ok: confirmação da Sofia concorrência"],
+  ["tests/sql/sofia-reserva-concorrencia.sh", "ok: reserva da Sofia concorrência"],
+  ["tests/sql/whatsapp-reserva-concorrencia.sh", "ok: reserva WhatsApp concorrência"],
+  ["tests/sql/whatsapp-fila-de-midia-concorrencia.sh", "ok: fila de mídia concorrência"],
+  [
+    "tests/sql/troca-de-telefone-concorrencia.sh",
+    "ok: com a tabela travada, aplicar devolve pendente em",
+  ],
+  // duas reservas simultâneas da mesma entrega do hook de SMS
+  ["tests/sql/auth-sms-entregas-concorrencia.sh", "ok: duas reservas simultâneas da mesma entrega"],
+  // N pedidos simultâneos nunca passam do teto global de SMS
+  [
+    "tests/sql/auth-sms-teto-global-concorrencia.sh",
+    "ok: pedidos simultâneos, pode enviar exatamente",
+  ],
+  ["tests/sql/indicacao-de-salao-concorrencia.sh", "ok: indicação de salão concorrência"],
+  ["tests/sql/remocao-do-catalogo-concorrencia.sh", "ok: remoção do catálogo concorrência"],
+  ["tests/sql/agenda-caminhos-concorrencia.sh", "ok: caminhos da agenda concorrência"],
+  ["tests/sql/trava-do-banco.sh", "ok: trava do banco"],
+]);
+
+/**
+ * A saída do roteiro tem a linha final de sucesso dele? Uma linha conta se,
+ * tirado o prefixo de aviso do psql ANCORADO no começo dela ("NOTICE:  " ou
+ * "psql:<stdin>:12: NOTICE:  "), ela COMEÇA com o texto esperado. Um texto que
+ * só cita a linha (num erro, depois de outro texto) não conta. Roteiro fora da
+ * lista: false.
+ *
+ * Basta a presença: todo roteiro da lista imprime a linha como ÚLTIMA ação (a
+ * última instrução, ou no trap de saída depois da limpeza conferida, seguida só
+ * do exit). Exigir que ela seja a última linha da saída juntada (stdout e
+ * stderr) reprovaria rodada boa com ruído no stderr.
+ */
+const PREFIXO_NOTICE = /^(?:psql:.+?:\d+: )?NOTICE:\s+/;
+export function temLinhaFinal(arquivo, saida) {
+  const esperado = SH_PERMITIDOS.get(arquivo);
+  if (!esperado) return false;
+  return String(saida ?? "")
+    .split(/\r?\n/)
+    .some((linha) => linha.replace(PREFIXO_NOTICE, "").startsWith(esperado));
+}

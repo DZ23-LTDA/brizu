@@ -1,0 +1,138 @@
+/**
+ * Textos das mensagens de WhatsApp que o Brizu manda ao CLIENTE (confirmação,
+ * cancelamento, vaga na lista de espera, aviso de falta, avaliação). Funções
+ * puras, para o contrato dos textos (tests/unit/textos-de-whatsapp.test.ts):
+ *
+ *  - saudação sem lacuna: sem nome sai "Olá!", nunca "Olá !";
+ *  - frase inteira, sem sigla nem código técnico solto; a referência do pagamento
+ *    (que o cliente pode citar) só entra com o rótulo "Referência do pagamento:";
+ *  - todo caminho de resposta diz COMO: "responda esta mensagem" (a mensagem
+ *    sai do WhatsApp da própria loja, então a resposta chega a ela);
+ *  - dinheiro no formato brasileiro (R$ 50,00), nunca "R$ 50.00";
+ *  - sem emoji no lugar de palavra (o leitor de tela lê o nome do desenho no meio
+ *    da frase) e sem depender de *negrito* ou outra formatação.
+ * O lembrete de 24 h e 2 h tem o seu: src/lib/lembrete-texto.ts.
+ */
+
+/** "Olá Maria!" / "Olá!" (com `pontuacao` ",": "Olá Maria," / "Olá,"). */
+export function saudacao(nome: string | null | undefined, pontuacao: "!" | "," = "!"): string {
+  const limpo = nome?.trim();
+  return limpo ? `Olá ${limpo}${pontuacao}` : `Olá${pontuacao}`;
+}
+
+const nomeDaLoja = (loja: string | null | undefined) => loja?.trim() || "empresa";
+
+export function confirmacaoDeHorario(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  quando: string;
+  /** linha de "Agendar de novo", quando houver */
+  deNovo?: string | null;
+  /** link para ver, remarcar ou cancelar sem conta (criarLinkDoHorario), como nos lembretes */
+  linkDoHorario?: string | null;
+}): string {
+  const texto = `${saudacao(entrada.nome)} Seu horário na ${nomeDaLoja(entrada.loja)} está confirmado para ${entrada.quando}. Até lá!`;
+  const linhas = [texto];
+  if (entrada.linkDoHorario) {
+    linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
+  }
+  if (entrada.deNovo) linhas.push(entrada.deNovo);
+  return linhas.join("\n");
+}
+
+export function confirmacaoDeSerie(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  datas: string[];
+  /** link de remarcar ou cancelar do PRIMEIRO horário da série (os demais trazem o seu no lembrete) */
+  linkDoPrimeiro?: string | null;
+}): string {
+  const loja = nomeDaLoja(entrada.loja);
+  // uma data só: o link é desse horário; várias: é do primeiro, e cada lembrete traz o seu
+  const linha = !entrada.linkDoPrimeiro
+    ? ""
+    : entrada.datas.length <= 1
+      ? `\nPara remarcar ou cancelar este horário: ${entrada.linkDoPrimeiro}.`
+      : `\nPara remarcar ou cancelar o primeiro horário: ${entrada.linkDoPrimeiro}. Cada lembrete traz o link do seu horário.`;
+  if (entrada.datas.length === 0) {
+    return `${saudacao(entrada.nome)} Seus horários na ${loja} estão confirmados. Até lá!${linha}`;
+  }
+  if (entrada.datas.length === 1) {
+    return `${saudacao(entrada.nome)} Seu horário na ${loja} está confirmado para ${entrada.datas[0]}. Até lá!${linha}`;
+  }
+  return `${saudacao(entrada.nome)} Seus ${entrada.datas.length} horários na ${loja} estão confirmados: ${entrada.datas.join("; ")}. Até lá!${linha}`;
+}
+
+export function cancelamentoDeHorario(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  quando?: string | null;
+}): string {
+  const quando = entrada.quando ? ` para ${entrada.quando}` : "";
+  return `${saudacao(entrada.nome, ",")} seu agendamento na ${nomeDaLoja(entrada.loja)}${quando} foi cancelado. Para marcar outro horário, responda esta mensagem.`;
+}
+
+export function ofertaDeVaga(entrada: {
+  nome?: string | null;
+  servico?: string | null;
+  quando: string;
+}): string {
+  const servico = entrada.servico ? `para ${entrada.servico} ` : "";
+  return `${saudacao(entrada.nome)} Abriu uma vaga ${servico}em ${entrada.quando}. Responda SIM para confirmar.`;
+}
+
+export function dinheiroBR(valor: number): string {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
+    .format(valor)
+    .replace(/\u00a0/g, " ");
+}
+
+export function avisoDeFaltaCobrada(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  valor: number;
+  /** referência do pagamento (o recibo que o cliente pode citar), quando houver */
+  referencia?: string | null;
+}): string {
+  const ref = entrada.referencia ? ` Referência do pagamento: ${entrada.referencia}.` : "";
+  return `${saudacao(entrada.nome, ",")} registramos sua falta e cobramos ${dinheiroBR(entrada.valor)} no cartão cadastrado, conforme a política de faltas ${entrada.loja?.trim() ? `da ${entrada.loja.trim()}` : "do estabelecimento"}.${ref} Dúvidas? Responda esta mensagem.`;
+}
+
+export function pedidoDeAvaliacao(entrada: { nome?: string | null; loja?: string | null }): string {
+  const loja = entrada.loja?.trim() || "nossa empresa";
+  return `${saudacao(entrada.nome)} Obrigado por escolher a ${loja}. Como foi sua experiência? Responda com uma nota de 1 a 5 (5 é ótimo).`;
+}
+
+export function respostaDaAvaliacao(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  resposta: string;
+}): string {
+  const loja = entrada.loja?.trim() || "A empresa";
+  return `${saudacao(entrada.nome)} ${loja} respondeu sua avaliação:\n\n"${entrada.resposta}"`;
+}
+
+/** Código de acesso enviado pelo WhatsApp: o número por extenso, sem símbolo em volta. */
+export function codigoDeAcesso(codigo: string): string {
+  return `Seu código de acesso do Brizu é ${codigo}. Ele vale por 5 minutos. Não compartilhe com ninguém.`;
+}
+
+/** Convite para avaliar, depois do atendimento (mandado pela Sofia). */
+export function conviteParaAvaliar(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  link?: string | null;
+}): string {
+  const primeiro = entrada.nome?.trim().split(/\s+/)[0];
+  const ola = primeiro ? `Oi ${primeiro}!` : "Oi!";
+  const loja = entrada.loja?.trim() || "empresa";
+  const texto = `${ola} Aqui é a Sofia da ${loja}. Como foi seu atendimento? Sua opinião nos ajuda muito.`;
+  return entrada.link ? `${texto}\n\nDeixe sua avaliação: ${entrada.link}` : texto;
+}
+
+/** Resposta quando o cliente pede uma pessoa. */
+export const CHAMANDO_ATENDENTE = "Claro, já estou chamando alguém aqui para te atender.";
+
+/** Resposta da Sofia quando ela não consegue responder agora. */
+export const INSTABILIDADE_DA_SOFIA =
+  "Estou com uma instabilidade no sistema. Pode mandar de novo em alguns segundos? Se preferir falar com uma pessoa, responda atendente.";

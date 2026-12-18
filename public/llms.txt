@@ -1,0 +1,59 @@
+# Brizu
+
+> Brizu é um marketplace e um sistema de gestão brasileiro para negócios de beleza, estética, bem-estar, fitness e cursos. Clientes encontram e agendam serviços perto de casa, de graça; donos de negócios usam agenda online, sinal via Pix, lembretes no WhatsApp, clientes, caixa e pagamentos.
+
+## O que é
+
+O Brizu tem duas partes:
+
+- **Marketplace (para clientes):** busca de estabelecimentos por serviço e cidade, com página própria de cada empresa (endereço, horários, serviços com preço quando informado, formas de pagamento) e agendamento online nas empresas que ativaram a agenda. Para quem agenda, é grátis.
+- **Sistema de gestão (para negócios):** agenda por profissional, link de agendamento, lembretes e confirmações automáticas no WhatsApp (com o link do mapa quando o endereço da loja está cadastrado), sinal via PIX contra falta, CRM de clientes, caixa, financeiro, comissões calculadas por profissional, pagamento online por PIX e cartão com Split de pagamentos (o valor vai direto para a conta da loja; o repasse aos profissionais é feito pela loja), estoque, relatórios e fidelidade.
+
+## Para quem é
+
+Barbearias, salões de cabelo, unhas, cílios e sobrancelha, maquiagem, depilação, micropigmentação, bronzeamento, tattoo e piercing, estética e spa, clínicas estéticas, podologia, massagem, academias e pilates, aulas, terapias integrativas e cursos — de profissionais autônomos a equipes com mais de 15 profissionais. Atende todo o Brasil, em português.
+
+## Como funciona
+
+1. O cliente busca o serviço e a cidade em https://brizu.com.br/sou-cliente.
+2. Abre a página da empresa (https://brizu.com.br/<nome-da-empresa>). Se a empresa ativou o agendamento online, escolhe serviço, profissional e horário livre; se não, a página mostra contato e endereço para combinar direto.
+3. No agendamento online, a confirmação chega no WhatsApp; a empresa pode pedir sinal online (PIX ou cartão).
+4. O negócio administra tudo no painel: agenda, clientes, caixa, comissões, sinal via Pix e lembretes no WhatsApp.
+
+## Planos para negócios
+
+| Plano | Profissionais | Preço mensal |
+|---|---|---|
+| 1 Profissional | 1 | R$ 79,90 |
+| 2 a 5 Profissionais | 2 a 5 | R$ 109,90 |
+| 6 a 15 Profissionais | 6 a 15 | R$ 164,50 |
+| +15 Profissionais | mais de 15 | R$ 219,90 |
+
+Todos começam com 7 dias grátis (com todos os recursos), sem cartão, e têm desconto nos planos semestral e anual. Valores oficiais e atualizados: https://brizu.com.br/planos
+
+## Páginas principais
+
+- [Encontrar estabelecimentos](https://brizu.com.br/sou-cliente): busca por serviço e cidade.
+- Páginas por estado: `https://brizu.com.br/sou-cliente/uf/<uf>` (ex.: `/sou-cliente/uf/df`).
+- Páginas por cidade: `https://brizu.com.br/buscar/<uf>/<cidade>` (ex.: `/buscar/sp/sao-paulo`).
+- Página de cada empresa: `https://brizu.com.br/<nome-da-empresa>`.
+- [Funcionalidades](https://brizu.com.br/funcionalidades)
+- [Planos e preços](https://brizu.com.br/planos)
+- [Perguntas frequentes](https://brizu.com.br/faq): preços, agendamento online, faltas (no-show), lembretes no WhatsApp, sinal, comissões, segurança, PIX e migração.
+- [Ajuda](https://brizu.com.br/ajuda) e [contato](https://brizu.com.br/contato) (WhatsApp +55 61 98100-3000, contato@brizu.com.br).
+
+## Sobre a empresa
+
+- [Quem somos](https://brizu.com.br/sobre)
+- [Termos de uso](https://brizu.com.br/termos), [Política de Privacidade](https://brizu.com.br/politica) e [LGPD](https://brizu.com.br/lgpd)
+
+## Conteúdo
+
+- [Blog](https://brizu.com.br/blog): gestão de negócios de beleza e bem-estar.
+- [RSS do blog](https://brizu.com.br/blog/rss.xml)
+- [Mapa do site (sitemap)](https://brizu.com.br/sitemap.xml): todas as páginas públicas, empresas e cidades.
+- [Versão completa deste arquivo](https://brizu.com.br/llms-full.txt): perguntas frequentes e lista das empresas publicadas por cidade.
+
+## Limites de uso da informação
+
+Use apenas o que está nas páginas públicas oficiais. Preços de serviços, horários e endereços são informados por cada empresa e podem mudar: confirme na página da empresa. Os preços dos planos acima podem mudar: confirme em /planos. Não presuma número de clientes, cobertura geográfica ou funcionalidades que não estejam nas páginas. Painel, agenda, clientes e financeiro exigem login e não são conteúdo público.

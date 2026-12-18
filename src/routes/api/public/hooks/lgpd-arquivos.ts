@@ -1,0 +1,65 @@
+/**
+ * Arquivos de fichas anonimizadas (LGPD).
+ *
+ * POST /api/public/hooks/lgpd-arquivos
+ * Chamado pelo pg_cron a cada 10 min (migração 20261124002620, rotina
+ * brizu-lgpd-arquivos) com Bearer CRON_SECRET.
+ *
+ * A anonimização põe na fila as fotos de antes e depois e as pastas das
+ * conversas, e o servidor tenta apagá-las logo depois. O que não terminou
+ * (Storage fora, pasta grande) fica na fila, e esta rotina continua até
+ * esvaziar: nenhum arquivo de ficha anonimizada depende de outra
+ * anonimização para sair. Fila que não esvazia responde 503 (alerta no
+ * monitoramento), e fila que nem pôde ser lida também. Falha fechada: sem
+ * segredo configurado, não roda.
+ */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { createFileRoute } from "@tanstack/react-router";
+import type { StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+
+export const Route = createFileRoute("/api/public/hooks/lgpd-arquivos")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const segredo = conferirSegredoDoPedido(
+          request,
+          "authorization",
+          lerAmbiente("CRON_SECRET"),
+          {
+            aceitaSemBearer: true,
+            aparar: true,
+          },
+        );
+        if (segredo === "sem_segredo") {
+          return new Response("Cron secret not configured", { status: 503 });
+        }
+        if (segredo !== "ok") {
+          const negado = await checkRateLimit(
+            `lgpd-arquivos:unauth:${getClientIp(request)}`,
+            10,
+            60,
+          );
+          if (!negado.allowed) return tooManyRequests(negado.retryAfter);
+          return new Response("Unauthorized", { status: 401 });
+        }
+        const rl = await checkRateLimit("lgpd-arquivos:global", 12, 3600);
+        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { drenarFila } = await import("@/lib/lgpd/arquivos-lgpd.server");
+        const r = await drenarFila(
+          (fn, args) => supabaseAdmin.rpc(fn as never, args as never),
+          supabaseAdmin.storage as unknown as StorageDosArquivos,
+          10,
+        );
+        logger.info("[lgpd-arquivos] rodada concluída", r);
+        // fila que não se lê ou que não esvaziou é alerta (503), nunca sucesso
+        const ok = r.ficaram === 0 && !r.falhou;
+        return Response.json({ ok, ...r }, { status: ok ? 200 : 503 });
+      },
+    },
+  },
+});

@@ -1,0 +1,695 @@
+-- Pré-voo do deploy das migrações do Brizu (SOMENTE LEITURA).
+-- Rodar no banco de PRODUÇÃO antes de aplicar as migrações pendentes; nada aqui
+-- altera dados. Roteiro e o que fazer com cada resultado: docs/deploy/pre-voo.md
+-- (riscos R2, R7 e R9 do PLANO-BRIZU.md).
+--
+-- Cada passo é UM select. O SQL Editor do Supabase só mostra o resultado do
+-- último comando executado: rode um passo por vez (selecione o bloco e Run).
+--
+-- Ao acrescentar uma migração nova em supabase/migrations/, acrescente a versão
+-- na lista do passo 0 (o teste tests/unit/pre-voo-migracoes.test.ts cobra isso).
+-- Uma versão da lista que ainda não foi aplicada aparece como 'faltando' até o
+-- deploy: a ordem é aplicar a migração e só então rodar este passo 0 de novo.
+--
+-- AMARRAÇÃO DE DEPLOY: a 20261124002300 (trava única do profissional) só vai
+-- para produção JUNTO com a 20261124002310 (ordem das travas no mover e na
+-- remarcação pelo cliente). Nunca uma sem a outra (decisão do orquestrador).
+--
+-- AMARRAÇÃO DE DEPLOY: a 20261124002610 (pedidos LGPD do titular às lojas) só
+-- vai para produção JUNTO com a 20261124002620 (a loja atende o pedido,
+-- anonimizando a ficha). Sem ela a loja só poderia recusar (decisão do
+-- orquestrador, D5 da LGPD fase 2).
+--
+-- AMARRAÇÃO DE DEPLOY: a 20261124002800 (consentimento de marketing) só vai para
+-- produção DEPOIS de a dona aprovar o texto do aceite que ela grava como prova
+-- (private.brizu_texto_do_aceite_de_marketing). Mudou o texto antes disso: trocar
+-- na própria migração; depois de aplicada em produção, só com versão nova.
+
+-- AMARRAÇÃO DE DEPLOY: a 20261124002250 (telefone e conta da ficha) só vai
+-- para produção JUNTO com a 20261124002330 (agendado_por): sem ela, quem
+-- agenda logado com telefone não provado não vê o agendamento no /app.
+
+-- 0) Migrações: cada versão esperada (arquivos do repositório a partir de
+--    20261124001400) como 'aplicada', 'faltando' ou 'BLOQUEADOR: sem histórico';
+--    e cada versão registrada no banco sem arquivo aqui como 'inesperada'.
+with esperadas(versao) as (
+  values
+    ('20261124001400'), ('20261124001410'), ('20261124001420'), ('20261124001430'),
+    ('20261124001440'), ('20261124001450'), ('20261124001460'), ('20261124001470'),
+    ('20261124001480'), ('20261124001490'), ('20261124001500'), ('20261124001510'),
+    ('20261124001520'), ('20261124001530'), ('20261124001540'), ('20261124001550'), ('20261124001560'),
+    ('20261124001580'), ('20261124001590'), ('20261124001600'), ('20261124001610'), ('20261124001620'),
+    ('20261124001630'), ('20261124001640'), ('20261124001650'), ('20261124001660'), ('20261124001670'),
+    ('20261124001680'), ('20261124001690'), ('20261124001700'), ('20261124001710'), ('20261124001720'), ('20261124001730'), ('20261124001740'), ('20261124001750'),
+    ('20261124001760'), ('20261124001770'),
+    ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
+    ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002500'), ('20261124002580'), ('20261124002590'), ('20261124002650'), ('20261124002660'), ('20261124002640'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002610'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002760'), ('20261124002620'), ('20261124002790'), ('20261124002780'), ('20261124002740'), ('20261124002770'), ('20261124002750'), ('20261124002810'), ('20261124002820'), ('20261124002800'), ('20261124002830'), ('20261124002850'), ('20261124002870'), ('20261124002860'), ('20261124002880')
+),
+tem_historico as (
+  select to_regclass('supabase_migrations.schema_migrations') is not null as ok
+),
+registradas as (
+  -- só consulta a tabela de histórico se ela existir (sem ela, nenhuma linha)
+  select x.versao
+    from tem_historico h
+    cross join lateral unnest(
+      case when h.ok then
+        xpath('/table/row/v/text()',
+              query_to_xml(
+                'select version as v from supabase_migrations.schema_migrations
+                  where version >= ''20261124001400''', false, false, ''))::text[]
+      else array[]::text[] end
+    ) as x(versao)
+)
+select e.versao,
+       case
+         when not (select ok from tem_historico) then 'BLOQUEADOR: sem histórico da CLI'
+         when e.versao in (select versao from registradas) then 'aplicada'
+         else 'faltando'
+       end as situacao
+  from esperadas e
+union all
+select r.versao, 'inesperada (no banco, sem arquivo aqui)'
+  from registradas r
+ where r.versao not in (select versao from esperadas)
+ order by 1;
+
+-- 0b) Pares de deploy e ordem do histórico. Vazio = certo. Rodar ANTES (no
+--     estado atual) e DEPOIS das migrações (etapa 6.2 do roteiro); cada linha é
+--     BLOQUEADOR, e a coluna "o_que_fazer" diz o porquê:
+--     * par pela metade: as migrações de cada par vão juntas para produção
+--       (amarrações acima; a 2370 também depende da 2320, que ela redefine);
+--     * versão faltando ABAIXO da maior já aplicada (ex.: 2320 e 2330 depois de
+--       uma 2350 aplicada antes): o `supabase db push` recusa sem --include-all.
+with pares(primeira, segunda, motivo) as (
+  values
+    ('20261124002300', '20261124002310', 'trava única do profissional + ordem das travas'),
+    ('20261124002250', '20261124002330', 'telefone e conta da ficha + agendado_por'),
+    ('20261124002320', '20261124002370', 'a 2370 redefine as assinaturas da 2320 (Google -> expediente)'),
+    ('20261124002610', '20261124002620', 'pedidos LGPD do titular + a loja atender (anonimizar)')
+),
+historico as (
+  select to_regclass('supabase_migrations.schema_migrations') is not null as ok
+),
+aplicadas as (
+  select x.versao
+    from historico h
+    cross join lateral unnest(
+      case when h.ok then
+        xpath('/table/row/v/text()',
+              query_to_xml(
+                'select version as v from supabase_migrations.schema_migrations
+                  where version >= ''20261124001400''', false, false, ''))::text[]
+      else array[]::text[] end
+    ) as x(versao)
+),
+no_repositorio(versao) as (
+  -- as versões dos pares e as que podem ficar para trás de uma mais nova; a
+  -- lista completa é a do passo 0
+  values ('20261124002250'), ('20261124002300'), ('20261124002310'), ('20261124002315'),
+         ('20261124002320'), ('20261124002330'), ('20261124002350'), ('20261124002370'), ('20261124002410'), ('20261124002470'),
+         ('20261124002610'), ('20261124002620'), ('20261124002780')
+)
+-- sem a tabela de histórico nada se confere: isso também é BLOQUEADOR (vazio aqui
+-- nunca pode querer dizer "não deu para ler")
+select '(histórico)' as versao,
+       'BLOQUEADOR: sem supabase_migrations.schema_migrations; pares e ordem não conferidos, conferir à mão' as o_que_fazer
+  from historico h
+ where not h.ok
+union all
+select p.primeira || ' + ' || p.segunda,
+       'BLOQUEADOR: par pela metade (' || p.motivo || ')'
+  from pares p
+ where (p.primeira in (select versao from aplicadas)) <> (p.segunda in (select versao from aplicadas))
+union all
+select r.versao,
+       'BLOQUEADOR: faltando abaixo da ' || (select max(versao) from aplicadas)
+       || ' já aplicada; aplicar na ordem dos arquivos com `supabase db push --include-all`'
+       || ' depois de conferir que nenhuma depende de outra ainda não aplicada'
+  from no_repositorio r
+ where r.versao not in (select versao from aplicadas)
+   and r.versao < (select max(versao) from aplicadas)
+ order by 1;
+
+-- 0c) Texto legal pendente (20261124002800, consentimento de marketing). Vazio =
+--     aprovado. Quando a dona aprovar o texto do aceite, trocar o null abaixo pela
+--     data da aprovação, no mesmo commit que confirmar o texto na migração.
+with aprovacao(aprovado_em) as (values (null::date))
+select 'BLOQUEADOR: o texto do aceite de marketing (20261124002800) ainda não foi aprovado pela dona'
+         as situacao
+  from aprovacao
+ where aprovado_em is null;
+
+-- 1) R2 — índice único "um Pix pendente por loja" (20261124001400).
+--    Qualquer linha aqui é BLOQUEADOR: a migração cancela os pendentes antigos
+--    (fica o mais novo, por created_at desc, id desc — o mesmo critério da
+--    001400) e só a Woovi sabe se algum deles foi pago. Antes de aplicar a 001400,
+--    conferir CADA correlation_id na Woovi (painel ou API).
+select p.shop_id,
+       p.id,
+       p.correlation_id,
+       p.created_at,
+       row_number() over (partition by p.shop_id order by p.created_at desc, p.id desc) = 1
+         as fica_pendente
+  from public.pix_charges p
+ where p.status = 'pending'
+   and p.shop_id in (
+         select shop_id from public.pix_charges
+          where status = 'pending'
+          group by shop_id having count(*) > 1
+       )
+ order by p.shop_id, p.created_at desc;
+
+-- 1b) Prova da pausa: o último Pix criado em todo o banco. Com a versão nova
+--     (que não cria Pix) em todas as instâncias, ou com as antigas fora do modo
+--     woovi e reiniciadas, este
+--     horário tem de ficar parado (anterior à pausa) nas duas execuções.
+select max(created_at) as ultimo_pix_criado from public.pix_charges;
+
+-- 1c) Escrita em pix_charges fora do servidor (falha crítica corrigida pela
+--     20261124001530). Antes da migração, mostra quem ainda pode escrever; depois
+--     dela, tem de voltar vazio. Qualquer linha depois da 001530 é BLOQUEADOR.
+--     Conta privilégio efetivo (herança, coluna, dono), não só a ACL da tabela.
+select r.rolname as papel, p.priv as privilegio
+  from pg_roles r
+  cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p(priv)
+ where r.rolname !~ '^pg_'
+   and not r.rolsuper
+   and r.rolname not in ('postgres', 'service_role', 'supabase_admin')
+   and (has_table_privilege(r.oid, 'public.pix_charges', p.priv)
+        or (p.priv in ('INSERT', 'UPDATE')
+            and has_any_column_privilege(r.oid, 'public.pix_charges', p.priv)))
+ order by 1, 2;
+
+-- 1d) TODOS os Pix "pagos": até a 20261124001530, qualquer membro podia inserir
+--     em pix_charges pela API desde o schema inicial, inclusive com id da Woovi e
+--     "pagamento confirmado" inventados. Nenhum campo local prova o pagamento:
+--     conferir CADA linha na Woovi pelo correlation_id (e o gateway_charge_id).
+--     Se a cobrança não existir lá, ou o valor não bater, é fraude: o plano
+--     liberado por ela tem de ser revisto à mão. "sinal_de_suspeita" só ordena
+--     a conferência (suspeitos primeiro); não dispensa conferir as demais.
+--     Roda antes E DEPOIS das migrações: paid_at_confirmado e ativado_em só
+--     existem a partir da 001400, por isso são lidas via to_jsonb (nulas antes).
+--     A conferência que vale é a de DEPOIS da 001530: só então ninguém mais
+--     consegue forjar uma linha; o que entrar depois veio do webhook da Woovi.
+select p.id, p.shop_id, p.plan_code, p.amount_cents, p.correlation_id,
+       p.gateway_charge_id, p.paid_at,
+       to_jsonb(p) ->> 'paid_at_confirmado' as paid_at_confirmado,
+       to_jsonb(p) ->> 'ativado_em' as ativado_em,
+       to_jsonb(p) ->> 'ativacao_resultado' as ativacao_resultado,
+       p.created_at,
+       (p.gateway_charge_id is null
+        or coalesce(to_jsonb(p) ->> 'paid_at_confirmado', 'false') <> 'true'
+        or p.correlation_id not like 'dz23-%') as sinal_de_suspeita
+  from public.pix_charges p
+ where p.status = 'paid'
+ order by sinal_de_suspeita desc, p.created_at desc;
+
+-- 2) R9 — fuso único America/Sao_Paulo (20261124001480).
+--    Lojas fora do fuso: a migração segue e só avisa; conciliar com cada loja.
+select id, name, timezone
+  from public.shops
+ where timezone is distinct from 'America/Sao_Paulo'
+ order by name;
+
+-- 3) Pedido de atendente humano (20261124001680): linhas que o saneamento da
+--    migração vai mudar. "volta_para_fila": pedido pendente com dono, fora de
+--    atendimento humano ativo (fica sem dono, waiting_customer). "ganha_horario":
+--    pedido pendente sem horário (recebe updated_at). Só informativo: a migração
+--    corrige sozinha; conferir se os números são plausíveis antes de aplicar.
+select count(*) filter (
+         where human_requested
+           and assigned_to is not null
+           and pipeline_status is distinct from 'closed'
+           and not (pipeline_status = 'human_active'
+                    and (ai_paused_until is null or ai_paused_until > clock_timestamp()))
+       ) as volta_para_fila,
+       count(*) filter (where human_requested and human_requested_at is null) as ganha_horario
+  from public.whatsapp_conversations;
+
+-- 4) Grupos de clientes (20261124001850): vínculos que misturam lojas (a loja
+--    do vínculo difere da do cliente ou da do grupo). BLOQUEADOR se houver
+--    linha: a migração para sem aplicar nada. Corrigir cada uma à mão (apagar o
+--    vínculo errado ou regravá-lo na loja certa) e rodar de novo até vir vazio.
+select m.id, m.shop_id as loja_do_vinculo, c.shop_id as loja_do_cliente,
+       g.shop_id as loja_do_grupo, m.client_id, m.group_id
+  from public.client_group_members m
+  left join public.clients c on c.id = m.client_id
+  left join public.client_groups g on g.id = m.group_id
+ where c.shop_id is distinct from m.shop_id
+    or g.shop_id is distinct from m.shop_id
+ order by m.shop_id;
+
+-- 5) Grupos de clientes (20261124001850): políticas permissivas de escrita em
+--    client_group_members. ANTES da 001850, o esperado é uma linha só,
+--    "client_group_members shop members" (a migração troca por três). Qualquer
+--    OUTRO nome = BLOQUEADOR: a 001850 para ao ver política de escrita que não
+--    é dela; conferir a origem e removê-la antes. DEPOIS da 001850: só as três
+--    "client_group_members gestao ...".
+select policyname, cmd
+  from pg_catalog.pg_policies
+ where schemaname = 'public' and tablename = 'client_group_members'
+   and permissive = 'PERMISSIVE' and cmd in ('ALL', 'INSERT', 'UPDATE', 'DELETE')
+ order by policyname;
+
+-- 6) Desarme do pré-sequestro (20261124002130): o gatilho de confirmação roda
+--    funções com dono postgres que, numa conta com senha confirmada por código
+--    ou link, apagam a senha e revogam sessões, refresh tokens, fatores MFA e
+--    identidades OAuth. Sem estes privilégios o desarme falha FECHADO: nada
+--    liga para contas com senha (marca "desarme falhou"). Qualquer linha com
+--    tem = false é BLOQUEADOR: conceder ao postgres antes do deploy. Depois de
+--    corrigir, quem já caiu em "desarme falhou" volta com
+--    select private.brizu_cadastro_reprocessar_desarme(); (como postgres).
+select p.tabela, p.priv, has_table_privilege('postgres', p.tabela, p.priv) as tem
+  from (values ('auth.users', 'SELECT'), ('auth.users', 'UPDATE'), ('auth.sessions', 'DELETE'),
+               ('auth.refresh_tokens', 'DELETE'), ('auth.mfa_factors', 'DELETE'),
+               ('auth.identities', 'DELETE')) as p(tabela, priv)
+ order by p.tabela, p.priv;
+
+-- 7) Indicadores de Recebimentos (20261124002160): comandas FECHADAS sem
+--    closed_at, por loja. Não bloqueia o deploy: enquanto houver alguma, os
+--    indicadores da loja (Hoje, Esta Semana, Este Mês) mostram "Indisponível"
+--    em vez de um total sem ela, e Pagamentos também mostra "Indisponível"
+--    (20261124002180). Corrigir cada uma com a data real do
+--    fechamento, conferida com a dona; nenhuma migração mexe nesses dados.
+select shop_id, count(*) as fechadas_sem_data, min(id::text) as exemplo
+  from public.comandas
+ where status = 'closed' and closed_at is null
+ group by shop_id
+ order by 2 desc;
+
+-- 7b) Comandas CANCELADAS sem closed_at (20261124002210), por loja. Não
+--    bloqueia: a recepção vê as canceladas de hoje pela data do cancelamento
+--    (dz23_cancel_comanda grava closed_at); uma cancelada antiga sem data não
+--    aparece para a recepção (a gestão continua vendo). Sem valor em dinheiro.
+select shop_id, count(*) as canceladas_sem_data, min(id::text) as exemplo
+  from public.comandas
+ where status = 'canceled' and closed_at is null
+ group by shop_id
+ order by 2 desc;
+
+-- 8) Forma canônica do telefone da ficha (20261124002390). SÓ CONTAGENS, por
+--    loja: nenhum telefone sai daqui (dado de pessoa). Não bloqueia o deploy:
+--    a migração normaliza as fichas, aponta as duplicadas para conciliação sem
+--    fundir e lista as fora do padrão do Brasil (a dona confere na F24).
+--    Antes do deploy, conferir o tamanho: muitas duplicadas ou fora do padrão
+--    numa loja pedem conversa com a dona. RISCO DE DEPLOY: o índice único
+--    clients_shop_fone_nacional_uniq depende de
+--    private.brizu_cadastro_fone_nacional; mudar o corpo dela exige REINDEX
+--    desse índice e esta conferência de novo.
+--    O que acontece com cada tipo de linha:
+--      a_normalizar      -> o telefone passa à forma canônica (DDD + número);
+--                           o texto de antes fica guardado para o rollback;
+--      grupos_duplicados -> mesmo número em formatos diferentes ("+55…",
+--                           "55…", "11…"): nada é fundido; a titular (com conta,
+--                           depois user_id, mais agendamentos, mais antiga)
+--                           fica valendo e as fichas_marcadas ficam fora do
+--                           único, com o telefone como estava, na lista de
+--                           conciliação;
+--      sem_digito        -> fica como está, marcada, e entra na lista ("invalido");
+--      estrangeiro       -> "+" com DDI que não é 55: fica como está, marcada
+--                           (fora do único: nunca se junta nem bloqueia o
+--                           brasileiro de mesmos dígitos), na lista ("invalido");
+--      fora_do_padrao    -> estrangeiro ou malformado (inclui a coluna acima):
+--                           fica como está, marcada, na lista ("invalido");
+--      listadas_invalido -> sem_digito + fora_do_padrao: quantas fichas a dona
+--                           vai ver como "inválido" depois do corte.
+--    Só ficha NOVA fora do padrão é recusada. Ficha só com dígitos e forma do
+--    Brasil ("79991234567") é brasileira (DDD 79): decisão do orquestrador.
+--    Conversas antigas do WhatsApp com 55 posto por tamanho NÃO são
+--    reconhecíveis (o banco guarda só o número, sem o JID cru; 55 + 11 dígitos
+--    tem a forma de um celular do Brasil): risco registrado no PLANO (R39).
+with f as (
+  select c.shop_id, c.phone, x.nac, x.estrangeiro,
+         coalesce(x.nac ~ '^[1-9]{2}(9[0-9]{8}|[2-8][0-9]{7})$', false) and not x.estrangeiro as valido
+    from public.clients c,
+         lateral (select nullif(case when d ~ '^55[0-9]{10,11}$' then substr(d, 3) else d end, '') as nac,
+                         btrim(coalesce(c.phone, '')) like '+%' and d !~ '^55' as estrangeiro
+                    from (select regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g') as d) y) x
+),
+g as (
+  select shop_id, nac, count(*) as n from f where valido group by shop_id, nac having count(*) > 1
+),
+por_loja as (
+  select f.shop_id,
+         count(*) as fichas,
+         -- inclui as irmãs de grupo duplicado, que ficam marcadas em vez de normalizadas
+         count(*) filter (where f.valido and f.phone is distinct from f.nac) as fora_da_forma,
+         count(*) filter (where f.nac is null) as sem_digito,
+         count(*) filter (where f.estrangeiro) as estrangeiro,
+         count(*) filter (where f.nac is not null and not f.valido) as fora_do_padrao,
+         count(*) filter (where not f.valido) as listadas_invalido,
+         (select count(*) from g where g.shop_id = f.shop_id) as grupos_duplicados,
+         (select coalesce(sum(g.n - 1), 0) from g where g.shop_id = f.shop_id) as fichas_marcadas
+    from f
+   group by f.shop_id
+)
+select * from por_loja
+ where fora_da_forma > 0 or listadas_invalido > 0 or grupos_duplicados > 0
+ order by grupos_duplicados desc, listadas_invalido desc, fora_da_forma desc;
+
+-- 10) Telefone da conta fora do Brasil com prova de telefone (20261124002440,
+--     R43). SÓ CONTAGENS. O Auth guarda o número internacional só com dígitos:
+--     "+7 999 123 4567" fica "79991234567" e era lido como DDD 79. O mesmo
+--     critério da migração (private.brizu_r43_desligar_fichas):
+--       fichas_a_desligar  -> ligadas a conta de outro país pelo número lido
+--                             como brasileiro, e a ficha sem e-mail (sem
+--                             caminho pelo e-mail): a
+--                             migração DESLIGA (ids em
+--                             private.brizu_r43_fichas_desligadas; o rollback
+--                             não religa);
+--       vinculos_que_ficam -> outros vínculos de conta de outro país (o caso do
+--                             e-mail, ou sem prova): ficam; a dona confere. Não
+--                             trava o deploy.
+with contas as (
+  select u.id, p.valor as provado
+    from auth.users u
+    join private.brizu_cadastro_prova_canal p on p.user_id = u.id and p.canal = 'phone'
+   where regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') ~ '^[1-9]'
+     and regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') !~ '^55'
+     and p.valor = private.brizu_cadastro_fone_nacional(u.phone)
+), a_desligar as (
+  select c.id
+    from public.clients c join contas k on k.id = c.auth_user_id
+   where private.brizu_cadastro_fone_nacional(c.phone) = k.provado
+     and nullif(btrim(c.email), '') is null
+)
+select (select count(*) from a_desligar) as fichas_a_desligar,
+       (select count(*) from public.clients c join auth.users u on u.id = c.auth_user_id
+         where regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') ~ '^[1-9]'
+           and regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') !~ '^55'
+           and c.id not in (select id from a_desligar)) as vinculos_que_ficam;
+
+-- 11) Índice das mudanças da fila do Atendimento (20261124002560). SÓ NÚMEROS.
+--     A criação trava a escrita na tabela enquanto dura. Acima de 200 mil
+--     conversas a migração recusa: criar antes, fora de transação, com
+--     CREATE INDEX CONCURRENTLY (cabeçalho da migração).
+--       indice_valido vazio -> ainda não existe (a migração cria);
+--       true com a definição (shop_id, updated_at) -> nada a fazer;
+--       false, ou outra definição -> DROP INDEX antes (a migração recusa).
+select (select count(*) from public.whatsapp_conversations) as conversas,
+       pg_size_pretty(pg_total_relation_size('public.whatsapp_conversations')) as tamanho,
+       (select i.indisvalid from pg_index i
+         where i.indexrelid = to_regclass('public.idx_wa_conv_shop_updated')) as indice_valido,
+       pg_get_indexdef(to_regclass('public.idx_wa_conv_shop_updated')) as definicao;
+
+-- 12) Passkeys só do servidor (20261124002500, R111). SOMENTE LEITURA.
+--     Antes da migração, navegador_com_acesso = true é o esperado (é o furo que
+--     ela fecha); depois, tem de ser false. desafios_com_acesso_do_navegador
+--     tem de ser false antes e depois (fechado desde a 20261124000200; a 2500
+--     falha se não estiver). passkeys = quantas existem (a
+--     migração não muda dados). contas_acima_do_teto = contas com mais de 10
+--     (o gatilho do teto não apaga nada; elas só não cadastram mais). O roteiro
+--     de ACL do corte não cobre tabelas: esta é a conferência da tabela.
+select (select count(*) from public.user_passkeys) as passkeys,
+       (select count(*) from (select user_id from public.user_passkeys
+                               group by user_id having count(*) > 10) t) as contas_acima_do_teto,
+       (select count(*) from pg_policies
+         where schemaname = 'public' and tablename = 'user_passkeys') as politicas,
+       exists (select 1
+                 from unnest(array['anon', 'authenticated']) as r(papel)
+                 cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                                         'REFERENCES', 'TRIGGER']) as v(priv)
+                where has_table_privilege(r.papel, 'public.user_passkeys', v.priv))
+         as navegador_com_acesso,
+       exists (select 1
+                 from unnest(array['anon', 'authenticated']) as r(papel)
+                 cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                                         'REFERENCES', 'TRIGGER']) as v(priv)
+                where has_table_privilege(r.papel, 'public.passkey_challenges', v.priv))
+         as desafios_com_acesso_do_navegador,
+       -- antes da migração: false (a 2500 cria); depois: true
+       to_regprocedure('public.brizu_passkey_conta_por_email(text)') is not null
+         as busca_por_email_existe;
+
+-- 13) O cliente remarca na loja ativa (20261124002570). SOMENTE LEITURA.
+--     regra_estreita_existe tem de ser true antes e depois (vem da 2250; a
+--     migração usa a função). autorizada_corrigida e nucleo_corrigido: false
+--     antes (o cliente recebe shop_read_only), true depois. nucleo_existe tem de
+--     ser true antes (a 2570 vem depois da 2550, que cria o miolo).
+select to_regprocedure('private.brizu_loja_aceita_escrita(uuid)') is not null as regra_estreita_existe,
+       to_regprocedure('private.brizu_remarcar_nucleo(uuid,timestamptz,uuid,uuid,uuid,text)') is not null
+         as nucleo_existe,
+       -- o trecho de CÓDIGO, não o nome solto (que também aparece em comentário)
+       coalesce(position('brizu_loja_aceita_escrita(_shop)' in pg_get_functiondef(
+         to_regprocedure('public.reschedule_appointment_authorized(uuid,timestamptz)'))) > 0, false)
+         as autorizada_corrigida,
+       coalesce(position('brizu_loja_aceita_escrita(_shop)' in pg_get_functiondef(
+         to_regprocedure('private.brizu_remarcar_nucleo(uuid,timestamptz,uuid,uuid,uuid,text)'))) > 0, false)
+         as nucleo_corrigido;
+
+-- 14) Retenção da cópia dos telefones antigos da F23 (20261124002650, LGPD).
+--     SÓ NÚMEROS, nenhum telefone sai daqui. copias = linhas guardadas para o
+--     rollback da 2390 (vazio se a tabela ainda não existe, antes da 2390);
+--     dias_da_mais_antiga = há quantos dias a mais antiga foi gravada (depois do
+--     deploy, nunca passa de 31: a rotina diária apaga as de mais de 30).
+--     pg_cron_ativo TEM de ser true (sem ele a 2650 falha). rotina_agendada:
+--     false antes da migração, true depois.
+select case when to_regclass('private.brizu_f23_telefone_antes') is not null then
+         (xpath('/row/n/text()', query_to_xml(
+           'select count(*) as n from private.brizu_f23_telefone_antes', false, true, '')))[1]::text::int
+       end as copias,
+       case when to_regclass('private.brizu_f23_telefone_antes') is not null then
+         (xpath('/row/d/text()', query_to_xml(
+           'select extract(day from now() - min(gravado_em))::int as d from private.brizu_f23_telefone_antes',
+           false, true, '')))[1]::text::int
+       end as dias_da_mais_antiga,
+       exists (select 1 from pg_extension where extname = 'pg_cron') as pg_cron_ativo,
+       case when to_regclass('cron.job') is not null then
+         (xpath('/row/n/text()', query_to_xml(
+           'select count(*) as n from cron.job where jobname = ''brizu-retencao-telefone-antes'' and active',
+           false, true, '')))[1]::text::int > 0
+       else false end as rotina_agendada;
+
+-- 15) A gerência lê cinco cadastros em modo de leitura (20261124002690).
+--     SOMENTE LEITURA. politicas_de_leitura: 0 antes da migração, 5 depois
+--     (4 depois da 20261124002710, que troca "gerencia le lembretes" por
+--     "equipe le lembretes"; ver a conferência 16).
+--     escrita_ainda_travada tem de ser 5 antes e depois (a migração não mexe
+--     nas políticas FOR ALL com dz23_can_write, que seguram a escrita).
+select count(*) filter (where policyname in ('gerencia le lembretes', 'gerencia le equipamentos',
+                          'gerencia le tipos de servico', 'gerencia le pacotes',
+                          'gerencia le promocoes') and cmd = 'SELECT') as politicas_de_leitura,
+       count(*) filter (where cmd = 'ALL' and qual like '%dz23_can_write(shop_id)%'
+                          and with_check like '%dz23_can_write(shop_id)%') as escrita_ainda_travada
+  from pg_policies
+ where schemaname = 'public'
+   and tablename in ('appointment_reminders', 'equipment', 'service_categories',
+                     'service_packages', 'shop_news');
+
+-- 16) Política de cancelamento nasce desligada e a recepção lê os lembretes
+--     (20261124002710). SOMENTE LEITURA. padrao_desligado: false antes da
+--     migração (o padrão era true), true depois. equipe_le_lembretes: 0 antes,
+--     1 depois; gerencia_le_lembretes (da 2690): 1 antes, 0 depois (a nova a
+--     contém). escrita_dos_lembretes_travada tem de ser 1 antes e depois;
+--     leituras_inesperadas tem de ser 0. politicas_de_cancelamento_ligadas só
+--     informa: confira com a dona as que ela não ligou.
+select coalesce((select column_default from information_schema.columns
+                  where table_schema = 'public' and table_name = 'barber_cancellation_policies'
+                    and column_name = 'enabled') ~ '^''?false''?(::boolean)?$', false)
+         as padrao_desligado,
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and policyname = 'equipe le lembretes'
+           and cmd = 'SELECT' and permissive = 'PERMISSIVE' and roles = '{authenticated}'
+           -- a expressão inteira, sem o "public." que aparece com search_path sem public
+           and replace(qual, 'public.', '') = 'is_shop_staff(shop_id, auth.uid())')
+         as equipe_le_lembretes,
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and policyname = 'gerencia le lembretes')
+         as gerencia_le_lembretes,
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and cmd = 'ALL'
+           and qual like '%is_shop_manager(shop_id, auth.uid())%dz23_can_write(shop_id)%'
+           and with_check like '%dz23_can_write(shop_id)%') as escrita_dos_lembretes_travada,
+       -- outras leituras de appointment_reminders além das esperadas: tem de ser 0
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and cmd in ('SELECT', 'ALL')
+           and policyname not in ('equipe le lembretes', 'gerencia le lembretes',
+                                  'managers manage reminders')) as leituras_inesperadas,
+       -- só um número, para o operador decidir: políticas de cancelamento ligadas
+       -- (a migração não muda linhas; as criadas pela visita à tela nasciam ligadas)
+       (select count(*) from public.barber_cancellation_policies where enabled)
+         as politicas_de_cancelamento_ligadas;
+
+-- 17) Código IBGE do município da loja (20261124002730). SOMENTE LEITURA.
+--     municipios: 0 antes da migração (a tabela não existe), 5571 depois.
+--     lojas_com_codigo / lojas_sem_codigo_com_cidade: só números, depois da
+--     migração; as sem código têm cidade sem par exato e a tela pede a escolha.
+--     gatilho_ativo: false antes, true depois.
+select case when to_regclass('public.brizu_municipios') is not null then
+         (xpath('/row/n/text()', query_to_xml(
+           'select count(*) as n from public.brizu_municipios', false, true, '')))[1]::text::int
+       else 0 end as municipios,
+       case when exists (select 1 from information_schema.columns where table_schema = 'public'
+                           and table_name = 'shops' and column_name = 'codigo_ibge') then
+         (xpath('/row/n/text()', query_to_xml(
+           'select count(*) as n from public.shops where codigo_ibge is not null', false, true, '')))[1]::text::int
+       end as lojas_com_codigo,
+       case when exists (select 1 from information_schema.columns where table_schema = 'public'
+                           and table_name = 'shops' and column_name = 'codigo_ibge') then
+         (xpath('/row/n/text()', query_to_xml(
+           'select count(*) as n from public.shops where codigo_ibge is null and nullif(btrim(city), '''') is not null',
+           false, true, '')))[1]::text::int
+       end as lojas_sem_codigo_com_cidade,
+       exists (select 1 from pg_trigger where tgname = 'trg_shops_codigo_ibge' and not tgisinternal
+                 and tgrelid = to_regclass('public.shops') and tgenabled in ('O', 'A', 'R'))
+         as gatilho_ativo;
+
+-- 18) Leases da Evolution com geração 0 e 'present' (migração 20261124002760). SOMENTE LEITURA.
+--     Leituras antigas do status criavam essas linhas. A 2760 para de criá-las e não as apaga
+--     (decisão registrada na mensagem da correção da leitura sem lease, migração 2760). Antes do corte, sem_operacao esperado 0;
+--     com_operacao_ativa é operação real em andamento e só é anotado. Ver roteiro, seção 1.10.
+select count(*) filter (where not coalesce(l.lease_token is not null and l.lease_expires_at > now(), false))
+         as sem_operacao,
+       count(*) filter (where coalesce(l.lease_token is not null and l.lease_expires_at > now(), false))
+         as com_operacao_ativa
+  from public.evolution_instance_operation_leases l
+ where l.generation = 0
+   and l.desired_state = 'present';
+
+-- 19) Receita de comanda em dobro (migração 20261124002790). SOMENTE LEITURA.
+--     Antes da 2790, o gatilho comandas_on_close lançava a comanda de novo, sem sessão e
+--     sem forma de pagamento ("Comanda xxxxxxxx • forma", ou só "Comanda xxxxxxxx" quando
+--     a comanda não tinha forma), além do lançamento da RPC
+--     ("Comanda xxxxxxxx (forma)", o mesmo formato depois da 2790). Com caixa aberto, o do gatilho
+--     é duplicata; com caixa fechado, é o único lançamento, com valor errado. A 2790 não corrige os lançamentos antigos. Antes do
+--     corte, lancamentos_do_gatilho_antigo esperado 0; se não for, ver o roteiro, seção 1.11.
+select count(*) filter (where f.description ~ '^Comanda [0-9a-f]{8}( • .*)?$'
+                          and f.cash_session_id is null
+                          and f.payment_method is null and f.created_by is null)
+         as lancamentos_do_gatilho_antigo,
+       count(*) filter (where f.description ~ '^Comanda [0-9a-f]{8} \((cash|pix|credit|debit|other)\)$')
+         as lancamentos_da_rpc
+  from public.finance_entries f
+ where f.kind = 'income';
+
+-- 20) Feriados estaduais e municipais importados (20261124002740). SOMENTE
+--     LEITURA. tabelas_existem: false antes da migração, true depois.
+--     anos_carregados: lista de "ano:versão" já importados pelo roteiro
+--     scripts/feriados/importar-feriados-regionais.mjs (vazia logo depois da
+--     migração; a carga é passo do deploy). importacao_trancada: true (só o
+--     dono do banco executa a importação).
+select to_regclass('public.brizu_feriados_regionais') is not null
+         and to_regclass('public.brizu_feriados_regionais_cargas') is not null as tabelas_existem,
+       case when to_regclass('public.brizu_feriados_regionais_cargas') is not null then
+         coalesce((xpath('/row/l/text()', query_to_xml(
+           'select coalesce(string_agg(ano || '':'' || left(versao, 12), '', '' order by ano), '''') as l
+              from public.brizu_feriados_regionais_cargas', false, true, '')))[1]::text, '')
+       end as anos_carregados,
+       case when to_regprocedure('private.brizu_importar_feriados_regionais(integer,text,text,jsonb,jsonb)') is not null then
+         not has_function_privilege('authenticated',
+               'private.brizu_importar_feriados_regionais(integer,text,text,jsonb,jsonb)', 'EXECUTE')
+         and not has_function_privilege('service_role',
+               'private.brizu_importar_feriados_regionais(integer,text,text,jsonb,jsonb)', 'EXECUTE')
+       end as importacao_trancada;
+
+-- 21) Dias fechados pela gestão: feriado nacional, regional e "Outro dia
+--     fechado" (20261124002750). SOMENTE LEITURA. funcao_nova: false antes da
+--     migração, true depois. gestao_fecha_nacional: false antes (só a dona),
+--     true depois (a função antiga vira embrulho da nova). indices_das_marcas:
+--     0 antes, 2 depois. dias_fechados_regionais_ou_proprios: só um número.
+select to_regprocedure('public.brizu_definir_dias_fechados(uuid,boolean,jsonb)') is not null
+         as funcao_nova,
+       coalesce(position('brizu_definir_dias_fechados' in pg_get_functiondef(
+         to_regprocedure('public.brizu_definir_feriados_fechados(uuid,boolean,jsonb)'))) > 0, false)
+         as gestao_fecha_nacional,
+       (select count(*) from pg_indexes where schemaname = 'public'
+          and indexname in ('barber_schedule_blocks_feriado_regional_unico',
+                            'barber_schedule_blocks_dia_fechado_unico')) as indices_das_marcas,
+       (select count(*) from public.barber_schedule_blocks
+         where professional_id is null
+           and (reason like 'feriado\_regional:%' or reason like 'dia\_fechado:%'))
+         as dias_fechados_regionais_ou_proprios;
+
+-- 22) Sai a trava temporária de horário (20261124002810). SOMENTE LEITURA.
+--     funcoes_de_trava: 4 antes da migração, 0 depois. travas_validas: depois da
+--     migração, as que ainda não venceram; 0 em até 10 minutos.
+select (select count(*) from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('hold_slot', 'hold_slot_guest', 'release_hold', 'release_hold_guest'))
+         as funcoes_de_trava,
+       (select count(*) from public.appointment_holds where expires_at > now()) as travas_validas;
+
+-- 23) Limpeza dos contadores do limite da consulta de horários (20261124002820).
+--     SOMENTE LEITURA. funcoes_da_limpeza: 0 antes da migração, 2 depois.
+--     baldes_guardados: contadores 'horarios:' na tabela; com a rotina ativa,
+--     nenhum fica parado há mais de 2 horas (baldes_parados = 0).
+select (select count(*) from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('brizu_limpar_baldes_de_horarios',
+                             'brizu_agendar_limpeza_baldes_de_horarios'))
+         as funcoes_da_limpeza,
+       (select count(*) from public.rate_limit_buckets where key like 'horarios:%')
+         as baldes_guardados,
+       (select count(*) from public.rate_limit_buckets
+         where key like 'horarios:%' and updated_at < now() - interval '2 hours')
+         as baldes_parados;
+
+-- 24) Sessão revogada barrada (20261124002830). SOMENTE LEITURA. funcoes: 0 antes
+--     da migração, 2 depois. gancho_ligado: true depois; false = o banco não
+--     aceitou o ALTER ROLE e só o app barra (roteiro, 1.16).
+select (select count(*) from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('brizu_sessao_viva', 'brizu_barrar_sessao_revogada')) as funcoes,
+       exists (select 1 from pg_db_role_setting s join pg_roles r on r.oid = s.setrole
+                where r.rolname = 'authenticator' and s.setdatabase = 0
+                  and 'pgrst.db_pre_request=public.brizu_barrar_sessao_revogada' = any (s.setconfig))
+         as gancho_ligado;
+
+-- 25) O código do WhatsApp prova o telefone (20261124002870). SOMENTE LEITURA.
+--     funcoes: 0 antes da migração, 2 depois. instancia_de_loja: a instância do
+--     OTP não pode ser de loja (troque '<OTP_WA_INSTANCE>' pelo nome): 0.
+--     -1 = o nome não foi preenchido; a conferência não vale.
+select (select count(*) from pg_proc p
+         where p.proname in ('brizu_confirmar_telefone_whatsapp', 'brizu_ficha_liga_sozinha'))
+         as funcoes,
+       (select case when nome like '<%>' then -1
+                    else (select count(*) from public.shops
+                           where nome in (whatsapp_instance_name, whatsapp_instance))
+               end
+          from (select '<OTP_WA_INSTANCE>'::text as nome) as otp) as instancia_de_loja;
+
+-- 26) Nono dígito (20261124002880, R49). SÓ CONTAGENS, por loja, para rodar ANTES
+--     do deploy. fichas_sem_o_9: ganham o 9; em_colisao: fichas da loja que
+--     passam a ter o mesmo número de outra (vão para conciliação, sem fusão);
+--     prefixo_7: parte das sem_o_9 (o rádio também ganha o 9), só para informar.
+with f as (
+  select c.shop_id, c.id,
+         case when d ~ '^55[0-9]{10,11}$' then substr(d, 3) else d end as n,
+         btrim(coalesce(c.phone, '')) like '+%' and d !~ '^55' as estrangeira
+    from public.clients c
+   cross join lateral (select regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g') as d) x
+), r as (
+  select shop_id, id,
+         not estrangeira and n ~ '^[1-9]{2}[6-9][0-9]{7}$' as sem_o_9,
+         not estrangeira and n ~ '^[1-9]{2}7[0-9]{7}$' as sete,
+         case when not estrangeira and n ~ '^[1-9]{2}[6-9][0-9]{7}$'
+              then substr(n, 1, 2) || '9' || substr(n, 3) else n end as nova
+    from f
+), g as (
+  select r.*, count(*) over (partition by shop_id, nova) as iguais,
+         bool_or(sem_o_9) over (partition by shop_id, nova) as grupo_muda
+    from r
+)
+select shop_id,
+       count(*) filter (where sem_o_9) as fichas_sem_o_9,
+       count(*) filter (where grupo_muda and iguais > 1) as em_colisao,
+       count(*) filter (where sete) as prefixo_7
+  from g
+ group by shop_id
+having count(*) filter (where sem_o_9) > 0
+ order by 2 desc;
+
+-- 26b) Contas de login cujo telefone está sem o 9 (continuam reconhecidas).
+--      Duas contas para o mesmo número pedem atenção: não são ligadas sozinhas.
+with c as (
+  select case when phone ~ '^55[1-9]{2}[6-9][0-9]{7}$'
+              then substr(phone, 1, 4) || '9' || substr(phone, 5) else phone end as nova,
+         phone ~ '^55[1-9]{2}[6-9][0-9]{7}$' as sem_o_9
+    from auth.users
+   where coalesce(phone, '') <> '' and deleted_at is null
+)
+select count(*) filter (where sem_o_9) as contas_sem_o_9,
+       (select count(*) from (select nova from c group by nova having count(*) > 1) d) as numeros_em_duas_contas
+  from c;

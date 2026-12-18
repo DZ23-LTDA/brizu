@@ -1,0 +1,127 @@
+-- Remove do banco LOCAL o que a fixture das capturas da homologação criou
+-- (tests/e2e/fixtures/homologacao-capturas.sql), pelos IDs fixos e5c00000-…, numa
+-- transação só. Os gatilhos dos atendimentos gravam em várias tabelas (eventos,
+-- confiabilidade, conclusão): a limpeza varre TODA tabela de public e private com
+-- shop_id ou tenant_id e apaga as linhas desta loja, em passadas (a ordem das
+-- chaves estrangeiras se resolve sozinha; passadas esgotadas abortam tudo), apaga
+-- a loja e as duas contas e confere que nada desta loja sobrou em nenhuma dessas
+-- tabelas. Qualquer erro desfaz a transação inteira e o executor avisa alto.
+--
+-- Com o token da execução (e2e_dono), só remove a loja dessa execução.
+--   psql -v e2e_dono=<token> -f scripts/e2e/remover-homologacao-capturas.sql
+
+\set ON_ERROR_STOP 1
+\if :{?e2e_dono}
+\else
+  \set e2e_dono ''
+\endif
+SELECT set_config('brizu.e2e_dono', :'e2e_dono', false) \g /dev/null
+
+BEGIN;
+DO $remover$
+DECLARE
+  v_dona uuid := 'e5c00000-0000-4000-8000-0000000000d1';
+  v_recepcao uuid := 'e5c00000-0000-4000-8000-0000000000d2';
+  v_loja uuid := 'e5c00000-0000-4000-8000-0000000000a0';
+  v_dono text := current_setting('brizu.e2e_dono');
+  t record;
+  v_passada int;
+  v_pendente boolean;
+  v_sobra bigint;
+  v_onde text := '';
+BEGIN
+  IF to_regclass('private.ambiente_local') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
+                      JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase
+                     WHERE d.datname = current_database() AND s.setrole = 0
+                       AND 'app.ambiente=local' = ANY (s.setconfig)) THEN
+    RAISE EXCEPTION 'recusado: este banco não tem as marcas de banco local';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.shops
+              WHERE id = v_loja
+                AND (coalesce(slug, '') <> 'e2e-homologacao-capturas' OR owner_id IS DISTINCT FROM v_dona))
+     OR EXISTS (SELECT 1 FROM auth.users
+                 WHERE (id = v_dona AND coalesce(email, '') <> 'e2e-homolog-dona@exemplo.test')
+                    OR (id = v_recepcao AND coalesce(email, '') <> 'e2e-homolog-recepcao@exemplo.test'))
+     OR EXISTS (SELECT 1 FROM public.shops WHERE owner_id IN (v_dona, v_recepcao) AND id <> v_loja)
+     OR EXISTS (SELECT 1 FROM public.shop_members
+                 WHERE user_id IN (v_dona, v_recepcao) AND shop_id <> v_loja) THEN
+    RAISE EXCEPTION 'recusado: há dado fora das capturas da homologação com estes IDs';
+  END IF;
+  IF v_dono <> '' THEN
+    IF v_dono !~ '^[0-9a-f]{12}$' THEN
+      RAISE EXCEPTION 'recusado: token da execução inválido';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja)
+       AND NOT EXISTS (SELECT 1 FROM auth.users WHERE id IN (v_dona, v_recepcao)) THEN
+      RAISE NOTICE 'nada das capturas da homologação no banco: nada a remover';
+      RETURN;
+    END IF;
+    -- sem a loja, contas com os IDs e e-mails da fixture e sem vínculo com outra
+    -- loja (as guardas acima) só podem ser sobra dela: saem também. Com a loja, ela
+    -- tem de ser desta execução (o token no nome).
+    IF EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja)
+       AND NOT EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja AND name LIKE '% ' || v_dono) THEN
+      RAISE EXCEPTION 'recusado: os dados das capturas são de outra execução; remova à mão sem o token';
+    END IF;
+  END IF;
+
+  -- as linhas desta loja em toda tabela com shop_id/tenant_id, em passadas
+  FOR v_passada IN 1 .. 8 LOOP
+    v_pendente := false;
+    FOR t IN
+      SELECT c.table_schema, c.table_name, c.column_name
+        FROM information_schema.columns c
+        JOIN information_schema.tables tb
+          ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
+       WHERE c.table_schema IN ('public', 'private')
+         AND c.column_name IN ('shop_id', 'tenant_id')
+         AND c.data_type = 'uuid'
+         AND tb.table_type = 'BASE TABLE'
+         AND NOT (c.table_schema = 'public' AND c.table_name = 'shops')
+    LOOP
+      BEGIN
+        EXECUTE format('DELETE FROM %I.%I WHERE %I = $1', t.table_schema, t.table_name, t.column_name)
+          USING v_loja;
+      EXCEPTION
+        WHEN foreign_key_violation OR insufficient_privilege OR raise_exception THEN
+          v_pendente := true;
+      END;
+    END LOOP;
+    EXIT WHEN NOT v_pendente;
+  END LOOP;
+  -- passadas esgotadas com linha presa: aborta (a transação inteira volta atrás)
+  IF v_pendente THEN
+    RAISE EXCEPTION 'recusado: linhas desta loja não saíram em 8 passadas; nada foi removido';
+  END IF;
+
+  DELETE FROM public.shops WHERE id = v_loja;
+  DELETE FROM auth.users WHERE id IN (v_dona, v_recepcao);
+
+  -- nada desta loja em nenhuma tabela com shop_id/tenant_id, nem a loja e as contas
+  FOR t IN
+    SELECT c.table_schema, c.table_name, c.column_name
+      FROM information_schema.columns c
+      JOIN information_schema.tables tb
+        ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
+     WHERE c.table_schema IN ('public', 'private')
+       AND c.column_name IN ('shop_id', 'tenant_id')
+       AND c.data_type = 'uuid'
+       AND tb.table_type = 'BASE TABLE'
+  LOOP
+    EXECUTE format('SELECT count(*) FROM %I.%I WHERE %I = $1', t.table_schema, t.table_name, t.column_name)
+      INTO v_sobra USING v_loja;
+    IF v_sobra > 0 THEN
+      v_onde := v_onde || format(' %s.%s(%s)', t.table_schema, t.table_name, v_sobra);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM auth.users WHERE id IN (v_dona, v_recepcao)) THEN
+    v_onde := v_onde || ' auth.users';
+  END IF;
+  IF v_onde <> '' THEN
+    RAISE EXCEPTION 'sobrou dado das capturas da homologação:%', v_onde;
+  END IF;
+  RAISE NOTICE 'dados das capturas da homologação removidos';
+END $remover$;
+COMMIT;
+RESET brizu.e2e_dono;

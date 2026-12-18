@@ -1,0 +1,289 @@
+/**
+ * "Trocar telefone" em /app/perfil (F23 passo 2, fatia 3: R101, R102, R109).
+ *
+ * Dois passos curtos: o número novo, depois o código que chega por SMS nesse
+ * número. Nada muda antes do código certo (R102): o Auth só troca o telefone
+ * da conta no `verifyOtp`, e o banco leva o número novo às fichas na mesma
+ * transação (20261124002420). As regras e as frases ficam em
+ * `src/lib/conta/trocar-telefone.ts`.
+ */
+import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { soDigitos } from "@/lib/comum/phone";
+import {
+  codigoDigitado,
+  telefoneLegivel,
+  conferirNumeroNovo,
+  ESPERA_PARA_REENVIAR_S,
+  MENSAGEM_CODIGO_VAZIO,
+  mensagemAoConfirmar,
+  mensagemAoPedirCodigo,
+  segundosParaReenviar,
+  TAMANHO_DO_CODIGO,
+  type ErroDoAuth,
+} from "@/lib/conta/trocar-telefone";
+import { MENSAGEM_SMS_INDISPONIVEL } from "@/lib/sms/mensagens";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+type Props = {
+  /** Números que a pessoa já tem (o da ficha e o da conta): o novo precisa ser outro. */
+  atuais: ReadonlyArray<string | null | undefined>;
+  /** Chamado depois do código certo, com o número novo na forma da ficha (DDD + número). */
+  onTrocado: (nacional: string) => void | Promise<void>;
+  /** Chamado ao abrir o diálogo (a página tira o aviso da troca anterior). */
+  onAbrir?: () => void;
+};
+
+type Destino = { nacional: string; paraOAuth: string };
+
+export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
+  const [aberto, setAberto] = useState(false);
+  const [etapa, setEtapa] = useState<"numero" | "codigo">("numero");
+  const [numero, setNumero] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [destino, setDestino] = useState<Destino | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [espera, setEspera] = useState(0);
+  const campoCodigo = useRef<HTMLInputElement>(null);
+  // um pedido por vez ao Auth, mesmo com clique duplo antes de a tela redesenhar
+  const emVoo = useRef(false);
+
+  // contagem visível até poder pedir outro SMS
+  useEffect(() => {
+    if (espera <= 0) return;
+    const id = setTimeout(() => setEspera((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [espera]);
+
+  useEffect(() => {
+    if (aberto && etapa === "codigo") campoCodigo.current?.focus();
+  }, [aberto, etapa]);
+
+  function abrirOuFechar(abrir: boolean) {
+    if (enviando) return;
+    if (abrir) onAbrir?.();
+    setAberto(abrir);
+    if (!abrir) {
+      setEtapa("numero");
+      setNumero("");
+      setCodigo("");
+      setDestino(null);
+      setErro(null);
+    }
+  }
+
+  async function pedirCodigo(alvo: Destino) {
+    if (emVoo.current) return;
+    emVoo.current = true;
+    setEnviando(true);
+    setErro(null);
+    let usuario: { phone?: string; new_phone?: string } | null = null;
+    let error: ErroDoAuth | null = null;
+    try {
+      const resposta = await supabase.auth.updateUser({ phone: alvo.paraOAuth });
+      usuario = resposta.data.user;
+      error = resposta.error;
+    } catch {
+      error = { message: "" }; // rede caiu: a frase de indisponível
+    } finally {
+      emVoo.current = false;
+      setEnviando(false);
+    }
+    if (error) {
+      setErro(mensagemAoPedirCodigo(error));
+      if (error.status === 429) setEspera(segundosParaReenviar(error));
+      return;
+    }
+    if (soDigitos(usuario?.new_phone) === alvo.paraOAuth) {
+      setDestino(alvo);
+      setCodigo("");
+      setEtapa("codigo");
+      setEspera(ESPERA_PARA_REENVIAR_S);
+      return;
+    }
+    // Auth sem confirmação por SMS (só no ambiente local): já trocou sem código
+    if (soDigitos(usuario?.phone) === alvo.paraOAuth) {
+      await concluir(alvo);
+      return;
+    }
+    setErro(MENSAGEM_SMS_INDISPONIVEL);
+  }
+
+  async function enviarNumero(e: React.FormEvent) {
+    e.preventDefault();
+    const conferido = conferirNumeroNovo(numero, atuais);
+    if (!conferido.ok) {
+      setErro(conferido.mensagem);
+      return;
+    }
+    await pedirCodigo({ nacional: conferido.nacional, paraOAuth: conferido.paraOAuth });
+  }
+
+  async function confirmar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!destino) return;
+    const token = codigoDigitado(codigo);
+    if (token.length !== TAMANHO_DO_CODIGO) {
+      setErro(MENSAGEM_CODIGO_VAZIO);
+      campoCodigo.current?.focus();
+      return;
+    }
+    if (emVoo.current) return;
+    emVoo.current = true;
+    setEnviando(true);
+    setErro(null);
+    let error: ErroDoAuth | null = null;
+    try {
+      ({ error } = await supabase.auth.verifyOtp({
+        phone: destino.paraOAuth,
+        token,
+        type: "phone_change",
+      }));
+    } catch {
+      error = { message: "" }; // rede caiu: "não conseguimos confirmar agora"
+    } finally {
+      emVoo.current = false;
+      setEnviando(false);
+    }
+    if (error) {
+      setErro(mensagemAoConfirmar(error));
+      setCodigo("");
+      campoCodigo.current?.focus();
+      return;
+    }
+    await concluir(destino);
+  }
+
+  async function concluir(alvo: Destino) {
+    setAberto(false);
+    setEtapa("numero");
+    setNumero("");
+    setCodigo("");
+    setDestino(null);
+    setErro(null);
+    await onTrocado(alvo.nacional);
+  }
+
+  const idErro = "trocar-telefone-erro";
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 w-fit"
+        onClick={() => abrirOuFechar(true)}
+      >
+        Trocar telefone
+      </Button>
+      <Dialog open={aberto} onOpenChange={abrirOuFechar}>
+        <DialogContent>
+          <form
+            onSubmit={(e) => void (etapa === "numero" ? enviarNumero(e) : confirmar(e))}
+            noValidate
+          >
+            <DialogHeader>
+              <DialogTitle>Trocar telefone</DialogTitle>
+              <DialogDescription>
+                {etapa === "numero" || !destino
+                  ? "Digite o número novo com DDD. Vamos mandar um código por SMS para ele; o telefone só muda depois do código."
+                  : `Enviamos um código por SMS para ${telefoneLegivel(destino.nacional)}. Digite-o abaixo.`}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="my-4 grid gap-1.5">
+              {etapa === "numero" ? (
+                <>
+                  <Label htmlFor="trocar-telefone-numero">Número novo</Label>
+                  <Input
+                    id="trocar-telefone-numero"
+                    value={numero}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel-national"
+                    placeholder="(61) 98765-4321"
+                    maxLength={20}
+                    onChange={(e) => setNumero(e.target.value)}
+                    aria-invalid={erro ? true : undefined}
+                    aria-describedby={erro ? idErro : undefined}
+                  />
+                </>
+              ) : (
+                <>
+                  <Label htmlFor="trocar-telefone-codigo">Código do SMS</Label>
+                  <Input
+                    id="trocar-telefone-codigo"
+                    ref={campoCodigo}
+                    value={codigo}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={10}
+                    onChange={(e) => setCodigo(e.target.value)}
+                    aria-invalid={erro ? true : undefined}
+                    aria-describedby={erro ? idErro : undefined}
+                  />
+                </>
+              )}
+              {erro && (
+                <p id={idErro} role="alert" className="text-sm text-destructive">
+                  {erro}
+                </p>
+              )}
+            </div>
+            <DialogFooter className="gap-2">
+              {etapa === "codigo" && destino && (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11"
+                    disabled={enviando}
+                    onClick={() => {
+                      setEtapa("numero");
+                      setErro(null);
+                    }}
+                  >
+                    Usar outro número
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11"
+                    disabled={enviando || espera > 0}
+                    onClick={() => void pedirCodigo(destino)}
+                  >
+                    {espera > 0 ? `Reenviar código em ${espera} s` : "Reenviar código"}
+                  </Button>
+                </>
+              )}
+              <Button
+                type="submit"
+                className="min-h-11"
+                disabled={enviando || (etapa === "numero" && espera > 0)}
+              >
+                {enviando && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                {etapa === "numero"
+                  ? espera > 0
+                    ? `Enviar código em ${espera} s`
+                    : "Enviar código"
+                  : "Confirmar"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

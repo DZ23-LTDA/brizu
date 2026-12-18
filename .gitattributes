@@ -1,0 +1,13 @@
+# Causa raiz do CRLF: padroniza LF em toda a árvore (checkout e commit).
+* text=auto eol=lf
+
+# Binários nunca normalizados.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary

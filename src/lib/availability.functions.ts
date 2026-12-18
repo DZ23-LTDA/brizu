@@ -1,0 +1,184 @@
+// Server functions públicas para consulta de disponibilidade.
+// Usadas pela página /agendar/[slug] e por qualquer cliente do app.
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { belongsToVertical } from "@/lib/marketplace/verticals";
+import {
+  estadoDaDisponibilidade,
+  NOTA_DE_LIMITE,
+  type EstadoDaDisponibilidade,
+} from "@/lib/disponibilidade-estado";
+
+const semResposta = (nota: string) => ({
+  slots: [],
+  notes: [nota],
+  // loja não confirmada ou consulta barrada: não é um dia sem horário
+  estado: "falha" as EstadoDaDisponibilidade,
+});
+const unavailable = () => semResposta("shop_not_available");
+
+export const getPublicAvailability = createServerFn({ method: "POST" })
+  .validator(
+    (d: {
+      shopId: string;
+      dateISO: string;
+      professionalId?: string | null;
+      serviceId?: string | null;
+      durationMinutes?: number;
+    }) =>
+      z
+        .object({
+          shopId: z.string().uuid(),
+          dateISO: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          professionalId: z.string().uuid().nullable().optional(),
+          serviceId: z.string().uuid().nullable().optional(),
+          durationMinutes: z.number().int().min(5).max(480).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { jaBarrado, liberadoPeloLimite } = await import("./limite-de-horarios.server");
+    const barrar = async () => {
+      const { setResponseStatus } = await import("@tanstack/react-start/server");
+      setResponseStatus(429);
+      return semResposta(NOTA_DE_LIMITE);
+    };
+    // quem já passou do teto nesta janela não gera nenhuma leitura
+    if (await jaBarrado(data.shopId)) return barrar();
+    // Uma ida ao banco para todas as checagens (antes eram duas em sequência):
+    // a elegibilidade do profissional corre junto; o resultado só vale se a loja passar.
+    // O limite é contado junto, para não somar espera ao cliente.
+    const [
+      liberado,
+      { data: shop, error: shopError },
+      { data: ready, error: readyError },
+      serviceResult,
+      eligibleResult,
+    ] = await Promise.all([
+      liberadoPeloLimite(data.shopId),
+      supabaseAdmin
+        .from("shops")
+        .select("business_type, marketplace_visible, plan_status, bookings_enabled, timezone")
+        .eq("id", data.shopId)
+        .maybeSingle(),
+      supabaseAdmin.rpc("dz23_shop_ready_for_booking", {
+        _shop_id: data.shopId,
+      }),
+      data.serviceId
+        ? supabaseAdmin
+            .from("public_services")
+            .select("id, shop_id, duration_minutes")
+            .eq("id", data.serviceId)
+            .eq("shop_id", data.shopId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      // O resultado só é lido se a loja passar nas checagens acima (nada dele sai
+      // na resposta de loja reprovada). Se a leitura LANÇAR, vira erro e a resposta
+      // é "indisponível", como antes, em vez de derrubar a consulta inteira.
+      data.professionalId && data.serviceId
+        ? Promise.resolve(
+            supabaseAdmin.rpc("list_public_booking_professionals", {
+              _shop_id: data.shopId,
+              _service_id: data.serviceId,
+            }),
+          ).catch((erro: unknown) => ({ data: null, error: erro }))
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+
+    // barrado: o cálculo da agenda (a parte cara) não roda
+    if (!liberado) return barrar();
+
+    const businessType = shop?.business_type?.trim().toLowerCase();
+    const service = serviceResult.data as {
+      id: string;
+      shop_id: string;
+      duration_minutes: number;
+    } | null;
+    if (
+      shopError ||
+      readyError ||
+      ready !== true ||
+      !belongsToVertical(CURRENT_VERTICAL, businessType) ||
+      shop?.marketplace_visible !== true ||
+      shop?.plan_status !== "active" ||
+      shop?.bookings_enabled !== true ||
+      serviceResult.error ||
+      (data.serviceId && !service)
+    ) {
+      return unavailable();
+    }
+
+    if (data.professionalId && data.serviceId) {
+      const { data: eligible, error: eligibleError } = eligibleResult;
+      const professionals = (eligible ?? []) as Array<{ id: string }>;
+      if (
+        eligibleError ||
+        !professionals.some((professional) => professional.id === data.professionalId)
+      ) {
+        return unavailable();
+      }
+    }
+
+    const { computeShopAvailability } = await import("./availability.server");
+    const resposta = await computeShopAvailability({
+      shopId: data.shopId,
+      dateISO: data.dateISO,
+      professionalId: data.professionalId ?? null,
+      serviceId: data.serviceId ?? null,
+      durationMinutes: service?.duration_minutes,
+      // o mesmo shops.timezone da leitura acima: o motor não lê a loja de novo
+      fusoDaLoja: (shop as { timezone?: string | null } | null)?.timezone ?? null,
+      incluirOcupados: true,
+    });
+    return { ...resposta, estado: estadoDaDisponibilidade(resposta) };
+  });
+
+/**
+ * Disponibilidade para REMARCAR um agendamento existente.
+ *
+ * Difere da consulta pública em dois pontos, e os dois importam:
+ *
+ * 1. O horário atual do próprio agendamento é excluído do cálculo de ocupação.
+ *    Sem isso o motor esconde justamente a faixa que o cliente já ocupa, e
+ *    "adiar em 30 minutos" — o caso mais comum de remarcação — aparece como
+ *    indisponível.
+ * 2. Exige sessão, e só aceita agendamento que a RLS do próprio chamador
+ *    enxerga. `excludeAppointmentId` remove um bloqueio da agenda; deixá-lo
+ *    aberto ao público deixaria qualquer um apagar da vista alheia o horário de
+ *    um UUID adivinhado. `book_appointment_safe` ainda barraria a reserva, mas
+ *    a agenda exibida já teria mentido.
+ *
+ * E segue a MESMA regra de reschedule_appointment_authorized (migração
+ * 20261124002030), para a lista só mostrar o que o banco aceita:
+ * - a duração é a GRAVADA no agendamento (ends_at - starts_at), não a do
+ *   serviço hoje; duração inválida não lista nada (o banco recusa com
+ *   invalid_time);
+ * - a trava (hold) do próprio cliente não esconde o horário dele;
+ * - só horários dentro do expediente (cabeNoExpediente).
+ */
+export const getRescheduleAvailability = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { appointmentId: string; dateISO: string }) =>
+    z
+      .object({
+        appointmentId: z.string().uuid(),
+        dateISO: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: apt, error } = await context.supabase
+      .from("appointments")
+      .select("id, shop_id, professional_id, service_id, starts_at, ends_at")
+      .eq("id", data.appointmentId)
+      .maybeSingle();
+    if (error || !apt) throw new Error("forbidden");
+
+    const { computeShopAvailability, opcoesDaRemarcacao } = await import("./availability.server");
+    const opcoes = opcoesDaRemarcacao(apt, data.dateISO, context.userId);
+    if (!opcoes) return { slots: [], notes: ["invalid_time"] };
+    return computeShopAvailability(opcoes);
+  });

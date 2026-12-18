@@ -1,0 +1,924 @@
+name: Quality Gate
+
+on:
+  push:
+    branches: [main, "qa/**", "migration/**", "release/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Máquinas do GitHub (repositório público): PR de fork nunca roda numa máquina
+  # nossa, e não depende de runner próprio registrado.
+  quality-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      # vitest 4 remove o localStorage do jsdom e o Node 22 exige --localstorage-file.
+      # Sem isso, 1 teste falha com TypeError: Cannot read properties of undefined (reading clear).
+      - name: Test (unit + dom + integration)
+        env:
+          NODE_OPTIONS: --localstorage-file=${{ runner.temp }}/vitest-localstorage.json
+        run: npm test
+      - name: Execute readiness and exact-duration migrations in isolated PostgreSQL 17
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p .tmp/ci-evidence
+          node --test scripts/owned-docker-probe.test.mjs
+          node --test scripts/typecheck.test.mjs
+          node scripts/test-booking-readiness.mjs | tee .tmp/ci-evidence/booking-pg17.jsonl
+      - name: Build
+        env:
+          NITRO_PRESET: node-server
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:container
+      - name: Compressed public assets (.br/.gz) present
+        run: node scripts/conferir-compressao-assets.mjs
+      - name: Built artifact smoke without production credentials
+        run: npm run test:artifact
+      - name: Install browser for isolated service worker regression
+        run: npm exec --no -- playwright install --with-deps chromium
+      - name: Private cache upgrade and offline regression
+        run: npm run test:service-worker -- "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: barber-postgres-evidence
+          path: .tmp/ci-evidence/*.jsonl
+          if-no-files-found: error
+          retention-days: 30
+
+  # Imagem ARM64 do deploy: só quando as variáveis do deploy existem no
+  # repositório (vars.VITE_SUPABASE_URL). Enquanto o Brizu está só no PC (sem
+  # nuvem), o job é pulado e o release-gate registra isso.
+  arm64-package:
+    needs: quality-gate
+    if: vars.VITE_SUPABASE_URL != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      BUILDER_NAME: barber-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+      - name: Build native ARM64 candidate without credentials or registry publication
+        env:
+          CANDIDATE_IMAGE: dz23-barber:ci-${{ github.sha }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test "$(uname -m)" = aarch64
+          docker buildx create --name "$BUILDER_NAME" --driver docker-container \
+            --driver-opt memory=4g,memory-swap=4g,cpu-quota=100000,cpu-period=100000
+          # Os VITE_* sao BUILD-TIME: entram no bundle do cliente, nao no runtime.
+          # Sem eles o app sobe com Supabase vazio e cai no error boundary --
+          # foi exatamente o que aconteceu no deploy de 07/11 18:35 (rollback em 10 min).
+          # Nao sao segredo: o publishable key e publico por design, vai no bundle.
+          test -n "$VITE_SUPABASE_URL"
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
+          docker buildx build --builder "$BUILDER_NAME" --platform linux/arm64 --load \
+            --build-arg "BUILD_REVISION=$GITHUB_SHA" \
+            --build-arg "VITE_SUPABASE_URL=$VITE_SUPABASE_URL" \
+            --build-arg "VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY" \
+            --build-arg "VITE_PAYMENTS_CLIENT_TOKEN=" \
+            --build-arg "VITE_AUTH_APPLE_ENABLED=true" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$CANDIDATE_IMAGE" .
+      # O gate que faltava: o smoke sobe o container e testa rota -- mas um bundle
+      # sem o Supabase URL sobe igual, responde /api/public/live e cai no error
+      # boundary so no primeiro render do cliente. Foi o que passou verde em 07/11
+      # e quebrou a producao no deploy.
+      - name: Assert the client bundle carries the Supabase URL
+        env:
+          CANDIDATE_IMAGE: dz23-barber:ci-${{ github.sha }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$VITE_SUPABASE_URL"
+          HOST="$(printf '%s' "$VITE_SUPABASE_URL" | sed -E 's#^https?://##; s#/.*$##')"
+          echo "procurando '$HOST' no bundle do CLIENTE (/app/.output/public)"
+          # SO o public. O server tambem cita o host (vem do runtime env), entao
+          # grep em public+server devolve verdadeiro para uma imagem quebrada --
+          # medi: imagem boa = 4 arquivos no public, imagem sem os args = 0.
+          COUNT="$(docker run --rm --entrypoint sh "$CANDIDATE_IMAGE" -c \
+            "grep -rlF '$HOST' /app/.output/public 2>/dev/null | wc -l")"
+          echo "arquivos do cliente que referenciam o host: $COUNT"
+          if [ "${COUNT:-0}" -gt 0 ]; then
+            echo "ok: o bundle do cliente referencia $HOST"
+          else
+            echo "::error::O bundle do cliente NAO contem $HOST -- o build rodou sem --build-arg VITE_SUPABASE_URL"
+            exit 1
+          fi
+      - name: Verify ARM64 runtime and fail-closed readiness without network
+        env:
+          CANDIDATE_IMAGE: dz23-barber:ci-${{ github.sha }}
+          EXPECTED_IMAGE_ARCH: arm64
+          EXPECTED_REVISION: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p .tmp/ci-evidence
+          node scripts/smoke-container.mjs "$CANDIDATE_IMAGE" | tee .tmp/ci-evidence/arm64-probe.jsonl
+      - name: Record tested candidate identity
+        env:
+          CANDIDATE_IMAGE: dz23-barber:ci-${{ github.sha }}
+        run: |
+          docker image inspect "$CANDIDATE_IMAGE" \
+            --format 'Image ID: {{.Id}}; architecture: {{.Architecture}}' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Source commit: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove owned builder
+        if: always()
+        run: docker buildx rm "$BUILDER_NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: barber-arm64-evidence
+          path: .tmp/ci-evidence/*.jsonl
+          if-no-files-found: error
+          retention-days: 30
+
+  # Banco aplicado: os contratos (supabase/tests) e as verificações
+  # (supabase/verificacoes, tests/sql) rodam no Supabase LOCAL da máquina do
+  # runner (contêiner brizu-supabase-db, com as marcas de banco local). Sem o
+  # contêiner o job FALHA — não pula em silêncio.
+  banco-local:
+    # runner self-hosted com o banco local: só por acionamento manual (quando o
+    # runner do PC estiver registrado), só na main (código que já passou pelo
+    # PR) e nunca com código de fork. Sem ele, a prova do banco é feita no PC
+    # com npm run test:db-local.
+    # vars.LOCAL_DB_RUNNER='true' só depois de registrar o runner (senão o job
+    # ficaria na fila sem máquina e travaria o release-gate)
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'DZ23-LTDA/brizu' && github.ref == 'refs/heads/main' && vars.LOCAL_DB_RUNNER == 'true'
+    runs-on: [self-hosted, dz23]
+    timeout-minutes: 30
+    # o banco local é um só: duas execuções (de refs diferentes) não se cruzam
+    concurrency:
+      group: brizu-banco-local
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Require the local Supabase database container
+        run: docker inspect --format '{{.State.Running}}' brizu-supabase-db | grep -qx true
+      - name: Database contracts (supabase/tests)
+        env:
+          SUPABASE_DB_CONTAINER: brizu-supabase-db
+        run: npm run test:db-contracts
+      - name: Database verifications on the local database (rollback, no leftovers)
+        run: npm run test:db-local
+
+  # Banco DESCARTÁVEL na máquina do GitHub: sobe o Supabase local da CLI sem
+  # migrações, aplica supabase/migrations do zero pelo psql, marca o banco como
+  # local (as mesmas duas marcas que o PC tem) e roda os contratos e as
+  # verificações, com uma semente mínima de dados. Bloqueante (R13): o
+  # release-gate exige sucesso em todo evento (primeiro run verde: 46778799158).
+  banco-descartavel:
+    runs-on: ubuntu-24.04
+    # +15 min (TEC-12): build do app e e2e do agendamento contra este banco;
+    # +15 min (F26): e2e da agenda
+    # +15 min (G0-E2E J3): e2e da operação da dona (comanda e caixa)
+    # +10 min (G0-E2E J2): e2e do link do horário (remarcar e cancelar)
+    # +10 min (G0-E2E J1): e2e da confirmação do agendamento (WhatsApp simulado)
+    # +10 min (G0-E2E J5): e2e da recepção que agenda por telefone
+    # +10 min (G0-E2E J7): e2e da loja em modo de leitura
+    # +10 min (G0-E2E J4): e2e do profissional isolado
+    # O "Booking e2e + axe" foi para o job paralelo e2e-agendamento-axe; o limite
+    # deste job não baixa (a regra proíbe reduzir timeout)
+    # +10 min (feriados, fatia 4): e2e do feriado municipal fechado
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Node, dependências, Supabase sem migrações, migrações pelo psql, marcas de
+      # banco local e semente mínima: a mesma sequência do job e2e-agendamento-axe
+      # (.github/actions/banco-descartavel-pronto)
+      - name: Prepare the disposable database (Node, Supabase, migrations, local marks, seed)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: banco
+      - name: Database contracts (supabase/tests)
+        env:
+          SUPABASE_DB_CONTAINER: brizu-supabase-db
+        run: npm run test:db-contracts
+      - name: Database verifications (rollback, no leftovers)
+        run: npm run test:db-local
+      # R14: o roteiro de ACL do corte tem de ser igual ao que o gerador produz
+      # a partir de um banco recriado SÓ com as migrações (este). Deriva do banco
+      # do PC (grant manual, migração faltando) aparece aqui como diff.
+      - name: Cutover ACL script matches the migrations
+        env:
+          SUPABASE_DB_CONTAINER: brizu-supabase-db
+        run: sh scripts/cutover/conferir-acl-gerado.sh
+      # O nome do contêiner da CLI de volta (a API e o Auth do stack procuram
+      # supabase_db_<project_id>), o Chromium e o build do app contra este banco
+      - name: Prepare the e2e app (CLI container name, Chromium, build)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: preparar-app
+      # A Evolution simulada, os segredos de TESTE do job (mascarados) e o app
+      # servido na porta 3100
+      - name: Start built app against the disposable Supabase
+        # até 160 s esperando Auth e API, mais até 120 s esperando o app
+        timeout-minutes: 8
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: subir-app
+      # F26: agenda do painel no navegador real, com a dona e a recepção, no
+      # desktop (1280) e no celular (390): encaixe fora do expediente, conflito
+      # com o Google, os dois juntos (duas confirmações), o "Voltar" que não grava
+      # e o aviso de loja sem horário (link para a dona, "peça a quem administra"
+      # para a recepção). Fixture própria com IDs fixos, apagada no fim pelo
+      # executor; o executor confere no banco o conjunto exato do que foi gravado.
+      - name: Agenda e2e (business hours, Google conflict, owner and reception)
+        # 19 casos seriais (10 em 1280, com a Semana, e 9 em 390): ~8 min no PC
+        timeout-minutes: 25
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/agenda-expediente-banco-local.sh
+      # R021: tela "Repetir" da Agenda no navegador real, a dona no desktop (1280)
+      # e a recepção no celular (390): a prévia por data (livre, feriado, Google,
+      # ocupado), a confirmação por data, o resultado e a agenda recarregada.
+      # Fixture própria com IDs fixos, apagada no fim pelo executor, que confere no
+      # banco as repetições exatas, a marca da série e um push por série.
+      - name: Repeat appointment e2e (preview per date, one notice per series)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/agenda-repetir-banco-local.sh
+      # G0-E2E J3: operação da dona no navegador real (desktop 1280): abre o caixa
+      # com R$ 100, confirma o agendamento pendente de hoje, registra a chegada e
+      # conclui, cobra na comanda em dinheiro com R$ 5 de desconto (lançada no
+      # caixa) e fecha o caixa conferindo R$ 145. Fixture própria com IDs fixos
+      # e3d00000-…, apagada no fim pelo executor, que confere no banco o estado
+      # exato (agendamento, comanda, lançamento da sessão e caixa).
+      - name: Owner operation e2e (confirm, check-in, comanda, cash register)
+        # um caso só: ~2 min no PC; até 5,5 min a mais se cair perto da meia-noite
+        # na loja (o executor espera a virada: o agendamento é de hoje)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/operacao-da-dona-banco-local.sh
+      # G0-E2E J2: o cliente usa o link do horário (/horario#t=…) no navegador real
+      # (desktop 1280): vê o horário, remarca para outro dia às 15:00, recarrega e
+      # continua vendo o novo, cancela, e o link velho deixa de valer. Fixture
+      # própria com IDs fixos e3e00000-… (a chave do link é sorteada pelo executor
+      # e só o hash vai ao banco), apagada no fim pelo executor, que confere no
+      # banco o agendamento cancelado no dia novo às 15:00 e a remarcação contada.
+      - name: Appointment link e2e (reschedule, cancel, old link refused)
+        # um caso só: ~15 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/link-do-horario-banco-local.sh
+      # G0-E2E J1: o visitante agenda pelo /agendar (desktop 1280) e a confirmação
+      # sai pelo WhatsApp SIMULADO: o executor chama a rotina barber-reminders com o
+      # CRON_SECRET e confere na Evolution simulada UMA mensagem de texto ao telefone
+      # do cliente, com a loja, o horário e o link seguro do horário; o link abre o
+      # horário certo; a segunda chamada não manda outra. Fixture própria com IDs
+      # fixos e3f00000-…, apagada no fim pelo executor. CRON_SECRET e
+      # EVOLUTION_SIMULADA_LOG vêm do GITHUB_ENV do passo que sobe o app.
+      - name: Booking confirmation e2e (simulated WhatsApp, link, sent once)
+        # um caso só: ~30 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/confirmacao-do-agendamento-banco-local.sh
+      # I1/F3b: a Sofia no WhatsApp, só com as simuladas (Evolution e IA): a mensagem
+      # entra pelo webhook, a fila da Sofia é drenada pelo cron e a resposta sai pela
+      # Evolution simulada. Casos: (a) caminho feliz, (b) a mesma mensagem duas vezes,
+      # (c) segredo errado ou ausente, (d) IA fora do ar, (e) pedido de atendente; o executor
+      # confere o ESTADO NO BANCO de cada um.
+      # Fixture própria com IDs fixos e17f0000-…, apagada no fim pelo executor.
+      # CRON_SECRET, EVOLUTION_SIMULADA_LOG e IA_SIMULADA_LOG vêm do GITHUB_ENV do
+      # passo que sobe o app.
+      - name: Sofia WhatsApp e2e (simulated Evolution and AI, database state)
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/sofia-whatsapp-banco-local.sh
+      # G0-E2E J5: a recepção (login por senha, papel Recepção) cadastra um cliente
+      # novo em Clientes e marca o horário dele na célula das 10:00 da Agenda; um
+      # visitante no /agendar não vê mais as 10:00 desse dia (as 10:30 continuam).
+      # O executor confere no banco UM cliente com o telefone e UM agendamento às
+      # 10:00 com o profissional e o serviço. Fixture própria com IDs fixos,
+      # apagada no fim pelo executor.
+      - name: Front desk phone booking e2e (new client, agenda cell, slot taken)
+        # um caso só: ~40 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/recepcao-por-telefone-banco-local.sh
+      # G0-E2E J7: loja com a assinatura cancelada (modo de leitura). A dona e a
+      # recepção (login por senha) leem a loja e a Agenda, mas confirmar, abrir
+      # comanda e abrir o caixa são recusados com o texto único do modo de leitura;
+      # o visitante do /agendar lê que a loja não recebe agendamentos. O executor
+      # confere no banco que nada gravou. Fixture própria com IDs fixos, apagada no
+      # fim pelo executor.
+      - name: Read-only shop e2e (team reads, writes refused, no public booking)
+        # um caso só, dois papéis: ~60 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/loja-somente-leitura-banco-local.sh
+      # G0-E2E J4: o profissional A (login por senha) vê na "Minha agenda" e em
+      # "Minhas comissões" só o que é dele; pela API, com a sessão dele, o
+      # agendamento e a comissão do colega B não vêm; ele conclui o atendimento e a
+      # comissão de R$ 20,00 aparece. O executor confere no banco o atendimento
+      # concluído com a comissão do A e o do B intacto. Fixture própria com IDs
+      # fixos, apagada no fim pelo executor.
+      - name: Professional isolation e2e (own agenda and commissions, completes)
+        # um caso só: ~40 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/profissional-isolado-banco-local.sh
+      # Feriados regionais, fatia 4: a dona (login por senha) de uma loja em
+      # Campinas liga, em Funcionamento, o feriado municipal da cidade; o visitante
+      # do /agendar lê "Sem horários livres neste dia." nesse dia e vê horários no
+      # seguinte. O executor confere no banco o único bloqueio, o da loja inteira
+      # cobrindo o dia local, e nenhum agendamento. Fixture própria com IDs fixos
+      # (e o feriado de teste), apagada no fim pelo executor.
+      - name: Municipal holiday e2e (owner closes the day, no public booking)
+        # um caso só: ~40 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/feriado-municipal-banco-local.sh
+      # G0-E2E J6 (opção A1, sem rede e sem chave da Stripe): a cobrança online
+      # pendente de um agendamento; o executor assina eventos do Checkout com o
+      # segredo de TESTE do app deste job (E2E_STRIPE_WEBHOOK_SEGREDO, do GITHUB_ENV)
+      # e confere o banco a cada um: assinatura forjada recusada (400, nada muda),
+      # sessão que não confere só alerta, a expiração assinada fecha a cobrança e a
+      # dona vê "Pagamento não concluído" no detalhe da Agenda. O pago e o estorno
+      # (que consultam a API da Stripe) ficam fora. Fixture própria, apagada no fim.
+      - name: Online payment e2e (signed webhook, forged refused, expiry, mismatch alert)
+        # dois testes curtos e quatro chamadas ao webhook: ~1 min no PC
+        timeout-minutes: 5
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          : "${E2E_STRIPE_WEBHOOK_SEGREDO:?o segredo de teste do webhook não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/pagamento-online-banco-local.sh
+      # G0-E2E J6-B (A2): o pago e o estorno da cobrança online, sem rede. Este passo
+      # sobe, SÓ para ele, a Stripe simulada (scripts/e2e/stripe-simulada.mjs, em
+      # 127.0.0.1:4020, chave de teste sk_test_e2e gerada agora e mascarada) e uma
+      # SEGUNDA instância do app (o mesmo build, em 127.0.0.1:3101) com a válvula
+      # STRIPE_API_SIMULADA_URL e as seis condições dela; o app do job (3100), que os
+      # outros e2e usam, continua sem a válvula. O executor assina os eventos com o
+      # segredo de teste do job e confere o banco a cada um: destino errado só
+      # alerta, o pagamento fecha em PAID, o estorno (com a reserva que o botão do
+      # painel criaria) em REFUNDED, a dona vê cada estado, e a simulada só recebe as
+      # consultas do contrato. As duas instâncias saem no fim do passo.
+      #
+      # G0-E2E J6-C (A2 fatia 4), na mesma instância e na mesma simulada: a recepção
+      # (não é dona) pede o estorno pela API e é recusada sem chegar à simulada; a
+      # dona estorna pelo botão "Estornar" e vê "Estornado"; o mesmo pedido de novo
+      # (mesma chave de idempotência) não estorna de novo; a simulada recebe
+      # EXATAMENTE um POST /v1/refunds, com a chave.
+      #
+      # G0-E2E J6-D (A2 fatia 4c), na mesma instância e na mesma simulada, que força
+      # a resposta do estorno (forcar_post_refunds no estado dela): a Stripe recusa
+      # (400) e a dona vê o aviso, a cobrança segue paga e a reserva fecha; a resposta
+      # do estorno se perde (500 depois de criar) e a cobrança segue paga até o
+      # segundo clique, que, com a mesma chave, conclui o MESMO estorno, sem outro.
+      - name: Online payment paid and refunded e2e (simulated Stripe, second app instance)
+        # sobe a simulada e a segunda instância (até 2 min) e roda a J6-B (três testes
+        # curtos, quatro chamadas ao webhook, ~1,5 min no PC) e a J6-C (dois testes,
+        # ~30 s no PC) e a J6-D (dois testes, ~1 min no PC); 8 -> 12 min com a J6-C
+        # e 12 -> 16 min com a J6-D (só sobe)
+        timeout-minutes: 16
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          : "${E2E_STRIPE_WEBHOOK_SEGREDO:?o segredo de teste do webhook não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          CHAVE="sk_test_e2e$(openssl rand -hex 32)"
+          echo "::add-mask::$CHAVE"
+          ESTADO="$RUNNER_TEMP/stripe-simulada-estado.json"
+          REGISTRO="$RUNNER_TEMP/stripe-simulada.jsonl"
+          echo '{}' > "$ESTADO"
+          : > "$REGISTRO"
+          STRIPE_SIMULADA_CHAVE="$CHAVE" STRIPE_SIMULADA_ESTADO="$ESTADO" STRIPE_SIMULADA_LOG="$REGISTRO" \
+            STRIPE_SIMULADA_PORTA=4020 nohup node scripts/e2e/stripe-simulada.mjs \
+            > "$RUNNER_TEMP/stripe-simulada.txt" 2>&1 &
+          SIMULADA=$!
+          NODE_ENV=production HOST=127.0.0.1 PORT=3101 TURNSTILE_DESLIGADO=1 \
+          PUBLIC_SITE_URL=http://127.0.0.1:3101 PUBLIC_APP_URL=http://127.0.0.1:3101 \
+          STRIPE_ENV=sandbox PAYMENTS_SANDBOX_WEBHOOK_SECRET="$E2E_STRIPE_WEBHOOK_SEGREDO" \
+          STRIPE_SANDBOX_API_KEY="$CHAVE" STRIPE_API_SIMULADA_URL=http://127.0.0.1:4020 \
+            nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-stripe-simulada.log" 2>&1 &
+          APP=$!
+          trap 'kill "$APP" "$SIMULADA" 2> /dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:4020/health && break
+            [ "$i" = 20 ] && { echo "::error::Stripe simulada não respondeu em 20 s"; cat "$RUNNER_TEMP/stripe-simulada.txt"; exit 1; }
+            sleep 1
+          done
+          for i in $(seq 1 60); do
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3101/ && break
+            [ "$i" = 60 ] && { echo "::error::a segunda instância do app não respondeu em 120 s"; cat "$RUNNER_TEMP/app-stripe-simulada.log"; exit 1; }
+            sleep 2
+          done
+          # a partida reconheceu a válvula (as seis condições): sem isto o e2e não vale
+          grep -q "STRIPE SIMULADA (STRIPE_API_SIMULADA_URL)" "$RUNNER_TEMP/app-stripe-simulada.log" \
+            || { echo "::error::a segunda instância não subiu com a Stripe simulada"; exit 1; }
+          E2E_BASE_URL=http://127.0.0.1:3101 E2E_STRIPE_SIMULADA_ESTADO="$ESTADO" \
+            E2E_STRIPE_SIMULADA_LOG="$REGISTRO" bash scripts/e2e/pagamento-pago-estorno-banco-local.sh
+          E2E_BASE_URL=http://127.0.0.1:3101 E2E_STRIPE_SIMULADA_ESTADO="$ESTADO" \
+            E2E_STRIPE_SIMULADA_LOG="$REGISTRO" bash scripts/e2e/pagamento-botao-estorno-banco-local.sh
+          E2E_BASE_URL=http://127.0.0.1:3101 E2E_STRIPE_SIMULADA_ESTADO="$ESTADO" \
+            E2E_STRIPE_SIMULADA_LOG="$REGISTRO" bash scripts/e2e/pagamento-falha-estorno-banco-local.sh
+      # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
+      # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
+      # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
+      # Fixture própria com IDs fixos (dois perfis fictícios só com dados
+      # comerciais), apagada no fim pelo executor, que confere no banco o pedido
+      # exato (sem contato) e o outro perfil intocado.
+      - name: Catalog removal e2e (unclaimed profile, 15-day notice, axe)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          # SUPABASE_DB_CONTAINER e E2E_SUPABASE_URL vêm do GITHUB_ENV (passos do
+          # banco e do build), como nos e2e acima
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL não chegou (passo do build)}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/remocao-catalogo-banco-local.sh
+      # Plataforma (super_admin): um super_admin SÓ DE TESTE com um fator TOTP de
+      # teste (IDs fixos e2500000-…, apagado no fim pelo executor) entra pelo código
+      # de 6 dígitos e o e2e confere "Pular para o conteúdo" e o axe nas 20 telas no
+      # desktop e em 3 no celular, nos dois temas.
+      - name: Platform e2e (second factor, skip link, axe on every screen)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/plataforma-banco-local.sh
+      # G6-9-P3 (G0-2400): a consulta pública do perfil (loader de /$slug e do
+      # agendamento) em disco nativo e em escala (1.000 lojas, 5.000
+      # pré-cadastros): 1ª consulta de conexão nova e a quente, medianas no resumo
+      # do job. Só reprova acima de 500 ms na 1ª consulta ou se o perfil não vier.
+      # Último passo que usa o banco: a semente fica (o banco é descartado), e
+      # roda mesmo se o e2e falhar, para o número sair (o job continua vermelho:
+      # este passo não troca o resultado do e2e). SUPABASE_DB_CONTAINER vem do
+      # passo "Restore the CLI database...".
+      - name: Public profile query timing at scale (cold and warm)
+        if: success() || failure()
+        timeout-minutes: 10
+        env:
+          E2E_BANCO_DESCARTAVEL: "1"
+        run: bash scripts/ci/medir-perfil-publico.sh
+      - name: Booking e2e server log
+        if: failure() || cancelled()
+        run: mkdir -p test-results && cp "$RUNNER_TEMP/app-e2e.log" test-results/app-e2e.log || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() || cancelled()
+        with:
+          if-no-files-found: ignore
+          name: agendamento-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  # Job paralelo do banco descartável: a MESMA preparação do banco-descartavel
+  # (.github/actions/banco-descartavel-pronto: Supabase, migrações, marcas, semente,
+  # build e app) e só o "Booking e2e + axe" (o passo mais longo, ~28 min no run
+  # 49979158455), que saiu do banco-descartavel. O executor desse passo reaplica
+  # a semente idempotente e as fixtures dele (scripts/e2e/agendamento-banco-local.sh)
+  # e não depende do que as verificações SQL do outro job deixam no banco.
+  # Bloqueante como o banco-descartavel: o release-gate exige sucesso em todo evento.
+  e2e-agendamento-axe:
+    runs-on: ubuntu-24.04
+    # 35 min do passo do e2e (o mesmo limite de antes) + até 8 min de subir o app
+    # + a preparação (Supabase, migrações, semente, Chromium e build: ~4 min no run
+    # 49979158455), com folga
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Node, dependências, Supabase sem migrações, migrações pelo psql, marcas de
+      # banco local e semente mínima: a mesma sequência do job banco-descartavel
+      # (.github/actions/banco-descartavel-pronto)
+      - name: Prepare the disposable database (Node, Supabase, migrations, local marks, seed)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: banco
+      # O nome do contêiner da CLI de volta (a API e o Auth do stack procuram
+      # supabase_db_<project_id>), o Chromium e o build do app contra este banco
+      - name: Prepare the e2e app (CLI container name, Chromium, build)
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: preparar-app
+      # A Evolution simulada, os segredos de TESTE do job (mascarados) e o app
+      # servido na porta 3100
+      - name: Start built app against the disposable Supabase
+        # até 160 s esperando Auth e API, mais até 120 s esperando o app
+        timeout-minutes: 8
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: subir-app
+      # Tempos do run 49745148256 (banco-descartavel, 20 min 12 s de passo; estourou o limite de 20):
+      # contraste-campos 3 s; agendar-ultima-escolha 8 s; agendar-disputa 12 s (celular e desktop);
+      # agendamento 7 s; axe-logado (43 testes) 2,4 min; medidas-profissional 1,2 min;
+      # medidas-admin-operacao 3,1 min; medidas-admin-cadastros 5,5 min; axe-cliente (26) 6,7 min;
+      # pwa-offline (14) ~0,5 min; altura-cabecalho-toast (4) ~45 s (ainda não estava no run).
+      # Sem o altura, a soma é o 20 min 12 s medido; com ele, ~21 min: o limite antigo não cabia.
+      # 35 min deixam margem para o crescimento dos e2e desta frente (a cada fatia que entra aqui).
+      - name: Booking e2e, then accessibility (axe) on shop, booking and owner panel
+        timeout-minutes: 35
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+          # banco recriado neste job: a semente do passo anterior é reaproveitada
+          E2E_BANCO_DESCARTAVEL: "1"
+          # entrega da mídia (2410): liga a conferência do worker e da Evolution
+          # simulada; CRON_SECRET e EVOLUTION_SIMULADA_LOG vêm do GITHUB_ENV do passo anterior
+          E2E_ENTREGA_MIDIA: "1"
+        run: |
+          # SUPABASE_DB_CONTAINER vem do passo "Restore the CLI database..."
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          echo "banco do e2e: $SUPABASE_DB_CONTAINER"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/agendamento-banco-local.sh
+      # violações moderate e minor não reprovam: ficam no relatório
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: axe-logado-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/axe/
+          retention-days: 14
+      # recortes da tela visível (Clientes em 390 e 1280 px, claro e escuro) e o aviso do 409
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: visual-banco-descartavel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/visual/
+          retention-days: 14
+      - name: Booking e2e server log
+        if: failure() || cancelled()
+        run: mkdir -p test-results && cp "$RUNNER_TEMP/app-e2e.log" test-results/app-e2e.log || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() || cancelled()
+        with:
+          if-no-files-found: ignore
+          name: e2e-agendamento-axe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  # TEC-14: a voz Piper e o Whisper da Sofia (revisões e SHA-256 lidos do Dockerfile
+  # do speech-gateway) ainda têm os bytes registrados; hash errado é recusado.
+  # Job próprio, em paralelo: baixa cerca de 210 MB do Hugging Face e, no pior
+  # caso das novas tentativas (ver o script), leva cerca de 44 min, mais do que
+  # cabe no limite do quality-gate.
+  modelos-sofia:
+    runs-on: ubuntu-24.04
+    # o gate (até 55 min no pior caso de rede), o build real da imagem com o smoke
+    # (até 25 min sem cache) e o salvamento dos caches: 60 -> 100 min (só sobe)
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # os ~210 MB dos modelos ficam em cache por Dockerfile e gate: com o cache
+      # cheio o gate não baixa os modelos e ainda confere os metadados no Hugging
+      # Face, mas o HF fora do ar (rede, 429, 5xx) só vira aviso (o release-gate
+      # não depende dele no ar); os bytes do cache passam pela mesma conferência
+      # de SHA-256
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/voz-sofia
+          key: voz-sofia-${{ hashFiles('services/speech-gateway/Dockerfile', 'scripts/ci/conferir-voz-sofia.sh') }}
+      - name: Sofia speech models pin (Piper and Whisper revisions, SHA-256)
+        timeout-minutes: 55
+        # a mesma pasta do actions/cache acima
+        run: VOZ_SOFIA_CACHE="$HOME/.cache/voz-sofia" bash scripts/ci/conferir-voz-sofia.sh
+      # build REAL da imagem do speech-gateway (TEC-14(a)): fecha a diferença entre
+      # a leitura do Dockerfile pelo gate e o Docker; a imagem sobe sem rede, fica
+      # saudável, recusa sem token e sintetiza e transcreve com token. Camadas em
+      # cache pelo conteúdo do serviço: com o cache cheio, o build não baixa os
+      # pacotes nem os modelos de novo
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/buildx-speech-gateway
+          key: buildx-speech-gateway-${{ hashFiles('services/speech-gateway/**') }}
+          restore-keys: buildx-speech-gateway-
+      - name: Sofia speech gateway real image build and smoke (offline)
+        timeout-minutes: 25
+        run: BUILDX_CACHE="$RUNNER_TEMP/buildx-speech-gateway" bash scripts/ci/smoke-speech-gateway.sh
+
+  # Contraste de texto sobre foto, degradê ou textura, medido com pixels reais
+  # (tests/e2e/contraste-foto.spec.ts: desktop e celular, claro e escuro). As
+  # páginas medidas são de marketing e não leem o banco: constrói o mesmo
+  # artefato node-server do test:artifact e o sobe sem credenciais.
+  contraste-e2e:
+    needs: quality-gate
+    runs-on: ubuntu-24.04
+    # local: 41 testes em ~1,5–2 min; o passo do e2e tem limite próprio para
+    # que estourar o tempo não se confunda com build ou instalação lentos
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Playwright version (cache key)
+        id: pw
+        run: echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.versao }}
+      - name: Install Chromium (and system deps)
+        run: npm exec --no -- playwright install --with-deps chromium
+      - name: Build
+        env:
+          NITRO_PRESET: node-server
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:container
+      # o que saiu do pacote de entrada (página do /horario, cabeçalho e rodapé
+      # públicos) continua fora dele: toda página baixa esse pacote antes do clique
+      - name: Entry bundle stays lean
+        run: node scripts/conferir-pacote-de-entrada.mjs .output
+      - name: Start built app (no production credentials)
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          NODE_ENV=production HOST=127.0.0.1 PORT=3100 BRIZU_TESTE_SEM_BANCO=1 \
+            nohup node .output/server/index.mjs > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3100/ && exit 0
+            sleep 2
+          done
+          echo "::error::app não respondeu em 120 s"; cat "$RUNNER_TEMP/app.log"; exit 1
+      # Um projeto só (desktop-chromium) basta: o spec percorre por conta própria
+      # desktop 1280 e celular 390 (DPR 3), claro e escuro (TAMANHOS). Com
+      # E2E_BASE_URL, o playwright.config mede o artefato acima e não sobe webServer.
+      - name: Contrast e2e
+        timeout-minutes: 20
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          # sem falso verde: todo teste que a matriz gera (Total do --list) tem
+          # de passar (ou passar no retry); o próprio spec fixa os eixos da matriz
+          total=$(npm run --silent test:e2e:contraste -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes de contraste veio vazia"; exit 1; }
+          npm run test:e2e:contraste 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          echo "contraste: $passou aprovados + $instavel instáveis de $total" >> "$GITHUB_STEP_SUMMARY"
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes de contraste"; exit 1; }
+      # TEC-10: o texto da busca nunca chega à medição. GTM e coletor do Google
+      # interceptados no próprio navegador (nada sai do runner); marcador
+      # sintético na busca; aceite e recusa em sessões novas.
+      - name: Search privacy in analytics e2e
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          total=$(npm run --silent test:e2e:medicao -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes de medição veio vazia"; exit 1; }
+          npm run test:e2e:medicao 2>&1 | tee "$RUNNER_TEMP/e2e-medicao.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e-medicao.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes de medição"; exit 1; }
+      # WCAG 2.2 AA nas telas públicas sem banco: critical ou serious reprova
+      - name: Accessibility (axe) on public pages
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          total=$(npm run --silent test:e2e:axe -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes de acessibilidade veio vazia"; exit 1; }
+          npm run test:e2e:axe 2>&1 | tee "$RUNNER_TEMP/e2e-axe.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e-axe.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes de acessibilidade"; exit 1; }
+      # G6 item 9: o CSS vai dentro do HTML (sem folha bloqueante) e continua assim
+      # e as reservas métricas da Inter e da Sora seguram as linhas na troca da fonte (CLS)
+      - name: CSS in the HTML e2e
+        # fontes-reserva soma 10 casos de até 90 s cada (duas aberturas por caso),
+        # mais o css-no-html, que tinha o passo inteiro de 10 min, e folga
+        timeout-minutes: 30
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          total=$(npm run --silent test:e2e:css -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes de CSS no HTML veio vazia"; exit 1; }
+          npm run test:e2e:css 2>&1 | tee "$RUNNER_TEMP/e2e-css.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e-css.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes de CSS no HTML"; exit 1; }
+      # código que saiu do pacote de entrada (horário e artigo do blog) continua
+      # abrindo por link direto, por navegação no app e sem rede, pelo service worker
+      - name: On-demand routes e2e
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          total=$(npm run --silent test:e2e:rotas-sob-demanda -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes das rotas sob demanda veio vazia"; exit 1; }
+          npm run test:e2e:rotas-sob-demanda 2>&1 | tee "$RUNNER_TEMP/e2e-rotas.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e-rotas.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes das rotas sob demanda"; exit 1; }
+      # violações moderate e minor não reprovam: ficam no relatório
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: axe-publico-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/axe/
+          retention-days: 14
+      - name: Server log
+        if: failure() || cancelled()
+        run: mkdir -p test-results && cp "$RUNNER_TEMP/app.log" test-results/app.log || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() || cancelled()
+        with:
+          if-no-files-found: ignore
+          name: contraste-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  release-gate:
+    if: ${{ always() && !cancelled() }}
+    needs:
+      [
+        quality-gate,
+        modelos-sofia,
+        arm64-package,
+        banco-local,
+        banco-descartavel,
+        e2e-agendamento-axe,
+        contraste-e2e,
+      ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all candidate checks to succeed
+        env:
+          QUALITY_RESULT: ${{ needs.quality-gate.result }}
+          DESCARTAVEL_RESULT: ${{ needs.banco-descartavel.result }}
+          AGENDAMENTO_AXE_RESULT: ${{ needs.e2e-agendamento-axe.result }}
+          ARM64_RESULT: ${{ needs.arm64-package.result }}
+          BANCO_RESULT: ${{ needs.banco-local.result }}
+          CONTRASTE_RESULT: ${{ needs.contraste-e2e.result }}
+          MODELOS_RESULT: ${{ needs.modelos-sofia.result }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          test "$QUALITY_RESULT" = success
+          # R13: as provas SQL no banco recriado só com as migrações bloqueiam
+          # em todo evento (PR, push e release).
+          test "$DESCARTAVEL_RESULT" = success || {
+            echo "::error::banco descartável: $DESCARTAVEL_RESULT"
+            exit 1
+          }
+          # o e2e do agendamento e o axe, no job paralelo do banco descartável:
+          # bloqueiam em todo evento, como o banco descartável
+          test "$AGENDAMENTO_AXE_RESULT" = success || {
+            echo "::error::e2e do agendamento e axe (banco descartável): $AGENDAMENTO_AXE_RESULT"
+            exit 1
+          }
+          # Contraste de texto sobre foto medido com pixels reais: bloqueia em
+          # todo evento, como o banco descartável.
+          test "$CONTRASTE_RESULT" = success || {
+            echo "::error::contraste sobre foto (e2e): $CONTRASTE_RESULT"
+            exit 1
+          }
+          # Modelos de fala da Sofia fixados e conferidos: bloqueia em todo evento.
+          test "$MODELOS_RESULT" = success || {
+            echo "::error::modelos de fala da Sofia: $MODELOS_RESULT"
+            exit 1
+          }
+          # Candidato a release é SÓ o acionamento manual (workflow_dispatch) na
+          # main: é ele que roda o banco no runner do PC e a imagem ARM64. Nele,
+          # os dois têm de ter rodado e passado. Em PR, push e fila de merge,
+          # pulado é aceito e fica registrado no resumo. Falha ou cancelamento
+          # nunca passam, em nenhum evento.
+          for par in "imagem ARM64:$ARM64_RESULT" "banco local:$BANCO_RESULT"; do
+            nome="${par%%:*}"; res="${par##*:}"
+            case "$res" in
+              success) ;;
+              skipped)
+                if [ "$EVENTO" != workflow_dispatch ]; then
+                  echo "::notice::$nome não rodou neste CI ($EVENTO, pulado)"
+                  echo "- $nome: pulado ($EVENTO)" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "::error::$nome não rodou no candidato a release (acionamento manual)"
+                  exit 1
+                fi ;;
+              *) echo "::error::$nome: $res"; exit 1 ;;
+            esac
+          done
