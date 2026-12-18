@@ -6,6 +6,7 @@
  * agendamento e com a mesma semente (loja, dona de teste e reservas): no PC e
  * no job banco-descartavel do CI.
  */
+import { abrirAbaDaAgenda, profissionalComCartao } from "./support/abas-da-agenda";
 import { LOJA } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
 import { esperarSemBotao } from "./support/botao-de-suporte";
@@ -118,6 +119,33 @@ for (const tela of PAINEL)
               timeout: 30_000,
             });
           }
+          // no celular a Agenda abre na Lista (a tela nova): é ela que o axe e a
+          // conferência de corte veem primeiro; depois o Dia, que mostra UMA coluna
+          // (a do profissional escolhido no seletor) e a Semana, que vira lista por dia
+          if (tela.caminho === "/admin/agenda" && l.celular) {
+            await expect(page.getByRole("tab", { name: "Lista", exact: true })).toHaveAttribute(
+              "aria-selected",
+              "true",
+              { timeout: 30_000 },
+            );
+            await expect(page.getByTestId("agenda-lista-appt").first()).toBeVisible();
+            expect(
+              await page
+                .getByTestId("agenda-lista-appt")
+                .evaluateAll((cartoes) =>
+                  cartoes
+                    .filter(
+                      (c) =>
+                        c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1,
+                    )
+                    .map((c) => c.textContent ?? ""),
+                ),
+              "cartão da lista que corta o conteúdo",
+            ).toEqual([]);
+            await conferirAxe(page, `agenda lista ${l.nome} ${tema}`);
+            await abrirAbaDaAgenda(page, "Dia");
+            await profissionalComCartao(page, "agenda-appt");
+          }
           // nenhum cartão do dia corta o que mostra (30 min cortava situação e valor)
           if (tela.caminho === "/admin/agenda") {
             // sem cartão na tela a conferência passaria vazia
@@ -138,7 +166,15 @@ for (const tela of PAINEL)
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
           if (tela.caminho === "/admin/agenda") {
             // a semana tem outra escala: nenhuma linha passa da borda do cartão
-            await page.getByRole("tab", { name: "Semana" }).click();
+            await abrirAbaDaAgenda(page, "Semana");
+            if (l.celular) {
+              // no celular a Semana é a lista agrupada por dia
+              await expect(page.getByTestId("agenda-lista-appt").first()).toBeVisible({
+                timeout: 30_000,
+              });
+              await conferirAxe(page, `agenda semana ${l.nome} ${tema}`);
+              return;
+            }
             const cartoes = page.getByTestId("agenda-semana-appt");
             await expect(cartoes.first()).toBeVisible({ timeout: 30_000 });
             expect(

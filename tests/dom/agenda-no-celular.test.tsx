@@ -250,7 +250,9 @@ describe("Agenda no celular", () => {
     const aba = await screen.findByRole("tab", { name: "Lista" });
     expect(aba.getAttribute("data-state")).toBe("active");
     const cartao = await screen.findByTestId("agenda-lista-appt");
-    expect(cartao.getAttribute("aria-label")).toMatch(/Ana.*Corte.*Confirmado/);
+    expect(cartao.textContent).toMatch(/Ana.*Corte.*Confirmado/);
+    // o nome acessível é o texto do cartão (um aria-label diferente falha no axe)
+    expect(cartao.hasAttribute("aria-label")).toBe(false);
     expect(screen.getByLabelText("Profissional")).toBeTruthy();
     // a grade de colunas não é a visão aberta
     expect(screen.queryByTestId("grade-do-dia")).toBeNull();
@@ -289,6 +291,19 @@ describe("Agenda no celular", () => {
     const hoje = dias.find((d) => d.textContent?.includes("hoje"));
     expect(hoje).toBeTruthy();
     expect(within(hoje!).getByTestId("agenda-lista-appt")).toBeTruthy();
+  });
+
+  it("Dia de um profissional sem atendimentos diz de quem é o dia", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    await trocarAba("Dia");
+    // o atendimento da fixture é da Bia: o dia do Caio está vazio
+    const seletor = await screen.findByLabelText("Profissional");
+    expect(screen.queryByText(/Bia não tem atendimentos neste dia/)).toBeNull();
+    fireEvent.change(seletor, { target: { value: "prof-2" } });
+    expect(screen.getByText(/Caio não tem atendimentos neste dia/)).toBeTruthy();
   });
 
   it("Dia mostra uma coluna só, a escolhida no seletor", async () => {

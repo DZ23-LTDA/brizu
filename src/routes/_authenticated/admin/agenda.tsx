@@ -1049,12 +1049,22 @@ function AgendaPage() {
           ) : (
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
               {celular && (
-                <SeletorDeProfissional
-                  profissionais={profissionaisDaGrade}
-                  valor={profissionalEscolhido ?? profissionaisDaGrade[0]?.id ?? null}
-                  onChange={setProfissionalDoCelular}
-                  todos={false}
-                />
+                <div className="space-y-2">
+                  <SeletorDeProfissional
+                    profissionais={profissionaisDaGrade}
+                    valor={profissionalEscolhido ?? profissionaisDaGrade[0]?.id ?? null}
+                    onChange={setProfissionalDoCelular}
+                    todos={false}
+                  />
+                  {/* a coluna vazia não pode parecer tela quebrada: diz de quem é o dia */}
+                  {profissionaisDoDia.length === 1 &&
+                  !rows.some((r) => r.professional_id === profissionaisDoDia[0].id) ? (
+                    <p className="text-sm text-muted-foreground">
+                      {profissionaisDoDia[0].name} não tem atendimentos neste dia. Toque num horário
+                      ou em &quot;Novo&quot; para agendar.
+                    </p>
+                  ) : null}
+                </div>
               )}
               <TimelineDay
                 date={diaExibido}

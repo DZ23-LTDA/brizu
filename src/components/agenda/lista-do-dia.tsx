@@ -41,9 +41,8 @@ export function CartaoDeAtendimento({
       data-atendimento={a.id}
       data-testid="agenda-lista-appt"
       data-status={situacao.status}
-      aria-label={`${formatTimeBR(a.starts_at)} às ${formatTimeBR(a.ends_at)}, ${nome}, ${
-        a.service?.name ?? "serviço"
-      }, ${situacao.label}`}
+      // sem aria-label: o nome acessível é o texto do próprio cartão (hora, cliente, serviço,
+      // situação e valor), o que o axe pede (label-content-name-mismatch)
       className={cn(
         "flex min-h-14 w-full items-start justify-between gap-3 rounded-lg border bg-card p-3 text-left",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
