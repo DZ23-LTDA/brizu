@@ -1,4 +1,4 @@
-import { encerrado } from "@/lib/estados-agendamento";
+import { emAberto, encerrado } from "@/lib/estados-agendamento";
 import {
   dataValida,
   diaDaSemana,
@@ -1262,8 +1262,9 @@ function KanbanView({
                         Confirmar
                       </Button>
                     )}
-                    {/* como antes, menos no cancelado, que não se conclui */}
-                    {col.status !== "completed" && col.status !== "canceled" && (
+                    {/* só o que está em aberto se conclui: faltou, cancelado e concluído não
+                        (a regra única é emAberto, de estados-agendamento.ts; o banco também recusa) */}
+                    {emAberto(a.status) && (
                       <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
                         Concluir
                       </Button>
@@ -1358,12 +1359,12 @@ function ApptCard({
                 onIncerto={onIncerto}
               />
             )}
-            {a.status !== "completed" && (
+            {emAberto(a.status) && (
               <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
                 Concluir
               </Button>
             )}
-            {a.status !== "no_show" && a.status !== "completed" && (
+            {emAberto(a.status) && (
               <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "no_show")}>
                 Marcar falta
               </Button>
