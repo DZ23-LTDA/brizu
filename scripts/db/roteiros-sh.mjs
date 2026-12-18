@@ -38,6 +38,10 @@ export const SH_PERMITIDOS = new Map([
     "ok: depois do arquivo a sessão aceita escrita (não fica marcada)",
   ],
   [
+    "tests/sql/pre-voo-passo-8.sh",
+    "OK: passo 8 do pré-voo conta igual às funções da forma canônica",
+  ],
+  [
     "tests/sql/rate-limit-concorrencia.sh",
     "OK: rate_limit_check autoriza exatamente o limite sob concorrência",
   ],

@@ -3,7 +3,11 @@
  * fixa de versões com o histórico do banco. Este teste garante que a lista não
  * fica para trás: toda migração do repositório a partir de 20261124001400 tem
  * de estar nela, e nada fora do repositório pode estar. Garante também que o
- * passo 1 marca como "fica pendente" o mesmo Pix que a 001400 mantém.
+ * passo 1 marca como "fica pendente" o mesmo Pix que a 001400 mantém, e que o
+ * passo 8 conta pela regra da forma canônica do REPOSITÓRIO: ele roda antes das
+ * migrações, então copia (em SQL puro, sem regex solta) os corpos da última
+ * migração que define a canônica; mudar a canônica sem o passo 8 quebra aqui.
+ * As contagens contra as funções do banco ficam em tests/sql/pre-voo-passo-8.sh.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,6 +31,54 @@ describe("pré-voo do deploy", () => {
     const noPreVoo = [...bloco!.matchAll(/'(\d{14})'/g)].map((m) => m[1]!).sort();
 
     expect(noPreVoo).toEqual(doRepositorio);
+  });
+
+  describe("passo 8: a forma canônica do repositório", () => {
+    const semComentario = (sql: string) =>
+      sql
+        .split("\n")
+        .filter((l) => !/^\s*--/.test(l))
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+    // o corpo da função na ÚLTIMA migração que a define (ordem dos arquivos)
+    const corpoDaUltima = (funcao: string) => {
+      const marca = `CREATE OR REPLACE FUNCTION private.${funcao}(_fone text)`;
+      const arquivo = readdirSync(pastaMigracoes)
+        .filter((f) => /^\d{14}_.*\.sql$/.test(f))
+        .sort()
+        .filter((f) => readFileSync(join(pastaMigracoes, f), "utf8").includes(marca))
+        .pop();
+      expect(arquivo, `nenhuma migração define ${funcao}`).toBeTruthy();
+      const sql = readFileSync(join(pastaMigracoes, arquivo!), "utf8");
+      const depois = sql.slice(sql.lastIndexOf(marca));
+      const corpo = /AS \$\$([\s\S]*?)\$\$;/.exec(depois)?.[1];
+      expect(corpo, `corpo de ${funcao} não encontrado em ${arquivo}`).toBeTruthy();
+      return semComentario(corpo!);
+    };
+    // do cabeçalho "-- 8)" até o cabeçalho do passo seguinte, qualquer número
+    const passo8 = semComentario(/^-- 8\) [\s\S]*?(?=^-- \d+[a-z]*\) )/m.exec(preVoo)?.[0] ?? "");
+    const canonica = corpoDaUltima("brizu_cadastro_fone_nacional").replaceAll("_fone", "c.phone");
+    const valido = corpoDaUltima("brizu_fone_nacional_valido")
+      .replaceAll("private.brizu_cadastro_fone_nacional(_fone)", "n.nac")
+      .replaceAll("_fone", "c.phone");
+    const estrangeiro = /NOT \((.*)\)$/.exec(valido)?.[1] ?? "";
+
+    it("o passo existe e as cópias foram achadas", () => {
+      expect(passo8).toContain("from public.clients c");
+      expect(estrangeiro).toContain("LIKE '+%'");
+    });
+
+    it("copia literalmente o corpo da canônica e o do telefone válido", () => {
+      expect(passo8).toContain(canonica);
+      expect(passo8).toContain(valido);
+      expect(passo8).toContain(`SELECT ${estrangeiro} ) as e(estrangeiro)`);
+    });
+
+    it("não tem regex solta fora das cópias", () => {
+      const resto = passo8.replace(valido, "").replace(canonica, "").replace(estrangeiro, "");
+      expect(resto).not.toMatch(/regexp_replace|substr\(| !?~ '/);
+    });
   });
 
   it("marca como 'fica pendente' o mesmo Pix que a 001400 mantém (o mais novo)", () => {

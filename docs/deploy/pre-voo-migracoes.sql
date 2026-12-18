@@ -320,13 +320,41 @@ select shop_id, count(*) as canceladas_sem_data, min(id::text) as exemplo
 --    Conversas antigas do WhatsApp com 55 posto por tamanho NÃO são
 --    reconhecíveis (o banco guarda só o número, sem o JID cru; 55 + 11 dígitos
 --    tem a forma de um celular do Brasil): risco registrado no PLANO (R39).
+--    A regra abaixo é a do REPOSITÓRIO, não a do banco: este passo roda ANTES
+--    das migrações, quando a função de produção ainda tem o corpo antigo.
+--    Por isso os três trechos marcados são cópias LITERAIS dos corpos de
+--    private.brizu_cadastro_fone_nacional e de private.brizu_fone_nacional_valido
+--    na última migração que os define (hoje
+--    a 20261124002880, nono dígito), com duas trocas: _fone vira c.phone e,
+--    na do telefone válido, private.brizu_cadastro_fone_nacional(_fone) vira
+--    n.nac (a canônica já calculada). Fica em SQL puro, sem função temporária: a
+--    pré-checagem roda em transação somente leitura. O teste
+--    tests/unit/pre-voo-migracoes.test.ts quebra se a canônica mudar sem este
+--    passo, e tests/sql/pre-voo-passo-8.sh confere as contagens contra as funções.
 with f as (
-  select c.shop_id, c.phone, x.nac, x.estrangeiro,
-         coalesce(x.nac ~ '^[1-9]{2}(9[0-9]{8}|[2-8][0-9]{7})$', false) and not x.estrangeiro as valido
-    from public.clients c,
-         lateral (select nullif(case when d ~ '^55[0-9]{10,11}$' then substr(d, 3) else d end, '') as nac,
-                         btrim(coalesce(c.phone, '')) like '+%' and d !~ '^55' as estrangeiro
-                    from (select regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g') as d) y) x
+  select c.shop_id, c.phone, n.nac, e.estrangeiro, v.valido
+    from public.clients c
+   cross join lateral (
+     -- cópia: corpo de private.brizu_cadastro_fone_nacional
+  SELECT nullif(CASE WHEN x ~ '^[1-9]{2}[6-9][0-9]{7}$' AND NOT estrangeiro
+                     THEN substr(x, 1, 2) || '9' || substr(x, 3)
+                     ELSE x END, '')
+    FROM (SELECT CASE WHEN d ~ '^55[0-9]{10,11}$' THEN substr(d, 3) ELSE d END AS x,
+                 btrim(coalesce(c.phone, '')) LIKE '+%' AND d !~ '^55' AS estrangeiro
+            FROM (SELECT regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g') AS d) AS t) AS u
+   ) as n(nac)
+   cross join lateral (
+     -- cópia: a parte "estrangeiro" do corpo de private.brizu_fone_nacional_valido
+     SELECT btrim(coalesce(c.phone, '')) LIKE '+%'
+              AND regexp_replace(c.phone, '[^0-9]', '', 'g') !~ '^55'
+   ) as e(estrangeiro)
+   cross join lateral (
+     -- cópia: corpo de private.brizu_fone_nacional_valido (a canônica = n.nac)
+  SELECT coalesce(n.nac
+                    ~ '^[1-9]{2}(9[0-9]{8}|[2-5][0-9]{7})$', false)
+     AND NOT (btrim(coalesce(c.phone, '')) LIKE '+%'
+              AND regexp_replace(c.phone, '[^0-9]', '', 'g') !~ '^55')
+   ) as v(valido)
 ),
 g as (
   select shop_id, nac, count(*) as n from f where valido group by shop_id, nac having count(*) > 1
