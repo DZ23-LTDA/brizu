@@ -8,6 +8,11 @@
 --      a mensagem do cliente fica (Atendimento);
 --   2b. o prazo na hora do envio: pega no prazo e com a vez viva, passados
 --      os 15 min o envio é recusado e a linha morre por idade;
+--   2c. a confirmação de uma ação na agenda já feita no prazo: o envio falha,
+--      a nova tentativa passa dos 15 min e a confirmação sai (reenvio do
+--      texto guardado, sem agir de novo); no teto de 5 tentativas a partir da
+--      ação, ou sem texto guardado, a conversa vai para a fila da equipe com
+--      o aviso "confirmação não enviada"; linha sem ação não vai;
 --   3. reentrega tardia da Evolution depois do payload zerado: a linha fica,
 --      não enfileira de novo (sem resposta dupla) e o payload segue {};
 --   4. limpeza: com a fila parada (sem claim), a pendente velha morre por idade;
@@ -27,7 +32,9 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.brizu_agendar_limpeza_sofia()',
     'public.brizu_saude_da_fila_da_sofia()',
-    'public.brizu_sofia_resposta_no_prazo(uuid, uuid, text)'
+    'public.brizu_sofia_resposta_no_prazo(uuid, uuid, text)',
+    'public.brizu_sofia_registrar_acao(uuid, uuid, text)',
+    'public.brizu_sofia_confirmacao_para_equipe(uuid, uuid)'
   ] LOOP
     IF has_function_privilege('anon', f, 'EXECUTE')
        OR has_function_privilege('authenticated', f, 'EXECUTE')
@@ -42,6 +49,10 @@ BEGIN
      OR has_function_privilege('authenticated', 'private.brizu_limpar_sofia()', 'EXECUTE')
      OR has_function_privilege('anon', 'private.brizu_limpar_sofia()', 'EXECUTE') THEN
     RAISE EXCEPTION 'a limpeza da Sofia não pode ser chamada de fora';
+  END IF;
+  IF has_function_privilege('service_role', 'private.brizu_sofia_confirmacao_nao_enviada()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.brizu_sofia_confirmacao_nao_enviada()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'a função do gatilho da confirmação não pode ser chamada de fora';
   END IF;
   IF has_table_privilege('service_role', 'private.brizu_retencao_sofia', 'SELECT')
      OR has_table_privilege('authenticated', 'private.brizu_retencao_sofia', 'SELECT')
@@ -297,6 +308,308 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role', 'service_role', true);
 END $$;
 
+-- 2c. a confirmação de uma ação na agenda já feita no prazo. Três conversas
+--     próprias (a equipe é acionada por conversa): a que confirma, a do teto e
+--     a sem texto guardado.
+DO $$
+DECLARE
+  v_loja uuid := (SELECT id FROM prova WHERE chave = 'loja');
+  v_texto text := 'Pronto! Seu corte ficou para amanhã às 10h.';
+  v_conv uuid; v_conv_teto uuid; v_conv_sem uuid;
+  v_msg uuid := gen_random_uuid();
+  v_msg_teto uuid := gen_random_uuid();
+  v_msg_sem uuid := gen_random_uuid();
+  v_id uuid; v_vez uuid; v_id_teto uuid; v_vez_teto uuid; v_id_sem uuid; v_vez_sem uuid;
+  v_conv_fechada uuid;
+  v_msg_fechada uuid := gen_random_uuid();
+  v_id_fechada uuid; v_vez_fechada uuid;
+v_msg_reserva uuid := gen_random_uuid();
+v_id_reserva uuid;
+  v_paradas_antes bigint;
+  v_acao timestamptz;
+  v_status text;
+  v_payload jsonb;
+  v_volta int := 0;
+  r record;
+BEGIN
+  INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name)
+  VALUES (v_loja, '5523900000051', 'Prova R50 confirma') RETURNING id INTO v_conv;
+  INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name)
+  VALUES (v_loja, '5523900000052', 'Prova R50 teto') RETURNING id INTO v_conv_teto;
+  INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name)
+  VALUES (v_loja, '5523900000053', 'Prova R50 sem texto') RETURNING id INTO v_conv_sem;
+  INSERT INTO public.whatsapp_messages (id, conversation_id, shop_id, direction, body) VALUES
+    (v_msg, v_conv, v_loja, 'inbound', 'quero marcar amanhã às 10'),
+    (v_msg_teto, v_conv_teto, v_loja, 'inbound', 'quero marcar amanhã às 11'),
+    (v_msg_sem, v_conv_sem, v_loja, 'inbound', 'quero marcar amanhã às 12');
+  -- três tentativas em andamento, pegas no prazo (recebidas há 10 min)
+  INSERT INTO public.sofia_dispatch_outbox
+    (shop_id, conversation_id, message_id, idempotency_key, payload, status, attempts,
+     lock_token, locked_at, created_at, updated_at)
+  VALUES (v_loja, v_conv, v_msg, 'prova-r50-confirma', '{"data": {}}', 'processing', 1,
+          gen_random_uuid(), now(), now() - interval '10 minutes', now())
+  RETURNING id, lock_token INTO v_id, v_vez;
+  INSERT INTO public.sofia_dispatch_outbox
+    (shop_id, conversation_id, message_id, idempotency_key, payload, status, attempts,
+     lock_token, locked_at, created_at, updated_at)
+  VALUES (v_loja, v_conv_teto, v_msg_teto, 'prova-r50-teto', '{"data": {}}', 'processing', 1,
+          gen_random_uuid(), now(), now() - interval '10 minutes', now())
+  RETURNING id, lock_token INTO v_id_teto, v_vez_teto;
+  INSERT INTO public.sofia_dispatch_outbox
+    (shop_id, conversation_id, message_id, idempotency_key, payload, status, attempts,
+     lock_token, locked_at, created_at, updated_at)
+  VALUES (v_loja, v_conv_sem, v_msg_sem, 'prova-r50-sem-texto', '{"data": {}}', 'processing', 1,
+          gen_random_uuid(), now(), now() - interval '10 minutes', now())
+  RETURNING id, lock_token INTO v_id_sem, v_vez_sem;
+
+  -- a ação na agenda feita no prazo: a linha guarda e ganha o teto próprio
+  IF public.brizu_sofia_registrar_acao(v_id, v_vez) IS NOT TRUE THEN
+    RAISE EXCEPTION 'a ação feita no prazo não foi registrada';
+  END IF;
+  SELECT o.acao_feita_em INTO v_acao FROM public.sofia_dispatch_outbox o WHERE o.id = v_id;
+  IF v_acao IS NULL OR (SELECT max_attempts FROM public.sofia_dispatch_outbox WHERE id = v_id) <> 6 THEN
+    RAISE EXCEPTION 'a ação não marcou acao_feita_em ou o teto de 5 tentativas a partir dela';
+  END IF;
+  -- vez de outra tentativa não marca; texto vazio é recusado
+  IF public.brizu_sofia_registrar_acao(v_id, gen_random_uuid(), 'outro texto') IS NOT FALSE THEN
+    RAISE EXCEPTION 'uma vez errada registrou a ação';
+  END IF;
+  BEGIN
+    PERFORM public.brizu_sofia_registrar_acao(v_id, v_vez, '   ');
+    RAISE EXCEPTION 'confirmação vazia aceita';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  -- o texto da confirmação, guardado logo antes do envio
+  IF public.brizu_sofia_registrar_acao(v_id, v_vez, v_texto) IS NOT TRUE THEN
+    RAISE EXCEPTION 'o texto da confirmação não foi guardado';
+  END IF;
+  IF (SELECT payload->>'confirmacao_pendente' FROM public.sofia_dispatch_outbox WHERE id = v_id)
+       IS DISTINCT FROM v_texto
+     OR (SELECT acao_feita_em FROM public.sofia_dispatch_outbox WHERE id = v_id) IS DISTINCT FROM v_acao
+     OR (SELECT payload->'data' FROM public.sofia_dispatch_outbox WHERE id = v_id) IS DISTINCT FROM '{}'::jsonb THEN
+    RAISE EXCEPTION 'guardar o texto mudou a ação, o payload original ou não guardou o texto';
+  END IF;
+  -- um texto posterior da mesma execução (desculpa, outra pergunta) não troca
+  -- a confirmação guardada
+  IF public.brizu_sofia_registrar_acao(v_id, v_vez, 'Desculpe, não consegui confirmar.') IS NOT TRUE THEN
+    RAISE EXCEPTION 'o segundo registro da mesma vez foi recusado';
+  END IF;
+  IF (SELECT payload->>'confirmacao_pendente' FROM public.sofia_dispatch_outbox WHERE id = v_id)
+       IS DISTINCT FROM v_texto THEN
+    RAISE EXCEPTION 'um texto posterior trocou a confirmação guardada';
+  END IF;
+
+  -- o envio ao WhatsApp falha: nova tentativa
+  SELECT f.status INTO v_status FROM public.fail_sofia_dispatch_outbox(v_id, v_vez, 'EVOLUTION_503') f;
+  IF v_status IS DISTINCT FROM 'retry' THEN
+    RAISE EXCEPTION 'o envio que falhou devia virar nova tentativa (veio %)', v_status;
+  END IF;
+  -- a nova tentativa chega depois dos 15 min do recebimento
+  UPDATE public.sofia_dispatch_outbox
+     SET created_at = now() - interval '20 minutes', next_attempt_at = now() - interval '1 second'
+   WHERE id = v_id;
+  PERFORM private.brizu_expirar_fila_da_sofia_por_idade();
+  IF (SELECT status FROM public.sofia_dispatch_outbox WHERE id = v_id) <> 'retry' THEN
+    RAISE EXCEPTION 'a idade matou a confirmação de uma ação feita no prazo';
+  END IF;
+  SELECT c.lock_token, c.payload INTO v_vez, v_payload
+    FROM public.claim_sofia_dispatch_outbox(100) c WHERE c.id = v_id;
+  IF v_vez IS NULL OR v_payload->>'confirmacao_pendente' IS DISTINCT FROM v_texto THEN
+    RAISE EXCEPTION 'o claim não pegou a confirmação depois dos 15 min (ou veio sem o texto)';
+  END IF;
+  -- fora do prazo nada novo acontece, e a linha não morre por isso
+  IF public.brizu_sofia_resposta_no_prazo(v_id, v_vez, 'agir') IS NOT FALSE
+     OR public.brizu_sofia_resposta_no_prazo(v_id, v_vez, 'agir_apos_acao') IS NOT FALSE THEN
+    RAISE EXCEPTION 'depois do prazo a tentativa que só confirma pôde agir';
+  END IF;
+  IF (SELECT status FROM public.sofia_dispatch_outbox WHERE id = v_id) <> 'processing' THEN
+    RAISE EXCEPTION 'a conferência de agir matou a linha que só falta confirmar';
+  END IF;
+  -- a confirmação sai: o reenvio confere a vez no modo confirmar e completa
+  IF public.brizu_sofia_resposta_no_prazo(v_id, v_vez, 'confirmar') IS NOT TRUE THEN
+    RAISE EXCEPTION 'o reenvio da confirmação foi barrado';
+  END IF;
+  -- (a chamada e a leitura em instruções separadas: na mesma expressão a
+  -- leitura veria a linha de antes)
+  IF public.complete_sofia_dispatch_outbox(v_id, v_vez) IS NOT TRUE THEN
+    RAISE EXCEPTION 'a confirmação reenviada não completou a linha';
+  END IF;
+  IF (SELECT status FROM public.sofia_dispatch_outbox WHERE id = v_id) <> 'succeeded' THEN
+    RAISE EXCEPTION 'a confirmação reenviada não completou a linha';
+  END IF;
+  IF (SELECT human_requested OR aviso_para_equipe IS NOT NULL
+        FROM public.whatsapp_conversations WHERE id = v_conv) THEN
+    RAISE EXCEPTION 'a confirmação entregue não devia acionar a equipe';
+  END IF;
+
+  -- o teto: a confirmação que nunca sai morre na 6ª tentativa (1 + 5) e a
+  -- conversa vai para a fila da equipe com o aviso
+  IF public.brizu_sofia_registrar_acao(v_id_teto, v_vez_teto, v_texto) IS NOT TRUE THEN
+    RAISE EXCEPTION 'a ação da conversa do teto não foi registrada';
+  END IF;
+  LOOP
+    SELECT f.status INTO v_status
+      FROM public.fail_sofia_dispatch_outbox(v_id_teto, v_vez_teto, 'EVOLUTION_503') f;
+    EXIT WHEN v_status = 'dead';
+    v_volta := v_volta + 1;
+    IF v_volta > 10 THEN
+      RAISE EXCEPTION 'a confirmação não parou no teto';
+    END IF;
+    UPDATE public.sofia_dispatch_outbox
+       SET created_at = now() - interval '40 minutes', next_attempt_at = now() - interval '1 second'
+     WHERE id = v_id_teto;
+    v_vez_teto := NULL;
+    SELECT c.lock_token INTO v_vez_teto FROM public.claim_sofia_dispatch_outbox(100) c WHERE c.id = v_id_teto;
+    IF v_vez_teto IS NULL THEN
+      RAISE EXCEPTION 'a confirmação não foi pega de novo antes do teto (volta %)', v_volta;
+    END IF;
+  END LOOP;
+  IF (SELECT attempts FROM public.sofia_dispatch_outbox WHERE id = v_id_teto) <> 6 THEN
+    RAISE EXCEPTION 'o teto devia ser 5 tentativas depois da ação (foram %)',
+      (SELECT attempts FROM public.sofia_dispatch_outbox WHERE id = v_id_teto);
+  END IF;
+  SELECT c.human_requested, c.assigned_to, c.pipeline_status, c.aviso_para_equipe,
+         c.aviso_para_equipe_em, c.human_requested_at
+    INTO r FROM public.whatsapp_conversations c WHERE c.id = v_conv_teto;
+  IF r.human_requested IS NOT TRUE OR r.assigned_to IS NOT NULL
+     OR r.pipeline_status IS DISTINCT FROM 'waiting_customer'
+     OR r.aviso_para_equipe NOT LIKE 'Confirmação não enviada%'
+     OR r.aviso_para_equipe_em < r.human_requested_at - interval '1 minute' THEN
+    RAISE EXCEPTION 'a confirmação no teto não foi para a fila da equipe com o aviso (%)', row_to_json(r);
+  END IF;
+  -- a mensagem do cliente segue no Atendimento
+  IF NOT EXISTS (SELECT 1 FROM public.whatsapp_messages WHERE id = v_msg_teto) THEN
+    RAISE EXCEPTION 'a mensagem do cliente sumiu';
+  END IF;
+
+  -- sem texto guardado (o worker caiu entre a ação e o envio): vai à equipe já
+  UPDATE public.sofia_dispatch_outbox SET acao_feita_em = now() - interval '9 minutes' WHERE id = v_id_sem;
+  IF public.brizu_sofia_confirmacao_para_equipe(v_id_sem, gen_random_uuid()) IS NOT FALSE THEN
+    RAISE EXCEPTION 'uma vez errada mandou a conversa para a equipe';
+  END IF;
+  IF public.brizu_sofia_confirmacao_para_equipe(v_id, v_vez) IS NOT FALSE THEN
+    RAISE EXCEPTION 'uma linha já entregue foi para a equipe';
+  END IF;
+  IF public.brizu_sofia_confirmacao_para_equipe(v_id_sem, v_vez_sem) IS NOT TRUE THEN
+    RAISE EXCEPTION 'sem texto guardado a linha não foi para a equipe';
+  END IF;
+  IF (SELECT status || '/' || last_error FROM public.sofia_dispatch_outbox WHERE id = v_id_sem)
+       IS DISTINCT FROM 'dead/SOFIA_CONFIRMACAO_NAO_ENVIADA' THEN
+    RAISE EXCEPTION 'sem texto guardado a linha devia morrer como confirmação não enviada';
+  END IF;
+  IF (SELECT NOT human_requested OR aviso_para_equipe IS NULL
+        FROM public.whatsapp_conversations WHERE id = v_conv_sem) THEN
+    RAISE EXCEPTION 'sem texto guardado a conversa não foi para a equipe';
+  END IF;
+
+  -- a confirmação em espera (backoff no futuro) não conta como fila parada,
+  -- mesmo recebida há 20 min; com a próxima tentativa vencida há 3 min sem
+  -- claim, conta (a rotina da fila parou)
+  INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name)
+  VALUES (v_loja, '5523900000054', 'Prova R50 fechada') RETURNING id INTO v_conv_fechada;
+  INSERT INTO public.whatsapp_messages (id, conversation_id, shop_id, direction, body)
+  VALUES (v_msg_fechada, v_conv_fechada, v_loja, 'inbound', 'quero marcar amanhã às 13');
+  INSERT INTO public.sofia_dispatch_outbox
+    (shop_id, conversation_id, message_id, idempotency_key, payload, status, attempts,
+     lock_token, locked_at, created_at, updated_at)
+  VALUES (v_loja, v_conv_fechada, v_msg_fechada, 'prova-r50-fechada', '{"data": {}}', 'processing', 1,
+          gen_random_uuid(), now(), now() - interval '10 minutes', now())
+  RETURNING id, lock_token INTO v_id_fechada, v_vez_fechada;
+  IF public.brizu_sofia_registrar_acao(v_id_fechada, v_vez_fechada, v_texto) IS NOT TRUE THEN
+    RAISE EXCEPTION 'a ação da conversa fechada não foi registrada';
+  END IF;
+  PERFORM public.fail_sofia_dispatch_outbox(v_id_fechada, v_vez_fechada, 'EVOLUTION_503');
+  SELECT (public.brizu_saude_da_fila_da_sofia()->>'paradas_na_fila')::bigint INTO v_paradas_antes;
+  UPDATE public.sofia_dispatch_outbox
+     SET created_at = now() - interval '20 minutes', next_attempt_at = now() + interval '1 minute'
+   WHERE id = v_id_fechada;
+  IF (public.brizu_saude_da_fila_da_sofia()->>'paradas_na_fila')::bigint <> v_paradas_antes THEN
+    RAISE EXCEPTION 'a saúde contou como parada a confirmação que espera o backoff';
+  END IF;
+  UPDATE public.sofia_dispatch_outbox SET next_attempt_at = now() - interval '3 minutes'
+   WHERE id = v_id_fechada;
+  IF (public.brizu_saude_da_fila_da_sofia()->>'paradas_na_fila')::bigint <> v_paradas_antes + 1 THEN
+    RAISE EXCEPTION 'a saúde não contou a confirmação parada (tentativa vencida sem claim)';
+  END IF;
+  -- a equipe fecha a conversa antes da nova tentativa: o claim encerra a linha
+  -- (não fica presa em retry) e o aviso vai para a conversa
+  UPDATE public.whatsapp_conversations SET status = 'closed' WHERE id = v_conv_fechada;
+  PERFORM 1 FROM public.claim_sofia_dispatch_outbox(100);
+  IF (SELECT status || '/' || last_error FROM public.sofia_dispatch_outbox WHERE id = v_id_fechada)
+       IS DISTINCT FROM 'dead/SOFIA_SKIPPED_CONVERSATION_CLOSED' THEN
+    RAISE EXCEPTION 'a confirmação de conversa fechada ficou presa (%)',
+      (SELECT status || '/' || coalesce(last_error, '-') FROM public.sofia_dispatch_outbox WHERE id = v_id_fechada);
+  END IF;
+  IF (SELECT aviso_para_equipe IS NULL FROM public.whatsapp_conversations WHERE id = v_conv_fechada) THEN
+    RAISE EXCEPTION 'a confirmação de conversa fechada morreu sem deixar o aviso';
+  END IF;
+
+  -- a última tentativa do teto pega e o worker cai (a vez vence): o claim
+  -- encerra a linha por tentativas esgotadas e o aviso vai para a conversa
+  UPDATE public.whatsapp_conversations
+     SET status = 'open', human_requested = false, aviso_para_equipe = NULL, aviso_para_equipe_em = NULL
+   WHERE id = v_conv_fechada;
+  UPDATE public.sofia_dispatch_outbox
+     SET status = 'processing', attempts = max_attempts, lock_token = gen_random_uuid(),
+         locked_at = now() - interval '6 minutes', next_attempt_at = NULL, last_error = NULL
+   WHERE id = v_id_fechada;
+  PERFORM 1 FROM public.claim_sofia_dispatch_outbox(100);
+  IF (SELECT status FROM public.sofia_dispatch_outbox WHERE id = v_id_fechada) <> 'dead'
+     OR (SELECT aviso_para_equipe IS NULL FROM public.whatsapp_conversations WHERE id = v_conv_fechada) THEN
+    RAISE EXCEPTION 'a última tentativa do teto que caiu ficou presa ou sem aviso';
+  END IF;
+  -- teto absoluto: 1 hora depois da ação a confirmação não sai mais, mesmo com
+  -- tentativas sobrando (o horário pode já ter passado)
+  UPDATE public.whatsapp_conversations
+     SET human_requested = false, aviso_para_equipe = NULL, aviso_para_equipe_em = NULL
+   WHERE id = v_conv_fechada;
+  UPDATE public.sofia_dispatch_outbox
+     SET status = 'retry', attempts = 2, max_attempts = 7, lock_token = NULL, locked_at = NULL,
+         next_attempt_at = now() + interval '1 minute', last_error = 'EVOLUTION_503',
+         acao_feita_em = now() - interval '61 minutes'
+   WHERE id = v_id_fechada;
+  PERFORM private.brizu_expirar_fila_da_sofia_por_idade();
+  IF (SELECT status || '/' || last_error FROM public.sofia_dispatch_outbox WHERE id = v_id_fechada)
+       IS DISTINCT FROM 'dead/SOFIA_CONFIRMACAO_NAO_ENVIADA'
+     OR (SELECT aviso_para_equipe IS NULL FROM public.whatsapp_conversations WHERE id = v_conv_fechada) THEN
+    RAISE EXCEPTION 'a confirmação de mais de 1 hora depois da ação não foi para a equipe';
+  END IF;
+  -- reserva feita por esta mensagem (marcador gravado) sem a ação registrada na
+  -- fila (o worker caiu entre a reserva e o registro): a idade não a apaga calada,
+  -- ela morre como confirmação não enviada e a equipe é chamada
+  UPDATE public.whatsapp_conversations
+     SET human_requested = false, aviso_para_equipe = NULL, aviso_para_equipe_em = NULL
+   WHERE id = v_conv_fechada;
+  INSERT INTO public.whatsapp_messages (id, conversation_id, shop_id, direction, body)
+  VALUES (v_msg_reserva, v_conv_fechada, v_loja, 'inbound', 'quero marcar sexta às 9');
+  INSERT INTO public.sofia_dispatch_outbox
+    (shop_id, conversation_id, message_id, idempotency_key, payload, status, attempts,
+     next_attempt_at, created_at, updated_at)
+  VALUES (v_loja, v_conv_fechada, v_msg_reserva, 'prova-r50-sem-registro', '{"data": {}}', 'retry', 1,
+          now() - interval '1 minute', now() - interval '20 minutes', now())
+  RETURNING id INTO v_id_reserva;
+  INSERT INTO public.sofia_reserva_da_mensagem
+    (message_id, shop_id, ordinal, service_id, starts_at, appointment_id, execucao_criacao, execucao_ultima)
+  VALUES (v_msg_reserva, v_loja, 1, gen_random_uuid(), now() + interval '1 day', gen_random_uuid(),
+          gen_random_uuid(), gen_random_uuid());
+  PERFORM private.brizu_expirar_fila_da_sofia_por_idade();
+  IF (SELECT status || '/' || last_error || '/' || (acao_feita_em IS NOT NULL)
+        FROM public.sofia_dispatch_outbox WHERE id = v_id_reserva)
+       IS DISTINCT FROM 'dead/SOFIA_CONFIRMACAO_NAO_ENVIADA/true'
+     OR (SELECT aviso_para_equipe IS NULL FROM public.whatsapp_conversations WHERE id = v_conv_fechada) THEN
+    RAISE EXCEPTION 'a reserva feita sem registro morreu por idade sem chamar a equipe (%)',
+      (SELECT status || '/' || coalesce(last_error, '-') FROM public.sofia_dispatch_outbox WHERE id = v_id_reserva);
+  END IF;
+
+  -- linha sem ação que morre (a recente, por idade, no caso 2b) não aciona a equipe
+  IF (SELECT human_requested OR aviso_para_equipe IS NOT NULL FROM public.whatsapp_conversations
+       WHERE id = (SELECT id FROM prova WHERE chave = 'conversa')) THEN
+    RAISE EXCEPTION 'uma resposta sem ação feita que morreu acionou a equipe';
+  END IF;
+  -- a do teto e a sem texto não ficam no caminho dos casos seguintes
+  DELETE FROM public.whatsapp_messages WHERE id IN (v_msg, v_msg_teto, v_msg_sem, v_msg_fechada, v_msg_reserva);
+END $$;
+
 -- 3. reentrega tardia da Evolution: a linha fica, sem resposta dupla, só o payload zerado
 DO $$
 DECLARE
@@ -474,15 +787,21 @@ BEGIN
     BEGIN
       UPDATE private.brizu_limpeza_sofia_agenda SET agendada_em = now() - interval '3 days';
       v_em := now() - interval '3 days';
-      IF public.brizu_agendar_limpeza_sofia() IS NOT TRUE
-         OR (SELECT jobid FROM cron.job WHERE jobname = 'brizu-limpeza-sofia') IS DISTINCT FROM v_job
+      -- a chamada numa instrução e a leitura em outra: na mesma expressão, a
+      -- leitura veria o estado de antes e a checagem passaria sem provar nada
+      IF public.brizu_agendar_limpeza_sofia() IS NOT TRUE THEN
+        RAISE EXCEPTION 'reagendar a rotina certa falhou';
+      END IF;
+      IF (SELECT jobid FROM cron.job WHERE jobname = 'brizu-limpeza-sofia') IS DISTINCT FROM v_job
          OR (SELECT agendada_em FROM private.brizu_limpeza_sofia_agenda) IS DISTINCT FROM v_em THEN
         RAISE EXCEPTION 'reagendar a rotina certa trocou o jobid ou a data do agendamento';
       END IF;
       -- sem a linha da agenda, reagendar a rotina certa não inventa uma data
       DELETE FROM private.brizu_limpeza_sofia_agenda;
-      IF public.brizu_agendar_limpeza_sofia() IS NOT TRUE
-         OR EXISTS (SELECT 1 FROM private.brizu_limpeza_sofia_agenda) THEN
+      IF public.brizu_agendar_limpeza_sofia() IS NOT TRUE THEN
+        RAISE EXCEPTION 'reagendar a rotina certa sem a agenda falhou';
+      END IF;
+      IF EXISTS (SELECT 1 FROM private.brizu_limpeza_sofia_agenda) THEN
         RAISE EXCEPTION 'reagendar a rotina certa inventou a data do agendamento';
       END IF;
       INSERT INTO private.brizu_limpeza_sofia_agenda (agendada_em) VALUES (v_em);

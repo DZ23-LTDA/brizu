@@ -21,12 +21,23 @@ BEGIN
   END IF;
 END $$;
 
+DROP TRIGGER IF EXISTS trg_sofia_confirmacao_nao_enviada ON public.sofia_dispatch_outbox;
+DROP FUNCTION IF EXISTS private.brizu_sofia_confirmacao_nao_enviada();
+DROP FUNCTION IF EXISTS public.brizu_sofia_confirmacao_para_equipe(uuid, uuid);
+DROP FUNCTION IF EXISTS public.brizu_sofia_registrar_acao(uuid, uuid, text);
 DROP FUNCTION IF EXISTS public.brizu_saude_da_fila_da_sofia();
 DROP FUNCTION IF EXISTS public.brizu_sofia_resposta_no_prazo(uuid, uuid, text);
 DROP FUNCTION IF EXISTS public.brizu_agendar_limpeza_sofia();
 DROP FUNCTION IF EXISTS private.brizu_limpar_sofia();
 DROP TABLE IF EXISTS private.brizu_retencao_sofia;
 DROP TABLE IF EXISTS private.brizu_limpeza_sofia_agenda;
+-- as colunas da confirmação pendente e do aviso (só catálogo). Uma confirmação
+-- que ainda esperava reenvio volta ao comportamento antigo (o claim antigo
+-- roda o modelo de novo); o texto guardado no payload fica até a mensagem sair.
+ALTER TABLE public.sofia_dispatch_outbox DROP COLUMN IF EXISTS acao_feita_em;
+ALTER TABLE public.whatsapp_conversations
+  DROP COLUMN IF EXISTS aviso_para_equipe,
+  DROP COLUMN IF EXISTS aviso_para_equipe_em;
 
 -- o claim do schema inicial, como era antes da 20261124002960 (CREATE OR
 -- REPLACE mantém o EXECUTE só do service_role)

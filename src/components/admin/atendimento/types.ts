@@ -20,6 +20,9 @@ export const ConvSchema = z.object({
   ai_last_analyzed_at: z.string().nullable(),
   human_requested: z.boolean(),
   human_requested_at: z.string().nullable(),
+  // R50: o aviso do sistema para a equipe (ex.: confirmação da Sofia não enviada)
+  aviso_para_equipe: z.string().nullable().optional(),
+  aviso_para_equipe_em: z.string().nullable().optional(),
   pipeline_status: z.enum(["bot_active", "human_active", "waiting_customer", "closed"]),
 });
 

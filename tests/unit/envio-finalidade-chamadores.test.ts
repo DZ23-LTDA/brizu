@@ -35,6 +35,7 @@ const CHAMADORES: Record<string, string[]> = {
   "src/lib/realtime/campanha-whatsapp.server.ts": ["marketing"],
   "src/lib/realtime/channel-handlers.server.ts": ["operacional"],
   "src/lib/sofia/sofia-barber.server.ts": ["operacional"],
+  "src/lib/sofia/sofia-confirmacao-pendente.server.ts": ["operacional"],
   "src/lib/sofia/sofia-entrada-sem-agendamento.server.ts": ["operacional"],
   "src/lib/sofia/sofia-envio-whatsapp.server.ts": ["operacional"],
   "src/routes/api/public/evolution-webhook/$instanceId.ts": ["operacional"],

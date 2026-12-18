@@ -772,7 +772,12 @@ Os passos:
 
 A resposta da Sofia recebida há mais de 15 minutos não sai mais (conferido no
 claim e de novo no banco logo antes de reservar e de cada envio): depois de uma
-queda do app, o cliente não recebe resposta fora de contexto. A mensagem dele
+queda do app, o cliente não recebe resposta fora de contexto. Exceção: a
+confirmação de uma reserva, remarcação ou cancelamento já feito no prazo não
+morre por idade; a nova tentativa reenvia o texto guardado (até 5 vezes, no
+máximo até 1 hora depois da ação) e, se ainda assim não sair, a conversa vai
+para a fila da equipe com o aviso
+"Confirmação não enviada". A mensagem dele
 continua no Atendimento para a equipe responder à mão, e a página de saúde da
 Sofia (`/platform/sofia-qualidade`) mostra quantas expiraram nas últimas 24 h.
 A rotina `brizu-limpeza-sofia` (03:30 no fuso do pg_cron, GMT no Supabase; só
@@ -786,7 +791,7 @@ prazo); ligar uma é uma migração nova.
   `brizu_saude_da_fila_da_sofia`; sem ela, a limpeza aparece "estado não lido".
 - **Fazer:** os índices no passo 2.4 (antes do push); depois das migrações, o
   passo 27 do pré-voo e a trava de rotinas (passo 10).
-- **Esperado:** `funcoes` = 4, `tabela_de_prazos` = 1, `itens_ligados` = 2,
+- **Esperado:** `funcoes` = 7, `tabela_de_prazos` = 1, `itens_ligados` = 2,
   `indices_validos` = 3, `fuso_do_cron` = GMT ou UTC, `rotina` = 1 e
   `velhas_na_fila` = 0 um minuto depois de a fila rodar. Outro fuso muda só o
   horário da rotina (não o prazo); a página mostra o fuso real.
@@ -1558,6 +1563,7 @@ esta trava de novo (R12).
 
   - **D6 com duplicadas ou índice inválido:** parar as gravações de fichas e
     seguir o passo 8 do pré-voo (conciliação) antes de recriar o índice.
+
 - **Voltar atrás:** a função do R43 não religa (o rollback da 2440 também não);
   o resto é só leitura.
 

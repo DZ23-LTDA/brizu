@@ -7,6 +7,7 @@ import { TAMANHO_DA_BUSCA } from "@/lib/clientes/busca-de-cliente";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Conv } from "./types";
+import { avisoParaEquipe } from "./aviso-para-equipe";
 
 /** Filtro da caixa de atendimento. União fechada: a página que o controla usa
  *  exatamente estes valores, e alargá-los para `string` deixava o componente
@@ -164,6 +165,15 @@ export function ConversationList({
                   {conv.human_requested && (
                     <Badge variant="destructive" className="h-5 text-xs animate-pulse">
                       Humano
+                    </Badge>
+                  )}
+                  {avisoParaEquipe(conv) && (
+                    <Badge
+                      variant="outline"
+                      className="h-5 border-status-aviso/40 bg-status-aviso-bg text-status-aviso-fg text-xs"
+                      title={avisoParaEquipe(conv) ?? undefined}
+                    >
+                      Confirmação não enviada
                     </Badge>
                   )}
                   {conv.ai_temperature === "hot" && (

@@ -2606,6 +2606,8 @@
 "ai_tier",
 "assigned_professional_id",
 "assigned_to",
+"aviso_para_equipe",
+"aviso_para_equipe_em",
 "client_id",
 "closed_at",
 "closed_by",

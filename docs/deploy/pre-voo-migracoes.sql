@@ -723,11 +723,13 @@ select count(*) filter (where sem_o_9) as contas_sem_o_9,
   from c;
 
 -- 27) Idade máxima da fila da Sofia e limpeza diária (20261124002960, R50).
---     SOMENTE LEITURA. funcoes: 0 antes da migração, 4 depois (a limpeza, o
---     agendamento, a saúde e o prazo no envio). itens_ligados: 2 (fila_payload e confirmacoes; os
+--     SOMENTE LEITURA. funcoes: 0 antes da migração, 7 depois (a limpeza, o
+--     agendamento, a saúde, o prazo no envio, o registro da ação, a ida à
+--     equipe e o gatilho da confirmação não enviada). itens_ligados: 2 (fila_payload e confirmacoes; os
 --     outros esperam o prazo da dona). rotina: 1 com pg_cron. velhas_na_fila:
---     respostas na fila recebidas há mais de 15 min que ainda podem sair; 0
---     depois do primeiro minuto com a rotina brizu-fila-da-sofia rodando.
+--     respostas na fila recebidas há mais de 15 min que ainda podem sair, fora
+--     as que só esperam confirmar uma ação feita (acao_feita_em); 0 depois do
+--     primeiro minuto com a rotina brizu-fila-da-sofia rodando.
 --     -1 em itens_ligados = a migração ainda não rodou. indices_validos: 3 (os
 --     do passo 2.4 do roteiro; menos que 3 = índice inválido ou faltando: DROP
 --     INDEX CONCURRENTLY do inválido e o passo 2.4 de novo). fuso_do_cron:
@@ -736,8 +738,10 @@ select count(*) filter (where sem_o_9) as contas_sem_o_9,
 select (select count(*) from pg_proc p
          where (p.pronamespace = 'public'::regnamespace
                 and p.proname in ('brizu_agendar_limpeza_sofia', 'brizu_saude_da_fila_da_sofia',
-                                  'brizu_sofia_resposta_no_prazo'))
-            or (p.pronamespace = to_regnamespace('private') and p.proname = 'brizu_limpar_sofia'))
+                                  'brizu_sofia_resposta_no_prazo', 'brizu_sofia_registrar_acao',
+                                  'brizu_sofia_confirmacao_para_equipe'))
+            or (p.pronamespace = to_regnamespace('private')
+                and p.proname in ('brizu_limpar_sofia', 'brizu_sofia_confirmacao_nao_enviada')))
          as funcoes,
        (select count(*) from pg_class c
          where c.relnamespace = to_regnamespace('private') and c.relname = 'brizu_retencao_sofia')
@@ -754,8 +758,16 @@ select (select count(*) from pg_proc p
            and c.relnamespace = 'public'::regnamespace
            and i.indisvalid) as indices_validos,
        current_setting('cron.timezone', true) as fuso_do_cron,
-       (select count(*) from public.sofia_dispatch_outbox
-         where status in ('pending', 'retry') and created_at < now() - interval '15 minutes')
+       -- acao_feita_em só existe depois da migração (antes, a conta é sem ela)
+       (xpath('/row/n/text()',
+              query_to_xml(format($q$select count(*) as n from public.sofia_dispatch_outbox
+                                      where status in ('pending', 'retry')
+                                        and created_at < now() - interval '15 minutes' %s$q$,
+                                  case when exists (select 1 from pg_attribute
+                                                     where attrelid = 'public.sofia_dispatch_outbox'::regclass
+                                                       and attname = 'acao_feita_em' and not attisdropped)
+                                       then 'and acao_feita_em is null' else '' end),
+                           false, true, '')))[1]::text::int
          as velhas_na_fila,
        (select case when to_regclass('cron.job') is null then -1
                     else (xpath('/row/n/text()',

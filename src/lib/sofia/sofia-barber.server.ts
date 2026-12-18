@@ -11,7 +11,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
-import { PULO_FORA_DO_PRAZO, type ConferirPrazo } from "./sofia-prazo";
+import { PULO_FORA_DO_PRAZO, type ConferirPrazo, type RegistrarAcao } from "./sofia-prazo";
 import { reservarPelaSofia } from "./sofia-reserva.server";
 import { cancelarPeloWhatsApp, remarcarPeloWhatsApp } from "./sofia-agenda-do-cliente.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
@@ -213,6 +213,12 @@ export async function sofiaBarberReply(
    * há prazo.
    */
   noPrazo?: ConferirPrazo,
+  /**
+   * Item da fila: registra a ação na agenda feita e guarda o texto da
+   * confirmação antes de enviá-lo (a nova tentativa reenvia esse texto se o
+   * envio falhar). Sem ele, nada é registrado.
+   */
+  registrarAcao?: RegistrarAcao,
 ): Promise<ReplyResult> {
   // R50: o prazo é conferido no banco antes de cada ação na agenda (reservar,
   // remarcar, cancelar) e antes de cada envio, na hora dela, e não só no claim:
@@ -231,8 +237,29 @@ export async function sofiaBarberReply(
   // resposta que já começou a sair (o áudio depois do texto), só a vez conta
   const conferirAntesDeEnviar = async (continuando = false): Promise<boolean> =>
     !noPrazo || noPrazo(agiuNoPrazo || continuando ? "confirmar" : "agir");
-  const acaoFeitaNoPrazo = () => {
+  // a ação foi feita: a linha da fila guarda (a idade não a mata enquanto a
+  // confirmação não sai). Um erro no registro não impede a confirmação agora;
+  // só tira a garantia do reenvio, e fica no log.
+  const acaoFeitaNoPrazo = async () => {
     agiuNoPrazo = true;
+    if (!registrarAcao) return;
+    try {
+      await registrarAcao();
+    } catch (e) {
+      logger.warn("[sofia-barber] não registrou a ação feita na fila", e);
+    }
+  };
+  // logo antes de enviar a confirmação de uma ação feita: guarda o texto para a
+  // nova tentativa reenviar sem rodar o modelo nem agir de novo. false = a vez
+  // já é de outro worker (ele confirma); erro no registro: envia assim mesmo.
+  const guardarConfirmacao = async (texto: string): Promise<boolean> => {
+    if (!agiuNoPrazo || !registrarAcao) return true;
+    try {
+      return await registrarAcao(texto);
+    } catch (e) {
+      logger.warn("[sofia-barber] não guardou o texto da confirmação na fila", e);
+      return true;
+    }
   };
   // Provedor de IA agora resolvido pelo router central (OpenAI primário + fallbacks).
 
@@ -834,7 +861,7 @@ export async function sofiaBarberReply(
       return null;
     }
     // reserva feita agora ou já feita e viva (retry da fila): a confirmação sai
-    acaoFeitaNoPrazo();
+    await acaoFeitaNoPrazo();
     // reserva já feita e viva (retry da fila): confirma, sem reservar de novo
     const repeticao = reserva.situacao === "ja_processada";
     const row = { appointment_id: reserva.appointmentId };
@@ -907,7 +934,8 @@ export async function sofiaBarberReply(
 
     // a reserva foi feita no prazo: a confirmação só não sai se outro worker
     // assumiu a vez (ele confirma, pelo marcador da mensagem)
-    if (!(await conferirAntesDeEnviar())) return { ok: false, skipped: PULO_FORA_DO_PRAZO };
+    if (!(await conferirAntesDeEnviar()) || !(await guardarConfirmacao(finalText)))
+      return { ok: false, skipped: PULO_FORA_DO_PRAZO };
     const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
     await supabaseAdmin.from("whatsapp_messages").insert({
@@ -1211,7 +1239,7 @@ export async function sofiaBarberReply(
                 "O agendamento pedido nesta mensagem já foi feito e depois cancelado. Não marque de novo sem o cliente confirmar um novo pedido.",
             };
           }
-          acaoFeitaNoPrazo();
+          await acaoFeitaNoPrazo();
           return {
             ok: true,
             appointment_id: reserva.appointmentId,
@@ -1258,7 +1286,7 @@ export async function sofiaBarberReply(
           }
           return { ok: false, error: outcome.error, message: outcome.rawError ?? undefined };
         }
-        acaoFeitaNoPrazo();
+        await acaoFeitaNoPrazo();
         const row = { ok: true as const, appointment_id: reserva.appointmentId };
 
         // O pacote foi debitado NA transação da reserva (sofia_reservar_por_mensagem):
@@ -1317,7 +1345,7 @@ export async function sofiaBarberReply(
           new_starts_at,
         );
         if (!resposta.ok) return resposta;
-        acaoFeitaNoPrazo();
+        await acaoFeitaNoPrazo();
         const start = new Date(new_starts_at);
         const { data: appt } = await supabaseAdmin
           .from("appointments")
@@ -1379,7 +1407,7 @@ export async function sofiaBarberReply(
           reason,
         );
         if (!resposta.ok) return resposta;
-        acaoFeitaNoPrazo();
+        await acaoFeitaNoPrazo();
         if ("jaEstavaCancelado" in resposta && resposta.jaEstavaCancelado) {
           return { ok: true, summary: "Já estava cancelado." };
         }
@@ -1492,7 +1520,8 @@ export async function sofiaBarberReply(
     kind: string,
     extra: Record<string, number>,
   ): Promise<ReplyResult> {
-    if (!(await conferirAntesDeEnviar())) return { ok: false, skipped: PULO_FORA_DO_PRAZO };
+    if (!(await conferirAntesDeEnviar()) || !(await guardarConfirmacao(texto)))
+      return { ok: false, skipped: PULO_FORA_DO_PRAZO };
     const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendResult = await sendTextForShop(shopId, c.phone, texto, { finalidade: OPERACIONAL });
 
@@ -1736,7 +1765,7 @@ export async function sofiaBarberReply(
   const voiceId = voiceByProfile[s.ai_voice_profile] ?? s.ai_voice_id ?? "alloy";
 
   // o texto e o áudio são uma resposta só: o prazo é conferido antes do primeiro
-  if (!(await conferirAntesDeEnviar()))
+  if (!(await conferirAntesDeEnviar()) || !(await guardarConfirmacao(finalText)))
     return { ok: false, skipped: PULO_FORA_DO_PRAZO, text: finalText };
   let externalId: string | null = null;
   let textoSaiu = false;
@@ -1777,20 +1806,29 @@ export async function sofiaBarberReply(
       const audio = await generateSpeechBase64(finalText.replace(/[*_`#]/g, ""), {
         voice: voiceId,
       });
-      if (!audio) return { ok: false, error: "tts_failed", text: finalText };
-      // o envio do texto e a voz levam tempo: a vez (e, sem o texto, o prazo) é
-      // conferida de novo logo antes do áudio
-      if (!(await conferirAntesDeEnviar(textoSaiu))) {
+      if (!audio) {
+        if (!textoSaiu) return { ok: false, error: "tts_failed", text: finalText };
+        // o texto já entregou a resposta: sem a voz, nada de nova tentativa
+        // (ela mandaria o texto de novo ao cliente)
+        audioDispensado = true;
+      } else if (!(await conferirAntesDeEnviar(textoSaiu))) {
+        // o envio do texto e a voz levam tempo: a vez (e, sem o texto, o
+        // prazo) é conferida de novo logo antes do áudio
         if (!textoSaiu) return { ok: false, skipped: PULO_FORA_DO_PRAZO, text: finalText };
         // o texto já saiu: ele fica registrado abaixo; o áudio não sai
         audioDispensado = true;
       } else {
         const audioRes = await sendAudioForShop(shopId, c.phone, audio.base64, OPERACIONAL);
-        if (!audioRes.sent) return { ok: false, skipped: audioRes.skipped, text: finalText };
+        if (!audioRes.sent) {
+          if (!textoSaiu) return { ok: false, skipped: audioRes.skipped, text: finalText };
+          logger.warn("[sofia-barber] áudio não saiu depois do texto", audioRes.skipped);
+          audioDispensado = true;
+        }
       }
     } catch (e) {
       logger.warn("[sofia-barber] tts/envio áudio falhou", e);
-      return { ok: false, error: (e as Error).message, text: finalText };
+      if (!textoSaiu) return { ok: false, error: (e as Error).message, text: finalText };
+      audioDispensado = true;
     }
   }
 

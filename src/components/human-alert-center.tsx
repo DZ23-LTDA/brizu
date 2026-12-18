@@ -26,6 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { assumeConversation } from "@/lib/atendimento/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
+import { avisoParaEquipe } from "@/components/admin/atendimento/aviso-para-equipe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,8 @@ type Pending = {
   ai_temperature: "cold" | "warm" | "hot" | null;
   ai_memory_summary: string | null;
   assigned_to: string | null;
+  aviso_para_equipe: string | null;
+  aviso_para_equipe_em: string | null;
 };
 
 type LevelFilter = "all" | "new" | "warn" | "critical";
@@ -199,7 +202,7 @@ export function HumanAlertCenter() {
       const { data, error } = await supabase
         .from("whatsapp_conversations")
         .select(
-          "id, phone, contact_name, last_message_preview, human_requested_at, ai_temperature, ai_memory_summary, assigned_to",
+          "id, phone, contact_name, last_message_preview, human_requested_at, ai_temperature, ai_memory_summary, assigned_to, aviso_para_equipe, aviso_para_equipe_em",
         )
         .eq("shop_id", shopId!)
         .eq("human_requested", true)
@@ -681,6 +684,15 @@ export function HumanAlertCenter() {
                           </span>
                         </div>
 
+                        {avisoParaEquipe({ ...p, human_requested: true }) && (
+                          <p className="flex items-start gap-1 text-xs font-medium text-status-aviso-fg">
+                            <AlertTriangle
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{avisoParaEquipe({ ...p, human_requested: true })}</span>
+                          </p>
+                        )}
                         {p.ai_memory_summary && (
                           <p className="text-xs text-muted-foreground line-clamp-2">
                             {p.ai_memory_summary}

@@ -373,6 +373,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_acao(uuid,uuid
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_acao(uuid,uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_envio(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_envio(uuid,uuid,uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_confirmacao_para_equipe(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_confirmacao_para_equipe(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_consumir_confirmacao_acao(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_consumir_confirmacao_acao(uuid,uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_consumir_confirmacao_envio(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -391,6 +393,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_receita_atendimentos(uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_receita_atendimentos(uuid,timestamp with time zone) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_registrar_acao(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_registrar_acao(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_resposta_no_prazo(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

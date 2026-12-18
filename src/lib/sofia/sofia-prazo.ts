@@ -19,5 +19,14 @@ export type ModoDoPrazo = "agir" | "agir_apos_acao" | "confirmar";
 /** Confere no banco o prazo e a vez desta tentativa; false = não age. */
 export type ConferirPrazo = (modo?: ModoDoPrazo) => Promise<boolean>;
 
+/**
+ * R50: registra no item da fila que a ação na agenda foi feita no prazo e, com
+ * o texto, guarda a confirmação logo antes de enviá-la
+ * (brizu_sofia_registrar_acao). Com isso a idade não mata a linha: se o envio
+ * falhar, a nova tentativa só reenvia o texto guardado. false = a vez desta
+ * tentativa já não vale (outro worker assumiu).
+ */
+export type RegistrarAcao = (confirmacao?: string) => Promise<boolean>;
+
 /** Pulo terminal: fora do prazo, a linha da fila já morreu por idade e nada sai. */
 export const PULO_FORA_DO_PRAZO = "fora_do_prazo";

@@ -39,6 +39,9 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_saude_da_fila_da_sofia",
   // e o prazo de 15 min conferido logo antes de cada envio da resposta
   "brizu_sofia_resposta_no_prazo",
+  // a ação na agenda feita e a confirmação guardada; sem texto, a equipe
+  "brizu_sofia_registrar_acao",
+  "brizu_sofia_confirmacao_para_equipe",
   "brizu_sofia_receita_atendimentos",
   // Brizu: link do horário sem conta (20261124002540).
   "brizu_criar_link_do_horario",

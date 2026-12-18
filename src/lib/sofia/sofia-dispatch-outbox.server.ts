@@ -1,6 +1,15 @@
 import type { Json } from "@/integrations/supabase/types-helpers";
 import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia/sofia-central-adapter.server";
-import { PULO_FORA_DO_PRAZO, type ConferirPrazo, type ModoDoPrazo } from "@/lib/sofia/sofia-prazo";
+import {
+  avisarEquipeSemRegistro,
+  reenviarConfirmacaoPendente,
+} from "@/lib/sofia/sofia-confirmacao-pendente.server";
+import {
+  PULO_FORA_DO_PRAZO,
+  type ConferirPrazo,
+  type ModoDoPrazo,
+  type RegistrarAcao,
+} from "@/lib/sofia/sofia-prazo";
 
 type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
 type RpcError = { message: string; code?: string };
@@ -19,6 +28,8 @@ export type SofiaDispatchOutboxItem = {
   attempts: number;
   max_attempts: number;
   lock_token: string;
+  /** R50: a ação na agenda já feita numa tentativa anterior; só falta confirmar */
+  acao_feita_em: string | null;
 };
 
 export type SofiaDispatchFailure = {
@@ -36,13 +47,24 @@ export interface SofiaDispatchOutboxStore {
    * ou é de outra tentativa).
    */
   noPrazo(id: string, lockToken: string, modo?: ModoDoPrazo): Promise<boolean>;
+  /** R50: a ação na agenda foi feita; com o texto, guarda a confirmação a enviar */
+  registrarAcao(id: string, lockToken: string, confirmacao?: string): Promise<boolean>;
+  /** R50: sem confirmação guardada para reenviar, a conversa vai para a equipe */
+  confirmacaoParaEquipe(id: string, lockToken: string): Promise<boolean>;
 }
+
+/** R50: o que o item da fila oferece além do prazo (a ação feita e a equipe). */
+export type SofiaDispatchFila = {
+  registrarAcao: RegistrarAcao;
+  paraEquipe: () => Promise<boolean>;
+};
 
 export type SofiaDispatch = (
   payload: Record<string, unknown>,
   item: SofiaDispatchOutboxItem,
   /** confere o prazo de 15 min no banco; chamar logo antes de agir */
   noPrazo: ConferirPrazo,
+  fila?: SofiaDispatchFila,
 ) => Promise<
   | { mode: "accepted"; statusCode: number }
   | { mode: "disabled" }
@@ -114,6 +136,7 @@ export function createSupabaseSofiaDispatchOutboxStore(
           attempts: Number(row.attempts),
           max_attempts: Number(row.max_attempts),
           lock_token: String(row.lock_token),
+          acao_feita_em: row.acao_feita_em ? String(row.acao_feita_em) : null,
         };
       });
     },
@@ -152,10 +175,46 @@ export function createSupabaseSofiaDispatchOutboxStore(
       if (error) throw new Error(error.message);
       return data === true;
     },
+
+    async registrarAcao(id, lockToken, confirmacao) {
+      const { data, error } = await callRpc<boolean>(admin, "brizu_sofia_registrar_acao", {
+        p_id: id,
+        p_lock_token: lockToken,
+        p_confirmacao: confirmacao ?? null,
+      });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+
+    async confirmacaoParaEquipe(id, lockToken) {
+      const { data, error } = await callRpc<boolean>(admin, "brizu_sofia_confirmacao_para_equipe", {
+        p_id: id,
+        p_lock_token: lockToken,
+      });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
   };
 }
 
-export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item, noPrazo) => {
+export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
+  payload,
+  item,
+  noPrazo,
+  fila,
+) => {
+  // a ação na agenda já foi feita numa tentativa anterior: só reenvia a
+  // confirmação guardada (sem o modelo, sem agir de novo, sem a central)
+  // (sem a fila, sem ida à equipe: a linha sem texto espera a vez vencer e o
+  // próximo claim, que passa a fila)
+  if (item.acao_feita_em) {
+    return reenviarConfirmacaoPendente(
+      payload,
+      item,
+      noPrazo,
+      fila?.paraEquipe ?? (async () => false),
+    );
+  }
   // a central responde ela mesma: o prazo é conferido antes de entregar a ela
   if (!(await noPrazo())) return { mode: "expired" };
   const central = await dispatchBarberEvolutionEventToSofiaCentral(
@@ -166,15 +225,36 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item
   if (central.mode !== "disabled") return central;
 
   const { sofiaBarberReply } = await import("@/lib/sofia/sofia-barber.server");
+  // o registro da ação que falhou (erro no banco, ou recusado porque a vez
+  // venceu durante a ação) e não foi refeito depois: sem ele, uma confirmação
+  // que também não sair morreria por idade calada
+  let registroFalhou = false;
+  const registrarAcao: RegistrarAcao | undefined = fila
+    ? async (confirmacao) => {
+        try {
+          const ok = await fila.registrarAcao(confirmacao);
+          registroFalhou = !ok;
+          return ok;
+        } catch (e) {
+          registroFalhou = true;
+          throw e;
+        }
+      }
+    : undefined;
   // a mensagem deste item: a Sofia reserva em nome dela (marcador por mensagem)
   const local = await sofiaBarberReply(
     item.shop_id,
     item.conversation_id,
     item.message_id,
     noPrazo,
+    registrarAcao,
   );
   if (local.ok) return { mode: "accepted", statusCode: 200 };
+  // a ação foi feita sem registro e a confirmação não saiu: a equipe avisa o
+  // cliente (sem a marca, a nova tentativa morreria por idade sem aviso)
+  const equipeAvisada = registroFalhou && (await avisarEquipeSemRegistro(item));
   if (local.skipped === PULO_FORA_DO_PRAZO) return { mode: "expired" };
+  if (equipeAvisada) return { mode: "accepted", statusCode: 204 };
   if (local.skipped && terminalLocalSkips.has(local.skipped)) {
     return { mode: "accepted", statusCode: 204 };
   }
@@ -192,11 +272,18 @@ export async function processSofiaDispatchOutbox(
   for (const row of rows) {
     let failure: string | null;
     try {
-      const result = await dispatch(payloadObject(row.payload), row, (modo) =>
-        store.noPrazo(row.id, row.lock_token, modo),
+      const result = await dispatch(
+        payloadObject(row.payload),
+        row,
+        (modo) => store.noPrazo(row.id, row.lock_token, modo),
+        {
+          registrarAcao: (confirmacao) => store.registrarAcao(row.id, row.lock_token, confirmacao),
+          paraEquipe: () => store.confirmacaoParaEquipe(row.id, row.lock_token),
+        },
       );
       // fora do prazo: brizu_sofia_resposta_no_prazo já matou a linha por idade
-      // (ou ela é de outra tentativa); completar ou falhar perderia a vez
+      // (ou ela é de outra tentativa, ou foi para a equipe sem confirmação a
+      // reenviar); completar ou falhar perderia a vez
       if (result.mode === "expired") {
         stats.dead++;
         continue;

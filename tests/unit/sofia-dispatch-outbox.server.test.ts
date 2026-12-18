@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   processSofiaDispatchOutbox,
+  type SofiaDispatchFila,
   type SofiaDispatchOutboxItem,
   type SofiaDispatchOutboxStore,
 } from "@/lib/sofia/sofia-dispatch-outbox.server";
@@ -17,6 +18,7 @@ const item: SofiaDispatchOutboxItem = {
   attempts: 1,
   max_attempts: 12,
   lock_token: "lock-1",
+  acao_feita_em: null,
 };
 
 function storeFor(rows: SofiaDispatchOutboxItem[], failureStatus: "retry" | "dead" = "retry") {
@@ -25,6 +27,8 @@ function storeFor(rows: SofiaDispatchOutboxItem[], failureStatus: "retry" | "dea
     complete: vi.fn(async () => {}),
     fail: vi.fn(async () => ({ status: failureStatus, nextAttemptAt: null })),
     noPrazo: vi.fn(async () => true),
+    registrarAcao: vi.fn(async () => true),
+    confirmacaoParaEquipe: vi.fn(async () => true),
   } satisfies SofiaDispatchOutboxStore;
 }
 
@@ -81,6 +85,21 @@ describe("Sofia durable dispatch outbox", () => {
     expect(store.noPrazo).toHaveBeenNthCalledWith(1, "outbox-1", "lock-1", undefined);
     expect(store.noPrazo).toHaveBeenNthCalledWith(2, "outbox-1", "lock-1", "confirmar");
     expect(store.complete).toHaveBeenCalledWith("outbox-1", "lock-1");
+  });
+
+  it("R50: o dispatch recebe o registro da ação e a ida à equipe com a vez desta linha", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async (_payload, _row, _noPrazo, fila?: SofiaDispatchFila) => {
+      expect(await fila!.registrarAcao()).toBe(true);
+      expect(await fila!.registrarAcao("Confirmado!")).toBe(true);
+      expect(await fila!.paraEquipe()).toBe(true);
+      return { mode: "accepted" as const, statusCode: 200 };
+    });
+
+    await processSofiaDispatchOutbox(store, dispatch);
+    expect(store.registrarAcao).toHaveBeenNthCalledWith(1, "outbox-1", "lock-1", undefined);
+    expect(store.registrarAcao).toHaveBeenNthCalledWith(2, "outbox-1", "lock-1", "Confirmado!");
+    expect(store.confirmacaoParaEquipe).toHaveBeenCalledWith("outbox-1", "lock-1");
   });
 
   it("R50: fora do prazo a linha já morreu no banco; não completa nem falha (perderia a vez)", async () => {

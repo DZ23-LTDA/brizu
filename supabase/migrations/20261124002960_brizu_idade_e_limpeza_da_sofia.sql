@@ -13,6 +13,16 @@
 --    isso o worker chama public.brizu_sofia_resposta_no_prazo logo antes de
 --    reservar e de cada envio ao WhatsApp: passou dos 15 minutos, a resposta
 --    morre por idade ali e não sai, mesmo com a vez ainda válida.
+--    Exceção: a confirmação de uma ação na agenda já feita no prazo (reservar,
+--    remarcar, cancelar). Sem ela o cliente não sabe que o horário existe e
+--    pode marcar de novo, ligar ou faltar. A linha guarda acao_feita_em e o
+--    texto da confirmação (payload->'confirmacao_pendente'); a idade não a
+--    mata: a nova tentativa só reenvia esse texto, no modo 'confirmar', sem
+--    rodar o modelo nem agir de novo, com teto próprio de 5 tentativas a
+--    partir da ação (max_attempts sobe para attempts + 5) e teto absoluto de
+--    1 hora depois da ação. Se a linha morre
+--    assim mesmo (teto, loja desligada, equipe assumiu), a conversa vai para a
+--    fila da equipe com o aviso "confirmação não enviada".
 --
 -- 2. Limpeza diária (pg_cron, só SQL, sem segredo nem HTTP), às 03:30 UTC:
 --    private.brizu_limpar_sofia() lê private.brizu_retencao_sofia (item, ligado,
@@ -143,6 +153,20 @@ BEGIN
   END IF;
 END $valida$;
 
+-- ---------------------------------------------------------------------------
+-- A ação na agenda já feita e o aviso para a equipe (colunas novas, nulas: só
+-- catálogo, sem reescrever a tabela)
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.sofia_dispatch_outbox
+  ADD COLUMN IF NOT EXISTS acao_feita_em timestamptz;
+COMMENT ON COLUMN public.sofia_dispatch_outbox.acao_feita_em IS
+  'R50: quando a Sofia fez a ação na agenda (reservar, remarcar, cancelar) desta mensagem. Preenchida, a linha não morre por idade: a nova tentativa só reenvia a confirmação guardada em payload->confirmacao_pendente.';
+ALTER TABLE public.whatsapp_conversations
+  ADD COLUMN IF NOT EXISTS aviso_para_equipe text,
+  ADD COLUMN IF NOT EXISTS aviso_para_equipe_em timestamptz;
+COMMENT ON COLUMN public.whatsapp_conversations.aviso_para_equipe IS
+  'R50: o que a equipe precisa fazer nesta conversa (ex.: confirmação da Sofia não enviada). Vale enquanto o pedido de atendente que o trouxe estiver aberto (aviso_para_equipe_em >= human_requested_at).';
+
 -- A mesma regra de idade do claim, num lugar só: o claim (a cada minuto) e a
 -- limpeza diária (que pega a fila parada, quando nenhum claim roda) chamam esta.
 -- Duas instruções, cada uma pelo seu índice parcial.
@@ -155,6 +179,7 @@ AS $fn$
 DECLARE
   v_n integer;
   v_m integer;
+  v_k integer;
 BEGIN
   -- Roda a cada claim. Usa o sofia_dispatch_outbox_due_idx, parcial na fila
   -- viva (pending/retry/processing), que esta própria regra limita a uns 15
@@ -169,22 +194,38 @@ BEGIN
   -- "id = ANY (ARRAY(seleção))" roda a seleção uma vez (InitPlan) e atualiza
   -- pela pkey em qualquer estatística; "id IN (subconsulta FOR UPDATE)" ou a
   -- junção com uma CTE podiam virar laço aninhado sobre a tabela inteira.
+  -- Reserva já feita por esta mensagem (marcador de sofia_reservar_por_mensagem)
+  -- sem a ação registrada na fila (o worker caiu entre a reserva e o registro):
+  -- não é resposta velha, é confirmação perdida. A linha morre como
+  -- confirmação não enviada, com acao_feita_em, e o gatilho chama a equipe.
   UPDATE public.sofia_dispatch_outbox o
      SET status = 'dead',
          next_attempt_at = NULL,
-         last_error = 'SOFIA_EXPIRADA_POR_IDADE',
+         last_error = CASE WHEN EXISTS (SELECT 1 FROM public.sofia_reserva_da_mensagem r
+                              WHERE r.message_id = o.message_id AND r.shop_id = o.shop_id)
+                           THEN 'SOFIA_CONFIRMACAO_NAO_ENVIADA' ELSE 'SOFIA_EXPIRADA_POR_IDADE' END,
+         acao_feita_em = CASE WHEN EXISTS (SELECT 1 FROM public.sofia_reserva_da_mensagem r
+                              WHERE r.message_id = o.message_id AND r.shop_id = o.shop_id)
+                              THEN now() END,
          updated_at = now()
    WHERE o.id = ANY (ARRAY(
      SELECT x.id FROM public.sofia_dispatch_outbox x
       WHERE x.status IN ('pending', 'retry')
         AND x.created_at < now() - interval '15 minutes'
+        -- só falta confirmar uma ação feita: a idade não mata (teto próprio)
+        AND x.acao_feita_em IS NULL
       LIMIT 5000
       FOR UPDATE SKIP LOCKED));
   GET DIAGNOSTICS v_n = ROW_COUNT;
   UPDATE public.sofia_dispatch_outbox o
      SET status = 'dead',
          next_attempt_at = NULL,
-         last_error = 'SOFIA_EXPIRADA_POR_IDADE',
+         last_error = CASE WHEN EXISTS (SELECT 1 FROM public.sofia_reserva_da_mensagem r
+                              WHERE r.message_id = o.message_id AND r.shop_id = o.shop_id)
+                           THEN 'SOFIA_CONFIRMACAO_NAO_ENVIADA' ELSE 'SOFIA_EXPIRADA_POR_IDADE' END,
+         acao_feita_em = CASE WHEN EXISTS (SELECT 1 FROM public.sofia_reserva_da_mensagem r
+                              WHERE r.message_id = o.message_id AND r.shop_id = o.shop_id)
+                              THEN now() END,
          lock_token = NULL,
          locked_at = NULL,
          updated_at = now()
@@ -193,10 +234,30 @@ BEGIN
       WHERE x.status = 'processing'
         AND x.locked_at < now() - interval '5 minutes'
         AND x.created_at < now() - interval '15 minutes'
+        AND x.acao_feita_em IS NULL
       LIMIT 5000
       FOR UPDATE SKIP LOCKED));
   GET DIAGNOSTICS v_m = ROW_COUNT;
-  RETURN v_n + v_m;
+  -- A confirmação de uma ação feita tem teto de tentativas (5, pelo
+  -- max_attempts) e também um teto absoluto: 1 hora depois da ação, a
+  -- confirmação não sai mais (o horário pode já ter passado); a linha morre
+  -- como confirmação não enviada e o gatilho leva a conversa à equipe.
+  UPDATE public.sofia_dispatch_outbox o
+     SET status = 'dead',
+         next_attempt_at = NULL,
+         last_error = 'SOFIA_CONFIRMACAO_NAO_ENVIADA',
+         lock_token = NULL,
+         locked_at = NULL,
+         updated_at = now()
+   WHERE o.id = ANY (ARRAY(
+     SELECT x.id FROM public.sofia_dispatch_outbox x
+      WHERE x.acao_feita_em < now() - interval '1 hour'
+        AND (x.status IN ('pending', 'retry')
+             OR (x.status = 'processing' AND x.locked_at < now() - interval '5 minutes'))
+      LIMIT 5000
+      FOR UPDATE SKIP LOCKED));
+  GET DIAGNOSTICS v_k = ROW_COUNT;
+  RETURN v_n + v_m + v_k;
 END;
 $fn$;
 REVOKE ALL ON FUNCTION private.brizu_expirar_fila_da_sofia_por_idade()
@@ -288,8 +349,9 @@ BEGIN
         ON c.id = o.conversation_id
        AND c.shop_id = o.shop_id
      WHERE o.attempts < o.max_attempts
-       -- R50: o mesmo prazo, também aqui (now() é o mesmo da transação)
-       AND o.created_at >= now() - interval '15 minutes'
+       -- R50: o mesmo prazo, também aqui (now() é o mesmo da transação),
+       -- salvo a confirmação de uma ação já feita (teto em max_attempts)
+       AND (o.created_at >= now() - interval '15 minutes' OR o.acao_feita_em IS NOT NULL)
        AND coalesce(s.ai_auto_reply_enabled, false) IS TRUE
        AND (s.ai_paused_until IS NULL OR s.ai_paused_until <= now())
        AND c.status IN ('open', 'pending')
@@ -339,6 +401,9 @@ $$;
 --                    o resto de uma resposta que já começou a sair (o áudio
 --                    depois do texto): só a vez; a idade vencida não barra
 --                    (sem a confirmação o cliente não saberia da mudança).
+-- Linha com acao_feita_em (ação já feita numa tentativa anterior): fora do
+-- prazo, 'agir' e 'agir_apos_acao' devolvem false SEM matar a linha (ela só
+-- espera a confirmação, que é reenviada no modo 'confirmar').
 -- A vez é exigida em todos (viva e desta tentativa), senão outro worker já
 -- assumiu e mandaria a mesma resposta.
 CREATE OR REPLACE FUNCTION public.brizu_sofia_resposta_no_prazo(
@@ -351,6 +416,7 @@ AS $fn$
 DECLARE
   v_recebida timestamptz;
   v_vez_em timestamptz;
+  v_acao timestamptz;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
@@ -358,7 +424,7 @@ BEGIN
   IF p_modo IS NULL OR p_modo NOT IN ('agir', 'agir_apos_acao', 'confirmar') THEN
     RAISE EXCEPTION 'modo inválido: %', p_modo USING ERRCODE = '22023';
   END IF;
-  SELECT o.created_at, o.locked_at INTO v_recebida, v_vez_em
+  SELECT o.created_at, o.locked_at, o.acao_feita_em INTO v_recebida, v_vez_em, v_acao
     FROM public.sofia_dispatch_outbox o
    WHERE o.id = p_id
      AND o.status = 'processing'
@@ -372,15 +438,22 @@ BEGIN
     -- min do claim)
     RETURN v_vez_em IS NOT NULL AND v_vez_em >= now() - interval '5 minutes';
   END IF;
-  IF p_modo = 'agir_apos_acao' THEN
+  IF p_modo = 'agir_apos_acao' OR v_acao IS NOT NULL THEN
     -- passou do prazo: a nova ação não acontece, mas a linha fica para a
     -- confirmação da ação já feita
     RETURN false;
   END IF;
+  -- (reserva desta mensagem já feita sem registro: confirmação perdida, para a
+  -- equipe, como na expiração)
   UPDATE public.sofia_dispatch_outbox o
      SET status = 'dead',
          next_attempt_at = NULL,
-         last_error = 'SOFIA_EXPIRADA_POR_IDADE',
+         last_error = CASE WHEN EXISTS (SELECT 1 FROM public.sofia_reserva_da_mensagem r
+                              WHERE r.message_id = o.message_id AND r.shop_id = o.shop_id)
+                           THEN 'SOFIA_CONFIRMACAO_NAO_ENVIADA' ELSE 'SOFIA_EXPIRADA_POR_IDADE' END,
+         acao_feita_em = CASE WHEN EXISTS (SELECT 1 FROM public.sofia_reserva_da_mensagem r
+                              WHERE r.message_id = o.message_id AND r.shop_id = o.shop_id)
+                              THEN now() END,
          lock_token = NULL,
          locked_at = NULL,
          updated_at = now()
@@ -393,6 +466,120 @@ $fn$;
 REVOKE ALL ON FUNCTION public.brizu_sofia_resposta_no_prazo(uuid, uuid, text)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_sofia_resposta_no_prazo(uuid, uuid, text) TO service_role;
+
+-- A ação na agenda foi feita no prazo (o worker chama logo depois de reservar,
+-- remarcar ou cancelar) e, de novo, com o texto da confirmação, logo antes de
+-- enviá-la. Marca acao_feita_em (a primeira vez) e dá à confirmação um teto
+-- próprio de 5 tentativas a partir daqui (max_attempts, no limite de 50 da
+-- tabela); com p_confirmacao, guarda o texto em payload->confirmacao_pendente
+-- para a nova tentativa reenviar sem rodar o modelo nem agir de novo (a
+-- limpeza zera o payload em 7 dias, com o texto). Só com a vez viva desta
+-- tentativa (a mesma regra do prazo): false = não marcou.
+CREATE OR REPLACE FUNCTION public.brizu_sofia_registrar_acao(
+  p_id uuid, p_lock_token uuid, p_confirmacao text DEFAULT NULL)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $fn$
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
+  END IF;
+  IF p_confirmacao IS NOT NULL
+     AND (length(btrim(p_confirmacao)) = 0 OR length(p_confirmacao) > 4000) THEN
+    RAISE EXCEPTION 'confirmação vazia ou longa demais' USING ERRCODE = '22023';
+  END IF;
+  UPDATE public.sofia_dispatch_outbox o
+     SET acao_feita_em = coalesce(o.acao_feita_em, now()),
+         max_attempts = CASE WHEN o.acao_feita_em IS NULL
+                             THEN least(50, o.attempts + 5)
+                             ELSE o.max_attempts END,
+         -- guarda só o PRIMEIRO texto depois da ação (a confirmação): um texto
+         -- posterior da mesma execução (desculpa, outra pergunta) não a troca
+         payload = CASE WHEN p_confirmacao IS NULL OR o.payload ? 'confirmacao_pendente' THEN o.payload
+                        ELSE o.payload || jsonb_build_object('confirmacao_pendente', p_confirmacao) END,
+         updated_at = now()
+   WHERE o.id = p_id
+     AND o.status = 'processing'
+     AND o.lock_token = p_lock_token
+     AND o.locked_at >= now() - interval '5 minutes';
+  RETURN FOUND;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.brizu_sofia_registrar_acao(uuid, uuid, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.brizu_sofia_registrar_acao(uuid, uuid, text) TO service_role;
+
+-- A nova tentativa achou a ação feita mas nenhum texto de confirmação guardado
+-- (o worker caiu entre a ação e o envio): não há o que reenviar sem rodar o
+-- modelo de novo. A linha morre agora com SOFIA_CONFIRMACAO_NAO_ENVIADA e o
+-- gatilho abaixo leva a conversa à equipe. Só com a vez viva desta tentativa.
+CREATE OR REPLACE FUNCTION public.brizu_sofia_confirmacao_para_equipe(
+  p_id uuid, p_lock_token uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $fn$
+BEGIN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
+  END IF;
+  UPDATE public.sofia_dispatch_outbox o
+     SET status = 'dead',
+         next_attempt_at = NULL,
+         last_error = 'SOFIA_CONFIRMACAO_NAO_ENVIADA',
+         lock_token = NULL,
+         locked_at = NULL,
+         updated_at = now()
+   WHERE o.id = p_id
+     AND o.status = 'processing'
+     AND o.lock_token = p_lock_token
+     AND o.locked_at >= now() - interval '5 minutes'
+     AND o.acao_feita_em IS NOT NULL;
+  RETURN FOUND;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.brizu_sofia_confirmacao_para_equipe(uuid, uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.brizu_sofia_confirmacao_para_equipe(uuid, uuid) TO service_role;
+
+-- Uma linha com a ação feita que morre (teto de tentativas, loja desligada,
+-- equipe assumiu, sem texto guardado) sem a confirmação entregue: a conversa
+-- vai para a fila da equipe com o aviso. Gatilho, para valer em qualquer
+-- caminho que mata a linha (o fail e o claim do schema inicial inclusive).
+-- human_requested = true passa pela regra única do pedido de atendente
+-- (brizu_pedido_humano_regra: fila, salvo atendimento humano ativo); o claim
+-- já não entrega conversa com pedido de atendente à Sofia.
+CREATE OR REPLACE FUNCTION private.brizu_sofia_confirmacao_nao_enviada()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+BEGIN
+  UPDATE public.whatsapp_conversations c
+     SET human_requested = true,
+         priority = CASE WHEN c.priority IN ('critico', 'alto') THEN c.priority ELSE 'alto' END,
+         aviso_para_equipe = 'Confirmação não enviada: a Sofia fez a ação na agenda, mas a '
+                             || 'confirmação não chegou ao cliente. Avise o cliente.',
+         aviso_para_equipe_em = clock_timestamp(),
+         updated_at = now()
+   WHERE c.id = NEW.conversation_id
+     AND c.shop_id = NEW.shop_id;
+  RETURN NULL;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION private.brizu_sofia_confirmacao_nao_enviada()
+  FROM PUBLIC, anon, authenticated, service_role;
+DROP TRIGGER IF EXISTS trg_sofia_confirmacao_nao_enviada ON public.sofia_dispatch_outbox;
+CREATE TRIGGER trg_sofia_confirmacao_nao_enviada
+  AFTER UPDATE OF status ON public.sofia_dispatch_outbox
+  FOR EACH ROW
+  WHEN (NEW.status = 'dead' AND OLD.status IS DISTINCT FROM 'dead'
+        AND NEW.acao_feita_em IS NOT NULL)
+  EXECUTE FUNCTION private.brizu_sofia_confirmacao_nao_enviada();
 
 -- ---------------------------------------------------------------------------
 -- 2. Limpeza diária
@@ -619,12 +806,22 @@ BEGIN
     -- rodando a cada minuto, o claim mata aos 15 as pendentes e as em
     -- processamento de lease vencido (5 min); 2 min de folga em cada prazo para
     -- não acusar a que acabou de passar. Estas mostram a fila parada.
+    -- A confirmação de uma ação feita (acao_feita_em) não morre por idade e
+    -- espera o backoff: parada só se a próxima tentativa venceu há mais de 2
+    -- min sem claim, ou com a vez vencida há mais de 7 min.
     'paradas_na_fila', (SELECT count(*)
                           FROM public.sofia_dispatch_outbox o
-                         WHERE o.created_at < now() - interval '17 minutes'
-                           AND (o.status IN ('pending', 'retry')
-                                OR (o.status = 'processing'
-                                    AND o.locked_at < now() - interval '7 minutes')))
+                         WHERE (o.acao_feita_em IS NULL
+                                AND o.created_at < now() - interval '17 minutes'
+                                AND (o.status IN ('pending', 'retry')
+                                     OR (o.status = 'processing'
+                                         AND o.locked_at < now() - interval '7 minutes')))
+                            OR (o.acao_feita_em IS NOT NULL
+                                AND ((o.status IN ('pending', 'retry')
+                                      AND coalesce(o.next_attempt_at, o.updated_at)
+                                          < now() - interval '2 minutes')
+                                     OR (o.status = 'processing'
+                                         AND o.locked_at < now() - interval '7 minutes'))))
   );
 END;
 $fn$;

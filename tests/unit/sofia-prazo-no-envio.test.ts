@@ -263,3 +263,98 @@ describe("prazo de 15 min conferido na hora do envio (R50)", () => {
     expect(r.ok).toBe(true);
   });
 });
+
+describe("ação feita: a linha da fila guarda a ação e o texto da confirmação (R50, opção B)", () => {
+  const texto = "Tenho horário amanhã às 10h.";
+
+  it("registra a ação logo depois de cancelar e guarda o texto ANTES de enviar", async () => {
+    estado.cancelarAntes = true;
+    const enviadosNaHora: number[] = [];
+    const registrar = vi.fn(async (_confirmacao?: string) => {
+      enviadosNaHora.push(estado.enviados.length);
+      return true;
+    });
+    const noPrazo = vi.fn(async () => true);
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo, registrar);
+    expect(r.ok).toBe(true);
+    expect(registrar.mock.calls).toEqual([[], [texto]]);
+    expect(enviadosNaHora).toEqual([0, 0]);
+    expect(estado.enviados).toEqual([texto]);
+  });
+
+  it("sem ação na agenda, nada é registrado (a idade vale como antes)", async () => {
+    const registrar = vi.fn(async () => true);
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+      registrar,
+    );
+    expect(r.ok).toBe(true);
+    expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it("o texto não foi guardado porque a vez é de outro worker: a confirmação não sai", async () => {
+    estado.cancelarAntes = true;
+    const registrar = vi.fn(async (confirmacao?: string) => confirmacao === undefined);
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+      registrar,
+    );
+    expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it("o registro que falha (banco fora) não impede a confirmação agora", async () => {
+    estado.cancelarAntes = true;
+    const registrar = vi.fn(async () => {
+      throw new Error("caiu");
+    });
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+      registrar,
+    );
+    expect(r.ok).toBe(true);
+    expect(registrar).toHaveBeenCalledTimes(2);
+    expect(estado.enviados).toEqual([texto]);
+  });
+});
+
+describe("texto e áudio: a voz que falha depois do texto não repete a resposta (R50)", () => {
+  it("o texto saiu e o áudio falhou: a resposta conta como entregue (sem nova tentativa)", async () => {
+    montar({ ai_voice_mode: "audio_plus_text", ai_voice_enabled: true });
+    const evolution = await import("@/lib/atendimento/evolution.server");
+    vi.mocked(evolution.sendAudioForShop).mockResolvedValueOnce({ sent: false, skipped: "erro" });
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+    );
+    expect(r.ok).toBe(true);
+    expect(estado.enviados).toEqual(["Tenho horário amanhã às 10h."]);
+    expect(respostasDaSofia()).toHaveLength(1);
+    expect(respostasDaSofia()[0]).toMatchObject({ media_type: null });
+  });
+
+  it("sem o texto (só voz) e o áudio falhou: falha, para a fila tentar de novo", async () => {
+    montar({ ai_voice_mode: "audio_only", ai_voice_enabled: true });
+    const evolution = await import("@/lib/atendimento/evolution.server");
+    vi.mocked(evolution.sendAudioForShop).mockResolvedValueOnce({ sent: false, skipped: "erro" });
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+    );
+    expect(r.ok).toBe(false);
+    expect(respostasDaSofia()).toEqual([]);
+  });
+});

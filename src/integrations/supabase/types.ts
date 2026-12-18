@@ -12205,6 +12205,7 @@ export type Database = {
       }
       sofia_dispatch_outbox: {
         Row: {
+          acao_feita_em: string | null
           attempts: number
           conversation_id: string
           created_at: string
@@ -12225,6 +12226,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acao_feita_em?: string | null
           attempts?: number
           conversation_id: string
           created_at?: string
@@ -12244,6 +12246,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          acao_feita_em?: string | null
           attempts?: number
           conversation_id?: string
           created_at?: string
@@ -14278,6 +14281,8 @@ export type Database = {
           ai_tier: string | null
           assigned_professional_id: string | null
           assigned_to: string | null
+          aviso_para_equipe: string | null
+          aviso_para_equipe_em: string | null
           client_id: string | null
           closed_at: string | null
           closed_by: string | null
@@ -14308,6 +14313,8 @@ export type Database = {
           ai_tier?: string | null
           assigned_professional_id?: string | null
           assigned_to?: string | null
+          aviso_para_equipe?: string | null
+          aviso_para_equipe_em?: string | null
           client_id?: string | null
           closed_at?: string | null
           closed_by?: string | null
@@ -14337,6 +14344,8 @@ export type Database = {
           ai_tier?: string | null
           assigned_professional_id?: string | null
           assigned_to?: string | null
+          aviso_para_equipe?: string | null
+          aviso_para_equipe_em?: string | null
           client_id?: string | null
           closed_at?: string | null
           closed_by?: string | null
@@ -16893,6 +16902,7 @@ export type Database = {
       claim_sofia_dispatch_outbox: {
         Args: { p_batch_size?: number }
         Returns: {
+          acao_feita_em: string | null
           attempts: number
           conversation_id: string
           created_at: string
