@@ -120,6 +120,12 @@ BEGIN
   INSERT INTO public.client_consents (shop_id, client_id, consent_type, document_reference, document_version, status, accepted_at, notes, actor_user_id)
   VALUES (v_l1, v_ft1, 'marketing', 'termo-mkt', 'v1', 'accepted', now(), 'SEGREDO-NOTA-CONSENT', v_d),
          (v_l1, v_fp, 'marketing', 'termo-mkt', 'v1', 'accepted', now(), NULL, v_d);
+  -- a prova do consentimento (2910): origem e texto aceito; o da outra pessoa não sai
+  INSERT INTO public.client_consents (shop_id, client_id, consent_type, document_reference, document_version, status, accepted_at, notes, actor_user_id, origem, texto_apresentado, created_at)
+  VALUES (v_l1, v_ft1, 'marketing', 'aceite-no-app', '1', 'accepted', now(), 'SEGREDO-NOTA-CONSENT-APP', v_t, 'app', 'TEXTO-ACEITO-DO-TITULAR', now() + interval '1 second'),
+         (v_l1, v_fp, 'marketing', 'aceite-no-link', '1', 'accepted', now(), 'SEGREDO-NOTA-CONSENT-ALHEIA', v_p, 'link', 'TEXTO-ALHEIO-NAO-SAI', now() + interval '1 second');
+  INSERT INTO public.client_consents (shop_id, client_id, consent_type, document_reference, document_version, status, revoked_at, notes, origem, texto_apresentado, created_at)
+  VALUES (v_l1, v_ft1, 'marketing', 'pedido-por-whatsapp', '1', 'revoked', now() + interval '2 seconds', 'SEGREDO-NOTA-CONSENT-SAIR', 'whatsapp', 'TEXTO-EM-REVOGADO-NAO-SAI', now() + interval '2 seconds');
   INSERT INTO public.nps_responses (shop_id, client_id, score, comment)
   VALUES (v_l1, v_ft1, 9, 'Comentario do titular'), (v_l1, v_fp, 2, 'COMENTARIO-ALHEIO');
   INSERT INTO public.shop_reviews (shop_id, user_id, author_name, rating, comment)
@@ -258,7 +264,18 @@ BEGIN
     'exportação diverge de eh_agendamento_do_usuario: ' || coalesce(v_espelho::text, 'nenhum'));
 
   -- uma linha de cada seção do titular, nenhuma de P
-  PERFORM pg_temp.confere(jsonb_array_length(a->'consentimentos') = 1, 'consentimentos: ' || (a->'consentimentos')::text);
+  PERFORM pg_temp.confere(jsonb_array_length(a->'consentimentos') = 3, 'consentimentos: ' || (a->'consentimentos')::text);
+  -- prova do consentimento: de onde veio, o texto como foi gravado e a revogação pelo SAIR
+  PERFORM pg_temp.confere((SELECT count(*) FROM jsonb_array_elements(a->'consentimentos') x
+                            WHERE x->>'origem' = 'app' AND x->>'texto_aceito' = 'TEXTO-ACEITO-DO-TITULAR'
+                              AND x->>'situacao' = 'accepted') = 1, 'consentimento: origem app e texto aceito: ' || (a->'consentimentos')::text);
+  PERFORM pg_temp.confere((SELECT count(*) FROM jsonb_array_elements(a->'consentimentos') x
+                            WHERE x->>'origem' = 'whatsapp' AND x->>'situacao' = 'revoked'
+                              AND x->>'revogado_em' IS NOT NULL AND x->>'texto_aceito' IS NULL) = 1, 'consentimento: revogação pelo SAIR: ' || (a->'consentimentos')::text);
+  PERFORM pg_temp.confere((SELECT count(*) FROM jsonb_array_elements(a->'consentimentos') x
+                            WHERE x->>'origem' IS NULL AND x->>'texto_aceito' IS NULL) = 1, 'consentimento antigo sem origem');
+  PERFORM pg_temp.confere(a::text NOT LIKE '%TEXTO-ALHEIO-NAO-SAI%' AND a::text NOT LIKE '%SEGREDO-NOTA-CONSENT-%' AND a::text NOT LIKE '%TEXTO-EM-REVOGADO-NAO-SAI%',
+    'exportação vazou texto de outra pessoa ou anotação interna do consentimento');
   PERFORM pg_temp.confere(jsonb_array_length(a->'avaliacoes_nps') = 1, 'nps: ' || (a->'avaliacoes_nps')::text);
   PERFORM pg_temp.confere(jsonb_array_length(a->'avaliacoes_das_lojas') = 1, 'avaliações: ' || (a->'avaliacoes_das_lojas')::text);
   PERFORM pg_temp.confere(jsonb_array_length(a->'pagamentos') = 1, 'pagamentos: ' || (a->'pagamentos')::text);
