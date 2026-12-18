@@ -349,7 +349,11 @@ describe("hook de SMS do Auth: envio", () => {
       "+79991234567",
       "5501987654321",
       "14155550100",
-      "556198765432",
+      // 8 dígitos começando em 0 ou 1 não é fixo (2 a 5) nem celular (6 a 9)
+      "556101234567",
+      "556111234567",
+      // DDD inexistente
+      "550001234567",
     ]) {
       const r = await tratar(pedido(corpoDoAuth({ phone })), { fetch: p.fetch });
       expect(await erroNaTela(r), phone).toEqual({
@@ -358,6 +362,33 @@ describe("hook de SMS do Auth: envio", () => {
       });
     }
     expect(p.chamadas).toHaveLength(0);
+  });
+
+  it("celular antigo sem o nono dígito (R49): o provedor recebe o número canônico, com o 9", async () => {
+    for (const phone of ["556198765432", "+556198765432", "5561998765432"]) {
+      const p = provedor(okDoProvedor);
+      const r = await tratar(pedido(corpoDoAuth({ phone })), {
+        fetch: p.fetch,
+        entregas: entregasFalsas().entregas,
+      });
+      expect(r.status, phone).toBe(200);
+      expect(p.chamadas, phone).toHaveLength(1);
+      // nunca o número cru: 556198765432 ganha o 9 e vira o mesmo de 5561998765432
+      expect(p.chamadas[0]!.corpo, phone).toMatchObject({ number: "5561998765432" });
+    }
+    // o prefixo 7 (rádio) também ganhou o 9; fixo (2 a 5) segue como está
+    const radio = provedor(okDoProvedor);
+    await tratar(pedido(corpoDoAuth({ phone: "556171234567" })), {
+      fetch: radio.fetch,
+      entregas: entregasFalsas().entregas,
+    });
+    expect(radio.chamadas[0]!.corpo).toMatchObject({ number: "5561971234567" });
+    const fixo = provedor(okDoProvedor);
+    await tratar(pedido(corpoDoAuth({ phone: "556133334444" })), {
+      fetch: fixo.fetch,
+      entregas: entregasFalsas().entregas,
+    });
+    expect(fixo.chamadas[0]!.corpo).toMatchObject({ number: "556133334444" });
   });
 
   it("sem a chave da SMS Dev: SMS indisponível, sem reserva, sem limite e sem provedor", async () => {
