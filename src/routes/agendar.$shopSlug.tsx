@@ -1482,7 +1482,8 @@ function BookingWizard() {
           />
         )}
       </main>
-      <VitrineRodape />
+      {/* some enquanto o rascunho troca a etapa do HTML: sem pular pela tela (CLS) */}
+      <VitrineRodape oculto={restaurando} />
     </div>
   );
 }

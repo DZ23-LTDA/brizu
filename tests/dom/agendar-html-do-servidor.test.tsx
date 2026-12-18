@@ -22,7 +22,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/components/vitrine/vitrine-isolada", () => ({
   VitrineCabecalho: () => <header>cabeçalho</header>,
-  VitrineRodape: () => <footer>rodapé</footer>,
+  VitrineRodape: ({ oculto }: { oculto?: boolean }) => (
+    <footer className={oculto ? "invisible" : ""}>rodapé</footer>
+  ),
 }));
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
 vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
@@ -165,6 +167,23 @@ describe("/agendar com o catálogo do servidor", () => {
     await responderAConsulta();
     expect(semCarregando()).toBeNull();
     expect(screen.queryByText("Escolha o serviço")).toBeNull();
+  });
+
+  it("com rascunho: o rodapé fica oculto enquanto a etapa troca e volta depois (sem pular na tela)", async () => {
+    window.sessionStorage.setItem(
+      "bookingDraft",
+      JSON.stringify({ shopSlug: "loja", shopId: "loja-1", serviceId: "s1" }),
+    );
+    render(<Tela />);
+    const rodape = () => document.querySelector("footer")!;
+    expect(rodape().className).toContain("invisible");
+    await responderAConsulta();
+    expect(rodape().className).not.toContain("invisible");
+  });
+
+  it("sem rascunho: o rodapé nunca fica oculto", () => {
+    render(<Tela />);
+    expect(document.querySelector("footer")!.className).not.toContain("invisible");
   });
 
   it("profissionais do HTML: o 1º toque não consulta; o seguinte consulta de novo", async () => {

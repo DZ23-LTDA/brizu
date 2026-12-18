@@ -56,7 +56,9 @@ describe("vitrine isolada: código das telas da loja", () => {
     // carregando e erro: identidade do perfil público quando houver
     expect(agendar.match(/<VitrineCabecalho loja=\{identidadeDoPerfil\} \/>/g)).toHaveLength(2);
     // rodapé mínimo em todos os quatro estados (carregando, erro, etapas, confirmação)
-    expect(agendar.match(/<VitrineRodape \/>/g)).toHaveLength(4);
+    // na etapa da tela, o rodapé fica oculto enquanto o rascunho troca a etapa (CLS)
+    expect(agendar.match(/<VitrineRodape( oculto=\{restaurando\})? \/>/g)).toHaveLength(4);
+    expect(agendar).toContain("<VitrineRodape oculto={restaurando} />");
     expect(ler("src/routes/agendamento.pagamento.tsx")).toMatch(/<VitrineRodape \/>/);
   });
 

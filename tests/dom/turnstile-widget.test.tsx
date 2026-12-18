@@ -1,5 +1,5 @@
 import type { TurnstileHandle } from "@/components/turnstile-widget";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const cfg = vi.hoisted(() => ({
@@ -147,5 +147,36 @@ describe("widget Turnstile: falha nunca vira atalho nem beco sem saída", () => 
     render(<TurnstileWidget acao="login" escopo="supabase" onToken={vi.fn()} onAtivo={ativo} />);
     await waitFor(() => expect(window.turnstile!.render).toHaveBeenCalledTimes(1));
     expect(ativo).toHaveBeenLastCalledWith(true);
+  });
+
+  it("os botões de tentar de novo chegam a 44 px com toque (script bloqueado e configuração inválida)", async () => {
+    const TurnstileWidget = await widget();
+    const alvo = "any-pointer-coarse:min-h-11";
+    cfg.valor = { chave: null, supabase: false, invalida: true };
+    const { unmount } = render(
+      <TurnstileWidget acao="agendar" onToken={vi.fn()} onAtivo={vi.fn()} />,
+    );
+    expect((await screen.findByRole("button", { name: /tentar de novo/i })).className).toContain(
+      alvo,
+    );
+    unmount();
+    cfg.valor = { chave: "0x4AAAAAAA-chave", supabase: false };
+    const OutroWidget = await widget(); // a configuração da página fica em memória
+    render(<OutroWidget acao="agendar" onToken={vi.fn()} onAtivo={vi.fn()} />);
+    await waitFor(() => expect(scripts).toHaveLength(1));
+    act(() => {
+      scripts[0]!.onerror?.(new Event("error"));
+    });
+    expect((await screen.findByRole("button", { name: /tente de novo/i })).className).toContain(
+      alvo,
+    );
+    // e-mail sem a configuração: o aviso "carregue de novo" tem o mesmo alvo
+    cleanup();
+    cfg.falha = true;
+    const WidgetDoEmail = await widget();
+    render(<WidgetDoEmail acao="login" escopo="supabase" onToken={vi.fn()} onAtivo={vi.fn()} />);
+    expect((await screen.findByRole("button", { name: /carregue de novo/i })).className).toContain(
+      alvo,
+    );
   });
 });

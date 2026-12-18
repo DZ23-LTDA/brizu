@@ -8,15 +8,20 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession: () => Promise.resolve({ data: { session: null } }) } },
 }));
 vi.mock("@/components/turnstile-widget", () => ({ TurnstileWidget: () => null }));
+// null = a consulta falhou (previsão incerta); sem resposta = ainda consultando
+const consulta = vi.hoisted(() => ({ resposta: null as null | { falhou: true } }));
 vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
   ...(await original<object>()),
-  previsaoDaCobranca: () => new Promise(() => {}),
+  previsaoDaCobranca: () => (consulta.resposta ? Promise.resolve(null) : new Promise(() => {})),
 }));
 
 const { StepClientInfo } = await import("@/components/booking-wizard/StepClientInfo");
 const { BookingProgress } = await import("@/components/booking-wizard/BookingProgress");
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  consulta.resposta = null; // o mock volta a "consultando" mesmo se uma asserção falhar
+});
 
 const inicio = new Date("2026-12-20T13:00:00Z");
 const slot = {
@@ -77,6 +82,19 @@ describe("resumo no passo dos dados", () => {
     cleanup();
     render(resumo(3));
     expect(screen.getByRole("region").className).toContain("sticky");
+  });
+
+  it("enquanto consulta o pagamento guarda a altura do cartão que vem depois (sem pular)", () => {
+    render(dados);
+    const aviso = screen.getByText("Verificando a forma de pagamento…");
+    expect(aviso.parentElement?.className).toContain("min-h-[3.9rem]");
+  });
+
+  it("previsão incerta também guarda a altura (o aviso não encolhe o bloco)", async () => {
+    consulta.resposta = { falhou: true };
+    render(dados);
+    const aviso = await screen.findByText(/Se esta loja cobrar online/);
+    expect(aviso.parentElement?.className).toContain("min-h-[3.9rem]");
   });
 
   it("'Trocar' tem 44 px em tela de toque", () => {

@@ -438,13 +438,20 @@ export function StepClientInfo({
                 </div>
               </div>
             ) : consultandoPrevisao ? (
-              <p className="text-xs text-muted-foreground" aria-live="polite">
-                Verificando a forma de pagamento…
-              </p>
+              // guarda a altura do cartão "Pagar no estabelecimento" que vem a seguir (o
+              // aviso de previsão incerta também): o botão e o rodapé não andam (CLS)
+              <div className="flex min-h-[3.9rem] items-center">
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  Verificando a forma de pagamento…
+                </p>
+              </div>
             ) : previsaoIncerta ? (
-              <p className="text-xs text-muted-foreground">
-                Se esta loja cobrar online, você verá a página de pagamento logo depois de agendar.
-              </p>
+              <div className="flex min-h-[3.9rem] items-center">
+                <p className="text-xs text-muted-foreground">
+                  Se esta loja cobrar online, você verá a página de pagamento logo depois de
+                  agendar.
+                </p>
+              </div>
             ) : null}
             <div
               className={

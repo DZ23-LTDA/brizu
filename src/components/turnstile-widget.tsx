@@ -98,6 +98,10 @@ type Props = {
 
 type Estado = "carregando" | "pronto" | "falhou" | "indisponivel" | "sem_config" | "desligado";
 
+// botão de texto dentro da frase; com toque o alvo chega a 44 px sem mexer no mouse
+const BOTAO_DE_TEXTO =
+  "font-medium underline underline-offset-2 any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center";
+
 export const TurnstileWidget = forwardRef<TurnstileHandle, Props>(function TurnstileWidget(
   { acao, escopo = "app", onToken, onAtivo, className },
   ref,
@@ -201,7 +205,7 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, Props>(function Turns
           A verificação “não sou robô” está temporariamente indisponível.{" "}
           <button
             type="button"
-            className="font-medium underline underline-offset-2"
+            className={BOTAO_DE_TEXTO}
             onClick={() => {
               invalidarConfigTurnstile();
               setTentativa((n) => n + 1);
@@ -216,7 +220,7 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, Props>(function Turns
           Não carregamos a verificação “não sou robô”. Se o envio for recusado,{" "}
           <button
             type="button"
-            className="font-medium underline underline-offset-2"
+            className={BOTAO_DE_TEXTO}
             onClick={() => {
               invalidarConfigTurnstile();
               setTentativa((n) => n + 1);
@@ -233,7 +237,7 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, Props>(function Turns
           bloqueador está barrando a Cloudflare) e{" "}
           <button
             type="button"
-            className="font-medium underline underline-offset-2"
+            className={BOTAO_DE_TEXTO}
             onClick={() => setTentativa((n) => n + 1)}
           >
             tente de novo

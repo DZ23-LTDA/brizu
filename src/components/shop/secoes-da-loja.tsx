@@ -101,7 +101,7 @@ export function ServicosDaLoja({ servicos }: { servicos: ServicoDaLoja[] }) {
                   id={idOrdem}
                   value={ordem}
                   onChange={(e) => setOrdem(e.target.value as OrdemDosServicos)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground any-pointer-coarse:h-11"
                 >
                   {ORDENS.map((o) => (
                     <option key={o.valor} value={o.valor}>

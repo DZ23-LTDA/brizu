@@ -135,10 +135,19 @@ export function VitrineCabecalho({ loja }: { loja: IdentidadeDaLoja }) {
   );
 }
 
-/** Rodapé mínimo: quem opera o agendamento e os links legais. Sem busca nem lojas. */
-export function VitrineRodape() {
+/**
+ * Rodapé mínimo: quem opera o agendamento e os links legais. Sem busca nem lojas.
+ * `oculto` guarda o lugar mas tira o rodapé de cena (e do leitor de tela): enquanto
+ * a tela troca a etapa do HTML pela do rascunho, ele não anda pela página.
+ */
+export function VitrineRodape({ oculto = false }: { oculto?: boolean }) {
   return (
-    <footer className="border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
+    <footer
+      className={cn(
+        "border-t border-border bg-background pb-[env(safe-area-inset-bottom)]",
+        oculto && "invisible",
+      )}
+    >
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:justify-between">
         <p>
           Agendamento por <span className="font-bold text-foreground">Brizu</span>
