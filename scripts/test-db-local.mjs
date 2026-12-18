@@ -203,6 +203,13 @@ const USUARIO = new Map([
   // por papel (dona x gerente x recepção x outra loja), via authenticator
   // (20261124002840, R40)
   ["tests/sql/conciliacao-das-fichas.sql", "supabase_admin"],
+  // cadastro-gatilhos-auth: trabalha como postgres (SET LOCAL ROLE), e a
+  // confirmação do cadastro por telefone vem da conexão do Auth (SET SESSION
+  // AUTHORIZATION pede superusuário; 20261124002930, R43)
+  ["tests/sql/cadastro-gatilhos-auth.sql", "supabase_admin"],
+  // f23-pendencias: a confirmação do cadastro por telefone vem da conexão do
+  // Auth (SET SESSION AUTHORIZATION pede superusuário; 20261124002930)
+  ["tests/sql/f23-pendencias.sql", "supabase_admin"],
   // agendado-por: quem agenda logado em ficha que não é da conta vê, cancela
   // e remarca sem ver a ficha (20261124002330), via authenticator
   ["tests/sql/agendado-por.sql", "supabase_admin"],

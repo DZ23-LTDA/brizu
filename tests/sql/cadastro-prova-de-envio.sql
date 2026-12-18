@@ -155,7 +155,10 @@ BEGIN
   INSERT INTO auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
   VALUES ('google-' || v_tag, v_fone, jsonb_build_object('sub', 'google-' || v_tag), 'google', now() - interval '1 hour', now() - interval '1 hour'),
          (v_fone::text, v_fone, jsonb_build_object('sub', v_fone::text, 'phone', '5511988881311'), 'phone', now() - interval '1 hour', now() - interval '1 hour');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_fone;
+  RESET SESSION AUTHORIZATION;
   IF pg_temp.ligado(v_cfone) IS DISTINCT FROM v_fone
      OR pg_temp.prova(v_fone, 'phone') IS DISTINCT FROM '11988881311'
      OR EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_fone) THEN
@@ -269,7 +272,10 @@ BEGIN
   INSERT INTO auth.users (id, phone, encrypted_password, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_duas, '5511988881331', v_senha, now() - interval '1 minute', '{"provider":"phone"}');
   UPDATE auth.users SET phone = '5511988881332' WHERE id = v_duas;
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_duas;
+  RESET SESSION AUTHORIZATION;
   IF pg_temp.ligado(v_cduas) IS NOT NULL OR pg_temp.prova(v_duas, 'phone') IS NOT NULL THEN
     RAISE EXCEPTION 'o envio do cadastro foi para o número antigo: não prova o novo';
   END IF;
@@ -284,7 +290,10 @@ BEGIN
   UPDATE private.brizu_cadastro_ligacao_pendente
      SET ultimo_erro = '55P03: falha simulada', tentativas = 1
    WHERE user_id = v_marca2 AND canal = 'phone';
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_marca2;
+  RESET SESSION AUTHORIZATION;
   IF pg_temp.ligado(v_cmarca2) IS NOT NULL OR pg_temp.prova(v_marca2, 'phone') IS NOT NULL THEN
     RAISE EXCEPTION 'a marca de troca não pode se perder quando o texto do erro é reescrito';
   END IF;
@@ -306,7 +315,10 @@ BEGIN
   VALUES (v_loja, 'ORDEM', '11988881341') RETURNING id INTO v_cordem;
   INSERT INTO auth.users (id, phone, encrypted_password, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_ordem, '5511988881341', v_senha, now(), '{"provider":"phone"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() - interval '1 hour' WHERE id = v_ordem;
+  RESET SESSION AUTHORIZATION;
   IF pg_temp.ligado(v_cordem) IS NOT NULL OR pg_temp.prova(v_ordem, 'phone') IS NOT NULL THEN
     RAISE EXCEPTION 'envio posterior à confirmação não pode contar como prova';
   END IF;
@@ -397,7 +409,10 @@ BEGIN
   VALUES (v_loja, 'FALHA', '11988881391') RETURNING id INTO v_cfalha;
   INSERT INTO auth.users (id, phone, encrypted_password, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_falha, '5511988881391', '$2a$10$abcdefghijklmnopqrstuv', now() - interval '1 minute', '{"provider":"phone"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_falha;
+  RESET SESSION AUTHORIZATION;
   IF (SELECT phone_confirmed_at FROM auth.users WHERE id = v_falha) IS NULL THEN
     RAISE EXCEPTION 'a falha do desarme não pode derrubar a confirmação';
   END IF;
@@ -428,12 +443,18 @@ BEGIN
   VALUES (v_loja, 'SENHA', '11988881396') RETURNING id INTO v_csenha;
   INSERT INTO auth.users (id, phone, encrypted_password, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_senha2, '5511988881396', '$2a$10$abcdefghijklmnopqrstuv', now() - interval '1 minute', '{"provider":"phone"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_senha2;
+  RESET SESSION AUTHORIZATION;
   UPDATE auth.users SET encrypted_password = '$2a$10$zyxwvutsrqponmlkjihgfe' WHERE id = v_senha2;
   -- uma segunda conta cai na mesma falha e é apagada antes do reprocesso
   INSERT INTO auth.users (id, phone, encrypted_password, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_mudou, '5511988881392', '$2a$10$abcdefghijklmnopqrstuv', now() - interval '1 minute', '{"provider":"phone"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_mudou;
+  RESET SESSION AUTHORIZATION;
   IF NOT EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente
                   WHERE user_id = v_mudou AND marca = 'desarme falhou' AND valor = '11988881392') THEN
     RAISE EXCEPTION 'a segunda conta deveria cair em desarme falhou';

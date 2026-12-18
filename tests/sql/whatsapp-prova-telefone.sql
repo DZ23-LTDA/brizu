@@ -153,13 +153,14 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
 
-  -- a regra dos 12 meses é só da prova por WhatsApp
+  -- a regra dos 12 meses vale também para a prova por SMS (20261124002930,
+  -- decisão Q3 do orquestrador): ficha parada há 13 meses não liga sozinha
   INSERT INTO auth.users (id, phone, phone_confirmed_at) VALUES (v_sms, '5511977770006', now());
   v_csms := pg_temp.ficha(v_loja2, '11977770006', '13 months');
   PERFORM private.brizu_cadastro_registrar_prova(v_sms, 'phone', '11977770006');
   PERFORM private.brizu_cadastro_ligar(v_sms, 'phone', true);
-  IF pg_temp.origem(v_sms) IS DISTINCT FROM 'auth' OR pg_temp.ligado(v_csms) IS DISTINCT FROM v_sms THEN
-    RAISE EXCEPTION 'a prova por SMS segue ligando como antes';
+  IF pg_temp.origem(v_sms) IS DISTINCT FROM 'auth' OR pg_temp.ligado(v_csms) IS NOT NULL THEN
+    RAISE EXCEPTION 'a prova por SMS não pode ligar sozinha a ficha parada há 13 meses';
   END IF;
   -- uma prova nova pelo Auth supera a origem whatsapp
   PERFORM private.brizu_cadastro_registrar_prova(v_novo, 'phone', '11977770001');

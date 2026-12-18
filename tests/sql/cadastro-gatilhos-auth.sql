@@ -25,6 +25,10 @@
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
+-- roda conectado como supabase_admin (superusuário, para a confirmação do
+-- cadastro por telefone vir da conexão do Auth, 20261124002930) e trabalha como
+-- postgres, o papel do editor SQL e o de sempre deste teste
+SET LOCAL ROLE postgres;
 
 CREATE FUNCTION pg_temp.sessao(_uid uuid) RETURNS void LANGUAGE plpgsql AS
 $s$ BEGIN
@@ -298,7 +302,11 @@ BEGIN
   -- prova o telefone
   INSERT INTO auth.users (id, email, phone, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_t1, 'prova-cad-t1-' || v_tag || '@teste.invalid', '5511977770021', now(), '{"provider":"email"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_t1;
+  RESET SESSION AUTHORIZATION;
+  SET LOCAL ROLE postgres;
   IF pg_temp.ligado(v_ct1) IS NOT NULL THEN
     RAISE EXCEPTION 'o carimbo do link do e-mail não prova o telefone';
   END IF;
@@ -511,7 +519,11 @@ BEGIN
   -- prova de envio, 20261124002130)
   INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_tel2, '5511977770301', now() - interval '1 minute', '{"provider":"phone"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_tel2;
+  RESET SESSION AUTHORIZATION;
+  SET LOCAL ROLE postgres;
   PERFORM pg_temp.sessao(v_tel2);
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'CONF-SSO', '(11) 97777-0301', 'prova-cad-sso2-' || v_tag || '@teste.invalid') RETURNING id INTO v_cconf;
@@ -589,7 +601,11 @@ BEGIN
   -- telefone nacional liga
   INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_f6, '5511977770031', now() - interval '1 minute', '{"provider":"phone"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_f6;
+  RESET SESSION AUTHORIZATION;
+  SET LOCAL ROLE postgres;
   PERFORM pg_temp.sessao(v_f6);
   INSERT INTO public.clients (shop_id, name, phone)
   VALUES (v_loja, 'F6', '(11) 97777-0031') RETURNING id INTO v_cf6;
@@ -656,7 +672,11 @@ BEGIN
   UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_k7a;
   INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_k7b, '5511977770071', now() - interval '1 minute', '{"provider":"phone"}');
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_k7b;
+  RESET SESSION AUTHORIZATION;
+  SET LOCAL ROLE postgres;
   PERFORM pg_temp.sessao(v_k7a);
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'K7', '(11) 97777-0071', 'prova-cad-k7a-' || v_tag || '@teste.invalid') RETURNING id INTO v_ck7;
@@ -736,7 +756,11 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone)
   VALUES (v_loja, 'B2', '(11) 97777-0213') RETURNING id INTO v_cb2;
   UPDATE auth.users SET phone = '5511977770213' WHERE id = v_b2;
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_b2;
+  RESET SESSION AUTHORIZATION;
+  SET LOCAL ROLE postgres;
   IF pg_temp.ligado(v_cb2) IS NOT NULL
      OR NOT EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente
                      WHERE user_id = v_b2 AND canal = 'phone' AND desistiu_em IS NOT NULL) THEN
@@ -770,7 +794,11 @@ BEGIN
   IF pg_temp.ligado(v_ca3) IS NOT NULL THEN
     RAISE EXCEPTION 'telefone ainda não confirmado não pode ligar';
   END IF;
+  -- 20261124002930 (R43): a confirmação do cadastro por telefone vem do GoTrue
+  SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_a3;
+  RESET SESSION AUTHORIZATION;
+  SET LOCAL ROLE postgres;
   IF pg_temp.ligado(v_ca3) IS DISTINCT FROM v_a3 THEN
     RAISE EXCEPTION 'a confirmação do SMS do cadastro por telefone deveria ligar a ficha';
   END IF;
