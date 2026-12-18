@@ -26,18 +26,45 @@ BEGIN
      WHERE EXISTS (SELECT 1 FROM public.professionals p WHERE p.shop_id = s.id)
        AND EXISTS (SELECT 1 FROM public.services v WHERE v.shop_id = s.id AND v.active)
   LOOP
-    SELECT coalesce(jsonb_agg(to_jsonb(q)), '[]'::jsonb) INTO v_h FROM (
+    SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.ini), '[]'::jsonb) INTO v_h FROM (
+     -- um horário por DIA (nunca dois no mesmo dia): os oito não se atrapalham
+     SELECT * FROM (SELECT DISTINCT ON (date_trunc('day', z.ini)) z.pro, z.srv, z.ini, z.fim FROM (
       SELECT c.pro, c.srv, t.ini, t.ini + make_interval(mins => coalesce(c.dur, 30)) AS fim
         FROM (SELECT p.id pro, v.id srv, v.duration_minutes dur
                 FROM public.professionals p
                 JOIN public.services v ON v.shop_id = p.shop_id AND v.active
-               WHERE p.shop_id = v_slots.id LIMIT 8) c,
+               WHERE p.shop_id = v_slots.id LIMIT 2) c,
              (SELECT date_trunc('hour', now()) + make_interval(days => d, hours => hh) ini
-                FROM generate_series(2, 9) d, generate_series(0, 23) hh) t,
+                FROM generate_series(2, 16) d, generate_series(8, 20) hh) t,
              LATERAL public.dz23_validate_public_booking(
                v_slots.id, c.pro, c.srv, t.ini, t.ini + make_interval(mins => coalesce(c.dur, 30))) x
        WHERE x.reason IS NULL
-       LIMIT 8) q;
+         -- livre DE VERDADE: o banco local tem agenda de uso real, e a validação
+         -- pública não olha agendamento, reserva nem bloqueio (quem olha é o
+         -- agendamento, que devolve slot_taken)
+         AND NOT EXISTS (
+           SELECT 1 FROM public.appointments a
+            WHERE a.professional_id = c.pro AND a.status NOT IN ('canceled', 'no_show')
+              AND tstzrange(a.starts_at, a.ends_at, '[)')
+                  && tstzrange(t.ini, t.ini + make_interval(mins => coalesce(c.dur, 30)), '[)'))
+         AND NOT EXISTS (
+           SELECT 1 FROM public.appointment_holds h
+            WHERE h.professional_id = c.pro AND h.expires_at > now()
+              AND tstzrange(h.starts_at, h.ends_at, '[)')
+                  && tstzrange(t.ini, t.ini + make_interval(mins => coalesce(c.dur, 30)), '[)'))
+         AND NOT EXISTS (
+           SELECT 1 FROM public.barber_schedule_blocks b
+            WHERE b.shop_id = v_slots.id AND (b.professional_id IS NULL OR b.professional_id = c.pro)
+              AND tstzrange(b.starts_at, b.ends_at, '[)')
+                  && tstzrange(t.ini, t.ini + make_interval(mins => coalesce(c.dur, 30)), '[)'))
+         AND NOT EXISTS (
+           SELECT 1 FROM public.calendar_busy_blocks cb
+            WHERE cb.professional_id = c.pro AND cb.start_time < t.ini + make_interval(mins => coalesce(c.dur, 30))
+              AND cb.end_time > t.ini)
+     ) z
+     ORDER BY date_trunc('day', z.ini), z.ini, z.pro) d
+     ORDER BY d.ini LIMIT 8
+    ) q;
     IF jsonb_array_length(v_h) = 8 THEN v_loja := v_slots.id; EXIT; END IF;
   END LOOP;
   IF v_loja IS NULL THEN
