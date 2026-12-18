@@ -381,6 +381,21 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/loja-somente-leitura-banco-local.sh
+      # R40: conciliação de telefones. A recepção (login por senha) não vê a aba
+      # "Possíveis duplicadas" nem o botão de corrigir; a dona vê os dois grupos
+      # abertos, tem o número fora do padrão e o da titular recusados com frase e,
+      # com um número novo, o grupo some da lista. O executor confere no banco que só
+      # essa correção gravou. Fixture própria com IDs fixos, apagada no fim pelo
+      # executor.
+      - name: Phone reconciliation e2e (duplicates tab, fix a phone, group leaves)
+        # um caso só, dois papéis: ~60 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/conciliacao-de-telefones-banco-local.sh
       # G0-E2E J4: o profissional A (login por senha) vê na "Minha agenda" e em
       # "Minhas comissões" só o que é dele; pela API, com a sessão dele, o
       # agendamento e a comissão do colega B não vêm; ele conclui o atendimento e a
