@@ -8,8 +8,6 @@ import { join } from "node:path";
 
 /** páginas reais que ainda não passam pelo axe, e a fatia que as cobre (PLANO da dimensão 6) */
 export const PENDENTES: Record<string, string> = {
-  // fatia 3a: públicas que leem dado (estado vazio ou de token inválido primeiro; o válido, na fatia 5)
-  "/blog": "fatia 3a: lista do blog (a fixture de post vem na fatia 5)",
   // fatia 3b: o que sobrou das telas logadas
   "/admin/blog":
     "só o super_admin abre (PLATFORM_ONLY_PATHS em rbac-matrix.ts); o e2e da plataforma ainda não tem o teste dele",

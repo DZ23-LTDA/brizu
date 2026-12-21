@@ -449,6 +449,8 @@ no_grupo 2 && $PW test tests/e2e/seo-head.spec.ts --project=desktop-chromium --r
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-estados.spec.ts --project=desktop-chromium --retries=0
 # fatia 3a: as páginas públicas que leem dado (busca por lugar, check-in, pagamento, artigo), sem login
+# o post publicado do blog (tests/e2e/fixtures/blog-publicado.sql): a lista e o artigo com conteúdo
+if no_grupo 3; then psql_db < "$RAIZ/tests/e2e/fixtures/blog-publicado.sql" > /dev/null; fi
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-publico-com-dado.spec.ts --project=desktop-chromium --retries=0
 # fatia 3b: as telas logadas que faltavam, com a dona da semente. O cartaz do QR precisa de um
