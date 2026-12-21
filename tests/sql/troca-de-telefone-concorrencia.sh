@@ -10,7 +10,7 @@
 # Rodar: sh tests/sql/troca-de-telefone-concorrencia.sh   (apaga os dados no fim)
 # Limpeza de execução morta: sh tests/sql/troca-de-telefone-concorrencia.sh --limpar
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 DB="docker exec -i $CT psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1"
 # a conexão do Auth é simulada com SET SESSION AUTHORIZATION, que pede superusuário
 DBA="docker exec -i $CT psql -X -U supabase_admin -d postgres -At -v ON_ERROR_STOP=1"

@@ -12,7 +12,7 @@
 # cai na gravação direta da segunda linha ativa.
 # Rodar: sh tests/sql/registrar-token-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PFX=conc-token
 RUN="$PFX-sem-execucao"
 TOKEN=""

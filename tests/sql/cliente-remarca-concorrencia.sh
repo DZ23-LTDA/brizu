@@ -9,7 +9,7 @@
 #   2. o cliente remarca primeiro: a gerência recebe HORARIO_OCUPADO.
 # Rodar: sh tests/sql/cliente-remarca-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PFX=conc-remarca
 RUN="$PFX-sem-execucao"
 TOKEN=""

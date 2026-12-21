@@ -17,7 +17,7 @@
 # Roda junto das demais verificações de banco local em `npm run test:db-local`
 # (scripts/test-db-local.mjs executa todo tests/sql/*.sh). Sozinho:
 #         sh tests/sql/rate-limit-concorrencia.sh        (padrão 2 rodadas; RODADAS=n para repetir mais)
-# Requer: contêiner brizu-supabase-db no ar. Apaga as chaves que criou no fim.
+# Requer: contêiner no ar (BRIZU_DB_CONTAINER; padrão brizu-supabase-db). Apaga as chaves que criou no fim.
 # Pode rodar em paralelo com outra cópia: portões e nomes são por execução.
 # Precisa de `sleep` com frações de segundo (GNU coreutils, busybox ou o do Git
 # Bash) e de `docker` no PATH.
@@ -26,7 +26,7 @@
 # lê, espera e grava (FUNCAO=public.<copia>), a rodada 1 falha em
 # "dedupe autorizou 10 de 10 (esperado 1)" (conferido em 2026-11-30).
 set -eu
-DB="docker exec -i brizu-supabase-db psql -U postgres -d postgres -At -v ON_ERROR_STOP=1"
+DB="docker exec -i ${BRIZU_DB_CONTAINER:-brizu-supabase-db} psql -U postgres -d postgres -At -v ON_ERROR_STOP=1"
 # chave POR EXECUÇÃO: o TOKEN desta execução (posse por execução, R15)
 TOKEN=""
 PREFIXO="conc-teste-rate-limit:sem-execucao"

@@ -19,7 +19,7 @@
 #         sh tests/sql/sofia-reserva-concorrencia.sh   (apaga os dados no fim)
 #         sh tests/sql/sofia-reserva-concorrencia.sh --limpar
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 PFX=conc-sofia-reserva
 # a execução ganha um TOKEN ao se registrar (posse por execução, R15); toda

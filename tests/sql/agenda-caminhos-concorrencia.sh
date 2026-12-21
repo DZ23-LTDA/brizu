@@ -38,7 +38,7 @@ set -eu
 # Windows TMP é a pasta temporária do usuário). Zerada antes de qualquer trap;
 # o trap só apaga o que o mktemp criou dentro de /tmp.
 PROVA_TMP=""
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 PFX=conc-agenda-caminhos
 # a execução ganha um TOKEN ao se registrar (posse por execução, R15); toda

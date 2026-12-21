@@ -18,7 +18,7 @@
 # encerra só essas sessões e confere que nada sobrou.
 # Rodar: sh tests/sql/pedido-humano-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 DB="docker exec -i $CT $PSQL"
 PFX=handoff-corrida

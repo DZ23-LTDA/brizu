@@ -33,8 +33,31 @@ import { pathToFileURL } from "node:url";
 import { SH_PERMITIDOS, temLinhaFinal } from "./db/roteiros-sh.mjs";
 
 const CONTAINER = process.env.BRIZU_DB_CONTAINER || "brizu-supabase-db";
-/** BRIZU_SEM_SH=1: só os .sql (ensaio no banco descartável); os .sh seguem no CI. */
+/** BRIZU_SEM_SH=1: só os .sql. Saída de EMERGÊNCIA; o ensaio descartável roda os .sh. */
 const SEM_SH = process.env.BRIZU_SEM_SH === "1";
+/**
+ * Os .sh criam e apagam dados e matam sessões: só rodam onde o alvo é DESCARTÁVEL.
+ * Autorização explícita: CI do GitHub (GITHUB_ACTIONS=true, definido só pelo runner; contêiner criado na hora) ou o roteiro
+ * scripts/db/ensaio-descartavel.sh (BRIZU_ALVO_DESCARTAVEL=1 E contêiner com o nome sorteado
+ * brizu-ensaio-[<sessão>-]<12 hex> E rótulo brizu.ensaio igual ao token BRIZU_ENSAIO_TOKEN, que só o
+ * roteiro cria e confere por docker inspect). No banco local do PC
+ * (brizu-supabase-db, compartilhado) os .sh são pulados.
+ */
+const NOME_SORTEADO = /^brizu-ensaio-([a-z0-9]{1,16}-)?[0-9a-f]{12}$/;
+const rotuloDoEnsaio = () => {
+  const r = spawnSync(
+    "docker",
+    ["inspect", "--format", '{{index .Config.Labels "brizu.ensaio"}}', CONTAINER],
+    { encoding: "utf8" },
+  );
+  return r.status === 0 ? r.stdout.trim() : "";
+};
+const ALVO_DESCARTAVEL =
+  process.env.GITHUB_ACTIONS === "true" ||
+  (process.env.BRIZU_ALVO_DESCARTAVEL === "1" &&
+    NOME_SORTEADO.test(CONTAINER) &&
+    /^[0-9a-f]{24}$/.test(process.env.BRIZU_ENSAIO_TOKEN ?? "") &&
+    rotuloDoEnsaio() === process.env.BRIZU_ENSAIO_TOKEN);
 
 /** Verificação de DEPLOY em produção (exige Vault e cron agendados): não é teste local. */
 const FORA = new Set(["supabase/verificacoes/deploy-rotinas-agendadas.sql"]);
@@ -338,15 +361,15 @@ const sqls = [...lista("supabase/verificacoes", ".sql"), ...lista("tests/sql", "
   (f) => !FORA.has(f) && !JA_NO_CI.has(f),
 );
 /**
- * Roteiros .sh: rodam no host (precisam de duas conexões ao banco e usam
- * `docker exec brizu-supabase-db` FIXO). Por isso: só os da lista fechada de
- * scripts/db/roteiros-sh.mjs (um .sh novo em tests/sql não roda sozinho: falha
- * até entrar lá, revisado), só quando o alvo guardado é esse mesmo contêiner,
- * com a guarda reconferida antes de cada um e sem variáveis PG* herdadas. Um .sh
- * só passa com saída 0 E com a linha final de sucesso dele na saída (um sh que
- * morre no meio por falha fatal do cygwin pode sair 0).
+ * Roteiros .sh: rodam no host (precisam de duas conexões ao banco) e falam com o
+ * contêiner por `docker exec`; o nome vem de BRIZU_DB_CONTAINER (padrão
+ * brizu-supabase-db), e este script o passa a eles: o alvo que a guarda conferiu é
+ * o MESMO em que os .sh gravam. Só os da lista fechada de scripts/db/roteiros-sh.mjs
+ * (um .sh novo em tests/sql não roda sozinho: falha até entrar lá, revisado), com a
+ * guarda reconferida antes de cada um e sem variáveis PG* herdadas. Um .sh só passa
+ * com saída 0 E com a linha final de sucesso dele na saída (um sh que morre no meio
+ * por falha fatal do cygwin pode sair 0).
  */
-const CONTAINER_DOS_SH = "brizu-supabase-db";
 // prazo de cada roteiro .sh, em segundos (padrão 60 min). BRIZU_PRAZO_SH só
 // para provar a interrupção com um prazo curto (R15).
 // (teto de 24 h: o prazo do spawnSync em ms não pode passar do limite do Node)
@@ -379,7 +402,9 @@ const ambienteSh = {
   ...Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !/^PG|^DATABASE_URL$/i.test(k)),
   ),
+  // os .sh (e a trava do banco) falam com o contêiner JÁ guardado por este script
   BRIZU_DB_CONTAINER: CONTAINER,
+  SUPABASE_DB_CONTAINER: CONTAINER,
 };
 
 // ── uma execução por vez (trava de sessão no banco) ─────────────────────────────
@@ -433,17 +458,19 @@ const resultados = [];
 for (const arquivo of [...sqls, ...scriptsSh]) {
   if (filtro && !arquivo.includes(filtro)) continue;
   if (arquivo.endsWith(".sh") && SEM_SH) {
-    // ensaio no banco descartável (scripts/db/ensaio-descartavel.sh): os .sh usam
-    // brizu-supabase-db fixo e gravam de verdade; no PC esse nome é o banco
-    // compartilhado, então nenhum roda aqui. Eles seguem no CI e no banco do PC.
-    console.log(`PULA ${arquivo}\n      ensaio descartável: o .sh usa ${CONTAINER_DOS_SH} fixo`);
+    // saída de emergência (ex.: máquina sem o timeout do GNU coreutils): só os .sql
+    console.log(`PULA ${arquivo}\n      BRIZU_SEM_SH=1 (saída de emergência)`);
+    continue;
+  }
+  if (arquivo.endsWith(".sh") && !ALVO_DESCARTAVEL) {
+    console.log(
+      `PULA ${arquivo}\n      alvo não autorizado como descartável (GITHUB_ACTIONS=true ou BRIZU_ALVO_DESCARTAVEL=1)`,
+    );
     continue;
   }
   if (arquivo.endsWith(".sh")) {
     let motivo = null;
     if (!SH_PERMITIDOS.has(arquivo)) motivo = "roteiro .sh fora da lista fechada (SH_PERMITIDOS)";
-    else if (CONTAINER !== CONTAINER_DOS_SH)
-      motivo = `roteiro .sh usa ${CONTAINER_DOS_SH} fixo; o alvo guardado é ${CONTAINER}`;
     else if (consulta(SQL_GUARDA) !== "true|true") motivo = "guarda de banco local falhou";
     else motivo = exigirTimeoutGnu();
     if (motivo) {

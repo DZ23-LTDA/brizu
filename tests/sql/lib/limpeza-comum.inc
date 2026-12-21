@@ -284,7 +284,7 @@ execucao_registrar() {
         sleep 1
         _t=$((_t + 1))
       done
-    } | docker exec -i $PGSEG -e "PGAPPNAME=$1-$TOKEN-vida" brizu-supabase-db psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1 >/dev/null 2>&1 & )
+    } | docker exec -i $PGSEG -e "PGAPPNAME=$1-$TOKEN-vida" "${BRIZU_DB_CONTAINER:-brizu-supabase-db}" psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1 >/dev/null 2>&1 & )
   PVIDA=""
   # pronta = o lock da PRÓPRIA vida (não o pulso), com a sessão dela registrada
   for _ in $(seq 1 120); do
@@ -380,7 +380,7 @@ trinco_limpar() {
     printf "SELECT pg_try_advisory_lock(hashtextextended('%s', 0)) AS pegou \\\\gset\n\\\\if :pegou\n\\\\else\n\\\\quit\n\\\\endif\n" "$1"
     _t=0
     while [ "$_t" -lt 3600 ] && [ -e "$TL_ARQ" ] && trinco_dono_vivo; do sleep 1; _t=$((_t + 1)); done
-  } | docker exec -i -e "PGAPPNAME=$TL_NOME" brizu-supabase-db psql -U postgres -d postgres -At -q >/dev/null 2>&1 &
+  } | docker exec -i -e "PGAPPNAME=$TL_NOME" "${BRIZU_DB_CONTAINER:-brizu-supabase-db}" psql -U postgres -d postgres -At -q >/dev/null 2>&1 &
   TL_PID=$!
   for _ in $(seq 1 120); do
     # pronto = a sessão DESTE nome detém o lock concedido (não só existe); guarda

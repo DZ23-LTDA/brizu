@@ -18,7 +18,7 @@
 # resultado depende da ordem: a prova cai.
 # Rodar: sh tests/sql/token-aparelho-vinculo-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PFX=conc-vinc
 RUN="$PFX-sem-execucao"
 TOKEN=""

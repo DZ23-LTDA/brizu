@@ -16,7 +16,7 @@
 # decide o "ok". Cria usuários, uma loja e pedidos próprios e apaga tudo no fim.
 # Rodar: sh tests/sql/exclusao-de-conta-concorrencia.sh
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 DB="docker exec -i $CT $PSQL"
 PFX=exc-corrida

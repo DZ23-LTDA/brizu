@@ -8,7 +8,7 @@
 # Rodar: sh tests/sql/auth-sms-entregas-concorrencia.sh   (apaga a linha no fim)
 # Limpeza de execução morta: sh tests/sql/auth-sms-entregas-concorrencia.sh --limpar
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 DB="docker exec -i $CT psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1"
 # marcador fixo desta prova (resumo que nenhuma entrega real produz por acaso)
 ENTREGA=2460246024602460246024602460246024602460246024602460246024602460

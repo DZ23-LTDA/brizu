@@ -38,7 +38,7 @@
 #   sh tests/sql/foto-exclusao-corrida.sh --limpar   (só a limpeza por marcador)
 set -eu
 # contêiner FIXO (como o test:db-local): nunca outro alvo
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 # marcadores da prova: o id da conta começa com este prefixo e termina no id da
 # execução (12 hex); o e-mail e as sessões levam o mesmo id

@@ -25,7 +25,7 @@ if [ "${1:-}" = "--limpar" ]; then echo "limpo: acl do corte (nada a limpar)"; e
 PROJETO="scripts/cutover/reconciliar-acl-funcoes.sql"
 GERADOR="scripts/cutover/gerar-reconciliar-acl-funcoes.sql"
 ROTEIRO="${1:-$PROJETO}"
-DB="docker exec -i brizu-supabase-db psql -X -U supabase_admin -d postgres -qAt -v ON_ERROR_STOP=1"
+DB="docker exec -i ${BRIZU_DB_CONTAINER:-brizu-supabase-db} psql -X -U supabase_admin -d postgres -qAt -v ON_ERROR_STOP=1"
 
 GUARDA=$(echo "select to_regclass('private.ambiente_local') is not null;" | $DB)
 [ "$GUARDA" = "t" ] || { echo "FALHOU: só roda no banco local (o marcado com private.ambiente_local)"; exit 1; }

@@ -3,7 +3,7 @@
 // que o fazem confiável: imagem local sem baixar nada, banco criado do zero como o
 // CI, migrações como o dono postgres, nenhuma lista copiada do test-db-local, nenhuma
 // porta no host e o contêiner apagado mesmo quando falha.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SH_PERMITIDOS } from "../../scripts/db/roteiros-sh.mjs";
@@ -38,7 +38,8 @@ describe("ensaio no banco descartável", () => {
 
   it("sobe sem rede, sem porta e com nome sorteado; só apaga o contêiner que criou", () => {
     expect(semComentario).toMatch(/docker run -d --name "\$NOME" --pull=never --network none/);
-    expect(semComentario).toMatch(/NOME="brizu-ensaio-\$\(head -c 6 \/dev\/urandom/);
+    expect(semComentario).toMatch(/NOME="brizu-ensaio-\$\{ENSAIO_SESSAO:\+\$ENSAIO_SESSAO-\}/);
+    expect(semComentario).toMatch(/head -c 6 \/dev\/urandom/);
     expect(semComentario).toMatch(/CRIADO=1/);
     expect(semComentario).toMatch(/if \[ "\$CRIADO" = "1" \]/);
     // a senha vai pelo ambiente, nunca pelo argv do docker run
@@ -86,7 +87,7 @@ describe("ensaio no banco descartável", () => {
 
   it("reaproveita o test-db-local: aponta para o contêiner e não copia lista nem usuário", () => {
     expect(semComentario).toMatch(
-      /BRIZU_DB_CONTAINER="\$NOME" BRIZU_SEM_SH=1 node scripts\/test-db-local\.mjs/,
+      /BRIZU_DB_CONTAINER="\$NOME" BRIZU_ALVO_DESCARTAVEL=1 BRIZU_ENSAIO_TOKEN="\$TOKEN" BRIZU_SEM_SH="\$SEM_SH" node scripts\/test-db-local\.mjs/,
     );
     // nada de lista de arquivos, de usuário por arquivo, de PGOPTIONS ou de exclusão aqui
     expect(semComentario).not.toMatch(/tests\/sql\/[a-z]/);
@@ -95,7 +96,59 @@ describe("ensaio no banco descartável", () => {
     expect(semComentario).not.toMatch(/JA_NO_CI|deploy-rotinas-agendadas/);
   });
 
-  it("o test-db-local pula os .sh no modo descartável, com o motivo, sem contar como falha", () => {
+  it("os .sh rodam no descartável: o nome do contêiner é configurável e o padrão não muda", () => {
+    // o ensaio roda os .sh; só ENSAIO_SEM_SH=1 (emergência) os pula
+    expect(semComentario).toMatch(/ENSAIO_SEM_SH/);
+    expect(semComentario).not.toMatch(/BRIZU_SEM_SH=1 node/);
+    // test-db-local repassa o alvo guardado aos .sh, sem a regra do nome fixo
+    expect(testDbLocal).toMatch(/BRIZU_DB_CONTAINER: CONTAINER/);
+    expect(testDbLocal).toMatch(/SUPABASE_DB_CONTAINER: CONTAINER/);
+    expect(testDbLocal).not.toMatch(/CONTAINER_DOS_SH/);
+    // cada .sh de tests/sql usa a variável, com o mesmo padrão de antes
+    const shs = readdirSync(join(raiz, "tests/sql")).filter((f) => f.endsWith(".sh"));
+    expect(shs.length).toBeGreaterThan(20);
+    // a biblioteca dos .sh (trinco e vida da prova) também fala com o contêiner
+    const arquivos = [...shs, ...readdirSync(join(raiz, "tests/sql/lib")).map((f) => `lib/${f}`)];
+    expect(arquivos.some((f) => f.endsWith("limpeza-comum.inc"))).toBe(true);
+    // o segurador da trava (scripts/db) usa a mesma variável, antes do alias antigo
+    const trava = "scripts/db/segurar-trava-do-banco.sh";
+    const todos = [...arquivos.map((f) => join("tests/sql", f)), trava];
+    const padraoTrava = /\$\{BRIZU_DB_CONTAINER:-\$\{SUPABASE_DB_CONTAINER:-brizu-supabase-db\}\}/;
+    expect(readFileSync(join(raiz, trava), "utf8")).toMatch(padraoTrava);
+    for (const f of todos) {
+      const t = readFileSync(join(raiz, f), "utf8")
+        .split(/\r?\n/)
+        .filter((l) => !/^\s*#/.test(l))
+        .join("\n");
+      // quem cita o nome do contêiner usa a variável; a biblioteca pode só usá-la
+      if (/brizu-supabase-db/.test(t)) expect(t, f).toMatch(/\$\{BRIZU_DB_CONTAINER:-/);
+      const resto = t
+        .replaceAll("${BRIZU_DB_CONTAINER:-${SUPABASE_DB_CONTAINER:-brizu-supabase-db}}", "")
+        .replaceAll("${BRIZU_DB_CONTAINER:-brizu-supabase-db}", "")
+        .replaceAll("${SUPABASE_DB_CONTAINER:-brizu-supabase-db}", "");
+      expect(resto, f).not.toMatch(/brizu-supabase-db/);
+    }
+  });
+
+  it("nenhum roteiro de scripts/db escreve brizu-supabase-db fixo fora do padrão da variável", () => {
+    // exceções, cada uma com o motivo:
+    // - ensaio-descartavel.sh: LÊ a imagem do banco local (docker inspect, só leitura) para
+    //   criar o descartável; nunca grava no banco compartilhado
+    const excecoes = new Set(["ensaio-descartavel.sh"]);
+    const roteiros = readdirSync(join(raiz, "scripts/db")).filter((f) => f.endsWith(".sh"));
+    expect(roteiros.length).toBeGreaterThan(1);
+    for (const f of roteiros.filter((r) => !excecoes.has(r))) {
+      const t = readFileSync(join(raiz, "scripts/db", f), "utf8")
+        .split(/\r?\n/)
+        .filter((l) => !/^\s*#/.test(l))
+        .join("\n")
+        .replaceAll("${BRIZU_DB_CONTAINER:-${SUPABASE_DB_CONTAINER:-brizu-supabase-db}}", "")
+        .replaceAll("${BRIZU_DB_CONTAINER:-brizu-supabase-db}", "");
+      expect(t, f).not.toMatch(/brizu-supabase-db/);
+    }
+  });
+
+  it("BRIZU_SEM_SH segue como saída de emergência no test-db-local, com o motivo e sem contar como falha", () => {
     expect(testDbLocal).toMatch(/BRIZU_SEM_SH === "1"/);
     const i = testDbLocal.indexOf('arquivo.endsWith(".sh") && SEM_SH');
     expect(i).toBeGreaterThan(0);
@@ -115,5 +168,19 @@ describe("ensaio no banco descartável", () => {
     expect(semComentario).toMatch(/unset SENHA/);
     // nenhum echo imprime a senha (o sed do fim do log só a MASCARA)
     expect(semComentario).not.toMatch(/echo\s+"[^"]*\$(SENHA|SEGREDO_JWT)/);
+  });
+
+  it("test-db-local só roda os .sh com alvo autorizado como descartável (GitHub Actions, ou roteiro com contêiner sorteado)", () => {
+    const runner = readFileSync(join(raiz, "scripts/test-db-local.mjs"), "utf8");
+    expect(runner).toMatch(/process\.env\.GITHUB_ACTIONS === "true"/);
+    expect(runner).toMatch(/BRIZU_ALVO_DESCARTAVEL === "1"/);
+    expect(runner).toMatch(/NOME_SORTEADO\.test\(CONTAINER\)/);
+    expect(runner).toMatch(/rotuloDoEnsaio\(\) === process\.env\.BRIZU_ENSAIO_TOKEN/);
+    expect(runner).toMatch(/\{\{index \.Config\.Labels "brizu\.ensaio"\}\}/);
+    expect(semComentario).toMatch(/--label "brizu\.ensaio=\$TOKEN"/);
+    expect(runner).toMatch(
+      /NOME_SORTEADO = \/\^brizu-ensaio-\(\[a-z0-9\]\{1,16\}-\)\?\[0-9a-f\]\{12\}\$\//,
+    );
+    expect(runner).toMatch(/arquivo\.endsWith\("\.sh"\) && !ALVO_DESCARTAVEL/);
   });
 });

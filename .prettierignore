@@ -9,6 +9,8 @@ package-lock.json
 bun.lock
 routeTree.gen.ts
 src/integrations/supabase/types.ts
+# bibliotecas de shell (tests/sql/lib/*.inc): o prettier as lê como HTML e quebra no sh
+*.inc
 android
 ios
 mobile-assets

@@ -62,7 +62,7 @@
 # usada por um processo de fora da árvore não serve de atalho. --conferir faz só
 # essa conferência (sai 0 ou 1): é o que os executores chamam com a marca.
 #
-# Variáveis: SUPABASE_DB_CONTAINER (padrão brizu-supabase-db); BRIZU_TRAVA_ESPERA
+# Variáveis: BRIZU_DB_CONTAINER (padrão brizu-supabase-db; SUPABASE_DB_CONTAINER segue como apelido); BRIZU_TRAVA_ESPERA
 # (segundos esperando a trava, padrão 1800); BRIZU_TRAVA_MAXIMO (segundos que a
 # sessão vive no máximo, padrão 3600); BRIZU_TRAVA_MARGEM (segundos antes do
 # máximo em que o comando é encerrado, padrão 120, mínimo 30); BRIZU_TRAVA_CHAVE
@@ -78,7 +78,7 @@ case "${1:-}" in
   --conferir) MODO=conferir; shift ;;
   --) shift ;;
 esac
-DB=${SUPABASE_DB_CONTAINER:-brizu-supabase-db}
+DB=${BRIZU_DB_CONTAINER:-${SUPABASE_DB_CONTAINER:-brizu-supabase-db}}
 CHAVE=${BRIZU_TRAVA_CHAVE:-brizu-test-db-local}
 case "$CHAVE" in
   brizu-test-db-local) ;;

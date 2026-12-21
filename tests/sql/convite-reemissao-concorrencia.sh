@@ -19,7 +19,7 @@
 # Todas travam o CONVITE antes do CADASTRO (a ordem da reivindicação, 001360).
 # Rodar: sh tests/sql/convite-reemissao-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=brizu-supabase-db
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
 PFX=conc-reemissao
 RUN="$PFX-sem-execucao"
 TOKEN=""
