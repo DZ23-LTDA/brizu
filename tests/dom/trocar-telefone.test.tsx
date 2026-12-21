@@ -26,7 +26,7 @@ import {
   MENSAGEM_CODIGO_VAZIO,
   MENSAGEM_MESMO_TELEFONE,
   MENSAGEM_NAO_CONFIRMOU,
-  MENSAGEM_TELEFONE_DE_OUTRA_CONTA,
+  MENSAGEM_NUMERO_NAO_PODE,
 } from "@/lib/conta/trocar-telefone";
 
 const pendente = (novo: string): Resposta => ({
@@ -86,14 +86,17 @@ describe("Trocar telefone: número novo", () => {
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 
-  it("número de outra conta: mensagem clara, fica no primeiro passo", async () => {
+  it("número de outra conta: frase neutra, que não confirma que o número existe no Brizu", async () => {
     auth.updateUser.mockResolvedValue({
       data: { user: null },
       error: { code: "phone_exists", status: 422, message: "A user with this phone..." },
     });
     renderizar();
     digitarNumero("61987654321");
-    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_TELEFONE_DE_OUTRA_CONTA);
+    const alerta = (await screen.findByRole("alert")).textContent ?? "";
+    expect(alerta).toBe(MENSAGEM_NUMERO_NAO_PODE);
+    expect(alerta).not.toMatch(/outra conta|já está|cadastrad/i);
+    expect(alerta).toContain("fale com a loja");
     expect(screen.getByLabelText("Número novo")).toBeTruthy();
   });
 

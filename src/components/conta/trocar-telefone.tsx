@@ -135,7 +135,7 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
       setEnviando(false);
     }
     if (error) {
-      setErro(mensagemAoPedirCodigo(error, modo));
+      setErro(mensagemAoPedirCodigo(error));
       if (error.status === 429) setEspera(segundosParaReenviar(error));
       return;
     }
@@ -202,7 +202,7 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
       setEnviando(false);
     }
     if (error) {
-      setErro(mensagemAoConfirmar(error, modo));
+      setErro(mensagemAoConfirmar(error));
       setCodigo("");
       campoCodigo.current?.focus();
       return;

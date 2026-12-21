@@ -18,7 +18,6 @@ import {
   MENSAGEM_CODIGO_INVALIDO,
   MENSAGEM_MESMO_TELEFONE,
   MENSAGEM_NAO_CONFIRMOU,
-  MENSAGEM_TELEFONE_DE_OUTRA_CONTA,
   mensagemAoConfirmar,
   mensagemAoPedirCodigo,
   segundosParaReenviar,
@@ -97,7 +96,7 @@ describe("mensagemAoPedirCodigo", () => {
         status: 422,
         message: "A user with this phone number has already been registered",
       }),
-    ).toBe(MENSAGEM_TELEFONE_DE_OUTRA_CONTA);
+    ).toBe(MENSAGEM_NUMERO_NAO_PODE);
     expect(mensagemAoPedirCodigo({ code: "validation_failed", status: 400 })).toBe(
       MENSAGEM_SMS_FORA_DO_BRASIL,
     );
@@ -139,7 +138,7 @@ describe("mensagemAoConfirmar (R102)", () => {
 
   it("número tomado por outra conta entre o pedido e o código", () => {
     expect(mensagemAoConfirmar({ code: "phone_exists", status: 422 })).toBe(
-      MENSAGEM_TELEFONE_DE_OUTRA_CONTA,
+      MENSAGEM_NUMERO_NAO_PODE,
     );
   });
 
@@ -241,11 +240,10 @@ describe("vincular os cadastros pelo telefone (R031)", () => {
     });
   });
 
-  it("número de outra conta: na vinculação a frase é neutra; na troca segue a de sempre", () => {
+  it("número de outra conta: a mesma frase neutra na troca e na vinculação, ao pedir e ao confirmar", () => {
     const erro = { code: "phone_exists", status: 422, message: "A user with this phone..." };
-    expect(mensagemAoPedirCodigo(erro, "vincular")).toBe(MENSAGEM_NUMERO_NAO_PODE);
-    expect(mensagemAoConfirmar(erro, "vincular")).toBe(MENSAGEM_NUMERO_NAO_PODE);
-    expect(mensagemAoPedirCodigo(erro)).toBe(MENSAGEM_TELEFONE_DE_OUTRA_CONTA);
+    expect(mensagemAoPedirCodigo(erro)).toBe(MENSAGEM_NUMERO_NAO_PODE);
+    expect(mensagemAoConfirmar(erro)).toBe(MENSAGEM_NUMERO_NAO_PODE);
     expect(MENSAGEM_NUMERO_NAO_PODE).not.toMatch(/outra conta|já está|cadastrad/i);
   });
 

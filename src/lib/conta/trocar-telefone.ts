@@ -16,16 +16,16 @@ import {
 } from "@/lib/sms/mensagens";
 
 export const MENSAGEM_MESMO_TELEFONE = "Este já é o seu telefone. Digite o número novo.";
-export const MENSAGEM_TELEFONE_DE_OUTRA_CONTA =
-  "Este número já está em outra conta. Use outro número ou fale com a loja.";
 export const MENSAGEM_CODIGO_INVALIDO = "Código inválido ou vencido. Confira ou peça um novo.";
 export const MENSAGEM_CODIGO_VAZIO = "Digite o código de 6 números que chegou por SMS.";
 export const MENSAGEM_NAO_CONFIRMOU = "Não conseguimos confirmar agora. Tente de novo.";
 export const MENSAGEM_SEM_REDE = "Sem conexão com a internet. Confira a rede e tente de novo.";
 /**
- * Vincular (R031): o número que o Auth recusa por já ser de outra conta não
- * pode ser confirmado a quem tenta (enumeração). A frase é a mesma para
- * qualquer recusa do número, com um caminho de ajuda.
+ * O número que o Auth recusa por já ser de outra conta (phone_exists) não é
+ * confirmado a quem tenta, na troca e na vinculação: a tela não ensina a
+ * enumerar números, mesmo que a resposta de rede do Auth revele o caso
+ * (risco aceito, mitigado pelos limites do Auth e do hook de SMS). Frase
+ * neutra, com um caminho de ajuda (R031).
  */
 export const MENSAGEM_NUMERO_NAO_PODE =
   "Não foi possível usar este número. Confira se digitou certo; se continuar, fale com a loja onde você é atendido.";
@@ -104,19 +104,11 @@ const FRASES_DO_HOOK = new Set<string>([
   MENSAGEM_SMS_FORA_DO_BRASIL,
 ]);
 
-/**
- * Erro ao pedir o SMS (`updateUser({ phone })`). No modo vincular, número de
- * outra conta e número recusado têm a mesma frase neutra (R031).
- */
-export function mensagemAoPedirCodigo(
-  erro: ErroDoAuth | null | undefined,
-  modo: "trocar" | "vincular" = "trocar",
-): string {
+/** Erro ao pedir o SMS (`updateUser({ phone })`). */
+export function mensagemAoPedirCodigo(erro: ErroDoAuth | null | undefined): string {
   const mensagem = erro?.message ?? "";
   if (FRASES_DO_HOOK.has(mensagem)) return mensagem;
-  if (erro?.code === "phone_exists") {
-    return modo === "vincular" ? MENSAGEM_NUMERO_NAO_PODE : MENSAGEM_TELEFONE_DE_OUTRA_CONTA;
-  }
+  if (erro?.code === "phone_exists") return MENSAGEM_NUMERO_NAO_PODE;
   if (erro?.code === "validation_failed") return MENSAGEM_SMS_FORA_DO_BRASIL;
   if (
     erro?.status === 429 ||
@@ -129,14 +121,9 @@ export function mensagemAoPedirCodigo(
 }
 
 /** Erro ao confirmar o código (`verifyOtp` do tipo `phone_change`). */
-export function mensagemAoConfirmar(
-  erro: ErroDoAuth | null | undefined,
-  modo: "trocar" | "vincular" = "trocar",
-): string {
+export function mensagemAoConfirmar(erro: ErroDoAuth | null | undefined): string {
   if (erro?.code === "otp_expired" || erro?.status === 403) return MENSAGEM_CODIGO_INVALIDO;
-  if (erro?.code === "phone_exists") {
-    return modo === "vincular" ? MENSAGEM_NUMERO_NAO_PODE : MENSAGEM_TELEFONE_DE_OUTRA_CONTA;
-  }
+  if (erro?.code === "phone_exists") return MENSAGEM_NUMERO_NAO_PODE;
   if (erro?.status === 429 || erro?.code === "over_request_rate_limit") {
     return MENSAGEM_SMS_MUITAS_TENTATIVAS;
   }
