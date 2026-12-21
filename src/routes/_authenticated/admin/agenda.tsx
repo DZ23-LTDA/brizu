@@ -49,6 +49,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -281,6 +288,14 @@ function AgendaPage() {
     erroCadastro !== null && erroCadastro.loja === (shop?.id ?? null) ? erroCadastro : null;
   const [loading, setLoading] = useState(true);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
+  // trocar de celular para desktop (girar o aparelho) com o detalhe aberto troca a folha pela caixa: o
+  // foco que voltaria ao cartão se perderia; o detalhe fecha e o cartão segue ali para abrir de novo
+  const celularDoDetalhe = useRef(celular);
+  useEffect(() => {
+    if (celularDoDetalhe.current === celular) return;
+    celularDoDetalhe.current = celular;
+    setSelectedAppointmentId(null);
+  }, [celular]);
   const [bookingOpen, setBookingOpen] = useState(false);
   const atalho = Route.useSearch();
   const navegar = useNavigate();
@@ -903,6 +918,30 @@ function AgendaPage() {
     if (!celular) setView((v) => (v === "lista" ? "day" : v));
   }, [celular]);
 
+  // o conteúdo do detalhe é o mesmo na folha (celular) e na caixa (desktop)
+  const detalheDoAtendimento = selectedAppointment && (
+    <ApptCard
+      a={selectedAppointment}
+      mostrarPagamento
+      onUpdate={async (id, status) => {
+        await updateStatus(id, status);
+        if (mountedRef.current) setSelectedAppointmentId(null);
+      }}
+      onFaltaDesfeita={() => {
+        setSelectedAppointmentId(null);
+        void loadRef.current();
+      }}
+      onSerieCriada={() => void loadRef.current()}
+      onRemarcado={() => {
+        setSelectedAppointmentId(null);
+        void loadRef.current();
+      }}
+      onIncerto={() => void loadRef.current()}
+      onChegou={registrarChegada}
+      lojaId={shop?.id}
+    />
+  );
+
   return (
     <div ref={raizRef} className="space-y-6">
       <ConfirmarConflitoGoogle
@@ -1341,43 +1380,47 @@ function AgendaPage() {
         </TabsContent>
       </Tabs>
 
-      <Dialog
-        open={selectedAppointment !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedAppointmentId(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Detalhes do atendimento</DialogTitle>
-            <DialogDescription>
-              Confira os dados e escolha a próxima ação para este agendamento.
-            </DialogDescription>
-          </DialogHeader>
-          {selectedAppointment && (
-            <ApptCard
-              a={selectedAppointment}
-              mostrarPagamento
-              onUpdate={async (id, status) => {
-                await updateStatus(id, status);
-                if (mountedRef.current) setSelectedAppointmentId(null);
-              }}
-              onFaltaDesfeita={() => {
-                setSelectedAppointmentId(null);
-                void loadRef.current();
-              }}
-              onSerieCriada={() => void loadRef.current()}
-              onRemarcado={() => {
-                setSelectedAppointmentId(null);
-                void loadRef.current();
-              }}
-              onIncerto={() => void loadRef.current()}
-              onChegou={registrarChegada}
-              lojaId={shop?.id}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* o detalhe sobe como folha inferior no celular (o polegar alcança as ações) e segue como
+          caixa no desktop; o conteúdo é o mesmo */}
+      {celular ? (
+        <Sheet
+          open={selectedAppointment !== null}
+          onOpenChange={(open) => {
+            if (!open) setSelectedAppointmentId(null);
+          }}
+        >
+          <SheetContent
+            side="bottom"
+            className="max-h-[90dvh] overflow-y-auto rounded-t-xl px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3"
+          >
+            <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-muted" />
+            <SheetHeader>
+              <SheetTitle>Detalhes do atendimento</SheetTitle>
+              <SheetDescription>
+                Confira os dados e escolha a próxima ação para este agendamento.
+              </SheetDescription>
+            </SheetHeader>
+            {detalheDoAtendimento}
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <Dialog
+          open={selectedAppointment !== null}
+          onOpenChange={(open) => {
+            if (!open) setSelectedAppointmentId(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Detalhes do atendimento</DialogTitle>
+              <DialogDescription>
+                Confira os dados e escolha a próxima ação para este agendamento.
+              </DialogDescription>
+            </DialogHeader>
+            {detalheDoAtendimento}
+          </DialogContent>
+        </Dialog>
+      )}
 
       <QuickBookingDialog
         open={bookingOpen}
@@ -1607,7 +1650,13 @@ function CheckinQrButton({ token }: { token: string }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" title="QR de check-in">
+        <Button
+          size="sm"
+          variant="outline"
+          title="QR de check-in"
+          aria-label="QR de check-in"
+          className="any-pointer-coarse:min-w-11"
+        >
           <QrCode className="h-4 w-4" />
         </Button>
       </DialogTrigger>

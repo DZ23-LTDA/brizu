@@ -273,6 +273,50 @@ describe("Agenda no celular", () => {
     expect(await screen.findByRole("dialog", { name: "Detalhes do atendimento" })).toBeTruthy();
   });
 
+  it("no celular o detalhe sobe como folha inferior, com a ação principal e o ⋯; Esc fecha", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByTestId("agenda-lista-appt"));
+    const folha = await screen.findByRole("dialog", { name: "Detalhes do atendimento" });
+    // folha colada embaixo, com topo arredondado e rolagem própria (não a caixa centrada)
+    expect(folha.className).toContain("bottom-0");
+    expect(folha.className).toContain("rounded-t-xl");
+    expect(folha.className).toContain("overflow-y-auto");
+    expect(folha.className).not.toContain("left-[50%]");
+    expect(folha.querySelector("[data-acao-principal]")).toBeTruthy();
+    expect(within(folha).getByRole("button", { name: /^Mais ações de Ana/ })).toBeTruthy();
+    fireEvent.keyDown(folha, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Detalhes do atendimento" })).toBeNull(),
+    );
+  });
+
+  it("girar o aparelho com o detalhe aberto fecha a folha (a caixa do desktop não herda o foco)", async () => {
+    let celular = true;
+    const avisar: Array<() => void> = [];
+    vi.stubGlobal("matchMedia", (consulta: string) => ({
+      get matches() {
+        return celular && consulta === "(max-width: 767px)";
+      },
+      media: consulta,
+      addEventListener: (_: string, f: () => void) => avisar.push(f),
+      removeEventListener: (_: string, f: () => void) => {
+        const i = avisar.indexOf(f);
+        if (i >= 0) avisar.splice(i, 1);
+      },
+    }));
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByTestId("agenda-lista-appt"));
+    await screen.findByRole("dialog", { name: "Detalhes do atendimento" });
+    celular = false;
+    act(() => avisar.forEach((f) => f()));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Detalhes do atendimento" })).toBeNull(),
+    );
+  });
+
   it("filtrar por outro profissional esconde o atendimento e diz que não há nenhum", async () => {
     simularTela(true);
     const Tela = mocks.componente!;

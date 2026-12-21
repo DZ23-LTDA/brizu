@@ -236,6 +236,9 @@ describe("Agenda: a tabela única das ações por situação", () => {
   it("detalhe de pending: Confirmar em destaque; Chegou, Marcar falta e Cancelar no ⋯; sem Concluir", async () => {
     AGENDAMENTO.status = "pending";
     const detalhe = await abrirDetalhe();
+    // no desktop o detalhe segue como caixa centrada (a folha inferior é só do celular)
+    expect(detalhe.className).toContain("left-[50%]");
+    expect(detalhe.className).not.toContain("rounded-t-xl");
     expect(
       detalhe.querySelector("[data-acao-principal]")?.getAttribute("data-acao-principal"),
     ).toBe("confirmar");
