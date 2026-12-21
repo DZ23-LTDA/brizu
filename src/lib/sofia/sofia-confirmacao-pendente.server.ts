@@ -1,5 +1,9 @@
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import type { ConferirPrazo } from "@/lib/sofia/sofia-prazo";
+import {
+  idDaConfirmacao,
+  registrarMensagemDaSofia,
+} from "@/lib/sofia/sofia-registro-do-envio.server";
 
 /**
  * R50: a confirmação de uma ação na agenda já feita no prazo (reservar,
@@ -17,7 +21,12 @@ export type ResultadoDoReenvio =
   // a linha não é mais desta tentativa (outro worker) ou já foi para a equipe
   | { mode: "expired" };
 
-type ItemDaFila = { shop_id: string; conversation_id: string; acao_feita_em: string | null };
+type ItemDaFila = {
+  id: string;
+  shop_id: string;
+  conversation_id: string;
+  acao_feita_em: string | null;
+};
 
 /** O mesmo texto que o gatilho do banco grava (trg_sofia_confirmacao_nao_enviada). */
 export const AVISO_CONFIRMACAO_NAO_ENVIADA =
@@ -78,21 +87,19 @@ export async function reenviarConfirmacaoPendente(
   const telefone = (conversa as { phone?: string | null } | null)?.phone;
   if (error || !telefone) return { mode: "failed", code: "SOFIA_CONFIRMACAO_SEM_CONVERSA" };
 
-  // (só mensagem da Sofia, sent_by nulo: a da equipe não conta como esta confirmação)
   // já saiu numa tentativa anterior (o envio foi aceito e registrado, mas a
-  // linha não foi completada: o worker caiu ou perdeu a vez): não manda de novo
+  // linha não foi completada: o worker caiu ou perdeu a vez): não manda de
+  // novo. Só vale o registro com o id fixo desta confirmação (derivado do item
+  // da fila), nunca um texto igual de outra mensagem.
+  const idFixo = idDaConfirmacao(item.id);
   if (item.acao_feita_em) {
     const { data: jaSaiu, error: erroDaBusca } = await supabaseAdmin
       .from("whatsapp_messages")
       .select("id")
+      .eq("id", idFixo)
       .eq("conversation_id", item.conversation_id)
       .eq("shop_id", item.shop_id)
-      .eq("direction", "outbound")
       .eq("status", "sent")
-      .is("sent_by", null)
-      .eq("body", texto)
-      .gte("created_at", item.acao_feita_em)
-      .limit(1)
       .maybeSingle();
     if (erroDaBusca) return { mode: "failed", code: "SOFIA_CONFIRMACAO_SEM_HISTORICO" };
     if (jaSaiu) return { mode: "accepted", statusCode: 208 };
@@ -109,14 +116,15 @@ export async function reenviarConfirmacaoPendente(
       code: `SOFIA_CONFIRMACAO_REENVIO_FALHOU${envio.skipped ? `:${envio.skipped}` : ""}`,
     };
   }
-  await supabaseAdmin.from("whatsapp_messages").insert({
+  // o envio saiu: um erro no registro fica no log e na saúde da Sofia, sem
+  // fingir que gravou e sem reenviar (o cliente já recebeu)
+  await registrarMensagemDaSofia(supabaseAdmin, {
+    id: idFixo,
     conversation_id: item.conversation_id,
     shop_id: item.shop_id,
-    direction: "outbound",
     body: texto,
     status: "sent",
     external_id: envio.externalId ?? null,
-    sent_by: null,
   });
   await supabaseAdmin
     .from("whatsapp_conversations")

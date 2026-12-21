@@ -314,6 +314,7 @@ END $$;
 DO $$
 DECLARE
   v_loja uuid := (SELECT id FROM prova WHERE chave = 'loja');
+  v_sem_registro_antes bigint;
   v_texto text := 'Pronto! Seu corte ficou para amanhã às 10h.';
   v_conv uuid; v_conv_teto uuid; v_conv_sem uuid;
   v_msg uuid := gen_random_uuid();
@@ -530,6 +531,23 @@ BEGIN
    WHERE id = v_id_fechada;
   IF (public.brizu_saude_da_fila_da_sofia()->>'paradas_na_fila')::bigint <> v_paradas_antes + 1 THEN
     RAISE EXCEPTION 'a saúde não contou a confirmação parada (tentativa vencida sem claim)';
+  END IF;
+  -- mensagem da Sofia que saiu sem registro no Atendimento
+  -- (registrarMensagemDaSofia): a saúde conta só o evento da Sofia das últimas
+  -- 24 h; outro provedor, outro evento ou mais velho que 24 h não contam
+  SELECT (public.brizu_saude_da_fila_da_sofia()->>'enviadas_sem_registro_24h')::bigint
+    INTO v_sem_registro_antes;
+  IF v_sem_registro_antes IS NULL THEN
+    RAISE EXCEPTION 'a saúde não traz enviadas_sem_registro_24h';
+  END IF;
+  INSERT INTO public.integration_logs (shop_id, provider, event, status, created_at) VALUES
+    (v_loja, 'sofia', 'mensagem_enviada_sem_registro', 'error', now()),
+    (v_loja, 'sofia', 'mensagem_enviada_sem_registro', 'error', now() - interval '25 hours'),
+    (v_loja, 'google_calendar', 'mensagem_enviada_sem_registro', 'error', now()),
+    (v_loja, 'sofia', 'upsert_after_fast_confirm', 'error', now());
+  IF (public.brizu_saude_da_fila_da_sofia()->>'enviadas_sem_registro_24h')::bigint
+       <> v_sem_registro_antes + 1 THEN
+    RAISE EXCEPTION 'a saúde não contou só a mensagem da Sofia enviada sem registro nas 24 h';
   END IF;
   -- a equipe fecha a conversa antes da nova tentativa: o claim encerra a linha
   -- (não fica presa em retry) e o aviso vai para a conversa

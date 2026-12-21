@@ -792,7 +792,7 @@ prazo); ligar uma é uma migração nova.
 - **Fazer:** os índices no passo 2.4 (antes do push); depois das migrações, o
   passo 27 do pré-voo e a trava de rotinas (passo 10).
 - **Esperado:** `funcoes` = 7, `tabela_de_prazos` = 1, `itens_ligados` = 2,
-  `indices_validos` = 3, `fuso_do_cron` = GMT ou UTC, `rotina` = 1 e
+  `indices_validos` = 4, `fuso_do_cron` = GMT ou UTC, `rotina` = 1 e
   `velhas_na_fila` = 0 um minuto depois de a fila rodar. Outro fuso muda só o
   horário da rotina (não o prazo); a página mostra o fuso real.
 - **Prontidão:** até a primeira execução da limpeza (03:30 GMT), o painel
@@ -867,15 +867,16 @@ public.brizu_agendar_limpeza_sofia();` tem de devolver true. **Se mostrar
 ### 2.4 Índices da fila da Sofia antes do push (20261124002960, CONCURRENTLY)
 
 - **Fazer:** antes do `supabase db push`, com o app parado, criar os três
-  índices de `sofia_dispatch_outbox` sem bloquear escrita. O arquivo não tem
+  índices de `sofia_dispatch_outbox` e o de `integration_logs` (saúde da
+  Sofia) sem bloquear escrita. O arquivo não tem
   transação. Depois, a migração 20261124002960 não constrói nada (`IF NOT
 EXISTS`).
 - **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pre-voo-indices-20261124002960-concurrently.sql`
-- **Esperado:** três `CREATE INDEX`, sem erro; o bloco do fim do arquivo
+- **Esperado:** quatro `CREATE INDEX`, sem erro; o bloco do fim do arquivo
   falha se algum índice ficou faltando ou inválido (e a migração também).
   Conferir depois:
-  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ('sofia_dispatch_outbox_expirada_por_idade_idx', 'sofia_dispatch_outbox_em_processamento_idx', 'sofia_dispatch_outbox_payload_a_zerar_idx');`
-  com três linhas e `indisvalid = t` em todas.
+  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ('sofia_dispatch_outbox_expirada_por_idade_idx', 'sofia_dispatch_outbox_em_processamento_idx', 'sofia_dispatch_outbox_payload_a_zerar_idx', 'integration_logs_sofia_sem_registro_idx');`
+  com quatro linhas e `indisvalid = t` em todas.
 - **Se der diferente:** índice inválido de uma tentativa anterior: `DROP INDEX
 CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
   a etapa 3.

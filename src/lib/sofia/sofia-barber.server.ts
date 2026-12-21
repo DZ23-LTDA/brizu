@@ -5,6 +5,7 @@ import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { registrarMensagemDaSofia } from "@/lib/sofia/sofia-registro-do-envio.server";
 // SERVER-ONLY. Sofia — núcleo tenant-aware compartilhado por Barber e Beleza.
 // Consulta agenda real, oferece horários, cria agendamentos. Só passa para humano
 // se o cliente pedir explicitamente (regra também aplicada pelo trigger detect_human_handoff).
@@ -219,6 +220,12 @@ export async function sofiaBarberReply(
    * envio falhar). Sem ele, nada é registrado.
    */
   registrarAcao?: RegistrarAcao,
+  /**
+   * Item da fila: id fixo da mensagem que confirma uma ação feita
+   * (idDaConfirmacao). A nova tentativa só considera a confirmação enviada se
+   * achar esse id; sem ele, a mensagem fica com id comum.
+   */
+  idDaConfirmacao?: string,
 ): Promise<ReplyResult> {
   // R50: o prazo é conferido no banco antes de cada ação na agenda (reservar,
   // remarcar, cancelar) e antes de cada envio, na hora dela, e não só no claim:
@@ -261,6 +268,10 @@ export async function sofiaBarberReply(
       return true;
     }
   };
+  // o id fixo só vai na confirmação de uma ação feita que SAIU (a que falhou
+  // fica com id comum, e a nova tentativa registra a dela com o id fixo)
+  const idDaMensagem = (saiu: boolean): string | undefined =>
+    agiuNoPrazo && saiu ? idDaConfirmacao : undefined;
   // Provedor de IA agora resolvido pelo router central (OpenAI primário + fallbacks).
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -938,14 +949,13 @@ export async function sofiaBarberReply(
       return { ok: false, skipped: PULO_FORA_DO_PRAZO };
     const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
-    await supabaseAdmin.from("whatsapp_messages").insert({
+    await registrarMensagemDaSofia(supabaseAdmin, {
+      id: idDaMensagem(sendRes.sent),
       conversation_id: conversationId,
       shop_id: shopId,
-      direction: "outbound",
       body: finalText,
       status: sendRes.sent ? "sent" : "failed",
       external_id: sendRes.externalId ?? null,
-      sent_by: null,
     });
     await supabaseAdmin
       .from("whatsapp_conversations")
@@ -1525,15 +1535,14 @@ export async function sofiaBarberReply(
     const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendResult = await sendTextForShop(shopId, c.phone, texto, { finalidade: OPERACIONAL });
 
-    await supabaseAdmin.from("whatsapp_messages").insert({
+    await registrarMensagemDaSofia(supabaseAdmin, {
+      id: idDaMensagem(sendResult.sent),
       conversation_id: conversationId,
       shop_id: shopId,
-      direction: "outbound",
       body: texto,
       status: sendResult.sent ? "sent" : "failed",
       error: sendResult.sent ? null : (sendResult.skipped ?? "provider_did_not_confirm_send"),
       external_id: sendResult.externalId ?? null,
-      sent_by: null,
     });
     await supabaseAdmin.from("whatsapp_message_logs").insert({
       shop_id: shopId,
@@ -1832,14 +1841,13 @@ export async function sofiaBarberReply(
     }
   }
 
-  await supabaseAdmin.from("whatsapp_messages").insert({
+  await registrarMensagemDaSofia(supabaseAdmin, {
+    id: idDaMensagem(true),
     conversation_id: conversationId,
     shop_id: shopId,
-    direction: "outbound",
     body: finalText,
     status: "sent",
     external_id: externalId,
-    sent_by: null,
     media_type: sendAudio && !audioDispensado ? "audio" : null,
   });
 

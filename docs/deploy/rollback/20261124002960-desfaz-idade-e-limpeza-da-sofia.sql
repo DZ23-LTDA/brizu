@@ -1,9 +1,10 @@
 -- Rollback da 20261124002960 (R50: idade máxima da fila da Sofia e limpeza
 -- diária). Volta o claim_sofia_dispatch_outbox ao do schema inicial (sem a
 -- idade máxima), tira a rotina brizu-limpeza-sofia, a limpeza, a regra de
--- idade, os prazos e a saúde. Os três índices da fila NÃO saem aqui: DROP
--- INDEX trava a tabela e o app está no ar durante o rollback. Eles não
--- atrapalham o claim antigo; para tirá-los sem travar, depois deste arquivo:
+-- idade, os prazos e a saúde. Os índices (os três da fila e o da saúde em
+-- integration_logs) NÃO saem aqui: DROP INDEX trava a tabela e o app está no
+-- ar durante o rollback. Eles não atrapalham o app antigo; para tirá-los sem
+-- travar, depois deste arquivo:
 --   docs/deploy/rollback/20261124002960-desfaz-indices-concurrently.sql
 -- Ordem OBRIGATÓRIA: primeiro volte o app para uma versão que não chama
 -- public.brizu_saude_da_fila_da_sofia (o painel de saúde da Sofia); só então

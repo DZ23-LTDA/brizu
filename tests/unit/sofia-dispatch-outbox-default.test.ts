@@ -24,6 +24,7 @@ import {
   dispatchBarberSofiaOutboxItem,
   type SofiaDispatchOutboxItem,
 } from "@/lib/sofia/sofia-dispatch-outbox.server";
+import { idDaConfirmacao } from "@/lib/sofia/sofia-registro-do-envio.server";
 
 const payload = {
   event: "messages.upsert",
@@ -89,6 +90,7 @@ describe("Barber Sofia outbox default dispatch", () => {
       "message-a",
       noPrazo,
       expect.any(Function),
+      idDaConfirmacao("outbox-a"),
     );
     const registrar = localMock.mock.calls[0]![4] as (t?: string) => Promise<boolean>;
     await expect(registrar("texto")).resolves.toBe(true);
@@ -194,6 +196,8 @@ describe("Barber Sofia outbox default dispatch", () => {
       "message-a",
       noPrazo,
       undefined,
+      // o id fixo da confirmação vem do item da fila (o reenvio procura por ele)
+      idDaConfirmacao("outbox-a"),
     );
   });
 

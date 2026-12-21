@@ -282,6 +282,38 @@ describe("ação feita: a linha da fila guarda a ação e o texto da confirmaç�
     expect(estado.enviados).toEqual([texto]);
   });
 
+  it("a confirmação de uma ação feita fica registrada com o id fixo do item da fila", async () => {
+    // teste de quebra: sem o id fixo, a nova tentativa achava a confirmação
+    // pelo texto (e um texto igual a dava por enviada sem enviar)
+    estado.cancelarAntes = true;
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+      vi.fn(async () => true),
+      "id-fixo-da-confirmacao",
+    );
+    expect(r.ok).toBe(true);
+    expect(respostasDaSofia()).toEqual([
+      expect.objectContaining({ id: "id-fixo-da-confirmacao", body: texto, status: "sent" }),
+    ]);
+  });
+
+  it("resposta sem ação na agenda não usa o id fixo da confirmação", async () => {
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+      vi.fn(async () => true),
+      "id-fixo-da-confirmacao",
+    );
+    expect(r.ok).toBe(true);
+    expect(respostasDaSofia()).toHaveLength(1);
+    expect(respostasDaSofia()[0]!.id).not.toBe("id-fixo-da-confirmacao");
+  });
+
   it("sem ação na agenda, nada é registrado (a idade vale como antes)", async () => {
     const registrar = vi.fn(async () => true);
     const r = await sofiaBarberReply(

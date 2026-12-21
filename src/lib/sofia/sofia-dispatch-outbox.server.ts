@@ -10,6 +10,7 @@ import {
   type ModoDoPrazo,
   type RegistrarAcao,
 } from "@/lib/sofia/sofia-prazo";
+import { idDaConfirmacao } from "@/lib/sofia/sofia-registro-do-envio.server";
 
 type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
 type RpcError = { message: string; code?: string };
@@ -248,6 +249,7 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
     item.message_id,
     noPrazo,
     registrarAcao,
+    idDaConfirmacao(item.id),
   );
   if (local.ok) return { mode: "accepted", statusCode: 200 };
   // a ação foi feita sem registro e a confirmação não saiu: a equipe avisa o

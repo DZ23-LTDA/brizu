@@ -49,7 +49,12 @@ export type SofiaConciergeHealth = {
   /** opções ligadas apesar da decisão de lançamento (só os nomes) */
   opcoes_fora_da_decisao: string[];
   /** Respostas mortas por idade em 24 h e paradas na fila; null = estado não lido. */
-  fila: { expiradas_por_idade_24h: number | null; paradas_na_fila: number | null };
+  fila: {
+    expiradas_por_idade_24h: number | null;
+    paradas_na_fila: number | null;
+    /** Saíram ao cliente e o registro no Atendimento falhou (24 h). */
+    enviadas_sem_registro_24h: number | null;
+  };
   evaluated_at: string;
 };
 
@@ -104,6 +109,8 @@ export type EstadoDaLimpezaDaSofia = {
   expiradasPorIdade24h: number;
   /** Recebidas há mais de 17 min que ainda podem sair e nenhum claim matou: a fila está parada. */
   paradasNaFila: number;
+  /** Mensagens que saíram ao cliente sem registro em whatsapp_messages (24 h). */
+  enviadasSemRegistro24h: number;
 };
 
 const ROTINA_DA_LIMPEZA = "brizu-limpeza-sofia";
@@ -177,6 +184,7 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
   const fuso = textoOuNulo(r.limpeza_fuso);
   const expiradas = r.expiradas_por_idade_24h;
   const paradas = r.paradas_na_fila;
+  const semRegistro = r.enviadas_sem_registro_24h;
   if (
     typeof r.limpeza_agendada !== "boolean" ||
     status === undefined ||
@@ -185,6 +193,7 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
     fuso === undefined ||
     !contagem(expiradas) ||
     !contagem(paradas) ||
+    !contagem(semRegistro) ||
     !prazosCompletos(r.itens)
   ) {
     return null;
@@ -197,6 +206,7 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
     limpezaFuso: fuso,
     expiradasPorIdade24h: expiradas,
     paradasNaFila: paradas,
+    enviadasSemRegistro24h: semRegistro,
   };
 }
 
@@ -350,6 +360,18 @@ function alertasDaFila(estado: EstadoDaLimpezaDaSofia | null | undefined): Conci
       direction: "spike",
     });
   }
+  const semRegistro = estado?.enviadasSemRegistro24h ?? 0;
+  if (semRegistro > 0) {
+    alertas.push({
+      id: "sofia_enviada_sem_registro",
+      metric: "enviadas_sem_registro_24h",
+      severity: "warning",
+      message: `${semRegistro} mensagem(ns) da Sofia enviada(s) ao cliente nas últimas 24 h sem registro no Atendimento (o banco recusou a gravação): a equipe não as vê na conversa; veja o log do servidor`,
+      value: semRegistro,
+      threshold: 0,
+      direction: "spike",
+    });
+  }
   return alertas;
 }
 
@@ -434,6 +456,7 @@ export function evaluateSofiaConciergeHealth(
     fila: {
       expiradas_por_idade_24h: input.limpeza ? input.limpeza.expiradasPorIdade24h : null,
       paradas_na_fila: input.limpeza ? input.limpeza.paradasNaFila : null,
+      enviadas_sem_registro_24h: input.limpeza ? input.limpeza.enviadasSemRegistro24h : null,
     },
     evaluated_at: new Date().toISOString(),
   };

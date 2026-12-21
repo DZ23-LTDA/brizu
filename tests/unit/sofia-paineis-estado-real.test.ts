@@ -55,6 +55,7 @@ const LIMPEZA_OK: EstadoDaLimpezaDaSofia = {
   limpezaFuso: "GMT",
   expiradasPorIdade24h: 0,
   paradasNaFila: 0,
+  enviadasSemRegistro24h: 0,
 };
 
 function moduloDoCache() {
@@ -238,6 +239,7 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
     expect(evaluateSofiaConciergeHealth().fila).toEqual({
       expiradas_por_idade_24h: null,
       paradas_na_fila: null,
+      enviadas_sem_registro_24h: null,
     });
   });
 
@@ -298,7 +300,11 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       limpeza: { ...LIMPEZA_OK, expiradasPorIdade24h: 3, paradasNaFila: 2 },
       agora: AGORA,
     });
-    expect(saude.fila).toEqual({ expiradas_por_idade_24h: 3, paradas_na_fila: 2 });
+    expect(saude.fila).toEqual({
+      expiradas_por_idade_24h: 3,
+      paradas_na_fila: 2,
+      enviadas_sem_registro_24h: 0,
+    });
     const expirada = saude.alerts.find((a) => a.id === "sofia_fila_expirada_por_idade");
     expect(expirada?.value).toBe(3);
     expect(expirada?.severity).toBe("warning");
@@ -309,8 +315,27 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
     expect(saude.status).toBe("WARNING");
 
     const limpa = evaluateSofiaConciergeHealth({ limpeza: LIMPEZA_OK, agora: AGORA });
-    expect(limpa.fila).toEqual({ expiradas_por_idade_24h: 0, paradas_na_fila: 0 });
+    expect(limpa.fila).toEqual({
+      expiradas_por_idade_24h: 0,
+      paradas_na_fila: 0,
+      enviadas_sem_registro_24h: 0,
+    });
     expect(limpa.alerts.some((a) => a.id.startsWith("sofia_fila_"))).toBe(false);
+    expect(limpa.alerts.some((a) => a.id === "sofia_enviada_sem_registro")).toBe(false);
+  });
+
+  it("mensagem enviada sem registro no Atendimento aparece com a contagem e um alerta", () => {
+    // teste de quebra: antes a falha do insert depois do envio era ignorada
+    const saude = evaluateSofiaConciergeHealth({
+      limpeza: { ...LIMPEZA_OK, enviadasSemRegistro24h: 4 },
+      agora: AGORA,
+    });
+    expect(saude.fila.enviadas_sem_registro_24h).toBe(4);
+    const alerta = saude.alerts.find((a) => a.id === "sofia_enviada_sem_registro");
+    expect(alerta?.value).toBe(4);
+    expect(alerta?.severity).toBe("warning");
+    expect(alerta?.message).toMatch(/sem registro no Atendimento/);
+    expect(saude.status).toBe("WARNING");
   });
 
   it("lê a resposta da RPC e recusa formato inesperado (vira estado não lido)", () => {
@@ -323,6 +348,7 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       itens: ITENS_OK,
       expiradas_por_idade_24h: 2,
       paradas_na_fila: 0,
+      enviadas_sem_registro_24h: 0,
     };
     expect(lerEstadoDaLimpezaDaSofia(bruto)).toEqual({ ...LIMPEZA_OK, expiradasPorIdade24h: 2 });
     expect(
@@ -342,6 +368,8 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       { ...bruto, expiradas_por_idade_24h: 1.5 },
       { ...bruto, paradas_na_fila: undefined },
       { ...bruto, paradas_na_fila: -3 },
+      { ...bruto, enviadas_sem_registro_24h: undefined },
+      { ...bruto, enviadas_sem_registro_24h: "1" },
       { ...bruto, limpeza_ultimo_status: 1 },
       { ...bruto, limpeza_agendada_em: undefined },
       { ...bruto, limpeza_fuso: undefined },
@@ -457,7 +485,7 @@ describe("índices da 20261124002960: o passo CONCURRENTLY do deploy é o mesmo 
       "utf8",
     );
     const daMigracao = definicoes(migracao, "CREATE INDEX IF NOT EXISTS");
-    expect(daMigracao).toHaveLength(3);
+    expect(daMigracao).toHaveLength(4);
     expect(definicoes(passo, "CREATE INDEX CONCURRENTLY IF NOT EXISTS")).toEqual(daMigracao);
     expect(passo).not.toMatch(/^\s*(BEGIN|COMMIT)\s*;/im);
   });

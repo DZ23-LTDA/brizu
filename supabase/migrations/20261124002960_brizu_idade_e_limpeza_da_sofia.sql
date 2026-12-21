@@ -119,6 +119,13 @@ BEGIN
         WHERE to_regclass('public.' || n.nome) IS NULL) THEN
     RAISE EXCEPTION 'R50: sofia_dispatch_outbox é grande (mais de 64 MB ou de 100000 linhas) e faltam índices da fila: rode antes o passo 2.4 do roteiro (CREATE INDEX CONCURRENTLY)';
   END IF;
+  -- a tabela de logs das integrações também cresce sem limite: o índice da
+  -- contagem das mensagens enviadas sem registro segue a mesma regra
+  IF (pg_relation_size('public.integration_logs') > 64 * 1024 * 1024
+      OR (SELECT c.reltuples FROM pg_class c WHERE c.oid = 'public.integration_logs'::regclass) > 100000)
+     AND to_regclass('public.integration_logs_sofia_sem_registro_idx') IS NULL THEN
+    RAISE EXCEPTION 'R50: integration_logs é grande (mais de 64 MB ou de 100000 linhas) e falta o índice da saúde da Sofia: rode antes o passo 2.4 do roteiro (CREATE INDEX CONCURRENTLY)';
+  END IF;
 END $passo24$;
 -- a contagem da página de saúde (expiradas por idade nas últimas 24 h)
 CREATE INDEX IF NOT EXISTS sofia_dispatch_outbox_expirada_por_idade_idx
@@ -134,6 +141,11 @@ CREATE INDEX IF NOT EXISTS sofia_dispatch_outbox_em_processamento_idx
 CREATE INDEX IF NOT EXISTS sofia_dispatch_outbox_payload_a_zerar_idx
   ON public.sofia_dispatch_outbox (created_at)
   WHERE status IN ('succeeded', 'dead') AND payload <> '{}'::jsonb;
+-- a página de saúde conta as mensagens da Sofia enviadas sem registro nas
+-- últimas 24 h (evento raro): o índice parcial só tem essas linhas
+CREATE INDEX IF NOT EXISTS integration_logs_sofia_sem_registro_idx
+  ON public.integration_logs (created_at)
+  WHERE provider = 'sofia' AND event = 'mensagem_enviada_sem_registro';
 
 -- Um índice INVÁLIDO (CONCURRENTLY que falhou no meio) faria o IF NOT EXISTS
 -- pular calado e a fila varreria a tabela inteira: falha fechada.
@@ -143,7 +155,8 @@ BEGIN
   SELECT string_agg(n.nome, ', ' ORDER BY n.nome) INTO v_ruins
     FROM unnest(ARRAY['sofia_dispatch_outbox_expirada_por_idade_idx',
                       'sofia_dispatch_outbox_em_processamento_idx',
-                      'sofia_dispatch_outbox_payload_a_zerar_idx']) AS n(nome)
+                      'sofia_dispatch_outbox_payload_a_zerar_idx',
+                      'integration_logs_sofia_sem_registro_idx']) AS n(nome)
    WHERE NOT EXISTS (SELECT 1 FROM pg_index i
                        JOIN pg_class c ON c.oid = i.indexrelid
                       WHERE c.relname = n.nome AND c.relnamespace = 'public'::regnamespace
@@ -802,6 +815,16 @@ BEGIN
                                   FROM public.sofia_dispatch_outbox o
                                  WHERE o.last_error = 'SOFIA_EXPIRADA_POR_IDADE'
                                    AND o.updated_at >= now() - interval '24 hours'),
+    -- mensagens da Sofia que SAÍRAM ao cliente e o banco recusou o registro em
+    -- whatsapp_messages (registrarMensagemDaSofia): a equipe não as vê no
+    -- Atendimento. Só o servidor grava esse evento; página só de super_admin.
+    -- Usa o índice parcial integration_logs_sofia_sem_registro_idx (só estas
+    -- linhas), sem varrer a tabela de logs.
+    'enviadas_sem_registro_24h', (SELECT count(*)
+                                    FROM public.integration_logs l
+                                   WHERE l.provider = 'sofia'
+                                     AND l.event = 'mensagem_enviada_sem_registro'
+                                     AND l.created_at >= now() - interval '24 hours'),
     -- recebidas há mais de 17 min que ainda podem sair: com a rotina da fila
     -- rodando a cada minuto, o claim mata aos 15 as pendentes e as em
     -- processamento de lease vencido (5 min); 2 min de folga em cada prazo para

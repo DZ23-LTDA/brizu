@@ -730,8 +730,8 @@ select count(*) filter (where sem_o_9) as contas_sem_o_9,
 --     respostas na fila recebidas há mais de 15 min que ainda podem sair, fora
 --     as que só esperam confirmar uma ação feita (acao_feita_em); 0 depois do
 --     primeiro minuto com a rotina brizu-fila-da-sofia rodando.
---     -1 em itens_ligados = a migração ainda não rodou. indices_validos: 3 (os
---     do passo 2.4 do roteiro; menos que 3 = índice inválido ou faltando: DROP
+--     -1 em itens_ligados = a migração ainda não rodou. indices_validos: 4 (os
+--     do passo 2.4 do roteiro; menos que 4 = índice inválido ou faltando: DROP
 --     INDEX CONCURRENTLY do inválido e o passo 2.4 de novo). fuso_do_cron:
 --     GMT ou UTC (o '30 3 * * *' da limpeza é nesse fuso; outro valor muda o
 --     horário, não o prazo, e a página de saúde mostra o fuso real).
@@ -754,7 +754,8 @@ select (select count(*) from pg_proc p
        (select count(*) from pg_index i join pg_class c on c.oid = i.indexrelid
          where c.relname in ('sofia_dispatch_outbox_expirada_por_idade_idx',
                              'sofia_dispatch_outbox_em_processamento_idx',
-                             'sofia_dispatch_outbox_payload_a_zerar_idx')
+                             'sofia_dispatch_outbox_payload_a_zerar_idx',
+                             'integration_logs_sofia_sem_registro_idx')
            and c.relnamespace = 'public'::regnamespace
            and i.indisvalid) as indices_validos,
        current_setting('cron.timezone', true) as fuso_do_cron,

@@ -699,6 +699,16 @@ function SofiaQualityDashboardPage() {
                     : fmtNum(status.health.fila.paradas_na_fila)}
                 </dd>
               </div>
+              <div>
+                <dt className="inline font-medium">
+                  Enviadas sem registro no Atendimento (24 h):{" "}
+                </dt>
+                <dd className="inline text-muted-foreground">
+                  {status.health.fila.enviadas_sem_registro_24h === null
+                    ? "não lido"
+                    : fmtNum(status.health.fila.enviadas_sem_registro_24h)}
+                </dd>
+              </div>
             </dl>
             {status.health.alerts.length > 0 ? (
               <ul className="text-xs space-y-1">
