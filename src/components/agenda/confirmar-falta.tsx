@@ -26,16 +26,23 @@ type Previa =
   | { estado: "indisponivel" };
 
 /**
+ * Confirmação de ação destrutiva: a MESMA caixa para marcar falta e para cancelar (A4-5), com o nome do
+ * cliente e o horário no texto, o botão de perigo e o foco começando em "Voltar" (o Radix foca o
+ * cancelamento da caixa, nunca a ação destrutiva).
+ *
  * Confirmação de falta (F18): marcar falta deixa de ser um clique só. A prévia mostra o
  * que a política da loja vai cobrar, mas é SÓ INFORMATIVA: quem calcula e grava o valor é
  * o servidor (recordNoShow), e nada do que esta tela mostra é enviado.
  */
 export function ConfirmarFalta({
   alvo,
+  acao = "falta",
   onCancelar,
   onConfirmar,
 }: {
   alvo: AlvoDaFalta | null;
+  /** "falta" (padrão) mostra a prévia da cobrança; "cancelamento" é só a pergunta */
+  acao?: "falta" | "cancelamento";
   onCancelar: () => void;
   onConfirmar: (alvo: AlvoDaFalta) => void;
 }) {
@@ -54,7 +61,8 @@ export function ConfirmarFalta({
   if (!chave && previa) setPrevia(null);
 
   useEffect(() => {
-    if (!shopId || !appointmentId || !chave) return;
+    // a prévia da cobrança é só da falta
+    if (acao !== "falta" || !shopId || !appointmentId || !chave) return;
     let cancelado = false;
     setPrevia({ chave, valor: { estado: "lendo" } });
     lerPreviaRef
@@ -79,7 +87,7 @@ export function ConfirmarFalta({
     return () => {
       cancelado = true;
     };
-  }, [shopId, appointmentId, chave]);
+  }, [shopId, appointmentId, chave, acao]);
 
   const atual: Previa = previa && previa.chave === chave ? previa.valor : { estado: "lendo" };
 
@@ -87,31 +95,37 @@ export function ConfirmarFalta({
     <AlertDialog open={alvo !== null} onOpenChange={(aberto) => !aberto && onCancelar()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Marcar falta?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {acao === "falta" ? "Marcar falta?" : "Cancelar este atendimento?"}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {alvo?.descricao}. Depois, só a dona ou a gerência pode desfazer a falta.
+            {acao === "falta"
+              ? `${alvo?.descricao}. Depois, só a dona ou a gerência pode desfazer a falta.`
+              : `${alvo?.descricao}. O horário volta a ficar livre.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div role="status" aria-live="polite" className="rounded-md border p-3 text-sm">
-          {atual.estado === "lendo" && "Calculando a cobrança prevista…"}
-          {atual.estado === "indisponivel" &&
-            "Não foi possível calcular a prévia. O valor, se houver, é calculado pelo servidor ao registrar."}
-          {atual.estado === "pronta" &&
-            (atual.jaRegistrada
-              ? "Esta falta já está registrada para cobrança."
-              : atual.amount > 0
-                ? `Cobrança prevista: ${formatMoney(atual.amount)} (${atual.percent}% do atendimento), feita depois pela gerência.`
-                : atual.percent > 0
-                  ? `Sem cobrança: a política cobra ${atual.percent}%, mas este atendimento está sem preço.`
-                  : "Sem cobrança: a política de faltas da loja não cobra este atendimento.")}
-        </div>
+        {acao === "falta" ? (
+          <div role="status" aria-live="polite" className="rounded-md border p-3 text-sm">
+            {atual.estado === "lendo" && "Calculando a cobrança prevista…"}
+            {atual.estado === "indisponivel" &&
+              "Não foi possível calcular a prévia. O valor, se houver, é calculado pelo servidor ao registrar."}
+            {atual.estado === "pronta" &&
+              (atual.jaRegistrada
+                ? "Esta falta já está registrada para cobrança."
+                : atual.amount > 0
+                  ? `Cobrança prevista: ${formatMoney(atual.amount)} (${atual.percent}% do atendimento), feita depois pela gerência.`
+                  : atual.percent > 0
+                    ? `Sem cobrança: a política cobra ${atual.percent}%, mas este atendimento está sem preço.`
+                    : "Sem cobrança: a política de faltas da loja não cobra este atendimento.")}
+          </div>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel>Voltar</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={() => alvo && onConfirmar(alvo)}
           >
-            Marcar falta
+            {acao === "falta" ? "Marcar falta" : "Cancelar atendimento"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

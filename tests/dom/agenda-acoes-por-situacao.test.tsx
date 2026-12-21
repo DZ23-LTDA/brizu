@@ -338,4 +338,69 @@ describe("Agenda: a tabela única das ações por situação", () => {
     expect(mocks.checkin).toHaveBeenCalledTimes(1);
     await act(async () => terminar({ ok: true, ja_feito: false }));
   });
+  it("barbeiro sozinho: Confirmado → ⋯ → Concluir conclui num toque no menu, sem Chegou e sem confirmação", async () => {
+    AGENDAMENTO.status = "confirmed";
+    const detalhe = await abrirDetalhe();
+    fireEvent.keyDown(within(detalhe).getByRole("button", { name: /^Mais ações de Ana/ }), {
+      key: "Enter",
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Concluir" }));
+    });
+    await waitFor(() =>
+      expect(mocks.status).toHaveBeenCalledWith({
+        data: { shopId: "loja-a", appointmentId: "ag-1", status: "completed" },
+      }),
+    );
+    // um toque só: nada de check-in no caminho, nem caixa de confirmação
+    expect(mocks.checkin).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  async function pedirCancelamento() {
+    AGENDAMENTO.status = "confirmed";
+    const detalhe = await abrirDetalhe();
+    fireEvent.keyDown(within(detalhe).getByRole("button", { name: /^Mais ações de Ana/ }), {
+      key: "Enter",
+    });
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /^Cancelar o atendimento de Ana/ }),
+    );
+    return await screen.findByRole("alertdialog");
+  }
+
+  it("Cancelar pede confirmação com o nome e a hora, foco em Voltar e botão de perigo; nada grava antes", async () => {
+    const caixa = await pedirCancelamento();
+    expect(within(caixa).getByText("Cancelar este atendimento?")).toBeTruthy();
+    expect(within(caixa).getByText(/Ana às .*\(Corte\)/)).toBeTruthy();
+    // o foco começa em "Voltar", nunca no botão destrutivo
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(caixa).getByRole("button", { name: "Voltar" })),
+    );
+    expect(within(caixa).getByRole("button", { name: "Cancelar atendimento" }).className).toContain(
+      "bg-destructive",
+    );
+    // sem a prévia de cobrança da falta
+    expect(mocks.previa).not.toHaveBeenCalled();
+    expect(mocks.status).not.toHaveBeenCalled();
+  });
+
+  it("Cancelar: confirmar grava o cancelamento", async () => {
+    const caixa = await pedirCancelamento();
+    await act(async () => {
+      fireEvent.click(within(caixa).getByRole("button", { name: "Cancelar atendimento" }));
+    });
+    await waitFor(() =>
+      expect(mocks.status).toHaveBeenCalledWith({
+        data: { shopId: "loja-a", appointmentId: "ag-1", status: "canceled" },
+      }),
+    );
+  });
+
+  it("Cancelar: Voltar desiste e não grava nada", async () => {
+    const caixa = await pedirCancelamento();
+    fireEvent.click(within(caixa).getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.status).not.toHaveBeenCalled();
+  });
 });

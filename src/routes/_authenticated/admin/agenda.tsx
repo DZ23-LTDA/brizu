@@ -685,6 +685,10 @@ function AgendaPage() {
   // (voltar para a loja antiga não pode reabrir a confirmação velha sozinha)
   const faltaVisivel = faltaPara && faltaPara.shopId === shop?.id ? faltaPara : null;
   if (faltaPara && !faltaVisivel) setFaltaPara(null);
+  // cancelar também pede confirmação (a mesma caixa da falta); mesma regra de loja
+  const [cancelarPara, setCancelarPara] = useState<AlvoDaFalta | null>(null);
+  const cancelarVisivel = cancelarPara && cancelarPara.shopId === shop?.id ? cancelarPara : null;
+  if (cancelarPara && !cancelarVisivel) setCancelarPara(null);
 
   /*
    * A falta é DINHEIRO: o evento de cobrança é gravado pelo banco na MESMA transação do
@@ -740,6 +744,34 @@ function AgendaPage() {
       });
       return;
     }
+    if (status === "canceled") {
+      // um toque só no celular cancelaria o horário de alguém: pede confirmação, com o nome e a hora
+      setCancelarPara({
+        shopId: lojaDaAcao,
+        appointmentId: id,
+        descricao: apt
+          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at)}${
+              apt.service?.name ? ` (${apt.service.name})` : ""
+            }`
+          : "Atendimento selecionado",
+      });
+      return;
+    }
+    return gravarStatus(id, status);
+  }
+
+  async function confirmarCancelamento(alvo: AlvoDaFalta) {
+    setCancelarPara(null);
+    // a confirmação é da loja em que foi aberta: se a loja mudou no meio, não grava
+    if (alvo.shopId !== shop?.id) return;
+    await gravarStatus(alvo.appointmentId, "canceled");
+  }
+
+  /** Grava o status (concluir, confirmar, cancelar já confirmado) e relê a grade. */
+  async function gravarStatus(id: string, status: AppointmentStatus) {
+    if (!shop) return;
+    const lojaDaAcao = shop.id;
+    const apt = rows.find((r) => r.id === id);
     if (status === "canceled" && apt) {
       try {
         const p = await policyFn({ data: { appointmentId: id } });
@@ -967,6 +999,12 @@ function AgendaPage() {
           // o MESMO movimento, com mais este aviso confirmado
           void moverNoBanco({ ...p, confirmados: { ...p.confirmados, [motivo]: true } });
         }}
+      />
+      <ConfirmarFalta
+        acao="cancelamento"
+        alvo={cancelarVisivel}
+        onCancelar={() => setCancelarPara(null)}
+        onConfirmar={(alvo) => void confirmarCancelamento(alvo)}
       />
       <ConfirmarFalta
         alvo={faltaVisivel}

@@ -338,3 +338,44 @@ describe("Hoje: o dia é o da loja e vira à meia-noite", () => {
     expect(mocks.toastErro).toHaveBeenCalled();
   });
 });
+
+describe("Hoje: cancelar pede confirmação", () => {
+  async function pedir() {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
+      key: "Enter",
+    });
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /cancelar o atendimento de ana/i }),
+    );
+    return await screen.findByRole("alertdialog");
+  }
+
+  it("abre a caixa com o nome e a hora, o foco em Voltar, e não grava antes de confirmar", async () => {
+    const caixa = await pedir();
+    expect(within(caixa).getByText("Cancelar este atendimento?")).toBeTruthy();
+    expect(within(caixa).getByText(/Ana às /)).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(caixa).getByRole("button", { name: "Voltar" })),
+    );
+    expect(mocks.status).not.toHaveBeenCalled();
+  });
+
+  it("confirmar grava o cancelamento; Voltar desiste sem gravar", async () => {
+    const caixa = await pedir();
+    fireEvent.click(within(caixa).getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.status).not.toHaveBeenCalled();
+    cleanup();
+    const caixa2 = await pedir();
+    await act(async () => {
+      fireEvent.click(within(caixa2).getByRole("button", { name: "Cancelar atendimento" }));
+    });
+    await waitFor(() =>
+      expect(mocks.status).toHaveBeenCalledWith({
+        data: { shopId: "loja-a", appointmentId: "ag-1", status: "canceled" },
+      }),
+    );
+  });
+});

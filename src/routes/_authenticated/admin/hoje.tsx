@@ -81,6 +81,10 @@ function TodayOperationalPage() {
   // (voltar para a loja antiga não pode reabrir a confirmação velha sozinha)
   const faltaVisivel = faltaPara && faltaPara.shopId === shop?.id ? faltaPara : null;
   if (faltaPara && !faltaVisivel) setFaltaPara(null);
+  // cancelar também pede confirmação (a mesma caixa da falta); mesma regra de loja
+  const [cancelarPara, setCancelarPara] = useState<AlvoDaFalta | null>(null);
+  const cancelarVisivel = cancelarPara && cancelarPara.shopId === shop?.id ? cancelarPara : null;
+  if (cancelarPara && !cancelarVisivel) setCancelarPara(null);
 
   async function confirmarFalta(alvo: AlvoDaFalta) {
     setFaltaPara(null);
@@ -140,6 +144,31 @@ function TodayOperationalPage() {
       });
       return;
     }
+    if (status === "canceled") {
+      const appt = appts.find((a) => a.id === id);
+      setCancelarPara({
+        shopId: shop.id,
+        appointmentId: id,
+        descricao: appt
+          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at)}${
+              appt.service?.name ? ` (${appt.service.name})` : ""
+            }`
+          : "Atendimento selecionado",
+      });
+      return;
+    }
+    return gravarStatus(id, status);
+  }
+
+  async function confirmarCancelamento(alvo: AlvoDaFalta) {
+    setCancelarPara(null);
+    // a confirmação é da loja em que foi aberta: se a loja mudou no meio, não grava
+    if (alvo.shopId !== shop?.id) return;
+    await gravarStatus(alvo.appointmentId, "canceled");
+  }
+
+  async function gravarStatus(id: string, status: AppointmentStatus) {
+    if (!shop) return;
     const result = await statusFn({ data: { shopId: shop.id, appointmentId: id, status } });
     if (!result.ok) {
       toast.error(mensagemDoStatus(result.code));
@@ -269,6 +298,12 @@ function TodayOperationalPage() {
         </Link>
       </Button>
 
+      <ConfirmarFalta
+        acao="cancelamento"
+        alvo={cancelarVisivel}
+        onCancelar={() => setCancelarPara(null)}
+        onConfirmar={(alvo) => void confirmarCancelamento(alvo)}
+      />
       <ConfirmarFalta
         alvo={faltaVisivel}
         onCancelar={() => setFaltaPara(null)}
