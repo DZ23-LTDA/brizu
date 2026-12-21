@@ -1,4 +1,7 @@
+import { useContext } from "react";
 import { Toaster as Sonner } from "sonner";
+
+import { ThemeProviderContext } from "@/components/theme-context";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
@@ -20,8 +23,15 @@ const Toaster = ({
   mobileOffset = DESLOCAMENTO_ABAIXO_DO_CABECALHO,
   ...props
 }: ToasterProps) => {
+  // o tema que vale na tela vai ao sonner: sem ele, os avisos com tipo (sucesso, erro, aviso) e o
+  // sem tipo usavam sempre as cores do claro, também no escuro. Vai o tema JÁ RESOLVIDO, nunca
+  // "system": o sonner acompanharia o sistema por conta própria (matchMedia e um ouvinte que
+  // sobrevive à troca para um tema fixo). Fora do ThemeProvider (testes, páginas isoladas) não
+  // passa tema: vale o padrão do sonner (claro).
+  const tema = useContext(ThemeProviderContext)?.resolvedTheme;
   return (
     <Sonner
+      theme={tema}
       className="toaster group"
       offset={offset}
       mobileOffset={mobileOffset}

@@ -4,6 +4,8 @@ export type Theme = "dark" | "light" | "system";
 
 export type ThemeContextValue = {
   theme: Theme;
+  /** O tema que está valendo na tela: "system" já resolvido para claro ou escuro. */
+  resolvedTheme: "light" | "dark";
   setTheme: (theme: Theme) => void;
 };
 

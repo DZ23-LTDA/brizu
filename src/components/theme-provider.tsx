@@ -13,6 +13,14 @@ export function ThemeProvider({
   storageKey?: string;
 }) {
   const [theme, setTheme] = React.useState<Theme>(defaultTheme);
+  // o tema que a tela já tem: o script anterior à primeira pintura pôs a classe no <html>. Começar em
+  // "light" fazia o primeiro aviso sair claro numa tela escura, até o efeito ler a preferência.
+  const [resolvedTheme, setResolvedTheme] = React.useState<"light" | "dark">(() => {
+    if (typeof document !== "undefined") {
+      return document.documentElement.classList.contains("dark") ? "dark" : "light";
+    }
+    return defaultTheme === "dark" ? "dark" : "light";
+  });
   /*
    * Só aplica o tema depois de ler a preferência salva. Antes disso vale o que o
    * script anterior à primeira pintura (src/routes/__root.tsx) já pôs no <html>;
@@ -45,6 +53,7 @@ export function ThemeProvider({
       root.classList.add(resolvido);
       root.setAttribute("data-theme", resolvido);
       aplicarCorDaBarra(resolvido);
+      setResolvedTheme(resolvido);
     };
 
     if (theme !== "system") {
@@ -65,6 +74,7 @@ export function ThemeProvider({
 
   const value = {
     theme,
+    resolvedTheme,
     setTheme: (theme: Theme) => {
       // Guardar a preferência é melhor esforço: sem armazenamento, o tema ainda muda.
       try {

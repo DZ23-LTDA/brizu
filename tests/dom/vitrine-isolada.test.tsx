@@ -22,7 +22,9 @@ const DIRETORIO = /\/(sou-cliente|buscar|saloes|barbearias|esteticas)(\/|\?|$)/;
 
 function comTema(ui: React.ReactNode) {
   return (
-    <ThemeProviderContext.Provider value={{ theme: "light", setTheme: () => {} }}>
+    <ThemeProviderContext.Provider
+      value={{ theme: "light", resolvedTheme: "light", setTheme: () => {} }}
+    >
       {ui}
     </ThemeProviderContext.Provider>
   );

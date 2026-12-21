@@ -50,7 +50,9 @@ async function montar() {
   const Pagina = (mod.Route as unknown as { options: { component: ComponentType } }).options
     .component;
   render(
-    <ThemeProviderContext.Provider value={{ theme: "light", setTheme: () => {} }}>
+    <ThemeProviderContext.Provider
+      value={{ theme: "light", resolvedTheme: "light", setTheme: () => {} }}
+    >
       <Pagina />
     </ThemeProviderContext.Provider>,
   );
