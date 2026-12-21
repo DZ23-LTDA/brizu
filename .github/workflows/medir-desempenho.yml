@@ -149,6 +149,31 @@ jobs:
         run: |
           LIGHTHOUSE_CLI="$RUNNER_TEMP/lighthouse/node_modules/lighthouse/cli/index.js" \
             node scripts/ci/medir-primeiro-horario.mjs
+      # Repositório público: o artefato não leva chave nem credencial. As páginas
+      # medidas são anônimas e o Lighthouse não grava headers nem cookies
+      # (conferido nos relatórios e traços de 18/12), mas a trava não depende
+      # disso: arquivo com a chave de serviço do Supabase deste job, header ou
+      # cookie de autenticação ou token de sessão é apagado antes do upload, e o
+      # job falha.
+      - name: Raw reports carry no credentials
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sujos=0
+          for f in medicao-desempenho/*.json medicao-desempenho/bruto/*.json; do
+            if { [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ] && grep -qF -- "$SUPABASE_SERVICE_ROLE_KEY" "$f"; } ||
+              grep -qiE '"(set-)?cookie"|"authorization"|bearer |sb_secret_|refresh_token|access_token' "$f"; then
+              echo "::error::$f tem credencial: fica fora do artefato"
+              rm -f -- "$f"
+              sujos=$((sujos + 1))
+            fi
+          done
+          test "$sujos" -eq 0
+      # o bruto das cinco páginas (~0,5 MB por relatório) mostra o elemento do LCP
+      # e a ordem dos downloads de cada amostra, sem precisar de ensaio local; só
+      # os nomes que o medir-lcp.mjs grava (<método>-<execução>-<página>.json)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -158,7 +183,8 @@ jobs:
             medicao-desempenho/resumo.json
             medicao-desempenho/primeiro-horario.json
             medicao-desempenho/traco-agendar-*.json
-            medicao-desempenho/bruto/*-agendar.json
+            medicao-desempenho/bruto/devtools-*.json
+            medicao-desempenho/bruto/simulate-*.json
           retention-days: 30
       - name: App log on failure
         if: failure()
