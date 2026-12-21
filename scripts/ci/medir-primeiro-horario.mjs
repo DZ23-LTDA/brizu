@@ -5,6 +5,9 @@
 //     node scripts/ci/medir-primeiro-horario.mjs
 //
 // Opcionais: ROTA, EXECUCOES (padrão 5), SAIDA, CHROME_PATH.
+// Modo A/B (dimensão 5): VARIANTES e COMMITS como no medir-lcp.mjs, no lugar de
+// BASE_URL; as versões são medidas intercaladas (medir-lcp-ordem.mjs) e cada uma
+// grava SAIDA/<nome>/primeiro-horario.json.
 // A lentidão é a mesma do método devtools do Lighthouse mobile, aplicada de
 // verdade (rede e CPU). O método simulate não existe para interação.
 // Sai com 1 se mais de uma execução não chegar a um horário clicável.
@@ -12,12 +15,30 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const base = process.env.BASE_URL;
+import { lerVariantes, ordemDasMedicoes } from "./medir-lcp-ordem.mjs";
+
 const cli = process.env.LIGHTHOUSE_CLI;
-if (!base || !cli) {
-  console.error("BASE_URL e LIGHTHOUSE_CLI são obrigatórias");
+let variantes;
+try {
+  variantes = process.env.VARIANTES
+    ? lerVariantes(process.env.VARIANTES)
+    : process.env.BASE_URL
+      ? [{ nome: null, url: process.env.BASE_URL }]
+      : null;
+} catch (e) {
+  console.error(e.message);
   process.exit(2);
 }
+if (!variantes || !cli) {
+  console.error("LIGHTHOUSE_CLI e BASE_URL (ou VARIANTES, no modo A/B) são obrigatórias");
+  process.exit(2);
+}
+const commits = Object.fromEntries(
+  String(process.env.COMMITS ?? "")
+    .split(",")
+    .map((p) => p.trim().split("="))
+    .filter(([nome, sha]) => nome && /^[0-9a-f]{7,40}$/.test(sha ?? "")),
+);
 const rota = process.env.ROTA || "/agendar/espaco-aurora";
 const execucoes = Number(process.env.EXECUCOES || 5);
 const saida = process.env.SAIDA || "medicao-desempenho";
@@ -99,7 +120,7 @@ function alvoClicavel(passo, indiceDoDia, aviso) {
   };
 }
 
-async function medirUmaVez(navegador, traco) {
+async function medirUmaVez(navegador, base, traco) {
   const contexto = await navegador.createBrowserContext(); // sem cache nem rascunho
   let pagina;
   try {
@@ -260,23 +281,37 @@ const navegador = await puppeteer.launch({
   acceptInsecureCerts: true,
   args: ["--no-sandbox", "--ignore-certificate-errors"],
 });
-mkdirSync(saida, { recursive: true });
-const resultados = [];
-const arquivo = join(saida, "primeiro-horario.json");
 const minimoValidas = Math.max(1, execucoes - 1);
-const gravar = (valido) =>
+// uma pasta por variante no modo A/B; no modo de sempre, a própria SAIDA
+for (const v of variantes) {
+  v.pasta = v.nome ? join(saida, v.nome) : saida;
+  v.resultados = [];
+  mkdirSync(v.pasta, { recursive: true });
+}
+const gravar = (variante, valido) =>
   writeFileSync(
-    arquivo,
-    `${JSON.stringify({ commit: process.env.GITHUB_SHA ?? null, rota, valido, execucoes: resultados }, null, 2)}\n`,
+    join(variante.pasta, "primeiro-horario.json"),
+    `${JSON.stringify(
+      {
+        commit: (variante.nome ? commits[variante.nome] : process.env.GITHUB_SHA) ?? null,
+        rota,
+        valido,
+        execucoes: variante.resultados,
+      },
+      null,
+      2,
+    )}\n`,
   );
-for (let i = 1; i <= execucoes; i++) {
-  const r = await medirUmaVez(navegador, join(saida, `traco-agendar-${i}.json`)).catch((e) => ({
+const ordem = ordemDasMedicoes({ execucoes, metodos: [null], paginas: [rota], variantes });
+for (const { execucao: i, variante } of ordem) {
+  const traco = join(variante.pasta, `traco-agendar-${i}.json`);
+  const r = await medirUmaVez(navegador, variante.url, traco).catch((e) => ({
     erro: String(e.message).slice(0, 200),
   }));
-  resultados.push({ execucao: i, ...r });
-  gravar(false); // só vale depois de todas
+  variante.resultados.push({ execucao: i, ...r });
+  gravar(variante, false); // só vale depois de todas
   console.log(
-    `${i}/${execucoes}: ` +
+    `${variante.nome ? `[${variante.nome}] ` : ""}${i}/${execucoes}: ` +
       (r.erro
         ? `FALHOU (${r.erro}) ${JSON.stringify(r.tela ?? "")}`
         : `primeiro horário em ${r.primeiroHorarioMs} ms`),
@@ -284,48 +319,55 @@ for (let i = 1; i <= execucoes; i++) {
 }
 await navegador.close();
 
-const validas = resultados.filter((r) => !r.erro);
-const valido = validas.length >= minimoValidas;
-gravar(valido);
-
-const med = (nome) =>
-  validas.length ? (mediana(validas.map((r) => r[nome])) / 1000).toFixed(2) : "-";
-// uma linha por consulta, na ordem em que saem; repetidas ganham número
-const porConsulta = new Map();
-for (const r of validas) {
-  const vezes = {};
-  for (const c of r.consultas) {
-    vezes[c.nome] = (vezes[c.nome] ?? 0) + 1;
-    const chave = `${c.nome} #${vezes[c.nome]}`;
-    if (!porConsulta.has(chave)) porConsulta.set(chave, []);
-    porConsulta.get(chave).push(c);
-  }
+let todasValidas = true;
+for (const variante of variantes) {
+  const validas = variante.resultados.filter((r) => !r.erro);
+  const valido = validas.length >= minimoValidas;
+  if (!valido) todasValidas = false;
+  gravar(variante, valido);
+  publicar(variante, validas, valido);
 }
-const tabela = [
-  `## Primeiro horário clicável em ${rota} (mediana de ${validas.length}/${execucoes})`,
-  "",
-  "| Até o serviço clicável (s) | Serviço → data (s) | Data → horário (s) | **Até o horário clicável (s)** |",
-  "|---|---|---|---|",
-  `| ${med("servicoClicavelMs")} | ${med("servicoAteDataMs")} | ${med("dataAteHorarioMs")} | **${med("primeiroHorarioMs")}** |`,
-  "",
-  "Consultas feitas pelo navegador, na ordem (início contado da navegação):",
-  "",
-  "| Consulta | Início (ms) | Duração (ms) |",
-  "|---|---|---|",
-  ...[...porConsulta]
-    .map(([nome, l]) => ({
-      nome,
-      inicio: mediana(l.map((c) => c.inicioMs)),
-      duracao: mediana(l.map((c) => c.duracaoMs)),
-    }))
-    .sort((a, b) => a.inicio - b.inicio)
-    .map((c) => `| ${c.nome} | ${Math.round(c.inicio)} | ${Math.round(c.duracao)} |`),
-  "",
-  `Toques que não fizeram nada (tela ainda não pronta): ${validas.reduce((n, r) => n + r.toquesIgnorados, 0)}.`,
-  "Celular simulado (rede e CPU 4x aplicadas na máquina do GitHub); não é aparelho real.",
-  ...(valido ? [] : ["", "**MEDIÇÃO INVÁLIDA: execuções válidas de menos.**"]),
-  "",
-].join("\n");
-console.log(tabela);
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, tabela);
-process.exit(valido ? 0 : 1);
+process.exit(todasValidas ? 0 : 1);
+
+function publicar(variante, validas, valido) {
+  const med = (nome) =>
+    validas.length ? (mediana(validas.map((r) => r[nome])) / 1000).toFixed(2) : "-";
+  // uma linha por consulta, na ordem em que saem; repetidas ganham número
+  const porConsulta = new Map();
+  for (const r of validas) {
+    const vezes = {};
+    for (const c of r.consultas) {
+      vezes[c.nome] = (vezes[c.nome] ?? 0) + 1;
+      const chave = `${c.nome} #${vezes[c.nome]}`;
+      if (!porConsulta.has(chave)) porConsulta.set(chave, []);
+      porConsulta.get(chave).push(c);
+    }
+  }
+  const tabela = [
+    `## Primeiro horário clicável em ${rota}${variante.nome ? ` — ${variante.nome}` : ""} (mediana de ${validas.length}/${execucoes})`,
+    "",
+    "| Até o serviço clicável (s) | Serviço → data (s) | Data → horário (s) | **Até o horário clicável (s)** |",
+    "|---|---|---|---|",
+    `| ${med("servicoClicavelMs")} | ${med("servicoAteDataMs")} | ${med("dataAteHorarioMs")} | **${med("primeiroHorarioMs")}** |`,
+    "",
+    "Consultas feitas pelo navegador, na ordem (início contado da navegação):",
+    "",
+    "| Consulta | Início (ms) | Duração (ms) |",
+    "|---|---|---|",
+    ...[...porConsulta]
+      .map(([nome, l]) => ({
+        nome,
+        inicio: mediana(l.map((c) => c.inicioMs)),
+        duracao: mediana(l.map((c) => c.duracaoMs)),
+      }))
+      .sort((a, b) => a.inicio - b.inicio)
+      .map((c) => `| ${c.nome} | ${Math.round(c.inicio)} | ${Math.round(c.duracao)} |`),
+    "",
+    `Toques que não fizeram nada (tela ainda não pronta): ${validas.reduce((n, r) => n + r.toquesIgnorados, 0)}.`,
+    "Celular simulado (rede e CPU 4x aplicadas na máquina do GitHub); não é aparelho real.",
+    ...(valido ? [] : ["", "**MEDIÇÃO INVÁLIDA: execuções válidas de menos.**"]),
+    "",
+  ].join("\n");
+  console.log(tabela);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, tabela);
+}

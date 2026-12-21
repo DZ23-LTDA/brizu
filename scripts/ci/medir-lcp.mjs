@@ -7,17 +7,41 @@
 // Opcionais: EXECUCOES (padrão 5), SAIDA (padrão medicao-desempenho).
 // Sai com 1 se alguma página e metodologia perder mais de uma execução; o
 // resumo.json só fica com valido=true depois de todas as execuções.
+//
+// Modo A/B (dimensão 5): VARIANTES="base=https://localhost:4432,alvo=https://localhost:4431"
+// no lugar de BASE_URL mede as duas versões no MESMO runner, intercaladas
+// (medir-lcp-ordem.mjs), e grava SAIDA/<nome>/resumo.json de cada uma, no
+// formato de sempre, para o comparar-medicoes.mjs. COMMITS="base=<sha>,alvo=<sha>"
+// (opcional) põe o commit de cada uma no resumo.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const base = process.env.BASE_URL;
+import { lerVariantes, ordemDasMedicoes } from "./medir-lcp-ordem.mjs";
+
 const cli = process.env.LIGHTHOUSE_CLI;
-if (!base || !cli) {
-  console.error("BASE_URL e LIGHTHOUSE_CLI são obrigatórias");
+let variantes;
+try {
+  variantes = process.env.VARIANTES
+    ? lerVariantes(process.env.VARIANTES)
+    : process.env.BASE_URL
+      ? [{ nome: null, url: process.env.BASE_URL }]
+      : null;
+} catch (e) {
+  console.error(e.message);
   process.exit(2);
 }
+if (!variantes || !cli) {
+  console.error("LIGHTHOUSE_CLI e BASE_URL (ou VARIANTES, no modo A/B) são obrigatórias");
+  process.exit(2);
+}
+const commits = Object.fromEntries(
+  String(process.env.COMMITS ?? "")
+    .split(",")
+    .map((p) => p.trim().split("="))
+    .filter(([nome, sha]) => nome && /^[0-9a-f]{7,40}$/.test(sha ?? "")),
+);
 const execucoes = Number(process.env.EXECUCOES || 5);
 if (!Number.isInteger(execucoes) || execucoes < 1) {
   console.error("EXECUCOES precisa ser um inteiro maior que zero");
@@ -58,7 +82,7 @@ function mediana(valores) {
   return v.length % 2 ? v[meio] : (v[meio - 1] + v[meio]) / 2;
 }
 
-function medir(rota, esperado, metodo, arquivo) {
+function medir(base, rota, esperado, metodo, arquivo) {
   rmSync(arquivo, { force: true });
   const processo = spawnSync(
     process.execPath,
@@ -93,7 +117,8 @@ function medir(rota, esperado, metodo, arquivo) {
   return { valores, versao: relatorio.lighthouseVersion };
 }
 
-function consolidar() {
+function consolidar(variante) {
+  const { resultados, pasta } = variante;
   const medianas = [];
   // medição interrompida não vale, mesmo que já haja amostras suficientes
   let valido = resultados.length === execucoes * PAGINAS.length * METODOS.length;
@@ -125,7 +150,7 @@ function consolidar() {
       }
     : null;
   const resumo = {
-    commit: process.env.GITHUB_SHA ?? null,
+    commit: (variante.nome ? commits[variante.nome] : process.env.GITHUB_SHA) ?? null,
     versaoLighthouse,
     valido,
     minimoValidas,
@@ -135,78 +160,91 @@ function consolidar() {
     execucoes: resultados.map(({ versao: _versao, ...r }) => r),
   };
   // gravado a cada amostra: um job interrompido deixa o parcial, com valido=false
-  writeFileSync(join(saida, "resumo.json"), `${JSON.stringify(resumo, null, 2)}\n`);
+  writeFileSync(join(pasta, "resumo.json"), `${JSON.stringify(resumo, null, 2)}\n`);
   return { medianas, valido, maquina };
 }
 
-mkdirSync(join(saida, "bruto"), { recursive: true });
-const resultados = [];
-let versaoLighthouse = null;
-for (let i = 1; i <= execucoes; i++) {
-  for (const metodo of METODOS) {
-    for (const [pagina, rota, esperado] of PAGINAS) {
-      const arquivo = join(saida, "bruto", `${metodo}-${i}-${pagina}.json`);
-      let r;
-      try {
-        r = medir(rota, esperado, metodo, arquivo);
-      } catch (e) {
-        r = { erro: `relatório ilegível: ${e.message}` };
-      }
-      versaoLighthouse ??= r.versao ?? null;
-      resultados.push({ execucao: i, metodo, pagina, ...r });
-      consolidar();
-      console.log(
-        `${i}/${execucoes} ${metodo} ${pagina}: ` +
-          (r.erro ? `FALHOU (${r.erro})` : `LCP ${Math.round(r.valores.lcpMs)} ms`),
-      );
-    }
-  }
+// uma pasta por variante no modo A/B; no modo de sempre, a própria SAIDA
+for (const v of variantes) {
+  v.pasta = v.nome ? join(saida, v.nome) : saida;
+  v.resultados = [];
+  mkdirSync(join(v.pasta, "bruto"), { recursive: true });
 }
-const { medianas, valido, maquina } = consolidar();
-const falhas = resultados.filter((r) => r.erro);
-
-const seg = (ms) => (ms === null ? "-" : (ms / 1000).toFixed(2));
-const num = (v, casas = 0) => (v === null ? "-" : v.toFixed(casas));
-const tabela = [
-  `## LCP e CLS (mediana de ${execucoes} execuções, Lighthouse ${versaoLighthouse ?? "?"})`,
-  "",
-  "| Página | Metodologia | LCP (s) | CLS | FCP (s) | TBT (ms) | TTFB (ms) | Peso (KiB) | benchmarkIndex | Válidas |",
-  "|---|---|---|---|---|---|---|---|---|---|",
-  ...medianas.map(
-    (m) =>
-      `| ${m.pagina} | ${m.metodo} | ${seg(m.lcpMs)} | ${num(m.cls, 3)} | ${seg(m.fcpMs)} | ` +
-      `${num(m.tbtMs)} | ${num(m.ttfbMs)} | ` +
-      `${num(m.pesoBytes === null ? null : m.pesoBytes / 1024)} | ${num(m.benchmarkIndex)} | ` +
-      `${m.validas}/${execucoes} |`,
-  ),
-  "",
-  maquina
-    ? `Máquina do runner: benchmarkIndex ${num(maquina.benchmarkIndex)} ` +
-      `(${num(maquina.minimo)}–${num(maquina.maximo)} nas execuções). Compare só com ` +
-      "`node scripts/ci/comparar-medicoes.mjs`: ele reprova par de máquinas com mais de 15% de diferença."
-    : "**Sem benchmarkIndex: esta medição não serve para comparação.**",
-  "",
-  ...(valido ? [] : ["**MEDIÇÃO INVÁLIDA: há página com execuções válidas de menos.**", ""]),
-  ...(falhas.length
-    ? [
-        `Execuções descartadas (${falhas.length}):`,
-        "",
-        ...falhas.map((f) => `- ${f.pagina} ${f.metodo} #${f.execucao}: ${f.erro}`),
-        "",
-      ]
-    : []),
-  "**Não é número de celular real.**",
-  "",
-  "- No `devtools`, a CPU 4× mais lenta é aplicada sobre a máquina do GitHub (veja o benchmarkIndex), não sobre um celular.",
-  "- O banco roda na própria máquina, sem a latência até o Supabase de produção: o TTFB sai otimista.",
-  "- A confirmação final vem dos dados de campo depois do deploy.",
-  "",
-].join("\n");
-console.log(tabela);
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, tabela);
-if (!valido) {
+let versaoLighthouse = null;
+const ordem = ordemDasMedicoes({ execucoes, metodos: METODOS, paginas: PAGINAS, variantes });
+for (const { execucao: i, metodo, pagina: entrada, variante } of ordem) {
+  const [pagina, rota, esperado] = entrada;
+  const arquivo = join(variante.pasta, "bruto", `${metodo}-${i}-${pagina}.json`);
+  let r;
+  try {
+    r = medir(variante.url, rota, esperado, metodo, arquivo);
+  } catch (e) {
+    r = { erro: `relatório ilegível: ${e.message}` };
+  }
+  versaoLighthouse ??= r.versao ?? null;
+  variante.resultados.push({ execucao: i, metodo, pagina, ...r });
+  consolidar(variante);
+  console.log(
+    `${variante.nome ? `[${variante.nome}] ` : ""}${i}/${execucoes} ${metodo} ${pagina}: ` +
+      (r.erro ? `FALHOU (${r.erro})` : `LCP ${Math.round(r.valores.lcpMs)} ms`),
+  );
+}
+let todasValidas = true;
+for (const variante of variantes) {
+  const { medianas, valido, maquina } = consolidar(variante);
+  if (!valido) todasValidas = false;
+  publicar(variante, medianas, valido, maquina);
+}
+if (!todasValidas) {
   console.error(
     `alguma página/metodologia teve menos de ${minimoValidas} execuções válidas: medição não vale`,
   );
   process.exit(1);
+}
+
+function publicar(variante, medianas, valido, maquina) {
+  const falhas = variante.resultados.filter((r) => r.erro);
+
+  const seg = (ms) => (ms === null ? "-" : (ms / 1000).toFixed(2));
+  const num = (v, casas = 0) => (v === null ? "-" : v.toFixed(casas));
+  const tabela = [
+    `## LCP e CLS${variante.nome ? ` — ${variante.nome}${commits[variante.nome] ? ` (${commits[variante.nome].slice(0, 8)})` : ""}` : ""} (mediana de ${execucoes} execuções, Lighthouse ${versaoLighthouse ?? "?"})`,
+    ...(variante.nome
+      ? ["", "Modo A/B: as variantes foram medidas no mesmo runner, intercaladas."]
+      : []),
+    "",
+    "| Página | Metodologia | LCP (s) | CLS | FCP (s) | TBT (ms) | TTFB (ms) | Peso (KiB) | benchmarkIndex | Válidas |",
+    "|---|---|---|---|---|---|---|---|---|---|",
+    ...medianas.map(
+      (m) =>
+        `| ${m.pagina} | ${m.metodo} | ${seg(m.lcpMs)} | ${num(m.cls, 3)} | ${seg(m.fcpMs)} | ` +
+        `${num(m.tbtMs)} | ${num(m.ttfbMs)} | ` +
+        `${num(m.pesoBytes === null ? null : m.pesoBytes / 1024)} | ${num(m.benchmarkIndex)} | ` +
+        `${m.validas}/${execucoes} |`,
+    ),
+    "",
+    maquina
+      ? `Máquina do runner: benchmarkIndex ${num(maquina.benchmarkIndex)} ` +
+        `(${num(maquina.minimo)}–${num(maquina.maximo)} nas execuções). Compare só com ` +
+        "`node scripts/ci/comparar-medicoes.mjs`: ele reprova par de máquinas com mais de 15% de diferença."
+      : "**Sem benchmarkIndex: esta medição não serve para comparação.**",
+    "",
+    ...(valido ? [] : ["**MEDIÇÃO INVÁLIDA: há página com execuções válidas de menos.**", ""]),
+    ...(falhas.length
+      ? [
+          `Execuções descartadas (${falhas.length}):`,
+          "",
+          ...falhas.map((f) => `- ${f.pagina} ${f.metodo} #${f.execucao}: ${f.erro}`),
+          "",
+        ]
+      : []),
+    "**Não é número de celular real.**",
+    "",
+    "- No `devtools`, a CPU 4× mais lenta é aplicada sobre a máquina do GitHub (veja o benchmarkIndex), não sobre um celular.",
+    "- O banco roda na própria máquina, sem a latência até o Supabase de produção: o TTFB sai otimista.",
+    "- A confirmação final vem dos dados de campo depois do deploy.",
+    "",
+  ].join("\n");
+  console.log(tabela);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, tabela);
 }
