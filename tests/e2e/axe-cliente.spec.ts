@@ -275,6 +275,8 @@ for (const tema of TEMAS)
 const TELAS_DE_PAGAMENTO = [
   { caminho: "/app/pagamento/falha", titulo: /^Pagamento não concluído$/ },
   { caminho: "/app/pagamento/pendente", titulo: /^Pagamento em análise$/ },
+  // sem os parâmetros da sessão de pagamento: a tela não afirma nada e indica onde conferir o plano
+  { caminho: "/app/pagamento/sucesso", titulo: /^Ainda não confirmamos$/ },
 ];
 
 for (const tema of TEMAS)

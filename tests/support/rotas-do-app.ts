@@ -10,17 +10,11 @@ import { join } from "node:path";
 export const PENDENTES: Record<string, string> = {
   // fatia 3a: públicas que leem dado (estado vazio ou de token inválido primeiro; o válido, na fatia 5)
   "/blog": "fatia 3a: lista do blog (a fixture de post vem na fatia 5)",
-  "/checkout": "fatia 3b: checkout da dona de teste com a Stripe simulada (o h1 é um CardTitle)",
-  // fatia 3b: telas logadas que faltam
-  "/configurar": "fatia 3b: onboarding da loja (dona de teste)",
-  "/conta/excluir": "fatia 3b: exclusão de conta (só abre a tela; não exclui)",
-  "/escolher-contexto": "fatia 3b: escolha de loja da conta",
-  "/app/pagamento/sucesso": "fatia 3b: retorno do pagamento, cliente comum",
-  "/admin/blog": "fatia 3b: administração do blog (dona de teste)",
-  "/admin/pedidos-lgpd": "fatia 3b: pedidos LGPD do painel (dona de teste)",
-  "/admin/checkin-qr/$appointmentId": "fatia 3b: QR de check-in de um agendamento da semente",
-  // Em breve hoje (I1/F2): o spec cresce junto quando as telas internas reabrirem
-  "/admin/sofia/$threadId": "fatia 3b: tela 'Em breve' da conversa da Sofia, como está hoje",
+  // fatia 3b: o que sobrou das telas logadas
+  "/admin/blog":
+    "só o super_admin abre (PLATFORM_ONLY_PATHS em rbac-matrix.ts); o e2e da plataforma ainda não tem o teste dele",
+  "/escolher-contexto":
+    "só abre para quem tem 2 ou mais contextos (com um só a tela pula): a semente não tem; fatia 5",
 };
 
 /** sem tela própria: redirecionam ou só repassam; a tela de destino é varrida onde está */

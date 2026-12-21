@@ -443,6 +443,16 @@ no_grupo 3 && $PW test tests/e2e/axe-estados.spec.ts --project=desktop-chromium 
 # fatia 3a: as páginas públicas que leem dado (busca por lugar, check-in, pagamento, artigo), sem login
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-publico-com-dado.spec.ts --project=desktop-chromium --retries=0
+# fatia 3b: as telas logadas que faltavam, com a dona da semente. O cartaz do QR precisa de um
+# agendamento da semente que já tenha o token de check-in (lido do banco descartável)
+if no_grupo 3; then
+  E2E_AGENDAMENTO_ID="$(psql_db -c "SELECT a.id FROM public.appointments a JOIN public.shops s ON s.id = a.shop_id WHERE s.slug = 'ci-semente-loja-a' AND a.check_in_token IS NOT NULL ORDER BY a.created_at LIMIT 1")"
+  # um uuid de verdade: saída de psql fora do formato viraria uma URL inválida
+  [[ "$E2E_AGENDAMENTO_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "::error::nenhum agendamento com token de check-in na loja da semente para o e2e do QR" >&2; exit 1; }
+  export E2E_AGENDAMENTO_ID
+fi
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/axe-logado-restante.spec.ts --project=desktop-chromium --retries=0
 
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
