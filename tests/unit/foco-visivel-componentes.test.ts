@@ -14,9 +14,26 @@ describe("foco visível", () => {
     const regra = /:focus-visible\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(regra).toMatch(/outline:\s*2px solid var\(--color-ring\)/);
     expect(regra).toMatch(/outline-offset:\s*2px/);
+    // a segunda cor: o halo na cor da página aparece onde o anel some (seção da cor do anel)
+    expect(regra).toMatch(/box-shadow:\s*0 0 0 2px var\(--color-background\)/);
     // dentro de @layer base: a classe de utilitário (focus-visible:outline-none) vence
     const base = css.slice(css.indexOf("@layer base {"));
     expect(base).toContain(":focus-visible {");
+  });
+
+  it("os campos da busca da home não têm desenho próprio: o halo global sai (shadow-none) e o anel é o do rótulo", () => {
+    const home = readFileSync("src/routes/index.tsx", "utf8");
+    const campos = home.match(/className="min-w-0 bg-transparent[^"]*outline-none[^"]*"/g) ?? [];
+    expect(campos).toHaveLength(2);
+    for (const c of campos) expect(c).toContain("shadow-none");
+  });
+
+  it("o rodapé navy tem foco claro: o anel navy do tema claro some nele", () => {
+    expect(css).toMatch(
+      /footer\.bg-marinho :focus-visible\s*\{\s*outline-color:\s*oklch\(0\.968 0\.007 80\.7\)/,
+    );
+    const rodape = readFileSync("src/components/public/public-footer.tsx", "utf8");
+    expect(rodape).toContain('<footer className="bg-marinho');
   });
 
   it("os campos comuns usam anel de 2 px, nunca de 1 px", () => {

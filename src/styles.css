@@ -687,6 +687,16 @@ html[data-fontes="adiadas"] :is(h1, h2, h3, h4, .font-display) {
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+    /* a segunda cor do indicador: o anel (navy no tema claro, claro no escuro) some em seção da
+       cor dele (rodapé, hero e CTAs escuros no tema claro: 1,00:1 medido na qa/); o halo na cor da
+       página fica entre o controle e o anel e aparece nesses fundos. Em fundo claro ele some e o
+       anel aparece. Assim há sempre uma das duas cores a 3:1 ou mais do fundo. */
+    box-shadow: 0 0 0 2px var(--color-background);
+  }
+  /* O rodapé (bg-marinho) é navy nos dois temas: no tema claro o anel navy some nele (1,00:1 medido
+     na qa/ em Preferências de cookies, e-mail e WhatsApp). Cor fixa, a do fundo claro do tema claro. */
+  footer.bg-marinho :focus-visible {
+    outline-color: oklch(0.968 0.007 80.7);
   }
   html,
   body {

@@ -337,7 +337,7 @@ function Hero() {
                   placeholder="Corte, unhas, pilates…"
                   autoComplete="off"
                   enterKeyHint="next"
-                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
+                  className="min-w-0 bg-transparent py-1 text-base shadow-none outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
                 />
               </label>
               <label className="grid gap-1 rounded-lg border-t border-marinho/15 px-2 pt-2 focus-within:ring-2 focus-within:ring-gold focus-within:ring-offset-2 focus-within:ring-offset-white sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
@@ -349,7 +349,7 @@ function Hero() {
                   placeholder="Cidade"
                   autoComplete="address-level2"
                   enterKeyHint="search"
-                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
+                  className="min-w-0 bg-transparent py-1 text-base shadow-none outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
                 />
               </label>
               <Button
