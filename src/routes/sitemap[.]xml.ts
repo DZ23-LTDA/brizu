@@ -10,6 +10,7 @@ import {
   type SitemapEntry,
 } from "@/lib/marketplace/sitemap";
 import { siteOrigin } from "@/lib/conteudo/seo";
+import { PAGINAS_FIXAS_DO_SITEMAP } from "@/lib/conteudo/paginas-fixas-do-sitemap";
 
 /** Posts publicados do blog. Específico deste produto, não do núcleo. */
 async function blogEntries(): Promise<{ entradas: SitemapEntry[]; avisos: AvisoDoSitemap[] }> {
@@ -31,22 +32,6 @@ async function blogEntries(): Promise<{ entradas: SitemapEntry[]; avisos: AvisoD
   if (error || data == null) throw new FalhaAoMontarSitemap("os posts do blog");
   return lerPostsDoBlog(data);
 }
-
-const STATIC_ENTRIES: SitemapEntry[] = [
-  { path: "/", changefreq: "weekly", priority: "1.0" },
-  { path: "/funcionalidades", changefreq: "monthly", priority: "0.8" },
-  { path: "/planos", changefreq: "weekly", priority: "0.9" },
-  { path: "/blog", changefreq: "daily", priority: "0.8" },
-  { path: "/sou-cliente", changefreq: "daily", priority: "0.8" },
-  { path: "/sobre", changefreq: "monthly", priority: "0.6" },
-  { path: "/faq", changefreq: "monthly", priority: "0.7" },
-  { path: "/contato", changefreq: "monthly", priority: "0.6" },
-  { path: "/ajuda", changefreq: "weekly", priority: "0.5" },
-  { path: "/termos", changefreq: "yearly", priority: "0.3" },
-  { path: "/politica", changefreq: "yearly", priority: "0.3" },
-  { path: "/lgpd", changefreq: "yearly", priority: "0.3" },
-  // Rotas autenticadas, login, checkout, previews e APIs nunca entram aqui.
-];
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
@@ -96,7 +81,7 @@ export const Route = createFileRoute("/sitemap.xml")({
          * índice de sitemaps, que publicaria todos, é pendência).
          */
         const cortado = cortarNoLimiteDeUrls([
-          ...STATIC_ENTRIES,
+          ...PAGINAS_FIXAS_DO_SITEMAP,
           ...loja.entradas,
           ...blog.entradas,
         ]);
