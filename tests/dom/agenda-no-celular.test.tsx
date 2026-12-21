@@ -233,7 +233,10 @@ function simularTela(celular: boolean) {
     removeEventListener: () => {},
   }));
 }
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const trocarAba = async (nome: string) => {
   const aba = await screen.findByRole("tab", { name: nome });
@@ -373,7 +376,7 @@ describe("Agenda no celular: barra fixa e Bloqueios", () => {
     render(<Tela />);
     await screen.findByTestId("agenda-lista-appt");
     expect(screen.queryByRole("tab", { name: "Bloqueios" })).toBeNull();
-    const mais = screen.getByRole("button", { name: "Mais opções da agenda" });
+    const mais = screen.getByRole("button", { name: "Mais opções da Agenda" });
     // o menu abre pelo teclado (o jsdom não faz o toque do Radix)
     fireEvent.keyDown(mais, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Bloqueios" }));
@@ -382,8 +385,85 @@ describe("Agenda no celular: barra fixa e Bloqueios", () => {
     // com os Bloqueios abertos a barra do dia sai; o ⋯ continua montado, para o foco do
     // teclado ter para onde voltar quando o menu fecha
     expect(screen.queryByTestId("agenda-barra-do-dia")).toBeNull();
-    expect(screen.getByRole("button", { name: "Mais opções da agenda" })).toBe(mais);
+    expect(screen.getByRole("button", { name: "Mais opções da Agenda" })).toBe(mais);
     await waitFor(() => expect(document.activeElement).toBe(mais));
+  });
+});
+
+describe("Agenda no celular: menu ⋯ e barra fixa (acessibilidade)", () => {
+  it("o menu abre com Enter, fecha com Esc e o foco volta ao ⋯", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    const mais = screen.getByRole("button", { name: "Mais opções da Agenda" });
+    mais.focus();
+    fireEvent.keyDown(mais, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: "Bloqueios" });
+    expect(item.getAttribute("aria-current")).toBeNull();
+    fireEvent.keyDown(item, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Bloqueios" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(mais));
+    // a aba não mudou
+    expect(screen.queryByRole("tab", { name: "Bloqueios" })).toBeNull();
+  });
+
+  it("com Bloqueios abertos, o item do menu também aparece como o atual", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    const mais = screen.getByRole("button", { name: "Mais opções da Agenda" });
+    fireEvent.keyDown(mais, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Bloqueios" }));
+    await screen.findByRole("tab", { name: "Bloqueios" });
+    fireEvent.keyDown(mais, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: "Bloqueios" });
+    expect(item.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("a barra publica a altura real, acompanha o redimensionamento e solta o observador ao sair", async () => {
+    let altura = 61;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.testid === "agenda-barra-do-dia" ? altura : 0;
+    });
+    const observados: Element[] = [];
+    const observadores: Array<{ avisar: () => void; desconectou: boolean }> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        registro = { avisar: () => {}, desconectou: false };
+        constructor(retorno: () => void) {
+          this.registro.avisar = retorno;
+          observadores.push(this.registro);
+        }
+        observe(alvo: Element) {
+          observados.push(alvo);
+        }
+        disconnect() {
+          this.registro.desconectou = true;
+        }
+      },
+    );
+    simularTela(true);
+    const Tela = mocks.componente!;
+    const { unmount } = render(<Tela />);
+    await screen.findByTestId("agenda-barra-do-dia");
+    const lerVariavel = () =>
+      document.documentElement.style.getPropertyValue("--altura-barra-do-dia");
+    expect(lerVariavel()).toBe("61px");
+    // observa a barra do dia, não outro elemento
+    expect(observados).toContain(screen.getByTestId("agenda-barra-do-dia"));
+    // a barra mudou de altura (rotação, fonte maior): a variável acompanha
+    altura = 88;
+    act(() => observadores.forEach((o) => o.avisar()));
+    expect(lerVariavel()).toBe("88px");
+    unmount();
+    expect(lerVariavel()).toBe("");
+    expect(observadores.length).toBeGreaterThan(0);
+    expect(observadores.every((o) => o.desconectou)).toBe(true);
   });
 });
 
@@ -444,7 +524,7 @@ describe("Agenda no desktop", () => {
     expect(screen.queryByLabelText("Profissional")).toBeNull();
     // sem barra fixa nem ⋯: os Bloqueios seguem como aba e a data fica no cabeçalho
     expect(screen.queryByTestId("agenda-barra-do-dia")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mais opções da agenda" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mais opções da Agenda" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Bloqueios" })).toBeTruthy();
     expect(screen.getByLabelText("Data")).toBeTruthy();
     // no desktop o arraste existe e o subtítulo continua a dizer

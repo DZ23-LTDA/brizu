@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+/** Altura da barra fixa, lida pelo `scroll-padding-top` da raiz. */
+export const VARIAVEL_ALTURA_BARRA_DO_DIA = "--altura-barra-do-dia";
 
 /**
  * Barra fixa da Agenda no celular (Lista e Dia): fica logo abaixo do cabeçalho do painel
@@ -27,9 +30,27 @@ export function BarraDoDia({
   diaSeguinte: string;
   children?: ReactNode;
 }) {
+  const barra = useRef<HTMLDivElement>(null);
+  // a barra cobre o alto da tela: o navegador leva o foco e as âncoras para baixo dela
+  // (scroll-padding-top em styles.css soma esta variável; WCAG 2.4.11)
+  useEffect(() => {
+    const elemento = barra.current;
+    if (!elemento) return;
+    const raiz = document.documentElement;
+    const aplicar = () =>
+      raiz.style.setProperty(VARIAVEL_ALTURA_BARRA_DO_DIA, `${elemento.offsetHeight}px`);
+    aplicar();
+    const observador = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(aplicar);
+    observador?.observe(elemento);
+    return () => {
+      observador?.disconnect();
+      raiz.style.removeProperty(VARIAVEL_ALTURA_BARRA_DO_DIA);
+    };
+  }, []);
   return (
     <>
       <div
+        ref={barra}
         data-testid="agenda-barra-do-dia"
         className="sticky top-[var(--altura-cabecalho,0px)] z-10 flex items-center gap-2 border-b border-border bg-background py-2"
       >

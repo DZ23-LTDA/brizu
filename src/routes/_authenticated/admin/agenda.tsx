@@ -31,6 +31,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarCheck,
+  Check,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -1076,7 +1077,7 @@ function AgendaPage() {
                   variant="ghost"
                   size="icon"
                   className="shrink-0"
-                  aria-label="Mais opções da agenda"
+                  aria-label="Mais opções da Agenda"
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -1084,12 +1085,16 @@ function AgendaPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
                   className="min-h-11"
+                  aria-current={view === "blocks" ? "true" : undefined}
                   onSelect={() => {
                     escolheuAba.current = true;
                     setView("blocks");
                   }}
                 >
                   Bloqueios
+                  {view === "blocks" ? (
+                    <Check className="ml-auto h-4 w-4" aria-hidden="true" />
+                  ) : null}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

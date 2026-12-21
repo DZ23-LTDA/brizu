@@ -749,7 +749,9 @@ html[data-fontes="adiadas"] :is(h1, h2, h3, h4, .font-display) {
 /* Saltos para âncoras não param embaixo do cabeçalho público fixo (item 12). Fora das
    páginas públicas a variável não existe e o valor é só o recorte da tela. */
 html {
-  scroll-padding-top: calc(var(--altura-cabecalho, 0px) + env(safe-area-inset-top));
+  scroll-padding-top: calc(
+    var(--altura-cabecalho, 0px) + var(--altura-barra-do-dia, 0px) + env(safe-area-inset-top)
+  );
 }
 
 /* Conta do cliente (/app): a barra de abas é fixa no rodapé. O navegador, ao levar o foco ou uma
