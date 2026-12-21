@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Hidratação do /agendar, fatia 3: estes módulos caem na carga inicial (o pedaço
@@ -9,26 +9,53 @@ const NA_CARGA_INICIAL = [
   "src/components/mobile/native-shell.tsx",
   "src/lib/loja/catalogo-para-agendar.ts",
   "src/routes/agendar.$shopSlug.tsx",
+  "src/components/booking-wizard/use-fotos-proprias.ts",
   "src/routes/blog.index.tsx",
   "src/routes/blog.$slug.tsx",
 ];
 
 const ler = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 
+// import estático ou re-export de valor (não `import type`), só de efeito
+// colateral ou require, pelo alias ou por caminho relativo qualquer (o import
+// dinâmico é o que o carregador faz, e só ele deve fazer)
+const CLIENT = String.raw`["'](?:@\/integrations\/supabase|(?:\.{1,2}\/)+(?:integrations\/supabase\/)?)\/?client["']`;
+const IMPORTS_DO_CLIENTE = [
+  String.raw`(?:import|export)\s+(?!type\b)[^;]*from\s+` + CLIENT,
+  String.raw`import\s+` + CLIENT,
+  String.raw`require\(\s*` + CLIENT,
+].map((padrao) => new RegExp(padrao));
+
+function semClienteEstatico(codigo: string) {
+  for (const padrao of IMPORTS_DO_CLIENTE) expect(codigo).not.toMatch(padrao);
+}
+
 describe("cliente do Supabase fora da carga inicial", () => {
   it.each(NA_CARGA_INICIAL)("%s: só pelo carregador sob demanda", (arquivo) => {
     const codigo = ler(arquivo);
-    // import estático ou re-export de valor (não `import type`), só de efeito
-    // colateral ou require, pelo alias ou por caminho relativo qualquer (o import
-    // dinâmico é o que o carregador faz, e só ele deve fazer)
-    const CLIENT = String.raw`["'](?:@\/integrations\/supabase|(?:\.{1,2}\/)+(?:integrations\/supabase\/)?)\/?client["']`;
-    for (const padrao of [
-      String.raw`(?:import|export)\s+(?!type\b)[^;]*from\s+` + CLIENT,
-      String.raw`import\s+` + CLIENT,
-      String.raw`require\(\s*` + CLIENT,
-    ])
-      expect(codigo).not.toMatch(new RegExp(padrao));
+    semClienteEstatico(codigo);
     expect(codigo).toMatch(/carregarSupabase/);
+  });
+});
+
+// Dimensão 5, F5: a lista fixa acima deixou passar use-fotos-proprias.ts (4e878585),
+// que pôs o supabase-js de volta no /agendar. Toda a pasta do assistente de
+// agendamento cai na carga inicial do /agendar; só o formulário de dados
+// (StepClientInfo, que já desce sob demanda) pode importar o cliente direto.
+const SOB_DEMANDA_NA_PASTA = new Set(["StepClientInfo.tsx"]);
+const PASTA_DO_ASSISTENTE = "src/components/booking-wizard";
+
+describe("assistente de agendamento sem o cliente do Supabase estático", () => {
+  const arquivos = readdirSync(new URL(`../../${PASTA_DO_ASSISTENTE}`, import.meta.url)).filter(
+    (f) => /\.(ts|tsx)$/.test(f) && !SOB_DEMANDA_NA_PASTA.has(f),
+  );
+
+  it("a varredura acha os arquivos da pasta", () => {
+    expect(arquivos.length).toBeGreaterThan(10);
+  });
+
+  it.each(arquivos)("%s: sem import estático de integrations/supabase/client", (arquivo) => {
+    semClienteEstatico(ler(`${PASTA_DO_ASSISTENTE}/${arquivo}`));
   });
 });
 

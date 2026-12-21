@@ -5,13 +5,21 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 // marcas de scripts/conferir-pacote-de-entrada.mjs (texto que só existe naquele módulo)
-const MARCAS = ["Abrindo seu horário", "Dados isolados por empresa", "data-sonner-toaster"];
+const SUPABASE_JS = "supabase-js: Supabase Client is configured with the accessToken option";
+const MARCAS = [
+  "Abrindo seu horário",
+  "Dados isolados por empresa",
+  "data-sonner-toaster",
+  SUPABASE_JS,
+];
 const todasAsMarcas = MARCAS.map((m, i) => `const m${i}="${m}";`).join("");
 
 // o formato do manifesto do TanStack Start: uma função exportada com as rotas; a raiz
-// lista o script de módulo em attrs.src (outra rota com script vem antes, de propósito)
-const manifesto = (raiz: string) =>
-  `var tsrStartManifest = () => ({ routes: { "/outra": { scripts: [{ attrs: { type: "module", src: "/assets/outra-1.js" } }] }, __root__: ${raiz} } });\nexport { tsrStartManifest };`;
+// lista o script de módulo em attrs.src (outra rota com script vem antes, de propósito);
+// o /agendar (ROTAS_LEVES) pré-carrega o pedaço dele
+const AGENDAR = '"/agendar/$shopSlug": { preloads: ["/assets/agendar-7.js"] }';
+const manifesto = (raiz: string, agendar = AGENDAR) =>
+  `var tsrStartManifest = () => ({ routes: { "/outra": { scripts: [{ attrs: { type: "module", src: "/assets/outra-1.js" } }] }, ${agendar ? `${agendar}, ` : ""}__root__: ${raiz} } });\nexport { tsrStartManifest };`;
 const MANIFESTO = manifesto(
   '{ preloads: ["/assets/index-X.js"], scripts: [{ attrs: { type: "module", async: true, src: "/assets/index-X.js" } }] }',
 );
@@ -25,7 +33,8 @@ function montarBuild(pedacos: Record<string, string>, manifesto: string | null =
   mkdirSync(join(pasta, "public", "assets"), { recursive: true });
   if (manifesto !== null)
     writeFileSync(join(pasta, "server", "_tanstack-start-manifest_v-abc.mjs"), manifesto);
-  for (const [nome, codigo] of Object.entries(pedacos))
+  // o pedaço do /agendar existe em todo build de mentira (cada teste pode trocá-lo)
+  for (const [nome, codigo] of Object.entries({ "agendar-7.js": "export const r=1;", ...pedacos }))
     writeFileSync(join(pasta, "public", "assets", nome), codigo);
   return pasta;
 }
@@ -122,6 +131,46 @@ describe("conferência do pacote de entrada no build", () => {
     expect(soClassico.status).not.toBe(0);
     expect(r.status).not.toBe(0);
     expect(r.erros).toContain("script de módulo da rota raiz não encontrado");
+  });
+
+  it("supabase-js na carga inicial do /agendar (import estático): reprova, apontando a rota", () => {
+    const r = rodar(
+      montarBuild({
+        "index-X.js": "export const a=1;",
+        "agendar-7.js": 'import{n as de}from"./client-3.js";',
+        "client-3.js": `const e="${SUPABASE_JS}";`,
+        "sob-demanda-9.js": todasAsMarcas,
+      }),
+    );
+    expect(r.status).toBe(1);
+    expect(r.erros).toContain("voltou à carga inicial de /agendar/$shopSlug (em client-3.js)");
+  });
+
+  it("supabase-js só por import dinâmico no /agendar: passa", () => {
+    const r = rodar(
+      montarBuild({
+        "index-X.js": "export const a=1;",
+        "agendar-7.js": 'const c=()=>import("./client-3.js");',
+        "client-3.js": `const e="${SUPABASE_JS}";`,
+        "sob-demanda-9.js": todasAsMarcas,
+      }),
+    );
+    expect(r.erros).toBe("");
+    expect(r.status).toBe(0);
+  });
+
+  it("/agendar sumido do manifesto: reprova (a conferência da rota não passa calada)", () => {
+    const r = rodar(
+      montarBuild(
+        { "index-X.js": "export const a=1;", "sob-demanda-9.js": todasAsMarcas },
+        manifesto(
+          '{ preloads: ["/assets/index-X.js"], scripts: [{ attrs: { type: "module", src: "/assets/index-X.js" } }] }',
+          "",
+        ),
+      ),
+    );
+    expect(r.status).toBe(1);
+    expect(r.erros).toContain("rota /agendar/$shopSlug sem pedaços pré-carregados");
   });
 
   it("sem manifesto ou sem build: falha com erro claro, nunca passa calado", () => {

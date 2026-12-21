@@ -6,7 +6,9 @@
  * ele importa de forma estática: é o que toda página baixa antes de ficar clicável.
  *
  * Cada marca é um texto que só existe num módulo: se aparecer no pacote de entrada,
- * aquele módulo voltou para lá. Uso: node scripts/conferir-pacote-de-entrada.mjs [.output]
+ * aquele módulo voltou para lá. Também confere a carga inicial de rotas que não
+ * podem levar certos módulos (ROTAS_LEVES): o pedaço da rota e o que ele importa
+ * de forma estática. Uso: node scripts/conferir-pacote-de-entrada.mjs [.output]
  */
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -31,17 +33,42 @@ export const MARCAS = [
 ];
 
 /**
- * O script de módulo da raiz, lido do próprio manifesto que o servidor usa para
- * montar o HTML: tsrStartManifest().routes.__root__.scripts[].attrs.src.
+ * Dimensão 5, F5: rotas cuja carga inicial (o pedaço da rota e tudo o que ele
+ * importa de forma estática) não pode levar estes módulos. No /agendar, um import
+ * estático do cliente do Supabase (use-fotos-proprias.ts, 4e878585) pôs o
+ * supabase-js (~43 KB br) antes do primeiro toque; a trava por lista de arquivos
+ * (tests/unit/cliente-fora-da-carga-inicial.test.ts) não pegou.
  */
-export async function acharEntrada(pastaDoBuild) {
+export const ROTAS_LEVES = [
+  {
+    rota: "/agendar/$shopSlug",
+    marcas: [
+      {
+        texto: "supabase-js: Supabase Client is configured with the accessToken option",
+        origem: "supabase-js (o cliente vem por integrations/supabase/client-sob-demanda)",
+      },
+    ],
+  },
+];
+
+/** As rotas do manifesto do TanStack Start que o servidor usa para montar o HTML. */
+async function lerRotas(pastaDoBuild) {
   const servidor = join(pastaDoBuild, "server");
   const manifesto = readdirSync(servidor).find((f) =>
     /^_tanstack-start-manifest_v.*\.mjs$/.test(f),
   );
   if (!manifesto) throw new Error(`manifesto do TanStack Start não encontrado em ${servidor}`);
   const modulo = await import(pathToFileURL(join(servidor, manifesto)).href);
-  const raiz = modulo.tsrStartManifest?.()?.routes?.__root__;
+  return { manifesto, rotas: modulo.tsrStartManifest?.()?.routes ?? {} };
+}
+
+/**
+ * O script de módulo da raiz, lido do próprio manifesto que o servidor usa para
+ * montar o HTML: tsrStartManifest().routes.__root__.scripts[].attrs.src.
+ */
+export async function acharEntrada(pastaDoBuild) {
+  const { manifesto, rotas } = await lerRotas(pastaDoBuild);
+  const raiz = rotas.__root__;
   // só o script de módulo: um script clássico na raiz (ex.: medição) não é a entrada
   const src = (raiz?.scripts ?? [])
     .filter((s) => s?.attrs?.type === "module")
@@ -74,6 +101,15 @@ function textoLegivel(codigo) {
     .replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 }
 
+/** Os pedaços que o manifesto pré-carrega para a rota, com o que eles importam de forma estática. */
+export function fechoDaRota(pastaDosAssets, rota) {
+  const pedacos = new Set();
+  for (const href of rota?.preloads ?? [])
+    if (/^\/assets\/[^/]+\.js$/.test(href))
+      for (const p of fechoEstatico(pastaDosAssets, href.slice("/assets/".length))) pedacos.add(p);
+  return [...pedacos];
+}
+
 export async function conferir(pastaDoBuild) {
   const assets = join(pastaDoBuild, "public", "assets");
   const entrada = await acharEntrada(pastaDoBuild);
@@ -98,6 +134,24 @@ export async function conferir(pastaDoBuild) {
     for (const marca of MARCAS)
       if (texto.includes(marca.texto))
         problemas.push(`${marca.origem} voltou ao pacote de entrada (em ${arquivo})`);
+  }
+  const { rotas } = await lerRotas(pastaDoBuild);
+  for (const { rota, marcas } of ROTAS_LEVES) {
+    // rota sumida ou sem pedaço pré-carregado faria a conferência passar calada
+    const daRota = fechoDaRota(assets, rotas[rota]);
+    if (!daRota.length) {
+      problemas.push(`rota ${rota} sem pedaços pré-carregados no manifesto: atualize ROTAS_LEVES`);
+      continue;
+    }
+    for (const marca of marcas) {
+      if (![...textos.values()].some((t) => t.includes(marca.texto)))
+        problemas.push(
+          `marca de ${marca.origem} não está em pedaço nenhum do build: atualize a marca`,
+        );
+      for (const arquivo of daRota)
+        if ((textos.get(arquivo) ?? "").includes(marca.texto))
+          problemas.push(`${marca.origem} voltou à carga inicial de ${rota} (em ${arquivo})`);
+    }
   }
   return {
     entrada,

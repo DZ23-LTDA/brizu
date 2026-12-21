@@ -7,18 +7,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const PROPRIA = "5a5a5a5a-0000-4000-8000-00000000e2f0/fedcba9876543210fedcba9876543210.webp";
 const pedidos: unknown[] = [];
 let resposta: Promise<{ data: unknown; error: unknown }>;
+let clienteFalha = false;
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: (tabela: string) => ({
-      select: (colunas: string) => ({
-        eq: (coluna: string, valor: string) => {
-          pedidos.push([tabela, colunas, coluna, valor]);
-          return resposta;
-        },
-      }),
-    }),
-  },
+// o cliente vem pelo carregador sob demanda (fora da carga inicial do /agendar)
+vi.mock("@/integrations/supabase/client-sob-demanda", () => ({
+  carregarSupabase: () =>
+    clienteFalha
+      ? Promise.reject(new Error("pedaço do cliente não baixou"))
+      : Promise.resolve({
+          from: (tabela: string) => ({
+            select: (colunas: string) => ({
+              eq: (coluna: string, valor: string) => {
+                pedidos.push([tabela, colunas, coluna, valor]);
+                return resposta;
+              },
+            }),
+          }),
+        }),
 }));
 
 const { StepProfessional } = await import("@/components/booking-wizard/BookingWizardSteps");
@@ -37,6 +42,7 @@ beforeEach(() => {
   // a URL da foto própria sai do endereço do Supabase (src/lib/conta/foto-de-perfil-url.ts)
   vi.stubEnv("VITE_SUPABASE_URL", "https://brizu.test");
   pedidos.length = 0;
+  clienteFalha = false;
   resposta = Promise.resolve({ data: [{ id: "p1", foto_propria: PROPRIA }], error: null });
 });
 afterEach(() => {
@@ -94,5 +100,12 @@ describe("foto no cartão do profissional", () => {
     resposta = falha();
     montar();
     await waitFor(() => expect(foto("Ana Souza")?.getAttribute("src")).toContain("gerencia-ana"));
+  });
+
+  it("o cliente do Supabase não baixou: segue com a foto da gerência, sem consultar", async () => {
+    clienteFalha = true;
+    montar();
+    await waitFor(() => expect(foto("Ana Souza")?.getAttribute("src")).toContain("gerencia-ana"));
+    expect(pedidos).toEqual([]);
   });
 });
