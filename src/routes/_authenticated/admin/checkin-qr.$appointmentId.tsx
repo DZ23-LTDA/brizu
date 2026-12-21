@@ -116,11 +116,17 @@ function CheckinQrPage() {
         <div className="print-card bg-white text-black rounded-2xl shadow-lg p-10 max-w-md w-full text-center space-y-6 border">
           <div>
             <div className="text-sm text-status-neutro">Check-in</div>
-            <div className="text-2xl font-bold mt-1">{apt.shops?.name ?? "Estabelecimento"}</div>
+            <h1 className="text-2xl font-bold mt-1">{apt.shops?.name ?? "Estabelecimento"}</h1>
           </div>
 
           <div className="flex justify-center">
-            <QRCodeSVG value={url} size={260} level="M" includeMargin />
+            <QRCodeSVG
+              value={url}
+              size={260}
+              level="M"
+              includeMargin
+              title="QR Code de check-in do agendamento"
+            />
           </div>
 
           <div className="space-y-1">
