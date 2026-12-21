@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 import { logger } from "@/lib/infra/logger";
+import { sha256Hex } from "@/lib/seguranca/hash-de-token";
 
 const TOKEN = z
   .string()
@@ -33,11 +34,6 @@ export type PublicPreRegistration = {
   needs_owner_review: boolean;
   ownership_verified: boolean;
 };
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 function randomToken(bytes = 32): string {
   const buffer = new Uint8Array(bytes);

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { valorEntreAspas } from "@/lib/comum/busca-segura";
+import { sha256Hex, tokenAleatorioHex } from "@/lib/seguranca/hash-de-token";
 
 /* ---------------- Mapping ---------------- */
 
@@ -689,21 +690,6 @@ export const rollbackMarketplaceImport = createServerFn({ method: "POST" })
 
 /* ---------------- Claim invites ---------------- */
 
-async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function randomToken(bytes = 24): string {
-  const arr = new Uint8Array(bytes);
-  crypto.getRandomValues(arr);
-  return Array.from(arr)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 type ClaimableShop = { id: string; name: string; slug: string; claim_status: string | null };
 
 async function issueInviteForShop(
@@ -720,7 +706,7 @@ async function issueInviteForShop(
     .eq("shop_id", shop.id)
     .eq("status", "active");
 
-  const token = randomToken();
+  const token = tokenAleatorioHex();
   const hash = await sha256Hex(token);
   const { error: invErr } = await supabaseAdmin.from("shop_claim_invites").insert({
     shop_id: shop.id,
