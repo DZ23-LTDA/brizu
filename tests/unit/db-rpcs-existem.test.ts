@@ -42,6 +42,9 @@ const FUNCOES_NO_BANCO = new Set([
   // a ação na agenda feita e a confirmação guardada; sem texto, a equipe
   "brizu_sofia_registrar_acao",
   "brizu_sofia_confirmacao_para_equipe",
+  // a reserva do envio por item e a liberação quando o envio não saiu (R50, 20261124002970)
+  "brizu_sofia_reservar_envio",
+  "brizu_sofia_liberar_envio",
   "brizu_sofia_receita_atendimentos",
   // Brizu: link do horário sem conta (20261124002540).
   "brizu_criar_link_do_horario",

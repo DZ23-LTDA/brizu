@@ -27,6 +27,14 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { assumeConversation } from "@/lib/atendimento/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
 import { avisoParaEquipe } from "@/components/admin/atendimento/aviso-para-equipe";
+import {
+  agruparAvisos,
+  planejarAvisos,
+  RAJADA_VAZIA,
+  ESCALONAMENTO_ENCERRADO,
+  escalonamentosDoTique,
+  ESPERA_DA_LEITURA_MS,
+} from "@/components/admin/atendimento/avisos-da-central";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -125,9 +133,6 @@ function lerMarca(chave: string, conversaId: string): boolean {
 
 /** Prefixo da marca no formato antigo (sem loja). */
 const MARCA_ANTIGA = "human-alert-notified-";
-
-/** Acima disso, a primeira carga dá um aviso-resumo em vez de um por pedido. */
-const AVISOS_INDIVIDUAIS_MAX = 3;
 
 function apagarMarcas(shopId: string | null, conversaId: string): void {
   try {
@@ -251,6 +256,9 @@ export function HumanAlertCenter() {
   useEffect(() => {
     if (!shopId) return;
     const ch = supabase.channel(`human-alert-${shopId}`);
+    // uma rajada de mudanças (várias conversas indo para a equipe juntas) vira
+    // uma leitura só: os avisos dela saem agrupados, não um a um
+    let leituraMarcada: ReturnType<typeof setTimeout> | null = null;
     for (const event of ["INSERT", "UPDATE"] as const) {
       ch.on(
         "postgres_changes",
@@ -261,12 +269,17 @@ export function HumanAlertCenter() {
           filter: `shop_id=eq.${shopId}`,
         },
         () => {
-          qc.invalidateQueries({ queryKey: ["human-alert-pending", shopId] });
+          if (leituraMarcada) return;
+          leituraMarcada = setTimeout(() => {
+            leituraMarcada = null;
+            qc.invalidateQueries({ queryKey: ["human-alert-pending", shopId] });
+          }, ESPERA_DA_LEITURA_MS);
         },
       );
     }
     ch.subscribe();
     return () => {
+      if (leituraMarcada) clearTimeout(leituraMarcada);
       supabase.removeChannel(ch);
     };
   }, [shopId, qc]);
@@ -276,9 +289,46 @@ export function HumanAlertCenter() {
     toast.dismiss(`human-${id}`);
     toast.dismiss(`human-esc-${id}`);
     toast.dismiss(`human-crit-${id}`);
-    escalatedRef.current.set(id, 99); // marca como já escalado no nível máximo → não dispara mais
+    escalatedRef.current.set(id, ESCALONAMENTO_ENCERRADO); // não escala mais
     stopSpeak();
   }, []);
+
+  // Avisa pedidos novos: um por pedido até o limite; acima dele, um resumo
+  // a rajada conta entre leituras: pedidos espaçados (uma leitura cada) também
+  // viram resumo depois dos primeiros avisos individuais da janela
+  const rajadaRef = useRef(RAJADA_VAZIA);
+  const avisarPedidosNovos = useCallback(
+    (novos: Pending[]) => {
+      const aviso = planejarAvisos(novos, rajadaRef.current, Date.now());
+      rajadaRef.current = aviso.estado;
+      if (aviso.tipo === "resumo") {
+        toast.warning(`🔔 ${aviso.quantos} pedidos de atendimento humano aguardando`, {
+          id: "human-resumo",
+          duration: 12_000,
+        });
+        if (!aviso.tocar) return;
+        if (soundOn) {
+          beep(880, 200);
+          setTimeout(() => beep(660, 200), 240);
+        }
+        if (voiceOn) speak(`${aviso.quantos} pedidos de atendimento humano aguardando.`);
+      } else if (aviso.tipo === "individuais") {
+        for (const p of aviso.itens) {
+          const who = p.contact_name || p.phone || "Cliente";
+          toast.warning(`🔔 ${who} solicitou atendimento humano`, {
+            id: `human-${p.id}`,
+            duration: 12_000,
+          });
+          if (soundOn) {
+            beep(880, 200);
+            setTimeout(() => beep(660, 200), 240);
+          }
+          if (voiceOn) speak(`${who} solicitou atendimento humano.`);
+        }
+      }
+    },
+    [soundOn, voiceOn],
+  );
 
   // Detecta novas solicitações
   const knownRef = useRef<Set<string>>(new Set());
@@ -292,6 +342,7 @@ export function HumanAlertCenter() {
     initRef.current = false;
     knownRef.current = new Set();
     escalatedRef.current.clear();
+    rajadaRef.current = RAJADA_VAZIA;
   }, [shopId]);
   useEffect(() => {
     // Só compara leituras confirmadas: carregando ou em erro, a lista vazia não
@@ -305,31 +356,7 @@ export function HumanAlertCenter() {
       // Sem teto de tempo: o banco pode manter o human_requested_at antigo num
       // novo pedido; quem decide é a marca de "já avisado" deste navegador.
       const novos = pending.filter((p) => !lerMarca(marcaAviso(shopId, p.id), p.id));
-      if (novos.length > AVISOS_INDIVIDUAIS_MAX) {
-        // Rajada (navegador novo, dados limpos): um aviso-resumo, um som, uma voz.
-        toast.warning(`🔔 ${novos.length} pedidos de atendimento humano aguardando`, {
-          id: "human-resumo",
-          duration: 12_000,
-        });
-        if (soundOn) {
-          beep(880, 200);
-          setTimeout(() => beep(660, 200), 240);
-        }
-        if (voiceOn) speak(`${novos.length} pedidos de atendimento humano aguardando.`);
-      } else {
-        for (const p of novos) {
-          const who = p.contact_name || p.phone || "Cliente";
-          toast.warning(`🔔 ${who} solicitou atendimento humano`, {
-            id: `human-${p.id}`,
-            duration: 12_000,
-          });
-          if (soundOn) {
-            beep(880, 200);
-            setTimeout(() => beep(660, 200), 240);
-          }
-          if (voiceOn) speak(`${who} solicitou atendimento humano.`);
-        }
-      }
+      avisarPedidosNovos(novos);
       for (const p of novos) {
         try {
           localStorage.setItem(marcaAviso(shopId, p.id), "1");
@@ -341,59 +368,76 @@ export function HumanAlertCenter() {
       initRef.current = true;
       return;
     }
-    for (const p of pending) {
-      if (!knownRef.current.has(p.id)) {
-        const who = p.contact_name || p.phone || "Cliente";
-        toast.warning(`🔔 ${who} solicitou atendimento humano`, {
-          id: `human-${p.id}`,
-          duration: 12_000,
-        });
-        if (soundOn) {
-          beep(880, 200);
-          setTimeout(() => beep(660, 200), 240);
-        }
-        if (voiceOn) speak(`${who} solicitou atendimento humano.`);
-        try {
-          localStorage.setItem(marcaAviso(shopId, p.id), "1");
-        } catch {
-          /* ignore */
-        }
+    // os novos desde a última leitura: até o limite, um aviso por pedido; acima
+    // dele (rajada, ex.: queda da fila da Sofia), um aviso-resumo, um som, uma voz
+    const novos = pending.filter((p) => !knownRef.current.has(p.id));
+    avisarPedidosNovos(novos);
+    for (const p of novos) {
+      try {
+        localStorage.setItem(marcaAviso(shopId, p.id), "1");
+      } catch {
+        /* ignore */
       }
     }
     knownRef.current = cur;
-  }, [pending, soundOn, voiceOn, leituraFresca, shopId]);
+  }, [pending, avisarPedidosNovos, leituraFresca, shopId]);
 
   // Escalonamento 1/3/5 min
   const escalatedRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
     if (count === 0) return;
     const tick = () => {
-      for (const p of pending) {
-        const m = minutesSince(p.human_requested_at);
-        const who = p.contact_name || p.phone || "Cliente";
-        const prev = escalatedRef.current.get(p.id) ?? -1;
-        let level = -1;
-        if (m >= 5) level = 2;
-        else if (m >= 3) level = 1;
-        else if (m >= 1) level = 0;
-        if (level > prev && prev < 99) {
-          escalatedRef.current.set(p.id, level);
+      // os que sobem de nível neste tique, por nível: até o limite, um aviso
+      // por conversa; acima dele (muitas conversas esperando juntas), um só
+      const porNivel = escalonamentosDoTique(
+        pending,
+        (p) => minutesSince(p.human_requested_at),
+        escalatedRef.current,
+      );
+      for (const [level, lista] of porNivel) {
+        const aviso = agruparAvisos(lista);
+        if (aviso.tipo === "nenhum") continue;
+        if (level === 0) {
+          if (soundOn) beep(880, 180);
+        } else if (level === 1) {
+          if (soundOn) {
+            beep(1000, 220);
+            setTimeout(() => beep(800, 220), 260);
+          }
+        } else if (soundOn) {
+          beep(1200, 260);
+          setTimeout(() => beep(900, 260), 300);
+          setTimeout(() => beep(1200, 260), 600);
+        }
+        if (aviso.tipo === "resumo") {
+          const n = aviso.quantos;
           if (level === 0) {
-            if (soundOn) beep(880, 180);
+            if (voiceOn) speak(`${n} clientes aguardam atendimento há 1 minuto.`);
+          } else if (level === 1) {
+            if (voiceOn) speak(`Atenção: ${n} clientes aguardam há 3 minutos.`);
+            toast.warning(`⏰ ${n} clientes aguardam há 3 min ou mais`, {
+              id: "human-esc-resumo",
+            });
+          } else {
+            if (voiceOn)
+              speak(`Alerta crítico! ${n} clientes aguardam há 5 minutos sem atendimento.`);
+            toast.error(`🚨 CRÍTICO — ${n} clientes há 5 min ou mais sem atendimento`, {
+              id: "human-crit-resumo",
+              duration: Infinity,
+              className: AVISO_CRITICO_CLASSE,
+            });
+          }
+          continue;
+        }
+        for (const p of aviso.itens) {
+          const m = minutesSince(p.human_requested_at);
+          const who = p.contact_name || p.phone || "Cliente";
+          if (level === 0) {
             if (voiceOn) speak(`${who} aguarda há ${m} minuto.`);
           } else if (level === 1) {
-            if (soundOn) {
-              beep(1000, 220);
-              setTimeout(() => beep(800, 220), 260);
-            }
             if (voiceOn) speak(`Atenção: ${who} aguarda há ${m} minutos.`);
             toast.warning(`⏰ ${who} aguarda há ${m} min`, { id: `human-esc-${p.id}` });
-          } else if (level === 2) {
-            if (soundOn) {
-              beep(1200, 260);
-              setTimeout(() => beep(900, 260), 300);
-              setTimeout(() => beep(1200, 260), 600);
-            }
+          } else {
             if (voiceOn) speak(`Alerta crítico! ${who} aguarda há ${m} minutos sem atendimento.`);
             toast.error(`🚨 CRÍTICO — ${who} há ${m} min sem atendimento`, {
               id: `human-crit-${p.id}`,
@@ -410,6 +454,14 @@ export function HumanAlertCenter() {
     const t = setInterval(tick, 30_000);
     return () => clearInterval(t);
   }, [pending, count, soundOn, voiceOn]);
+
+  // fila vazia: os avisos-resumo (que não são de uma conversa só) saem também
+  useEffect(() => {
+    if (count > 0) return;
+    toast.dismiss("human-resumo");
+    toast.dismiss("human-esc-resumo");
+    toast.dismiss("human-crit-resumo");
+  }, [count]);
 
   // Pedido que não está mais pendente (assumido, fechado, resolvido, inclusive
   // em outra aba) perde a marca de "já avisado" na próxima leitura confirmada

@@ -8,6 +8,14 @@ export interface TtsOptions {
   instructions?: string;
 }
 
+/**
+ * Prazos da voz (o gateway local e, se ele falhar, o provedor). A resposta da
+ * Sofia com voz soma os dois no pior caso; a reserva do envio
+ * (JANELA_DO_ENVIO_EM_ANDAMENTO_S) precisa ser maior.
+ */
+export const TTS_LOCAL_TIMEOUT_MS = 45_000;
+export const TTS_PROVEDOR_TIMEOUT_MS = 45_000;
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunkSize = 0x8000;
@@ -37,7 +45,7 @@ async function generateWithLocalSpeech(
         "X-Speech-Token": token,
       },
       body: JSON.stringify({ input, speed: speedByProfile[voice ?? ""] ?? 1 }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(TTS_LOCAL_TIMEOUT_MS),
     });
     if (!res.ok) {
       logger.warn("[tts] gateway local falhou", `status: ${res.status}`);
@@ -73,6 +81,8 @@ export async function generateSpeechBase64(
   try {
     const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
       method: "POST",
+      // sem prazo, uma voz presa seguraria a resposta (e a reserva do envio) sem fim
+      signal: AbortSignal.timeout(TTS_PROVEDOR_TIMEOUT_MS),
       headers: { "Lovable-API-Key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "openai/gpt-4o-mini-tts",

@@ -22,10 +22,20 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 vi.mock("@/lib/atendimento/evolution.server", () => ({
-  sendTextForShop: vi.fn(async (loja: string, para: string, texto: string) => {
-    estado.enviados.push({ loja, para, texto });
-    return estado.envio;
-  }),
+  // como o envio de verdade: a reconferência da reserva roda logo antes do POST
+  sendTextForShop: vi.fn(
+    async (
+      loja: string,
+      para: string,
+      texto: string,
+      opcoes?: { antesDoPost?: () => Promise<string | null> },
+    ) => {
+      const pulo = opcoes?.antesDoPost ? await opcoes.antesDoPost() : null;
+      if (pulo) return { sent: false, skipped: pulo };
+      estado.enviados.push({ loja, para, texto });
+      return estado.envio;
+    },
+  ),
 }));
 
 import {
@@ -361,5 +371,80 @@ describe("registro do reenvio que falha depois do envio", () => {
       expect.objectContaining({ event: "mensagem_enviada_sem_registro", error: "23505" }),
     ]);
     erro.mockRestore();
+  });
+});
+
+describe("reserva do envio no reenvio da confirmação (R50)", () => {
+  const reenviar = (reservar: () => Promise<string>) =>
+    reenviarConfirmacaoPendente(
+      { confirmacao_pendente: texto },
+      item,
+      vi.fn(async () => true),
+      vi.fn(async () => true),
+      reservar as never,
+    );
+
+  it("reservado: reenvia uma vez e grava com o id fixo", async () => {
+    const reservar = vi.fn(async () => "reservado");
+    await expect(reenviar(reservar)).resolves.toEqual({ mode: "accepted", statusCode: 200 });
+    // a reserva e a reconferência logo antes do POST
+    expect(reservar).toHaveBeenCalledTimes(2);
+    expect(estado.enviados).toHaveLength(1);
+    expect(respostas()).toEqual([
+      expect.objectContaining({ id: idDaConfirmacao("fila-1"), status: "sent" }),
+    ]);
+  });
+
+  it("já gravada (outra tentativa registrou): não reenvia e completa (208)", async () => {
+    await expect(reenviar(vi.fn(async () => "ja_enviado"))).resolves.toEqual({
+      mode: "accepted",
+      statusCode: 208,
+    });
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it("em andamento em outra tentativa: não reenvia, volta à fila", async () => {
+    // teste de quebra: sem a reserva, a vez vencida no meio do envio fazia a
+    // segunda tentativa mandar a mesma confirmação
+    await expect(reenviar(vi.fn(async () => "em_andamento"))).resolves.toEqual({
+      mode: "failed",
+      code: "SOFIA_ENVIO_EM_ANDAMENTO",
+    });
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it.each(["revisao", "sem_vez"])(
+    "reserva %s: não reenvia e a linha não é completada",
+    async (r) => {
+      await expect(reenviar(vi.fn(async () => r))).resolves.toEqual({ mode: "expired" });
+      expect(estado.enviados).toEqual([]);
+      expect(respostas()).toEqual([]);
+    },
+  );
+});
+
+describe("reconferência da reserva logo antes do POST no reenvio (R50)", () => {
+  const reenviar = (...respostas: string[]) => {
+    const fila = [...respostas];
+    return reenviarConfirmacaoPendente(
+      { confirmacao_pendente: texto },
+      item,
+      vi.fn(async () => true),
+      vi.fn(async () => true),
+      vi.fn(async () => fila.shift() ?? "reservado") as never,
+    );
+  };
+
+  it.each([
+    ["revisao", { mode: "expired" }],
+    ["sem_vez", { mode: "expired" }],
+    ["em_andamento", { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" }],
+    ["ja_enviado", { mode: "accepted", statusCode: 208 }],
+  ])("a reserva virou %s antes do POST: não reenvia e nada é gravado", async (r, esperado) => {
+    // teste de quebra: sem a reconferência, a espera antes do POST deixava sair
+    // a confirmação que outra tentativa já mandou para a equipe conferir
+    await expect(reenviar("reservado", r)).resolves.toEqual(esperado);
+    expect(estado.enviados).toEqual([]);
+    expect(respostas()).toEqual([]);
   });
 });

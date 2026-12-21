@@ -211,3 +211,41 @@ it("acknowledges a provider response with a non-empty message identifier", async
     }),
   ).toEqual({ sent: true, externalId: "qa-message" });
 });
+
+it("R50: a reconferência antes do POST recusa depois da instância conferida e nada é enviado", async () => {
+  const ordem: string[] = [];
+  const fetcher = vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    ordem.push(url.includes("/instance/connectionState/") ? "instancia" : "post");
+    if (url.includes("/instance/connectionState/")) return openResponse();
+    return new Response(JSON.stringify({ key: { id: "nao-devia" } }), { status: 200 });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const antesDoPost = vi.fn(async () => {
+    ordem.push("reconferencia");
+    return "envio_a_revisar";
+  });
+  expect(
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+      finalidade: OPERACIONAL,
+      antesDoPost,
+    }),
+  ).toEqual({ sent: false, skipped: "envio_a_revisar" });
+  // teste de quebra: sem a reconferência, o POST saía depois da revisão
+  expect(ordem).toEqual(["instancia", "reconferencia"]);
+});
+
+it("R50: a reconferência que deixa enviar segue para o POST", async () => {
+  const fetcher = vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes("/instance/connectionState/")) return openResponse();
+    return new Response(JSON.stringify({ key: { id: "msg-1" } }), { status: 200 });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  expect(
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
+      finalidade: OPERACIONAL,
+      antesDoPost: async () => null,
+    }),
+  ).toEqual({ sent: true, externalId: "msg-1" });
+});

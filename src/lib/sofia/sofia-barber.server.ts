@@ -12,7 +12,14 @@ import { registrarMensagemDaSofia } from "@/lib/sofia/sofia-registro-do-envio.se
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
-import { PULO_FORA_DO_PRAZO, type ConferirPrazo, type RegistrarAcao } from "./sofia-prazo";
+import {
+  PULO_FORA_DO_PRAZO,
+  PULOS_DA_RESERVA,
+  puloDaReserva,
+  type ConferirPrazo,
+  type RegistrarAcao,
+  type ReservarEnvio,
+} from "./sofia-prazo";
 import { reservarPelaSofia } from "./sofia-reserva.server";
 import { cancelarPeloWhatsApp, remarcarPeloWhatsApp } from "./sofia-agenda-do-cliente.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
@@ -221,11 +228,17 @@ export async function sofiaBarberReply(
    */
   registrarAcao?: RegistrarAcao,
   /**
-   * Item da fila: id fixo da mensagem que confirma uma ação feita
-   * (idDaConfirmacao). A nova tentativa só considera a confirmação enviada se
-   * achar esse id; sem ele, a mensagem fica com id comum.
+   * Item da fila: id fixo da resposta deste item (idDaConfirmacao). A resposta
+   * que SAIU é gravada com ele; a reserva do envio e a nova tentativa só
+   * consideram a resposta enviada se acharem esse id. Sem ele, id comum.
    */
   idDaConfirmacao?: string,
+  /**
+   * Item da fila: reserva o envio no item logo antes do primeiro envio ao
+   * WhatsApp (brizu_sofia_reservar_envio). Sem ela (chamada manual), não há
+   * reserva.
+   */
+  reservarEnvio?: ReservarEnvio,
 ): Promise<ReplyResult> {
   // R50: o prazo é conferido no banco antes de cada ação na agenda (reservar,
   // remarcar, cancelar) e antes de cada envio, na hora dela, e não só no claim:
@@ -268,10 +281,30 @@ export async function sofiaBarberReply(
       return true;
     }
   };
-  // o id fixo só vai na confirmação de uma ação feita que SAIU (a que falhou
-  // fica com id comum, e a nova tentativa registra a dela com o id fixo)
-  const idDaMensagem = (saiu: boolean): string | undefined =>
-    agiuNoPrazo && saiu ? idDaConfirmacao : undefined;
+  // o id fixo vai em toda resposta do item que SAIU (a que falhou fica com id
+  // comum, e a nova tentativa registra a dela com o id fixo): é ele que separa
+  // "saiu e gravou" de "talvez saiu" na reserva do envio
+  const idDaMensagem = (saiu: boolean): string | undefined => (saiu ? idDaConfirmacao : undefined);
+  // logo antes do primeiro envio ao WhatsApp da resposta: a reserva no item da
+  // fila. null = pode enviar; senão, o pulo (já enviada, em andamento em outra
+  // tentativa, a revisar ou sem a vez): nada sai
+  const reservarAntesDeEnviar = async (): Promise<ReplyResult | null> => {
+    if (!reservarEnvio) return null;
+    const reserva = await reservarEnvio();
+    return reserva === "reservado" ? null : { ok: false, skipped: puloDaReserva(reserva) };
+  };
+  // a reconferência logo antes de cada POST (texto e áudio): a reserva ainda é
+  // desta tentativa? Uma espera longa no portão do envio ou na conferência da
+  // instância não deixa sair uma resposta que outra tentativa já mandou para a
+  // equipe conferir (ou que outro worker assumiu)
+  const antesDoPost = reservarEnvio
+    ? async (): Promise<string | null> => {
+        const reserva = await reservarEnvio();
+        return reserva === "reservado" ? null : puloDaReserva(reserva);
+      }
+    : undefined;
+  const perdeuReserva = (envio: { sent: boolean; skipped?: string }): boolean =>
+    !envio.sent && envio.skipped !== undefined && PULOS_DA_RESERVA.has(envio.skipped);
   // Provedor de IA agora resolvido pelo router central (OpenAI primário + fallbacks).
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -947,8 +980,15 @@ export async function sofiaBarberReply(
     // assumiu a vez (ele confirma, pelo marcador da mensagem)
     if (!(await conferirAntesDeEnviar()) || !(await guardarConfirmacao(finalText)))
       return { ok: false, skipped: PULO_FORA_DO_PRAZO };
+    const reservaNegada = await reservarAntesDeEnviar();
+    if (reservaNegada) return reservaNegada;
     const { sendTextForShop } = await import("../atendimento/evolution.server");
-    const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
+    const sendRes = await sendTextForShop(shopId, c.phone, finalText, {
+      finalidade: OPERACIONAL,
+      antesDoPost,
+    });
+    // a reserva se perdeu antes do POST: nada saiu, e nada se registra
+    if (perdeuReserva(sendRes)) return { ok: false, skipped: sendRes.skipped, text: finalText };
     await registrarMensagemDaSofia(supabaseAdmin, {
       id: idDaMensagem(sendRes.sent),
       conversation_id: conversationId,
@@ -1532,8 +1572,15 @@ export async function sofiaBarberReply(
   ): Promise<ReplyResult> {
     if (!(await conferirAntesDeEnviar()) || !(await guardarConfirmacao(texto)))
       return { ok: false, skipped: PULO_FORA_DO_PRAZO };
+    const reservaNegada = await reservarAntesDeEnviar();
+    if (reservaNegada) return reservaNegada;
     const { sendTextForShop } = await import("../atendimento/evolution.server");
-    const sendResult = await sendTextForShop(shopId, c.phone, texto, { finalidade: OPERACIONAL });
+    const sendResult = await sendTextForShop(shopId, c.phone, texto, {
+      finalidade: OPERACIONAL,
+      antesDoPost,
+    });
+    // a reserva se perdeu antes do POST: nada saiu, e nada se registra
+    if (perdeuReserva(sendResult)) return { ok: false, skipped: sendResult.skipped };
 
     await registrarMensagemDaSofia(supabaseAdmin, {
       id: idDaMensagem(sendResult.sent),
@@ -1776,17 +1823,26 @@ export async function sofiaBarberReply(
   // o texto e o áudio são uma resposta só: o prazo é conferido antes do primeiro
   if (!(await conferirAntesDeEnviar()) || !(await guardarConfirmacao(finalText)))
     return { ok: false, skipped: PULO_FORA_DO_PRAZO, text: finalText };
+  // uma reserva para a resposta inteira (o áudio depois do texto é da mesma)
+  const reservaNegada = await reservarAntesDeEnviar();
+  if (reservaNegada) return { ...reservaNegada, text: finalText };
   let externalId: string | null = null;
   let textoSaiu = false;
   // o áudio que não sai porque a vez venceu (ou outro worker a assumiu) depois
   // do texto: a resposta já foi entregue pelo texto
   let audioDispensado = false;
   if (sendText) {
-    const sendRes = await sendTextForShop(shopId, c.phone, finalText, { finalidade: OPERACIONAL });
-    // o portão do envio (F27-10) recusou o texto: o áudio da mesma mensagem não sai
+    const sendRes = await sendTextForShop(shopId, c.phone, finalText, {
+      finalidade: OPERACIONAL,
+      antesDoPost,
+    });
+    // o portão do envio (F27-10) recusou o texto, ou a reserva se perdeu antes
+    // do POST: o áudio da mesma mensagem não sai
     if (
       !sendRes.sent &&
-      (sendRes.skipped === "envio_bloqueado" || sendRes.skipped === "portao_indisponivel")
+      (sendRes.skipped === "envio_bloqueado" ||
+        sendRes.skipped === "portao_indisponivel" ||
+        perdeuReserva(sendRes))
     )
       return { ok: false, skipped: sendRes.skipped, text: finalText };
     if (!sendRes.sent && !sendAudio)
@@ -1827,7 +1883,13 @@ export async function sofiaBarberReply(
         // o texto já saiu: ele fica registrado abaixo; o áudio não sai
         audioDispensado = true;
       } else {
-        const audioRes = await sendAudioForShop(shopId, c.phone, audio.base64, OPERACIONAL);
+        const audioRes = await sendAudioForShop(
+          shopId,
+          c.phone,
+          audio.base64,
+          OPERACIONAL,
+          antesDoPost,
+        );
         if (!audioRes.sent) {
           if (!textoSaiu) return { ok: false, skipped: audioRes.skipped, text: finalText };
           logger.warn("[sofia-barber] áudio não saiu depois do texto", audioRes.skipped);

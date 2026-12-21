@@ -12210,6 +12210,9 @@ export type Database = {
           conversation_id: string
           created_at: string
           dispatched_at: string | null
+          enviando_desde: string | null
+          envio_mensagem_id: string | null
+          envio_token: string | null
           event_type: string
           id: string
           idempotency_key: string
@@ -12231,6 +12234,9 @@ export type Database = {
           conversation_id: string
           created_at?: string
           dispatched_at?: string | null
+          enviando_desde?: string | null
+          envio_mensagem_id?: string | null
+          envio_token?: string | null
           event_type?: string
           id?: string
           idempotency_key: string
@@ -12251,6 +12257,9 @@ export type Database = {
           conversation_id?: string
           created_at?: string
           dispatched_at?: string | null
+          enviando_desde?: string | null
+          envio_mensagem_id?: string | null
+          envio_token?: string | null
           event_type?: string
           id?: string
           idempotency_key?: string
@@ -16928,6 +16937,9 @@ export type Database = {
           conversation_id: string
           created_at: string
           dispatched_at: string | null
+          enviando_desde: string | null
+          envio_mensagem_id: string | null
+          envio_token: string | null
           event_type: string
           id: string
           idempotency_key: string

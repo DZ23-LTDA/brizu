@@ -816,6 +816,35 @@ public.brizu_agendar_limpeza_sofia();` tem de devolver true. **Se mostrar
   tirá-los sem travar a fila,
   `docs/deploy/rollback/20261124002960-desfaz-indices-concurrently.sql`.
 
+### 1.21 Reserva do envio por item da fila da Sofia (migração 002970, R50)
+
+A mesma resposta da Sofia não sai duas vezes ao cliente. Antes de enviar ao
+WhatsApp, o worker reserva o envio no item da fila. Se a tentativa cai ou perde
+a vez depois de reservar e sem gravar a mensagem, a próxima tentativa não
+reenvia às cegas: a resposta vai para revisão, a conversa vai para a fila da
+equipe com o aviso "Resposta a conferir" e a página de saúde da Sofia conta
+"Respostas a conferir com o cliente (24 h)". Os itens que estavam em
+processamento quando o app antigo parou (passo 2.1) recebem a reserva sem dono
+e seguem a mesma regra.
+
+- **Ordem:** migração ANTES do app. O worker novo chama
+  `brizu_sofia_reservar_envio` e `brizu_sofia_liberar_envio`; sem elas, a
+  resposta falha e volta à fila.
+- **Fazer:** o índice no passo 2.5 (antes do push); depois das migrações, o
+  passo 28 do pré-voo.
+- **Esperado:** `funcoes` = 5, `colunas` = 3, `gatilhos` = 2, `indices_validos` = 1,
+  `reservas_sem_dono` = 0 poucos minutos depois de a fila rodar e
+  `a_revisar_24h` = 0 em regime.
+- **Se `a_revisar_24h` subir:** cada uma é uma conversa na fila da equipe com
+  o aviso "Resposta a conferir"; o evento `envio_a_revisar` em
+  `integration_logs` traz o item e a hora da reserva. Muitas seguidas indicam o
+  worker caindo no meio do envio (ver o log do servidor).
+- **Voltar atrás:** primeiro o app anterior, depois
+  `docs/deploy/rollback/20261124002970-desfaz-reserva-do-envio-da-sofia.sql`.
+  Sem a reserva, volta o risco do envio duplo. O índice fica (não atrapalha);
+  para tirá-lo sem travar,
+  `docs/deploy/rollback/20261124002970-desfaz-indices-concurrently.sql`.
+
 ---
 
 ## Etapa 2 — Abrir a janela
@@ -883,6 +912,25 @@ CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
 - **Voltar atrás:** `docs/deploy/rollback/20261124002960-desfaz-indices-concurrently.sql`
   (sem transação, `DROP INDEX CONCURRENTLY`). Os índices não atrapalham o app
   anterior; tirá-los é opcional.
+
+### 2.5 Índice das revisões da Sofia antes do push (20261124002970, CONCURRENTLY)
+
+- **Fazer:** antes do `supabase db push`, com o app parado, criar o índice de
+  `integration_logs` que a saúde da Sofia usa para contar as respostas a
+  conferir, sem bloquear escrita. O arquivo não tem transação. Depois, a
+  migração 20261124002970 não constrói nada (`IF NOT EXISTS`).
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pre-voo-indices-20261124002970-concurrently.sql`
+- **Esperado:** um `CREATE INDEX`, sem erro; o bloco do fim do arquivo falha
+  se o índice ficou faltando ou inválido (e a migração também). Conferir
+  depois:
+  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname = 'integration_logs_sofia_a_revisar_idx';`
+  com uma linha e `indisvalid = t`.
+- **Se der diferente:** índice inválido de uma tentativa anterior: `DROP INDEX
+CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
+  a etapa 3.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002970-desfaz-indices-concurrently.sql`
+  (sem transação, `DROP INDEX CONCURRENTLY`). O índice não atrapalha o app
+  anterior; tirá-lo é opcional.
 
 ---
 

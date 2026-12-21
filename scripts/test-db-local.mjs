@@ -206,6 +206,8 @@ const USUARIO = new Map([
   // idade-e-limpeza-da-sofia: idade máxima da fila, reentrega sem resposta dupla e
   // limpeza só do que está ligado (R50, 2960)
   ["tests/sql/idade-e-limpeza-da-sofia.sql", "supabase_admin"],
+  // sofia-reserva-do-envio: a mesma resposta não sai duas vezes (R50, 2970)
+  ["tests/sql/sofia-reserva-do-envio.sql", "supabase_admin"],
   // pacotes-do-cliente: /app/pacotes pela API como cliente (20261124002720)
   ["tests/sql/pacotes-do-cliente.sql", "supabase_admin"],
   // comandas-leitura-por-papel: RLS de comandas e comanda_items por papel e

@@ -44,7 +44,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002500'), ('20261124002580'), ('20261124002590'), ('20261124002650'), ('20261124002660'), ('20261124002640'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002610'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002760'), ('20261124002620'), ('20261124002790'), ('20261124002780'), ('20261124002740'), ('20261124002770'), ('20261124002750'), ('20261124002810'), ('20261124002820'), ('20261124002800'), ('20261124002830'), ('20261124002850'), ('20261124002870'), ('20261124002860'), ('20261124002880'), ('20261124002840'), ('20261124002930'), ('20261124002950'), ('20261124002910'), ('20261124002920'), ('20261124002960'), ('20261124003000'), ('20261124002980'), ('20261124002985'), ('20261124003005')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002250'), ('20261124002300'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002330'), ('20261124002350'), ('20261124002370'), ('20261124002390'), ('20261124002410'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002470'), ('20261124002480'), ('20261124002490'), ('20261124002500'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002580'), ('20261124002590'), ('20261124002610'), ('20261124002620'), ('20261124002640'), ('20261124002650'), ('20261124002660'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002740'), ('20261124002750'), ('20261124002760'), ('20261124002770'), ('20261124002780'), ('20261124002790'), ('20261124002800'), ('20261124002810'), ('20261124002820'), ('20261124002830'), ('20261124002840'), ('20261124002850'), ('20261124002860'), ('20261124002870'), ('20261124002880'), ('20261124002910'), ('20261124002920'), ('20261124002930'), ('20261124002950'), ('20261124002960'), ('20261124002970'), ('20261124002980'), ('20261124002985'), ('20261124003000'), ('20261124003005')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -776,3 +776,50 @@ select (select count(*) from pg_proc p
                                              where jobname = 'brizu-limpeza-sofia'$q$,
                                          false, true, '')))[1]::text::int end)
          as rotina;
+
+-- 28) Reserva do envio por item da fila da Sofia (20261124002970, R50 lote 2).
+--     SOMENTE LEITURA. funcoes: 0 antes da migração, 5 depois (a reserva, a
+--     liberação, a conferência do registro e os dois gatilhos: revisão e reserva
+--     sem dono). colunas: 0 antes, 3 depois (enviando_desde, envio_token,
+--     envio_mensagem_id). gatilhos: 0 antes, 2 depois. indices_validos: 1 (o do
+--     passo 2.5 do roteiro; 0 = inválido ou faltando: DROP INDEX CONCURRENTLY
+--     dele e o passo 2.5 de novo). reservas_sem_dono: itens
+--     que estavam em processamento na hora da migração (envio do código antigo
+--     possivelmente no ar); cai a 0 em poucos minutos (o worker termina, devolve
+--     à fila ou a nova tentativa manda para revisão). -1 = a migração ainda não
+--     rodou. a_revisar_24h: respostas de envio incerto nas últimas 24 h (não
+--     reenviadas; a conversa foi para a equipe conferir).
+select (select count(*) from pg_proc p
+         where (p.pronamespace = 'public'::regnamespace
+                and p.proname in ('brizu_sofia_reservar_envio', 'brizu_sofia_liberar_envio'))
+            or (p.pronamespace = to_regnamespace('private')
+                and p.proname in ('brizu_sofia_envio_registrado', 'brizu_sofia_envio_a_revisar',
+                                  'brizu_sofia_reserva_sem_dono_cai')))
+         as funcoes,
+       (select count(*) from pg_attribute
+         where attrelid = 'public.sofia_dispatch_outbox'::regclass and not attisdropped
+           and attname in ('enviando_desde', 'envio_token', 'envio_mensagem_id'))
+         as colunas,
+       (select count(*) from pg_trigger
+         where tgrelid = 'public.sofia_dispatch_outbox'::regclass and not tgisinternal
+           and tgname in ('trg_sofia_envio_a_revisar', 'trg_sofia_reserva_sem_dono_cai'))
+         as gatilhos,
+       (select count(*) from pg_index i join pg_class c on c.oid = i.indexrelid
+         where c.relname = 'integration_logs_sofia_a_revisar_idx'
+           and c.relnamespace = 'public'::regnamespace
+           and i.indisvalid) as indices_validos,
+       (select case when not exists (select 1 from pg_attribute
+                                      where attrelid = 'public.sofia_dispatch_outbox'::regclass
+                                        and attname = 'envio_token' and not attisdropped)
+                    then -1
+                    else (xpath('/row/n/text()',
+                            query_to_xml($q$select count(*) as n from public.sofia_dispatch_outbox
+                                             where status = 'processing'
+                                               and enviando_desde is not null
+                                               and envio_token is null$q$,
+                                         false, true, '')))[1]::text::int end)
+         as reservas_sem_dono,
+       (select count(*) from public.integration_logs l
+         where l.provider = 'sofia' and l.event = 'envio_a_revisar'
+           and l.created_at >= now() - interval '24 hours')
+         as a_revisar_24h;

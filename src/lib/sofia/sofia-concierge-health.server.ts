@@ -54,6 +54,8 @@ export type SofiaConciergeHealth = {
     paradas_na_fila: number | null;
     /** Saíram ao cliente e o registro no Atendimento falhou (24 h). */
     enviadas_sem_registro_24h: number | null;
+    /** Envio incerto (reservado e sem registro): não reenviado, a equipe confere (24 h). */
+    envios_a_revisar_24h: number | null;
   };
   evaluated_at: string;
 };
@@ -111,6 +113,8 @@ export type EstadoDaLimpezaDaSofia = {
   paradasNaFila: number;
   /** Mensagens que saíram ao cliente sem registro em whatsapp_messages (24 h). */
   enviadasSemRegistro24h: number;
+  /** Respostas de envio incerto, não reenviadas e levadas à equipe (24 h). */
+  enviosARevisar24h: number;
 };
 
 const ROTINA_DA_LIMPEZA = "brizu-limpeza-sofia";
@@ -185,6 +189,7 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
   const expiradas = r.expiradas_por_idade_24h;
   const paradas = r.paradas_na_fila;
   const semRegistro = r.enviadas_sem_registro_24h;
+  const aRevisar = r.envios_a_revisar_24h;
   if (
     typeof r.limpeza_agendada !== "boolean" ||
     status === undefined ||
@@ -194,6 +199,7 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
     !contagem(expiradas) ||
     !contagem(paradas) ||
     !contagem(semRegistro) ||
+    !contagem(aRevisar) ||
     !prazosCompletos(r.itens)
   ) {
     return null;
@@ -207,6 +213,7 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
     expiradasPorIdade24h: expiradas,
     paradasNaFila: paradas,
     enviadasSemRegistro24h: semRegistro,
+    enviosARevisar24h: aRevisar,
   };
 }
 
@@ -372,6 +379,18 @@ function alertasDaFila(estado: EstadoDaLimpezaDaSofia | null | undefined): Conci
       direction: "spike",
     });
   }
+  const aRevisar = estado?.enviosARevisar24h ?? 0;
+  if (aRevisar > 0) {
+    alertas.push({
+      id: "sofia_envio_a_revisar",
+      metric: "envios_a_revisar_24h",
+      severity: "warning",
+      message: `${aRevisar} resposta(s) da Sofia com envio incerto nas últimas 24 h (a tentativa caiu ou perdeu a vez depois de reservar o envio, sem registro): não foram reenviadas; a conversa foi para a equipe conferir com o cliente`,
+      value: aRevisar,
+      threshold: 0,
+      direction: "spike",
+    });
+  }
   return alertas;
 }
 
@@ -457,6 +476,7 @@ export function evaluateSofiaConciergeHealth(
       expiradas_por_idade_24h: input.limpeza ? input.limpeza.expiradasPorIdade24h : null,
       paradas_na_fila: input.limpeza ? input.limpeza.paradasNaFila : null,
       enviadas_sem_registro_24h: input.limpeza ? input.limpeza.enviadasSemRegistro24h : null,
+      envios_a_revisar_24h: input.limpeza ? input.limpeza.enviosARevisar24h : null,
     },
     evaluated_at: new Date().toISOString(),
   };

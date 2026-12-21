@@ -1,5 +1,5 @@
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
-import type { ConferirPrazo } from "@/lib/sofia/sofia-prazo";
+import type { ConferirPrazo, ReservarEnvio } from "@/lib/sofia/sofia-prazo";
 import {
   idDaConfirmacao,
   registrarMensagemDaSofia,
@@ -27,6 +27,9 @@ type ItemDaFila = {
   conversation_id: string;
   acao_feita_em: string | null;
 };
+
+/** Marca, no pulo do envio, que a reconferência da reserva antes do POST recusou. */
+const PREFIXO_RESERVA = "reserva_do_envio:";
 
 /** O mesmo texto que o gatilho do banco grava (trg_sofia_confirmacao_nao_enviada). */
 export const AVISO_CONFIRMACAO_NAO_ENVIADA =
@@ -68,6 +71,8 @@ export async function reenviarConfirmacaoPendente(
   item: ItemDaFila,
   noPrazo: ConferirPrazo,
   paraEquipe: () => Promise<boolean>,
+  /** a reserva do envio no item da fila (sem ela, chamada fora da fila) */
+  reservarEnvio?: ReservarEnvio,
 ): Promise<ResultadoDoReenvio> {
   const guardado = payload.confirmacao_pendente;
   const texto = typeof guardado === "string" ? guardado.trim() : "";
@@ -104,10 +109,36 @@ export async function reenviarConfirmacaoPendente(
     if (erroDaBusca) return { mode: "failed", code: "SOFIA_CONFIRMACAO_SEM_HISTORICO" };
     if (jaSaiu) return { mode: "accepted", statusCode: 208 };
   }
+  // a reserva do envio no item: a mesma confirmação não sai por duas
+  // tentativas (a vez que vence no meio do envio, ou a queda entre o envio e o
+  // registro: a próxima tentativa vai para revisão, não reenvia às cegas)
+  if (reservarEnvio) {
+    const reserva = await reservarEnvio();
+    if (reserva === "ja_enviado") return { mode: "accepted", statusCode: 208 };
+    if (reserva === "em_andamento") return { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" };
+    if (reserva !== "reservado") return { mode: "expired" };
+  }
 
   const { sendTextForShop } = await import("@/lib/atendimento/evolution.server");
   // a confirmação de uma ação na agenda é operacional (portão do envio, F27-10)
-  const envio = await sendTextForShop(item.shop_id, telefone, texto, { finalidade: OPERACIONAL });
+  const envio = await sendTextForShop(item.shop_id, telefone, texto, {
+    finalidade: OPERACIONAL,
+    // a reconferência logo antes do POST: a reserva ainda é desta tentativa
+    // (uma espera longa no portão ou na instância não deixa sair uma
+    // confirmação que outra tentativa já mandou para a equipe conferir)
+    antesDoPost: reservarEnvio
+      ? async () => {
+          const reserva = await reservarEnvio();
+          return reserva === "reservado" ? null : `${PREFIXO_RESERVA}${reserva}`;
+        }
+      : undefined,
+  });
+  if (!envio.sent && envio.skipped?.startsWith(PREFIXO_RESERVA)) {
+    const reserva = envio.skipped.slice(PREFIXO_RESERVA.length);
+    if (reserva === "ja_enviado") return { mode: "accepted", statusCode: 208 };
+    if (reserva === "em_andamento") return { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" };
+    return { mode: "expired" };
+  }
   // o envio que falhou não vira mensagem no Atendimento a cada tentativa: a
   // falha vai para a fila (nova tentativa) e, no teto, para a equipe
   if (!envio.sent) {

@@ -56,6 +56,7 @@ const LIMPEZA_OK: EstadoDaLimpezaDaSofia = {
   expiradasPorIdade24h: 0,
   paradasNaFila: 0,
   enviadasSemRegistro24h: 0,
+  enviosARevisar24h: 0,
 };
 
 function moduloDoCache() {
@@ -240,6 +241,7 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       expiradas_por_idade_24h: null,
       paradas_na_fila: null,
       enviadas_sem_registro_24h: null,
+      envios_a_revisar_24h: null,
     });
   });
 
@@ -304,6 +306,7 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       expiradas_por_idade_24h: 3,
       paradas_na_fila: 2,
       enviadas_sem_registro_24h: 0,
+      envios_a_revisar_24h: 0,
     });
     const expirada = saude.alerts.find((a) => a.id === "sofia_fila_expirada_por_idade");
     expect(expirada?.value).toBe(3);
@@ -319,6 +322,7 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       expiradas_por_idade_24h: 0,
       paradas_na_fila: 0,
       enviadas_sem_registro_24h: 0,
+      envios_a_revisar_24h: 0,
     });
     expect(limpa.alerts.some((a) => a.id.startsWith("sofia_fila_"))).toBe(false);
     expect(limpa.alerts.some((a) => a.id === "sofia_enviada_sem_registro")).toBe(false);
@@ -338,6 +342,22 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
     expect(saude.status).toBe("WARNING");
   });
 
+  it("resposta de envio incerto (a revisar) aparece com a contagem e um alerta", () => {
+    // teste de quebra: antes a resposta reservada sem registro era reenviada
+    const saude = evaluateSofiaConciergeHealth({
+      limpeza: { ...LIMPEZA_OK, enviosARevisar24h: 2 },
+      agora: AGORA,
+    });
+    expect(saude.fila.envios_a_revisar_24h).toBe(2);
+    const alerta = saude.alerts.find((a) => a.id === "sofia_envio_a_revisar");
+    expect(alerta?.value).toBe(2);
+    expect(alerta?.severity).toBe("warning");
+    expect(alerta?.message).toMatch(/não foram reenviadas/);
+    expect(saude.status).toBe("WARNING");
+    const limpa = evaluateSofiaConciergeHealth({ limpeza: LIMPEZA_OK, agora: AGORA });
+    expect(limpa.alerts.some((a) => a.id === "sofia_envio_a_revisar")).toBe(false);
+  });
+
   it("lê a resposta da RPC e recusa formato inesperado (vira estado não lido)", () => {
     const bruto = {
       limpeza_agendada: true,
@@ -349,6 +369,7 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       expiradas_por_idade_24h: 2,
       paradas_na_fila: 0,
       enviadas_sem_registro_24h: 0,
+      envios_a_revisar_24h: 0,
     };
     expect(lerEstadoDaLimpezaDaSofia(bruto)).toEqual({ ...LIMPEZA_OK, expiradasPorIdade24h: 2 });
     expect(
@@ -370,6 +391,8 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
       { ...bruto, paradas_na_fila: -3 },
       { ...bruto, enviadas_sem_registro_24h: undefined },
       { ...bruto, enviadas_sem_registro_24h: "1" },
+      { ...bruto, envios_a_revisar_24h: undefined },
+      { ...bruto, envios_a_revisar_24h: -1 },
       { ...bruto, limpeza_ultimo_status: 1 },
       { ...bruto, limpeza_agendada_em: undefined },
       { ...bruto, limpeza_fuso: undefined },
@@ -488,5 +511,30 @@ describe("índices da 20261124002960: o passo CONCURRENTLY do deploy é o mesmo 
     expect(daMigracao).toHaveLength(4);
     expect(definicoes(passo, "CREATE INDEX CONCURRENTLY IF NOT EXISTS")).toEqual(daMigracao);
     expect(passo).not.toMatch(/^\s*(BEGIN|COMMIT)\s*;/im);
+  });
+});
+
+describe("índice da 20261124002970: o passo CONCURRENTLY do deploy é o mesmo da migração", () => {
+  it("mesmo nome e definição, só com CONCURRENTLY, e sem transação", () => {
+    const definicoes = (texto: string, prefixo: string) =>
+      [
+        ...texto.matchAll(new RegExp(`${prefixo} (\\w+)\\n  ON ([^\\n]+)\\n  WHERE ([^;]+);`, "g")),
+      ].map((m) => `${m[1]}|${m[2]}|${m[3]}`);
+    const migracao = readFileSync(
+      "supabase/migrations/20261124002970_brizu_reserva_do_envio_da_sofia.sql",
+      "utf8",
+    );
+    const passo = readFileSync(
+      "docs/deploy/pre-voo-indices-20261124002970-concurrently.sql",
+      "utf8",
+    );
+    const daMigracao = definicoes(migracao, "CREATE INDEX IF NOT EXISTS");
+    expect(daMigracao).toEqual([
+      "integration_logs_sofia_a_revisar_idx|public.integration_logs (created_at)|provider = 'sofia' AND event = 'envio_a_revisar'",
+    ]);
+    expect(definicoes(passo, "CREATE INDEX CONCURRENTLY IF NOT EXISTS")).toEqual(daMigracao);
+    expect(passo).not.toMatch(/^\s*(BEGIN|COMMIT)\s*;/im);
+    // a contagem da saúde filtra exatamente o predicado do índice
+    expect(migracao).toMatch(/l\.provider = 'sofia'\s+AND l\.event = 'envio_a_revisar'/);
   });
 });

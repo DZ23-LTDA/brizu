@@ -5,12 +5,19 @@ import {
   reenviarConfirmacaoPendente,
 } from "@/lib/sofia/sofia-confirmacao-pendente.server";
 import {
+  JANELA_DO_ENVIO_EM_ANDAMENTO_S,
+  PULO_ENVIO_A_REVISAR,
+  PULO_ENVIO_EM_ANDAMENTO,
+  PULO_ENVIO_JA_REGISTRADO,
   PULO_FORA_DO_PRAZO,
   type ConferirPrazo,
   type ModoDoPrazo,
   type RegistrarAcao,
+  type ReservarEnvio,
+  type ResultadoDaReserva,
 } from "@/lib/sofia/sofia-prazo";
 import { idDaConfirmacao } from "@/lib/sofia/sofia-registro-do-envio.server";
+import { logger } from "@/lib/infra/logger";
 
 type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
 type RpcError = { message: string; code?: string };
@@ -52,13 +59,26 @@ export interface SofiaDispatchOutboxStore {
   registrarAcao(id: string, lockToken: string, confirmacao?: string): Promise<boolean>;
   /** R50: sem confirmação guardada para reenviar, a conversa vai para a equipe */
   confirmacaoParaEquipe(id: string, lockToken: string): Promise<boolean>;
+  /** R50: reserva o envio no item, logo antes do primeiro envio ao WhatsApp */
+  reservarEnvio(id: string, lockToken: string, mensagemId: string): Promise<ResultadoDaReserva>;
+  /** R50: o envio comprovadamente não saiu: solta a reserva desta tentativa */
+  liberarEnvio(id: string, lockToken: string): Promise<boolean>;
 }
 
 /** R50: o que o item da fila oferece além do prazo (a ação feita e a equipe). */
 export type SofiaDispatchFila = {
   registrarAcao: RegistrarAcao;
   paraEquipe: () => Promise<boolean>;
+  reservarEnvio: ReservarEnvio;
 };
+
+const RESULTADOS_DA_RESERVA = new Set<ResultadoDaReserva>([
+  "reservado",
+  "ja_enviado",
+  "em_andamento",
+  "revisao",
+  "sem_vez",
+]);
 
 export type SofiaDispatch = (
   payload: Record<string, unknown>,
@@ -187,6 +207,29 @@ export function createSupabaseSofiaDispatchOutboxStore(
       return data === true;
     },
 
+    async reservarEnvio(id, lockToken, mensagemId) {
+      const { data, error } = await callRpc<string>(admin, "brizu_sofia_reservar_envio", {
+        p_id: id,
+        p_lock_token: lockToken,
+        p_mensagem_id: mensagemId,
+        p_em_andamento_s: JANELA_DO_ENVIO_EM_ANDAMENTO_S,
+      });
+      if (error) throw new Error(error.message);
+      if (!RESULTADOS_DA_RESERVA.has(data as ResultadoDaReserva)) {
+        throw new Error("sofia_outbox_reserva_invalida");
+      }
+      return data as ResultadoDaReserva;
+    },
+
+    async liberarEnvio(id, lockToken) {
+      const { data, error } = await callRpc<boolean>(admin, "brizu_sofia_liberar_envio", {
+        p_id: id,
+        p_lock_token: lockToken,
+      });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+
     async confirmacaoParaEquipe(id, lockToken) {
       const { data, error } = await callRpc<boolean>(admin, "brizu_sofia_confirmacao_para_equipe", {
         p_id: id,
@@ -214,6 +257,7 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
       item,
       noPrazo,
       fila?.paraEquipe ?? (async () => false),
+      fila?.reservarEnvio,
     );
   }
   // a central responde ela mesma: o prazo é conferido antes de entregar a ela
@@ -250,8 +294,17 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
     noPrazo,
     registrarAcao,
     idDaConfirmacao(item.id),
+    fila?.reservarEnvio,
   );
   if (local.ok) return { mode: "accepted", statusCode: 200 };
+  // a reserva não deixou enviar: a resposta deste item já está gravada (a
+  // linha completa), a linha já morreu para revisão (nada a completar nem a
+  // falhar), ou outra tentativa reservou há pouco (a fila tenta depois)
+  if (local.skipped === PULO_ENVIO_JA_REGISTRADO) return { mode: "accepted", statusCode: 208 };
+  if (local.skipped === PULO_ENVIO_A_REVISAR) return { mode: "expired" };
+  if (local.skipped === PULO_ENVIO_EM_ANDAMENTO) {
+    return { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" };
+  }
   // a ação foi feita sem registro e a confirmação não saiu: a equipe avisa o
   // cliente (sem a marca, a nova tentativa morreria por idade sem aviso)
   const equipeAvisada = registroFalhou && (await avisarEquipeSemRegistro(item));
@@ -281,6 +334,7 @@ export async function processSofiaDispatchOutbox(
         {
           registrarAcao: (confirmacao) => store.registrarAcao(row.id, row.lock_token, confirmacao),
           paraEquipe: () => store.confirmacaoParaEquipe(row.id, row.lock_token),
+          reservarEnvio: () => store.reservarEnvio(row.id, row.lock_token, idDaConfirmacao(row.id)),
         },
       );
       // fora do prazo: brizu_sofia_resposta_no_prazo já matou a linha por idade
@@ -291,6 +345,21 @@ export async function processSofiaDispatchOutbox(
         continue;
       }
       failure = dispatchFailureReason(result);
+      // a resposta voltou com falha: o envio não saiu (o provedor recusou, ou
+      // nem chegou a enviar). Solta a reserva desta tentativa, para a próxima
+      // enviar. Uma exceção (abaixo) não solta: não se sabe se o envio saiu, e
+      // a próxima tentativa cai em "em andamento" e depois em revisão. Erro ao
+      // soltar fica no log: a reserva presa leva à revisão, nunca ao reenvio.
+      if (failure) {
+        try {
+          await store.liberarEnvio(row.id, row.lock_token);
+        } catch (e) {
+          logger.warn("[sofia-outbox] não soltou a reserva do envio", {
+            item_id: row.id,
+            erro: e instanceof Error ? e.message : String(e),
+          });
+        }
+      }
     } catch (error) {
       failure = error instanceof Error ? error.message : "SOFIA_DISPATCH_CRASH";
     }

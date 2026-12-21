@@ -56,14 +56,34 @@ vi.mock("ai", async (original) => ({
 }));
 vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
   ...(await original<typeof import("@/lib/atendimento/evolution.server")>()),
-  sendTextForShop: vi.fn(async (_loja: string, _para: string, texto: string) => {
-    estado.enviados.push(texto);
-    return { sent: true, externalId: "ext-1" };
-  }),
-  sendAudioForShop: vi.fn(async () => {
-    estado.audios += 1;
-    return { sent: true };
-  }),
+  // como o envio de verdade: a reconferência da reserva roda logo antes do POST
+  sendTextForShop: vi.fn(
+    async (
+      _loja: string,
+      _para: string,
+      texto: string,
+      opcoes?: { antesDoPost?: () => Promise<string | null> },
+    ) => {
+      const pulo = opcoes?.antesDoPost ? await opcoes.antesDoPost() : null;
+      if (pulo) return { sent: false, skipped: pulo };
+      estado.enviados.push(texto);
+      return { sent: true, externalId: "ext-1" };
+    },
+  ),
+  sendAudioForShop: vi.fn(
+    async (
+      _loja: string,
+      _para: string,
+      _audio: string,
+      _finalidade: unknown,
+      antesDoPost?: () => Promise<string | null>,
+    ) => {
+      const pulo = antesDoPost ? await antesDoPost() : null;
+      if (pulo) return { sent: false, skipped: pulo };
+      estado.audios += 1;
+      return { sent: true };
+    },
+  ),
 }));
 vi.mock("@/lib/atendimento/tts.server", () => ({
   generateSpeechBase64: vi.fn(async () => ({ base64: "voz", mimetype: "audio/mpeg" })),
@@ -300,7 +320,7 @@ describe("ação feita: a linha da fila guarda a ação e o texto da confirmaç�
     ]);
   });
 
-  it("resposta sem ação na agenda não usa o id fixo da confirmação", async () => {
+  it("resposta sem ação na agenda também fica com o id fixo do item (a reserva a reconhece)", async () => {
     const r = await sofiaBarberReply(
       "loja-1",
       "conv-1",
@@ -310,8 +330,9 @@ describe("ação feita: a linha da fila guarda a ação e o texto da confirmaç�
       "id-fixo-da-confirmacao",
     );
     expect(r.ok).toBe(true);
-    expect(respostasDaSofia()).toHaveLength(1);
-    expect(respostasDaSofia()[0]!.id).not.toBe("id-fixo-da-confirmacao");
+    expect(respostasDaSofia()).toEqual([
+      expect.objectContaining({ id: "id-fixo-da-confirmacao", status: "sent" }),
+    ]);
   });
 
   it("sem ação na agenda, nada é registrado (a idade vale como antes)", async () => {
@@ -388,5 +409,125 @@ describe("texto e áudio: a voz que falha depois do texto não repete a resposta
     );
     expect(r.ok).toBe(false);
     expect(respostasDaSofia()).toEqual([]);
+  });
+});
+
+describe("reserva do envio por item: a mesma resposta não sai duas vezes (R50)", () => {
+  const chamar = (reservar: () => Promise<string>, registrar = vi.fn(async () => true)) =>
+    sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+      registrar,
+      "id-fixo",
+      reservar as never,
+    );
+
+  it("reservado: a resposta sai, com uma reserva (e a reconferência antes do POST), depois do prazo conferido", async () => {
+    const ordem: string[] = [];
+    const reservar = vi.fn(async () => {
+      ordem.push(`reserva com ${estado.enviados.length} enviados`);
+      return "reservado";
+    });
+    const r = await chamar(reservar);
+    expect(r.ok).toBe(true);
+    // a reserva e a reconferência logo antes do POST, as duas antes de enviar
+    expect(reservar).toHaveBeenCalledTimes(2);
+    expect(ordem).toEqual(["reserva com 0 enviados", "reserva com 0 enviados"]);
+    expect(estado.enviados).toEqual(["Tenho horário amanhã às 10h."]);
+  });
+
+  it.each([
+    ["ja_enviado", "envio_ja_registrado"],
+    ["em_andamento", "envio_em_andamento"],
+    ["revisao", "envio_a_revisar"],
+    ["sem_vez", PULO_FORA_DO_PRAZO],
+  ])("reserva %s: nada sai e nada é gravado", async (reserva, pulo) => {
+    // teste de quebra: sem a reserva, a segunda tentativa mandava a resposta de novo
+    const r = await chamar(vi.fn(async () => reserva));
+    expect(r).toMatchObject({ ok: false, skipped: pulo });
+    expect(estado.enviados).toEqual([]);
+    expect(estado.audios).toBe(0);
+    expect(respostasDaSofia()).toEqual([]);
+  });
+
+  it("a confirmação de uma ação feita também passa pela reserva (negada: não sai)", async () => {
+    estado.cancelarAntes = true;
+    const reservar = vi.fn(async () => "em_andamento");
+    const r = await chamar(reservar);
+    expect(r).toMatchObject({ ok: false, skipped: "envio_em_andamento" });
+    expect(reservar).toHaveBeenCalledTimes(1);
+    expect(estado.enviados).toEqual([]);
+  });
+
+  it("texto e áudio: uma reserva só para a resposta inteira (mais a reconferência antes de cada POST)", async () => {
+    montar({ ai_voice_mode: "audio_plus_text", ai_voice_enabled: true });
+    const reservar = vi.fn(async () => "reservado");
+    const r = await chamar(reservar);
+    expect(r.ok).toBe(true);
+    expect(reservar).toHaveBeenCalledTimes(3);
+    expect(estado.enviados).toHaveLength(1);
+    expect(estado.audios).toBe(1);
+  });
+
+  it("só voz e a reserva negada: o áudio também não sai", async () => {
+    montar({ ai_voice_mode: "audio_only", ai_voice_enabled: true });
+    const r = await chamar(vi.fn(async () => "revisao"));
+    expect(r).toMatchObject({ ok: false, skipped: "envio_a_revisar" });
+    expect(estado.audios).toBe(0);
+  });
+
+  it("a reserva que falha (erro no banco) derruba a tentativa sem enviar", async () => {
+    await expect(
+      chamar(
+        vi.fn(async () => {
+          throw new Error("banco fora");
+        }),
+      ),
+    ).rejects.toThrow("banco fora");
+    expect(estado.enviados).toEqual([]);
+  });
+});
+
+describe("reconferência da reserva logo antes do POST (R50)", () => {
+  const chamar = (reservar: () => Promise<string>) =>
+    sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+      vi.fn(async () => true),
+      "id-fixo",
+      reservar as never,
+    );
+  const emSequencia = (...respostas: string[]) => {
+    const fila = [...respostas];
+    return vi.fn(async () => fila.shift() ?? "reservado");
+  };
+
+  it("a reserva se perdeu antes do POST do texto (outra tentativa mandou para revisão): nada sai e nada é gravado", async () => {
+    // teste de quebra do achado do Codex: uma espera longa antes do POST deixava
+    // sair a resposta que outra tentativa já tinha mandado para a equipe
+    const r = await chamar(emSequencia("reservado", "revisao"));
+    expect(r).toMatchObject({ ok: false, skipped: "envio_a_revisar" });
+    expect(estado.enviados).toEqual([]);
+    expect(respostasDaSofia()).toEqual([]);
+  });
+
+  it("só voz: a reserva perdida antes do POST do áudio não deixa o áudio sair", async () => {
+    montar({ ai_voice_mode: "audio_only", ai_voice_enabled: true });
+    const r = await chamar(emSequencia("reservado", "sem_vez"));
+    expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+    expect(estado.audios).toBe(0);
+    expect(respostasDaSofia()).toEqual([]);
+  });
+
+  it("texto e voz: o texto saiu e a reserva se perdeu antes do áudio: a resposta conta como entregue", async () => {
+    montar({ ai_voice_mode: "audio_plus_text", ai_voice_enabled: true });
+    const r = await chamar(emSequencia("reservado", "reservado", "revisao"));
+    expect(r.ok).toBe(true);
+    expect(estado.enviados).toHaveLength(1);
+    expect(estado.audios).toBe(0);
   });
 });

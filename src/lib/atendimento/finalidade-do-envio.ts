@@ -22,4 +22,15 @@ export function oferta(clienteId: string): FinalidadeDoEnvio {
 }
 
 /** Opções de envio com a finalidade OBRIGATÓRIA (sem valor padrão). */
-export type OpcoesDeEnvio = { finalidade: FinalidadeDoEnvio; retries?: number };
+export type OpcoesDeEnvio = {
+  finalidade: FinalidadeDoEnvio;
+  retries?: number;
+  /**
+   * Última conferência logo antes do POST ao provedor, depois das conferências
+   * do portão e da instância (que não têm prazo próprio): devolve o motivo para
+   * NÃO enviar, ou null. A Sofia confere aqui se a reserva do envio ainda é
+   * dela, para que uma espera longa antes do POST não deixe sair uma resposta
+   * que outra tentativa já mandou para a equipe conferir.
+   */
+  antesDoPost?: () => Promise<string | null>;
+};

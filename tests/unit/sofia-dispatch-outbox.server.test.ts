@@ -7,6 +7,7 @@ import {
   type SofiaDispatchOutboxStore,
 } from "@/lib/sofia/sofia-dispatch-outbox.server";
 import type { ConferirPrazo } from "@/lib/sofia/sofia-prazo";
+import { idDaConfirmacao } from "@/lib/sofia/sofia-registro-do-envio.server";
 
 const item: SofiaDispatchOutboxItem = {
   id: "outbox-1",
@@ -29,6 +30,8 @@ function storeFor(rows: SofiaDispatchOutboxItem[], failureStatus: "retry" | "dea
     noPrazo: vi.fn(async () => true),
     registrarAcao: vi.fn(async () => true),
     confirmacaoParaEquipe: vi.fn(async () => true),
+    reservarEnvio: vi.fn(async () => "reservado" as const),
+    liberarEnvio: vi.fn(async () => true),
   } satisfies SofiaDispatchOutboxStore;
 }
 
@@ -114,6 +117,74 @@ describe("Sofia durable dispatch outbox", () => {
     });
     expect(store.complete).not.toHaveBeenCalled();
     expect(store.fail).not.toHaveBeenCalled();
+  });
+
+  it("R50: a reserva do envio vai com a vez desta linha e o id fixo do item", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async (_payload, _row, _noPrazo, fila?: SofiaDispatchFila) => {
+      expect(await fila!.reservarEnvio()).toBe("reservado");
+      return { mode: "accepted" as const, statusCode: 200 };
+    });
+
+    await processSofiaDispatchOutbox(store, dispatch);
+    expect(store.reservarEnvio).toHaveBeenCalledWith(
+      "outbox-1",
+      "lock-1",
+      idDaConfirmacao("outbox-1"),
+    );
+    expect(store.liberarEnvio).not.toHaveBeenCalled();
+  });
+
+  it("R50: a resposta com falha (o envio não saiu) solta a reserva antes de devolver à fila", async () => {
+    const store = storeFor([item]);
+    const ordem: string[] = [];
+    store.liberarEnvio.mockImplementation(async () => {
+      ordem.push("liberar");
+      return true;
+    });
+    store.fail.mockImplementation(async () => {
+      ordem.push("fail");
+      return { status: "retry" as const, nextAttemptAt: null };
+    });
+    const dispatch = vi.fn(async () => ({ mode: "failed" as const, code: "send_error" }));
+
+    await processSofiaDispatchOutbox(store, dispatch);
+    expect(store.liberarEnvio).toHaveBeenCalledWith("outbox-1", "lock-1");
+    expect(ordem).toEqual(["liberar", "fail"]);
+  });
+
+  it("R50: uma exceção depois da reserva NÃO solta (não se sabe se saiu: revisão, não reenvio)", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async () => {
+      throw new Error("caiu no meio do envio");
+    });
+
+    await processSofiaDispatchOutbox(store, dispatch);
+    expect(store.liberarEnvio).not.toHaveBeenCalled();
+    expect(store.fail).toHaveBeenCalledWith("outbox-1", "lock-1", "caiu no meio do envio");
+  });
+
+  it("R50: erro ao soltar a reserva não impede devolver a falha à fila", async () => {
+    const store = storeFor([item]);
+    store.liberarEnvio.mockRejectedValueOnce(new Error("banco fora"));
+    const dispatch = vi.fn(async () => ({ mode: "failed" as const, code: "send_error" }));
+
+    await expect(processSofiaDispatchOutbox(store, dispatch)).resolves.toMatchObject({ retry: 1 });
+    expect(store.fail).toHaveBeenCalledWith("outbox-1", "lock-1", "send_error");
+  });
+
+  it("R50: linha aceita ou fora do prazo não solta a reserva", async () => {
+    for (const resultado of [
+      { mode: "accepted" as const, statusCode: 200 },
+      { mode: "expired" as const },
+    ]) {
+      const store = storeFor([item]);
+      await processSofiaDispatchOutbox(
+        store,
+        vi.fn(async () => resultado),
+      );
+      expect(store.liberarEnvio).not.toHaveBeenCalled();
+    }
   });
 
   it("não despacha payload não-objeto e preserva a lease para retry", async () => {

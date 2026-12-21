@@ -14,6 +14,33 @@ import {
 /** Mantém qualquer mutação muito abaixo do lease server-side de 120s. */
 export const EVOLUTION_MUTATION_TIMEOUT_MS = 15_000;
 
+/** Envio de texto: prazo de cada tentativa e novas tentativas padrão. */
+export const ENVIO_TEXTO_TIMEOUT_MS = 20_000;
+export const ENVIO_TEXTO_NOVAS_TENTATIVAS = 2;
+/** Envio de áudio (voz do WhatsApp): prazo de cada tentativa e novas tentativas padrão. */
+export const ENVIO_AUDIO_TIMEOUT_MS = 30_000;
+export const ENVIO_AUDIO_NOVAS_TENTATIVAS = 2;
+
+/** Folga aleatória somada a cada espera entre tentativas (0 a 199 ms). */
+const FOLGA_ALEATORIA_MS = 200;
+/** Espera fixa antes da nova tentativa número `tentativa` (0, 1, ...): 400, 800, 1600, 2000 ms... */
+function esperaAntesDaNovaTentativaMs(tentativa: number): number {
+  return Math.min(2000, 400 * Math.pow(2, tentativa));
+}
+
+/**
+ * Pior caso de um pedido à Evolution (request): todas as tentativas esgotam o
+ * prazo e cada espera entre elas sai com a folga máxima. A reserva do envio da
+ * Sofia (JANELA_DO_ENVIO_EM_ANDAMENTO_S) precisa ser maior que isso somado.
+ */
+export function piorCasoDoPedidoMs(timeoutMs: number, novasTentativas: number): number {
+  let total = timeoutMs * (novasTentativas + 1);
+  for (let tentativa = 0; tentativa < novasTentativas; tentativa++) {
+    total += esperaAntesDaNovaTentativaMs(tentativa) + FOLGA_ALEATORIA_MS - 1;
+  }
+  return total;
+}
+
 /** O servidor tem a Evolution configurada (URL e chave)? Sem elas, nem tenta. */
 export function evolutionConfigurada(): boolean {
   return Boolean(
@@ -89,8 +116,9 @@ async function request<T>(
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
     }
-    // backoff exponencial com jitter: 400, 900, 2000ms
-    const delay = Math.min(2000, 400 * Math.pow(2, attempt)) + Math.floor(Math.random() * 200);
+    // backoff exponencial com jitter: 400, 800, 1600, 2000ms (+ até 199 ms)
+    const delay =
+      esperaAntesDaNovaTentativaMs(attempt) + Math.floor(Math.random() * FOLGA_ALEATORIA_MS);
     await new Promise((r) => setTimeout(r, delay));
   }
   throw lastErr ?? new Error("Evolution request falhou sem causa identificada");
@@ -158,8 +186,8 @@ export function sendText(
   return request(`/message/sendText/${encodeURIComponent(instance)}`, {
     method: "POST",
     body: { number: to, text },
-    timeoutMs: 20000,
-    retries: options.retries ?? 2,
+    timeoutMs: ENVIO_TEXTO_TIMEOUT_MS,
+    retries: options.retries ?? ENVIO_TEXTO_NOVAS_TENTATIVAS,
   });
 }
 
@@ -309,6 +337,8 @@ export async function sendTextForShop(
   }
   const resolved = await getLiveShopInstance(shopId);
   if (!resolved.instance) return { sent: false, skipped: resolved.skipped };
+  const pulo = options.antesDoPost ? await options.antesDoPost() : null;
+  if (pulo) return { sent: false, skipped: pulo };
   try {
     const providerResponse = await sendText(
       resolved.instance,
@@ -372,8 +402,8 @@ function sendWhatsAppAudio(
   return request(`/message/sendWhatsAppAudio/${encodeURIComponent(instance)}`, {
     method: "POST",
     body: { number: to, audio },
-    timeoutMs: 30000,
-    retries: options.retries ?? 2,
+    timeoutMs: ENVIO_AUDIO_TIMEOUT_MS,
+    retries: options.retries ?? ENVIO_AUDIO_NOVAS_TENTATIVAS,
   });
 }
 
@@ -523,12 +553,15 @@ export async function sendAudioForShop(
   to: string,
   audio: string,
   finalidade: FinalidadeDoEnvio,
+  antesDoPost?: OpcoesDeEnvio["antesDoPost"],
 ): Promise<{ sent: boolean; skipped?: string }> {
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
   const bloqueio = await motivoDeBloqueio(shopId, finalidade);
   if (bloqueio) return { sent: false, skipped: bloqueio };
   const instance = await getShopInstance(shopId);
   if (!instance) return { sent: false, skipped: "not_connected" };
+  const pulo = antesDoPost ? await antesDoPost() : null;
+  if (pulo) return { sent: false, skipped: pulo };
   try {
     await sendWhatsAppAudio(instance, to, audio);
     return { sent: true };

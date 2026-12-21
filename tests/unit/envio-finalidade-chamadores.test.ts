@@ -81,7 +81,11 @@ describe("finalidade do envio de WhatsApp", () => {
     const audio = sofia.indexOf("await sendAudioForShop(");
     expect(recusa).toBeGreaterThan(0);
     expect(audio).toBeGreaterThan(recusa);
-    expect(sofia).toMatch(/sendAudioForShop\(shopId, c\.phone, audio\.base64, OPERACIONAL\)/);
+    // a finalidade declarada e, desde o R50 lote 2, a reconferência da reserva
+    // do envio logo antes do POST (antesDoPost): nenhum dos dois pode sumir
+    expect(sofia).toMatch(
+      /sendAudioForShop\(\s*shopId,\s*c\.phone,\s*audio\.base64,\s*OPERACIONAL,\s*antesDoPost,?\s*\)/,
+    );
   });
 
   it("a primitiva da Evolution (sendText por instância) só serve ao código de acesso da conta", () => {

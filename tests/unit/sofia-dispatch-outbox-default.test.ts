@@ -64,7 +64,11 @@ describe("Barber Sofia outbox default dispatch", () => {
   });
 
   it("R50: ação já feita numa tentativa anterior: só reenvia a confirmação (sem central, sem modelo)", async () => {
-    const fila = { registrarAcao: vi.fn(async () => true), paraEquipe: vi.fn(async () => true) };
+    const fila = {
+      registrarAcao: vi.fn(async () => true),
+      paraEquipe: vi.fn(async () => true),
+      reservarEnvio: vi.fn(async () => "reservado" as const),
+    };
     const comAcao = { ...item, acao_feita_em: "2026-12-18T10:00:00.000Z" };
     reenvioMock.mockResolvedValueOnce({ mode: "accepted", statusCode: 200 });
 
@@ -72,14 +76,24 @@ describe("Barber Sofia outbox default dispatch", () => {
       mode: "accepted",
       statusCode: 200,
     });
-    expect(reenvioMock).toHaveBeenCalledWith(payload, comAcao, noPrazo, fila.paraEquipe);
+    expect(reenvioMock).toHaveBeenCalledWith(
+      payload,
+      comAcao,
+      noPrazo,
+      fila.paraEquipe,
+      fila.reservarEnvio,
+    );
     expect(centralMock).not.toHaveBeenCalled();
     expect(localMock).not.toHaveBeenCalled();
     expect(noPrazo).not.toHaveBeenCalled();
   });
 
   it("R50: a Sofia local recebe o registro da ação do item da fila", async () => {
-    const fila = { registrarAcao: vi.fn(async () => true), paraEquipe: vi.fn(async () => true) };
+    const fila = {
+      registrarAcao: vi.fn(async () => true),
+      paraEquipe: vi.fn(async () => true),
+      reservarEnvio: vi.fn(async () => "reservado" as const),
+    };
     centralMock.mockResolvedValueOnce({ mode: "disabled" });
     localMock.mockResolvedValueOnce({ ok: true });
 
@@ -91,6 +105,7 @@ describe("Barber Sofia outbox default dispatch", () => {
       noPrazo,
       expect.any(Function),
       idDaConfirmacao("outbox-a"),
+      fila.reservarEnvio,
     );
     const registrar = localMock.mock.calls[0]![4] as (t?: string) => Promise<boolean>;
     await expect(registrar("texto")).resolves.toBe(true);
@@ -105,6 +120,7 @@ describe("Barber Sofia outbox default dispatch", () => {
         throw new Error("banco fora");
       }),
       paraEquipe: vi.fn(async () => true),
+      reservarEnvio: vi.fn(async () => "reservado" as const),
     };
     centralMock.mockResolvedValueOnce({ mode: "disabled" });
     localMock.mockImplementationOnce(async (...args: unknown[]) => {
@@ -122,7 +138,11 @@ describe("Barber Sofia outbox default dispatch", () => {
   });
 
   it("R50: o registro recusado (a vez venceu durante a ação) chama a equipe mesmo fora do prazo", async () => {
-    const fila = { registrarAcao: vi.fn(async () => false), paraEquipe: vi.fn(async () => true) };
+    const fila = {
+      registrarAcao: vi.fn(async () => false),
+      paraEquipe: vi.fn(async () => true),
+      reservarEnvio: vi.fn(async () => "reservado" as const),
+    };
     centralMock.mockResolvedValueOnce({ mode: "disabled" });
     localMock.mockImplementationOnce(async (...args: unknown[]) => {
       const registrar = args[4] as (t?: string) => Promise<boolean>;
@@ -147,6 +167,7 @@ describe("Barber Sofia outbox default dispatch", () => {
         return true;
       }),
       paraEquipe: vi.fn(async () => true),
+      reservarEnvio: vi.fn(async () => "reservado" as const),
     };
     centralMock.mockResolvedValueOnce({ mode: "disabled" });
     localMock.mockImplementationOnce(async (...args: unknown[]) => {
@@ -167,6 +188,35 @@ describe("Barber Sofia outbox default dispatch", () => {
 
     await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo)).resolves.toEqual({
       mode: "expired",
+    });
+  });
+
+  it("R50: a reserva negada pela resposta já gravada completa a linha sem enviar (208)", async () => {
+    centralMock.mockResolvedValueOnce({ mode: "disabled" });
+    localMock.mockResolvedValueOnce({ ok: false, skipped: "envio_ja_registrado" });
+
+    await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo)).resolves.toEqual({
+      mode: "accepted",
+      statusCode: 208,
+    });
+  });
+
+  it("R50: a reserva que mandou a linha para revisão não completa nem falha (expired)", async () => {
+    centralMock.mockResolvedValueOnce({ mode: "disabled" });
+    localMock.mockResolvedValueOnce({ ok: false, skipped: "envio_a_revisar" });
+
+    await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo)).resolves.toEqual({
+      mode: "expired",
+    });
+  });
+
+  it("R50: o envio em andamento em outra tentativa volta à fila (falha, tenta depois)", async () => {
+    centralMock.mockResolvedValueOnce({ mode: "disabled" });
+    localMock.mockResolvedValueOnce({ ok: false, skipped: "envio_em_andamento" });
+
+    await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo)).resolves.toEqual({
+      mode: "failed",
+      code: "SOFIA_ENVIO_EM_ANDAMENTO",
     });
   });
 
@@ -196,8 +246,10 @@ describe("Barber Sofia outbox default dispatch", () => {
       "message-a",
       noPrazo,
       undefined,
-      // o id fixo da confirmação vem do item da fila (o reenvio procura por ele)
+      // o id fixo da resposta vem do item da fila (a reserva e o reenvio procuram por ele)
       idDaConfirmacao("outbox-a"),
+      // sem a fila, sem a reserva do envio
+      undefined,
     );
   });
 

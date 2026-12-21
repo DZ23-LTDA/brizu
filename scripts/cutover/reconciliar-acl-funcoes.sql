@@ -395,6 +395,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sofia_hash_conteudo_envio(text,text) FROM
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_hash_conteudo_envio(text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_hash_pedido_acao(text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_hash_pedido_acao(text,jsonb) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_liberar_envio(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_liberar_envio(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_receita_atendimentos(uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
@@ -403,6 +405,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sofia_registrar_acao(uuid,uuid,text) FROM
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_registrar_acao(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_reservar_envio(uuid,uuid,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_reservar_envio(uuid,uuid,uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_resposta_no_prazo(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_resposta_no_prazo(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_ativacao_pix(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

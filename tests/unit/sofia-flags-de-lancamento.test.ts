@@ -125,6 +125,7 @@ const LIMPEZA_OK: EstadoDaLimpezaDaSofia = {
   expiradasPorIdade24h: 0,
   paradasNaFila: 0,
   enviadasSemRegistro24h: 0,
+  enviosARevisar24h: 0,
 };
 
 describe("saúde: desligada por decisão não derruba a nota", () => {
