@@ -22,6 +22,7 @@ import {
   caminhosVarridos,
   classificar,
   FORMAS,
+  formaDaUrl,
   ISENTAS,
   listasDeCaminhos,
   PENDENTES,
@@ -59,6 +60,20 @@ describe("cobertura de acessibilidade (axe) por rota", () => {
       sem,
       "página sem varredura de acessibilidade: cubra no e2e (conferirAxe) ou justifique em PENDENTES/ISENTAS",
     ).toEqual([]);
+  });
+
+  it("duas páginas nunca têm a mesma forma de URL: o router só serve uma delas", () => {
+    // o convite de reivindicação (/reivindicar/<token>) já caiu na rota do slug por isso
+    const porForma = new Map<string, string[]>();
+    for (const url of paginas) {
+      const forma = formaDaUrl(url);
+      porForma.set(forma, [...(porForma.get(forma) ?? []), url]);
+    }
+    const colisoes = [...porForma.values()].filter((urls) => urls.length > 1);
+    expect(colisoes, "rotas de página com a mesma forma de URL: renomeie uma delas").toEqual([]);
+    // a trava enxerga a colisão antiga
+    expect(formaDaUrl("/reivindicar/$token")).toBe(formaDaUrl("/reivindicar/$slug"));
+    expect(formaDaUrl("/a/$x")).not.toBe(formaDaUrl("/a/$"));
   });
 
   it("PENDENTES só encolhe: o que já é coberto sai da lista", () => {

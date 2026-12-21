@@ -21,6 +21,8 @@ const TELAS = [
   // sem o agendamento neste navegador (nada guardado): a orientação para reabrir pelo mesmo aparelho
   { caminho: "/agendamento/pagamento", titulo: /Abra o pagamento pelo mesmo navegador/ },
   { caminho: "/blog/artigo-que-nao-existe-axe", titulo: /Artigo não encontrado/ },
+  // convite de reivindicação que não existe: a tela de recusa, sem dizer se há loja com esse nome
+  { caminho: "/reivindicar/convite/token-que-nao-existe-axe", titulo: /Convite inválido/ },
 ];
 
 test.describe.configure({ timeout: 120_000 });

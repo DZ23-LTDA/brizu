@@ -54,7 +54,6 @@ import { Route as BuscarIndexRouteImport } from './routes/buscar.index'
 import { Route as CheckinTokenRouteImport } from './routes/checkin.$token'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
 import { Route as ReivindicarSlugRouteImport } from './routes/reivindicar.$slug'
-import { Route as ReivindicarTokenRouteImport } from './routes/reivindicar.$token'
 import { Route as RemoverSlugRouteImport } from './routes/remover.$slug'
 import { Route as SouClienteIndexRouteImport } from './routes/sou-cliente.index'
 import { Route as SouClienteCidadeRouteImport } from './routes/sou-cliente.$cidade'
@@ -152,6 +151,7 @@ import { Route as ApiSofiaChatRouteImport } from './routes/api/sofia/chat'
 import { Route as ApiWhatsappBookingRouteImport } from './routes/api/whatsapp/booking'
 import { Route as AuthCallbackGoogleCalendarRouteImport } from './routes/auth/callback/google-calendar'
 import { Route as BuscarUfCidadeRouteImport } from './routes/buscar.$uf.$cidade'
+import { Route as ReivindicarConviteTokenRouteImport } from './routes/reivindicar.convite.$token'
 import { Route as SouClienteUfUfRouteImport } from './routes/sou-cliente.uf.$uf'
 import { Route as AuthenticatedAdminCheckinQrAppointmentIdRouteImport } from './routes/_authenticated/admin/checkin-qr.$appointmentId'
 import { Route as AuthenticatedAdminConfiguracoesIntegracoesRouteImport } from './routes/_authenticated/admin/configuracoes/integracoes'
@@ -456,11 +456,6 @@ const CheckoutReturnRoute = CheckoutReturnRouteImport.update({
 const ReivindicarSlugRoute = ReivindicarSlugRouteImport.update({
   id: '/reivindicar/$slug',
   path: '/reivindicar/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReivindicarTokenRoute = ReivindicarTokenRouteImport.update({
-  id: '/reivindicar/$token',
-  path: '/reivindicar/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RemoverSlugRoute = RemoverSlugRouteImport.update({
@@ -1016,6 +1011,11 @@ const BuscarUfCidadeRoute = BuscarUfCidadeRouteImport.update({
   path: '/$uf/$cidade',
   getParentRoute: () => BuscarRoute,
 } as any)
+const ReivindicarConviteTokenRoute = ReivindicarConviteTokenRouteImport.update({
+  id: '/reivindicar/convite/$token',
+  path: '/reivindicar/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SouClienteUfUfRoute = SouClienteUfUfRouteImport.update({
   id: '/uf/$uf',
   path: '/uf/$uf',
@@ -1519,7 +1519,6 @@ export interface FileRoutesByFullPath {
   '/checkin/$token': typeof CheckinTokenRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/reivindicar/$slug': typeof ReivindicarSlugRoute
-  '/reivindicar/$token': typeof ReivindicarTokenRoute
   '/remover/$slug': typeof RemoverSlugRoute
   '/sou-cliente/$cidade': typeof SouClienteCidadeRoute
   '/webhook/stripe': typeof WebhookStripeRoute
@@ -1615,6 +1614,7 @@ export interface FileRoutesByFullPath {
   '/api/whatsapp/booking': typeof ApiWhatsappBookingRoute
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
+  '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/app/': typeof AuthenticatedAppIndexRoute
@@ -1736,7 +1736,6 @@ export interface FileRoutesByTo {
   '/checkin/$token': typeof CheckinTokenRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/reivindicar/$slug': typeof ReivindicarSlugRoute
-  '/reivindicar/$token': typeof ReivindicarTokenRoute
   '/remover/$slug': typeof RemoverSlugRoute
   '/sou-cliente/$cidade': typeof SouClienteCidadeRoute
   '/webhook/stripe': typeof WebhookStripeRoute
@@ -1832,6 +1831,7 @@ export interface FileRoutesByTo {
   '/api/whatsapp/booking': typeof ApiWhatsappBookingRoute
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
+  '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/app': typeof AuthenticatedAppIndexRoute
@@ -1961,7 +1961,6 @@ export interface FileRoutesById {
   '/checkin/$token': typeof CheckinTokenRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/reivindicar/$slug': typeof ReivindicarSlugRoute
-  '/reivindicar/$token': typeof ReivindicarTokenRoute
   '/remover/$slug': typeof RemoverSlugRoute
   '/sou-cliente/$cidade': typeof SouClienteCidadeRoute
   '/webhook/stripe': typeof WebhookStripeRoute
@@ -2057,6 +2056,7 @@ export interface FileRoutesById {
   '/api/whatsapp/booking': typeof ApiWhatsappBookingRoute
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
+  '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/app/': typeof AuthenticatedAppIndexRoute
@@ -2186,7 +2186,6 @@ export interface FileRouteTypes {
     | '/checkin/$token'
     | '/checkout/return'
     | '/reivindicar/$slug'
-    | '/reivindicar/$token'
     | '/remover/$slug'
     | '/sou-cliente/$cidade'
     | '/webhook/stripe'
@@ -2282,6 +2281,7 @@ export interface FileRouteTypes {
     | '/api/whatsapp/booking'
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
+    | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/admin/'
     | '/app/'
@@ -2403,7 +2403,6 @@ export interface FileRouteTypes {
     | '/checkin/$token'
     | '/checkout/return'
     | '/reivindicar/$slug'
-    | '/reivindicar/$token'
     | '/remover/$slug'
     | '/sou-cliente/$cidade'
     | '/webhook/stripe'
@@ -2499,6 +2498,7 @@ export interface FileRouteTypes {
     | '/api/whatsapp/booking'
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
+    | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/admin'
     | '/app'
@@ -2627,7 +2627,6 @@ export interface FileRouteTypes {
     | '/checkin/$token'
     | '/checkout/return'
     | '/reivindicar/$slug'
-    | '/reivindicar/$token'
     | '/remover/$slug'
     | '/sou-cliente/$cidade'
     | '/webhook/stripe'
@@ -2723,6 +2722,7 @@ export interface FileRouteTypes {
     | '/api/whatsapp/booking'
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
+    | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/_authenticated/admin/'
     | '/_authenticated/app/'
@@ -2845,7 +2845,6 @@ export interface RootRouteChildren {
   BlogRssDotxmlRoute: typeof BlogRssDotxmlRoute
   CheckinTokenRoute: typeof CheckinTokenRoute
   ReivindicarSlugRoute: typeof ReivindicarSlugRoute
-  ReivindicarTokenRoute: typeof ReivindicarTokenRoute
   RemoverSlugRoute: typeof RemoverSlugRoute
   WebhookStripeRoute: typeof WebhookStripeRoute
   BlogIndexRoute: typeof BlogIndexRoute
@@ -2864,6 +2863,7 @@ export interface RootRouteChildren {
   ApiSofiaChatRoute: typeof ApiSofiaChatRoute
   ApiWhatsappBookingRoute: typeof ApiWhatsappBookingRoute
   AuthCallbackGoogleCalendarRoute: typeof AuthCallbackGoogleCalendarRoute
+  ReivindicarConviteTokenRoute: typeof ReivindicarConviteTokenRoute
   ApiAdminBlogIdRoute: typeof ApiAdminBlogIdRouteWithChildren
   ApiGoogleCalendarInvitesInviteIdRoute: typeof ApiGoogleCalendarInvitesInviteIdRoute
   ApiInternalPlatformInventoryRoute: typeof ApiInternalPlatformInventoryRoute
@@ -3247,13 +3247,6 @@ declare module '@tanstack/react-router' {
       path: '/reivindicar/$slug'
       fullPath: '/reivindicar/$slug'
       preLoaderRoute: typeof ReivindicarSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reivindicar/$token': {
-      id: '/reivindicar/$token'
-      path: '/reivindicar/$token'
-      fullPath: '/reivindicar/$token'
-      preLoaderRoute: typeof ReivindicarTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/remover/$slug': {
@@ -3934,6 +3927,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/buscar/$uf/$cidade'
       preLoaderRoute: typeof BuscarUfCidadeRouteImport
       parentRoute: typeof BuscarRoute
+    }
+    '/reivindicar/convite/$token': {
+      id: '/reivindicar/convite/$token'
+      path: '/reivindicar/convite/$token'
+      fullPath: '/reivindicar/convite/$token'
+      preLoaderRoute: typeof ReivindicarConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/sou-cliente/uf/$uf': {
       id: '/sou-cliente/uf/$uf'
@@ -4886,7 +4886,6 @@ const rootRouteChildren: RootRouteChildren = {
   BlogRssDotxmlRoute: BlogRssDotxmlRoute,
   CheckinTokenRoute: CheckinTokenRoute,
   ReivindicarSlugRoute: ReivindicarSlugRoute,
-  ReivindicarTokenRoute: ReivindicarTokenRoute,
   RemoverSlugRoute: RemoverSlugRoute,
   WebhookStripeRoute: WebhookStripeRoute,
   BlogIndexRoute: BlogIndexRoute,
@@ -4905,6 +4904,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSofiaChatRoute: ApiSofiaChatRoute,
   ApiWhatsappBookingRoute: ApiWhatsappBookingRoute,
   AuthCallbackGoogleCalendarRoute: AuthCallbackGoogleCalendarRoute,
+  ReivindicarConviteTokenRoute: ReivindicarConviteTokenRoute,
   ApiAdminBlogIdRoute: ApiAdminBlogIdRouteWithChildren,
   ApiGoogleCalendarInvitesInviteIdRoute: ApiGoogleCalendarInvitesInviteIdRoute,
   ApiInternalPlatformInventoryRoute: ApiInternalPlatformInventoryRoute,

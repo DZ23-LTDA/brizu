@@ -733,7 +733,7 @@ async function issueInviteForShop(
   if (invErr) throw new Error(invErr.message);
 
   await supabaseAdmin.from("shops").update({ claim_status: "invited" }).eq("id", shop.id);
-  return { token, claim_url: `/reivindicar/${token}` };
+  return { token, claim_url: `/reivindicar/convite/${token}` };
 }
 
 async function loadAdmin() {

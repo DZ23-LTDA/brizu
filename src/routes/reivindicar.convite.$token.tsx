@@ -28,7 +28,7 @@ type InspectShop = {
   slug?: string | null;
 } | null;
 
-export const Route = createFileRoute("/reivindicar/$token")({
+export const Route = createFileRoute("/reivindicar/convite/$token")({
   component: ClaimPage,
   head: () => privatePageMeta("Reivindicar perfil · Brizu"),
 });
