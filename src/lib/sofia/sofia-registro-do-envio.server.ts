@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { avisoParaEquipe } from "@/lib/atendimento/aviso-para-equipe";
 import { logger } from "@/lib/infra/logger";
 
 /**
@@ -33,6 +34,82 @@ export type MensagemDaSofia = {
   error?: string | null;
   media_type?: string | null;
 };
+
+/**
+ * O aviso à equipe quando a resposta SAIU ao cliente mas não ficou registrada
+ * no Atendimento (R50, lote 3): a equipe confere com o cliente; nada é
+ * reenviado e nada automático vai ao cliente.
+ */
+export const AVISO_RESPOSTA_SEM_REGISTRO =
+  "Resposta sem registro: a Sofia respondeu ao cliente, mas a mensagem não ficou no Atendimento. Confira com o cliente o que ele recebeu.";
+
+/**
+ * Leva a conversa para a fila da equipe com um aviso, pela tabela
+ * (human_requested passa pela regra única do pedido de atendente, que não
+ * manda nada ao cliente), com prioridade alta sem rebaixar uma crítica. A
+ * central de atendimento agrupa os avisos de uma rajada. Um aviso ainda vigente
+ * (o do pedido de atendente aberto, como a confirmação não enviada) não é
+ * apagado: o novo é somado a ele. A gravação só vale se o aviso ainda for o
+ * que foi lido (outra falha ou o gatilho do banco pode ter gravado no meio);
+ * se mudou, lê de novo e soma outra vez, até TENTATIVAS_DO_AVISO vezes.
+ * false = não conseguiu marcar (erro no banco).
+ */
+const TENTATIVAS_DO_AVISO = 3;
+
+export async function levarConversaAEquipe(
+  admin: SupabaseAdmin,
+  conversa: { conversation_id: string; shop_id: string },
+  aviso: string,
+): Promise<boolean> {
+  try {
+    let gravou = false;
+    for (let tentativa = 0; tentativa < TENTATIVAS_DO_AVISO && !gravou; tentativa++) {
+      const { data: atual, error: erroDaLeitura } = await admin
+        .from("whatsapp_conversations")
+        .select("human_requested, human_requested_at, aviso_para_equipe, aviso_para_equipe_em")
+        .eq("id", conversa.conversation_id)
+        .eq("shop_id", conversa.shop_id)
+        .maybeSingle();
+      if (erroDaLeitura || !atual) return false;
+      const vigente = avisoParaEquipe(atual);
+      const texto = !vigente ? aviso : vigente.includes(aviso) ? vigente : `${vigente} ${aviso}`;
+      const gravacao = admin
+        .from("whatsapp_conversations")
+        .update({
+          human_requested: true,
+          aviso_para_equipe: texto,
+          aviso_para_equipe_em: new Date().toISOString(),
+        })
+        .eq("id", conversa.conversation_id)
+        .eq("shop_id", conversa.shop_id);
+      // só grava se o aviso ainda é o que foi lido; senão, nenhuma linha muda
+      const { data, error } = await (
+        atual.aviso_para_equipe === null
+          ? gravacao.is("aviso_para_equipe", null)
+          : gravacao.eq("aviso_para_equipe", atual.aviso_para_equipe)
+      )
+        .select("id")
+        .maybeSingle();
+      if (error) return false;
+      gravou = Boolean(data);
+    }
+    if (!gravou) return false;
+    // prioridade alta como no gatilho do banco, sem rebaixar uma conversa crítica
+    await admin
+      .from("whatsapp_conversations")
+      .update({ priority: "alto" })
+      .eq("id", conversa.conversation_id)
+      .eq("shop_id", conversa.shop_id)
+      .not("priority", "in", "(critico,alto)");
+    return true;
+  } catch (e) {
+    logger.warn("[sofia] não levou a conversa à equipe", {
+      conversation_id: conversa.conversation_id,
+      motivo: e instanceof Error ? e.message : "desconhecido",
+    });
+    return false;
+  }
+}
 
 async function idFixoJaGravado(admin: SupabaseAdmin, mensagem: MensagemDaSofia): Promise<boolean> {
   try {
@@ -116,6 +193,13 @@ export async function registrarMensagemDaSofia(
   } catch (e) {
     logger.error("[sofia] nem o registro da falha foi gravado", {
       motivo: e instanceof Error ? e.message : "desconhecido",
+    });
+  }
+  // o cliente recebeu uma resposta que a equipe não vê: a conversa vai para a
+  // equipe conferir (sem reenvio: o item da fila completa como antes)
+  if (!(await levarConversaAEquipe(admin, mensagem, AVISO_RESPOSTA_SEM_REGISTRO))) {
+    logger.error("[sofia] resposta sem registro e a equipe não foi avisada", {
+      conversation_id: mensagem.conversation_id,
     });
   }
   return false;

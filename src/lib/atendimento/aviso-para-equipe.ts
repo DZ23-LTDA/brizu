@@ -24,3 +24,17 @@ export function avisoParaEquipe(conversa: ConversaComAviso): string | null {
   if (!Number.isNaN(pedidoEm) && avisoEm < pedidoEm - FOLGA_MS) return null;
   return aviso;
 }
+
+/** Início de cada aviso: o título curto antes dos dois-pontos. */
+const TITULO_DO_AVISO = /(?:^|\.\s+)([A-ZÀ-Ú][^:.]{2,40}):/g;
+
+/**
+ * O rótulo curto do aviso na lista de conversas: o título do aviso ("Confirmação
+ * não enviada", "Resposta a conferir", "Resposta sem registro"); com mais de um
+ * aviso somado, "Avisos para a equipe". O texto inteiro vai no title do selo.
+ */
+export function rotuloDoAviso(aviso: string): string {
+  const titulos = [...aviso.matchAll(TITULO_DO_AVISO)].map((m) => m[1]!);
+  if (titulos.length === 1) return titulos[0]!;
+  return titulos.length > 1 ? "Avisos para a equipe" : "Aviso para a equipe";
+}

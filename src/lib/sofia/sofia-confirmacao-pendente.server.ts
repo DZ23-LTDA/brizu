@@ -2,6 +2,7 @@ import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import type { ConferirPrazo, ReservarEnvio } from "@/lib/sofia/sofia-prazo";
 import {
   idDaConfirmacao,
+  levarConversaAEquipe,
   registrarMensagemDaSofia,
 } from "@/lib/sofia/sofia-registro-do-envio.server";
 
@@ -44,26 +45,7 @@ export const AVISO_CONFIRMACAO_NAO_ENVIADA =
  */
 export async function avisarEquipeSemRegistro(item: ItemDaFila): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("whatsapp_conversations")
-    .update({
-      human_requested: true,
-      aviso_para_equipe: AVISO_CONFIRMACAO_NAO_ENVIADA,
-      aviso_para_equipe_em: new Date().toISOString(),
-    })
-    .eq("id", item.conversation_id)
-    .eq("shop_id", item.shop_id)
-    .select("id")
-    .maybeSingle();
-  if (error || !data) return false;
-  // prioridade alta como no gatilho do banco, sem rebaixar uma conversa crítica
-  await supabaseAdmin
-    .from("whatsapp_conversations")
-    .update({ priority: "alto" })
-    .eq("id", item.conversation_id)
-    .eq("shop_id", item.shop_id)
-    .not("priority", "in", "(critico,alto)");
-  return true;
+  return levarConversaAEquipe(supabaseAdmin, item, AVISO_CONFIRMACAO_NAO_ENVIADA);
 }
 
 export async function reenviarConfirmacaoPendente(

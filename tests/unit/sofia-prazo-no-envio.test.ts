@@ -108,8 +108,12 @@ vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
 
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 import { PULO_FORA_DO_PRAZO, type ModoDoPrazo } from "@/lib/sofia/sofia-prazo";
+import { AVISO_RESPOSTA_SEM_REGISTRO } from "@/lib/sofia/sofia-registro-do-envio.server";
 
-function montar(loja: Record<string, unknown> = {}) {
+function montar(
+  loja: Record<string, unknown> = {},
+  erros?: Record<string, { message: string; code?: string }>,
+) {
   estado.sb = makeSupabaseMock(
     {
       shops: [{ id: "loja-1", name: "Studio X", ai_auto_reply_enabled: true, ...loja }],
@@ -125,6 +129,7 @@ function montar(loja: Record<string, unknown> = {}) {
           assigned_to: null,
           client_id: null,
           human_requested: false,
+          priority: "normal",
         },
       ],
       whatsapp_messages: [
@@ -145,10 +150,12 @@ function montar(loja: Record<string, unknown> = {}) {
       business_hours: [],
       barber_schedule_blocks: [],
       whatsapp_message_logs: [],
+      integration_logs: [],
     },
     {
       rpc: { brizu_recurso_liberado: () => ({ data: true, error: null }) },
       gravar: true,
+      erros,
     },
   );
 }
@@ -529,5 +536,49 @@ describe("reconferência da reserva logo antes do POST (R50)", () => {
     expect(r.ok).toBe(true);
     expect(estado.enviados).toHaveLength(1);
     expect(estado.audios).toBe(0);
+  });
+});
+
+describe("resposta que saiu sem ficar no Atendimento vai à equipe (R50 lote 3)", () => {
+  it.each([
+    ["a resposta final", false],
+    ["a confirmação rápida de uma ação feita", true],
+  ])("%s: a gravação falha, a conversa vai à equipe e nada sai de novo", async (_nome, acao) => {
+    // teste de quebra: antes o item só completava, com log e saúde, e a equipe
+    // não via a resposta que o cliente recebeu
+    montar({}, { "whatsapp_messages.insert": { message: "banco fora", code: "57P01" } });
+    estado.cancelarAntes = acao;
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+    );
+    erro.mockRestore();
+    expect(r.ok).toBe(true);
+    expect(estado.enviados).toHaveLength(1);
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).toMatchObject({
+      human_requested: true,
+      aviso_para_equipe: AVISO_RESPOSTA_SEM_REGISTRO,
+      priority: "alto",
+    });
+    expect(estado.sb!.tabelas.integration_logs).toEqual([
+      expect.objectContaining({ event: "mensagem_enviada_sem_registro" }),
+    ]);
+  });
+
+  it("resposta gravada normalmente: a conversa não vai à equipe", async () => {
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+    );
+    expect(r.ok).toBe(true);
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).toMatchObject({
+      human_requested: false,
+    });
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).not.toHaveProperty("aviso_para_equipe");
   });
 });

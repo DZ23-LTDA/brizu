@@ -39,7 +39,9 @@ vi.mock("@/lib/atendimento/evolution.server", () => ({
 }));
 
 import {
+  AVISO_RESPOSTA_SEM_REGISTRO,
   idDaConfirmacao,
+  levarConversaAEquipe,
   registrarMensagemDaSofia,
 } from "@/lib/sofia/sofia-registro-do-envio.server";
 import {
@@ -322,6 +324,12 @@ describe("registro do reenvio que falha depois do envio", () => {
         error: "57P01",
       }),
     ]);
+    // R50 lote 3: o cliente recebeu e a equipe não vê: a conversa vai à equipe
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).toMatchObject({
+      human_requested: true,
+      aviso_para_equipe: AVISO_RESPOSTA_SEM_REGISTRO,
+      priority: "alto",
+    });
     // o log útil leva a conversa e o código, nunca o texto da mensagem
     const linhas = erro.mock.calls.map((c) => c.join(" ")).join("\n");
     expect(linhas).toMatch(/sem registro/);
@@ -353,6 +361,7 @@ describe("registro do reenvio que falha depois do envio", () => {
     });
     expect(ok).toBe(true);
     expect(estado.sb!.tabelas.integration_logs).toEqual([]);
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).not.toHaveProperty("human_requested");
   });
 
   it("conflito de outra chave única (external_id repetido) é falha de registro, não confirmação gravada", async () => {
@@ -446,5 +455,115 @@ describe("reconferência da reserva logo antes do POST no reenvio (R50)", () => 
     await expect(reenviar("reservado", r)).resolves.toEqual(esperado);
     expect(estado.enviados).toEqual([]);
     expect(respostas()).toEqual([]);
+  });
+});
+
+describe("resposta sem registro e a equipe (R50 lote 3)", () => {
+  const mensagem = {
+    conversation_id: "conv-1",
+    shop_id: "loja-1",
+    body: texto,
+    external_id: "ext-1",
+  };
+
+  it("envio que falhou e não gravou: nada vai à equipe (não houve resposta ao cliente)", async () => {
+    montar({ "whatsapp_messages.insert": { message: "banco fora", code: "57P01" } });
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ok = await registrarMensagemDaSofia(estado.sb as never, {
+      ...mensagem,
+      status: "failed",
+    });
+    aviso.mockRestore();
+    expect(ok).toBe(false);
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).not.toHaveProperty("human_requested");
+  });
+
+  it("a conversa crítica não é rebaixada para alta", async () => {
+    montar({ "whatsapp_messages.insert": { message: "banco fora", code: "57P01" } });
+    estado.sb!.tabelas.whatsapp_conversations![0]!.priority = "critico";
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    await registrarMensagemDaSofia(estado.sb as never, { ...mensagem, status: "sent" });
+    erro.mockRestore();
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).toMatchObject({
+      human_requested: true,
+      priority: "critico",
+    });
+  });
+
+  it("um aviso ainda vigente não é apagado: o novo é somado a ele", async () => {
+    // teste de quebra do achado do Codex: antes o aviso novo substituía a
+    // confirmação não enviada, e a equipe deixava de ver a ação a avisar
+    montar({ "whatsapp_messages.insert": { message: "banco fora", code: "57P01" } });
+    const agora = new Date().toISOString();
+    Object.assign(estado.sb!.tabelas.whatsapp_conversations![0]!, {
+      human_requested: true,
+      human_requested_at: agora,
+      aviso_para_equipe: AVISO_CONFIRMACAO_NAO_ENVIADA,
+      aviso_para_equipe_em: agora,
+    });
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    await registrarMensagemDaSofia(estado.sb as never, { ...mensagem, status: "sent" });
+    await registrarMensagemDaSofia(estado.sb as never, { ...mensagem, status: "sent" });
+    erro.mockRestore();
+    // os dois avisos, e o mesmo aviso não se repete numa segunda falha
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]!.aviso_para_equipe).toBe(
+      `${AVISO_CONFIRMACAO_NAO_ENVIADA} ${AVISO_RESPOSTA_SEM_REGISTRO}`,
+    );
+  });
+
+  it("dois avisos ao mesmo tempo na mesma conversa: os dois ficam (a gravação confere o aviso lido)", async () => {
+    // teste de quebra do achado do Codex/DeepSeek: com leitura e gravação
+    // soltas, as duas leituras viam o mesmo aviso e a última gravação apagava a outra
+    montar();
+    const agora = new Date().toISOString();
+    Object.assign(estado.sb!.tabelas.whatsapp_conversations![0]!, {
+      human_requested: true,
+      human_requested_at: agora,
+      aviso_para_equipe: "Aviso A.",
+      aviso_para_equipe_em: agora,
+    });
+    const conversa = { conversation_id: "conv-1", shop_id: "loja-1" };
+    const [b, c] = await Promise.all([
+      levarConversaAEquipe(estado.sb as never, conversa, "Aviso B."),
+      levarConversaAEquipe(estado.sb as never, conversa, "Aviso C."),
+    ]);
+    expect([b, c]).toEqual([true, true]);
+    const final = String(estado.sb!.tabelas.whatsapp_conversations![0]!.aviso_para_equipe);
+    expect(final).toContain("Aviso A.");
+    expect(final).toContain("Aviso B.");
+    expect(final).toContain("Aviso C.");
+  });
+
+  it("um aviso vencido (pedido de atendente já encerrado) é trocado pelo novo", async () => {
+    montar({ "whatsapp_messages.insert": { message: "banco fora", code: "57P01" } });
+    Object.assign(estado.sb!.tabelas.whatsapp_conversations![0]!, {
+      human_requested: false,
+      human_requested_at: "2026-12-01T10:00:00.000Z",
+      aviso_para_equipe: AVISO_CONFIRMACAO_NAO_ENVIADA,
+      aviso_para_equipe_em: "2026-12-01T10:00:00.000Z",
+    });
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    await registrarMensagemDaSofia(estado.sb as never, { ...mensagem, status: "sent" });
+    erro.mockRestore();
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).toMatchObject({
+      human_requested: true,
+      aviso_para_equipe: AVISO_RESPOSTA_SEM_REGISTRO,
+    });
+  });
+
+  it("se nem a equipe puder ser avisada, fica no log e nada é lançado", async () => {
+    montar({
+      "whatsapp_messages.insert": { message: "banco fora", code: "57P01" },
+      "whatsapp_conversations.update": { message: "banco fora", code: "57P01" },
+    });
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(
+      registrarMensagemDaSofia(estado.sb as never, { ...mensagem, status: "sent" }),
+    ).resolves.toBe(false);
+    const linhas = erro.mock.calls.map((c) => c.join(" ")).join("\n");
+    erro.mockRestore();
+    expect(linhas).toMatch(/equipe não foi avisada/);
+    expect(linhas).toMatch(/conv-1/);
+    expect(linhas).not.toContain(texto);
   });
 });

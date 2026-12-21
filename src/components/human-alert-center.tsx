@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { assumeConversation } from "@/lib/atendimento/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
-import { avisoParaEquipe } from "@/components/admin/atendimento/aviso-para-equipe";
+import { avisoParaEquipe } from "@/lib/atendimento/aviso-para-equipe";
 import {
   agruparAvisos,
   planejarAvisos,
