@@ -1498,13 +1498,49 @@ esta trava de novo (R12).
   `X-Forwarded-Host`) tem de ser `brizu.com.br`; um host interno (o contêiner,
   IP privado) cede a palavra ao `X-Forwarded-Host`. Se o Traefik entregar ao app
   um host interno sem repassar o original, o site INTEIRO sai do Google.
-- **Comando:** num computador fora do servidor:
-  `curl -s -o /dev/null -D - https://brizu.com.br/planos`.
-- **Esperado:** nenhum cabeçalho `x-robots-tag`, e a página abre normalmente.
-- **Se der diferente:** `x-robots-tag: noindex` no domínio principal quer dizer
-  que o host original não chega ao app. Configurar o Traefik para repassar o
-  `Host` (o padrão `passHostHeader`) ou o `X-Forwarded-Host` e fazer o deploy de
-  novo, antes de liberar.
+- **Comando:** de fora, num computador que não seja o servidor (o smoke do
+  artefato não substitui este passo: ele não passa pelo Traefik). Um GET de
+  verdade por página (não `-I`: HEAD pode seguir outro caminho), guardando o
+  cabeçalho e o HTML do MESMO pedido, e o robots.txt:
+  `(d=$(mktemp -d); f=; for u in / /planos; do echo "== $u"; c=$(curl -sS --connect-timeout 10 --max-time 30 -D "$d/cab" -o "$d/html" -w '%{http_code}' "https://brizu.com.br$u") || c=000; echo "status $c"; if [ "$c" != 200 ]; then echo "FALHA no GET"; f=1; continue; fi; if grep -i '^x-robots-tag' "$d/cab"; then f=1; fi; tr '\r\n\t' '   ' < "$d/html" | grep -aioE "<meta[[:space:]][^>]*name[[:space:]]*=[[:space:]]*[\"']?(robots|googlebot)[\"'[:space:]>/][^>]*>" > "$d/meta" || :; cat "$d/meta"; if grep -qi noindex "$d/meta" || grep -qiw none "$d/meta"; then f=1; fi; if grep -q '&' "$d/meta"; then echo "ENTIDADE NA META ROBOTS"; f=1; fi; if tr '\r\n\t' '   ' < "$d/html" | grep -aqiE "<meta[[:space:]][^>]*name[[:space:]]*=[[:space:]]*(\"[^\"]*&|'[^']*&|[^\"'[:space:]>]*&)"; then echo "ENTIDADE NO NAME DE UMA META"; f=1; fi; [ -s "$d/meta" ] || echo "(sem meta robots)"; done; echo "== robots.txt"; c=$(curl -sS --connect-timeout 10 --max-time 30 -o "$d/robots" -w '%{http_code}' https://brizu.com.br/robots.txt) || c=000; echo "status $c"; if [ "$c" = 200 ]; then cat "$d/robots"; if awk '{l=tolower($0); sub(/#.*/,"",l); gsub(/[ \t\r]/,"",l)} l==""{next} l~/^user-agent:/{if(!ua)ap=0; ua=1; a=substr(l,12); if(a=="*"||a=="googlebot")ap=1; next} l~/^(allow|disallow):/{ua=0} ap&&l~/^disallow:/{p=substr(l,10); sub(/[*$].*/,"",p); if(p!=""&&(index("/planos",p)==1||p~/%/)){print "REGRA QUE BLOQUEIA: " $0; b=1}} END{exit !b}' "$d/robots"; then f=1; fi; else echo "FALHA no GET"; f=1; fi; rm -rf "$d"; if [ -n "$f" ]; then echo "BLOQUEADOR"; exit 1; fi)`
+- **Esperado:** nas duas páginas, a primeira linha com `200`, nenhuma linha
+  `x-robots-tag` e nenhuma meta `robots` ou `googlebot` com `noindex` ou `none` (qualquer
+  caixa e qualquer aspa); o robots.txt com `200` e nenhuma linha
+  `REGRA QUE BLOQUEIA`. O comando termina com `BLOQUEADOR` e saída 1 se uma
+  página não der 200, se vier `x-robots-tag`, se uma meta robots ou googlebot
+  tiver `noindex` ou `none`, se o robots.txt não der 200 (sem redirecionamento) ou tiver,
+  para `User-agent: *` ou `Googlebot`, um `Disallow` que pegue `/` ou
+  `/planos`; cada GET tem até 30 s, e o tempo esgotado conta como falha. A
+  meta robots ou googlebot com `&` (entidade HTML, como `no&#105;ndex`) também
+  bloqueia, porque o `grep` não decodifica entidades; o mesmo vale para
+  qualquer meta com entidade no `name` (como `name="ro&#98;ots"`), que um
+  `name` legítimo nunca precisa. A
+  checagem do robots.txt é conservadora: pula linhas vazias e de comentário
+  (como o Google, os `User-agent` seguidos formam um grupo até a primeira
+  regra), ignora `Allow`, corta o caminho no
+  primeiro `*` ou `$` e bloqueia qualquer `Disallow` com `%` (escape percentual), então
+  pode bloquear a mais, nunca a menos.
+- **Escopo:** o comando prova os bloqueios explícitos de indexação
+  (cabeçalho, meta robots/googlebot e robots.txt). A canonical de `/` e de
+  `/planos` não é conferida aqui: quem a prova é o e2e
+  `tests/e2e/seo-head.spec.ts`, que roda no CI antes do deploy.
+- **Se der diferente:** **BLOQUEADOR**: não liberar.
+  - `x-robots-tag` presente: o comando mostra o valor. Com `noindex` ou `none`,
+    o domínio sai do Google; com outra diretiva (`noarchive`, `nosnippet`), o
+    domínio fica no índice, mas o principal não deve ter nenhuma, então também
+    bloqueia. Achar a origem antes de mexer em algo: no servidor, pedir ao app direto, sem o Traefik,
+    `curl -s -o /dev/null -D - -H "X-Forwarded-Host: brizu.com.br" http://<contêiner>:3000/planos`.
+    Sem o cabeçalho ali, o app está certo e o host original não chega a ele:
+    configurar o Traefik para repassar o `Host` (o padrão `passHostHeader`) ou
+    o `X-Forwarded-Host`. Com o cabeçalho ali, a origem é outra (uma rota ou
+    camada que o põe): corrigir essa origem. Nos dois casos, deploy de novo e
+    repetir o passo.
+  - status diferente de 200 (redirecionamento, erro): conferir o domínio e o
+    redirect do www antes de seguir.
+  - `REGRA QUE BLOQUEIA` no robots.txt: é `public/robots.txt` (ou quem o
+    serve no lugar dele); tirar a regra e fazer o deploy de novo.
+  - meta robots com `noindex` no HTML: é o `head()` da rota (`seoMeta` em
+    `src/lib/conteudo/seo.ts`); corrigir a rota e fazer o deploy de novo.
 - **Voltar atrás:** não se aplica (só conferência).
 
 ### 6.9e Monitor de disponibilidade externo (M09)
