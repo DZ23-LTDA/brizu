@@ -47,6 +47,9 @@ import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
+/** Quanto o resto do Início espera o bloco Hoje antes de aparecer mesmo assim. */
+const ESPERA_MAXIMA_DO_HOJE_MS = 4000;
+
 export const Route = createFileRoute("/_authenticated/admin/")({
   component: AdminDashboard,
 });
@@ -90,6 +93,18 @@ function AdminDashboard() {
   // hoje tem leitura própria: trocar o período não recarrega o bloco Hoje
   const blocoDeHoje = useAtendimentosDeHoje(shop?.id, user?.id);
   const caixaDeHoje = blocoDeHoje.linhas ? receitaConcluida(blocoDeHoje.linhas) : null;
+  // o resto da página espera o bloco Hoje (CLS), mas não para sempre: uma leitura pendurada
+  // não pode esconder o Acesso rápido, a Saúde do Sistema e os indicadores
+  const [hojeDemorou, setHojeDemorou] = useState(false);
+  useEffect(() => {
+    if (!blocoDeHoje.carregando) {
+      setHojeDemorou(false);
+      return;
+    }
+    const espera = setTimeout(() => setHojeDemorou(true), ESPERA_MAXIMA_DO_HOJE_MS);
+    return () => clearTimeout(espera);
+  }, [blocoDeHoje.carregando]);
+  const aguardaHoje = blocoDeHoje.carregando && !hojeDemorou;
 
   useEffect(() => {
     if (loadingShop) return;
@@ -194,178 +209,189 @@ function AdminDashboard() {
 
       <HojeNoInicio {...blocoDeHoje} />
 
-      <QuickAccess />
+      {/* o que fica abaixo de "Hoje" só entra depois que ele carregou: a lista cresce de um esqueleto
+          de 176 px para o tamanho real do dia e empurrava toda a página (CLS 0,5 a 390 px); o que
+          aparece depois não desloca nada */}
+      {aguardaHoje ? null : (
+        <>
+          <QuickAccess />
 
-      {/* Grid Principal: "O que importa agora" */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <div className="grid gap-6 md:col-span-2 md:grid-cols-2 lg:col-span-3">
-          {/* Status das Integrações (Health) */}
-          <Card className="border-gold/5">
-            <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-              <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-status-sucesso-fg" /> Saúde do Sistema
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-6 space-y-4">
-              <IntegrationHealthItem
-                icon={<MessageSquare className="h-4 w-4" />}
-                label="WhatsApp"
-                status={
-                  integrationHealth.isError
-                    ? "ERROR"
-                    : (integrationHealth.data?.whatsapp.status ?? "NOT_AVAILABLE")
-                }
-                detail={
-                  integrationHealth.isPending
-                    ? "Verificando conexão…"
-                    : (integrationHealth.data?.whatsapp.detail ?? "Falha ao verificar")
-                }
-              />
-              <IntegrationHealthItem
-                icon={<CalendarDays className="h-4 w-4" />}
-                label="Google Agenda"
-                status={
-                  integrationHealth.isError
-                    ? "ERROR"
-                    : (integrationHealth.data?.googleCalendar.status ?? "NOT_AVAILABLE")
-                }
-                detail={
-                  integrationHealth.isPending
-                    ? "Verificando conexões…"
-                    : (integrationHealth.data?.googleCalendar.detail ?? "Falha ao verificar")
-                }
-              />
-              <IntegrationHealthItem
-                icon={<DollarSign className="h-4 w-4" />}
-                label="Pagamentos"
-                status={
-                  integrationHealth.isError
-                    ? "ERROR"
-                    : (integrationHealth.data?.payments.status ?? "NOT_AVAILABLE")
-                }
-                detail={
-                  integrationHealth.isPending
-                    ? "Verificando provedor…"
-                    : (integrationHealth.data?.payments.detail ?? "Falha ao verificar")
-                }
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full mt-2 text-xs tracking-tighter"
-                asChild
-              >
-                <Link to="/admin/configuracoes/integracoes">Central de Integrações</Link>
-              </Button>
-            </CardContent>
-          </Card>
+          {/* Grid Principal: "O que importa agora" */}
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-6 md:col-span-2 md:grid-cols-2 lg:col-span-3">
+              {/* Status das Integrações (Health) */}
+              <Card className="border-gold/5">
+                <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
+                  <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-status-sucesso-fg" /> Saúde do Sistema
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-6 space-y-4">
+                  <IntegrationHealthItem
+                    icon={<MessageSquare className="h-4 w-4" />}
+                    label="WhatsApp"
+                    status={
+                      integrationHealth.isError
+                        ? "ERROR"
+                        : (integrationHealth.data?.whatsapp.status ?? "NOT_AVAILABLE")
+                    }
+                    detail={
+                      integrationHealth.isPending
+                        ? "Verificando conexão…"
+                        : (integrationHealth.data?.whatsapp.detail ?? "Falha ao verificar")
+                    }
+                  />
+                  <IntegrationHealthItem
+                    icon={<CalendarDays className="h-4 w-4" />}
+                    label="Google Agenda"
+                    status={
+                      integrationHealth.isError
+                        ? "ERROR"
+                        : (integrationHealth.data?.googleCalendar.status ?? "NOT_AVAILABLE")
+                    }
+                    detail={
+                      integrationHealth.isPending
+                        ? "Verificando conexões…"
+                        : (integrationHealth.data?.googleCalendar.detail ?? "Falha ao verificar")
+                    }
+                  />
+                  <IntegrationHealthItem
+                    icon={<DollarSign className="h-4 w-4" />}
+                    label="Pagamentos"
+                    status={
+                      integrationHealth.isError
+                        ? "ERROR"
+                        : (integrationHealth.data?.payments.status ?? "NOT_AVAILABLE")
+                    }
+                    detail={
+                      integrationHealth.isPending
+                        ? "Verificando provedor…"
+                        : (integrationHealth.data?.payments.detail ?? "Falha ao verificar")
+                    }
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full mt-2 text-xs tracking-tighter"
+                    asChild
+                  >
+                    <Link to="/admin/configuracoes/integracoes">Central de Integrações</Link>
+                  </Button>
+                </CardContent>
+              </Card>
 
-          {/* Caixa e Financeiro Rápido */}
-          <Card className="border-gold/5 bg-gold/5">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-gold-ink" /> Caixa do Dia
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-baseline">
-                <span className="text-3xl font-black tracking-tighter">
-                  {caixaDeHoje !== null ? formatMoney(caixaDeHoje) : blocoDeHoje.erro ? "—" : "..."}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground italic">
-                Considerando apenas atendimentos finalizados.
-              </p>
-              <Button className="w-full bg-primary text-primary-foreground" asChild>
-                <Link to="/admin/caixa">Gerenciar Caixa</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+              {/* Caixa e Financeiro Rápido */}
+              <Card className="border-gold/5 bg-gold/5">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
+                    <DollarSign className="h-4 w-4 text-gold-ink" /> Caixa do Dia
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-baseline">
+                    <span className="text-3xl font-black tracking-tighter">
+                      {caixaDeHoje !== null
+                        ? formatMoney(caixaDeHoje)
+                        : blocoDeHoje.erro
+                          ? "—"
+                          : "..."}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground italic">
+                    Considerando apenas atendimentos finalizados.
+                  </p>
+                  <Button className="w-full bg-primary text-primary-foreground" asChild>
+                    <Link to="/admin/caixa">Gerenciar Caixa</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
 
-        {/* Período dos indicadores (F14a): vale para faltas, faturamento e sinal */}
-        <div className="lg:col-span-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Indicadores dos últimos {period} dias</h2>
-          <SeletorDePeriodo valor={period} onMudar={setPeriod} />
-        </div>
+            {/* Período dos indicadores (F14a): vale para faltas, faturamento e sinal */}
+            <div className="lg:col-span-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-bold">Indicadores dos últimos {period} dias</h2>
+              <SeletorDePeriodo valor={period} onMudar={setPeriod} />
+            </div>
 
-        <FaturamentoDoPeriodo
-          // `stats` só existe com o período atual: trocou e a leitura nova
-          // ainda não chegou, é esqueleto, nunca os dias do período anterior
-          dias={stats?.dailyRevenue ?? null}
-          periodo={period}
-          carregando={lendo}
-          erro={error}
-          onTentar={() => setTentativa((t) => t + 1)}
-        />
+            <FaturamentoDoPeriodo
+              // `stats` só existe com o período atual: trocou e a leitura nova
+              // ainda não chegou, é esqueleto, nunca os dias do período anterior
+              dias={stats?.dailyRevenue ?? null}
+              periodo={period}
+              carregando={lendo}
+              erro={error}
+              onTentar={() => setTentativa((t) => t + 1)}
+            />
 
-        {/* KPIs de Retenção e Inteligência */}
-        <Card className="border-gold/5 overflow-hidden">
-          <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-              <Brain className="h-4 w-4 text-gold-ink" /> Clientes e faltas
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-6 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground font-bold">Faltas no período</p>
-                <p className="text-xl font-bold text-status-faltou-fg">
-                  {indicador((s) => `${s.noShowRate.toFixed(1).replace(".", ",")}%`)}
+            {/* KPIs de Retenção e Inteligência */}
+            <Card className="border-gold/5 overflow-hidden">
+              <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
+                <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-gold-ink" /> Clientes e faltas
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground font-bold">Faltas no período</p>
+                    <p className="text-xl font-bold text-status-faltou-fg">
+                      {indicador((s) => `${s.noShowRate.toFixed(1).replace(".", ",")}%`)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Faltas sobre concluídos + faltas. Cancelados e pendentes não contam.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground font-bold">Clientes cadastrados</p>
+                    <p className="text-xl font-bold">{indicador((s) => String(s.clientsCount))}</p>
+                  </div>
+                </div>
+                <div className="p-3 bg-muted/50 rounded-lg border border-border/50">
+                  <p className="text-xs text-muted-foreground italic">
+                    Indicadores calculados somente com os dados reais do período selecionado.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Sinal via Pix recebido e faltas (só a dona principal: RLS dos recebimentos) */}
+            {shop?.id && user?.id ? (
+              <SinalEFaltas shopId={shop.id} userId={user.id} dias={period} />
+            ) : null}
+          </div>
+
+          {shop?.id && gerenciaALoja(contexts, shop.id) ? (
+            <MedicaoDeRetorno shopId={shop.id} dias={period} />
+          ) : null}
+
+          {/* Public Link Card - Refined */}
+          <Card className="p-6 border-gold/10 bg-gradient-to-br from-card to-muted/20">
+            <div className="flex flex-col md:flex-row items-center gap-6">
+              <div className="flex-1 space-y-2">
+                <h2 id="titulo-da-vitrine" className="text-xl font-bold">
+                  Vitrine Digital & Agendamento
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Seu link exclusivo para clientes agendarem direto pelo WhatsApp ou Instagram.
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Faltas sobre concluídos + faltas. Cancelados e pendentes não contam.
-                </p>
               </div>
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground font-bold">Clientes cadastrados</p>
-                <p className="text-xl font-bold">{indicador((s) => String(s.clientsCount))}</p>
+              {/* largura mínima só do md para cima: a 390 px sobravam ~310 px úteis (PLANO-BRIZU 2.3e) */}
+              <div className="w-full min-w-0 md:w-auto md:min-w-[300px]">
+                {shop?.slug ? (
+                  <PublicBookingLink
+                    rotuladoPor="titulo-da-vitrine"
+                    slug={shop.slug}
+                    shopName={shop.name ?? undefined}
+                    publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
+                  />
+                ) : (
+                  <Skeleton className="h-10 w-full" />
+                )}
               </div>
             </div>
-            <div className="p-3 bg-muted/50 rounded-lg border border-border/50">
-              <p className="text-xs text-muted-foreground italic">
-                Indicadores calculados somente com os dados reais do período selecionado.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Sinal via Pix recebido e faltas (só a dona principal: RLS dos recebimentos) */}
-        {shop?.id && user?.id ? (
-          <SinalEFaltas shopId={shop.id} userId={user.id} dias={period} />
-        ) : null}
-      </div>
-
-      {shop?.id && gerenciaALoja(contexts, shop.id) ? (
-        <MedicaoDeRetorno shopId={shop.id} dias={period} />
-      ) : null}
-
-      {/* Public Link Card - Refined */}
-      <Card className="p-6 border-gold/10 bg-gradient-to-br from-card to-muted/20">
-        <div className="flex flex-col md:flex-row items-center gap-6">
-          <div className="flex-1 space-y-2">
-            <h2 id="titulo-da-vitrine" className="text-xl font-bold">
-              Vitrine Digital & Agendamento
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Seu link exclusivo para clientes agendarem direto pelo WhatsApp ou Instagram.
-            </p>
-          </div>
-          {/* largura mínima só do md para cima: a 390 px sobravam ~310 px úteis (PLANO-BRIZU 2.3e) */}
-          <div className="w-full min-w-0 md:w-auto md:min-w-[300px]">
-            {shop?.slug ? (
-              <PublicBookingLink
-                rotuladoPor="titulo-da-vitrine"
-                slug={shop.slug}
-                shopName={shop.name ?? undefined}
-                publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
-              />
-            ) : (
-              <Skeleton className="h-10 w-full" />
-            )}
-          </div>
-        </div>
-      </Card>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
