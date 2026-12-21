@@ -21,8 +21,14 @@
  *   - PNG: assinatura válida e nenhum bloco de texto ou EXIF (tEXt, zTXt, iTXt,
  *     eXIf), que levaria texto ou localização fora dos pixels;
  *   - qualquer outro tipo de arquivo é recusado (a pasta só leva o que se conhece).
+ * O domínio real reprova em qualquer forma, com uma exceção exata: o e-mail
+ * público de contato da marca (EMAILS_DA_MARCA_PERMITIDOS), que o app mostra.
+ * Outro endereço @brizu.com.br, ou o domínio solto, continua reprovando.
  * O texto dos pixels é conferido pelo texto visível gravado ao lado de cada PNG
- * (tests/e2e/support/capturas.ts). Imprime só o arquivo e o NOME do padrão, nunca
+ * (tests/e2e/support/capturas.ts). Limite conhecido: os pixels de uma imagem
+ * servida pelo próprio app não são inspecionados. Hoje nenhuma fixture grava foto
+ * e o spec reprova imagem de outra origem; se uma fixture passar a ter foto, entra
+ * aqui uma lista de imagens permitidas. Imprime só o arquivo e o NOME do padrão, nunca
  * o que casou. Sai 0 sem achados, 1 com achados, 2 com uso errado.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -37,6 +43,13 @@ const PROIBIDOS = [
   ["projeto do Supabase", /supabase\.co\b/i],
   ["endereço interno", /\b(127\.0\.0\.1|localhost|host\.docker\.internal)\b|:54321\b/i],
 ];
+// o único endereço da marca que pode aparecer: o contato público, exato e como
+// palavra inteira (separada por espaço ou na borda da linha), com no máximo uma
+// abertura antes ( ( [ < " ' « “ ) e um fechamento e uma pontuação depois. Qualquer
+// outro caractere colado (letra, acento, apóstrofo, _, %, -, @, um domínio a mais)
+// deixa o domínio à vista e reprova
+const EMAILS_DA_MARCA_PERMITIDOS =
+  /(?<=(?:^|\s)[(\[<"'«“]?)contato@brizu\.com\.br(?=[)\]>"'»”]?[.,;:!?]?(?:$|\s))/gimu;
 const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const CPF = /(?<![\w.])\d{3}\.\d{3}\.\d{3}-\d{2}(?![\w])/;
 // celular ou fixo brasileiro, com ou sem +55, DDD, parênteses e separadores
@@ -71,7 +84,8 @@ export function cpfValido(digitos) {
 /**
  * O que o código do app (src/ e public/, as duas pastas de onde sai o que o app
  * mostra além do banco) traz escrito e casaria como dado pessoal: e-mails, telefones
- * e CPFs normalizados. Já é público (repositório aberto).
+ * e CPFs normalizados (sem máscara, só os de dígito verificador válido, os únicos que
+ * a checagem recusa). Já é público (repositório aberto).
  */
 export function publicosDoCodigo(raiz) {
   const permitidos = new Set();
@@ -90,7 +104,11 @@ export function publicosDoCodigo(raiz) {
         }
         for (const m of semTelefonesComDdd(texto).matchAll(TELEFONE_SEM_DDD))
           permitidos.add(m[0].replace(/\D/g, ""));
-        for (const m of texto.matchAll(CPF_SEM_MASCARA)) permitidos.add(m[0]);
+        // 11 dígitos soltos só entram se forem CPF válido: é só isso que a checagem das
+        // capturas recusa como CPF sem máscara. Um id de run do GitHub ou outro código
+        // num comentário não vira exceção (e um telefone de 11 dígitos entra acima,
+        // pelo padrão de telefone)
+        for (const m of texto.matchAll(CPF_SEM_MASCARA)) if (cpfValido(m[0])) permitidos.add(m[0]);
         for (const m of texto.matchAll(new RegExp(CPF.source, "g"))) permitidos.add(m[0]);
       }
     }
@@ -116,7 +134,9 @@ export function achadosDoTexto(
   { senhas = [], token = "", publicos = new Set() } = {},
 ) {
   const achados = [];
-  for (const [rotulo, re] of PROIBIDOS) if (re.test(texto)) achados.push(`${nome}: ${rotulo}`);
+  const semContatoDaMarca = texto.replace(EMAILS_DA_MARCA_PERMITIDOS, " ");
+  for (const [rotulo, re] of PROIBIDOS)
+    if (re.test(semContatoDaMarca)) achados.push(`${nome}: ${rotulo}`);
   for (const senha of senhas)
     if (senha && texto.includes(senha)) achados.push(`${nome}: a senha do e2e`);
   for (const m of texto.matchAll(EMAIL)) {

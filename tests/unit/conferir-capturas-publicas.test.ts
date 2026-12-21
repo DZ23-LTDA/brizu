@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { publicosDoCodigo } from "../../scripts/e2e/conferir-capturas-publicas.mjs";
+
 const RAIZ = join(__dirname, "..", "..");
 const ROTEIRO = join(RAIZ, "scripts", "e2e", "conferir-capturas-publicas.mjs");
 const SENHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a6978";
@@ -91,6 +93,7 @@ describe("conferir-capturas-publicas", () => {
     ["CPF", "documento 52998224725"],
     ["telefone fora da faixa fictícia", "(21) 98877-6655"],
     ["telefone fora da faixa fictícia", "+55 21 988776655"],
+    ["telefone fora da faixa fictícia", "celular 21988776655"],
     ["telefone fora da faixa fictícia", "ligue 98877-6655"],
     ["a senha do e2e", `senha ${SENHA}`],
   ])("recusa %s no texto da captura", (rotulo, texto) => {
@@ -99,6 +102,65 @@ describe("conferir-capturas-publicas", () => {
     expect(r.stderr).toContain(`tela--estado--390--light.txt: ${rotulo}`);
     // só o nome do padrão, nunca o que casou
     expect(r.stderr).not.toContain(texto);
+  });
+
+  it("aceita o e-mail público de contato da marca, só ele", () => {
+    const r = conferir(
+      captura(
+        "Ana Exemplo\nFale com contato@brizu.com.br.\n(contato@brizu.com.br) <contato@brizu.com.br>\ncontato@brizu.com.br",
+      ),
+    );
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    "suporte@brizu.com.br",
+    "contato@brizu.com.br.evil.example",
+    "xcontato@brizu.com.br",
+    "écontato@brizu.com.br",
+    "contato@brizu.com.brá",
+    "contato@brizu.com.br.ção",
+    "contato@brizu.com.br_extra",
+    "_contato@brizu.com.br",
+    "contato@brizu.com.br%41",
+    "contato@brizu.com.br.x",
+    '"contato@brizu.com.br"@evil.example',
+    "<contato@brizu.com.br>@evil.example",
+    'maria@"contato@brizu.com.br"',
+    "x'contato@brizu.com.br",
+    "x(contato@brizu.com.br",
+    "contato@brizu.com.br).x",
+    "contato@brizu.com.br e https://brizu.com.br/planos",
+  ])("o domínio real continua reprovando fora do contato exato: %s", (texto) => {
+    const r = conferir(captura(`Ana Exemplo\n${texto}`));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("tela--estado--390--light.txt: domínio real");
+  });
+
+  it("o código do app só vira exceção no que a checagem recusaria: id de run fica de fora", () => {
+    const raiz = mkdtempSync(join(tmpdir(), "raiz-"));
+    pastas.push(raiz);
+    mkdirSync(join(raiz, "src"));
+    writeFileSync(
+      join(raiz, "src", "medida.ts"),
+      [
+        "// medido no CI (runs 50783424532 e 50783423358, workflow de medida)",
+        'export const exemplo = "11987654321";',
+        'export const documento = "52998224725";',
+      ].join("\n"),
+    );
+    const publicos = publicosDoCodigo(raiz);
+    // ids de run do GitHub: 11 dígitos sem forma de CPF válido nem de telefone
+    expect(publicos.has("50783424532")).toBe(false);
+    expect(publicos.has("50783423358")).toBe(false);
+    // um telefone de 11 dígitos e um CPF válido escritos no código continuam exceção
+    expect(publicos.has("11987654321")).toBe(true);
+    expect(publicos.has("52998224725")).toBe(true);
+    // e, fora da lista, um telefone de 11 dígitos continua recusado na captura
+    const r = conferir(captura("Ana Exemplo\ncelular 21988776655"));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("telefone fora da faixa fictícia");
   });
 
   it("recusa dado pessoal também no manifest e no índice", () => {
