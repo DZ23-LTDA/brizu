@@ -250,6 +250,8 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
       [
         "src/integrations/supabase/auth-middleware.ts",
         "src/integrations/supabase/client.ts",
+        // só SUPABASE_URL, com o mesmo fallback do client.ts: a URL pública da foto própria
+        "src/lib/conta/foto-de-perfil-url.ts",
         "src/lib/infra/public-url.ts",
         "src/routes/[.]well-known/indexnow[.]txt.ts",
         "src/routes/__root.tsx",

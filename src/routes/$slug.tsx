@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { nomesDosRamos, capaPadraoDaEmpresa } from "@/lib/loja/ramos";
@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { BarraDeAgendar } from "@/components/vitrine/barra-de-agendar";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { getPictureSources } from "@/lib/conteudo/picture-sources";
 import {
   getBarberCatalogProfile,
   getVitrineDaLoja,
@@ -27,7 +28,6 @@ import { formatOpeningDay, sortOpeningHours } from "@/lib/agenda/expediente/open
 import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/conteudo/seo";
 import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/conteudo/seo-loja";
 import { LogoMarca } from "@/components/logo-marca";
-import { ShopReviews } from "@/components/shop/shop-reviews";
 import {
   ClubesDaLoja,
   PacotesDaLoja,
@@ -57,6 +57,20 @@ const PAYMENT_LABELS: Record<string, string> = {
   cartao_debito: "Cartão de débito",
   pix: "PIX",
 };
+/*
+ * Avaliações fora do carregamento inicial: elas ficam no pé da página e leem
+ * do navegador com o cliente do Supabase (~200 KB). Importadas direto, o
+ * cliente entrava no preload da vitrine e disputava a banda com a foto do LCP.
+ */
+const ShopReviews = lazy(() =>
+  import("@/components/shop/shop-reviews").then((m) => ({ default: m.ShopReviews })),
+);
+
+/** Foto que abre a vitrine (o LCP): a da loja ou a capa padrão do ramo. */
+function fotoDaVitrine(profile: Pick<BarberCatalogProfile, "image_url" | "ramos">): string {
+  return profile.image_url ?? capaPadraoDaEmpresa(profile.ramos);
+}
+
 /*
  * Endereço público da empresa: https://brizu.com.br/<slug> (link curto para
  * WhatsApp e redes). /barbearia/<slug> e /b/<slug> redirecionam para cá.
@@ -108,14 +122,28 @@ export const Route = createFileRoute("/$slug")({
     // foto existe de fato (mesma condição do endereço permanente).
     const temFoto = publicada && !!profile?.image_url;
     const imagem = temFoto ? imagemEstavelDaLoja(siteOrigin(), params.slug) : undefined;
+    const seo = seoMeta({
+      title,
+      description,
+      path: `/${params.slug}`,
+      ...(imagem ? { image: imagem } : {}),
+      noindex: !profile?.seo_indexable,
+    });
+    // A foto do topo é o LCP da vitrine. No <body> ela só é descoberta depois
+    // do CSS embutido no HTML; o preload no <head> a pede junto com o começo do
+    // documento. Só quando ela é servida como veio: com variantes AVIF/WebP o
+    // navegador escolhe a fonte no <picture>, e o preload baixaria outra.
+    // O href é o mesmo texto do src do <img> (sem recodificar): só assim o
+    // navegador reaproveita o download do preload.
+    const foto = profile ? fotoDaVitrine(profile) : null;
+    const fontes = foto ? getPictureSources(foto) : null;
+    const preloadDaFoto =
+      foto && fontes && !fontes.avif && !fontes.webp
+        ? [{ rel: "preload", as: "image", href: foto, fetchPriority: "high" as const }]
+        : [];
     return {
-      ...seoMeta({
-        title,
-        description,
-        path: `/${params.slug}`,
-        ...(imagem ? { image: imagem } : {}),
-        noindex: !profile?.seo_indexable,
-      }),
+      ...seo,
+      links: [...seo.links, ...preloadDaFoto],
       scripts: dados.map((d) => ({ type: "application/ld+json", children: jsonLdSeguro(d) })),
     };
   },
@@ -216,7 +244,7 @@ function BarberCatalogProfilePage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-8 sm:pt-10">
         <section className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
           <ResponsiveImage
-            src={profile.image_url ?? capaPadraoDaEmpresa(profile.ramos)}
+            src={fotoDaVitrine(profile)}
             alt={profile.image_url ? `Foto de ${profile.name}` : ""}
             width={560}
             height={560}
@@ -370,7 +398,11 @@ function BarberCatalogProfilePage() {
           <section id="avaliar" className="mt-10 scroll-mt-24 border-t border-border pt-8">
             <h2 className="text-xl font-bold">Avaliações</h2>
             <div className="mt-4">
-              <ShopReviews shopId={profile.shop_id} onAggregateChange={guardarNota} />
+              <Suspense
+                fallback={<p className="text-sm text-muted-foreground">Carregando avaliações…</p>}
+              >
+                <ShopReviews shopId={profile.shop_id} onAggregateChange={guardarNota} />
+              </Suspense>
             </div>
           </section>
         )}

@@ -18,13 +18,6 @@ vi.mock("@/integrations/supabase/client", () => ({
         },
       }),
     }),
-    storage: {
-      from: (balde: string) => ({
-        getPublicUrl: (caminho: string) => ({
-          data: { publicUrl: `https://brizu.test/${balde}/${caminho}` },
-        }),
-      }),
-    },
   },
 }));
 
@@ -41,10 +34,15 @@ const montar = () =>
 const foto = (nome: string) => screen.queryByRole("img", { name: nome }) as HTMLImageElement | null;
 
 beforeEach(() => {
+  // a URL da foto própria sai do endereço do Supabase (src/lib/conta/foto-de-perfil-url.ts)
+  vi.stubEnv("VITE_SUPABASE_URL", "https://brizu.test");
   pedidos.length = 0;
   resposta = Promise.resolve({ data: [{ id: "p1", foto_propria: PROPRIA }], error: null });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 describe("foto no cartão do profissional", () => {
   it("lê só o caminho da foto na visão pública da loja", async () => {
