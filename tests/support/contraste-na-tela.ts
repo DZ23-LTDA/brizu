@@ -33,6 +33,12 @@ export type Conferido = {
   medidas: Record<"desktop" | "celular", { claro: number; escuro: number }>;
   pagina: string;
   seletor: string;
+  /**
+   * Prazo próprio do caso no e2e contraste-foto, só para mais (nunca abaixo do
+   * padrão de 30 s do Playwright). Para blocos com muitas unidades, medidas uma
+   * a uma com rolagem até cada foto carregar.
+   */
+  prazoMs?: number;
 };
 
 const m = (dc: number, de: number, cc: number, ce: number) => ({
@@ -115,6 +121,11 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
     medidas: m(5.11, 5.11, 5.08, 5.08),
     pagina: "/",
     seletor: '[data-conferido="home-segmento"]',
+    // a grade inteira de segmentos, rolada e medida foto a foto: com um worker só
+    // levou de 19 a 91 s por caso no PC (estourou 30 s em 3 de 6 vezes e 90 s em
+    // 1 de 24). 120 s: acima do pior medido e, com o retry do CI nos 4 casos,
+    // 16 min no pior caso, dentro dos 20 min do passo Contrast e2e (dimensão 5, 21/12)
+    prazoMs: 120_000,
   },
   // /contato, /planos e /sobre, hero: foto clara a 10–20% sob degradê do fundo
   {

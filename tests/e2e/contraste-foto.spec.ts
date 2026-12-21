@@ -450,6 +450,12 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
     { nome: "celular", width: 390, height: 844, deviceScaleFactor: 3, celular: true },
   ]);
   expect([...TEMAS]).toEqual(["light", "dark"]);
+  // prazo próprio só para mais: nunca abaixo do padrão de 30 s
+  expect(
+    CONFERIDOS_NA_TELA.filter((c) => c.prazoMs !== undefined && c.prazoMs < 30_000).map(
+      (c) => c.seletor,
+    ),
+  ).toEqual([]);
   // e as conferências registradas: tirar uma (a contagem do CI cairia junto)
   // reprova aqui; pôr uma nova pede atualizar esta lista
   expect(CONFERIDOS_NA_TELA.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`).sort()).toEqual(
@@ -539,6 +545,7 @@ for (const t of TAMANHOS)
   for (const tema of TEMAS)
     for (const c of CONFERIDOS_NA_TELA) {
       test(`${t.nome}, ${tema}: ${c.modo} ${c.seletor} em ${c.pagina}`, async ({ browser }) => {
+        if (c.prazoMs !== undefined) test.setTimeout(c.prazoMs);
         const ctx = await abrir(browser, t, tema, { escolheuCookies: true });
         const page = await ctx.newPage();
         try {
