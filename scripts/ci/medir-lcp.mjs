@@ -111,18 +111,32 @@ function consolidar() {
       medianas.push(linha);
     }
   }
+  // a classe da máquina do runner: comparar medições só vale entre máquinas
+  // parecidas (scripts/ci/comparar-medicoes.mjs reprova acima de 15%)
+  const indices = resultados
+    .filter((r) => !r.erro)
+    .map((r) => r.valores?.benchmarkIndex)
+    .filter(Number.isFinite);
+  const maquina = indices.length
+    ? {
+        benchmarkIndex: mediana(indices),
+        minimo: Math.min(...indices),
+        maximo: Math.max(...indices),
+      }
+    : null;
   const resumo = {
     commit: process.env.GITHUB_SHA ?? null,
     versaoLighthouse,
     valido,
     minimoValidas,
     execucoesPorPagina: execucoes,
+    maquina,
     medianas,
     execucoes: resultados.map(({ versao: _versao, ...r }) => r),
   };
   // gravado a cada amostra: um job interrompido deixa o parcial, com valido=false
   writeFileSync(join(saida, "resumo.json"), `${JSON.stringify(resumo, null, 2)}\n`);
-  return { medianas, valido };
+  return { medianas, valido, maquina };
 }
 
 mkdirSync(join(saida, "bruto"), { recursive: true });
@@ -148,7 +162,7 @@ for (let i = 1; i <= execucoes; i++) {
     }
   }
 }
-const { medianas, valido } = consolidar();
+const { medianas, valido, maquina } = consolidar();
 const falhas = resultados.filter((r) => r.erro);
 
 const seg = (ms) => (ms === null ? "-" : (ms / 1000).toFixed(2));
@@ -165,6 +179,12 @@ const tabela = [
       `${num(m.pesoBytes === null ? null : m.pesoBytes / 1024)} | ${num(m.benchmarkIndex)} | ` +
       `${m.validas}/${execucoes} |`,
   ),
+  "",
+  maquina
+    ? `Máquina do runner: benchmarkIndex ${num(maquina.benchmarkIndex)} ` +
+      `(${num(maquina.minimo)}–${num(maquina.maximo)} nas execuções). Compare só com ` +
+      "`node scripts/ci/comparar-medicoes.mjs`: ele reprova par de máquinas com mais de 15% de diferença."
+    : "**Sem benchmarkIndex: esta medição não serve para comparação.**",
   "",
   ...(valido ? [] : ["**MEDIÇÃO INVÁLIDA: há página com execuções válidas de menos.**", ""]),
   ...(falhas.length
