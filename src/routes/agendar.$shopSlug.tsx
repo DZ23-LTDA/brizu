@@ -53,7 +53,7 @@ import {
   type CampoDoResumo,
 } from "@/components/booking-wizard/passos";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
-import { carregarPassoDeDados } from "@/components/booking-wizard/carregar-passo-de-dados";
+import { adiantarPassoDeDadosQuandoOcioso } from "@/components/booking-wizard/carregar-passo-de-dados";
 import { PassoDeDadosSobDemanda } from "@/components/booking-wizard/PassoDeDadosSobDemanda";
 import {
   criarHorariosAdiantados,
@@ -447,8 +447,6 @@ function BookingWizard() {
 
   async function escolherServico(s: Service, shopId: string) {
     const aindaVale = escolhaDeServico.iniciar();
-    // a etapa de dados (com a validação) vem em segundo plano; falha aqui não atrapalha agora
-    void carregarPassoDeDados().catch(() => {});
     toast.dismiss(AVISO_DE_SERVICO);
     const adiantados =
       !adiantadosUsados.current &&
@@ -1412,6 +1410,8 @@ function BookingWizard() {
             date={date}
             horarioOcupado={horarioOcupado}
             adiantados={horariosAdiantados}
+            // a etapa de dados (com a validação) desce depois dos horários, sem disputar a banda
+            onHorariosNaTela={adiantarPassoDeDadosQuandoOcioso}
             tz={shop.timezone || DEFAULT_TZ}
             diasFechados={diasFechados}
             onOutraData={escolherData}

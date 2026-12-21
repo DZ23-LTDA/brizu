@@ -223,11 +223,14 @@ export function StepTime({
   horarioOcupado = false,
   adiantados,
   onOutraData,
+  onHorariosNaTela,
   tz = DEFAULT_TZ,
   diasFechados = [],
 }: {
   /** Leva para o próximo dia com horário, quando este não tem nenhum livre. */
   onOutraData?: (date: Date) => void;
+  /** Avisa que a consulta do dia terminou (com ou sem horários): a banda ficou livre. */
+  onHorariosNaTela?: () => void;
   tz?: string;
   diasFechados?: readonly number[];
   adiantados?: HorariosAdiantados<RespostaDeHorarios>;
@@ -247,6 +250,11 @@ export function StepTime({
   const [limitado, setLimitado] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const fetchAvailability = useServerFn(getPublicAvailability);
+  // num ref, para a troca do aviso não refazer a consulta
+  const avisarHorariosNaTela = useRef(onHorariosNaTela);
+  useEffect(() => {
+    avisarHorariosNaTela.current = onHorariosNaTela;
+  }, [onHorariosNaTela]);
   // o botão "Finalizar" some ao voltar para cá: o foco vai para o aviso, para o
   // leitor de tela e o teclado saberem por que a pessoa voltou
   const avisoRef = useRef<HTMLDivElement>(null);
@@ -326,6 +334,7 @@ export function StepTime({
         setAvailabilityFailed(requestFailed);
         setLimitado(barrado);
         setLoading(false);
+        avisarHorariosNaTela.current?.();
       }
     })();
     return () => {
