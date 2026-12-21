@@ -83,38 +83,64 @@ export async function medirFocoAtual(page: Page): Promise<MedidaDoFoco | null> {
       return partes;
     };
 
-    const cs = getComputedStyle(el);
-    const sombras =
-      cs.boxShadow === "none"
-        ? []
-        : partir(cs.boxShadow, ",").map((s) => {
-            const fichas = partir(s, " ");
-            const interna = fichas.includes("inset");
-            const numeros = fichas.filter((f) => /^-?[\d.]+(px)?$/.test(f)).map(px);
-            const cor =
-              fichas.find((f) => f !== "inset" && !/^-?[\d.]+(px)?$/.test(f)) ?? "rgba(0,0,0,0)";
-            return {
-              cor: rgba(cor),
-              desfoque: numeros[2] ?? 0,
-              espalhamento: numeros[3] ?? 0,
-              interna,
-            };
-          });
-    const nome = (el.getAttribute("aria-label") || el.textContent || "")
-      .trim()
-      .replace(/\s+/g, " ");
-    return {
-      alvo: `${el.tagName.toLowerCase()} "${nome.slice(0, 40)}"`,
-      outline: {
-        estilo: cs.outlineStyle,
-        largura: px(cs.outlineWidth),
-        deslocamento: px(cs.outlineOffset),
-        cor: rgba(cs.outlineColor),
-      },
-      sombras,
-      fundoAoRedor: fundoDe(el, false),
-      fundoDoElemento: fundoDe(el, true),
+    const medirDe = (alvo: HTMLElement) => {
+      const cs = getComputedStyle(alvo);
+      const sombras =
+        cs.boxShadow === "none"
+          ? []
+          : partir(cs.boxShadow, ",").map((s) => {
+              const fichas = partir(s, " ");
+              const interna = fichas.includes("inset");
+              const numeros = fichas.filter((f) => /^-?[\d.]+(px)?$/.test(f)).map(px);
+              const cor =
+                fichas.find((f) => f !== "inset" && !/^-?[\d.]+(px)?$/.test(f)) ?? "rgba(0,0,0,0)";
+              return {
+                cor: rgba(cor),
+                desfoque: numeros[2] ?? 0,
+                espalhamento: numeros[3] ?? 0,
+                interna,
+              };
+            });
+      const nome = (alvo.getAttribute("aria-label") || alvo.textContent || "")
+        .trim()
+        .replace(/\s+/g, " ");
+      return {
+        alvo: `${alvo.tagName.toLowerCase()} "${nome.slice(0, 40)}"`,
+        outline: {
+          estilo: cs.outlineStyle,
+          largura: px(cs.outlineWidth),
+          deslocamento: px(cs.outlineOffset),
+          cor: rgba(cs.outlineColor),
+        },
+        sombras,
+        fundoAoRedor: fundoDe(alvo, false),
+        fundoDoElemento: fundoDe(alvo, true),
+      };
     };
+    const temIndicador = (m: ReturnType<typeof medirDe>) =>
+      (m.outline.estilo !== "none" &&
+        m.outline.estilo !== "hidden" &&
+        m.outline.largura > 0 &&
+        m.outline.cor[3] > 0) ||
+      m.sombras.some((s) => s.espalhamento > 0 && s.desfoque <= 1 && s.cor[3] > 0);
+
+    const propria = medirDe(el);
+    // campo sem desenho próprio (o rótulo ou a caixa em volta é que ganha o anel por :focus-within):
+    // o indicador é o do contêiner mais próximo que o tem, medido do mesmo jeito (3:1 e 2 px)
+    if (!temIndicador(propria)) {
+      let p = el.parentElement;
+      for (let n = 0; p && n < 4; n += 1, p = p.parentElement) {
+        if (!p.matches(":focus-within")) continue;
+        const m = medirDe(p);
+        if (temIndicador(m)) {
+          return {
+            ...m,
+            alvo: `${propria.alvo} (indicador no contêiner ${p.tagName.toLowerCase()})`,
+          };
+        }
+      }
+    }
+    return propria;
   });
 }
 
@@ -129,15 +155,33 @@ export async function conferirFocoVisivel(page: Page, rotulo: string): Promise<v
   );
 }
 
-type Parada = { chave: string; dentro: boolean; temNome: boolean; repetida: boolean };
+type Parada = {
+  chave: string;
+  dentro: boolean;
+  temNome: boolean;
+  repetida: boolean;
+  /** onde a parada está na tela (para a ordem do foco) e se uma barra fixa a cobre inteira */
+  topo: number;
+  encoberto: boolean;
+  /** input de data ou hora: o Tab o visita mais de uma vez (um segmento por vez) */
+  segmentado: boolean;
+};
 
 /** o nome acessível "de bolso" do elemento com foco: rótulo ARIA, rótulo de campo, texto ou título */
-async function lerParada(page: Page, dialogo: Locator): Promise<Parada> {
-  const caixa = await dialogo.elementHandle();
+async function lerParada(page: Page, dialogo: Locator | null): Promise<Parada> {
+  const caixa = dialogo ? await dialogo.elementHandle() : null;
   return page.evaluate((raiz) => {
     const el = document.activeElement as HTMLElement | null;
     if (!el || el === document.body) {
-      return { chave: "(corpo)", dentro: false, temNome: false, repetida: false };
+      return {
+        chave: "(corpo)",
+        dentro: false,
+        temNome: false,
+        repetida: false,
+        topo: 0,
+        encoberto: false,
+        segmentado: false,
+      };
     }
     // a volta se reconhece pelo PRÓPRIO elemento (não pela posição, que muda quando o diálogo rola)
     const vistos = ((window as unknown as { __passeio?: WeakSet<Element> }).__passeio ??=
@@ -172,6 +216,28 @@ async function lerParada(page: Page, dialogo: Locator): Promise<Parada> {
       dentro: raiz ? raiz.contains(el) : false,
       temNome: nome.length > 0,
       repetida,
+      topo: Math.round(r.top + window.scrollY),
+      // encoberto = algo que não é o controle nem parte dele, preso à tela (fixo ou sticky), PINTA por
+      // cima do centro do controle (WCAG 2.4.11). Quem decide é o desenho (elementFromPoint), não a
+      // geometria: o link "Pular para o conteúdo" fica sob o cabeçalho fixo na geometria, mas tem
+      // z-index maior e aparece por cima
+      encoberto: (() => {
+        if (r.width <= 0 || r.height <= 0) return false;
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        if (cx < 0 || cy < 0 || cx > window.innerWidth || cy > window.innerHeight) return false;
+        const acima = document.elementFromPoint(cx, cy);
+        if (!acima || acima === el || el.contains(acima) || acima.contains(el)) return false;
+        for (let p: Element | null = acima; p; p = p.parentElement) {
+          const pos = getComputedStyle(p).position;
+          if (pos === "fixed" || pos === "sticky") return true;
+        }
+        return false;
+      })(),
+      // campo de data e hora: o Tab passa pelos segmentos (dia, mês, ano) do MESMO elemento
+      segmentado:
+        el instanceof HTMLInputElement &&
+        ["date", "time", "datetime-local", "month", "week"].includes(el.type),
     };
   }, caixa);
 }
@@ -250,4 +316,123 @@ export async function fecharComEscDevolveFoco(
   await page.keyboard.press("Escape");
   await expect(alvo).toHaveCount(0);
   await expect(gatilho).toBeFocused();
+}
+
+/**
+ * Tab pela PÁGINA inteira (do topo até o foco sair dela ou voltar a um controle já visto) e reprova: parada sem nome acessível, sem foco visível (3:1 e 2 px),
+ * encoberta por barra fixa, armadilha (o Tab não sai do mesmo controle) e ordem que volta demais
+ * (mais de 3 saltos de mais de 400 px para cima, fora a volta ao topo). O teto de paradas é o maior
+ * entre `maximo` e o número de controles focáveis visíveis da página + 5 (limitado a 150); se o
+ * passeio gasta o teto sem chegar ao fim, REPROVA: nunca declara a página percorrida sem ter
+ * chegado ao fim da sequência. Limites conhecidos: o fundo do contraste compõe só background-color (foto e gradiente do hero não entram; medir por pixels fica para depois); o conteúdo DENTRO de um iframe não é percorrido.
+ */
+export async function passeioDaPagina(
+  page: Page,
+  rotulo: string,
+  {
+    maximo = 45,
+    parcial,
+  }: {
+    maximo?: number;
+    /**
+     * Passeio EXPLÍCITO e limitado: só as primeiras `paradas`, sem exigir o fim da sequência nem a
+     * regra de saltos para cima. Cada parada continua conferida (nome, foco visível, encoberto).
+     * `motivo` é obrigatório e aparece no relatório: é lacuna registrada, nunca silêncio.
+     */
+    parcial?: { paradas: number; motivo: string };
+  } = {},
+): Promise<{ paradas: number }> {
+  const problemas: string[] = [];
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo(0, 0);
+    (window as unknown as { __passeio?: WeakSet<Element> }).__passeio = new WeakSet<Element>();
+  });
+  const focaveis = await page.evaluate(
+    () =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter(
+        (e) =>
+          !e.hasAttribute("disabled") &&
+          e.getAttribute("type") !== "hidden" &&
+          e.getAttribute("tabindex") !== "-1" &&
+          e.getClientRects().length > 0,
+      ).length,
+  );
+  const teto = parcial ? parcial.paradas : Math.min(150, Math.max(maximo, focaveis + 5));
+  let anterior: Parada | null = null;
+  let paradas = 0;
+  let saltosParaCima = 0;
+  let terminou = false;
+  let visitasSeguidas = 0;
+  let primeira = "";
+  for (let i = 0; i < teto; i += 1) {
+    await page.keyboard.press("Tab");
+    const parada = await lerParada(page, null);
+    // o foco saiu da página (corpo): fim da sequência
+    if (parada.chave === "(corpo)") {
+      terminou = true;
+      break;
+    }
+    if (parada.repetida) {
+      const mesma = !!anterior && anterior.chave === parada.chave;
+      // input nativo de data e hora: cada Tab anda um segmento (dia, mês, ano, e o botão do calendário)
+      // dentro do MESMO elemento; só é armadilha se passar de 8 visitas seguidas
+      if (mesma && parada.segmentado && visitasSeguidas < 8) {
+        visitasSeguidas += 1;
+        continue;
+      }
+      if (mesma) problemas.push(`armadilha: o Tab não sai de ${parada.chave}`);
+      // o fim normal é a volta ao PRIMEIRO controle; voltar a qualquer outro já visto é ciclo (A→B→C→B)
+      else if (parada.chave !== primeira) {
+        problemas.push(
+          `ciclo: o Tab voltou a ${parada.chave}, que não é o primeiro controle (${primeira})`,
+        );
+      }
+      // a volta ao primeiro controle só é o fim normal depois de cobrir ao menos metade dos focáveis da
+      // página (a folga cobre grupos de rádio e conteúdo recolhido); antes disso é ciclo A→B→C→A
+      else if (!parcial && paradas < Math.floor(focaveis / 2)) {
+        problemas.push(
+          `ciclo: o Tab voltou ao primeiro controle após só ${paradas} de ${focaveis} controles focáveis`,
+        );
+      }
+      terminou = true;
+      break;
+    }
+    visitasSeguidas = 0;
+    paradas += 1;
+    if (paradas === 1) primeira = parada.chave;
+    if (!parada.temNome) problemas.push(`parada sem nome acessível: ${parada.chave}`);
+    if (parada.encoberto) problemas.push(`foco encoberto por barra fixa: ${parada.chave}`);
+    if (anterior && parada.topo < anterior.topo - 400) saltosParaCima += 1;
+    const medida = await medirFocoAtual(page);
+    if (medida) {
+      const av = avaliarFoco(medida);
+      if (!av.ok) problemas.push(`foco invisível em ${medida.alvo}: ${av.motivo}`);
+    }
+    anterior = parada;
+  }
+  if (parcial) {
+    if (paradas < parcial.paradas) {
+      problemas.push(
+        `o passeio parcial acabou com ${paradas} de ${parcial.paradas} paradas: a cobertura prometida não foi feita`,
+      );
+    }
+    console.log(
+      `${rotulo}: passeio PARCIAL de ${parcial.paradas} paradas (${paradas} feitas). ${parcial.motivo}`,
+    );
+  } else if (!terminou) {
+    problemas.push(
+      `o passeio gastou o teto de ${teto} paradas sem chegar ao fim (${focaveis} controles focáveis)`,
+    );
+  }
+  if (!parcial && saltosParaCima > 3) {
+    problemas.push(`a ordem do foco volta para cima ${saltosParaCima} vezes (mais de 3)`);
+  }
+  expect(paradas, `${rotulo}: a página não tem parada de teclado`).toBeGreaterThan(0);
+  expect(problemas, `${rotulo}: problemas de teclado e foco`).toEqual([]);
+  return { paradas };
 }

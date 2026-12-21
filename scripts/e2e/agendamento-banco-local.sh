@@ -415,6 +415,9 @@ psql_db < "$RAIZ/tests/e2e/fixtures/cliente-fidelidade.sql" > /dev/null
 # teste cancela a reserva do cliente comum (já conferida no banco acima)
 # shellcheck disable=SC2086
 no_grupo 2 && $PW test tests/e2e/axe-cliente.spec.ts --project=desktop-chromium --retries=0
+# fatia 4 (J3): o cliente final só com o teclado (perfil e tela de exclusão da conta, sem excluir)
+# shellcheck disable=SC2086
+no_grupo 2 && $PW test tests/e2e/teclado-cliente.spec.ts --project=desktop-chromium --retries=0
 # "Avisos e ofertas" (F27-8): o cliente comum liga e desliga o consentimento de
 # marketing no /app/perfil, no celular. A fixture confirma o telefone da ficha dele
 psql_db < "$RAIZ/tests/e2e/fixtures/avisos-e-ofertas.sql" > /dev/null
@@ -514,6 +517,12 @@ if no_grupo 3; then
 fi
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-logado-restante.spec.ts --project=desktop-chromium --retries=0
+# fatia 4 (J1 e J2): o teclado nas páginas inteiras (nome, foco visível medido, sem armadilha), do
+# visitante e da dona, e o login só com o teclado
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/teclado-paginas.spec.ts --project=desktop-chromium --retries=0
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/teclado-login.spec.ts --project=desktop-chromium --retries=0
 
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
