@@ -328,7 +328,7 @@ function Hero() {
               className="mt-8 grid gap-3 rounded-2xl bg-white p-3 text-marinho shadow-xl sm:grid-cols-[1fr_1fr_auto]"
             >
               {/* o campo não tem contorno próprio: o foco aparece no rótulo inteiro (PUB-03) */}
-              <label className="grid gap-1 rounded-lg px-2 focus-within:ring-2 focus-within:ring-gold focus-within:ring-offset-2 focus-within:ring-offset-white">
+              <label className="grid gap-1 rounded-lg px-2 focus-within:ring-2 focus-within:ring-marinho focus-within:ring-offset-2 focus-within:ring-offset-white">
                 <span className="text-xs font-semibold">O que você procura?</span>
                 <input
                   type="search"
@@ -340,7 +340,7 @@ function Hero() {
                   className="min-w-0 bg-transparent py-1 text-base shadow-none outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
                 />
               </label>
-              <label className="grid gap-1 rounded-lg border-t border-marinho/15 px-2 pt-2 focus-within:ring-2 focus-within:ring-gold focus-within:ring-offset-2 focus-within:ring-offset-white sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+              <label className="grid gap-1 rounded-lg border-t border-marinho/15 px-2 pt-2 focus-within:ring-2 focus-within:ring-marinho focus-within:ring-offset-2 focus-within:ring-offset-white sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
                 <span className="text-xs font-semibold">Onde?</span>
                 <input
                   type="text"
@@ -487,7 +487,7 @@ function Segmentos() {
               aria-expanded={todas}
               aria-controls="outras-categorias"
               onClick={() => setTodas((v) => !v)}
-              className="inline-flex items-center rounded-full px-3 py-1.5 text-sm font-semibold text-gold-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold any-pointer-coarse:min-h-11"
+              className="inline-flex items-center rounded-full px-3 py-1.5 text-sm font-semibold text-gold-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background any-pointer-coarse:min-h-11"
             >
               {todas ? "Ver menos" : `Ver todas as categorias (${OUTRAS_CATEGORIAS.length})`}
             </button>

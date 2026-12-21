@@ -173,7 +173,7 @@ export function PublicHeader() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="lg:hidden inline-flex h-10 w-10 any-pointer-coarse:h-11 any-pointer-coarse:w-11 items-center justify-center rounded-full border border-border/50 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-gold"
+            className="lg:hidden inline-flex h-10 w-10 any-pointer-coarse:h-11 any-pointer-coarse:w-11 items-center justify-center rounded-full border border-border/50 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             aria-label={open ? "Fechar menu de navegação" : "Abrir menu de navegação"}
             aria-expanded={open}
             aria-controls="mobile-navigation"

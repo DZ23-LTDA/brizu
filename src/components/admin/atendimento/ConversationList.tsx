@@ -80,7 +80,7 @@ export function ConversationList({
               value={search}
               maxLength={TAMANHO_DA_BUSCA}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="pl-9 bg-muted/30 focus-visible:ring-gold/50"
+              className="pl-9 bg-muted/30"
             />
           </div>
 

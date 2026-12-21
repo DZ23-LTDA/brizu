@@ -793,7 +793,7 @@ export function ChatWindow({
                 draft.trim() &&
                 onSend()
               }
-              className="bg-muted/30 focus-visible:ring-gold/50"
+              className="bg-muted/30"
             />
             {/* Sem o microfone, o botão de enviar é sempre o mesmo — desabilitado
                 enquanto não há texto, em vez de trocar por um botão inerte. */}

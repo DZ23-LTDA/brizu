@@ -26,6 +26,14 @@ describe("foco visível", () => {
     const campos = home.match(/className="min-w-0 bg-transparent[^"]*outline-none[^"]*"/g) ?? [];
     expect(campos).toHaveLength(2);
     for (const c of campos) expect(c).toContain("shadow-none");
+    // o cartão da busca é bg-white nos dois temas: o anel do rótulo tem de ser escuro (marca fixa), não o
+    // gold-ink, que no tema escuro é coral claro e dava 2,29:1 sobre o branco (qa/ 50976606637)
+    const rotulos = home.match(/<label className="grid gap-1[^"]*focus-within:ring-[^"]*"/g) ?? [];
+    expect(rotulos).toHaveLength(2);
+    for (const r of rotulos) {
+      expect(r).toContain("focus-within:ring-marinho");
+      expect(r).not.toContain("gold-ink");
+    }
   });
 
   it("o rodapé navy tem foco claro: o anel navy do tema claro some nele", () => {
