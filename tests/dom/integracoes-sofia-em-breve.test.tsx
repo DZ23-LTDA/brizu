@@ -15,9 +15,9 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: "loja-1" }, loading: false, error: null }),
 }));
 // A função de servidor e o react-start vão inteiros no mock, sem o original: só
-// importá-los custava de 6 a 9 s no contêiner carregado (o zod, que o vitest.config
-// manda transformar por inteiro, mais o middleware de sessão), e o teste estourava os
-// 15 s. O catálogo vem de verdade, do módulo puro integration-hub-catalog.
+// importá-los custava de 6 a 9 s no contêiner carregado (o zod, então transformado
+// por inteiro pelo vitest, mais o middleware de sessão), e o teste estourava os 15 s.
+// O catálogo vem de verdade, do módulo puro integration-hub-catalog.
 vi.mock("@/lib/plataforma/integration-hub.functions", () => ({
   listProviders: async () => [
     { kind: "ai", provider: "openai", enabled: true, last_status: "ok", last_checked_at: null },

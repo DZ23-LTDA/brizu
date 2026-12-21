@@ -11,10 +11,11 @@ export default defineConfig({
     // Só relatório (não muda limite): todo teste acima de 5 s aparece como lento,
     // inclusive os DOM, que têm folga maior de tempo limite (ver projeto dom).
     slowTestThreshold: 5_000,
-    // zod v4 e ESM-only: sem inline, o vite externaliza o pacote e o `z`
-    // chega undefined no runtime de teste -> 5 arquivos falhavam so de
-    // importar, entre eles tests/integration/webhooks-security.test.ts.
-    server: { deps: { inline: ["zod"] } },
+    // O zod NÃO vai em server.deps.inline: no vitest 4 com o zod 4.6 o pacote
+    // externalizado carrega certo (o `undefined` do vitest antigo não volta:
+    // webhooks-security e a suíte inteira passam). Inline, cada arquivo que o
+    // importava pagava de 4 a 6 s só para transformá-lo, e os testes de rota
+    // estouravam o tempo sob carga (medido em 18/12/2026).
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],
