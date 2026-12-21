@@ -1,12 +1,14 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { buscaDoBlog } from "@/lib/comum/buscas-das-rotas";
 
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { PublicLayout } from "@/components/public/public-layout";
 import { BlogPostCard, BlogEmptyState, type BlogCardPost } from "@/components/blog/blog-post-card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MARCA } from "@/lib/infra/marca";
 import { PUBLIC_BRANDS } from "@/lib/conteudo/discoverability";
 
@@ -70,17 +72,31 @@ async function fetchPosts(category?: string): Promise<PostRow[]> {
 export const Route = createFileRoute("/blog/")({
   validateSearch: (search) => buscaDoBlog.parse(search),
   loaderDeps: ({ search: { category } }) => ({ category }),
+  // O cache do React Query não vai do servidor para o navegador: o que a página
+  // precisa na hidratação viaja como dado do loader. Antes, o componente
+  // suspendia na hidratação e a página inteira (cabeçalho junto) sumia enquanto
+  // o navegador buscava tudo de novo.
   loader: async ({ context: { queryClient }, deps: { category } }) => {
-    await Promise.all([
-      queryClient.ensureQueryData({
-        queryKey: ["blog-categories", BLOG_BRAND],
-        queryFn: fetchCategories,
-      }),
-      queryClient.ensureQueryData({
-        queryKey: ["blog-posts", BLOG_BRAND, category],
-        queryFn: () => fetchPosts(category),
-      }),
+    const categorias = {
+      queryKey: ["blog-categories", BLOG_BRAND],
+      queryFn: fetchCategories,
+    };
+    const artigos = {
+      queryKey: ["blog-posts", BLOG_BRAND, category],
+      queryFn: () => fetchPosts(category),
+    };
+    if (typeof window !== "undefined") {
+      // navegação no navegador: não espera; o casco aparece na hora e só a
+      // lista mostra o esqueleto. Erro aqui fica para a consulta do componente.
+      void queryClient.prefetchQuery(categorias);
+      void queryClient.prefetchQuery(artigos);
+      return null;
+    }
+    const [categories, posts] = await Promise.all([
+      queryClient.ensureQueryData(categorias),
+      queryClient.ensureQueryData(artigos),
     ]);
+    return { category, categories, posts };
   },
   head: () => ({
     ...seoMeta({
@@ -115,14 +131,19 @@ function BlogIndexPage() {
   const { category: activeCat } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
-  const { data: categories } = useSuspenseQuery({
+  const inicial = Route.useLoaderData();
+
+  const categorias = useQuery({
     queryKey: ["blog-categories", BLOG_BRAND],
     queryFn: fetchCategories,
+    initialData: inicial?.categories,
   });
 
-  const { data: posts } = useSuspenseQuery({
+  const artigos = useQuery({
     queryKey: ["blog-posts", BLOG_BRAND, activeCat],
     queryFn: () => fetchPosts(activeCat),
+    // só vale para a categoria que o servidor renderizou
+    initialData: inicial && inicial.category === activeCat ? inicial.posts : undefined,
   });
 
   return (
@@ -131,14 +152,36 @@ function BlogIndexPage() {
       title="Conhecimento para negócios de beleza e bem-estar"
       subtitle="Guias, cases e tendências para crescer com profissionalismo. Atualizado toda semana."
     >
-      {categories.length > 0 ? (
+      {categorias.isPending ? (
+        <div aria-hidden="true" className="mb-8 flex flex-wrap gap-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-7 w-24 rounded-full" />
+          ))}
+        </div>
+      ) : categorias.data === undefined ? (
+        <div role="alert" className="mb-8 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-muted-foreground">
+            Não deu para carregar os filtros por categoria.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void categorias.refetch()}
+            disabled={categorias.isFetching}
+          >
+            {categorias.isFetching ? "Tentando…" : "Tentar de novo"}
+          </Button>
+        </div>
+      ) : categorias.data.length > 0 ? (
+        // com dados em mãos, uma atualização que falhou não esconde os filtros
         <div className="mb-8 flex flex-wrap gap-2">
           <CatChip
             active={!activeCat}
             onClick={() => navigate({ search: { category: undefined } })}
             label="Todos"
           />
-          {categories.map((c) => (
+          {categorias.data.map((c) => (
             <CatChip
               key={c.id}
               active={activeCat === c.slug}
@@ -149,16 +192,64 @@ function BlogIndexPage() {
         </div>
       ) : null}
 
-      {posts.length === 0 ? (
-        <BlogEmptyState />
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2">
-          {posts.map((p) => (
-            <BlogPostCard key={p.id} post={toCardPost(p)} />
-          ))}
-        </div>
-      )}
+      <ListaDeArtigos
+        // erro só bloqueia sem dados: uma atualização que falhou (reconexão)
+        // mantém a lista que já estava na tela
+        estado={artigos.isPending ? "carregando" : artigos.data === undefined ? "erro" : "pronto"}
+        posts={artigos.data ?? []}
+        tentarDeNovo={() => void artigos.refetch()}
+        tentando={artigos.isFetching}
+      />
     </PublicLayout>
+  );
+}
+
+function ListaDeArtigos({
+  estado,
+  posts,
+  tentarDeNovo,
+  tentando,
+}: {
+  estado: "carregando" | "erro" | "pronto";
+  posts: PostRow[];
+  tentarDeNovo: () => void;
+  tentando: boolean;
+}) {
+  if (estado === "carregando") {
+    return (
+      <div aria-busy="true" data-testid="blog-carregando" className="grid gap-6 md:grid-cols-2">
+        <span className="sr-only" role="status">
+          Carregando artigos
+        </span>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} aria-hidden="true" className="space-y-3">
+            <Skeleton className="aspect-[16/9] w-full" />
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-full" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (estado === "erro") {
+    return (
+      <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center">
+        <p className="text-sm text-muted-foreground">
+          Não deu para carregar os artigos agora. Confira sua conexão e tente de novo.
+        </p>
+        <Button type="button" variant="outline" onClick={tentarDeNovo} disabled={tentando}>
+          {tentando ? "Tentando…" : "Tentar de novo"}
+        </Button>
+      </div>
+    );
+  }
+  if (posts.length === 0) return <BlogEmptyState />;
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      {posts.map((p) => (
+        <BlogPostCard key={p.id} post={toCardPost(p)} />
+      ))}
+    </div>
   );
 }
 
