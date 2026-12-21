@@ -1,15 +1,16 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Agenda: as ações de cada situação vêm de uma regra só (emAberto): Concluir e Marcar falta
-// só em atendimento em aberto. Faltou, Cancelado e Concluído não concluem (mexeria em receita,
+// Agenda: as ações de cada situação vêm da tabela única (src/lib/agenda/acoes-da-situacao.ts): UMA
+// ação principal, o resto no "⋯". Faltou, Cancelado e Concluído não concluem (mexeria em receita,
 // comissão e fidelidade); o banco também recusa (tests/sql/concluir-atendimento-encerrado.sql).
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   loja: { id: "loja-a", name: "Loja A" },
   status: vi.fn(),
+  checkin: vi.fn(),
   registrar: vi.fn(),
   previa: vi.fn(),
   toastErro: vi.fn(),
@@ -61,6 +62,9 @@ vi.mock("@/lib/financeiro/entitlements", () => ({
   fetchEntitlements: () => Promise.resolve(null),
 }));
 vi.mock("@/lib/agenda-v2.functions", () => ({
+  // o "Chegou" do detalhe (useRegistrarChegada) importa isto junto com a Agenda
+  checkInPelaEquipe: (...a: unknown[]) => mocks.checkin(...a),
+  desfazerChegada: () => Promise.resolve({ ok: true }),
   listScheduleBlocks: () => Promise.resolve([]),
 }));
 vi.mock("@/lib/barber-notifications.functions", () => ({
@@ -180,6 +184,7 @@ vi.mock("@/lib/google/google-calendar.functions", () => ({
 await import("@/routes/_authenticated/admin/agenda");
 
 beforeEach(() => {
+  mocks.checkin.mockReset().mockResolvedValue({ ok: true, ja_feito: false });
   mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.updates = 0;
   // o banco grava o evento junto com a falta e o servidor devolve o valor gravado
@@ -218,46 +223,84 @@ async function abrirQuadro() {
   return await screen.findByRole("group", { name: /Ana/ });
 }
 
-describe("Agenda: Concluir e Marcar falta só em atendimento em aberto", () => {
-  it.each(["pending", "confirmed"])(
-    "detalhe de %s tem Concluir, Marcar falta e Cancelar",
-    async (status) => {
-      AGENDAMENTO.status = status;
-      const detalhe = await abrirDetalhe();
-      expect(within(detalhe).getByRole("button", { name: "Concluir" })).toBeTruthy();
-      expect(within(detalhe).getByRole("button", { name: "Marcar falta" })).toBeTruthy();
-      expect(within(detalhe).getByRole("button", { name: "Cancelar" })).toBeTruthy();
-    },
-  );
+/** Abre o "⋯" do atendimento e devolve os nomes dos itens do menu. */
+async function itensDoMenu(dentro: HTMLElement): Promise<string[]> {
+  const mais = within(dentro).getByRole("button", { name: /^Mais ações de Ana/ });
+  // o menu abre pelo teclado (o jsdom não faz o toque do Radix)
+  fireEvent.keyDown(mais, { key: "Enter" });
+  const itens = await screen.findAllByRole("menuitem");
+  return itens.map((i) => i.textContent ?? "");
+}
+
+describe("Agenda: a tabela única das ações por situação", () => {
+  it("detalhe de pending: Confirmar em destaque; Chegou, Marcar falta e Cancelar no ⋯; sem Concluir", async () => {
+    AGENDAMENTO.status = "pending";
+    const detalhe = await abrirDetalhe();
+    expect(
+      detalhe.querySelector("[data-acao-principal]")?.getAttribute("data-acao-principal"),
+    ).toBe("confirmar");
+    expect(within(detalhe).queryByRole("button", { name: "Concluir" })).toBeNull();
+    expect(await itensDoMenu(detalhe)).toEqual(["Chegou", "Marcar falta", "Cancelar"]);
+  });
+
+  it("detalhe de confirmed: Chegou em destaque; Concluir, Marcar falta e Cancelar no ⋯", async () => {
+    AGENDAMENTO.status = "confirmed";
+    const detalhe = await abrirDetalhe();
+    expect(
+      detalhe.querySelector("[data-acao-principal]")?.getAttribute("data-acao-principal"),
+    ).toBe("chegou");
+    expect(await itensDoMenu(detalhe)).toEqual(["Concluir", "Marcar falta", "Cancelar"]);
+  });
 
   it.each(["no_show", "canceled", "completed"])(
-    "detalhe de %s não tem Concluir, Marcar falta nem Cancelar",
+    "detalhe de %s não tem Concluir, Marcar falta, Cancelar nem ⋯",
     async (status) => {
       AGENDAMENTO.status = status;
       const detalhe = await abrirDetalhe();
+      expect(detalhe.querySelector("[data-acao-principal]")).toBeNull();
+      expect(within(detalhe).queryByRole("button", { name: /^Mais ações/ })).toBeNull();
       expect(within(detalhe).queryByRole("button", { name: "Concluir" })).toBeNull();
       expect(within(detalhe).queryByRole("button", { name: "Marcar falta" })).toBeNull();
       expect(within(detalhe).queryByRole("button", { name: "Cancelar" })).toBeNull();
     },
   );
 
+  it("Chegou (check-in feito): Concluir em destaque, só Cancelar no ⋯ (cliente que chegou não vira falta)", async () => {
+    AGENDAMENTO.status = "confirmed";
+    (AGENDAMENTO as { checked_in_at?: string | null }).checked_in_at = new Date().toISOString();
+    try {
+      const detalhe = await abrirDetalhe();
+      expect(
+        detalhe.querySelector("[data-acao-principal]")?.getAttribute("data-acao-principal"),
+      ).toBe("concluir");
+      expect(await itensDoMenu(detalhe)).toEqual(["Cancelar"]);
+    } finally {
+      (AGENDAMENTO as { checked_in_at?: string | null }).checked_in_at = null;
+    }
+  });
+
   it.each([
     ["no_show", "Faltou"],
     ["canceled", "Cancelado"],
     ["completed", "Concluído"],
-  ])("Por situação: o cartão em %s (%s) não tem Concluir", async (status) => {
+  ])("Por situação: o cartão em %s (%s) não tem ação", async (status) => {
     AGENDAMENTO.status = status;
     const cartao = await abrirQuadro();
-    expect(within(cartao).queryByRole("button", { name: "Concluir" })).toBeNull();
+    expect(within(cartao).queryByRole("button")).toBeNull();
   });
 
-  it.each(["pending", "confirmed"])("Por situação: o cartão em %s tem Concluir", async (status) => {
+  it.each([
+    ["pending", "Confirmar"],
+    ["confirmed", "Chegou"],
+  ])("Por situação: o cartão em %s tem só %s, nunca Concluir", async (status, rotulo) => {
     AGENDAMENTO.status = status;
     const cartao = await abrirQuadro();
-    expect(within(cartao).getByRole("button", { name: "Concluir" })).toBeTruthy();
+    const botoes = within(cartao).getAllByRole("button");
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0].textContent).toBe(rotulo);
   });
 
-  it("Chegou (check-in feito, ainda confirmado): o cartão fica em Chegou e conclui", async () => {
+  it("Chegou (check-in feito, ainda confirmado): o cartão fica em Chegou e tem Concluir", async () => {
     AGENDAMENTO.status = "confirmed";
     (AGENDAMENTO as { checked_in_at?: string | null }).checked_in_at = new Date().toISOString();
     try {
@@ -267,5 +310,29 @@ describe("Agenda: Concluir e Marcar falta só em atendimento em aberto", () => {
     } finally {
       (AGENDAMENTO as { checked_in_at?: string | null }).checked_in_at = null;
     }
+  });
+  it("Chegou no detalhe chama o mesmo check-in da equipe do Hoje, com a loja e o id", async () => {
+    AGENDAMENTO.status = "confirmed";
+    const detalhe = await abrirDetalhe();
+    await act(async () => {
+      fireEvent.click(detalhe.querySelector("[data-acao-principal=chegou]")!);
+    });
+    await waitFor(() =>
+      expect(mocks.checkin).toHaveBeenCalledWith({
+        data: { shopId: "loja-a", appointmentId: "ag-1" },
+      }),
+    );
+    expect(mocks.toastOk).toHaveBeenCalledWith("Chegada registrada");
+  });
+  it("dois toques em Chegou enquanto a chamada não volta valem um só", async () => {
+    AGENDAMENTO.status = "confirmed";
+    let terminar!: (v: { ok: true; ja_feito: boolean }) => void;
+    mocks.checkin.mockReturnValue(new Promise((r) => (terminar = r)));
+    const detalhe = await abrirDetalhe();
+    const chegou = detalhe.querySelector("[data-acao-principal=chegou]")!;
+    fireEvent.click(chegou);
+    fireEvent.click(chegou);
+    expect(mocks.checkin).toHaveBeenCalledTimes(1);
+    await act(async () => terminar({ ok: true, ja_feito: false }));
   });
 });

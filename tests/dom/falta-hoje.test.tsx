@@ -124,7 +124,11 @@ afterEach(cleanup);
 async function abrirConfirmacao() {
   const Tela = mocks.componente!;
   render(<Tela />);
-  fireEvent.click(await screen.findByRole("button", { name: /marcar falta de ana/i }));
+  // falta e cancelar ficam no "⋯" do cartão (tabela única das ações); o menu abre pelo teclado
+  fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: /marcar falta de ana/i }));
   return await screen.findByRole("alertdialog");
 }
 
@@ -145,8 +149,11 @@ describe("Hoje: marcar falta", () => {
   it("botão de cancelar também tem rótulo (F28)", async () => {
     const Tela = mocks.componente!;
     render(<Tela />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
+      key: "Enter",
+    });
     expect(
-      await screen.findByRole("button", { name: /cancelar o atendimento de ana/i }),
+      await screen.findByRole("menuitem", { name: /cancelar o atendimento de ana/i }),
     ).toBeTruthy();
   });
 

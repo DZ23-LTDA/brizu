@@ -6,9 +6,6 @@ import {
   Clock,
   CheckCircle2,
   CalendarPlus,
-  UserCheck,
-  XCircle,
-  AlertTriangle,
   RefreshCcw,
   Scissors,
 } from "lucide-react";
@@ -28,7 +25,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
-import { checkInPelaEquipe } from "@/lib/agenda-v2.functions";
+import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
+import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
 import {
   MENSAGEM_FALTA_SEM_CONFIRMACAO,
   marcarFalta,
@@ -76,7 +74,6 @@ function TodayOperationalPage() {
   const { dados: appts, iniciar, emVigor } = useDadosDaLoja<ApptRow[]>(chave, SEM_AGENDAMENTOS);
   const [loading, setLoading] = useState(true);
   const statusFn = useServerFn(setAppointmentStatusServer);
-  const checkInFn = useServerFn(checkInPelaEquipe);
   // falta: o mesmo caminho da Agenda (marcarFalta); o banco grava o evento de cobrança
   // junto com o status (migração 20261124001920)
   const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
@@ -166,31 +163,7 @@ function TodayOperationalPage() {
    * a sessão só lê appointments). Só atendimento em aberto; a falta só volta pelo
    * desfazer da gerência.
    */
-  async function checkIn(id: string) {
-    if (!shop) return;
-    // só na loja em vigor (o id pode ser de uma lista antiga)
-    try {
-      const r = await checkInFn({ data: { shopId: shop.id, appointmentId: id } });
-      if (r.ok) {
-        toast.success(r.ja_feito ? "A chegada já estava registrada." : "Chegada registrada");
-      } else {
-        toast.error(
-          r.code === "EM_FALTA"
-            ? "Este atendimento está marcado como falta. A gerência pode desfazer a falta antes de registrar a chegada."
-            : r.code === "ENCERRADO"
-              ? "Este atendimento já foi encerrado (cancelado ou concluído)."
-              : r.code === "LOJA_SOMENTE_LEITURA"
-                ? MENSAGEM_LOJA_SOMENTE_LEITURA
-                : r.code === "SEM_SESSAO"
-                  ? "Sua sessão expirou. Entre de novo para registrar a chegada."
-                  : "Esse agendamento não é mais desta loja. A lista foi atualizada.",
-        );
-      }
-    } catch {
-      toast.error("Não foi possível registrar a chegada. Confira a conexão e tente de novo.");
-    }
-    void load();
-  }
+  const checkIn = useRegistrarChegada(shop?.id, () => load());
 
   const upcoming = appts.filter((a) => emAberto(a.status));
   const completed = appts.filter((a) => encerrado(a.status));
@@ -379,53 +352,23 @@ function ApptOperationalCard({
             </div>
           </div>
 
-          {/* Actions */}
+          {/* ações: a tabela única por situação (src/lib/agenda/acoes-da-situacao.ts) */}
           <div className="p-4 flex items-center gap-2 border-t sm:border-t-0 sm:border-l border-border/50 bg-muted/10">
-            {uiStatus === "arrived" ? (
-              <Button
-                size="sm"
-                className="flex-1 sm:flex-none gap-1 bg-status-sucesso hover:bg-status-sucesso/90 text-white"
-                onClick={() => onUpdate(appt.id, "completed")}
-              >
-                <CheckCircle2 className="h-4 w-4" /> Concluir
-              </Button>
-            ) : appt.status === "confirmed" || appt.status === "pending" ? (
-              <Button
-                size="sm"
-                className="flex-1 sm:flex-none gap-1 bg-status-chegou hover:bg-status-chegou/90 text-white"
-                onClick={() => onCheckIn(appt.id)}
-              >
-                <UserCheck className="h-4 w-4" /> Chegou
-              </Button>
-            ) : null}
-
-            {!encerrado(appt.status) && (
-              <div className="flex gap-1">
-                {/* cliente que já chegou não vira falta (o banco também recusa: JA_CHEGOU) */}
-                {!appt.checked_in_at && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-9 w-9 text-status-faltou-fg hover:bg-status-faltou-bg"
-                    onClick={() => onUpdate(appt.id, "no_show")}
-                    aria-label={`Marcar falta de ${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
-                    title="Marcar falta"
-                  >
-                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                )}
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-9 w-9 text-muted-foreground hover:bg-muted"
-                  onClick={() => onUpdate(appt.id, "canceled")}
-                  aria-label={`Cancelar o atendimento de ${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
-                  title="Cancelar atendimento"
-                >
-                  <XCircle className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
-            )}
+            <AcoesDoAtendimento
+              atendimento={{
+                status: appt.status,
+                checked_in_at: appt.checked_in_at,
+                starts_at: appt.starts_at,
+                clientName: appt.client?.name || "cliente",
+              }}
+              onAcao={(acao) => {
+                if (acao === "confirmar") onUpdate(appt.id, "confirmed");
+                else if (acao === "chegou") onCheckIn(appt.id);
+                else if (acao === "concluir") onUpdate(appt.id, "completed");
+                else if (acao === "faltou") onUpdate(appt.id, "no_show");
+                else if (acao === "cancelar") onUpdate(appt.id, "canceled");
+              }}
+            />
           </div>
         </div>
       </CardContent>

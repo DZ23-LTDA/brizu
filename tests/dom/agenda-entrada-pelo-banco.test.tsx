@@ -57,7 +57,11 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), 
 vi.mock("@/lib/financeiro/entitlements", () => ({
   fetchEntitlements: () => Promise.resolve(null),
 }));
-vi.mock("@/lib/agenda-v2.functions", () => ({ listScheduleBlocks: () => Promise.resolve([]) }));
+vi.mock("@/lib/agenda-v2.functions", () => ({
+  // o "Chegou" do detalhe (useRegistrarChegada) importa isto junto com a Agenda
+  checkInPelaEquipe: () => Promise.resolve({ ok: true, ja_feito: false }),
+  listScheduleBlocks: () => Promise.resolve([]),
+}));
 vi.mock("@/lib/barber-notifications.functions", () => ({
   sendPostServiceSurvey: () => Promise.resolve({}),
 }));

@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   criar: vi.fn(),
 }));
 vi.mock("@/lib/agenda-v2.functions", () => ({
+  // o "Chegou" do detalhe (useRegistrarChegada) importa isto junto com a Agenda
+  checkInPelaEquipe: () => Promise.resolve({ ok: true, ja_feito: false }),
   previewRecurringAppointments: mocks.prever,
   createRecurringAppointments: mocks.criar,
 }));

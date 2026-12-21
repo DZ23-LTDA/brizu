@@ -60,6 +60,8 @@ vi.mock("@/lib/financeiro/entitlements", () => ({
   fetchEntitlements: () => Promise.resolve(null),
 }));
 vi.mock("@/lib/agenda-v2.functions", () => ({
+  // o "Chegou" do detalhe (useRegistrarChegada) importa isto junto com a Agenda
+  checkInPelaEquipe: () => Promise.resolve({ ok: true, ja_feito: false }),
   listScheduleBlocks: () => Promise.resolve([]),
 }));
 vi.mock("@/lib/barber-notifications.functions", () => ({
@@ -187,8 +189,11 @@ async function abrirConfirmacaoPeloDetalhe() {
   render(<Tela />);
   fireEvent.click(await screen.findByRole("button", { name: "abrir Ana" }));
   const detalhe = await screen.findByRole("dialog");
-  // o botão do detalhe agora fala português (PLANO-BRIZU 2.3c; antes "No-show")
-  fireEvent.click(within(detalhe).getByRole("button", { name: "Marcar falta" }));
+  // "Marcar falta" fica no "⋯" do detalhe (tabela única das ações); o menu abre pelo teclado
+  fireEvent.keyDown(within(detalhe).getByRole("button", { name: /^Mais ações de Ana/ }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Marcar falta de Ana/ }));
   return await screen.findByRole("alertdialog");
 }
 

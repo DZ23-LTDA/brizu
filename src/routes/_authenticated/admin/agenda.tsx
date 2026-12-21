@@ -1,4 +1,4 @@
-import { emAberto, encerrado } from "@/lib/estados-agendamento";
+import { encerrado } from "@/lib/estados-agendamento";
 import {
   dataValida,
   diaDaSemana,
@@ -89,6 +89,8 @@ import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
 import { RemarcarAtendimento } from "@/components/agenda/remarcar-atendimento";
 import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
+import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
+import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
 import { ListaDoDia } from "@/components/agenda/lista-do-dia";
@@ -531,6 +533,8 @@ function AgendaPage() {
   );
   const loadRef = useRef(load);
   loadRef.current = load;
+  // "Chegou" da equipe: o mesmo caminho do Hoje; a grade é relida depois
+  const registrarChegada = useRegistrarChegada(shop?.id, () => loadRef.current());
 
   const erroDaGrade = agendaFalhou ? (
     <AvisoDeErro
@@ -1321,7 +1325,7 @@ function AgendaPage() {
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
-            <KanbanView rows={rows} onUpdate={updateStatus} />
+            <KanbanView rows={rows} onUpdate={updateStatus} onChegou={registrarChegada} />
           )}
         </TabsContent>
 
@@ -1368,6 +1372,7 @@ function AgendaPage() {
                 void loadRef.current();
               }}
               onIncerto={() => void loadRef.current()}
+              onChegou={registrarChegada}
               lojaId={shop?.id}
             />
           )}
@@ -1398,17 +1403,14 @@ function LoadingState() {
   );
 }
 
-/** Nome acessível do "Confirmar": começa pelo texto visível (WCAG 2.5.3) e diz de quem. */
-function nomeDoConfirmar(a: Row): string {
-  return `Confirmar agendamento de ${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}`;
-}
-
 function KanbanView({
   rows,
   onUpdate,
+  onChegou,
 }: {
   rows: Row[];
   onUpdate: (id: string, s: AppointmentStatus) => void;
+  onChegou: (id: string) => void | Promise<void>;
 }) {
   return (
     <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
@@ -1436,25 +1438,21 @@ function KanbanView({
                   <div className="text-xs text-muted-foreground">
                     {a.service?.name}, {formatMoney(a.price)}
                   </div>
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {col.status === "pending" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={nomeDoConfirmar(a)}
-                        onClick={() => onUpdate(a.id, "confirmed")}
-                      >
-                        Confirmar
-                      </Button>
-                    )}
-                    {/* só o que está em aberto se conclui: faltou, cancelado e concluído não
-                        (a regra única é emAberto, de estados-agendamento.ts; o banco também recusa) */}
-                    {emAberto(a.status) && (
-                      <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
-                        Concluir
-                      </Button>
-                    )}
-                  </div>
+                  <AcoesDoAtendimento
+                    className="mt-2"
+                    semMenu
+                    atendimento={{
+                      status: a.status,
+                      checked_in_at: a.checked_in_at,
+                      starts_at: a.starts_at,
+                      clientName: a.client?.name,
+                    }}
+                    onAcao={(acao) => {
+                      if (acao === "confirmar") onUpdate(a.id, "confirmed");
+                      else if (acao === "chegou") void onChegou(a.id);
+                      else if (acao === "concluir") onUpdate(a.id, "completed");
+                    }}
+                  />
                 </Card>
               ))}
             </div>
@@ -1473,6 +1471,7 @@ function ApptCard({
   onSerieCriada,
   onRemarcado,
   onIncerto,
+  onChegou,
   lojaId,
 }: {
   a: Row;
@@ -1487,8 +1486,13 @@ function ApptCard({
   onRemarcado?: () => void;
   /** Só no detalhe: o "Remarcar" perdeu a resposta; a grade é relida. */
   onIncerto?: () => void;
+  /** Só no detalhe: o "Chegou" da equipe (o mesmo caminho do Hoje). */
+  onChegou?: (id: string) => void | Promise<void>;
   lojaId?: string;
 }) {
+  const descricao = `${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+    a.service?.name ? ` (${a.service.name})` : ""
+  }`;
   return (
     <Card className="p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1520,76 +1524,63 @@ function ApptCard({
             lembradoEm={a.reminder_24h_sent_at ?? a.reminder_2h_sent_at}
             inicio={a.starts_at}
           />
-          <div className="flex flex-wrap gap-1">
-            {a.status === "pending" && (
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label={nomeDoConfirmar(a)}
-                onClick={() => onUpdate(a.id, "confirmed")}
-              >
-                Confirmar
-              </Button>
-            )}
-            {onRemarcado && (a.status === "pending" || a.status === "confirmed") && (
-              <RemarcarAtendimento
-                appointmentId={a.id}
-                profissionalId={a.professional_id}
-                lojaId={lojaId}
-                inicio={a.starts_at}
-                descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
-                  a.service?.name ? ` (${a.service.name})` : ""
-                }`}
-                onRemarcado={onRemarcado}
-                onIncerto={onIncerto}
-              />
-            )}
-            {emAberto(a.status) && (
-              <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
-                Concluir
-              </Button>
-            )}
-            {emAberto(a.status) && (
-              <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "no_show")}>
-                Marcar falta
-              </Button>
-            )}
-            {!encerrado(a.status) && (
-              <Button size="sm" variant="destructive" onClick={() => onUpdate(a.id, "canceled")}>
-                Cancelar
-              </Button>
-            )}
-            {onFaltaDesfeita && a.status === "no_show" && (
-              <DesfazerFalta
-                appointmentId={a.id}
-                descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
-                  a.service?.name ? ` (${a.service.name})` : ""
-                }`}
-                onDesfeita={onFaltaDesfeita}
-              />
-            )}
-            {onFaltaDesfeita &&
-              a.checked_in_at &&
-              (a.status === "pending" || a.status === "confirmed") && (
-                <DesfazerChegada
-                  appointmentId={a.id}
-                  descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
-                    a.service?.name ? ` (${a.service.name})` : ""
-                  }`}
-                  onDesfeita={onFaltaDesfeita}
-                />
-              )}
-            {onSerieCriada && !encerrado(a.status) && !a.recurrence_rule && a.price > 0 && (
-              <RepetirAtendimento
-                appointmentId={a.id}
-                descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
-                  a.service?.name ? ` (${a.service.name})` : ""
-                }`}
-                onCriadas={onSerieCriada}
-              />
-            )}
-            {a.check_in_token && <CheckinQrButton token={a.check_in_token} />}
-          </div>
+          {/* a tabela única por situação: UMA ação principal, as secundárias e o "⋯" */}
+          <AcoesDoAtendimento
+            className="justify-end"
+            atendimento={{
+              status: a.status,
+              checked_in_at: a.checked_in_at,
+              starts_at: a.starts_at,
+              clientName: a.client?.name,
+            }}
+            onAcao={(acao) => {
+              if (acao === "confirmar") void onUpdate(a.id, "confirmed");
+              else if (acao === "chegou") void onChegou?.(a.id);
+              else if (acao === "concluir") void onUpdate(a.id, "completed");
+              else if (acao === "faltou") void onUpdate(a.id, "no_show");
+              else if (acao === "cancelar") void onUpdate(a.id, "canceled");
+            }}
+            secundaria={(acao) => {
+              if (acao === "remarcar")
+                return onRemarcado ? (
+                  <RemarcarAtendimento
+                    appointmentId={a.id}
+                    profissionalId={a.professional_id}
+                    lojaId={lojaId}
+                    inicio={a.starts_at}
+                    descricao={descricao}
+                    onRemarcado={onRemarcado}
+                    onIncerto={onIncerto}
+                  />
+                ) : null;
+              if (acao === "qr")
+                return a.check_in_token ? <CheckinQrButton token={a.check_in_token} /> : null;
+              if (acao === "desfazer-falta")
+                return onFaltaDesfeita ? (
+                  <DesfazerFalta
+                    appointmentId={a.id}
+                    descricao={descricao}
+                    onDesfeita={onFaltaDesfeita}
+                  />
+                ) : null;
+              if (acao === "desfazer-chegada")
+                return onFaltaDesfeita ? (
+                  <DesfazerChegada
+                    appointmentId={a.id}
+                    descricao={descricao}
+                    onDesfeita={onFaltaDesfeita}
+                  />
+                ) : null;
+              return null;
+            }}
+          />
+          {onSerieCriada && !encerrado(a.status) && !a.recurrence_rule && a.price > 0 && (
+            <RepetirAtendimento
+              appointmentId={a.id}
+              descricao={descricao}
+              onCriadas={onSerieCriada}
+            />
+          )}
         </div>
       </div>
     </Card>
