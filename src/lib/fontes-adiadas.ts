@@ -32,6 +32,14 @@
  *   marca nas outras páginas.
  * Nas páginas públicas de marca (home, planos...) nada disso vale: lá o
  * preload continua, porque a primeira impressão da marca pesa mais.
+ *
+ * Medido, não mexer sem medir de novo (dimensão 5, 21/12): tirar o preload da
+ * Inter nas páginas públicas e deixar só o da Sora (fatia F2, 78d8df5f) não
+ * melhorou o LCP de nenhuma página e piorou a primeira pintura. No
+ * medir-desempenho (Lighthouse 12.8.2, 5 rodadas; runs 50783424532 e
+ * 50783423358), o FCP do modo simulate foi de 2,23 para 2,42 s na home, de 2,25
+ * para 2,43 s no /planos e de 2,23 para 2,28 s no /funcionalidades, com o LCP
+ * igual. A fatia saiu da cadeia; o preload das duas fontes ficou como estava.
  */
 
 export const ATRIBUTO_FONTES = "data-fontes";
