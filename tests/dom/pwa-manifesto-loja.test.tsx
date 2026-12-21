@@ -2,7 +2,9 @@ import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
- * R086: o PwaShell troca o <link rel="manifest"> conforme a tela. Na página da loja vale o
+ * R086: o <link rel="manifest"> troca conforme a tela. A troca fica no
+ * EnfeitesSobDemanda, logo depois da hidratação, sem esperar o PwaShell, que
+ * monta no momento ocioso (dimensão 5, G0 F2). Na página da loja vale o
  * manifesto dela; ao ir para /admin ou /app vale o da área, e voltar para o site devolve o
  * do Brizu. A troca nunca "gruda" o manifesto da loja em outra área.
  */
@@ -27,6 +29,9 @@ vi.mock("@/lib/infra/pwa-install", () => ({
   usePwaInstall: () => "manual",
 }));
 vi.mock("@/lib/infra/pwa-register", () => ({ registerPwa: () => {} }));
+vi.mock("@/components/pwa/PwaShell", () => ({ PwaShell: () => null }));
+vi.mock("@/components/pwa/AvisoNovaVersao", () => ({ AvisoNovaVersao: () => null }));
+vi.mock("@/components/public/FloatingWhatsApp", () => ({ FloatingWhatsApp: () => null }));
 
 const RAIZ = { routeId: "__root__", params: {}, status: "success" };
 const tela = {
@@ -78,36 +83,36 @@ beforeEach(() => {
   document.head.innerHTML = '<link rel="manifest" href="/manifest-site.json">';
 });
 
-describe("PwaShell escolhe o manifesto pela tela", () => {
+describe("o manifesto da tela troca logo depois da hidratação", () => {
   it("loja → admin → loja → app → site: cada área com o seu, sem grudar", async () => {
-    const { PwaShell } = await import("@/components/pwa/PwaShell");
+    const { EnfeitesSobDemanda } = await import("@/components/enfeites-sob-demanda");
     router.estado = tela.loja();
-    const { rerender } = render(<PwaShell />);
+    const { rerender } = render(<EnfeitesSobDemanda />);
     expect(manifesto()).toBe("/api/public/manifesto-loja/salao-da-ana");
 
     router.estado = tela.admin();
-    rerender(<PwaShell />);
+    rerender(<EnfeitesSobDemanda />);
     expect(manifesto()).toBe("/manifest-admin.json");
 
     router.estado = tela.agendar();
-    rerender(<PwaShell />);
+    rerender(<EnfeitesSobDemanda />);
     expect(manifesto()).toBe("/api/public/manifesto-loja/salao-da-ana");
 
     router.estado = tela.app();
-    rerender(<PwaShell />);
+    rerender(<EnfeitesSobDemanda />);
     expect(manifesto()).toBe("/manifest-app.json");
 
     router.estado = tela.planos();
-    rerender(<PwaShell />);
+    rerender(<EnfeitesSobDemanda />);
     expect(manifesto()).toBe("/manifest-site.json");
     // um link só, nunca dois manifestos ao mesmo tempo
     expect(document.querySelectorAll('link[rel="manifest"]')).toHaveLength(1);
   }, 180_000);
 
   it("404 da vitrine fica com o manifesto do site", async () => {
-    const { PwaShell } = await import("@/components/pwa/PwaShell");
+    const { EnfeitesSobDemanda } = await import("@/components/enfeites-sob-demanda");
     router.estado = tela.loja404();
-    render(<PwaShell />);
+    render(<EnfeitesSobDemanda />);
     expect(manifesto()).toBe("/manifest-site.json");
   });
 });

@@ -25,12 +25,10 @@ import { useEffect, type ReactNode } from "react";
 import "../styles.css";
 import { reportLovableError } from "../lib/infra/lovable-error-reporting";
 import { AvisosSobDemanda } from "@/components/avisos-sob-demanda";
-import { PwaShell } from "@/components/pwa/PwaShell";
-import { AvisoNovaVersao } from "@/components/pwa/AvisoNovaVersao";
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
 import { COR_DA_BARRA, MEDIA_DA_BARRA, MEDIA_DESLIGADA } from "@/lib/comum/tema-cor";
 import { NativeShell } from "@/components/mobile/native-shell";
-import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
+import { EnfeitesSobDemanda } from "@/components/enfeites-sob-demanda";
 import { AvisoCookies } from "@/components/public/aviso-cookies";
 import { ThemeProvider } from "@/components/theme-provider";
 import { logger } from "@/lib/infra/logger";
@@ -302,10 +300,9 @@ function RootComponent() {
         <AvisoSemConexao />
         <Outlet />
         <AvisosSobDemanda richColors position="top-right" containerAriaLabel="Avisos" />
-        <PwaShell />
-        <AvisoNovaVersao />
+        {/* instalar o app, versão nova e WhatsApp: num momento ocioso, fora da entrada */}
+        <EnfeitesSobDemanda />
         <NativeShell allowedHosts={NATIVE_ALLOWED_HOSTS} />
-        <FloatingWhatsApp />
         <AvisoCookies />
       </ThemeProvider>
     </QueryClientProvider>

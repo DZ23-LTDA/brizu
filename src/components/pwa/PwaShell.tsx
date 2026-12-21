@@ -1,20 +1,8 @@
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { X, Download, Share } from "lucide-react";
-import {
-  ehIos,
-  estaInstalado,
-  iniciarCapturaInstalacao,
-  instalarApp,
-  usePwaInstall,
-} from "@/lib/infra/pwa-install";
-import { escolherManifesto, type AreaDoPwa } from "@/lib/infra/manifesto-da-loja";
-
-const ICONS = {
-  admin: "/brand/apple-touch-icon.png",
-  app: "/brand/apple-touch-icon.png",
-  site: "/brand/apple-touch-icon.png",
-} as const;
+import { ehIos, estaInstalado, instalarApp, usePwaInstall } from "@/lib/infra/pwa-install";
+import { escolherManifesto } from "@/lib/infra/manifesto-da-loja";
 
 const LABELS = {
   admin: { title: "Instalar painel de gestão", desc: "Acesso rápido do celular ou desktop." },
@@ -25,62 +13,20 @@ const LABELS = {
   site: { title: "Instalar Brizu", desc: "Acesso rápido ao site." },
 } as const;
 
-function syncManifest(area: AreaDoPwa, href: string) {
-  if (typeof document === "undefined") return;
-  let link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-  if (!link) {
-    link = document.createElement("link");
-    link.rel = "manifest";
-    link.crossOrigin = "anonymous";
-    document.head.appendChild(link);
-  }
-  if (!link.crossOrigin) link.crossOrigin = "anonymous";
-  if (link.getAttribute("href") === href) return;
-  link.href = href;
-
-  let apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
-  if (!apple) {
-    apple = document.createElement("link");
-    apple.rel = "apple-touch-icon";
-    document.head.appendChild(apple);
-  }
-  apple.href = ICONS[area];
-
-  let cap = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-capable"]');
-  if (!cap) {
-    cap = document.createElement("meta");
-    cap.name = "apple-mobile-web-app-capable";
-    cap.content = "yes";
-    document.head.appendChild(cap);
-  }
-}
-
+/*
+ * O registro do service worker, a captura do pedido de instalação e o
+ * manifesto da tela (o da área ou o da loja, R086) ficam no EnfeitesSobDemanda, que roda logo depois da
+ * hidratação; este componente (montado só no momento ocioso) cuida do
+ * convite para instalar.
+ */
 export function PwaShell() {
-  // R086: na página da loja o manifesto é o dela; /admin e /app sempre o da área
+  // R086: na página da loja a área é a do site; /admin e /app sempre a deles
   const area = useRouterState({
     select: (s) => escolherManifesto(s.location.pathname, s.matches).area,
-  });
-  const hrefDoManifesto = useRouterState({
-    select: (s) => escolherManifesto(s.location.pathname, s.matches).href,
   });
   const estado = usePwaInstall();
   const [iosHint, setIosHint] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-
-  // Register guarded service worker (offline cache for static assets).
-  useEffect(() => {
-    void import("@/lib/infra/pwa-register").then((m) => m.registerPwa());
-  }, []);
-
-  // Swap manifest on every route change
-  useEffect(() => {
-    syncManifest(area, hrefDoManifesto);
-  }, [area, hrefDoManifesto]);
-
-  // Captura global do pedido de instalação (também usada pela seção "no seu celular").
-  useEffect(() => {
-    iniciarCapturaInstalacao();
-  }, []);
 
   // Quem fechou o banner nesta sessão não o vê de novo ao trocar de tela ou recarregar.
   useEffect(() => {
