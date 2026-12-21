@@ -135,6 +135,17 @@ export function caminhosVarridos(dir = SPECS): string[] {
 }
 
 /**
+ * O caminho que vai ao registro de rotas (artefato público do CI) sem credencial: um segmento de 20
+ * caracteres ou mais de letras, números, `_` e `-` (token, uuid, hash) vira `x`. Slug e nome de rota
+ * são curtos; o casamento com `$param` continua valendo com `x`.
+ */
+export const anonimizarCaminho = (pathname: string) =>
+  pathname
+    .split("/")
+    .map((s) => (/^[A-Za-z0-9_-]{20,}$/.test(s) ? "x" : s))
+    .join("/");
+
+/**
  * A forma da URL sem o nome dos parâmetros: `/reivindicar/$slug` e `/reivindicar/$token` têm a
  * mesma forma, e o router só serve uma das duas. `$` sozinho (splat) é outra forma.
  */

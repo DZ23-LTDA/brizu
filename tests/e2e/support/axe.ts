@@ -11,6 +11,7 @@
  */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { anonimizarCaminho } from "../../support/rotas-do-app";
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
@@ -124,7 +125,10 @@ function registrarRota(page: Page) {
   const url = page.url();
   if (!/^https?:/.test(url)) return;
   mkdirSync(PASTA_ROTAS, { recursive: true });
-  appendFileSync(join(PASTA_ROTAS, `rotas-${ORIGEM()}.txt`), `${new URL(url).pathname}\n`);
+  appendFileSync(
+    join(PASTA_ROTAS, `rotas-${ORIGEM()}.txt`),
+    `${anonimizarCaminho(new URL(url).pathname)}\n`,
+  );
 }
 
 /** Roda o axe na tela atual, grava o relatório e reprova em violação grave. */

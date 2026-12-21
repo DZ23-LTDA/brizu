@@ -451,6 +451,19 @@ no_grupo 3 && $PW test tests/e2e/axe-estados.spec.ts --project=desktop-chromium 
 # fatia 3a: as páginas públicas que leem dado (busca por lugar, check-in, pagamento, artigo), sem login
 # o post publicado do blog (tests/e2e/fixtures/blog-publicado.sql): a lista e o artigo com conteúdo
 if no_grupo 3; then psql_db < "$RAIZ/tests/e2e/fixtures/blog-publicado.sql" > /dev/null; fi
+# check-in com token VÁLIDO, sem deixar o token em log nem em arquivo: o atendimento da semente (em
+# aberto) ganha a chegada registrada, o que o põe no estado "Já registrado" em qualquer horário (a
+# janela de 30 min só vale para chegada nova); o token sai do banco para a variável do processo, é
+# mascarado no log do Actions e nunca é impresso. O registro de rotas o troca por "x".
+if no_grupo 3; then
+  ID_CHECKIN="$(psql_db -c "SELECT a.id FROM public.appointments a JOIN public.shops s ON s.id = a.shop_id WHERE s.slug = 'ci-semente-loja-a' AND a.check_in_token IS NOT NULL AND a.status IN ('pending', 'confirmed') ORDER BY a.created_at LIMIT 1")"
+  [[ "$ID_CHECKIN" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "::error::nenhum atendimento em aberto com token de check-in na semente" >&2; exit 1; }
+  psql_db -c "UPDATE public.appointments SET checked_in_at = COALESCE(checked_in_at, now()) WHERE id = '$ID_CHECKIN'" > /dev/null
+  E2E_CHECKIN_TOKEN="$(psql_db -c "SELECT check_in_token FROM public.appointments WHERE id = '$ID_CHECKIN'")"
+  [ -n "$E2E_CHECKIN_TOKEN" ] || { echo "::error::o atendimento da semente ficou sem token de check-in" >&2; exit 1; }
+  echo "::add-mask::$E2E_CHECKIN_TOKEN"
+  export E2E_CHECKIN_TOKEN
+fi
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-publico-com-dado.spec.ts --project=desktop-chromium --retries=0
 # fatia 3b: as telas logadas que faltavam, com a dona da semente. O cartaz do QR precisa de um

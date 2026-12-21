@@ -13,7 +13,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { donaDoCaminho, ISENTAS, PENDENTES, rotasDoApp, type Rota } from "../support/rotas-do-app";
+import {
+  anonimizarCaminho,
+  donaDoCaminho,
+  ISENTAS,
+  PENDENTES,
+  rotasDoApp,
+  type Rota,
+} from "../support/rotas-do-app";
 
 const PASTA = process.env.E2E_AXE_ROTAS_DIR;
 
@@ -80,6 +87,24 @@ describe("prova da cobertura do axe em tempo de execução: as regras", () => {
     expect(sem, "caminho gravado que nenhuma rota do app reconhece").toEqual([]);
     expect(donaDoCaminho(rotas, "/admin/financeiro/cartoes")).toBe("/admin/financeiro/cartoes");
     expect(donaDoCaminho(rotas, "/sou-cliente/uf/df")).toBe("/sou-cliente/uf/$uf");
+  });
+
+  it("token, uuid e hash saem do caminho gravado; slug e rota ficam", () => {
+    expect(anonimizarCaminho("/checkin/0123456789abcdef0123456789abcdef0123456789abcdef")).toBe(
+      "/checkin/x",
+    );
+    expect(anonimizarCaminho("/admin/checkin-qr/550e8400-e29b-41d4-a716-446655440000")).toBe(
+      "/admin/checkin-qr/x",
+    );
+    expect(anonimizarCaminho("/reivindicar/convite/AbC_dEf-1234567890XyZ99")).toBe(
+      "/reivindicar/convite/x",
+    );
+    expect(anonimizarCaminho("/ci-semente-loja-a")).toBe("/ci-semente-loja-a");
+    expect(anonimizarCaminho("/agendar/barbearia-do-ze")).toBe("/agendar/barbearia-do-ze");
+    // a rota continua casando com o segmento anonimizado
+    expect(donaDoCaminho(rotas, anonimizarCaminho("/checkin/" + "a".repeat(40)))).toBe(
+      "/checkin/$token",
+    );
   });
 
   it("lê os arquivos por grupo, junta e ignora linha em branco e arquivo alheio", () => {
