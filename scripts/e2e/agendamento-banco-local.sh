@@ -435,6 +435,14 @@ export E2E_LOJA_ID
 # shellcheck disable=SC2086
 no_grupo 2 && $PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=desktop-chromium --retries=0
 
+# D7, encontrabilidade: o <head> servido das 5 páginas públicas (home, planos,
+# funcionalidades, a loja semeada e o /agendar dela) com as regras do teste unit
+# (tests/support/regras-seo.ts), mais o robots.txt e o sitemap.xml servidos e cada
+# imagem pedida ao servidor. Só lê (nada no banco). Custo em segundos: NOT_VERIFIED
+# (regra de 17/12: e2e não roda no PC); o número sai do relatório da primeira qa/.
+# shellcheck disable=SC2086
+no_grupo 2 && $PW test tests/e2e/seo-head.spec.ts --project=desktop-chromium --retries=0
+
 # GRUPO 3, acessibilidade (dimensão 6, fatia 2): os estados abertos que o axe de página não vê
 # (cadastro, exclusão e menu do celular), abertos pelo teclado, percorridos com Tab, com foco
 # visível medido (3:1 e 2 px) e varridos pelo axe, nos dois temas. A dona de teste e a semente.
