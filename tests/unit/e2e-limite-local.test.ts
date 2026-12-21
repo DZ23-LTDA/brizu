@@ -13,7 +13,12 @@ const barras = (caminho: string) => caminho.split("\\").join("/");
 const ROTEIRO = barras(resolve(__dirname, "../../scripts/e2e/agendamento-banco-local.sh"));
 const pastas: string[] = [];
 
-function rodar(marcas: "true" | "false", posse = true, chavePublica = "chave-publica-de-teste") {
+function rodar(
+  marcas: "true" | "false",
+  posse = true,
+  chavePublica = "chave-publica-de-teste",
+  grupo = "todos",
+) {
   const pasta = barras(mkdtempSync(join(tmpdir(), "limite-local-")));
   pastas.push(pasta);
   const log = `${pasta}/sql.log`;
@@ -57,6 +62,7 @@ function rodar(marcas: "true" | "false", posse = true, chavePublica = "chave-pub
       SUPABASE_PUBLISHABLE_KEY: chavePublica,
       E2E_SUPABASE_PUBLISHABLE_KEY: "",
       E2E_BANCO_DESCARTAVEL: "0",
+      E2E_GRUPO: grupo,
       // uma chave herdada não troca a trava dos executores
       BRIZU_TRAVA_CHAVE: "brizu-trava-teste-outra",
     },
@@ -83,6 +89,13 @@ describe("limite de reservas zerado só no banco local", { timeout: 90_000 }, ()
     const r = rodar("true", true, "");
     expect(r.status).not.toBe(0);
     expect(r.erro).toContain("SUPABASE_PUBLISHABLE_KEY é obrigatória");
+    expect(r.sql).toBe("");
+  });
+
+  it("com um grupo que não existe, recusa antes de tocar no banco", () => {
+    const r = rodar("true", true, "chave-publica-de-teste", "3");
+    expect(r.status).not.toBe(0);
+    expect(r.erro).toContain("E2E_GRUPO deve ser todos, 1 ou 2");
     expect(r.sql).toBe("");
   });
 

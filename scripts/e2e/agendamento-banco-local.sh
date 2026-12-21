@@ -32,7 +32,9 @@
 # SUPABASE_DB_CONTAINER (padrão brizu-supabase-db); E2E_PLAYWRIGHT (comando do
 # Playwright, padrão "npx playwright"); E2E_BANCO_DESCARTAVEL=1 só no banco
 # descartável do CI (exige GITHUB_ACTIONS=true); E2E_PROVA_TRACE=1 só roda a
-# prova de que a senha não vai para o trace. Uma execução por vez: trava em $TMPDIR.
+# prova de que a senha não vai para o trace; E2E_GRUPO (padrão "todos") escolhe a
+# metade dos specs longos (1 ou 2, ver no_grupo abaixo). Uma execução por vez:
+# trava em $TMPDIR.
 set -euo pipefail
 
 : "${E2E_BASE_URL:?E2E_BASE_URL é obrigatória}"
@@ -44,6 +46,21 @@ export SUPABASE_PUBLISHABLE_KEY
 DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
 PW="${E2E_PLAYWRIGHT:-npx playwright}"
 DESCARTAVEL="${E2E_BANCO_DESCARTAVEL:-0}"
+# O CI divide os specs longos em dois jobs paralelos, cada um com o seu banco
+# descartável (o passo inteiro passava de 35 min). O trecho comum roda nos dois:
+# semente, fixtures, os specs da reserva com as conferências no banco e o link do
+# horário (os grupos dependem deles). Depois, cada grupo roda a sua parte, na
+# ordem de sempre; "todos" (o padrão, e o do PC) roda tudo, como antes.
+GRUPO="${E2E_GRUPO:-todos}"
+case "$GRUPO" in
+  todos | 1 | 2) ;;
+  *)
+    echo "recusado: E2E_GRUPO deve ser todos, 1 ou 2 (veio: $GRUPO)" >&2
+    exit 1
+    ;;
+esac
+# uso: no_grupo N && $PW test ... (o falso não derruba o set -e; a falha do spec, sim)
+no_grupo() { [ "$GRUPO" = todos ] || [ "$GRUPO" = "$1" ]; }
 # o modo que reaproveita a semente (e não a remove) só vale no job do CI, onde o
 # banco é recriado a cada execução; no PC a recusa de semente existente vale sempre
 if [ "$DESCARTAVEL" = "1" ] && [ "${GITHUB_ACTIONS:-}" != "true" ]; then
@@ -353,7 +370,7 @@ echo "e2e do agendamento ok: reserva $ID gravada na loja A às 10:30; cliente se
 # acessibilidade (axe, WCAG 2.2 AA) das telas que precisam de banco, com a mesma
 # semente: loja, agendamento, busca e painel da dona (tests/e2e/axe-logado.spec.ts)
 # shellcheck disable=SC2086
-$PW test tests/e2e/axe-logado.spec.ts --project=desktop-chromium --retries=0
+no_grupo 1 && $PW test tests/e2e/axe-logado.spec.ts --project=desktop-chromium --retries=0
 # link do horário (F27-2): para a reserva ocupada da semente (nunca a do cliente
 # comum, que o /app usa). O token nasce aqui; o banco só recebe o hash
 E2E_LINK_TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("base64url"))')"
@@ -376,37 +393,37 @@ SQL
 # dona, que também atende na loja A; os dados saem com a semente
 psql_db < "$RAIZ/tests/e2e/fixtures/painel-do-profissional.sql" > /dev/null
 # shellcheck disable=SC2086
-$PW test tests/e2e/medidas-profissional.spec.ts --project=desktop-chromium --retries=0
+no_grupo 1 && $PW test tests/e2e/medidas-profissional.spec.ts --project=desktop-chromium --retries=0
 # telas de operação do painel da dona (mesma semente e fixture)
 # shellcheck disable=SC2086
-$PW test tests/e2e/medidas-admin-operacao.spec.ts --project=desktop-chromium --retries=0
+no_grupo 1 && $PW test tests/e2e/medidas-admin-operacao.spec.ts --project=desktop-chromium --retries=0
 # telas de cadastro do painel da dona, com linhas de nome comprido (saem com a semente)
 psql_db < "$RAIZ/tests/e2e/fixtures/painel-cadastros.sql" > /dev/null
 # shellcheck disable=SC2086
-$PW test tests/e2e/medidas-admin-cadastros.spec.ts --project=desktop-chromium --retries=0
+no_grupo 1 && $PW test tests/e2e/medidas-admin-cadastros.spec.ts --project=desktop-chromium --retries=0
 # telas de financeiro e relatórios do painel da dona (mesmas fixtures)
 # shellcheck disable=SC2086
-$PW test tests/e2e/medidas-admin-financeiro.spec.ts --project=desktop-chromium --retries=0
+no_grupo 1 && $PW test tests/e2e/medidas-admin-financeiro.spec.ts --project=desktop-chromium --retries=0
 # telas de comunicação e da loja no painel da dona (mesmas fixtures)
 # shellcheck disable=SC2086
-$PW test tests/e2e/medidas-admin-comunicacao.spec.ts --project=desktop-chromium --retries=0
+no_grupo 2 && $PW test tests/e2e/medidas-admin-comunicacao.spec.ts --project=desktop-chromium --retries=0
 # o cliente comum 1 ganha pontos e recompensa, para a passada de responsividade da
 # área do cliente ver a aba Fidelidade com dados (sai com a semente, em cascata)
 psql_db < "$RAIZ/tests/e2e/fixtures/cliente-fidelidade.sql" > /dev/null
 # cliente final: loja, agendamento até a confirmação, link do horário e /app; o último
 # teste cancela a reserva do cliente comum (já conferida no banco acima)
 # shellcheck disable=SC2086
-$PW test tests/e2e/axe-cliente.spec.ts --project=desktop-chromium --retries=0
+no_grupo 2 && $PW test tests/e2e/axe-cliente.spec.ts --project=desktop-chromium --retries=0
 # "Avisos e ofertas" (F27-8): o cliente comum liga e desliga o consentimento de
 # marketing no /app/perfil, no celular. A fixture confirma o telefone da ficha dele
 psql_db < "$RAIZ/tests/e2e/fixtures/avisos-e-ofertas.sql" > /dev/null
 # shellcheck disable=SC2086
-$PW test tests/e2e/avisos-e-ofertas.spec.ts --project=desktop-chromium --retries=0
+no_grupo 2 && $PW test tests/e2e/avisos-e-ofertas.spec.ts --project=desktop-chromium --retries=0
 # PWA com experiência de app: manifestos, cor da barra nos dois temas e o modo sem
 # rede (página do service worker no /agendar, painel e /app; aviso dentro do app).
 # Não grava no banco: roda contra o build de produção, que traz o sw.js
 # shellcheck disable=SC2086
-$PW test tests/e2e/pwa-offline.spec.ts --project=desktop-chromium --retries=0
+no_grupo 2 && $PW test tests/e2e/pwa-offline.spec.ts --project=desktop-chromium --retries=0
 
 # aviso de erro no painel abaixo do cabeçalho (altura real), 390 e 1280 px, claro e escuro: a
 # dona da semente entra pela API e o clique em "Salvar tudo" de Configurações tem o PATCH em
@@ -415,7 +432,7 @@ E2E_LOJA_ID="$(psql_db -c "SELECT id FROM public.shops WHERE slug = 'ci-semente-
 [ -n "$E2E_LOJA_ID" ] || { echo "::error::loja ci-semente-loja-a não achada para o e2e do aviso" >&2; exit 1; }
 export E2E_LOJA_ID
 # shellcheck disable=SC2086
-$PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=desktop-chromium --retries=0
+no_grupo 2 && $PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=desktop-chromium --retries=0
 
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
@@ -431,6 +448,11 @@ $PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=desktop-chromium --r
 # argumento nem log. O bloco roda num subshell com set -e PRÓPRIO, fora de
 # qualquer `||` (que desligaria o set -e lá dentro): toda falha da fixture, de um
 # projeto do Playwright ou da conferência reprova; o status é lido depois.
+# a mídia é do grupo 2: o grupo 1 termina aqui (a limpeza do trap roda)
+if ! no_grupo 2; then
+  echo "e2e do grupo $GRUPO ok"
+  exit 0
+fi
 # antes de gravar qualquer coisa: o token (vai para o psql) e a chave de serviço
 # local (sem ela a limpeza dos arquivos não roda e a semente teria de ficar)
 [[ "$TOKEN" =~ ^[0-9a-f]{12}$ ]] || { echo "token da execução inválido" >&2; exit 1; }
