@@ -208,7 +208,13 @@ export function BlocksPanel({
                   , {b.professional?.name ?? "Toda a loja"}
                 </div>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => handleDelete(b.id)}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label={`Excluir o bloqueio ${b.title}`}
+                onClick={() => handleDelete(b.id)}
+              >
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>

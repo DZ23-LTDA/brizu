@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -322,6 +322,71 @@ describe("Agenda no celular", () => {
   });
 });
 
+describe("Agenda no celular: barra fixa e Bloqueios", () => {
+  it("a barra fixa junta voltar/avançar dia, a data, Hoje e o profissional; o Novo fica no título", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    const barra = screen.getByTestId("agenda-barra-do-dia");
+    const dentro = within(barra);
+    const data = dentro.getByLabelText("Data") as HTMLInputElement;
+    const hoje = data.value;
+    // o filtro de profissional vem logo abaixo da barra e rola com a página
+    expect(screen.getByLabelText("Profissional")).toBeTruthy();
+    expect(dentro.queryByLabelText("Profissional")).toBeNull();
+    expect(dentro.getByRole("button", { name: "Hoje" }).hasAttribute("disabled")).toBe(true);
+    // o Novo não está na barra (sobe para a linha do título) e só existe um
+    expect(dentro.queryByRole("button", { name: /Novo/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Novo$/ })).toHaveLength(1);
+    // só há uma caixa de data (a do cabeçalho antigo saiu)
+    expect(screen.getAllByLabelText("Data")).toHaveLength(1);
+
+    fireEvent.click(dentro.getByRole("button", { name: "Próximo dia" }));
+    expect(data.value).not.toBe(hoje);
+    expect(data.value > hoje).toBe(true);
+    expect(dentro.getByRole("button", { name: "Hoje" }).hasAttribute("disabled")).toBe(false);
+    fireEvent.click(dentro.getByRole("button", { name: "Dia anterior" }));
+    expect(data.value).toBe(hoje);
+    fireEvent.click(dentro.getByRole("button", { name: "Dia anterior" }));
+    expect(data.value < hoje).toBe(true);
+    fireEvent.click(dentro.getByRole("button", { name: "Hoje" }));
+    expect(data.value).toBe(hoje);
+  });
+
+  it("a barra também vale no Dia (com o seletor sem 'Todos') e some na Semana", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    await trocarAba("Dia");
+    const seletor = (await screen.findByLabelText("Profissional")) as HTMLSelectElement;
+    expect(seletor.value).toBe("prof-1");
+    expect(within(seletor).queryByRole("option", { name: "Todos os profissionais" })).toBeNull();
+    await trocarAba("Semana");
+    expect(screen.queryByTestId("agenda-barra-do-dia")).toBeNull();
+  });
+
+  it("Bloqueios saem da fileira de abas e abrem pelo menu ⋯", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    expect(screen.queryByRole("tab", { name: "Bloqueios" })).toBeNull();
+    const mais = screen.getByRole("button", { name: "Mais opções da agenda" });
+    // o menu abre pelo teclado (o jsdom não faz o toque do Radix)
+    fireEvent.keyDown(mais, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Bloqueios" }));
+    const aba = await screen.findByRole("tab", { name: "Bloqueios" });
+    expect(aba.getAttribute("data-state")).toBe("active");
+    // com os Bloqueios abertos a barra do dia sai; o ⋯ continua montado, para o foco do
+    // teclado ter para onde voltar quando o menu fecha
+    expect(screen.queryByTestId("agenda-barra-do-dia")).toBeNull();
+    expect(screen.getByRole("button", { name: "Mais opções da agenda" })).toBe(mais);
+    await waitFor(() => expect(document.activeElement).toBe(mais));
+  });
+});
+
 describe("Agenda ao mudar de tamanho", () => {
   it("tela que cresce com a Lista aberta volta para o Dia (a aba Lista some)", async () => {
     let celular = true;
@@ -377,6 +442,11 @@ describe("Agenda no desktop", () => {
     expect((await screen.findByTestId("colunas")).textContent).toBe("Bia,Caio");
     expect(screen.queryByRole("tab", { name: "Lista" })).toBeNull();
     expect(screen.queryByLabelText("Profissional")).toBeNull();
+    // sem barra fixa nem ⋯: os Bloqueios seguem como aba e a data fica no cabeçalho
+    expect(screen.queryByTestId("agenda-barra-do-dia")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mais opções da agenda" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Bloqueios" })).toBeTruthy();
+    expect(screen.getByLabelText("Data")).toBeTruthy();
     // no desktop o arraste existe e o subtítulo continua a dizer
     expect(screen.getByText(/arraste para remarcar/)).toBeTruthy();
     await trocarAba("Semana");

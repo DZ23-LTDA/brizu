@@ -29,7 +29,15 @@ import {
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarCheck, ChevronLeft, ChevronRight, Loader2, Plus, QrCode } from "lucide-react";
+import {
+  CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  MoreHorizontal,
+  Plus,
+  QrCode,
+} from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { buildPublicUrl } from "@/lib/infra/public-url";
 import {
@@ -53,6 +61,12 @@ import {
   PresencaDoCliente,
   RemarcadoPeloCliente,
 } from "@/components/agenda/presenca-do-cliente";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatMoney, formatTimeBR } from "@/lib/comum/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
@@ -79,6 +93,7 @@ import { useWeekStart } from "@/components/agenda/use-week-start";
 import { ListaDoDia } from "@/components/agenda/lista-do-dia";
 import { MonthView } from "@/components/agenda/month-view";
 import { SemanaEmLista } from "@/components/agenda/semana-em-lista";
+import { BarraDoDia } from "@/components/agenda/barra-do-dia";
 import { SeletorDeProfissional } from "@/components/agenda/seletor-de-profissional";
 import { useCelular } from "@/hooks/use-celular";
 import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-paginada";
@@ -855,6 +870,9 @@ function AgendaPage() {
               ]),
           ).values(),
         );
+  // no celular a Lista e o Dia dependem dos profissionais (o filtro e a coluna): esperar a leitura
+  // do cadastro junto com a dos atendimentos, para o filtro não entrar depois e empurrar a lista
+  const carregandoNoCelular = loading || (celular && !cadastroPronto);
   const profissionalEscolhido =
     profissionalDoCelular && profissionaisDaGrade.some((p) => p.id === profissionalDoCelular)
       ? profissionalDoCelular
@@ -921,7 +939,13 @@ function AgendaPage() {
               : "Por dia, por semana (arraste para remarcar), por mês ou por situação."}
           </p>
         </div>
-        {view === "day" || view === "lista" ? (
+        {(view === "day" || view === "lista") && celular ? (
+          // no celular a data e o "Hoje" ficam na barra fixa abaixo das abas
+          <Button className="h-11 min-w-11" onClick={() => novoAgendamento()}>
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            Novo
+          </Button>
+        ) : view === "day" || view === "lista" ? (
           <div className="flex flex-wrap items-end gap-2">
             <div className="grid gap-1.5">
               <label className="text-xs text-muted-foreground" htmlFor="agenda-data">
@@ -1010,52 +1034,105 @@ function AgendaPage() {
       >
         {/* Abas em caixa normal com sublinhado no item ativo, sem pílula (proposta Hallmark, item 11);
             o sublinhado usa a cor do texto, nunca coral (item 8). */}
-        <TabsList
-          onMouseDownCapture={() => {
-            escolheuAba.current = true;
-          }}
-          onKeyDownCapture={() => {
-            escolheuAba.current = true;
-          }}
-          // o Radix seleciona a aba ao receber o foco: quem chega pelo teclado também escolheu
-          onFocusCapture={() => {
-            escolheuAba.current = true;
-          }}
-          className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
-        >
-          {(
-            [
-              ...(celular ? ([["lista", "Lista"]] as const) : []),
-              ["day", "Dia"],
-              ["week", "Semana"],
-              ["mes", "Mês"],
-              ["kanban", "Por situação"],
-              ["blocks", "Bloqueios"],
-            ] as const
-          ).map(([valor, rotulo]) => (
-            <TabsTrigger
-              key={valor}
-              value={valor}
-              className="-mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 pb-2 pt-1 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none any-pointer-coarse:min-w-11"
-            >
-              {rotulo}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="flex items-end border-b border-border">
+          <TabsList
+            onMouseDownCapture={() => {
+              escolheuAba.current = true;
+            }}
+            onKeyDownCapture={() => {
+              escolheuAba.current = true;
+            }}
+            // o Radix seleciona a aba ao receber o foco: quem chega pelo teclado também escolheu
+            onFocusCapture={() => {
+              escolheuAba.current = true;
+            }}
+            className="h-auto min-w-0 flex-1 justify-start gap-4 overflow-x-auto rounded-none bg-transparent p-0"
+          >
+            {(
+              [
+                ...(celular ? ([["lista", "Lista"]] as const) : []),
+                ["day", "Dia"],
+                ["week", "Semana"],
+                ["mes", "Mês"],
+                ["kanban", "Por situação"],
+                // no celular os Bloqueios ficam no "⋯" (a aba aparece enquanto estão abertos; o "⋯"
+                // continua montado: o Radix devolve o foco a ele ao fechar o menu)
+                ...(!celular || view === "blocks" ? ([["blocks", "Bloqueios"]] as const) : []),
+              ] as const
+            ).map(([valor, rotulo]) => (
+              <TabsTrigger
+                key={valor}
+                value={valor}
+                className="-mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 pb-2 pt-1 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none any-pointer-coarse:min-w-11"
+              >
+                {rotulo}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {celular ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  aria-label="Mais opções da agenda"
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  className="min-h-11"
+                  onSelect={() => {
+                    escolheuAba.current = true;
+                    setView("blocks");
+                  }}
+                >
+                  Bloqueios
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+
+        {celular && (view === "lista" || view === "day") ? (
+          <BarraDoDia
+            dia={diaExibido}
+            ehHoje={diaExibido === hojeNaLoja()}
+            onDia={setDate}
+            onHoje={() => setDate(hojeNaLoja())}
+            diaAnterior={somarDias(diaExibido, -1)}
+            diaSeguinte={somarDias(diaExibido, 1)}
+          >
+            {/* o filtro fica fora da área da lista: sem reservar o lugar dele enquanto carrega, ele
+                entrava junto com a lista e a empurrava 52 px (CLS). Loja de um profissional só: o
+                espaço some quando a leitura termina */}
+            {carregandoNoCelular ? (
+              <div aria-hidden="true" className="h-11" />
+            ) : erroDaGrade ? null : (
+              <SeletorDeProfissional
+                compacto
+                profissionais={profissionaisDaGrade}
+                valor={
+                  view === "lista"
+                    ? profissionalEscolhido
+                    : (profissionalEscolhido ?? profissionaisDaGrade[0]?.id ?? null)
+                }
+                onChange={setProfissionalDoCelular}
+                todos={view === "lista"}
+              />
+            )}
+          </BarraDoDia>
+        ) : null}
 
         <TabsContent value="lista" className="mt-4">
-          {loading ? (
+          {carregandoNoCelular ? (
             <LoadingState />
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
             <div className="space-y-3">
-              <SeletorDeProfissional
-                profissionais={profissionaisDaGrade}
-                valor={profissionalEscolhido}
-                onChange={setProfissionalDoCelular}
-                todos
-              />
               <ListaDoDia
                 atendimentos={rows}
                 profissionalId={profissionalEscolhido}
@@ -1066,30 +1143,21 @@ function AgendaPage() {
         </TabsContent>
 
         <TabsContent value="day" className="mt-4">
-          {loading ? (
+          {carregandoNoCelular ? (
             <LoadingState />
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-              {celular && (
-                <div className="space-y-2">
-                  <SeletorDeProfissional
-                    profissionais={profissionaisDaGrade}
-                    valor={profissionalEscolhido ?? profissionaisDaGrade[0]?.id ?? null}
-                    onChange={setProfissionalDoCelular}
-                    todos={false}
-                  />
-                  {/* a coluna vazia não pode parecer tela quebrada: diz de quem é o dia */}
-                  {profissionaisDoDia.length === 1 &&
-                  !rows.some((r) => r.professional_id === profissionaisDoDia[0].id) ? (
-                    <p className="text-sm text-muted-foreground">
-                      {profissionaisDoDia[0].name} não tem atendimentos neste dia. Toque num horário
-                      ou em &quot;Novo&quot; para agendar.
-                    </p>
-                  ) : null}
-                </div>
-              )}
+              {/* a coluna vazia não pode parecer tela quebrada: diz de quem é o dia */}
+              {celular &&
+              profissionaisDoDia.length === 1 &&
+              !rows.some((r) => r.professional_id === profissionaisDoDia[0].id) ? (
+                <p className="text-sm text-muted-foreground">
+                  {profissionaisDoDia[0].name} não tem atendimentos neste dia. Toque num horário ou
+                  em &quot;Novo&quot; para agendar.
+                </p>
+              ) : null}
               <TimelineDay
                 date={diaExibido}
                 startHour={dayHours.startHour}

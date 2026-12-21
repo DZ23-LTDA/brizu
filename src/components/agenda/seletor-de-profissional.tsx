@@ -12,18 +12,21 @@ export function SeletorDeProfissional({
   valor,
   onChange,
   todos,
+  compacto = false,
 }: {
   profissionais: Array<{ id: string; name: string }>;
   /** id do profissional escolhido; `null` = todos (só vale com `todos`) */
   valor: string | null;
   onChange: (id: string | null) => void;
   todos: boolean;
+  /** dentro da barra fixa: o rótulo "Profissional" só para leitor de tela (poupa uma linha) */
+  compacto?: boolean;
 }) {
   const id = useId();
   if (profissionais.length < 2) return null;
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
+      <Label htmlFor={id} className={compacto ? "sr-only" : "text-xs text-muted-foreground"}>
         Profissional
       </Label>
       <select
