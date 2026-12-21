@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
   nomeComercial,
@@ -153,10 +153,11 @@ function CheckoutPage() {
       <AvisoPlanosNoApp className="w-full max-w-lg" />
       <Card className="so-web w-full max-w-lg">
         <CardHeader>
-          <CardTitle className="text-xl">
+          {/* o título da página: h1 de verdade, com a aparência do título de cartão (font-sans, 600, sem espaçamento extra) */}
+          <h1 className="font-sans text-xl font-semibold leading-none tracking-tight">
             Assinar {nomeDoPlano} · {formatMoney(amount)}/
             {cycle === "monthly" ? "mês" : cycle === "sixMonth" ? "semestre" : "ano"}
-          </CardTitle>
+          </h1>
         </CardHeader>
         <CardContent className="space-y-6">
           {lojasDoDono.length > 1 && (
