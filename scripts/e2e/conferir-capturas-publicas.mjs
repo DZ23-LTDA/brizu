@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+/**
+ * A checagem de segredo e de dado pessoal das capturas da homologação, antes de
+ * o artefato subir (o repositório é público: qualquer conta baixa o artefato).
+ *
+ *   CAPTURAS_SENHA_DONA=... CAPTURAS_TOKEN=... \
+ *     node scripts/e2e/conferir-capturas-publicas.mjs <pasta> <raiz do repositório>
+ *
+ * Lê TODO arquivo da pasta:
+ *   - texto (.txt, .json, .jsonl, .html: o texto visível de cada captura, o
+ *     registro, o manifest e o índice): chave da Stripe, JWT, segredo de webhook,
+ *     service_role, o domínio real, o projeto do Supabase, endereço interno, as
+ *     senhas do e2e (toda variável CAPTURAS_SENHA_*) e dado pessoal fora da faixa
+ *     sintética: e-mail fora de um domínio .test (reservado), CPF (com máscara, ou
+ *     11 dígitos com dígito verificador válido), ou telefone fora da faixa fictícia
+ *     das fixtures (61 9 0000-XXXX; sem DDD, 9 0000-XXXX). Fora da faixa, só passa o
+ *     que está na lista explícita scripts/e2e/exemplos-publicos.json: o que o código
+ *     do app traz escrito (exemplos de campo como "(11) 99999-9999" ou
+ *     "seu@email.com"), já público no repositório e conferido um a um
+ *     (tests/unit/exemplos-publicos.test.ts mantém a lista igual ao código);
+ *   - PNG: assinatura válida e nenhum bloco de texto ou EXIF (tEXt, zTXt, iTXt,
+ *     eXIf), que levaria texto ou localização fora dos pixels;
+ *   - qualquer outro tipo de arquivo é recusado (a pasta só leva o que se conhece).
+ * O texto dos pixels é conferido pelo texto visível gravado ao lado de cada PNG
+ * (tests/e2e/support/capturas.ts). Imprime só o arquivo e o NOME do padrão, nunca
+ * o que casou. Sai 0 sem achados, 1 com achados, 2 com uso errado.
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const PROIBIDOS = [
+  ["chave da Stripe", /\b[sr]k_(live|test)_/],
+  ["token JWT", /\beyJ[A-Za-z0-9_-]{10,}/],
+  ["segredo de webhook", /\bwhsec_/],
+  ["service_role", /service_role/i],
+  ["domínio real", /brizu\.com\.br/i],
+  ["projeto do Supabase", /supabase\.co\b/i],
+  ["endereço interno", /\b(127\.0\.0\.1|localhost|host\.docker\.internal)\b|:54321\b/i],
+];
+const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
+const CPF = /(?<![\w.])\d{3}\.\d{3}\.\d{3}-\d{2}(?![\w])/;
+// celular ou fixo brasileiro, com ou sem +55, DDD, parênteses e separadores
+const TELEFONE = /(?<![\w+])(?:\+?55[\s-]?)?\(?[1-9]{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}(?![\w])/g;
+// celular sem DDD (9 dígitos, com separador no meio), procurado no que sobra
+// depois de tirar os telefones com DDD
+const TELEFONE_SEM_DDD = /(?<![\w+()-])9\s?\d{4}[-\s]\d{4}(?![\w-])/g;
+// CPF sem máscara: 11 dígitos soltos (o dígito verificador separa de outros números)
+const CPF_SEM_MASCARA = /(?<![\w.+])\d{11}(?![\w])/g;
+// a faixa fictícia das fixtures: 61 9 0000-XXXX (61900000000 a 61900009999)
+const FAIXA_FICTICIA = /^6190000\d{4}$/;
+const FAIXA_FICTICIA_SEM_DDD = /^90000\d{4}$/;
+const PNG_ASSINATURA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const BLOCOS_PROIBIDOS = new Set(["tEXt", "zTXt", "iTXt", "eXIf"]);
+
+const normalizarTelefone = (t) => t.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+const normalizarEmail = (e) => e.toLowerCase();
+const semTelefonesComDdd = (texto) => texto.replace(TELEFONE, (m) => " ".repeat(m.length));
+
+/** CPF com dígitos verificadores válidos (e não uma sequência repetida). */
+export function cpfValido(digitos) {
+  if (!/^\d{11}$/.test(digitos) || /^(\d)\1{10}$/.test(digitos)) return false;
+  const dv = (n) => {
+    let soma = 0;
+    for (let i = 0; i < n; i++) soma += Number(digitos[i]) * (n + 1 - i);
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  return dv(9) === Number(digitos[9]) && dv(10) === Number(digitos[10]);
+}
+
+/**
+ * O que o código do app (src/ e public/, as duas pastas de onde sai o que o app
+ * mostra além do banco) traz escrito e casaria como dado pessoal: e-mails, telefones
+ * e CPFs normalizados. Já é público (repositório aberto).
+ */
+export function publicosDoCodigo(raiz) {
+  const permitidos = new Set();
+  const visitar = (pasta) => {
+    for (const nome of readdirSync(pasta)) {
+      const caminho = join(pasta, nome);
+      if (statSync(caminho).isDirectory()) visitar(caminho);
+      else if (/\.(tsx?|jsx?|json|md|html|css)$/.test(nome)) {
+        const texto = readFileSync(caminho, "utf8");
+        for (const m of texto.matchAll(EMAIL)) permitidos.add(normalizarEmail(m[0]));
+        for (const m of texto.matchAll(TELEFONE)) {
+          const digitos = normalizarTelefone(m[0]);
+          permitidos.add(digitos);
+          // o mesmo número sem o DDD (a tela pode mostrar só o celular)
+          permitidos.add(digitos.slice(2));
+        }
+        for (const m of semTelefonesComDdd(texto).matchAll(TELEFONE_SEM_DDD))
+          permitidos.add(m[0].replace(/\D/g, ""));
+        for (const m of texto.matchAll(CPF_SEM_MASCARA)) permitidos.add(m[0]);
+        for (const m of texto.matchAll(new RegExp(CPF.source, "g"))) permitidos.add(m[0]);
+      }
+    }
+  };
+  visitar(join(raiz, "src"));
+  if (statSync(join(raiz, "public"), { throwIfNoEntry: false })?.isDirectory())
+    visitar(join(raiz, "public"));
+  return permitidos;
+}
+
+/** A lista explícita dos exemplos públicos (scripts/e2e/exemplos-publicos.json). */
+export function exemplosPublicos(raiz) {
+  const lista = JSON.parse(
+    readFileSync(join(raiz, "scripts", "e2e", "exemplos-publicos.json"), "utf8"),
+  );
+  return new Set(lista.valores);
+}
+
+/** Os achados (arquivo: padrão) de um texto. */
+export function achadosDoTexto(
+  nome,
+  texto,
+  { senhas = [], token = "", publicos = new Set() } = {},
+) {
+  const achados = [];
+  for (const [rotulo, re] of PROIBIDOS) if (re.test(texto)) achados.push(`${nome}: ${rotulo}`);
+  for (const senha of senhas)
+    if (senha && texto.includes(senha)) achados.push(`${nome}: a senha do e2e`);
+  for (const m of texto.matchAll(EMAIL)) {
+    if (!/(^|\.)[a-z0-9-]+\.test$/i.test(m[1]) && !publicos.has(normalizarEmail(m[0]))) {
+      achados.push(`${nome}: e-mail fora de domínio .test`);
+      break;
+    }
+  }
+  const cpfs = [
+    ...[...texto.matchAll(new RegExp(CPF.source, "g"))].map((m) => m[0]),
+    ...[...texto.matchAll(CPF_SEM_MASCARA)]
+      .map((m) => m[0])
+      .filter((d) => cpfValido(d) && !FAIXA_FICTICIA.test(d)),
+  ];
+  if (cpfs.some((c) => !publicos.has(c))) achados.push(`${nome}: CPF`);
+  // o token da execução (12 hexadecimais) pode sair só com dígitos: fora da busca
+  const semToken = token ? texto.split(token).join(" ") : texto;
+  const foraDaFaixa =
+    [...semToken.matchAll(TELEFONE)].some((m) => {
+      const digitos = normalizarTelefone(m[0]);
+      return !FAIXA_FICTICIA.test(digitos) && !publicos.has(digitos);
+    }) ||
+    [...semTelefonesComDdd(semToken).matchAll(TELEFONE_SEM_DDD)].some((m) => {
+      const digitos = m[0].replace(/\D/g, "");
+      return !FAIXA_FICTICIA_SEM_DDD.test(digitos) && !publicos.has(digitos);
+    });
+  if (foraDaFaixa) achados.push(`${nome}: telefone fora da faixa fictícia`);
+  return achados;
+}
+
+/** Os achados de um PNG: assinatura e blocos de texto ou EXIF. */
+export function achadosDoPng(nome, bytes) {
+  if (bytes.length < 8 || !bytes.subarray(0, 8).equals(PNG_ASSINATURA))
+    return [`${nome}: PNG inválido`];
+  const achados = [];
+  let i = 8;
+  while (i + 8 <= bytes.length) {
+    const tamanho = bytes.readUInt32BE(i);
+    const tipo = bytes.toString("latin1", i + 4, i + 8);
+    if (i + 12 + tamanho > bytes.length) return [...achados, `${nome}: bloco truncado no PNG`];
+    if (BLOCOS_PROIBIDOS.has(tipo)) achados.push(`${nome}: bloco ${tipo} no PNG`);
+    i += 12 + tamanho;
+    // o IEND fecha o arquivo: nada pode vir depois dele (bytes anexados subiriam juntos)
+    if (tipo === "IEND")
+      return i === bytes.length ? achados : [...achados, `${nome}: bytes depois do IEND no PNG`];
+  }
+  return [...achados, `${nome}: PNG sem IEND`];
+}
+
+/** Todos os achados da pasta (sem subpastas: a pasta das capturas é plana). */
+export function achadosDaPasta(pasta, opcoes = {}) {
+  const achados = [];
+  for (const nome of readdirSync(pasta).sort()) {
+    const caminho = join(pasta, nome);
+    if (!statSync(caminho).isFile()) {
+      achados.push(`${nome}: não é arquivo`);
+    } else if (/\.png$/.test(nome)) {
+      achados.push(...achadosDoPng(nome, readFileSync(caminho)));
+    } else if (/\.(txt|json|jsonl|html)$/.test(nome)) {
+      achados.push(...achadosDoTexto(nome, readFileSync(caminho, "utf8"), opcoes));
+    } else {
+      achados.push(`${nome}: tipo de arquivo inesperado`);
+    }
+  }
+  return achados;
+}
+
+const executado = process.argv[1] && /conferir-capturas-publicas\.mjs$/.test(process.argv[1]);
+if (executado) {
+  const [pasta, raiz] = process.argv.slice(2);
+  const existe = (p) => Boolean(p && statSync(p, { throwIfNoEntry: false }));
+  if (process.argv.length !== 4 || !existe(pasta) || !existe(raiz && join(raiz, "src"))) {
+    console.error(
+      "uso: node scripts/e2e/conferir-capturas-publicas.mjs <pasta das capturas> <raiz do repositório>",
+    );
+    process.exit(2);
+  }
+  const senhas = Object.entries(process.env)
+    .filter(([chave]) => chave.startsWith("CAPTURAS_SENHA_"))
+    .map(([, valor]) => valor ?? "");
+  const achados = achadosDaPasta(pasta, {
+    senhas,
+    token: process.env.CAPTURAS_TOKEN ?? "",
+    publicos: exemplosPublicos(raiz),
+  });
+  if (achados.length > 0) {
+    console.error(
+      "recusado: padrão proibido nas capturas (nada vai subir):\n  " + achados.join("\n  "),
+    );
+    process.exit(1);
+  }
+  console.log("checagem de segredo e de dado pessoal das capturas: nenhum padrão proibido");
+}

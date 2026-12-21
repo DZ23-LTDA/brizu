@@ -1,29 +1,43 @@
 #!/usr/bin/env bash
 # Capturas para a homologação (item 15: 15a, Agenda e Início; 15b, Clientes,
 # Configurações, Integrações, Sofia "Em breve", página pública e /agendar; 390 e
-# 1280, claro e escuro) contra um banco LOCAL: o do PC ou o descartável do CI. As
+# 1280, claro e escuro; e a D8, telas vazias e com dado) SÓ contra o banco
+# descartável do CI: recusa, antes de qualquer SQL, fora do runner do GitHub
+# Actions (máquina efêmera) ou sem o contêiner do banco dele, e nunca usa o banco
+# local compartilhado do PC (brizu-supabase-db), nem como padrão. As
 # capturas NUNCA vão para o repositório: ficam na pasta E2E_CAPTURAS_DIR (fora do
 # repositório), que o workflow homologacao-capturas sobe como artefato. O
 # repositório é público: o artefato pode ser baixado por qualquer conta.
 #
+#   (no workflow homologacao-capturas, depois do banco-descartavel-pronto)
 #   E2E_BASE_URL=http://127.0.0.1:3100 E2E_SUPABASE_URL=http://127.0.0.1:54321 \
 #   E2E_CAPTURAS_DIR=<pasta nova, fora do repositório> \
 #     bash scripts/e2e/homologacao-capturas-banco-local.sh
 #
+# 0. só no banco descartável do CI (as fixtures nascem e morrem nele);
 # 1. as guardas das jornadas (loopback, marcas de banco local, trava única);
 # 2. aplica tests/e2e/fixtures/homologacao-capturas.sql (IDs fixos e5c00000-…,
 #    100% sintética: nomes "Exemplo", e-mails @exemplo.test, telefones fictícios);
 # 3. roda tests/e2e/homologacao-capturas.spec.ts (as 4 variações; cada uma grava
 #    a marca só no fim: spec pulado não vira verde);
-# 4. CHECAGEM DE SEGREDO: o texto visível de cada captura (gravado ao lado da PNG),
-#    o manifest e o índice não podem ter chave da Stripe, JWT, segredo de webhook,
-#    service_role, o domínio real, endereço interno (loopback, host do Docker,
-#    porta do Supabase local) nem a senha sorteada; achou, apaga a pasta inteira
-#    (nada sobe) e falha, dizendo só o arquivo e o tipo do padrão;
+# 3b. D8 (experiência): DEPOIS dele (as 72 capturas de hoje não mudam), aplica
+#    tests/e2e/fixtures/homologacao-experiencia.sql (IDs fixos e5d00000-…: uma loja
+#    VAZIA com outra dona e, na loja da 15a, mais clientes, conversas e lançamentos),
+#    antecedida da própria remoção (idempotente: rodar duas vezes não quebra), e roda
+#    tests/e2e/homologacao-experiencia.spec.ts (as 4 variações, com marca própria);
+# 4. CHECAGEM DE SEGREDO E DE DADO PESSOAL (scripts/e2e/conferir-capturas-publicas.mjs)
+#    em TODO arquivo da pasta: o texto visível de cada captura (gravado ao lado da
+#    PNG), o manifest e o índice não podem ter chave da Stripe, JWT, segredo de
+#    webhook, service_role, o domínio real, endereço interno, as senhas sorteadas
+#    nem dado pessoal fora da faixa sintética (e-mail fora de .test, CPF, telefone
+#    fora da faixa fictícia); os PNG não podem levar bloco de texto nem EXIF; achou,
+#    apaga a pasta inteira (nada sobe) e falha, dizendo só o arquivo e o padrão;
 # 5. monta o manifest.json (commit, data, capturas e as conferências) e o
-#    index.html (uma grade por tela e estado, com as 4 variações lado a lado);
-# 6. remove os dados pelos IDs fixos (scripts/e2e/remover-homologacao-capturas.sql),
-#    mesmo se algo falhar; falha da remoção não é engolida.
+#    index.html (um sumário e uma grade por tela e estado, com as 4 variações lado
+#    a lado);
+# 6. remove os dados pelos IDs fixos (scripts/e2e/remover-homologacao-experiencia.sql
+#    e scripts/e2e/remover-homologacao-capturas.sql), mesmo se algo falhar; falha da
+#    remoção não é engolida.
 set -euo pipefail
 
 : "${E2E_BASE_URL:?E2E_BASE_URL é obrigatória}"
@@ -32,7 +46,32 @@ set -euo pipefail
 : "${SUPABASE_PUBLISHABLE_KEY:=${E2E_SUPABASE_PUBLISHABLE_KEY:-}}"
 : "${SUPABASE_PUBLISHABLE_KEY:?SUPABASE_PUBLISHABLE_KEY é obrigatória (o login do spec é pela API)}"
 export SUPABASE_PUBLISHABLE_KEY
-DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
+# 0. as fixtures só nascem no banco descartável do CI: o runner do GitHub Actions
+# (máquina que some no fim do job) e o contêiner do banco que a ação
+# banco-descartavel-pronto subiu nele. O banco local compartilhado do PC fica de
+# fora mesmo com as marcas de banco local (elas não provam que o banco é descartável)
+if [ "${GITHUB_ACTIONS:-}" != "true" ] || [ -z "${RUNNER_TEMP:-}" ]; then
+  echo "recusado: as capturas da homologação só rodam no banco descartável do CI (GitHub Actions); nada foi aplicado" >&2
+  exit 1
+fi
+DB="${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco descartável do CI é obrigatório}"
+# o nome REAL do contêiner (um ID ou apelido apontaria para o mesmo banco)
+NOME_DO_BANCO="$(docker inspect --format '{{.Name}}' "$DB" 2> /dev/null)" || {
+  echo "recusado: não foi possível conferir o contêiner do banco ($DB); nada foi aplicado" >&2
+  exit 1
+}
+if [ "${NOME_DO_BANCO#/}" = "brizu-supabase-db" ]; then
+  echo "recusado: brizu-supabase-db é o banco local compartilhado do PC; nada foi aplicado" >&2
+  exit 1
+fi
+# a identidade do banco descartável: o workflow o marca, logo depois de criá-lo, com
+# a execução do GitHub (app.capturas_ci = <run_id>-<tentativa>); conferida abaixo,
+# no próprio banco, antes de qualquer fixture
+EXECUCAO_DO_CI="${GITHUB_RUN_ID:-}-${GITHUB_RUN_ATTEMPT:-}"
+[[ "$EXECUCAO_DO_CI" =~ ^[0-9]+-[0-9]+$ ]] || {
+  echo "recusado: sem GITHUB_RUN_ID e GITHUB_RUN_ATTEMPT (só no CI); nada foi aplicado" >&2
+  exit 1
+}
 PW="${E2E_PLAYWRIGHT:-npx playwright}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -69,6 +108,15 @@ SELECT (to_regclass('private.ambiente_local') IS NOT NULL
 SQL
 )
 [ "$marcas" = "true" ] || { echo "recusado: banco sem as marcas de banco local" >&2; exit 1; }
+# o banco é o descartável DESTA execução do CI (a marca que o workflow pôs nele)
+marca_ci=$(psql_db -v execucao="$EXECUCAO_DO_CI" <<'SQL'
+SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
+                 JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase
+                WHERE d.datname = current_database() AND s.setrole = 0
+                  AND ('app.capturas_ci=' || :'execucao') = ANY (s.setconfig))::text;
+SQL
+)
+[ "$marca_ci" = "true" ] || { echo "recusado: o banco não é o descartável desta execução do CI (sem a marca app.capturas_ci); nada foi aplicado" >&2; exit 1; }
 
 para_nativo() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
@@ -101,6 +149,7 @@ SAIDA="$(node -e '
 TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(6).toString("hex"))')"
 [[ "$TOKEN" =~ ^[0-9a-f]{12}$ ]] || { echo "token da execução inválido" >&2; exit 1; }
 MARCA="$(mktemp)"
+MARCA_D8="$(mktemp)"
 
 TENTOU=0
 OK=0
@@ -111,12 +160,16 @@ limpar() {
       echo "ERRO: os dados das capturas ficaram no banco; remova com scripts/e2e/remover-homologacao-capturas.sql" >&2
       status=1
     fi
+    if ! { printf "\\set e2e_dono '%s'\n" "$TOKEN"; cat "$RAIZ/scripts/e2e/remover-homologacao-experiencia.sql"; } | psql_db; then
+      echo "ERRO: os dados da D8 ficaram no banco; remova com scripts/e2e/remover-homologacao-experiencia.sql" >&2
+      status=1
+    fi
   fi
   # sem o fim verde (checagem de segredo incluída), nada fica para subir
   if [ "$OK" != "1" ]; then
     find "$SAIDA" -mindepth 1 -delete 2> /dev/null || true
   fi
-  rm -f "$MARCA" || true
+  rm -f "$MARCA" "$MARCA_D8" || true
   rmdir "$TRAVA" 2> /dev/null || true
   exit "$status"
 }
@@ -140,17 +193,59 @@ cd "$RAIZ"
 $PW test tests/e2e/homologacao-capturas.spec.ts --project=desktop-chromium --retries=0 --reporter=list
 [ "$(($(wc -l < "$MARCA")))" = "4" ] || { echo "nem todas as variações das capturas chegaram ao fim: sem verde" >&2; exit 1; }
 
+# 3b. D8: a fixture da experiência (antecedida da própria remoção) e o spec dela
+SENHA_D8=$({
+  cat "$RAIZ/scripts/e2e/remover-homologacao-experiencia.sql"
+  printf "\\set e2e_token '%s'\n" "$TOKEN"
+  cat "$RAIZ/tests/e2e/fixtures/login-por-senha.sql"
+  cat "$RAIZ/tests/e2e/fixtures/homologacao-experiencia.sql"
+} | psql_db)
+[[ "$SENHA_D8" =~ ^[0-9a-f]{48}$ ]] || { echo "a fixture da D8 não devolveu a senha esperada" >&2; exit 1; }
+export E2E_HOMOLOG_SENHA_D8="$SENHA_D8" E2E_HOMOLOG_MARCA_D8="$(para_nativo "$MARCA_D8")"
+# o /agendar da D8 para no 409 respondido no navegador: o banco tem de terminar com
+# os mesmos agendamentos das duas lojas (a prova do lado do banco)
+contar_agendamentos() {
+  psql_db <<'SQL'
+SELECT count(*) FROM public.appointments
+ WHERE shop_id IN ('e5c00000-0000-4000-8000-0000000000a0', 'e5d00000-0000-4000-8000-0000000000a0');
+SQL
+}
+AGENDAMENTOS_ANTES="$(contar_agendamentos)"
+# shellcheck disable=SC2086
+$PW test tests/e2e/homologacao-experiencia.spec.ts --project=desktop-chromium --retries=0 --reporter=list
+[ "$(($(wc -l < "$MARCA_D8")))" = "4" ] || { echo "nem todas as variações da D8 chegaram ao fim: sem verde" >&2; exit 1; }
+[ "$(contar_agendamentos)" = "$AGENDAMENTOS_ANTES" ] || { echo "a D8 gravou agendamento no banco (o /agendar tinha de parar no 409 local)" >&2; exit 1; }
+
 # 5. o manifest e o índice, a partir do registro do spec
 # já na raiz do repositório (o cd acima): sem -C, que no Git Bash sem conversão de
 # caminhos passaria /c/... ao git do Windows
 COMMIT="${GITHUB_SHA:-$(git rev-parse HEAD)}"
-node - "$(para_nativo "$SAIDA")" "$COMMIT" <<'JS'
+node - "$(para_nativo "$SAIDA")" "$COMMIT" "$(para_nativo "$RAIZ")" <<'JS'
 const fs = require("fs");
 const path = require("path");
-const [pasta, commit] = process.argv.slice(2);
+const [pasta, commit, raiz] = process.argv.slice(2);
 const capturas = fs.readFileSync(path.join(pasta, "registro.jsonl"), "utf8")
   .split("\n").filter(Boolean).map((l) => JSON.parse(l));
 if (capturas.length === 0) { console.error("nenhuma captura no registro"); process.exit(1); }
+// duas capturas com o mesmo nome: a segunda teria sobrescrito a primeira
+if (new Set(capturas.map((c) => c.arquivo)).size !== capturas.length) {
+  console.error("captura repetida no registro (um spec sobrescreveu outro)"); process.exit(1);
+}
+// a matriz exata (scripts/e2e/capturas-esperadas.json): nada pode faltar nem sobrar
+const matriz = JSON.parse(fs.readFileSync(path.join(raiz, "scripts/e2e/capturas-esperadas.json"), "utf8"));
+const esperadas = new Set();
+for (const spec of ["15a", "D8"])
+  for (const { captura, soCelular } of matriz[spec])
+    for (const [largura, celular] of [[390, true], [1280, false]])
+      for (const tema of ["light", "dark"])
+        if (!soCelular || celular) esperadas.add(`${captura}--${largura}--${tema}.png`);
+const geradas = new Set(capturas.map((c) => c.arquivo));
+const faltam = [...esperadas].filter((a) => !geradas.has(a));
+const sobram = [...geradas].filter((a) => !esperadas.has(a));
+if (faltam.length || sobram.length) {
+  console.error(`matriz de capturas incompleta: faltam ${faltam.length} (${faltam.slice(0, 10).join(", ")}), sobram ${sobram.length} (${sobram.slice(0, 10).join(", ")})`);
+  process.exit(1);
+}
 for (const c of capturas) {
   if (!/^[a-z0-9-]+--[a-z0-9-]+--\d+--(light|dark)\.png$/.test(c.arquivo)
       || !fs.existsSync(path.join(pasta, c.arquivo))) {
@@ -158,13 +253,15 @@ for (const c of capturas) {
   }
 }
 const manifest = {
-  commit, data: new Date().toISOString(), fatia: "15a",
+  commit, data: new Date().toISOString(), fatias: ["15a", "15b", "D8"],
   conferencias: [
     "tema pedido aplicado",
     "sem rolagem horizontal",
     "texto visível, campos, atributos, texto de SVG, ::before/::after e endereço das imagens sem segredo, domínio real nem endereço interno",
     "nada que pinte fora do DOM (canvas, iframe, vídeo)",
     "o domínio dos campos com endereço (o link público da loja) aparece como exemplo.test",
+    "dado pessoal só da faixa sintética (e-mail .test, telefone 61 9 0000-XXXX, nenhum CPF); PNG sem texto nem EXIF",
+    "D8: estados vazio e com dado; nenhuma gravação saiu do navegador no 409 do /agendar",
   ],
   capturas,
 };
@@ -178,11 +275,14 @@ for (const c of capturas) {
 }
 let html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Capturas da homologação</title>
 <style>body{font-family:system-ui,sans-serif;margin:24px}h2{margin-top:32px}.grade{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
-figure{margin:0}figcaption{font-size:13px;color:#555}img{border:1px solid #ccc;max-width:640px;height:auto}</style></head><body>
-<h1>Capturas da homologação (fatia 15a)</h1><p>Commit ${esc(commit)} · ${esc(manifest.data)} · conferências automáticas: ${esc(manifest.conferencias.join("; "))}.</p>`;
+figure{margin:0}figcaption{font-size:13px;color:#555}img{border:1px solid #ccc;max-width:640px;height:auto}
+nav ul{columns:3 16em}</style></head><body>
+<h1>Capturas da homologação (15a, 15b e D8)</h1><p>Commit ${esc(commit)} · ${esc(manifest.data)} · conferências automáticas: ${esc(manifest.conferencias.join("; "))}.</p>`;
+const ancora = (k) => k.replace(/[^a-z0-9]+/gi, "-");
+html += `<nav aria-label="Telas e estados"><ul>${[...grupos.keys()].map((k) => `<li><a href="#${esc(ancora(k))}">${esc(k)}</a></li>`).join("")}</ul></nav>`;
 for (const [k, lista] of grupos) {
   lista.sort((a, b) => a.largura - b.largura || a.tema.localeCompare(b.tema));
-  html += `<h2>${esc(k)}</h2><div class="grade">`;
+  html += `<h2 id="${esc(ancora(k))}">${esc(k)}</h2><div class="grade">`;
   for (const c of lista) {
     html += `<figure><img src="${esc(c.arquivo)}" alt="${esc(`${k}, ${c.largura} px, ${c.tema === "dark" ? "escuro" : "claro"}`)}" loading="lazy">`
       + `<figcaption>${c.largura} px · ${c.tema === "dark" ? "escuro" : "claro"}</figcaption></figure>`;
@@ -193,35 +293,10 @@ fs.writeFileSync(path.join(pasta, "index.html"), `${html}</body></html>\n`);
 console.log(`índice e manifest das capturas: ${capturas.length} capturas em ${grupos.size} estados`);
 JS
 
-# 4. a checagem de segredo, no texto visível de cada captura, no manifest e no
-# índice (os nomes dos padrões, nunca o que casou)
-SENHA="$SENHA" node - "$(para_nativo "$SAIDA")" <<'JS'
-const fs = require("fs");
-const path = require("path");
-const pasta = process.argv[2];
-const proibidos = [
-  ["chave da Stripe", /\b[sr]k_(live|test)_/],
-  ["token JWT", /\beyJ[A-Za-z0-9_-]{10,}/],
-  ["segredo de webhook", /\bwhsec_/],
-  ["service_role", /service_role/i],
-  ["domínio real", /brizu\.com\.br/i],
-  ["projeto do Supabase", /supabase\.co\b/i],
-  ["endereço interno", /\b(127\.0\.0\.1|localhost|host\.docker\.internal)\b|:54321\b/i],
-];
-const senha = process.env.SENHA ?? "";
-const achados = [];
-for (const nome of fs.readdirSync(pasta)) {
-  if (!/\.(txt|json|jsonl|html)$/.test(nome)) continue;
-  const texto = fs.readFileSync(path.join(pasta, nome), "utf8");
-  for (const [rotulo, re] of proibidos) if (re.test(texto)) achados.push(`${nome}: ${rotulo}`);
-  if (senha && texto.includes(senha)) achados.push(`${nome}: a senha do e2e`);
-}
-if (achados.length) {
-  console.error("recusado: padrão proibido nas capturas (nada vai subir):\n  " + achados.join("\n  "));
-  process.exit(1);
-}
-console.log("checagem de segredo das capturas: nenhum padrão proibido");
-JS
+# 4. a checagem de segredo e de dado pessoal, em todo arquivo da pasta (os nomes
+# dos padrões, nunca o que casou)
+CAPTURAS_SENHA_15A="$SENHA" CAPTURAS_SENHA_D8="$SENHA_D8" CAPTURAS_TOKEN="$TOKEN" \
+  node "$RAIZ/scripts/e2e/conferir-capturas-publicas.mjs" "$(para_nativo "$SAIDA")" "$(para_nativo "$RAIZ")"
 
 # os textos ficaram para a checagem; o artefato leva as PNGs, o índice e o manifest
 find "$SAIDA" -maxdepth 1 \( -name '*.txt' -o -name 'registro.jsonl' \) -delete

@@ -11,22 +11,52 @@ persona, sem montar ambiente:
   Configurações (Identidade e Horários), Central de Integrações e a Sofia, com as telas
   internas fechadas no lançamento ("Em breve");
 - **como o cliente vê, sem conta:** a página pública da loja e o /agendar (serviço,
-  profissional, horários e "Seus dados", sem finalizar).
+  profissional, horários e "Seus dados", sem finalizar);
+- **D8, duas visões de cada tela** (`tests/e2e/homologacao-experiencia.spec.ts`): Início,
+  Agenda (Dia e Semana), Atendimento (lista, conversa aberta e, no celular, a ficha do
+  cliente: F11), o cabeçalho (um só atalho de Conversas e a busca: F3), Clientes (a
+  primeira página de 50, "Carregar mais" e a busca no servidor: F24) e Financeiro, cada
+  uma **vazia** (uma loja sem nada, com a dona dela) e **com dado**; e o /agendar num dia
+  em que o profissional não atende e no aviso de horário ocupado (409: F16). No 409 nada
+  sai do navegador para gravar: a confirmação é respondida pelo próprio teste, toda outra
+  gravação é bloqueada e reprova, e o executor confere no banco que nenhum agendamento
+  apareceu.
 
-- **De onde vêm os dados:** do banco descartável do próprio runner, com a fixture
-  sintética `tests/e2e/fixtures/homologacao-capturas.sql`. São só nomes, e-mails
-  (`@exemplo.test`) e telefones fictícios, gerados para o teste. Nenhum dado de cliente,
-  de loja real ou de produção entra nas capturas.
+- **De onde vêm os dados:** do banco descartável do próprio runner, com as fixtures
+  sintéticas `tests/e2e/fixtures/homologacao-capturas.sql` e (depois das capturas dela,
+  que não mudam) `tests/e2e/fixtures/homologacao-experiencia.sql`. São só nomes
+  "Exemplo", e-mails em domínio `.test` (reservado) e telefones da faixa fictícia
+  61 9 0000-XXXX, gerados para o teste, sem foto. Nenhum dado de cliente, de loja real ou
+  de produção entra nas capturas. A fixture da D8 é antecedida da própria remoção:
+  aplicar as duas duas vezes não quebra.
 - **Sem segredo:** o job não recebe nenhum segredo do repositório (a trava
   `tests/unit/homologacao-capturas-sem-segredo.test.ts` garante isso) e só lê o código.
 - **Conferência antes de subir:** o executor
   `scripts/e2e/homologacao-capturas-banco-local.sh` grava como texto tudo o que cada tela
   mostra (texto, campos, atributos, SVG, pseudo-conteúdo e endereço das imagens), recusa
-  canvas, iframe e vídeo, e procura chaves, tokens, o domínio real e endereços internos.
-  Achou algo, nada sobe. A conferência lê o texto da tela, não os pixels da imagem: a
-  garantia de fundo é o ambiente (dados sintéticos e nenhum segredo).
+  canvas, iframe e vídeo, e `scripts/e2e/conferir-capturas-publicas.mjs` procura em todo
+  arquivo da pasta chaves, tokens, o domínio real, endereços internos, as senhas do teste
+  e dado pessoal fora da faixa sintética (e-mail fora de `.test`, CPF com ou sem máscara,
+  telefone fora de 61 9 0000-XXXX, com ou sem DDD), e recusa PNG com bloco de texto ou
+  EXIF, com bytes depois do fim da imagem ou de tipo inesperado. Achou algo, nada sobe.
+  Fora da faixa sintética só passa o que está na lista explícita
+  `scripts/e2e/exemplos-publicos.json`: os exemplos que o código do app traz escritos
+  (como "(11) 99999-9999"), já públicos no repositório e conferidos um a um.
+  `tests/unit/exemplos-publicos.test.ts` mantém a lista igual ao que `src/` e `public/`
+  trazem: um e-mail, telefone ou CPF novo no código reprova até alguém conferir que não
+  é dado real de pessoa e acrescentá-lo.
+  A conferência lê o texto da tela, não os pixels da imagem: a garantia de fundo é o
+  ambiente (dados sintéticos e nenhum segredo).
+- **Nada falta:** o executor compara o que foi gerado com a matriz exata
+  `scripts/e2e/capturas-esperadas.json` (cada tela e estado, nas 4 variações) e recusa o
+  artefato se faltar ou sobrar uma captura; `tests/unit/capturas-esperadas.test.ts`
+  mantém a matriz igual às chamadas dos specs.
 - **Quando roda:** só nos ramos `qa/**`. O artefato `capturas-homologacao-<sha>` fica 7
   dias e traz os PNGs, um `index.html` para navegar e um `manifest.json`.
-- **Rodar no PC:** `scripts/e2e/homologacao-capturas-banco-local.sh`, contra o app de e2e
-  e o Supabase local (os dois no loopback), com `E2E_CAPTURAS_DIR` numa pasta nova fora
-  do repositório. Os dados da fixture saem do banco no fim, com ou sem erro.
+- **Só no CI:** `scripts/e2e/homologacao-capturas-banco-local.sh` recusa, antes de
+  qualquer fixture, fora do runner do GitHub Actions (máquina efêmera), o banco local
+  compartilhado do PC (`brizu-supabase-db`, pelo nome real do contêiner, mesmo
+  apontado por ID) e qualquer banco sem a marca `app.capturas_ci` da execução do CI,
+  que o workflow põe no banco descartável logo depois de criá-lo: as fixtures nascem
+  e morrem no banco do job. Para ver as capturas, mande o commit para um ramo `qa/**` e baixe o
+  artefato. Os dados das fixtures saem do banco no fim, com ou sem erro.

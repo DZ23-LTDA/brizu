@@ -40,7 +40,10 @@ export async function abrirContexto(
   browser: Browser,
   l: Largura,
   tema: Tema,
-  { storageState }: Pick<BrowserContextOptions, "storageState"> = {},
+  {
+    storageState,
+    serviceWorkers,
+  }: Pick<BrowserContextOptions, "storageState" | "serviceWorkers"> = {},
 ) {
   const uso = test.info().project.use;
   const ctx = await browser.newContext({
@@ -53,6 +56,9 @@ export async function abrirContexto(
     // animação de entrada em andamento daria contraste de um quadro no meio dela
     reducedMotion: "reduce",
     storageState,
+    // "block" quando o teste precisa ver (e interceptar) toda requisição da página:
+    // a do service worker escaparia do page.route
+    serviceWorkers,
   });
   await ctx.addInitScript(
     ({ tema, chave }) => {

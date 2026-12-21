@@ -2,7 +2,9 @@ name: Capturas da homologação
 
 # Item 15 (fatias 15a e 15b): as capturas das telas que a homologação ainda não
 # viu (Agenda, Início, Clientes, Configurações, Integrações, Sofia "Em breve", a
-# página pública da loja e o /agendar), em 390 e 1280 nos dois temas, com dados 100% sintéticos, para
+# página pública da loja e o /agendar) e, na D8, cada tela nos estados vazio e com
+# dado (Início, Agenda, Atendimento, cabeçalho, Clientes, Financeiro e o 409 do
+# /agendar), em 390 e 1280 nos dois temas, com dados 100% sintéticos, para
 # a sessão de homologação (PROMPT DE HOMOLOGAÇÃO v2) percorrer por persona. Fora
 # do release-gate: não bloqueia PR nem deploy. Roda só nos ramos qa/** (a fila de
 # verificação do orquestrador). O repositório é público: o artefato pode ser
@@ -10,7 +12,8 @@ name: Capturas da homologação
 # ambiente: banco descartável com a fixture sintética e nenhum segredo no job
 # (docs/homologacao/README.md). O executor ainda recusa (e não deixa nada para
 # subir) se o texto de qualquer captura, o manifest ou o índice tiver chave, token,
-# segredo, o domínio real ou endereço interno; o artefato só sobe com ele verde.
+# segredo, o domínio real, endereço interno ou dado pessoal fora da faixa sintética,
+# ou se um PNG levar texto ou EXIF; o artefato só sobe com ele verde.
 on:
   push:
     branches: ["qa/**"]
@@ -26,8 +29,10 @@ jobs:
   capturas:
     runs-on: ubuntu-24.04
     # o banco e o app (~15 min, como o banco-descartavel) e as 4 variações das capturas
-    # (até 40 min no passo delas)
-    timeout-minutes: 75
+    # da 15a e da D8 (até 70 min no passo delas). Custo da D8: NOT_VERIFIED até a
+    # primeira qa/ (estimativa +12 a 15 min); se o passo passar de 70 min, a saída é
+    # um segundo job em paralelo, não subir mais o limite
+    timeout-minutes: 105
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -49,13 +54,22 @@ jobs:
         with:
           parte: subir-app
       - name: Homologation captures (admin and public pages, 390/1280, light and dark)
-        # 4 variações seriais de até 8 min cada (o teto do spec), com folga
-        timeout-minutes: 40
+        # 15a e D8: 4 variações seriais cada, de até 8 min (o teto dos specs): 64 min no
+        # pior caso, mais fixtures e checagem. O limite é o do G0 aprovado; se a medição
+        # da qa/ passar dele, a D8 vai para um segundo job em paralelo
+        timeout-minutes: 70
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
         run: |
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou}"
           : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL não chegou}"
+          # a identidade do banco descartável desta execução: o executor só aplica as
+          # fixtures num banco com esta marca (nunca no banco local de um PC); parâmetro
+          # de banco: no Supabase só o superusuário supabase_admin pode
+          EXECUCAO="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          [[ "$EXECUCAO" =~ ^[0-9]+-[0-9]+$ ]] || { echo "::error::execução do CI inválida"; exit 1; }
+          docker exec "$SUPABASE_DB_CONTAINER" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -qc \
+            "ALTER DATABASE postgres SET app.capturas_ci = '$EXECUCAO'"
           E2E_CAPTURAS_DIR="$RUNNER_TEMP/capturas-homologacao" \
             bash scripts/e2e/homologacao-capturas-banco-local.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
