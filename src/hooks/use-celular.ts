@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** Tela de celular: até 767 px de largura (o mesmo corte do md: do Tailwind). */
-export const CONSULTA_DE_TELA_DE_CELULAR = "(max-width: 767px)";
+const CONSULTA_DE_TELA_DE_CELULAR = "(max-width: 767px)";
 
 function assinar(aviso: () => void) {
   if (typeof window === "undefined" || !window.matchMedia) return () => {};

@@ -19,14 +19,14 @@ const JANELA_S = 300;
 /** Quanto esperar pelo contador antes de seguir sem ele. */
 const ESPERA_DO_CONTADOR_MS = 1500;
 /** Por IP em uma loja: 2 consultas por segundo, sustentadas. */
-export const TETO_POR_LOJA = 600;
+const TETO_POR_LOJA = 600;
 /** Por IP somando todas as lojas: segura quem alterna lojas (ou inventa ids). */
-export const TETO_POR_IP = 1800;
+const TETO_POR_IP = 1800;
 /**
  * Sem IP (proxy mal configurado) todos dividem UM balde: se ele levasse o id da
  * loja, bastaria inventar ids para abrir baldes novos sem teto.
  */
-export const TETO_SEM_IP = 3000;
+const TETO_SEM_IP = 3000;
 
 /**
  * Quem já passou do teto, até a janela acabar, guardado neste processo: o próximo

@@ -11,9 +11,9 @@ import { telefoneNacional } from "@/lib/comum/phone";
  */
 
 const MOTIVOS = ["duplicada", "troca_conflito", "invalido"] as const;
-export type MotivoDoGrupo = (typeof MOTIVOS)[number];
+type MotivoDoGrupo = (typeof MOTIVOS)[number];
 
-export type FichaDoGrupo = {
+type FichaDoGrupo = {
   id: string;
   nome: string;
   telefone: string;
@@ -101,7 +101,7 @@ const MENSAGENS: [RegExp, string][] = [
 ];
 
 /** Impasse detectado pelo Postgres (40P01): duas gestoras no mesmo grupo; ele aborta uma. */
-export const MENSAGEM_DE_OUTRA_PESSOA = "Outra pessoa mexeu nesse grupo agora. Tente de novo.";
+const MENSAGEM_DE_OUTRA_PESSOA = "Outra pessoa mexeu nesse grupo agora. Tente de novo.";
 
 function codigoETexto(erro: unknown): { codigo: string; texto: string } {
   const e = (erro ?? {}) as { code?: unknown; message?: unknown };
