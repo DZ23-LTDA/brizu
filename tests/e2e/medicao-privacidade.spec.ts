@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { entregarTolerante, registrarEEntregar } from "./support/entrega-tolerante";
+
 /*
  * TEC-10: o texto livre da busca (q, servico, cidade) nunca chega à medição.
  *
@@ -81,13 +83,21 @@ async function interceptar(pagina: Page): Promise<Registro> {
     const pedido = rota.request();
     const host = new URL(pedido.url()).hostname;
     const referer = pedido.headers()["referer"] ?? "";
+    // registrado ANTES da entrega: um pedido que chega enquanto a página
+    // navega continua contado, mesmo que a entrega seja descartada
     if (host === "www.googletagmanager.com") {
-      r.gtm.push({ url: pedido.url(), referer });
-      return rota.fulfill({ status: 200, contentType: "application/javascript", body: GTM_FALSO });
+      await registrarEEntregar(r.gtm, { url: pedido.url(), referer }, () =>
+        rota.fulfill({ status: 200, contentType: "application/javascript", body: GTM_FALSO }),
+      );
+      return;
     }
     if (/(^|\.)(google-analytics|doubleclick|google)\.(com|net)$/.test(host)) {
-      r.coleta.push({ url: pedido.url(), referer, corpo: pedido.postData() ?? "" });
-      return rota.fulfill({ status: 204, body: "" });
+      await registrarEEntregar(
+        r.coleta,
+        { url: pedido.url(), referer, corpo: pedido.postData() ?? "" },
+        () => rota.fulfill({ status: 204, body: "" }),
+      );
+      return;
     }
     // nada além do app em teste sai daqui (mas fica registrado e é varrido);
     // https://brizu.com.br sem porta é o site real, não o app em teste
@@ -146,7 +156,7 @@ async function interceptar(pagina: Page): Promise<Registro> {
         .filter((d) => d && d.toLowerCase().split(/\s+/)[0] !== "upgrade-insecure-requests")
         .join("; ");
     }
-    return rota.fulfill({ response: resposta, headers: cabecalhos });
+    await entregarTolerante(() => rota.fulfill({ response: resposta, headers: cabecalhos }));
   });
   pagina.on("framenavigated", (f) => {
     if (f === pagina.mainFrame()) r.navegou.push(f.url());
