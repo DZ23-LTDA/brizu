@@ -73,6 +73,15 @@ function ChooseContextPage() {
               className="p-4 flex items-center gap-3 hover:bg-accent cursor-pointer transition"
               onClick={() => pick(ctx)}
               role="button"
+              // sem isto a opção era um <div> que só o mouse alcançava (WCAG 2.1.1): entra no Tab e
+              // Enter e Espaço escolhem, como num botão de verdade
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  pick(ctx);
+                }
+              }}
             >
               <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
                 {kindIcon(ctx.kind)}
