@@ -448,6 +448,7 @@ function SidebarBody({
             <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Pesquisar módulos..."
+              aria-label="Pesquisar módulos"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="pl-7 h-8 text-xs"

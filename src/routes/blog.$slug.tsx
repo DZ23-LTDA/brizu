@@ -419,7 +419,7 @@ function NewsletterCTA() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="seu@email.com"
-            className="h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm outline-none focus:border-primary"
+            className="h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           />
           <Button type="submit" disabled={loading} className="h-10">
             {loading ? "Inscrevendo..." : "Quero receber"}

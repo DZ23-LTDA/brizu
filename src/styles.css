@@ -677,6 +677,17 @@ html[data-fontes="adiadas"] :is(h1, h2, h3, h4, .font-display) {
   * {
     border-color: var(--color-border);
   }
+  /*
+   * Foco visível em TODO controle (WCAG 2.4.7, 1.4.11 e 2.4.13): contorno de 2 px na cor do anel,
+   * que tem 3:1 ou mais contra o fundo nos dois temas. Sem esta regra, link e botão sem estilo
+   * próprio ficavam com o contorno padrão do navegador (1 px, ~2,2:1). Os componentes que já têm
+   * anel próprio (focus-visible:outline-none + ring-2) seguem como estão: a classe de utilitário
+   * vence esta regra de base.
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
   html,
   body {
     overflow-x: clip;

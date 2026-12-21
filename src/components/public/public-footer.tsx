@@ -146,7 +146,7 @@ function FooterCol({
           <li key={l.to}>
             <Link
               to={l.to}
-              className="text-[13px] text-white/70 hover:text-gold transition-colors inline-block outline-none focus-visible:text-gold any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 any-pointer-coarse:items-center"
+              className="text-[13px] text-white/70 hover:text-gold transition-colors inline-block focus-visible:text-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 any-pointer-coarse:items-center"
             >
               {l.label}
             </Link>
