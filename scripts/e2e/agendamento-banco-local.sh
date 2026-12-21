@@ -440,6 +440,9 @@ no_grupo 2 && $PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=deskto
 # visível medido (3:1 e 2 px) e varridos pelo axe, nos dois temas. A dona de teste e a semente.
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-estados.spec.ts --project=desktop-chromium --retries=0
+# fatia 3a: as páginas públicas que leem dado (busca por lugar, check-in, pagamento, artigo), sem login
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/axe-publico-com-dado.spec.ts --project=desktop-chromium --retries=0
 
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um

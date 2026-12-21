@@ -10,14 +10,10 @@ import { join } from "node:path";
 export const PENDENTES: Record<string, string> = {
   // fatia 3a: públicas que leem dado (estado vazio ou de token inválido primeiro; o válido, na fatia 5)
   "/blog": "fatia 3a: lista do blog (a fixture de post vem na fatia 5)",
-  "/blog/$slug": "fatia 3a: post inexistente; o post semeado vem na fatia 5",
-  "/buscar/$uf/$cidade": "fatia 3a: busca por cidade e UF da semente (Brasília, DF)",
-  "/sou-cliente/$cidade": "fatia 3a: busca do cliente por cidade",
-  "/sou-cliente/uf/$uf": "fatia 3a: busca do cliente por UF",
-  "/checkout": "fatia 3a: checkout com a Stripe simulada",
-  "/agendamento/pagamento": "fatia 3a: pagamento do agendamento, sem token e com token inválido",
-  "/checkin/$token": "fatia 3a: check-in com token inválido; o válido, na fatia 5",
-  "/reivindicar/$token": "fatia 3a: reivindicação com token inválido",
+  "/checkout": "fatia 3b: checkout da dona de teste com a Stripe simulada (o h1 é um CardTitle)",
+  // /reivindicar/$token e /reivindicar/$slug têm a MESMA forma de URL: o router só serve uma das
+  // duas, então a outra não tem como ser varrida; a decisão de qual fica é do dono do código
+  "/reivindicar/$token": "ambígua com /reivindicar/$slug (mesma URL): decidir qual rota fica",
   // fatia 3b: telas logadas que faltam
   "/configurar": "fatia 3b: onboarding da loja (dona de teste)",
   "/conta/excluir": "fatia 3b: exclusão de conta (só abre a tela; não exclui)",
