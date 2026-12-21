@@ -99,6 +99,18 @@ describe("prova da cobertura do axe em tempo de execução: as regras", () => {
     expect(anonimizarCaminho("/reivindicar/convite/AbC_dEf-1234567890XyZ99")).toBe(
       "/reivindicar/convite/x",
     );
+    // nome de rota longo só de letras não é credencial (virava "/platform/x" e sumia do registro)
+    expect(anonimizarCaminho("/platform/remocoes-do-catalogo")).toBe(
+      "/platform/remocoes-do-catalogo",
+    );
+    // token só de letras (sem dígito) também sai: a regra é a tabela de rotas, não o formato do texto
+    expect(anonimizarCaminho("/reivindicar/convite/" + "abcdefABCDEF".repeat(4))).toBe(
+      "/reivindicar/convite/x",
+    );
+    // todo segmento fixo de rota do app sobrevive ao anonimizador
+    for (const r of rotasDoApp())
+      for (const s of r.url.split("/").filter((p) => p !== "" && !p.startsWith("$")))
+        expect(anonimizarCaminho("/" + s), s).toBe("/" + s);
     expect(anonimizarCaminho("/ci-semente-loja-a")).toBe("/ci-semente-loja-a");
     expect(anonimizarCaminho("/agendar/barbearia-do-ze")).toBe("/agendar/barbearia-do-ze");
     // a rota continua casando com o segmento anonimizado

@@ -10,7 +10,6 @@
 import { test } from "@playwright/test";
 
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
-import { requireE2EEnv } from "./support/safety";
 
 // título próprio de cada tela: um título qualquer aceitaria a tela de erro
 const TELAS = [
@@ -30,22 +29,6 @@ const TELAS = [
 ];
 
 test.describe.configure({ timeout: 120_000 });
-
-// check-in com token válido (atendimento da semente com a chegada já registrada): o token vem da
-// variável do processo, nunca do código, e o nome do teste não o traz
-for (const l of LARGURAS)
-  for (const tema of TEMAS)
-    test(`axe: check-in com token válido, ${l.nome}, ${tema}`, async ({ browser }) => {
-      const token = requireE2EEnv("E2E_CHECKIN_TOKEN");
-      const ctx = await abrirContexto(browser, l, tema);
-      const page = await ctx.newPage();
-      try {
-        await carregarTela(page, `/checkin/${token}`, /^Já registrado$/, tema);
-        await conferirAxe(page, `/checkin valido ${l.nome} ${tema}`);
-      } finally {
-        await ctx.close();
-      }
-    });
 
 for (const tela of TELAS)
   for (const l of LARGURAS)

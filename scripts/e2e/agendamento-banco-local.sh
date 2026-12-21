@@ -466,6 +466,33 @@ if no_grupo 3; then
 fi
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-publico-com-dado.spec.ts --project=desktop-chromium --retries=0
+# convite de reivindicação VÁLIDO: o token e o hash saem do MESMO módulo do servidor
+# (src/lib/seguranca/hash-de-token.ts, por scripts/e2e/emitir-convite.mjs), lidos por substituição
+# de processo (não vão ao log); o token é mascarado. Uma loja de teste ainda não reivindicada ganha o
+# convite, válido por 1 hora; o hash entra no banco descartável e mais nada.
+if no_grupo 3; then
+  read -r E2E_CONVITE_TOKEN HASH_CONVITE < <(node --experimental-strip-types --no-warnings "$RAIZ/scripts/e2e/emitir-convite.mjs")
+  [[ "$HASH_CONVITE" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::o roteiro do convite não devolveu um hash" >&2; exit 1; }
+  echo "::add-mask::$E2E_CONVITE_TOKEN"
+  psql_db -v "hash=$HASH_CONVITE" <<'SQL' > /dev/null
+DELETE FROM public.shop_claim_invites WHERE shop_id IN (SELECT id FROM public.shops WHERE slug = 'ci-semente-loja-convite');
+DELETE FROM public.shops WHERE slug = 'ci-semente-loja-convite';
+WITH loja AS (
+  INSERT INTO public.shops
+    (owner_id, name, slug, business_type, address, city, state, phone,
+     plan_status, marketplace_visible, bookings_enabled, claim_status)
+  SELECT owner_id, 'CI Semente Convite', 'ci-semente-loja-convite', 'barbearia', 'Rua da Semente, 200',
+         'Brasília', 'DF', '61900000001', 'active', false, false, 'invited'
+  FROM public.shops WHERE slug = 'ci-semente-loja-b'
+  RETURNING id
+)
+INSERT INTO public.shop_claim_invites (shop_id, token_hash, status, expires_at)
+SELECT id, :'hash', 'active', now() + interval '1 hour' FROM loja;
+SQL
+  export E2E_CONVITE_TOKEN
+fi
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/axe-publico-com-token.spec.ts --project=desktop-chromium --retries=0
 # fatia 3b: as telas logadas que faltavam, com a dona da semente. O cartaz do QR precisa de um
 # agendamento da semente que já tenha o token de check-in (lido do banco descartável)
 if no_grupo 3; then

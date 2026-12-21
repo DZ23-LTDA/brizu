@@ -134,15 +134,28 @@ export function caminhosVarridos(dir = SPECS): string[] {
   return [...achados];
 }
 
+let literais: Set<string> | undefined;
+/** os segmentos FIXOS das rotas do app (os que não são `$param`): nomes de rota, nunca credencial */
+function literaisDasRotas(): Set<string> {
+  literais ??= new Set(
+    rotasDoApp()
+      .flatMap((r) => r.url.split("/"))
+      .filter((s) => s !== "" && !s.startsWith("$")),
+  );
+  return literais;
+}
+
 /**
  * O caminho que vai ao registro de rotas (artefato público do CI) sem credencial: um segmento de 20
- * caracteres ou mais de letras, números, `_` e `-` (token, uuid, hash) vira `x`. Slug e nome de rota
- * são curtos; o casamento com `$param` continua valendo com `x`.
+ * caracteres ou mais de letras, números, `_` e `-` (token, uuid, hash) vira `x`, EXCETO os segmentos
+ * fixos das rotas do app (como `remocoes-do-catalogo`, 20 caracteres: qa/ 51028480515, que sumiu do
+ * registro). Quem decide é a tabela de rotas, não o formato do texto: um token só de letras também
+ * é anonimizado. O casamento com `$param` continua valendo com `x`.
  */
-export const anonimizarCaminho = (pathname: string) =>
+export const anonimizarCaminho = (pathname: string, fixos: Set<string> = literaisDasRotas()) =>
   pathname
     .split("/")
-    .map((s) => (/^[A-Za-z0-9_-]{20,}$/.test(s) ? "x" : s))
+    .map((s) => (/^[A-Za-z0-9_-]{20,}$/.test(s) && !fixos.has(s) ? "x" : s))
     .join("/");
 
 /**
