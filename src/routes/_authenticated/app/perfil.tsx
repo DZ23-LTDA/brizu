@@ -11,7 +11,8 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { avisoDepoisDaTroca } from "@/lib/conta/trocar-telefone";
+import { avisoDepoisDaTroca, avisoDepoisDeVincular } from "@/lib/conta/trocar-telefone";
+import { soDigitos } from "@/lib/comum/phone";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [avisoTroca, setAvisoTroca] = useState("");
+  const [avisoVinculo, setAvisoVinculo] = useState("");
   const [erroAoCarregar, setErroAoCarregar] = useState(false);
   // pelo id: o Auth renova a sessão (e troca o objeto do usuário) sem recarregar a página
   const userId = user?.id;
@@ -94,6 +96,32 @@ function ProfilePage() {
     }
     setAvisoTroca(avisoDepoisDaTroca(fichas, nacional));
   }
+
+  /*
+   * Depois do código certo no "Vincular" (R031): o banco provou o número e
+   * ligou as fichas dele na mesma transação. Relê a ficha (sem apagar um nome
+   * que a pessoa esteja digitando) e conta as fichas da conta com o número.
+   */
+  async function cadastrosVinculados(nacional: string) {
+    let fichas: { phone: string | null }[] | null = null;
+    try {
+      const ficha = await load(true);
+      if (ficha) setName((atual) => atual || ficha.name);
+      if (userId) {
+        const { data, error } = await supabase
+          .from("clients")
+          .select("phone")
+          .eq("auth_user_id", userId);
+        if (!error) fichas = (data as { phone: string | null }[] | null) ?? [];
+      }
+    } catch {
+      fichas = null; // rede caiu: "não conseguimos conferir"
+    }
+    setAvisoVinculo(avisoDepoisDeVincular(fichas, nacional));
+  }
+
+  // conta sem telefone (entrou pelo e-mail): o caminho para ligar as fichas
+  const contaSemTelefone = !!user && soDigitos(user.phone) === "";
 
   useEffect(() => {
     void load();
@@ -160,12 +188,11 @@ function ProfilePage() {
             <TrocarTelefone
               atuais={[phone, user?.phone]}
               onTrocado={telefoneTrocado}
-              onAbrir={() => setAvisoTroca("")}
+              onAbrir={() => {
+                setAvisoTroca("");
+                setAvisoVinculo("");
+              }}
             />
-            {/* sempre na página: o leitor de tela anuncia quando o texto muda */}
-            <p role="status" className="text-sm">
-              {avisoTroca}
-            </p>
           </div>
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
@@ -178,6 +205,39 @@ function ProfilePage() {
         </Card>
       )}
 
+      {/*
+       * Uma região de aviso só, sempre na página (o leitor de tela anuncia
+       * quando o texto muda): o resultado da troca de telefone ou da
+       * vinculação. Fica fora dos cartões porque o da vinculação some quando a
+       * conta ganha telefone e o da ficha aparece quando a ficha é ligada.
+       */}
+      <p id="perfil-aviso" role="status" className="text-sm">
+        {avisoTroca || avisoVinculo}
+      </p>
+
+      {/*
+       * R031: a conta sem telefone liga as fichas das lojas confirmando o
+       * número com o código do SMS (a ligação sem código fechou no R4,
+       * 20261124002250).
+       */}
+      {contaSemTelefone && !erroAoCarregar && (
+        <Card className="p-6 space-y-3">
+          <h2 className="font-semibold">Cadastros nas lojas</h2>
+          <p className="text-sm text-muted-foreground">
+            Já foi atendido em alguma loja com o seu telefone? Confirme o número com o código que
+            vamos mandar por SMS e os seus cadastros passam a aparecer aqui.
+          </p>
+          <TrocarTelefone
+            modo="vincular"
+            atuais={[user?.phone]}
+            onTrocado={cadastrosVinculados}
+            onAbrir={() => {
+              setAvisoVinculo("");
+              setAvisoTroca("");
+            }}
+          />
+        </Card>
+      )}
       <CartaoAvisosEOfertas />
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />

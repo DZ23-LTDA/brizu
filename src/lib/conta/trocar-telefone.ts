@@ -21,6 +21,27 @@ export const MENSAGEM_TELEFONE_DE_OUTRA_CONTA =
 export const MENSAGEM_CODIGO_INVALIDO = "Código inválido ou vencido. Confira ou peça um novo.";
 export const MENSAGEM_CODIGO_VAZIO = "Digite o código de 6 números que chegou por SMS.";
 export const MENSAGEM_NAO_CONFIRMOU = "Não conseguimos confirmar agora. Tente de novo.";
+export const MENSAGEM_SEM_REDE = "Sem conexão com a internet. Confira a rede e tente de novo.";
+/**
+ * Vincular (R031): o número que o Auth recusa por já ser de outra conta não
+ * pode ser confirmado a quem tenta (enumeração). A frase é a mesma para
+ * qualquer recusa do número, com um caminho de ajuda.
+ */
+export const MENSAGEM_NUMERO_NAO_PODE =
+  "Não foi possível usar este número. Confira se digitou certo; se continuar, fale com a loja onde você é atendido.";
+/**
+ * Vincular (R031): o Auth trocou o telefone sem mandar código (confirmação
+ * automática de telefone, que o passo 0.6 do deploy bloqueia em produção); o
+ * banco não prova nem liga nada assim, e não há como confirmar por esta tela.
+ */
+export const MENSAGEM_VINCULO_SEM_CODIGO =
+  "Não conseguimos confirmar o número por SMS, e os seus cadastros não foram ligados. Fale com a loja onde você é atendido.";
+
+/** Avisos de /app/perfil depois de vincular os cadastros pelo telefone (R031). */
+export const AVISO_VINCULO_NENHUM =
+  "Telefone confirmado, mas nenhum cadastro com este número foi ligado. Se você é cliente de uma loja, peça para ela conferir o seu cadastro.";
+export const AVISO_VINCULO_SEM_CONFERIR =
+  "Telefone confirmado. Não conseguimos conferir os seus cadastros agora; recarregue a página daqui a pouco.";
 
 /** Espera antes de pedir outro SMS (o Auth recusa antes de 60 s: GOTRUE_SMS_MAX_FREQUENCY). */
 export const ESPERA_PARA_REENVIAR_S = 60;
@@ -83,11 +104,19 @@ const FRASES_DO_HOOK = new Set<string>([
   MENSAGEM_SMS_FORA_DO_BRASIL,
 ]);
 
-/** Erro ao pedir o SMS (`updateUser({ phone })`). */
-export function mensagemAoPedirCodigo(erro: ErroDoAuth | null | undefined): string {
+/**
+ * Erro ao pedir o SMS (`updateUser({ phone })`). No modo vincular, número de
+ * outra conta e número recusado têm a mesma frase neutra (R031).
+ */
+export function mensagemAoPedirCodigo(
+  erro: ErroDoAuth | null | undefined,
+  modo: "trocar" | "vincular" = "trocar",
+): string {
   const mensagem = erro?.message ?? "";
   if (FRASES_DO_HOOK.has(mensagem)) return mensagem;
-  if (erro?.code === "phone_exists") return MENSAGEM_TELEFONE_DE_OUTRA_CONTA;
+  if (erro?.code === "phone_exists") {
+    return modo === "vincular" ? MENSAGEM_NUMERO_NAO_PODE : MENSAGEM_TELEFONE_DE_OUTRA_CONTA;
+  }
   if (erro?.code === "validation_failed") return MENSAGEM_SMS_FORA_DO_BRASIL;
   if (
     erro?.status === 429 ||
@@ -100,9 +129,14 @@ export function mensagemAoPedirCodigo(erro: ErroDoAuth | null | undefined): stri
 }
 
 /** Erro ao confirmar o código (`verifyOtp` do tipo `phone_change`). */
-export function mensagemAoConfirmar(erro: ErroDoAuth | null | undefined): string {
+export function mensagemAoConfirmar(
+  erro: ErroDoAuth | null | undefined,
+  modo: "trocar" | "vincular" = "trocar",
+): string {
   if (erro?.code === "otp_expired" || erro?.status === 403) return MENSAGEM_CODIGO_INVALIDO;
-  if (erro?.code === "phone_exists") return MENSAGEM_TELEFONE_DE_OUTRA_CONTA;
+  if (erro?.code === "phone_exists") {
+    return modo === "vincular" ? MENSAGEM_NUMERO_NAO_PODE : MENSAGEM_TELEFONE_DE_OUTRA_CONTA;
+  }
   if (erro?.status === 429 || erro?.code === "over_request_rate_limit") {
     return MENSAGEM_SMS_MUITAS_TENTATIVAS;
   }
@@ -125,6 +159,29 @@ export function avisoDepoisDaTroca(
   return fichas.every((f) => telefoneNacional(f.phone) === nacional)
     ? AVISO_TROCADO
     : AVISO_CONFLITO;
+}
+
+/**
+ * Aviso depois de vincular (R031): quantas fichas da conta têm agora o número
+ * confirmado. A ligação é do banco, na mesma transação da confirmação
+ * (brizu_cadastro_ligar); uma ficha pode ficar de fora pelas regras da loja
+ * (outra conta, prazo da última visita), e aí o aviso manda falar com ela.
+ */
+export function avisoDepoisDeVincular(
+  fichas: ReadonlyArray<{ phone: string | null }> | null,
+  nacional: string,
+): string {
+  if (!fichas) return AVISO_VINCULO_SEM_CONFERIR;
+  const ligadas = fichas.filter((f) => telefoneNacional(f.phone) === nacional).length;
+  if (ligadas === 0) return AVISO_VINCULO_NENHUM;
+  return ligadas === 1
+    ? "Pronto: 1 cadastro com este número está na sua conta."
+    : `Pronto: ${ligadas} cadastros com este número estão na sua conta.`;
+}
+
+/** Navegador sem rede: não adianta pedir SMS nem confirmar código. */
+export function semRede(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
 /**

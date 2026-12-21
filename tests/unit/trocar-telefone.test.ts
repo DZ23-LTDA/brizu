@@ -7,7 +7,11 @@ import {
   AVISO_CONFLITO,
   AVISO_SEM_CONFERIR,
   AVISO_TROCADO,
+  AVISO_VINCULO_NENHUM,
+  AVISO_VINCULO_SEM_CONFERIR,
+  MENSAGEM_NUMERO_NAO_PODE,
   avisoDepoisDaTroca,
+  avisoDepoisDeVincular,
   codigoDigitado,
   conferirNumeroNovo,
   ESPERA_PARA_REENVIAR_S,
@@ -18,6 +22,7 @@ import {
   mensagemAoConfirmar,
   mensagemAoPedirCodigo,
   segundosParaReenviar,
+  semRede,
   telefoneLegivel,
 } from "@/lib/conta/trocar-telefone";
 import {
@@ -199,5 +204,59 @@ describe("telefoneLegivel e codigoDigitado", () => {
     expect(codigoDigitado(" 123 456 ")).toBe("123456");
     expect(codigoDigitado("12-34-56")).toBe("123456");
     expect(codigoDigitado("abc")).toBe("");
+  });
+});
+
+describe("vincular os cadastros pelo telefone (R031)", () => {
+  it("conta as fichas da conta com o número confirmado, em qualquer escrita", () => {
+    const fichas = [{ phone: "61987654321" }, { phone: "(61) 98765-4321" }, { phone: null }];
+    expect(avisoDepoisDeVincular(fichas, "61987654321")).toBe(
+      "Pronto: 2 cadastros com este número estão na sua conta.",
+    );
+    expect(avisoDepoisDeVincular([{ phone: "61987654321" }], "61987654321")).toBe(
+      "Pronto: 1 cadastro com este número está na sua conta.",
+    );
+  });
+
+  it("nenhuma ficha com o número (só de outro número, ou nenhuma): manda falar com a loja", () => {
+    expect(avisoDepoisDeVincular([], "61987654321")).toBe(AVISO_VINCULO_NENHUM);
+    expect(avisoDepoisDeVincular([{ phone: "61911112222" }], "61987654321")).toBe(
+      AVISO_VINCULO_NENHUM,
+    );
+  });
+
+  it("sem conseguir ler as fichas: não afirma nada sobre a ligação", () => {
+    expect(avisoDepoisDeVincular(null, "61987654321")).toBe(AVISO_VINCULO_SEM_CONFERIR);
+  });
+
+  it("no modo vincular só o telefone da conta é 'o mesmo de hoje'; conta sem telefone aceita o da ficha", () => {
+    expect(conferirNumeroNovo("61999990000", [""])).toEqual({
+      ok: true,
+      nacional: "61999990000",
+      paraOAuth: "5561999990000",
+    });
+    expect(conferirNumeroNovo("61999990000", ["5561999990000"])).toEqual({
+      ok: false,
+      mensagem: MENSAGEM_MESMO_TELEFONE,
+    });
+  });
+
+  it("número de outra conta: na vinculação a frase é neutra; na troca segue a de sempre", () => {
+    const erro = { code: "phone_exists", status: 422, message: "A user with this phone..." };
+    expect(mensagemAoPedirCodigo(erro, "vincular")).toBe(MENSAGEM_NUMERO_NAO_PODE);
+    expect(mensagemAoConfirmar(erro, "vincular")).toBe(MENSAGEM_NUMERO_NAO_PODE);
+    expect(mensagemAoPedirCodigo(erro)).toBe(MENSAGEM_TELEFONE_DE_OUTRA_CONTA);
+    expect(MENSAGEM_NUMERO_NAO_PODE).not.toMatch(/outra conta|já está|cadastrad/i);
+  });
+
+  it("sem rede só quando o navegador diz que está fora do ar", () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    expect(semRede()).toBe(true);
+    vi.stubGlobal("navigator", { onLine: true });
+    expect(semRede()).toBe(false);
+    // sem a informação (servidor, navegador antigo): não trava o pedido
+    vi.stubGlobal("navigator", {});
+    expect(semRede()).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

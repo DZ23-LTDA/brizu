@@ -18,9 +18,12 @@ import {
   conferirNumeroNovo,
   ESPERA_PARA_REENVIAR_S,
   MENSAGEM_CODIGO_VAZIO,
+  MENSAGEM_SEM_REDE,
+  MENSAGEM_VINCULO_SEM_CODIGO,
   mensagemAoConfirmar,
   mensagemAoPedirCodigo,
   segundosParaReenviar,
+  semRede,
   TAMANHO_DO_CODIGO,
   type ErroDoAuth,
 } from "@/lib/conta/trocar-telefone";
@@ -37,7 +40,31 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+/*
+ * "vincular" (R031): a conta sem telefone (entrou pelo e-mail) confirma o
+ * número que usa nas lojas. O caminho no Auth é o mesmo da troca (o banco
+ * prova o número e liga as fichas dele na confirmação); mudam só os textos.
+ */
+const TEXTOS = {
+  trocar: {
+    botao: "Trocar telefone",
+    titulo: "Trocar telefone",
+    descricao:
+      "Digite o número novo com DDD. Vamos mandar um código por SMS para ele; o telefone só muda depois do código.",
+    rotulo: "Número novo",
+  },
+  vincular: {
+    botao: "Vincular meus cadastros",
+    titulo: "Vincular cadastros das lojas",
+    descricao:
+      "Digite o telefone que você usa nas lojas, com DDD. Vamos mandar um código por SMS para ele; os cadastros com esse número só são ligados à sua conta depois do código.",
+    rotulo: "Seu telefone",
+  },
+} as const;
+
 type Props = {
+  /** "trocar" (padrão) ou "vincular" (conta sem telefone, R031). */
+  modo?: keyof typeof TEXTOS;
   /** Números que a pessoa já tem (o da ficha e o da conta): o novo precisa ser outro. */
   atuais: ReadonlyArray<string | null | undefined>;
   /** Chamado depois do código certo, com o número novo na forma da ficha (DDD + número). */
@@ -48,7 +75,8 @@ type Props = {
 
 type Destino = { nacional: string; paraOAuth: string };
 
-export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
+export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: Props) {
+  const textos = TEXTOS[modo];
   const [aberto, setAberto] = useState(false);
   const [etapa, setEtapa] = useState<"numero" | "codigo">("numero");
   const [numero, setNumero] = useState("");
@@ -87,6 +115,10 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
 
   async function pedirCodigo(alvo: Destino) {
     if (emVoo.current) return;
+    if (semRede()) {
+      setErro(MENSAGEM_SEM_REDE);
+      return;
+    }
     emVoo.current = true;
     setEnviando(true);
     setErro(null);
@@ -103,7 +135,7 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
       setEnviando(false);
     }
     if (error) {
-      setErro(mensagemAoPedirCodigo(error));
+      setErro(mensagemAoPedirCodigo(error, modo));
       if (error.status === 429) setEspera(segundosParaReenviar(error));
       return;
     }
@@ -116,6 +148,12 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
     }
     // Auth sem confirmação por SMS (só no ambiente local): já trocou sem código
     if (soDigitos(usuario?.phone) === alvo.paraOAuth) {
+      // sem código o banco não prova o número nem liga ficha: na vinculação,
+      // nada de dizer que ligou (o resultado só vem depois do verifyOtp)
+      if (modo === "vincular") {
+        setErro(MENSAGEM_VINCULO_SEM_CODIGO);
+        return;
+      }
       await concluir(alvo);
       return;
     }
@@ -142,6 +180,11 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
       return;
     }
     if (emVoo.current) return;
+    if (semRede()) {
+      setErro(MENSAGEM_SEM_REDE);
+      campoCodigo.current?.focus();
+      return;
+    }
     emVoo.current = true;
     setEnviando(true);
     setErro(null);
@@ -159,7 +202,7 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
       setEnviando(false);
     }
     if (error) {
-      setErro(mensagemAoConfirmar(error));
+      setErro(mensagemAoConfirmar(error, modo));
       setCodigo("");
       campoCodigo.current?.focus();
       return;
@@ -177,7 +220,9 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
     await onTrocado(alvo.nacional);
   }
 
-  const idErro = "trocar-telefone-erro";
+  const idErro = `${modo}-telefone-erro`;
+  const idNumero = `${modo}-telefone-numero`;
+  const idCodigo = `${modo}-telefone-codigo`;
 
   return (
     <>
@@ -187,7 +232,7 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
         className="min-h-11 w-fit"
         onClick={() => abrirOuFechar(true)}
       >
-        Trocar telefone
+        {textos.botao}
       </Button>
       <Dialog open={aberto} onOpenChange={abrirOuFechar}>
         <DialogContent>
@@ -196,19 +241,19 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
             noValidate
           >
             <DialogHeader>
-              <DialogTitle>Trocar telefone</DialogTitle>
+              <DialogTitle>{textos.titulo}</DialogTitle>
               <DialogDescription>
                 {etapa === "numero" || !destino
-                  ? "Digite o número novo com DDD. Vamos mandar um código por SMS para ele; o telefone só muda depois do código."
+                  ? textos.descricao
                   : `Enviamos um código por SMS para ${telefoneLegivel(destino.nacional)}. Digite-o abaixo.`}
               </DialogDescription>
             </DialogHeader>
             <div className="my-4 grid gap-1.5">
               {etapa === "numero" ? (
                 <>
-                  <Label htmlFor="trocar-telefone-numero">Número novo</Label>
+                  <Label htmlFor={idNumero}>{textos.rotulo}</Label>
                   <Input
-                    id="trocar-telefone-numero"
+                    id={idNumero}
                     value={numero}
                     type="tel"
                     inputMode="tel"
@@ -222,9 +267,9 @@ export function TrocarTelefone({ atuais, onTrocado, onAbrir }: Props) {
                 </>
               ) : (
                 <>
-                  <Label htmlFor="trocar-telefone-codigo">Código do SMS</Label>
+                  <Label htmlFor={idCodigo}>Código do SMS</Label>
                   <Input
-                    id="trocar-telefone-codigo"
+                    id={idCodigo}
                     ref={campoCodigo}
                     value={codigo}
                     inputMode="numeric"
