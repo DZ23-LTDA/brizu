@@ -1,6 +1,7 @@
 import { comprimirResposta } from "@/lib/infra/compressao-http";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
+import { isCanonicalHost } from "@/lib/infra/canonical-host";
 import { MARCA } from "@/lib/infra/marca";
 import "./lib/infra/error-capture";
 
@@ -23,11 +24,15 @@ function normalizeRequestHost(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, "").split(":")[0] ?? "";
 }
 
+/** O host original do pedido: o repassado pelo proxy de produção, senão o da URL. */
+function requestHost(request: Request): string {
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0];
+  return normalizeRequestHost(forwardedHost ?? new URL(request.url).host);
+}
+
 export function withCanonicalHostRedirect(request: Request): Response | null {
   const requestUrl = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0];
-  const host = normalizeRequestHost(forwardedHost ?? requestUrl.host);
-  if (host !== REDIRECT_HOST) return null;
+  if (requestHost(request) !== REDIRECT_HOST) return null;
 
   const target = new URL(`${requestUrl.pathname}${requestUrl.search}`, CANONICAL_ORIGIN);
   return new Response(null, {
@@ -36,6 +41,78 @@ export function withCanonicalHostRedirect(request: Request): Response | null {
       location: target.toString(),
       "cache-control": "public, max-age=86400",
     },
+  });
+}
+
+// só um host, com porta opcional: nada de caminho, busca, espaço ou usuário
+const VALOR_DE_HOST = /^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*\.?|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i;
+
+/**
+ * O hostname de um valor de host ("brizu.com.br:443", "[2001:db8::1]:3000"), pela
+ * API URL, que entende os colchetes do IPv6. Valor que não é exatamente um host
+ * ("brizu.com.br/preview", com espaço, vazio) vira "inválido": público e não
+ * canônico, fica o noindex.
+ */
+function hostnameDe(valor: string): string {
+  if (!VALOR_DE_HOST.test(valor.trim())) return "inválido";
+  try {
+    const nome = new URL(`http://${valor.trim()}`).hostname.toLowerCase().replace(/\.$/, "");
+    return nome || "inválido";
+  } catch {
+    return "inválido";
+  }
+}
+
+const IPV4_PRIVADO =
+  /^(127|10)\.\d{1,3}\.\d{1,3}\.\d{1,3}$|^192\.168\.\d{1,3}\.\d{1,3}$|^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/;
+// loopback, únicos locais (fc00::/7) e link-local (fe80::/10)
+const IPV6_INTERNO = /^\[(::1|f[cd][0-9a-f]{0,2}:.*|fe[89ab][0-9a-f]?:.*)\]$/;
+
+/**
+ * Nome interno, que nunca é o endereço público de um site: o contêiner (nome sem
+ * ponto), IPv4 de loopback ou privado, IPv6 de loopback, único local ou
+ * link-local. Atrás do proxy de produção, o host da URL é desse tipo e quem diz o
+ * host público é o X-Forwarded-Host. Qualquer outro IPv6 é público.
+ */
+function hostInterno(host: string): boolean {
+  if (host.startsWith("[")) return IPV6_INTERNO.test(host);
+  if (!host.includes(".")) return host !== "inválido";
+  return IPV4_PRIVADO.test(host);
+}
+
+/**
+ * O pedido chegou pelo host canônico? Todo host público que o pedido traz (o da
+ * URL e o X-Forwarded-Host) tem de ser brizu.com.br, e ao menos um tem de vir.
+ * Um X-Forwarded-Host forjado não tira o noindex de um preview: o host da URL do
+ * preview é público e não é o canônico. Só um nome interno na URL (o contêiner
+ * atrás do proxy) cede a palavra ao X-Forwarded-Host.
+ */
+export function pedidoNoHostCanonico(request: Request): boolean {
+  const daUrl = hostnameDe(new URL(request.url).host);
+  // todos os itens de uma lista contam (um proxy pode acrescentar o host real)
+  const repassado = request.headers.get("x-forwarded-host");
+  const repassados = repassado === null ? [] : repassado.split(",").map(hostnameDe);
+  const publicos = [daUrl, ...repassados].filter((h) => !hostInterno(h));
+  return publicos.length > 0 && publicos.every((h) => isCanonicalHost(h));
+}
+
+/**
+ * Fora do host canônico (previews, localhost, um proxy que pule o redirect do www),
+ * o HTML vai com `X-Robots-Tag: noindex, nofollow`: só brizu.com.br é indexável.
+ * É o servidor quem decide, pelo host do pedido (pedidoNoHostCanonico); o head da
+ * página fica com uma só meta robots (a da rota). Um X-Robots-Tag que a rota já
+ * tenha posto é mantido.
+ */
+export function withNonCanonicalNoindex(request: Request, response: Response): Response {
+  if (pedidoNoHostCanonico(request)) return response;
+  if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+  if (response.headers.has("x-robots-tag")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("x-robots-tag", "noindex, nofollow");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
   });
 }
 
@@ -218,7 +295,9 @@ export default {
       // síncrono: uma falha ao montar a compressão cai no catch abaixo
       return comprimirResposta(
         request,
-        withHtmlSecurityHeaders(withPublicCacheHeaders(request, normalized)),
+        withHtmlSecurityHeaders(
+          withNonCanonicalNoindex(request, withPublicCacheHeaders(request, normalized)),
+        ),
       );
     } catch (error) {
       logger.error("SSR fetch failed", error);

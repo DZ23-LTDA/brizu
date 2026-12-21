@@ -108,6 +108,8 @@ try {
     });
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/);
+    // o host canônico é indexável: nenhum noindex pelo cabeçalho (src/server.ts)
+    assert.equal(response.headers.get("x-robots-tag"), null, `${path} sem X-Robots-Tag`);
     const html = await response.text();
     assert.match(html, /<h1\b/, `${path} must render its public heading`);
   }
@@ -116,6 +118,11 @@ try {
     headers: { "x-forwarded-host": "brizu.com.br" },
   });
   assert.match(await publicLayout.text(), /flex-1 pt-32 sm:pt-36/);
+
+  // fora do host canônico, o próprio servidor manda noindex
+  const naoCanonico = await fetchPath("/planos");
+  assert.equal(naoCanonico.headers.get("x-robots-tag"), "noindex, nofollow");
+  await naoCanonico.arrayBuffer();
 
   const wwwRedirect = await fetchPath("/blog/artigo?pagina=2", {
     redirect: "manual",
@@ -131,6 +138,7 @@ try {
       manifests: "Barber identities match",
       public_pages: "8 SSR pages with headings",
       canonical_redirect: "308 preserves path and query",
+      noindex_outside_canonical_host: "X-Robots-Tag only off brizu.com.br",
       remote_calls: 0,
       scope: "Static artifact only; no authenticated journey or database proof",
     }),

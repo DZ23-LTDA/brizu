@@ -14,6 +14,17 @@ import { abrirContexto, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
 
 const COR_CLARA = "#F7F4EF";
 const COR_ESCURA = "#0E1320";
+
+/** A cor que o navegador usa: a da primeira marca theme-color cujo media casa (ou sem media). */
+function corQueVale(page: Page) {
+  return page.evaluate(() => {
+    const marcas = Array.from(
+      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+    );
+    const marca = marcas.find((m) => !m.media || window.matchMedia(m.media).matches);
+    return marca?.content ?? null;
+  });
+}
 const TITULO_OFFLINE = "Sem conexão com a internet";
 
 type Manifesto = {
@@ -87,11 +98,12 @@ test.describe("barra do sistema e cabeçalho de aplicativo", () => {
       await page.goto("/login", { waitUntil: "domcontentloaded" });
       await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
 
+      // as duas marcas do servidor (uma por cor, nenhuma repetida); vale a cor do tema
       const cores = await page
         .locator('meta[name="theme-color"]')
         .evaluateAll((ms) => ms.map((m) => (m as HTMLMetaElement).content));
-      expect(cores, "uma única marca theme-color").toHaveLength(1);
-      for (const cor of cores) expect(cor).toBe(tema === "dark" ? COR_ESCURA : COR_CLARA);
+      expect(new Set(cores).size, "nenhuma cor de theme-color repetida").toBe(cores.length);
+      expect(await corQueVale(page)).toBe(tema === "dark" ? COR_ESCURA : COR_CLARA);
 
       await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute(
         "content",
@@ -117,11 +129,7 @@ test.describe("barra do sistema e cabeçalho de aplicativo", () => {
     await ctx.addInitScript(() => localStorage.setItem("vite-ui-theme", "system"));
     const page = await ctx.newPage();
     await page.goto("/login", { waitUntil: "domcontentloaded" });
-    const cor = () =>
-      page
-        .locator('meta[name="theme-color"]')
-        .first()
-        .evaluate((m) => (m as HTMLMetaElement).content);
+    const cor = () => corQueVale(page);
     await expect.poll(cor).toBe(COR_CLARA);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(cor).toBe(COR_ESCURA);

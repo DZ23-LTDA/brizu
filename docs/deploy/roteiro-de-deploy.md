@@ -1490,6 +1490,23 @@ esta trava de novo (R12).
     do pedido antes de repassar ao app.
 - **Voltar atrás:** não se aplica (só conferência).
 
+### 6.9d2 Indexação: o domínio principal sem noindex
+
+- **Por quê:** fora de `brizu.com.br`, o servidor responde o HTML com
+  `X-Robots-Tag: noindex, nofollow` (`withNonCanonicalNoindex` em
+  `src/server.ts`). Todo host público do pedido (o `Host` e o
+  `X-Forwarded-Host`) tem de ser `brizu.com.br`; um host interno (o contêiner,
+  IP privado) cede a palavra ao `X-Forwarded-Host`. Se o Traefik entregar ao app
+  um host interno sem repassar o original, o site INTEIRO sai do Google.
+- **Comando:** num computador fora do servidor:
+  `curl -s -o /dev/null -D - https://brizu.com.br/planos`.
+- **Esperado:** nenhum cabeçalho `x-robots-tag`, e a página abre normalmente.
+- **Se der diferente:** `x-robots-tag: noindex` no domínio principal quer dizer
+  que o host original não chega ao app. Configurar o Traefik para repassar o
+  `Host` (o padrão `passHostHeader`) ou o `X-Forwarded-Host` e fazer o deploy de
+  novo, antes de liberar.
+- **Voltar atrás:** não se aplica (só conferência).
+
 ### 6.9e Monitor de disponibilidade externo (M09)
 
 - **Antes (decisão da dona, pendente):** o serviço de monitoramento e quem

@@ -24,43 +24,17 @@ import { useEffect, type ReactNode } from "react";
 
 import "../styles.css";
 import { reportLovableError } from "../lib/infra/lovable-error-reporting";
-import { isCurrentHostCanonical } from "../lib/infra/canonical-host";
 import { AvisosSobDemanda } from "@/components/avisos-sob-demanda";
 import { PwaShell } from "@/components/pwa/PwaShell";
 import { AvisoNovaVersao } from "@/components/pwa/AvisoNovaVersao";
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
-import { COR_DA_BARRA } from "@/lib/comum/tema-cor";
+import { COR_DA_BARRA, MEDIA_DA_BARRA, MEDIA_DESLIGADA } from "@/lib/comum/tema-cor";
 import { NativeShell } from "@/components/mobile/native-shell";
 import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
 import { AvisoCookies } from "@/components/public/aviso-cookies";
 import { ThemeProvider } from "@/components/theme-provider";
 import { logger } from "@/lib/infra/logger";
 import { recoverFailedRoute } from "@/lib/infra/route-error-recovery";
-
-/**
- * Injeta <meta name="robots" content="noindex,nofollow"> quando o host
- * atual não é canônico (lovable.app, preview, localhost, etc.).
- * Garante que apenas brizu.com.br seja indexado.
- */
-function NonCanonicalHostGuard() {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const META_ID = "robots-noncanonical-guard";
-    const existing = document.getElementById(META_ID);
-    if (isCurrentHostCanonical()) {
-      if (existing) existing.remove();
-      return;
-    }
-    if (!existing) {
-      const meta = document.createElement("meta");
-      meta.id = META_ID;
-      meta.name = "robots";
-      meta.content = "noindex,nofollow";
-      document.head.appendChild(meta);
-    }
-  }, []);
-  return null;
-}
 
 function NotFoundComponent() {
   return (
@@ -244,6 +218,15 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
         {/*
+          Cor da barra do sistema, uma marca por tema, valendo a do aparelho. Ficam
+          fora do head() porque o TanStack funde metas de mesmo name (sobraria uma).
+          A escolha da pessoa vence pelo media, no script abaixo e no ThemeProvider
+          (src/lib/comum/tema-cor.ts): o content nunca muda, e o React reconhece as
+          duas na hidratação.
+        */}
+        <meta name="theme-color" content={COR_DA_BARRA.light} media={MEDIA_DA_BARRA.light} />
+        <meta name="theme-color" content={COR_DA_BARRA.dark} media={MEDIA_DA_BARRA.dark} />
+        {/*
           Google Tag Manager: NÃO entra aqui no <head>. Ele só é carregado depois
           que a pessoa aceita os cookies (src/components/public/aviso-cookies.tsx
           + src/lib/conta/consentimento.ts), e só no site oficial. Os hosts do Google
@@ -268,14 +251,17 @@ function RootShell({ children }: { children: ReactNode }) {
                 } catch (e) {}
                 document.documentElement.classList.add(theme);
                 document.documentElement.setAttribute('data-theme', theme);
-                // cor da barra do sistema: criada aqui (o servidor não sabe o tema) antes da primeira pintura
-                var marca = document.querySelector('meta[name="theme-color"]');
-                if (!marca) {
-                  marca = document.createElement('meta');
-                  marca.setAttribute('name', 'theme-color');
-                  document.head.appendChild(marca);
+                // cor da barra do sistema antes da primeira pintura: o tema escolhido vence
+                // pelo media, sem trocar a cor das marcas do servidor (aplicarCorDaBarra)
+                var cor = ${JSON.stringify(COR_DA_BARRA)}[theme];
+                var marcas = document.querySelectorAll('meta[name="theme-color"]');
+                var achou = false;
+                for (var i = 0; i < marcas.length; i++) {
+                  if (marcas[i].getAttribute('content') === cor && !achou) {
+                    marcas[i].removeAttribute('media');
+                    achou = true;
+                  } else marcas[i].setAttribute('media', ${JSON.stringify(MEDIA_DESLIGADA)});
                 }
-                marca.setAttribute('content', ${JSON.stringify(COR_DA_BARRA)}[theme]);
               })();
             `,
           }}
@@ -312,7 +298,6 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="dark">
-        <NonCanonicalHostGuard />
         <CarregadorDeFontes />
         <AvisoSemConexao />
         <Outlet />

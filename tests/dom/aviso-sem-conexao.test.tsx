@@ -2,7 +2,12 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
-import { aplicarCorDaBarra, COR_DA_BARRA } from "@/lib/comum/tema-cor";
+import {
+  aplicarCorDaBarra,
+  COR_DA_BARRA,
+  MEDIA_DA_BARRA,
+  MEDIA_DESLIGADA,
+} from "@/lib/comum/tema-cor";
 
 /*
  * PWA sem rede: a faixa só aparece com o aparelho offline, avisa quando a
@@ -64,12 +69,35 @@ describe("cor da barra do sistema", () => {
     expect(marcas[0]!.content).toBe(COR_DA_BARRA.light);
   });
 
-  it("troca a cor da marca que já existe, sem duplicá-la", () => {
+  it("na marca criada, troca de tema sem duplicar", () => {
     aplicarCorDaBarra("dark");
     aplicarCorDaBarra("light");
     aplicarCorDaBarra("dark");
-    const marcas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
-    expect(marcas).toHaveLength(1);
-    expect(marcas[0]!.content).toBe(COR_DA_BARRA.dark);
+    const marcas = Array.from(
+      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+    );
+    const valendo = marcas.filter((m) => !m.hasAttribute("media"));
+    expect(valendo.map((m) => m.content)).toEqual([COR_DA_BARRA.dark]);
+    expect(new Set(marcas.map((m) => m.content)).size).toBe(marcas.length);
+  });
+
+  it("com as duas marcas do servidor, o tema vence pelo media e a cor nunca muda", () => {
+    document.head.innerHTML = `
+      <meta name="theme-color" content="${COR_DA_BARRA.light}" media="${MEDIA_DA_BARRA.light}">
+      <meta name="theme-color" content="${COR_DA_BARRA.dark}" media="${MEDIA_DA_BARRA.dark}">`;
+    const marcas = () =>
+      Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')).map(
+        (m) => [m.content, m.getAttribute("media")],
+      );
+    aplicarCorDaBarra("light");
+    expect(marcas()).toEqual([
+      [COR_DA_BARRA.light, null],
+      [COR_DA_BARRA.dark, MEDIA_DESLIGADA],
+    ]);
+    aplicarCorDaBarra("dark");
+    expect(marcas()).toEqual([
+      [COR_DA_BARRA.light, MEDIA_DESLIGADA],
+      [COR_DA_BARRA.dark, null],
+    ]);
   });
 });
