@@ -430,6 +430,90 @@ for (const tema of TEMAS) {
   });
 }
 
+// A4-4: o detalhe do atendimento sobe como folha inferior no celular. Aberta, ela passa no axe, fica
+// colada embaixo com a área segura no preenchimento, tem alvos de 44 px e, ao fechar com Esc, o foco volta
+// ao cartão que a abriu (WCAG 2.4.3).
+for (const tema of TEMAS)
+  test(`folha do atendimento: axe, alvos, área segura e foco de volta, celular 390, ${tema}`, async ({
+    browser,
+    sessaoDaDona,
+  }) => {
+    const l = LARGURAS[0];
+    const ctx = await abrirContexto(browser, l, tema, { storageState: sessaoDaDona });
+    const page = await ctx.newPage();
+    try {
+      await carregarTela(page, "/admin/agenda", /^Agenda$/, tema);
+      await page.getByLabel("Data").fill(requireE2EEnv("E2E_DIA"));
+      await expect(page.getByRole("tab", { name: "Lista", exact: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+        { timeout: 30_000 },
+      );
+      const cartao = page.getByTestId("agenda-lista-appt").first();
+      await expect(cartao).toBeVisible({ timeout: 30_000 });
+      await cartao.focus();
+      await cartao.click();
+      const folha = page.getByRole("dialog", { name: "Detalhes do atendimento" });
+      await expect(folha).toBeVisible();
+      // a animação de entrada termina antes de medir
+      await expect
+        .poll(async () => {
+          const caixa = await folha.boundingBox();
+          return caixa ? Math.round(caixa.y + caixa.height) : -1;
+        })
+        .toBe(l.height);
+      // colada embaixo, com o preenchimento de 1,5 rem (24 px) mais a área segura do aparelho
+      const baixo = await folha.evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom));
+      expect(baixo, "preenchimento de baixo da folha").toBeGreaterThanOrEqual(24);
+      // e o preenchimento usa a área segura do aparelho: o Playwright não simula o inset, então confere
+      // que a regra de CSS que vale para a folha leva env(safe-area-inset-bottom)
+      const usaAreaSegura = await folha.evaluate((el) => {
+        // desce pelas camadas (@layer) e consultas (@media) até as regras de estilo
+        const regrasDe = (lista: CSSRuleList): CSSStyleRule[] =>
+          [...lista].flatMap((r) =>
+            r instanceof CSSStyleRule
+              ? [r]
+              : "cssRules" in r
+                ? regrasDe((r as CSSGroupingRule).cssRules)
+                : [],
+          );
+        return [...document.styleSheets].some((folhaDeEstilo) => {
+          try {
+            return regrasDe(folhaDeEstilo.cssRules).some(
+              (regra) =>
+                el.matches(regra.selectorText) && regra.cssText.includes("safe-area-inset-bottom"),
+            );
+          } catch {
+            return false; // folha de outra origem
+          }
+        });
+      });
+      expect(usaAreaSegura, "regra de CSS da folha com env(safe-area-inset-bottom)").toBe(true);
+      await conferirAxe(page, `folha do atendimento ${l.nome} ${tema}`);
+      const pequenos = await folha
+        .locator("button, a, input, select, textarea, [role=button]")
+        .evaluateAll((els) =>
+          els
+            .filter((e) => (e as HTMLElement).offsetParent !== null)
+            .map((e) => {
+              const r = e.getBoundingClientRect();
+              return {
+                nome: e.getAttribute("aria-label") ?? e.textContent ?? "",
+                w: r.width,
+                h: r.height,
+              };
+            })
+            .filter((x) => x.w < 43.5 || x.h < 43.5),
+        );
+      expect(pequenos, "controles da folha com menos de 44 px").toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(folha).toBeHidden();
+      await expect(cartao).toBeFocused();
+    } finally {
+      await ctx.close();
+    }
+  });
+
 // WCAG 2.4.3: confirmar recarrega a agenda e o botão usado deixa de existir; o foco vai
 // para o cartão do mesmo atendimento, nunca para o topo da página. Usa reservas da semente
 test("foco depois de Confirmar: quadro Por situação e detalhe do Dia", async ({

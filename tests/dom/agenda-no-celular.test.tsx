@@ -284,6 +284,8 @@ describe("Agenda no celular", () => {
     expect(folha.className).toContain("rounded-t-xl");
     expect(folha.className).toContain("overflow-y-auto");
     expect(folha.className).not.toContain("left-[50%]");
+    // a área segura do iPhone entra no preenchimento de baixo
+    expect(folha.className).toContain("safe-area-inset-bottom");
     expect(folha.querySelector("[data-acao-principal]")).toBeTruthy();
     expect(within(folha).getByRole("button", { name: /^Mais ações de Ana/ })).toBeTruthy();
     fireEvent.keyDown(folha, { key: "Escape" });
