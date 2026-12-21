@@ -10,7 +10,8 @@ import {
 import { MARCA } from "@/lib/infra/marca";
 import { useState, useMemo } from "react";
 import { Check, X, ArrowRight, Zap } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
+import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 import { COMPARACAO_DE_PLANOS, PLANS, planPeriodPrice } from "@/data/planos";
 import { cicloDoCatalogo, mesesDoCiclo, type CicloVendido } from "@/lib/financeiro/billing/catalog";
 import {
@@ -37,7 +38,7 @@ const reais = (centavos: number) =>
   (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export const Route = createFileRoute("/planos")({
-  component: PlansPage,
+  component: PaginaDePlanos,
   head: () => ({
     ...seoMeta({
       title: "Planos e preços do Brizu — agenda online para salões, estética e bem-estar",
@@ -75,6 +76,15 @@ export const Route = createFileRoute("/planos")({
 });
 
 type BillingCycle = CicloVendido;
+
+/** A página com os recursos de animação sob demanda (dimensão 5, F5c). */
+function PaginaDePlanos() {
+  return (
+    <MovimentoSobDemanda>
+      <PlansPage />
+    </MovimentoSobDemanda>
+  );
+}
 
 function PlansPage() {
   const [cycle, setCycle] = useState<BillingCycle>("yearly");
@@ -136,7 +146,7 @@ function PlansPage() {
 
           <div className="container relative z-10 mx-auto px-4 text-center">
             {/* O <h1> desta seção É o LCP de /planos (medido: tag H1). Ele nascia
-                dentro de <motion.div initial={{opacity:0, y:20}}>, então o SSR
+                dentro de <m.div initial={{opacity:0, y:20}}>, então o SSR
                 entregava o título invisível e ele só pintava na hidratação.
                 Medido com Slow 4G + CPU 4x, 3 rodadas, cache frio:
                   /planos 4568 ms (meta 2500) -> FORA
@@ -178,7 +188,7 @@ function PlansPage() {
                 aria-label="Ciclo de faturamento"
               >
                 <div className="absolute inset-0 z-0 pointer-events-none">
-                  <motion.div
+                  <m.div
                     className="bg-gold rounded-xl h-full"
                     animate={{
                       x: cycle === "monthly" ? "0%" : cycle === "sixMonth" ? "100%" : "200%",
@@ -245,13 +255,13 @@ function PlansPage() {
                 </button>
               </div>
 
-              <motion.div
+              <m.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="text-gold-ink text-xs font-bold flex items-center gap-2 mb-12"
               >
                 <ArrowRight className="w-3 h-3 rotate-90" /> Mais econômico
-              </motion.div>
+              </m.div>
 
               {/* Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl mx-auto">
@@ -525,7 +535,7 @@ function PricingCard({
         <div className="flex items-baseline gap-2 mb-1">
           <span className="text-sm font-black text-muted-foreground">R$</span>
           <AnimatePresence mode="wait">
-            <motion.span
+            <m.span
               key={currentPrice}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -539,7 +549,7 @@ function PricingCard({
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}
-            </motion.span>
+            </m.span>
           </AnimatePresence>
           <span className="text-xs font-black text-muted-foreground">/mês</span>
         </div>

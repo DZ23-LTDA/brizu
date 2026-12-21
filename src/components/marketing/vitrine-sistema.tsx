@@ -12,7 +12,8 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, MotionConfig, motion, type Variants } from "framer-motion";
+import { AnimatePresence, MotionConfig, m, type Variants } from "framer-motion";
+import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 import {
   Bell,
   CalendarDays,
@@ -119,15 +120,15 @@ const CONSULTA_MENOS_MOVIMENTO = "(prefers-reduced-motion: reduce)";
 function useMenosMovimento() {
   return useSyncExternalStore(
     (avisar) => {
-      const m = window.matchMedia?.(CONSULTA_MENOS_MOVIMENTO);
-      if (!m) return () => undefined;
+      const consulta = window.matchMedia?.(CONSULTA_MENOS_MOVIMENTO);
+      if (!consulta) return () => undefined;
       // Safari e WebViews antigos só têm addListener/removeListener
-      if (typeof m.addEventListener === "function") {
-        m.addEventListener("change", avisar);
-        return () => m.removeEventListener("change", avisar);
+      if (typeof consulta.addEventListener === "function") {
+        consulta.addEventListener("change", avisar);
+        return () => consulta.removeEventListener("change", avisar);
       }
-      m.addListener?.(avisar);
-      return () => m.removeListener?.(avisar);
+      consulta.addListener?.(avisar);
+      return () => consulta.removeListener?.(avisar);
     },
     () => !!window.matchMedia?.(CONSULTA_MENOS_MOVIMENTO).matches,
     () => false,
@@ -357,7 +358,16 @@ const ABAS: Aba[] = [
   },
 ];
 
+/** A vitrine com os recursos de animação sob demanda (dimensão 5, F5c). */
 export function VitrineSistema({ className }: { className?: string }) {
+  return (
+    <MovimentoSobDemanda>
+      <ConteudoDaVitrine className={className} />
+    </MovimentoSobDemanda>
+  );
+}
+
+function ConteudoDaVitrine({ className }: { className?: string }) {
   const [ativa, setAtiva] = useState(ABAS[0]!.id);
   const base = useId();
   const botoes = useRef<Array<HTMLButtonElement | null>>([]);
@@ -512,7 +522,7 @@ export function VitrineSistema({ className }: { className?: string }) {
                       )}
                     >
                       {sel ? (
-                        <motion.span
+                        <m.span
                           layoutId={`${base}-pilula`}
                           aria-hidden="true"
                           className="absolute inset-0 rounded-full bg-gold shadow-md shadow-gold/30"
@@ -521,7 +531,7 @@ export function VitrineSistema({ className }: { className?: string }) {
                       ) : null}
                       {sel && rodando ? (
                         // barra de progresso até a próxima aba (reinicia a cada troca)
-                        <motion.span
+                        <m.span
                           key={`${a.id}-progresso`}
                           aria-hidden="true"
                           className="absolute inset-x-4 bottom-1 h-0.5 origin-left rounded-full bg-gold-foreground/50"
@@ -705,7 +715,7 @@ function CenaDaAba({ aba }: { aba: Aba }) {
   const [levantado, setLevantado] = useState<string | null>(null);
 
   return (
-    <motion.div
+    <m.div
       ref={cena}
       variants={CENA}
       initial="oculto"
@@ -722,7 +732,7 @@ function CenaDaAba({ aba }: { aba: Aba }) {
       >
         {fios.map((f) => (
           <g key={`${f.lado}-${f.ordem}`}>
-            <motion.path
+            <m.path
               d={caminho(f, levantado === `${f.lado}:${f.ordem}` ? -3 : 0)}
               fill="none"
               style={{ stroke: "var(--gold-ink)" }}
@@ -741,13 +751,13 @@ function CenaDaAba({ aba }: { aba: Aba }) {
         ))}
       </svg>
 
-      <motion.div
+      <m.div
         ref={palco}
         variants={PALCO}
         className="relative order-first lg:order-none lg:col-start-2 lg:row-start-1"
       >
         {aba.palco()}
-      </motion.div>
+      </m.div>
       <ColunaCartoes
         cartoes={aba.esquerda}
         lado="esquerda"
@@ -760,7 +770,7 @@ function CenaDaAba({ aba }: { aba: Aba }) {
         registrar={registrar}
         aoLevantar={setLevantado}
       />
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -776,7 +786,7 @@ function ColunaCartoes({
   aoLevantar: (chave: string | null) => void;
 }) {
   return (
-    <motion.ul
+    <m.ul
       variants={COLUNA}
       className={cn(
         // celular: grade 2x2 abaixo do palco; desktop: uma coluna de cada lado
@@ -785,13 +795,13 @@ function ColunaCartoes({
       )}
     >
       {cartoes.map(({ icone: Icone, titulo, texto, selo }, ordem) => (
-        <motion.li
+        <m.li
           key={titulo}
           custom={lado}
           variants={CARTAO}
           className={cn("flex", lado === "esquerda" ? "lg:justify-end" : "lg:justify-start")}
         >
-          <motion.article
+          <m.article
             ref={registrar(`${lado}:${ordem}`)}
             whileHover={{ y: -3 }}
             onHoverStart={() => aoLevantar(`${lado}:${ordem}`)}
@@ -813,10 +823,10 @@ function ColunaCartoes({
                 ) : null}
               </div>
             </div>
-          </motion.article>
-        </motion.li>
+          </m.article>
+        </m.li>
       ))}
-    </motion.ul>
+    </m.ul>
   );
 }
 

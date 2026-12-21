@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { REAL_FEATURES, type FeatureMetadata } from "@/lib/plataforma/features-inventory";
+import { m } from "framer-motion";
+import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 
 export const Route = createFileRoute("/funcionalidades")({
   head: () =>
@@ -14,13 +16,22 @@ export const Route = createFileRoute("/funcionalidades")({
         "Lembrete no WhatsApp com confirmação por resposta, sinal via Pix contra falta sem aviso e agenda online em que o cliente marca sozinho. Veja as telas reais do Brizu.",
       path: "/funcionalidades",
     }),
-  component: FeaturesPage,
+  component: PaginaDeFuncionalidades,
 });
 
 const CORE_FEATURES = REAL_FEATURES.filter((f) => f.category === "CORE");
 const MANAGEMENT_FEATURES = REAL_FEATURES.filter((f) => f.category === "MANAGEMENT");
 const GROWTH_FEATURES = REAL_FEATURES.filter((f) => f.category === "GROWTH");
 const EXPERIENCE_FEATURES = REAL_FEATURES.filter((f) => f.category === "EXPERIENCE");
+
+/** A página com os recursos de animação sob demanda (dimensão 5, F5c). */
+function PaginaDeFuncionalidades() {
+  return (
+    <MovimentoSobDemanda>
+      <FeaturesPage />
+    </MovimentoSobDemanda>
+  );
+}
 
 function FeaturesPage() {
   return (
@@ -146,8 +157,6 @@ function FeaturesPage() {
   );
 }
 
-import { motion } from "framer-motion";
-
 /**
  * Cards com captura REAL da tela do painel (public/funcionalidades/<id>.webp,
  * com <id>-640.webp para o celular),
@@ -182,7 +191,7 @@ function FeatureCard({
 
   if (small) {
     return (
-      <motion.div
+      <m.div
         initial={{ opacity: 0, x: -20 }}
         whileInView={{ opacity: 1, x: 0 }}
         viewport={{ once: true }}
@@ -199,12 +208,12 @@ function FeatureCard({
             <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
           </div>
         </Card>
-      </motion.div>
+      </m.div>
     );
   }
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
@@ -240,6 +249,6 @@ function FeatureCard({
         </h3>
         <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>
       </Card>
-    </motion.div>
+    </m.div>
   );
 }
