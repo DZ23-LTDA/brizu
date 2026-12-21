@@ -102,6 +102,25 @@ export async function carregarTela(page: Page, caminho: string, titulo: RegExp, 
   });
 }
 
+/**
+ * Prova em tempo de execução da cobertura: cada varredura do axe grava o caminho da tela em que
+ * rodou (só o pathname, sem busca nem hash) num arquivo por ORIGEM (grupo da matriz do e2e do
+ * agendamento, banco descartável ou contraste), na pasta axe-rotas/. Fica FORA de test-results/
+ * porque o Playwright limpa essa pasta a cada `playwright test`: lá só sobrava o registro da última
+ * rodada de cada grupo. Cada job sobe a pasta como artefato axe-rotas-<origem>; o job
+ * cobertura-axe-registro junta as origens e reprova página que nenhuma varredura tocou
+ * (tests/unit/cobertura-axe-registro.test.ts).
+ */
+const PASTA_ROTAS = process.env.E2E_AXE_ROTAS_DIR ?? "axe-rotas";
+const ORIGEM = () => process.env.E2E_ROTAS_ORIGEM ?? `grupo-${process.env.E2E_GRUPO ?? "todos"}`;
+
+function registrarRota(page: Page) {
+  const url = page.url();
+  if (!/^https?:/.test(url)) return;
+  mkdirSync(PASTA_ROTAS, { recursive: true });
+  appendFileSync(join(PASTA_ROTAS, `rotas-${ORIGEM()}.txt`), `${new URL(url).pathname}\n`);
+}
+
 /** Roda o axe na tela atual, grava o relatório e reprova em violação grave. */
 export async function conferirAxe(page: Page, rotulo: string) {
   const { violations, passes, incomplete } = await new AxeBuilder({ page })
@@ -122,6 +141,7 @@ export async function conferirAxe(page: Page, rotulo: string) {
   // o que o axe não consegue decidir (ex.: contraste sobre foto) não reprova,
   // mas fica registrado para conferência manual
   const inconclusivos = incomplete.map((v) => ({ regra: v.id, elementos: v.nodes.length }));
+  registrarRota(page);
   mkdirSync(PASTA, { recursive: true });
   // "/" sozinho sumiria do nome do arquivo
   const arquivo = rotulo

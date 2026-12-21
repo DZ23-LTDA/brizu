@@ -523,6 +523,7 @@ jobs:
         timeout-minutes: 15
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
+          E2E_ROTAS_ORIGEM: descartavel
         run: |
           # SUPABASE_DB_CONTAINER e E2E_SUPABASE_URL vêm do GITHUB_ENV (passos do
           # banco e do build), como nos e2e acima
@@ -538,10 +539,18 @@ jobs:
         timeout-minutes: 15
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
+          E2E_ROTAS_ORIGEM: descartavel
         run: |
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/plataforma-banco-local.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: axe-rotas-descartavel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: axe-rotas/
+          retention-days: 14
       # G6-9-P3 (G0-2400): a consulta pública do perfil (loader de /$slug e do
       # agendamento) em disco nativo e em escala (1.000 lojas, 5.000
       # pré-cadastros): 1ª consulta de conexão nova e a quente, medianas no resumo
@@ -662,6 +671,15 @@ jobs:
           name: visual-banco-descartavel-grupo-${{ matrix.grupo }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/visual/
           retention-days: 14
+      # o registro de rotas varridas pelo axe (fora de test-results: o Playwright limpa essa pasta a
+      # cada rodada); o job cobertura-axe-registro junta as origens
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: axe-rotas-grupo-${{ matrix.grupo }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: axe-rotas/
+          retention-days: 14
       - name: Booking e2e server log
         if: failure() || cancelled()
         run: mkdir -p test-results && cp "$RUNNER_TEMP/app-e2e.log" test-results/app-e2e.log || true
@@ -674,6 +692,38 @@ jobs:
             test-results/
             playwright-report/
           retention-days: 14
+
+  # Dimensão 6, a PROVA da cobertura do axe: junta o registro de rotas que cada origem gravou
+  # (axe-rotas/rotas-<origem>.txt: os três grupos do e2e do agendamento, o banco descartável e o axe
+  # público do contraste, um artefato axe-rotas-<origem> cada) e reprova página, fora de PENDENTES e
+  # ISENTAS, que nenhuma varredura tocou (tests/unit/cobertura-axe-registro.test.ts). A trava
+  # estática do quality-gate é só a guarda rápida: ela lê o texto dos specs.
+  cobertura-axe-registro:
+    needs: [e2e-agendamento-axe, banco-descartavel, contraste-e2e]
+    if: ${{ needs.e2e-agendamento-axe.result == 'success' && needs.banco-descartavel.result == 'success' && needs.contraste-e2e.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: axe-rotas-*-${{ github.run_id }}-${{ github.run_attempt }}
+          merge-multiple: true
+          path: rotas-axe
+      - name: Every page was really scanned by axe in the e2e
+        env:
+          E2E_AXE_ROTAS_DIR: rotas-axe
+        run: npx vitest run tests/unit/cobertura-axe-registro.test.ts
 
   # TEC-14: a voz Piper e o Whisper da Sofia (revisões e SHA-256 lidos do Dockerfile
   # do speech-gateway) ainda têm os bytes registrados; hash errado é recusado.
@@ -813,6 +863,7 @@ jobs:
         timeout-minutes: 10
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
+          E2E_ROTAS_ORIGEM: contraste
         shell: bash
         run: |
           set -o pipefail
@@ -871,6 +922,13 @@ jobs:
           name: axe-publico-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/axe/
           retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: axe-rotas-contraste-${{ github.run_id }}-${{ github.run_attempt }}
+          path: axe-rotas/
+          retention-days: 14
       - name: Server log
         if: failure() || cancelled()
         run: mkdir -p test-results && cp "$RUNNER_TEMP/app.log" test-results/app.log || true
@@ -894,6 +952,7 @@ jobs:
         banco-local,
         banco-descartavel,
         e2e-agendamento-axe,
+        cobertura-axe-registro,
         contraste-e2e,
       ]
     runs-on: ubuntu-24.04
@@ -904,6 +963,7 @@ jobs:
           QUALITY_RESULT: ${{ needs.quality-gate.result }}
           DESCARTAVEL_RESULT: ${{ needs.banco-descartavel.result }}
           AGENDAMENTO_AXE_RESULT: ${{ needs.e2e-agendamento-axe.result }}
+          COBERTURA_AXE_RESULT: ${{ needs.cobertura-axe-registro.result }}
           ARM64_RESULT: ${{ needs.arm64-package.result }}
           BANCO_RESULT: ${{ needs.banco-local.result }}
           CONTRASTE_RESULT: ${{ needs.contraste-e2e.result }}
@@ -922,6 +982,11 @@ jobs:
           # grupos verdes; bloqueiam em todo evento, como o banco descartável
           test "$AGENDAMENTO_AXE_RESULT" = success || {
             echo "::error::e2e do agendamento e axe (banco descartável): $AGENDAMENTO_AXE_RESULT"
+            exit 1
+          }
+          # a prova de que cada página passou mesmo pelo axe (registro de rotas do e2e)
+          test "$COBERTURA_AXE_RESULT" = success || {
+            echo "::error::cobertura do axe por rota (registro do e2e): $COBERTURA_AXE_RESULT"
             exit 1
           }
           # Contraste de texto sobre foto medido com pixels reais: bloqueia em

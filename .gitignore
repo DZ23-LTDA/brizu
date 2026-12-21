@@ -71,3 +71,4 @@ supabase/.temp/
 
 # cache de bytecode do Python (scripts locais)
 __pycache__/
+axe-rotas/
