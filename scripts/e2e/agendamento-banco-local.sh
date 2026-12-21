@@ -493,6 +493,17 @@ SQL
 fi
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-publico-com-token.spec.ts --project=desktop-chromium --retries=0
+# fatia 5d: a tela de escolha de contexto só abre para quem tem 2 ou mais contextos. A conta nova
+# ci-semente-multi (profissional da loja B e cliente da loja A), com a senha da semente por stdin
+if no_grupo 3; then
+  {
+    printf "\\set e2e_senha '%s'\n" "$SENHA"
+    cat "$RAIZ/tests/e2e/fixtures/login-por-senha.sql"
+    cat "$RAIZ/tests/e2e/fixtures/usuario-com-dois-contextos.sql"
+  } | psql_db > /dev/null
+fi
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/axe-escolher-contexto.spec.ts --project=desktop-chromium --retries=0
 # fatia 3b: as telas logadas que faltavam, com a dona da semente. O cartaz do QR precisa de um
 # agendamento da semente que já tenha o token de check-in (lido do banco descartável)
 if no_grupo 3; then

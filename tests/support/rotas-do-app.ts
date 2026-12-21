@@ -11,8 +11,6 @@ export const PENDENTES: Record<string, string> = {
   // fatia 3b: o que sobrou das telas logadas
   "/admin/blog":
     "só o super_admin abre (PLATFORM_ONLY_PATHS em rbac-matrix.ts); o e2e da plataforma ainda não tem o teste dele",
-  "/escolher-contexto":
-    "só abre para quem tem 2 ou mais contextos (com um só a tela pula): a semente não tem; fatia 5",
 };
 
 /** sem tela própria: redirecionam ou só repassam; a tela de destino é varrida onde está */
