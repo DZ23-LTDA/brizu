@@ -33,7 +33,7 @@
 # Playwright, padrão "npx playwright"); E2E_BANCO_DESCARTAVEL=1 só no banco
 # descartável do CI (exige GITHUB_ACTIONS=true); E2E_PROVA_TRACE=1 só roda a
 # prova de que a senha não vai para o trace; E2E_GRUPO (padrão "todos") escolhe a
-# metade dos specs longos (1 ou 2, ver no_grupo abaixo). Uma execução por vez:
+# parte dos specs longos (1, 2 ou 3, ver no_grupo abaixo). Uma execução por vez:
 # trava em $TMPDIR.
 set -euo pipefail
 
@@ -46,16 +46,17 @@ export SUPABASE_PUBLISHABLE_KEY
 DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
 PW="${E2E_PLAYWRIGHT:-npx playwright}"
 DESCARTAVEL="${E2E_BANCO_DESCARTAVEL:-0}"
-# O CI divide os specs longos em dois jobs paralelos, cada um com o seu banco
+# O CI divide os specs longos em três jobs paralelos, cada um com o seu banco
 # descartável (o passo inteiro passava de 35 min). O trecho comum roda nos dois:
 # semente, fixtures, os specs da reserva com as conferências no banco e o link do
 # horário (os grupos dependem deles). Depois, cada grupo roda a sua parte, na
-# ordem de sempre; "todos" (o padrão, e o do PC) roda tudo, como antes.
+# ordem de sempre; "todos" (o padrão, e o do PC) roda tudo, como antes. O grupo 3 é o da
+# acessibilidade nova (dimensão 6: estados abertos e passeios por teclado).
 GRUPO="${E2E_GRUPO:-todos}"
 case "$GRUPO" in
-  todos | 1 | 2) ;;
+  todos | 1 | 2 | 3) ;;
   *)
-    echo "recusado: E2E_GRUPO deve ser todos, 1 ou 2 (veio: $GRUPO)" >&2
+    echo "recusado: E2E_GRUPO deve ser todos, 1, 2 ou 3 (veio: $GRUPO)" >&2
     exit 1
     ;;
 esac
@@ -434,6 +435,12 @@ export E2E_LOJA_ID
 # shellcheck disable=SC2086
 no_grupo 2 && $PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=desktop-chromium --retries=0
 
+# GRUPO 3, acessibilidade (dimensão 6, fatia 2): os estados abertos que o axe de página não vê
+# (cadastro, exclusão e menu do celular), abertos pelo teclado, percorridos com Tab, com foco
+# visível medido (3:1 e 2 px) e varridos pelo axe, nos dois temas. A dona de teste e a semente.
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/axe-estados.spec.ts --project=desktop-chromium --retries=0
+
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
 # envio, no desktop (1280) e no celular (390), cada um na sua conversa (fixture
@@ -448,7 +455,7 @@ no_grupo 2 && $PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=deskto
 # argumento nem log. O bloco roda num subshell com set -e PRÓPRIO, fora de
 # qualquer `||` (que desligaria o set -e lá dentro): toda falha da fixture, de um
 # projeto do Playwright ou da conferência reprova; o status é lido depois.
-# a mídia é do grupo 2: o grupo 1 termina aqui (a limpeza do trap roda)
+# a mídia é do grupo 2: os grupos 1 e 3 terminam aqui (a limpeza do trap roda)
 if ! no_grupo 2; then
   echo "e2e do grupo $GRUPO ok"
   exit 0

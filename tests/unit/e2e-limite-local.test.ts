@@ -93,9 +93,9 @@ describe("limite de reservas zerado só no banco local", { timeout: 90_000 }, ()
   });
 
   it("com um grupo que não existe, recusa antes de tocar no banco", () => {
-    const r = rodar("true", true, "chave-publica-de-teste", "3");
+    const r = rodar("true", true, "chave-publica-de-teste", "4");
     expect(r.status).not.toBe(0);
-    expect(r.erro).toContain("E2E_GRUPO deve ser todos, 1 ou 2");
+    expect(r.erro).toContain("E2E_GRUPO deve ser todos, 1, 2 ou 3");
     expect(r.sql).toBe("");
   });
 

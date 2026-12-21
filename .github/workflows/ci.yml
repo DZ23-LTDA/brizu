@@ -576,7 +576,7 @@ jobs:
   # a semente idempotente e as fixtures dele (scripts/e2e/agendamento-banco-local.sh)
   # e não depende do que as verificações SQL do outro job deixam no banco.
   # Bloqueante como o banco-descartavel: o release-gate exige sucesso em todo evento.
-  # Dois grupos em paralelo (matriz), cada um na sua máquina e com o seu banco
+  # Três grupos em paralelo (matriz; o 3 é o da acessibilidade nova, dimensão 6), cada um na sua máquina e com o seu banco
   # descartável: o passo do e2e inteiro chegou a 35 min e estourou o limite com
   # todos os specs verdes (run 50735063596). O roteiro roda o trecho comum nos
   # dois (semente, specs da reserva e conferências, ~1 min) e reparte os specs
@@ -592,7 +592,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        grupo: [1, 2]
+        grupo: [1, 2, 3]
     # 35 min do passo do e2e (o mesmo limite de antes) + até 8 min de subir o app
     # + a preparação (Supabase, migrações, semente, Chromium e build: ~4 min no run
     # 49979158455), com folga
