@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { pseudonimo } from "@/lib/seguranca/assinatura.server";
 import { z } from "zod";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,7 +49,7 @@ const PASSOS = new Set([
 function chaveDeQuemPede(request: Request): string {
   const segredo =
     lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY") || "";
-  return createHmac("sha256", segredo).update(getClientIp(request)).digest("hex").slice(0, 32);
+  return pseudonimo(segredo, getClientIp(request));
 }
 
 /** Soma um na contagem do passo (loja e dia). Nenhum dado de quem passou. */

@@ -458,6 +458,47 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(await res.text()).toBe("Unauthorized");
   });
 
+  it.each([
+    ["do mesmo tamanho, um caractere diferente", "test-evolution-secreX"],
+    ["mais curto", "test-evolution"],
+    ["mais longo", "test-evolution-secret-e-mais"],
+    ["prefixo do verdadeiro", "test-evolution-secre"],
+  ])("segredo %s: 401, e a recusa é anotada", async (_nome, errado) => {
+    expect(errado).not.toBe(mockSecret);
+    const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
+    const handler = (
+      mod.Route.options as unknown as {
+        server: {
+          handlers: {
+            POST: (ctx: { request: Request; params: { instanceId: string } }) => Promise<Response>;
+          };
+        };
+      }
+    ).server.handlers.POST;
+    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: errado },
+      body: JSON.stringify({ event: "messages.upsert", data: {} }),
+    });
+    const res = await handler({ request, params: { instanceId: "inst-A" } });
+    expect(res.status).toBe(401);
+    expect(await res.text()).toBe("Unauthorized");
+    // a recusa é anotada, sem o segredo, e NADA mais é gravado (nem mensagem, nem fila)
+    expect(writeCalls).toEqual([
+      {
+        table: "whatsapp_message_logs",
+        op: "insert",
+        row: expect.objectContaining({
+          kind: "webhook:unauthorized",
+          payload: { reason: "invalid_secret", signature_header: "present" },
+        }),
+      },
+    ]);
+    expect(JSON.stringify(writeCalls)).not.toContain(errado);
+    expect(JSON.stringify(writeCalls)).not.toContain(mockSecret);
+    expect(rpcCalls).toEqual([]);
+  });
+
   it.each(["open", "close", "connecting"])(
     "connection.update (%s) é só observado: não grava status na loja (sem generation, poderia regredir)",
     async (estadoConexao) => {

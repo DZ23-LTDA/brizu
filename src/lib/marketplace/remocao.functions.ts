@@ -15,10 +15,8 @@ import {
  * e o dia (a mesma forma da indicação de salão, com prefixo próprio).
  */
 export async function chaveDoLimite(ip: string, agora: Date, segredo: string): Promise<string> {
-  const { createHmac } = await import("node:crypto");
-  const dia = agora.toISOString().slice(0, 10);
-  const digest = createHmac("sha256", segredo).update(`${dia}|${ip}`).digest("hex");
-  return `remocao-catalogo:${digest.slice(0, 32)}`;
+  const { pseudonimoDoIpPorDia } = await import("@/lib/seguranca/assinatura.server");
+  return `remocao-catalogo:${pseudonimoDoIpPorDia(ip, agora, segredo)}`;
 }
 
 /**

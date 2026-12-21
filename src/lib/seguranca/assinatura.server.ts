@@ -27,14 +27,32 @@ export function iguaisEmTempoConstante(a: Valor, b: Valor): boolean {
   return timingSafeEqual(ba, bb);
 }
 
-/** HMAC-SHA256 de `dados` com `segredo`. */
-function hmacSha256(segredo: Valor, dados: Valor): Buffer {
+/** HMAC-SHA256 de `dados` com `segredo`, em bytes (chaves derivadas, outros formatos). */
+export function hmacSha256Bytes(segredo: Valor, dados: Valor): Buffer {
   return createHmac("sha256", bytes(segredo)).update(bytes(dados)).digest();
 }
 
 /** HMAC-SHA256 em hexadecimal (formato da Meta e da Stripe). */
 export function hmacSha256Hex(segredo: Valor, dados: Valor): string {
-  return hmacSha256(segredo, dados).toString("hex");
+  return hmacSha256Bytes(segredo, dados).toString("hex");
+}
+
+/** HMAC-SHA256 em base64url (tokens assinados do app). */
+export function hmacSha256Base64Url(segredo: Valor, dados: Valor): string {
+  return hmacSha256Bytes(segredo, dados).toString("base64url");
+}
+
+/**
+ * Pseudônimo curto (32 caracteres hexadecimais) de um dado com um segredo do servidor: serve para
+ * chaves de limite que não guardam o dado cru (o IP). Sem o segredo não há como voltar ao dado.
+ */
+export function pseudonimo(segredo: Valor, dados: Valor): string {
+  return hmacSha256Hex(segredo, dados).slice(0, 32);
+}
+
+/** O mesmo, com o dia (UTC) junto: a chave do IP muda todo dia (`AAAA-MM-DD|ip`). */
+export function pseudonimoDoIpPorDia(ip: string, agora: Date, segredo: Valor): string {
+  return pseudonimo(segredo, `${agora.toISOString().slice(0, 10)}|${ip}`);
 }
 
 export type ResultadoSegredoDoPedido = "ok" | "sem_segredo" | "recusado";
@@ -115,7 +133,7 @@ export function conferirAssinaturaStripe(
   const carimbo = Number(t);
   if (!Number.isFinite(carimbo)) return "formato";
   if (Math.abs(agoraMs / 1000 - carimbo) > JANELA_ASSINATURA_STRIPE_S) return "expirada";
-  const esperada = hmacSha256(segredo, `${t}.${corpo}`);
+  const esperada = hmacSha256Bytes(segredo, `${t}.${corpo}`);
   const confere = assinaturas.some((v1) =>
     iguaisEmTempoConstante(Buffer.from(v1, "hex"), esperada),
   );
@@ -184,7 +202,7 @@ export function conferirAssinaturaStandardWebhooks(
   }
   const conteudo = `${id}.${timestamp}.${corpo}`;
   const confere = chaves.some((chave) => {
-    const esperada = hmacSha256(chave, conteudo);
+    const esperada = hmacSha256Bytes(chave, conteudo);
     return recebidas.some((r) => iguaisEmTempoConstante(r, esperada));
   });
   return confere ? "ok" : "invalida";

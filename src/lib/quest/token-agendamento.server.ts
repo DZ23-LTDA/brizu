@@ -12,7 +12,11 @@
  * (validade curta: 2 h).
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  hmacSha256Base64Url,
+  hmacSha256Bytes,
+  iguaisEmTempoConstante,
+} from "@/lib/seguranca/assinatura.server";
 
 export const VALIDADE_DO_TOKEN_S = 2 * 60 * 60;
 const VERSAO = "v1";
@@ -29,11 +33,11 @@ export type PosseDoAgendamento = {
 function chave(): Buffer {
   const base = lerAmbiente("SUPABASE_SERVICE_ROLE_KEY")?.trim();
   if (!base) throw new Error("TOKEN_AGENDAMENTO_SEM_CHAVE");
-  return createHmac("sha256", base).update("brizu:token-agendamento:v1").digest();
+  return hmacSha256Bytes(base, "brizu:token-agendamento:v1");
 }
 
 function assinar(dados: string): string {
-  return createHmac("sha256", chave()).update(`${VERSAO}.${dados}`).digest("base64url");
+  return hmacSha256Base64Url(chave(), `${VERSAO}.${dados}`);
 }
 
 export function emitirTokenDoAgendamento(
@@ -71,8 +75,9 @@ export function lerTokenDoAgendamento(
   } catch {
     return null;
   }
-  // comparação em tempo constante: não vaza a assinatura certa pelo tempo de resposta
-  if (recebida.length !== esperada.length || !timingSafeEqual(recebida, esperada)) return null;
+  // comparação em tempo constante (a do app inteiro): não vaza a assinatura certa pelo tempo de
+  // resposta; tamanho diferente ou vazio recusa sem lançar
+  if (!iguaisEmTempoConstante(recebida, esperada)) return null;
   let obj: { a?: unknown; s?: unknown; c?: unknown; e?: unknown };
   try {
     obj = JSON.parse(Buffer.from(dados, "base64url").toString("utf8"));

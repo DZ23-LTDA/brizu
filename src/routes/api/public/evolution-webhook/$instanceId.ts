@@ -5,6 +5,7 @@ import type { Saida } from "@/lib/atendimento/sair-das-ofertas.server";
 import { logger } from "@/lib/infra/logger";
 import { perguntaSeERobo } from "@/lib/sofia/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
+import { iguaisEmTempoConstante } from "@/lib/seguranca/assinatura.server";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Json } from "@/integrations/supabase/types-helpers";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
@@ -625,11 +626,7 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
             return new Response("Unauthorized", { status: 401 });
           }
 
-          const { timingSafeEqual } = await import("crypto");
-          const a = Buffer.from(providedSecret);
-          const b = Buffer.from(expectedSecret);
-
-          if (a.length !== b.length || !timingSafeEqual(a, b)) {
+          if (!iguaisEmTempoConstante(providedSecret, expectedSecret)) {
             await admin
               .from("whatsapp_message_logs")
               .insert({

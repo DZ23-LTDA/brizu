@@ -24,10 +24,8 @@ import {
  * segredo não há como voltar ao IP, e a chave muda todo dia.
  */
 export async function chaveDoLimite(ip: string, agora: Date, segredo: string): Promise<string> {
-  const { createHmac } = await import("node:crypto");
-  const dia = agora.toISOString().slice(0, 10);
-  const digest = createHmac("sha256", segredo).update(`${dia}|${ip}`).digest("hex");
-  return `indicacao-salao:${digest.slice(0, 32)}`;
+  const { pseudonimoDoIpPorDia } = await import("@/lib/seguranca/assinatura.server");
+  return `indicacao-salao:${pseudonimoDoIpPorDia(ip, agora, segredo)}`;
 }
 
 export const indicarSalao = createServerFn({ method: "POST" })

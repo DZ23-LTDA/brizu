@@ -8,7 +8,7 @@
  * única credencial é o código, que vem no corpo) e atrás do proxy o endereço do
  * pedido nem sempre é o público — a conferência derrubaria a página inteira.
  */
-import { createHmac } from "node:crypto";
+import { pseudonimo } from "@/lib/seguranca/assinatura.server";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -49,7 +49,7 @@ const invalido = () => responder({ situacao: "invalido" }, 404);
 function quemPede(request: Request): string {
   const segredo =
     lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY") || "";
-  return createHmac("sha256", segredo).update(getClientIp(request)).digest("hex").slice(0, 32);
+  return pseudonimo(segredo, getClientIp(request));
 }
 
 async function ver(hash: string): Promise<HorarioDoLink | null> {
