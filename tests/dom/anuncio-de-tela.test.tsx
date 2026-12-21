@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { flatten, NAV, rotuloDaTela } from "@/components/admin-nav-items";
+import { rotuloDaTela } from "@/components/admin-nav-dados";
+import { flatten, NAV } from "@/components/admin-nav-items";
 import { AnuncioDeTela } from "@/components/anuncio-de-tela";
 
 afterEach(cleanup);

@@ -42,8 +42,9 @@ import {
   flatten,
   type NavEntry,
   type NavLeaf,
-  rotuloDaTela,
 } from "@/components/admin-nav-items";
+// o head (que fica no JS de entrada) só lê o nome da tela: dos dados, sem ícones
+import { rotuloDaTela } from "@/components/admin-nav-dados";
 import { AnuncioDeTela } from "@/components/anuncio-de-tela";
 import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
 import { privatePageMeta } from "@/lib/conteudo/seo";
