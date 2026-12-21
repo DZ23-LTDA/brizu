@@ -34,6 +34,11 @@ import {
 import { listClientPackagesForService } from "@/lib/financeiro/packages.functions";
 import { findOrCreateClientByPhone } from "@/lib/clientes/clients-quick-create";
 import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
+import {
+  SugestoesDeHorario,
+  type EstadoDasSugestoes,
+} from "@/components/agenda/sugestoes-de-horario";
+import { horariosPerto } from "@/lib/agenda/horarios-perto";
 import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
 import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
@@ -64,6 +69,11 @@ type PackageOption = {
   status: string;
   service_packages: { name: string; service_ids?: string[] } | null;
 };
+
+/** Os códigos de conflito que o banco decide: o horário está ocupado ou bloqueado. */
+function ehConflitoDeHorario(code: string | null | undefined): boolean {
+  return code === "slot_taken" || code === "blocked";
+}
 
 export function QuickBookingDialog({
   open,
@@ -109,6 +119,16 @@ export function QuickBookingDialog({
   const campoDoTelefone = useRef<HTMLInputElement>(null);
   const [serviceId, setServiceId] = useState<string>("");
   const [time, setTime] = useState<string>(startTime);
+  // horário ocupado (A5): os livres mais perto do pedido; só trocam o campo, quem grava é o Salvar
+  const [sugestoes, setSugestoes] = useState<EstadoDasSugestoes | null>(null);
+  const campoDoHorario = useRef<HTMLInputElement>(null);
+  // cada busca tem o seu número: mudar o serviço, o profissional ou o dia (ou buscar de novo) torna a
+  // resposta de uma busca anterior obsoleta
+  const buscaDeHorarios = useRef(0);
+  useEffect(() => {
+    buscaDeHorarios.current += 1;
+    setSugestoes(null);
+  }, [serviceId, professionalId, date, shopId]);
   const [saving, setSaving] = useState(false);
   // o banco pediu a confirmação de um aviso (agenda do Google ou fora do
   // expediente): a equipe decide; o pedido recusado fica guardado para repetir
@@ -128,6 +148,7 @@ export function QuickBookingDialog({
   useEffect(() => {
     geracaoRef.current += 1;
     setPedeAviso(null);
+    setSugestoes(null);
     setNewClientMode(false);
     setNewClientName("");
     setNewClientPhone("");
@@ -311,6 +332,32 @@ export function QuickBookingDialog({
     });
   }
 
+  /** O horário pedido está ocupado (o banco decidiu): procura os livres mais perto, uma vez por recusa. */
+  async function sugerir(p: PedidoRapido, pedido: string) {
+    setSugestoes({ estado: "lendo" });
+    const minha = ++buscaDeHorarios.current;
+    const vale = () =>
+      p.geracao === geracaoRef.current &&
+      lojaRef.current === p.loja &&
+      minha === buscaDeHorarios.current;
+    try {
+      const { getHorariosLivresParaAgendar } = await import("@/lib/availability.functions");
+      const r = await getHorariosLivresParaAgendar({
+        data: {
+          shopId: p.loja,
+          professionalId: p.profissional,
+          serviceId: p.servico,
+          dateISO: date,
+        },
+      });
+      if (!vale()) return;
+      const horarios = horariosPerto(r.horarios, pedido);
+      setSugestoes(horarios.length > 0 ? { estado: "ok", horarios } : { estado: "vazio" });
+    } catch {
+      if (vale()) setSugestoes({ estado: "erro" });
+    }
+  }
+
   /**
    * Grava um pedido já validado. `p.confirmados`: os avisos que a equipe já viu e
    * confirmou (agenda do Google do profissional, decisão E1, 20261124002320; fora do
@@ -370,6 +417,7 @@ export function QuickBookingDialog({
       if (!r.ok) {
         setSaving(false);
         if (pedeConfirmacao(r.code)) return;
+        if (ehConflitoDeHorario(r.code)) void sugerir(p, time);
         toast.error(mensagemDoAgendarComPacote(r.code));
         return;
       }
@@ -405,6 +453,7 @@ export function QuickBookingDialog({
       if (error || !row || row.ok !== true) {
         setSaving(false);
         if (!error && pedeConfirmacao(row?.error)) return;
+        if (!error && ehConflitoDeHorario(row?.error)) void sugerir(p, time);
         toast.error(
           mensagemDoAgendarComPacote(row?.error ?? error?.message ?? "internal_error", row?.ate),
         );
@@ -509,12 +558,28 @@ export function QuickBookingDialog({
             <Label htmlFor={`${idCampo}-horario`}>Horário</Label>
             <Input
               id={`${idCampo}-horario`}
+              ref={campoDoHorario}
               type="time"
               value={time}
-              onChange={(e) => setTime(e.target.value)}
+              onChange={(e) => {
+                setTime(e.target.value);
+                // a busca em andamento era para o horário de antes: a resposta dela não vale mais
+                buscaDeHorarios.current += 1;
+                setSugestoes(null);
+              }}
               step={900}
             />
           </div>
+          {sugestoes ? (
+            <SugestoesDeHorario
+              sugestoes={sugestoes}
+              onEscolher={(horario) => {
+                setTime(horario);
+                setSugestoes(null);
+                campoDoHorario.current?.focus();
+              }}
+            />
+          ) : null}
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between">
               {/* o nome acessível vem do primitivo, que também define o id do campo:

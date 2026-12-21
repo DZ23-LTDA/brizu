@@ -138,6 +138,83 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
   });
 
 /**
+ * Horários livres para AGENDAR (painel interno), usados quando o horário pedido está ocupado: a
+ * recepção vê os mais próximos e troca o horário sem recomeçar (A5). Autenticada e só para quem é da
+ * loja com o mesmo direito de criar agendamento (o profissional só na própria agenda); a duração é a do serviço CADASTRADO na loja,
+ * nunca a do corpo; o motor é o mesmo da agenda pública e da remarcação, só dentro do expediente. Nada
+ * é gravado: a gravação continua decidida pelo banco, que confere o horário de novo.
+ */
+export const getHorariosLivresParaAgendar = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string; professionalId: string; serviceId: string; dateISO: string }) =>
+    z
+      .object({
+        shopId: z.string().uuid(),
+        professionalId: z.string().uuid(),
+        serviceId: z.string().uuid(),
+        dateISO: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // o MESMO direito que a criação do agendamento exige: operação da loja, ou o profissional só na
+    // própria agenda (escopoDoAtorNaAgenda, a leitura da regra do banco). O ator é a SESSÃO
+    // (context.userId), nunca o corpo; quem não tem o direito não gasta o teto nem lê nada.
+    const { escopoDoAtorNaAgenda } = await import("@/lib/agenda/escopo-do-ator.server");
+    const escopo = await escopoDoAtorNaAgenda(
+      supabaseAdmin,
+      context.userId,
+      data.shopId,
+      data.professionalId,
+    );
+    if (!escopo) throw new Error("forbidden");
+
+    // cada leitura aciona o motor de disponibilidade: um teto por pessoa e loja (a tela chama uma vez por
+    // recusa do banco, bem abaixo disto), cobrado só de quem já foi autorizado
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
+    const rl = await checkRateLimit(`horarios:livres:${context.userId}:${data.shopId}`, 30, 300);
+    if (!rl.allowed) throw new Error("Muitas tentativas. Aguarde um instante.");
+
+    // o serviço e o profissional são DESTA loja (nunca o que o corpo disser de outra)
+    const [{ data: svc, error: svcErr }, { data: pro, error: proErr }] = await Promise.all([
+      supabaseAdmin
+        .from("services")
+        .select("id, duration_minutes")
+        .eq("id", data.serviceId)
+        .eq("shop_id", data.shopId)
+        // serviço desativado não se agenda (a gravação o recusa): não sugere horário para ele
+        .eq("active", true)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("professionals")
+        .select("id")
+        .eq("id", data.professionalId)
+        .eq("shop_id", data.shopId)
+        .maybeSingle(),
+    ]);
+    // falha de leitura é erro (não "sem horários"); serviço ou profissional que não são desta loja, ou um
+    // serviço sem duração válida, não têm horários
+    if (svcErr) throw new Error(svcErr.message);
+    if (proErr) throw new Error(proErr.message);
+    const duracao = Number(svc?.duration_minutes);
+    if (!svc || !pro || !Number.isFinite(duracao) || duracao <= 0)
+      return { horarios: [] as string[] };
+
+    const { computeShopAvailability } = await import("./availability.server");
+    const resposta = await computeShopAvailability({
+      shopId: data.shopId,
+      dateISO: data.dateISO,
+      professionalId: data.professionalId,
+      serviceId: data.serviceId,
+      durationMinutes: duracao,
+      somenteNoExpediente: true,
+    });
+    // SÓ os horários ("HH:MM"): nenhum nome, instante, id, horário ocupado ou nota do motor sai daqui
+    return { horarios: resposta.slots.map((slot) => slot.label) };
+  });
+
+/**
  * Disponibilidade para REMARCAR um agendamento existente.
  *
  * Difere da consulta pública em dois pontos, e os dois importam:

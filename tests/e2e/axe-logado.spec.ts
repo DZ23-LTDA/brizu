@@ -7,7 +7,7 @@
  * no job banco-descartavel do CI.
  */
 import { abrirAbaDaAgenda, profissionalComCartao } from "./support/abas-da-agenda";
-import { LOJA } from "./support/agendamento";
+import { LOJA, SERVICO } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
 import { esperarSemBotao } from "./support/botao-de-suporte";
 import { entrar, expect, test } from "./support/equipe-de-teste";
@@ -429,6 +429,54 @@ for (const tema of TEMAS) {
     }
   });
 }
+
+// A5: agendar num horário ocupado mostra os horários livres mais perto, dentro do diálogo; tocar num deles só
+// troca o campo de horário (o foco volta ao campo) e nada é gravado: o banco recusou o pedido ocupado e a
+// pessoa ainda toca em Salvar. A fixture não muda (a recusa não grava nada).
+test("horário ocupado: sugere livres perto, tocar troca o horário e o axe passa, desktop 1280", async ({
+  browser,
+  sessaoDaDona,
+}) => {
+  const ctx = await abrirContexto(browser, LARGURAS[1], "light", { storageState: sessaoDaDona });
+  const page = await ctx.newPage();
+  try {
+    await carregarTela(page, "/admin/agenda", /^Agenda$/, "light");
+    await page.getByLabel("Data").fill(requireE2EEnv("E2E_DIA"));
+    await expect(page.getByText("Cliente do horário ocupado").first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole("button", { name: "Novo", exact: true }).click();
+    const dialogo = page.getByRole("dialog", { name: "Novo agendamento" });
+    await expect(dialogo).toBeVisible();
+    const campoDoHorario = dialogo.locator('input[type="time"]');
+    const ocupado = requireE2EEnv("E2E_HORA_OCUPADA");
+    await campoDoHorario.fill(ocupado);
+    await dialogo.getByRole("combobox").nth(0).click();
+    await page.getByRole("option", { name: "Cliente do horário ocupado" }).click();
+    await dialogo.getByRole("combobox").nth(1).click();
+    await page.getByRole("option", { name: SERVICO }).click();
+    await dialogo.getByRole("button", { name: "Salvar", exact: true }).click();
+
+    const sugestoes = dialogo.getByTestId("sugestoes-de-horario");
+    await expect(sugestoes).toBeVisible({ timeout: 30_000 });
+    await expect(sugestoes).toContainText("Esse horário está ocupado");
+    const botoes = sugestoes.getByRole("button");
+    await expect(botoes.first()).toBeVisible({ timeout: 30_000 });
+    expect(await botoes.count(), "no máximo 4 sugestões").toBeLessThanOrEqual(4);
+    const escolhido = (await botoes.first().textContent())!.trim();
+    expect(escolhido, "a sugestão não é o horário ocupado").not.toBe(ocupado);
+    await conferirAxe(page, "novo agendamento com sugestões de horário");
+
+    await botoes.first().click();
+    await expect(campoDoHorario).toHaveValue(escolhido);
+    await expect(campoDoHorario).toBeFocused();
+    await expect(sugestoes).toHaveCount(0);
+    // continua o mesmo diálogo, com o cliente e o serviço escolhidos: nada foi gravado pelo toque
+    await expect(dialogo).toBeVisible();
+  } finally {
+    await ctx.close();
+  }
+});
 
 // A4-4: o detalhe do atendimento sobe como folha inferior no celular. Aberta, ela passa no axe, fica
 // colada embaixo com a área segura no preenchimento, tem alvos de 44 px e, ao fechar com Esc, o foco volta
