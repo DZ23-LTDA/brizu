@@ -272,6 +272,68 @@ describe("convite automático", () => {
     expect(cartao()).toBeNull();
   });
 
+  it("abre uma vez por sessão: na página seguinte (ou ao recarregar) não se repete", () => {
+    telaLarga = true;
+    const primeira = montar();
+    passar(2000);
+    expect(cartao()).not.toBeNull();
+    expect(window.sessionStorage.getItem("brizu-sofia-convite")).toBe("1");
+    primeira.unmount();
+
+    montar();
+    passar(60_000);
+    expect(cartao()).toBeNull();
+    // a mascote continua lá, e a pessoa abre quando quiser
+    abrir();
+    expect(cartao()).not.toBeNull();
+  });
+
+  it("quem abriu por conta própria também não recebe o convite na página seguinte", () => {
+    telaLarga = true;
+    const primeira = montar();
+    abrir();
+    primeira.unmount();
+
+    montar();
+    passar(60_000);
+    expect(cartao()).toBeNull();
+  });
+
+  it("em sessão nova (aba nova) o convite volta", () => {
+    telaLarga = true;
+    const primeira = montar();
+    passar(2000);
+    primeira.unmount();
+    window.sessionStorage.clear();
+
+    montar();
+    passar(2000);
+    expect(cartao()).not.toBeNull();
+  });
+
+  it("no celular nada é guardado sem a pessoa abrir: o convite nem existe", () => {
+    montar();
+    passar(60_000);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("com o armazenamento bloqueado, o convite segue como antes: abre a cada carregamento", () => {
+    const bloqueado = () => {
+      throw new DOMException("bloqueado", "SecurityError");
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(bloqueado);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(bloqueado);
+    telaLarga = true;
+    const primeira = montar();
+    passar(2000);
+    expect(cartao()).not.toBeNull();
+    primeira.unmount();
+
+    montar();
+    passar(2000);
+    expect(cartao()).not.toBeNull();
+  });
+
   it("a largura do cartão cabe na tela, descontadas as margens e a área segura", () => {
     montar();
     abrir();

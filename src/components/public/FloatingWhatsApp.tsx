@@ -39,19 +39,24 @@ const ID_DO_TITULO = "cartao-da-sofia-titulo";
 const FOCO_VISIVEL =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-/** "Esconder a Sofia" vale até a aba fechar: fica na sessão do navegador, sem cookie. */
+/**
+ * O que a mascote lembra vale até a aba fechar: fica na sessão do navegador, sem cookie.
+ * - escondida: a pessoa pediu "Esconder a Sofia";
+ * - convite: o cartão já se abriu nesta sessão (sozinho ou pela pessoa) e não se abre sozinho de novo.
+ */
 const CHAVE_ESCONDIDA = "brizu-sofia-escondida";
-function lerEscondida(): boolean {
+const CHAVE_CONVITE = "brizu-sofia-convite";
+function lerDaSessao(chave: string): boolean {
   try {
-    return window.sessionStorage.getItem(CHAVE_ESCONDIDA) === "1";
+    return window.sessionStorage.getItem(chave) === "1";
   } catch {
     return false;
   }
 }
-function guardarEscondida(escondida: boolean): void {
+function guardarNaSessao(chave: string, valor: boolean): void {
   try {
-    if (escondida) window.sessionStorage.setItem(CHAVE_ESCONDIDA, "1");
-    else window.sessionStorage.removeItem(CHAVE_ESCONDIDA);
+    if (valor) window.sessionStorage.setItem(chave, "1");
+    else window.sessionStorage.removeItem(chave);
   } catch {
     // armazenamento bloqueado (modo privado, política do navegador): a escolha vale só nesta tela
   }
@@ -80,13 +85,17 @@ function BotaoDeSuporte() {
   const raiz = useRef<HTMLElement>(null);
   const botaoDaMascote = useRef<HTMLButtonElement>(null);
   const botaoDeMostrar = useRef<HTMLButtonElement>(null);
-  /** A pessoa já abriu, fechou ou escondeu: o convite automático não passa por cima da escolha. */
+  /**
+   * A pessoa já abriu, fechou ou escondeu, ou o cartão já se abriu nesta sessão: o convite
+   * automático não passa por cima da escolha nem se repete a cada página.
+   */
   const pessoaDecidiu = useRef(false);
   /** Esconder e mostrar trocam o botão que está na tela: o foco vai para o que ficou. */
   const focoDepoisDaTroca = useRef(false);
 
   useEffect(() => {
-    if (!lerEscondida()) return;
+    if (lerDaSessao(CHAVE_CONVITE)) pessoaDecidiu.current = true;
+    if (!lerDaSessao(CHAVE_ESCONDIDA)) return;
     pessoaDecidiu.current = true;
     setEscondida(true);
   }, []);
@@ -134,6 +143,7 @@ function BotaoDeSuporte() {
     }
     // fechado, ou saindo (a pessoa se arrependeu no meio da transição): abre
     pessoaDecidiu.current = true;
+    guardarNaSessao(CHAVE_CONVITE, true);
     setSaindo(false);
     setAberto(true);
     mascote.aoAbrir();
@@ -141,14 +151,14 @@ function BotaoDeSuporte() {
   const esconder = () => {
     pessoaDecidiu.current = true;
     focoDepoisDaTroca.current = true;
-    guardarEscondida(true);
+    guardarNaSessao(CHAVE_ESCONDIDA, true);
     setAberto(false);
     setSaindo(false);
     setEscondida(true);
   };
   const mostrar = () => {
     focoDepoisDaTroca.current = true;
-    guardarEscondida(false);
+    guardarNaSessao(CHAVE_ESCONDIDA, false);
     setEscondida(false);
   };
 
@@ -175,8 +185,9 @@ function BotaoDeSuporte() {
     const timer = setTimeout(() => {
       setIsVisible(true);
       convite = setTimeout(() => {
-        if (pessoaDecidiu.current) return;
-        if (window.matchMedia?.(TELA_COM_ESPACO).matches) setAberto(true);
+        if (pessoaDecidiu.current || !window.matchMedia?.(TELA_COM_ESPACO).matches) return;
+        guardarNaSessao(CHAVE_CONVITE, true);
+        setAberto(true);
       }, 2000);
     }, 3000);
     return () => {

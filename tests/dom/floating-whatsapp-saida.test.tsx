@@ -36,6 +36,8 @@ describe("saída do balão de suporte", () => {
     cleanup();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    // o convite abre uma vez por sessão: cada caso começa numa sessão nova
+    window.sessionStorage.clear();
   });
 
   it("fica na árvore durante a transição e sai depois dela", () => {
