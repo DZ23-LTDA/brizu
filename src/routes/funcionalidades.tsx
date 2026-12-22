@@ -55,19 +55,19 @@ function FeaturesPage() {
         {/* Hero Section */}
         <section
           data-conferido="funcionalidades-hero"
-          className="relative py-24 md:py-32 overflow-hidden bg-primary text-primary-foreground"
+          className="relative py-16 md:py-20 overflow-hidden bg-primary text-primary-foreground"
         >
           <div className="absolute inset-0 opacity-10 bg-[url('/textures/cubes.png')]" />
           <div className="container mx-auto px-4 relative z-10 text-center">
-            <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto text-primary-foreground">
-              {/* G3: o título abre pela dor (falta e horário vago), não pelo nome do sistema */}
+            <h1 className="titulo-hero mx-auto mb-6 max-w-4xl text-primary-foreground">
+              {/* G3: o título abre pela dor (falta e horário vago), não pelo nome do sistema.
+                  As duas frases na mesma cor: a segunda a 80% lia como texto desligado. */}
               Menos falta. <br />
-              {/* fundo é a cor primária: o destaque usa a cor do texto sobre ela (coral sobre coral sumia) */}
-              <span className="text-primary-foreground/80">Mais horário preenchido.</span>
+              Mais horário preenchido.
             </h1>
             {/* Só o que está ligado (G2): a Sofia volta a esta frase quando o I1
                 (Sofia no WhatsApp) fechar. */}
-            <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto leading-relaxed">
+            <p className="mx-auto max-w-2xl text-lg leading-relaxed text-primary-foreground/80 sm:text-xl">
               Controle sua agenda e cobre sinal via Pix para acabar com as faltas — tudo em uma
               única tela.
             </p>
@@ -78,9 +78,7 @@ function FeaturesPage() {
         <section className="py-24">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-4xl font-black tracking-tighter">
-                O coração do seu <span className="text-gold-ink">negócio</span>
-              </h2>
+              <h2 className="titulo-secao">O coração do seu negócio</h2>
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-7xl mx-auto mb-24">
@@ -91,9 +89,7 @@ function FeaturesPage() {
 
             {/* Management */}
             <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-4xl font-black tracking-tighter">
-                Gestão do <span className="text-gold-ink">dia a dia</span>
-              </h2>
+              <h2 className="titulo-secao">Gestão do dia a dia</h2>
             </div>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-7xl mx-auto mb-24">
               {MANAGEMENT_FEATURES.map((f, i) => (
@@ -105,9 +101,7 @@ function FeaturesPage() {
             <div className="grid md:grid-cols-2 gap-12 max-w-7xl mx-auto">
               <div>
                 <div className="mb-8">
-                  <h3 className="text-2xl font-black tracking-tighter">
-                    Fidelize e <span className="text-gold-ink">Escalone</span>
-                  </h3>
+                  <h3 className="titulo-bloco">Fidelize e Escalone</h3>
                 </div>
                 <div className="space-y-4">
                   {GROWTH_FEATURES.map((f, i) => (
@@ -117,9 +111,7 @@ function FeaturesPage() {
               </div>
               <div>
                 <div className="mb-8">
-                  <h3 className="text-2xl font-black tracking-tighter">
-                    Para o seu <span className="text-gold-ink">Cliente</span>
-                  </h3>
+                  <h3 className="titulo-bloco">Para o seu Cliente</h3>
                 </div>
                 <div className="space-y-4">
                   {EXPERIENCE_FEATURES.map((f, i) => (
@@ -134,21 +126,21 @@ function FeaturesPage() {
         {/* CTA Section */}
         <section className="py-24 bg-primary text-primary-foreground relative overflow-hidden">
           <div className="container mx-auto px-4 text-center relative z-10">
-            <h2 className="text-4xl md:text-5xl font-black tracking-tighter mb-8 text-primary-foreground">
+            <h2 className="titulo-secao mb-8 text-primary-foreground">
               Pronto para elevar o nível?
             </h2>
             <div className="flex flex-wrap gap-4 justify-center">
               <Button
                 asChild
                 size="lg"
-                className="bg-gold text-gold-foreground hover:bg-gold/90 font-black px-8 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
+                className="bg-gold text-gold-foreground hover:bg-gold/90 font-bold px-8 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
               >
                 <Link to="/planos">Ver planos</Link>
               </Button>
               <Button
                 asChild
                 size="lg"
-                className="bg-white text-marinho hover:bg-white/90 font-black px-8 shadow-xl border border-white/15 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
+                className="bg-white text-marinho hover:bg-white/90 font-bold px-8 shadow-xl border border-white/15 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
               >
                 <Link to="/contato">Falar com consultor</Link>
               </Button>
@@ -216,7 +208,7 @@ function FeatureCard({
             <Icon className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-base font-black tracking-tighter mb-1 group-hover:text-gold-ink transition-colors">
+            <h3 className="titulo-cartao mb-1 group-hover:text-gold-ink transition-colors">
               {f.title}
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
@@ -258,7 +250,7 @@ function FeatureCard({
             </div>
           )}
         </div>
-        <h3 className="text-xl font-black tracking-tighter mb-3 group-hover:text-gold-ink transition-colors">
+        <h3 className="titulo-subsecao mb-3 group-hover:text-gold-ink transition-colors">
           {f.title}
         </h3>
         <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>
