@@ -179,6 +179,26 @@ describe("prova da cobertura do axe em tempo de execução: o CI", () => {
       // tentativa anterior valer no rerun parcial (falso verde)
       expect(CI.slice(sobe - 60, sobe)).toContain("if-no-files-found: error");
     }
+    // o if: success() só vale se nenhum passo dos jobs de origem puder falhar calado:
+    // com continue-on-error, uma varredura parada no meio subiria como concluída
+    // Regra estrita, sem interpretar o YAML: nas linhas que não são comentário, os
+    // três jobs não têm continue-on-error com NENHUM valor (nem "false": quem
+    // precisar dele aqui muda esta prova, que reprova alto e nunca dá verde), e o
+    // arquivo não tem âncora nem merge (&nome, <<:), por onde a chave chegaria de
+    // fora do corpo do job.
+    const YML = CI.replace(/\r\n/g, "\n");
+    const linhas = (texto: string) => texto.split("\n").filter((l) => !/^\s*#/.test(l));
+    expect(linhas(YML).filter((l) => /(^|[\s[{,:-])&[^\s&>|;]|<<\s*:/.test(l))).toEqual([]);
+    for (const job of ["banco-descartavel", "e2e-agendamento-axe", "contraste-e2e"]) {
+      const ini = YML.indexOf(`\n  ${job}:\n`);
+      expect(ini, `job ${job}`).toBeGreaterThan(0);
+      // o corpo vai até a próxima linha com dois espaços ou menos (o próximo job)
+      const corpo = YML.slice(ini + 1).split(/\n(?= {0,2}[^\s#])/)[0]!;
+      expect(
+        linhas(corpo).filter((l) => /continue-on-error/i.test(l)),
+        `continue-on-error no job ${job}`,
+      ).toEqual([]);
+    }
     // e a origem dos jobs que não são da matriz vem do ambiente do passo
     expect(CI.match(/E2E_ROTAS_ORIGEM: descartavel/g)?.length).toBe(2);
     expect(CI.match(/E2E_ROTAS_ORIGEM: contraste/g)?.length).toBe(1);
