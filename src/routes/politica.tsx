@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
 import { PRAZO_RESPOSTA_REMOCAO_DIAS } from "@/lib/marketplace/remocao";
+import { prazoEmPalavras, prazosAgrupados } from "@/lib/lgpd/prazos-da-sofia";
 import { seoMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/politica")({
@@ -16,12 +17,19 @@ export const Route = createFileRoute("/politica")({
   component: PolicyPage,
 });
 
+/** "a", "a e b", "a, b e c". */
+function juntarComE(partes: string[]): string {
+  return partes.length <= 1
+    ? (partes[0] ?? "")
+    : `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}`;
+}
+
 function PolicyPage() {
   return (
     <PublicLayout
       eyebrow="Legal"
       title="Política de Privacidade"
-      subtitle="Última atualização: 15 de dezembro de 2026."
+      subtitle="Última atualização: 21 de dezembro de 2026."
     >
       <div className="prose prose-neutral dark:prose-invert max-w-none leading-relaxed [&_a]:underline [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:mb-2 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6">
         <ControladorDados />
@@ -74,8 +82,27 @@ function PolicyPage() {
 
         <h2>6. Retenção</h2>
         <p>
-          Mantemos os dados pelo tempo necessário ao cumprimento das finalidades e obrigações
-          legais.
+          Seus dados de cadastro e de agendamento ficam guardados pelo tempo necessário para prestar
+          o serviço e cumprir as obrigações legais.
+        </p>
+        <p>
+          A Sofia, a assistente que atende pelo WhatsApp das lojas, guarda algumas informações por
+          prazos fixos. Passado o prazo, elas são apagadas automaticamente, todos os dias:
+        </p>
+        <ul>
+          {prazosAgrupados().map((grupo) => (
+            <li key={grupo.dias} data-prazo-dias={grupo.dias}>
+              <strong>{prazoEmPalavras(grupo.dias)}:</strong>{" "}
+              {juntarComE(grupo.itens.map((i) => i.paraOCliente))}.
+            </li>
+          ))}
+        </ul>
+        <p>
+          Você não precisa esperar esses prazos. Em “Excluir minha conta”, no seu perfil, a sua
+          conta no Brizu é apagada na hora. Para apagar o que uma loja guarda sobre você, peça no
+          perfil, em “Seus dados nas lojas”: o pedido mostra a data até quando a loja tem de apagar
+          ou explicar o que precisa manter por lei. O que a lei manda guardar depois disso fica só
+          pelo prazo que o seu perfil mostra.
         </p>
 
         <h2>7. Cookies</h2>

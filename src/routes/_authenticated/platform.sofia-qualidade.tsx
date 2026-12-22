@@ -20,6 +20,7 @@ import {
   type QualityBand,
 } from "@/lib/sofia/sofia-quality-dashboard.functions";
 import { getSofiaConciergeStatus } from "@/lib/sofia/sofia-concierge-status.functions";
+import { prazoEmPalavras } from "@/lib/lgpd/prazos-da-sofia";
 import {
   getSofiaSalesDashboard,
   type SofiaSalesDashboard,
@@ -681,6 +682,23 @@ function SofiaQualityDashboardPage() {
                 <dd className="inline text-muted-foreground">
                   {status.health.modules.find((m) => m.key === "retention")?.note ??
                     "estado não lido"}
+                </dd>
+              </div>
+              <div>
+                <dt className="inline font-medium">Prazos da limpeza: </dt>
+                <dd className="inline text-muted-foreground">
+                  {status.health.prazos_da_limpeza === null
+                    ? "não lido"
+                    : status.health.prazos_da_limpeza
+                        .map(
+                          (p) =>
+                            `${p.nome}: ${p.ligado ? prazoEmPalavras(p.dias) : `desligado (${prazoEmPalavras(p.dias)})`}${
+                              p.ultimasLinhas === null
+                                ? ", ainda sem execução"
+                                : `, ${fmtNum(p.ultimasLinhas)} na última execução`
+                            }`,
+                        )
+                        .join(" · ")}
                 </dd>
               </div>
               <div>

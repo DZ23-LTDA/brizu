@@ -23,7 +23,7 @@ describe("prazo do pedido de remoção", () => {
     expect(politica).toContain("o perfil sai da vitrine na hora");
     expect(politica).toContain("responde em até {PRAZO_RESPOSTA_REMOCAO_DIAS} dias.");
     expect(politica).not.toContain("art. 19");
-    expect(politica).toContain("Última atualização: 15 de dezembro de 2026.");
+    expect(politica).toContain("Última atualização: 21 de dezembro de 2026.");
   });
 
   it("tela e Política usam a mesma constante, sem número solto", () => {

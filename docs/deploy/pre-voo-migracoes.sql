@@ -44,7 +44,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002250'), ('20261124002300'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002330'), ('20261124002350'), ('20261124002370'), ('20261124002390'), ('20261124002410'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002470'), ('20261124002480'), ('20261124002490'), ('20261124002500'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002580'), ('20261124002590'), ('20261124002610'), ('20261124002620'), ('20261124002640'), ('20261124002650'), ('20261124002660'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002740'), ('20261124002750'), ('20261124002760'), ('20261124002770'), ('20261124002780'), ('20261124002790'), ('20261124002800'), ('20261124002810'), ('20261124002820'), ('20261124002830'), ('20261124002840'), ('20261124002850'), ('20261124002860'), ('20261124002870'), ('20261124002880'), ('20261124002910'), ('20261124002920'), ('20261124002930'), ('20261124002950'), ('20261124002960'), ('20261124002970'), ('20261124002980'), ('20261124002985'), ('20261124003000'), ('20261124003005')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002250'), ('20261124002300'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002330'), ('20261124002350'), ('20261124002370'), ('20261124002390'), ('20261124002410'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002470'), ('20261124002480'), ('20261124002490'), ('20261124002500'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002580'), ('20261124002590'), ('20261124002610'), ('20261124002620'), ('20261124002640'), ('20261124002650'), ('20261124002660'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002740'), ('20261124002750'), ('20261124002760'), ('20261124002770'), ('20261124002780'), ('20261124002790'), ('20261124002800'), ('20261124002810'), ('20261124002820'), ('20261124002830'), ('20261124002840'), ('20261124002850'), ('20261124002860'), ('20261124002870'), ('20261124002880'), ('20261124002910'), ('20261124002920'), ('20261124002930'), ('20261124002950'), ('20261124002960'), ('20261124002970'), ('20261124002980'), ('20261124002985'), ('20261124002990'), ('20261124003000'), ('20261124003005')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -725,8 +725,8 @@ select count(*) filter (where sem_o_9) as contas_sem_o_9,
 -- 27) Idade máxima da fila da Sofia e limpeza diária (20261124002960, R50).
 --     SOMENTE LEITURA. funcoes: 0 antes da migração, 7 depois (a limpeza, o
 --     agendamento, a saúde, o prazo no envio, o registro da ação, a ida à
---     equipe e o gatilho da confirmação não enviada). itens_ligados: 2 (fila_payload e confirmacoes; os
---     outros esperam o prazo da dona). rotina: 1 com pg_cron. velhas_na_fila:
+--     equipe e o gatilho da confirmação não enviada). itens_ligados: 2 (fila_payload e confirmacoes)
+--     até a 20261124002990 e 14 depois dela (passo 29). rotina: 1 com pg_cron. velhas_na_fila:
 --     respostas na fila recebidas há mais de 15 min que ainda podem sair, fora
 --     as que só esperam confirmar uma ação feita (acao_feita_em); 0 depois do
 --     primeiro minuto com a rotina brizu-fila-da-sofia rodando.
@@ -823,3 +823,150 @@ select (select count(*) from pg_proc p
          where l.provider = 'sofia' and l.event = 'envio_a_revisar'
            and l.created_at >= now() - interval '24 hours')
          as a_revisar_24h;
+
+-- 29) Prazos de retenção da Sofia ligados (20261124002990, R50 lote 4).
+--     SOMENTE LEITURA. Rodar ANTES do push: conta, item a item, quantas linhas
+--     a primeira execução da limpeza (03:30 no fuso do pg_cron) vai tratar com
+--     os prazos novos. Os critérios são os de private.brizu_limpar_sofia() e
+--     das cleanup_sofia_* (tests/sql/retencao-da-sofia-ligada.sh confere que
+--     batem). threads_equipe soma as conversas e as mensagens delas, que saem
+--     junto (CASCADE). A rotina roda os 14 itens numa transação só, e cada
+--     item (fora fila_payload, que tem orçamento de 2 min) num DELETE só: se
+--     algum item OU o total (última linha) passar de 100000 linhas (coluna
+--     acima_de_100_mil), rode ANTES do push da 2990
+--     docs/deploy/limpeza-sofia-em-lotes-20261124002990.sql (roteiro 1.22); o
+--     passo 29b reprova enquanto isso não for feito.
+--     A primeira linha é o pior item; fila_payload conta payloads a zerar.
+with c as (
+  select 'fila_payload' as item, count(*) as linhas from public.sofia_dispatch_outbox
+   where status in ('succeeded', 'dead') and payload <> '{}'::jsonb
+     and created_at < now() - interval '7 days'
+  union all
+  select 'confirmacoes', (select count(*) from private.sofia_confirmacoes_envio
+                           where coalesce(consumido_em, vence_em) < now() - interval '30 days')
+                       + (select count(*) from private.sofia_confirmacoes_acao
+                           where coalesce(consumido_em, vence_em) < now() - interval '30 days')
+  union all
+  select 'quality_events', count(*) from public.sofia_quality_events
+   where created_at < now() - interval '90 days'
+  union all
+  select 'audit_log', count(*) from public.sofia_audit_log
+   where created_at < now() - interval '180 days'
+  union all
+  select 'action_recommendations', count(*) from public.sofia_action_recommendations
+   where created_at < now() - interval '180 days'
+  union all
+  select 'opportunities', count(*) from public.sofia_opportunities
+   where status <> 'converted' and created_at < now() - interval '180 days'
+  union all
+  select 'relationship_hint_events', count(*) from public.sofia_relationship_hint_events
+   where created_at < now() - interval '180 days'
+  union all
+  select 'customer_profiles', count(*) from public.sofia_customer_profiles
+   where updated_at < now() - interval '365 days'
+  union all
+  select 'manager_snapshots', count(*) from public.sofia_manager_snapshots
+   where created_at < now() - interval '365 days'
+  union all
+  select 'relationship_health', count(*) from public.sofia_relationship_health
+   where updated_at < now() - interval '365 days'
+  union all
+  select 'return_drift_snapshots', count(*) from public.sofia_return_drift_snapshots
+   where computed_at < now() - interval '365 days'
+  union all
+  select 'return_predictions', count(*) from public.sofia_return_predictions
+   where created_at < now() - interval '365 days'
+  union all
+  select 'threads_equipe', count(*) + coalesce(sum((select count(*) from public.sofia_messages m
+                                                     where m.thread_id = t.id)), 0)
+    from public.sofia_threads t
+   where t.created_at < now() - interval '365 days'
+     and not exists (select 1 from public.sofia_messages m
+                      where m.thread_id = t.id and m.created_at >= now() - interval '365 days')
+  union all
+  select 'sofia_actions', count(*) from public.sofia_actions a
+   where a.status in ('succeeded', 'failed', 'canceled')
+     and coalesce(a.executed_at, a.updated_at) < now() - interval '365 days'
+)
+select item, linhas, acima_de_100_mil
+  from (select item, linhas, linhas > 100000 as acima_de_100_mil, 0 as ordem from c
+        union all
+        select 'total (uma transação)', sum(linhas), sum(linhas) > 100000, 1 from c) r
+ order by ordem, linhas desc, item;
+
+-- 29b) Portão da 20261124002990: REPROVA (erro) se o pior item do passo 29 ou o
+--     total passar de 100000 linhas. SOMENTE LEITURA. É um bloco DO, não um
+--     select: rode logo antes do push da 2990, depois do passo 29 e, se foi
+--     preciso, do roteiro em lotes. Tem de terminar SEM ERRO (aviso
+--     "APROVADO"); com erro "REPROVADO", rode
+--     docs/deploy/limpeza-sofia-em-lotes-20261124002990.sql e repita 29 e 29b.
+--     As contagens são as do passo 29, copiadas sem mudança
+--     (tests/sql/retencao-da-sofia-ligada.sh confere que são iguais).
+DO $portao$
+DECLARE
+  v_pior text;
+  v_linhas bigint;
+  v_total bigint;
+BEGIN
+  WITH c AS (
+      select 'fila_payload' as item, count(*) as linhas from public.sofia_dispatch_outbox
+       where status in ('succeeded', 'dead') and payload <> '{}'::jsonb
+         and created_at < now() - interval '7 days'
+      union all
+      select 'confirmacoes', (select count(*) from private.sofia_confirmacoes_envio
+                               where coalesce(consumido_em, vence_em) < now() - interval '30 days')
+                           + (select count(*) from private.sofia_confirmacoes_acao
+                               where coalesce(consumido_em, vence_em) < now() - interval '30 days')
+      union all
+      select 'quality_events', count(*) from public.sofia_quality_events
+       where created_at < now() - interval '90 days'
+      union all
+      select 'audit_log', count(*) from public.sofia_audit_log
+       where created_at < now() - interval '180 days'
+      union all
+      select 'action_recommendations', count(*) from public.sofia_action_recommendations
+       where created_at < now() - interval '180 days'
+      union all
+      select 'opportunities', count(*) from public.sofia_opportunities
+       where status <> 'converted' and created_at < now() - interval '180 days'
+      union all
+      select 'relationship_hint_events', count(*) from public.sofia_relationship_hint_events
+       where created_at < now() - interval '180 days'
+      union all
+      select 'customer_profiles', count(*) from public.sofia_customer_profiles
+       where updated_at < now() - interval '365 days'
+      union all
+      select 'manager_snapshots', count(*) from public.sofia_manager_snapshots
+       where created_at < now() - interval '365 days'
+      union all
+      select 'relationship_health', count(*) from public.sofia_relationship_health
+       where updated_at < now() - interval '365 days'
+      union all
+      select 'return_drift_snapshots', count(*) from public.sofia_return_drift_snapshots
+       where computed_at < now() - interval '365 days'
+      union all
+      select 'return_predictions', count(*) from public.sofia_return_predictions
+       where created_at < now() - interval '365 days'
+      union all
+      select 'threads_equipe', count(*) + coalesce(sum((select count(*) from public.sofia_messages m
+                                                         where m.thread_id = t.id)), 0)
+        from public.sofia_threads t
+       where t.created_at < now() - interval '365 days'
+         and not exists (select 1 from public.sofia_messages m
+                          where m.thread_id = t.id and m.created_at >= now() - interval '365 days')
+      union all
+      select 'sofia_actions', count(*) from public.sofia_actions a
+       where a.status in ('succeeded', 'failed', 'canceled')
+         and coalesce(a.executed_at, a.updated_at) < now() - interval '365 days'
+  )
+  SELECT (SELECT item FROM c ORDER BY linhas DESC, item LIMIT 1),
+         (SELECT max(linhas) FROM c),
+         (SELECT sum(linhas) FROM c)
+    INTO v_pior, v_linhas, v_total;
+  IF v_linhas > 100000 OR v_total > 100000 THEN
+    RAISE EXCEPTION 'REPROVADO (passo 29b): pior item % com % linhas, total % (limite 100000). Rode docs/deploy/limpeza-sofia-em-lotes-20261124002990.sql antes do push da 2990 e repita os passos 29 e 29b.',
+      v_pior, v_linhas, v_total;
+  END IF;
+  RAISE NOTICE 'APROVADO (passo 29b): pior item % com % linhas, total %.', v_pior, v_linhas, v_total;
+END
+$portao$;

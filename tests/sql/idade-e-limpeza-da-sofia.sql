@@ -59,7 +59,11 @@ BEGIN
      OR has_table_privilege('service_role', 'private.brizu_retencao_sofia', 'UPDATE') THEN
     RAISE EXCEPTION 'os prazos da limpeza não podem ser lidos nem mudados de fora';
   END IF;
-  -- o que está ligado na entrega: só a fila (7 dias) e as confirmações (30)
+  -- os prazos ligados de hoje (os 14, desde a 20261124002990) são provados em
+  -- tests/sql/retencao-da-sofia-ligada.sh. Esta prova é da 20261124002960:
+  -- dentro da transação desfeita, volta ao estado que ela deixou (só a fila,
+  -- 7 dias, e as confirmações, 30), para provar que o item desligado não roda
+  UPDATE private.brizu_retencao_sofia SET ligado = (item IN ('fila_payload', 'confirmacoes'));
   IF (SELECT array_agg(item || ':' || dias ORDER BY item) FROM private.brizu_retencao_sofia WHERE ligado)
      IS DISTINCT FROM ARRAY['confirmacoes:30', 'fila_payload:7'] THEN
     RAISE EXCEPTION 'itens ligados errados: %',

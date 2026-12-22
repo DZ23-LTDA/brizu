@@ -25,23 +25,27 @@ afterEach(() => vi.unstubAllEnvs());
 
 const SEMPRE_ATIVOS: readonly string[] = MODULOS_SEMPRE_ATIVOS;
 
-/** Os 14 itens como a RPC devolve depois da 20261124002960 (ligados: fila e confirmações). */
+/** Os 14 itens como a RPC devolve depois da 20261124002990 (todos ligados, R50 lote 4). */
 const ITENS_OK = [
-  ["action_recommendations", false, 365],
-  ["audit_log", false, 90],
+  ["action_recommendations", true, 180],
+  ["audit_log", true, 180],
   ["confirmacoes", true, 30],
-  ["customer_profiles", false, 365],
+  ["customer_profiles", true, 365],
   ["fila_payload", true, 7],
-  ["manager_snapshots", false, 365],
-  ["opportunities", false, 180],
-  ["quality_events", false, 90],
-  ["relationship_health", false, 365],
-  ["relationship_hint_events", false, 180],
-  ["return_drift_snapshots", false, 365],
-  ["return_predictions", false, 365],
-  ["sofia_actions", false, 365],
-  ["threads_equipe", false, 365],
-].map(([item, ligado, dias]) => ({ item, ligado, dias }));
+  ["manager_snapshots", true, 365],
+  ["opportunities", true, 180],
+  ["quality_events", true, 90],
+  ["relationship_health", true, 365],
+  ["relationship_hint_events", true, 180],
+  ["return_drift_snapshots", true, 365],
+  ["return_predictions", true, 365],
+  ["sofia_actions", true, 365],
+  ["threads_equipe", true, 365],
+].map(([item, ligado, dias]) => ({
+  item: item as string,
+  ligado: ligado as boolean,
+  dias: dias as number,
+}));
 
 /** Relógio fixo das provas da limpeza. */
 const AGORA = new Date("2026-12-17T12:00:00Z");
@@ -57,6 +61,9 @@ const LIMPEZA_OK: EstadoDaLimpezaDaSofia = {
   paradasNaFila: 0,
   enviadasSemRegistro24h: 0,
   enviosARevisar24h: 0,
+  prazos: [...ITENS_OK]
+    .sort((a, b) => a.dias - b.dias || a.item.localeCompare(b.item))
+    .map((i) => ({ ...i, ultimasLinhas: null, ultimaExecucaoEm: null })),
 };
 
 function moduloDoCache() {
@@ -356,6 +363,87 @@ describe("limpeza e fila da Sofia: o painel mostra o estado real (R50)", () => {
     expect(saude.status).toBe("WARNING");
     const limpa = evaluateSofiaConciergeHealth({ limpeza: LIMPEZA_OK, agora: AGORA });
     expect(limpa.alerts.some((a) => a.id === "sofia_envio_a_revisar")).toBe(false);
+  });
+
+  it("mostra os 14 prazos da limpeza com o nome de cada item (R50 lote 4)", () => {
+    const saude = evaluateSofiaConciergeHealth({ limpeza: LIMPEZA_OK, agora: AGORA });
+    expect(saude.prazos_da_limpeza).toHaveLength(14);
+    expect(saude.prazos_da_limpeza?.[0]).toEqual({
+      item: "fila_payload",
+      nome: "Cópia da mensagem na fila",
+      dias: 7,
+      ligado: true,
+      ultimasLinhas: null,
+      ultimaExecucaoEm: null,
+    });
+    expect(saude.prazos_da_limpeza?.every((p) => p.ligado && p.nome !== p.item)).toBe(true);
+    expect(saude.alerts.some((a) => a.id === "sofia_prazos_fora_da_politica")).toBe(false);
+    expect(evaluateSofiaConciergeHealth({ agora: AGORA }).prazos_da_limpeza).toBeNull();
+  });
+
+  it("lê da RPC as linhas que cada item tratou na última execução (20261124002990)", () => {
+    const bruto = {
+      limpeza_agendada: true,
+      limpeza_ultimo_status: "succeeded",
+      limpeza_ultima_execucao: "2026-12-17T03:30:05Z",
+      limpeza_agendada_em: "2026-12-10T15:00:00Z",
+      limpeza_fuso: "GMT",
+      itens: ITENS_OK.map((i) =>
+        i.item === "audit_log"
+          ? { ...i, ultimas_linhas: 42, ultima_execucao_em: "2026-12-17T03:30:04Z" }
+          : i.item === "quality_events"
+            ? { ...i, ultimas_linhas: "7", ultima_execucao_em: 5 }
+            : { ...i, ultimas_linhas: null, ultima_execucao_em: null },
+      ),
+      expiradas_por_idade_24h: 0,
+      paradas_na_fila: 0,
+      enviadas_sem_registro_24h: 0,
+      envios_a_revisar_24h: 0,
+    };
+    const prazos = lerEstadoDaLimpezaDaSofia(bruto)!.prazos;
+    expect(prazos.find((p) => p.item === "audit_log")).toMatchObject({
+      ultimasLinhas: 42,
+      ultimaExecucaoEm: "2026-12-17T03:30:04Z",
+    });
+    // fora do formato vira "ainda não rodou", sem derrubar a leitura
+    expect(prazos.find((p) => p.item === "quality_events")).toMatchObject({
+      ultimasLinhas: null,
+      ultimaExecucaoEm: null,
+    });
+    const saude = evaluateSofiaConciergeHealth({
+      limpeza: lerEstadoDaLimpezaDaSofia(bruto),
+      agora: AGORA,
+    });
+    expect(saude.prazos_da_limpeza?.find((p) => p.item === "audit_log")?.ultimasLinhas).toBe(42);
+  });
+
+  it("prazo do banco diferente do que a política promete vira alerta (desligado ou outro prazo)", () => {
+    const comoNa2960 = LIMPEZA_OK.prazos.map((i) =>
+      i.item === "fila_payload" || i.item === "confirmacoes"
+        ? i
+        : { ...i, ligado: false, dias: i.item === "audit_log" ? 90 : i.dias },
+    );
+    const saude = evaluateSofiaConciergeHealth({
+      limpeza: { ...LIMPEZA_OK, prazos: comoNa2960 },
+      agora: AGORA,
+    });
+    const alerta = saude.alerts.find((a) => a.id === "sofia_prazos_fora_da_politica");
+    expect(alerta?.value).toBe(12);
+    expect(saude.status).toBe("WARNING");
+    expect(saude.prazos_da_limpeza?.find((p) => p.item === "audit_log")).toMatchObject({
+      ligado: false,
+      dias: 90,
+    });
+    const umPrazo = evaluateSofiaConciergeHealth({
+      limpeza: {
+        ...LIMPEZA_OK,
+        prazos: LIMPEZA_OK.prazos.map((i) => (i.item === "audit_log" ? { ...i, dias: 90 } : i)),
+      },
+      agora: AGORA,
+    });
+    expect(umPrazo.alerts.find((a) => a.id === "sofia_prazos_fora_da_politica")?.message).toMatch(
+      /audit_log/,
+    );
   });
 
   it("lê a resposta da RPC e recusa formato inesperado (vira estado não lido)", () => {

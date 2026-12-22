@@ -791,7 +791,8 @@ prazo); ligar uma é uma migração nova.
   `brizu_saude_da_fila_da_sofia`; sem ela, a limpeza aparece "estado não lido".
 - **Fazer:** os índices no passo 2.4 (antes do push); depois das migrações, o
   passo 27 do pré-voo e a trava de rotinas (passo 10).
-- **Esperado:** `funcoes` = 7, `tabela_de_prazos` = 1, `itens_ligados` = 2,
+- **Esperado:** `funcoes` = 7, `tabela_de_prazos` = 1, `itens_ligados` = 2
+  (14 depois da 002990, item 1.22),
   `indices_validos` = 4, `fuso_do_cron` = GMT ou UTC, `rotina` = 1 e
   `velhas_na_fila` = 0 um minuto depois de a fila rodar. Outro fuso muda só o
   horário da rotina (não o prazo); a página mostra o fuso real.
@@ -844,6 +845,47 @@ e seguem a mesma regra.
   Sem a reserva, volta o risco do envio duplo. O índice fica (não atrapalha);
   para tirá-lo sem travar,
   `docs/deploy/rollback/20261124002970-desfaz-indices-concurrently.sql`.
+
+### 1.22 Prazos de retenção da Sofia ligados (migração 002990, R50)
+
+Os 14 prazos de `private.brizu_retencao_sofia` passam a valer (decisão da dona
+de 21/12/2026): fila 7 dias, confirmações 30, eventos de qualidade 90;
+auditoria, recomendações, oportunidades e dicas de relacionamento 180; perfis,
+fotografias da gerência, saúde do relacionamento, retorno previsto e medido,
+conversas da equipe sem mensagem nova e ações terminadas 365. A Política de
+Privacidade (seção 6) mostra os mesmos prazos. A rotina `brizu-limpeza-sofia`
+(03:30 no fuso do pg_cron) já apaga o que passou do prazo na primeira noite.
+
+- **Ordem, sem exceção:** este item inteiro vem ANTES do push da 002990. A
+  migração só sobe depois do passo 29b aprovado; sem ele, não há push. O app
+  novo traz a política e a página de saúde com os prazos e a última execução.
+- **1. Medir:** o passo 29 do pré-voo conta, item a item, o que a primeira
+  execução vai apagar; a primeira linha é o pior item, e a última o total (a
+  rotina roda os 14 itens numa transação só, cada um num DELETE só, e as
+  mensagens das conversas saem junto, em cascata).
+- **2. Limpar, se preciso:** se algum item ou o total passar de 100 mil linhas
+  (`acima_de_100_mil` = true), rode
+  `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/limpeza-sofia-em-lotes-20261124002990.sql`
+  (fora de transação; um lote de cerca de 5000 linhas por comando; as
+  conversas da equipe saem com as mensagens no mesmo lote, travadas e
+  reconferidas; pode interromper, o que saiu fica apagado) e volte ao passo 29.
+- **3. Portão:** o passo 29b tem de terminar sem erro, com o aviso
+  `APROVADO`. Erro `REPROVADO` = volte ao passo 2. Só então o push da 002990.
+- **Margem:** 29 e 29b contam com a hora em que rodam; até as 03:30 entra o
+  que envelhecer nesse meio-tempo (no máximo um dia de entradas). Rode os dois
+  logo antes do push e, se o total passar de 90 mil, faça o passo 2 mesmo com
+  o 29b aprovado.
+- **Se a 002990 subiu sem o 29b aprovado:** é incidente. Rode o roteiro em
+  lotes na hora, antes das 03:30 seguintes, e confirme com o 29b.
+- **Depois das migrações:** o passo 27 do pré-voo mostra `itens_ligados` = 14.
+- **Prova no ar:** na página de saúde da Sofia, a limpeza lista os 14 itens
+  com o prazo de cada um; depois das 03:30 seguintes, a última execução
+  bem-sucedida.
+- **Voltar atrás:**
+  `docs/deploy/rollback/20261124002990-desfaz-prazos-de-retencao-da-sofia.sql`
+  (volta ao estado da 002960: só fila e confirmações). O que a limpeza já
+  apagou não volta (só de backup). Volte o app junto: a política nova promete
+  prazos que o banco deixaria de cumprir.
 
 ---
 

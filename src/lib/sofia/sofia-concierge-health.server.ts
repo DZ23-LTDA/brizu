@@ -6,6 +6,7 @@
 
 import { evaluateConciergeAlerts, type ConciergeAlert } from "./sofia-concierge-alerts.server";
 import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
+import { PRAZOS_DA_SOFIA } from "@/lib/lgpd/prazos-da-sofia";
 import {
   DECISAO_DE_LANCAMENTO,
   desligadaPorDecisao,
@@ -57,6 +58,8 @@ export type SofiaConciergeHealth = {
     /** Envio incerto (reservado e sem registro): não reenviado, a equipe confere (24 h). */
     envios_a_revisar_24h: number | null;
   };
+  /** Os 14 prazos da limpeza, do menor para o maior; null = estado não lido. */
+  prazos_da_limpeza: PrazoDaLimpezaNaSaude[] | null;
   evaluated_at: string;
 };
 
@@ -115,6 +118,20 @@ export type EstadoDaLimpezaDaSofia = {
   enviadasSemRegistro24h: number;
   /** Respostas de envio incerto, não reenviadas e levadas à equipe (24 h). */
   enviosARevisar24h: number;
+  /**
+   * Os 14 prazos da limpeza como o banco tem hoje (private.brizu_retencao_sofia),
+   * com as linhas que cada item tratou na última execução bem-sucedida
+   * (private.brizu_limpeza_sofia_resultado, 20261124002990; null = ainda não rodou).
+   */
+  prazos: PrazoLidoDaLimpeza[];
+};
+
+export type PrazoLidoDaLimpeza = {
+  item: string;
+  ligado: boolean;
+  dias: number;
+  ultimasLinhas: number | null;
+  ultimaExecucaoEm: string | null;
 };
 
 const ROTINA_DA_LIMPEZA = "brizu-limpeza-sofia";
@@ -214,7 +231,41 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
     paradasNaFila: paradas,
     enviadasSemRegistro24h: semRegistro,
     enviosARevisar24h: aRevisar,
+    prazos: (r.itens as Record<string, unknown>[])
+      .map((i) => ({
+        item: i.item as string,
+        ligado: i.ligado as boolean,
+        dias: i.dias as number,
+        // sem a coluna (banco antes da 2990) ou fora do formato: "ainda não rodou"
+        ultimasLinhas: contagem(i.ultimas_linhas) ? i.ultimas_linhas : null,
+        ultimaExecucaoEm: typeof i.ultima_execucao_em === "string" ? i.ultima_execucao_em : null,
+      }))
+      .sort((a, b) => a.dias - b.dias || a.item.localeCompare(b.item)),
   };
+}
+
+/** Um prazo da limpeza como a página de saúde mostra: o nome, os dias, se está ligado e a última execução. */
+export type PrazoDaLimpezaNaSaude = PrazoLidoDaLimpeza & { nome: string };
+
+function prazosParaASaude(
+  estado: EstadoDaLimpezaDaSofia | null | undefined,
+): PrazoDaLimpezaNaSaude[] | null {
+  if (!estado) return null;
+  const nomes = new Map(PRAZOS_DA_SOFIA.map((p) => [p.item as string, p.nome]));
+  return estado.prazos.map((p) => ({ ...p, nome: nomes.get(p.item) ?? p.item }));
+}
+
+/**
+ * Os itens em que o banco não cumpre o que a Política de Privacidade promete
+ * (src/lib/lgpd/prazos-da-sofia.ts): desligado, ou com outro prazo.
+ */
+export function prazosForaDaPolitica(estado: EstadoDaLimpezaDaSofia | null | undefined): string[] {
+  if (!estado) return [];
+  const doBanco = new Map(estado.prazos.map((p) => [p.item, p]));
+  return PRAZOS_DA_SOFIA.filter((p) => {
+    const b = doBanco.get(p.item);
+    return !b || !b.ligado || b.dias !== p.dias;
+  }).map((p) => p.item);
 }
 
 type SituacaoDaLimpeza =
@@ -391,6 +442,18 @@ function alertasDaFila(estado: EstadoDaLimpezaDaSofia | null | undefined): Conci
       direction: "spike",
     });
   }
+  const foraDaPolitica = prazosForaDaPolitica(estado);
+  if (foraDaPolitica.length > 0) {
+    alertas.push({
+      id: "sofia_prazos_fora_da_politica",
+      metric: "prazos_fora_da_politica",
+      severity: "warning",
+      message: `${foraDaPolitica.length} prazo(s) da limpeza da Sofia diferente(s) do que a Política de Privacidade promete (desligado ou com outro prazo): ${foraDaPolitica.join(", ")}`,
+      value: foraDaPolitica.length,
+      threshold: 0,
+      direction: "spike",
+    });
+  }
   return alertas;
 }
 
@@ -478,6 +541,7 @@ export function evaluateSofiaConciergeHealth(
       enviadas_sem_registro_24h: input.limpeza ? input.limpeza.enviadasSemRegistro24h : null,
       envios_a_revisar_24h: input.limpeza ? input.limpeza.enviosARevisar24h : null,
     },
+    prazos_da_limpeza: prazosParaASaude(input.limpeza),
     evaluated_at: new Date().toISOString(),
   };
 }

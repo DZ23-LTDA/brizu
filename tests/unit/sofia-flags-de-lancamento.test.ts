@@ -5,6 +5,7 @@ import {
   type EstadoDaLimpezaDaSofia,
 } from "@/lib/sofia/sofia-concierge-health.server";
 import { evaluateSofiaConciergeReadiness } from "@/lib/sofia/sofia-concierge-readiness.server";
+import { PRAZOS_DA_SOFIA } from "@/lib/lgpd/prazos-da-sofia";
 import { DECISAO_DE_LANCAMENTO, FLAGS_DA_SOFIA } from "@/lib/sofia/sofia-flags-de-lancamento";
 
 /**
@@ -126,6 +127,14 @@ const LIMPEZA_OK: EstadoDaLimpezaDaSofia = {
   paradasNaFila: 0,
   enviadasSemRegistro24h: 0,
   enviosARevisar24h: 0,
+  // os 14 prazos ligados, como a 20261124002990 deixa (R50 lote 4)
+  prazos: PRAZOS_DA_SOFIA.map(({ item, dias }) => ({
+    item,
+    ligado: true,
+    dias,
+    ultimasLinhas: null,
+    ultimaExecucaoEm: null,
+  })),
 };
 
 describe("saúde: desligada por decisão não derruba a nota", () => {
