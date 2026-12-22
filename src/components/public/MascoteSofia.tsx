@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { quandoOcioso } from "@/lib/ui/quando-ocioso";
 
 const IMAGEM = "/sofia/parada.webp";
 const ACENO = "/sofia/acenando.webm";
@@ -21,15 +22,24 @@ function podeAcenar(): boolean {
 }
 
 /**
- * Mascote do botão de suporte: acena uma vez ao aparecer e fica parada. É decorativa (o nome do
- * botão diz o destino) e nunca depende do vídeo: sem ele, a imagem parada está lá.
+ * Mascote do botão de suporte: acena uma vez e fica parada. É decorativa (o nome do botão diz o
+ * destino) e nunca depende do vídeo: sem ele, a imagem parada está lá.
+ *
+ * O vídeo nunca entra no carregamento da página: só é pedido depois do `load` com o navegador
+ * ocioso, ou antes disso se a pessoa chegar à mascote (`despertar`).
  */
-export function MascoteSofia() {
-  const [acenando, setAcenando] = useState(false);
-  useEffect(() => setAcenando(podeAcenar()), []);
+export function MascoteSofia({ despertar = false }: { despertar?: boolean }) {
+  const [pode, setPode] = useState(false);
+  const [ocioso, setOcioso] = useState(false);
+  const [acenou, setAcenou] = useState(false);
+  useEffect(() => {
+    if (!podeAcenar()) return;
+    setPode(true);
+    return quandoOcioso(() => setOcioso(true));
+  }, []);
 
   const classes = "h-full w-full object-contain drop-shadow-lg";
-  return acenando ? (
+  return pode && (ocioso || despertar) && !acenou ? (
     <video
       src={ACENO}
       poster={IMAGEM}
@@ -38,8 +48,8 @@ export function MascoteSofia() {
       autoPlay
       muted
       playsInline
-      onEnded={() => setAcenando(false)}
-      onError={() => setAcenando(false)}
+      onEnded={() => setAcenou(true)}
+      onError={() => setAcenou(true)}
     />
   ) : (
     <img src={IMAGEM} alt="" width={240} height={320} className={classes} />

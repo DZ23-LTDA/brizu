@@ -48,6 +48,8 @@ function BotaoDeSuporte() {
   const [showTooltip, setShowTooltip] = useState(false);
   // saindo: o balão ainda está na tela, fazendo a transição de saída
   const [saindo, setSaindo] = useState(false);
+  // a pessoa chegou à mascote (ponteiro ou foco): o aceno não espera o navegador ficar ocioso
+  const [chegou, setChegou] = useState(false);
   useEffect(() => {
     if (!saindo) return;
     const timer = setTimeout(() => setShowTooltip(false), SAIDA_DO_BALAO_MS);
@@ -134,8 +136,10 @@ function BotaoDeSuporte() {
               comBarraDeAbas ? "h-16 w-12" : "h-20 w-[3.75rem] sm:h-28 sm:w-[5.25rem]",
             )}
             aria-label="Falar com a Sofia no WhatsApp"
+            onPointerEnter={() => setChegou(true)}
+            onFocus={() => setChegou(true)}
           >
-            <MascoteSofia />
+            <MascoteSofia despertar={chegou} />
           </a>
         )}
       </div>
