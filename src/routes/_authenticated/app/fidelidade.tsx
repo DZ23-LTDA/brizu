@@ -336,6 +336,7 @@ function FidelidadePage() {
             <Progress
               value={rewardProgress}
               aria-label={`Pontos para a recompensa ${nextReward.name}`}
+              aria-valuetext={`${Math.min(saldoDaRecompensa, nextReward.cost_points)} de ${nextReward.cost_points} pontos`}
             />
             <div className="text-xs text-muted-foreground">
               {Math.min(saldoDaRecompensa, nextReward.cost_points)} / {nextReward.cost_points}{" "}
@@ -401,6 +402,7 @@ function FidelidadePage() {
                                 <Progress
                                   value={Math.min(100, (s.saldoDaFicha / r.cost_points) * 100)}
                                   aria-label={`Pontos juntados para ${r.name} em ${nome}`}
+                                  aria-valuetext={`${Math.min(s.saldoDaFicha, r.cost_points)} de ${r.cost_points} pontos; faltam ${falta}`}
                                 />
                               )}
                               <p className="text-muted-foreground">

@@ -386,6 +386,12 @@ describe("/app/fidelidade", () => {
         name: "Pontos juntados para Corte grátis em Studio Bela Forma",
       }),
     ).toBeTruthy();
+    // texto equivalente da barra para o leitor de tela (não só a barra visual)
+    const barra = within(secao).getByRole("progressbar", {
+      name: "Pontos juntados para Corte grátis em Studio Bela Forma",
+    });
+    expect(barra.getAttribute("aria-valuetext")).toBe("120 de 200 pontos; faltam 80 pontos");
+    expect(barra.getAttribute("aria-valuenow")).toBe("60");
     const recompensas = mocks.chamadas.find((c) => c.tabela === "loyalty_rewards");
     expect(recompensas?.eq).toEqual(["active", true]);
     expect(recompensas?.select).toContain("cost_cashback_cents");

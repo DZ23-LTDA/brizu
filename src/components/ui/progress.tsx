@@ -15,6 +15,8 @@ const Progress = React.forwardRef<
   <ProgressPrimitive.Root
     ref={ref}
     className={cn("relative h-2 w-full overflow-hidden rounded-full bg-primary/20", className)}
+    // sem repassar o valor, o Radix não põe aria-valuenow e o leitor de tela não diz o progresso
+    value={value}
     {...props}
   >
     <ProgressPrimitive.Indicator
