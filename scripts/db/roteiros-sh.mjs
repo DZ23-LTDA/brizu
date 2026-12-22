@@ -75,6 +75,11 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/remocao-do-catalogo-concorrencia.sh", "ok: remoção do catálogo concorrência"],
   ["tests/sql/agenda-caminhos-concorrencia.sh", "ok: caminhos da agenda concorrência"],
   ["tests/sql/trava-do-banco.sh", "ok: trava do banco"],
+  // a trava do remover das capturas: só a loja desta execução (slug e source_url)
+  [
+    "tests/sql/remover-homologacao-capturas.sh",
+    "ok: remover das capturas só apaga a loja desta execução",
+  ],
 ]);
 
 /**

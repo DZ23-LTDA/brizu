@@ -7,8 +7,15 @@
 -- a loja e as duas contas e confere que nada desta loja sobrou em nenhuma dessas
 -- tabelas. Qualquer erro desfaz a transação inteira e o executor avisa alto.
 --
--- Com o token da execução (e2e_dono), só remove a loja dessa execução.
+-- Com o token da execução (e2e_dono), só remove a loja dessa execução: a do ID fixo
+-- com slug = 'e2e-homologacao-capturas-<token>' E source_url =
+-- 'https://e2e.exemplo.test/capturas/<token>', os dois por igualdade exata. A
+-- remoção da loja conta as linhas: se não apagar exatamente a loja que havia (uma,
+-- ou nenhuma quando não havia), aborta e nada sai.
 --   psql -v e2e_dono=<token> -f scripts/e2e/remover-homologacao-capturas.sql
+-- Sem o token (limpeza à mão), remove a loja do ID fixo se o slug for o das capturas
+-- (o de hoje, com token, ou o antigo, sem).
+-- Prova: tests/sql/remover-homologacao-capturas.sh.
 
 \set ON_ERROR_STOP 1
 \if :{?e2e_dono}
@@ -29,6 +36,8 @@ DECLARE
   v_pendente boolean;
   v_sobra bigint;
   v_onde text := '';
+  v_tinha_loja boolean;
+  v_apagadas bigint;
 BEGIN
   IF to_regclass('private.ambiente_local') IS NULL
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
@@ -39,7 +48,8 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.shops
               WHERE id = v_loja
-                AND (coalesce(slug, '') <> 'e2e-homologacao-capturas' OR owner_id IS DISTINCT FROM v_dona))
+                AND (coalesce(slug, '') !~ '^e2e-homologacao-capturas(-[0-9a-f]{12})?$'
+                     OR owner_id IS DISTINCT FROM v_dona))
      OR EXISTS (SELECT 1 FROM auth.users
                  WHERE (id = v_dona AND coalesce(email, '') <> 'e2e-homolog-dona@exemplo.test')
                     OR (id = v_recepcao AND coalesce(email, '') <> 'e2e-homolog-recepcao@exemplo.test'))
@@ -59,12 +69,16 @@ BEGIN
     END IF;
     -- sem a loja, contas com os IDs e e-mails da fixture e sem vínculo com outra
     -- loja (as guardas acima) só podem ser sobra dela: saem também. Com a loja, ela
-    -- tem de ser desta execução (o token no nome).
+    -- tem de ser desta execução: slug E source_url com o token, por igualdade exata.
     IF EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja)
-       AND NOT EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja AND name LIKE '% ' || v_dono) THEN
+       AND NOT EXISTS (SELECT 1 FROM public.shops
+                        WHERE id = v_loja
+                          AND slug = 'e2e-homologacao-capturas-' || v_dono
+                          AND source_url = 'https://e2e.exemplo.test/capturas/' || v_dono) THEN
       RAISE EXCEPTION 'recusado: os dados das capturas são de outra execução; remova à mão sem o token';
     END IF;
   END IF;
+  v_tinha_loja := EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja);
 
   -- as linhas desta loja em toda tabela com shop_id/tenant_id, em passadas
   FOR v_passada IN 1 .. 8 LOOP
@@ -95,7 +109,19 @@ BEGIN
     RAISE EXCEPTION 'recusado: linhas desta loja não saíram em 8 passadas; nada foi removido';
   END IF;
 
-  DELETE FROM public.shops WHERE id = v_loja;
+  -- a loja sai com as mesmas condições conferidas acima, repetidas no próprio
+  -- DELETE; a contagem tem de ser a loja que havia (1) ou nenhuma (0)
+  DELETE FROM public.shops
+   WHERE id = v_loja
+     AND slug ~ '^e2e-homologacao-capturas(-[0-9a-f]{12})?$'
+     AND (v_dono = ''
+          OR (slug = 'e2e-homologacao-capturas-' || v_dono
+              AND source_url = 'https://e2e.exemplo.test/capturas/' || v_dono));
+  GET DIAGNOSTICS v_apagadas = ROW_COUNT;
+  IF v_apagadas <> (CASE WHEN v_tinha_loja THEN 1 ELSE 0 END) THEN
+    RAISE EXCEPTION 'recusado: a remoção da loja apagou % linha(s), esperava %; nada foi removido',
+      v_apagadas, CASE WHEN v_tinha_loja THEN 1 ELSE 0 END;
+  END IF;
   DELETE FROM auth.users WHERE id IN (v_dona, v_recepcao);
 
   -- nada desta loja em nenhuma tabela com shop_id/tenant_id, nem a loja e as contas

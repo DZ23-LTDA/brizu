@@ -32,6 +32,9 @@ import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 const LOJA_ID = "e5c00000-0000-4000-8000-0000000000a0";
 const TOKEN = process.env.E2E_HOMOLOG_TOKEN ?? "";
+// a loja desta execução: o token fica no slug (e no source_url, a marca de dono que
+// a remoção confere), nunca no nome, que é o que a homologação vê
+const SLUG = `e2e-homologacao-capturas-${TOKEN}`;
 
 // 18 estados por variação (painel e páginas públicas)
 test.describe.configure({ mode: "serial", timeout: 480_000 });
@@ -121,7 +124,7 @@ function botaoDaData(page: Page, dia: number) {
 
 /** O /agendar da loja, como o cliente, até "Seus dados" (sem finalizar). */
 async function capturarAgendar(page: Page, l: Largura, tema: Tema) {
-  await carregarTela(page, "/agendar/e2e-homologacao-capturas", /^Escolha o serviço$/, tema);
+  await carregarTela(page, `/agendar/${SLUG}`, /^Escolha o serviço$/, tema);
   await capturar(page, l, tema, "agendar", "servico");
   await page.getByRole("button", { name: /Corte Exemplo/ }).click();
   await expect(page.getByRole("heading", { name: "Escolha o profissional" })).toBeVisible();
@@ -158,10 +161,14 @@ for (const tema of TEMAS)
         );
         const page = await ctx.newPage();
 
-        // o app lê ESTE banco: o nome da loja traz o token desta execução (no
-        // celular ele fica no menu fechado: basta estar na página)
+        // o app lê ESTE banco, provado de dois jeitos, sem o token na tela:
+        // (1) a sessão acima saiu do login com a senha sorteada pela fixture DESTA
+        // execução (só existe no banco semeado agora), e vai ao localStorage com a
+        // chave da URL do E2E_SUPABASE_URL: o /admin só abre logado (o título abaixo)
+        // se o app usar esse mesmo Supabase; (2) mais abaixo, a página pública abre
+        // pelo slug com o token desta execução (o servidor do app lê a loja) e mostra
+        // o h1 "Barbearia Exemplo"
         await carregarTela(page, "/admin", /O que vamos resolver hoje\?/, tema);
-        await expect(page.getByText(new RegExp(TOKEN)).first()).toBeAttached({ timeout: 30_000 });
 
         // Início: os indicadores dos últimos 30 dias e a saúde do sistema
         await expect(page.getByRole("button", { name: "30 dias" })).toHaveAttribute(
@@ -240,13 +247,9 @@ for (const tema of TEMAS)
       const publico = await abrirContexto(browser, l, tema);
       try {
         const page = await publico.newPage();
-        // o h1 é o nome da loja com o token desta execução (só hexadecimal, validado no executor)
-        await carregarTela(
-          page,
-          "/e2e-homologacao-capturas",
-          new RegExp(`^Barbearia Exemplo ${TOKEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
-          tema,
-        );
+        // o slug traz o token desta execução (só hexadecimal, validado no executor);
+        // o h1 é o nome limpo da loja
+        await carregarTela(page, `/${SLUG}`, /^Barbearia Exemplo$/, tema);
         await expect(
           page.getByText("Rafael Exemplo").filter({ visible: true }).first(),
         ).toBeVisible();

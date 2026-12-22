@@ -140,7 +140,12 @@ function botaoDaData(page: Page, dia: number) {
 
 /** O /agendar da loja da 15a até a etapa do horário, no dia pedido (AAAA-MM-DD). */
 async function agendarAteOHorario(page: Page, tema: Tema, profissional: string, dia: string) {
-  await carregarTela(page, "/agendar/e2e-homologacao-capturas", /^Escolha o serviço$/, tema);
+  await carregarTela(
+    page,
+    `/agendar/e2e-homologacao-capturas-${TOKEN}`,
+    /^Escolha o serviço$/,
+    tema,
+  );
   await page.getByRole("button", { name: /Corte Exemplo/ }).click();
   await expect(page.getByRole("heading", { name: "Escolha o profissional" })).toBeVisible();
   await page.getByRole("button", { name: new RegExp(profissional) }).click();

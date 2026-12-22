@@ -2,7 +2,8 @@
 -- Clientes, Configurações, Sofia, página pública e /agendar), em 390 e 1280 nos
 -- dois temas. O repositório é público e as capturas saem como
 -- artefato do CI: TUDO aqui é sintético e claramente fictício (nomes "Exemplo",
--- e-mails @exemplo.test, telefones 61 9 0000-01NN), sem token, chave nem URL.
+-- e-mails @exemplo.test, telefones 61 9 0000-01NN), sem segredo, chave nem URL real
+-- (o único endereço é https://e2e.exemplo.test/…, domínio reservado).
 --
 -- Cria, com IDs FIXOS (e5c00000-…), sem tocar na semente do CI:
 --   - a dona (e2e-homolog-dona@exemplo.test) e a recepção
@@ -16,9 +17,13 @@
 -- Tudo sai no fim por scripts/e2e/remover-homologacao-capturas.sql.
 --
 -- A senha é sorteada AQUI, no banco; a ÚNICA saída é ela, lida pelo executor
--- (scripts/e2e/homologacao-capturas-banco-local.sh), que não a imprime. O token
--- da execução entra no nome da loja (prova de que o app lê ESTE banco). Só roda em
--- banco marcado como local, e recusa se qualquer um dos IDs já existir.
+-- (scripts/e2e/homologacao-capturas-banco-local.sh), que não a imprime. O nome da
+-- loja é limpo ("Barbearia Exemplo"): é o que a homologação vê. O token da execução
+-- entra no slug (e2e-homologacao-capturas-<token>, a página pública que o spec abre)
+-- e no source_url (https://e2e.exemplo.test/capturas/<token>, que só aparece em
+-- /platform/imports, fora das capturas e com índice único): é a marca de dono que a
+-- remoção confere. Só roda em banco marcado como local, e recusa se qualquer um dos
+-- IDs, ou uma loja de capturas de qualquer execução, já existir.
 
 \set ON_ERROR_STOP 1
 \if :{?e2e_token}
@@ -72,7 +77,8 @@ BEGIN
               WHERE id IN (v_dona, v_recepcao)
                  OR email IN ('e2e-homolog-dona@exemplo.test', 'e2e-homolog-recepcao@exemplo.test'))
      OR EXISTS (SELECT 1 FROM public.shops
-                 WHERE id = v_loja OR slug = 'e2e-homologacao-capturas') THEN
+                 WHERE id = v_loja OR slug LIKE 'e2e-homologacao-capturas%'
+                    OR source_url LIKE 'https://e2e.exemplo.test/capturas/%') THEN
     RAISE EXCEPTION 'recusado: dados das capturas da homologação já existem; rode scripts/e2e/remover-homologacao-capturas.sql';
   END IF;
 
@@ -80,9 +86,10 @@ BEGIN
   PERFORM pg_temp.e2e_login_por_senha(v_recepcao, 'e2e-homolog-recepcao@exemplo.test', v_senha, true);
 
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, phone,
+    (id, owner_id, name, slug, source_url, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled)
-  VALUES (v_loja, v_dona, 'Barbearia Exemplo ' || v_token, 'e2e-homologacao-capturas', 'barbearia',
+  VALUES (v_loja, v_dona, 'Barbearia Exemplo', 'e2e-homologacao-capturas-' || v_token,
+          'https://e2e.exemplo.test/capturas/' || v_token, 'barbearia',
           'Rua Exemplo, 100', 'Brasília', 'DF', '61900000100', 'active', true, true);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner'), (v_loja, v_recepcao, 'reception')

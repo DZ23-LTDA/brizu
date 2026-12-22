@@ -186,8 +186,10 @@ for (const tema of TEMAS)
         );
         const page = await dona15a.newPage();
         await carregarTela(page, "/admin/comandas", /Comandas/, tema);
-        // o app lê ESTE banco: o nome da loja da 15a traz o token desta execução
-        await expect(page.getByText(new RegExp(TOKEN)).first()).toBeAttached({ timeout: 30_000 });
+        // o app lê ESTE banco, sem o token na tela (o nome da loja da 15a é limpo): a
+        // sessão acima saiu do login com a senha sorteada DESTA execução e vai ao
+        // localStorage com a chave da URL do E2E_SUPABASE_URL; a comanda #e5d00000
+        // abaixo só existe no banco semeado agora
         await page.getByRole("button", { name: /#e5d00000/ }).click();
         await expect(visivel(page, "Pomada Exemplo")).toBeVisible({ timeout: 30_000 });
         await expect(visivel(page, "Corte Exemplo")).toBeVisible();

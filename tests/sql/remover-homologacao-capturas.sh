@@ -1,0 +1,115 @@
+#!/bin/sh
+# Prova da trava de scripts/e2e/remover-homologacao-capturas.sql (D2 do PH-18: o
+# token da execução saiu do nome da loja e foi para o slug e o source_url):
+#   1. com o token de OUTRA execução, recusa e não apaga nada (nem a loja das
+#      capturas, nem uma loja real chamada "Barbearia Exemplo");
+#   2. com o token desta execução mas o source_url de outra, recusa e não apaga;
+#   3. com o token desta execução, apaga a loja das capturas e as duas contas e
+#      deixa intactas a loja real "Barbearia Exemplo" (sem source_url) e uma loja
+#      com o source_url e o slug de outra execução;
+#   4. sem token (limpeza à mão), apaga só a loja do ID fixo, mais nada.
+# Rodar: BRIZU_DB_CONTAINER=<descartável> sh tests/sql/remover-homologacao-capturas.sh
+# Grava de verdade: só roda pelo test-db-local, em alvo descartável.
+set -eu
+export MSYS_NO_PATHCONV=1
+cd "$(dirname "$0")/../.."
+CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+T1=a1a1a1a1a1a1
+T2=b2b2b2b2b2b2
+LOJA=e5c00000-0000-4000-8000-0000000000a0
+REAL=e5c0ff00-0000-4000-8000-0000000000a9
+OUTRA=e5c0ff00-0000-4000-8000-0000000000aa
+DONO_REAL=e5c0ff00-0000-4000-8000-0000000000d9
+
+psql_db() { docker exec -i "$CT" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+
+# as lojas de prova (a real e a de outra execução) e a dona delas
+apagar_provas() {
+  psql_db <<SQL >/dev/null
+DELETE FROM public.shops WHERE id IN ('$REAL', '$OUTRA');
+DELETE FROM auth.users WHERE id = '$DONO_REAL';
+SQL
+}
+# a loja das capturas, por qualquer caminho (sem token, a limpeza à mão)
+limpar() {
+  psql_db < scripts/e2e/remover-homologacao-capturas.sql >/dev/null 2>&1 || true
+  apagar_provas || true
+}
+if [ "${1:-}" = "--limpar" ]; then
+  limpar
+  echo "limpo: remover das capturas (loja das capturas e lojas de prova)"; exit 0
+fi
+trap limpar EXIT
+
+aplicar_fixture() {
+  { printf "\\set e2e_token '%s'\n" "$1"
+    cat tests/e2e/fixtures/login-por-senha.sql tests/e2e/fixtures/homologacao-capturas.sql
+  } | psql_db >/dev/null
+}
+remover() { # $1 = token ('' = sem token)
+  if [ -n "$1" ]; then
+    { printf "\\set e2e_dono '%s'\n" "$1"; cat scripts/e2e/remover-homologacao-capturas.sql; } | psql_db 2>&1
+  else
+    psql_db < scripts/e2e/remover-homologacao-capturas.sql 2>&1
+  fi
+}
+contar() { # quantas das lojas e contas existem: capturas, real, outra, contas das capturas
+  psql_db -c "SELECT (SELECT count(*) FROM public.shops WHERE id = '$LOJA') || ' '
+    || (SELECT count(*) FROM public.shops WHERE id = '$REAL') || ' '
+    || (SELECT count(*) FROM public.shops WHERE id = '$OUTRA') || ' '
+    || (SELECT count(*) FROM auth.users WHERE id IN ('e5c00000-0000-4000-8000-0000000000d1',
+                                                    'e5c00000-0000-4000-8000-0000000000d2'))"
+}
+falhou() { echo "FALHOU: $1"; [ -n "${2:-}" ] && echo "$2" | tail -5; exit 1; }
+
+limpar
+aplicar_fixture "$T1"
+# a loja real (nome igual, sem source_url, outra dona) e uma loja com o slug e o
+# source_url de outra execução, criadas DEPOIS da fixture (ela recusaria a segunda)
+psql_db <<SQL >/dev/null
+INSERT INTO auth.users (id, email, aud, role, instance_id)
+VALUES ('$DONO_REAL', 'prova-remover-real@exemplo.test', 'authenticated', 'authenticated',
+        '00000000-0000-0000-0000-000000000000');
+INSERT INTO public.shops (id, owner_id, name, slug, business_type, city, state)
+VALUES ('$REAL', '$DONO_REAL', 'Barbearia Exemplo', 'prova-remover-barbearia-real', 'barbearia',
+        'Brasília', 'DF'),
+       ('$OUTRA', '$DONO_REAL', 'Barbearia Exemplo', 'e2e-homologacao-capturas-$T2', 'barbearia',
+        'Brasília', 'DF');
+UPDATE public.shops SET source_url = 'https://e2e.exemplo.test/capturas/$T2' WHERE id = '$OUTRA';
+SQL
+[ "$(contar)" = "1 1 1 2" ] || falhou "preparo: esperava '1 1 1 2', veio '$(contar)'"
+echo "ok: preparo (capturas de $T1, loja real e loja de outra execução)"
+
+# 1. token de outra execução: recusa, nada sai
+R=$(remover "$T2" || true)
+echo "$R" | grep -q "são de outra execução" || falhou "token de outra execução não foi recusado" "$R"
+[ "$(contar)" = "1 1 1 2" ] || falhou "token de outra execução apagou algo: '$(contar)'"
+echo "ok: token de outra execução recusado, nada apagado"
+
+# 2. token desta execução, mas o source_url da loja é de outra: recusa, nada sai
+psql_db -c "UPDATE public.shops SET source_url = 'https://e2e.exemplo.test/capturas/$T2-x' WHERE id = '$LOJA'" >/dev/null
+R=$(remover "$T1" || true)
+echo "$R" | grep -q "são de outra execução" || falhou "source_url de outra execução não foi recusado" "$R"
+[ "$(contar)" = "1 1 1 2" ] || falhou "source_url de outra execução deixou apagar: '$(contar)'"
+psql_db -c "UPDATE public.shops SET source_url = 'https://e2e.exemplo.test/capturas/$T1' WHERE id = '$LOJA'" >/dev/null
+echo "ok: source_url de outra execução recusado, nada apagado"
+
+# 3. token desta execução: só a loja das capturas e as contas dela saem
+R=$(remover "$T1") || falhou "a remoção desta execução falhou" "$R"
+echo "$R" | grep -q "dados das capturas da homologação removidos" || falhou "sem a linha de sucesso" "$R"
+[ "$(contar)" = "0 1 1 0" ] || falhou "esperava '0 1 1 0' (real e outra intactas), veio '$(contar)'"
+[ "$(psql_db -c "SELECT name || '|' || coalesce(source_url, '-') FROM public.shops WHERE id = '$REAL'")" = "Barbearia Exemplo|-" ] \
+  || falhou "a loja real mudou"
+echo "ok: token desta execução apaga só a loja das capturas; a real e a de outra execução ficam"
+
+# 4. sem token: só a loja do ID fixo sai
+aplicar_fixture "$T1" 2>/dev/null && falhou "a fixture aceitou rodar com loja de capturas de outra execução no banco"
+psql_db -c "DELETE FROM public.shops WHERE id = '$OUTRA'" >/dev/null
+aplicar_fixture "$T1"
+R=$(remover "") || falhou "a limpeza sem token falhou" "$R"
+[ "$(contar)" = "0 1 0 0" ] || falhou "sem token: esperava '0 1 0 0', veio '$(contar)'"
+echo "ok: sem token, só a loja do ID fixo sai; a fixture recusa loja de capturas de outra execução"
+
+apagar_provas
+trap - EXIT
+echo "ok: remover das capturas só apaga a loja desta execução"

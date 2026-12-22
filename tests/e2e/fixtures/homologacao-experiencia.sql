@@ -66,8 +66,8 @@ BEGIN
     RAISE EXCEPTION 'recusado: token da execução inválido (12 hex)';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.shops
-                  WHERE id = v_loja_15a AND slug = 'e2e-homologacao-capturas'
-                    AND name LIKE '% ' || v_token) THEN
+                  WHERE id = v_loja_15a AND slug = 'e2e-homologacao-capturas-' || v_token
+                    AND source_url = 'https://e2e.exemplo.test/capturas/' || v_token) THEN
     RAISE EXCEPTION 'recusado: a loja da 15a desta execução não está no banco (aplique homologacao-capturas.sql antes)';
   END IF;
   IF EXISTS (SELECT 1 FROM auth.users

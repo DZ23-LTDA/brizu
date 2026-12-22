@@ -84,13 +84,17 @@ BEGIN
       RAISE EXCEPTION 'recusado: token da execução inválido';
     END IF;
     -- com a loja vazia, ela tem de ser desta execução (o token no nome); a loja da
-    -- 15a, se ainda estiver no banco, também (os acréscimos ficam nela)
+    -- 15a, se ainda estiver no banco, também (os acréscimos ficam nela), pela marca
+    -- de dono dela: slug e source_url com o token, por igualdade exata
     IF EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja)
        AND NOT EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja AND name LIKE '% ' || v_dono) THEN
       RAISE EXCEPTION 'recusado: os dados da D8 são de outra execução; remova à mão sem o token';
     END IF;
     IF EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja_15a)
-       AND NOT EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja_15a AND name LIKE '% ' || v_dono) THEN
+       AND NOT EXISTS (SELECT 1 FROM public.shops
+                        WHERE id = v_loja_15a
+                          AND slug = 'e2e-homologacao-capturas-' || v_dono
+                          AND source_url = 'https://e2e.exemplo.test/capturas/' || v_dono) THEN
       RAISE EXCEPTION 'recusado: a loja da 15a é de outra execução; remova à mão sem o token';
     END IF;
   END IF;

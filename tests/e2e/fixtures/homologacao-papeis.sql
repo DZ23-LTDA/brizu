@@ -27,7 +27,8 @@
 --
 -- A senha das quatro contas é sorteada AQUI, no banco; a ÚNICA saída é ela, lida
 -- pelo executor, que não a imprime. Só roda em banco marcado como local, com as
--- duas lojas desta execução (o token no nome), e recusa se qualquer um dos IDs já
+-- duas lojas desta execução (a da 15a pelo slug e pelo source_url com o token, a
+-- vazia pelo token no nome), e recusa se qualquer um dos IDs já
 -- existir ou se a Paula, o Rafael ou o cliente 07 já tiverem conta ligada.
 
 \set ON_ERROR_STOP 1
@@ -73,9 +74,12 @@ BEGIN
   IF v_token !~ '^[0-9a-f]{12}$' THEN
     RAISE EXCEPTION 'recusado: token da execução inválido (12 hex)';
   END IF;
+  -- a loja da 15a pela marca de dono dela (o nome é limpo): slug e source_url com
+  -- o token, por igualdade exata
   IF NOT EXISTS (SELECT 1 FROM public.shops
-                  WHERE id = v_loja_15a AND slug = 'e2e-homologacao-capturas'
-                    AND name LIKE '% ' || v_token)
+                  WHERE id = v_loja_15a
+                    AND slug = 'e2e-homologacao-capturas-' || v_token
+                    AND source_url = 'https://e2e.exemplo.test/capturas/' || v_token)
      OR NOT EXISTS (SELECT 1 FROM public.shops
                      WHERE id = v_loja AND slug = 'e2e-homologacao-vazia'
                        AND name LIKE '% ' || v_token) THEN
