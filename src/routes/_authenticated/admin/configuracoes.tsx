@@ -42,6 +42,8 @@ import {
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
+import { HorarioDaSemana } from "@/components/admin/horario-da-semana";
+import { erroDoDia, type DiaEditavel } from "@/lib/agenda/expediente/expediente-da-semana";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 type VoiceMode = "auto" | "audio_only" | "text_only" | "audio_plus_text";
@@ -81,6 +83,16 @@ const DAYS: { key: string; label: string }[] = [
   { key: "sat", label: "Sábado" },
   { key: "sun", label: "Domingo" },
 ];
+
+const DIA_DO_WEEKDAY: Record<string, number> = {
+  sun: 0,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+};
 
 type DayHours = { open: string; close: string; closed: boolean };
 type BusinessHours = Record<string, DayHours>;
@@ -307,6 +319,19 @@ function ConfiguracoesGerais() {
     setHoursMap(f);
     setDiasAlterados((s) => new Set(s).add(dia));
   };
+  // os sete dias como o componente de horário os edita (a regra única de horario-valido.ts vale aqui também)
+  const diasParaEditar: DiaEditavel[] = DAYS.map((d) => {
+    const h = hoursMap[d.key] ?? { open: "09:00", close: "19:00", closed: false };
+    return {
+      weekday: DIA_DO_WEEKDAY[d.key]!,
+      existe: true,
+      closed: !!h.closed,
+      open: h.open ?? "",
+      close: h.close ?? "",
+      breakStart: "",
+      breakEnd: "",
+    };
+  });
   const [branding, setBranding] = useState<Branding>(DEFAULT_BRANDING);
   const [publicDomain, setPublicDomain] = useState("");
 
@@ -498,6 +523,16 @@ function ConfiguracoesGerais() {
 
   async function saveAll() {
     if (!shop || !formularioPronto()) return;
+    // só os dias que a dona mexeu aqui: abertura igual ao fechamento (ou sem hora) não é gravada (F20)
+    const diaComErro = diasParaEditar.find((d) => {
+      const chave = DAYS.find((x) => DIA_DO_WEEKDAY[x.key] === d.weekday)?.key ?? "";
+      return diasAlterados.has(chave) && erroDoDia(d) !== null;
+    });
+    if (diaComErro) {
+      const nome = DAYS.find((x) => DIA_DO_WEEKDAY[x.key] === diaComErro.weekday)?.label;
+      toast.error(`${nome}: ${erroDoDia(diaComErro)}`);
+      return;
+    }
     // CNPJ inválido não é gravado: antes o salvamento aceitava qualquer texto
     // (revisão DeepSeek, TEC-09). Vazio continua valendo como "sem CNPJ".
     if (sensiveisDaLoja === shop.id && cnpj.trim() && !cnpjValido(cnpj)) {
@@ -1152,61 +1187,18 @@ function ConfiguracoesGerais() {
         <TabsContent value="horarios" className="space-y-4 pt-4">
           <Card className="p-6 space-y-3">
             <h2 className="font-semibold">Horários de funcionamento</h2>
-            {DAYS.map((d) => {
-              const h = hoursMap[d.key] ?? { open: "09:00", close: "19:00", closed: false };
-              return (
-                <div key={d.key} className="flex items-center gap-3 flex-wrap py-1">
-                  <div className="w-24 text-sm font-medium">{d.label}</div>
-                  <Switch
-                    checked={!h.closed}
-                    onCheckedChange={(v) =>
-                      alterarHoras(d.key, (m) => {
-                        const atual = m[d.key] ?? h;
-                        return {
-                          ...m,
-                          // reabrir um dia sem horário guardado começa num padrão
-                          // editável; fechar não inventa horário
-                          [d.key]: v
-                            ? {
-                                ...atual,
-                                closed: false,
-                                open: atual.open || "09:00",
-                                close: atual.close || "18:00",
-                              }
-                            : { ...atual, closed: true },
-                        };
-                      })
-                    }
-                  />
-                  <Input
-                    type="time"
-                    className="w-32"
-                    value={h.open}
-                    disabled={h.closed}
-                    onChange={(e) =>
-                      alterarHoras(d.key, (m) => ({
-                        ...m,
-                        [d.key]: { ...(m[d.key] ?? h), open: e.target.value },
-                      }))
-                    }
-                  />
-                  <span className="text-muted-foreground">às</span>
-                  <Input
-                    type="time"
-                    className="w-32"
-                    value={h.close}
-                    disabled={h.closed}
-                    onChange={(e) =>
-                      alterarHoras(d.key, (m) => ({
-                        ...m,
-                        [d.key]: { ...(m[d.key] ?? h), close: e.target.value },
-                      }))
-                    }
-                  />
-                  {h.closed && <span className="text-xs text-muted-foreground">Fechado</span>}
-                </div>
-              );
-            })}
+            <HorarioDaSemana
+              idBase="cfg-horario"
+              dias={diasParaEditar}
+              onMudar={(weekday, novo) => {
+                const dia = DAYS.find((d) => DIA_DO_WEEKDAY[d.key] === weekday)?.key;
+                if (!dia) return;
+                alterarHoras(dia, (m) => ({
+                  ...m,
+                  [dia]: { open: novo.open, close: novo.close, closed: novo.closed },
+                }));
+              }}
+            />
           </Card>
         </TabsContent>
 

@@ -145,4 +145,26 @@ describe("Configurações: Salvar tudo só com o formulário desta loja", () => 
     expect(salvar().disabled).toBe(true);
     expect(screen.getByText(/recarregue a página/i)).toBeTruthy();
   }, 60_000);
+
+  it("Horários: abertura igual ao fechamento não é gravada e o aviso aparece no dia (F20)", async () => {
+    m.shop = loja("a");
+    render(<Pagina />);
+    await waitFor(() => expect(salvar().disabled).toBe(false));
+    // a aba do Radix abre no mouseDown
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /hor[áa]rios/i }), { button: 0 });
+    const abre = (await screen.findByLabelText("Abertura de Segunda")) as HTMLInputElement;
+    const fecha = screen.getByLabelText("Fechamento de Segunda") as HTMLInputElement;
+    // fechar depois da meia-noite vale e só avisa
+    fireEvent.change(fecha, { target: { value: "02:00" } });
+    expect(await screen.findByText(/Fecha depois da meia-noite/)).toBeTruthy();
+    // abertura igual ao fechamento: erro no dia, e o Salvar tudo não grava nada
+    fireEvent.change(abre, { target: { value: "09:00" } });
+    fireEvent.change(fecha, { target: { value: "09:00" } });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Horário inválido: corrija/);
+    await act(async () => {
+      fireEvent.click(salvar());
+    });
+    expect(m.erro).toHaveBeenCalledWith(expect.stringMatching(/^Segunda: Horário inválido/));
+    expect(m.updates).toHaveLength(0);
+  }, 60_000);
 });

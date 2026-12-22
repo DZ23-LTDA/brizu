@@ -14,6 +14,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  horarioDoDiaValido,
+  MENSAGEM_DURACAO_ZERO,
+  viraODia,
+} from "@/lib/agenda/expediente/horario-valido";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const DIAS = [
@@ -36,7 +41,11 @@ type Dia = {
 };
 
 const resumo = (d: Dia) =>
-  d.closed ? "fechado" : `${d.opens_at?.slice(0, 5) ?? "—"} às ${d.closes_at?.slice(0, 5) ?? "—"}`;
+  d.closed
+    ? "fechado"
+    : `${d.opens_at?.slice(0, 5) ?? "—"} às ${d.closes_at?.slice(0, 5) ?? "—"}${
+        viraODia({ ...d, closed: false }) ? " do dia seguinte" : ""
+      }`;
 
 /**
  * Copia o horário de UM dia, escolhido pela pessoa, para os outros seis. Pergunta
@@ -73,6 +82,11 @@ export function CopiarHorario({ shopId, onCopiado }: { shopId: string; onCopiado
   async function copiar() {
     const origem = dias?.find((d) => d.weekday === escolhido);
     if (!origem) return;
+    // a regra única do horário (F20): um dia com abertura igual ao fechamento não é copiado para os outros seis
+    if (!horarioDoDiaValido({ ...origem, closed: origem.closed === true })) {
+      toast.error(MENSAGEM_DURACAO_ZERO);
+      return;
+    }
     setOcupado(true);
     const { error } = await supabase.from("business_hours").upsert(
       [0, 1, 2, 3, 4, 5, 6]

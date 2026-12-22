@@ -1,134 +1,168 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { SimpleCrud } from "@/components/admin/simple-crud";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { ReactNode, useState } from "react";
-import { Clock } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
 import { CopiarHorario } from "@/components/admin/copiar-horario";
-import { useActiveShop } from "@/hooks/use-active-shop";
 import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
 import { FeriadosRegionaisDaLoja } from "@/components/admin/feriados-regionais-da-loja";
-
-/** "09:00:00" (formato do Postgres) vira "09:00" na tela. */
-function hhmm(v: unknown): string {
-  const t = String(v ?? "").trim();
-  if (!t) return "—";
-  const m = /^(\d{1,2}):(\d{2})/.exec(t);
-  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : t;
-}
+import { HorarioDaSemana } from "@/components/admin/horario-da-semana";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  corpoDoSalvar,
+  diasAlterados,
+  erroDoDia,
+  nomesDosDias,
+  semanaDasLinhas,
+  type DiaEditavel,
+} from "@/lib/agenda/expediente/expediente-da-semana";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/funcionamento")({
   component: FuncionamentoPage,
 });
 
+type Leitura =
+  | { tipo: "lendo" }
+  | { tipo: "erro" }
+  | { tipo: "pronto"; lidos: DiaEditavel[]; editados: DiaEditavel[] };
+
 function FuncionamentoPage() {
   const { shop } = useActiveShop({ kind: "admin" });
+  const shopId = shop?.id ?? null;
+  const [leitura, setLeitura] = useState<Leitura>({ tipo: "lendo" });
+  const [tentativa, setTentativa] = useState(0);
+  const [salvando, setSalvando] = useState(false);
 
-  // a cópia grava por fora do CRUD: a versão faz a tabela ler de novo
-  const [versao, setVersao] = useState(0);
+  // lê o horário da loja; trocar de loja ou copiar o horário lê de novo (e descarta o que estava sendo editado)
+  useEffect(() => {
+    if (!shopId) return;
+    let vivo = true;
+    setLeitura({ tipo: "lendo" });
+    void (async () => {
+      const { data, error } = await supabase
+        .from("business_hours")
+        .select("weekday, opens_at, closes_at, break_start, break_end, closed")
+        .eq("shop_id", shopId);
+      if (!vivo) return;
+      if (error) {
+        setLeitura({ tipo: "erro" });
+        return;
+      }
+      const lidos = semanaDasLinhas(data ?? []);
+      setLeitura({ tipo: "pronto", lidos, editados: lidos });
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [shopId, tentativa]);
+
+  const mudar = useCallback((weekday: number, novo: DiaEditavel) => {
+    setLeitura((l) =>
+      l.tipo === "pronto"
+        ? { ...l, editados: l.editados.map((d) => (d.weekday === weekday ? novo : d)) }
+        : l,
+    );
+  }, []);
+
+  const pronto = leitura.tipo === "pronto" ? leitura : null;
+  const alterados = pronto ? diasAlterados(pronto.editados, pronto.lidos, true) : [];
+  // só os dias que a pessoa mexeu travam o Salvar: um dia antigo inválido que ela não tocou continua com o aviso
+  // no dia, mas não impede de salvar os outros
+  const comErro = alterados.some((d) => erroDoDia(d) !== null);
+  const semHorario = pronto ? pronto.lidos.every((d) => !d.existe) : false;
+
+  async function salvar() {
+    if (!shopId || !pronto || alterados.length === 0 || comErro) return;
+    setSalvando(true);
+    const { error } = await supabase.rpc("salvar_expediente_cas", {
+      _shop_id: shopId,
+      _dias: corpoDoSalvar(alterados, pronto.lidos, true),
+    });
+    setSalvando(false);
+    if (error) {
+      if (error.code === "BH409") {
+        const wds = (error.message.split(":")[1] ?? "").split(",").map(Number);
+        toast.error(
+          `O horário de ${nomesDosDias(wds)} mudou em outra tela; nada foi alterado. Veja o horário atual e refaça a mudança.`,
+        );
+        setTentativa((n) => n + 1);
+      } else {
+        toast.error(
+          mensagemDeErroParaTela(error, "Não foi possível salvar o horário. Tente de novo."),
+        );
+      }
+      return;
+    }
+    toast.success("Horário de funcionamento salvo.");
+    setTentativa((n) => n + 1);
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap justify-between items-start gap-3">
-        <div className="min-w-0 flex-1 basis-full md:basis-0">
-          <SimpleCrud
-            versao={versao}
-            title="Horário de funcionamento"
-            description="Defina horários de abertura, fechamento e intervalo por dia da semana."
-            table="business_hours"
-            orderBy={{ column: "weekday", ascending: true }}
-            fields={[
-              {
-                name: "weekday",
-                label: "Dia da Semana",
-                type: "select",
-                required: true,
-                options: [
-                  { value: "0", label: "0 - Domingo" },
-                  { value: "1", label: "1 - Segunda-feira" },
-                  { value: "2", label: "2 - Terça-feira" },
-                  { value: "3", label: "3 - Quarta-feira" },
-                  { value: "4", label: "4 - Quinta-feira" },
-                  { value: "5", label: "5 - Sexta-feira" },
-                  { value: "6", label: "6 - Sábado" },
-                ],
-              },
-              { name: "opens_at", label: "Abertura", type: "text", placeholder: "09:00" },
-              { name: "closes_at", label: "Fechamento", type: "text", placeholder: "19:00" },
-              {
-                name: "break_start",
-                label: "Início Intervalo",
-                type: "text",
-                placeholder: "12:00",
-              },
-              { name: "break_end", label: "Fim Intervalo", type: "text", placeholder: "13:00" },
-              { name: "closed", label: "Loja Fechada?", type: "boolean" },
-            ]}
-            columns={[
-              {
-                key: "weekday",
-                label: "Dia",
-                render: (v: unknown): ReactNode => {
-                  const days = [
-                    "Domingo",
-                    "Segunda",
-                    "Terça",
-                    "Quarta",
-                    "Quinta",
-                    "Sexta",
-                    "Sábado",
-                  ];
-                  return (
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-3 w-3 text-muted-foreground" />
-                      <span className="font-medium">{days[Number(v)] || String(v)}</span>
-                    </div>
-                  );
-                },
-              },
-              {
-                key: "hours",
-                label: "Horário",
-                render: (_, row): ReactNode =>
-                  row.closed ? (
-                    <span className="text-muted-foreground italic">Fechado</span>
-                  ) : (
-                    <Badge variant="outline" className="font-mono">
-                      {hhmm(row.opens_at)} às {hhmm(row.closes_at)}
-                    </Badge>
-                  ),
-              },
-              {
-                key: "break",
-                label: "Intervalo",
-                render: (_, row): ReactNode =>
-                  !row.closed && row.break_start && row.break_end ? (
-                    <span className="text-xs text-muted-foreground">
-                      {hhmm(row.break_start)} - {hhmm(row.break_end)}
-                    </span>
-                  ) : (
-                    "—"
-                  ),
-              },
-              {
-                key: "closed",
-                label: "Status",
-                render: (v: unknown): ReactNode =>
-                  v ? (
-                    <Badge variant="destructive" className="text-xs">
-                      Fechado
-                    </Badge>
-                  ) : (
-                    <Badge variant="default" className="bg-status-sucesso text-white text-xs">
-                      Aberto
-                    </Badge>
-                  ),
-              },
-            ]}
-          />
+      <div className="space-y-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Horário de funcionamento</h1>
+          <p className="max-w-prose text-sm text-muted-foreground">
+            Abertura, fechamento e intervalo de cada dia da semana.
+          </p>
         </div>
-        {shop?.id && (
-          <CopiarHorario key={shop.id} shopId={shop.id} onCopiado={() => setVersao((v) => v + 1)} />
+        {leitura.tipo === "lendo" ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Carregando o horário…
+          </p>
+        ) : leitura.tipo === "erro" ? (
+          <AvisoDeErro
+            mensagem="Não foi possível carregar o horário de funcionamento."
+            onTentar={() => setTentativa((n) => n + 1)}
+          />
+        ) : (
+          <>
+            {semHorario && (
+              <p className="text-sm text-muted-foreground">
+                Nenhum horário cadastrado ainda. Abra os dias em que a loja atende e salve.
+              </p>
+            )}
+            <HorarioDaSemana
+              dias={leitura.editados}
+              onMudar={mudar}
+              comIntervalo
+              desabilitado={salvando}
+              idBase="funcionamento"
+            />
+            <p className="max-w-prose text-sm text-muted-foreground">
+              Para fechar depois da meia-noite, use o horário do dia seguinte (por exemplo, das
+              18:00 às 02:00).
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                onClick={() => void salvar()}
+                disabled={salvando || alterados.length === 0 || comErro}
+              >
+                {salvando ? "Salvando…" : "Salvar horário"}
+              </Button>
+              {comErro && (
+                <span role="status" className="text-xs text-status-faltou-fg">
+                  Corrija os dias com aviso para salvar.
+                </span>
+              )}
+              {alterados.length > 0 && !comErro && (
+                <span role="status" className="text-xs text-muted-foreground">
+                  {alterados.length === 1 ? "1 dia alterado" : `${alterados.length} dias alterados`}
+                </span>
+              )}
+            </div>
+          </>
+        )}
+        {shopId && (
+          <CopiarHorario
+            key={shopId}
+            shopId={shopId}
+            onCopiado={() => setTentativa((n) => n + 1)}
+          />
         )}
       </div>
 

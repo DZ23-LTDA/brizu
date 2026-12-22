@@ -10,7 +10,9 @@ const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   linhas: [] as Array<Record<string, unknown>>,
   gravado: null as null | Array<Record<string, unknown>>,
-  versoes: [] as number[],
+  toastErro: vi.fn(),
+  /** quantas vezes a tela leu business_hours (a cópia faz a tela ler de novo) */
+  leituras: 0,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -31,13 +33,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: mocks.loja }, shopId: mocks.loja, loading: false }),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock("@/components/admin/simple-crud", () => ({
-  SimpleCrud: ({ versao }: { versao?: number }) => {
-    mocks.versoes.push(versao ?? 0);
-    return null;
-  },
-}));
+vi.mock("sonner", () => ({ toast: { error: mocks.toastErro, success: vi.fn() } }));
 vi.mock("@/components/admin/feriados-da-loja", () => ({ FeriadosDaLoja: () => null }));
 vi.mock("@/components/admin/feriados-regionais-da-loja", () => ({
   FeriadosRegionaisDaLoja: () => null,
@@ -52,8 +48,10 @@ vi.mock("@/integrations/supabase/client", () => ({
         mocks.gravado = linhas;
         return mocks.segurarGravacao ? new Promise(() => {}) : Promise.resolve({ error: null });
       };
-      q.then = (ok: (v: unknown) => unknown) =>
-        Promise.resolve({ data: mocks.linhas, error: null }).then(ok);
+      q.then = (ok: (v: unknown) => unknown) => {
+        mocks.leituras += 1;
+        return Promise.resolve({ data: mocks.linhas, error: null }).then(ok);
+      };
       return q;
     },
   },
@@ -76,7 +74,8 @@ beforeEach(() => {
   mocks.loja = "loja-a";
   mocks.gravado = null;
   mocks.segurarGravacao = false;
-  mocks.versoes = [];
+  mocks.leituras = 0;
+  mocks.toastErro.mockReset();
   recarregar.mockReset();
   vi.stubGlobal("location", { ...window.location, reload: recarregar });
 });
@@ -117,8 +116,36 @@ describe("copiar o horário para todos os dias", () => {
     expect(mocks.gravado!.map((l) => l.weekday)).toEqual([0, 1, 3, 4, 5, 6]);
     expect(new Set(mocks.gravado!.map((l) => l.opens_at))).toEqual(new Set(["13:00:00"]));
     expect(recarregar).not.toHaveBeenCalled();
-    // a tabela relê: mudou a versão entregue ao CRUD
-    expect(mocks.versoes.at(-1)).toBe(1);
+    // a tela relê o horário (a leitura da abertura do diálogo e a da tela, depois da cópia)
+    expect(mocks.leituras).toBeGreaterThanOrEqual(3);
+  });
+
+  it("um dia com abertura igual ao fechamento não é copiado para os outros seis (F20)", async () => {
+    mocks.linhas = [linha(1, "09:00:00"), { ...linha(2, "10:00:00"), closes_at: "10:00:00" }];
+    await abrirACopia();
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Copiar o horário de"), { target: { value: "2" } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
+    });
+    expect(mocks.gravado).toBeNull();
+    expect(mocks.toastErro).toHaveBeenCalledWith(
+      expect.stringContaining("A abertura e o fechamento não podem ser o mesmo horário"),
+    );
+  });
+
+  it("um dia que fecha depois da meia-noite aparece como tal e é copiado (F20)", async () => {
+    mocks.linhas = [{ ...linha(1, "18:00:00"), closes_at: "02:00:00" }];
+    await abrirACopia();
+    const dia = screen.getByLabelText("Copiar o horário de") as HTMLSelectElement;
+    expect([...dia.options].map((o) => o.textContent)).toEqual([
+      "Segunda-feira (18:00 às 02:00 do dia seguinte)",
+    ]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
+    });
+    expect(new Set(mocks.gravado!.map((l) => l.closes_at))).toEqual(new Set(["02:00:00"]));
   });
 
   it("trocou de loja com a confirmação aberta: ela fecha e nada é gravado", async () => {
