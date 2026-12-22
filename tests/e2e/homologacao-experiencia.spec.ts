@@ -115,6 +115,20 @@ function diaNaLoja(n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * Quem o Rafael Exemplo atende hoje na loja da 15a: a Ana Exemplo no dia da fixture
+ * (E2E_HOMOLOG_DIA_15A, lido no banco pelo executor) e a Gabi Exemplo no seguinte.
+ */
+function clienteDoRafaelHoje(): string {
+  const diaDaFixture = requireE2EEnv("E2E_HOMOLOG_DIA_15A");
+  const hoje = diaNaLoja(0);
+  if (hoje === diaDaFixture) return "Ana Exemplo";
+  const seguinte = new Date(`${diaDaFixture}T12:00:00Z`);
+  seguinte.setUTCDate(seguinte.getUTCDate() + 1);
+  if (hoje === seguinte.toISOString().slice(0, 10)) return "Gabi Exemplo";
+  throw new Error(`hoje (${hoje}) não é o dia da fixture da 15a (${diaDaFixture}) nem o seguinte`);
+}
+
 /** O botão da data do /agendar para o dia do mês pedido (texto "sábado19dez"). */
 function botaoDaData(page: Page, dia: number) {
   return page
@@ -124,14 +138,14 @@ function botaoDaData(page: Page, dia: number) {
     .first();
 }
 
-/** O /agendar da loja da 15a até a etapa do horário, no dia daqui a `n` dias. */
-async function agendarAteOHorario(page: Page, tema: Tema, profissional: string, n: number) {
+/** O /agendar da loja da 15a até a etapa do horário, no dia pedido (AAAA-MM-DD). */
+async function agendarAteOHorario(page: Page, tema: Tema, profissional: string, dia: string) {
   await carregarTela(page, "/agendar/e2e-homologacao-capturas", /^Escolha o serviço$/, tema);
   await page.getByRole("button", { name: /Corte Exemplo/ }).click();
   await expect(page.getByRole("heading", { name: "Escolha o profissional" })).toBeVisible();
   await page.getByRole("button", { name: new RegExp(profissional) }).click();
   await expect(page.getByRole("heading", { name: "Escolha a data" })).toBeVisible();
-  const data = botaoDaData(page, Number(diaNaLoja(n).slice(8, 10)));
+  const data = botaoDaData(page, Number(dia.slice(8, 10)));
   await data.click();
   await expect(page.getByRole("heading", { name: "Escolha o horário" })).toBeVisible();
   // a faixa de datas rola na horizontal: o dia escolhido fica à vista na captura
@@ -244,7 +258,10 @@ for (const tema of TEMAS)
         await expect(paleta).toBeHidden();
 
         await abrirAba(page, tema, "Dia", "Rafael Exemplo");
-        await expect(visivel(page, "Ana Exemplo")).toBeVisible({ timeout: 30_000 });
+        // a Agenda abre em hoje: o Rafael atende a Ana Exemplo no dia da fixture da 15a
+        // e a Gabi Exemplo no seguinte (a variação que roda depois da meia-noite de
+        // Brasília está no dia seguinte); qualquer outro dia reprova
+        await expect(visivel(page, clienteDoRafaelHoje())).toBeVisible({ timeout: 30_000 });
         await capturarD8(page, l, tema, "agenda", "dia-com-dado");
         await abrirAba(page, tema, "Semana", "Rafael Exemplo");
         await expect(page.getByRole("tabpanel").first()).toContainText(/Exemplo|\d+ agend\./, {
@@ -258,8 +275,9 @@ for (const tema of TEMAS)
         await expect(conversa).toBeVisible({ timeout: 30_000 });
         await expect(page.getByRole("button", { name: /Visitante Exemplo/ }).first()).toBeVisible();
         await capturarD8(page, l, tema, "atendimento", "lista");
+        // abrir a conversa é estado da tela, não muda a URL (atendimento.tsx,
+        // abrirConversa): o sinal é a mensagem dela à vista
         await conversa.click();
-        await expect(page).toHaveURL(/[?&]conversation=/);
         await expect(visivel(page, "Perfeito, pode ser às 10:00.")).toBeVisible({
           timeout: 30_000,
         });
@@ -342,8 +360,12 @@ for (const tema of TEMAS)
         });
         let page = await publico.newPage();
 
-        // o dia em que o profissional não atende (folga da fixture, daqui a 2 dias)
-        await agendarAteOHorario(page, tema, "Bruna Exemplo", 2);
+        // o dia em que o profissional não atende (a folga da fixture)
+        // o dia exato do bloqueio, lido no banco pelo executor: recalcular "daqui a 2
+        // dias" aqui erraria o dia quando a execução passa da meia-noite de Brasília
+        const folga = requireE2EEnv("E2E_HOMOLOG_FOLGA_D8");
+        expect(folga, "dia da folga (AAAA-MM-DD)").toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        await agendarAteOHorario(page, tema, "Bruna Exemplo", folga);
         await expect(visivel(page, "Bruna Exemplo não atende neste dia.")).toBeVisible({
           timeout: 30_000,
         });
@@ -355,7 +377,7 @@ for (const tema of TEMAS)
         const beacons = await beaconsDa(page);
         await page.close();
         page = await publico.newPage();
-        await agendarAteOHorario(page, tema, "Rafael Exemplo", 1);
+        await agendarAteOHorario(page, tema, "Rafael Exemplo", diaNaLoja(1));
         await expect(page.getByRole("button", { name: "08:00", exact: true })).toBeVisible({
           timeout: 30_000,
         });

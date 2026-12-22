@@ -13,7 +13,8 @@
 --     estar aplicada NESTA execução): mais 60 clientes (a lista passa dos 50 por
 --     página da F24), 3 conversas de WhatsApp com mensagens (F11), 4 categorias
 --     com 8 lançamentos do mês (o Financeiro com dado) e uma folga da Bruna Exemplo
---     daqui a 2 dias (o /agendar de um dia sem horário, F16).
+--     no primeiro dia aberto a partir de daqui a 2 dias (o /agendar de um dia sem
+--     horário, F16).
 -- Tudo sai no fim por scripts/e2e/remover-homologacao-experiencia.sql (e os
 -- acréscimos também pela remoção da 15a, que varre a loja dela inteira). O
 -- executor (scripts/e2e/homologacao-capturas-banco-local.sh) roda aquela remoção
@@ -44,6 +45,7 @@ DECLARE
   v_loja_15a uuid := 'e5c00000-0000-4000-8000-0000000000a0';
   v_bruna uuid := 'e5c00000-0000-4000-8000-0000000000b2';
   v_hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
+  v_folga date;
   v_inicio_do_mes date := date_trunc('month', (now() AT TIME ZONE 'America/Sao_Paulo'))::date;
   v_senha text := current_setting('brizu.e2e_senha');
   v_token text := current_setting('brizu.e2e_token');
@@ -77,7 +79,7 @@ BEGIN
                  WHERE shop_id = v_loja_15a AND id::text LIKE 'e5d00000-0000-4000-8000-%')
      OR EXISTS (SELECT 1 FROM public.finance_categories
                  WHERE shop_id = v_loja_15a AND id::text LIKE 'e5d00000-0000-4000-8000-%')
-     OR EXISTS (SELECT 1 FROM public.professional_schedule_exceptions
+     OR EXISTS (SELECT 1 FROM public.barber_schedule_blocks
                  WHERE shop_id = v_loja_15a AND id::text LIKE 'e5d00000-0000-4000-8000-%') THEN
     RAISE EXCEPTION 'recusado: dados da D8 já existem; rode scripts/e2e/remover-homologacao-experiencia.sql';
   END IF;
@@ -151,12 +153,30 @@ BEGIN
       (8, '2', 'income', 2600, 'Óleo para barba Exemplo', 'pix')
     ) AS l(n, c, k, v, d, m);
 
-  -- a folga da Bruna Exemplo daqui a 2 dias (o dia aberto da loja em que ela "não
-  -- atende": o /agendar sem horário nesse dia)
-  INSERT INTO public.professional_schedule_exceptions
-    (id, professional_id, shop_id, exception_date, exception_type, reason)
-  VALUES ('e5d00000-0000-4000-8000-000000000701', v_bruna, v_loja_15a, v_hoje + 2, 'day_off',
-          'Folga Exemplo');
+  -- a folga da Bruna Exemplo a partir de daqui a 2 dias (o dia aberto da loja em que ela "não
+  -- atende": o /agendar sem horário nesse dia). A folga do app é um bloqueio do dia
+  -- inteiro em barber_schedule_blocks (o que a disponibilidade lê e transforma em
+  -- "não atende neste dia" quando cobre o expediente; professional_schedule_exceptions
+  -- não é lida por ela)
+  -- O dia é o primeiro, a partir de hoje + 2, em que a loja da 15a ABRE (o
+  -- business_hours dela): com a loja fechada a disponibilidade responderia "loja
+  -- fechada" antes de olhar a folga, e a fixture da 15a escolheu o dia fechado pela
+  -- data dela, que pode ser outra se a execução passou da meia-noite entre as duas
+  SELECT min(v_hoje + k) INTO v_folga
+    FROM generate_series(2, 8) AS k
+    JOIN public.business_hours bh
+      ON bh.shop_id = v_loja_15a
+     AND bh.weekday = extract(dow FROM v_hoje + k)::int
+     AND NOT bh.closed;
+  IF v_folga IS NULL THEN
+    RAISE EXCEPTION 'recusado: a loja da 15a não abre em nenhum dos próximos dias';
+  END IF;
+  INSERT INTO public.barber_schedule_blocks
+    (id, shop_id, professional_id, starts_at, ends_at, title, reason)
+  VALUES ('e5d00000-0000-4000-8000-000000000701', v_loja_15a, v_bruna,
+          v_folga::timestamp AT TIME ZONE 'America/Sao_Paulo',
+          (v_folga + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo',
+          'Folga Exemplo', 'Folga Exemplo');
 
   RAISE NOTICE 'fixture da D8 pronta (loja vazia %, acréscimos na loja %)', v_loja, v_loja_15a;
 END $fixture$;

@@ -202,6 +202,29 @@ SENHA_D8=$({
 } | psql_db)
 [[ "$SENHA_D8" =~ ^[0-9a-f]{48}$ ]] || { echo "a fixture da D8 não devolveu a senha esperada" >&2; exit 1; }
 export E2E_HOMOLOG_SENHA_D8="$SENHA_D8" E2E_HOMOLOG_MARCA_D8="$(para_nativo "$MARCA_D8")"
+# o dia da folga da Bruna Exemplo como a fixture o gravou (no fuso da loja): o spec
+# usa este dia, e não "hoje + 2" recalculado, que muda se a execução passar da
+# meia-noite de Brasília
+FOLGA_D8="$(psql_db <<'SQL'
+SELECT (starts_at AT TIME ZONE 'America/Sao_Paulo')::date
+  FROM public.barber_schedule_blocks WHERE id = 'e5d00000-0000-4000-8000-000000000701';
+SQL
+)"
+[[ "$FOLGA_D8" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "a fixture da D8 não gravou a folga esperada" >&2; exit 1; }
+export E2E_HOMOLOG_FOLGA_D8="$FOLGA_D8"
+# o dia da fixture da 15a (o atendimento da Ana Exemplo às 09:00, no fuso da loja):
+# o Dia com dado espera a Ana nesse dia e a Gabi Exemplo no seguinte, se a variação
+# rodar depois da meia-noite de Brasília
+DIA_15A="$(psql_db <<'SQL'
+SELECT (starts_at AT TIME ZONE 'America/Sao_Paulo')::date
+  FROM public.appointments
+ WHERE shop_id = 'e5c00000-0000-4000-8000-0000000000a0'
+   AND client_id = 'e5c00000-0000-4000-8000-000000000101'
+   AND (starts_at AT TIME ZONE 'America/Sao_Paulo')::time = time '09:00';
+SQL
+)"
+[[ "$DIA_15A" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "a fixture da 15a não tem o atendimento de referência" >&2; exit 1; }
+export E2E_HOMOLOG_DIA_15A="$DIA_15A"
 # o /agendar da D8 para no 409 respondido no navegador: o banco tem de terminar com
 # os mesmos agendamentos das duas lojas (a prova do lado do banco)
 contar_agendamentos() {
