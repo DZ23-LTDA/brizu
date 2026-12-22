@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   enderecosDaMarca,
+  formaDoDominio,
   publicosDoCodigo,
 } from "../../scripts/e2e/conferir-capturas-publicas.mjs";
 
@@ -89,7 +90,7 @@ describe("conferir-capturas-publicas", () => {
   it.each([
     ["chave da Stripe", "sk_test_abc"],
     ["token JWT", "eyJhbGciOiJIUzI1NiJ9.x"],
-    ["domínio real", "https://brizu.com.br/x"],
+    ["domínio real", "http://brizu.com.br/x"],
     ["endereço interno", "http://127.0.0.1:3100"],
     ["e-mail fora de domínio .test", "maria.souza@provedor.com"],
     ["CPF", "CPF 529.982.247-25"],
@@ -134,7 +135,7 @@ describe("conferir-capturas-publicas", () => {
     "x'contato@brizu.com.br",
     "x(contato@brizu.com.br",
     "contato@brizu.com.br).x",
-    "contato@brizu.com.br e https://brizu.com.br/planos",
+    "contato@brizu.com.br e http://brizu.com.br/planos",
   ])("o domínio real continua reprovando fora do contato exato: %s", (texto) => {
     const r = conferir(captura(`Ana Exemplo\n${texto}`));
     expect(r.status).toBe(1);
@@ -143,14 +144,86 @@ describe("conferir-capturas-publicas", () => {
 
   it("os endereços da marca vêm da constante MARCA e dos caminhos que o código escreve", () => {
     const enderecos = enderecosDaMarca(RAIZ);
-    // o domínio é o de src/lib/infra/marca.ts e todo endereço começa nele
+    // o domínio é o de src/lib/infra/marca.ts e todo endereço começa nele ou na origem exata
     expect(enderecos).toContain("brizu.com.br");
     expect(enderecos).toContain("brizu.com.br/seu-negocio");
-    expect(enderecos.every((e) => e === "brizu.com.br" || e.startsWith("brizu.com.br/"))).toBe(
-      true,
+    expect(enderecos).toContain("https://brizu.com.br/horario#t=exemplo");
+    // o lembrete de exemplo da home monta `${origem}/app` com a origem da marca
+    expect(enderecos).toContain("https://brizu.com.br/app");
+    expect(enderecos).toContain("https://brizu.com.br");
+    expect(
+      enderecos.every((e) => /^(https:\/\/)?brizu\.com\.br(\/|$)/.test(e)),
+      "só o domínio da marca, sem subdomínio, outro host ou http",
+    ).toBe(true);
+  });
+
+  it("aceita a origem exata da marca com os caminhos que o código escreve", () => {
+    const r = conferir(
+      captura(
+        "Ana Exemplo\nPrecisa remarcar ou cancelar? Pelo app: https://brizu.com.br/app, ou responda esta mensagem.\nVer, remarcar ou cancelar seu horário: https://brizu.com.br/horario#t=exemplo\nhttps://brizu.com.br\n(https://brizu.com.br/sou-cliente)",
+      ),
     );
-    // nada de esquema, subdomínio ou outro host
-    expect(enderecos.some((e) => /:\/\/|^www\./.test(e))).toBe(false);
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    "https://brizu.com.br.evil.test",
+    "https://brizu.com.br.evil.test/app",
+    "http://brizu.com.br/app",
+    "https://www.brizu.com.br/app",
+    "https://xbrizu.com.br/app",
+    "https://brizu.com.br:8080/app",
+    "https://brizu.com.br/app?token=abc",
+    "https://brizu.com.br/horario#t=outro",
+    "https://brizu.com.br/app@evil.test",
+    "https://brizu.com.br/app.evil.test",
+    "xhttps://brizu.com.br/app",
+    "https://brizu.com.br/AbC123tokenSemPrefixo",
+    "https://brizu.com.br/app/outra",
+    "HTTPS://BRIZU.COM.BR/APP",
+    "BRIZU.COM.BR/SEU-NEGOCIO",
+  ])(
+    "a origem com outro esquema, host, porta, caminho, busca ou fragmento reprova: %s",
+    (texto) => {
+      const r = conferir(captura(`Ana Exemplo\n${texto}`));
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(
+        "tela--estado--390--light.txt: domínio real (forma da primeira ocorrência: ",
+      );
+      // a forma mostra esquema e host, nunca o caminho
+      expect(r.stderr).not.toContain(texto);
+    },
+  );
+
+  it.each([
+    ["chave da Stripe", "https://brizu.com.br/sk_test_abc123"],
+    ["token JWT", "https://brizu.com.br/entrar/eyJhbGciOiJIUzI1NiJ9abc"],
+    ["segredo de webhook", "https://brizu.com.br/whsec_abc"],
+    ["service_role", "https://brizu.com.br/service_role"],
+  ])("a origem da marca não esconde %s no caminho", (rotulo, texto) => {
+    const r = conferir(captura(`Ana Exemplo\nPelo app: ${texto}`));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`tela--estado--390--light.txt: ${rotulo}`);
+    expect(r.stderr).toContain("tela--estado--390--light.txt: domínio real");
+  });
+
+  it("a recusa do domínio real diz a forma do trecho, com o caminho mascarado", () => {
+    expect(formaDoDominio("Pelo app: http://brizu.com.br/app, ou")).toBe("http://brizu.com.br/•••");
+    expect(formaDoDominio("veja brizu.com.br.evil.test")).toBe("brizu.com.br.•••.•••");
+    // o rótulo antes do domínio (um subdomínio que fosse um token) não aparece
+    expect(formaDoDominio("https://tok3n5egredo.brizu.com.br/app")).toBe(
+      "https://•••brizu.com.br/•••",
+    );
+    // outro esquema (que poderia ser um segredo colado) não aparece
+    expect(formaDoDominio("segredo123://brizu.com.br/app")).toBe("•••://brizu.com.br/•••");
+    expect(formaDoDominio("https://brizu.com.br/app")).toBe("https://brizu.com.br/•••");
+    expect(formaDoDominio("nada aqui")).toBeNull();
+    const r = conferir(captura("Ana Exemplo\nhttp://brizu.com.br/segredo123"));
+    expect(r.stderr).toContain(
+      "domínio real (forma da primeira ocorrência: http://brizu.com.br/•••)",
+    );
+    expect(r.stderr).not.toContain("segredo123");
   });
 
   it("aceita o domínio da marca e os caminhos de exemplo dele, como as páginas públicas os escrevem", () => {
@@ -172,7 +245,7 @@ describe("conferir-capturas-publicas", () => {
     "brizu.com.br/caminho-que-o-codigo-nao-escreve",
     "brizu.com.br/sou-cliente?q=outra-busca",
     "http://brizu.com.br",
-    "https://brizu.com.br/seu-negocio",
+    "http://brizu.com.br/seu-negocio",
     "brizu.com.br_x",
     "brizu.com.br e brizu.com.br.evil.test",
   ])("um domínio parecido, subdomínio ou outro endereço da marca reprova: %s", (texto) => {

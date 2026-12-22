@@ -31,8 +31,9 @@ import { requireE2EEnv } from "./support/safety";
  * A captura é prova: a página sai como o visitante a vê, sem texto trocado. O domínio
  * público da marca que a home ("brizu.com.br/seu-negocio"), os termos e a política
  * ("O Brizu (brizu.com.br)") escrevem passa na conferência do executor pela exceção
- * estreita de scripts/e2e/conferir-capturas-publicas.mjs (enderecosDaMarca: o
- * domínio de MARCA e os caminhos que o código escreve com ele, como palavra inteira).
+ * estreita de scripts/e2e/conferir-capturas-publicas.mjs (enderecosDaMarca: o domínio
+ * e a origem de MARCA com os caminhos fixos que o código escreve, como o
+ * https://brizu.com.br/app do lembrete de exemplo da home; só literais, palavra inteira).
  *
  * O LCP da home e dos planos: medido em cada variação, numa aba nova de um contexto
  * novo (cache frio do navegador), pelo PerformanceObserver; é só registro, gravado em

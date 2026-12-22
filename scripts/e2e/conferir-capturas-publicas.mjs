@@ -23,9 +23,10 @@
  *   - qualquer outro tipo de arquivo é recusado (a pasta só leva o que se conhece).
  * O domínio real reprova em qualquer forma, com duas exceções exatas: o e-mail
  * público de contato da marca (EMAILS_DA_MARCA_PERMITIDOS) e os endereços públicos
- * da marca que o próprio app escreve nas páginas (enderecosDaMarca: o domínio de
- * MARCA, em src/lib/infra/marca.ts, e os caminhos fixos que o código monta com ele,
- * como brizu.com.br/seu-negocio), cada um como palavra inteira. Outro
+ * da marca que o próprio app escreve nas páginas, cada um como palavra inteira: o
+ * domínio de MARCA (src/lib/infra/marca.ts) e os caminhos fixos que o código monta com
+ * ele ou com a origem (enderecosDaMarca, como brizu.com.br/seu-negocio e
+ * https://brizu.com.br/app), só esses literais exatos. Outro
  * endereço @brizu.com.br, um subdomínio, um domínio parecido ou outro caminho
  * continuam reprovando.
  * O texto dos pixels é conferido pelo texto visível gravado ao lado de cada PNG
@@ -33,7 +34,8 @@
  * servida pelo próprio app não são inspecionados. Hoje nenhuma fixture grava foto
  * e o spec reprova imagem de outra origem; se uma fixture passar a ter foto, entra
  * aqui uma lista de imagens permitidas. Imprime só o arquivo e o NOME do padrão, nunca
- * o que casou. Sai 0 sem achados, 1 com achados, 2 com uso errado.
+ * o que casou; no domínio real, também a FORMA do que sobrou (esquema e host, com o
+ * caminho mascarado: formaDoDominio). Sai 0 sem achados, 1 com achados, 2 com uso errado.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -57,11 +59,12 @@ const EMAILS_DA_MARCA_PERMITIDOS =
 // o literal escapado para uma expressão regular
 const literal = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 // as mesmas bordas do e-mail de contato: palavra inteira, com uma abertura antes e um
-// fechamento e uma pontuação depois, no máximo
+// fechamento e uma pontuação depois, no máximo; com a grafia exata do código (sem
+// ignorar maiúsculas: BRIZU.COM.BR/SEU-NEGOCIO não é o literal)
 const comoPalavra = (alternativas) =>
   new RegExp(
     `(?<=(?:^|\\s)[(\\[<"'«“]?)(?:${alternativas})(?=[)\\]>"'»”]?[.,;:!?]?(?:$|\\s))`,
-    "gimu",
+    "gmu",
   );
 const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const CPF = /(?<![\w.])\d{3}\.\d{3}\.\d{3}-\d{2}(?![\w])/;
@@ -132,31 +135,50 @@ export function publicosDoCodigo(raiz) {
   return permitidos;
 }
 
-/**
- * Os endereços públicos da marca que o app escreve no texto das páginas: o domínio
- * lido da constante MARCA (src/lib/infra/marca.ts, não escrito de novo aqui) e, para
- * cada uso `${MARCA.dominio}<caminho>` em src/, o caminho fixo logo depois (letras,
- * dígitos, / ? = # _ -), como brizu.com.br/seu-negocio. A origem com esquema
- * (https://…) não entra: o código a usa em metadados, não no texto. Sem MARCA
- * legível, nada é permitido.
- */
-export function enderecosDaMarca(raiz) {
+/** O domínio e a origem de MARCA (src/lib/infra/marca.ts), ou null sem MARCA legível. */
+function lerMarca(raiz) {
   const arquivo = join(raiz, "src", "lib", "infra", "marca.ts");
-  if (!statSync(arquivo, { throwIfNoEntry: false })?.isFile()) return [];
+  if (!statSync(arquivo, { throwIfNoEntry: false })?.isFile()) return null;
   // CRLF (checkout no Windows) não muda a leitura
   const marca = readFileSync(arquivo, "utf8").replace(/\r\n/g, "\n");
   const bloco = marca.match(/export const MARCA = \{([\s\S]*?)\n\}(?: as const)?;/)?.[1] ?? "";
   const dominio = bloco.match(/^\s*dominio: "([^"]+)",$/m)?.[1];
-  if (!dominio || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dominio)) return [];
-  const enderecos = new Set([dominio]);
+  if (!dominio || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dominio)) return null;
+  // a origem só conta se for exatamente https:// + o domínio
+  const origem = bloco.match(/^\s*origem: "([^"]+)",$/m)?.[1];
+  return { dominio, origem: origem === `https://${dominio}` ? origem : null };
+}
+
+/**
+ * Os endereços públicos da marca que o app escreve no texto das páginas, como
+ * literais exatos (nada de caminho livre):
+ *   - o domínio e a origem lidos da constante MARCA (src/lib/infra/marca.ts, não
+ *     escritos de novo aqui; a origem só se for https:// + o domínio);
+ *   - para cada uso `${MARCA.dominio}<caminho>` em src/, o domínio com o caminho fixo
+ *     logo depois (letras, dígitos, / ? = # _ -), como brizu.com.br/seu-negocio;
+ *   - para cada uso `${MARCA.origem}<caminho>` ou `${origem}<caminho>` em src/, a
+ *     origem com o caminho fixo, como https://brizu.com.br/app (o lembrete de exemplo
+ *     da home monta `${origem}/app` com a origem da marca).
+ * Sem MARCA legível, nada é permitido.
+ */
+export function enderecosDaMarca(raiz) {
+  const marca = lerMarca(raiz);
+  if (!marca) return [];
+  const bases = { dominio: marca.dominio, origem: marca.origem };
+  const enderecos = new Set([marca.dominio]);
+  if (marca.origem) enderecos.add(marca.origem);
   const visitar = (pasta) => {
     for (const nome of readdirSync(pasta)) {
       const caminho = join(pasta, nome);
       if (statSync(caminho).isDirectory()) visitar(caminho);
       else if (/\.(tsx?|jsx?)$/.test(nome)) {
         const texto = readFileSync(caminho, "utf8");
-        for (const m of texto.matchAll(/\$\{MARCA\.dominio\}([A-Za-z0-9/?=#_-]+)/g))
-          enderecos.add(dominio + m[1]);
+        for (const m of texto.matchAll(
+          /\$\{(MARCA\.dominio|MARCA\.origem|origem)\}([A-Za-z0-9/?=#_-]+)/g,
+        )) {
+          const base = m[1] === "MARCA.dominio" ? bases.dominio : bases.origem;
+          if (base) enderecos.add(base + m[2]);
+        }
       }
     }
   };
@@ -181,13 +203,19 @@ export function achadosDoTexto(
 ) {
   const achados = [];
   let semContatoDaMarca = texto.replace(EMAILS_DA_MARCA_PERMITIDOS, " ");
+  // só os literais exatos que o código escreve, como palavra inteira
   if (enderecosDaMarca.length > 0)
     semContatoDaMarca = semContatoDaMarca.replace(
       comoPalavra(enderecosDaMarca.map(literal).join("|")),
       " ",
     );
-  for (const [rotulo, re] of PROIBIDOS)
-    if (re.test(semContatoDaMarca)) achados.push(`${nome}: ${rotulo}`);
+  for (const [rotulo, re] of PROIBIDOS) {
+    if (!re.test(semContatoDaMarca)) continue;
+    // o domínio real diz a forma da primeira ocorrência que sobrou (o esquema à vista,
+    // o resto mascarado): o suficiente para achar a origem sem expor o endereço
+    const forma = rotulo === "domínio real" ? formaDoDominio(semContatoDaMarca) : null;
+    achados.push(`${nome}: ${rotulo}${forma ? ` (forma da primeira ocorrência: ${forma})` : ""}`);
+  }
   for (const senha of senhas)
     if (senha && texto.includes(senha)) achados.push(`${nome}: a senha do e2e`);
   for (const m of texto.matchAll(EMAIL)) {
@@ -216,6 +244,27 @@ export function achadosDoTexto(
     });
   if (foraDaFaixa) achados.push(`${nome}: telefone fora da faixa fictícia`);
   return achados;
+}
+
+/**
+ * A forma do primeiro domínio real que sobrou, sem nada que possa ser segredo: o
+ * esquema se for http ou https (outro vira "•••://"), o que vem antes de brizu.com.br no host (subdomínio, letra colada)
+ * como "•••", e cada trecho do caminho, da busca ou do fragmento também como "•••"
+ * (tamanho fixo), com os separadores. "http://brizu.com.br/app" vira
+ * "http://brizu.com.br/•••"; "https://x.brizu.com.br/a/b" vira "https://•••brizu.com.br/•••/•••".
+ */
+export function formaDoDominio(texto) {
+  const m = texto.match(
+    /(?:\b[a-z][a-z0-9+.-]*:\/\/)?[\w.-]*brizu\.com\.br(?:[^\s"'<>)\],;]{0,60})/i,
+  );
+  if (!m) return null;
+  const [host, esquema = "", prefixo] = m[0].match(
+    /^([a-z][a-z0-9+.-]*:\/\/)?([\w.-]*)brizu\.com\.br/i,
+  );
+  // só http e https aparecem: outro esquema pode ser um segredo colado
+  const esquemaVisivel = !esquema ? "" : /^https?:\/\/$/i.test(esquema) ? esquema : "•••://";
+  const resto = m[0].slice(host.length).replace(/[^/?#=&.@:-]+/g, "•••");
+  return `${esquemaVisivel}${prefixo ? "•••" : ""}brizu.com.br${resto}`;
 }
 
 /** Os achados de um PNG: assinatura e blocos de texto ou EXIF. */

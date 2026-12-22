@@ -28,9 +28,10 @@ persona, sem montar ambiente:
   /politica e o cartão da Sofia aberto sobre a home (de 640 px para cima ele abre sozinho;
   em 390, pelo clique). Nas outras páginas a mascote aparece com o cartão fechado. A
   captura mostra a página sem texto trocado: o domínio público da marca que ela escreve
-  (`brizu.com.br`, `brizu.com.br/seu-negocio`) passa na conferência por uma exceção
-  estreita, lida da constante `MARCA` (só como palavra inteira; subdomínio, domínio
-  parecido ou outro caminho reprovam). O LCP da home e de /planos, medido em
+  (`brizu.com.br`, `brizu.com.br/seu-negocio` e, no lembrete de exemplo da home,
+  `https://brizu.com.br/app`) passa na conferência por uma exceção estreita, lida da
+  constante `MARCA` (só como palavra inteira; http, subdomínio, domínio parecido,
+  porta ou outro caminho fora do padrão reprovam, e a recusa diz a forma do trecho). O LCP da home e de /planos, medido em
   cada variação numa aba de contexto novo, vai em `lcp.json` no artefato: o valor é só
   registro (sem limite); uma medição faltando reprova.
 

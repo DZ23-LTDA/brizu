@@ -373,7 +373,7 @@ const manifest = {
     "D8: estados vazio e com dado; nenhuma gravação saiu do navegador no 409 do /agendar",
     "PH-10: profissional, comandas, checkout e cliente vazios e com dado; o pagamento barrado no navegador e as duas lojas iguais no banco antes e depois (toda tabela com shop_id ou tenant_id)",
     "PUB: páginas públicas sem sessão, página inteira e sem texto trocado; o LCP da home e dos planos em lcp.json, só registro",
-    "exceção da conferência: o domínio público da marca (MARCA.dominio) e os caminhos que o código escreve com ele (como brizu.com.br/seu-negocio), só como palavra inteira; subdomínio, domínio parecido ou outro caminho reprovam",
+    "exceção da conferência: o domínio público da marca (MARCA.dominio) e os caminhos que o código escreve com ele (como brizu.com.br/seu-negocio), e a origem exata https://<domínio> com os caminhos fixos que o código escreve (como https://brizu.com.br/app), só esses literais e como palavra inteira; http, subdomínio, domínio parecido, porta, outro caminho, busca ou fragmento reprovam",
   ],
   capturas,
 };
