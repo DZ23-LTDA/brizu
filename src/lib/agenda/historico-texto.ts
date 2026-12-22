@@ -12,6 +12,11 @@ export type LinhaDoHistorico = {
   quem_e_cliente?: boolean | null;
   origem: string;
   motivo: string | null;
+  /** nos eventos de horário em que o PROFISSIONAL mudou: os nomes de antes e de depois (nunca o uuid) */
+  de_profissional?: string | null;
+  para_profissional?: string | null;
+  /** o horário também mudou (só nos eventos de horário) */
+  mudou_horario?: boolean | null;
 };
 
 const SITUACAO: Record<string, string> = {
@@ -30,6 +35,10 @@ function oQueAconteceu(l: LinhaDoHistorico): string {
     case "desfazer_chegada":
       return "Chegada desfeita";
     case "horario":
+      if (l.de_profissional && l.para_profissional) {
+        const troca = `Profissional trocado de ${l.de_profissional} para ${l.para_profissional}`;
+        return l.mudou_horario ? `${troca} e horário alterado` : troca;
+      }
       return l.quem_e_cliente ? "Remarcado" : "Horário alterado";
     case "pacote":
       return "Sessão do pacote usada";

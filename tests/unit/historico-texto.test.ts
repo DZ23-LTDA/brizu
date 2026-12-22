@@ -69,6 +69,26 @@ describe("textoDoHistorico", () => {
     ).toBe("Horário alterado por Rui, 14:32");
   });
 
+  it('troca de profissional: "Profissional trocado de Rui para Ana por <quem>"', () => {
+    const troca = {
+      evento: "horario",
+      de_profissional: "Rui",
+      para_profissional: "Ana",
+      mudou_horario: false,
+      para: "confirmed",
+    };
+    expect(textoDoHistorico(linha({ ...troca, quem: "Dona" }), HOJE)).toBe(
+      "Profissional trocado de Rui para Ana por Dona, 14:32",
+    );
+    expect(textoDoHistorico(linha({ ...troca, quem: "Dona", mudou_horario: true }), HOJE)).toBe(
+      "Profissional trocado de Rui para Ana e horário alterado por Dona, 14:32",
+    );
+    // só o horário mudou (sem os nomes): continua "Horário alterado"
+    expect(
+      textoDoHistorico(linha({ evento: "horario", quem: "Rui", mudou_horario: true }), HOJE),
+    ).toBe("Horário alterado por Rui, 14:32");
+  });
+
   it("nunca mostra um identificador: sem nome vira o que o banco mandou", () => {
     expect(textoDoHistorico(linha({ quem: "Equipe" }), HOJE)).toBe(
       "Falta marcada por Equipe, 14:32",

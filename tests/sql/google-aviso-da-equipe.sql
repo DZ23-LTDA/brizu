@@ -35,6 +35,9 @@ BEGIN
   INSERT INTO public.professionals (id, shop_id, name, active) VALUES (v_p1, v_loja, 'P1', true), (v_p2, v_loja, 'P2', true);
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active)
   VALUES (v_serv, v_loja, 'Corte', 50, 30, true);
+  -- os dois profissionais fazem o Corte: mover para outro profissional exige o vínculo (20261124003025)
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id)
+  VALUES (v_loja, v_p1, v_serv), (v_loja, v_p2, v_serv);
   INSERT INTO public.clients (id, shop_id, name, phone) VALUES (v_cli, v_loja, 'C', '11955559201');
   INSERT INTO public.service_packages (id, shop_id, name, total_sessions, service_ids) VALUES (v_pac, v_loja, 'Pacote', 3, ARRAY[v_serv]);
   INSERT INTO public.client_packages (id, shop_id, client_id, package_id, total_sessions, sessions_used, expires_at)

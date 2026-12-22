@@ -239,11 +239,13 @@ export const getHorariosLivresParaAgendar = createServerFn({ method: "POST" })
  */
 export const getRescheduleAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { appointmentId: string; dateISO: string }) =>
+  .validator((d: { appointmentId: string; dateISO: string; professionalId?: string }) =>
     z
       .object({
         appointmentId: z.string().uuid(),
         dateISO: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        // A1b (trocar profissional): os horários livres do NOVO profissional, no mesmo serviço
+        professionalId: z.string().uuid().optional(),
       })
       .parse(d),
   )
@@ -258,5 +260,34 @@ export const getRescheduleAvailability = createServerFn({ method: "POST" })
     const { computeShopAvailability, opcoesDaRemarcacao } = await import("./availability.server");
     const opcoes = opcoesDaRemarcacao(apt, data.dateISO, context.userId);
     if (!opcoes) return { slots: [], notes: ["invalid_time"] };
+    if (data.professionalId && data.professionalId !== apt.professional_id) {
+      // trocar de profissional é de quem opera a agenda, e o destino tem de atender o serviço (a recusa final
+      // é do banco: brizu_mover_atendimento); aqui só se evita oferecer horário de quem não pode receber
+      const { profissionaisParaTroca } =
+        await import("@/lib/agenda/profissionais-para-troca.server");
+      const lista = await profissionaisParaTroca(context.userId, apt);
+      if (!lista.some((p) => p.id === data.professionalId)) throw new Error("forbidden");
+      return computeShopAvailability({ ...opcoes, professionalId: data.professionalId });
+    }
     return computeShopAvailability(opcoes);
+  });
+
+/**
+ * A1b: quem pode receber este atendimento no lugar do profissional atual: ativos, da loja, que atendem o
+ * serviço dele (o mesmo vínculo que as reservas e o banco exigem). Só para quem opera a agenda.
+ */
+export const listarProfissionaisParaTroca = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { appointmentId: string }) =>
+    z.object({ appointmentId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: apt, error } = await context.supabase
+      .from("appointments")
+      .select("id, shop_id, professional_id, service_id")
+      .eq("id", data.appointmentId)
+      .maybeSingle();
+    if (error || !apt) throw new Error("forbidden");
+    const { profissionaisParaTroca } = await import("@/lib/agenda/profissionais-para-troca.server");
+    return { profissionais: await profissionaisParaTroca(context.userId, apt) };
   });

@@ -16373,6 +16373,9 @@ export type Database = {
           para: string | null
           quem: string | null
           quem_e_cliente: boolean
+          de_profissional: string | null
+          para_profissional: string | null
+          mudou_horario: boolean
         }[]
       }
       brizu_expirar_pedidos_de_midia_whatsapp: {

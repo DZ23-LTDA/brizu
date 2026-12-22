@@ -100,6 +100,8 @@ export function mensagemDoMover(code: string, ate?: string | null): string {
       return "Este atendimento já foi encerrado e não pode ser movido.";
     case "PROFISSIONAL_INVALIDO":
       return "Esse profissional não está ativo nesta loja.";
+    case "PROFISSIONAL_NAO_ATENDE":
+      return "Esse profissional não faz este serviço. Escolha outro profissional ou ajuste os serviços dele no cadastro.";
     case "LOJA_SOMENTE_LEITURA":
       return MENSAGEM_LOJA_SOMENTE_LEITURA;
     case "SEM_SESSAO":

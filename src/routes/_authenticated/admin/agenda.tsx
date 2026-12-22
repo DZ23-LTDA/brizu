@@ -1654,15 +1654,27 @@ function ApptCard({
             secundaria={(acao) => {
               if (acao === "remarcar")
                 return onRemarcado ? (
-                  <RemarcarAtendimento
-                    appointmentId={a.id}
-                    profissionalId={a.professional_id}
-                    lojaId={lojaId}
-                    inicio={a.starts_at}
-                    descricao={descricao}
-                    onRemarcado={onRemarcado}
-                    onIncerto={onIncerto}
-                  />
+                  <>
+                    <RemarcarAtendimento
+                      appointmentId={a.id}
+                      profissionalId={a.professional_id}
+                      lojaId={lojaId}
+                      inicio={a.starts_at}
+                      descricao={descricao}
+                      onRemarcado={onRemarcado}
+                      onIncerto={onIncerto}
+                    />
+                    <RemarcarAtendimento
+                      trocar
+                      appointmentId={a.id}
+                      profissionalId={a.professional_id}
+                      lojaId={lojaId}
+                      inicio={a.starts_at}
+                      descricao={descricao}
+                      onRemarcado={onRemarcado}
+                      onIncerto={onIncerto}
+                    />
+                  </>
                 ) : null;
               if (acao === "qr")
                 return a.check_in_token ? <CheckinQrButton token={a.check_in_token} /> : null;

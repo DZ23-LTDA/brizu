@@ -145,6 +145,8 @@ const USUARIO = new Map([
   ["tests/sql/profissional-marca-falta.sql", "supabase_admin"],
   // historico-do-atendimento: a RPC do histórico e a leitura direta só dos operadores (20261124003005)
   ["tests/sql/historico-do-atendimento.sql", "supabase_admin"],
+  // trocar-profissional: o destino atende o serviço e o histórico diz de quem para quem (20261124003025)
+  ["tests/sql/trocar-profissional.sql", "supabase_admin"],
   ["tests/sql/fila-worker-prioridade.sql", "supabase_admin"],
   // cliente-remarca-loja-ativa: o cliente remarca na loja ativa e a loja sem
   // plano o barra (dz23_can_write libera session_user postgres; 20261124002570),

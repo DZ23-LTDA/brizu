@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, Loader2 } from "lucide-react";
+import { CalendarClock, Loader2, UserRoundCog } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -46,6 +46,7 @@ export function RemarcarAtendimento({
   descricao,
   onRemarcado,
   onIncerto,
+  trocar = false,
 }: {
   appointmentId: string;
   profissionalId: string | null;
@@ -59,6 +60,11 @@ export function RemarcarAtendimento({
    * fechar o detalhe, para não mostrar o horário velho como se nada tivesse mudado.
    */
   onIncerto?: () => void;
+  /**
+   * A1b: o mesmo diálogo, para TROCAR o profissional (e escolher um horário livre dele). A lista de profissionais
+   * vem do servidor já filtrada (ativos e que atendem o serviço); a recusa final é do banco.
+   */
+  trocar?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [dia, setDia] = useState(() => diaNaLoja(inicio));
@@ -66,6 +72,12 @@ export function RemarcarAtendimento({
   const [carregando, setCarregando] = useState(false);
   const [erroDaLista, setErroDaLista] = useState<string | null>(null);
   const [escolhido, setEscolhido] = useState<SlotOut | null>(null);
+  // trocar profissional: quem pode receber o atendimento e quem foi escolhido
+  const [profissionais, setProfissionais] = useState<Array<{ id: string; name: string }> | null>(
+    null,
+  );
+  const [erroProfissionais, setErroProfissionais] = useState<string | null>(null);
+  const [profEscolhido, setProfEscolhido] = useState<{ id: string; name: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [recusa, setRecusa] = useState<string | null>(null);
   // o aviso pendente e o que a equipe já confirmou antes dele (expediente e depois Google)
@@ -84,8 +96,19 @@ export function RemarcarAtendimento({
     setErroDaLista(null);
     try {
       // carregada só ao abrir o diálogo: o resto da Agenda não depende dela
+      // trocar: sem profissional escolhido ainda, não há lista de horários
+      if (trocar && !profEscolhido) {
+        setSlots([]);
+        return;
+      }
       const { getRescheduleAvailability } = await import("@/lib/availability.functions");
-      const r = await getRescheduleAvailability({ data: { appointmentId, dateISO: dia } });
+      const r = await getRescheduleAvailability({
+        data: {
+          appointmentId,
+          dateISO: dia,
+          ...(trocar ? { professionalId: profEscolhido!.id } : {}),
+        },
+      });
       if (meu !== pedidoDaLista.current) return;
       setSlots((r.slots ?? []) as SlotOut[]);
     } catch {
@@ -95,7 +118,7 @@ export function RemarcarAtendimento({
     } finally {
       if (meu === pedidoDaLista.current) setCarregando(false);
     }
-  }, [appointmentId, dia]);
+  }, [appointmentId, dia, trocar, profEscolhido]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -107,8 +130,26 @@ export function RemarcarAtendimento({
     setDia(diaNaLoja(inicio));
     setRecusa(null);
     setEscolhido(null);
+    setProfEscolhido(null);
+    setProfissionais(null);
+    setErroProfissionais(null);
     setAberto(true);
   }
+
+  const carregarProfissionais = useCallback(async () => {
+    setErroProfissionais(null);
+    try {
+      const { listarProfissionaisParaTroca } = await import("@/lib/availability.functions");
+      const r = await listarProfissionaisParaTroca({ data: { appointmentId } });
+      setProfissionais(r.profissionais);
+    } catch {
+      setProfissionais(null);
+      setErroProfissionais("Não foi possível carregar os profissionais.");
+    }
+  }, [appointmentId]);
+  useEffect(() => {
+    if (aberto && trocar) void carregarProfissionais();
+  }, [aberto, trocar, carregarProfissionais]);
 
   async function remarcar(confirmados: { google: boolean; expediente: boolean }) {
     if (!escolhido || emAndamento.current) return;
@@ -120,7 +161,9 @@ export function RemarcarAtendimento({
       try {
         const { data, error } = await supabase.rpc("brizu_mover_atendimento", {
           _appointment_id: appointmentId,
-          _professional_id: escolhido.professional_id || (profissionalId ?? ""),
+          _professional_id: trocar
+            ? (profEscolhido?.id ?? "")
+            : escolhido.professional_id || (profissionalId ?? ""),
           _starts_at: escolhido.starts_at,
           _confirmar_google: confirmados.google,
           _confirmar_expediente: confirmados.expediente,
@@ -159,7 +202,11 @@ export function RemarcarAtendimento({
         void carregar();
         return;
       }
-      toast.success(`Remarcado para ${formatDateBR(escolhido.starts_at)} às ${escolhido.label}`);
+      toast.success(
+        trocar
+          ? `Profissional trocado para ${profEscolhido?.name ?? "o novo profissional"}, ${formatDateBR(escolhido.starts_at)} às ${escolhido.label}`
+          : `Remarcado para ${formatDateBR(escolhido.starts_at)} às ${escolhido.label}`,
+      );
       try {
         const { syncAppointmentToGoogle } = await import("@/lib/google/google-calendar.functions");
         void syncAppointmentToGoogle({ data: { appointmentId } }).catch(() => {});
@@ -179,22 +226,90 @@ export function RemarcarAtendimento({
       <Button
         size="sm"
         variant="outline"
-        aria-label={`Remarcar atendimento de ${descricao}`}
+        aria-label={
+          trocar ? `Trocar profissional de ${descricao}` : `Remarcar atendimento de ${descricao}`
+        }
         onClick={abrir}
       >
-        <CalendarClock className="mr-1.5 h-4 w-4" aria-hidden="true" />
-        Remarcar
+        {trocar ? (
+          <UserRoundCog className="mr-1.5 h-4 w-4" aria-hidden="true" />
+        ) : (
+          <CalendarClock className="mr-1.5 h-4 w-4" aria-hidden="true" />
+        )}
+        {trocar ? "Trocar profissional" : "Remarcar"}
       </Button>
 
       <Dialog open={aberto} onOpenChange={(v) => !enviando && setAberto(v)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remarcar atendimento</DialogTitle>
+            <DialogTitle>{trocar ? "Trocar profissional" : "Remarcar atendimento"}</DialogTitle>
             <DialogDescription>
-              Hoje: {formatDateBR(inicio)} às {formatTimeBR(inicio)}. Escolha o novo dia e horário;
-              o profissional continua o mesmo.
+              {trocar
+                ? `Hoje: ${formatDateBR(inicio)} às ${formatTimeBR(inicio)}. Escolha quem passa a atender e um horário livre dele.`
+                : `Hoje: ${formatDateBR(inicio)} às ${formatTimeBR(inicio)}. Escolha o novo dia e horário; o profissional continua o mesmo.`}
             </DialogDescription>
           </DialogHeader>
+
+          {trocar && (
+            <div className="space-y-2">
+              <p id="trocar-profissional-rotulo" className="text-sm font-medium">
+                Novo profissional
+              </p>
+              {erroProfissionais ? (
+                <div role="alert" className="space-y-2 text-sm text-destructive">
+                  <p>{erroProfissionais}</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void carregarProfissionais()}
+                  >
+                    Tentar de novo
+                  </Button>
+                </div>
+              ) : profissionais === null ? (
+                <div
+                  className="flex justify-center p-2"
+                  role="status"
+                  aria-label="Carregando profissionais"
+                >
+                  <Loader2
+                    className="h-5 w-5 animate-spin text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </div>
+              ) : profissionais.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum outro profissional ativo faz este serviço. Ajuste os serviços dele no
+                  cadastro.
+                </p>
+              ) : (
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-labelledby="trocar-profissional-rotulo"
+                >
+                  {profissionais.map((p) => (
+                    <Button
+                      key={p.id}
+                      type="button"
+                      variant={profEscolhido?.id === p.id ? "default" : "outline"}
+                      aria-pressed={profEscolhido?.id === p.id}
+                      disabled={enviando}
+                      className="h-11"
+                      onClick={() => {
+                        setProfEscolhido(p);
+                        setEscolhido(null);
+                        setRecusa(null);
+                      }}
+                    >
+                      {p.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="remarcar-painel-dia">Novo dia</Label>
@@ -235,6 +350,10 @@ export function RemarcarAtendimento({
                   Tentar de novo
                 </Button>
               </div>
+            ) : trocar && !profEscolhido ? (
+              <p className="text-sm text-muted-foreground">
+                Escolha o profissional para ver os horários.
+              </p>
             ) : slots.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Sem horário livre neste dia. Tente outro dia.
@@ -279,7 +398,13 @@ export function RemarcarAtendimento({
               {enviando ? (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
               ) : null}
-              {escolhido ? `Remarcar para ${escolhido.label}` : "Remarcar"}
+              {trocar
+                ? escolhido
+                  ? `Trocar para ${profEscolhido?.name ?? ""} às ${escolhido.label}`
+                  : "Trocar profissional"
+                : escolhido
+                  ? `Remarcar para ${escolhido.label}`
+                  : "Remarcar"}
             </Button>
           </DialogFooter>
         </DialogContent>

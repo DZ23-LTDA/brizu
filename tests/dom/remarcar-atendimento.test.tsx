@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   lista: vi.fn(),
+  profissionais: vi.fn(),
   toastOk: vi.fn(),
   toastErro: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("@/lib/availability.functions", () => ({
   getRescheduleAvailability: (a: unknown) => mocks.lista(a),
+  listarProfissionaisParaTroca: (a: unknown) => mocks.profissionais(a),
 }));
 vi.mock("@/lib/google/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve({}),
@@ -104,6 +106,12 @@ const confirmar = (dialogo: HTMLElement, rotulo: string) =>
 beforeEach(() => {
   mocks.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
   mocks.lista.mockReset().mockResolvedValue({ slots: SLOTS, notes: [] });
+  mocks.profissionais.mockReset().mockResolvedValue({
+    profissionais: [
+      { id: "prof-2", name: "Caio" },
+      { id: "prof-3", name: "Duda" },
+    ],
+  });
   mocks.toastOk.mockReset();
   mocks.toastErro.mockReset();
   aoRemarcar.mockReset();
@@ -355,5 +363,127 @@ describe("Remarcar no detalhe", () => {
     // a resposta atrasada do primeiro dia foi descartada
     expect(within(dialogo).queryByRole("button", { name: "10:00" })).toBeNull();
     expect(within(dialogo).getByRole("button", { name: "11:00" })).toBeTruthy();
+  });
+});
+
+// A1b: o MESMO diálogo, para trocar o profissional. A lista de quem pode receber vem do servidor (ativos e que
+// atendem o serviço); os horários são os do profissional escolhido; o banco confere de novo (PROFISSIONAL_NAO_ATENDE).
+function montarTroca() {
+  return render(
+    <RemarcarAtendimento
+      trocar
+      appointmentId="ag-1"
+      profissionalId="prof-1"
+      lojaId="loja-1"
+      inicio="2099-01-09T13:00:00.000Z"
+      descricao="Ana às 10:00 (Corte)"
+      onRemarcado={aoRemarcar}
+    />,
+  );
+}
+
+async function abrirTroca() {
+  fireEvent.click(
+    screen.getByRole("button", { name: "Trocar profissional de Ana às 10:00 (Corte)" }),
+  );
+  return await screen.findByRole("dialog", { name: "Trocar profissional" });
+}
+
+// WCAG 2.5.3 (rótulo no nome): o nome acessível do botão tem de COMEÇAR pelo texto visível, senão quem comanda por
+// voz ("clicar em Trocar profissional") não acerta e o axe reprova (label-content-name-mismatch).
+describe("Nome acessível dos botões do detalhe começa pelo texto visível (WCAG 2.5.3)", () => {
+  it.each([
+    ["Remarcar", () => montar()],
+    ["Trocar profissional", () => montarTroca()],
+  ])("%s", (visivel, montarTela) => {
+    montarTela();
+    const botao = screen.getByRole("button", { name: new RegExp(`^${visivel}`) });
+    expect(botao.textContent?.trim()).toBe(visivel);
+    const nome = botao.getAttribute("aria-label") ?? "";
+    expect(nome.toLowerCase().startsWith(visivel.toLowerCase())).toBe(true);
+    expect(nome).toContain("Ana às 10:00 (Corte)");
+  });
+});
+
+describe("Trocar profissional no detalhe", () => {
+  it("lista só quem o servidor mandou, e os horários só aparecem depois de escolher o profissional", async () => {
+    montarTroca();
+    const dialogo = await abrirTroca();
+    expect(await within(dialogo).findByRole("button", { name: "Caio" })).toBeTruthy();
+    expect(within(dialogo).getByRole("button", { name: "Duda" })).toBeTruthy();
+    expect(mocks.profissionais).toHaveBeenCalledWith({ data: { appointmentId: "ag-1" } });
+    expect(mocks.lista).not.toHaveBeenCalled();
+    expect(within(dialogo).getByText(/Escolha o profissional para ver os horários/)).toBeTruthy();
+    expect(within(dialogo).getByRole("button", { name: "Trocar profissional" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("escolher o profissional pede os horários DELE, e confirmar manda o profissional novo ao banco", async () => {
+    montarTroca();
+    const dialogo = await abrirTroca();
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "Caio" }));
+    await waitFor(() =>
+      expect(mocks.lista).toHaveBeenCalledWith({
+        data: { appointmentId: "ag-1", dateISO: "2099-01-09", professionalId: "prof-2" },
+      }),
+    );
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "10:00" }));
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Trocar para Caio às 10:00" }));
+    });
+    await waitFor(() =>
+      expect(mocks.rpc).toHaveBeenCalledWith(
+        "brizu_mover_atendimento",
+        expect.objectContaining({
+          _appointment_id: "ag-1",
+          _professional_id: "prof-2",
+          _starts_at: SLOTS[0]!.starts_at,
+        }),
+      ),
+    );
+    await waitFor(() => expect(aoRemarcar).toHaveBeenCalledTimes(1));
+    expect(mocks.toastOk).toHaveBeenCalledWith(
+      expect.stringMatching(/Profissional trocado para Caio/),
+    );
+  });
+
+  it("o banco recusa porque o profissional não atende o serviço: frase própria, nada fecha", async () => {
+    mocks.rpc.mockResolvedValue({
+      data: { ok: false, code: "PROFISSIONAL_NAO_ATENDE" },
+      error: null,
+    });
+    montarTroca();
+    const dialogo = await abrirTroca();
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "Duda" }));
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "10:00" }));
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Trocar para Duda às 10:00" }));
+    });
+    expect((await within(dialogo).findByRole("alert")).textContent).toMatch(/não faz este serviço/);
+    expect(aoRemarcar).not.toHaveBeenCalled();
+  });
+
+  it("sem outro profissional que faça o serviço: avisa, sem botão de escolha", async () => {
+    mocks.profissionais.mockResolvedValue({ profissionais: [] });
+    montarTroca();
+    const dialogo = await abrirTroca();
+    expect(
+      await within(dialogo).findByText(/Nenhum outro profissional ativo faz este serviço/),
+    ).toBeTruthy();
+  });
+
+  it("a lista de profissionais que falha mostra erro com Tentar de novo", async () => {
+    mocks.profissionais.mockRejectedValueOnce(new Error("caiu"));
+    montarTroca();
+    const dialogo = await abrirTroca();
+    expect((await within(dialogo).findByRole("alert")).textContent).toMatch(
+      /Não foi possível carregar os profissionais/,
+    );
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Tentar de novo" }));
+    });
+    expect(await within(dialogo).findByRole("button", { name: "Caio" })).toBeTruthy();
   });
 });
