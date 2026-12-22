@@ -5,7 +5,8 @@ import { descreverDeslocamentos, piorJanela, type Deslocamento } from "../suppor
 /**
  * CLS das páginas em que o A/B de desempenho mede (medir-desempenho): a página
  * abre como a de um visitante novo (sem consentimento respondido, sem fontes no
- * cache, com animação), um PerformanceObserver registra desde o começo
+ * cache, com animação, com as imagens chegando 1,5 s depois, como numa rede
+ * lenta), um PerformanceObserver registra desde o começo
  * (buffered) cada layout-shift com os nós que se deslocaram (o seletor e os
  * retângulos antes e depois), e o teste espera a página assentar: o load, as
  * fontes, a mascote (que aparece aos 3 s) e 1,5 s sem deslocamento novo. Passou
@@ -50,6 +51,13 @@ const ASSENTA_DEPOIS_DO_LOAD_MS = 4_000;
 const QUIETA_POR_MS = 1_500;
 /** Teto da espera pela página quieta, depois do load. */
 const ESPERA_MAXIMA_MS = 20_000;
+/**
+ * Cada imagem chega com este atraso, como na rede lenta do Lighthouse: sem ele,
+ * no runner a imagem chega antes da primeira pintura, e uma <img> que reserva a
+ * proporção errada não desloca nada aqui, mas desloca no celular de verdade (foi
+ * o 0,039 da loja: a capa 600x745 num <img> que reservava 560x560).
+ */
+const ATRASO_DAS_IMAGENS_MS = 1_500;
 
 // load, fontes, 6 s de espera e até 20 s até assentar: 30 s é pouco num runner ocupado
 test.describe.configure({ timeout: 90_000 });
@@ -128,6 +136,14 @@ for (const { largura, altura } of TELAS) {
       });
       try {
         await contexto.addInitScript(registrarDeslocamentos);
+        await contexto.route("**/*", async (rotaDoPedido) => {
+          if (rotaDoPedido.request().resourceType() === "image")
+            await new Promise((pronto) => setTimeout(pronto, ATRASO_DAS_IMAGENS_MS));
+          // o contexto pode ter fechado durante o atraso (fim do teste): só esse erro é ignorado
+          await rotaDoPedido.fallback().catch((erro: unknown) => {
+            if (!/closed/i.test(String(erro))) throw erro;
+          });
+        });
         const page = await contexto.newPage();
         // os pedidos em voo contam do começo ao fim: o networkidle do Playwright só
         // dispara uma vez, e um pedido lento que sai depois dele passaria despercebido
@@ -142,6 +158,19 @@ for (const { largura, altura } of TELAS) {
           emVoo.delete(pedido);
           mudouARede = Date.now();
         };
+        // imagem que falhou na rede: o ResponsiveImage troca o <img> pelo aviso, e
+        // ela some do DOM; por isso a prova é o pedido, não o elemento
+        const imagensQueFalharam: string[] = [];
+        page.on("requestfailed", (pedido) => {
+          // cancelada pelo próprio navegador (troca de srcset, <img> que saiu) não é quebrada
+          const motivo = pedido.failure()?.errorText ?? "";
+          if (pedido.resourceType() === "image" && !motivo.includes("ERR_ABORTED"))
+            imagensQueFalharam.push(`${motivo} ${pedido.url()}`);
+        });
+        page.on("response", (resposta) => {
+          if (resposta.request().resourceType() === "image" && resposta.status() >= 400)
+            imagensQueFalharam.push(`${resposta.status()} ${resposta.url()}`);
+        });
         page.on("request", entrou);
         page.on("requestfinished", saiu);
         page.on("requestfailed", saiu);
@@ -197,6 +226,36 @@ for (const { largura, altura } of TELAS) {
           await page.waitForTimeout(250);
         }
         await conferirAPagina("ao fim da medida");
+        // a medida vale com as imagens de verdade chegando tarde: nenhum pedido de
+        // imagem falhou (o aviso no lugar da foto não prova nada), nenhuma <img>
+        // terminou sem imagem e a de prioridade alta (o LCP, como a capa da loja)
+        // carregou. Vale para as imagens pedidas durante a medida: a lazy fora da
+        // tela não é pedida, e também não desloca a tela que se vê
+        expect(imagensQueFalharam, `${rota}: pedidos de imagem que falharam`).toEqual([]);
+        const imagens = await page.evaluate(() =>
+          [...document.images].map((img) => ({
+            src: img.currentSrc || img.src,
+            carregou: img.complete && img.naturalWidth > 0,
+            // terminou sem imagem (a lazy fora da tela nem começou: não conta)
+            quebrada: img.complete && img.naturalWidth === 0,
+            prioritaria: img.getAttribute("fetchpriority") === "high",
+          })),
+        );
+        expect(
+          imagens.filter((i) => i.quebrada && i.src).map((i) => i.src),
+          `${rota}: imagens quebradas`,
+        ).toEqual([]);
+        // a home, os planos e a loja abrem com uma foto de prioridade alta (o LCP);
+        // o /agendar não tem. Lista vazia fora do /agendar é falha, não aprovação
+        const prioritarias = imagens.filter((i) => i.prioritaria);
+        if (!rota.startsWith("/agendar/"))
+          expect(prioritarias.length, `${rota}: nenhuma imagem de prioridade alta`).toBeGreaterThan(
+            0,
+          );
+        expect(
+          prioritarias.filter((i) => !i.carregou).map((i) => i.src),
+          `${rota}: imagens de prioridade alta que não carregaram`,
+        ).toEqual([]);
         const deslocamentos = await page.evaluate(() => window.__deslocamentos ?? []);
         const { cls, deslocamentos: culpados } = piorJanela(deslocamentos);
         const lista = descreverDeslocamentos(culpados);

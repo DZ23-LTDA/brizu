@@ -7,6 +7,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { estiloDoAviso } from "@/lib/ui/aviso-de-imagem";
+
 describe("ResponsiveImage, imagem indisponível", () => {
   it("o texto do aviso não usa opacidade (herda a cor do token)", () => {
     const fonte = readFileSync("src/components/ui/responsive-image.tsx", "utf8");
@@ -27,5 +29,23 @@ describe("ResponsiveImage, imagem indisponível", () => {
     const fonte = readFileSync("src/components/ui/responsive-image.tsx", "utf8");
     expect(fonte).toContain("className?.replace(");
     expect(fonte).toMatch(/opacity-\\d\+/);
+  });
+
+  it("a caixa do aviso mantém a proporção e não passa da largura do contêiner", () => {
+    // a capa da loja (600x750) num celular: a largura do contêiner (até 600) e a altura pela proporção
+    expect(estiloDoAviso(600, 750)).toEqual({
+      width: "100%",
+      maxWidth: 600,
+      height: "auto",
+      aspectRatio: "600 / 750",
+    });
+    expect(estiloDoAviso("48", "48")).toMatchObject({ maxWidth: 48, aspectRatio: "48 / 48" });
+    // com unidade não dá para calcular a proporção: vale o que veio
+    expect(estiloDoAviso("48px", "48px")).toEqual({ width: "48px", height: "48px" });
+  });
+
+  it("sem as duas medidas, a caixa leva só o que veio (nada inventado)", () => {
+    expect(estiloDoAviso(600, undefined)).toEqual({ width: 600, height: undefined });
+    expect(estiloDoAviso(undefined, undefined)).toEqual({ width: undefined, height: undefined });
   });
 });

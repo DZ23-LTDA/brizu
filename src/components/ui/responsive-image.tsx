@@ -11,6 +11,7 @@
 import { forwardRef, useState, type ImgHTMLAttributes, type SyntheticEvent } from "react";
 
 import { cn } from "@/lib/utils";
+import { estiloDoAviso } from "@/lib/ui/aviso-de-imagem";
 import { getPictureSources } from "@/lib/conteudo/picture-sources";
 
 export type ResponsiveImageProps = Omit<
@@ -64,7 +65,7 @@ export const ResponsiveImage = forwardRef<HTMLImageElement, ResponsiveImageProps
             // a opacidade é da imagem (ex.: opacity-10 em contato.tsx); herdada pelo aviso, apagaria o texto
             className?.replace(/(^|\s)(?:[\w-]+:)*opacity-\d+(?=\s|$)/g, "$1"),
           )}
-          style={{ width, height }}
+          style={estiloDoAviso(width, height)}
         >
           <div className="flex flex-col items-center gap-2 p-4 text-center">
             <div className="h-8 w-8 rounded-full bg-muted/30 flex items-center justify-center">
