@@ -579,6 +579,7 @@ function UserDetailDialog({
                     navigator.clipboard.writeText(actionLink);
                     toast.success("Copiado");
                   }}
+                  aria-label="Copiar o link gerado"
                 >
                   <Copy className="h-3 w-3" />
                 </Button>

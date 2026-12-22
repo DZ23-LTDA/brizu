@@ -761,6 +761,11 @@ function ImportsPage() {
                           confirm(`Remover ${i.success_rows} barbearias importadas?`) &&
                           rollbackMut.mutate(i.id)
                         }
+                        aria-label={
+                          i.success_rows === 1
+                            ? "Remover a barbearia importada"
+                            : `Remover as ${i.success_rows} barbearias importadas`
+                        }
                       >
                         <Trash2 className="size-4" />
                       </Button>
