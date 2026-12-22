@@ -597,6 +597,7 @@ function SortablePhoto({ photo, onRemove }: { photo: Photo; onRemove: () => void
         size="icon"
         variant="destructive"
         onClick={onRemove}
+        aria-label={photo.caption ? `Remover a foto ${photo.caption}` : "Remover a foto"}
         className="absolute top-2 right-2 h-7 w-7 opacity-0 group-hover:opacity-100 transition"
       >
         <Trash2 className="h-3.5 w-3.5" />

@@ -526,7 +526,10 @@ function SidebarBody({
                 return (
                   <Tooltip key={entry.id}>
                     <TooltipTrigger asChild>
-                      <button className="w-full flex items-center justify-center rounded-md p-2 text-sidebar-foreground hover:bg-sidebar-accent any-pointer-coarse:min-h-11">
+                      <button
+                        aria-label={entry.label}
+                        className="w-full flex items-center justify-center rounded-md p-2 text-sidebar-foreground hover:bg-sidebar-accent any-pointer-coarse:min-h-11"
+                      >
                         <GroupIcon className="h-4 w-4" />
                       </button>
                     </TooltipTrigger>
@@ -607,6 +610,7 @@ function LeafRow({
           <Link
             to={leaf.to}
             onClick={onNavigate}
+            aria-label={leaf.label}
             className={[
               "flex items-center justify-center rounded-md p-2 transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11",
               active

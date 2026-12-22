@@ -180,7 +180,12 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
                   checked={t.active}
                   onCheckedChange={(active) => toggle.mutate({ id: t.id, active })}
                 />
-                <Button size="icon" variant="ghost" onClick={() => del.mutate(t.id)}>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => del.mutate(t.id)}
+                  aria-label={`Excluir modelo ${t.name}`}
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -357,7 +362,12 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
                   checked={r.active}
                   onCheckedChange={(active) => toggle.mutate({ id: r.id, active })}
                 />
-                <Button size="icon" variant="ghost" onClick={() => del.mutate(r.id)}>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => del.mutate(r.id)}
+                  aria-label={`Excluir regra ${r.name}`}
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>

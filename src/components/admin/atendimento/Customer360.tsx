@@ -85,6 +85,7 @@ export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360P
             className="h-7 w-7 text-gold-ink hover:bg-gold/10"
             onClick={onAnalyze}
             disabled={analyzing}
+            aria-label="Atualizar a análise da Sofia"
           >
             <RefreshCw className={cn("h-4 w-4", analyzing && "animate-spin")} />
           </Button>

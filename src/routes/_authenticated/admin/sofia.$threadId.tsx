@@ -336,7 +336,11 @@ function SofiaThreadPage() {
           onChange={(e) => setDraft(e.target.value)}
           disabled={isBusy || !accessToken || !envioLiberado}
         />
-        <Button type="submit" disabled={isBusy || !draft.trim() || !accessToken || !envioLiberado}>
+        <Button
+          type="submit"
+          disabled={isBusy || !draft.trim() || !accessToken || !envioLiberado}
+          aria-label="Enviar pergunta"
+        >
           <Send className="h-4 w-4" />
         </Button>
       </form>
