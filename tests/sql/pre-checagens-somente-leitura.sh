@@ -17,7 +17,9 @@ set -eu
 # (PLANO-BRIZU R44.2); no Linux e no CI a variável não tem efeito
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. scripts/db/alvo-do-banco.sh
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 F=scripts/deploy/pre-checagens.sql
 DESTINO=/tmp/pre-checagens-prova.sql
 INJETADO=/tmp/pre-checagens-prova-escrita.sql

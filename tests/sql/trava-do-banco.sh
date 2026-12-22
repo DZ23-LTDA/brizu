@@ -25,7 +25,9 @@ set -eu
 export MSYS_NO_PATHCONV=1
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 AUX="$RAIZ/scripts/db/segurar-trava-do-banco.sh"
-DB=${BRIZU_DB_CONTAINER:-${SUPABASE_DB_CONTAINER:-brizu-supabase-db}}
+. "$RAIZ/scripts/db/alvo-do-banco.sh"
+DB=$(alvo_do_banco) || exit 2
+exigir_descartavel "$DB"
 # cada execução registra a sua chave (arquivo com o nome da chave, o pid do
 # roteiro e a hora em que esse processo nasceu) e apaga o registro quando
 # termina; o que sobra é de uma execução morta

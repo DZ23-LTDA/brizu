@@ -17,7 +17,9 @@
 # e grava por cima do bloqueio ainda não confirmado.
 # Rodar: sh tests/sql/google-bloqueio-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PFX=conc-google
 RUN="$PFX-sem-execucao"
 TOKEN=""

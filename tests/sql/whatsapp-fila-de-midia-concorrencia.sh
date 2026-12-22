@@ -21,7 +21,9 @@ set -eu
 # Windows TMP é a pasta temporária do usuário). Zerada antes de qualquer trap;
 # o trap só apaga o que o mktemp criou dentro de /tmp.
 PROVA_TMP=""
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PFX=conc-midia
 # a execução ganha um TOKEN ao se registrar (posse por execução, R15); toda
 # conexão leva '$PFX-<token>' no application_name, e as de fundo se registram

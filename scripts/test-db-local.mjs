@@ -30,14 +30,17 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { alvoDoBanco } from "./db/alvo-do-banco.mjs";
 import { SH_PERMITIDOS, temLinhaFinal } from "./db/roteiros-sh.mjs";
 
-const CONTAINER = process.env.BRIZU_DB_CONTAINER || "brizu-supabase-db";
+// UMA variável (BRIZU_DB_CONTAINER); SUPABASE_DB_CONTAINER para outro contêiner é recusada
+const CONTAINER = alvoDoBanco();
 /** BRIZU_SEM_SH=1: só os .sql. Saída de EMERGÊNCIA; o ensaio descartável roda os .sh. */
 const SEM_SH = process.env.BRIZU_SEM_SH === "1";
 /**
  * Os .sh criam e apagam dados e matam sessões: só rodam onde o alvo é DESCARTÁVEL.
- * Autorização explícita: CI do GitHub (GITHUB_ACTIONS=true, definido só pelo runner; contêiner criado na hora) ou o roteiro
+ * Autorização explícita: CI numa máquina do GitHub (GITHUB_ACTIONS=true E RUNNER_ENVIRONMENT=github-hosted, definidos
+ * pelo runner; contêiner criado na hora; o runner self-hosted do PC usa o banco compartilhado e não conta) ou o roteiro
  * scripts/db/ensaio-descartavel.sh (BRIZU_ALVO_DESCARTAVEL=1 E contêiner com o nome sorteado
  * brizu-ensaio-[<sessão>-]<12 hex> E rótulo brizu.ensaio igual ao token BRIZU_ENSAIO_TOKEN, que só o
  * roteiro cria e confere por docker inspect). No banco local do PC
@@ -53,7 +56,7 @@ const rotuloDoEnsaio = () => {
   return r.status === 0 ? r.stdout.trim() : "";
 };
 const ALVO_DESCARTAVEL =
-  process.env.GITHUB_ACTIONS === "true" ||
+  (process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted") ||
   (process.env.BRIZU_ALVO_DESCARTAVEL === "1" &&
     NOME_SORTEADO.test(CONTAINER) &&
     /^[0-9a-f]{24}$/.test(process.env.BRIZU_ENSAIO_TOKEN ?? "") &&
@@ -416,7 +419,6 @@ const ambienteSh = {
   ),
   // os .sh (e a trava do banco) falam com o contêiner JÁ guardado por este script
   BRIZU_DB_CONTAINER: CONTAINER,
-  SUPABASE_DB_CONTAINER: CONTAINER,
 };
 
 // ── uma execução por vez (trava de sessão no banco) ─────────────────────────────
@@ -476,7 +478,7 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
   }
   if (arquivo.endsWith(".sh") && !ALVO_DESCARTAVEL) {
     console.log(
-      `PULA ${arquivo}\n      alvo não autorizado como descartável (GITHUB_ACTIONS=true ou BRIZU_ALVO_DESCARTAVEL=1)`,
+      `PULA ${arquivo}\n      alvo não autorizado como descartável (CI numa máquina do GitHub ou BRIZU_ALVO_DESCARTAVEL=1)`,
     );
     continue;
   }

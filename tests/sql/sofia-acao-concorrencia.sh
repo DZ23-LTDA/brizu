@@ -22,9 +22,11 @@
 # Roda em `npm run test:db-local` (lista SH_PERMITIDOS de scripts/test-db-local.mjs,
 # que também chama o --limpar antes e depois). Sozinho:
 #         sh tests/sql/sofia-acao-concorrencia.sh   (RODADAS=n, N=n)
-# Requer: contêiner no ar (BRIZU_DB_CONTAINER; padrão brizu-supabase-db). Apaga o que criou no fim.
+# Requer: contêiner no ar (BRIZU_DB_CONTAINER, um banco descartável; outro é recusado). Apaga o que criou no fim.
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PFX=conc-sofia-acao
 RUN="$PFX-sem-execucao"
 TOKEN=""

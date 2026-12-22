@@ -20,7 +20,9 @@
 # de teste existentes).
 # Rodar: sh tests/sql/assistente-publicar-concorrencia.sh
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 DB="docker exec -i $CT $PSQL"
 PFX=pub-corrida

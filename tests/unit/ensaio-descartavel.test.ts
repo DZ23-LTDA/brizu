@@ -100,9 +100,10 @@ describe("ensaio no banco descartável", () => {
     // o ensaio roda os .sh; só ENSAIO_SEM_SH=1 (emergência) os pula
     expect(semComentario).toMatch(/ENSAIO_SEM_SH/);
     expect(semComentario).not.toMatch(/BRIZU_SEM_SH=1 node/);
-    // test-db-local repassa o alvo guardado aos .sh, sem a regra do nome fixo
+    // test-db-local repassa o alvo guardado aos .sh, numa variável só
+    expect(testDbLocal).toMatch(/const CONTAINER = alvoDoBanco\(\);/);
     expect(testDbLocal).toMatch(/BRIZU_DB_CONTAINER: CONTAINER/);
-    expect(testDbLocal).toMatch(/SUPABASE_DB_CONTAINER: CONTAINER/);
+    expect(testDbLocal).not.toMatch(/SUPABASE_DB_CONTAINER: CONTAINER/);
     expect(testDbLocal).not.toMatch(/CONTAINER_DOS_SH/);
     // cada .sh de tests/sql usa a variável, com o mesmo padrão de antes
     const shs = readdirSync(join(raiz, "tests/sql")).filter((f) => f.endsWith(".sh"));
@@ -110,11 +111,33 @@ describe("ensaio no banco descartável", () => {
     // a biblioteca dos .sh (trinco e vida da prova) também fala com o contêiner
     const arquivos = [...shs, ...readdirSync(join(raiz, "tests/sql/lib")).map((f) => `lib/${f}`)];
     expect(arquivos.some((f) => f.endsWith("limpeza-comum.inc"))).toBe(true);
-    // o segurador da trava (scripts/db) usa a mesma variável, antes do alias antigo
+    // o segurador da trava serve às duas famílias (os e2e herdam SUPABASE_DB_CONTAINER
+    // do GITHUB_ENV): aceita uma ou outra e recusa as duas diferentes
     const trava = "scripts/db/segurar-trava-do-banco.sh";
-    const todos = [...arquivos.map((f) => join("tests/sql", f)), trava];
-    const padraoTrava = /\$\{BRIZU_DB_CONTAINER:-\$\{SUPABASE_DB_CONTAINER:-brizu-supabase-db\}\}/;
-    expect(readFileSync(join(raiz, trava), "utf8")).toMatch(padraoTrava);
+    const fonteTrava = readFileSync(join(raiz, trava), "utf8");
+    expect(fonteTrava).toMatch(
+      /^DB=\$\{BRIZU_DB_CONTAINER:-\$\{SUPABASE_DB_CONTAINER:-brizu-supabase-db\}\}$/m,
+    );
+    expect(fonteTrava).toMatch(/apontam para contêineres diferentes/);
+    // cada .sh de tests/sql que fala com o banco passa pela guarda do descartável;
+    // a prova da própria guarda não fala com banco nenhum (usa um docker falso)
+    const provaDaGuarda = "alvo-do-banco-recusas.sh";
+    for (const f of shs.filter((s) => s !== provaDaGuarda)) {
+      const t = readFileSync(join(raiz, "tests/sql", f), "utf8");
+      // o caminho da guarda: pelo $0 (sem cd antes), pela raiz já calculada, ou
+      // relativo à raiz depois do cd para ela
+      expect(t, f).toMatch(
+        /^\. ("\$\(dirname "\$0"\)\/\.\.\/\.\.\/scripts|"\$RAIZ\/scripts|scripts)\/db\/alvo-do-banco\.sh"?$/m,
+      );
+      expect(t, f).toMatch(
+        /^(CT|DB)=\$\(alvo_do_banco\) \|\| exit 2\nexigir_descartavel "\$(CT|DB)"$/m,
+      );
+      expect(t, f).not.toMatch(/SUPABASE_DB_CONTAINER/);
+    }
+    const todos = [
+      ...arquivos.filter((f) => f !== provaDaGuarda).map((f) => join("tests/sql", f)),
+      trava,
+    ];
     for (const f of todos) {
       const t = readFileSync(join(raiz, f), "utf8")
         .split(/\r?\n/)
@@ -172,7 +195,9 @@ describe("ensaio no banco descartável", () => {
 
   it("test-db-local só roda os .sh com alvo autorizado como descartável (GitHub Actions, ou roteiro com contêiner sorteado)", () => {
     const runner = readFileSync(join(raiz, "scripts/test-db-local.mjs"), "utf8");
-    expect(runner).toMatch(/process\.env\.GITHUB_ACTIONS === "true"/);
+    expect(runner).toMatch(
+      /process\.env\.GITHUB_ACTIONS === "true" && process\.env\.RUNNER_ENVIRONMENT === "github-hosted"/,
+    );
     expect(runner).toMatch(/BRIZU_ALVO_DESCARTAVEL === "1"/);
     expect(runner).toMatch(/NOME_SORTEADO\.test\(CONTAINER\)/);
     expect(runner).toMatch(/rotuloDoEnsaio\(\) === process\.env\.BRIZU_ENSAIO_TOKEN/);

@@ -18,7 +18,9 @@
 #         sh tests/sql/checkin-janela-concorrencia.sh   (apaga os dados no fim)
 #         sh tests/sql/checkin-janela-concorrencia.sh --limpar
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 PFX=conc-checkin-janela
 RUN="$PFX-sem-execucao"

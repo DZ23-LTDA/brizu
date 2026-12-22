@@ -164,9 +164,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Banco aplicado: os contratos (supabase/tests) e as verificações
-  # (supabase/verificacoes, tests/sql) rodam no Supabase LOCAL da máquina do
-  # runner (contêiner brizu-supabase-db, com as marcas de banco local). Sem o
+  # Banco aplicado: as verificações .sql (supabase/verificacoes, tests/sql) rodam
+  # no Supabase LOCAL da máquina do runner (contêiner brizu-supabase-db, com as
+  # marcas de banco local); contratos e .sh só no banco descartável. Sem o
   # contêiner o job FALHA — não pula em silêncio.
   banco-local:
     # runner self-hosted com o banco local: só por acionamento manual (quando o
@@ -196,10 +196,9 @@ jobs:
         run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
       - name: Require the local Supabase database container
         run: docker inspect --format '{{.State.Running}}' brizu-supabase-db | grep -qx true
-      - name: Database contracts (supabase/tests)
-        env:
-          SUPABASE_DB_CONTAINER: brizu-supabase-db
-        run: npm run test:db-contracts
+      # os contratos (supabase/tests) só rodam em banco descartável (job
+      # banco-descartavel): scripts/db/alvo-do-banco.mjs recusa o compartilhado; aqui
+      # ficam os .sql em transação desfeita, e o test-db-local pula os .sh
       - name: Database verifications on the local database (rollback, no leftovers)
         run: npm run test:db-local
 
@@ -235,7 +234,7 @@ jobs:
           parte: banco
       - name: Database contracts (supabase/tests)
         env:
-          SUPABASE_DB_CONTAINER: brizu-supabase-db
+          BRIZU_DB_CONTAINER: brizu-supabase-db
         run: npm run test:db-contracts
       - name: Database verifications (rollback, no leftovers)
         run: npm run test:db-local
@@ -244,7 +243,7 @@ jobs:
       # do PC (grant manual, migração faltando) aparece aqui como diff.
       - name: Cutover ACL script matches the migrations
         env:
-          SUPABASE_DB_CONTAINER: brizu-supabase-db
+          BRIZU_DB_CONTAINER: brizu-supabase-db
         run: sh scripts/cutover/conferir-acl-gerado.sh
       # O nome do contêiner da CLI de volta (a API e o Auth do stack procuram
       # supabase_db_<project_id>), o Chromium e o build do app contra este banco

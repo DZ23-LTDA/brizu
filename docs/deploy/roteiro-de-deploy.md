@@ -199,8 +199,9 @@ credenciais do WhatsApp oficial; sem ela, conectar qualquer um dos dois falha):
   estar verdes. O `banco-descartavel` recria o banco só com as migrações e
   roda o portão da ACL (`scripts/cutover/conferir-acl-gerado.sh`).
 - **Comando:** se for preciso rodar o portão à mão, num banco recriado só
-  com as migrações (nunca no de produção):
-  `SUPABASE_DB_CONTAINER=<contêiner> sh scripts/cutover/conferir-acl-gerado.sh`
+  com as migrações (nunca no de produção; o roteiro recusa o que não for
+  banco descartável):
+  `BRIZU_DB_CONTAINER=<contêiner descartável> sh scripts/cutover/conferir-acl-gerado.sh`
 - **Esperado:** `OK: roteiro de ACL do corte igual ao gerado das migrações
 (N rotinas)`.
 - **Se der diferente:** **BLOQUEADOR**. O roteiro de ACL não espelha as

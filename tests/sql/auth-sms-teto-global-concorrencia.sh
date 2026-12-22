@@ -17,7 +17,9 @@
 # Limpeza de execução morta: sh tests/sql/auth-sms-teto-global-concorrencia.sh --limpar
 #        SEM_TRAVA=1 sh tests/sql/auth-sms-teto-global-concorrencia.sh   (tem de falhar)
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 DB="docker exec -i $CT psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1"
 N=${N:-12}
 [ "$N" -le 200 ] || { echo "recusado: N acima de 200 (a limpeza por marcador cobre até 200)"; exit 2; }

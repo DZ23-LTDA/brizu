@@ -12,8 +12,9 @@
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { alvoDoBanco } from "./db/alvo-do-banco.mjs";
 
-const CONTAINER = process.env.BRIZU_DB_CONTAINER ?? "brizu-supabase-db";
+const CONTAINER = alvoDoBanco();
 
 function psqlSync(sql) {
   const r = spawnSync(

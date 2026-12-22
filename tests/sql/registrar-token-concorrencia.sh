@@ -12,7 +12,9 @@
 # cai na gravação direta da segunda linha ativa.
 # Rodar: sh tests/sql/registrar-token-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PFX=conc-token
 RUN="$PFX-sem-execucao"
 TOKEN=""

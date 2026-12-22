@@ -5,7 +5,9 @@
 # essa trava, e não inserir o bloqueio no meio da reserva.
 # Rodar: sh tests/sql/brizu-feriados-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PFX=conc-feriado
 # a execução ganha um TOKEN ao se registrar (posse por execução, R15); toda
 # conexão leva '$PFX-<token>' no application_name, e as de fundo se registram

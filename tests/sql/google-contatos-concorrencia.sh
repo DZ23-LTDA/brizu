@@ -18,7 +18,9 @@
 #      cliente, nas duas ordens: um só pedido PENDING por cliente.
 # Rodar: sh tests/sql/google-contatos-concorrencia.sh   (apaga os dados no fim)
 set -eu
-CT=${BRIZU_DB_CONTAINER:-brizu-supabase-db}
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 PFX=conc-contatos
 RUN="$PFX-sem-execucao"
 TOKEN=""

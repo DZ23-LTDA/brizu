@@ -179,6 +179,9 @@ psql_pg < scripts/ci/semear-banco-descartavel.sql || exit 2
 # o test-db-local escolhe arquivos, usuários, PGOPTIONS e exclusões; aqui só se aponta
 # para o contêiner (os .sh recebem o nome dele)
 if [ "${ENSAIO_SEM_SH:-}" = "1" ]; then SEM_SH=1; else SEM_SH=0; fi
+# o alvo é só BRIZU_DB_CONTAINER: um SUPABASE_DB_CONTAINER herdado do ambiente
+# (nome do e2e) faria os roteiros recusarem (scripts/db/alvo-do-banco.sh)
+unset SUPABASE_DB_CONTAINER
 BRIZU_DB_CONTAINER="$NOME" BRIZU_ALVO_DESCARTAVEL=1 BRIZU_ENSAIO_TOKEN="$TOKEN" BRIZU_SEM_SH="$SEM_SH" node scripts/test-db-local.mjs "$@"
 CODIGO=$?
 if [ "$CODIGO" -eq 0 ]; then

@@ -4,10 +4,14 @@
 # scripts/cutover/reconciliar-acl-funcoes.sql. É o que prova que o roteiro espelha
 # as migrações, e não um banco local com deriva (pendência R13).
 # Só lê o banco (o gerador é SET + SELECT); não precisa de private.ambiente_local.
-# Uso: SUPABASE_DB_CONTAINER=brizu-supabase-db sh scripts/cutover/conferir-acl-gerado.sh
+# Só no banco descartável (o do CI ou o do scripts/db/ensaio-descartavel.sh): no
+# compartilhado do PC, com deriva, a comparação não prova nada e é recusada.
+# Uso: BRIZU_DB_CONTAINER=<contêiner descartável> sh scripts/cutover/conferir-acl-gerado.sh
 set -eu
 cd "$(dirname "$0")/../.."
-CONTAINER="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
+. scripts/db/alvo-do-banco.sh
+CONTAINER=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CONTAINER"
 GERADOR="scripts/cutover/gerar-reconciliar-acl-funcoes.sql"
 ROTEIRO="scripts/cutover/reconciliar-acl-funcoes.sql"
 TMP=$(mktemp)

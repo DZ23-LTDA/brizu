@@ -5,7 +5,8 @@
  * sair 0 no meio da prova).
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SH_PERMITIDOS, temLinhaFinal } from "../../scripts/db/roteiros-sh.mjs";
@@ -40,19 +41,32 @@ describe("roteiros .sh do test-db-local", () => {
     expect(fonte).toMatch(/const ambienteSh = \{[^]*?BRIZU_DB_CONTAINER: CONTAINER,[^]*?\};/);
   });
 
-  it("o roteiro da conciliação falha fechado sem o contêiner, antes de tocar em banco", () => {
-    // sem BRIZU_DB_CONTAINER nem docker no PATH: se o roteiro tentasse o banco
-    // padrão, o erro seria outro (docker não encontrado), não o da variável
-    const ambiente: NodeJS.ProcessEnv = { ...process.env, PATH: "/nenhum" };
-    delete ambiente.BRIZU_DB_CONTAINER;
-    for (const args of [[], ["--limpar"]]) {
-      const r = spawnSync(
-        "/bin/sh",
-        [join(raiz, "tests", "sql", "conciliacao-das-fichas-trava.sh"), ...args],
-        { encoding: "utf8", env: ambiente },
-      );
-      expect(r.status, args.join(" ")).not.toBe(0);
-      expect(`${r.stdout}${r.stderr}`, args.join(" ")).toContain("defina BRIZU_DB_CONTAINER");
+  it("o roteiro da conciliação recusa o banco compartilhado, antes de tocar em banco", () => {
+    // sem BRIZU_DB_CONTAINER e sem docker no PATH (só dirname e grep, que a
+    // guarda usa): se o roteiro tentasse o banco padrão, o erro seria outro
+    // (docker não encontrado), não a recusa da guarda (scripts/db/alvo-do-banco.sh)
+    const bin = mkdtempSync(join(tmpdir(), "sem-docker-"));
+    try {
+      for (const ferramenta of ["dirname", "grep"]) {
+        const onde = spawnSync("/bin/sh", ["-c", `command -v ${ferramenta}`], { encoding: "utf8" });
+        symlinkSync(onde.stdout.trim(), join(bin, ferramenta));
+      }
+      const ambiente: NodeJS.ProcessEnv = { ...process.env, PATH: bin };
+      for (const k of ["BRIZU_DB_CONTAINER", "SUPABASE_DB_CONTAINER", "GITHUB_ACTIONS"])
+        delete ambiente[k];
+      for (const args of [[], ["--limpar"]]) {
+        const r = spawnSync(
+          "/bin/sh",
+          [join(raiz, "tests", "sql", "conciliacao-das-fichas-trava.sh"), ...args],
+          { encoding: "utf8", env: ambiente },
+        );
+        expect(r.status, args.join(" ")).toBe(2);
+        expect(`${r.stdout}${r.stderr}`, args.join(" ")).toContain(
+          "RECUSADO: brizu-supabase-db não é banco descartável",
+        );
+      }
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
     }
   });
 });

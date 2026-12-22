@@ -62,7 +62,11 @@
 # usada por um processo de fora da árvore não serve de atalho. --conferir faz só
 # essa conferência (sai 0 ou 1): é o que os executores chamam com a marca.
 #
-# Variáveis: BRIZU_DB_CONTAINER (padrão brizu-supabase-db; SUPABASE_DB_CONTAINER segue como apelido); BRIZU_TRAVA_ESPERA
+# Variáveis: BRIZU_DB_CONTAINER ou SUPABASE_DB_CONTAINER (padrão brizu-supabase-db). A
+# trava é a única peça das duas famílias: os roteiros de banco passam BRIZU_DB_CONTAINER
+# e os de e2e herdam SUPABASE_DB_CONTAINER (no CI, pelo GITHUB_ENV, com o contêiner
+# renomeado). As duas definidas e diferentes são recusadas: não há como saber qual
+# banco o chamador usa; BRIZU_TRAVA_ESPERA
 # (segundos esperando a trava, padrão 1800); BRIZU_TRAVA_MAXIMO (segundos que a
 # sessão vive no máximo, padrão 3600); BRIZU_TRAVA_MARGEM (segundos antes do
 # máximo em que o comando é encerrado, padrão 120, mínimo 30); BRIZU_TRAVA_CHAVE
@@ -78,6 +82,11 @@ case "${1:-}" in
   --conferir) MODO=conferir; shift ;;
   --) shift ;;
 esac
+if [ -n "${BRIZU_DB_CONTAINER:-}" ] && [ -n "${SUPABASE_DB_CONTAINER:-}" ] \
+  && [ "$BRIZU_DB_CONTAINER" != "$SUPABASE_DB_CONTAINER" ]; then
+  echo "RECUSADO: BRIZU_DB_CONTAINER=$BRIZU_DB_CONTAINER e SUPABASE_DB_CONTAINER=$SUPABASE_DB_CONTAINER apontam para contêineres diferentes; defina só uma" >&2
+  exit 2
+fi
 DB=${BRIZU_DB_CONTAINER:-${SUPABASE_DB_CONTAINER:-brizu-supabase-db}}
 CHAVE=${BRIZU_TRAVA_CHAVE:-brizu-test-db-local}
 case "$CHAVE" in

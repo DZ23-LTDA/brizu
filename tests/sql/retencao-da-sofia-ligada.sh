@@ -26,7 +26,9 @@
 # o test-db-local define BRIZU_DB_CONTAINER; à mão, aponte para o banco
 # descartável (BRIZU_DB_CONTAINER, BRIZU_DB_NOME, BRIZU_DB_HOST).
 set -eu
-CT="${BRIZU_DB_CONTAINER:?defina BRIZU_DB_CONTAINER (o test-db-local define; à mão, o banco descartável)}"
+. "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 NOME="${BRIZU_DB_NOME:-postgres}"
 HOST="${BRIZU_DB_HOST:+-h $BRIZU_DB_HOST}"
 if [ "${1:-}" = "--limpar" ]; then

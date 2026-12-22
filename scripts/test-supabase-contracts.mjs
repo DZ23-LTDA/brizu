@@ -1,25 +1,13 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { alvoDoBanco, exigirDescartavel } from "./db/alvo-do-banco.mjs";
 
 const testDirectory = resolve("supabase/tests");
-const configuredContainer = process.env.SUPABASE_DB_CONTAINER;
-const candidates = execFileSync(
-  "docker",
-  ["ps", "--filter", "name=^/supabase_db_", "--format", "{{.Names}}"],
-  { encoding: "utf8" },
-)
-  .split(/\r?\n/)
-  .map((name) => name.trim())
-  .filter(Boolean);
-
-const container = configuredContainer ?? (candidates.length === 1 ? candidates[0] : null);
-if (!container) {
-  throw new Error(
-    "Set SUPABASE_DB_CONTAINER to the disposable local Supabase DB container. " +
-      `Detected ${candidates.length} candidates.`,
-  );
-}
+// UMA variável (BRIZU_DB_CONTAINER) e só banco descartável: o do CI ou o do
+// scripts/db/ensaio-descartavel.sh; o compartilhado do PC é recusado
+const container = alvoDoBanco();
+exigirDescartavel(container);
 
 // Alguns contratos escrevem (dentro de transação desfeita) numa loja real do
 // banco: só rodam em banco marcado como local, como o test-db-local.mjs.
