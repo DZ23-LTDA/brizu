@@ -46,6 +46,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/rate-limit-concorrencia.sh",
     "OK: rate_limit_check autoriza exatamente o limite sob concorrência",
   ],
+  // logout com o Realtime travado e os rollbacks do R094 (3080 e 3085)
+  [
+    "tests/sql/sessao-revogada-realtime-trava.sh",
+    "ok: sessão revogada no Realtime, trava e rollback",
+  ],
   ["tests/sql/sofia-acao-concorrencia.sh", "ok: ações da Sofia concorrência"],
   ["tests/sql/sofia-confirmacao-concorrencia.sh", "ok: confirmação da Sofia concorrência"],
   ["tests/sql/sofia-reserva-concorrencia.sh", "ok: reserva da Sofia concorrência"],

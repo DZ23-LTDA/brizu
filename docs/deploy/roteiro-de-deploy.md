@@ -732,8 +732,8 @@ API direta.
   recusar é uma função logada do app.
 - **Se a API logada passar a responder 401 ou 500 para todos:** desligar o gancho
   com `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';`.
-- **Fica de fora:** o Realtime aceita o token até expirar (600 s). O Storage
-  passa a recusar com a 1.28.
+- **Fica de fora:** nada; o Storage recusa com a 1.28 e o Realtime com a
+  1.29.
 - **Voltar atrás:** `docs/deploy/rollback/20261124002830-desfaz-barrar-sessao-revogada.sql`.
 
 ### 1.17 O código do WhatsApp prova o telefone (migração 002870)
@@ -1069,12 +1069,61 @@ Completa a 1.16: o token de quem saiu deixa de valer também nos arquivos
   pedido funciona.
 - **Se os arquivos pararem de abrir para todos os logados:** conferir se a
   1.16 está aplicada (`funcoes` = 2 no passo 24); em último caso, o rollback.
-- **Fica de fora:** o Realtime (próxima migração, 003085).
+- **Fica de fora:** nada; o Realtime está na 1.29.
 - **Limite (por desenho):** uma URL assinada emitida ANTES do "sair" é um link
   portador, sem sessão: segue abrindo o arquivo até vencer (5 min na foto de
   perfil, 1 h no logo das configurações). A política barra só pedidos novos
   feitos com o token antigo (listar, enviar, assinar de novo).
 - **Voltar atrás:** `docs/deploy/rollback/20261124003080-desfaz-storage-barra-sessao.sql`.
+
+### 1.29 Realtime para de entregar à sessão apagada (migração 003085, R094)
+
+Completa a 1.16 e a 1.28: o aparelho que perdeu a sessão (saiu, "sair de
+todos", desarme, conta excluída) para de receber as atualizações da agenda e dos
+alertas na hora, e o token antigo não se inscreve de novo.
+
+- **Ordem:** qualquer uma; não depende do app. Precisa da 002830.
+- **Fazer:** depois de aplicar, o passo 33 do pré-voo.
+- **Esperado:** `gatilho_logout` = 1 e `gatilho_inscricao` = 1. Sem o
+  Realtime no ar (banco novo, ou o banco do CI), `gatilho_logout` = 1 e
+  `gatilho_inscricao` = 0: a tabela `realtime.subscription` ainda não existe.
+- **Se algum for 0 com o Realtime no ar** (`gatilho_logout` = 0 em qualquer
+  caso, ou `gatilho_inscricao` = 0 com `realtime.subscription` existindo: o
+  banco recusou o gatilho, a migração avisou): o Realtime segue entregando ao
+  aparelho até o JWT expirar (600 s, etapa 0.6), como antes. Pedir ao suporte
+  do Supabase o privilégio `TRIGGER` nas duas tabelas e religar com
+  `select private.brizu_realtime_ligar_gatilhos();` (devolve quantos ficaram
+  ligados, 0 a 2; pode repetir). O gatilho da inscrição só liga se o dono dele
+  (`postgres`) tiver UPDATE e SELECT em `auth.sessions`, passar pela RLS dela
+  (BYPASSRLS, como o `postgres` do Supabase) e tiver EXECUTE em
+  `brizu_sessao_viva`; sem isso, ele fica desligado (e sai, se estava ligado),
+  para não recusar a inscrição de quem está logado. Se o religar avisar que
+  "CONTINUA ligado" (quem chamou não é dono da tabela), remover já com o dono de
+  `realtime.subscription`:
+  `DROP TRIGGER brizu_realtime_recusa_sessao_apagada ON realtime.subscription;`.
+- **Banco novo, Realtime ainda não subiu:** a tabela `realtime.subscription` só
+  existe depois que o Realtime sobe a primeira vez. A migração liga mesmo assim o
+  gatilho do logout (que não faz nada enquanto a tabela faltar) e avisa com um
+  `NOTICE`; o da inscrição precisa da tabela. Com o Realtime no ar, religar com
+  o mesmo `select` e rodar o passo 33: ele confere de novo os privilégios
+  (desliga o gatilho do logout se o dono não puder ler e apagar as inscrições), e
+  `dono_apaga_inscricoes` tem de ser `t`.
+- **Depois de toda atualização do Supabase:** rodar o passo 33 de novo. Uma
+  atualização pode recriar `realtime.subscription` sem o gatilho; aí
+  `gatilho_inscricao` volta a 0, e o mesmo `select` religa.
+- **O logout nunca falha por causa do Realtime:** com a tabela do Realtime
+  travada, ausente ou sem permissão, a sessão é apagada assim mesmo (o gatilho
+  desiste da trava em 200 ms e só deixa um `WARNING brizu: inscrições do
+Realtime da sessão apagada ficaram` no log). Esse aviso repetido indica o
+  Realtime em manutenção ou sem permissão. A única espera é por uma inscrição
+  da MESMA sessão que esteja entrando naquele instante (milissegundos): ela
+  trava a sessão até confirmar, para o logout vê-la e apagá-la.
+- **Prova no ar:** entrar com uma conta de teste em dois aparelhos com a agenda
+  aberta, "sair de todos" em um, e mudar um horário: **esperado** o outro
+  aparelho não recebe a mudança e vai para o login no próximo refresh.
+- **Se o logout ficar lento ou o Realtime recusar inscrições de quem está
+  logado:** os dois `DROP TRIGGER` do começo do rollback já resolvem.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003085-desfaz-realtime-barra-sessao.sql`.
 
 ---
 
