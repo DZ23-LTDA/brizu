@@ -6,7 +6,8 @@
 --      na hora); outro id na mesma linha -> erro; vez vencida -> sem_vez;
 --   3. a vez venceu no meio do envio e outro worker pegou a linha: reserva de
 --      outra tentativa dentro da janela do servidor (480 s, a constante
---      JANELA_DO_ENVIO_EM_ANDAMENTO_S) -> em_andamento (nada sai); passada a
+--      JANELA_DO_ENVIO_EM_ANDAMENTO_S) -> em_andamento (nada sai, e a liberação
+--      com a vez do outro worker não solta a reserva da primeira); passada a
 --      janela e sem registro -> revisao: a linha morre como
 --      SOFIA_ENVIO_A_REVISAR, o evento vai para integration_logs e a conversa
 --      vai para a equipe com o aviso "Resposta a conferir";
@@ -166,6 +167,18 @@ BEGIN
   IF v_r <> 'em_andamento' THEN RAISE EXCEPTION 'reserva recente de outra vez devia dar em_andamento, veio %', v_r; END IF;
   IF (SELECT status FROM public.sofia_dispatch_outbox WHERE id = v_item) <> 'processing' THEN
     RAISE EXCEPTION 'em_andamento não pode matar a linha';
+  END IF;
+  -- R50 lote 4b: B, que viu em_andamento, não derruba a reserva de A: a
+  -- liberação com a vez de B não acha nada (a reserva é da vez de A), e a
+  -- reserva, a hora e o id seguem os de A (o servidor nem chama a liberação
+  -- nem devolve a falha nesse caso; esta é a segunda trava)
+  IF public.brizu_sofia_liberar_envio(v_item, v_b) THEN
+    RAISE EXCEPTION 'a liberação de B soltou a reserva de A';
+  END IF;
+  IF (SELECT envio_token IS DISTINCT FROM v_a OR enviando_desde IS DISTINCT FROM v_desde
+             OR envio_mensagem_id IS DISTINCT FROM v_fixo
+        FROM public.sofia_dispatch_outbox WHERE id = v_item) THEN
+    RAISE EXCEPTION 'a reserva de A mudou depois do em_andamento de B';
   END IF;
   -- 7 min depois ainda conta como no ar (a janela é de 8 min: a vez de 5 min
   -- mais o pior POST, que pode começar no fim da vez)

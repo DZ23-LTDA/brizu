@@ -24,8 +24,11 @@ vi.mock("@/lib/sofia/sofia-barber.server", () => ({
 
 import {
   dispatchBarberSofiaOutboxItem,
+  processSofiaDispatchOutbox,
   type SofiaDispatchOutboxItem,
+  type SofiaDispatchOutboxStore,
 } from "@/lib/sofia/sofia-dispatch-outbox.server";
+import { JANELA_DO_ENVIO_EM_ANDAMENTO_S, type ResultadoDaReserva } from "@/lib/sofia/sofia-prazo";
 import { idDaConfirmacao } from "@/lib/sofia/sofia-registro-do-envio.server";
 
 const payload = {
@@ -370,6 +373,141 @@ describe("Barber Sofia outbox default dispatch", () => {
     await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo)).resolves.toEqual({
       mode: "failed",
       code: "loja_sem_agendamento_conferencia_falhou",
+    });
+  });
+
+  // A fila em memória com as regras de brizu_sofia_reservar_envio,
+  // brizu_sofia_liberar_envio, fail_sofia_dispatch_outbox e do gatilho
+  // trg_sofia_reserva_sem_dono_cai (migração 20261124002970): cada claim dá uma
+  // vez nova; a reserva é da vez que a fez (ou sem dono, a de um item antigo).
+  describe("R50 lote 4b: a entrega à central não se repete depois de uma tentativa que caiu", () => {
+    function filaDoBanco(reservaInicial: { token: string | null } | null) {
+      let agora = 0;
+      let vezes = 0;
+      const estado = {
+        status: "pending" as string,
+        lock: null as string | null,
+        reserva: reservaInicial ? { ...reservaInicial, desde: agora } : null,
+      };
+      const store = {
+        claim: vi.fn(async () => {
+          if (estado.status === "dead") return [];
+          estado.status = "processing";
+          estado.lock = `vez-${++vezes}`;
+          // o claim devolve a linha inteira: a reserva sem dono vem com ela
+          const semDono = estado.reserva !== null && estado.reserva.token === null;
+          return [{ ...item, attempts: vezes, lock_token: estado.lock, reserva_sem_dono: semDono }];
+        }),
+        complete: vi.fn(async () => {
+          estado.status = "done";
+        }),
+        fail: vi.fn(async (_id: string, lock: string) => {
+          if (estado.lock !== lock) throw new Error("vez perdida");
+          estado.status = "retry";
+          estado.lock = null;
+          // o gatilho: a reserva sem dono cai quando a linha volta à fila
+          if (estado.reserva && estado.reserva.token === null) estado.reserva = null;
+          return { status: "retry" as const, nextAttemptAt: null };
+        }),
+        noPrazo: vi.fn(async () => true),
+        registrarAcao: vi.fn(async () => true),
+        confirmacaoParaEquipe: vi.fn(async () => true),
+        reservarEnvio: vi.fn(async (_id: string, lock: string): Promise<ResultadoDaReserva> => {
+          if (estado.status !== "processing" || estado.lock !== lock) return "sem_vez";
+          if (!estado.reserva || estado.reserva.token === lock) {
+            estado.reserva = { token: lock, desde: estado.reserva?.desde ?? agora };
+            return "reservado";
+          }
+          if (agora - estado.reserva.desde < JANELA_DO_ENVIO_EM_ANDAMENTO_S) return "em_andamento";
+          estado.status = "dead";
+          estado.lock = null;
+          return "revisao";
+        }),
+        liberarEnvio: vi.fn(async (_id: string, lock: string) => {
+          if (estado.lock !== lock || estado.reserva?.token !== lock) return false;
+          estado.reserva = null;
+          return true;
+        }),
+      } satisfies SofiaDispatchOutboxStore;
+      return {
+        store,
+        estado,
+        // a vez de 5 min vence (a tentativa caiu ou parou): o claim pode pegar de novo
+        passar: (s: number) => {
+          agora += s;
+          if (estado.status === "processing") estado.status = "pending";
+        },
+      };
+    }
+
+    it.each([
+      ["com dono (a tentativa 1 caiu depois do POST)", "vez-1"],
+      ["sem dono (item antigo da migração)", null],
+    ])(
+      "reserva %s: a tentativa 2 não reenvia nem derruba a reserva; passada a janela, revisão",
+      async (_caso, dono) => {
+        centralLigadaMock.mockReturnValue(true);
+        centralMock.mockResolvedValue({ mode: "accepted", statusCode: 202 });
+        // a tentativa 1 reservou e fez o POST (o processo caiu antes de concluir);
+        // no caso sem dono, a reserva veio da migração
+        const fila = filaDoBanco(dono === null ? { token: null } : null);
+        if (dono !== null) {
+          const [linha] = await fila.store.claim();
+          await expect(fila.store.reservarEnvio(linha.id, linha.lock_token)).resolves.toBe(
+            "reservado",
+          );
+        }
+        const posts = centralMock.mock.calls.length;
+        const reservaDaTentativa1 = { ...fila.estado.reserva };
+
+        // a tentativa 2, dentro da janela: em andamento
+        fila.passar(300);
+        await expect(processSofiaDispatchOutbox(fila.store)).resolves.toMatchObject({
+          claimed: 1,
+          retry: 1,
+        });
+        expect(centralMock.mock.calls.length).toBe(posts);
+        expect(fila.store.liberarEnvio).not.toHaveBeenCalled();
+        expect(fila.store.fail).not.toHaveBeenCalled();
+        expect(fila.estado.reserva).toEqual(reservaDaTentativa1);
+
+        // a tentativa 3, passada a janela: revisão, nunca outra entrega
+        fila.passar(JANELA_DO_ENVIO_EM_ANDAMENTO_S);
+        await expect(processSofiaDispatchOutbox(fila.store)).resolves.toMatchObject({
+          claimed: 1,
+          dead: 1,
+        });
+        expect(fila.estado.status).toBe("dead");
+        expect(centralMock.mock.calls.length).toBe(posts);
+        await expect(processSofiaDispatchOutbox(fila.store)).resolves.toMatchObject({ claimed: 0 });
+        expect(centralMock.mock.calls.length).toBe(posts);
+      },
+    );
+
+    it("reserva sem dono e a RPC da reserva falha: a falha não volta à fila e a reserva não cai", async () => {
+      centralLigadaMock.mockReturnValue(true);
+      centralMock.mockResolvedValue({ mode: "accepted", statusCode: 202 });
+      const fila = filaDoBanco({ token: null });
+      const reservaAntiga = { ...fila.estado.reserva };
+      fila.store.reservarEnvio.mockRejectedValueOnce(new Error("timeout na RPC"));
+
+      fila.passar(60);
+      await expect(processSofiaDispatchOutbox(fila.store)).resolves.toMatchObject({
+        claimed: 1,
+        retry: 1,
+      });
+      // o fail faria o gatilho derrubar a reserva sem dono, e a próxima reservaria
+      expect(fila.store.fail).not.toHaveBeenCalled();
+      expect(fila.estado.reserva).toEqual(reservaAntiga);
+
+      // a próxima, ainda na janela: em andamento; passada a janela: revisão
+      fila.passar(120);
+      await processSofiaDispatchOutbox(fila.store);
+      fila.passar(JANELA_DO_ENVIO_EM_ANDAMENTO_S);
+      await expect(processSofiaDispatchOutbox(fila.store)).resolves.toMatchObject({ dead: 1 });
+      expect(fila.estado.status).toBe("dead");
+      expect(centralMock).not.toHaveBeenCalled();
+      expect(fila.store.fail).not.toHaveBeenCalled();
     });
   });
 });

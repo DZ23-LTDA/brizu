@@ -41,6 +41,14 @@ export type SofiaDispatchOutboxItem = {
   lock_token: string;
   /** R50: a ação na agenda já feita numa tentativa anterior; só falta confirmar */
   acao_feita_em: string | null;
+  /**
+   * R50 lote 4b: a linha chegou ao claim com a reserva sem dono de um item
+   * antigo (enviando_desde sem envio_token, posta pela migração 2970): o envio do
+   * código antigo pode estar no ar. Esta tentativa nunca reserva (a reserva não é
+   * da vez dela) e nunca devolve a falha à fila (ver
+   * FALHA_ENVIO_EM_ANDAMENTO).
+   */
+  reserva_sem_dono?: boolean;
 };
 
 export type SofiaDispatchFailure = {
@@ -125,16 +133,47 @@ const ENVIO_INCERTO = /^(?:[A-Z][A-Z0-9_]*:)?send_error(?::|$)/;
  * R50 lote 4b: a central que respondeu 5xx ou 408, ou que não respondeu
  * (SOFIA_CENTRAL_ADAPTER_UNAVAILABLE: prazo, conexão caída), pode ter aceitado
  * o evento e mandado a resposta ao cliente. Configuração inválida e 4xx
- * (menos 408) não chegaram a ser aceitos.
+ * (menos 408) não chegaram a ser aceitos. Os dois códigos valem sozinhos ou
+ * com um sufixo depois de ":" (um motivo ou um detalhe que o adaptador
+ * acrescente); outro código que só começa igual (…_UNAVAILABLE_X) não é este.
+ * Uma recusa da central fora do formato <3 dígitos>[:<detalhe>] conta como
+ * incerta: sem o status, não se prova que a central não aceitou.
+ * SOFIA_CENTRAL_HTTP:<status> fica "certo" porque nenhum caminho do servidor o
+ * produz: a central só responde pelo adaptador (SOFIA_CENTRAL_ADAPTER_*); é um
+ * código fora do POST à central, e um 5xx dela chega como
+ * SOFIA_CENTRAL_ADAPTER_REJECTED:5xx, que é incerto.
  */
-const CENTRAL_RECUSOU = /^SOFIA_CENTRAL_ADAPTER_REJECTED:(\d{3})$/;
+const CENTRAL_SEM_RESPOSTA = /^SOFIA_CENTRAL_ADAPTER_UNAVAILABLE(?::|$)/;
+const CENTRAL_RECUSOU = /^SOFIA_CENTRAL_ADAPTER_REJECTED(?::|$)/;
+const STATUS_DA_RECUSA = /^SOFIA_CENTRAL_ADAPTER_REJECTED:(\d{3})(?::|$)/;
 export function envioIncerto(falha: string): boolean {
-  if (ENVIO_INCERTO.test(falha) || falha === "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE") return true;
-  const recusa = CENTRAL_RECUSOU.exec(falha);
-  if (!recusa) return false;
+  if (ENVIO_INCERTO.test(falha) || CENTRAL_SEM_RESPOSTA.test(falha)) return true;
+  if (!CENTRAL_RECUSOU.test(falha)) return false;
+  const recusa = STATUS_DA_RECUSA.exec(falha);
+  if (!recusa) return true;
   const status = Number(recusa[1]);
   return status >= 500 || status === 408;
 }
+
+/**
+ * Outra tentativa reservou o envio deste item e ele pode estar no ar. Esta
+ * tentativa não toca na reserva nem devolve a falha à fila: o fail
+ * (processing -> retry) derrubaria a reserva sem dono de um item antigo
+ * (trg_sofia_reserva_sem_dono_cai, 2970), e a próxima tentativa reenviaria. A
+ * linha fica com a vez desta tentativa; vencida a vez (5 min), o próximo claim
+ * confere a reserva de novo: em andamento, ou revisão passada a janela
+ * (JANELA_DO_ENVIO_EM_ANDAMENTO_S), nunca um reenvio. A reserva com dono também
+ * fica: brizu_sofia_liberar_envio só solta a reserva da própria vez. O mesmo
+ * vale para QUALQUER falha (exceção inclusive) numa linha que chegou com a
+ * reserva sem dono: só o worker antigo pode devolvê-la à fila.
+ */
+export const FALHA_ENVIO_EM_ANDAMENTO = "SOFIA_ENVIO_EM_ANDAMENTO";
+const EM_ANDAMENTO = /(?:^|:)SOFIA_ENVIO_EM_ANDAMENTO(?::|$)/;
+function seguraALinha(row: SofiaDispatchOutboxItem, falha: string): boolean {
+  return row.reserva_sem_dono === true || EM_ANDAMENTO.test(falha);
+}
+/** Sem a fila não houve reserva desta tentativa: não há o que soltar. */
+const FALHA_SEM_RESERVA = "SOFIA_CENTRAL_SEM_RESERVA";
 
 const terminalLocalSkips = new Set([
   "ai_disabled",
@@ -185,6 +224,7 @@ export function createSupabaseSofiaDispatchOutboxStore(
           max_attempts: Number(row.max_attempts),
           lock_token: String(row.lock_token),
           acao_feita_em: row.acao_feita_em ? String(row.acao_feita_em) : null,
+          reserva_sem_dono: row.enviando_desde != null && row.envio_token == null,
         };
       });
     },
@@ -296,10 +336,10 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
   // há como provar daqui que a central a respeita). Sem a fila, sem reserva:
   // nada vai à central (falha fechada)
   if (centralDaSofiaLigada()) {
-    if (!fila?.reservarEnvio) return { mode: "failed", code: "SOFIA_CENTRAL_SEM_RESERVA" };
+    if (!fila?.reservarEnvio) return { mode: "failed", code: FALHA_SEM_RESERVA };
     const reserva = await fila.reservarEnvio();
     if (reserva === "ja_enviado") return { mode: "accepted", statusCode: 208 };
-    if (reserva === "em_andamento") return { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" };
+    if (reserva === "em_andamento") return { mode: "failed", code: FALHA_ENVIO_EM_ANDAMENTO };
     if (reserva !== "reservado") return { mode: "expired" };
   }
   const central = await dispatchBarberEvolutionEventToSofiaCentral(
@@ -343,7 +383,7 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
   if (local.skipped === PULO_ENVIO_JA_REGISTRADO) return { mode: "accepted", statusCode: 208 };
   if (local.skipped === PULO_ENVIO_A_REVISAR) return { mode: "expired" };
   if (local.skipped === PULO_ENVIO_EM_ANDAMENTO) {
-    return { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" };
+    return { mode: "failed", code: FALHA_ENVIO_EM_ANDAMENTO };
   }
   // a ação foi feita sem registro e a confirmação não saiu: a equipe avisa o
   // cliente (sem a marca, a nova tentativa morreria por idade sem aviso)
@@ -391,7 +431,12 @@ export async function processSofiaDispatchOutbox(
       // soltam: não se sabe se saiu, e a próxima tentativa cai em "em
       // andamento" e depois em revisão. Erro ao soltar fica no log: a reserva
       // presa leva à revisão, nunca ao reenvio.
-      if (failure && !envioIncerto(failure)) {
+      if (
+        failure &&
+        !seguraALinha(row, failure) &&
+        failure !== FALHA_SEM_RESERVA &&
+        !envioIncerto(failure)
+      ) {
         try {
           await store.liberarEnvio(row.id, row.lock_token);
         } catch (e) {
@@ -403,6 +448,14 @@ export async function processSofiaDispatchOutbox(
       }
     } catch (error) {
       failure = error instanceof Error ? error.message : "SOFIA_DISPATCH_CRASH";
+    }
+
+    // outra tentativa está com o envio no ar, ou a linha veio com a reserva sem
+    // dono: não solta nem devolve a falha (ver FALHA_ENVIO_EM_ANDAMENTO); a
+    // linha espera a vez vencer
+    if (failure && seguraALinha(row, failure)) {
+      stats.retry++;
+      continue;
     }
 
     if (!failure) {

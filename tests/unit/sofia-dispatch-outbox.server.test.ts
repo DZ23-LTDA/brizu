@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  createSupabaseSofiaDispatchOutboxStore,
   envioIncerto,
   processSofiaDispatchOutbox,
   type SofiaDispatchFila,
@@ -180,6 +181,15 @@ describe("Sofia durable dispatch outbox", () => {
       "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE",
       "SOFIA_CENTRAL_ADAPTER_REJECTED:500",
       "SOFIA_CENTRAL_ADAPTER_REJECTED:408",
+      // com um sufixo do adaptador depois de ":": o código mais longo não vira "certo"
+      "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE:timeout",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:503:corpo vazio",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:408:",
+      // recusa fora do formato <3 dígitos>[:detalhe]: sem o status, incerta
+      "SOFIA_CENTRAL_ADAPTER_REJECTED",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:5031",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:503corpo",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:",
     ]) {
       expect(envioIncerto(incerto)).toBe(true);
     }
@@ -194,10 +204,114 @@ describe("Sofia durable dispatch outbox", () => {
       "SOFIA_CENTRAL_ADAPTER_CONFIG_INVALID",
       "SOFIA_CENTRAL_ADAPTER_REJECTED:400",
       "SOFIA_CENTRAL_ADAPTER_REJECTED:429",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:404:não achou",
+      // outro código que só começa igual não é o da central sem resposta
+      "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE_AGORA",
+      "SOFIA_CENTRAL_ADAPTER_REJECTEDX:503",
       "send_errors",
     ]) {
       expect(envioIncerto(certo)).toBe(false);
     }
+  });
+
+  it("R50 lote 4b: envio em andamento (outra tentativa reservou) não solta a reserva nem devolve a falha", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async () => ({
+      mode: "failed" as const,
+      code: "SOFIA_ENVIO_EM_ANDAMENTO",
+    }));
+
+    await expect(processSofiaDispatchOutbox(store, dispatch)).resolves.toEqual({
+      claimed: 1,
+      succeeded: 0,
+      retry: 1,
+      dead: 0,
+    });
+    // o fail derrubaria a reserva sem dono de um item antigo (gatilho da 2970)
+    expect(store.liberarEnvio).not.toHaveBeenCalled();
+    expect(store.fail).not.toHaveBeenCalled();
+    expect(store.complete).not.toHaveBeenCalled();
+  });
+
+  it("R50 lote 4b: o em andamento também casa com um prefixo de código (X:SOFIA_ENVIO_EM_ANDAMENTO)", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async () => ({
+      mode: "failed" as const,
+      code: "SOFIA_CONFIRMACAO_REENVIO_FALHOU:SOFIA_ENVIO_EM_ANDAMENTO",
+    }));
+
+    await processSofiaDispatchOutbox(store, dispatch);
+    expect(store.liberarEnvio).not.toHaveBeenCalled();
+    expect(store.fail).not.toHaveBeenCalled();
+  });
+
+  it("R50 lote 4b: linha com a reserva sem dono não devolve falha nenhuma à fila (exceção inclusive)", async () => {
+    const semDono = { ...item, reserva_sem_dono: true };
+    for (const dispatch of [
+      vi.fn(async () => {
+        throw new Error("timeout na RPC da reserva");
+      }),
+      vi.fn(async () => ({ mode: "failed" as const, code: "envio_recusado" })),
+      vi.fn(async () => ({
+        mode: "failed" as const,
+        code: "SOFIA_CENTRAL_ADAPTER_CONFIG_INVALID",
+      })),
+    ]) {
+      const store = storeFor([semDono]);
+      await expect(processSofiaDispatchOutbox(store, dispatch)).resolves.toMatchObject({
+        retry: 1,
+      });
+      // o fail (processing -> retry) faria trg_sofia_reserva_sem_dono_cai derrubar a reserva
+      expect(store.fail).not.toHaveBeenCalled();
+      expect(store.liberarEnvio).not.toHaveBeenCalled();
+      expect(store.complete).not.toHaveBeenCalled();
+    }
+    // aceita: completa normalmente
+    const store = storeFor([semDono]);
+    await processSofiaDispatchOutbox(
+      store,
+      vi.fn(async () => ({ mode: "accepted" as const, statusCode: 208 })),
+    );
+    expect(store.complete).toHaveBeenCalledWith("outbox-1", "lock-1");
+  });
+
+  it("R50 lote 4b: o claim marca a reserva sem dono (enviando_desde sem envio_token)", async () => {
+    const linha = (extra: Record<string, unknown>) => ({
+      id: "outbox-1",
+      shop_id: "shop-1",
+      conversation_id: "conversation-1",
+      message_id: "message-1",
+      idempotency_key: "k",
+      payload: {},
+      attempts: 1,
+      max_attempts: 12,
+      lock_token: "lock-1",
+      acao_feita_em: null,
+      ...extra,
+    });
+    const rows = [
+      linha({ enviando_desde: "2026-12-22T10:00:00Z", envio_token: null }),
+      linha({ enviando_desde: "2026-12-22T10:00:00Z", envio_token: "lock-0" }),
+      linha({ enviando_desde: null, envio_token: null }),
+    ];
+    const admin = { rpc: vi.fn(async () => ({ data: rows, error: null })) };
+    const store = createSupabaseSofiaDispatchOutboxStore(
+      admin as unknown as Parameters<typeof createSupabaseSofiaDispatchOutboxStore>[0],
+    );
+    const pegos = await store.claim(3);
+    expect(pegos.map((p) => p.reserva_sem_dono)).toEqual([true, false, false]);
+  });
+
+  it("R50 lote 4b: sem a fila não houve reserva: não chama a liberação, só devolve a falha", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async () => ({
+      mode: "failed" as const,
+      code: "SOFIA_CENTRAL_SEM_RESERVA",
+    }));
+
+    await processSofiaDispatchOutbox(store, dispatch);
+    expect(store.liberarEnvio).not.toHaveBeenCalled();
+    expect(store.fail).toHaveBeenCalledWith("outbox-1", "lock-1", "SOFIA_CENTRAL_SEM_RESERVA");
   });
 
   it("R50: uma exceção depois da reserva NÃO solta (não se sabe se saiu: revisão, não reenvio)", async () => {
