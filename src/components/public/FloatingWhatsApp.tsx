@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { MARCA } from "@/lib/infra/marca";
 import { MascoteSofia } from "@/components/public/MascoteSofia";
+import { usePoseDaMascote } from "@/components/public/use-pose-da-mascote";
 import { useRouterState } from "@tanstack/react-router";
 import { emRotaDeVitrine } from "@/lib/loja/vitrine-isolada";
 import { cn } from "@/lib/utils";
@@ -48,8 +49,7 @@ function BotaoDeSuporte() {
   const [showTooltip, setShowTooltip] = useState(false);
   // saindo: o balão ainda está na tela, fazendo a transição de saída
   const [saindo, setSaindo] = useState(false);
-  // a pessoa chegou à mascote (ponteiro ou foco): o aceno não espera o navegador ficar ocioso
-  const [chegou, setChegou] = useState(false);
+  const mascote = usePoseDaMascote();
   useEffect(() => {
     if (!saindo) return;
     const timer = setTimeout(() => setShowTooltip(false), SAIDA_DO_BALAO_MS);
@@ -136,10 +136,14 @@ function BotaoDeSuporte() {
               comBarraDeAbas ? "h-16 w-12" : "h-20 w-[3.75rem] sm:h-28 sm:w-[5.25rem]",
             )}
             aria-label="Falar com a Sofia no WhatsApp"
-            onPointerEnter={() => setChegou(true)}
-            onFocus={() => setChegou(true)}
+            onPointerEnter={mascote.aoChegar}
+            onFocus={mascote.aoChegar}
           >
-            <MascoteSofia despertar={chegou} />
+            <MascoteSofia
+              pose={mascote.pose}
+              aoTerminar={mascote.aoTerminar}
+              aoFalhar={mascote.aoFalhar}
+            />
           </a>
         )}
       </div>

@@ -1,57 +1,36 @@
-import { useEffect, useState } from "react";
-import { quandoOcioso } from "@/lib/ui/quando-ocioso";
+import type { Pose } from "@/lib/ui/mascote-estados";
 
 const IMAGEM = "/sofia/parada.webp";
-const ACENO = "/sofia/acenando.webm";
+
+type Props = {
+  pose: Pose;
+  /** O clipe da pose tocou até o fim. */
+  aoTerminar: () => void;
+  /** O clipe da pose não carregou ou não tocou. */
+  aoFalhar: () => void;
+};
 
 /**
- * O vídeo só serve onde o navegador toca WebM com transparência: o Safari (e todo navegador do
- * iPhone) decodifica o arquivo mas desenha um fundo preto.
+ * Desenho da mascote do botão de suporte. É decorativa (o nome do botão diz o destino) e nunca
+ * depende do vídeo: fora de um clipe, e sempre que ele falha, a imagem parada está lá. Quem
+ * decide a pose é `usePoseDaMascote`.
  */
-function podeAcenar(): boolean {
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
-  const conexao = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } })
-    .connection;
-  if (conexao?.saveData || /2g/.test(conexao?.effectiveType ?? "")) return false;
-  const agente = navigator.userAgent;
-  const iOS =
-    /iPad|iPhone|iPod/.test(agente) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (iOS || /^((?!chrome|chromium|android|edg|firefox).)*safari/i.test(agente)) return false;
-  return Boolean(document.createElement("video").canPlayType('video/webm; codecs="vp9"'));
-}
-
-/**
- * Mascote do botão de suporte: acena uma vez e fica parada. É decorativa (o nome do botão diz o
- * destino) e nunca depende do vídeo: sem ele, a imagem parada está lá.
- *
- * O vídeo nunca entra no carregamento da página: só é pedido depois do `load` com o navegador
- * ocioso, ou antes disso se a pessoa chegar à mascote (`despertar`).
- */
-export function MascoteSofia({ despertar = false }: { despertar?: boolean }) {
-  const [pode, setPode] = useState(false);
-  const [ocioso, setOcioso] = useState(false);
-  const [acenou, setAcenou] = useState(false);
-  useEffect(() => {
-    if (!podeAcenar()) return;
-    setPode(true);
-    return quandoOcioso(() => setOcioso(true));
-  }, []);
-
+export function MascoteSofia({ pose, aoTerminar, aoFalhar }: Props) {
   const classes = "h-full w-full object-contain drop-shadow-lg";
-  return pode && (ocioso || despertar) && !acenou ? (
+  return pose === "parada" ? (
+    <img src={IMAGEM} alt="" width={240} height={320} className={classes} />
+  ) : (
     <video
-      src={ACENO}
+      key={pose}
+      src={`/sofia/${pose}.webm`}
       poster={IMAGEM}
       className={classes}
       aria-hidden="true"
       autoPlay
       muted
       playsInline
-      onEnded={() => setAcenou(true)}
-      onError={() => setAcenou(true)}
+      onEnded={aoTerminar}
+      onError={aoFalhar}
     />
-  ) : (
-    <img src={IMAGEM} alt="" width={240} height={320} className={classes} />
   );
 }
