@@ -32,6 +32,11 @@
 #    tests/e2e/homologacao-papeis.spec.ts (as 4 variações, com marca própria); o
 #    banco tem de terminar igual nas duas lojas: toda tabela de public e private com
 #    shop_id ou tenant_id, e as próprias lojas, com as mesmas linhas;
+# 3d. PÚBLICAS: DEPOIS dele (a impressão digital das lojas já conferida), aplica
+#    tests/e2e/fixtures/blog-publicado.sql (o artigo com subtítulos, lista e parágrafo
+#    longo) e roda tests/e2e/homologacao-publicas.spec.ts (a home, planos,
+#    funcionalidades, blog, artigo, termos, política e o cartão da Sofia; as 4 variações,
+#    com marca própria) e junta o LCP da home e dos planos em lcp.json (só registro);
 # 4. CHECAGEM DE SEGREDO E DE DADO PESSOAL (scripts/e2e/conferir-capturas-publicas.mjs)
 #    em TODO arquivo da pasta: o texto visível de cada captura (gravado ao lado da
 #    PNG), o manifest e o índice não podem ter chave da Stripe, JWT, segredo de
@@ -43,8 +48,8 @@
 #    index.html (um sumário e uma grade por tela e estado, com as 4 variações lado
 #    a lado);
 # 6. remove os dados pelos IDs fixos (scripts/e2e/remover-homologacao-experiencia.sql
-#    e scripts/e2e/remover-homologacao-capturas.sql), mesmo se algo falhar; falha da
-#    remoção não é engolida.
+#    e scripts/e2e/remover-homologacao-capturas.sql) e o artigo do blog pelo slug,
+#    mesmo se algo falhar; falha da remoção não é engolida.
 set -euo pipefail
 
 : "${E2E_BASE_URL:?E2E_BASE_URL é obrigatória}"
@@ -158,6 +163,8 @@ TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(6).toString
 MARCA="$(mktemp)"
 MARCA_D8="$(mktemp)"
 MARCA_PH10="$(mktemp)"
+MARCA_PUB="$(mktemp)"
+BLOG=0
 
 TENTOU=0
 OK=0
@@ -173,11 +180,17 @@ limpar() {
       status=1
     fi
   fi
+  if [ "$BLOG" = "1" ]; then
+    if ! psql_db -c "DELETE FROM public.blog_posts WHERE slug = 'post-de-teste-axe'" > /dev/null; then
+      echo "ERRO: o artigo do blog das capturas ficou no banco (slug post-de-teste-axe)" >&2
+      status=1
+    fi
+  fi
   # sem o fim verde (checagem de segredo incluída), nada fica para subir
   if [ "$OK" != "1" ]; then
     find "$SAIDA" -mindepth 1 -delete 2> /dev/null || true
   fi
-  rm -f "$MARCA" "$MARCA_D8" "$MARCA_PH10" || true
+  rm -f "$MARCA" "$MARCA_D8" "$MARCA_PH10" "$MARCA_PUB" || true
   rmdir "$TRAVA" 2> /dev/null || true
   exit "$status"
 }
@@ -303,6 +316,15 @@ if [ "$IMPRESSAO_DEPOIS" != "$IMPRESSAO_ANTES" ]; then
   exit 1
 fi
 
+# 3d. as páginas públicas: o artigo do blog (a semente do axe) e o spec delas. Nada
+# fica gravado pelo spec: só o artigo, removido no fim pelo slug
+BLOG=1
+psql_db < "$RAIZ/tests/e2e/fixtures/blog-publicado.sql" > /dev/null
+export E2E_HOMOLOG_MARCA_PUB="$(para_nativo "$MARCA_PUB")"
+# shellcheck disable=SC2086
+$PW test tests/e2e/homologacao-publicas.spec.ts --project=desktop-chromium --retries=0 --reporter=list
+[ "$(($(wc -l < "$MARCA_PUB")))" = "4" ] || { echo "nem todas as variações das páginas públicas chegaram ao fim: sem verde" >&2; exit 1; }
+
 # 5. o manifest e o índice, a partir do registro do spec
 # já na raiz do repositório (o cd acima): sem -C, que no Git Bash sem conversão de
 # caminhos passaria /c/... ao git do Windows
@@ -321,7 +343,7 @@ if (new Set(capturas.map((c) => c.arquivo)).size !== capturas.length) {
 // a matriz exata (scripts/e2e/capturas-esperadas.json): nada pode faltar nem sobrar
 const matriz = JSON.parse(fs.readFileSync(path.join(raiz, "scripts/e2e/capturas-esperadas.json"), "utf8"));
 const esperadas = new Set();
-for (const spec of ["15a", "D8", "PH10"])
+for (const spec of ["15a", "D8", "PH10", "PUB"])
   for (const { captura, soCelular } of matriz[spec])
     for (const [largura, celular] of [[390, true], [1280, false]])
       for (const tema of ["light", "dark"])
@@ -340,7 +362,7 @@ for (const c of capturas) {
   }
 }
 const manifest = {
-  commit, data: new Date().toISOString(), fatias: ["15a", "15b", "D8", "PH-10"],
+  commit, data: new Date().toISOString(), fatias: ["15a", "15b", "D8", "PH-10", "PUB"],
   conferencias: [
     "tema pedido aplicado",
     "sem rolagem horizontal",
@@ -350,9 +372,32 @@ const manifest = {
     "dado pessoal só da faixa sintética (e-mail .test, telefone 61 9 0000-XXXX, nenhum CPF); PNG sem texto nem EXIF",
     "D8: estados vazio e com dado; nenhuma gravação saiu do navegador no 409 do /agendar",
     "PH-10: profissional, comandas, checkout e cliente vazios e com dado; o pagamento barrado no navegador e as duas lojas iguais no banco antes e depois (toda tabela com shop_id ou tenant_id)",
+    "PUB: páginas públicas sem sessão, página inteira e sem texto trocado; o LCP da home e dos planos em lcp.json, só registro",
+    "exceção da conferência: o domínio público da marca (MARCA.dominio) e os caminhos que o código escreve com ele (como brizu.com.br/seu-negocio), só como palavra inteira; subdomínio, domínio parecido ou outro caminho reprovam",
   ],
   capturas,
 };
+// o LCP: o valor é só registro (nenhum limite); o registro tem de estar completo, 2
+// páginas x 4 variações, cada uma com valor, ou não há verde
+const lcp = fs.readFileSync(path.join(pasta, "lcp.jsonl"), "utf8")
+  .split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const medidas = new Set(lcp.map((m) => `${m.pagina}|${m.largura}|${m.tema}`));
+const lcpEsperadas = [];
+for (const pagina of ["/", "/planos"])
+  for (const largura of [390, 1280])
+    for (const tema of ["light", "dark"]) lcpEsperadas.push(`${pagina}|${largura}|${tema}`);
+if (lcp.length !== lcpEsperadas.length || lcpEsperadas.some((k) => !medidas.has(k))
+    || lcp.some((m) => !m.lcp || !Number.isFinite(m.lcp.ms))) {
+  console.error(`LCP incompleto: ${lcp.length} medições de ${lcpEsperadas.length} (cada página em cada variação, com valor)`);
+  process.exit(1);
+}
+fs.writeFileSync(path.join(pasta, "lcp.json"), JSON.stringify({
+  commit,
+  observacao: "LCP (ms) do candidato mais recente do PerformanceObserver, numa aba nova de um contexto novo (cache frio do navegador), no runner do CI contra o build servido localmente; só registro, não reprova",
+  medicoes: lcp,
+}, null, 2));
+fs.unlinkSync(path.join(pasta, "lcp.jsonl"));
+manifest.lcp = "lcp.json";
 fs.writeFileSync(path.join(pasta, "manifest.json"), JSON.stringify(manifest, null, 2));
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const grupos = new Map();
@@ -365,7 +410,7 @@ let html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title
 <style>body{font-family:system-ui,sans-serif;margin:24px}h2{margin-top:32px}.grade{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 figure{margin:0}figcaption{font-size:13px;color:#555}img{border:1px solid #ccc;max-width:640px;height:auto}
 nav ul{columns:3 16em}</style></head><body>
-<h1>Capturas da homologação (15a, 15b, D8 e PH-10)</h1><p>Commit ${esc(commit)} · ${esc(manifest.data)} · conferências automáticas: ${esc(manifest.conferencias.join("; "))}.</p>`;
+<h1>Capturas da homologação (15a, 15b, D8, PH-10 e páginas públicas)</h1><p>Commit ${esc(commit)} · ${esc(manifest.data)} · conferências automáticas: ${esc(manifest.conferencias.join("; "))}.</p>`;
 const ancora = (k) => k.replace(/[^a-z0-9]+/gi, "-");
 html += `<nav aria-label="Telas e estados"><ul>${[...grupos.keys()].map((k) => `<li><a href="#${esc(ancora(k))}">${esc(k)}</a></li>`).join("")}</ul></nav>`;
 for (const [k, lista] of grupos) {

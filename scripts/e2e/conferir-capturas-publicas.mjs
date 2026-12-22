@@ -21,9 +21,13 @@
  *   - PNG: assinatura válida e nenhum bloco de texto ou EXIF (tEXt, zTXt, iTXt,
  *     eXIf), que levaria texto ou localização fora dos pixels;
  *   - qualquer outro tipo de arquivo é recusado (a pasta só leva o que se conhece).
- * O domínio real reprova em qualquer forma, com uma exceção exata: o e-mail
- * público de contato da marca (EMAILS_DA_MARCA_PERMITIDOS), que o app mostra.
- * Outro endereço @brizu.com.br, ou o domínio solto, continua reprovando.
+ * O domínio real reprova em qualquer forma, com duas exceções exatas: o e-mail
+ * público de contato da marca (EMAILS_DA_MARCA_PERMITIDOS) e os endereços públicos
+ * da marca que o próprio app escreve nas páginas (enderecosDaMarca: o domínio de
+ * MARCA, em src/lib/infra/marca.ts, e os caminhos fixos que o código monta com ele,
+ * como brizu.com.br/seu-negocio), cada um como palavra inteira. Outro
+ * endereço @brizu.com.br, um subdomínio, um domínio parecido ou outro caminho
+ * continuam reprovando.
  * O texto dos pixels é conferido pelo texto visível gravado ao lado de cada PNG
  * (tests/e2e/support/capturas.ts). Limite conhecido: os pixels de uma imagem
  * servida pelo próprio app não são inspecionados. Hoje nenhuma fixture grava foto
@@ -50,6 +54,15 @@ const PROIBIDOS = [
 // deixa o domínio à vista e reprova
 const EMAILS_DA_MARCA_PERMITIDOS =
   /(?<=(?:^|\s)[(\[<"'«“]?)contato@brizu\.com\.br(?=[)\]>"'»”]?[.,;:!?]?(?:$|\s))/gimu;
+// o literal escapado para uma expressão regular
+const literal = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+// as mesmas bordas do e-mail de contato: palavra inteira, com uma abertura antes e um
+// fechamento e uma pontuação depois, no máximo
+const comoPalavra = (alternativas) =>
+  new RegExp(
+    `(?<=(?:^|\\s)[(\\[<"'«“]?)(?:${alternativas})(?=[)\\]>"'»”]?[.,;:!?]?(?:$|\\s))`,
+    "gimu",
+  );
 const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const CPF = /(?<![\w.])\d{3}\.\d{3}\.\d{3}-\d{2}(?![\w])/;
 // celular ou fixo brasileiro, com ou sem +55, DDD, parênteses e separadores
@@ -119,6 +132,39 @@ export function publicosDoCodigo(raiz) {
   return permitidos;
 }
 
+/**
+ * Os endereços públicos da marca que o app escreve no texto das páginas: o domínio
+ * lido da constante MARCA (src/lib/infra/marca.ts, não escrito de novo aqui) e, para
+ * cada uso `${MARCA.dominio}<caminho>` em src/, o caminho fixo logo depois (letras,
+ * dígitos, / ? = # _ -), como brizu.com.br/seu-negocio. A origem com esquema
+ * (https://…) não entra: o código a usa em metadados, não no texto. Sem MARCA
+ * legível, nada é permitido.
+ */
+export function enderecosDaMarca(raiz) {
+  const arquivo = join(raiz, "src", "lib", "infra", "marca.ts");
+  if (!statSync(arquivo, { throwIfNoEntry: false })?.isFile()) return [];
+  // CRLF (checkout no Windows) não muda a leitura
+  const marca = readFileSync(arquivo, "utf8").replace(/\r\n/g, "\n");
+  const bloco = marca.match(/export const MARCA = \{([\s\S]*?)\n\}(?: as const)?;/)?.[1] ?? "";
+  const dominio = bloco.match(/^\s*dominio: "([^"]+)",$/m)?.[1];
+  if (!dominio || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dominio)) return [];
+  const enderecos = new Set([dominio]);
+  const visitar = (pasta) => {
+    for (const nome of readdirSync(pasta)) {
+      const caminho = join(pasta, nome);
+      if (statSync(caminho).isDirectory()) visitar(caminho);
+      else if (/\.(tsx?|jsx?)$/.test(nome)) {
+        const texto = readFileSync(caminho, "utf8");
+        for (const m of texto.matchAll(/\$\{MARCA\.dominio\}([A-Za-z0-9/?=#_-]+)/g))
+          enderecos.add(dominio + m[1]);
+      }
+    }
+  };
+  visitar(join(raiz, "src"));
+  // os mais longos primeiro: a alternativa curta não come o começo da longa
+  return [...enderecos].sort((a, b) => b.length - a.length);
+}
+
 /** A lista explícita dos exemplos públicos (scripts/e2e/exemplos-publicos.json). */
 export function exemplosPublicos(raiz) {
   const lista = JSON.parse(
@@ -131,10 +177,15 @@ export function exemplosPublicos(raiz) {
 export function achadosDoTexto(
   nome,
   texto,
-  { senhas = [], token = "", publicos = new Set() } = {},
+  { senhas = [], token = "", publicos = new Set(), enderecosDaMarca = [] } = {},
 ) {
   const achados = [];
-  const semContatoDaMarca = texto.replace(EMAILS_DA_MARCA_PERMITIDOS, " ");
+  let semContatoDaMarca = texto.replace(EMAILS_DA_MARCA_PERMITIDOS, " ");
+  if (enderecosDaMarca.length > 0)
+    semContatoDaMarca = semContatoDaMarca.replace(
+      comoPalavra(enderecosDaMarca.map(literal).join("|")),
+      " ",
+    );
   for (const [rotulo, re] of PROIBIDOS)
     if (re.test(semContatoDaMarca)) achados.push(`${nome}: ${rotulo}`);
   for (const senha of senhas)
@@ -221,6 +272,7 @@ if (executado) {
     senhas,
     token: process.env.CAPTURAS_TOKEN ?? "",
     publicos: exemplosPublicos(raiz),
+    enderecosDaMarca: enderecosDaMarca(raiz),
   });
   if (achados.length > 0) {
     console.error(

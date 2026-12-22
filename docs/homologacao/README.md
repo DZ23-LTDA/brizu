@@ -21,6 +21,18 @@ persona, sem montar ambiente:
   sai do navegador para gravar: a confirmação é respondida pelo próprio teste, toda outra
   gravação é bloqueada e reprova, e o executor confere no banco que nenhum agendamento
   apareceu.
+- **páginas públicas, para a revisão da hierarquia editorial**
+  (`tests/e2e/homologacao-publicas.spec.ts`), página inteira e sem sessão: a home,
+  /planos, /funcionalidades, o /blog, um artigo com subtítulos, lista e parágrafo longo
+  (o post de `tests/e2e/fixtures/blog-publicado.sql`, removido no fim), /termos,
+  /politica e o cartão da Sofia aberto sobre a home (de 640 px para cima ele abre sozinho;
+  em 390, pelo clique). Nas outras páginas a mascote aparece com o cartão fechado. A
+  captura mostra a página sem texto trocado: o domínio público da marca que ela escreve
+  (`brizu.com.br`, `brizu.com.br/seu-negocio`) passa na conferência por uma exceção
+  estreita, lida da constante `MARCA` (só como palavra inteira; subdomínio, domínio
+  parecido ou outro caminho reprovam). O LCP da home e de /planos, medido em
+  cada variação numa aba de contexto novo, vai em `lcp.json` no artefato: o valor é só
+  registro (sem limite); uma medição faltando reprova.
 
 - **De onde vêm os dados:** do banco descartável do próprio runner, com as fixtures
   sintéticas `tests/e2e/fixtures/homologacao-capturas.sql` e (depois das capturas dela,

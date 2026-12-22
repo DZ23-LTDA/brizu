@@ -12,7 +12,10 @@ import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { publicosDoCodigo } from "../../scripts/e2e/conferir-capturas-publicas.mjs";
+import {
+  enderecosDaMarca,
+  publicosDoCodigo,
+} from "../../scripts/e2e/conferir-capturas-publicas.mjs";
 
 const RAIZ = join(__dirname, "..", "..");
 const ROTEIRO = join(RAIZ, "scripts", "e2e", "conferir-capturas-publicas.mjs");
@@ -134,6 +137,79 @@ describe("conferir-capturas-publicas", () => {
     "contato@brizu.com.br e https://brizu.com.br/planos",
   ])("o domínio real continua reprovando fora do contato exato: %s", (texto) => {
     const r = conferir(captura(`Ana Exemplo\n${texto}`));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("tela--estado--390--light.txt: domínio real");
+  });
+
+  it("os endereços da marca vêm da constante MARCA e dos caminhos que o código escreve", () => {
+    const enderecos = enderecosDaMarca(RAIZ);
+    // o domínio é o de src/lib/infra/marca.ts e todo endereço começa nele
+    expect(enderecos).toContain("brizu.com.br");
+    expect(enderecos).toContain("brizu.com.br/seu-negocio");
+    expect(enderecos.every((e) => e === "brizu.com.br" || e.startsWith("brizu.com.br/"))).toBe(
+      true,
+    );
+    // nada de esquema, subdomínio ou outro host
+    expect(enderecos.some((e) => /:\/\/|^www\./.test(e))).toBe(false);
+  });
+
+  it("aceita o domínio da marca e os caminhos de exemplo dele, como as páginas públicas os escrevem", () => {
+    const r = conferir(
+      captura(
+        "Ana Exemplo\nO Brizu (brizu.com.br) é operado pela empresa.\nSeu link curto (brizu.com.br/seu-negocio) leva à sua página.\nDivulgue brizu.com.br/seu-negocio e acompanhe.\nbrizu.com.br/admin/agenda",
+      ),
+    );
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    "brizu.com.br.evil.test",
+    "xbrizu.com.br",
+    "www.brizu.com.br",
+    "api.brizu.com.br",
+    "brizu.com.br/seu-negocio-falso",
+    "brizu.com.br/caminho-que-o-codigo-nao-escreve",
+    "brizu.com.br/sou-cliente?q=outra-busca",
+    "http://brizu.com.br",
+    "https://brizu.com.br/seu-negocio",
+    "brizu.com.br_x",
+    "brizu.com.br e brizu.com.br.evil.test",
+  ])("um domínio parecido, subdomínio ou outro endereço da marca reprova: %s", (texto) => {
+    const r = conferir(captura(`Ana Exemplo\n${texto}`));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("tela--estado--390--light.txt: domínio real");
+  });
+
+  it.each([
+    [
+      "e-mail que não é o de contato",
+      "Fale com suporte@exemplo.com.br",
+      "e-mail fora de domínio .test",
+    ],
+    ["telefone", "Ligue (11) 98765-4329", "telefone fora da faixa fictícia"],
+    ["CPF", "CPF 529.982.247-25", "CPF"],
+    ["outro domínio real", "Veja supabase.co", "projeto do Supabase"],
+  ])("com o domínio da marca ao lado, %s continua reprovando", (_rotulo, texto, padrao) => {
+    const r = conferir(captura(`Ana Exemplo\nO Brizu (brizu.com.br).\n${texto}`));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`tela--estado--390--light.txt: ${padrao}`);
+    expect(r.stderr).not.toContain("domínio real");
+  });
+
+  it("sem a constante MARCA legível, o domínio da marca volta a reprovar", () => {
+    const raiz = mkdtempSync(join(tmpdir(), "raiz-sem-marca-"));
+    pastas.push(raiz);
+    mkdirSync(join(raiz, "src", "lib", "infra"), { recursive: true });
+    mkdirSync(join(raiz, "scripts", "e2e"), { recursive: true });
+    writeFileSync(join(raiz, "src", "lib", "infra", "marca.ts"), "export const OUTRA = {};\n");
+    writeFileSync(join(raiz, "scripts", "e2e", "exemplos-publicos.json"), '{"valores": []}');
+    expect(enderecosDaMarca(raiz)).toEqual([]);
+    // sem o arquivo também: nada permitido, sem exceção
+    const semArquivo = mkdtempSync(join(tmpdir(), "raiz-sem-arquivo-"));
+    pastas.push(semArquivo);
+    expect(enderecosDaMarca(semArquivo)).toEqual([]);
+    const r = conferir(captura("Ana Exemplo\nO Brizu (brizu.com.br)."), raiz);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("tela--estado--390--light.txt: domínio real");
   });

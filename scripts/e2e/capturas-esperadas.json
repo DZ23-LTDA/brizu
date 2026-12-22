@@ -58,5 +58,15 @@
     { "captura": "cliente-fidelidade--com-dado" },
     { "captura": "cliente-historico--vazio" },
     { "captura": "cliente-historico--com-dado" }
+  ],
+  "PUB": [
+    { "captura": "home--pagina-inteira" },
+    { "captura": "planos--pagina-inteira" },
+    { "captura": "funcionalidades--pagina-inteira" },
+    { "captura": "blog--indice" },
+    { "captura": "blog--artigo" },
+    { "captura": "termos--pagina-inteira" },
+    { "captura": "politica--pagina-inteira" },
+    { "captura": "sofia--cartao-aberto-na-home" }
   ]
 }

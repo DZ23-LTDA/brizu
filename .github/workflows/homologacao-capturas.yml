@@ -5,7 +5,9 @@ name: Capturas da homologação
 # página pública da loja e o /agendar) e, na D8, cada tela nos estados vazio e com
 # dado (Início, Agenda, Atendimento, cabeçalho, Clientes, Financeiro e o 409 do
 # /agendar) e, no PH-10, as telas do profissional, das comandas, do checkout do
-# plano e da área do cliente nas duas visões, em 390 e 1280 nos dois temas, com
+# plano e da área do cliente nas duas visões, e, nas páginas públicas, a home, os
+# planos, as funcionalidades, o blog, um artigo, os termos, a política e o cartão da
+# Sofia (com o LCP da home e dos planos em lcp.json), em 390 e 1280 nos dois temas, com
 # dados 100% sintéticos, para a sessão de homologação (PROMPT DE HOMOLOGAÇÃO v2)
 # percorrer por persona. Fora
 # do release-gate: não bloqueia PR nem deploy. Roda só nos ramos qa/** (a fila de
@@ -33,9 +35,10 @@ jobs:
     # o banco e o app (~15 min, como o banco-descartavel) e as 4 variações das capturas
     # da 15a, da D8 e do PH-10 (até 90 min no passo delas). Custo da D8 e do PH-10:
     # NOT_VERIFIED até a primeira qa/ (estimativa +12 a 15 min da D8, +8 a 10 do
-    # PH-10); se o passo passar de 90 min, a saída é um segundo job em paralelo, não
-    # subir mais o limite
-    timeout-minutes: 125
+    # PH-10); as páginas públicas, 4 variações de até 6 min (+24 no pior caso, +25 aqui);
+    # se o passo passar de 115 min, a saída é um segundo job em paralelo, não subir mais
+    # o limite
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -56,11 +59,12 @@ jobs:
         uses: ./.github/actions/banco-descartavel-pronto
         with:
           parte: subir-app
-      - name: Homologation captures (admin and public pages, 390/1280, light and dark)
+      - name: Homologation captures (admin and public pages, 390/1280, light and dark, LCP)
         # 15a e D8: 4 variações seriais cada, de até 8 min (o teto dos specs): 64 min no
-        # pior caso; PH-10: 4 de até 5 min, mais 20; e fixtures e checagem. Se a medição
-        # da qa/ passar do limite, o PH-10 e a D8 vão para um segundo job em paralelo
-        timeout-minutes: 90
+        # pior caso; PH-10: 4 de até 5 min, mais 20; as páginas públicas: 4 de até 6 min,
+        # mais 24; e fixtures e checagem. Se a medição da qa/ passar do limite, o PH-10, a
+        # D8 e as públicas vão para um segundo job em paralelo
+        timeout-minutes: 115
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
         run: |
