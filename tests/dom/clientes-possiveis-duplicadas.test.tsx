@@ -35,6 +35,7 @@ vi.mock("@/lib/clientes/clientes-da-loja", async (original) => ({
   ...(await original<typeof import("@/lib/clientes/clientes-da-loja")>()),
   lerPaginaDeClientes: mocks.lerPagina,
   contarClientes: vi.fn().mockResolvedValue(2),
+  fidelidadeEmUso: vi.fn().mockResolvedValue(true),
   contarPorSegmento: vi
     .fn()
     .mockResolvedValue({ vip: 0, frequente: 0, novo: 0, em_risco: 0, dormente: 0, ativo: 0 }),

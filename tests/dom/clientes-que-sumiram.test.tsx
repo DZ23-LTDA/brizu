@@ -47,6 +47,7 @@ vi.mock("@/lib/clientes/clientes-da-loja", async (original) => ({
   lerPaginaDeClientes: vi.fn().mockResolvedValue({ fichas: [], indicadores: [], proximo: null }),
   contarClientes: vi.fn().mockResolvedValue(0),
   contarPorSegmento: vi.fn().mockResolvedValue({}),
+  fidelidadeEmUso: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("@/lib/clientes/clientes-que-sumiram", async (original) => ({
   ...(await original<typeof import("@/lib/clientes/clientes-que-sumiram")>()),

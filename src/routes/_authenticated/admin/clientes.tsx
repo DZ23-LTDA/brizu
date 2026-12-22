@@ -23,6 +23,7 @@ import {
   SEGMENTOS,
   contarClientes,
   contarPorSegmento,
+  fidelidadeEmUso,
   filtroDaBusca,
   lerPaginaDeClientes,
   type Cursor,
@@ -223,6 +224,15 @@ function ClientsPage() {
     enabled: !!shopId,
     queryFn: () => contarClientes({ shopId: shopId!, segmento: null, busca: "" }),
   });
+
+  // PH-09: pontos e cashback só aparecem com o programa em uso (recompensa ativa
+  // ou algum saldo); sem resposta (carregando ou erro), a coluna fica, como antes
+  const fidelidade = useQuery({
+    queryKey: ["fidelidade-em-uso", shopId],
+    enabled: !!shopId,
+    queryFn: () => fidelidadeEmUso(shopId!),
+  });
+  const mostraPontos = fidelidade.data !== false;
 
   const counts = useQuery({
     queryKey: ["segment-counts", shopId],
@@ -476,7 +486,9 @@ function ClientsPage() {
                   <th className="py-2 pr-4 font-medium">Última visita</th>
                   <th className="py-2 pr-4 text-right font-medium">Gasto total</th>
                   <th className="py-2 pr-4 text-right font-medium">Ticket médio</th>
-                  <th className="py-2 pr-4 text-right font-medium">Pontos/cashback</th>
+                  {mostraPontos && (
+                    <th className="py-2 pr-4 text-right font-medium">Pontos/cashback</th>
+                  )}
                   <th className="py-2 pr-4 font-medium">Faltas</th>
                   <th className="py-2 font-medium">
                     <span className="sr-only">Ações</span>
@@ -513,18 +525,20 @@ function ClientsPage() {
                     <td className="py-3 pr-4 text-right tabular-nums">
                       {l.ticket === null ? <SemDado /> : formatMoney(l.ticket)}
                     </td>
-                    <td className="py-3 pr-4 text-right tabular-nums">
-                      {l.points === null ? (
-                        <SemDado />
-                      ) : (
-                        <>
-                          {l.points} pts
-                          <div className="text-xs text-muted-foreground">
-                            {formatMoney(l.cashback ?? 0)}
-                          </div>
-                        </>
-                      )}
-                    </td>
+                    {mostraPontos && (
+                      <td className="py-3 pr-4 text-right tabular-nums">
+                        {l.points === null ? (
+                          <SemDado />
+                        ) : (
+                          <>
+                            {l.points} pts
+                            <div className="text-xs text-muted-foreground">
+                              {formatMoney(l.cashback ?? 0)}
+                            </div>
+                          </>
+                        )}
+                      </td>
+                    )}
                     <td className="py-3 pr-4">
                       <SeloFaltas n={l.noShows} />
                     </td>
@@ -582,14 +596,18 @@ function ClientsPage() {
                   <dd className="text-right tabular-nums">
                     {l.ltv === null ? <SemDado /> : formatMoney(l.ltv)}
                   </dd>
-                  <dt className="text-muted-foreground">Pontos/cashback</dt>
-                  <dd className="text-right tabular-nums">
-                    {l.points === null ? (
-                      <SemDado />
-                    ) : (
-                      `${l.points} pts, ${formatMoney(l.cashback ?? 0)}`
-                    )}
-                  </dd>
+                  {mostraPontos && (
+                    <>
+                      <dt className="text-muted-foreground">Pontos/cashback</dt>
+                      <dd className="text-right tabular-nums">
+                        {l.points === null ? (
+                          <SemDado />
+                        ) : (
+                          `${l.points} pts, ${formatMoney(l.cashback ?? 0)}`
+                        )}
+                      </dd>
+                    </>
+                  )}
                   <dt className="text-muted-foreground">Faltas</dt>
                   <dd className="text-right">
                     <SeloFaltas n={l.noShows} />

@@ -270,3 +270,31 @@ export async function contarPorSegmento(
   );
   return Object.fromEntries(contagens) as Record<Segmento, number>;
 }
+
+/**
+ * O programa de pontos e cashback está em uso na loja (PH-09)? Sim quando há
+ * recompensa ativa ou algum cliente com pontos ou cashback acima de zero. Não
+ * há uma chave "programa ligado" no banco (shops.cashback_pct tem padrão 2,00),
+ * então a tela só mostra a coluna quando ela tem o que dizer.
+ */
+export async function fidelidadeEmUso(
+  shopId: string,
+  cliente: Cliente = supabase,
+): Promise<boolean> {
+  const [recompensas, saldos] = (await Promise.all([
+    cliente
+      .from("loyalty_rewards")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId)
+      .eq("active", true),
+    cliente
+      .from("clients")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId)
+      .or("loyalty_points.gt.0,cashback_balance.gt.0"),
+  ])) as unknown as [RespostaDeContagem, RespostaDeContagem];
+  if (recompensas.error || saldos.error || recompensas.count === null || saldos.count === null) {
+    throw new Error("Não foi possível saber se o programa de pontos está em uso.");
+  }
+  return recompensas.count > 0 || saldos.count > 0;
+}

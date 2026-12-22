@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   lerPagina: vi.fn(),
   contarClientes: vi.fn(),
   contarPorSegmento: vi.fn(),
+  fidelidadeEmUso: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -24,6 +25,7 @@ vi.mock("@/lib/clientes/clientes-da-loja", async (original) => ({
   lerPaginaDeClientes: mocks.lerPagina,
   contarClientes: mocks.contarClientes,
   contarPorSegmento: mocks.contarPorSegmento,
+  fidelidadeEmUso: mocks.fidelidadeEmUso,
 }));
 
 const { Route } = await import("@/routes/_authenticated/admin/clientes");
@@ -63,6 +65,7 @@ beforeEach(() => {
   mocks.shop = { id: "loja-a" };
   mocks.lerPagina.mockReset();
   mocks.contarClientes.mockReset().mockResolvedValue(3);
+  mocks.fidelidadeEmUso.mockReset().mockResolvedValue(true);
   mocks.contarPorSegmento
     .mockReset()
     .mockResolvedValue({ vip: 1500, frequente: 0, novo: 0, em_risco: 0, dormente: 0, ativo: 0 });
@@ -70,6 +73,33 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe("PH-09: pontos e cashback só com o programa em uso", () => {
+  it("programa em uso: a coluna e o item do cartão aparecem", async () => {
+    mocks.lerPagina.mockResolvedValue(pagina(["1"]));
+    montar();
+    expect(await screen.findByRole("columnheader", { name: "Pontos/cashback" })).toBeTruthy();
+    expect(screen.getAllByText("Pontos/cashback").length).toBe(2);
+    expect(mocks.fidelidadeEmUso).toHaveBeenCalledWith("loja-a");
+  });
+
+  it("programa sem uso: a coluna e o item do cartão somem", async () => {
+    mocks.fidelidadeEmUso.mockResolvedValue(false);
+    mocks.lerPagina.mockResolvedValue(pagina(["1"]));
+    montar();
+    expect((await screen.findAllByText("Cliente A 1")).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByText("Pontos/cashback")).toBeNull());
+    expect(screen.queryByText("0 pts")).toBeNull();
+    expect(screen.queryByText(/0 pts, /)).toBeNull();
+  });
+
+  it("sem resposta sobre o programa (erro), a coluna fica, como antes", async () => {
+    mocks.fidelidadeEmUso.mockRejectedValue(new Error("falhou"));
+    mocks.lerPagina.mockResolvedValue(pagina(["1"]));
+    montar();
+    expect(await screen.findByRole("columnheader", { name: "Pontos/cashback" })).toBeTruthy();
+  });
 });
 
 describe("F24: tela de Clientes", () => {
