@@ -307,6 +307,9 @@ test.describe("sem rede", () => {
       const aviso = page.getByTestId("aviso-sem-conexao");
       await expect(aviso).toHaveAttribute("role", "status");
       await expect(aviso).toHaveText("");
+      // só corta a rede depois que a página hidratou: sem rede no meio do carregamento,
+      // o import de um pedaço da página falha, o roteador recarrega e o aviso some
+      await expect(aviso).toHaveAttribute("data-pronto", "sim");
 
       await ctx.setOffline(true);
       await expect(aviso).toContainText("Você está sem conexão");

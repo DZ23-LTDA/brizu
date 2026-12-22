@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
@@ -34,6 +35,17 @@ describe("AvisoSemConexao", () => {
     render(<AvisoSemConexao />);
     const regiao = screen.getByRole("status");
     expect(regiao).toBeEmptyDOMElement();
+  });
+
+  it("marca data-pronto só no navegador, depois de montar e escutar a conexão", () => {
+    // o HTML do servidor não traz o sinal: quem espera por ele sabe que a página hidratou
+    expect(renderToString(<AvisoSemConexao />)).not.toContain("data-pronto");
+    render(<AvisoSemConexao />);
+    const regiao = screen.getByRole("status");
+    expect(regiao).toHaveAttribute("data-pronto", "sim");
+    // e já escuta: o evento offline logo depois do sinal mostra o aviso
+    mudarConexao(false);
+    expect(regiao).toHaveTextContent("Você está sem conexão");
   });
 
   it("mostra o aviso offline, e depois 'A conexão voltou' por alguns segundos", () => {
