@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { semMarcaDoCi } from "../../scripts/db/alvo-do-banco.mjs";
 import { SH_PERMITIDOS } from "../../scripts/db/roteiros-sh.mjs";
 
 const raiz = join(__dirname, "..", "..");
@@ -130,7 +131,7 @@ describe("ensaio no banco descartável", () => {
         /^\. ("\$\(dirname "\$0"\)\/\.\.\/\.\.\/scripts|"\$RAIZ\/scripts|scripts)\/db\/alvo-do-banco\.sh"?$/m,
       );
       expect(t, f).toMatch(
-        /^(CT|DB)=\$\(alvo_do_banco\) \|\| exit 2\nexigir_descartavel "\$(CT|DB)"$/m,
+        /^(CT|DB)=\$\(alvo_do_banco\) \|\| exit 2\nexigir_descartavel "\$(CT|DB)"( com-token)?$/m,
       );
       expect(t, f).not.toMatch(/SUPABASE_DB_CONTAINER/);
     }
@@ -195,8 +196,13 @@ describe("ensaio no banco descartável", () => {
 
   it("test-db-local só roda os .sh com alvo autorizado como descartável (GitHub Actions, ou roteiro com contêiner sorteado)", () => {
     const runner = readFileSync(join(raiz, "scripts/test-db-local.mjs"), "utf8");
+    // no CI, também a marca desta execução no próprio banco
     expect(runner).toMatch(
-      /process\.env\.GITHUB_ACTIONS === "true" && process\.env\.RUNNER_ENVIRONMENT === "github-hosted"/,
+      /NO_CI_DO_GITHUB =\s+process\.env\.GITHUB_ACTIONS === "true" && process\.env\.RUNNER_ENVIRONMENT === "github-hosted"/,
+    );
+    // sem a marca, reprova (saída 2), não pula os .sh em silêncio
+    expect(runner).toMatch(
+      /if \(NO_CI_DO_GITHUB\) \{\s+const falta = semMarcaDoCi\(CONTAINER\);\s+if \(falta\) \{[\s\S]{0,240}process\.exit\(2\);/,
     );
     expect(runner).toMatch(/BRIZU_ALVO_DESCARTAVEL === "1"/);
     expect(runner).toMatch(/NOME_SORTEADO\.test\(CONTAINER\)/);
@@ -217,17 +223,138 @@ describe("ensaio no banco descartável", () => {
     );
     expect(acao).toContain("ALTER DATABASE postgres SET app.ci_execucao = '$MARCA'");
     expect(acao).toContain('echo "BRIZU_CI_EXECUCAO=$MARCA" >> "$GITHUB_ENV"');
+    // a guarda comum (o .sh e o .mjs) confere, no caminho do CI, a marca no próprio
+    // banco, a tentativa só com dígitos e o formato desta execução
+    const guardaSh = readFileSync(join(raiz, "scripts/db/alvo-do-banco.sh"), "utf8");
+    const guardaMjs = readFileSync(join(raiz, "scripts/db/alvo-do-banco.mjs"), "utf8");
+    for (const [nome, guarda] of [
+      ["alvo-do-banco.sh", guardaSh],
+      ["alvo-do-banco.mjs", guardaMjs],
+    ]) {
+      expect(guarda, nome).toContain("('app.ci_execucao=' || :'marca') = ANY (s.setconfig)");
+      expect(guarda, nome).toContain("o banco não tem a marca desta execução do CI");
+      expect(guarda, nome).toContain("CI sem GITHUB_RUN_ATTEMPT numérico");
+    }
+    expect(guardaSh).toMatch(
+      /"\$\{GITHUB_ACTIONS:-\}" = "true" \] && \[ "\$\{RUNNER_ENVIRONMENT:-\}" = "github-hosted" \]; then\n\s+_exigir_marca_do_ci "\$1"/,
+    );
+    expect(guardaSh).toContain('-v marca="$BRIZU_CI_EXECUCAO"');
+    expect(guardaSh).toMatch(/"\$\{GITHUB_RUN_ID\}-\$\{GITHUB_RUN_ATTEMPT\}-\[0-9a-f\]\{32\}"/);
+    expect(guardaMjs).toMatch(
+      /const falta = semMarcaDoCi\(container, env\);\n\s+if \(falta\) motivo\(falta\);/,
+    );
+    // a marca é gravada em toda parte "banco" da action, também com "ate" (o job de
+    // reversão), antes da semente (que só roda sem "ate")
+    const passos = acao.split(/\n(?= {4}- name: )/);
+    const marcaPasso = passos.find((p) => p.includes("app.ci_execucao = '$MARCA'")) ?? "";
+    expect(marcaPasso).toMatch(/^\s+if: inputs\.parte == 'banco'\s*$/m);
+    expect(acao.indexOf("app.ci_execucao = '$MARCA'")).toBeLessThan(
+      acao.indexOf("name: Seed the minimal data"),
+    );
+    // cada chamador da guarda no CI roda, no seu job, depois da parte "banco" (a marca);
+    // o banco-local (self-hosted) não entra no caminho do CI
+    const ci = readFileSync(join(raiz, ".github/workflows/ci.yml"), "utf8");
+    const jobs = ci.split(/\n(?= {2}[a-z0-9-]+:\n)/);
+    const chamadores = [
+      "npm run test:db-contracts",
+      "npm run test:db-local",
+      "sh scripts/cutover/conferir-acl-gerado.sh",
+      "sh scripts/db/ensaio-reversao.sh brizu-supabase-db",
+    ];
+    const vistos = new Set<string>();
+    for (const job of jobs) {
+      const nome = job.trim().split(":")[0];
+      for (const c of chamadores) {
+        if (!job.includes(c)) continue;
+        vistos.add(c);
+        if (/runs-on: \[self-hosted/.test(job)) continue;
+        expect(job.indexOf("parte: banco"), `${nome}: ${c}`).toBeGreaterThan(-1);
+        expect(job.indexOf("parte: banco"), `${nome}: ${c}`).toBeLessThan(job.indexOf(c));
+      }
+    }
+    expect([...vistos].sort()).toEqual([...chamadores].sort());
+    // as provas de remoção usam a guarda comum, com o token obrigatório, sem cópia própria
     for (const prova of [
       "tests/sql/remover-homologacao-capturas.sh",
       "tests/sql/remover-homologacao-experiencia.sh",
     ]) {
       const sh = readFileSync(join(raiz, prova), "utf8");
-      expect(sh, prova).toContain("('app.ci_execucao=' || :'marca') = ANY (s.setconfig)");
-      expect(sh, prova).toContain('-v marca="$BRIZU_CI_EXECUCAO"');
-      expect(sh, prova).toContain(
-        `echo "\${GITHUB_RUN_ATTEMPT:-}" | grep -Eq '^[0-9]+$' || return 1`,
+      expect(sh, prova).toMatch(/^exigir_descartavel "\$CT" com-token$/m);
+      expect(sh, prova).not.toContain("pg_db_role_setting");
+    }
+  });
+});
+
+describe("semMarcaDoCi (a marca desta execução do CI, na guarda em Node)", () => {
+  const marca = "123-2-0123456789abcdef0123456789abcdef";
+  const env = {
+    GITHUB_RUN_ID: "123",
+    GITHUB_RUN_ATTEMPT: "2",
+    RUNNER_TEMP: raiz,
+    BRIZU_CI_EXECUCAO: marca,
+  };
+  // o banco falso responde ao SELECT: "true" só quando recebe a marca que tem
+  const banco = (temNoBanco: string | null) => {
+    const chamadas: string[][] = [];
+    const docker = (args: string[], entrada: string) => {
+      chamadas.push(args);
+      expect(entrada).toContain("pg_catalog.pg_db_role_setting");
+      expect(entrada).not.toMatch(/\b(INSERT|UPDATE|DELETE|ALTER|DROP)\b/i);
+      const pedida = args.find((a) => a.startsWith("marca="));
+      return {
+        status: 0,
+        stdout: temNoBanco && pedida === `marca=${temNoBanco}` ? "true\n" : "false\n",
+      };
+    };
+    return { chamadas, docker };
+  };
+
+  it("aceita só com as variáveis desta execução e a mesma marca no banco", () => {
+    const b = banco(marca);
+    expect(semMarcaDoCi("brizu-supabase-db", env, b.docker)).toBeNull();
+    expect(b.chamadas).toHaveLength(1);
+    expect(b.chamadas[0].slice(0, 4)).toEqual(["exec", "-i", "brizu-supabase-db", "psql"]);
+  });
+
+  it("recusa a marca ausente ou outra no banco, depois de um SELECT só", () => {
+    for (const temNoBanco of [null, "123-2-ffffffffffffffffffffffffffffffff"]) {
+      const b = banco(temNoBanco);
+      expect(semMarcaDoCi("brizu-supabase-db", env, b.docker)).toBe(
+        "o banco não tem a marca desta execução do CI",
       );
-      expect(sh, prova).toMatch(/\$\{GITHUB_RUN_ID\}-\$\{GITHUB_RUN_ATTEMPT:-x\}-\[0-9a-f\]\{32\}/);
+      expect(b.chamadas).toHaveLength(1);
+    }
+    const falhou = () => ({ status: 1, stdout: "true\n" });
+    expect(semMarcaDoCi("brizu-supabase-db", env, falhou)).toBe(
+      "o banco não tem a marca desta execução do CI",
+    );
+  });
+
+  it("recusa sem tocar o banco quando as variáveis não são desta execução", () => {
+    const casos: [Record<string, string | undefined>, string][] = [
+      [{ BRIZU_CI_EXECUCAO: undefined }, "BRIZU_CI_EXECUCAO não é a marca desta execução"],
+      [
+        { BRIZU_CI_EXECUCAO: "999-2-0123456789abcdef0123456789abcdef" },
+        "BRIZU_CI_EXECUCAO não é a marca desta execução",
+      ],
+      [
+        { BRIZU_CI_EXECUCAO: "123-1-0123456789abcdef0123456789abcdef" },
+        "BRIZU_CI_EXECUCAO não é a marca desta execução",
+      ],
+      [{ GITHUB_RUN_ATTEMPT: ".*" }, "CI sem GITHUB_RUN_ATTEMPT numérico"],
+      [{ GITHUB_RUN_ATTEMPT: "2\n.*" }, "CI sem GITHUB_RUN_ATTEMPT numérico"],
+      [{ BRIZU_CI_EXECUCAO: `lixo\n${marca}` }, "BRIZU_CI_EXECUCAO não é a marca desta execução"],
+      [{ GITHUB_RUN_ID: "[0-9]*" }, "CI sem GITHUB_RUN_ID numérico"],
+      [{ RUNNER_TEMP: join(raiz, "nao-existe") }, "CI sem RUNNER_TEMP"],
+      // um arquivo não serve: tem de ser pasta, como no .sh ([ -d ])
+      [{ RUNNER_TEMP: join(raiz, "package.json") }, "CI sem RUNNER_TEMP"],
+      // um caminho que passa por um arquivo (ENOTDIR): recusa, sem quebrar
+      [{ RUNNER_TEMP: join(raiz, "package.json", "x") }, "CI sem RUNNER_TEMP"],
+    ];
+    for (const [troca, motivo] of casos) {
+      const b = banco(marca);
+      expect(semMarcaDoCi("brizu-supabase-db", { ...env, ...troca }, b.docker)).toBe(motivo);
+      expect(b.chamadas).toHaveLength(0);
     }
   });
 });

@@ -25,44 +25,14 @@
 set -eu
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
-# a guarda comum (scripts/db/alvo-do-banco.sh): uma variável só e nada de banco
-# compartilhado; a trava abaixo soma as exigências próprias deste roteiro
+# Grava e apaga pelos IDs fixos: só em alvo DESCARTÁVEL, pela guarda comum
+# (scripts/db/alvo-do-banco.sh), com o token obrigatório. No CI, as variáveis do
+# runner E, no próprio banco, a marca desta execução (app.ci_execucao, a mesma de
+# BRIZU_CI_EXECUCAO); no PC, o nome sorteado pelo scripts/db/ensaio-descartavel.sh
+# e o rótulo brizu.ensaio igual ao BRIZU_ENSAIO_TOKEN. Vale para o --limpar também.
 . scripts/db/alvo-do-banco.sh
 CT=$(alvo_do_banco) || exit 2
-exigir_descartavel "$CT"
-# Grava e apaga pelos IDs fixos: só em alvo DESCARTÁVEL, pela mesma regra do
-# scripts/test-db-local.mjs (a mesma guarda de tests/sql/remover-homologacao-capturas.sh).
-# No CI, as variáveis que só o runner define E, no próprio banco, a marca desta
-# execução que a action banco-descartavel-pronto sorteou e gravou (app.ci_execucao,
-# igual a BRIZU_CI_EXECUCAO): imitar as variáveis no PC não basta. No PC, o nome
-# REAL do contêiner (docker inspect, para um ID
-# não passar por nome) no padrão brizu-ensaio-[sessão-]<12 hex> e o rótulo
-# brizu.ensaio igual ao BRIZU_ENSAIO_TOKEN. Vale para o --limpar também.
-alvo_descartavel() {
-  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
-    echo "${GITHUB_RUN_ID:-}" | grep -Eq '^[0-9]+$' && [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ] || return 1
-    # a tentativa também só com dígitos: ela entra no padrão abaixo (um ".*" ali
-    # aceitaria a marca de qualquer tentativa)
-    echo "${GITHUB_RUN_ATTEMPT:-}" | grep -Eq '^[0-9]+$' || return 1
-    # a marca que a action banco-descartavel-pronto sorteou e gravou NESTE banco:
-    # do formato <run_id>-<tentativa>-<32 hex> desta execução, e igual à do banco
-    echo "${BRIZU_CI_EXECUCAO:-}" \
-      | grep -Eq "^${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-x}-[0-9a-f]{32}\$" || return 1
-    [ "$(docker exec -i "$CT" psql -X -U postgres -d postgres -qAt -v marca="$BRIZU_CI_EXECUCAO" <<'SQL'
-SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
-                 JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase
-                WHERE d.datname = current_database() AND s.setrole = 0
-                  AND ('app.ci_execucao=' || :'marca') = ANY (s.setconfig))::text;
-SQL
-)" = "true" ]
-    return
-  fi
-  nome_real=$(docker inspect --format '{{.Name}}' "$CT" 2>/dev/null) || return 1
-  echo "${nome_real#/}" | grep -Eq '^brizu-ensaio-([a-z0-9]{1,16}-)?[0-9a-f]{12}$' || return 1
-  echo "${BRIZU_ENSAIO_TOKEN:-}" | grep -Eq '^[0-9a-f]{24}$' || return 1
-  [ "$(docker inspect --format '{{index .Config.Labels "brizu.ensaio"}}' "$CT" 2>/dev/null)" = "$BRIZU_ENSAIO_TOKEN" ]
-}
-alvo_descartavel || { echo "recusado: $CT não é um alvo descartável (CI ou ensaio-descartavel.sh)"; exit 2; }
+exigir_descartavel "$CT" com-token
 T1=a1a1a1a1a1a1
 T2=b2b2b2b2b2b2
 VAZIA=e5d00000-0000-4000-8000-0000000000a0

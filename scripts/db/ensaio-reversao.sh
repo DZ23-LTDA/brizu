@@ -177,8 +177,9 @@ case "$CONTEINER" in
 esac
 docker inspect "$CONTEINER" > /dev/null 2>&1 || { echo "FALHA: contêiner $CONTEINER não encontrado" >&2; exit 2; }
 # os rollbacks gravam no banco: só num DESCARTÁVEL (o do ensaio-descartavel.sh no PC, ou
-# o do CI numa máquina do GitHub); a guarda comum recusa o resto (saída 2), antes de
-# qualquer docker exec. Nunca aponte este roteiro para produção.
+# o do CI numa máquina do GitHub, com a marca desta execução no banco); a guarda comum
+# recusa o resto (saída 2) antes de gravar: o único docker exec dela é o SELECT de
+# leitura da marca, no CI. Nunca aponte este roteiro para produção.
 . "$(dirname "$0")/alvo-do-banco.sh"
 exigir_descartavel "$CONTEINER"
 conferir "$@" || { echo "FALHA: faltam arquivos; o ensaio no banco não roda"; exit 1; }

@@ -30,7 +30,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { alvoDoBanco } from "./db/alvo-do-banco.mjs";
+import { alvoDoBanco, semMarcaDoCi } from "./db/alvo-do-banco.mjs";
 import { SH_PERMITIDOS, temLinhaFinal } from "./db/roteiros-sh.mjs";
 
 // UMA variável (BRIZU_DB_CONTAINER); SUPABASE_DB_CONTAINER para outro contêiner é recusada
@@ -40,7 +40,8 @@ const SEM_SH = process.env.BRIZU_SEM_SH === "1";
 /**
  * Os .sh criam e apagam dados e matam sessões: só rodam onde o alvo é DESCARTÁVEL.
  * Autorização explícita: CI numa máquina do GitHub (GITHUB_ACTIONS=true E RUNNER_ENVIRONMENT=github-hosted, definidos
- * pelo runner; contêiner criado na hora; o runner self-hosted do PC usa o banco compartilhado e não conta) ou o roteiro
+ * pelo runner; contêiner criado na hora; o runner self-hosted do PC usa o banco compartilhado e não conta), com a
+ * marca desta execução no próprio banco (semMarcaDoCi, de scripts/db/alvo-do-banco.mjs), ou o roteiro
  * scripts/db/ensaio-descartavel.sh (BRIZU_ALVO_DESCARTAVEL=1 E contêiner com o nome sorteado
  * brizu-ensaio-[<sessão>-]<12 hex> E rótulo brizu.ensaio igual ao token BRIZU_ENSAIO_TOKEN, que só o
  * roteiro cria e confere por docker inspect). No banco local do PC
@@ -55,8 +56,21 @@ const rotuloDoEnsaio = () => {
   );
   return r.status === 0 ? r.stdout.trim() : "";
 };
+const NO_CI_DO_GITHUB =
+  process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted";
+// no CI, sem a marca desta execução no banco o executor REPROVA: pular os .sh em
+// silêncio deixaria o job verde sem as provas
+if (NO_CI_DO_GITHUB) {
+  const falta = semMarcaDoCi(CONTAINER);
+  if (falta) {
+    console.error(
+      `RECUSADO: ${CONTAINER} não é banco descartável (${falta}). No CI o test-db-local não pula as provas em silêncio.`,
+    );
+    process.exit(2);
+  }
+}
 const ALVO_DESCARTAVEL =
-  (process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted") ||
+  NO_CI_DO_GITHUB ||
   (process.env.BRIZU_ALVO_DESCARTAVEL === "1" &&
     NOME_SORTEADO.test(CONTAINER) &&
     /^[0-9a-f]{24}$/.test(process.env.BRIZU_ENSAIO_TOKEN ?? "") &&
