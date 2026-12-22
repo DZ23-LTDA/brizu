@@ -1,8 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { EyeOff } from "lucide-react";
 import { RemoverEstabelecimento } from "@/components/marketplace/remover-estabelecimento";
-import { PublicFooter } from "@/components/public/public-footer";
-import { PublicHeader } from "@/components/public/public-header";
+import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { MARCA } from "@/lib/infra/marca";
 import { perfilParaRemocao } from "@/lib/marketplace/remocao.functions";
 
@@ -27,10 +26,10 @@ export const Route = createFileRoute("/remover/$slug")({
     ],
   }),
   component: RemoverPage,
+  // quem chega aqui veio da página da loja (R086): sem cabeçalho do diretório, só o rodapé mínimo
   notFoundComponent: () => (
     <div className="flex min-h-screen flex-col bg-muted/20">
-      <PublicHeader />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-36 lg:pt-40">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-10 lg:pt-14">
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Estabelecimento não encontrado
         </h1>
@@ -43,7 +42,7 @@ export const Route = createFileRoute("/remover/$slug")({
           .
         </p>
       </main>
-      <PublicFooter />
+      <VitrineRodape />
     </div>
   ),
 });
@@ -53,8 +52,9 @@ function RemoverPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-muted/20">
-      <PublicHeader />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-36 lg:pt-40">
+      {/* vitrine isolada (R086): só a identidade da loja, com o nome de volta à página dela */}
+      <VitrineCabecalho loja={{ nome: name, href: `/${slug}` }} />
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-10 lg:pt-14">
         <EyeOff className="h-10 w-10 text-gold-ink" aria-hidden="true" />
         <h1 className="mt-5 font-display text-4xl font-black uppercase tracking-tighter [overflow-wrap:anywhere]">
           Remover {name}
@@ -74,7 +74,7 @@ function RemoverPage() {
           para cuidar dos dados em vez de remover.
         </p>
       </main>
-      <PublicFooter />
+      <VitrineRodape />
     </div>
   );
 }

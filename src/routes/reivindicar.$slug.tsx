@@ -4,8 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PublicFooter } from "@/components/public/public-footer";
-import { PublicHeader } from "@/components/public/public-header";
+import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { useAuth } from "@/hooks/use-auth";
 import { getBarberClaimProfile, requestBarberProfileClaim } from "@/lib/loja/barber-catalog.server";
 
@@ -24,6 +23,21 @@ export const Route = createFileRoute("/reivindicar/$slug")({
     ],
   }),
   component: ClaimProfilePage,
+  // quem chega aqui veio do botão "Reivindicar" da página da loja (R086): nada do diretório
+  notFoundComponent: () => (
+    <div className="flex min-h-screen flex-col bg-muted/20">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-10 lg:pt-14">
+        <h1 className="font-display text-3xl font-black uppercase tracking-tight">
+          Perfil indisponível para reivindicação
+        </h1>
+        <p className="mt-3 text-muted-foreground">
+          Este perfil não existe, já foi reivindicado ou não aceita pedidos agora. Se você é o dono,
+          confira o link com quem o enviou.
+        </p>
+      </main>
+      <VitrineRodape />
+    </div>
+  ),
 });
 
 function ClaimProfilePage() {
@@ -60,8 +74,11 @@ function ClaimProfilePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-muted/20">
-      <PublicHeader />
-      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 pb-16 pt-36 lg:grid-cols-[1fr_420px] lg:pt-40">
+      {/* vitrine isolada (R086): só a identidade da loja; o nome volta à página dela quando publicada */}
+      <VitrineCabecalho
+        loja={{ nome: profile.name, href: profile.published ? `/${profile.slug}` : null }}
+      />
+      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 pb-16 pt-10 lg:grid-cols-[1fr_420px] lg:pt-14">
         <section>
           <ShieldCheck className="h-10 w-10 text-gold-ink" aria-hidden="true" />
           <h1 className="mt-5 font-display text-4xl font-black uppercase tracking-tighter sm:text-5xl">
@@ -161,7 +178,7 @@ function ClaimProfilePage() {
           )}
         </Card>
       </main>
-      <PublicFooter />
+      <VitrineRodape />
     </div>
   );
 }

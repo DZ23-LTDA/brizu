@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
 import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
@@ -39,6 +39,21 @@ const PRAZO = /responde em até 15 dias\./;
 const VITRINE = { slug: "e2e-remocao-vitrine", nome: `Prova Vitrine ${TOKEN}` };
 const REMOVER = { slug: "e2e-remocao-remover", nome: `Prova Remover ${TOKEN}` };
 
+/**
+ * R086: as duas telas abrem a partir da página da loja e são vitrine isolada. Nenhum link do
+ * diretório (busca, outras lojas, páginas do Brizu fora as legais) e o cabeçalho é o da loja.
+ */
+async function conferirVitrine(page: Page, nome: string) {
+  await expect(page.getByRole("banner")).toContainText(nome);
+  const hrefs = await page
+    .locator("a[href]")
+    .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+  const doDiretorio = hrefs.filter((h) =>
+    /sou-cliente|buscar|saloes|^\/$|^\/(planos|funcionalidades|blog|contato)\b/.test(h),
+  );
+  expect(doDiretorio, "links do diretório na vitrine").toEqual([]);
+}
+
 test.beforeAll(() => {
   assertMutableE2ETarget("catálogo: remover estabelecimento não reivindicado");
   if (!/^[0-9a-f]{12}$/.test(requireE2EEnv("E2E_REMOCAO_TOKEN")))
@@ -60,6 +75,7 @@ for (const l of LARGURAS_DA_PASSADA)
         await expect(
           page.getByRole("link", { name: "Remover este estabelecimento" }),
         ).toHaveAttribute("href", `/remover/${VITRINE.slug}`);
+        await conferirVitrine(page, VITRINE.nome);
         await conferirAxe(page, `reivindicar ${l.nome} ${tema}`);
         expect(await medirTela(page, l.celular), "reivindicar: medidas").toEqual({
           estouro: null,
@@ -79,6 +95,7 @@ for (const l of LARGURAS_DA_PASSADA)
         await expect(page.getByRole("button", { name: "Remover da vitrine" })).toBeEnabled({
           timeout: 20_000,
         });
+        await conferirVitrine(page, VITRINE.nome);
         await conferirAxe(page, `remover ${l.nome} ${tema}`);
         expect(await medirTela(page, l.celular), "remover: medidas").toEqual({
           estouro: null,
