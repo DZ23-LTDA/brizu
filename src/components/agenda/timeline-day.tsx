@@ -415,7 +415,7 @@ export function TimelineDay({
                             if (id && onApptMove) onApptMove(id, prof.id, t);
                           }}
                           className={cn(
-                            "absolute left-0 right-0 transition focus-visible:z-[7] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold",
+                            "absolute left-0 right-0 transition focus-visible:z-[7] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                             !ocupado && onSlotClick && "hover:bg-primary/5",
                             i % 4 === 0 ? "border-t border-border" : "border-t border-border/30",
                           )}
