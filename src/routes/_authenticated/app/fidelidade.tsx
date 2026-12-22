@@ -3,8 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Sparkles, Trophy, Gift, ArrowRight, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fichasDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
-import { proximaRecompensa, situacaoDaRecompensa } from "@/lib/cliente/contas-de-fidelidade";
-import { FalhaAoCarregar } from "@/components/app/avisos-de-leitura";
+import { proximaDoCatalogo, recompensasPorLoja } from "@/lib/cliente/contas-de-fidelidade";
+import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
+import { nomeDoNivel } from "@/lib/clientes/loyalty-mensagens";
+import { formatMoney } from "@/lib/comum/format";
+import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +30,7 @@ type Reward = {
   name: string;
   description: string | null;
   cost_points: number;
+  cost_cashback_cents: number;
   min_tier: string | null;
 };
 type Tx = {
@@ -52,6 +56,29 @@ const TIERS = [
   },
 ];
 
+/** Custo inteiro da recompensa: pontos e/ou cashback (o resgate exige os dois). */
+function textoDoCusto(r: Pick<Reward, "cost_points" | "cost_cashback_cents">): string {
+  const cashback = r.cost_cashback_cents ?? 0;
+  return (
+    [
+      r.cost_points > 0 ? `${r.cost_points} pts` : null,
+      cashback > 0 ? `${formatMoney(cashback / 100)} de cashback` : null,
+    ]
+      .filter(Boolean)
+      .join(" + ") || "Grátis"
+  );
+}
+
+/** O que falta para resgatar: pontos e/ou cashback, sempre os dois quando faltam os dois. */
+function textoDoQueFalta(faltamPontos: number, faltamCashbackCents: number): string {
+  return [
+    faltamPontos > 0 ? `${faltamPontos} pontos` : null,
+    faltamCashbackCents > 0 ? `${formatMoney(faltamCashbackCents / 100)} de cashback` : null,
+  ]
+    .filter(Boolean)
+    .join(" e ");
+}
+
 function tierFromPoints(p: number) {
   let t = TIERS[0];
   for (const x of TIERS) if (p >= x.min) t = x;
@@ -66,6 +93,9 @@ function FidelidadePage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [txs, setTxs] = useState<Tx[]>([]);
+  const [lojas, setLojas] = useState<string[]>([]);
+  const [nomes, setNomes] = useState<Map<string, string>>(new Map());
+  const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -76,6 +106,7 @@ function FidelidadePage() {
     (async () => {
       setLoading(true);
       setErro(false);
+      setSemNomeDaLoja(false);
       // Falha de leitura vira aviso, nunca "você ainda não faz parte de nenhum
       // clube": a pessoa acharia que perdeu os pontos.
       const falhou = () => {
@@ -94,6 +125,7 @@ function FidelidadePage() {
         const shopIds = Array.from(new Set(fichas.map((c) => c.shop_id)));
         if (clientIds.length === 0) {
           if (!cancelled) {
+            setLojas([]);
             setAccounts([]);
             setRewards([]);
             setTxs([]);
@@ -111,7 +143,7 @@ function FidelidadePage() {
           shopIds.length
             ? supabase
                 .from("loyalty_rewards")
-                .select("id,shop_id,name,description,cost_points,min_tier")
+                .select("id,shop_id,name,description,cost_points,cost_cashback_cents,min_tier")
                 .in("shop_id", shopIds)
                 .eq("active", true)
             : Promise.resolve({ data: [], error: null }),
@@ -123,9 +155,14 @@ function FidelidadePage() {
             .limit(30),
         ]);
         if (a.error || r.error || t.error) return falhou();
+        // nome da loja à parte: a falha dele vira aviso discreto, não derruba a tela
+        const n = await nomesDasLojas(shopIds);
         if (cancelled) return;
+        setLojas(shopIds);
+        setNomes(n.nomes);
+        setSemNomeDaLoja(n.falhou);
         // contas por ficha, sem somar: o resgate debita uma ficha só (ver
-        // situacaoDaRecompensa); o total de pontos abaixo soma todas
+        // recompensasPorLoja); o total de pontos abaixo soma todas
         setAccounts((a.data ?? []) as Account[]);
         setRewards((r.data ?? []) as Reward[]);
         setTxs((t.data ?? []) as Tx[]);
@@ -150,13 +187,18 @@ function FidelidadePage() {
 
   // Saldo e nível da conta da LOJA da recompensa (o resgate é por conta):
   // pontos de outra loja não contam e o nível mínimo é respeitado.
-  const proxima = useMemo(() => proximaRecompensa(rewards, accounts), [rewards, accounts]);
+  const catalogo = useMemo(
+    () => recompensasPorLoja(lojas, rewards, accounts),
+    [lojas, rewards, accounts],
+  );
+  // Próxima recompensa tirada do mesmo catálogo: mesma regra (ficha da loja,
+  // nível mínimo, pontos E cashback) da lista por loja.
+  const proxima = useMemo(() => proximaDoCatalogo(catalogo), [catalogo]);
   const nextReward = proxima?.recompensa ?? null;
-  const saldoDaRecompensa = proxima?.saldo ?? 0;
+  const saldoDaRecompensa = proxima?.saldoDaFicha ?? 0;
   const rewardProgress = nextReward
     ? Math.min(100, (saldoDaRecompensa / nextReward.cost_points) * 100)
     : 0;
-  const rewardMissing = proxima?.faltam ?? 0;
 
   if (loading) {
     return (
@@ -175,7 +217,9 @@ function FidelidadePage() {
     );
   }
 
-  if (accounts.length === 0) {
+  // Sem pontos E sem recompensa em nenhuma loja da pessoa: o convite. Com
+  // recompensa mas sem pontos ainda, mostra o catálogo com o quanto falta.
+  if (accounts.length === 0 && rewards.length === 0) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Fidelidade</h1>
@@ -254,12 +298,16 @@ function FidelidadePage() {
                 Faltam <strong>{pointsToNext} pontos</strong> para alcançar o nível {next.label}.
               </p>
             )}
-            {nextReward && rewardMissing > 0 && (
+            {proxima?.estado === "faltam" && (
               <p>
-                Faltam <strong>{rewardMissing} pontos</strong> para resgatar "{nextReward.name}".
+                Faltam{" "}
+                <strong>
+                  {textoDoQueFalta(proxima.faltamPontos, proxima.faltamCashbackCents)}
+                </strong>{" "}
+                para resgatar "{proxima.recompensa.name}".
               </p>
             )}
-            {nextReward && rewardMissing === 0 && (
+            {proxima?.estado === "pode_resgatar" && nextReward && (
               <p className="text-status-sucesso-fg font-medium">
                 Você já pode resgatar "{nextReward.name}"! 🎉
               </p>
@@ -283,7 +331,7 @@ function FidelidadePage() {
                   <div className="text-xs text-muted-foreground">{nextReward.description}</div>
                 )}
               </div>
-              <Badge variant="secondary">{nextReward.cost_points} pts</Badge>
+              <Badge variant="secondary">{textoDoCusto(nextReward)}</Badge>
             </div>
             <Progress
               value={rewardProgress}
@@ -297,33 +345,83 @@ function FidelidadePage() {
         </Card>
       )}
 
-      {/* Outras recompensas */}
-      {rewards.length > 1 && (
-        <Card className="p-5">
-          <h2 className="font-semibold mb-3">Catálogo de recompensas</h2>
-          <ul className="space-y-2">
-            {rewards.map((r) => (
-              <li
-                key={r.id}
-                className="flex items-center justify-between text-sm py-2 border-b border-border last:border-0"
-              >
-                <div>
-                  <div className="font-medium">{r.name}</div>
-                  {r.description && (
-                    <div className="text-xs text-muted-foreground">{r.description}</div>
-                  )}
+      {/* Recompensas por loja (R112): saldo da loja e quanto falta para cada uma */}
+      {catalogo.length > 0 && (
+        <section aria-labelledby="recompensas-por-loja" className="space-y-3">
+          <h2 id="recompensas-por-loja" className="font-semibold">
+            Recompensas por loja
+          </h2>
+          {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTentativa((n) => n + 1)} />}
+          {catalogo.map((loja) => {
+            const nome = nomes.get(loja.shop_id) ?? "Estabelecimento";
+            return (
+              <Card key={loja.shop_id} className="p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                  <h3 className="font-medium">{nome}</h3>
+                  <span className="text-sm text-muted-foreground">
+                    Seu saldo: <strong className="text-foreground">{loja.saldo} pts</strong>
+                  </span>
                 </div>
-                <Badge
-                  variant={
-                    situacaoDaRecompensa(r, accounts)?.faltam === 0 ? "default" : "secondary"
-                  }
-                >
-                  {r.cost_points} pts
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                {loja.recompensas.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Esta loja ainda não tem recompensas no clube.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {loja.recompensas.map((s) => {
+                      const r = s.recompensa;
+                      const custo = textoDoCusto(r);
+                      const falta = textoDoQueFalta(s.faltamPontos, s.faltamCashbackCents);
+                      return (
+                        <li key={r.id} className="py-3 space-y-2 text-sm">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="font-medium break-words">{r.name}</div>
+                              {r.description && (
+                                <div className="text-xs text-muted-foreground break-words">
+                                  {r.description}
+                                </div>
+                              )}
+                            </div>
+                            <Badge
+                              variant={s.estado === "pode_resgatar" ? "default" : "secondary"}
+                              className="shrink-0 max-w-[50%] whitespace-normal text-right"
+                            >
+                              {custo}
+                            </Badge>
+                          </div>
+                          {s.estado === "pode_resgatar" && (
+                            <p className="text-status-sucesso-fg font-medium">
+                              Você já pode resgatar. Peça na loja no seu próximo atendimento.
+                            </p>
+                          )}
+                          {s.estado === "faltam" && (
+                            <>
+                              {r.cost_points > 0 && (
+                                <Progress
+                                  value={Math.min(100, (s.saldoDaFicha / r.cost_points) * 100)}
+                                  aria-label={`Pontos juntados para ${r.name} em ${nome}`}
+                                />
+                              )}
+                              <p className="text-muted-foreground">
+                                Faltam <strong className="text-foreground">{falta}</strong>
+                              </p>
+                            </>
+                          )}
+                          {s.estado === "exige_nivel" && (
+                            <p className="text-muted-foreground">
+                              Disponível a partir do nível {nomeDoNivel(s.nivelExigido)}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Card>
+            );
+          })}
+        </section>
       )}
 
       {/* Histórico */}

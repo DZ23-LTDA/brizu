@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -356,6 +356,95 @@ describe("/app/fidelidade", () => {
     expect(screen.queryByText(/não faz parte de nenhum clube/)).toBeNull();
   });
 
+  it("R112: recompensas por loja, com o nome da loja, o saldo e quanto falta para cada uma", async () => {
+    const recompensa = (id: string, name: string, cost_points: number, min_tier = "bronze") => ({
+      id,
+      shop_id: "loja-1",
+      name,
+      description: null,
+      cost_points,
+      cost_cashback_cents: 0,
+      min_tier,
+    });
+    mocks.respostas.loyalty_rewards = {
+      data: [
+        recompensa("r1", "Corte grátis", 200),
+        recompensa("r2", "Hidratação", 100),
+        recompensa("r3", "Barba VIP", 50, "vip"),
+      ],
+      error: null,
+    };
+    render(<Fidelidade />);
+    const secao = await screen.findByRole("region", { name: "Recompensas por loja" });
+    expect(within(secao).getByRole("heading", { name: "Studio Bela Forma" })).toBeTruthy();
+    expect(within(secao).getByText("120 pts")).toBeTruthy();
+    expect(within(secao).getByText("80 pontos")).toBeTruthy();
+    expect(within(secao).getByText(/Você já pode resgatar/)).toBeTruthy();
+    expect(within(secao).getByText("Disponível a partir do nível VIP")).toBeTruthy();
+    expect(
+      within(secao).getByRole("progressbar", {
+        name: "Pontos juntados para Corte grátis em Studio Bela Forma",
+      }),
+    ).toBeTruthy();
+    const recompensas = mocks.chamadas.find((c) => c.tabela === "loyalty_rewards");
+    expect(recompensas?.eq).toEqual(["active", true]);
+    expect(recompensas?.select).toContain("cost_cashback_cents");
+  });
+
+  it("R112: recompensa mista mostra o custo inteiro, pontos e cashback", async () => {
+    mocks.respostas.loyalty_rewards = {
+      data: [
+        {
+          id: "m1",
+          shop_id: "loja-1",
+          name: "Kit premium",
+          description: null,
+          cost_points: 300,
+          cost_cashback_cents: 1000,
+          min_tier: "bronze",
+        },
+      ],
+      error: null,
+    };
+    render(<Fidelidade />);
+    const secao = await screen.findByRole("region", { name: "Recompensas por loja" });
+    expect(within(secao).getByText(/^300 pts \+ R\$\s?10,00 de cashback$/)).toBeTruthy();
+    // a conta tem 120 pts e R$ 5,00: faltam os dois
+    expect(within(secao).getByText(/^180 pontos e R\$\s?5,00 de cashback$/)).toBeTruthy();
+    // o resumo e o cartão em destaque também mostram os dois custos e as duas faltas
+    expect(screen.getByText(/para resgatar "Kit premium"/).textContent).toMatch(
+      /180 pontos e R\$\s?5,00 de cashback/,
+    );
+    expect(screen.getAllByText(/^300 pts \+ R\$\s?10,00 de cashback$/)).toHaveLength(2);
+  });
+
+  it("R112: loja sem programa mostra o estado vazio da loja, não o convite geral", async () => {
+    render(<Fidelidade />);
+    expect(await screen.findByText("Esta loja ainda não tem recompensas no clube.")).toBeTruthy();
+    expect(screen.queryByText(/não faz parte de nenhum clube/)).toBeNull();
+  });
+
+  it("R112: ficha sem pontos ainda, mas loja com recompensa: mostra quanto falta", async () => {
+    mocks.respostas.loyalty_accounts = { data: [], error: null };
+    mocks.respostas.loyalty_rewards = {
+      data: [
+        {
+          id: "r1",
+          shop_id: "loja-1",
+          name: "Corte grátis",
+          description: null,
+          cost_points: 200,
+          cost_cashback_cents: 0,
+          min_tier: "bronze",
+        },
+      ],
+      error: null,
+    };
+    render(<Fidelidade />);
+    expect(await screen.findByText("200 pontos")).toBeTruthy();
+    expect(screen.queryByText(/não faz parte de nenhum clube/)).toBeNull();
+  });
+
   it("sem ficha de cliente e sem erro, mostra o convite do primeiro atendimento", async () => {
     mocks.respostas.clients = { data: [], error: null };
     render(<Fidelidade />);
@@ -446,12 +535,13 @@ describe("/app/fidelidade: recompensa olha só a conta da loja dela", () => {
     expect(screen.queryByText(/Você já pode resgatar/)).toBeNull();
   });
 
-  it("as barras de progresso têm nome: nível seguinte e recompensa", async () => {
+  it("as barras de progresso têm nome: nível seguinte, recompensa e catálogo da loja", async () => {
     render(<Fidelidade />);
     await screen.findByText(/para resgatar/);
 
     const barras = screen.getAllByRole("progressbar");
-    expect(barras).toHaveLength(2);
+    // nível, próxima recompensa e a barra da recompensa no catálogo da loja
+    expect(barras).toHaveLength(3);
     expect(screen.getByRole("progressbar", { name: /^Progresso para o nível / })).toBeTruthy();
     for (const barra of barras) expect(barra).toHaveAccessibleName();
     expect(

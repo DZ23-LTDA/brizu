@@ -45,48 +45,134 @@ export function somarContasPorLoja<T extends Conta>(contas: readonly T[]): T[] {
 
 type Recompensa = { shop_id: string; cost_points: number; min_tier: string | null };
 
+type RecompensaDoCatalogo = Recompensa & { id: string; cost_cashback_cents?: number | null };
+
+/** Como uma recompensa está para o cliente, na loja dela. */
+export type SituacaoNoCatalogo<R> = {
+  recompensa: R;
+  /**
+   * pode_resgatar: saldo de pontos e de cashback cobre o custo;
+   * faltam: falta saldo (faltamPontos e/ou faltamCashbackCents > 0);
+   * exige_nivel: nenhuma ficha da loja tem o nível mínimo (nivelExigido).
+   */
+  estado: "pode_resgatar" | "faltam" | "exige_nivel";
+  faltamPontos: number;
+  faltamCashbackCents: number;
+  /** Pontos da ficha que vale para ESTA recompensa (base da barra de progresso). */
+  saldoDaFicha: number;
+  nivelExigido: string;
+};
+
+export type LojaDoCatalogo<R> = {
+  shop_id: string;
+  /** A pessoa já tem conta de pontos nesta loja (pelo menos uma ficha). */
+  temConta: boolean;
+  /** Pontos da ficha com mais pontos na loja (é uma ficha que o resgate debita). */
+  saldo: number;
+  recompensas: SituacaoNoCatalogo<R>[];
+};
+
 /**
- * Saldo que vale para UMA recompensa: o da conta (ficha) da loja dela com mais
- * pontos e nível suficiente. O resgate (redeem_reward_safe) debita uma ficha só,
- * então fichas da mesma loja NÃO se somam aqui (somariam só na exibição de
- * /app/pontos); pontos de outra loja não contam; nível mínimo acima do da conta
- * tira a recompensa. null = nenhuma conta da loja pode resgatá-la.
+ * Catálogo de recompensas agrupado por loja, para /app/fidelidade: para cada
+ * loja em que o usuário tem ficha, o saldo e, para cada recompensa ATIVA dela,
+ * quanto falta. Regra do resgate (redeem_reward_safe): vale a ficha da própria
+ * loja com nível suficiente (fichas não se somam, pontos de outra loja não
+ * contam). Como o resgate debita UMA ficha, vale a ficha elegível que chega
+ * mais perto de cobrir os dois custos sozinha: a que falta menos pontos e,
+ * empatando, menos cashback (uma que cobre tudo ganha de qualquer outra).
+ * Sem conta ainda na loja, o saldo é zero (falta o custo inteiro), salvo
+ * recompensa acima de bronze, que exige nível. Ordem: lojas como em `lojas`
+ * (repetidas saem), recompensas da que falta menos para a que falta mais.
  */
-export function situacaoDaRecompensa(
-  r: Recompensa,
+export function recompensasPorLoja<R extends RecompensaDoCatalogo>(
+  lojas: readonly string[],
+  recompensas: readonly R[],
   contas: readonly Conta[],
-): { saldo: number; faltam: number } | null {
-  let saldo: number | null = null;
-  for (const c of contas) {
-    if (c.shop_id !== r.shop_id) continue;
-    if (maiorNivel([c.tier, r.min_tier ?? "bronze"]) !== c.tier) continue;
-    if (saldo === null || c.points > saldo) saldo = c.points;
+): LojaDoCatalogo<R>[] {
+  const resultado: LojaDoCatalogo<R>[] = [];
+  for (const shopId of new Set(lojas)) {
+    const daLoja = contas.filter((c) => c.shop_id === shopId);
+    const saldo = daLoja.reduce((m, c) => Math.max(m, c.points), 0);
+    const itens: SituacaoNoCatalogo<R>[] = [];
+    for (const r of recompensas) {
+      if (r.shop_id !== shopId) continue;
+      const nivelExigido = r.min_tier ?? "bronze";
+      const custoPontos = Math.max(0, r.cost_points);
+      const custoCashback = Math.max(0, r.cost_cashback_cents ?? 0);
+      let melhor: { conta: Conta; faltamPontos: number; faltamCashbackCents: number } | null = null;
+      for (const c of daLoja) {
+        if (maiorNivel([c.tier, nivelExigido]) !== c.tier) continue;
+        const faltamPontos = Math.max(0, custoPontos - c.points);
+        const faltamCashbackCents = Math.max(0, custoCashback - c.cashback_cents);
+        if (
+          !melhor ||
+          faltamPontos < melhor.faltamPontos ||
+          (faltamPontos === melhor.faltamPontos && faltamCashbackCents < melhor.faltamCashbackCents)
+        )
+          melhor = { conta: c, faltamPontos, faltamCashbackCents };
+      }
+      if (!melhor && (daLoja.length > 0 || nivelExigido !== "bronze")) {
+        itens.push({
+          recompensa: r,
+          estado: "exige_nivel",
+          faltamPontos: 0,
+          faltamCashbackCents: 0,
+          saldoDaFicha: 0,
+          nivelExigido,
+        });
+        continue;
+      }
+      // sem conta ainda na loja (recompensa de bronze): saldo zero
+      const faltamPontos = melhor ? melhor.faltamPontos : custoPontos;
+      const faltamCashbackCents = melhor ? melhor.faltamCashbackCents : custoCashback;
+      itens.push({
+        recompensa: r,
+        estado: faltamPontos === 0 && faltamCashbackCents === 0 ? "pode_resgatar" : "faltam",
+        faltamPontos,
+        faltamCashbackCents,
+        saldoDaFicha: melhor?.conta.points ?? 0,
+        nivelExigido,
+      });
+    }
+    // exige_nivel vai para o fim; comparação explícita (sem Infinity - Infinity = NaN)
+    const nivel = (s: SituacaoNoCatalogo<R>) => (s.estado === "exige_nivel" ? 1 : 0);
+    itens.sort(
+      (a, b) =>
+        nivel(a) - nivel(b) ||
+        a.faltamPontos - b.faltamPontos ||
+        a.faltamCashbackCents - b.faltamCashbackCents ||
+        a.recompensa.cost_points - b.recompensa.cost_points,
+    );
+    resultado.push({ shop_id: shopId, temConta: daLoja.length > 0, saldo, recompensas: itens });
   }
-  if (saldo === null) return null;
-  return { saldo, faltam: Math.max(0, r.cost_points - saldo) };
+  return resultado;
 }
 
 /**
- * A próxima recompensa a mostrar: a que falta menos (empate: a mais barata),
- * pela situação de cada uma (ver situacaoDaRecompensa). Antes a tela somava os
- * pontos de todas as lojas e ignorava o nível mínimo: prometia resgate que o
- * servidor recusava.
+ * A próxima recompensa a destacar (cartão e resumo de /app/fidelidade), tirada
+ * do MESMO catálogo, para seguir a mesma regra (ficha da loja, nível mínimo,
+ * pontos E cashback): entre as recompensas de pontos das lojas em que a pessoa
+ * já tem conta, a que falta menos pontos; empate, menos cashback; empate, a
+ * mais barata. Recompensa que exige nível acima do da pessoa não entra, nem a
+ * que custa só cashback (o cartão em destaque mede pontos; ela segue no catálogo).
  */
-export function proximaRecompensa<R extends Recompensa>(
-  recompensas: readonly R[],
-  contas: readonly Conta[],
-): { recompensa: R; saldo: number; faltam: number } | null {
-  let melhor: { recompensa: R; saldo: number; faltam: number } | null = null;
-  for (const r of recompensas) {
-    if (r.cost_points <= 0) continue;
-    const s = situacaoDaRecompensa(r, contas);
-    if (!s) continue;
-    if (
-      !melhor ||
-      s.faltam < melhor.faltam ||
-      (s.faltam === melhor.faltam && r.cost_points < melhor.recompensa.cost_points)
-    ) {
-      melhor = { recompensa: r, ...s };
+export function proximaDoCatalogo<R extends RecompensaDoCatalogo>(
+  catalogo: readonly LojaDoCatalogo<R>[],
+): SituacaoNoCatalogo<R> | null {
+  let melhor: SituacaoNoCatalogo<R> | null = null;
+  for (const loja of catalogo) {
+    if (!loja.temConta) continue;
+    for (const s of loja.recompensas) {
+      if (s.estado === "exige_nivel" || s.recompensa.cost_points <= 0) continue;
+      if (
+        !melhor ||
+        s.faltamPontos < melhor.faltamPontos ||
+        (s.faltamPontos === melhor.faltamPontos &&
+          (s.faltamCashbackCents < melhor.faltamCashbackCents ||
+            (s.faltamCashbackCents === melhor.faltamCashbackCents &&
+              s.recompensa.cost_points < melhor.recompensa.cost_points)))
+      )
+        melhor = s;
     }
   }
   return melhor;
