@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -272,42 +272,46 @@ function BlogAdminPage() {
           <TabsTrigger value="scheduled">Agendados ({counts.scheduled})</TabsTrigger>
           <TabsTrigger value="failed">Falharam ({counts.failed})</TabsTrigger>
         </TabsList>
-      </Tabs>
 
-      <Card className="p-0 overflow-hidden">
-        {postsQ.isLoading ? (
-          <div className="p-6 flex items-center gap-2 text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
-          </div>
-        ) : postsQ.isError ? (
-          <div className="p-6 text-sm text-destructive">
-            Não foi possível carregar os posts. Tente novamente.
-          </div>
-        ) : !visiblePosts.length ? (
-          <div className="p-6 text-muted-foreground text-sm">
-            Nenhum post em “{BLOG_STATUS_LABEL[tab]}”.
-          </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {visiblePosts.map((p) => (
-              <AdminPostRow
-                key={p.id}
-                post={p}
-                categoryName={categoryNames.get(p.category_id ?? "") ?? null}
-                onEdit={() => openEdit(p)}
-                onDelete={() => deleteMut.mutate(p.id)}
-                onTogglePublish={() =>
-                  publishMut.mutate({
-                    id: p.id,
-                    publish: normalizeBlogStatus(p.status) !== "published",
-                  })
-                }
-                busy={publishMut.isPending || deleteMut.isPending}
-              />
-            ))}
-          </div>
-        )}
-      </Card>
+        {/* A lista é o painel da aba ativa: sem ele, o aria-controls da aba
+            apontava para um id que não existe no DOM. */}
+        <TabsContent value={tab} className="mt-6">
+          <Card className="p-0 overflow-hidden">
+            {postsQ.isLoading ? (
+              <div className="p-6 flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+              </div>
+            ) : postsQ.isError ? (
+              <div className="p-6 text-sm text-destructive">
+                Não foi possível carregar os posts. Tente novamente.
+              </div>
+            ) : !visiblePosts.length ? (
+              <div className="p-6 text-muted-foreground text-sm">
+                Nenhum post em “{BLOG_STATUS_LABEL[tab]}”.
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {visiblePosts.map((p) => (
+                  <AdminPostRow
+                    key={p.id}
+                    post={p}
+                    categoryName={categoryNames.get(p.category_id ?? "") ?? null}
+                    onEdit={() => openEdit(p)}
+                    onDelete={() => deleteMut.mutate(p.id)}
+                    onTogglePublish={() =>
+                      publishMut.mutate({
+                        id: p.id,
+                        publish: normalizeBlogStatus(p.status) !== "published",
+                      })
+                    }
+                    busy={publishMut.isPending || deleteMut.isPending}
+                  />
+                ))}
+              </div>
+            )}
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -677,7 +681,7 @@ function CategoryManager({ categories }: { categories: Category[] }) {
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
-        <Button onClick={add} disabled={saving}>
+        <Button onClick={add} disabled={saving} aria-label="Adicionar categoria">
           <Plus className="h-4 w-4" />
         </Button>
       </div>
