@@ -28,6 +28,10 @@ export function BookingProgress({
   /** Envio em curso: os atalhos esperam a resposta (TEC-23). */
   bloqueado?: boolean;
 }) {
+  // No primeiro passo, sem nada escolhido, o resumo seria cinco linhas de "ainda não escolhido"
+  // acima do título: a primeira coisa lida não informava nada. Ele aparece com a primeira escolha
+  // (ou já no passo 1, quando o link trouxe o serviço ou o profissional).
+  if (step === 1 && !service && !professional && !date && !slot) return null;
   const posicao = posicoes(profissionalPrimeiro);
   const resumoDoServico = (
     <ItemResumo

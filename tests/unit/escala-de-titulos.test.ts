@@ -26,7 +26,13 @@ const PAPEIS = [
   "titulo-cartao",
 ];
 
-const ARQUIVOS = ["src/routes/$slug.tsx", "src/components/shop/secoes-da-loja.tsx"];
+const ARQUIVOS = [
+  "src/routes/$slug.tsx",
+  "src/components/shop/secoes-da-loja.tsx",
+  "src/components/booking-wizard/BookingWizardSteps.tsx",
+  "src/components/booking-wizard/StepClientInfo.tsx",
+  "src/components/booking-wizard/BookingConfirmation.tsx",
+];
 
 /** a tag de abertura de cada h1, h2 e h3 do arquivo, inteira */
 function titulos(texto: string): string[] {

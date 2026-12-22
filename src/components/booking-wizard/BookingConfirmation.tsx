@@ -114,7 +114,7 @@ export function ConfirmationScreen({
           ref={tituloRef}
           tabIndex={-1}
           id="booking-confirmation-title"
-          className="mt-4 text-2xl font-bold tracking-tight"
+          className="titulo-tela mt-4"
         >
           {isFailed
             ? "Falha no pagamento"

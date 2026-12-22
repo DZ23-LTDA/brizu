@@ -40,7 +40,7 @@ export function StepService({
   );
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Escolha o serviço</h1>
+      <h1 className="titulo-tela">Escolha o serviço</h1>
       {services.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
           Este estabelecimento ainda não cadastrou serviços.
@@ -83,7 +83,7 @@ export function StepProfessional({
   const fotos = useFotosProprias(shopId);
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
-      <h1 className="text-2xl font-bold">Escolha o profissional</h1>
+      <h1 className="titulo-tela">Escolha o profissional</h1>
       {professionals.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
           Nenhum profissional está habilitado para este serviço.
@@ -154,7 +154,7 @@ export function StepDate({
 
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
-      <h1 className="text-2xl font-bold">Escolha a data</h1>
+      <h1 className="titulo-tela">Escolha a data</h1>
       {diasFechadosIncertos && (
         <p role="status" className="text-sm text-muted-foreground">
           Não conseguimos confirmar os dias em que a empresa fecha. Se o dia escolhido não tiver
@@ -428,8 +428,10 @@ export function StepTime({
     !!onOutraData && agendas.length > 0 && agendas.every((a) => a.slots.length === 0 && !a.failed);
 
   return (
-    <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
-      <h2 data-titulo-da-etapa className="text-2xl font-bold">
+    // mt-8: a data é o título da tela e o horário é a seção dela; sem o respiro os dois ficavam
+    // colados (10 px) e do mesmo tamanho, sem dizer qual é o principal
+    <div className={`mt-8 space-y-4 ${ENTRADA_DA_ETAPA}`}>
+      <h2 data-titulo-da-etapa className="titulo-subsecao">
         Escolha o horário
       </h2>
       {horarioOcupado && (

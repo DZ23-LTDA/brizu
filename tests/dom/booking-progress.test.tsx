@@ -22,7 +22,7 @@ describe("BookingProgress só com o resumo", () => {
 
   it("segue a ordem da loja: serviço primeiro ou profissional primeiro", () => {
     const normal = render(
-      <BookingProgress step={1} service={null} professional={null} date={null} slot={null} />,
+      <BookingProgress step={2} service={null} professional={null} date={null} slot={null} />,
     );
     expect(rotulos(normal.container)).toEqual([
       "Serviço",
@@ -35,7 +35,7 @@ describe("BookingProgress só com o resumo", () => {
     const invertido = render(
       <BookingProgress
         profissionalPrimeiro
-        step={1}
+        step={2}
         service={null}
         professional={null}
         date={null}
@@ -43,5 +43,32 @@ describe("BookingProgress só com o resumo", () => {
       />,
     );
     expect(rotulos(invertido.container).slice(0, 2)).toEqual(["Profissional", "Serviço"]);
+  });
+
+  it("no primeiro passo, sem nada escolhido, o resumo não aparece acima do título", () => {
+    const { container } = render(
+      <BookingProgress step={1} service={null} professional={null} date={null} slot={null} />,
+    );
+    expect(screen.queryByRole("region", { name: "Resumo do agendamento" })).toBeNull();
+    expect(container.textContent).toBe("");
+  });
+
+  it("no primeiro passo com algo já escolhido (link com o serviço), o resumo aparece", () => {
+    render(
+      <BookingProgress
+        step={1}
+        service={{ id: "s1", name: "Corte", price: 40 } as never}
+        professional={null}
+        date={null}
+        slot={null}
+      />,
+    );
+    const resumo = screen.getByRole("region", { name: "Resumo do agendamento" });
+    expect(resumo.textContent).toContain("Corte");
+  });
+
+  it("depois do primeiro passo o resumo aparece mesmo sem escolha guardada", () => {
+    render(<BookingProgress step={2} service={null} professional={null} date={null} slot={null} />);
+    expect(screen.getByRole("region", { name: "Resumo do agendamento" })).toBeTruthy();
   });
 });

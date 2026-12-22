@@ -346,7 +346,7 @@ export function StepClientInfo({
 
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
-      <h1 className="text-2xl font-bold" aria-describedby={ID_DO_RESUMO}>
+      <h1 className="titulo-tela" aria-describedby={ID_DO_RESUMO}>
         Seus dados
       </h1>
       <>
