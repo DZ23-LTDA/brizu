@@ -47,17 +47,33 @@ VOLUMES="db config storage inbucket edge_runtime"
 
 # O que é AMBIENTE, sempre no contexto, nunca o texto solto (um 429 ou um
 # "i/o timeout" de um serviço do projeto é erro do projeto e falha na primeira):
-# - na MESMA linha, o contexto do daemon do Docker ou do pull da imagem e um
-#   erro passageiro do registro ou da rede;
+# - o código de limite do registro OCI (toomanyrequests) na mesma linha do
+#   daemon do Docker ou do pull; o 429 e o "Rate exceeded", genéricos, só na
+#   mesma linha de um pull;
+# - os erros de rede (TLS, timeout, reset, DNS, EOF, deadline, conexão
+#   recusada, rede inalcançável, 5xx) só na mesma linha de um pull: a imagem, a
+#   camada (register layer, o CDN do registro), a referência ou o pedido à API
+#   do registro (Get "https://.../v2/"). Num erro do daemon em geral (rede,
+#   volume, contêiner) eles podem ser do projeto. O host de um registro (o
+#   ECR público, o Docker Hub e o GHCR, que o Supabase usa, e os CDN deles)
+#   só conta dentro de uma URL https://: o nome da imagem num erro do daemon
+#   fora do pull não é pedido ao registro;
 # - ou a porta do host presa no bind do contêiner.
 CONTEXTO_REGISTRO_RE='Error response from daemon|failed to pull|[Pp]ulling (from|image|fs layer)|public\.ecr\.aws|docker\.io|ghcr\.io'
-PASSAGEIRO_RE='toomanyrequests|Rate exceeded|429 Too Many Requests|TLS handshake timeout|i/o timeout|connection reset by peer|net/http: request canceled'
-PORTA_PRESA_RE='(failed to bind host port|Bind for|listen tcp[46]?) [^ ]*:[0-9]+.*(address already in use|port is already allocated)'
+PASSAGEIRO_RE='toomanyrequests'
+CONTEXTO_PULL_RE='failed to pull|[Pp]ulling (from|image|fs layer)|failed to register layer|failed to resolve reference|failed to do request|(Get|Head) "https://[^"]+/v2/|https://[^ "]*(public\.ecr\.aws|docker\.io|ghcr\.io|cloudfront\.net|cloudflare\.docker\.com|githubusercontent\.com)'
+PASSAGEIRO_PULL_RE='TLS handshake timeout|i/o timeout|connection reset by peer|net/http: request canceled|no such host|Temporary failure in name resolution|server misbehaving|(^|[^A-Za-z])EOF([^A-Za-z]|$)|context deadline exceeded|connection timed out|network is unreachable|connection refused|Rate exceeded|429 Too Many Requests|received unexpected HTTP status: 5[0-9][0-9]|unexpected status code 5[0-9][0-9]|unexpected status from (GET|HEAD) request to [^ ]+: 5[0-9][0-9]'
+# porta do HOST no bind do Docker (o proxy do daemon, ou o "Ports are not
+# available" do alocador de portas), IPv4 ou IPv6 com ou sem colchetes; um
+# "listen tcp :9999" de um serviço do projeto, sem esses prefixos do Docker, não
+# é porta presa do runner
+PORTA_PRESA_RE='(failed to bind host port( for)?|Bind for|userland proxy: listen tcp[46]?|Ports are not available: exposing port (TCP|UDP)) \[?[0-9a-fA-F:.]+\]?:[0-9]+.*(address already in use|port is already allocated)'
 
 eh_ambiente() { # $1: o log do start
   # sem -q no segundo grep: com pipefail, o primeiro morreria de SIGPIPE e o
   # casamento viraria falso negativo
   grep -E "$CONTEXTO_REGISTRO_RE" "$1" | grep -E "$PASSAGEIRO_RE" > /dev/null && return 0
+  grep -E "$CONTEXTO_PULL_RE" "$1" | grep -E "$PASSAGEIRO_PULL_RE" > /dev/null && return 0
   grep -qE "$PORTA_PRESA_RE" "$1"
 }
 

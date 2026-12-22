@@ -175,6 +175,45 @@ describe("supabase start com novas tentativas só para falha de ambiente", () =>
     ],
     ["Error starting userland proxy: listen tcp4 0.0.0.0:54321: bind: address already in use"],
     ["Bind for 0.0.0.0:54322 failed: port is already allocated"],
+    ["failed to bind host port for 0.0.0.0:54322:172.18.0.2:5432: address already in use"],
+    [
+      'Error response from daemon: Get "https://public.ecr.aws/v2/": dial tcp: lookup public.ecr.aws: Temporary failure in name resolution',
+    ],
+    ["failed to pull image public.ecr.aws/supabase/storage-api: unexpected EOF"],
+    ['Error response from daemon: Get "https://public.ecr.aws/v2/": EOF'],
+    [
+      "failed to pull image public.ecr.aws/supabase/kong: dial tcp 1.2.3.4:443: connect: connection timed out",
+    ],
+    ["Bind for :::54321 failed: port is already allocated"],
+    [
+      'failed to pull image "public.ecr.aws/supabase/gotrue": failed to resolve reference "public.ecr.aws/supabase/gotrue": unexpected status code 503 Service Unavailable',
+    ],
+    ["failed to pull docker image: Error response from daemon: 429 Too Many Requests"],
+    [
+      'Error response from daemon: failed to do request: Head "https://public.ecr.aws/v2/supabase/gotrue/manifests/v2": unexpected status from HEAD request to https://public.ecr.aws/v2/supabase/gotrue/manifests/v2: 503 Service Unavailable',
+    ],
+    ['Error response from daemon: Head "https://mirror.exemplo.com/v2/x/manifests/1": i/o timeout'],
+    [
+      "unexpected status from GET request to https://production.cloudflare.docker.com/registry-v2/x: 503 Service Unavailable",
+    ],
+    // CDN das camadas do GHCR, pedido https:// ao registro
+    [
+      'Error response from daemon: Get "https://pkg-containers.githubusercontent.com/ghcr1/blobs/x": net/http: TLS handshake timeout',
+    ],
+    // pedido de manifesto de um registro fora da lista: o /v2/ no meio da URL basta
+    [
+      'Error response from daemon: Get "https://registro.exemplo.com/v2/x/manifests/1": i/o timeout',
+    ],
+    [
+      'Error response from daemon: failed to register layer: Get "https://d2glxqk2uabbnd.cloudfront.net/x": net/http: TLS handshake timeout',
+    ],
+    ['Error response from daemon: Get "https://mirror.exemplo.com/v2/": i/o timeout'],
+    [
+      "failed to pull image public.ecr.aws/supabase/realtime: received unexpected HTTP status: 503 Service Unavailable",
+    ],
+    [
+      "Error response from daemon: Ports are not available: exposing port TCP 0.0.0.0:54321 -> 0.0.0.0:0: listen tcp 0.0.0.0:54321: bind: address already in use",
+    ],
   ])("registro, rede do pull e porta do host, no contexto, são ambiente: %s", (saida) => {
     const r = rodar([
       { saida, codigo: 1 },
@@ -193,6 +232,25 @@ describe("supabase start com novas tentativas só para falha de ambiente", () =>
     ["failed to connect to postgres: dial tcp 127.0.0.1:54322: i/o timeout"],
     ["storage: migration failed: read: connection reset by peer"],
     ["auth: could not listen: address already in use"],
+    // "listen tcp" de um serviço do projeto, sem o prefixo do bind do Docker
+    ["listen tcp :9999: bind: address already in use"],
+    ["listen tcp 127.0.0.1:9999: bind: address already in use"],
+    // DNS, EOF e 5xx do daemon fora de um pull: genéricos demais, não repetem
+    ["Error response from daemon: received unexpected HTTP status: 503 Service Unavailable"],
+    ["Error response from daemon: error while creating mount source path: unexpected EOF"],
+    ["Error response from daemon: lookup minha-rede-interna: no such host"],
+    // rede do daemon fora de um pull: pode ser do projeto, não repete
+    ["Error response from daemon: failed to create network supabase_network_x: i/o timeout"],
+    ["Error response from daemon: failed to start container: connection reset by peer"],
+    // 429 ou "Rate exceeded" do daemon fora de um pull: não é o limite do registro
+    ["Error response from daemon: failed to create container: 429 Too Many Requests"],
+    ["Error response from daemon: start failed: Rate exceeded"],
+    // o nome da imagem num erro do daemon fora do pull não é pedido ao registro
+    [
+      "Error response from daemon: failed to start container for public.ecr.aws/supabase/kong: connection refused",
+    ],
+    // porta sem host: não é o bind do Docker com o host
+    ["Bind for :54321 failed: port is already allocated"],
     // contexto do daemon e texto passageiro em linhas DIFERENTES não casam: o
     // segundo grep só lê as linhas que o primeiro filtrou
     [
