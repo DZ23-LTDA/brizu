@@ -5,6 +5,7 @@ import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
 import { perfilUnico } from "@/lib/loja/vitrine-loja";
+import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
 
 const filtersSchema = z.object({
   query: z.string().trim().max(120).default(""),
@@ -194,6 +195,35 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
     return (await signCatalogImages([row as unknown as BarberCatalogProfile]))[0] ?? null;
   });
 
+export type IdentidadeDaLojaPublicada = { slug: string; nome: string; podeAgendar: boolean };
+
+/**
+ * Nome da empresa PUBLICADA e se ela agenda online (mesma regra da página da loja:
+ * reivindicada, com agendamento ligado e loja vinculada). Zero ou dois perfis
+ * publicados com o slug é "nenhuma loja" (null), nunca erro; falha de leitura lança.
+ * Usada pelo /contato?loja= e pelo manifesto do PWA da loja (R086).
+ */
+export async function lerIdentidadeDaLojaPublicada(
+  slug: string,
+): Promise<IdentidadeDaLojaPublicada | null> {
+  if (!FORMATO_DO_SLUG.test(slug)) return null;
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data: rows, error } = await supabase
+    .from("barber_catalog_profiles_scoped")
+    .select("slug,name,claim_state,booking_enabled,shop_id")
+    .eq("slug", slug)
+    .eq("published", true)
+    .limit(2);
+  if (error) throw new Error("catalog_profile_failed");
+  const row = perfilUnico(rows);
+  if (!row?.slug || !row.name) return null;
+  return {
+    slug: String(row.slug),
+    nome: String(row.name),
+    podeAgendar: row.claim_state !== "UNCLAIMED" && Boolean(row.booking_enabled && row.shop_id),
+  };
+}
+
 /**
  * Só o nome da empresa PUBLICADA, para o cabeçalho da vitrine em páginas que a
  * página da loja abre (R086: /contato?loja=<slug>). Mesma regra do perfil:
@@ -213,16 +243,8 @@ export const getIdentidadeDaLojaPublicada = createServerFn({ method: "GET" })
       .parse(value),
   )
   .handler(async ({ data }): Promise<{ slug: string; nome: string } | null> => {
-    const { supabase } = await import("@/integrations/supabase/client");
-    const { data: rows, error } = await supabase
-      .from("barber_catalog_profiles_scoped")
-      .select("slug,name")
-      .eq("slug", data.slug)
-      .eq("published", true)
-      .limit(2);
-    if (error) throw new Error("catalog_profile_failed");
-    const row = perfilUnico(rows);
-    return row?.slug && row.name ? { slug: String(row.slug), nome: String(row.name) } : null;
+    const loja = await lerIdentidadeDaLojaPublicada(data.slug);
+    return loja ? { slug: loja.slug, nome: loja.nome } : null;
   });
 
 /**

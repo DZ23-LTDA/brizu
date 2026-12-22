@@ -200,6 +200,7 @@ import { Route as ApiPublicHooksWhatsappInboundRouteImport } from './routes/api/
 import { Route as ApiPublicHooksWhatsappMediaRetentionRouteImport } from './routes/api/public/hooks/whatsapp-media-retention'
 import { Route as ApiPublicHooksWooviWebhookRouteImport } from './routes/api/public/hooks/woovi-webhook'
 import { Route as ApiPublicLojaImagemSlugRouteImport } from './routes/api/public/loja-imagem/$slug'
+import { Route as ApiPublicManifestoLojaSlugRouteImport } from './routes/api/public/manifesto-loja/$slug'
 import { Route as ApiPublicPreRegistrationTokenRouteImport } from './routes/api/public/pre-registration/$token'
 import { Route as ApiPublicSitemapXmlRouteImport } from './routes/api/public/sitemap.xml'
 import { Route as ApiAdminBlogIdPublishRouteImport } from './routes/api/admin/blog/$id/publish'
@@ -1294,6 +1295,12 @@ const ApiPublicLojaImagemSlugRoute = ApiPublicLojaImagemSlugRouteImport.update({
   path: '/api/public/loja-imagem/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicManifestoLojaSlugRoute =
+  ApiPublicManifestoLojaSlugRouteImport.update({
+    id: '/api/public/manifesto-loja/$slug',
+    path: '/api/public/manifesto-loja/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPreRegistrationTokenRoute =
   ApiPublicPreRegistrationTokenRouteImport.update({
     id: '/api/public/pre-registration/$token',
@@ -1665,6 +1672,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
   '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
+  '/api/public/manifesto-loja/$slug': typeof ApiPublicManifestoLojaSlugRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog/': typeof ApiAdminBlogIndexRoute
@@ -1882,6 +1890,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
   '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
+  '/api/public/manifesto-loja/$slug': typeof ApiPublicManifestoLojaSlugRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog': typeof ApiAdminBlogIndexRoute
@@ -2107,6 +2116,7 @@ export interface FileRoutesById {
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
   '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
+  '/api/public/manifesto-loja/$slug': typeof ApiPublicManifestoLojaSlugRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog/': typeof ApiAdminBlogIndexRoute
@@ -2332,6 +2342,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
+    | '/api/public/manifesto-loja/$slug'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog/'
@@ -2549,6 +2560,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
+    | '/api/public/manifesto-loja/$slug'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog'
@@ -2773,6 +2785,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
+    | '/api/public/manifesto-loja/$slug'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog/'
@@ -2899,6 +2912,7 @@ export interface RootRouteChildren {
   ApiPublicHooksWhatsappMediaRetentionRoute: typeof ApiPublicHooksWhatsappMediaRetentionRoute
   ApiPublicHooksWooviWebhookRoute: typeof ApiPublicHooksWooviWebhookRoute
   ApiPublicLojaImagemSlugRoute: typeof ApiPublicLojaImagemSlugRoute
+  ApiPublicManifestoLojaSlugRoute: typeof ApiPublicManifestoLojaSlugRoute
   ApiPublicPreRegistrationTokenRoute: typeof ApiPublicPreRegistrationTokenRoute
   ApiPublicSitemapXmlRoute: typeof ApiPublicSitemapXmlRoute
   ApiAdminBlogIndexRoute: typeof ApiAdminBlogIndexRoute
@@ -4271,6 +4285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLojaImagemSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/manifesto-loja/$slug': {
+      id: '/api/public/manifesto-loja/$slug'
+      path: '/api/public/manifesto-loja/$slug'
+      fullPath: '/api/public/manifesto-loja/$slug'
+      preLoaderRoute: typeof ApiPublicManifestoLojaSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/pre-registration/$token': {
       id: '/api/public/pre-registration/$token'
       path: '/api/public/pre-registration/$token'
@@ -4949,6 +4970,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksWhatsappMediaRetentionRoute,
   ApiPublicHooksWooviWebhookRoute: ApiPublicHooksWooviWebhookRoute,
   ApiPublicLojaImagemSlugRoute: ApiPublicLojaImagemSlugRoute,
+  ApiPublicManifestoLojaSlugRoute: ApiPublicManifestoLojaSlugRoute,
   ApiPublicPreRegistrationTokenRoute: ApiPublicPreRegistrationTokenRoute,
   ApiPublicSitemapXmlRoute: ApiPublicSitemapXmlRoute,
   ApiAdminBlogIndexRoute: ApiAdminBlogIndexRoute,

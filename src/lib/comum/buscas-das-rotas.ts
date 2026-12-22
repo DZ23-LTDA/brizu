@@ -4,6 +4,7 @@
  * (tests/unit/validar-busca.test.ts) exercitar exatamente o que as rotas usam.
  */
 import { CICLOS_VENDIDOS, TIERS } from "@/lib/financeiro/billing/catalog";
+import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
 import {
   esquemaDeBusca,
   opcaoOpcional,
@@ -35,9 +36,6 @@ export const buscaDoCheckout = esquemaDeBusca((b) =>
   ),
 );
 
-/** Endereço de loja: as mesmas letras, números e hífens do /<slug>, até 160. */
-const SLUG_DE_LOJA = /^[a-z0-9-]{1,160}$/;
-
 /**
  * /contato: assunto de até 200 caracteres. `loja` (R086) é o slug da página da loja que
  * abriu o contato; fora do formato vira ausente, sem erro: o contato nunca deixa de abrir.
@@ -46,7 +44,7 @@ export const buscaDoContato = esquemaDeBusca((b) =>
   semAusentes(
     {
       assunto: textoOpcional("assunto", b.assunto, 200),
-      loja: typeof b.loja === "string" && SLUG_DE_LOJA.test(b.loja) ? b.loja : undefined,
+      loja: typeof b.loja === "string" && FORMATO_DO_SLUG.test(b.loja) ? b.loja : undefined,
     },
     b,
   ),

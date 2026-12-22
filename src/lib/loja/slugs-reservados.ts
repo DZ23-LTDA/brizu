@@ -11,6 +11,9 @@
  * 20261124000600_brizu_link_curto, atualizada pela migração mais recente que
  * recria a constraint); um teste confere que as duas são iguais.
  */
+/** Formato do endereço de uma empresa (/<slug>): letras minúsculas, números e hífens, até 160. */
+export const FORMATO_DO_SLUG = /^[a-z0-9-]{1,160}$/;
+
 export const SLUGS_RESERVADOS = [
   // rotas do site
   "admin",

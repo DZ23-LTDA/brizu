@@ -8,18 +8,7 @@ import {
   instalarApp,
   usePwaInstall,
 } from "@/lib/infra/pwa-install";
-
-function pickArea(pathname: string): "admin" | "app" | "site" {
-  if (pathname.startsWith("/admin")) return "admin";
-  if (pathname.startsWith("/app")) return "app";
-  return "site";
-}
-
-const MANIFESTS = {
-  admin: "/manifest-admin.json",
-  app: "/manifest-app.json",
-  site: "/manifest-site.json",
-} as const;
+import { escolherManifesto, type AreaDoPwa } from "@/lib/infra/manifesto-da-loja";
 
 const ICONS = {
   admin: "/brand/apple-touch-icon.png",
@@ -36,7 +25,7 @@ const LABELS = {
   site: { title: "Instalar Brizu", desc: "Acesso rápido ao site." },
 } as const;
 
-function syncManifest(area: "admin" | "app" | "site") {
+function syncManifest(area: AreaDoPwa, href: string) {
   if (typeof document === "undefined") return;
   let link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
   if (!link) {
@@ -46,8 +35,8 @@ function syncManifest(area: "admin" | "app" | "site") {
     document.head.appendChild(link);
   }
   if (!link.crossOrigin) link.crossOrigin = "anonymous";
-  if (link.href.endsWith(MANIFESTS[area])) return;
-  link.href = MANIFESTS[area];
+  if (link.getAttribute("href") === href) return;
+  link.href = href;
 
   let apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
   if (!apple) {
@@ -67,8 +56,13 @@ function syncManifest(area: "admin" | "app" | "site") {
 }
 
 export function PwaShell() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const area = pickArea(pathname);
+  // R086: na página da loja o manifesto é o dela; /admin e /app sempre o da área
+  const area = useRouterState({
+    select: (s) => escolherManifesto(s.location.pathname, s.matches).area,
+  });
+  const hrefDoManifesto = useRouterState({
+    select: (s) => escolherManifesto(s.location.pathname, s.matches).href,
+  });
   const estado = usePwaInstall();
   const [iosHint, setIosHint] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -80,8 +74,8 @@ export function PwaShell() {
 
   // Swap manifest on every route change
   useEffect(() => {
-    syncManifest(area);
-  }, [area]);
+    syncManifest(area, hrefDoManifesto);
+  }, [area, hrefDoManifesto]);
 
   // Captura global do pedido de instalação (também usada pela seção "no seu celular").
   useEffect(() => {
