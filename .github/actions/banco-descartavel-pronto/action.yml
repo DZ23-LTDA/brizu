@@ -10,14 +10,20 @@
 #   preparar-app - o nome do contêiner da CLI de volta, o Chromium e o build do app;
 #   subir-app    - a Evolution simulada, os segredos de TESTE gerados na hora (e
 #                  mascarados) e o app de produção servido na porta 3100.
-# Não recebe segredo nenhum: a única entrada é a parte. Nada de produção passa
-# por aqui; as chaves são as do Supabase local do job e os segredos são sorteados.
+# Não recebe segredo nenhum: as entradas são a parte e, só para o job
+# reversao-das-migracoes, "ate" (a última migração aplicada, inclusive; sem
+# semente). Nada de produção passa por aqui; as chaves são as do Supabase local do
+# job e os segredos são sorteados.
 name: Banco descartável pronto
 description: Prepara o banco descartável do CI e o app de e2e (partes banco, preparar-app e subir-app)
 inputs:
   parte:
     description: "banco, preparar-app ou subir-app"
     required: true
+  ate:
+    description: "parte banco: aplica só as migrações até esta versão (14 dígitos), inclusive, e pula a semente; vazio = todas"
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -62,6 +68,8 @@ runs:
     - name: Apply all migrations with psql, in order, stopping at the first error
       if: inputs.parte == 'banco'
       shell: bash
+      env:
+        ATE: ${{ inputs.ate }}
       run: |
         set -euo pipefail
         PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml)"
@@ -81,6 +89,17 @@ runs:
         shopt -s nullglob
         arquivos=(supabase/migrations/*.sql)
         test "${#arquivos[@]}" -gt 0 || { echo "::error::nenhuma migração encontrada"; exit 1; }
+        # "ate": só até essa versão, inclusive (a base do ensaio de reversão)
+        if [ -n "$ATE" ]; then
+          [[ "$ATE" =~ ^[0-9]{14}$ ]] || { echo "::error::ate deve ter 14 dígitos"; exit 1; }
+          test -n "$(compgen -G "supabase/migrations/${ATE}_*.sql")" || { echo "::error::nenhuma migração $ATE"; exit 1; }
+          ate=()
+          for f in "${arquivos[@]}"; do
+            n="$(basename "$f")"
+            [[ "${n:0:14}" > "$ATE" ]] || ate+=("$f")
+          done
+          arquivos=("${ate[@]}")
+        fi
         n=0
         while IFS= read -r f; do
           echo "::group::$(basename "$f")"
@@ -117,7 +136,8 @@ runs:
     # O banco recriado não tem loja nem usuário; as verificações partem de "a
     # primeira loja pronta" como no PC. Semente mínima, só em banco local.
     - name: Seed the minimal data the verifications expect
-      if: inputs.parte == 'banco'
+      # com "ate" o banco é parcial (base do ensaio de reversão): sem semente
+      if: inputs.parte == 'banco' && inputs.ate == ''
       shell: bash
       run: |
         set -euo pipefail

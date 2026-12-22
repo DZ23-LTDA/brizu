@@ -1,0 +1,10 @@
+# Migrações SEM rollback por desenho (D9). O job reversao-das-migracoes (ci.yml) e
+# o scripts/db/ensaio-reversao.sh aceitam uma migração nova sem
+# docs/deploy/rollback/<versão>-*.sql só se ela estiver aqui, com o motivo.
+# Linhas:
+#   <versão> <motivo>
+#   anteriores-a <versão> <motivo>     (toda versão MENOR que essa)
+# Entrar nesta lista é decisão do orquestrador, registrada no commit.
+anteriores-a 20261124002390 anteriores ao roteiro de rollback por migração (o backup do passo 3.2 do roteiro de deploy cobre a volta)
+20261124002410 fila de mídia do WhatsApp: sem rollback escrito (levantamento da D9, 21/12); a volta é pelo backup do passo 3.2
+20261124002850 R45, rotinas agendadas: sem rollback escrito (levantamento da D9, 21/12); a volta é pelo backup do passo 3.2

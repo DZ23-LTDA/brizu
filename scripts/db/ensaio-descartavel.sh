@@ -13,6 +13,10 @@
 # Variáveis: ENSAIO_IMAGEM (imagem; sem ela, a do brizu-supabase-db)
 #            ENSAIO_SEM_SH=1 (só os .sql; saída de emergência)
 #            ENSAIO_MANTER=1 (não apaga o contêiner; para depurar, apague depois)
+#            ENSAIO_ATE=<versão> (14 dígitos; exige ENSAIO_MANTER=1): só as migrações
+#              até essa versão, inclusive, e as marcas de banco local; sem semente e
+#              sem verificações. É a base do scripts/db/ensaio-reversao.sh, que roda
+#              depois as migrações seguintes e os rollbacks delas no contêiner mantido.
 #
 # Roda também os .sh de concorrência de tests/sql: o nome do contêiner chega a eles por
 # BRIZU_DB_CONTAINER (o test-db-local o repassa), então gravam no descartável e nunca
@@ -32,6 +36,17 @@ cd "$RAIZ" || exit 1
 case "${ENSAIO_SESSAO:-}" in
   *[!a-z0-9]*|?????????????????*) echo "FALHA: ENSAIO_SESSAO deve ter só [a-z0-9], até 16 caracteres"; exit 2 ;;
 esac
+# ENSAIO_ATE (opcional): 14 dígitos, e só com o contêiner mantido (sem ele, o banco
+# parcial seria apagado sem uso)
+ATE=${ENSAIO_ATE:-}
+if [ -n "$ATE" ]; then
+  case "$ATE" in
+    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+    *) echo "FALHA: ENSAIO_ATE deve ter 14 dígitos (a versão da migração)"; exit 2 ;;
+  esac
+  [ "${ENSAIO_MANTER:-}" = "1" ] || { echo "FALHA: ENSAIO_ATE exige ENSAIO_MANTER=1"; exit 2; }
+  ls supabase/migrations/"$ATE"_*.sql >/dev/null 2>&1 || { echo "FALHA: nenhuma migração $ATE em supabase/migrations"; exit 2; }
+fi
 NOME="brizu-ensaio-${ENSAIO_SESSAO:+$ENSAIO_SESSAO-}$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 CRIADO=0
 TMP=""
@@ -148,8 +163,13 @@ SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'CRON
 SELECT vault.create_secret('http://host.docker.internal:3100', 'BARBER_HOOK_BASE_URL');
 SQL
 
-# todas as migrações, em ordem, como o dono postgres, parando no primeiro erro
+# todas as migrações (ou até ENSAIO_ATE, inclusive), em ordem, como o dono postgres,
+# parando no primeiro erro
 ls supabase/migrations/*.sql 2>/dev/null | LC_ALL=C sort > "$TMP/migracoes.txt"
+if [ -n "$ATE" ]; then
+  awk -v ate="$ATE" '{ n = $0; sub(/.*\//, "", n); if (substr(n, 1, 14) <= ate) print }' \
+    "$TMP/migracoes.txt" > "$TMP/ate.txt" && mv "$TMP/ate.txt" "$TMP/migracoes.txt"
+fi
 TOTAL=$(wc -l < "$TMP/migracoes.txt")
 [ "$TOTAL" -gt 0 ] || { echo "FALHA: nenhuma migração em supabase/migrations"; exit 2; }
 N=0
@@ -171,6 +191,13 @@ CREATE TABLE IF NOT EXISTS private.ambiente_local (criado_em timestamptz NOT NUL
 SQL
 docker exec "$NOME" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q \
   -c "ALTER DATABASE postgres SET app.ambiente = 'local'" || exit 2
+
+# ENSAIO_ATE: o banco parcial fica pronto aqui, sem semente nem verificações (as das
+# migrações seguintes falhariam nele)
+if [ -n "$ATE" ]; then
+  echo "pronto até $ATE: contêiner $NOME (scripts/db/ensaio-reversao.sh $NOME <versões seguintes>)"
+  exit 0
+fi
 
 # a semente mínima que as verificações pressupõem (lojas e usuários de teste)
 [ -f scripts/ci/semear-banco-descartavel.sql ] || { echo "FALHA: falta scripts/ci/semear-banco-descartavel.sql"; exit 2; }

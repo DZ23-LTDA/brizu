@@ -1,0 +1,292 @@
+#!/bin/sh
+# Ensaio da REVERSÃO das migrações novas (D9): prova que cada migração nova volta
+# atrás pelo rollback dela em docs/deploy/rollback/ e que, reaplicada, chega ao
+# mesmo esquema. Compara o esquema do banco INTEIRO (pg_dump --schema-only, com
+# donos, grants, políticas, funções, índices e gatilhos, de todo esquema) e as rotinas
+# agendadas (cron.job: nome, agenda, comando, banco, usuário, ativa; sem o jobid,
+# que muda a cada agendamento e as migrações tratam a rotina pelo nome). O dado que
+# uma migração apagou ou mudou não volta e não é conferido aqui (D9: só esquema).
+#
+# Uso:
+#   sh scripts/db/ensaio-reversao.sh --conferir <versão>...
+#       só os arquivos, sem banco: cada versão tem a migração e o rollback (ou está
+#       em docs/deploy/rollback/sem-rollback-por-desenho.txt); versão com mais de
+#       um rollback tem a ordem em docs/deploy/rollback/ordem-dos-rollbacks.txt.
+#   sh scripts/db/ensaio-reversao.sh <contêiner> <versão>...
+#       o contêiner do banco DESCARTÁVEL, com as migrações aplicadas até ANTES da
+#       primeira versão pedida (ENSAIO_ATE no ensaio-descartavel.sh, ou o input
+#       "ate" da ação banco-descartavel-pronto no CI). Passos:
+#       Em ordem, por trechos de versões com rollback (uma versão sem rollback por
+#       desenho é aplicada sem prova e separa um trecho do outro). Em cada trecho:
+#         1. um dump antes (S0) e um depois de cada migração (S1, S2, ...);
+#         2. os rollbacks em ordem reversa: depois de cada um, o dump tem de ser o
+#            de antes daquela migração;
+#         3. a reaplicação: depois de cada migração, o dump tem de ser o mesmo.
+# As versões vêm em ordem crescente (14 dígitos, como no nome do arquivo).
+# Códigos: 0 tudo certo; 1 achado (falta rollback, rollback ou migração que não
+# roda, esquema diferente); 2 uso ou ambiente.
+# ENSAIO_REVERSAO_RAIZ troca a raiz do repositório (só para os testes do modo
+# --conferir, com arquivos de exemplo).
+set -u
+export MSYS_NO_PATHCONV=1
+
+RAIZ=${ENSAIO_REVERSAO_RAIZ:-$(cd "$(dirname "$0")/../.." && pwd)} || exit 2
+MIGRACOES="$RAIZ/supabase/migrations"
+ROLLBACKS="$RAIZ/docs/deploy/rollback"
+SEM_ROLLBACK="$ROLLBACKS/sem-rollback-por-desenho.txt"
+ORDEM="$ROLLBACKS/ordem-dos-rollbacks.txt"
+
+uso() {
+  echo "uso: sh scripts/db/ensaio-reversao.sh --conferir <versão>... | <contêiner> <versão>..." >&2
+  exit 2
+}
+[ "$#" -ge 1 ] || uso
+MODO=$1
+shift
+[ "$MODO" = "--normalizar" ] || [ "$#" -ge 1 ] || uso
+
+# as versões: 14 dígitos, em ordem estritamente crescente
+ANTERIOR=0
+for v in "$@"; do
+  case "$v" in
+    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+    *) echo "FALHA: versão inválida: $v (14 dígitos)" >&2; exit 2 ;;
+  esac
+  [ "$v" -gt "$ANTERIOR" ] || { echo "FALHA: as versões têm de vir em ordem crescente ($v)" >&2; exit 2; }
+  ANTERIOR=$v
+done
+
+# a migração da versão: exatamente um arquivo <versão>_*.sql
+migracao_de() {
+  _n=0
+  _arq=""
+  for _f in "$MIGRACOES/$1"_*.sql; do
+    [ -f "$_f" ] || continue
+    _n=$((_n + 1))
+    _arq=$_f
+  done
+  [ "$_n" -eq 1 ] || return 1
+  printf '%s\n' "$_arq"
+}
+
+# o motivo, se a versão estiver na lista de "sem rollback por desenho". Linhas:
+#   <versão> <motivo>
+#   anteriores-a <versão> <motivo>     (toda versão MENOR que essa)
+# Comentário com #. Sem motivo, a linha não vale.
+sem_rollback() {
+  [ -f "$SEM_ROLLBACK" ] || return 1
+  # sem o \r de um checkout com CRLF (core.autocrlf), que quebraria a comparação
+  _linhas=$(tr -d '\r' < "$SEM_ROLLBACK")
+  while read -r _a _b _c; do
+    case "$_a" in
+      '' | '#'*) continue ;;
+      anteriores-a)
+        [ -n "$_c" ] || continue
+        [ "$1" -lt "$_b" ] && { printf '%s\n' "$_c"; return 0; }
+        ;;
+      *)
+        [ "$_a" = "$1" ] && [ -n "$_b" ] && { printf '%s %s\n' "$_b" "$_c"; return 0; }
+        ;;
+    esac
+  done <<LISTA
+$_linhas
+LISTA
+  return 1
+}
+
+# os rollbacks da versão, um por linha, na ordem de execução. Um arquivo: ele.
+# Mais de um: a ordem de ordem-dos-rollbacks.txt, que tem de listar todos e só eles.
+rollbacks_de() {
+  _todos=""
+  _n=0
+  for _f in "$ROLLBACKS/$1"-*.sql; do
+    [ -f "$_f" ] || continue
+    _todos="$_todos$(basename "$_f")
+"
+    _n=$((_n + 1))
+  done
+  [ "$_n" -gt 0 ] || return 1
+  if [ "$_n" -eq 1 ]; then
+    printf '%s' "$_todos" | sed "s#^#$ROLLBACKS/#"
+    return 0
+  fi
+  [ -f "$ORDEM" ] || return 3
+  _listados=$(tr -d '\r' < "$ORDEM" | grep -E "^$1-[^ ]*\.sql$")
+  [ "$(printf '%s\n' "$_listados" | grep -c .)" -eq "$_n" ] || return 3
+  for _l in $_listados; do
+    [ -f "$ROLLBACKS/$_l" ] || return 3
+    printf '%s\n' "$ROLLBACKS/$_l"
+  done
+}
+
+# modo --conferir (e primeira etapa do modo com contêiner): só os arquivos
+conferir() {
+  _achados=0
+  for v in "$@"; do
+    if ! migracao_de "$v" > /dev/null; then
+      echo "ACHADO: $v não tem exatamente uma migração em supabase/migrations"
+      _achados=$((_achados + 1))
+      continue
+    fi
+    if _motivo=$(sem_rollback "$v"); then
+      echo "sem rollback por desenho: $v ($_motivo)"
+      continue
+    fi
+    _lista=$(rollbacks_de "$v")
+    case $? in
+      0) echo "rollback de $v: $(printf '%s\n' "$_lista" | sed 's#.*/##' | paste -sd ' ' -)" ;;
+      3)
+        echo "ACHADO: $v tem mais de um rollback e a ordem não está (inteira) em docs/deploy/rollback/ordem-dos-rollbacks.txt"
+        _achados=$((_achados + 1))
+        ;;
+      *)
+        echo "ACHADO: $v não tem rollback em docs/deploy/rollback/ ($v-*.sql) nem está em sem-rollback-por-desenho.txt"
+        _achados=$((_achados + 1))
+        ;;
+    esac
+  done
+  [ "$_achados" -eq 0 ]
+}
+
+# o dump normalizado para o diff: sem cabeçalho, comentários, SET, \restrict e linhas
+# vazias; e cada bloco SEGUIDO de linhas GRANT ordenado, porque o pg_dump as escreve na
+# ordem em que os privilégios foram concedidos e GRANTs comutam (o resultado é a
+# união). REVOKE nunca é reordenado: fica no lugar e fecha o bloco.
+normalizar() {
+  sed -e '/^--/d' -e '/^SET /d' -e '/^SELECT pg_catalog\.set_config/d' \
+    -e '/^\\restrict /d' -e '/^\\unrestrict /d' -e '/^[[:space:]]*$/d' \
+    | awk '{ g = ($0 ~ /^GRANT /); if (!g || !antes) n++; antes = g; printf "%d\t%s\n", n, $0 }' \
+    | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2 | cut -f2-
+}
+# --normalizar: só a normalização, de stdin para stdout (para os testes)
+if [ "$MODO" = "--normalizar" ]; then
+  normalizar
+  exit 0
+fi
+
+if [ "$MODO" = "--conferir" ]; then
+  conferir "$@" || { echo "FALHA: $(printf '%s' "$*" | wc -w | tr -d ' ') versão(ões) conferida(s), com achado"; exit 1; }
+  echo "ok: rollbacks conferidos"
+  exit 0
+fi
+
+CONTEINER=$MODO
+case "$CONTEINER" in
+  -*) uso ;;
+esac
+docker inspect "$CONTEINER" > /dev/null 2>&1 || { echo "FALHA: contêiner $CONTEINER não encontrado" >&2; exit 2; }
+conferir "$@" || { echo "FALHA: faltam arquivos; o ensaio no banco não roda"; exit 1; }
+
+TMP=""
+limpar() { [ -n "$TMP" ] && rm -rf "$TMP"; }
+trap limpar EXIT
+trap 'exit 130' INT TERM
+TMP=$(mktemp -d)
+[ -n "$TMP" ] || exit 2
+
+# aplica um arquivo como o dono postgres, pelo stdin (como o ensaio-descartavel.sh;
+# sem docker cp, que no Git Bash recebe caminho POSIX), sem transação implícita
+# (rollback com CONCURRENTLY não roda em BEGIN; quem precisa já traz BEGIN/COMMIT)
+aplicar() {
+  docker exec -i "$CONTEINER" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
+    < "$1" > "$TMP/saida.txt" 2>&1
+}
+mostrar_erro() { grep -m3 -E "ERROR|FATAL" "$TMP/saida.txt" | cut -c1-300; }
+
+# o esquema do banco inteiro, normalizado: sem cabeçalho, comentários, SET, \restrict e
+# linhas vazias (o pg_dump do próprio contêiner, mesma versão do servidor; superusuário
+# para ler tudo), mais as rotinas agendadas do pg_cron, que são linhas e não esquema
+despejar() {
+  docker exec "$CONTEINER" pg_dump -U supabase_admin -d postgres --schema-only \
+    > "$TMP/bruto.sql" 2> "$TMP/dump-erro.txt" || {
+    echo "FALHA: pg_dump não rodou"
+    head -3 "$TMP/dump-erro.txt" | cut -c1-300
+    exit 2
+  }
+  normalizar < "$TMP/bruto.sql" > "$1"
+  [ -s "$1" ] || { echo "FALHA: o dump do esquema saiu vazio"; exit 2; }
+  # sem pg_cron no banco, não há rotina a comparar
+  _cron=$(docker exec "$CONTEINER" psql -X -U supabase_admin -d postgres -qAt \
+    -c "SELECT to_regclass('cron.job') IS NOT NULL") || { echo "FALHA: não consultei o pg_cron"; exit 2; }
+  [ "$_cron" = "t" ] || return 0
+  docker exec -i "$CONTEINER" psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -qAt \
+    >> "$1" 2> "$TMP/cron-erro.txt" <<'SQL' || { echo "FALHA: não li as rotinas do pg_cron"; head -3 "$TMP/cron-erro.txt"; exit 2; }
+SELECT 'cron.job: ' || coalesce(jobname, '(sem nome)') || ' | ' || schedule || ' | ' || command
+       || ' | ' || database || ' | ' || username || ' | ' || active
+  FROM cron.job
+ ORDER BY jobname, schedule, command;
+SQL
+}
+
+# Um TRECHO: versões seguidas com rollback, a partir do estado atual do banco. Um
+# esquema por etapa: S0 antes, Sk depois da k-ésima migração. Os rollbacks em ordem
+# reversa: depois do rollback da k-ésima, o esquema tem de ser S(k-1) (cada rollback
+# conferido sozinho, sem erros que se compensem no fim). A reaplicação: depois da
+# k-ésima de novo, tem de ser Sk. O primeiro desvio reprova, com a versão e o diff.
+PROVADAS=""
+diferente() { # $1 esperado, $2 obtido, $3 mensagem
+  diff -u "$1" "$2" > "$TMP/diff.txt" && return 1
+  echo "ACHADO: $3 (- esperado, + obtido):"
+  sed -n '3,203p' "$TMP/diff.txt"
+  return 0
+}
+provar_segmento() {
+  [ "$#" -gt 0 ] || return 0
+  _k=0
+  despejar "$TMP/s0.sql"
+  for _v in "$@"; do
+    aplicar "$(migracao_de "$_v")" || { echo "ACHADO: a migração $_v não aplicou"; mostrar_erro; exit 1; }
+    _k=$((_k + 1))
+    despejar "$TMP/s$_k.sql"
+  done
+  # quanto as migrações mudaram o esquema (sem mudança, a reversão não prova nada)
+  _mudadas=$(diff "$TMP/s0.sql" "$TMP/s$_k.sql" | grep -c '^[<>]')
+  if [ "$_mudadas" -eq 0 ]; then
+    # no CI vira anotação visível: migração só de dado passa aqui sem provar a volta do dado
+    [ "${GITHUB_ACTIONS:-}" = "true" ] && printf '%s\n' "::warning::as migrações $* não mudaram o esquema; a volta do DADO não é conferida por este job"
+    echo "aviso: as migrações $* não mudaram o esquema (só dado?); a reversão do esquema fica trivial"
+  else
+    echo "as migrações $* mudaram $_mudadas linha(s) do esquema"
+  fi
+  # da versão mais nova para a mais antiga, cada uma contra o esquema de antes dela
+  _i=$_k
+  for _v in $(printf '%s\n' "$@" | sort -r); do
+    for _r in $(rollbacks_de "$_v"); do
+      aplicar "$_r" || { echo "ACHADO: o rollback $(basename "$_r") não rodou"; mostrar_erro; exit 1; }
+    done
+    _i=$((_i - 1))
+    despejar "$TMP/agora.sql"
+    diferente "$TMP/s$_i.sql" "$TMP/agora.sql" \
+      "depois do rollback de $_v o esquema não é o de antes dela" && exit 1
+  done
+  # a reaplicação, etapa por etapa
+  _i=0
+  for _v in "$@"; do
+    aplicar "$(migracao_de "$_v")" || { echo "ACHADO: a migração $_v não reaplicou depois do rollback"; mostrar_erro; exit 1; }
+    _i=$((_i + 1))
+    despejar "$TMP/agora.sql"
+    diferente "$TMP/s$_i.sql" "$TMP/agora.sql" \
+      "reaplicada depois do rollback, $_v não chega ao mesmo esquema" && exit 1
+  done
+  PROVADAS="$PROVADAS $*"
+}
+
+# Em ordem: cada trecho de versões com rollback é provado; a versão sem rollback por
+# desenho é aplicada sem prova, e o estado depois dela é a base do trecho seguinte.
+SEGMENTO=""
+for v in "$@"; do
+  if sem_rollback "$v" > /dev/null; then
+    # shellcheck disable=SC2086
+    provar_segmento $SEGMENTO
+    SEGMENTO=""
+    aplicar "$(migracao_de "$v")" || { echo "ACHADO: a migração $v não aplicou"; mostrar_erro; exit 1; }
+    echo "aplicada sem prova (sem rollback por desenho): $v"
+  else
+    SEGMENTO="$SEGMENTO $v"
+  fi
+done
+# shellcheck disable=SC2086
+provar_segmento $SEGMENTO
+
+[ -n "$PROVADAS" ] || { echo "ok: nenhuma versão com rollback a conferir"; exit 0; }
+echo "ok: reversão conferida em:$PROVADAS"

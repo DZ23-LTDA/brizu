@@ -941,6 +941,94 @@ jobs:
             playwright-report/
           retention-days: 14
 
+  # D9: toda migração NOVA volta atrás. Compara com o ramo principal
+  # (feat/base-dz23barber): no PR, com a base dele; nos pushes (qa/** e os outros),
+  # com o merge-base de origin/feat/base-dz23barber. Só migrações ACRESCENTADAS
+  # contam; sem nenhuma, o job sai verde em segundos. Com alguma: exige o rollback
+  # (docs/deploy/rollback/<versão>-*.sql) ou a entrada em
+  # docs/deploy/rollback/sem-rollback-por-desenho.txt, sobe o banco descartável
+  # só até a última migração antiga e roda scripts/db/ensaio-reversao.sh: o
+  # esquema depois dos rollbacks tem de ser o de antes, e a reaplicação, o mesmo.
+  # Só esquema: o dado apagado por uma migração não volta e não é conferido.
+  reversao-das-migracoes:
+    runs-on: ubuntu-24.04
+    # banco sem migrações novas: segundos; com: o banco descartável (~8 min) e o
+    # ensaio (dumps e rollbacks em segundos)
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          # histórico inteiro: o merge-base com o ramo principal precisa dele
+          fetch-depth: 0
+      - name: New migrations against the main branch (feat/base-dz23barber)
+        id: novas
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_DO_PR: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # repositório público: a ref do ramo principal vem sem credencial
+          git fetch --no-tags origin +refs/heads/feat/base-dz23barber:refs/remotes/origin/feat/base-dz23barber
+          if [ "$EVENTO" = pull_request ]; then
+            BASE="$(git merge-base "$BASE_DO_PR" HEAD)"
+          else
+            BASE="$(git merge-base origin/feat/base-dz23barber HEAD)"
+          fi
+          test -n "$BASE"
+          echo "base da comparação: $BASE"
+          # --no-renames: migração renomeada conta como nova (o caminho novo) e removida.
+          # TODO arquivo acrescentado na pasta entra: fora do formato
+          # <14 dígitos>_<nome>.sql (subpasta inclusive), reprova em vez de sumir da lista
+          mapfile -t acrescentados < <(git diff --no-renames --name-only --diff-filter=A "$BASE" HEAD -- supabase/migrations/)
+          fora=0
+          for f in "${acrescentados[@]}"; do
+            [[ "$f" =~ ^supabase/migrations/[0-9]{14}_[^/]+\.sql$ ]] || {
+              echo "::error::arquivo novo em supabase/migrations fora do formato <14 dígitos>_<nome>.sql: $f"
+              fora=1
+            }
+          done
+          [ "$fora" = 0 ] || exit 1
+          mapfile -t novas < <(printf '%s\n' "${acrescentados[@]}" \
+            | sed -nE 's#^supabase/migrations/([0-9]{14})_[^/]+\.sql$#\1#p' | LC_ALL=C sort)
+          # migração já existente mudada: o banco de produção não reaplica; só avisa
+          git diff --no-renames --name-only --diff-filter=MD "$BASE" HEAD -- supabase/migrations/ \
+            | sed 's#^#::warning::migração existente mudada (produção não reaplica): #'
+          if [ "${#novas[@]}" -eq 0 ]; then
+            echo "nenhuma migração nova: nada a reverter"
+            echo "versoes=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "migrações novas: ${novas[*]}"
+          # a última migração ANTIGA: as novas têm de vir depois dela (produção
+          # aplica por ordem de versão; nova no meio das antigas não entra)
+          ultima_antiga="$(ls supabase/migrations/*.sql | sed -nE 's#^supabase/migrations/([0-9]{14})_.*#\1#p' \
+            | LC_ALL=C sort | grep -vxF -f <(printf '%s\n' "${novas[@]}") | tail -1)"
+          [[ "$ultima_antiga" =~ ^[0-9]{14}$ ]] || { echo "::error::sem migração antiga"; exit 1; }
+          [[ "${novas[0]}" > "$ultima_antiga" ]] || {
+            echo "::error::migração nova ${novas[0]} fora de ordem: a última antiga é $ultima_antiga"
+            exit 1
+          }
+          echo "ate=$ultima_antiga" >> "$GITHUB_OUTPUT"
+          echo "versoes=${novas[*]}" >> "$GITHUB_OUTPUT"
+      # sem banco: falta de rollback reprova antes dos 8 min do banco
+      - name: Every new migration has its rollback (files only)
+        if: steps.novas.outputs.versoes != ''
+        env:
+          VERSOES: ${{ steps.novas.outputs.versoes }}
+        run: sh scripts/db/ensaio-reversao.sh --conferir $VERSOES
+      - name: Prepare the disposable database up to the last old migration
+        if: steps.novas.outputs.versoes != ''
+        uses: ./.github/actions/banco-descartavel-pronto
+        with:
+          parte: banco
+          ate: ${{ steps.novas.outputs.ate }}
+      - name: Rollbacks bring the schema back, and reapplying reaches the same schema
+        if: steps.novas.outputs.versoes != ''
+        env:
+          VERSOES: ${{ steps.novas.outputs.versoes }}
+        run: sh scripts/db/ensaio-reversao.sh brizu-supabase-db $VERSOES
+
   release-gate:
     if: ${{ always() && !cancelled() }}
     needs:
@@ -953,6 +1041,7 @@ jobs:
         e2e-agendamento-axe,
         cobertura-axe-registro,
         contraste-e2e,
+        reversao-das-migracoes,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -967,6 +1056,7 @@ jobs:
           BANCO_RESULT: ${{ needs.banco-local.result }}
           CONTRASTE_RESULT: ${{ needs.contraste-e2e.result }}
           MODELOS_RESULT: ${{ needs.modelos-sofia.result }}
+          REVERSAO_RESULT: ${{ needs.reversao-das-migracoes.result }}
           EVENTO: ${{ github.event_name }}
         run: |
           test "$QUALITY_RESULT" = success
@@ -992,6 +1082,12 @@ jobs:
           # todo evento, como o banco descartável.
           test "$CONTRASTE_RESULT" = success || {
             echo "::error::contraste sobre foto (e2e): $CONTRASTE_RESULT"
+            exit 1
+          }
+          # D9: toda migração nova volta atrás pelo rollback (sem migração nova o
+          # job passa em segundos): bloqueia em todo evento.
+          test "$REVERSAO_RESULT" = success || {
+            echo "::error::reversão das migrações novas: $REVERSAO_RESULT"
             exit 1
           }
           # Modelos de fala da Sofia fixados e conferidos: bloqueia em todo evento.

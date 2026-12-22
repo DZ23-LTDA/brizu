@@ -1,0 +1,12 @@
+# Ordem de execução das versões com MAIS DE UM rollback (D9). O
+# scripts/db/ensaio-reversao.sh roda os arquivos de uma versão na ordem em que
+# aparecem aqui; versão com vários arquivos e sem todos eles listados reprova.
+# Um nome de arquivo por linha.
+
+# 2960 (R50): primeiro a regra e a limpeza; os índices CONCURRENTLY depois, sem transação
+20261124002960-desfaz-idade-e-limpeza-da-sofia.sql
+20261124002960-desfaz-indices-concurrently.sql
+
+# 2970 (R50, reserva do envio da Sofia): primeiro a reserva; o índice CONCURRENTLY depois, sem transação
+20261124002970-desfaz-reserva-do-envio-da-sofia.sql
+20261124002970-desfaz-indices-concurrently.sql
