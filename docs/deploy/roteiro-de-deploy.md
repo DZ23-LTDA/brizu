@@ -972,6 +972,25 @@ funções.
   tabela, as políticas, os grants e as funções como eram; isso só reabre a
   escrita exposta. Depois, regere a ACL do corte.
 
+### 1.24 Expediente com abertura igual ao fechamento (migração 003030, F20)
+
+A migração só acrescenta o CHECK `business_hours_duracao_check` (NOT VALID) e faz a
+`salvar_expediente_cas` recusar a duração zero com a frase certa. Não altera nem apaga
+nenhuma linha. Fechar depois da meia-noite (18:00 às 02:00) é válido e continua como é.
+
+- **Antes do push da 003030:** rode o passo 31 do pré-voo (só leitura). Vazio = nada a
+  fazer. Cada linha é uma loja com dia aberto de abertura igual ao fechamento (ex.: 09:00 às 09:00).
+- **O que o motor faz hoje com essa linha (não muda nesta migração):** um dia aberto com abertura igual ao
+  fechamento (09:00 às 09:00) é lido pelo motor como "fecha no dia seguinte", ou seja, 24 horas de
+  agendamento. A tela e a grade passam a dizer que o horário é inválido, mas o motor segue como antes até a
+  dona corrigir a linha; por isso o passo 31 existe e a lista tem de ir à dona antes do uso normal.
+- **Se o passo 31 listar lojas:** a migração sobe do mesmo jeito (o CHECK não valida o que já existe),
+  mas a loja listada não consegue mais salvar aquele dia sem corrigir o horário (a tela explica).
+  Mostre a lista à dona: ela corrige o horário de cada loja (ou marca o dia como Fechado). Só quando o
+  passo 31 voltar vazio vale pensar numa migração `VALIDATE CONSTRAINT` (não é obrigatória).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003030-desfaz-duracao-do-expediente.sql`
+  tira o CHECK e devolve a `salvar_expediente_cas` da 001490.
+
 ---
 
 ## Etapa 2 — Abrir a janela

@@ -147,6 +147,8 @@ const USUARIO = new Map([
   ["tests/sql/historico-do-atendimento.sql", "supabase_admin"],
   // trocar-profissional: o destino atende o serviço e o histórico diz de quem para quem (20261124003025)
   ["tests/sql/trocar-profissional.sql", "supabase_admin"],
+  // horario-do-dia: a regra única do expediente no banco (CHECK da duração e salvar_expediente_cas, 20261124003030)
+  ["tests/sql/horario-do-dia.sql", "supabase_admin"],
   ["tests/sql/fila-worker-prioridade.sql", "supabase_admin"],
   // cliente-remarca-loja-ativa: o cliente remarca na loja ativa e a loja sem
   // plano o barra (dz23_can_write libera session_user postgres; 20261124002570),
