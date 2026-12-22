@@ -7,6 +7,8 @@
  * público — nada inventado (sem nota/avaliação se não houver avaliações).
  */
 
+import { situacaoDoDia } from "@/lib/agenda/expediente/horario-valido";
+
 export type PerfilParaSeo = {
   slug: string;
   name: string;
@@ -117,9 +119,18 @@ export function horariosDeFuncionamento(horas: Record<string, unknown>) {
     const fecha = v.close ?? v.closes_at ?? v.fecha;
     if (typeof abre !== "string" || typeof fecha !== "string") continue;
     if (!HORA.test(abre) || !HORA.test(fecha)) continue;
-    // Fechar antes de abrir (ex.: 18:00–02:00) seria dado inválido para o Google.
-    if (fecha <= abre) continue;
-    out.push({ "@type": "OpeningHoursSpecification", dayOfWeek: dia, opens: abre, closes: fecha });
+    // a regra única do horário (F20): abertura igual ao fechamento não diz quando fecha e fica de fora. Fechar
+    // antes de abrir (18:00–02:00) termina no dia seguinte e o schema.org aceita (closes menor que opens);
+    // fechar às 00:00 (meia-noite) sai como 23:59, que é como o Google lê "até o fim do dia".
+    const situacao = situacaoDoDia({ closed: false, opens_at: abre, closes_at: fecha });
+    if (situacao.tipo === "duracao_zero" || situacao.tipo === "incompleto") continue;
+    const fechamento = fecha === "00:00" ? "23:59" : fecha;
+    out.push({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: dia,
+      opens: abre,
+      closes: fechamento,
+    });
   }
   return out;
 }

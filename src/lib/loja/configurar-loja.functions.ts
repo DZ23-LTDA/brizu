@@ -13,7 +13,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { modeloExpediente } from "@/lib/agenda/expediente/expediente-modelos";
+import { linhasDoModelo, modeloExpediente } from "@/lib/agenda/expediente/expediente-modelos";
 import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
 
 const uuid = z.string().uuid();
@@ -92,7 +92,7 @@ export const aplicarModeloExpediente = createServerFn({ method: "POST" })
     await exigirDono(ctx, data.shopId);
     const modelo = modeloExpediente(data.modelo);
     if (!modelo) throw new Error("Modelo de horário desconhecido.");
-    const linhas = modelo.dias.map((d) => ({ shop_id: data.shopId, ...d }));
+    const linhas = linhasDoModelo(data.shopId, modelo);
     const { error } = await ctx.supabase
       .from("business_hours")
       .upsert(linhas, { onConflict: "shop_id,weekday" });

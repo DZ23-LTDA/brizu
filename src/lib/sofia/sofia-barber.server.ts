@@ -37,6 +37,7 @@ import {
 } from "./sofia-loja-somente-leitura.server";
 import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
 import { ramosDaEmpresa } from "../loja/ramos";
+import { textoDoExpediente } from "@/lib/agenda/expediente/texto-do-expediente";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,
@@ -553,11 +554,7 @@ export async function sofiaBarberReply(
   const hoursText = hours.length
     ? hours
         .sort((a, b) => a.weekday - b.weekday)
-        .map((h) =>
-          h.closed
-            ? `${WEEKDAYS_PT[h.weekday]}: fechado`
-            : `${WEEKDAYS_PT[h.weekday]}: ${h.opens_at ?? "?"}–${h.closes_at ?? "?"}${h.break_start ? ` (intervalo ${h.break_start}–${h.break_end})` : ""}`,
-        )
+        .map((h) => textoDoExpediente(h, WEEKDAYS_PT[h.weekday] ?? ""))
         .join("\n")
     : "(não cadastrado)";
 

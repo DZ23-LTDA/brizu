@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { montarLinhasDeHorario } from "@/lib/loja/horarios-do-marketplace";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { valorEntreAspas } from "@/lib/comum/busca-segura";
 import { sha256Hex, tokenAleatorioHex } from "@/lib/seguranca/hash-de-token";
@@ -95,13 +96,6 @@ const ServiceSchema = z.object({
   category: z.string().optional().nullable(),
 });
 
-const HoursSchema = z.object({
-  weekday: z.union([z.number(), z.string()]),
-  opens_at: z.string().optional().nullable(),
-  closes_at: z.string().optional().nullable(),
-  closed: z.boolean().optional(),
-});
-
 async function upsertServicesForShop(
   supabase: { from: (t: string) => unknown },
   shopId: string,
@@ -182,34 +176,8 @@ async function upsertHoursForShop(
   const parsed = parseJsonArray<unknown>(raw);
   if (!parsed.length) return { ok: 0, errors, seedDefault: true };
 
-  const rows: Array<{
-    shop_id: string;
-    weekday: number;
-    opens_at: string | null;
-    closes_at: string | null;
-    closed: boolean;
-  }> = [];
-
-  for (let i = 0; i < parsed.length; i++) {
-    try {
-      const h = HoursSchema.parse(parsed[i]);
-      const wd = Number(h.weekday);
-      if (!Number.isInteger(wd) || wd < 0 || wd > 6) {
-        errors.push(`hours[${i}]: weekday inválido (${h.weekday})`);
-        continue;
-      }
-      const closed = h.closed === true;
-      rows.push({
-        shop_id: shopId,
-        weekday: wd,
-        opens_at: closed ? null : (h.opens_at ?? null),
-        closes_at: closed ? null : (h.closes_at ?? null),
-        closed,
-      });
-    } catch (e) {
-      errors.push(`hours[${i}]: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
+  const { rows, erros } = montarLinhasDeHorario(shopId, parsed);
+  errors.push(...erros);
 
   if (!rows.length) return { ok: 0, errors, seedDefault: true };
 

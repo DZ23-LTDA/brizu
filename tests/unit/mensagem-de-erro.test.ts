@@ -171,4 +171,27 @@ describe("mensagemDeErroParaTela", () => {
     expect(mensagemDeErroParaTela(new Error("deadlock detected"), "x")).toBe("x");
     expect(mensagemDeErroParaTela(new Error("ECONNREFUSED"), "x")).toBe("x");
   });
+
+  it("horário com abertura igual ao fechamento (F20): a frase clara, venha do CHECK ou da RPC", () => {
+    const frase = "A abertura e o fechamento não podem ser o mesmo horário.";
+    // o CHECK do banco numa linha antiga que segue inválida (PostgREST 23514)
+    expect(
+      mensagemDeErroParaTela({
+        code: "23514",
+        message:
+          'new row for relation "business_hours" violates check constraint "business_hours_duracao_check"',
+      }),
+    ).toContain(frase);
+    // a recusa da salvar_expediente_cas (BH422)
+    expect(
+      mensagemDeErroParaTela({ code: "BH422", message: "expediente_duracao_zero:5,6" }),
+    ).toContain(frase);
+    // outro CHECK qualquer continua indo para o padrão
+    expect(
+      mensagemDeErroParaTela(
+        { code: "23514", message: 'violates check constraint "outra_check"' },
+        "padrão",
+      ),
+    ).toBe("padrão");
+  });
 });

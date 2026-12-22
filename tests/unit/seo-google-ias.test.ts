@@ -57,7 +57,7 @@ describe("dados estruturados da empresa (Google e IAs)", () => {
     const h = horariosDeFuncionamento({
       ...base.opening_hours,
       tue: { open: "25:00", close: "19:00" },
-      wed: { open: "18:00", close: "02:00" },
+      wed: { open: "09:00", close: "09:00" },
     });
     expect(h).toEqual([
       {
@@ -71,6 +71,35 @@ describe("dados estruturados da empresa (Google e IAs)", () => {
         dayOfWeek: "Saturday",
         opens: "09:00",
         closes: "15:00",
+      },
+    ]);
+  });
+
+  it("horário que passa da meia-noite entra (closes menor que opens) e meia-noite sai como 23:59 (F20)", () => {
+    const h = horariosDeFuncionamento({
+      wed: { open: "18:00", close: "02:00" },
+      thu: { open: "09:00", close: "00:00" },
+      fri: { open: "00:00", close: "00:00" },
+      sat: { open: "10:00", close: "10:00" },
+    });
+    expect(h).toEqual([
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: "Wednesday",
+        opens: "18:00",
+        closes: "02:00",
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: "Thursday",
+        opens: "09:00",
+        closes: "23:59",
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: "Friday",
+        opens: "00:00",
+        closes: "23:59",
       },
     ]);
   });

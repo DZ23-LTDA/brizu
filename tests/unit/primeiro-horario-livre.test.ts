@@ -97,4 +97,20 @@ describe("primeiroHorarioLivre (PH-15)", () => {
       }),
     ).toBeNull();
   });
+
+  it("expediente que passa da meia-noite (18:00 às 02:00): hoje vai da abertura até 24:00 (F20)", () => {
+    expect(primeiroHorarioLivre({ abre: "18:00", fecha: "02:00", ocupados: [] })).toBe(h("18:00"));
+    expect(
+      primeiroHorarioLivre({
+        abre: "18:00",
+        fecha: "02:00",
+        ocupados: [],
+        aPartirDeMin: h("23:50"),
+      }),
+    ).toBeNull();
+  });
+
+  it("abertura igual ao fechamento (inválido) não sugere horário", () => {
+    expect(primeiroHorarioLivre({ abre: "09:00", fecha: "09:00", ocupados: [] })).toBeNull();
+  });
 });

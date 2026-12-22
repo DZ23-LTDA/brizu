@@ -1,3 +1,5 @@
+import { horarioDoDiaValido } from "@/lib/agenda/expediente/horario-valido";
+
 /**
  * Modelos prontos de horário de funcionamento para o assistente de
  * configuração. 0 = domingo … 6 = sábado. Cada dia é aberto (com horário e
@@ -94,4 +96,17 @@ export const MODELOS_EXPEDIENTE: readonly ModeloExpediente[] = [
 
 export function modeloExpediente(id: string): ModeloExpediente | undefined {
   return MODELOS_EXPEDIENTE.find((m) => m.id === id);
+}
+
+/**
+ * As linhas de `business_hours` de um modelo, depois de passarem pela regra única do horário (F20): um modelo
+ * com um dia de abertura igual ao fechamento nunca é gravado.
+ */
+export function linhasDoModelo(
+  shopId: string,
+  modelo: ModeloExpediente,
+): Array<DiaExpediente & { shop_id: string }> {
+  const linhas = modelo.dias.map((d) => ({ shop_id: shopId, ...d }));
+  if (linhas.some((l) => !horarioDoDiaValido(l))) throw new Error("Modelo de horário inválido.");
+  return linhas;
 }

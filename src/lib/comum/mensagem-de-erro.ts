@@ -22,6 +22,7 @@
  * conferidos antes, como em `agenda-acoes`) continua lendo o erro original.
  */
 
+import { MENSAGEM_DURACAO_ZERO } from "@/lib/agenda/expediente/horario-valido";
 import { mensagemConhecidaDeAuth } from "@/lib/conta/erro-de-autenticacao";
 
 export const AVISO_CONTA_SO_LEITURA =
@@ -36,6 +37,8 @@ export const ERRO_PADRAO = "Não foi possível concluir. Tente de novo.";
 
 const MARCAS_SO_LEITURA =
   /dz23_write_gate|shop_read_only|shop_is_read_only|plano_sem_escrita|LOJA_SOMENTE_LEITURA/i;
+const MARCAS_DURACAO_ZERO =
+  /business_hours_duracao_check|expediente_duracao_zero|(^|\s)BH422(\s|$)/i;
 const MARCAS_SESSAO =
   /(^|\s)Unauthorized|JWT expired|invalid JWT|nao_autenticado|SEM_SESSAO|SESSAO_EXPIRADA|sessão guardada sem token/i;
 // o banco pode responder em português (`lc_messages`): as duas línguas
@@ -78,6 +81,8 @@ export function mensagemDeErroParaTela(
   const tudo = `${texto} ${extra}`;
   const deAuth = mensagemConhecidaDeAuth(codigo);
   if (deAuth) return deAuth;
+  // F20: horário de funcionamento com abertura igual ao fechamento (CHECK do banco ou a recusa da RPC)
+  if (MARCAS_DURACAO_ZERO.test(`${codigo} ${tudo}`)) return MENSAGEM_DURACAO_ZERO;
   if (MARCAS_SO_LEITURA.test(`${codigo} ${tudo}`))
     return opcoes.publico ? AVISO_LOJA_SEM_ALTERACOES_PUBLICO : AVISO_CONTA_SO_LEITURA;
   if (MARCAS_SESSAO.test(`${codigo} ${texto}`) || codigo === "PGRST301" || codigo === "PGRST303")

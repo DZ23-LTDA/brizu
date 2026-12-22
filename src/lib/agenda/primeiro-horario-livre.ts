@@ -29,8 +29,13 @@ export function primeiroHorarioLivre(entrada: {
   aPartirDeMin?: number;
 }): number | null {
   const abre = minutosDoHorario(entrada.abre);
-  const fecha = minutosDoHorario(entrada.fecha, true);
-  if (abre === null || fecha === null || fecha <= abre) return null;
+  let fecha = minutosDoHorario(entrada.fecha, true);
+  if (abre === null || fecha === null) return null;
+  // expediente que passa da meia-noite (18:00 às 02:00, F20): a sugestão de HOJE vai até 24:00; a madrugada é do
+  // dia seguinte da grade
+  if (fecha < abre) fecha = 24 * 60;
+  // abertura igual ao fechamento (inválido) não tem horário a sugerir
+  if (fecha === abre) return null;
   const pausaIni = minutosDoHorario(entrada.intervalo?.inicio);
   const pausaFim = minutosDoHorario(entrada.intervalo?.fim);
   const pausa = pausaIni !== null && pausaFim !== null && pausaFim > pausaIni;
