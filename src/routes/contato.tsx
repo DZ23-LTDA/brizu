@@ -6,6 +6,8 @@ import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import { trilhaJsonLd } from "@/lib/conteudo/discoverability";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
+import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
+import { getIdentidadeDaLojaPublicada } from "@/lib/loja/barber-catalog.server";
 import { Phone, Mail, MapPin, MessageCircle, Clock, ShieldCheck, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,9 +22,25 @@ import { MARKETING_IMAGES } from "@/data/marketing-assets";
  * caía numa página genérica e tinha que redigir tudo de novo, sem nem saber se
  * o pedido chegaria ao lugar certo. Agora o assunto é exibido e vai embutido no
  * WhatsApp e no e-mail — o controle passa a levar a pessoa até o fim.
+ *
+ * `?loja=<slug>` (R086) vem do mesmo link: com uma loja publicada, o cabeçalho é o da
+ * vitrine daquela loja e o rodapé é o mínimo, sem a navegação do diretório. O conteúdo
+ * continua sendo o contato do Brizu (o pedido de correção vem para nós). Loja ausente,
+ * inexistente ou falha na leitura: a página de sempre, sem erro.
  */
 export const Route = createFileRoute("/contato")({
   validateSearch: buscaDoContato,
+  loaderDeps: ({ search }) => ({ loja: search.loja }),
+  loader: async ({ deps }) => {
+    if (!deps.loja) return { loja: null };
+    const loja = await getIdentidadeDaLojaPublicada({ data: { slug: deps.loja } }).catch(
+      (erro: unknown) => {
+        console.error("[contato] identidade da loja falhou", { slug: deps.loja, erro });
+        return null;
+      },
+    );
+    return { loja };
+  },
   head: () => ({
     ...seoMeta({
       title: "Contato | Brizu — Fale com nossa Equipe",
@@ -47,6 +65,7 @@ export const Route = createFileRoute("/contato")({
 
 function ContactPage() {
   const { assunto } = Route.useSearch();
+  const { loja } = Route.useLoaderData();
   const waMsg = assunto
     ? `Olá! Vim pelo site Brizu. Assunto: ${assunto} [origem:BRIZU]`
     : "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:BRIZU]";
@@ -56,8 +75,14 @@ function ContactPage() {
     : `mailto:${MARCA.emailContato}`;
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col pt-20">
-      <PublicHeader />
+    <div
+      className={`min-h-screen bg-background text-foreground flex flex-col ${loja ? "" : "pt-20"}`}
+    >
+      {loja ? (
+        <VitrineCabecalho loja={{ nome: loja.nome, href: `/${loja.slug}` }} />
+      ) : (
+        <PublicHeader />
+      )}
       <main className="flex-1">
         {/* Hero Section */}
         <section data-conferido="contato-hero" className="relative py-24 md:py-32 overflow-hidden">
@@ -209,7 +234,7 @@ function ContactPage() {
           </div>
         </section>
       </main>
-      <PublicFooter />
+      {loja ? <VitrineRodape /> : <PublicFooter />}
     </div>
   );
 }

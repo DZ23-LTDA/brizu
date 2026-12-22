@@ -40,7 +40,7 @@ const VITRINE = { slug: "e2e-remocao-vitrine", nome: `Prova Vitrine ${TOKEN}` };
 const REMOVER = { slug: "e2e-remocao-remover", nome: `Prova Remover ${TOKEN}` };
 
 /**
- * R086: as duas telas abrem a partir da página da loja e são vitrine isolada. Nenhum link do
+ * R086: /reivindicar, /remover e /contato?loja= abrem a partir da página da loja e são vitrine isolada. Nenhum link do
  * diretório (busca, outras lojas, páginas do Brizu fora as legais) e o cabeçalho é o da loja.
  */
 async function conferirVitrine(page: Page, nome: string) {
@@ -98,6 +98,21 @@ for (const l of LARGURAS_DA_PASSADA)
         await conferirVitrine(page, VITRINE.nome);
         await conferirAxe(page, `remover ${l.nome} ${tema}`);
         expect(await medirTela(page, l.celular), "remover: medidas").toEqual({
+          estouro: null,
+          foraDaTela: [],
+          alvosPequenos: [],
+        });
+
+        // o "Solicitar correção ou remoção" da página da loja abre o /contato com ?loja=
+        await carregarTela(
+          page,
+          `/contato?loja=${VITRINE.slug}`,
+          /^Estamos aqui para ajudar seu negócio\.$/,
+          tema,
+        );
+        await conferirVitrine(page, VITRINE.nome);
+        await conferirAxe(page, `contato da loja ${l.nome} ${tema}`);
+        expect(await medirTela(page, l.celular), "contato da loja: medidas").toEqual({
           estouro: null,
           foraDaTela: [],
           alvosPequenos: [],

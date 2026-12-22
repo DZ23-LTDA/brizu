@@ -40,7 +40,15 @@ const ZOD = {
     cycle: z.enum(CICLOS_VENDIDOS).optional(),
     shop_id: z.string().uuid().optional(),
   }),
-  contato: z.object({ assunto: z.string().max(200).optional() }),
+  contato: z.object({
+    assunto: z.string().max(200).optional(),
+    // R086: slug da loja; fora do formato vira ausente (catch), nunca erro
+    loja: z
+      .string()
+      .regex(/^[a-z0-9-]{1,160}$/)
+      .optional()
+      .catch(undefined),
+  }),
   atendimento: z.object({ conversation: z.string().uuid().optional() }),
 };
 
@@ -121,7 +129,7 @@ const CAMPOS: Record<keyof typeof ZOD, string[]> = {
   catalogo: ["q", "uf", "cidade", "bairro", "servico", "disponibilidade", "pagina"],
   blog: ["category"],
   checkout: ["plan", "cycle", "shop_id"],
-  contato: ["assunto"],
+  contato: ["assunto", "loja"],
   atendimento: ["conversation"],
 };
 

@@ -195,6 +195,37 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
   });
 
 /**
+ * Só o nome da empresa PUBLICADA, para o cabeçalho da vitrine em páginas que a
+ * página da loja abre (R086: /contato?loja=<slug>). Mesma regra do perfil:
+ * zero ou dois perfis publicados com o slug é "nenhuma loja", nunca erro.
+ */
+export const getIdentidadeDaLojaPublicada = createServerFn({ method: "GET" })
+  .validator((value: unknown) =>
+    z
+      .object({
+        slug: z
+          .string()
+          .min(1)
+          .max(160)
+          .regex(/^[a-z0-9-]+$/),
+      })
+      .strict()
+      .parse(value),
+  )
+  .handler(async ({ data }): Promise<{ slug: string; nome: string } | null> => {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: rows, error } = await supabase
+      .from("barber_catalog_profiles_scoped")
+      .select("slug,name")
+      .eq("slug", data.slug)
+      .eq("published", true)
+      .limit(2);
+    if (error) throw new Error("catalog_profile_failed");
+    const row = perfilUnico(rows);
+    return row?.slug && row.name ? { slug: String(row.slug), nome: String(row.name) } : null;
+  });
+
+/**
  * Fidelidade e clubes de assinatura ATIVOS da loja publicada, para a página
  * pública. A função do banco (migração 20261124001640) só devolve campos de
  * vitrine e só para loja publicada; as tabelas seguem fechadas para anon.

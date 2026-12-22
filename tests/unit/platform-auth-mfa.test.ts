@@ -118,6 +118,7 @@ const PUBLICAS: Record<string, string> = {
   searchBarberCatalog: "busca pública do catálogo",
   getBarberCatalogProfile: "perfil público do catálogo",
   getVitrineDaLoja: "vitrine pública da loja",
+  getIdentidadeDaLojaPublicada: "nome da loja publicada no cabeçalho do /contato (R086)",
   getBarberClaimProfile: "o dono confere o próprio perfil para reivindicar",
   requestBarberProfileClaim: "o dono pede a reivindicação do próprio perfil",
   claimPreRegistration: "o convidado abre o próprio convite",

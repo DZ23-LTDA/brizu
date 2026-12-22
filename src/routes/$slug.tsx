@@ -418,7 +418,8 @@ function BarberCatalogProfilePage() {
           <div>
             <h2 className="font-bold">Encontrou algo incorreto?</h2>
             <a
-              href={`/contato?assunto=${encodeURIComponent(`Correção ou remoção: ${profile.slug}`)}`}
+              // loja: o /contato abre com a identidade desta loja, sem o diretório (R086)
+              href={`/contato?assunto=${encodeURIComponent(`Correção ou remoção: ${profile.slug}`)}&loja=${encodeURIComponent(profile.slug)}`}
               className="mt-2 inline-block font-bold text-gold-ink hover:underline any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
             >
               Solicitar correção ou remoção de informações
