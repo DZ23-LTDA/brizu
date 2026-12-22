@@ -1,5 +1,5 @@
 import { jsonLdSeguro } from "@/lib/conteudo/seo";
-import type { MarketplaceShop, MarketplaceShopProfile } from "./marketplace.functions";
+import type { MarketplaceShop } from "./marketplace.functions";
 
 /**
  * Dados estruturados (schema.org) das páginas públicas do marketplace.
@@ -11,11 +11,10 @@ import type { MarketplaceShop, MarketplaceShopProfile } from "./marketplace.func
  *
  * O `ItemList` das páginas de cidade existia só no DZ23 Barber, escrito à mão
  * dentro do arquivo de rota. Extraído para cá, os dois produtos ganham o mesmo
- * tratamento — e o `LocalBusiness` do perfil, que não existia em nenhum dos
- * dois, passa a valer para ambos.
+ * tratamento. O JSON-LD da página da empresa (tipo por ramo) mora em
+ * src/lib/conteudo/seo-loja.ts.
  *
- * Só entram campos públicos. Telefone e endereço aparecem porque o próprio
- * lojista os publica no marketplace; nada de cliente final é exposto.
+ * Só entram campos públicos; nada de cliente final é exposto.
  */
 
 export type JsonLd = Record<string, unknown>;
@@ -38,68 +37,6 @@ export function shopListJsonLd(opts: {
       name: s.name,
     })),
   };
-}
-
-export function shopProfileJsonLd(opts: { shop: MarketplaceShopProfile; origin: string }): JsonLd {
-  const { shop, origin } = opts;
-  const jsonLd: JsonLd = {
-    "@context": "https://schema.org",
-    // BarberShop is a schema.org LocalBusiness subtype and describes this
-    // vertical more precisely than the generic HealthAndBeautyBusiness.
-    "@type": "BarberShop",
-    name: shop.name,
-    url: `${origin}/${shop.slug}`,
-  };
-
-  if (shop.logo_url) jsonLd["image"] = shop.cover_url ?? shop.logo_url;
-  if (shop.phone) jsonLd["telephone"] = shop.phone;
-
-  if (shop.address ?? shop.city) {
-    jsonLd["address"] = {
-      "@type": "PostalAddress",
-      ...(shop.address ? { streetAddress: shop.address } : {}),
-      ...(shop.city ? { addressLocality: shop.city } : {}),
-      ...(shop.state ? { addressRegion: shop.state.toUpperCase() } : {}),
-      addressCountry: "BR",
-    };
-  }
-
-  if (shop.latitude != null && shop.longitude != null) {
-    jsonLd["geo"] = {
-      "@type": "GeoCoordinates",
-      latitude: shop.latitude,
-      longitude: shop.longitude,
-    };
-  }
-
-  /*
-   * `aggregateRating` só é declarado quando existe avaliação de verdade.
-   * Publicar nota 0 com 0 avaliações é dado falso em rich snippet e o Google
-   * trata como spam estrutural — além de ser mentira sobre o lojista.
-   */
-  if (shop.reviews_count > 0) {
-    jsonLd["aggregateRating"] = {
-      "@type": "AggregateRating",
-      ratingValue: Number(shop.avg_rating.toFixed(1)),
-      reviewCount: shop.reviews_count,
-      bestRating: 5,
-      worstRating: 1,
-    };
-  }
-
-  if (shop.services.length > 0) {
-    jsonLd["hasOfferCatalog"] = {
-      "@type": "OfferCatalog",
-      name: "Serviços",
-      itemListElement: shop.services.slice(0, 30).map((s) => ({
-        "@type": "Offer",
-        itemOffered: { "@type": "Service", name: s.name },
-        ...(s.price != null ? { price: (s.price / 100).toFixed(2), priceCurrency: "BRL" } : {}),
-      })),
-    };
-  }
-
-  return jsonLd;
 }
 
 /** Bloco `<script type="application/ld+json">` pronto para `head().scripts`. */

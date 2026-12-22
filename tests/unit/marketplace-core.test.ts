@@ -10,11 +10,8 @@ import {
   segmentForCategory,
 } from "@/lib/marketplace/verticals";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
-import { shopListJsonLd, shopProfileJsonLd } from "@/lib/marketplace/jsonld";
-import type {
-  MarketplaceShop,
-  MarketplaceShopProfile,
-} from "@/lib/marketplace/marketplace.functions";
+import { shopListJsonLd } from "@/lib/marketplace/jsonld";
+import type { MarketplaceShop } from "@/lib/marketplace/marketplace.functions";
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), "utf8");
 
@@ -111,30 +108,6 @@ describe("Núcleo de marketplace", () => {
     expect(data["numberOfItems"]).toBe(2);
     const items = data["itemListElement"] as Array<Record<string, unknown>>;
     expect(items[0]?.["url"]).toBe("https://brizu.com.br/barbearia-x");
-  });
-
-  it("JSONLD_NO_FAKE_RATING — nota só é declarada quando existe avaliação", () => {
-    const base: MarketplaceShopProfile = {
-      ...shop(),
-      phone: null,
-      instagram_url: null,
-      website_url: null,
-      business_hours: null,
-      services: [],
-      professionals: [],
-    };
-    const semAvaliacao = shopProfileJsonLd({ shop: base, origin: "https://x.com" });
-    expect(semAvaliacao["@type"]).toBe("BarberShop");
-    expect(semAvaliacao["aggregateRating"]).toBeUndefined();
-
-    const comAvaliacao = shopProfileJsonLd({
-      shop: { ...base, avg_rating: 4.5, reviews_count: 12 },
-      origin: "https://x.com",
-    });
-    const rating = comAvaliacao["aggregateRating"] as Record<string, unknown>;
-    expect(rating["ratingValue"]).toBe(4.5);
-    expect(rating["reviewCount"]).toBe(12);
-    expect(rating["bestRating"]).toBe(5);
   });
 
   it("SHARED_CORE — a faixa de público usa os rótulos da vertical, sem if de produto", () => {
