@@ -63,7 +63,10 @@ runs:
         mkdir -p "$SB"
         cp -R supabase "$SB/supabase"
         rm -rf "$SB/supabase/migrations"
-        npx --yes supabase@2.122.1 start --workdir "$SB" \
+        # novas tentativas só para falha de AMBIENTE (limite do registro de
+        # imagens, rede, porta presa), com limpeza do projeto entre elas;
+        # qualquer outro erro falha na primeira (scripts/ci/supabase-start-tolerante.sh)
+        bash scripts/ci/supabase-start-tolerante.sh "$SB" \
           -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
     - name: Apply all migrations with psql, in order, stopping at the first error
       if: inputs.parte == 'banco'

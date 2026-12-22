@@ -85,7 +85,8 @@ jobs:
           mkdir -p "$SB"
           cp -R supabase "$SB/supabase"
           rm -rf "$SB/supabase/migrations"
-          npx --yes supabase@2.122.1 start --workdir "$SB" \
+          # novas tentativas só para falha de ambiente (scripts/ci/supabase-start-tolerante.sh)
+          bash scripts/ci/supabase-start-tolerante.sh "$SB" \
             -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
           PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml | head -n1)"
           [[ "$PROJ" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::project_id inválido: '$PROJ'"; exit 1; }
