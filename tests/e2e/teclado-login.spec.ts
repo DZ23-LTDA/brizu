@@ -33,6 +33,9 @@ test("teclado (J2): login da dona só com o teclado, desktop 1280, light", async
     await expect(campoEmail).toBeFocused();
     await page.keyboard.type(email);
     await page.keyboard.press("Tab");
+    // a ordem do Tab é a visual: "Esqueceu a senha?" fica na linha do rótulo, ACIMA do campo da senha
+    await expect(page.getByRole("button", { name: "Esqueceu a senha?" })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(page.locator("#password")).toBeFocused();
     await page.keyboard.type(senha);
     await page.keyboard.press("Enter");
