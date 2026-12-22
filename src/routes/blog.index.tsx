@@ -148,7 +148,6 @@ function BlogIndexPage() {
 
   return (
     <PublicLayout
-      eyebrow="Blog"
       title="Conhecimento para negócios de beleza e bem-estar"
       subtitle="Guias, cases e tendências para crescer com profissionalismo. Atualizado toda semana."
     >

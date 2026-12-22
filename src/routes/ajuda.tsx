@@ -20,7 +20,6 @@ export const Route = createFileRoute("/ajuda")({
 function HelpPage() {
   return (
     <PublicLayout
-      eyebrow="Suporte"
       title="Central de Ajuda"
       subtitle="Encontre tutoriais e fale com nosso time quando precisar."
     >

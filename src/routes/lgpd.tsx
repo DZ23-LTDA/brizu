@@ -19,7 +19,6 @@ export const Route = createFileRoute("/lgpd")({
 function LgpdPage() {
   return (
     <PublicLayout
-      eyebrow="Conformidade"
       title="LGPD — Lei Geral de Proteção de Dados"
       subtitle="O Brizu está em conformidade com a Lei 13.709/2018 e adota as melhores práticas de proteção de dados."
     >

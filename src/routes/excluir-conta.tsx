@@ -23,7 +23,6 @@ export const Route = createFileRoute("/excluir-conta")({
 function ExcluirContaPublica() {
   return (
     <PublicLayout
-      eyebrow="Privacidade"
       title="Excluir sua conta do Brizu"
       subtitle="Você pode excluir sua conta a qualquer momento, pelo app ou pelo site."
     >

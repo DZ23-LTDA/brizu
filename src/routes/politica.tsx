@@ -27,7 +27,6 @@ function juntarComE(partes: string[]): string {
 function PolicyPage() {
   return (
     <PublicLayout
-      eyebrow="Legal"
       title="Política de Privacidade"
       subtitle="Última atualização: 21 de dezembro de 2026."
     >

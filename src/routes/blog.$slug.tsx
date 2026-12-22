@@ -125,7 +125,7 @@ export const Route = createFileRoute("/blog/$slug")({
   notFoundComponent: () => (
     <PostShell>
       <Card className="p-10 text-center">
-        <h1 className="text-2xl font-bold">Artigo não encontrado</h1>
+        <h1 className="titulo-tela">Artigo não encontrado</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           O conteúdo pode ter sido movido ou arquivado.
         </p>
@@ -141,7 +141,7 @@ export const Route = createFileRoute("/blog/$slug")({
   errorComponent: () => (
     <PostShell>
       <Card className="p-10 text-center">
-        <h1 className="text-2xl font-bold">Erro ao carregar artigo</h1>
+        <h1 className="titulo-tela">Erro ao carregar artigo</h1>
         <Link
           to="/blog"
           className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
@@ -257,9 +257,7 @@ function BlogPostPage() {
           </Badge>
         ) : null}
 
-        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight">
-          {post.title}
-        </h1>
+        <h1 className="titulo-pagina">{post.title}</h1>
 
         {post.excerpt ? <p className="mt-4 text-lg text-muted-foreground">{post.excerpt}</p> : null}
 
@@ -316,7 +314,7 @@ function BlogPostPage() {
       <NewsletterCTA />
 
       <div className="mt-12 rounded-xl border border-border bg-surface p-6">
-        <h2 className="text-xl font-bold">Gostou? Comece grátis no Brizu</h2>
+        <h2 className="titulo-subsecao">Gostou? Comece grátis no Brizu</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {TRIAL_LABEL} grátis, sem cartão. Agenda, sinal via Pix e lembretes no WhatsApp para sua
           empresa.
@@ -339,7 +337,7 @@ function BlogPostPage() {
 
       {related.length > 0 ? (
         <aside className="mt-12">
-          <h2 className="text-lg font-bold">Leia também</h2>
+          <h2 className="titulo-subsecao">Leia também</h2>
           <ul className="mt-4 space-y-2">
             {related.map((r) => (
               <li key={r.id}>
@@ -402,7 +400,7 @@ function NewsletterCTA() {
 
   return (
     <section className="mt-12 rounded-xl border border-border bg-gradient-to-br from-primary/10 to-primary/5 p-6">
-      <h2 className="text-xl font-bold">Receba conteúdo como este no seu e-mail</h2>
+      <h2 className="titulo-subsecao">Receba conteúdo como este no seu e-mail</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Dicas semanais de gestão, marketing e IA para negócios de beleza e bem-estar. Sem spam,
         cancele quando quiser.
