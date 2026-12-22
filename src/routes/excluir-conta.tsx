@@ -26,7 +26,7 @@ function ExcluirContaPublica() {
       title="Excluir sua conta do Brizu"
       subtitle="Você pode excluir sua conta a qualquer momento, pelo app ou pelo site."
     >
-      <div className="prose prose-neutral dark:prose-invert max-w-none">
+      <div className="texto-de-leitura">
         <h2>Como excluir</h2>
         <ol>
           <li>Entre na sua conta no app ou no site do Brizu.</li>

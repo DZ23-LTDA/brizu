@@ -30,7 +30,7 @@ function PolicyPage() {
       title="Política de Privacidade"
       subtitle="Última atualização: 21 de dezembro de 2026."
     >
-      <div className="prose prose-neutral dark:prose-invert max-w-none leading-relaxed [&_a]:underline [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:mb-2 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6">
+      <div className="texto-de-leitura">
         <ControladorDados />
         <h2>1. Dados que coletamos</h2>
         <p>

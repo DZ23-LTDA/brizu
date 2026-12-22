@@ -294,7 +294,7 @@ function BlogPostPage() {
           className="mt-8 aspect-[16/9] w-full rounded-xl object-cover border border-border"
         />
 
-        <div className="prose prose-neutral dark:prose-invert mt-10 max-w-none">
+        <div className="texto-de-leitura mt-10">
           <ReactMarkdown>{post.content_md}</ReactMarkdown>
         </div>
 

@@ -45,7 +45,7 @@ function LgpdPage() {
         />
       </div>
 
-      <div className="prose prose-neutral dark:prose-invert max-w-none mt-12">
+      <div className="texto-de-leitura mt-12">
         <ControladorDados />
         <h2>Bases legais</h2>
         <p>

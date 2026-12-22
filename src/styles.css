@@ -775,6 +775,67 @@ html[data-fontes="adiadas"] :is(h1, h2, h3, h4, .font-display) {
 @utility nota {
   @apply text-sm leading-6 font-medium;
 }
+/*
+ * Texto corrido (post do blog, /termos, /politica, /lgpd, /excluir-conta): o conteúdo vem sem
+ * classe (Markdown ou HTML simples), então o estilo de leitura mora aqui. Antes essas páginas
+ * usavam a classe "prose", que não tem regra neste projeto (o plugin de tipografia não está
+ * instalado): no post, subtítulo, parágrafo e lista saíam iguais e colados.
+ * :where() mantém a especificidade de uma classe só: um utilitário posto no filho empata e vence
+ * pela ordem (o Tailwind emite os utilitários de uma declaração depois dos de várias).
+ */
+@utility texto-de-leitura {
+  @apply leading-relaxed;
+  /* um "#" no Markdown não pode competir com o título da página: sai como subtítulo */
+  & :where(h1, h2) {
+    @apply mt-10 mb-3 text-xl leading-snug font-semibold;
+  }
+  & :where(h3) {
+    @apply mt-8 mb-2 text-lg leading-snug font-semibold;
+  }
+  & :where(h4) {
+    @apply mt-6 mb-2 text-base leading-snug font-semibold tracking-normal;
+  }
+  & :where(p, ul, ol, blockquote, pre) {
+    @apply mb-4;
+  }
+  & :where(ul) {
+    @apply list-disc pl-6;
+  }
+  & :where(ol) {
+    @apply list-decimal pl-6;
+  }
+  & :where(li) {
+    @apply mb-2;
+  }
+  & :where(a) {
+    @apply underline underline-offset-2;
+  }
+  & :where(blockquote) {
+    @apply pl-4 text-muted-foreground italic;
+  }
+  & :where(code) {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;
+  }
+  /* bloco de código: rola de lado em vez de estourar a coluna; o fundo é do bloco, não da linha */
+  & :where(pre) {
+    @apply overflow-x-auto rounded-lg bg-muted p-4;
+  }
+  & :where(pre code) {
+    @apply bg-transparent p-0;
+  }
+  & :where(hr) {
+    @apply my-8 border-border;
+  }
+  & :where(img) {
+    @apply my-6 rounded-xl;
+  }
+  & > :where(:first-child) {
+    @apply mt-0;
+  }
+  & > :where(:last-child) {
+    @apply mb-0;
+  }
+}
 
 .bg-noise {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
