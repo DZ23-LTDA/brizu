@@ -7,11 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** páginas reais que ainda não passam pelo axe, e a fatia que as cobre (PLANO da dimensão 6) */
-export const PENDENTES: Record<string, string> = {
-  // fatia 3b: o que sobrou das telas logadas
-  "/admin/blog":
-    "só o super_admin abre (PLATFORM_ONLY_PATHS em rbac-matrix.ts); o e2e da plataforma ainda não tem o teste dele",
-};
+export const PENDENTES: Record<string, string> = {};
 
 /** sem tela própria: redirecionam ou só repassam; a tela de destino é varrida onde está */
 export const ISENTAS: Record<string, string> = {

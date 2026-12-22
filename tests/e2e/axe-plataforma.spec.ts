@@ -217,6 +217,35 @@ for (const tema of TEMAS) {
   }
 }
 
+// /admin/blog é do painel da loja, mas só o super_admin abre (PLATFORM_ONLY_PATHS em rbac-matrix.ts): qualquer
+// outro papel volta para /admin. Por isso o axe dele vive aqui, com a sessão que já passou pelo segundo fator.
+for (const tema of TEMAS)
+  test(`axe do /admin/blog (só super_admin): ${tema}, desktop 1280`, async ({ browser }) => {
+    const ctx = await abrirContexto(browser, LARGURAS[1], tema, {
+      storageState: sessaoComSegundoFator(),
+    });
+    const page = await ctx.newPage();
+    try {
+      await page.goto("/admin/blog", { waitUntil: "domcontentloaded", timeout: 120_000 });
+      // não foi mandado para outra tela (o papel abre a rota) e o título é o do Blog
+      await expect(page.getByRole("heading", { level: 1, name: "Blog" })).toBeVisible({
+        timeout: 90_000,
+      });
+      expect(new URL(page.url()).pathname).toBe("/admin/blog");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
+      await expect(page.locator(".animate-spin, .animate-pulse")).toHaveCount(0, {
+        timeout: 60_000,
+      });
+      await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+      await page.addStyleTag({
+        content: "*,*::before,*::after{transition:none!important;animation:none!important}",
+      });
+      await conferirAxe(page, `plataforma /admin/blog (super_admin) ${tema}`);
+    } finally {
+      await ctx.close();
+    }
+  });
+
 // passada de responsividade: toda tela em 360, 390, 768 e 1280 px, nos dois temas, sem estouro
 // lateral, controles de 44 px em toque, axe (contraste AA) e foco nunca atrás de barra fixa
 for (const tema of TEMAS)
