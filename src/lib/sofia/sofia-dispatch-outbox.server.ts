@@ -109,6 +109,19 @@ function dispatchFailureReason(
   return `${result.code}${typeof result.statusCode === "number" ? `:${result.statusCode}` : ""}`;
 }
 
+/**
+ * R50 lote 4a: o POST foi feito e o desfecho é incerto: a mensagem pode ter
+ * saído. Vale "send_error", o "send_error:<motivo>" do áudio e o código da
+ * fila com ele no fim ("SOFIA_CONFIRMACAO_REENVIO_FALHOU:send_error"). A
+ * reserva fica: a próxima tentativa cai em "em andamento" e depois em revisão
+ * (a equipe confere), nunca num reenvio automático. "envio_recusado"
+ * (certamente não saiu) e as falhas de antes do POST soltam a reserva.
+ */
+const ENVIO_INCERTO = /^(?:[A-Z][A-Z0-9_]*:)?send_error(?::|$)/;
+export function envioIncerto(falha: string): boolean {
+  return ENVIO_INCERTO.test(falha);
+}
+
 const terminalLocalSkips = new Set([
   "ai_disabled",
   "ai_paused_shop",
@@ -345,12 +358,13 @@ export async function processSofiaDispatchOutbox(
         continue;
       }
       failure = dispatchFailureReason(result);
-      // a resposta voltou com falha: o envio não saiu (o provedor recusou, ou
-      // nem chegou a enviar). Solta a reserva desta tentativa, para a próxima
-      // enviar. Uma exceção (abaixo) não solta: não se sabe se o envio saiu, e
-      // a próxima tentativa cai em "em andamento" e depois em revisão. Erro ao
-      // soltar fica no log: a reserva presa leva à revisão, nunca ao reenvio.
-      if (failure) {
+      // a resposta voltou com falha e o envio certamente não saiu (o provedor
+      // recusou, ou nem chegou a enviar): solta a reserva desta tentativa, para
+      // a próxima enviar. Envio incerto (send_error) e exceção (abaixo) não
+      // soltam: não se sabe se saiu, e a próxima tentativa cai em "em
+      // andamento" e depois em revisão. Erro ao soltar fica no log: a reserva
+      // presa leva à revisão, nunca ao reenvio.
+      if (failure && !envioIncerto(failure)) {
         try {
           await store.liberarEnvio(row.id, row.lock_token);
         } catch (e) {

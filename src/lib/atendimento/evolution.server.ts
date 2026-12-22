@@ -48,6 +48,12 @@ export function evolutionConfigurada(): boolean {
   );
 }
 
+/**
+ * R50 lote 4a: o POST foi feito e certamente não saiu (envioCertamenteNaoSaiu).
+ * "send_error" segue sendo o incerto: pode ter saído.
+ */
+export const ENVIO_RECUSADO = "envio_recusado";
+
 export const EVOLUTION_NAO_CONFIGURADA = "WhatsApp (Evolution) não configurado neste servidor.";
 
 function getConfig() {
@@ -70,6 +76,56 @@ export class EvolutionApiError extends Error {
   }
 }
 
+/**
+ * Erros de rede em que a conexão nem chegou a abrir (recusada, nome que não
+ * resolve, prazo de conexão do undici): o pedido certamente não chegou à
+ * Evolution. UND_ERR_SOCKET e ECONNRESET (a conexão caiu depois de aberta)
+ * ficam de fora: o pedido pode ter chegado.
+ */
+const REDE_SEM_CONEXAO = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+function codigoDeRede(error: unknown): string | undefined {
+  // o fetch do Node põe o código do socket em error.cause (às vezes mais fundo)
+  let atual: unknown = error;
+  for (let nivel = 0; nivel < 4 && atual && typeof atual === "object"; nivel++) {
+    const codigo = (atual as { code?: unknown }).code;
+    if (typeof codigo === "string") return codigo;
+    atual = (atual as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+/**
+ * R50 lote 4a: o envio certamente NÃO saiu? A Evolution não tem chave de
+ * idempotência no sendText (o DTO só traz number, text, delay, quoted,
+ * linkPreview e mentions): repetir um POST que pode ter saído duplica a
+ * mensagem ao cliente. Certamente não saiu: a Evolution recusou o pedido (4xx,
+ * menos 408), pediu para esperar (429) ou a conexão nem abriu (recusada, DNS).
+ * Prazo estourado, conexão caída no meio (ECONNRESET), 5xx, 408 e qualquer
+ * outro erro são incertos: a mensagem pode ter saído.
+ */
+export function envioCertamenteNaoSaiu(error: unknown): boolean {
+  if (error instanceof EvolutionApiError) {
+    return (
+      error.status === 429 || (error.status >= 400 && error.status < 500 && error.status !== 408)
+    );
+  }
+  const codigo = codigoDeRede(error);
+  return codigo !== undefined && REDE_SEM_CONEXAO.has(codigo);
+}
+
+/** Pode tentar de novo um envio (POST que não se repete com segurança)? Só o 429 e a conexão que não abriu. */
+function envioPodeTentarDeNovo(error: unknown): boolean {
+  if (error instanceof EvolutionApiError) return error.status === 429;
+  const codigo = codigoDeRede(error);
+  return codigo !== undefined && REDE_SEM_CONEXAO.has(codigo);
+}
+
 export function isEvolutionInstanceMissing(error: unknown): boolean {
   return (
     error instanceof EvolutionApiError &&
@@ -80,7 +136,17 @@ export function isEvolutionInstanceMissing(error: unknown): boolean {
 
 async function request<T>(
   path: string,
-  init: { method?: string; body?: unknown; timeoutMs?: number; retries?: number } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    timeoutMs?: number;
+    retries?: number;
+    /**
+     * Envio ao cliente (POST /message/*): repetir pode duplicar a mensagem.
+     * Só tenta de novo o que certamente não saiu (envioPodeTentarDeNovo).
+     */
+    envio?: boolean;
+  } = {},
 ): Promise<T> {
   const { apiKey, baseUrl } = getConfig();
   const retries = init.retries ?? 0;
@@ -97,11 +163,7 @@ async function request<T>(
       });
       const text = await res.text();
       if (!res.ok) {
-        // Não tenta de novo para 4xx (exceto 408/429) — são erros do payload.
-        const retryable = res.status >= 500 || res.status === 408 || res.status === 429;
-        const err = new EvolutionApiError(res.status, path, text);
-        if (!retryable || attempt === retries) throw err;
-        lastErr = err;
+        lastErr = new EvolutionApiError(res.status, path, text);
       } else {
         try {
           return JSON.parse(text) as T;
@@ -110,12 +172,19 @@ async function request<T>(
         }
       }
     } catch (e) {
-      // Timeout (AbortError) e erros de rede caem aqui — retentar.
+      // prazo estourado (AbortError) e erros de rede
       lastErr = e instanceof Error ? e : new Error(String(e));
-      if (attempt === retries) throw lastErr;
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
     }
+    // Pedido comum: tenta de novo o 5xx, 408, 429 e os erros de rede; um 4xx
+    // é erro do pedido. Envio: só o que certamente não saiu.
+    const deNovo = init.envio
+      ? envioPodeTentarDeNovo(lastErr)
+      : lastErr instanceof EvolutionApiError
+        ? lastErr.status >= 500 || lastErr.status === 408 || lastErr.status === 429
+        : true;
+    if (!deNovo || attempt === retries) throw lastErr;
     // backoff exponencial com jitter: 400, 800, 1600, 2000ms (+ até 199 ms)
     const delay =
       esperaAntesDaNovaTentativaMs(attempt) + Math.floor(Math.random() * FOLGA_ALEATORIA_MS);
@@ -188,6 +257,7 @@ export function sendText(
     body: { number: to, text },
     timeoutMs: ENVIO_TEXTO_TIMEOUT_MS,
     retries: options.retries ?? ENVIO_TEXTO_NOVAS_TENTATIVAS,
+    envio: true,
   });
 }
 
@@ -358,9 +428,10 @@ export async function sendTextForShop(
       return { sent: false, skipped: "send_error" };
     }
     return { sent: true, externalId };
-  } catch {
+  } catch (e) {
+    // certamente não saiu: quem chamou pode tentar de novo. Fora isso, incerto
     logger.error("[evolution.sendTextForShop] provider request failed", { shopId });
-    return { sent: false, skipped: "send_error" };
+    return { sent: false, skipped: envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error" };
   }
 }
 
@@ -389,6 +460,7 @@ function sendMedia(
     },
     timeoutMs: 30000,
     retries: options.retries ?? 2,
+    envio: true,
   });
 }
 
@@ -404,6 +476,7 @@ function sendWhatsAppAudio(
     body: { number: to, audio },
     timeoutMs: ENVIO_AUDIO_TIMEOUT_MS,
     retries: options.retries ?? ENVIO_AUDIO_NOVAS_TENTATIVAS,
+    envio: true,
   });
 }
 
@@ -472,9 +545,9 @@ export async function sendMediaForShopNaFila(
       return { sent: false, skipped: "send_error" };
     }
     return { sent: true, externalId };
-  } catch {
+  } catch (e) {
     logger.error("[evolution.sendMediaForShopNaFila] provider request failed", { shopId });
-    return { sent: false, skipped: "send_error" };
+    return { sent: false, skipped: envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error" };
   }
 }
 
@@ -544,7 +617,8 @@ export async function sendMediaForShop(
     return { sent: true };
   } catch (e) {
     logger.error("[evolution.sendMediaForShop] failed", e, { shopId });
-    return { sent: false, skipped: `send_error:${(e as Error).message}` };
+    const motivo = envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error";
+    return { sent: false, skipped: `${motivo}:${(e as Error).message}` };
   }
 }
 
@@ -567,6 +641,7 @@ export async function sendAudioForShop(
     return { sent: true };
   } catch (e) {
     logger.error("[evolution.sendAudioForShop] failed", e, { shopId });
-    return { sent: false, skipped: `send_error:${(e as Error).message}` };
+    const motivo = envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error";
+    return { sent: false, skipped: `${motivo}:${(e as Error).message}` };
   }
 }

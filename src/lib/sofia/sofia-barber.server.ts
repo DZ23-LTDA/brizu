@@ -1831,6 +1831,9 @@ export async function sofiaBarberReply(
   // o áudio que não sai porque a vez venceu (ou outro worker a assumiu) depois
   // do texto: a resposta já foi entregue pelo texto
   let audioDispensado = false;
+  // R50 lote 4a: o texto pode ter saído (envio incerto): se o áudio também não
+  // sair, a falha é incerta, para a reserva ficar e a fila não reenviar o texto
+  let textoIncerto = false;
   if (sendText) {
     const sendRes = await sendTextForShop(shopId, c.phone, finalText, {
       finalidade: OPERACIONAL,
@@ -1848,6 +1851,7 @@ export async function sofiaBarberReply(
     if (!sendRes.sent && !sendAudio)
       return { ok: false, skipped: sendRes.skipped, text: finalText };
     textoSaiu = sendRes.sent;
+    textoIncerto = !sendRes.sent && sendRes.skipped === "send_error";
     externalId = sendRes.externalId ?? null;
     await supabaseAdmin
       .from("whatsapp_message_logs")
@@ -1872,7 +1876,10 @@ export async function sofiaBarberReply(
         voice: voiceId,
       });
       if (!audio) {
-        if (!textoSaiu) return { ok: false, error: "tts_failed", text: finalText };
+        if (!textoSaiu)
+          return textoIncerto
+            ? { ok: false, skipped: "send_error", text: finalText }
+            : { ok: false, error: "tts_failed", text: finalText };
         // o texto já entregou a resposta: sem a voz, nada de nova tentativa
         // (ela mandaria o texto de novo ao cliente)
         audioDispensado = true;
@@ -1891,14 +1898,22 @@ export async function sofiaBarberReply(
           antesDoPost,
         );
         if (!audioRes.sent) {
-          if (!textoSaiu) return { ok: false, skipped: audioRes.skipped, text: finalText };
+          if (!textoSaiu)
+            return {
+              ok: false,
+              skipped: textoIncerto ? "send_error" : audioRes.skipped,
+              text: finalText,
+            };
           logger.warn("[sofia-barber] áudio não saiu depois do texto", audioRes.skipped);
           audioDispensado = true;
         }
       }
     } catch (e) {
       logger.warn("[sofia-barber] tts/envio áudio falhou", e);
-      if (!textoSaiu) return { ok: false, error: (e as Error).message, text: finalText };
+      if (!textoSaiu)
+        return textoIncerto
+          ? { ok: false, skipped: "send_error", text: finalText }
+          : { ok: false, error: (e as Error).message, text: finalText };
       audioDispensado = true;
     }
   }

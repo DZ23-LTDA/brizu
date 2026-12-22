@@ -33,7 +33,12 @@ vi.mock("@/lib/atendimento/evolution-status-fence.server", () => ({
   applyEvolutionStatusSnapshot: fence.apply,
 }));
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
-import { sendMediaForShop, sendTextForShop } from "@/lib/atendimento/evolution.server";
+import {
+  EvolutionApiError,
+  getConnectionState,
+  sendMediaForShop,
+  sendTextForShop,
+} from "@/lib/atendimento/evolution.server";
 
 const openResponse = () => new Response(JSON.stringify({ state: "open" }), { status: 200 });
 beforeEach(() => {
@@ -156,22 +161,77 @@ it("does not send media when getShopInstance loses the status fence", async () =
   expect(fetcher).toHaveBeenCalledOnce();
   expect(String(fetcher.mock.calls[0]?.[0])).toContain("/instance/connectionState/");
 });
-it("preserves the default retry count for unchanged callers", async () => {
+// R50 lote 4a: o envio não tem chave de idempotência na Evolution. Só o que
+// certamente não saiu é tentado de novo (com as novas tentativas padrão, 3
+// POSTs no máximo); o incerto sai na primeira, sem repetir o POST.
+function erroDeRede(codigo: string): Error {
+  return new TypeError("fetch failed", {
+    cause: Object.assign(new Error(codigo), { code: codigo }),
+  });
+}
+async function enviarComPadrao(resposta: () => Response | Promise<Response>) {
   vi.useFakeTimers();
   const fetcher = vi.fn(async (input: string | URL | Request) => {
     const url = String(input);
     if (url.includes("/instance/connectionState/")) return openResponse();
-    throw new Error("synthetic");
+    return resposta();
   });
   vi.stubGlobal("fetch", fetcher);
   const result = sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", {
     finalidade: OPERACIONAL,
   });
   await vi.runAllTimersAsync();
-  await expect(result).resolves.toEqual({ sent: false, skipped: "send_error" });
-  expect(
-    fetcher.mock.calls.filter(([url]) => String(url).includes("/message/sendText/")),
-  ).toHaveLength(3);
+  const envio = await result;
+  const posts = fetcher.mock.calls.filter(([url]) =>
+    String(url).includes("/message/sendText/"),
+  ).length;
+  return { envio, posts };
+}
+it.each([
+  ["erro genérico", () => Promise.reject(new Error("synthetic"))],
+  [
+    "prazo estourado",
+    () => Promise.reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+  ],
+  ["conexão caída no meio", () => Promise.reject(erroDeRede("ECONNRESET"))],
+  ["socket caído depois de aberto", () => Promise.reject(erroDeRede("UND_ERR_SOCKET"))],
+  ["5xx", () => new Response("falhou", { status: 503 })],
+  ["408", () => new Response("demorou", { status: 408 })],
+])("R50 lote 4a: envio incerto (%s) não repete o POST e volta send_error", async (_n, resposta) => {
+  const { envio, posts } = await enviarComPadrao(resposta);
+  expect(envio).toEqual({ sent: false, skipped: "send_error" });
+  expect(posts).toBe(1);
+});
+it.each([
+  ["conexão recusada", () => Promise.reject(erroDeRede("ECONNREFUSED"))],
+  ["nome que não resolve", () => Promise.reject(erroDeRede("ENOTFOUND"))],
+  ["DNS temporário", () => Promise.reject(erroDeRede("EAI_AGAIN"))],
+  ["prazo de conexão do undici", () => Promise.reject(erroDeRede("UND_ERR_CONNECT_TIMEOUT"))],
+  ["429", () => new Response("calma", { status: 429 })],
+])(
+  "R50 lote 4a: o que certamente não saiu (%s) é tentado de novo e volta envio_recusado",
+  async (_n, resposta) => {
+    const { envio, posts } = await enviarComPadrao(resposta);
+    expect(envio).toEqual({ sent: false, skipped: "envio_recusado" });
+    expect(posts).toBe(3);
+  },
+);
+it("R50 lote 4a: 4xx do pedido não repete o POST e volta envio_recusado", async () => {
+  const { envio, posts } = await enviarComPadrao(
+    () => new Response("número inválido", { status: 400 }),
+  );
+  expect(envio).toEqual({ sent: false, skipped: "envio_recusado" });
+  expect(posts).toBe(1);
+});
+it("R50 lote 4a: recusada e depois aceita, a nova tentativa entrega", async () => {
+  let vez = 0;
+  const { envio, posts } = await enviarComPadrao(() =>
+    vez++ === 0
+      ? Promise.reject(erroDeRede("ECONNREFUSED"))
+      : new Response(JSON.stringify({ key: { id: "qa-message" } }), { status: 200 }),
+  );
+  expect(envio).toEqual({ sent: true, externalId: "qa-message" });
+  expect(posts).toBe(2);
 });
 it.each([{}, "not-a-receipt", { key: { id: " " } }, { id: 7 }])(
   "keeps a successful HTTP response without a valid receipt uncertain: %j",
@@ -248,4 +308,24 @@ it("R50: a reconferência que deixa enviar segue para o POST", async () => {
       antesDoPost: async () => null,
     }),
   ).toEqual({ sent: true, externalId: "msg-1" });
+});
+
+it("R50 lote 4a: pedido comum com 4xx não é repetido (antes o catch repetia o próprio erro)", async () => {
+  vi.useFakeTimers();
+  const fetcher = vi.fn(async () => new Response("não existe", { status: 404 }));
+  vi.stubGlobal("fetch", fetcher);
+  const pedido = getConnectionState("qa-only").catch((e: unknown) => e);
+  await vi.runAllTimersAsync();
+  expect(await pedido).toBeInstanceOf(EvolutionApiError);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it("R50 lote 4a: pedido comum com 5xx segue sendo repetido", async () => {
+  vi.useFakeTimers();
+  const fetcher = vi.fn(async () => new Response("caiu", { status: 503 }));
+  vi.stubGlobal("fetch", fetcher);
+  const pedido = getConnectionState("qa-only").catch((e: unknown) => e);
+  await vi.runAllTimersAsync();
+  expect(await pedido).toBeInstanceOf(EvolutionApiError);
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });

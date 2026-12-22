@@ -18,6 +18,10 @@ const estado = vi.hoisted(() => ({
   cancelamento: { ok: true } as Record<string, unknown>,
   cancelou: 0,
   respostaDaFerramenta: null as unknown,
+  // R50 lote 4a: o envio do texto ou do áudio volta com este motivo (não sai)
+  textoFalha: null as string | null,
+  audioFalha: null as string | null,
+  semVoz: false,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -66,6 +70,7 @@ vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
     ) => {
       const pulo = opcoes?.antesDoPost ? await opcoes.antesDoPost() : null;
       if (pulo) return { sent: false, skipped: pulo };
+      if (estado.textoFalha) return { sent: false, skipped: estado.textoFalha };
       estado.enviados.push(texto);
       return { sent: true, externalId: "ext-1" };
     },
@@ -80,13 +85,16 @@ vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
     ) => {
       const pulo = antesDoPost ? await antesDoPost() : null;
       if (pulo) return { sent: false, skipped: pulo };
+      if (estado.audioFalha) return { sent: false, skipped: estado.audioFalha };
       estado.audios += 1;
       return { sent: true };
     },
   ),
 }));
 vi.mock("@/lib/atendimento/tts.server", () => ({
-  generateSpeechBase64: vi.fn(async () => ({ base64: "voz", mimetype: "audio/mpeg" })),
+  generateSpeechBase64: vi.fn(async () =>
+    estado.semVoz ? null : { base64: "voz", mimetype: "audio/mpeg" },
+  ),
 }));
 vi.mock("@/lib/sofia/sofia-agenda-do-cliente.server", async (original) => ({
   ...(await original<typeof import("@/lib/sofia/sofia-agenda-do-cliente.server")>()),
@@ -173,7 +181,51 @@ beforeEach(() => {
   estado.cancelamento = { ok: true };
   estado.cancelou = 0;
   estado.respostaDaFerramenta = null;
+  estado.textoFalha = null;
+  estado.audioFalha = null;
+  estado.semVoz = false;
   montar();
+});
+
+describe("R50 lote 4a: texto incerto e áudio que não sai", () => {
+  it("o texto pode ter saído (send_error) e o áudio é recusado: a falha é incerta (a reserva fica)", async () => {
+    montar({ ai_voice_enabled: true, ai_voice_mode: "audio_plus_text" });
+    estado.textoFalha = "send_error";
+    estado.audioFalha = "envio_recusado:Evolution 400";
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+    );
+    expect(r).toMatchObject({ ok: false, skipped: "send_error" });
+  });
+
+  it("o texto pode ter saído e a voz não foi gerada: a falha é incerta", async () => {
+    montar({ ai_voice_enabled: true, ai_voice_mode: "audio_plus_text" });
+    estado.textoFalha = "send_error";
+    estado.semVoz = true;
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+    );
+    expect(r).toMatchObject({ ok: false, skipped: "send_error" });
+  });
+
+  it("o texto certamente não saiu e o áudio é recusado: a falha é a do áudio (a reserva solta)", async () => {
+    montar({ ai_voice_enabled: true, ai_voice_mode: "audio_plus_text" });
+    estado.textoFalha = "envio_recusado";
+    estado.audioFalha = "envio_recusado:Evolution 400";
+    const r = await sofiaBarberReply(
+      "loja-1",
+      "conv-1",
+      "m-1",
+      vi.fn(async () => true),
+    );
+    expect(r).toMatchObject({ ok: false, skipped: "envio_recusado:Evolution 400" });
+  });
 });
 
 describe("prazo de 15 min conferido na hora do envio (R50)", () => {
