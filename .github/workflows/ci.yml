@@ -544,9 +544,9 @@ jobs:
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/plataforma-banco-local.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: success()
         with:
-          if-no-files-found: ignore
+          if-no-files-found: error
           name: axe-rotas-descartavel-${{ github.run_id }}-${{ github.run_attempt }}
           path: axe-rotas/
           retention-days: 14
@@ -671,11 +671,14 @@ jobs:
           path: test-results/visual/
           retention-days: 14
       # o registro de rotas varridas pelo axe (fora de test-results: o Playwright limpa essa pasta a
-      # cada rodada); o job cobertura-axe-registro junta as origens
+      # cada rodada); o job cobertura-axe-registro junta as origens. Só sobe com sucesso: o registro
+      # de uma tentativa que parou no meio não é varredura (num rerun parcial vale a tentativa mais
+      # alta que chegou aqui, scripts/ci/juntar-rotas-axe.mjs). Sem registro, o job reprova
+      # (if-no-files-found: error): senão o de uma tentativa anterior valeria no lugar dele
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: success()
         with:
-          if-no-files-found: ignore
+          if-no-files-found: error
           name: axe-rotas-grupo-${{ matrix.grupo }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: axe-rotas/
           retention-days: 14
@@ -702,6 +705,10 @@ jobs:
     if: ${{ needs.e2e-agendamento-axe.result == 'success' && needs.banco-descartavel.result == 'success' && needs.contraste-e2e.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # actions: read só para listar os artefatos das tentativas anteriores deste run (rerun parcial)
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -714,11 +721,19 @@ jobs:
         run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
         run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      # todas as tentativas deste run, cada artefato na sua pasta: num rerun --failed os jobs que
+      # já tinham passado guardam o número da tentativa anterior (era o "uma origem a menos")
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: axe-rotas-*-${{ github.run_id }}-${{ github.run_attempt }}
-          merge-multiple: true
-          path: rotas-axe
+          pattern: axe-rotas-*-${{ github.run_id }}-*
+          path: rotas-axe-tentativas
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+      - name: The latest finished scan of each origin (or "re-run all jobs")
+        env:
+          RUN_ID: ${{ github.run_id }}
+          TENTATIVA: ${{ github.run_attempt }}
+        run: node scripts/ci/juntar-rotas-axe.mjs rotas-axe-tentativas rotas-axe "$RUN_ID" "$TENTATIVA"
       - name: Every page was really scanned by axe in the e2e
         env:
           E2E_AXE_ROTAS_DIR: rotas-axe
@@ -922,9 +937,9 @@ jobs:
           path: test-results/axe/
           retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: success()
         with:
-          if-no-files-found: ignore
+          if-no-files-found: error
           name: axe-rotas-contraste-${{ github.run_id }}-${{ github.run_attempt }}
           path: axe-rotas/
           retention-days: 14

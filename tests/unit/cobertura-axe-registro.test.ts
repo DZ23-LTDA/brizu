@@ -142,8 +142,15 @@ describe("prova da cobertura do axe em tempo de execução: o CI", () => {
     // descartável (remoção do catálogo e plataforma) e o axe público do contraste
     expect(bloco).toMatch(/needs: \[e2e-agendamento-axe, banco-descartavel, contraste-e2e\]/);
     expect(bloco).toContain("actions/download-artifact@");
-    expect(bloco).toContain("pattern: axe-rotas-*-");
-    expect(bloco).toContain("merge-multiple: true");
+    // todas as tentativas do run, cada artefato na sua pasta, e a tentativa mais alta de cada
+    // origem (rerun parcial); sem merge-multiple, que misturaria tentativas
+    expect(bloco).toContain("pattern: axe-rotas-*-${{ github.run_id }}-*");
+    expect(bloco).toContain("run-id: ${{ github.run_id }}");
+    expect(bloco).toContain("actions: read");
+    expect(bloco).not.toContain("merge-multiple");
+    expect(bloco).toContain(
+      'node scripts/ci/juntar-rotas-axe.mjs rotas-axe-tentativas rotas-axe "$RUN_ID" "$TENTATIVA"',
+    );
     expect(bloco).toContain("E2E_AXE_ROTAS_DIR");
     expect(bloco).toContain("tests/unit/cobertura-axe-registro.test.ts");
   });
@@ -166,6 +173,11 @@ describe("prova da cobertura do axe em tempo de execução: o CI", () => {
       const sobe = CI.indexOf(`name: axe-rotas-${nome}-`);
       expect(sobe, `artefato axe-rotas-${nome}`).toBeGreaterThan(0);
       expect(CI.slice(sobe, sobe + 260)).toContain("path: axe-rotas/");
+      // só a varredura que chegou ao fim sobe o registro
+      expect(CI.slice(sobe - 120, sobe)).toContain("if: success()");
+      // e, com sucesso, o registro tem de existir: um upload ignorado deixaria o de uma
+      // tentativa anterior valer no rerun parcial (falso verde)
+      expect(CI.slice(sobe - 60, sobe)).toContain("if-no-files-found: error");
     }
     // e a origem dos jobs que não são da matriz vem do ambiente do passo
     expect(CI.match(/E2E_ROTAS_ORIGEM: descartavel/g)?.length).toBe(2);
