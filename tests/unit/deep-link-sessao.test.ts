@@ -158,6 +158,10 @@ describe("deep link e revalidação da sessão (R101)", () => {
       "/%2e/admin",
       "/x/../admin/agenda",
       "/%2e%2e/app",
+      "/%2fadmin",
+      "/%252fadmin",
+      "//admin",
+      "///app/x",
     ])
       expect(caminhoProtegido(p), p).toBe(true);
   });
@@ -208,6 +212,17 @@ describe("deep link e revalidação da sessão (R101)", () => {
         throw new Error("sem rede");
       }),
     ).toBe("sem-conexao");
+    // carregamento lento: passado o prazo, o getUser nem começa
+    const getUser = vi.fn(async () => usuario);
+    expect(
+      await confirmarSessaoComPrazo(async (expirou) => {
+        await new Promise((r) => setTimeout(r, 60));
+        if (expirou()) throw new Error("prazo");
+        return getUser();
+      }, 20),
+    ).toBe("sem-conexao");
+    await new Promise((r) => setTimeout(r, 80));
+    expect(getUser).not.toHaveBeenCalled();
     // chamada que nunca responde: o prazo (aqui 20 ms) devolve sem-conexao
     expect(await confirmarSessaoComPrazo(() => new Promise(() => {}), 20)).toBe("sem-conexao");
   });

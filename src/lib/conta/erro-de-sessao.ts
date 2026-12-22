@@ -33,15 +33,19 @@ export const PRAZO_DA_CONFIRMACAO_MS = 8000;
  * é "sem-conexao". Só usuário confirmado é "ok".
  */
 export async function confirmarSessaoComPrazo(
-  getUser: () => Promise<{ data: { user: unknown } | null; error: unknown }>,
+  getUser: (expirou: () => boolean) => Promise<{ data: { user: unknown } | null; error: unknown }>,
   prazoMs: number = PRAZO_DA_CONFIRMACAO_MS,
 ): Promise<ResultadoDaSessao> {
   let relogio: ReturnType<typeof setTimeout> | undefined;
+  let expirado = false;
   try {
     const resposta = await Promise.race([
-      getUser(),
+      getUser(() => expirado),
       new Promise<never>((_, rejeitar) => {
-        relogio = setTimeout(() => rejeitar(new Error("prazo")), prazoMs);
+        relogio = setTimeout(() => {
+          expirado = true;
+          rejeitar(new Error("prazo"));
+        }, prazoMs);
       }),
     ]);
     if (!resposta.error) return resposta.data?.user ? "ok" : "recusada";

@@ -34,8 +34,13 @@ export function NativeShell({ allowedHosts }: { allowedHosts: string[] }) {
         // só "ok" libera a área protegida; sessão recusada ou rede caída leva ao
         // login, e a rede caída avisa que não deu para confirmar a sessão (R101)
         try {
-          const supabase = await carregarSupabase();
-          return await confirmarSessaoComPrazo(() => supabase.auth.getUser());
+          // o prazo cobre o carregamento do cliente e o getUser
+          return await confirmarSessaoComPrazo(async (expirou) => {
+            const supabase = await carregarSupabase();
+            // carregou depois do prazo: a decisão já foi "sem-conexao", não consulta mais
+            if (expirou()) throw new Error("prazo");
+            return supabase.auth.getUser();
+          });
         } catch (erro) {
           logger.warn("[native-shell] sessão não revalidada", erro);
           return "sem-conexao";

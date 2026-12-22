@@ -69,9 +69,12 @@ export function caminhoProtegido(path: string): boolean {
   let atual = path;
   for (let i = 0; i < 4; i += 1) {
     // `/./admin`, `/a/../admin` e `/%2e/admin` viram `/admin`, como no roteador
+    // (sempre ancorado num host fixo: `//admin` é caminho, não host)
+    if (!atual.startsWith("/")) return true;
     try {
-      const url = new URL(atual, "https://normaliza.invalid");
-      atual = `${url.pathname}${url.search}${url.hash}`;
+      const url = new URL(`https://normaliza.invalid${atual}`);
+      // barras repetidas (`//admin`, nascidas de `/%2fadmin`) valem como uma só
+      atual = `${url.pathname.replace(/\/{2,}/g, "/")}${url.search}${url.hash}`;
     } catch {
       return true;
     }

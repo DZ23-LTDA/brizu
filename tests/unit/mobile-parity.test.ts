@@ -34,7 +34,8 @@ describe("Paridade e segurança do aplicativo", () => {
     expect(bridge).toMatch(/options\.revalidateSession\(\)/);
     expect(bridge).not.toMatch(/\.finally\(/);
     const shell = read("src/components/mobile/native-shell.tsx");
-    expect(shell).toMatch(/supabase\.auth\.getUser\(\)/);
+    expect(shell).toMatch(/confirmarSessaoComPrazo/);
+    expect(shell).toMatch(/\.auth\.getUser\(\)/);
   });
 
   it("SENSITIVE_MOBILE_STORAGE — segredo não vai para localStorage", () => {

@@ -27,15 +27,12 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/comum/phone";
 import { mensagemDeErroDeAuth } from "@/lib/conta/erro-de-autenticacao";
-import { resultadoDoErroDeSessao } from "@/lib/conta/erro-de-sessao";
+import { PRAZO_DA_CONFIRMACAO_MS, resultadoDoErroDeSessao } from "@/lib/conta/erro-de-sessao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 
 /** `cadastro=1` abre direto em "criar conta" (botão "Cadastrar meu negócio"). */
-// quanto esperar o servidor confirmar a sessão antes de tratar como falha de rede
-const PRAZO_DA_CONFIRMACAO_MS = 8000;
-
 type LoginSearch = { redirect?: string; cadastro?: boolean; motivo?: "sem-conexao" };
 
 /**
