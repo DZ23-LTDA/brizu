@@ -298,6 +298,21 @@ describe("CartaoDadosNasLojas", () => {
     await waitFor(() => expect(screen.getByText("A loja recusou em 20/12/2026.")).toBeTruthy());
   });
 
+  it("erro técnico ao pedir vira frase em português (F25), nunca o texto cru", async () => {
+    mocks.meus.mockResolvedValue([{ ficha_id: "f1", loja: "Barbearia Um", pedidos: [] }]);
+    mocks.pedir.mockRejectedValue(new Error("duplicate key value violates unique constraint"));
+    render(<CartaoDadosNasLojas />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Enviar pedido" }),
+    );
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith("Não foi possível concluir o pedido. Tente de novo."),
+    );
+  });
+
   it("limite do dia avisa sem quebrar", async () => {
     mocks.meus.mockResolvedValue([{ ficha_id: "f1", loja: "Barbearia Um", pedidos: [] }]);
     mocks.pedir.mockResolvedValue({ resultado: "limite" });
@@ -459,6 +474,23 @@ describe("Página Pedidos LGPD (painel)", () => {
     render(<PaginaDaLoja />);
     await waitFor(() =>
       expect(screen.getByText("Mostrando 1 de 612 pedidos (os abertos primeiro).")).toBeTruthy(),
+    );
+  });
+
+  it("erro técnico do banco ao recusar vira frase em português (F25), nunca o texto cru", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana" }],
+    });
+    mocks.recusar.mockRejectedValue(new Error("new row violates row-level security policy"));
+    render(<PaginaDaLoja />);
+    fireEvent.click(await screen.findByRole("button", { name: "Recusar com motivo" }));
+    fireEvent.change(screen.getByLabelText(/Motivo/), {
+      target: { value: "Obrigação fiscal da venda" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar recusa" }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith("Você não tem permissão para fazer isso nesta loja."),
     );
   });
 

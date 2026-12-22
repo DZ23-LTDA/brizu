@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PrazosDeRetencao } from "@/components/platform/prazos-de-retencao";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { dataCurta } from "@/lib/lgpd/datas";
 import {
   listarPedidosLgpdPlataforma,
@@ -38,7 +39,10 @@ function PlatformPedidosLgpdPage() {
       setEstado({ tipo: "pronto", ...(await listar()) });
     } catch (e) {
       // erro de leitura não é fila vazia: o prazo de 15 dias continua correndo
-      setEstado({ tipo: "erro", mensagem: (e as Error).message || "Não foi possível carregar." });
+      setEstado({
+        tipo: "erro",
+        mensagem: mensagemDeErroParaTela(e, "Não foi possível carregar."),
+      });
     }
   }, [listar]);
 

@@ -41,6 +41,7 @@ import {
   SEM_PERMISSAO,
   type PedidoDaLoja,
 } from "@/lib/lgpd/pedidos.functions";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { prazoDosRegistrosTecnicos } from "@/lib/lgpd/prazos.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/pedidos-lgpd")({
@@ -131,7 +132,9 @@ function PedidosLgpdPage() {
       setMotivo("");
       await carregar(shop.id);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(
+        mensagemDeErroParaTela(e, "Não foi possível registrar a resposta. Tente de novo."),
+      );
     } finally {
       setEnviando(false);
     }
@@ -153,7 +156,9 @@ function PedidosLgpdPage() {
       setPalavra("");
       await carregar(shop.id);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(
+        mensagemDeErroParaTela(e, "Não foi possível registrar a resposta. Tente de novo."),
+      );
     } finally {
       setEnviando(false);
     }

@@ -28,6 +28,7 @@ import {
   type LojaDoTitular,
   type PedidoResumo,
 } from "@/lib/lgpd/pedidos.functions";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { dataCurta } from "@/lib/lgpd/datas";
 import { prazoDosRegistrosTecnicos } from "@/lib/lgpd/prazos.functions";
 import { textoDoPedido, type PrazoLido } from "@/lib/lgpd/textos-dos-pedidos";
@@ -96,7 +97,7 @@ export function CartaoDadosNasLojas() {
       }
       await carregar();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemDeErroParaTela(e, "Não foi possível concluir o pedido. Tente de novo."));
     } finally {
       setOcupado(null);
     }
@@ -115,7 +116,7 @@ export function CartaoDadosNasLojas() {
       else toast.info("A loja já tinha respondido a este pedido.");
       await carregar();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemDeErroParaTela(e, "Não foi possível concluir o pedido. Tente de novo."));
     } finally {
       setOcupado(null);
     }
