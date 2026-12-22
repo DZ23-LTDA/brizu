@@ -37,6 +37,7 @@ import {
   FidelidadeDaLoja,
   ProfissionaisDaLoja,
   ServicosDaLoja,
+  TituloDaSecao,
 } from "@/components/shop/secoes-da-loja";
 import {
   lerVitrine,
@@ -157,8 +158,8 @@ export const Route = createFileRoute("/$slug")({
     <div className="flex min-h-screen flex-col bg-background">
       <main className="grid flex-1 place-items-center p-6 text-center">
         <div className="max-w-md">
-          <p className="text-6xl font-black text-gold-ink">404</p>
-          <h1 className="mt-3 font-display text-3xl font-black">Página não encontrada</h1>
+          <p className="text-6xl font-bold text-gold-ink">404</p>
+          <h1 className="titulo-tela mt-3">Página não encontrada</h1>
           <p className="mt-2 text-muted-foreground">
             Não achamos nada neste endereço. Pode ser um link digitado errado ou um estabelecimento
             que não está publicado no Brizu. Confira o link com o estabelecimento.
@@ -261,9 +262,7 @@ function BarberCatalogProfilePage() {
           />
 
           <div className="min-w-0 py-2">
-            <h1 className="font-display text-4xl font-black tracking-tighter [overflow-wrap:anywhere] sm:text-5xl">
-              {profile.name}
-            </h1>
+            <h1 className="titulo-pagina [overflow-wrap:anywhere]">{profile.name}</h1>
             {nomesDosRamos(profile.ramos) ? (
               <p className="mt-3 text-sm font-semibold text-gold-ink">
                 {nomesDosRamos(profile.ramos)}
@@ -301,12 +300,17 @@ function BarberCatalogProfilePage() {
           </div>
 
           <Card className="self-start p-6 text-center shadow-none">
-            <ShieldCheck className="mx-auto h-10 w-10 text-gold-ink" aria-hidden="true" />
-            <h2 className="mt-4 font-display text-2xl font-black tracking-tight">
-              {tituloDoPerfil(profile)}
-            </h2>
+            {unclaimed ? null : (
+              // aviso de confiança: é apoio, não título. Quem lidera o cartão é a ação.
+              <p className="nota flex items-center justify-center gap-2 text-muted-foreground">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-gold-ink" aria-hidden="true" />
+                {tituloDoPerfil(profile)}
+              </p>
+            )}
             {unclaimed ? (
               <>
+                <ShieldCheck className="mx-auto h-8 w-8 text-gold-ink" aria-hidden="true" />
+                <h2 className="titulo-subsecao mt-3">{tituloDoPerfil(profile)}</h2>
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">
                   As informações exibidas foram aprovadas para publicação e podem ser atualizadas
                   pelo proprietário.
@@ -331,7 +335,7 @@ function BarberCatalogProfilePage() {
               // de tela. Em tela muito baixa a barra não aparece, e este volta.
               <Button
                 asChild
-                className="mt-6 hidden w-full bg-gold text-gold-foreground hover:bg-gold/90 lg:inline-flex [@media(max-height:400px)]:inline-flex"
+                className="mt-4 hidden w-full bg-gold text-gold-foreground hover:bg-gold/90 lg:inline-flex [@media(max-height:400px)]:inline-flex"
               >
                 <a href={`/agendar/${profile.slug}`}>
                   <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar agora
@@ -346,9 +350,7 @@ function BarberCatalogProfilePage() {
         <section className="mt-10 grid gap-8 border-t border-border pt-8 md:grid-cols-2">
           <ServicosDaLoja servicos={servicos} />
           <div>
-            <h2 className="flex items-center gap-2 font-display text-2xl font-black">
-              <Clock3 className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Horário de atendimento
-            </h2>
+            <TituloDaSecao icone={Clock3}>Horário de atendimento</TituloDaSecao>
             {hours.length ? (
               <dl className="mt-4 divide-y divide-border border-y border-border text-sm">
                 {hours.map(([day, value]) => (
@@ -378,10 +380,7 @@ function BarberCatalogProfilePage() {
           */}
           {profile.payment_methods && profile.payment_methods.length > 0 && (
             <div>
-              <h2 className="flex items-center gap-2 font-display text-2xl font-black">
-                <CreditCard className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Formas de
-                pagamento
-              </h2>
+              <TituloDaSecao icone={CreditCard}>Formas de pagamento</TituloDaSecao>
               <ul className="mt-4 flex flex-wrap gap-2 text-sm">
                 {profile.payment_methods.map((m) => (
                   <li key={m} className="rounded-full border border-border px-3 py-1.5">
@@ -404,7 +403,7 @@ function BarberCatalogProfilePage() {
           // âncora do link do pedido de avaliação (`/<loja>#avaliar`); antes o
           // formulário só existia na rota antiga /b/<loja>, que apenas redireciona
           <section id="avaliar" className="mt-10 scroll-mt-24 border-t border-border pt-8">
-            <h2 className="text-xl font-bold">Avaliações</h2>
+            <TituloDaSecao icone={Star}>Avaliações</TituloDaSecao>
             <div className="mt-4">
               <Suspense
                 fallback={<p className="text-sm text-muted-foreground">Carregando avaliações…</p>}
@@ -417,14 +416,14 @@ function BarberCatalogProfilePage() {
 
         <section className="mt-10 grid gap-6 border border-border p-5 text-sm md:grid-cols-2">
           <div>
-            <h2 className="font-bold">Sobre as informações desta página</h2>
+            <h2 className="titulo-cartao">Sobre as informações desta página</h2>
             <p className="mt-2 leading-6 text-muted-foreground">
               Exibimos somente dados aprovados na revisão de origem e proveniência. Um perfil não
               reivindicado não significa que o estabelecimento usa o sistema Brizu.
             </p>
           </div>
           <div>
-            <h2 className="font-bold">Encontrou algo incorreto?</h2>
+            <h2 className="titulo-cartao">Encontrou algo incorreto?</h2>
             <a
               // loja: o /contato abre com a identidade desta loja, sem o diretório (R086)
               href={`/contato?assunto=${encodeURIComponent(`Correção ou remoção: ${profile.slug}`)}&loja=${encodeURIComponent(profile.slug)}`}

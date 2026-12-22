@@ -731,6 +731,47 @@ html[data-fontes="adiadas"] :is(h1, h2, h3, h4, .font-display) {
   }
 }
 
+/*
+ * Escala única de títulos. Cada papel tem um tamanho, um peso e uma entrelinha, e as telas usam
+ * o utilitário do papel em vez de classes de tamanho soltas (travado por
+ * tests/unit/escala-de-titulos.test.ts). Regras:
+ *  - pesos só até 700: a Inter e a Sora carregadas param aí, então 800 e 900 saíam iguais a 700;
+ *  - h1 a h4 já herdam -0.03em da base; nunca somar tracking-tight ou tracking-tighter por cima;
+ *  - título de 16 px não aperta as letras (tracking normal);
+ *  - nenhum papel força maiúsculas.
+ * Venda (home, /planos, /funcionalidades): titulo-hero, titulo-secao, titulo-subsecao.
+ * Leitura e página da loja: titulo-pagina, titulo-bloco, titulo-subsecao.
+ * Telas de uso (painel, /agendar, /app): titulo-tela, titulo-subsecao, titulo-cartao.
+ */
+@utility titulo-hero {
+  @apply text-4xl leading-[1.05] font-bold lg:text-6xl;
+}
+@utility titulo-pagina {
+  @apply text-3xl leading-[1.1] font-bold md:text-5xl;
+}
+@utility titulo-tela {
+  @apply text-2xl leading-tight font-bold sm:text-3xl;
+}
+@utility titulo-secao {
+  @apply text-3xl leading-tight font-bold sm:text-4xl;
+}
+@utility titulo-bloco {
+  @apply text-2xl leading-tight font-bold;
+}
+@utility titulo-subsecao {
+  @apply text-lg leading-snug font-semibold sm:text-xl;
+}
+@utility titulo-cartao {
+  @apply text-base leading-snug font-semibold tracking-normal;
+}
+/* Rótulo de dado e nota de apoio: nunca usam tag de título. */
+@utility rotulo {
+  @apply text-sm font-medium;
+}
+@utility nota {
+  @apply text-sm leading-6 font-medium;
+}
+
 .bg-noise {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
   opacity: 0.03;

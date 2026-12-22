@@ -47,4 +47,14 @@ describe("texto das páginas públicas", () => {
       for (const c of titulos) expect(c, arquivo).not.toMatch(/\buppercase\b/);
     });
   }
+
+  it("o nome da loja no cabeçalho da vitrine aparece como foi cadastrado", () => {
+    // o nome no cabeçalho é um <span>, fora do alcance do teste dos h1/h2 acima: em maiúsculas
+    // forçadas ele disputava com o h1 da página, que é o mesmo nome
+    const texto = fonte("src/components/vitrine/vitrine-isolada.tsx");
+    const doNome = /<span className="([^"]*)">\s*\{loja\.nome\}/.exec(texto)?.[1];
+    expect(doNome).toBeTruthy();
+    expect(doNome).not.toMatch(/\buppercase\b/);
+    expect(doNome).not.toMatch(/\btracking-/);
+  });
 });

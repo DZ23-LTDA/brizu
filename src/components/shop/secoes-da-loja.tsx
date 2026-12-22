@@ -39,10 +39,19 @@ import {
 } from "@/lib/loja/vitrine-loja";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
 
-function TituloDaSecao({ icone: Icone, children }: { icone: typeof Scissors; children: string }) {
+/** Título de seção da página da loja: um tamanho só, com o ícone da seção. */
+export function TituloDaSecao({
+  icone: Icone,
+  id,
+  children,
+}: {
+  icone: typeof Scissors;
+  id?: string;
+  children: string;
+}) {
   return (
-    <h2 className="flex items-center gap-2 font-display text-2xl font-black">
-      <Icone className="h-5 w-5 text-gold-ink" aria-hidden="true" /> {children}
+    <h2 id={id} className="titulo-bloco flex items-center gap-2">
+      <Icone className="h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" /> {children}
     </h2>
   );
 }
@@ -255,12 +264,9 @@ export function ProfissionaisDaLoja({ profissionais }: { profissionais: unknown 
   if (!lista.length) return null;
   return (
     <section aria-labelledby="secao-profissionais" className="mt-10 border-t border-border pt-8">
-      <h2
-        id="secao-profissionais"
-        className="flex items-center gap-2 font-display text-2xl font-black"
-      >
-        <Users className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Profissionais
-      </h2>
+      <TituloDaSecao icone={Users} id="secao-profissionais">
+        Profissionais
+      </TituloDaSecao>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {lista.map((p, i) => (
           <li key={`${p.nome}-${i}`} className="flex items-center gap-3 border border-border p-3">
@@ -323,12 +329,9 @@ export function FidelidadeDaLoja({ recompensas }: { recompensas: RecompensaPubli
   if (!recompensas.length) return null;
   return (
     <section aria-labelledby="secao-fidelidade" className="mt-10 border-t border-border pt-8">
-      <h2
-        id="secao-fidelidade"
-        className="flex items-center gap-2 font-display text-2xl font-black"
-      >
-        <Gift className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Fidelidade
-      </h2>
+      <TituloDaSecao icone={Gift} id="secao-fidelidade">
+        Fidelidade
+      </TituloDaSecao>
       <p className="mt-2 text-sm text-muted-foreground">
         Recompensas do programa de fidelidade desta loja. Pergunte no atendimento como acumular
         pontos e quais condições valem para você.
@@ -366,9 +369,9 @@ export function ClubesDaLoja({ planos }: { planos: PlanoPublico[] }) {
   if (!planos.length) return null;
   return (
     <section aria-labelledby="secao-clubes" className="mt-10 border-t border-border pt-8">
-      <h2 id="secao-clubes" className="flex items-center gap-2 font-display text-2xl font-black">
-        <Crown className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Clubes de assinatura
-      </h2>
+      <TituloDaSecao icone={Crown} id="secao-clubes">
+        Clubes de assinatura
+      </TituloDaSecao>
       <p className="mt-2 text-sm text-muted-foreground">
         Para assinar, fale com o estabelecimento.
       </p>
@@ -376,7 +379,7 @@ export function ClubesDaLoja({ planos }: { planos: PlanoPublico[] }) {
         {planos.map((p, i) => (
           <li key={`${p.nome}-${i}`} className="border border-border p-4">
             <p className="font-bold break-words">{p.nome}</p>
-            <p className="mt-1 text-lg font-black tabular-nums">
+            <p className="mt-1 text-lg font-bold tabular-nums">
               {formatarReais(p.precoCentavos)}
               {p.ciclo ? (
                 <span className="ml-1 text-sm font-medium text-muted-foreground">
@@ -398,9 +401,9 @@ export function PacotesDaLoja({ pacotes }: { pacotes: PacotePublico[] }) {
   if (!pacotes.length) return null;
   return (
     <section aria-labelledby="secao-pacotes" className="mt-10 border-t border-border pt-8">
-      <h2 id="secao-pacotes" className="flex items-center gap-2 font-display text-2xl font-black">
-        <Package className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Pacotes
-      </h2>
+      <TituloDaSecao icone={Package} id="secao-pacotes">
+        Pacotes
+      </TituloDaSecao>
       <p className="mt-2 text-sm text-muted-foreground">
         Para comprar um pacote, fale com o estabelecimento.
       </p>
@@ -410,7 +413,7 @@ export function PacotesDaLoja({ pacotes }: { pacotes: PacotePublico[] }) {
           return (
             <li key={`${p.nome}-${i}`} className="border border-border p-4">
               <p className="font-bold break-words">{p.nome}</p>
-              <p className="mt-1 text-lg font-black tabular-nums">
+              <p className="mt-1 text-lg font-bold tabular-nums">
                 {formatarReais(p.precoCentavos)}
               </p>
               {detalhes ? <p className="mt-1 text-sm text-muted-foreground">{detalhes}</p> : null}

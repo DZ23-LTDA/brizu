@@ -76,13 +76,15 @@ export function VitrineCabecalho({ loja }: { loja: IdentidadeDaLoja }) {
       ) : (
         <span
           aria-hidden="true"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold text-sm font-black text-gold-foreground"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-gold-foreground"
         >
           {iniciais(loja.nome)}
         </span>
       )}
-      {/* no celular o nome quebra em até duas linhas em vez de virar "ESPAÇO AUR…" */}
-      <span className="min-w-0 line-clamp-2 font-display text-base font-black uppercase leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-lg">
+      {/* o nome como foi cadastrado, sem maiúsculas forçadas: na página da loja o título (h1) é
+          o nome, e duas versões dele gritando disputavam o olhar. No celular quebra em até duas
+          linhas em vez de cortar. */}
+      <span className="min-w-0 line-clamp-2 font-display text-base font-bold leading-tight [overflow-wrap:anywhere] sm:text-lg">
         {loja.nome}
       </span>
     </>
