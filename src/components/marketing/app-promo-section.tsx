@@ -59,13 +59,10 @@ export function AppPromoSection({
           <div className="flex justify-center lg:justify-start">{logo}</div>
 
           <div className="space-y-4">
-            <h2
-              id="app-promo-title"
-              className="font-display text-3xl font-black uppercase leading-[0.95] tracking-tighter md:text-5xl"
-            >
+            <h2 id="app-promo-title" className="titulo-secao">
               {vertical.productName}
               <br />
-              <span className="text-primary">no seu celular</span>
+              no seu celular
             </h2>
             <p className="mx-auto max-w-md text-base opacity-80 md:text-lg lg:mx-0">
               O mesmo sistema que você usa no computador, com o que só o aplicativo entrega:

@@ -311,10 +311,7 @@ function Hero() {
       />
       <div className="mx-auto w-full max-w-6xl px-4">
         <div className="max-w-2xl">
-          <h1
-            id="hero-titulo"
-            className="mt-4 font-display text-4xl font-black leading-[1.05] sm:text-6xl"
-          >
+          <h1 id="hero-titulo" className="titulo-hero mt-4">
             Agende beleza, estética e bem-estar <span className="text-gold">perto de você.</span>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
@@ -387,7 +384,7 @@ function Caminhos() {
     <section aria-label="Escolha seu caminho" className="mx-auto w-full max-w-6xl px-4 pt-16">
       <div className="grid gap-4 md:grid-cols-2">
         <article className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <h2 className="font-display text-2xl font-bold">Quero me cuidar</h2>
+          <h2 className="titulo-bloco">Quero me cuidar</h2>
           <p className="mt-2 text-muted-foreground">
             Encontre quem combina com você e agende sem precisar ligar.
           </p>
@@ -401,7 +398,7 @@ function Caminhos() {
           </Button>
         </article>
         <article className="rounded-2xl bg-marinho p-6 text-white sm:p-8">
-          <h2 className="font-display text-2xl font-bold">Tenho um negócio</h2>
+          <h2 className="titulo-bloco">Tenho um negócio</h2>
           {/* G3: o lado do negócio abre pelo prejuízo (falta, horário vago,
               horas no WhatsApp) e só cita o que o produto já faz */}
           <p className="mt-2 text-white/75">
@@ -431,7 +428,7 @@ function Segmentos() {
   const [todas, setTodas] = useState(false);
   return (
     <section aria-labelledby="seg-titulo" className="mx-auto w-full max-w-6xl px-4 py-16">
-      <h2 id="seg-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+      <h2 id="seg-titulo" className="titulo-secao">
         Para cada estilo, um especialista
       </h2>
       <p className="mt-3 max-w-2xl text-muted-foreground">
@@ -501,7 +498,7 @@ function Segmentos() {
 function ComoFunciona() {
   return (
     <section aria-labelledby="como-titulo" className="mx-auto w-full max-w-6xl px-4 pb-16">
-      <h2 id="como-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+      <h2 id="como-titulo" className="titulo-secao">
         Agendar nunca foi tão simples
       </h2>
       <ol className="mt-8 grid gap-4 md:grid-cols-3">
@@ -510,7 +507,7 @@ function ComoFunciona() {
             <span className="grid h-9 w-9 place-items-center rounded-full bg-gold font-bold text-gold-foreground">
               {i + 1}
             </span>
-            <h3 className="mt-4 text-lg font-bold">{passo.titulo}</h3>
+            <h3 className="titulo-subsecao mt-4">{passo.titulo}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{passo.texto}</p>
           </li>
         ))}
@@ -528,7 +525,7 @@ function ParaNegocios() {
     >
       <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
         <div>
-          <h2 id="negocios-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+          <h2 id="negocios-titulo" className="titulo-secao">
             Falta sem aviso custa caro. Seu tempo no WhatsApp também.
           </h2>
           <p className="mt-3 text-white/75">
@@ -592,7 +589,7 @@ function ParaNegocios() {
 function Perguntas() {
   return (
     <section aria-labelledby="faq-titulo" className="mx-auto w-full max-w-3xl px-4 py-16">
-      <h2 id="faq-titulo" className="mt-2 font-display text-3xl font-black">
+      <h2 id="faq-titulo" className="titulo-secao">
         Perguntas frequentes
       </h2>
       <div className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card">
@@ -632,7 +629,7 @@ function Novidades() {
   const formato = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
   return (
     <section aria-labelledby="novidades-titulo" className="mx-auto w-full max-w-6xl px-4 pt-16">
-      <h2 id="novidades-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+      <h2 id="novidades-titulo" className="titulo-secao">
         O que está em alta na beleza
       </h2>
       <p className="mt-3 max-w-2xl text-muted-foreground">

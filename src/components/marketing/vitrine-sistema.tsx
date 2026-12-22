@@ -474,10 +474,7 @@ function ConteudoDaVitrine({ className }: { className?: string }) {
         className="pointer-events-none absolute inset-x-0 top-24 mx-auto h-72 max-w-4xl rounded-full bg-gold/10 blur-3xl"
       />
       <div className="relative mx-auto w-full max-w-6xl px-4">
-        <h2
-          id={`${base}-titulo`}
-          className="text-center font-display text-3xl font-black sm:text-4xl"
-        >
+        <h2 id={`${base}-titulo`} className="titulo-secao text-center">
           O Brizu trabalhando enquanto você atende
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-center text-muted-foreground">
@@ -814,7 +811,7 @@ function ColunaCartoes({
                 <Icone className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h3 className="text-sm font-bold leading-snug">{titulo}</h3>
+                <h3 className="titulo-item">{titulo}</h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{texto}</p>
                 {selo ? (
                   <span className="mt-2 inline-flex rounded-full bg-status-sucesso-bg px-2 py-0.5 text-[11px] font-semibold text-status-sucesso-fg">
@@ -996,7 +993,7 @@ function PalcoSinal() {
           ))}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">Sinal para confirmar</p>
-        <p className="font-display text-2xl font-black text-gold-ink">R$ 30,00</p>
+        <p className="font-display text-2xl font-bold text-gold-ink">R$ 30,00</p>
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-semibold">
           <span className="rounded-lg bg-marinho px-2 py-2 text-white">Pagar com Pix</span>
           <span className="rounded-lg border border-border px-2 py-2">Cartão</span>
@@ -1033,9 +1030,7 @@ function PalcoCaixa() {
       </ul>
       <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
         <span className="text-sm font-semibold">Total</span>
-        <span className="font-display text-xl font-black text-gold-ink tabular-nums">
-          R$ 195,00
-        </span>
+        <span className="font-display text-xl font-bold text-gold-ink tabular-nums">R$ 195,00</span>
       </div>
       <div className="mt-3 rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
         Comissão da Júlia neste atendimento entra no fechamento do mês.
@@ -1107,9 +1102,7 @@ const PAPEIS = [
 function CadaPapel() {
   return (
     <div className="mt-20">
-      <h3 className="text-center font-display text-2xl font-black sm:text-3xl">
-        Cada um vê o que precisa
-      </h3>
+      <h3 className="titulo-bloco text-center">Cada um vê o que precisa</h3>
       <ul className="mt-6 grid gap-4 md:grid-cols-3">
         {PAPEIS.map(({ icone: Icone, papel, texto }) => (
           <li key={papel} className="rounded-2xl border border-border bg-card p-5">
@@ -1139,7 +1132,7 @@ const PASSOS_NEGOCIO = [
 function TresPassos({ demo }: { demo: string }) {
   return (
     <div className="mt-20 rounded-3xl bg-marinho px-6 py-10 text-white sm:px-10">
-      <h3 className="font-display text-2xl font-black sm:text-3xl">Comece em 3 passos</h3>
+      <h3 className="titulo-bloco">Comece em 3 passos</h3>
       <ol className="mt-6 grid gap-4 md:grid-cols-3">
         {PASSOS_NEGOCIO.map((p, i) => (
           <li key={p.titulo} className="rounded-2xl bg-white/5 p-5">
