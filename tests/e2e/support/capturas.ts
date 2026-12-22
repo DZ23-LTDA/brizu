@@ -10,12 +10,30 @@ import { requireE2EEnv } from "./safety";
  * O Chromium das capturas abre com a interface em português (PH-16). O locale e o
  * fuso do contexto (playwright.config.ts, abrirContexto) já valem para Intl e para o
  * Accept-Language, mas os campos nativos de data e hora (input type=date/time) são
- * desenhados pelo idioma da INTERFACE do navegador: sem --lang a captura mostrava
- * "12/21/2026" e "07:30 AM", que nenhum usuário brasileiro vê. Uso em cada spec de
- * captura: test.use(CHROMIUM_EM_PORTUGUES). Não vale para os outros e2e, que não
- * dependem disso.
+ * desenhados pelo idioma da INTERFACE do navegador: sem ele a captura mostrava
+ * "12/21/2026" e "07:30 AM", que nenhum usuário brasileiro vê. No Linux (o runner do
+ * CI) o Chromium ignora --lang: o idioma da interface e o locale ICU do renderer vêm
+ * das variáveis de ambiente (LC_ALL, depois LC_MESSAGES e LANG; LANGUAGE para a
+ * interface), e o runner traz C.UTF-8. Por isso o processo do navegador recebe as
+ * variáveis em pt-BR; o --lang fica para Windows e macOS. A ICU lê as variáveis
+ * mesmo sem o locale pt_BR instalado no sistema. Uso em cada spec de captura:
+ * test.use(CHROMIUM_EM_PORTUGUES). Não vale para os outros e2e, que não dependem
+ * disso.
  */
-export const CHROMIUM_EM_PORTUGUES = { launchOptions: { args: ["--lang=pt-BR"] } };
+export const CHROMIUM_EM_PORTUGUES = {
+  launchOptions: {
+    args: ["--lang=pt-BR"],
+    env: {
+      // o navegador herda o ambiente do processo (o padrão do Playwright), só com o idioma trocado
+      ...Object.fromEntries(
+        Object.entries(process.env).filter((par): par is [string, string] => par[1] !== undefined),
+      ),
+      LC_ALL: "pt_BR.UTF-8",
+      LANG: "pt_BR.UTF-8",
+      LANGUAGE: "pt_BR:pt",
+    },
+  },
+};
 
 /**
  * Uma captura da homologação (comum aos specs homologacao-*.spec.ts; o executor
