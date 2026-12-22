@@ -16429,6 +16429,10 @@ export type Database = {
         Args: { _appointment_ids: string[] }
         Returns: string[]
       }
+      brizu_escopo_do_ator_na_agenda: {
+        Args: { _actor_id: string; _professional_id: string; _shop_id: string }
+        Returns: string
+      }
       brizu_expirar_pedidos_de_midia_whatsapp: {
         Args: Record<PropertyKey, never>
         Returns: number

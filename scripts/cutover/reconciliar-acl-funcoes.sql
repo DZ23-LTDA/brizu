@@ -207,6 +207,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_enfileirar_contatos_da_loja(uuid,integer)
 GRANT EXECUTE ON ROUTINE public.brizu_enfileirar_contatos_da_loja(uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_envios_google_em_voo(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_envios_google_em_voo(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_escopo_do_ator_na_agenda(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_escopo_do_ator_na_agenda(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_falta_em_cobranca_congelada() FROM PUBLIC, anon, authenticated, service_role;

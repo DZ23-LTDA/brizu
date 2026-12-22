@@ -188,6 +188,7 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_gravar_evento_de_falta",
   // Status e check-in por RPC; histórico de status (20261124001920).
   "brizu_mudar_status_atendimento",
+  "brizu_escopo_do_ator_na_agenda",
   "brizu_atendimentos_com_falta_desfeita",
   "brizu_checkin_atendimento",
   "brizu_checkin_por_token",

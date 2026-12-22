@@ -135,6 +135,8 @@ const USUARIO = new Map([
   // checkin-janela-e-desfazer-chegada: desfazer chegada por papel e loja em modo
   // leitura (dz23_can_write libera session_user postgres), via authenticator
   ["tests/sql/checkin-janela-e-desfazer-chegada.sql", "supabase_admin"],
+  // escopo-do-ator-na-agenda: o wrapper do servidor para a regra da escrita (20261124002985)
+  ["tests/sql/escopo-do-ator-na-agenda.sql", "supabase_admin"],
   // profissional-marca-falta: o profissional marca falta só no próprio atendimento
   // (20261124002980), por papel e loja, via authenticator
   ["tests/sql/profissional-marca-falta.sql", "supabase_admin"],
