@@ -68,18 +68,35 @@ SQL
 }
 # as provas primeiro (um vínculo de conta da fixture com a loja real faria a
 # remoção recusar), depois a loja das capturas sem token (a limpeza à mão)
+# com "estrito" (o --limpar), qualquer falha reprova; no trap, é o melhor possível
 limpar() {
+  if [ "${1:-}" = estrito ]; then
+    apagar_provas && psql_db < scripts/e2e/remover-homologacao-capturas.sql >/dev/null
+    return
+  fi
   apagar_provas || true
   psql_db < scripts/e2e/remover-homologacao-capturas.sql >/dev/null 2>&1 || true
 }
-# nada desta prova nem da fixture no banco: lojas, contas e vínculos (0 = limpo)
+# nada desta prova nem da fixture no banco (0 = limpo): lojas, contas e as linhas
+# dessas lojas em toda tabela de public e private com shop_id ou tenant_id
 sobras() {
-  psql_db -c "SELECT (SELECT count(*) FROM public.shops WHERE id IN ('$LOJA', '$REAL', '$OUTRA'))
+  psql_db <<SQL
+SELECT (SELECT count(*) FROM public.shops WHERE id IN ('$LOJA', '$REAL', '$OUTRA'))
     + (SELECT count(*) FROM auth.users WHERE id IN ('$DONO_REAL', 'e5c00000-0000-4000-8000-0000000000d1',
-                                                    'e5c00000-0000-4000-8000-0000000000d2'))"
+                                                    'e5c00000-0000-4000-8000-0000000000d2'))
+    + (SELECT coalesce(sum((xpath('/row/c/text()', query_to_xml(
+             format('SELECT count(*) AS c FROM %I.%I WHERE %I = ANY (%L::uuid[])',
+                    c.table_schema, c.table_name, c.column_name, '{$LOJA,$REAL,$OUTRA}'),
+             false, true, '')))[1]::text::bigint), 0)
+         FROM information_schema.columns c
+         JOIN information_schema.tables tb
+           ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
+        WHERE c.table_schema IN ('public', 'private') AND tb.table_type = 'BASE TABLE'
+          AND c.column_name IN ('shop_id', 'tenant_id') AND c.data_type = 'uuid');
+SQL
 }
 if [ "${1:-}" = "--limpar" ]; then
-  limpar
+  limpar estrito || { echo "FALHOU: a limpeza não terminou (remoção recusada ou com erro)"; exit 1; }
   S=$(sobras) || { echo "FALHOU: a limpeza não conseguiu conferir o banco"; exit 1; }
   [ "$S" = "0" ] || { echo "FALHOU: a limpeza deixou $S registro(s) da prova no banco"; exit 1; }
   echo "limpo: remover das capturas (loja das capturas e lojas de prova)"; exit 0
@@ -106,6 +123,27 @@ contar() { # quantas das lojas e contas existem: capturas, real, outra, contas d
                                                     'e5c00000-0000-4000-8000-0000000000d2'))"
 }
 falhou() { echo "FALHOU: $1"; [ -n "${2:-}" ] && echo "$2" | tail -5; exit 1; }
+# quantas linhas das lojas $1 (IDs separados por vírgula) há em toda tabela de public
+# e private com shop_id ou tenant_id; com $2, só as de id começando por esse prefixo
+linhas() {
+  psql_db <<SQL
+SELECT coalesce(sum((xpath('/row/c/text()', query_to_xml(
+         format('SELECT count(*) AS c FROM %I.%I WHERE %I = ANY (%L::uuid[])%s',
+                c.table_schema, c.table_name, c.column_name, '{$1}',
+                CASE WHEN '${2:-}' = '' THEN ''
+                     WHEN EXISTS (SELECT 1 FROM information_schema.columns i
+                                   WHERE i.table_schema = c.table_schema
+                                     AND i.table_name = c.table_name AND i.column_name = 'id')
+                       THEN format(' AND id::text LIKE %L', '${2:-}' || '%')
+                     ELSE ' AND false' END),
+         false, true, '')))[1]::text::bigint), 0)
+  FROM information_schema.columns c
+  JOIN information_schema.tables tb
+    ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
+ WHERE c.table_schema IN ('public', 'private') AND tb.table_type = 'BASE TABLE'
+   AND c.column_name IN ('shop_id', 'tenant_id') AND c.data_type = 'uuid';
+SQL
+}
 
 limpar
 aplicar_fixture "$T1"
@@ -139,8 +177,9 @@ echo "$R" | grep -q "são de outra execução" || falhou "slug de outra execuç�
 psql_db -c "UPDATE public.shops SET slug = 'e2e-homologacao-capturas-$T1' WHERE id = '$LOJA'" >/dev/null
 echo "ok: slug de outra execução recusado, nada apagado"
 
-# 2. token desta execução, mas o source_url da loja é de outra: recusa, nada sai
-psql_db -c "UPDATE public.shops SET source_url = 'https://e2e.exemplo.test/capturas/$T2-x' WHERE id = '$LOJA'" >/dev/null
+# 2. token desta execução, mas o source_url da loja não é exatamente o dela (o token
+#    certo seguido de sufixo: um LIKE com prefixo aceitaria): recusa, nada sai
+psql_db -c "UPDATE public.shops SET source_url = 'https://e2e.exemplo.test/capturas/$T1-x' WHERE id = '$LOJA'" >/dev/null
 R=$(remover "$T1" || true)
 echo "$R" | grep -q "são de outra execução" || falhou "source_url de outra execução não foi recusado" "$R"
 [ "$(contar)" = "1 1 1 2" ] || falhou "source_url de outra execução deixou apagar: '$(contar)'"
@@ -153,6 +192,7 @@ echo "$R" | grep -q "dados das capturas da homologação removidos" || falhou "s
 [ "$(contar)" = "0 1 1 0" ] || falhou "esperava '0 1 1 0' (real e outra intactas), veio '$(contar)'"
 [ "$(psql_db -c "SELECT name || '|' || coalesce(source_url, '-') FROM public.shops WHERE id = '$REAL'")" = "Barbearia Exemplo|-" ] \
   || falhou "a loja real mudou"
+[ "$(linhas "$LOJA")" = "0" ] || falhou "sobraram $(linhas "$LOJA") linha(s) da loja das capturas"
 echo "ok: token desta execução apaga só a loja das capturas; a real e a de outra execução ficam"
 
 # 4. sem token: só a loja do ID fixo sai

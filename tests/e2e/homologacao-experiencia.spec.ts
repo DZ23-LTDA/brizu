@@ -186,8 +186,11 @@ for (const tema of TEMAS)
         );
         const page = await vazia.newPage();
         await carregarTela(page, "/admin", /O que vamos resolver hoje\?/, tema);
-        // o app lê ESTE banco: o nome da loja vazia traz o token desta execução
-        await expect(page.getByText(new RegExp(TOKEN)).first()).toBeAttached({ timeout: 30_000 });
+        // o app lê ESTE banco, sem o token na tela (o nome da loja vazia é limpo): a
+        // sessão acima saiu do login com a senha sorteada pela fixture DESTA execução
+        // (só existe no banco semeado agora) e vai ao localStorage com a chave da URL
+        // do E2E_SUPABASE_URL; o /admin só abre logado (o título acima) se o app usar
+        // esse mesmo Supabase
         await expect(visivel(page, "Nenhum atendimento hoje.")).toBeVisible({ timeout: 30_000 });
         await capturarD8(page, l, tema, "inicio", "vazio");
 
@@ -236,8 +239,10 @@ for (const tema of TEMAS)
           `admin:owner:${LOJA_15A}`,
         );
         const page = await cheia.newPage();
+        // a loja da 15a tem nome limpo: a prova de que o app lê ESTE banco é o login
+        // com a senha desta execução e o /agendar aberto pelo slug com o token
+        // (agendarAteOHorario)
         await carregarTela(page, "/admin", /O que vamos resolver hoje\?/, tema);
-        await expect(page.getByText(new RegExp(TOKEN)).first()).toBeAttached({ timeout: 30_000 });
         await expect(visivel(page, "Nenhum atendimento hoje.")).toHaveCount(0);
         await capturarD8(page, l, tema, "inicio", "com-dado");
 

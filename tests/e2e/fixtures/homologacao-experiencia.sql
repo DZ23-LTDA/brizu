@@ -21,9 +21,12 @@
 -- ANTES desta fixture: rodar as duas juntas duas vezes não quebra.
 --
 -- A senha da dona da loja vazia é sorteada AQUI, no banco; a ÚNICA saída é ela,
--- lida pelo executor, que não a imprime. O token da execução entra no nome da
--- loja vazia (prova de que o app lê ESTE banco). Só roda em banco marcado como
--- local, e recusa se qualquer um dos IDs já existir.
+-- lida pelo executor, que não a imprime. O nome da loja vazia é limpo ("Studio
+-- Exemplo Vazio"): é o que a homologação vê. O token da execução entra no slug
+-- (e2e-homologacao-vazia-<token>) e no source_url
+-- (https://e2e.exemplo.test/vazia/<token>, fora das capturas e com índice único):
+-- é a marca de dono que a remoção confere. Só roda em banco marcado como local, e
+-- recusa se qualquer um dos IDs, ou uma loja vazia de qualquer execução, já existir.
 
 \set ON_ERROR_STOP 1
 \if :{?e2e_token}
@@ -72,7 +75,9 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM auth.users
               WHERE id = v_dona OR email = 'e2e-homolog-vazia@example.test')
-     OR EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja OR slug = 'e2e-homologacao-vazia')
+     OR EXISTS (SELECT 1 FROM public.shops
+                 WHERE id = v_loja OR slug LIKE 'e2e-homologacao-vazia%'
+                    OR source_url LIKE 'https://e2e.exemplo.test/vazia/%')
      OR EXISTS (SELECT 1 FROM public.clients
                  WHERE shop_id = v_loja_15a AND id::text LIKE 'e5d00000-0000-4000-8000-%')
      OR EXISTS (SELECT 1 FROM public.whatsapp_conversations
@@ -87,9 +92,10 @@ BEGIN
   -- a loja vazia: a dona, um profissional sem atendimento, nada mais
   PERFORM pg_temp.e2e_login_por_senha(v_dona, 'e2e-homolog-vazia@example.test', v_senha, true);
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, phone,
+    (id, owner_id, name, slug, source_url, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled)
-  VALUES (v_loja, v_dona, 'Studio Exemplo Vazio ' || v_token, 'e2e-homologacao-vazia', 'barbearia',
+  VALUES (v_loja, v_dona, 'Studio Exemplo Vazio', 'e2e-homologacao-vazia-' || v_token,
+          'https://e2e.exemplo.test/vazia/' || v_token, 'barbearia',
           'Rua Exemplo, 200', 'Brasília', 'DF', '61900000200', 'active', false, false);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner')

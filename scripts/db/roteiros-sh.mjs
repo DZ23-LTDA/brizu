@@ -80,6 +80,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/remover-homologacao-capturas.sh",
     "ok: remover das capturas só apaga a loja desta execução",
   ],
+  // a mesma trava no remover da D8 (loja vazia): slug e source_url
+  [
+    "tests/sql/remover-homologacao-experiencia.sh",
+    "ok: remover da D8 só apaga a loja vazia desta execução",
+  ],
 ]);
 
 /**
