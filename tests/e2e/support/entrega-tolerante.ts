@@ -39,3 +39,48 @@ export async function entregarTolerante(entregar: () => Promise<void>): Promise<
     throw erro;
   }
 }
+
+/*
+ * Busca do pedido no app em teste (route.fetch) com nova tentativa limitada.
+ *
+ * Sob carga, o socket reaproveitado pelo route.fetch às vezes cai no meio do
+ * pedido (ECONNRESET, "socket hang up"): o servidor fecha a conexão ociosa no
+ * mesmo instante em que o pedido sai. Abortar o pedido aí deixava a página sem
+ * um módulo central, sem hidratar, e o teste estourava os 30 s esperando um
+ * botão. Só a queda do socket é repetida, só em método que pode ser repetido
+ * (GET/HEAD), e no máximo `tentativas` vezes; qualquer outro erro sobe na hora.
+ * Toda queda repetida passa por `aoRepetir`, para o teste deixá-la à vista: o
+ * TEC-10 testa privacidade, não a entrega do servidor, mas uma queda recuperada
+ * não some calada.
+ */
+
+const QUEDA_DO_SOCKET = /ECONNRESET|socket hang up|EPIPE/;
+
+export function quedaDoSocket(erro: unknown): boolean {
+  return QUEDA_DO_SOCKET.test(erro instanceof Error ? erro.message : String(erro));
+}
+
+export async function buscarComNovaTentativa<T>(
+  buscar: () => Promise<T>,
+  {
+    podeRepetir,
+    tentativas = 3,
+    esperaMs = 100,
+    aoRepetir,
+  }: {
+    podeRepetir: boolean;
+    tentativas?: number;
+    esperaMs?: number;
+    aoRepetir?: (erro: unknown, tentativa: number) => void;
+  },
+): Promise<T> {
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      return await buscar();
+    } catch (erro) {
+      if (!podeRepetir || tentativa >= tentativas || !quedaDoSocket(erro)) throw erro;
+      aoRepetir?.(erro, tentativa);
+      await new Promise((pronto) => setTimeout(pronto, esperaMs * tentativa));
+    }
+  }
+}

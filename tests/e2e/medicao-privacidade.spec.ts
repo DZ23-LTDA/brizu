@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { entregarTolerante, registrarEEntregar } from "./support/entrega-tolerante";
+import {
+  buscarComNovaTentativa,
+  entregaDescartada,
+  entregarTolerante,
+  registrarEEntregar,
+} from "./support/entrega-tolerante";
 
 /*
  * TEC-10: o texto livre da busca (q, servico, cidade) nunca chega à medição.
@@ -52,6 +57,8 @@ type Registro = {
   barrado: { url: string; referer: string; corpo: string }[];
   /** problemas do próprio teste ao repassar pedidos ao app (devem ficar vazios) */
   falhas: string[];
+  /** quedas do socket recuperadas com nova tentativa (ficam no relatório do teste) */
+  repetidos: string[];
   navegou: string[];
 };
 
@@ -78,7 +85,7 @@ test.beforeEach(() => {
 });
 
 async function interceptar(pagina: Page): Promise<Registro> {
-  const r: Registro = { gtm: [], coleta: [], barrado: [], falhas: [], navegou: [] };
+  const r: Registro = { gtm: [], coleta: [], barrado: [], falhas: [], repetidos: [], navegou: [] };
   await pagina.context().route("**/*", async (rota) => {
     const pedido = rota.request();
     const host = new URL(pedido.url()).hostname;
@@ -122,11 +129,23 @@ async function interceptar(pagina: Page): Promise<Registro> {
       // redirecionamento seguido à mão, salto a salto, e só dentro do app em
       // teste: destino fora dele é barrado e registrado, nunca buscado
       for (let salto = 0; ; salto++) {
-        resposta = await rota.fetch({
-          url: new URL(atual.pathname + atual.search, alvo().origin).toString(),
-          headers: { ...pedido.headers(), host: atual.host },
-          maxRedirects: 0,
-        });
+        const url = new URL(atual.pathname + atual.search, alvo().origin).toString();
+        const hostDoApp = atual.host;
+        // queda do socket sob carga: nova tentativa limitada, só em GET/HEAD
+        resposta = await buscarComNovaTentativa(
+          () =>
+            rota.fetch({ url, headers: { ...pedido.headers(), host: hostDoApp }, maxRedirects: 0 }),
+          {
+            podeRepetir: ["GET", "HEAD"].includes(pedido.method()),
+            aoRepetir: (erro, tentativa) => {
+              const queda = `${atual.pathname} (tentativa ${tentativa}): ${String(erro).split("\n")[0]}`;
+              r.repetidos.push(queda);
+              test
+                .info()
+                .annotations.push({ type: "queda do socket repetida", description: queda });
+            },
+          },
+        );
         const destino = resposta.headers().location;
         if (resposta.status() < 300 || resposta.status() > 399 || !destino) break;
         const proximo = new URL(destino, atual);
@@ -144,8 +163,11 @@ async function interceptar(pagina: Page): Promise<Registro> {
         atual = proximo;
       }
     } catch (e) {
+      // a página navegou com o pedido no ar: não há mais para quem buscar
+      if (entregaDescartada(e)) return;
       r.falhas.push(`falha ao buscar ${atual.pathname}: ${String(e)}`);
-      return rota.abort();
+      await entregarTolerante(() => rota.abort());
+      return;
     }
     const cabecalhos = resposta.headers();
     const csp = cabecalhos["content-security-policy"];
