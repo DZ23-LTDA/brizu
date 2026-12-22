@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * Escala única de títulos (hierarquia editorial, 2026-12-22).
  *
  * Cada papel de título tem um utilitário em src/styles.css (titulo-hero, titulo-pagina,
- * titulo-tela, titulo-secao, titulo-bloco, titulo-subsecao, titulo-cartao). As telas que já
+ * titulo-tela, titulo-secao, titulo-bloco, titulo-subsecao, titulo-cartao, titulo-item). As telas que já
  * entraram na escala usam o utilitário do papel nos h1, h2 e h3, e não classes de tamanho, peso
  * ou espaçamento de letras soltas: era assim que o mesmo papel acabava com cinco tamanhos.
  *
@@ -24,6 +24,7 @@ const PAPEIS = [
   "titulo-bloco",
   "titulo-subsecao",
   "titulo-cartao",
+  "titulo-item",
 ];
 
 const ARQUIVOS = [
@@ -33,6 +34,9 @@ const ARQUIVOS = [
   "src/components/booking-wizard/StepClientInfo.tsx",
   "src/components/booking-wizard/BookingConfirmation.tsx",
   "src/routes/_authenticated/app/index.tsx",
+  "src/routes/_authenticated/admin/index.tsx",
+  "src/components/admin/hoje-no-inicio.tsx",
+  "src/components/admin/medicao-de-retorno.tsx",
 ];
 
 /** a tag de abertura de cada h1, h2 e h3 do arquivo, inteira */

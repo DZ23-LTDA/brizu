@@ -741,7 +741,8 @@ html[data-fontes="adiadas"] :is(h1, h2, h3, h4, .font-display) {
  *  - nenhum papel força maiúsculas.
  * Venda (home, /planos, /funcionalidades): titulo-hero, titulo-secao, titulo-subsecao.
  * Leitura e página da loja: titulo-pagina, titulo-bloco, titulo-subsecao.
- * Telas de uso (painel, /agendar, /app): titulo-tela, titulo-subsecao, titulo-cartao.
+ * Telas de uso (painel, /agendar, /app): titulo-tela, titulo-subsecao, titulo-cartao e, para o
+ * subtítulo de dentro de um cartão, titulo-item. Ali a seção é sempre maior que o cartão.
  */
 @utility titulo-hero {
   @apply text-4xl leading-[1.05] font-bold lg:text-6xl;
@@ -763,6 +764,9 @@ html[data-fontes="adiadas"] :is(h1, h2, h3, h4, .font-display) {
 }
 @utility titulo-cartao {
   @apply text-base leading-snug font-semibold tracking-normal;
+}
+@utility titulo-item {
+  @apply text-sm leading-snug font-semibold tracking-normal;
 }
 /* Rótulo de dado e nota de apoio: nunca usam tag de título. */
 @utility rotulo {

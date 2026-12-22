@@ -113,7 +113,7 @@ function AdminDashboard() {
   const blocoDeHoje = useAtendimentosDeHoje(shop?.id, user?.id);
   const caixaDeHoje = blocoDeHoje.linhas ? receitaConcluida(blocoDeHoje.linhas) : null;
   // o resto da página espera o bloco Hoje (CLS), mas não para sempre: uma leitura pendurada
-  // não pode esconder o Acesso rápido, a Saúde do Sistema e os indicadores
+  // não pode esconder o Acesso rápido, a Saúde do sistema e os indicadores
   const [hojeDemorou, setHojeDemorou] = useState(false);
   useEffect(() => {
     if (!blocoDeHoje.carregando) {
@@ -189,7 +189,7 @@ function AdminDashboard() {
   if (!loadingShop && !shop) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl md:text-3xl font-bold">Bem-vindo!</h1>
+        <h1 className="titulo-tela">Bem-vindo!</h1>
         <p className="text-muted-foreground">
           Para começar, cadastre sua empresa em{" "}
           {/* Link do roteador: o <a href> recarregava a página inteira (PLANO-BRIZU 2.3c) */}
@@ -209,7 +209,7 @@ function AdminDashboard() {
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">O que vamos resolver hoje?</h1>
+          <h1 className="titulo-tela">O que vamos resolver hoje?</h1>
           <p className="text-muted-foreground mt-1">
             {saudacao(nomeParaSaudar)} Aqui está o pulso da sua empresa agora.
           </p>
@@ -220,7 +220,7 @@ function AdminDashboard() {
             className="bg-gold hover:bg-gold/90 text-gold-foreground shadow-lg shadow-gold/20"
           >
             <Link to="/admin/hoje">
-              <Play className="h-4 w-4 mr-2" /> Iniciar Operação
+              <Play className="h-4 w-4 mr-2" /> Iniciar operação
             </Link>
           </Button>
         </div>
@@ -241,8 +241,8 @@ function AdminDashboard() {
               {/* Status das Integrações (Health) */}
               <Card className="border-gold/5">
                 <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-                  <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-status-sucesso-fg" /> Saúde do Sistema
+                  <CardTitle className="titulo-cartao flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-status-sucesso-fg" /> Saúde do sistema
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-6 space-y-4">
@@ -288,12 +288,7 @@ function AdminDashboard() {
                         : (integrationHealth.data?.payments.detail ?? "Falha ao verificar")
                     }
                   />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full mt-2 text-xs tracking-tighter"
-                    asChild
-                  >
+                  <Button variant="outline" size="sm" className="w-full mt-2 text-xs" asChild>
                     <Link to="/admin/configuracoes/integracoes">Central de Integrações</Link>
                   </Button>
                 </CardContent>
@@ -302,13 +297,13 @@ function AdminDashboard() {
               {/* Caixa e Financeiro Rápido */}
               <Card className="border-gold/5 bg-gold/5">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-                    <DollarSign className="h-4 w-4 text-gold-ink" /> Caixa do Dia
+                  <CardTitle className="titulo-cartao flex items-center gap-2">
+                    <DollarSign className="h-4 w-4 text-gold-ink" /> Caixa do dia
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-baseline">
-                    <span className="text-3xl font-black tracking-tighter">
+                    <span className="text-3xl font-bold tabular-nums">
                       {caixaDeHoje !== null
                         ? formatMoney(caixaDeHoje)
                         : blocoDeHoje.erro
@@ -320,7 +315,7 @@ function AdminDashboard() {
                     Considerando apenas atendimentos finalizados.
                   </p>
                   <Button className="w-full bg-primary text-primary-foreground" asChild>
-                    <Link to="/admin/caixa">Gerenciar Caixa</Link>
+                    <Link to="/admin/caixa">Gerenciar caixa</Link>
                   </Button>
                 </CardContent>
               </Card>
@@ -328,7 +323,7 @@ function AdminDashboard() {
 
             {/* Período dos indicadores (F14a): vale para faltas, faturamento e sinal */}
             <div className="lg:col-span-3 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-bold">Indicadores dos últimos {period} dias</h2>
+              <h2 className="titulo-subsecao">Indicadores dos últimos {period} dias</h2>
               <SeletorDePeriodo valor={period} onMudar={setPeriod} />
             </div>
 
@@ -345,7 +340,7 @@ function AdminDashboard() {
             {/* KPIs de Retenção e Inteligência */}
             <Card className="border-gold/5 overflow-hidden">
               <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-                <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
+                <CardTitle className="titulo-cartao flex items-center gap-2">
                   <Brain className="h-4 w-4 text-gold-ink" /> Clientes e faltas
                 </CardTitle>
               </CardHeader>
@@ -387,8 +382,8 @@ function AdminDashboard() {
           <Card className="p-6 border-gold/10 bg-gradient-to-br from-card to-muted/20">
             <div className="flex flex-col md:flex-row items-center gap-6">
               <div className="flex-1 space-y-2">
-                <h2 id="titulo-da-vitrine" className="text-xl font-bold">
-                  Vitrine Digital & Agendamento
+                <h2 id="titulo-da-vitrine" className="titulo-cartao">
+                  Vitrine digital e agendamento
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   Seu link exclusivo para clientes agendarem direto pelo WhatsApp ou Instagram.
@@ -600,7 +595,7 @@ function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
   return (
     <Card className="border-status-aviso/40 bg-status-aviso/5">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="titulo-cartao flex items-center gap-2">
           <AlertTriangle className="h-5 w-5 text-status-aviso-fg" aria-hidden="true" />
           Sua empresa ainda não aparece para agendamento online
         </CardTitle>
@@ -664,7 +659,7 @@ function QuickAccess() {
           <span>
             {favs.some((to) => findLeaf(to))
               ? "Seus favoritos são de telas que você não abre nesta loja. Eles continuam salvos para a loja em que valem."
-              : "Nenhum favorito ainda. No menu, marque a ⭐ ao lado de um item para fixá-lo aqui no seu Acesso Rápido."}
+              : "Nenhum favorito ainda. No menu, marque a estrela ao lado de um item para fixá-lo aqui no seu Acesso rápido."}
           </span>
         </div>
       </Card>
@@ -696,7 +691,7 @@ function QuickAccess() {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Star className="h-4 w-4 fill-nivel-ouro text-nivel-ouro-contorno" />
-          <h2 className="text-sm font-semibold">Acesso rápido</h2>
+          <h2 className="titulo-cartao">Acesso rápido</h2>
         </div>
         <span className="text-xs text-muted-foreground">
           Arraste para reordenar, sincronizado em todos os dispositivos

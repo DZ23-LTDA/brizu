@@ -7,7 +7,7 @@ describe("textos do painel e do perfil", () => {
   it("a frase do Acesso Rápido vale no toque: não fala em mouse", () => {
     const inicio = ler("admin/index.tsx");
     expect(inicio).not.toContain("Passe o mouse");
-    expect(inicio).toContain("No menu, marque a ⭐ ao lado de um item");
+    expect(inicio).toContain("No menu, marque a estrela ao lado de um item");
   });
 
   it("menu, saúde do sistema e integrações quebram linha em vez de cortar", () => {

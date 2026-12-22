@@ -15,7 +15,7 @@ function Volta({ medicao }: { medicao: Medicao }) {
   const { clientes, voltaram } = medicao;
   return (
     <section aria-labelledby="medicao-volta" className="space-y-1">
-      <h3 id="medicao-volta" className="text-sm font-bold">
+      <h3 id="medicao-volta" className="titulo-item">
         Volta em 60 dias
       </h3>
       {clientes === 0 ? (
@@ -46,7 +46,7 @@ function Passos({ medicao, dias }: { medicao: Medicao; dias: number }) {
   const { passos } = medicao;
   return (
     <section aria-labelledby="medicao-passos" className="space-y-2">
-      <h3 id="medicao-passos" className="text-sm font-bold">
+      <h3 id="medicao-passos" className="titulo-item">
         Agendamento pela página, passo a passo ({dias} dias)
       </h3>
       {!passos.booking_started ? (
@@ -87,7 +87,7 @@ export function MedicaoDeRetorno({ shopId, dias }: { shopId: string; dias: numbe
   return (
     <Card className="border-gold/5">
       <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-        <CardTitle className="text-sm font-bold text-muted-foreground">Retorno</CardTitle>
+        <CardTitle className="titulo-cartao">Retorno</CardTitle>
       </CardHeader>
       <CardContent className="pt-6">
         {medicao.isPending ? (

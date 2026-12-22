@@ -33,7 +33,7 @@ export function FaturamentoDoPeriodo({
       data-conferido="inicio-faturamento"
     >
       <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-        <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
+        <CardTitle className="titulo-cartao flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-gold-ink" aria-hidden="true" /> Faturamento do período
         </CardTitle>
       </CardHeader>

@@ -98,42 +98,42 @@ describe("Início: o que vem abaixo de Hoje", () => {
     expect(screen.getByLabelText("hoje")).toBeTruthy();
     expect(screen.queryByText("Acesso rápido")).toBeNull();
     expect(screen.queryByText("Nenhum favorito ainda", { exact: false })).toBeNull();
-    expect(screen.queryByText("Saúde do Sistema")).toBeNull();
+    expect(screen.queryByText("Saúde do sistema")).toBeNull();
     expect(screen.queryByText(/Indicadores dos últimos/)).toBeNull();
   });
 
   it("com Hoje carregado, o resto da página aparece", async () => {
     mocks.hoje = { carregando: false, erro: false };
     montar();
-    expect(await screen.findByText("Saúde do Sistema")).toBeTruthy();
+    expect(await screen.findByText("Saúde do sistema")).toBeTruthy();
     expect(screen.getByText(/Indicadores dos últimos/)).toBeTruthy();
   });
 
   it("se Hoje falhou ao carregar, o resto da página aparece mesmo assim (não fica preso)", async () => {
     mocks.hoje = { carregando: false, erro: true };
     montar();
-    expect(await screen.findByText("Saúde do Sistema")).toBeTruthy();
+    expect(await screen.findByText("Saúde do sistema")).toBeTruthy();
   });
   it("Hoje que nunca termina não esconde o resto para sempre: depois de 4 s ele aparece", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     mocks.hoje = { carregando: true, erro: false };
     montar();
-    expect(screen.queryByText("Saúde do Sistema")).toBeNull();
+    expect(screen.queryByText("Saúde do sistema")).toBeNull();
     act(() => {
       vi.advanceTimersByTime(3900);
     });
-    expect(screen.queryByText("Saúde do Sistema")).toBeNull();
+    expect(screen.queryByText("Saúde do sistema")).toBeNull();
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    expect(screen.getByText("Saúde do Sistema")).toBeTruthy();
+    expect(screen.getByText("Saúde do sistema")).toBeTruthy();
   });
 
   it("a passagem de carregando para carregado mostra o resto sem remontar o cabeçalho", async () => {
     mocks.hoje = { carregando: true, erro: false };
     const { rerender } = montar();
     const titulo = await screen.findByText("O que vamos resolver hoje?");
-    expect(screen.queryByText("Saúde do Sistema")).toBeNull();
+    expect(screen.queryByText("Saúde do sistema")).toBeNull();
     mocks.hoje = { carregando: false, erro: false };
     const Tela = mocks.componente!;
     const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -142,7 +142,7 @@ describe("Início: o que vem abaixo de Hoje", () => {
         <Tela />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText("Saúde do Sistema")).toBeTruthy();
+    expect(await screen.findByText("Saúde do sistema")).toBeTruthy();
     expect(screen.getByText("O que vamos resolver hoje?")).toBe(titulo);
   });
 });

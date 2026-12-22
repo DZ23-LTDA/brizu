@@ -177,7 +177,7 @@ for (const tema of TEMAS)
         );
         await capturar(page, l, tema, "inicio", "indicadores-30-dias");
         const saude = page
-          .locator("div", { has: page.getByText("Saúde do Sistema") })
+          .locator("div", { has: page.getByText("Saúde do sistema") })
           .filter({ has: page.getByText("WhatsApp", { exact: true }) })
           .last();
         await saude.scrollIntoViewIfNeeded();

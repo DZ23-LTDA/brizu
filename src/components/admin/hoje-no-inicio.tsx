@@ -31,7 +31,7 @@ export function HojeNoInicio({
     <Card className="border-gold/5 overflow-hidden">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 border-b border-border/50 bg-muted/20 pb-3">
         <div className="space-y-1">
-          <h2 className="flex items-center gap-2 text-base font-bold">
+          <h2 className="titulo-subsecao flex items-center gap-2">
             <Clock className="h-4 w-4 text-gold-ink" aria-hidden="true" /> Hoje,{" "}
             {rotuloDia(dia, { weekday: "long", day: "numeric", month: "long" })}
           </h2>
@@ -88,7 +88,7 @@ export function HojeNoInicio({
                 >
                   <h3
                     id={`${idDoBloco}-${grupo.chave}`}
-                    className="bg-muted/30 px-4 py-2 text-sm font-semibold break-words"
+                    className="titulo-item bg-muted/30 px-4 py-2 break-words"
                   >
                     {grupo.nome}
                   </h3>
