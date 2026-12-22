@@ -159,16 +159,16 @@ export const getHorariosLivresParaAgendar = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // o MESMO direito que a criação do agendamento exige: operação da loja, ou o profissional só na
-    // própria agenda (escopoDoAtorNaAgenda, a leitura da regra do banco). O ator é a SESSÃO
+    // própria agenda. A regra é UMA só, a do banco (lock_appointment_actor_scope, pelo wrapper
+    // brizu_escopo_do_ator_na_agenda: operator, professional ou NULL). O ator é a SESSÃO
     // (context.userId), nunca o corpo; quem não tem o direito não gasta o teto nem lê nada.
-    const { escopoDoAtorNaAgenda } = await import("@/lib/agenda/escopo-do-ator.server");
-    const escopo = await escopoDoAtorNaAgenda(
-      supabaseAdmin,
-      context.userId,
-      data.shopId,
-      data.professionalId,
+    const { data: escopo, error: escopoErro } = await supabaseAdmin.rpc(
+      "brizu_escopo_do_ator_na_agenda",
+      { _actor_id: context.userId, _shop_id: data.shopId, _professional_id: data.professionalId },
     );
-    if (!escopo) throw new Error("forbidden");
+    // falha de leitura não é "sem direito": erro de servidor, nunca uma leitura liberada
+    if (escopoErro) throw new Error(escopoErro.message);
+    if (escopo !== "operator" && escopo !== "professional") throw new Error("forbidden");
 
     // cada leitura aciona o motor de disponibilidade: um teto por pessoa e loja (a tela chama uma vez por
     // recusa do banco, bem abaixo disto), cobrado só de quem já foi autorizado

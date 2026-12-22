@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // getHorariosLivresParaAgendar (A5): leitura autenticada que aciona o motor de disponibilidade. Quem pede
 // precisa do MESMO direito que a criação do agendamento exige (operação da loja, ou o profissional só na própria
-// agenda: escopoDoAtorNaAgenda); o ator é a sessão; há teto de uso por pessoa e loja; a
+// agenda: a regra única do banco, pelo wrapper brizu_escopo_do_ator_na_agenda); o ator é a sessão; há teto de uso por pessoa e loja; a
 // duração é a do serviço CADASTRADO na loja; e a resposta leva só os horários.
 
 const LOJA = "11111111-1111-4111-8111-111111111111";
@@ -51,6 +51,14 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    // o wrapper do banco: a regra única do escopo do ator
+    rpc: async (nome: string, args: Record<string, unknown>) => {
+      expect(nome).toBe("brizu_escopo_do_ator_na_agenda");
+      estado.escopoArgs.push([args._actor_id, args._shop_id, args._professional_id]);
+      estado.ordem.push("escopo");
+      if (estado.escopoFalha) return { data: null, error: { message: estado.escopoFalha } };
+      return { data: estado.escopo, error: null };
+    },
     from: (tabela: string) => {
       estado.tabelas.push(tabela);
       estado.ordem.push(`leitura:${tabela}`);
@@ -69,14 +77,6 @@ vi.mock("@/integrations/supabase/client.server", () => ({
             };
       return q;
     },
-  },
-}));
-vi.mock("@/lib/agenda/escopo-do-ator.server", () => ({
-  escopoDoAtorNaAgenda: async (_admin: unknown, ...args: unknown[]) => {
-    estado.escopoArgs.push(args);
-    estado.ordem.push("escopo");
-    if (estado.escopoFalha) throw new Error(estado.escopoFalha);
-    return estado.escopo;
   },
 }));
 vi.mock("@/lib/availability.server", () => ({
@@ -168,7 +168,9 @@ describe("getHorariosLivresParaAgendar: quem pode pedir", () => {
     const i = fonte.indexOf("export const getHorariosLivresParaAgendar");
     const trecho = fonte.slice(i, fonte.indexOf("/**\n * Disponibilidade para REMARCAR", i));
     expect(trecho).toContain(".middleware([requireSupabaseAuth])");
-    expect(trecho.indexOf("escopoDoAtorNaAgenda")).toBeLessThan(trecho.indexOf("checkRateLimit"));
+    expect(trecho.indexOf("brizu_escopo_do_ator_na_agenda")).toBeLessThan(
+      trecho.indexOf("checkRateLimit"),
+    );
     expect(trecho).not.toContain("is_shop_member");
   });
 });
