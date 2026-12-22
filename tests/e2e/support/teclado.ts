@@ -362,7 +362,11 @@ export async function passeioDaPagina(
           e.getClientRects().length > 0,
       ).length,
   );
-  const teto = parcial ? parcial.paradas : Math.min(150, Math.max(maximo, focaveis + 5));
+  // o parcial conta PARADAS (as visitas seguidas ao mesmo input de data gastam Tab sem virar parada): o
+  // limite de Tabs é só de segurança (4x; cada input segmentado gasta até 8) e o laço para ao cumprir as
+  // paradas prometidas; se o limite estourar, o relatório diz "teto"
+  const teto = parcial ? parcial.paradas * 4 : Math.min(150, Math.max(maximo, focaveis + 5));
+  let fim = "teto";
   let anterior: Parada | null = null;
   let paradas = 0;
   let saltosParaCima = 0;
@@ -370,11 +374,17 @@ export async function passeioDaPagina(
   let visitasSeguidas = 0;
   let primeira = "";
   for (let i = 0; i < teto; i += 1) {
+    if (parcial && paradas >= parcial.paradas) {
+      terminou = true;
+      fim = "paradas prometidas cumpridas";
+      break;
+    }
     await page.keyboard.press("Tab");
     const parada = await lerParada(page, null);
     // o foco saiu da página (corpo): fim da sequência
     if (parada.chave === "(corpo)") {
       terminou = true;
+      fim = `o foco saiu da página (corpo) após ${paradas} paradas; última: ${anterior?.chave ?? "-"}`;
       break;
     }
     if (parada.repetida) {
@@ -385,6 +395,7 @@ export async function passeioDaPagina(
         visitasSeguidas += 1;
         continue;
       }
+      fim = `repetição de ${parada.chave} após ${paradas} paradas; anterior: ${anterior?.chave ?? "-"}`;
       if (mesma) problemas.push(`armadilha: o Tab não sai de ${parada.chave}`);
       // o fim normal é a volta ao PRIMEIRO controle; voltar a qualquer outro já visto é ciclo (A→B→C→B)
       else if (parada.chave !== primeira) {
@@ -418,11 +429,11 @@ export async function passeioDaPagina(
   if (parcial) {
     if (paradas < parcial.paradas) {
       problemas.push(
-        `o passeio parcial acabou com ${paradas} de ${parcial.paradas} paradas: a cobertura prometida não foi feita`,
+        `o passeio parcial acabou com ${paradas} de ${parcial.paradas} paradas (${fim}): a cobertura prometida não foi feita`,
       );
     }
     console.log(
-      `${rotulo}: passeio PARCIAL de ${parcial.paradas} paradas (${paradas} feitas). ${parcial.motivo}`,
+      `${rotulo}: passeio PARCIAL de ${parcial.paradas} paradas (${paradas} feitas; fim: ${fim}). ${parcial.motivo}`,
     );
   } else if (!terminou) {
     problemas.push(
