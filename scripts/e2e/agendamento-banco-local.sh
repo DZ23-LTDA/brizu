@@ -524,6 +524,12 @@ no_grupo 3 && $PW test tests/e2e/teclado-paginas.spec.ts --project=desktop-chrom
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/teclado-login.spec.ts --project=desktop-chromium --retries=0
 
+# R094: o token de uma sessão apagada ("sair") é recusado pela API do banco (gancho
+# pre-request da 2830) e pelo Storage (política da 3080); uma sessão nova da dona
+# segue funcionando. Só pedidos HTTP pelo fetch do Node (sem navegador), segundos.
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/sessao-revogada-api.spec.ts --project=desktop-chromium --retries=0
+
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
 # envio, no desktop (1280) e no celular (390), cada um na sua conversa (fixture
