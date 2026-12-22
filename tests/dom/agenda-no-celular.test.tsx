@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
+
 // Agenda no celular (A2): abre na Lista do dia (cartões por horário), com seletor de
 // profissional; a Semana vira lista agrupada por dia; o Dia mostra uma coluna por vez.
 // No desktop nada disso aparece. As grades (Dia e Semana) são dublês: a lista é a de verdade.
@@ -19,9 +21,14 @@ const mocks = vi.hoisted(() => ({
   updates: 0,
 }));
 
-const inicio = new Date();
-inicio.setHours(15, 0, 0, 0);
-const fim = new Date(inicio.getTime() + 30 * 60000);
+// "Hoje às 15h" no relógio da LOJA, como o produto (hojeNaLoja/diaNaLoja), e não no
+// fuso do processo: com TZ=UTC entre 21h e 24h de Brasília, new Date().setHours(15)
+// caía no dia SEGUINTE da loja e a Semana mostrava "hoje" sem atendimentos.
+function hojeAsQuinzeNaLoja() {
+  const inicio = instanteNaLoja(hojeNaLoja(), "15:00");
+  return { inicio, fim: new Date(inicio.getTime() + 30 * 60000) };
+}
+const { inicio, fim } = hojeAsQuinzeNaLoja();
 const PROFISSIONAIS = [
   { id: "prof-1", name: "Bia", active: true },
   { id: "prof-2", name: "Caio", active: true },
@@ -205,7 +212,15 @@ vi.mock("@/lib/google-calendar.functions", () => ({
 
 await import("@/routes/_authenticated/admin/agenda");
 
+/** Reposiciona o atendimento em "hoje às 15h" da loja, pelo relógio atual (real ou fixo). */
+function atendimentoHoje() {
+  const { inicio: i, fim: f } = hojeAsQuinzeNaLoja();
+  AGENDAMENTO.starts_at = i.toISOString();
+  AGENDAMENTO.ends_at = f.toISOString();
+}
+
 beforeEach(() => {
+  atendimentoHoje();
   mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.updates = 0;
   // o banco grava o evento junto com a falta e o servidor devolve o valor gravado
@@ -344,6 +359,31 @@ describe("Agenda no celular", () => {
     const hoje = dias.find((d) => d.textContent?.includes("hoje"));
     expect(hoje).toBeTruthy();
     expect(within(hoje!).getByTestId("agenda-lista-appt")).toBeTruthy();
+  });
+
+  // Bordas do dia em Brasília, com o processo em qualquer fuso (a qa/ roda em UTC):
+  // 23:59 de 21/12 (02:59 UTC de 22/12) e 00:01 de 22/12 (03:01 UTC). Só o Date é
+  // fixado: os timers reais seguem para o findBy/waitFor.
+  it.each([
+    ["23:59 de Brasília (já 22/12 em UTC)", "2026-12-22T02:59:00Z", "2026-12-21"],
+    ["00:01 de Brasília", "2026-12-22T03:01:00Z", "2026-12-22"],
+  ])("Semana: o atendimento de hoje fica no dia de hoje às %s", async (_, agora, dia) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(agora));
+      atendimentoHoje();
+      simularTela(true);
+      const Tela = mocks.componente!;
+      render(<Tela />);
+      await screen.findByTestId("agenda-lista-appt");
+      await trocarAba("Semana");
+      const dias = await screen.findAllByTestId("semana-dia");
+      const hoje = dias.find((d) => d.textContent?.includes("hoje"));
+      expect(hoje?.getAttribute("data-dia")).toBe(dia);
+      expect(within(hoje!).getByTestId("agenda-lista-appt")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Dia de um profissional sem atendimentos diz de quem é o dia", async () => {
