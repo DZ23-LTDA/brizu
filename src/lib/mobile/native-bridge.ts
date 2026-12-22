@@ -1,5 +1,6 @@
 import { platform, clearSecrets } from "@/lib/conta/secure-storage";
 import { sanitizeInternalRedirect } from "@/lib/conta/safe-redirect";
+import { resultadoDoErroDeSessao, type ResultadoDaSessao } from "@/lib/conta/erro-de-sessao";
 
 /**
  * Ponte entre o shell nativo (Capacitor) e a aplicação.
@@ -55,6 +56,40 @@ export function deepLinkToPath(url: string, allowedHosts: string[]): string | nu
   return sanitizeInternalRedirect(`${parsed.pathname}${parsed.search}${parsed.hash}`);
 }
 
+/**
+ * Áreas que só abrem com sessão (as rotas sob `_authenticated`). Deep link para
+ * elas só navega depois que o servidor confirma a sessão; as públicas (loja,
+ * agendamento, login) abrem sempre.
+ */
+const AREAS_PROTEGIDAS =
+  /^\/(?:admin|app|comecar|configurar|conta|platform|professional|escolher-contexto|sem-acesso)(?:[/?#]|$)/i;
+
+export function caminhoProtegido(path: string): boolean {
+  // decodifica até estabilizar: `/%61dmin` e `/%2561dmin` não escapam da conferência
+  let atual = path;
+  for (let i = 0; i < 4; i += 1) {
+    // `/./admin`, `/a/../admin` e `/%2e/admin` viram `/admin`, como no roteador
+    try {
+      const url = new URL(atual, "https://normaliza.invalid");
+      atual = `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+      return true;
+    }
+    if (AREAS_PROTEGIDAS.test(atual)) return true;
+    let proximo: string;
+    try {
+      proximo = decodeURIComponent(atual);
+    } catch {
+      return true; // não decodifica: na dúvida, trata como protegido
+    }
+    if (proximo === atual) return false;
+    atual = proximo;
+  }
+  return true;
+}
+
+export { resultadoDoErroDeSessao, type ResultadoDaSessao };
+
 export type NativeBridgeOptions = {
   /** Hosts que podem originar um deep link para dentro do app. */
   allowedHosts: string[];
@@ -64,8 +99,11 @@ export type NativeBridgeOptions = {
    * Chamado quando o app volta do segundo plano ou abre por deep link
    * autenticado. Precisa revalidar a sessão CONTRA O SERVIDOR — abrir uma tela
    * autenticada só porque existe token local é confiar no cliente.
+   * Qualquer resultado diferente de "ok" (ou uma falha) quer dizer sessão não
+   * confirmada: o deep link para área protegida não navega e leva ao login, com
+   * o aviso de falta de conexão quando for o caso (R101).
    */
-  revalidateSession: () => void | Promise<void>;
+  revalidateSession: () => ResultadoDaSessao | Promise<ResultadoDaSessao>;
 };
 
 export async function initNativeBridge(options: NativeBridgeOptions): Promise<void> {
@@ -86,13 +124,46 @@ export async function initNativeBridge(options: NativeBridgeOptions): Promise<vo
   const urlOpen = await App.addListener("appUrlOpen", (event) => {
     const path = deepLinkToPath(event.url, options.allowedHosts);
     if (!path) return;
-    void Promise.resolve(options.revalidateSession()).finally(() => options.navigate(path));
+    // destino público não depende da sessão: abre na hora, sem esperar o servidor
+    if (!caminhoProtegido(path)) {
+      options.navigate(path);
+      return;
+    }
+    void Promise.resolve()
+      .then(() => options.revalidateSession())
+      .then(
+        (resultado): ResultadoDaSessao => resultado,
+        (): ResultadoDaSessao => "sem-conexao",
+      )
+      .then((resultado) => {
+        if (resultado === "ok") {
+          options.navigate(path);
+          return;
+        }
+        const motivo = resultado === "sem-conexao" ? "&motivo=sem-conexao" : "";
+        options.navigate(`/login?redirect=${encodeURIComponent(path)}${motivo}`);
+      });
   });
   teardown.push(() => void urlOpen.remove());
 
   const stateChange = await App.addListener("appStateChange", ({ isActive }) => {
     // Ao voltar do segundo plano a sessão pode ter expirado ou sido revogada.
-    if (isActive) void options.revalidateSession();
+    if (!isActive) return;
+    // sessão recusada pelo servidor com uma área protegida aberta: vai ao login e
+    // volta ao mesmo lugar depois. Rede caída não desloga: a tela já aberta fica
+    // (o servidor segue sendo a autoridade nas chamadas).
+    void Promise.resolve()
+      .then(() => options.revalidateSession())
+      .then(
+        (resultado) => {
+          if (resultado !== "recusada") return;
+          const { pathname, search, hash } = window.location;
+          const atual = `${pathname}${search}${hash ?? ""}`;
+          if (!caminhoProtegido(atual)) return;
+          options.navigate(`/login?redirect=${encodeURIComponent(atual)}`);
+        },
+        () => undefined,
+      );
   });
   teardown.push(() => void stateChange.remove());
 

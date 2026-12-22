@@ -1,6 +1,11 @@
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { initNativeBridge, stopNativeBridge } from "@/lib/mobile/native-bridge";
+import {
+  initNativeBridge,
+  stopNativeBridge,
+  type ResultadoDaSessao,
+} from "@/lib/mobile/native-bridge";
+import { confirmarSessaoComPrazo } from "@/lib/conta/erro-de-sessao";
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { logger } from "@/lib/infra/logger";
 
@@ -25,14 +30,15 @@ export function NativeShell({ allowedHosts }: { allowedHosts: string[] }) {
        * autenticada por deep link só porque existe token no aparelho seria
        * confiar no cliente — e um link recebido por notificação vem de fora.
        */
-      revalidateSession: async () => {
-        // rede caiu: a revalidação fica para a próxima vez, sem rejeição solta
-        // (a ponte nativa navega do mesmo jeito e o servidor continua a autoridade)
+      revalidateSession: async (): Promise<ResultadoDaSessao> => {
+        // só "ok" libera a área protegida; sessão recusada ou rede caída leva ao
+        // login, e a rede caída avisa que não deu para confirmar a sessão (R101)
         try {
           const supabase = await carregarSupabase();
-          await supabase.auth.getUser();
+          return await confirmarSessaoComPrazo(() => supabase.auth.getUser());
         } catch (erro) {
           logger.warn("[native-shell] sessão não revalidada", erro);
+          return "sem-conexao";
         }
       },
     });

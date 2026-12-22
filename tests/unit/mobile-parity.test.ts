@@ -31,7 +31,8 @@ describe("Paridade e segurança do aplicativo", () => {
 
   it("PUSH_DEEP_LINK_AUTHORIZATION — a sessão é revalidada no servidor antes de navegar", () => {
     const bridge = read("src/lib/mobile/native-bridge.ts");
-    expect(bridge).toMatch(/revalidateSession\(\)\)\.finally\(\(\) => options\.navigate\(path\)\)/);
+    expect(bridge).toMatch(/options\.revalidateSession\(\)/);
+    expect(bridge).not.toMatch(/\.finally\(/);
     const shell = read("src/components/mobile/native-shell.tsx");
     expect(shell).toMatch(/supabase\.auth\.getUser\(\)/);
   });

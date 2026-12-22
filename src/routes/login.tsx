@@ -27,12 +27,16 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/comum/phone";
 import { mensagemDeErroDeAuth } from "@/lib/conta/erro-de-autenticacao";
+import { resultadoDoErroDeSessao } from "@/lib/conta/erro-de-sessao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 
 /** `cadastro=1` abre direto em "criar conta" (botão "Cadastrar meu negócio"). */
-type LoginSearch = { redirect?: string; cadastro?: boolean };
+// quanto esperar o servidor confirmar a sessão antes de tratar como falha de rede
+const PRAZO_DA_CONFIRMACAO_MS = 8000;
+
+type LoginSearch = { redirect?: string; cadastro?: boolean; motivo?: "sem-conexao" };
 
 /**
  * O login roda em 3 dominios diferentes. Em `adm.dz23.com.br` ele e o acesso ao
@@ -76,6 +80,7 @@ export const Route = createFileRoute("/login")({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
     cadastro:
       search.cadastro === "1" || search.cadastro === 1 || search.cadastro === true || undefined,
+    motivo: search.motivo === "sem-conexao" ? "sem-conexao" : undefined,
   }),
   /*
    * Titulo fixo: este app serve `brizu.com.br` e mais nada.
@@ -110,6 +115,80 @@ function LoginPage() {
     else if (ehControlPlane) navigate({ to: "/platform" });
     else navigate({ to: "/escolher-contexto" });
   }, [safeRedirect, navigate, ehControlPlane]);
+
+  // um único caminho para "ir ao destino": com destino de volta (deep link, link
+  // protegido) a sessão local não basta, o servidor confirma antes de reabrir a área
+  // protegida (R101). Recém autenticado (a sessão acabou de ser emitida), falha de
+  // rede ou 5xx no getUser segue ao destino sem deslogar; só sessão recusada barra.
+  const navegou = useRef(false);
+  // uma tentativa por vez: o SIGNED_IN e o handler do login não navegam em dobro
+  const emCurso = useRef<Promise<boolean> | null>(null);
+  const getUserEmVoo = useRef<ReturnType<typeof supabase.auth.getUser> | null>(null);
+  type OpcoesDeSeguir = { recemAutenticado?: boolean; cancelado?: () => boolean };
+  const confirmarENavegar = useCallback(
+    async (opcoes?: OpcoesDeSeguir): Promise<boolean> => {
+      if (safeRedirect) {
+        let usuario: { user: unknown } | null = null;
+        let erro: { name?: string; status?: number; code?: string } | null = null;
+        // prazo finito: sem resposta do servidor conta como falha de rede, para o
+        // spinner e a fila de navegação nunca ficarem presos
+        let relogio: ReturnType<typeof setTimeout> | undefined;
+        try {
+          // restauração da sessão e SIGNED_IN dividem um getUser em voo (rede lenta).
+          // Quem acabou de autenticar sempre abre o seu: a resposta atrasada de uma
+          // chamada anterior ao login não pode decidir o destino
+          if (opcoes?.recemAutenticado || !getUserEmVoo.current) {
+            const chamada = supabase.auth.getUser();
+            getUserEmVoo.current = chamada;
+            void chamada
+              .finally(() => {
+                if (getUserEmVoo.current === chamada) getUserEmVoo.current = null;
+              })
+              .catch(() => undefined);
+          }
+          const resposta = await Promise.race([
+            getUserEmVoo.current,
+            new Promise<never>((_, rejeitar) => {
+              relogio = setTimeout(() => rejeitar(new Error("prazo")), PRAZO_DA_CONFIRMACAO_MS);
+            }),
+          ]);
+          usuario = resposta.data;
+          erro = resposta.error;
+        } catch {
+          erro = { name: "AuthRetryableFetchError" };
+        } finally {
+          clearTimeout(relogio);
+        }
+        if (opcoes?.cancelado?.()) return false;
+        const confirmado = !erro && Boolean(usuario?.user);
+        const rede = Boolean(erro) && resultadoDoErroDeSessao(erro) === "sem-conexao";
+        if (!confirmado && !(opcoes?.recemAutenticado && rede)) {
+          if (opcoes?.recemAutenticado) {
+            toast.error("Não foi possível confirmar sua sessão. Entre de novo.");
+          }
+          return false;
+        }
+      }
+      navegou.current = true;
+      goNext();
+      return true;
+    },
+    [safeRedirect, goNext],
+  );
+  const seguir = useCallback(
+    async (opcoes?: OpcoesDeSeguir): Promise<boolean> => {
+      while (emCurso.current) await emCurso.current.catch(() => false);
+      if (navegou.current) return true;
+      const tentativa = confirmarENavegar(opcoes);
+      emCurso.current = tentativa;
+      try {
+        return await tentativa;
+      } finally {
+        emCurso.current = null;
+      }
+    },
+    [confirmarENavegar],
+  );
 
   const [submitting, setSubmitting] = useState(false);
   // Turnstile ("não sou robô"): um token por envio. E-mail: o Supabase Auth
@@ -194,18 +273,25 @@ function LoginPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
+    const cancelado = () => cancelled;
+    let agendado: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       const { data } = await supabase.auth.getSession();
-      if (!cancelled && data.session) goNext();
+      if (cancelled || !data.session) return;
+      await seguir({ cancelado });
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" && safeRedirect) goNext();
+      // fora do callback: chamar o Auth aqui dentro pode travar o cliente (deadlock)
+      if (event === "SIGNED_IN" && safeRedirect) {
+        agendado = setTimeout(() => void seguir({ cancelado }), 0);
+      }
     });
     return () => {
       cancelled = true;
+      clearTimeout(agendado);
       sub.subscription.unsubscribe();
     };
-  }, [safeRedirect, goNext]);
+  }, [safeRedirect, seguir]);
 
   async function onSubmit(values: LoginInput) {
     if (semCaptcha(captcha, captchaAtivo)) return;
@@ -235,9 +321,11 @@ function LoginPage() {
         // caminho nenhum para o painel. `/comecar` é a porta que faltava; quem
         // só quer agendar sai de lá para `/app` num clique. Um `redirect`
         // explícito na URL continua mandando.
-        leaving = true;
-        if (safeRedirect) goNext();
-        else navigate({ to: "/comecar" });
+        if (safeRedirect) leaving = await seguir({ recemAutenticado: true });
+        else {
+          leaving = true;
+          navigate({ to: "/comecar" });
+        }
         return;
       }
 
@@ -261,8 +349,7 @@ function LoginPage() {
       toast.success("Bem-vindo!");
       const { setActiveContextKey } = await import("@/lib/loja/active-context");
       setActiveContextKey(null);
-      leaving = true;
-      goNext();
+      leaving = await seguir({ recemAutenticado: true });
     } finally {
       // o token só vale uma vez: pede outro para a próxima tentativa
       if (!leaving) captchaRef.current?.reset();
@@ -328,8 +415,7 @@ function LoginPage() {
       toast.success("Autenticado por biometria!");
       const { setActiveContextKey } = await import("@/lib/loja/active-context");
       setActiveContextKey(null);
-      leaving = true;
-      goNext();
+      leaving = await seguir({ recemAutenticado: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Falha na autenticação biométrica";
       if (!/NotAllowed|AbortError|cancel/i.test(message))
@@ -392,8 +478,7 @@ function LoginPage() {
         return;
       }
       toast.success("Bem-vindo!");
-      leaving = true;
-      goNext();
+      leaving = await seguir({ recemAutenticado: true });
     } catch (error: unknown) {
       toast.error(mensagemDeErroParaTela(error, "Falha ao validar o código."));
     } finally {
@@ -595,6 +680,15 @@ function LoginPage() {
             </div>
           ) : (
             <>
+              {search.motivo === "sem-conexao" && (
+                <p
+                  role="status"
+                  className="mb-3 rounded-md border border-border bg-muted p-3 text-sm"
+                >
+                  Não foi possível confirmar sua sessão (sem conexão). Confira a internet e entre de
+                  novo; você volta para onde estava.
+                </p>
+              )}
               <form
                 method="post"
                 onSubmit={handleSubmit(onSubmit)}

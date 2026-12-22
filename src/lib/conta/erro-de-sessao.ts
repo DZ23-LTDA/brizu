@@ -1,0 +1,56 @@
+/** Resultado da revalidação: só "ok" libera área protegida (fail-closed). */
+export type ResultadoDaSessao = "ok" | "recusada" | "sem-conexao";
+
+const CODIGOS_DE_SESSAO_INVALIDA = new Set([
+  "session_not_found",
+  "session_expired",
+  "bad_jwt",
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "user_not_found",
+]);
+
+/**
+ * Erro do `getUser()` → resultado. "recusada" só quando o servidor diz que a sessão
+ * é inválida (401/403, sem sessão ou código de sessão inválida); falha de rede,
+ * timeout e 5xx são "sem-conexao" e não deslogam ninguém.
+ */
+export function resultadoDoErroDeSessao(
+  erro: { name?: string; status?: number; code?: string } | null | undefined,
+): ResultadoDaSessao {
+  if (!erro) return "ok";
+  if (erro.name === "AuthSessionMissingError") return "recusada";
+  if (erro.status === 401 || erro.status === 403) return "recusada";
+  if (erro.code && CODIGOS_DE_SESSAO_INVALIDA.has(erro.code)) return "recusada";
+  return "sem-conexao";
+}
+
+/** Quanto esperar o servidor confirmar a sessão antes de tratar como falha de rede. */
+export const PRAZO_DA_CONFIRMACAO_MS = 8000;
+
+/**
+ * Confirma a sessão no servidor com prazo finito: sem resposta, ou chamada que lança,
+ * é "sem-conexao". Só usuário confirmado é "ok".
+ */
+export async function confirmarSessaoComPrazo(
+  getUser: () => Promise<{ data: { user: unknown } | null; error: unknown }>,
+  prazoMs: number = PRAZO_DA_CONFIRMACAO_MS,
+): Promise<ResultadoDaSessao> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const resposta = await Promise.race([
+      getUser(),
+      new Promise<never>((_, rejeitar) => {
+        relogio = setTimeout(() => rejeitar(new Error("prazo")), prazoMs);
+      }),
+    ]);
+    if (!resposta.error) return resposta.data?.user ? "ok" : "recusada";
+    return resultadoDoErroDeSessao(
+      resposta.error as { name?: string; status?: number; code?: string },
+    );
+  } catch {
+    return "sem-conexao";
+  } finally {
+    clearTimeout(relogio);
+  }
+}
