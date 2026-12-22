@@ -55,6 +55,7 @@ import { RolesLoadError } from "@/components/rbac/roles-load-error";
 import { redirect } from "@tanstack/react-router";
 import { getMyRoles } from "@/lib/plataforma/rbac.functions";
 import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
+import { rotaSoDaPlataforma } from "@/lib/plataforma/rota-so-da-plataforma";
 import { getActiveContextKey, setActiveContextKey } from "@/lib/loja/active-context";
 import {
   consultaDeContextoSupabase,
@@ -160,6 +161,10 @@ function AdminLayout() {
     if (!rbacCheck || rbacCheck.ok) return;
     void navigate({ to: rbacCheck.redirect, replace: true });
   }, [rbacCheck, navigate]);
+
+  // as telas de loja só montam com a loja resolvida; as da plataforma (/admin/blog, só super_admin) não
+  // leem a loja: montam sempre que a trava deixou abrir, mesmo numa conta de plataforma sem loja
+  const montaSemLoja = rbacCheck?.ok === true && rotaSoDaPlataforma(pathname);
 
   // menu = o que a trava deixa abrir para os papéis deste contexto (uma regra só)
   const visibleNav = filtrarNavPorAcesso(NAV, contextualRoles);
@@ -336,7 +341,9 @@ function AdminLayout() {
               />
               {/* As telas de loja só montam com a loja admin resolvida: nada consulta
                   ou grava sem loja (nem durante o carregamento, nem sem escolha). */}
-              {precisaEscolher ? (
+              {montaSemLoja ? (
+                <Outlet />
+              ) : precisaEscolher ? (
                 // mais de uma loja e nenhuma escolhida: o painel não adivinha a loja
                 // (antes caía na "primeira"); a pessoa escolhe no seletor
                 <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-4 py-3 text-sm">

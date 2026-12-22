@@ -14,7 +14,7 @@ describe("AdminLayout e a loja ativa", () => {
   });
 
   it("com várias lojas e nenhuma escolhida, pede a escolha", () => {
-    expect(layout).toMatch(/\{precisaEscolher \? \(/);
+    expect(layout).toMatch(/: precisaEscolher \? \(/);
     expect(layout).toContain("Escolha a loja para continuar");
     expect(layout).toMatch(/precisaEscolher \? "Escolha a loja" : "Painel"/);
   });
@@ -25,7 +25,11 @@ describe("AdminLayout e a loja ativa", () => {
   it("sem loja escolhida, nada de loja roda: nem as telas, nem a central humana, nem o banner do plano", () => {
     // as telas só montam com loja resolvida (nem carregando, nem sem escolha, nem sem loja)
     expect(layout).toMatch(/\) : shop\?\.id \? \(\s*<Outlet \/>/);
-    expect(layout.match(/<Outlet \/>/g)?.length).toBe(1);
+    // a única exceção são as telas só da plataforma (/admin/blog), que não leem a loja e montam antes da
+    // escolha de loja; a lista e a prova de que só o super_admin as abre: rota-so-da-plataforma.test.ts
+    expect(layout).toMatch(/\{montaSemLoja \? \(\s*<Outlet \/>\s*\) : precisaEscolher \? \(/);
+    expect(layout).toContain("rbacCheck?.ok === true && rotaSoDaPlataforma(pathname)");
+    expect(layout.match(/<Outlet \/>/g)?.length).toBe(2);
     expect(layout).toContain("Nenhuma loja encontrada para a sua conta.");
     // erro ao ler a loja vem antes do "sem loja" (não oferece cadastrar outra)
     expect(layout.indexOf("Não foi possível carregar a loja agora.")).toBeLessThan(
