@@ -19,7 +19,8 @@
 #    página pública do APP mostrar esse nome, prova de que o app lê ESTE banco;
 # 4. roda contraste-campos.spec.ts (/login), agendar-ultima-escolha.spec.ts (celular),
 #    fontes-adiadas.spec.ts e fontes-reserva.spec.ts (o /agendar da loja A), agendar-disputa.spec.ts
-#    (celular e desktop, 4 reservas conferidas no banco) e agendamento.spec.ts;
+#    (celular e desktop, 4 reservas conferidas no banco) e agendamento.spec.ts
+#    (cls-paginas.spec.ts, o CLS da loja A e do /agendar dela, roda no grupo 3);
 # 5. confere no banco que o MESMO id da resposta 201 foi gravado na loja A, hoje
 #    + 2 dias (data calculada uma vez, E2E_DIA) às 10:30 no fuso da loja, no
 #    profissional da dona, para a ficha com
@@ -523,6 +524,14 @@ no_grupo 3 && $PW test tests/e2e/axe-logado-restante.spec.ts --project=desktop-c
 no_grupo 3 && $PW test tests/e2e/teclado-paginas.spec.ts --project=desktop-chromium --retries=0
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/teclado-login.spec.ts --project=desktop-chromium --retries=0
+# CLS da loja semeada e do /agendar dela, a 390 e a 1280 px, com a lista de quem
+# se deslocou (a home e os planos rodam no contraste-e2e, sem banco)
+# o título de cada página traz o nome da loja da execução (o token), prova de que é ela
+export E2E_ROTAS_CLS="/$E2E_BOOK_SLUG,/agendar/$E2E_BOOK_SLUG" E2E_TITULO_CLS="$E2E_BOOK_TOKEN"
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/cls-paginas.spec.ts --project=desktop-chromium --retries=0
+# só para este spec: nenhum Playwright depois daqui herda as rotas da loja
+unset E2E_ROTAS_CLS E2E_TITULO_CLS
 
 # R094: o token de uma sessão apagada ("sair") é recusado pela API do banco (gancho
 # pre-request da 2830) e pelo Storage (política da 3080); uma sessão nova da dona
