@@ -79,16 +79,17 @@ test("o profissional só vê o que é dele e o atendimento concluído vira comis
 
     // conclui o atendimento das 10:00
     await page.goto("/professional/agenda");
-    await page.getByRole("button", { name: "Concluir atendimento das 10:00" }).click();
+    // o atendimento está confirmado: Chegou em destaque e Concluir no "⋯" (barbeiro sozinho, sem etapa a mais)
+    await page.getByRole("button", { name: "Mais ações de Cliente E2E Meu às 10:00" }).click();
+    await page.getByRole("menuitem", { name: "Concluir" }).click();
     await expect(
       page.getByText(/^Atendimento concluído com \d+ baixa\(s\) de insumo\.$/).first(),
     ).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("button", { name: "Concluir atendimento das 10:00" })).toHaveCount(
-      0,
-      { timeout: 30_000 },
-    );
+    await expect(
+      page.getByRole("button", { name: "Mais ações de Cliente E2E Meu às 10:00" }),
+    ).toHaveCount(0, { timeout: 30_000 });
 
     // a comissão do atendimento aparece; a do colega continua fora
     await page.goto("/professional/comissoes");

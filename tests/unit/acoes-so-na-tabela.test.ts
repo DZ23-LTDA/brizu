@@ -20,12 +20,14 @@ function funcao(fonte: string, nome: string): string {
 
 const agenda = ler("src/routes/_authenticated/admin/agenda.tsx");
 const hoje = ler("src/routes/_authenticated/admin/hoje.tsx");
+const profissional = ler("src/routes/_authenticated/professional.agenda.tsx");
 const acoes = ler("src/components/agenda/acoes-do-atendimento.tsx");
 
 const COMPONENTES_DE_ACAO: Array<[string, string]> = [
   ["ApptCard (detalhe da Agenda)", funcao(agenda, "ApptCard")],
   ["KanbanView (Por situação)", funcao(agenda, "KanbanView")],
   ["ApptOperationalCard (Hoje)", funcao(hoje, "ApptOperationalCard")],
+  ["ProAgenda (Minha agenda do profissional)", funcao(profissional, "ProAgenda")],
   ["AcoesDoAtendimento", acoes],
 ];
 
@@ -55,9 +57,10 @@ describe("a regra de situação mora só na tabela", () => {
     }
   });
 
-  it("o detalhe, o Quadro e o Hoje usam o componente das ações", () => {
+  it("o detalhe, o Quadro, o Hoje e a agenda do profissional usam o componente das ações", () => {
     expect(funcao(agenda, "ApptCard")).toContain("<AcoesDoAtendimento");
     expect(funcao(agenda, "KanbanView")).toContain("<AcoesDoAtendimento");
     expect(funcao(hoje, "ApptOperationalCard")).toContain("<AcoesDoAtendimento");
+    expect(funcao(profissional, "ProAgenda")).toContain("<AcoesDoAtendimento");
   });
 });

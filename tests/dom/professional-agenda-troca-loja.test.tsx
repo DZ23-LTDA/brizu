@@ -40,6 +40,8 @@ vi.mock("@/components/context-switcher", () => ({
 }));
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
 vi.mock("@/lib/financeiro/consumption.functions", () => ({ setAppointmentStatusServer: () => {} }));
+vi.mock("@/lib/agenda-v2.functions", () => ({ checkInPelaEquipe: () => {} }));
+vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({ previaDaFalta: () => {} }));
 
 const amanha = new Date(Date.now() + 86400000);
 amanha.setHours(10, 0, 0, 0);
@@ -68,6 +70,7 @@ vi.mock("@/integrations/supabase/client", () => ({
             starts_at: amanha.toISOString(),
             ends_at: amanha.toISOString(),
             status: "confirmed",
+            checked_in_at: null,
             price: pro === "pro-a" ? 50 : 70,
             notes: `nota da ${pro}`,
             client_id: mocks.nomesComErro ? "cli-1" : null,
@@ -118,9 +121,9 @@ describe("Agenda do profissional na troca de loja", () => {
 
     mocks.shop = { id: "shop-b" };
     r.rerender(<Tela />);
-    // a B ainda não respondeu: nada da A na tela, nem botão de concluir
+    // a B ainda não respondeu: nada da A na tela, nem botão de ação
     await waitFor(() => expect(screen.queryByText(/50,00/)).toBeNull());
-    expect(screen.queryByRole("button", { name: /concluir atendimento/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /chegou|mais ações/i })).toBeNull();
 
     await waitFor(() => expect(mocks.soltarB).not.toBeNull());
     await act(async () => mocks.soltarB!());
@@ -164,7 +167,7 @@ describe("Agenda do profissional na troca de loja", () => {
     expect(await screen.findByText(/50,00/)).toBeTruthy();
     expect(screen.getByText(/^Cliente/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("button", { name: /concluir atendimento/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Chegou" })).toBeTruthy();
     // a causa fica no log (mensagem do erro), não um "{}" vazio
     expect(logs.warn).toHaveBeenCalledWith(
       expect.stringMatching(/nomes dos clientes/),

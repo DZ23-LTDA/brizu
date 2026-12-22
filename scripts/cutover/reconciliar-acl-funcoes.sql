@@ -136,6 +136,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_assistente_publicar(uuid) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_assistente_publicar(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_assistente_servicos(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_assistente_servicos(uuid,jsonb) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_atendimentos_com_falta_desfeita(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_atendimentos_com_falta_desfeita(uuid[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uuid[],uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uuid[],uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_auth_sms_concluir(text,text) FROM PUBLIC, anon, authenticated, service_role;

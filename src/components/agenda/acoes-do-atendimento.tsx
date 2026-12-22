@@ -38,6 +38,7 @@ export function AcoesDoAtendimento({
   onAcao,
   secundaria,
   semMenu = false,
+  permitidas,
   className,
 }: {
   atendimento: AtendimentoParaAcoes;
@@ -47,9 +48,18 @@ export function AcoesDoAtendimento({
   secundaria?: (acao: AcaoDoAtendimento) => ReactNode;
   /** só a ação principal (o Quadro): o resto está no detalhe */
   semMenu?: boolean;
+  /** só estas ações aparecem (o profissional não cancela nem remarca); sem a lista, todas da tabela */
+  permitidas?: readonly AcaoDoAtendimento[];
   className?: string;
 }) {
-  const acoes = acoesDaSituacao(atendimento);
+  const todas = acoesDaSituacao(atendimento);
+  const vale = (acao: AcaoDoAtendimento) => !permitidas || permitidas.includes(acao);
+  const acoes = {
+    ...todas,
+    principal: todas.principal && vale(todas.principal) ? todas.principal : null,
+    secundarias: todas.secundarias.filter(vale),
+    menu: todas.menu.filter(vale),
+  };
   const cliente = atendimento.clientName ?? "Cliente";
   const hora = formatTimeBR(atendimento.starts_at);
   // o nome acessível começa pelo texto visível (WCAG 2.5.3) e diz de quem é o atendimento

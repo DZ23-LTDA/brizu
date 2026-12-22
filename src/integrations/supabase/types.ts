@@ -16425,6 +16425,10 @@ export type Database = {
         Args: { _invite_id: string }
         Returns: Json
       }
+      brizu_atendimentos_com_falta_desfeita: {
+        Args: { _appointment_ids: string[] }
+        Returns: string[]
+      }
       brizu_expirar_pedidos_de_midia_whatsapp: {
         Args: Record<PropertyKey, never>
         Returns: number

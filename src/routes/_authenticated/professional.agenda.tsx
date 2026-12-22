@@ -1,4 +1,3 @@
-import { emAberto } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
@@ -13,6 +12,17 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
+import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
+import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
+import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
+import type { AcaoDoAtendimento } from "@/lib/agenda/acoes-da-situacao";
+import {
+  MENSAGEM_FALTA_SEM_CONFIRMACAO,
+  marcarFalta,
+  mensagemDaFaltaRegistrada,
+} from "@/lib/marcar-falta";
+import { formatTimeBR } from "@/lib/comum/format";
+import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja/loja-somente-leitura";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -25,6 +35,7 @@ type Appt = {
   starts_at: string;
   ends_at: string;
   status: string;
+  checked_in_at: string | null;
   price: number | null;
   notes: string | null;
   client_id: string | null;
@@ -38,6 +49,44 @@ const STATUS_LABEL: Record<string, string> = {
   canceled: "Cancelado",
   no_show: "Faltou",
 };
+
+/**
+ * O que o profissional faz no PRÓPRIO atendimento: confirmar, registrar a chegada, concluir e marcar a
+ * falta (o banco confere de novo, por atendimento: brizu_mudar_status_atendimento e
+ * brizu_checkin_atendimento). Cancelar, remarcar e desfazer chegada ou falta ficam com a gerência.
+ */
+const ACOES_DO_PROFISSIONAL: readonly AcaoDoAtendimento[] = [
+  "confirmar",
+  "chegou",
+  "concluir",
+  "faltou",
+];
+
+/** A tolerância (min) depois do horário marcado: antes dela o cliente ainda pode chegar, nada de falta. */
+const TOLERANCIA_DA_FALTA_MIN = 15;
+
+/** Dentro da tolerância o cliente ainda pode chegar, e falta desfeita não se refaz: nada de falta. */
+const ACOES_ANTES_DO_HORARIO = ACOES_DO_PROFISSIONAL.filter((acao) => acao !== "faltou");
+
+function mensagemDoStatus(code: string): string {
+  return code === "INSUFFICIENT_STOCK"
+    ? "Estoque insuficiente. Avise a gerência antes de concluir o atendimento."
+    : code === "LEGACY_COMPLETED"
+      ? "Este atendimento antigo já estava concluído."
+      : code === "READ_ONLY"
+        ? MENSAGEM_LOJA_SOMENTE_LEITURA
+        : code === "TOO_EARLY"
+          ? "A falta só pode ser marcada 15 minutos depois do horário do atendimento."
+          : code === "REVIEWED"
+            ? "A gerência já desfez a falta deste atendimento. Fale com ela para marcar de novo."
+            : code === "ARRIVED"
+              ? "O cliente já chegou: o atendimento segue para concluir."
+              : code === "SESSION_EXPIRED"
+                ? "Sua sessão expirou. Entre de novo para continuar."
+                : code === "INVALID_STATE"
+                  ? "Este atendimento não pode mudar de situação agora. A lista foi atualizada."
+                  : "Atendimento não encontrado ou sem acesso.";
+}
 
 function ProAgenda() {
   // loja do contexto de profissional ativo, ou a única possível (nunca a "primeira")
@@ -56,6 +105,8 @@ function ProAgenda() {
   const carregado = !!shop?.id && lojaDosDados === shop.id;
   const [appts, setAppts] = useState<Appt[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  // atendimentos cuja falta a gerência já desfez: o banco não deixa o profissional marcar de novo
+  const [faltaDesfeita, setFaltaDesfeita] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
   const [profId, setProfId] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
@@ -73,6 +124,12 @@ function ProAgenda() {
     setLojaComFalha(null);
   }
   const statusFn = useServerFn(setAppointmentStatusServer);
+  // falta pede confirmação (com a prévia da cobrança), como na Agenda e no Hoje; a confirmação é da loja
+  // em que foi aberta: trocou de loja, ela some e é descartada
+  const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
+  const faltaVisivel = faltaPara && faltaPara.shopId === shop?.id ? faltaPara : null;
+  if (faltaPara && !faltaVisivel) setFaltaPara(null);
+  const registrarChegada = useRegistrarChegada(shop?.id, () => setTick((t) => t + 1));
 
   useEffect(() => {
     if (!shop?.id) return;
@@ -103,7 +160,7 @@ function ProAgenda() {
 
         const { data, error: erroAgenda } = await supabase
           .from("appointments")
-          .select("id,starts_at,ends_at,status,price,notes,client_id,service_id")
+          .select("id,starts_at,ends_at,status,checked_in_at,price,notes,client_id,service_id")
           .eq("professional_id", pid)
           .gte("starts_at", today.toISOString())
           .lt("starts_at", end.toISOString())
@@ -154,7 +211,26 @@ function ProAgenda() {
             );
           }
         }
+        // sinal por atendimento: falta já desfeita pela gerência (a tela não oferece o que o banco recusa).
+        // Se a leitura falhar, a tela oferece e o banco recusa com mensagem: nunca esconde nada à toa.
+        const desfeitas = new Set<string>();
+        if (list.length) {
+          try {
+            // o banco responde por até 200 atendimentos por chamada: a lista vai em blocos
+            for (let ini = 0; ini < list.length; ini += 200) {
+              const { data: ids, error: erroDesfeitas } = await supabase.rpc(
+                "brizu_atendimentos_com_falta_desfeita",
+                { _appointment_ids: list.slice(ini, ini + 200).map((a) => a.id) },
+              );
+              if (erroDesfeitas) throw erroDesfeitas;
+              for (const id of (ids as string[] | null) ?? []) desfeitas.add(id);
+            }
+          } catch (e) {
+            logger.warn("Agenda do profissional: faltas desfeitas indisponíveis", resumoDoErro(e));
+          }
+        }
         if (cancelled) return;
+        setFaltaDesfeita(desfeitas);
         setAppts(list);
         setNames(nameMap);
         setLojaDosDados(loja);
@@ -184,14 +260,7 @@ function ProAgenda() {
         data: { shopId: shop.id, appointmentId, status: "completed" },
       });
       if (!result.ok) {
-        const message =
-          result.code === "INSUFFICIENT_STOCK"
-            ? "Estoque insuficiente. Avise a gerência antes de concluir o atendimento."
-            : result.code === "LEGACY_COMPLETED"
-              ? "Este atendimento antigo já estava concluído."
-              : result.code === "INVALID_STATE"
-                ? "Este atendimento não pode ser concluído no estado atual."
-                : "Atendimento não encontrado ou sem acesso.";
+        const message = mensagemDoStatus(result.code);
         toast.error(message);
         setTick((t) => t + 1);
         return;
@@ -208,6 +277,52 @@ function ProAgenda() {
     } finally {
       setCompletingId(null);
     }
+  }
+
+  async function mudarSituacao(appointmentId: string, status: "confirmed") {
+    if (!shop?.id || !carregado || falhou || completingId) return;
+    setCompletingId(appointmentId);
+    try {
+      const result = await statusFn({ data: { shopId: shop.id, appointmentId, status } });
+      if (result.ok) toast.success("Atendimento confirmado.");
+      else toast.error(mensagemDoStatus(result.code));
+    } catch {
+      toast.error("Não foi possível confirmar o atendimento. Tente novamente.");
+    } finally {
+      setCompletingId(null);
+      setTick((t) => t + 1);
+    }
+  }
+
+  async function confirmarFalta(alvo: AlvoDaFalta) {
+    setFaltaPara(null);
+    if (alvo.shopId !== shop?.id || !carregado || falhou) return;
+    const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
+    if (r.tipo === "status_falhou")
+      toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
+    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code));
+    else if (r.tipo === "sem_confirmacao") toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
+    else toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
+    setTick((t) => t + 1);
+  }
+
+  function aoEscolherAcao(a: Appt, acao: AcaoDoAtendimento) {
+    if (!shop?.id || !carregado || falhou) return;
+    if (acao === "concluir") void completeAppointment(a.id);
+    else if (acao === "chegou") void registrarChegada(a.id);
+    else if (acao === "confirmar") void mudarSituacao(a.id, "confirmed");
+    else if (acao === "faltou")
+      setFaltaPara({
+        shopId: shop.id,
+        appointmentId: a.id,
+        descricao: `${nomeDoCliente(a)} às ${formatTimeBR(a.starts_at)}${
+          a.service_id && names[`s:${a.service_id}`] ? ` (${names[`s:${a.service_id}`]})` : ""
+        }`,
+      });
+  }
+
+  function nomeDoCliente(a: Appt): string {
+    return a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : "Cliente";
   }
 
   const grouped: Record<string, Appt[]> = {};
@@ -284,16 +399,23 @@ function ProAgenda() {
                           })}
                         </span>
                       )}
-                      {emAberto(a.status) && (
-                        <Button
-                          size="sm"
-                          onClick={() => void completeAppointment(a.id)}
-                          disabled={completingId !== null}
-                          aria-label={`Concluir atendimento das ${format(new Date(a.starts_at), "HH:mm")}`}
-                        >
-                          {completingId === a.id ? "Concluindo…" : "Concluir"}
-                        </Button>
-                      )}
+                      <AcoesDoAtendimento
+                        atendimento={{
+                          status: a.status,
+                          checked_in_at: a.checked_in_at,
+                          starts_at: a.starts_at,
+                          clientName: nomeDoCliente(a),
+                        }}
+                        permitidas={
+                          // a falta só depois do horário marcado mais a tolerância e nunca numa falta já desfeita (o banco confere de novo)
+                          !faltaDesfeita.has(a.id) &&
+                          new Date(a.starts_at).getTime() + TOLERANCIA_DA_FALTA_MIN * 60_000 <=
+                            Date.now()
+                            ? ACOES_DO_PROFISSIONAL
+                            : ACOES_ANTES_DO_HORARIO
+                        }
+                        onAcao={(acao) => aoEscolherAcao(a, acao)}
+                      />
                       <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
                     </div>
                   </li>
@@ -303,6 +425,11 @@ function ProAgenda() {
           ))}
         </div>
       )}
+      <ConfirmarFalta
+        alvo={faltaVisivel}
+        onCancelar={() => setFaltaPara(null)}
+        onConfirmar={(alvo) => void confirmarFalta(alvo)}
+      />
     </div>
   );
 }

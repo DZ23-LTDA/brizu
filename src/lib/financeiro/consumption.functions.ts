@@ -176,7 +176,7 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
        * brizu_mudar_status_atendimento (migração 20261124001920). `authenticated` só
        * tem SELECT em appointments: o UPDATE pela sessão falhava para todo mundo
        * ("permission denied"). A função confere a equipe da loja (profissional só
-       * confirma o próprio), valida a transição com a linha travada (confirmar só de
+       * confirma e marca falta no PRÓPRIO atendimento: 20261124002980), valida a transição com a linha travada (confirmar só de
        * pendente; pendente só de confirmado; falta de qualquer status em aberto;
        * concluído, cancelado e falta não são reabertos) e grava o histórico.
        * A loja do atendimento já foi conferida acima (select com shop_id).
@@ -203,7 +203,9 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
               | "STATUS_INVALIDO"
               | "SEM_SESSAO"
               | "LOJA_SOMENTE_LEITURA"
-              | "JA_CHEGOU";
+              | "JA_CHEGOU"
+              | "AINDA_NAO_COMECOU"
+              | "FALTA_DESFEITA";
           };
       if (!r.ok) {
         if (r.code === "NAO_ENCONTRADO") return { ok: false as const, code: "NOT_FOUND" as const };
@@ -216,6 +218,11 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
           return { ok: false as const, code: "READ_ONLY" as const };
         // cliente já chegou (check-in): não vira falta nem volta a pendente
         if (r.code === "JA_CHEGOU") return { ok: false as const, code: "ARRIVED" as const };
+        // falta do profissional (20261124002980): só depois do horário e nunca de novo numa falta que a
+        // gerência já desfez
+        if (r.code === "AINDA_NAO_COMECOU")
+          return { ok: false as const, code: "TOO_EARLY" as const };
+        if (r.code === "FALTA_DESFEITA") return { ok: false as const, code: "REVIEWED" as const };
         // sessão expirada: mensagem própria na tela, não "não foi possível"
         // (lote 20261124001950)
         if (r.code === "SEM_SESSAO")

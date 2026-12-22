@@ -22,7 +22,7 @@ describe("compatibilidade da conclusão atômica com consumo técnico", () => {
     const source = read("src/routes/_authenticated/professional.agenda.tsx");
     expect(source).toContain("setAppointmentStatusServer");
     expect(source).toContain('status: "completed"');
-    expect(source).toContain("Concluir atendimento das");
+    expect(source).toContain("AcoesDoAtendimento");
     expect(source).not.toMatch(/from\(["']appointments["']\)\.update\(\{\s*status/);
   });
 
