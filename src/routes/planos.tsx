@@ -9,7 +9,7 @@ import {
 } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/infra/marca";
 import { useState, useMemo } from "react";
-import { Check, X, ArrowRight, Zap } from "lucide-react";
+import { Check, X, ArrowRight, CreditCard, Gift, LogOut, Unlock } from "lucide-react";
 import { m, AnimatePresence } from "framer-motion";
 import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 import { COMPARACAO_DE_PLANOS, PLANS, planPeriodPrice } from "@/data/planos";
@@ -118,7 +118,7 @@ function PlansPage() {
         {/* Hero */}
         <section
           data-conferido="planos-hero"
-          className="relative pt-24 md:pt-32 pb-20 overflow-hidden"
+          className="relative pt-12 md:pt-16 pb-10 overflow-hidden"
         >
           <div className="absolute inset-0 z-0">
             {/* Fundo decorativo (blur, cinza, 20% de opacidade) e LCP do /planos.
@@ -145,20 +145,21 @@ function PlansPage() {
           </div>
 
           <div className="container relative z-10 mx-auto px-4 text-center">
-            {/* O <h1> desta seção É o LCP de /planos (medido: tag H1). Ele nascia
-                dentro de <m.div initial={{opacity:0, y:20}}>, então o SSR
-                entregava o título invisível e ele só pintava na hidratação.
+            {/* O título (h1) desta seção já foi o LCP de /planos (hoje a medição das capturas aponta a
+                imagem de fundo acima). Ele nascia dentro de <m.div initial={{opacity:0, y:20}}>,
+                então o SSR entregava o título invisível e ele só pintava na hidratação.
                 Medido com Slow 4G + CPU 4x, 3 rodadas, cache frio:
                   /planos 4568 ms (meta 2500) -> FORA
                   /        2308 ms (já com CSS) · /funcionalidades 1852 ms
                 Agora a entrada é CSS: o título pinta com o HTML. */}
             <div className="animate-hero-in">
-              <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight mb-6 max-w-4xl mx-auto leading-[0.95]">
-                {/* multi-ramo: nada de "corte" (decisão do orquestrador, 2026-12-09) */}
-                O preço de um atendimento. <br className="hidden md:block" />
-                <span className="text-gold-ink">O retorno de uma agenda cheia.</span>
+              <h1 className="titulo-hero mx-auto mb-6 max-w-4xl">
+                {/* multi-ramo: nada de "corte" (decisão do orquestrador, 2026-12-09). Uma cor só:
+                    a palavra colorida no título fica para o hero da home. */}
+                O preço de um atendimento. <br className="hidden md:block" />O retorno de uma agenda
+                cheia.
               </h1>
-              <p className="text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl mx-auto font-medium">
+              <p className="mx-auto mb-8 max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
                 {TRIAL_LABEL} grátis, sem cartão de crédito. <br className="md:hidden" />
                 Sem fidelidade: cancele pelo painel quando quiser.
               </p>
@@ -179,7 +180,7 @@ function PlansPage() {
         </section>
 
         {/* Cycle Toggle */}
-        <section className="pb-20">
+        <section className="pt-4 pb-20">
           <div className="container mx-auto px-4">
             <div className="flex flex-col items-center">
               <div
@@ -203,7 +204,7 @@ function PlansPage() {
                   aria-pressed={cycle === "monthly"}
                   onClick={() => setCycle("monthly")}
                   className={cn(
-                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 sm:w-32 any-pointer-coarse:min-h-11",
+                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-bold transition-colors duration-200 sm:w-32 any-pointer-coarse:min-h-11",
                     cycle === "monthly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -216,7 +217,7 @@ function PlansPage() {
                   aria-pressed={cycle === "sixMonth"}
                   onClick={() => setCycle("sixMonth")}
                   className={cn(
-                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 sm:w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
+                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-bold transition-colors duration-200 sm:w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
                     cycle === "sixMonth"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -237,7 +238,7 @@ function PlansPage() {
                   aria-pressed={cycle === "yearly"}
                   onClick={() => setCycle("yearly")}
                   className={cn(
-                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 sm:w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
+                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-bold transition-colors duration-200 sm:w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
                     cycle === "yearly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -284,7 +285,7 @@ function PlansPage() {
         <section className="py-24 bg-surface/30">
           <div className="container mx-auto px-4 max-w-6xl">
             <div className="text-center mb-16">
-              <h2 className="text-4xl font-black tracking-tight mb-4">Compare os Planos</h2>
+              <h2 className="titulo-secao mb-4">Compare os planos</h2>
               <p className="text-muted-foreground">
                 Todos os planos pagos têm as mesmas funções. Muda só quantos profissionais cabem na
                 agenda.
@@ -301,13 +302,13 @@ function PlansPage() {
               <table className="w-full min-w-[560px] border-collapse">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="py-6 px-4 text-left text-xs font-black text-muted-foreground w-1/3">
+                    <th className="py-6 px-4 text-left text-xs font-bold text-muted-foreground w-1/3">
                       Recursos
                     </th>
                     {PLANS.map((p) => (
                       <th
                         key={p.id}
-                        className="py-6 px-4 text-center text-xs font-black text-foreground"
+                        className="py-6 px-4 text-center text-xs font-bold text-foreground"
                       >
                         {p.name}
                       </th>
@@ -329,7 +330,7 @@ function PlansPage() {
                               <X className="w-4 h-4 text-muted-foreground/20 mx-auto" />
                             )
                           ) : (
-                            <span className="text-xs font-black tracking-tighter">{v}</span>
+                            <span className="text-xs font-bold">{v}</span>
                           )}
                         </td>
                       ))}
@@ -347,9 +348,9 @@ function PlansPage() {
             <div className="max-w-5xl mx-auto bg-surface rounded-[32px] p-8 md:p-16 border border-border shadow-xl">
               <div className="grid lg:grid-cols-2 gap-16 items-center">
                 <div>
-                  <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-6 leading-tight">
+                  <h2 className="titulo-secao mb-6">
                     Quanto a falta sem aviso <br className="hidden md:block" />
-                    <span className="text-gold-ink">custa para você?</span>
+                    custa para você?
                   </h2>
                   <p className="text-lg text-muted-foreground mb-10 font-medium">
                     Cada cliente que não aparece é um horário vago que ninguém mais usa. Ajuste os
@@ -383,7 +384,7 @@ function PlansPage() {
                   <span className="text-primary-foreground/80 text-xs font-bold mb-4">
                     O que as faltas custam por mês
                   </span>
-                  <div className="text-6xl md:text-7xl font-black text-primary-foreground mb-6 tracking-tighter">
+                  <div className="text-6xl md:text-7xl font-bold text-primary-foreground mb-6 tracking-tight tabular-nums">
                     R$ {custoMensalDasFaltas.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
                   </div>
                   <p className="text-primary-foreground/80 text-sm font-medium mb-8">
@@ -397,7 +398,7 @@ function PlansPage() {
                       <p className="text-primary-foreground/80 font-bold mb-6">
                         O plano de {STRIPE_CATALOG.pro.label.toLowerCase()} (
                         {reais(STRIPE_CATALOG.pro.prices.monthly.amountCents)} por mês) se paga com{" "}
-                        <span className="text-primary-foreground font-black underline decoration-2 underline-offset-4">
+                        <span className="text-primary-foreground font-bold underline decoration-2 underline-offset-4">
                           {clientesQuePagamOPlano}{" "}
                           {clientesQuePagamOPlano === 1 ? "cliente" : "clientes"}
                         </span>{" "}
@@ -406,7 +407,7 @@ function PlansPage() {
                     )}
                     <Button
                       asChild
-                      className="w-full h-14 bg-gold text-gold-foreground hover:bg-gold/90 text-sm font-black rounded-xl"
+                      className="w-full h-14 bg-gold text-gold-foreground hover:bg-gold/90 text-sm font-bold rounded-xl"
                     >
                       <Link to="/login" search={{ cadastro: true }}>
                         Testar grátis por {TRIAL_LABEL}
@@ -422,21 +423,21 @@ function PlansPage() {
         {/* Guarantee Strip */}
         <section className="bg-surface border-y border-border py-12">
           <div className="container mx-auto px-4">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center text-muted-foreground text-xs font-black">
+            <div className="rotulo grid grid-cols-2 lg:grid-cols-4 gap-8 text-center text-muted-foreground">
               <div className="flex flex-col items-center gap-3">
-                <Zap className="w-6 h-6 text-gold-ink" />
+                <Gift className="w-6 h-6 text-gold-ink" aria-hidden="true" />
                 <span>{TRIAL_LABEL} grátis, sem cartão</span>
               </div>
               <div className="flex flex-col items-center gap-3">
-                <Zap className="w-6 h-6 text-gold-ink" />
+                <CreditCard className="w-6 h-6 text-gold-ink" aria-hidden="true" />
                 <span>Cartão ou Pix pela Stripe</span>
               </div>
               <div className="flex flex-col items-center gap-3">
-                <Zap className="w-6 h-6 text-gold-ink" />
+                <Unlock className="w-6 h-6 text-gold-ink" aria-hidden="true" />
                 <span>Sem fidelidade</span>
               </div>
               <div className="flex flex-col items-center gap-3">
-                <Zap className="w-6 h-6 text-gold-ink" />
+                <LogOut className="w-6 h-6 text-gold-ink" aria-hidden="true" />
                 <span>Cancele via painel</span>
               </div>
             </div>
@@ -447,9 +448,7 @@ function PlansPage() {
         <section className="py-24 bg-background">
           <div className="container mx-auto px-4 max-w-3xl">
             <div className="text-center mb-16">
-              <h2 className="text-4xl font-black tracking-tight mb-4 text-foreground">
-                Tudo o que você precisa saber
-              </h2>
+              <h2 className="titulo-secao mb-4 text-foreground">Tudo o que você precisa saber</h2>
               <p className="text-muted-foreground font-medium">
                 Transparência total sobre cobrança e funcionamento.
               </p>
@@ -462,7 +461,7 @@ function PlansPage() {
                   value={`item-${idx}`}
                   className="border-border bg-surface px-6 rounded-2xl"
                 >
-                  <AccordionTrigger className="text-left font-bold py-6 hover:no-underline hover:text-gold-ink transition-colors text-xs">
+                  <AccordionTrigger className="text-left text-base font-semibold py-6 hover:no-underline hover:text-gold-ink transition-colors">
                     {item.q}
                   </AccordionTrigger>
                   <AccordionContent className="text-muted-foreground leading-relaxed pb-6 text-sm">
@@ -517,30 +516,32 @@ function PricingCard({
       )}
     >
       {isRecommended && (
-        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gold text-gold-foreground text-xs font-black px-6 py-1.5 rounded-full shadow-lg">
+        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gold text-gold-foreground text-xs font-bold px-6 py-1.5 rounded-full shadow-lg">
           Recomendado para equipes
         </div>
       )}
 
       {discountPercentage && (
-        <div className="absolute top-8 right-8 bg-gold/10 text-gold-ink text-xs font-black px-3 py-1 rounded-lg border border-gold/20">
+        <div className="absolute top-8 right-8 bg-gold/10 text-gold-ink text-xs font-bold px-3 py-1 rounded-lg border border-gold/20">
           {discountPercentage}% OFF
         </div>
       )}
 
       <div className="mb-8">
-        <h3 className="text-xl font-black mb-1 tracking-tighter">{plan.name}</h3>
-        <p className="text-muted-foreground text-xs font-black mb-6">{plan.professionalRange}</p>
+        {/* h2: os cartões vêm logo depois do h1, antes de qualquer outro h2 (era h1 → h3).
+            Com selo de desconto, o nome reserva o canto para ele não ficar por cima. */}
+        <h2 className={cn("titulo-subsecao mb-1", discountPercentage && "pr-24")}>{plan.name}</h2>
+        <p className="rotulo mb-6 text-muted-foreground">{plan.professionalRange}</p>
 
         <div className="flex items-baseline gap-2 mb-1">
-          <span className="text-sm font-black text-muted-foreground">R$</span>
+          <span className="text-sm font-medium text-muted-foreground">R$</span>
           <AnimatePresence mode="wait">
             <m.span
               key={currentPrice}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="text-5xl font-black tracking-tighter"
+              className="text-4xl font-bold tabular-nums sm:text-5xl"
             >
               {/* Preço com centavos, idêntico ao DZ23 Beleza e ao valor da Stripe.
                   Antes arredondava para R$ 90 / 130 / 190 / 260 e divergia do
@@ -551,7 +552,7 @@ function PricingCard({
               })}
             </m.span>
           </AnimatePresence>
-          <span className="text-xs font-black text-muted-foreground">/mês</span>
+          <span className="text-xs font-medium text-muted-foreground">/mês</span>
         </div>
 
         {cycle !== "monthly" && (
@@ -562,7 +563,7 @@ function PricingCard({
             </span>
             {/* Só afirmamos economia quando ela existe de fato no catálogo. */}
             {savings > 0 && (
-              <span className="text-xs text-gold-ink font-black">
+              <span className="text-xs text-gold-ink font-bold">
                 Você economiza R$ {savings.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
               </span>
             )}
@@ -574,7 +575,7 @@ function PricingCard({
         <Button
           asChild
           className={cn(
-            "w-full h-14 rounded-2xl text-xs font-black transition-[color,background-color,border-color,box-shadow,opacity,transform] shadow-xl",
+            "w-full h-14 rounded-2xl text-xs font-bold transition-[color,background-color,border-color,box-shadow,opacity,transform] shadow-xl",
             isRecommended
               ? "bg-gold text-gold-foreground hover:bg-gold/90 hover:scale-[1.02] shadow-gold/10"
               : "bg-background border border-border hover:bg-surface text-foreground",
@@ -588,7 +589,7 @@ function PricingCard({
             <li
               key={i}
               className={cn(
-                "flex gap-3 text-xs font-bold tracking-tight",
+                "flex gap-3 text-xs font-bold",
                 plan.features.highlighted?.some((h) => feature.includes(h))
                   ? "text-foreground"
                   : "text-muted-foreground",
@@ -601,7 +602,7 @@ function PricingCard({
           {plan.features.excluded.map((feature, i) => (
             <li
               key={i}
-              className="flex gap-3 text-xs font-bold tracking-tight text-muted-foreground line-through decoration-muted-foreground/50"
+              className="flex gap-3 text-xs font-bold text-muted-foreground line-through decoration-muted-foreground/50"
             >
               <X className="w-4 h-4 shrink-0" />
               <span>{feature}</span>
