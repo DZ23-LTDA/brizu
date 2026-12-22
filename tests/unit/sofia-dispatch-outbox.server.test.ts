@@ -158,20 +158,28 @@ describe("Sofia durable dispatch outbox", () => {
     "send_error",
     "send_error:Evolution /message/sendWhatsAppAudio 503",
     "SOFIA_CONFIRMACAO_REENVIO_FALHOU:send_error",
-  ])("R50 lote 4a: envio incerto (%s) NÃO solta a reserva: revisão, não reenvio", async (code) => {
-    const store = storeFor([item]);
-    const dispatch = vi.fn(async () => ({ mode: "failed" as const, code }));
+    "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE",
+    "SOFIA_CENTRAL_ADAPTER_REJECTED:503",
+  ])(
+    "R50 lote 4a/4b: envio incerto (%s) NÃO solta a reserva: revisão, não reenvio",
+    async (code) => {
+      const store = storeFor([item]);
+      const dispatch = vi.fn(async () => ({ mode: "failed" as const, code }));
 
-    await processSofiaDispatchOutbox(store, dispatch);
-    expect(store.liberarEnvio).not.toHaveBeenCalled();
-    expect(store.fail).toHaveBeenCalledWith("outbox-1", "lock-1", code);
-  });
+      await processSofiaDispatchOutbox(store, dispatch);
+      expect(store.liberarEnvio).not.toHaveBeenCalled();
+      expect(store.fail).toHaveBeenCalledWith("outbox-1", "lock-1", code);
+    },
+  );
 
   it("R50 lote 4a: envioIncerto separa o incerto do que certamente não saiu", () => {
     for (const incerto of [
       "send_error",
       "send_error:x",
       "SOFIA_CONFIRMACAO_REENVIO_FALHOU:send_error",
+      "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:500",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:408",
     ]) {
       expect(envioIncerto(incerto)).toBe(true);
     }
@@ -183,6 +191,9 @@ describe("Sofia durable dispatch outbox", () => {
       "not_connected",
       "SOFIA_ENVIO_EM_ANDAMENTO",
       "SOFIA_CENTRAL_HTTP:503",
+      "SOFIA_CENTRAL_ADAPTER_CONFIG_INVALID",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:400",
+      "SOFIA_CENTRAL_ADAPTER_REJECTED:429",
       "send_errors",
     ]) {
       expect(envioIncerto(certo)).toBe(false);

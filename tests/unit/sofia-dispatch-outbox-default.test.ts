@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { centralMock, localMock, reenvioMock, avisoMock } = vi.hoisted(() => ({
+const { centralMock, centralLigadaMock, localMock, reenvioMock, avisoMock } = vi.hoisted(() => ({
   centralMock: vi.fn(),
+  centralLigadaMock: vi.fn(() => false),
   localMock: vi.fn(),
   reenvioMock: vi.fn(),
   avisoMock: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("@/lib/sofia/sofia-confirmacao-pendente.server", () => ({
 
 vi.mock("@/lib/sofia/sofia-central-adapter.server", () => ({
   dispatchBarberEvolutionEventToSofiaCentral: centralMock,
+  centralDaSofiaLigada: centralLigadaMock,
 }));
 
 vi.mock("@/lib/sofia/sofia-barber.server", () => ({
@@ -51,6 +53,72 @@ describe("Barber Sofia outbox default dispatch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     noPrazo.mockResolvedValue(true);
+    centralLigadaMock.mockReturnValue(false);
+  });
+
+  describe("R50 lote 4b: a central passa pela reserva do envio", () => {
+    const filaCom = (reserva: string, ordem: string[] = []) => ({
+      registrarAcao: vi.fn(async () => true),
+      paraEquipe: vi.fn(async () => true),
+      reservarEnvio: vi.fn(async () => {
+        ordem.push("reserva");
+        return reserva as "reservado";
+      }),
+    });
+
+    it("central ligada: reserva antes de entregar o evento a ela", async () => {
+      centralLigadaMock.mockReturnValue(true);
+      const ordem: string[] = [];
+      const fila = filaCom("reservado", ordem);
+      centralMock.mockImplementationOnce(async () => {
+        ordem.push("central");
+        return { mode: "accepted", statusCode: 202 };
+      });
+
+      await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo, fila)).resolves.toEqual({
+        mode: "accepted",
+        statusCode: 202,
+      });
+      expect(ordem).toEqual(["reserva", "central"]);
+      expect(localMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["ja_enviado", { mode: "accepted", statusCode: 208 }],
+      ["em_andamento", { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" }],
+      ["revisao", { mode: "expired" }],
+      ["sem_vez", { mode: "expired" }],
+    ])("central ligada e reserva %s: nada vai à central", async (reserva, esperado) => {
+      centralLigadaMock.mockReturnValue(true);
+      const fila = filaCom(reserva);
+
+      await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo, fila)).resolves.toEqual(
+        esperado,
+      );
+      expect(centralMock).not.toHaveBeenCalled();
+      expect(localMock).not.toHaveBeenCalled();
+    });
+
+    it("central ligada e chamada sem a fila: nada vai à central (falha fechada)", async () => {
+      centralLigadaMock.mockReturnValue(true);
+
+      await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo)).resolves.toEqual({
+        mode: "failed",
+        code: "SOFIA_CENTRAL_SEM_RESERVA",
+      });
+      expect(centralMock).not.toHaveBeenCalled();
+      expect(localMock).not.toHaveBeenCalled();
+    });
+
+    it("central desligada: a reserva fica para a Sofia local (o despacho não reserva antes)", async () => {
+      const fila = filaCom("reservado");
+      centralMock.mockResolvedValueOnce({ mode: "disabled" });
+      localMock.mockResolvedValueOnce({ ok: true, text: "feito" });
+
+      await dispatchBarberSofiaOutboxItem(payload, item, noPrazo, fila);
+      expect(fila.reservarEnvio).not.toHaveBeenCalled();
+      expect(localMock).toHaveBeenCalled();
+    });
   });
 
   it("R50: fora do prazo não entrega à central nem à Sofia local", async () => {

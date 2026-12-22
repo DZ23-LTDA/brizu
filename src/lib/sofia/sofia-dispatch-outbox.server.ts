@@ -1,5 +1,8 @@
 import type { Json } from "@/integrations/supabase/types-helpers";
-import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia/sofia-central-adapter.server";
+import {
+  centralDaSofiaLigada,
+  dispatchBarberEvolutionEventToSofiaCentral,
+} from "@/lib/sofia/sofia-central-adapter.server";
 import {
   avisarEquipeSemRegistro,
   reenviarConfirmacaoPendente,
@@ -118,8 +121,19 @@ function dispatchFailureReason(
  * (certamente não saiu) e as falhas de antes do POST soltam a reserva.
  */
 const ENVIO_INCERTO = /^(?:[A-Z][A-Z0-9_]*:)?send_error(?::|$)/;
+/**
+ * R50 lote 4b: a central que respondeu 5xx ou 408, ou que não respondeu
+ * (SOFIA_CENTRAL_ADAPTER_UNAVAILABLE: prazo, conexão caída), pode ter aceitado
+ * o evento e mandado a resposta ao cliente. Configuração inválida e 4xx
+ * (menos 408) não chegaram a ser aceitos.
+ */
+const CENTRAL_RECUSOU = /^SOFIA_CENTRAL_ADAPTER_REJECTED:(\d{3})$/;
 export function envioIncerto(falha: string): boolean {
-  return ENVIO_INCERTO.test(falha);
+  if (ENVIO_INCERTO.test(falha) || falha === "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE") return true;
+  const recusa = CENTRAL_RECUSOU.exec(falha);
+  if (!recusa) return false;
+  const status = Number(recusa[1]);
+  return status >= 500 || status === 408;
 }
 
 const terminalLocalSkips = new Set([
@@ -275,6 +289,19 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
   }
   // a central responde ela mesma: o prazo é conferido antes de entregar a ela
   if (!(await noPrazo())) return { mode: "expired" };
+  // R50 lote 4b: a central manda a resposta ao cliente ela mesma, então a
+  // reserva do envio cerca o POST para ela: a entrega incerta (prazo, 5xx)
+  // prende a reserva e a próxima tentativa vai para revisão, em vez de
+  // entregar o evento de novo (a chave x-idempotency-key é estável, mas não
+  // há como provar daqui que a central a respeita). Sem a fila, sem reserva:
+  // nada vai à central (falha fechada)
+  if (centralDaSofiaLigada()) {
+    if (!fila?.reservarEnvio) return { mode: "failed", code: "SOFIA_CENTRAL_SEM_RESERVA" };
+    const reserva = await fila.reservarEnvio();
+    if (reserva === "ja_enviado") return { mode: "accepted", statusCode: 208 };
+    if (reserva === "em_andamento") return { mode: "failed", code: "SOFIA_ENVIO_EM_ANDAMENTO" };
+    if (reserva !== "reservado") return { mode: "expired" };
+  }
   const central = await dispatchBarberEvolutionEventToSofiaCentral(
     payload,
     fetch,

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia/sofia-central-adapter.server";
+import {
+  centralDaSofiaLigada,
+  dispatchBarberEvolutionEventToSofiaCentral,
+} from "@/lib/sofia/sofia-central-adapter.server";
 
 const adapterToken = "barber-adapter-token-6af4d2b8c3e1097f5a2d4e6b";
 
@@ -55,5 +58,18 @@ describe("Sofia central adapter", () => {
     await expect(
       dispatchBarberEvolutionEventToSofiaCentral({ instance: "barber-1" }),
     ).resolves.toEqual({ mode: "failed", code: "SOFIA_CENTRAL_ADAPTER_CONFIG_INVALID" });
+  });
+
+  it("R50 lote 4b: centralDaSofiaLigada só com SOFIA_CENTRAL_ADAPTER_ENABLED = true", () => {
+    for (const [valor, ligada] of [
+      ["true", true],
+      [" TRUE ", true],
+      ["false", false],
+      ["1", false],
+      ["", false],
+    ] as const) {
+      vi.stubEnv("SOFIA_CENTRAL_ADAPTER_ENABLED", valor);
+      expect(centralDaSofiaLigada()).toBe(ligada);
+    }
   });
 });

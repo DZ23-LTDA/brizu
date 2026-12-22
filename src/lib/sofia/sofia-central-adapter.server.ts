@@ -15,12 +15,17 @@ export type SofiaCentralAdapterDispatchResult =
       statusCode?: number;
     };
 
+/** A ponte para a Sofia central está ligada (SOFIA_CENTRAL_ADAPTER_ENABLED = true)? */
+export function centralDaSofiaLigada(): boolean {
+  return lerAmbiente("SOFIA_CENTRAL_ADAPTER_ENABLED")?.trim().toLowerCase() === "true";
+}
+
 export async function dispatchBarberEvolutionEventToSofiaCentral(
   payload: Record<string, unknown>,
   fetcher: typeof fetch = fetch,
   idempotencyKey?: string,
 ): Promise<SofiaCentralAdapterDispatchResult> {
-  if (lerAmbiente("SOFIA_CENTRAL_ADAPTER_ENABLED")?.trim().toLowerCase() !== "true") {
+  if (!centralDaSofiaLigada()) {
     return { mode: "disabled" };
   }
 
