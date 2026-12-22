@@ -164,7 +164,7 @@ export function ConversationList({
                   )}
                   {conv.human_requested && (
                     <Badge variant="destructive" className="h-5 text-xs animate-pulse">
-                      Humano
+                      Pediu atendente
                     </Badge>
                   )}
                   {avisoParaEquipe(conv) && (

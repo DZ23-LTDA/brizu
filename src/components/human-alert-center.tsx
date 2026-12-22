@@ -509,11 +509,12 @@ export function HumanAlertCenter() {
               ? "bg-status-aviso-bg text-status-aviso-fg hover:bg-status-aviso-bg/80"
               : "bg-muted text-muted-foreground hover:bg-muted/80",
         )}
-        title="Solicitações de atendimento humano"
+        title="Clientes pedindo para falar com alguém da equipe"
+        aria-label={count > 0 ? `Pedidos de atendente: ${count}` : "Pedidos de atendente"}
         aria-describedby={falhou ? "human-alert-falha" : undefined}
       >
         <Bell className="h-3.5 w-3.5" />
-        <span>Humano</span>
+        <span aria-hidden="true">Atendente</span>
         {count > 0 && (
           <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-bold text-status-erro">
             {count}

@@ -261,7 +261,7 @@ function RelatoriosPage() {
                 <div className="text-lg font-semibold mt-1">{brl(data.finance.avgTicket)}</div>
               </Card>
               <Card className="p-4">
-                <div className="text-xs text-muted-foreground">LTV médio</div>
+                <div className="text-xs text-muted-foreground">Gasto médio por cliente</div>
                 <div className="text-lg font-semibold mt-1">{brl(data.clients.ltv)}</div>
               </Card>
               <Card className="p-4">
@@ -294,7 +294,7 @@ function RelatoriosPage() {
                 <div className="text-2xl font-semibold mt-1">{data.clients.active}</div>
               </Card>
               <Card className="p-4">
-                <div className="text-xs text-muted-foreground">LTV médio</div>
+                <div className="text-xs text-muted-foreground">Gasto médio por cliente</div>
                 <div className="text-2xl font-semibold mt-1">{brl(data.clients.ltv)}</div>
               </Card>
               <Card className="p-4">

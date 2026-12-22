@@ -268,7 +268,7 @@ function ClientsPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Clientes</h1>
           <p className="text-sm text-muted-foreground">
-            Base de clientes, LTV e segmentação inteligente.
+            Seus clientes, quanto cada um já gastou e quem precisa de atenção.
           </p>
         </div>
         {shop && <NewClientDialog shopId={shop.id} onCreated={recarregarTudo} />}

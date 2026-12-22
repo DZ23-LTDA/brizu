@@ -41,6 +41,7 @@ import { SinalEFaltas } from "@/components/admin/sinal-e-faltas";
 import { FaturamentoDoPeriodo } from "@/components/admin/faturamento-do-periodo";
 import { faturamentoPorDia } from "@/lib/financeiro/faturamento-diario";
 import { receitaConcluida } from "@/lib/loja/inicio-hoje";
+import { saudacao } from "@/lib/conta/saudacao";
 import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/loja/inicio-periodo";
 import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
 import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
@@ -56,6 +57,22 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 
 function AdminDashboard() {
   const { user } = useAuth();
+  // PH-08: o nome do perfil (ou do cadastro); sem nome, "Olá!", nunca o e-mail
+  const nomeDoPerfil = useQuery({
+    queryKey: ["perfil-nome", user?.id],
+    enabled: !!user?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.full_name ?? null;
+    },
+  });
+  const nomeParaSaudar =
+    nomeDoPerfil.data ?? (user?.user_metadata?.full_name as string | undefined) ?? null;
   const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
   const getIntegrationHealth = useServerFn(getDashboardIntegrationHealth);
   const integrationHealth = useQuery({
@@ -192,7 +209,7 @@ function AdminDashboard() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">O que vamos resolver hoje?</h1>
           <p className="text-muted-foreground mt-1">
-            Olá, {user?.email?.split("@")[0]}. Aqui está o pulso da sua empresa agora.
+            {saudacao(nomeParaSaudar)} Aqui está o pulso da sua empresa agora.
           </p>
         </div>
         <div className="flex items-center gap-2">

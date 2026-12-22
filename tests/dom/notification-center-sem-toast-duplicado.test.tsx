@@ -1,6 +1,6 @@
 /**
  * Pedido de atendente humano tem UMA central só: a HumanAlertCenter (botão
- * "Humano"). O sino (NotificationCenter), montado ao lado no painel, não consulta,
+ * "Atendente"). O sino (NotificationCenter), montado ao lado no painel, não consulta,
  * não conta e não avisa pedidos humanos. Antes o mesmo pedido aparecia nas duas
  * (bug 5 do diagnóstico de desemaranho; correção 7a).
  */
@@ -133,8 +133,11 @@ describe("central única de atendimento humano", () => {
       expect.stringContaining("Maria solicitou atendimento humano"),
       expect.objectContaining({ id: "human-c1" }),
     );
-    // O botão "Humano" mostra a contagem do pedido.
-    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
+    // O botão "Atendente" mostra a contagem do pedido.
+    expect(screen.getByRole("button", { name: "Pedidos de atendente: 1" })).toBeTruthy();
+    expect(
+      screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+    ).toContain("1");
   });
 
   it("o sino não consulta nem conta pedidos humanos", async () => {
@@ -153,9 +156,11 @@ describe("central única de atendimento humano", () => {
     await waitFor(() =>
       expect(m.consultas.some((c) => c.filtros.includes("human_requested"))).toBe(true),
     );
-    // Estado observável: a lista respondeu vazia e o botão "Humano" ficou sem número.
+    // Estado observável: a lista respondeu vazia e o botão "Atendente" ficou sem número.
     await waitFor(() =>
-      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toBe("Humano"),
+      expect(
+        screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+      ).toBe("Atendente"),
     );
     expect(m.toast.warning).not.toHaveBeenCalled();
   });
@@ -166,7 +171,9 @@ describe("central única de atendimento humano", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Notificações 1" })).toBeTruthy(),
     );
-    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
+    expect(
+      screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+    ).toContain("1");
   });
 
   it("conversa arquivada com pedido humano não vira alerta", async () => {
@@ -176,7 +183,9 @@ describe("central única de atendimento humano", () => {
       expect(m.consultas.some((c) => c.filtros.includes("human_requested"))).toBe(true),
     );
     await waitFor(() =>
-      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toBe("Humano"),
+      expect(
+        screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+      ).toBe("Atendente"),
     );
     expect(m.toast.warning).not.toHaveBeenCalled();
   });
@@ -190,7 +199,9 @@ describe("central única de atendimento humano", () => {
       ).toBeTruthy(),
     );
     expect(
-      screen.getByTitle("Solicitações de atendimento humano").getAttribute("aria-describedby"),
+      screen
+        .getByTitle("Clientes pedindo para falar com alguém da equipe")
+        .getAttribute("aria-describedby"),
     ).toBe("human-alert-falha");
     expect(m.toast.warning).not.toHaveBeenCalled();
   });
@@ -220,22 +231,30 @@ describe("central única de atendimento humano", () => {
   it("erro depois de já ter lido: não mostra fila antiga para assumir", async () => {
     const { qc } = montarPainel();
     await waitFor(() =>
-      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+      expect(
+        screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+      ).toContain("1"),
     );
     m.falhar = true;
     await qc.invalidateQueries().catch(() => undefined);
     await waitFor(() =>
       expect(
-        screen.getByTitle("Solicitações de atendimento humano").getAttribute("aria-describedby"),
+        screen
+          .getByTitle("Clientes pedindo para falar com alguém da equipe")
+          .getAttribute("aria-describedby"),
       ).toBe("human-alert-falha"),
     );
-    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toBe("Humano");
+    expect(screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent).toBe(
+      "Atendente",
+    );
     expect(screen.queryByText("Assumir")).toBeNull();
     // Quando a leitura volta, o mesmo pedido não é reavisado.
     m.falhar = false;
     await qc.invalidateQueries();
     await waitFor(() =>
-      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+      expect(
+        screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+      ).toContain("1"),
     );
     expect(m.toast.warning).toHaveBeenCalledTimes(1);
   });
@@ -260,7 +279,9 @@ describe("central única de atendimento humano", () => {
     localStorage.setItem("human-alert-notified-c1", "1");
     montarPainel();
     await waitFor(() =>
-      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+      expect(
+        screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+      ).toContain("1"),
     );
     expect(m.toast.warning).not.toHaveBeenCalled();
     // migrada para o formato novo, que a limpeza conhece
@@ -299,7 +320,9 @@ describe("central única de atendimento humano", () => {
       ).toBeGreaterThan(1),
     );
     await waitFor(() =>
-      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+      expect(
+        screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+      ).toContain("1"),
     );
     expect(m.toast.warning).toHaveBeenCalledTimes(1);
   });
@@ -337,6 +360,8 @@ describe("central única de atendimento humano", () => {
       expect.stringContaining("Comigo solicitou atendimento humano"),
       expect.objectContaining({ id: "human-meu" }),
     );
-    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
+    expect(
+      screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
+    ).toContain("1");
   });
 });

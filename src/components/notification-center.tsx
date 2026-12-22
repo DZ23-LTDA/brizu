@@ -102,7 +102,7 @@ export function NotificationCenter() {
   });
 
   // Pedido de atendente humano NÃO passa por aqui: a central única é a
-  // HumanAlertCenter (botão "Humano", montada ao lado), com toast, som,
+  // HumanAlertCenter (botão "Atendente", montada ao lado), com toast, som,
   // escalonamento e "Assumir". Antes o mesmo pedido aparecia nas duas, com
   // filtros diferentes (uma contava conversas já assumidas ou fechadas).
   // Erro de leitura não vira zero: o resumo daquele item some e o sino avisa
@@ -204,7 +204,7 @@ export function NotificationCenter() {
           )}
           {count === 0 && !falhou && (
             <div className="p-6 text-center text-xs text-muted-foreground">
-              Nada novo por aqui. Pedidos de atendente aparecem no botão “Humano”.
+              Nada novo por aqui. Pedidos de atendente aparecem no botão “Atendente”.
             </div>
           )}
         </div>
