@@ -6,7 +6,7 @@ import {
   posicaoDoAgora,
   slotPosition,
 } from "@/components/agenda/grade-dia";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useId, useMemo, useState, useRef, type KeyboardEvent } from "react";
 import { Cake, Crown, Repeat } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -169,8 +169,130 @@ export function TimelineDay({
   // de tela ganham um atalho (visível só com o foco) direto para o primeiro
   const area = useRef<HTMLDivElement>(null);
 
+  // ---- a grade de horários é UM ponto de Tab (roving tabindex, padrão grid do ARIA) ----
+  // Cada profissional é uma "linha" (a coluna da tela) e cada quarto de hora é uma célula: ↑/↓ mudam o horário,
+  // ←/→ o profissional. Só a célula ativa tem tabIndex 0; as outras, -1. O DOM segue coluna a coluna (os
+  // cartões, o arrasto e o cabeçalho fixo dependem dele), por isso a grade é declarada por aria-owns.
+  const idGrade = useId();
+  const grade = Boolean(onSlotClick);
+  const celulasDe = (colId: string) => `${idGrade}-linha-${colId}`;
+  const [ativaEscolhida, setAtivaEscolhida] = useState<{ col: string; i: number } | null>(null);
+  // troca de dia (ou de loja): a escolha volta ao padrão, sem prender num índice que não existe mais
+  // o foco estava numa célula da grade? (a troca de dia pode remover a célula focada: o foco cairia no <body>)
+  const focoNaGrade = useRef(false);
+  const chaveDoDia = `${date}|${startHour}|${endHour}`;
+  const [chaveVista, setChaveVista] = useState(chaveDoDia);
+  if (chaveVista !== chaveDoDia) {
+    // já neste render: nenhuma escolha de índice do dia anterior sobrevive
+    setChaveVista(chaveDoDia);
+    setAtivaEscolhida(null);
+  }
+  // depois que o React redesenha, devolve o foco à célula ativa nova se ele se perdeu com a troca (a célula
+  // focada sumiu, ou continua no mesmo índice mas deixou de ser a ativa)
+  useEffect(() => {
+    const ae = document.activeElement;
+    if (focoNaGrade.current && (!ae || ae === document.body || ae.hasAttribute("data-celula"))) {
+      Array.from(area.current?.querySelectorAll<HTMLElement>("[data-celula]") ?? [])
+        .find((el) => el.tabIndex === 0)
+        ?.focus();
+    }
+  }, [chaveDoDia]);
+  const ocupacao = (colId: string, i: number): TimelineAppt | null => {
+    for (const a of appointments) {
+      if ((a.professional_id ?? "none") !== colId || a.status === "canceled") continue;
+      const topo = slotPosition(a.starts_at, date, startHour);
+      const fim = Math.max(topo + PX_PER_SLOT, slotPosition(a.ends_at, date, startHour));
+      // qualquer interseção com o quarto de hora (cartão às 09:07 cobre parte do 09:00)
+      if (topo < (i + 1) * PX_PER_SLOT && fim > i * PX_PER_SLOT) return a;
+    }
+    return null;
+  };
+  // a célula ativa de partida: o primeiro horário livre do primeiro profissional (hoje, a partir de agora)
+  const ativaPadrao = (): { col: string; i: number } => {
+    const col = cols[0]!.id;
+    const deAgora = linhaAgora === null ? 0 : Math.max(0, Math.floor(linhaAgora / PX_PER_SLOT));
+    for (const inicio of [deAgora, 0]) {
+      for (let i = inicio; i < labels.length; i++) if (!ocupacao(col, i)) return { col, i };
+    }
+    return { col, i: 0 };
+  };
+  const ativaValida =
+    ativaEscolhida &&
+    cols.some((c) => c.id === ativaEscolhida.col) &&
+    ativaEscolhida.i >= 0 &&
+    ativaEscolhida.i < labels.length
+      ? ativaEscolhida
+      : null;
+  const ativa = ativaValida ?? ativaPadrao();
+  const instrucao = `${idGrade}-instrucao`;
+  const fimDaGrade = useRef<HTMLDivElement>(null);
+
+  function irPara(col: string, i: number) {
+    setAtivaEscolhida({ col, i });
+    // o foco vai depois que o React troca o tabIndex; a célula já existe, então basta focar
+    Array.from(area.current?.querySelectorAll<HTMLElement>("[data-celula]") ?? [])
+      .find((el) => el.dataset.celula === `${col}|${i}`)
+      ?.focus();
+  }
+  function aoTeclar(e: KeyboardEvent<HTMLElement>, colIdx: number, i: number) {
+    const ultimoI = labels.length - 1;
+    const ultimaCol = cols.length - 1;
+    let c = colIdx;
+    let n = i;
+    switch (e.key) {
+      case "ArrowDown":
+        n = Math.min(ultimoI, i + 1);
+        break;
+      case "ArrowUp":
+        n = Math.max(0, i - 1);
+        break;
+      case "ArrowRight":
+        c = Math.min(ultimaCol, colIdx + 1);
+        break;
+      case "ArrowLeft":
+        c = Math.max(0, colIdx - 1);
+        break;
+      case "PageDown":
+        n = Math.min(ultimoI, i + 60 / SLOT_MIN);
+        break;
+      case "PageUp":
+        n = Math.max(0, i - 60 / SLOT_MIN);
+        break;
+      case "Home":
+        if (e.ctrlKey) c = 0;
+        n = 0;
+        break;
+      case "End":
+        if (e.ctrlKey) c = ultimaCol;
+        n = ultimoI;
+        break;
+      default:
+        return; // Enter e Espaço seguem para o clique do botão
+    }
+    e.preventDefault();
+    irPara(cols[c]!.id, n);
+  }
+
   return (
     <div ref={area} className="relative min-w-0">
+      {grade && (
+        <>
+          <p id={instrucao} className="sr-only">
+            Setas para cima e para baixo mudam o horário; para os lados, o profissional; Enter
+            agenda.
+          </p>
+          {/* a grade, declarada sem conter os cartões: as linhas são as camadas de células de cada coluna */}
+          <div
+            role="grid"
+            aria-label="Grade de horários do dia"
+            aria-describedby={instrucao}
+            aria-rowcount={cols.length}
+            aria-colcount={labels.length}
+            aria-owns={cols.map((c) => celulasDe(c.id)).join(" ")}
+            className="pointer-events-none absolute h-0 w-0 overflow-hidden"
+          />
+        </>
+      )}
       {temCartao && (
         <button
           type="button"
@@ -182,6 +304,15 @@ export function TimelineDay({
           className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-30 focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
         >
           Ir para os agendamentos do dia
+        </button>
+      )}
+      {grade && (
+        <button
+          type="button"
+          onClick={() => fimDaGrade.current?.focus()}
+          className="sr-only focus:not-sr-only focus:absolute focus:right-2 focus:top-2 focus:z-30 focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
+        >
+          Pular a grade
         </button>
       )}
       <Card className="overflow-x-auto p-0">
@@ -201,7 +332,7 @@ export function TimelineDay({
           </div>
 
           {/* Professional columns */}
-          {cols.map((prof) => {
+          {cols.map((prof, colIdx) => {
             const profAppts = appointments.filter((a) => (a.professional_id ?? "none") === prof.id);
             const profBlocks = blocks.filter(
               (b) => b.professional_id === null || b.professional_id === prof.id,
@@ -220,61 +351,79 @@ export function TimelineDay({
                   </span>
                 </div>
                 <div className="relative" style={{ height: colHeight }}>
-                  {/* Click grid */}
-                  {labels.map((t, i) => {
-                    // horário coberto por um agendamento (mesma conta da posição do
-                    // cartão): quem opera ali é o cartão; o fundo sai do teclado e
-                    // do leitor de tela para não anunciar "novo agendamento"
-                    const ocupado = profAppts.some((a) => {
-                      if (a.status === "canceled") return false;
-                      const topo = slotPosition(a.starts_at, date, startHour);
-                      const fim = Math.max(
-                        topo + PX_PER_SLOT,
-                        slotPosition(a.ends_at, date, startHour),
+                  {/* Click grid: a "linha" deste profissional; as células são os quartos de hora. Camada própria
+                      (sem cartões dentro), por baixo dos cartões */}
+                  <div
+                    id={grade ? celulasDe(prof.id) : undefined}
+                    role={grade ? "row" : undefined}
+                    aria-rowindex={grade ? colIdx + 1 : undefined}
+                    aria-label={grade ? prof.name : undefined}
+                    className="absolute inset-0"
+                  >
+                    {labels.map((t, i) => {
+                      // horário coberto por um agendamento (mesma conta da posição do cartão): a célula
+                      // continua na grade (o teclado passa por ela) e Enter leva ao atendimento
+                      const cobre = ocupacao(prof.id, i);
+                      const ocupado = cobre !== null;
+                      const ehAtiva = ativa.col === prof.id && ativa.i === i;
+                      const nome = ocupado
+                        ? `${prof.name}, ${t}, ocupado: ${cobre.client?.name ?? "Cliente"}${
+                            cobre.service?.name ? ` (${cobre.service.name})` : ""
+                          }`
+                        : `${prof.name}, ${t}, livre`;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          role={grade ? "gridcell" : undefined}
+                          data-celula={`${prof.id}|${i}`}
+                          // grade densa de 15 em 15 min: 24 px (mínimo AA) em vez de 44, senão o dia
+                          // dobra de altura. Exceção aprovada porque o mesmo gesto tem alvo grande: o botão "Novo"
+                          // (44 px) abre o diálogo com horário e profissional
+                          data-alvo-denso
+                          // nome completo e independente da navegação de tabela: quem, quando e a situação
+                          aria-label={grade ? nome : undefined}
+                          aria-colindex={grade ? i + 1 : undefined}
+                          aria-selected={grade ? ehAtiva : undefined}
+                          // sem onSlotClick (só leitura) o fundo não é ação para ninguém
+                          aria-hidden={!grade || undefined}
+                          // UM ponto de Tab: só a célula ativa entra na ordem do Tab
+                          tabIndex={grade && ehAtiva ? 0 : -1}
+                          onFocus={() => {
+                            focoNaGrade.current = true;
+                            if (grade && !ehAtiva) setAtivaEscolhida({ col: prof.id, i });
+                          }}
+                          onBlur={(e) => {
+                            // foco foi para outro elemento da página: não é mais "na grade"
+                            if (e.relatedTarget) focoNaGrade.current = false;
+                          }}
+                          onKeyDown={grade ? (e) => aoTeclar(e, colIdx, i) : undefined}
+                          // livre: abre o "Novo". Ocupado: leva ao atendimento (nunca um novo por cima).
+                          // O arrasto continua: soltar sobre o próprio horário é como se adianta um
+                          // agendamento em 15 min, e o servidor confere conflito
+                          onClick={() => {
+                            // só leitura (sem onSlotClick): o fundo não é ação para ninguém
+                            if (!grade) return;
+                            if (cobre) onApptClick?.(cobre.id);
+                            else onSlotClick?.(prof.id, t);
+                          }}
+                          onDragOver={(e) => {
+                            if (onApptMove) e.preventDefault();
+                          }}
+                          onDrop={(e) => {
+                            const id = e.dataTransfer.getData("text/appt");
+                            if (id && onApptMove) onApptMove(id, prof.id, t);
+                          }}
+                          className={cn(
+                            "absolute left-0 right-0 transition focus-visible:z-[7] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold",
+                            !ocupado && onSlotClick && "hover:bg-primary/5",
+                            i % 4 === 0 ? "border-t border-border" : "border-t border-border/30",
+                          )}
+                          style={{ top: i * PX_PER_SLOT, height: PX_PER_SLOT }}
+                        />
                       );
-                      // qualquer interseção com o quarto de hora (cartão às 09:07 cobre parte
-                      // do 09:00)
-                      return topo < (i + 1) * PX_PER_SLOT && fim > i * PX_PER_SLOT;
-                    });
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        // grade densa de 15 em 15 min: 24 px (mínimo AA) em vez de 44, senão o dia
-                        // dobra de altura. Exceção aprovada porque o mesmo gesto tem alvo grande: o botão "Novo"
-                        // (44 px) abre o diálogo com horário e profissional
-                        data-alvo-denso
-                        // sem nome, o leitor de tela anunciava só "botão" em cada quarto de hora
-                        aria-label={
-                          ocupado || !onSlotClick
-                            ? undefined
-                            : `Novo agendamento às ${t}${prof.name ? ` com ${prof.name}` : ""}`
-                        }
-                        // sem onSlotClick (só leitura) o fundo não é ação para ninguém
-                        aria-hidden={ocupado || !onSlotClick || undefined}
-                        tabIndex={ocupado || !onSlotClick ? -1 : undefined}
-                        // ocupado: o clique no fundo não abre novo agendamento por cima.
-                        // O arrasto continua: soltar sobre o próprio horário é como se
-                        // adianta um agendamento em 15 min, e o servidor confere conflito
-                        onClick={() => {
-                          if (!ocupado) onSlotClick?.(prof.id, t);
-                        }}
-                        onDragOver={(e) => {
-                          if (onApptMove) e.preventDefault();
-                        }}
-                        onDrop={(e) => {
-                          const id = e.dataTransfer.getData("text/appt");
-                          if (id && onApptMove) onApptMove(id, prof.id, t);
-                        }}
-                        className={cn(
-                          "absolute left-0 right-0 transition",
-                          !ocupado && onSlotClick && "hover:bg-primary/5",
-                          i % 4 === 0 ? "border-t border-border" : "border-t border-border/30",
-                        )}
-                        style={{ top: i * PX_PER_SLOT, height: PX_PER_SLOT }}
-                      />
-                    );
-                  })}
+                    })}
+                  </div>
 
                   {/* Intervalo (almoço): hachurado como bloqueio, sem bloquear o clique */}
                   {faixaIntervalo && (
@@ -367,6 +516,8 @@ export function TimelineDay({
           })}
         </div>
       </Card>
+      {/* o "Pular a grade" cai aqui: o próximo Tab vai para o que vem depois da grade */}
+      {grade && <div ref={fimDaGrade} tabIndex={-1} className="h-0 outline-none" />}
     </div>
   );
 }

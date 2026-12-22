@@ -119,9 +119,7 @@ async function novoAgendamento(
     await page.getByRole("button", { name: "Novo", exact: true }).click();
   } else {
     // a célula das 10:00 da grade (existe nas duas lojas)
-    await page
-      .getByRole("button", { name: "Novo agendamento às 10:00 com Profissional E2E Agenda" })
-      .click();
+    await page.getByRole("gridcell", { name: "Profissional E2E Agenda, 10:00, livre" }).click();
   }
   const dialogo = page.getByRole("dialog", { name: "Novo agendamento" });
   await expect(dialogo).toBeVisible();

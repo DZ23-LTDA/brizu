@@ -78,9 +78,7 @@ test("a recepção cadastra o cliente novo e marca o horário dele", async ({ br
     await page.getByLabel("Data").fill(dia);
     // os profissionais carregados (a coluna do Dia): antes disso a célula não abre nada
     await expect(page.getByText(PROFISSIONAL).first()).toBeVisible({ timeout: 30_000 });
-    await page
-      .getByRole("button", { name: `Novo agendamento às 10:00 com ${PROFISSIONAL}` })
-      .click();
+    await page.getByRole("gridcell", { name: `${PROFISSIONAL}, 10:00, livre` }).click();
     const dialogo = page.getByRole("dialog", { name: "Novo agendamento" });
     await expect(dialogo).toBeVisible();
     await dialogo.getByRole("combobox").nth(0).click();
