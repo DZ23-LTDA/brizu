@@ -121,7 +121,7 @@ function AppHome() {
 
   return (
     <div className="space-y-4">
-      <h1 ref={titulo} tabIndex={-1} className="text-2xl font-bold outline-none">
+      <h1 ref={titulo} tabIndex={-1} className="titulo-tela outline-none">
         Próximos agendamentos
       </h1>
       {loading ? (
@@ -139,13 +139,31 @@ function AppHome() {
           {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTick((t) => t + 1)} />}
           {rows.map((r) => (
             <Card key={r.id} className="p-4">
-              <div className="font-medium">
-                {r.service?.name ?? "Serviço"} · {r.professional?.name ?? ""}
-              </div>
-              <div className="text-sm text-muted-foreground">{r.shop?.name ?? ""}</div>
-              <div className="text-sm mt-1">
-                {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)} · {formatMoney(r.price)}
-              </div>
+              {/* "quando" lidera: é a pergunta de quem abre o app. O resto vem com rótulo, um dado
+                  por linha, em vez de colado por ponto no meio. */}
+              <p className="text-base font-semibold tabular-nums sm:text-lg">
+                <time dateTime={r.starts_at}>
+                  {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)}
+                </time>
+              </p>
+              <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                <dt className="rotulo text-muted-foreground">Serviço</dt>
+                <dd className="[overflow-wrap:anywhere]">{r.service?.name ?? "Serviço"}</dd>
+                {r.professional?.name ? (
+                  <>
+                    <dt className="rotulo text-muted-foreground">Profissional</dt>
+                    <dd className="[overflow-wrap:anywhere]">{r.professional.name}</dd>
+                  </>
+                ) : null}
+                {r.shop?.name ? (
+                  <>
+                    <dt className="rotulo text-muted-foreground">Estabelecimento</dt>
+                    <dd className="[overflow-wrap:anywhere]">{r.shop.name}</dd>
+                  </>
+                ) : null}
+                <dt className="rotulo text-muted-foreground">Valor</dt>
+                <dd className="tabular-nums">{formatMoney(r.price)}</dd>
+              </dl>
               <AppointmentActions
                 appointment={r}
                 onChanged={() => {

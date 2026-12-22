@@ -109,6 +109,40 @@ describe("/app — próximos agendamentos", () => {
     expect(consulta?.select).toContain("shop_id");
   });
 
+  it("no cartão, a data e a hora vêm primeiro; cada dado tem o seu rótulo", async () => {
+    render(<Inicio />);
+    const servico = await screen.findByText("Design de sobrancelha");
+    const cartao = servico.closest("dl")!.parentElement!;
+    // "quando" é a primeira coisa do cartão, antes da lista de dados
+    expect(cartao.firstElementChild?.tagName).toBe("P");
+    expect(cartao.firstElementChild?.textContent).toMatch(/^10\/01\/2099 às \d{2}:\d{2}$/);
+    const pares = [...cartao.querySelectorAll("dt")].map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling?.textContent,
+    ]);
+    expect(pares.slice(0, 3)).toEqual([
+      ["Serviço", "Design de sobrancelha"],
+      ["Profissional", "Ana Paula"],
+      ["Estabelecimento", "Studio Bela Forma"],
+    ]);
+    expect(pares[3][0]).toBe("Valor");
+    expect(pares[3][1]).toMatch(/^R\$\s?60,00$/);
+    // nada de dados colados por ponto no meio
+    expect(cartao.textContent).not.toContain("·");
+  });
+
+  it("sem profissional e sem o nome da loja, as linhas deles não aparecem vazias", async () => {
+    mocks.respostas.appointments = {
+      data: [{ ...agendamento, professional: null }],
+      error: null,
+    };
+    mocks.respostas.client_booked_shops = { data: [], error: null };
+    render(<Inicio />);
+    const servico = await screen.findByText("Design de sobrancelha");
+    const rotulos = [...servico.closest("dl")!.querySelectorAll("dt")].map((dt) => dt.textContent);
+    expect(rotulos).toEqual(["Serviço", "Valor"]);
+  });
+
   it("serviço, profissional e loja vêm das views client_booked_* (também loja fora da vitrine)", async () => {
     render(<Inicio />);
     expect(await screen.findByText("Studio Bela Forma")).toBeTruthy();
