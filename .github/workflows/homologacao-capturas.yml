@@ -4,8 +4,10 @@ name: Capturas da homologação
 # viu (Agenda, Início, Clientes, Configurações, Integrações, Sofia "Em breve", a
 # página pública da loja e o /agendar) e, na D8, cada tela nos estados vazio e com
 # dado (Início, Agenda, Atendimento, cabeçalho, Clientes, Financeiro e o 409 do
-# /agendar), em 390 e 1280 nos dois temas, com dados 100% sintéticos, para
-# a sessão de homologação (PROMPT DE HOMOLOGAÇÃO v2) percorrer por persona. Fora
+# /agendar) e, no PH-10, as telas do profissional, das comandas, do checkout do
+# plano e da área do cliente nas duas visões, em 390 e 1280 nos dois temas, com
+# dados 100% sintéticos, para a sessão de homologação (PROMPT DE HOMOLOGAÇÃO v2)
+# percorrer por persona. Fora
 # do release-gate: não bloqueia PR nem deploy. Roda só nos ramos qa/** (a fila de
 # verificação do orquestrador). O repositório é público: o artefato pode ser
 # baixado por qualquer conta, então fica só 7 dias. A garantia de fundo é o
@@ -29,10 +31,11 @@ jobs:
   capturas:
     runs-on: ubuntu-24.04
     # o banco e o app (~15 min, como o banco-descartavel) e as 4 variações das capturas
-    # da 15a e da D8 (até 70 min no passo delas). Custo da D8: NOT_VERIFIED até a
-    # primeira qa/ (estimativa +12 a 15 min); se o passo passar de 70 min, a saída é
-    # um segundo job em paralelo, não subir mais o limite
-    timeout-minutes: 105
+    # da 15a, da D8 e do PH-10 (até 90 min no passo delas). Custo da D8 e do PH-10:
+    # NOT_VERIFIED até a primeira qa/ (estimativa +12 a 15 min da D8, +8 a 10 do
+    # PH-10); se o passo passar de 90 min, a saída é um segundo job em paralelo, não
+    # subir mais o limite
+    timeout-minutes: 125
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -55,9 +58,9 @@ jobs:
           parte: subir-app
       - name: Homologation captures (admin and public pages, 390/1280, light and dark)
         # 15a e D8: 4 variações seriais cada, de até 8 min (o teto dos specs): 64 min no
-        # pior caso, mais fixtures e checagem. O limite é o do G0 aprovado; se a medição
-        # da qa/ passar dele, a D8 vai para um segundo job em paralelo
-        timeout-minutes: 70
+        # pior caso; PH-10: 4 de até 5 min, mais 20; e fixtures e checagem. Se a medição
+        # da qa/ passar do limite, o PH-10 e a D8 vão para um segundo job em paralelo
+        timeout-minutes: 90
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
         run: |

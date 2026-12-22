@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Capturas para a homologação (item 15: 15a, Agenda e Início; 15b, Clientes,
 # Configurações, Integrações, Sofia "Em breve", página pública e /agendar; 390 e
-# 1280, claro e escuro; e a D8, telas vazias e com dado) SÓ contra o banco
+# 1280, claro e escuro; a D8, telas vazias e com dado; e o PH-10, as telas do
+# profissional, das comandas, do checkout e do cliente nas duas visões) SÓ contra o banco
 # descartável do CI: recusa, antes de qualquer SQL, fora do runner do GitHub
 # Actions (máquina efêmera) ou sem o contêiner do banco dele, e nunca usa o banco
 # local compartilhado do PC (brizu-supabase-db), nem como padrão. As
@@ -25,6 +26,12 @@
 #    VAZIA com outra dona e, na loja da 15a, mais clientes, conversas e lançamentos),
 #    antecedida da própria remoção (idempotente: rodar duas vezes não quebra), e roda
 #    tests/e2e/homologacao-experiencia.spec.ts (as 4 variações, com marca própria);
+# 3c. PH-10 (papéis): DEPOIS dele (as capturas da 15a e da D8 não mudam), aplica
+#    tests/e2e/fixtures/homologacao-papeis.sql (as contas do profissional e do cliente,
+#    nas duas lojas, e uma comanda aberta na 15a; IDs fixos e5d00000-…) e roda
+#    tests/e2e/homologacao-papeis.spec.ts (as 4 variações, com marca própria); o
+#    banco tem de terminar igual nas duas lojas: toda tabela de public e private com
+#    shop_id ou tenant_id, e as próprias lojas, com as mesmas linhas;
 # 4. CHECAGEM DE SEGREDO E DE DADO PESSOAL (scripts/e2e/conferir-capturas-publicas.mjs)
 #    em TODO arquivo da pasta: o texto visível de cada captura (gravado ao lado da
 #    PNG), o manifest e o índice não podem ter chave da Stripe, JWT, segredo de
@@ -150,6 +157,7 @@ TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(6).toString
 [[ "$TOKEN" =~ ^[0-9a-f]{12}$ ]] || { echo "token da execução inválido" >&2; exit 1; }
 MARCA="$(mktemp)"
 MARCA_D8="$(mktemp)"
+MARCA_PH10="$(mktemp)"
 
 TENTOU=0
 OK=0
@@ -169,7 +177,7 @@ limpar() {
   if [ "$OK" != "1" ]; then
     find "$SAIDA" -mindepth 1 -delete 2> /dev/null || true
   fi
-  rm -f "$MARCA" "$MARCA_D8" || true
+  rm -f "$MARCA" "$MARCA_D8" "$MARCA_PH10" || true
   rmdir "$TRAVA" 2> /dev/null || true
   exit "$status"
 }
@@ -239,6 +247,62 @@ $PW test tests/e2e/homologacao-experiencia.spec.ts --project=desktop-chromium --
 [ "$(($(wc -l < "$MARCA_D8")))" = "4" ] || { echo "nem todas as variações da D8 chegaram ao fim: sem verde" >&2; exit 1; }
 [ "$(contar_agendamentos)" = "$AGENDAMENTOS_ANTES" ] || { echo "a D8 gravou agendamento no banco (o /agendar tinha de parar no 409 local)" >&2; exit 1; }
 
+# 3c. PH-10: a fixture dos papéis (as lojas da 15a e da D8 já estão no banco) e o spec
+SENHA_PH10=$({
+  printf "\\set e2e_token '%s'\n" "$TOKEN"
+  cat "$RAIZ/tests/e2e/fixtures/login-por-senha.sql"
+  cat "$RAIZ/tests/e2e/fixtures/homologacao-papeis.sql"
+} | psql_db)
+[[ "$SENHA_PH10" =~ ^[0-9a-f]{48}$ ]] || { echo "a fixture do PH-10 não devolveu a senha esperada" >&2; exit 1; }
+export E2E_HOMOLOG_SENHA_PH10="$SENHA_PH10" E2E_HOMOLOG_MARCA_PH10="$(para_nativo "$MARCA_PH10")"
+# o PH-10 só olha (selecionar a comanda não grava, o pagamento é barrado no
+# navegador): a impressão digital das duas lojas (o md5 das linhas de cada tabela
+# de public e private com shop_id ou tenant_id, e das próprias lojas) não muda.
+# Diferença: o erro diz só QUAIS tabelas mudaram, nunca o conteúdo
+impressao_das_lojas() {
+  psql_db <<'SQL'
+CREATE FUNCTION pg_temp.impressao_das_lojas() RETURNS SETOF text LANGUAGE plpgsql AS $impressao$
+DECLARE
+  v_lojas uuid[] := ARRAY['e5c00000-0000-4000-8000-0000000000a0', 'e5d00000-0000-4000-8000-0000000000a0']::uuid[];
+  t record;
+  v_md5 text;
+BEGIN
+  FOR t IN
+    SELECT c.table_schema, c.table_name, c.column_name
+      FROM information_schema.columns c
+      JOIN information_schema.tables tb
+        ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
+     WHERE c.table_schema IN ('public', 'private')
+       AND c.column_name IN ('shop_id', 'tenant_id')
+       AND c.data_type = 'uuid'
+       AND tb.table_type = 'BASE TABLE'
+     ORDER BY 1, 2, 3
+  LOOP
+    EXECUTE format('SELECT md5(coalesce(string_agg(x::text, %L ORDER BY x::text), %L)) FROM %I.%I x WHERE x.%I = ANY ($1)',
+                   '|', '', t.table_schema, t.table_name, t.column_name)
+      INTO v_md5 USING v_lojas;
+    RETURN NEXT format('%s.%s(%s) %s', t.table_schema, t.table_name, t.column_name, v_md5);
+  END LOOP;
+  SELECT md5(coalesce(string_agg(x::text, '|' ORDER BY x::text), '')) INTO v_md5
+    FROM public.shops x WHERE x.id = ANY (v_lojas);
+  RETURN NEXT 'public.shops(id) ' || v_md5;
+END
+$impressao$;
+SELECT * FROM pg_temp.impressao_das_lojas();
+SQL
+}
+IMPRESSAO_ANTES="$(impressao_das_lojas)"
+[ -n "$IMPRESSAO_ANTES" ] || { echo "a impressão digital das lojas saiu vazia" >&2; exit 1; }
+# shellcheck disable=SC2086
+$PW test tests/e2e/homologacao-papeis.spec.ts --project=desktop-chromium --retries=0 --reporter=list
+[ "$(($(wc -l < "$MARCA_PH10")))" = "4" ] || { echo "nem todas as variações do PH-10 chegaram ao fim: sem verde" >&2; exit 1; }
+IMPRESSAO_DEPOIS="$(impressao_das_lojas)"
+if [ "$IMPRESSAO_DEPOIS" != "$IMPRESSAO_ANTES" ]; then
+  echo "o PH-10 gravou no banco; as capturas só olham. Tabelas que mudaram:" >&2
+  diff <(printf '%s\n' "$IMPRESSAO_ANTES") <(printf '%s\n' "$IMPRESSAO_DEPOIS") | sed -n 's/^[<>] \([^ ]*\) .*/  \1/p' | sort -u >&2 || true
+  exit 1
+fi
+
 # 5. o manifest e o índice, a partir do registro do spec
 # já na raiz do repositório (o cd acima): sem -C, que no Git Bash sem conversão de
 # caminhos passaria /c/... ao git do Windows
@@ -257,7 +321,7 @@ if (new Set(capturas.map((c) => c.arquivo)).size !== capturas.length) {
 // a matriz exata (scripts/e2e/capturas-esperadas.json): nada pode faltar nem sobrar
 const matriz = JSON.parse(fs.readFileSync(path.join(raiz, "scripts/e2e/capturas-esperadas.json"), "utf8"));
 const esperadas = new Set();
-for (const spec of ["15a", "D8"])
+for (const spec of ["15a", "D8", "PH10"])
   for (const { captura, soCelular } of matriz[spec])
     for (const [largura, celular] of [[390, true], [1280, false]])
       for (const tema of ["light", "dark"])
@@ -276,7 +340,7 @@ for (const c of capturas) {
   }
 }
 const manifest = {
-  commit, data: new Date().toISOString(), fatias: ["15a", "15b", "D8"],
+  commit, data: new Date().toISOString(), fatias: ["15a", "15b", "D8", "PH-10"],
   conferencias: [
     "tema pedido aplicado",
     "sem rolagem horizontal",
@@ -285,6 +349,7 @@ const manifest = {
     "o domínio dos campos com endereço (o link público da loja) aparece como exemplo.test",
     "dado pessoal só da faixa sintética (e-mail .test, telefone 61 9 0000-XXXX, nenhum CPF); PNG sem texto nem EXIF",
     "D8: estados vazio e com dado; nenhuma gravação saiu do navegador no 409 do /agendar",
+    "PH-10: profissional, comandas, checkout e cliente vazios e com dado; o pagamento barrado no navegador e as duas lojas iguais no banco antes e depois (toda tabela com shop_id ou tenant_id)",
   ],
   capturas,
 };
@@ -300,7 +365,7 @@ let html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title
 <style>body{font-family:system-ui,sans-serif;margin:24px}h2{margin-top:32px}.grade{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 figure{margin:0}figcaption{font-size:13px;color:#555}img{border:1px solid #ccc;max-width:640px;height:auto}
 nav ul{columns:3 16em}</style></head><body>
-<h1>Capturas da homologação (15a, 15b e D8)</h1><p>Commit ${esc(commit)} · ${esc(manifest.data)} · conferências automáticas: ${esc(manifest.conferencias.join("; "))}.</p>`;
+<h1>Capturas da homologação (15a, 15b, D8 e PH-10)</h1><p>Commit ${esc(commit)} · ${esc(manifest.data)} · conferências automáticas: ${esc(manifest.conferencias.join("; "))}.</p>`;
 const ancora = (k) => k.replace(/[^a-z0-9]+/gi, "-");
 html += `<nav aria-label="Telas e estados"><ul>${[...grupos.keys()].map((k) => `<li><a href="#${esc(ancora(k))}">${esc(k)}</a></li>`).join("")}</ul></nav>`;
 for (const [k, lista] of grupos) {
@@ -318,7 +383,7 @@ JS
 
 # 4. a checagem de segredo e de dado pessoal, em todo arquivo da pasta (os nomes
 # dos padrões, nunca o que casou)
-CAPTURAS_SENHA_15A="$SENHA" CAPTURAS_SENHA_D8="$SENHA_D8" CAPTURAS_TOKEN="$TOKEN" \
+CAPTURAS_SENHA_15A="$SENHA" CAPTURAS_SENHA_D8="$SENHA_D8" CAPTURAS_SENHA_PH10="$SENHA_PH10" CAPTURAS_TOKEN="$TOKEN" \
   node "$RAIZ/scripts/e2e/conferir-capturas-publicas.mjs" "$(para_nativo "$SAIDA")" "$(para_nativo "$RAIZ")"
 
 # os textos ficaram para a checagem; o artefato leva as PNGs, o índice e o manifest

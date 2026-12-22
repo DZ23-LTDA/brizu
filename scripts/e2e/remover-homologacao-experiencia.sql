@@ -1,13 +1,17 @@
--- Remove do banco LOCAL o que a fixture da D8 criou
--- (tests/e2e/fixtures/homologacao-experiencia.sql), pelos IDs fixos e5d00000-…,
--- numa transação só:
+-- Remove do banco LOCAL o que as fixtures da D8 e do PH-10 criaram
+-- (tests/e2e/fixtures/homologacao-experiencia.sql e homologacao-papeis.sql), pelos
+-- IDs fixos e5d00000-…, numa transação só:
 --   - a loja VAZIA e a dona dela: toda tabela de public e private com shop_id ou
 --     tenant_id perde as linhas dessa loja, em passadas (a ordem das chaves
 --     estrangeiras se resolve sozinha; passadas esgotadas abortam tudo); depois a
 --     loja e a conta;
---   - os acréscimos na loja da 15a (clientes, conversas, mensagens, lançamentos e
---     categorias com ID e5d00000-…): toda tabela de public e private com id uuid
---     e shop_id/tenant_id perde as linhas desses IDs naquela loja, em passadas;
+--   - os acréscimos na loja da 15a (clientes, conversas, mensagens, lançamentos,
+--     categorias, fidelidade e a comanda com ID e5d00000-…): toda tabela de public e
+--     private com id uuid e shop_id/tenant_id perde as linhas desses IDs naquela
+--     loja, em passadas;
+--   - as quatro contas dos papéis do PH-10 (profissional e cliente da loja vazia e
+--     da 15a): saem com a conta, e as chaves estrangeiras levam o vínculo de membro
+--     (CASCADE) e soltam o profissional e o cadastro de cliente (SET NULL);
 -- e confere que nada sobrou. Qualquer erro desfaz a transação inteira e o
 -- executor avisa alto. Idempotente: sem nada da D8 no banco, não faz nada. O
 -- executor a roda ANTES da fixture (rodar duas vezes não quebra) e no fim, depois
@@ -30,6 +34,12 @@ DECLARE
   v_dona uuid := 'e5d00000-0000-4000-8000-0000000000d1';
   v_loja uuid := 'e5d00000-0000-4000-8000-0000000000a0';
   v_loja_15a uuid := 'e5c00000-0000-4000-8000-0000000000a0';
+  -- as contas do PH-10, com o e-mail de cada uma
+  v_prof_vazia uuid := 'e5d00000-0000-4000-8000-0000000000d2';
+  v_cliente_vazio uuid := 'e5d00000-0000-4000-8000-0000000000d3';
+  v_prof_15a uuid := 'e5d00000-0000-4000-8000-0000000000d4';
+  v_cliente_15a uuid := 'e5d00000-0000-4000-8000-0000000000d5';
+  v_contas uuid[];
   v_dono text := current_setting('brizu.e2e_dono');
   t record;
   v_passada int;
@@ -50,7 +60,23 @@ BEGIN
      OR EXISTS (SELECT 1 FROM auth.users
                  WHERE id = v_dona AND coalesce(email, '') <> 'e2e-homolog-vazia@example.test')
      OR EXISTS (SELECT 1 FROM public.shops WHERE owner_id = v_dona AND id <> v_loja)
-     OR EXISTS (SELECT 1 FROM public.shop_members WHERE user_id = v_dona AND shop_id <> v_loja) THEN
+     OR EXISTS (SELECT 1 FROM public.shop_members WHERE user_id = v_dona AND shop_id <> v_loja)
+     -- cada conta do PH-10 com o e-mail dela, sem loja própria e só com o vínculo
+     -- que a fixture cria (o profissional da loja vazia nela, o da 15a na 15a, os
+     -- clientes em nenhuma)
+     OR EXISTS (SELECT 1 FROM auth.users u
+                  JOIN (VALUES (v_prof_vazia, 'e2e-homolog-prof-vazia@example.test'),
+                               (v_cliente_vazio, 'e2e-homolog-cliente-vazio@example.test'),
+                               (v_prof_15a, 'e2e-homolog-prof@example.test'),
+                               (v_cliente_15a, 'e2e-homolog-cliente@example.test')) AS c(id, email)
+                    ON c.id = u.id
+                 WHERE coalesce(u.email, '') <> c.email)
+     OR EXISTS (SELECT 1 FROM public.shops
+                 WHERE owner_id IN (v_prof_vazia, v_cliente_vazio, v_prof_15a, v_cliente_15a))
+     OR EXISTS (SELECT 1 FROM public.shop_members
+                 WHERE (user_id = v_prof_vazia AND shop_id <> v_loja)
+                    OR (user_id = v_prof_15a AND shop_id <> v_loja_15a)
+                    OR user_id IN (v_cliente_vazio, v_cliente_15a)) THEN
     RAISE EXCEPTION 'recusado: há dado fora da D8 com estes IDs';
   END IF;
   IF v_dono <> '' THEN
@@ -107,7 +133,8 @@ BEGIN
   END IF;
 
   DELETE FROM public.shops WHERE id = v_loja;
-  DELETE FROM auth.users WHERE id = v_dona;
+  v_contas := ARRAY[v_dona, v_prof_vazia, v_cliente_vazio, v_prof_15a, v_cliente_15a];
+  DELETE FROM auth.users WHERE id = ANY (v_contas);
 
   -- nada da loja vazia nem dos acréscimos em nenhuma dessas tabelas, nem a conta
   FOR t IN
@@ -134,8 +161,13 @@ BEGIN
       v_onde := v_onde || format(' %s.%s(%s)', t.table_schema, t.table_name, v_sobra);
     END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM auth.users WHERE id = v_dona) THEN
+  IF EXISTS (SELECT 1 FROM auth.users WHERE id = ANY (v_contas)) THEN
     v_onde := v_onde || ' auth.users';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.shop_members WHERE user_id = ANY (v_contas))
+     OR EXISTS (SELECT 1 FROM public.professionals WHERE user_id = ANY (v_contas))
+     OR EXISTS (SELECT 1 FROM public.clients WHERE auth_user_id = ANY (v_contas)) THEN
+    v_onde := v_onde || ' vínculos das contas do PH-10';
   END IF;
   IF v_onde <> '' THEN
     RAISE EXCEPTION 'sobrou dado da D8:%', v_onde;

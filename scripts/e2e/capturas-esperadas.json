@@ -42,5 +42,21 @@
     { "captura": "financeiro--com-dado" },
     { "captura": "agendar--dia-sem-horario" },
     { "captura": "agendar--aviso-409" }
+  ],
+  "PH10": [
+    { "captura": "profissional-agenda--vazio" },
+    { "captura": "profissional-agenda--com-dado" },
+    { "captura": "comandas--vazio" },
+    { "captura": "comandas--com-dado" },
+    { "captura": "checkout--vazio" },
+    { "captura": "checkout--com-dado" },
+    { "captura": "cliente-inicio--vazio" },
+    { "captura": "cliente-inicio--com-dado" },
+    { "captura": "cliente-perfil--vazio" },
+    { "captura": "cliente-perfil--com-dado" },
+    { "captura": "cliente-fidelidade--vazio" },
+    { "captura": "cliente-fidelidade--com-dado" },
+    { "captura": "cliente-historico--vazio" },
+    { "captura": "cliente-historico--com-dado" }
   ]
 }
