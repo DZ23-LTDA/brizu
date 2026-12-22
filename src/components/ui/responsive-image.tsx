@@ -61,7 +61,8 @@ export const ResponsiveImage = forwardRef<HTMLImageElement, ResponsiveImageProps
         <div
           className={cn(
             "flex items-center justify-center bg-muted/20 text-muted-foreground border border-dashed border-border rounded-lg",
-            className,
+            // a opacidade é da imagem (ex.: opacity-10 em contato.tsx); herdada pelo aviso, apagaria o texto
+            className?.replace(/(^|\s)(?:[\w-]+:)*opacity-\d+(?=\s|$)/g, "$1"),
           )}
           style={{ width, height }}
         >
@@ -69,7 +70,7 @@ export const ResponsiveImage = forwardRef<HTMLImageElement, ResponsiveImageProps
             <div className="h-8 w-8 rounded-full bg-muted/30 flex items-center justify-center">
               <span className="text-xs">!</span>
             </div>
-            <span className="text-xs font-bold opacity-50">{alt || "Imagem indisponível"}</span>
+            <span className="text-xs font-bold">{alt || "Imagem indisponível"}</span>
           </div>
         </div>
       );

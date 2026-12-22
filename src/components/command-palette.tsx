@@ -238,7 +238,7 @@ export function CommandPalette({
                   >
                     <Icon className="mr-2 h-4 w-4 opacity-60" />
                     {r.label}
-                    <span className="ml-auto text-xs opacity-50">{r.type}</span>
+                    <span className="ml-auto text-xs">{r.type}</span>
                   </CommandItem>
                 );
               })}
