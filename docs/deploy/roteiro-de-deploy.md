@@ -887,6 +887,30 @@ Privacidade (seção 6) mostra os mesmos prazos. A rotina `brizu-limpeza-sofia`
   apagou não volta (só de backup). Volte o app junto: a política nova promete
   prazos que o banco deixaria de cumprir.
 
+### 1.23 Exceções de agenda mortas removidas (migração 003010, R52)
+
+A tabela `public.professional_schedule_exceptions` e as funções
+`dz23_upsert_professional_exception` e `dz23_delete_professional_exception`
+saem do banco. O app nunca as leu nem gravou (a folga do profissional é um
+bloqueio em `barber_schedule_blocks`), mas qualquer conta logada podia gravar
+nelas pela política "pse: owner write", pelo GRANT da tabela e pelas duas
+funções.
+
+- **Antes do push da 003010:** o passo 30 do pré-voo tem de terminar sem erro,
+  com o aviso `APROVADO`. A migração também recusa rodar com linha na tabela
+  (a transação volta inteira).
+- **Se o passo 30 reprovar:** não suba a 003010. Exporte as linhas com
+  `\copy (select * from public.professional_schedule_exceptions) to 'excecoes-de-agenda.csv' csv header`,
+  guarde o arquivo fora do repositório (é dado de loja) e mostre à dona. Ela decide se cada folga vira um bloqueio
+  na agenda (Agenda, bloquear horário) ou se pode ser descartada. Só depois de
+  a tabela ficar vazia, rode o passo 30 de novo e suba a migração.
+- **Depois das migrações:** o passo 30 mostra `APROVADO` (a tabela já não
+  existe), e a ACL do corte (Etapa 4) já não lista as duas funções.
+- **Voltar atrás:**
+  `docs/deploy/rollback/20261124003010-recria-excecoes-de-agenda.sql` recria a
+  tabela, as políticas, os grants e as funções como eram; isso só reabre a
+  escrita exposta. Depois, regere a ACL do corte.
+
 ---
 
 ## Etapa 2 — Abrir a janela

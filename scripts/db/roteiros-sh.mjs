@@ -53,6 +53,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/retencao-da-sofia-ligada.sh",
     "ok: retenção da Sofia ligada (prazos, passo 29, limpeza diária e roteiro em lotes)",
   ],
+  // a 3010 tira as exceções de agenda mortas, o rollback as recria e o passo 30 reprova com linha (R52)
+  [
+    "tests/sql/excecoes-de-agenda-removidas.sh",
+    "ok: exceções de agenda removidas (migração, rollback e passo 30 do pré-voo)",
+  ],
   ["tests/sql/whatsapp-reserva-concorrencia.sh", "ok: reserva WhatsApp concorrência"],
   ["tests/sql/whatsapp-fila-de-midia-concorrencia.sh", "ok: fila de mídia concorrência"],
   [

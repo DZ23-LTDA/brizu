@@ -565,8 +565,6 @@ REVOKE EXECUTE ON ROUTINE public.dz23_close_comanda(uuid,uuid,text,integer,text,
 GRANT EXECUTE ON ROUTINE public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_coupon_discount(text,numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_coupon_discount(text,numeric,integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.dz23_delete_professional_exception(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.dz23_delete_professional_exception(uuid,uuid,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_entitlement_limit(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_entitlement_limit(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_fail_whatsapp_campaign_delivery(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -615,8 +613,6 @@ REVOKE EXECUTE ON ROUTINE public.dz23_start_club_subscription(uuid,uuid,uuid) FR
 GRANT EXECUTE ON ROUTINE public.dz23_start_club_subscription(uuid,uuid,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_start_whatsapp_campaign(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_start_whatsapp_campaign(uuid) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.dz23_upsert_professional_exception(uuid,uuid,date,text,time without time zone,time without time zone,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.dz23_upsert_professional_exception(uuid,uuid,date,text,time without time zone,time without time zone,text) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_validate_coupon(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_validate_coupon(uuid,text,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_validate_public_booking(uuid,uuid,uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;

@@ -156,8 +156,7 @@ BEGIN
   -- a folga da Bruna Exemplo a partir de daqui a 2 dias (o dia aberto da loja em que ela "não
   -- atende": o /agendar sem horário nesse dia). A folga do app é um bloqueio do dia
   -- inteiro em barber_schedule_blocks (o que a disponibilidade lê e transforma em
-  -- "não atende neste dia" quando cobre o expediente; professional_schedule_exceptions
-  -- não é lida por ela)
+  -- "não atende neste dia" quando cobre o expediente)
   -- O dia é o primeiro, a partir de hoje + 2, em que a loja da 15a ABRE (o
   -- business_hours dela): com a loja fechada a disponibilidade responderia "loja
   -- fechada" antes de olhar a folga, e a fixture da 15a escolheu o dia fechado pela

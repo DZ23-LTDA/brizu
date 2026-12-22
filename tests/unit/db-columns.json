@@ -1711,17 +1711,6 @@
 "start_time",
 "weekday"
 ],
-"professional_schedule_exceptions": [
-"created_at",
-"end_time",
-"exception_date",
-"exception_type",
-"id",
-"professional_id",
-"reason",
-"shop_id",
-"start_time"
-],
 "professional_services": [
 "created_at",
 "professional_id",

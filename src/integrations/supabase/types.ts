@@ -9578,86 +9578,6 @@ export type Database = {
           },
         ]
       }
-      professional_schedule_exceptions: {
-        Row: {
-          created_at: string
-          end_time: string | null
-          exception_date: string
-          exception_type: string
-          id: string
-          professional_id: string
-          reason: string | null
-          shop_id: string
-          start_time: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          end_time?: string | null
-          exception_date: string
-          exception_type: string
-          id?: string
-          professional_id: string
-          reason?: string | null
-          shop_id: string
-          start_time?: string | null
-        }
-        Update: {
-          created_at?: string
-          end_time?: string | null
-          exception_date?: string
-          exception_type?: string
-          id?: string
-          professional_id?: string
-          reason?: string | null
-          shop_id?: string
-          start_time?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "professional_schedule_exceptions_professional_id_fkey"
-            columns: ["professional_id"]
-            isOneToOne: false
-            referencedRelation: "client_booked_professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_professional_id_fkey"
-            columns: ["professional_id"]
-            isOneToOne: false
-            referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "client_booked_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       professional_services: {
         Row: {
           created_at: string
@@ -17245,14 +17165,6 @@ export type Database = {
         Args: { _kind: string; _subtotal_cents: number; _value: number }
         Returns: number
       }
-      dz23_delete_professional_exception: {
-        Args: {
-          _exception_id: string
-          _professional_id: string
-          _shop_id: string
-        }
-        Returns: boolean
-      }
       dz23_entitlement_limit: {
         Args: { _feature: string; _shop_id: string }
         Returns: number
@@ -17463,18 +17375,6 @@ export type Database = {
           queued_count: number
           should_process: boolean
         }[]
-      }
-      dz23_upsert_professional_exception: {
-        Args: {
-          _end_time: string
-          _exception_date: string
-          _exception_type: string
-          _professional_id: string
-          _reason: string
-          _shop_id: string
-          _start_time: string
-        }
-        Returns: string
       }
       dz23_validate_coupon: {
         Args: { _code: string; _shop_id: string; _subtotal_cents: number }
