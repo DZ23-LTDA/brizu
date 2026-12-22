@@ -46,6 +46,10 @@ const TOKEN = process.env.E2E_HOMOLOG_TOKEN ?? "";
 test.describe.configure({ mode: "serial", timeout: 480_000 });
 // campos de data e hora em dd/mm/aaaa e 24 h, como o usuário vê (PH-16)
 test.use(CHROMIUM_EM_PORTUGUES);
+// nenhuma ação espera sem fim: um elemento que não aparece reprova em 1 min apontando
+// o localizador, em vez de consumir o teto da variação (o padrão do Playwright é 0,
+// sem limite; foi assim que a qa/ estourou os 8 min no seletor que não existia)
+test.use({ actionTimeout: 60_000 });
 
 /** Nenhuma imagem de fora do app à vista (fotos só sairiam de URL externa). */
 async function semImagemDeFora(page: Page, rotulo: string) {
@@ -77,19 +81,30 @@ function visivel(page: Page, texto: string | RegExp): Locator {
   return page.getByText(texto).filter({ visible: true }).first();
 }
 
-/** A Agenda na aba pedida, montada; no celular o Dia mostra o profissional pedido. */
+/** A Agenda carregada: rede quieta (com teto) e nenhum indicador de carga. */
+async function agendaCarregada(page: Page) {
+  await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+  await expect(page.locator(".animate-spin, .animate-pulse")).toHaveCount(0, { timeout: 30_000 });
+}
+
+/**
+ * A Agenda na aba pedida, montada; no celular o Dia mostra o profissional pedido. O
+ * seletor de profissional só existe com dois ou mais (seletor-de-profissional.tsx):
+ * com um só, o Dia já é o dele e não há o que escolher.
+ */
 async function abrirAba(page: Page, tema: Tema, aba: "Dia" | "Semana", profissional: string) {
   await carregarTela(page, "/admin/agenda", /^Agenda$/, tema);
   const guia = page.getByRole("tab", { name: aba, exact: true });
   await guia.click();
   await expect(guia).toHaveAttribute("aria-selected", "true");
+  await agendaCarregada(page);
   if (aba === "Dia" && (page.viewportSize()?.width ?? Infinity) <= 767) {
-    await page
-      .getByRole("combobox", { name: "Profissional", exact: true })
-      .selectOption({ label: profissional });
+    const seletor = page.getByRole("combobox", { name: "Profissional", exact: true });
+    if ((await seletor.count()) > 0) {
+      await seletor.selectOption({ label: profissional });
+      await agendaCarregada(page);
+    }
   }
-  await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
-  await expect(page.locator(".animate-spin, .animate-pulse")).toHaveCount(0, { timeout: 30_000 });
 }
 
 /** O dia da loja daqui a `n` dias, "AAAA-MM-DD". */

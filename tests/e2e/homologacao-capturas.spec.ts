@@ -37,6 +37,9 @@ const TOKEN = process.env.E2E_HOMOLOG_TOKEN ?? "";
 test.describe.configure({ mode: "serial", timeout: 480_000 });
 // campos de data e hora em dd/mm/aaaa e 24 h, como o usuário vê (PH-16)
 test.use(CHROMIUM_EM_PORTUGUES);
+// nenhuma ação espera sem fim: um elemento que não aparece reprova em 1 min apontando
+// o localizador, em vez de consumir o teto da variação (o padrão do Playwright é 0)
+test.use({ actionTimeout: 60_000 });
 
 /**
  * A Agenda na aba pedida, montada: no Dia, a coluna do profissional da fixture;
