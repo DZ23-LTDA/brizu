@@ -417,11 +417,13 @@ describe("/app/fidelidade", () => {
     expect(within(secao).getByText(/^300 pts \+ R\$\s?10,00 de cashback$/)).toBeTruthy();
     // a conta tem 120 pts e R$ 5,00: faltam os dois
     expect(within(secao).getByText(/^180 pontos e R\$\s?5,00 de cashback$/)).toBeTruthy();
-    // o resumo e o cartão em destaque também mostram os dois custos e as duas faltas
+    // o resumo também mostra as duas faltas; o custo aparece uma vez só (a próxima recompensa
+    // é marcada na lista, sem cartão repetido)
     expect(screen.getByText(/para resgatar "Kit premium"/).textContent).toMatch(
       /180 pontos e R\$\s?5,00 de cashback/,
     );
-    expect(screen.getAllByText(/^300 pts \+ R\$\s?10,00 de cashback$/)).toHaveLength(2);
+    expect(screen.getAllByText(/^300 pts \+ R\$\s?10,00 de cashback$/)).toHaveLength(1);
+    expect(within(secao).getByText("Próxima recompensa")).toBeTruthy();
   });
 
   it("R112: loja sem programa mostra o estado vazio da loja, não o convite geral", async () => {
@@ -541,18 +543,21 @@ describe("/app/fidelidade: recompensa olha só a conta da loja dela", () => {
     expect(screen.queryByText(/Você já pode resgatar/)).toBeNull();
   });
 
-  it("as barras de progresso têm nome: nível seguinte, recompensa e catálogo da loja", async () => {
+  it("as barras de progresso têm nome e a recompensa não aparece duas vezes", async () => {
     render(<Fidelidade />);
     await screen.findByText(/para resgatar/);
 
     const barras = screen.getAllByRole("progressbar");
-    // nível, próxima recompensa e a barra da recompensa no catálogo da loja
-    expect(barras).toHaveLength(3);
+    // nível seguinte e a barra da recompensa no catálogo da loja; a próxima recompensa é
+    // marcada no próprio catálogo, sem um cartão à parte com a mesma barra
+    expect(barras).toHaveLength(2);
     expect(screen.getByRole("progressbar", { name: /^Progresso para o nível / })).toBeTruthy();
     for (const barra of barras) expect(barra).toHaveAccessibleName();
     expect(
-      screen.getByRole("progressbar", { name: "Pontos para a recompensa Corte grátis" }),
+      screen.getByRole("progressbar", { name: /^Pontos juntados para Corte grátis em / }),
     ).toBeTruthy();
+    expect(screen.getAllByText("Próxima recompensa")).toHaveLength(1);
+    expect(screen.getAllByText("Corte grátis")).toHaveLength(1);
   });
 });
 

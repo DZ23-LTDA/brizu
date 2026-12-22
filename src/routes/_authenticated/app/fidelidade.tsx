@@ -195,10 +195,6 @@ function FidelidadePage() {
   // nível mínimo, pontos E cashback) da lista por loja.
   const proxima = useMemo(() => proximaDoCatalogo(catalogo), [catalogo]);
   const nextReward = proxima?.recompensa ?? null;
-  const saldoDaRecompensa = proxima?.saldoDaFicha ?? 0;
-  const rewardProgress = nextReward
-    ? Math.min(100, (saldoDaRecompensa / nextReward.cost_points) * 100)
-    : 0;
 
   if (loading) {
     return (
@@ -316,36 +312,6 @@ function FidelidadePage() {
         </div>
       </Card>
 
-      {/* Próxima recompensa */}
-      {nextReward && (
-        <Card className="p-5">
-          <div className="flex items-center gap-2 mb-3">
-            <Gift className="h-5 w-5 text-primary" />
-            <h2 className="font-semibold">Próxima recompensa</h2>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-medium">{nextReward.name}</div>
-                {nextReward.description && (
-                  <div className="text-xs text-muted-foreground">{nextReward.description}</div>
-                )}
-              </div>
-              <Badge variant="secondary">{textoDoCusto(nextReward)}</Badge>
-            </div>
-            <Progress
-              value={rewardProgress}
-              aria-label={`Pontos para a recompensa ${nextReward.name}`}
-              aria-valuetext={`${Math.min(saldoDaRecompensa, nextReward.cost_points)} de ${nextReward.cost_points} pontos`}
-            />
-            <div className="text-xs text-muted-foreground">
-              {Math.min(saldoDaRecompensa, nextReward.cost_points)} / {nextReward.cost_points}{" "}
-              pontos
-            </div>
-          </div>
-        </Card>
-      )}
-
       {/* Recompensas por loja (R112): saldo da loja e quanto falta para cada uma */}
       {catalogo.length > 0 && (
         <section aria-labelledby="recompensas-por-loja" className="space-y-3">
@@ -377,6 +343,14 @@ function FidelidadePage() {
                         <li key={r.id} className="py-3 space-y-2 text-sm">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
+                              {/* a mais perto de todas as lojas fica marcada aqui, e não num
+                                  cartão à parte que repetia a mesma barra */}
+                              {r.id === nextReward?.id && (
+                                <div className="mb-1 flex items-center gap-1 text-xs font-semibold text-foreground">
+                                  <Gift className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                  Próxima recompensa
+                                </div>
+                              )}
                               <div className="font-medium break-words">{r.name}</div>
                               {r.description && (
                                 <div className="text-xs text-muted-foreground break-words">
