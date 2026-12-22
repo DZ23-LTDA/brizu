@@ -10,7 +10,9 @@
 #      com o source_url e o slug de outra execução;
 #   4. sem token (limpeza à mão), apaga só a loja do ID fixo, mais nada;
 #   5. sem a loja, as contas da fixture (sobra) saem e a loja real fica;
-#   6. conta da fixture ligada a outra loja: recusa, com e sem token, e nada sai.
+#   6. conta da fixture ligada a outra loja: recusa, com e sem token, e nada sai;
+#   7. conta da fixture como cliente de outra loja: recusa e o vínculo continua
+#      (clients.user_id é ON DELETE SET NULL).
 # Rodar: pelo test-db-local, no ensaio descartável (sh scripts/db/ensaio-descartavel.sh
 # remover-homologacao-capturas). Grava de verdade: recusa alvo que não seja descartável.
 set -eu
@@ -23,6 +25,8 @@ CT="${BRIZU_DB_CONTAINER:?defina BRIZU_DB_CONTAINER (o test-db-local define; à 
 # marcas de banco local sozinhas não bastam: o banco compartilhado também as tem.
 # Vale para o --limpar também.
 alvo_descartavel() {
+  # o banco compartilhado do PC nunca, nem com GITHUB_ACTIONS herdado por engano
+  [ "$CT" = "brizu-supabase-db" ] && return 1
   [ "${GITHUB_ACTIONS:-}" = "true" ] && return 0
   echo "$CT" | grep -Eq '^brizu-ensaio-([a-z0-9]{1,16}-)?[0-9a-f]{12}$' || return 1
   echo "${BRIZU_ENSAIO_TOKEN:-}" | grep -Eq '^[0-9a-f]{24}$' || return 1
@@ -42,6 +46,8 @@ psql_db() { docker exec -i "$CT" psql -X -U postgres -d postgres -v ON_ERROR_STO
 apagar_provas() {
   psql_db <<SQL >/dev/null
 DELETE FROM public.shop_members WHERE shop_id IN ('$REAL', '$OUTRA');
+DELETE FROM public.professionals WHERE shop_id IN ('$REAL', '$OUTRA');
+DELETE FROM public.clients WHERE shop_id IN ('$REAL', '$OUTRA');
 DELETE FROM public.shops WHERE id IN ('$REAL', '$OUTRA');
 DELETE FROM auth.users WHERE id = '$DONO_REAL';
 SQL
@@ -52,8 +58,16 @@ limpar() {
   apagar_provas || true
   psql_db < scripts/e2e/remover-homologacao-capturas.sql >/dev/null 2>&1 || true
 }
+# nada desta prova nem da fixture no banco: lojas, contas e vínculos (0 = limpo)
+sobras() {
+  psql_db -c "SELECT (SELECT count(*) FROM public.shops WHERE id IN ('$LOJA', '$REAL', '$OUTRA'))
+    + (SELECT count(*) FROM auth.users WHERE id IN ('$DONO_REAL', 'e5c00000-0000-4000-8000-0000000000d1',
+                                                    'e5c00000-0000-4000-8000-0000000000d2'))"
+}
 if [ "${1:-}" = "--limpar" ]; then
   limpar
+  S=$(sobras) || { echo "FALHOU: a limpeza não conseguiu conferir o banco"; exit 1; }
+  [ "$S" = "0" ] || { echo "FALHOU: a limpeza deixou $S registro(s) da prova no banco"; exit 1; }
   echo "limpo: remover das capturas (loja das capturas e lojas de prova)"; exit 0
 fi
 trap limpar EXIT
@@ -163,6 +177,28 @@ psql_db -c "DELETE FROM public.shop_members WHERE shop_id = '$REAL';
   DELETE FROM auth.users WHERE id IN ('e5c00000-0000-4000-8000-0000000000d1',
                                       'e5c00000-0000-4000-8000-0000000000d2')" >/dev/null
 echo "ok: conta da fixture ligada a outra loja: recusa com e sem token, nada sai"
+
+# 7. conta da fixture como cliente de outra loja (clients.user_id é ON DELETE SET
+# NULL): recusa, e o vínculo continua. (Profissional de outra loja exige ser membro
+# dela, pelo gatilho professional_user_must_belong_to_shop: é o caso 6.)
+CLI=e5c0ff00-0000-4000-8000-0000000000c9
+psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
+  SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'
+    FROM (VALUES $CONTAS) v(id, email);
+  INSERT INTO public.clients (id, shop_id, name, phone, user_id)
+  VALUES ('$CLI', '$REAL', 'Cliente Prova', '61900000199', 'e5c00000-0000-4000-8000-0000000000d1')" >/dev/null
+for tok in "$T1" ""; do
+  R=$(remover "$tok" || true)
+  echo "$R" | grep -q "há dado fora das capturas.*clients" \
+    || falhou "cliente de outra loja ligado à conta não foi recusado (token '$tok')" "$R"
+  [ "$(psql_db -c "SELECT count(*) FROM public.clients WHERE id = '$CLI' AND user_id = 'e5c00000-0000-4000-8000-0000000000d1'")" = "1" ] \
+    || falhou "o vínculo do cliente de outra loja foi desfeito (token '$tok')"
+  [ "$(contar)" = "0 1 0 2" ] || falhou "cliente de outra loja: algo saiu (token '$tok'): '$(contar)'"
+done
+psql_db -c "DELETE FROM public.clients WHERE id = '$CLI';
+  DELETE FROM auth.users WHERE id IN ('e5c00000-0000-4000-8000-0000000000d1',
+                                      'e5c00000-0000-4000-8000-0000000000d2')" >/dev/null
+echo "ok: conta da fixture como cliente de outra loja: recusa com e sem token, e o vínculo fica"
 
 apagar_provas
 trap - EXIT

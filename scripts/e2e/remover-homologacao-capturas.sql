@@ -58,6 +58,32 @@ BEGIN
                  WHERE user_id IN (v_dona, v_recepcao) AND shop_id <> v_loja) THEN
     RAISE EXCEPTION 'recusado: há dado fora das capturas da homologação com estes IDs';
   END IF;
+  -- as contas saem no fim, e várias FKs para auth.users são ON DELETE SET NULL
+  -- (professionals.user_id, clients.user_id, ...): um vínculo delas com OUTRA loja
+  -- seria desfeito em silêncio. Toda FK de uma coluna para auth.users(id), em tabela
+  -- de public/private com shop_id ou tenant_id, não pode apontar para estas contas
+  -- fora desta loja.
+  FOR t IN
+    SELECT n.nspname AS esquema, c.relname AS tabela, a.attname AS coluna, l.attname AS loja
+      FROM pg_constraint k
+      JOIN pg_class c ON c.oid = k.conrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+      JOIN pg_attribute l ON l.attrelid = k.conrelid AND l.attname IN ('shop_id', 'tenant_id')
+                         AND NOT l.attisdropped
+     WHERE k.contype = 'f' AND k.confrelid = 'auth.users'::regclass
+       AND array_length(k.conkey, 1) = 1
+       AND n.nspname IN ('public', 'private')
+       AND NOT (n.nspname = 'public' AND c.relname = 'shops')
+  LOOP
+    EXECUTE format('SELECT count(*) FROM %I.%I WHERE %I IN ($1, $2) AND %I IS DISTINCT FROM $3',
+                   t.esquema, t.tabela, t.coluna, t.loja)
+      INTO v_sobra USING v_dona, v_recepcao, v_loja;
+    IF v_sobra > 0 THEN
+      RAISE EXCEPTION 'recusado: há dado fora das capturas da homologação com estes IDs (%.%.%)',
+        t.esquema, t.tabela, t.coluna;
+    END IF;
+  END LOOP;
   IF v_dono <> '' THEN
     IF v_dono !~ '^[0-9a-f]{12}$' THEN
       RAISE EXCEPTION 'recusado: token da execução inválido';
