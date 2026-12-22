@@ -18261,14 +18261,6 @@ export type Database = {
         Args: { _provider: string; _shop_id: string }
         Returns: undefined
       }
-      sync_beauty_onboarding_schedule: {
-        Args: { _days: Json; _expected_revision: string; _shop_id: string }
-        Returns: Json
-      }
-      sync_beauty_onboarding_schedule_v2: {
-        Args: { _days: Json; _expected_revision: string; _shop_id: string }
-        Returns: Json
-      }
       sync_beauty_onboarding_services: {
         Args: { _expected_revision: string; _services: Json; _shop_id: string }
         Returns: Json

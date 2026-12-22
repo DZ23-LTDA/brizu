@@ -1019,6 +1019,18 @@ Fechar depois da meia-noite (18:00 às 02:00) segue como era. Nenhuma linha é a
   `salvar_expediente_cas` volta a não conferir o intervalo; volte o app junto. Depois do rollback,
   a linha de abertura igual ao fechamento volta a valer como 24 h no motor.
 
+### 1.26 Saem as funções de onboarding de horário que ninguém chama (migração 003050, limpeza)
+
+`public.sync_beauty_onboarding_schedule` e a `_v2` (onboarding de salão e estética) são apagadas. Nenhuma
+tela, função do servidor, teste ou gatilho as chama (varredura no repositório e no banco; a v2 só chamava a
+v1), e elas guardavam uma segunda regra de horário (abertura menor que fechamento) que recusava fechar
+depois da meia-noite. A migração PARA, sem apagar nada, se alguma outra função ainda as mencionar.
+
+- **Antes do push:** nada a conferir (não há dado). Depois, regere a ACL do corte (Etapa 4): as duas linhas
+  saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003050-recria-sync-beauty-onboarding-schedule.sql` recria as duas
+  funções e os GRANTs como eram.
+
 ---
 
 ## Etapa 2 — Abrir a janela

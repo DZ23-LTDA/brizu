@@ -894,10 +894,6 @@ REVOKE EXECUTE ON ROUTINE public.suggest_alternative_professionals(uuid,timestam
 GRANT EXECUTE ON ROUTINE public.suggest_alternative_professionals(uuid,timestamp with time zone,timestamp with time zone,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.switch_whatsapp_provider(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.switch_whatsapp_provider(uuid,text) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.sync_beauty_onboarding_schedule_v2(uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.sync_beauty_onboarding_schedule_v2(uuid,text,jsonb) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.sync_beauty_onboarding_schedule(uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.sync_beauty_onboarding_schedule(uuid,text,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.sync_beauty_onboarding_services(uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.sync_beauty_onboarding_services(uuid,text,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.sync_beauty_onboarding_team(uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
