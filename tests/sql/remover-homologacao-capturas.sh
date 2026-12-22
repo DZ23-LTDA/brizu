@@ -24,17 +24,33 @@ cd "$(dirname "$0")/../.."
 CT=$(alvo_do_banco) || exit 2
 exigir_descartavel "$CT"
 # Grava e apaga pelos IDs fixos: só em alvo DESCARTÁVEL, pela mesma regra do
-# scripts/test-db-local.mjs. No CI o banco é descartável por construção (a action
-# banco-descartavel-pronto o sobe na hora e até o renomeia como o do PC), e a regra
-# é GITHUB_ACTIONS=true. No PC, o contêiner tem de ser o sorteado pelo
+# scripts/test-db-local.mjs, e mais estrita no CI. No CI o banco é o que a action
+# banco-descartavel-pronto acabou de subir (e renomeou como o do PC): além das
+# variáveis que só o runner define, a prova confere no PRÓPRIO banco a marca desta
+# execução (app.ci_execucao = <run_id>-<tentativa>-<32 hex>, sorteada e gravada pela
+# action, a mesma de BRIZU_CI_EXECUCAO); imitar as variáveis no PC não basta. No PC,
+# o contêiner tem de ser o sorteado pelo
 # scripts/db/ensaio-descartavel.sh: o nome REAL (lido pelo docker inspect, para um
 # ID não passar por nome) no padrão brizu-ensaio-[sessão-]<12 hex> e o rótulo
 # brizu.ensaio igual ao BRIZU_ENSAIO_TOKEN. As marcas de banco local sozinhas não
 # bastam: o banco compartilhado também as tem. Vale para o --limpar também.
 alvo_descartavel() {
-  # no CI: as variáveis que só o runner do GitHub define, não só GITHUB_ACTIONS
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
-    echo "${GITHUB_RUN_ID:-}" | grep -Eq '^[0-9]+$' && [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ]
+    echo "${GITHUB_RUN_ID:-}" | grep -Eq '^[0-9]+$' && [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ] || return 1
+    # a tentativa também só com dígitos: ela entra no padrão abaixo (um ".*" ali
+    # aceitaria a marca de qualquer tentativa)
+    echo "${GITHUB_RUN_ATTEMPT:-}" | grep -Eq '^[0-9]+$' || return 1
+    # a marca que a action banco-descartavel-pronto sorteou e gravou NESTE banco:
+    # do formato <run_id>-<tentativa>-<32 hex> desta execução, e igual à do banco
+    echo "${BRIZU_CI_EXECUCAO:-}" \
+      | grep -Eq "^${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-x}-[0-9a-f]{32}\$" || return 1
+    [ "$(docker exec -i "$CT" psql -X -U postgres -d postgres -qAt -v marca="$BRIZU_CI_EXECUCAO" <<'SQL'
+SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
+                 JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase
+                WHERE d.datname = current_database() AND s.setrole = 0
+                  AND ('app.ci_execucao=' || :'marca') = ANY (s.setconfig))::text;
+SQL
+)" = "true" ]
     return
   fi
   nome_real=$(docker inspect --format '{{.Name}}' "$CT" 2>/dev/null) || return 1

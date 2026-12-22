@@ -208,4 +208,26 @@ describe("ensaio no banco descartável", () => {
     );
     expect(runner).toMatch(/arquivo\.endsWith\("\.sh"\) && !ALVO_DESCARTAVEL/);
   });
+
+  it("no CI, as provas de remoção conferem no banco a marca desta execução, não só as variáveis do runner", () => {
+    // a action sorteia a marca (id e tentativa da execução e 16 bytes aleatórios),
+    // grava no banco e a passa aos passos seguintes do job
+    expect(acao).toMatch(
+      /MARCA="\$\{GITHUB_RUN_ID\}-\$\{GITHUB_RUN_ATTEMPT\}-\$\(openssl rand -hex 16\)"/,
+    );
+    expect(acao).toContain("ALTER DATABASE postgres SET app.ci_execucao = '$MARCA'");
+    expect(acao).toContain('echo "BRIZU_CI_EXECUCAO=$MARCA" >> "$GITHUB_ENV"');
+    for (const prova of [
+      "tests/sql/remover-homologacao-capturas.sh",
+      "tests/sql/remover-homologacao-experiencia.sh",
+    ]) {
+      const sh = readFileSync(join(raiz, prova), "utf8");
+      expect(sh, prova).toContain("('app.ci_execucao=' || :'marca') = ANY (s.setconfig)");
+      expect(sh, prova).toContain('-v marca="$BRIZU_CI_EXECUCAO"');
+      expect(sh, prova).toContain(
+        `echo "\${GITHUB_RUN_ATTEMPT:-}" | grep -Eq '^[0-9]+$' || return 1`,
+      );
+      expect(sh, prova).toMatch(/\$\{GITHUB_RUN_ID\}-\$\{GITHUB_RUN_ATTEMPT:-x\}-\[0-9a-f\]\{32\}/);
+    }
+  });
 });

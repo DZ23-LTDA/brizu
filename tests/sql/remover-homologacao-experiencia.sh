@@ -11,7 +11,8 @@
 #      source_url de outra execução;
 #   4. sem token (limpeza à mão), apaga só a loja vazia do ID fixo; a fixture recusa
 #      loja vazia de outra execução no banco;
-#   5. a conta da dona sem a loja: com token recusa, sem token sai;
+#   5. a conta da dona sem a loja: com token recusa, sem token sai (5b: o mesmo
+#      com só uma conta do PH-10);
 #   6. a conta da dona como membro de outra loja: recusa, com e sem token;
 #   7. a conta da dona como cliente de outra loja (clients.user_id é ON DELETE SET
 #      NULL): recusa, e o vínculo continua;
@@ -31,14 +32,29 @@ CT=$(alvo_do_banco) || exit 2
 exigir_descartavel "$CT"
 # Grava e apaga pelos IDs fixos: só em alvo DESCARTÁVEL, pela mesma regra do
 # scripts/test-db-local.mjs (a mesma guarda de tests/sql/remover-homologacao-capturas.sh).
-# No CI o banco é descartável por construção (a action banco-descartavel-pronto o
-# sobe na hora e até o renomeia como o do PC): GITHUB_ACTIONS=true com as variáveis
-# que só o runner define. No PC, o nome REAL do contêiner (docker inspect, para um ID
+# No CI, as variáveis que só o runner define E, no próprio banco, a marca desta
+# execução que a action banco-descartavel-pronto sorteou e gravou (app.ci_execucao,
+# igual a BRIZU_CI_EXECUCAO): imitar as variáveis no PC não basta. No PC, o nome
+# REAL do contêiner (docker inspect, para um ID
 # não passar por nome) no padrão brizu-ensaio-[sessão-]<12 hex> e o rótulo
 # brizu.ensaio igual ao BRIZU_ENSAIO_TOKEN. Vale para o --limpar também.
 alvo_descartavel() {
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
-    echo "${GITHUB_RUN_ID:-}" | grep -Eq '^[0-9]+$' && [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ]
+    echo "${GITHUB_RUN_ID:-}" | grep -Eq '^[0-9]+$' && [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ] || return 1
+    # a tentativa também só com dígitos: ela entra no padrão abaixo (um ".*" ali
+    # aceitaria a marca de qualquer tentativa)
+    echo "${GITHUB_RUN_ATTEMPT:-}" | grep -Eq '^[0-9]+$' || return 1
+    # a marca que a action banco-descartavel-pronto sorteou e gravou NESTE banco:
+    # do formato <run_id>-<tentativa>-<32 hex> desta execução, e igual à do banco
+    echo "${BRIZU_CI_EXECUCAO:-}" \
+      | grep -Eq "^${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-x}-[0-9a-f]{32}\$" || return 1
+    [ "$(docker exec -i "$CT" psql -X -U postgres -d postgres -qAt -v marca="$BRIZU_CI_EXECUCAO" <<'SQL'
+SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
+                 JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase
+                WHERE d.datname = current_database() AND s.setrole = 0
+                  AND ('app.ci_execucao=' || :'marca') = ANY (s.setconfig))::text;
+SQL
+)" = "true" ]
     return
   fi
   nome_real=$(docker inspect --format '{{.Name}}' "$CT" 2>/dev/null) || return 1
@@ -257,6 +273,21 @@ echo "$R" | grep -q "há a conta da D8 sem a loja vazia" || falhou "sem a loja, 
 R=$(remover "") || falhou "sem a loja, a limpeza sem token falhou" "$R"
 [ "$(contar)" = "0 1 0 0 1 0" ] || falhou "sem a loja: esperava '0 1 0 0 1 0', veio '$(contar)'"
 echo "ok: sem a loja, com token recusa; sem token a conta sai e a loja real fica"
+
+# 5b. só uma conta do PH-10 (o cliente da loja vazia, sem vínculo nenhum) e nem a loja
+#     nem a dona: com token recusa (a guarda vale para as cinco contas, não só para a
+#     dona); sem token sai
+psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
+  VALUES ('e5d00000-0000-4000-8000-0000000000d3', 'e2e-homolog-cliente-vazio@example.test',
+          'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000')" >/dev/null
+R=$(remover "$T1" || true)
+echo "$R" | grep -q "há a conta da D8 sem a loja vazia" \
+  || falhou "conta do PH-10 sem a loja: o token não foi recusado" "$R"
+[ "$(contas_ph10)" = "1" ] || falhou "conta do PH-10 sem a loja, com token: a conta saiu"
+R=$(remover "") || falhou "conta do PH-10 sem a loja: a limpeza sem token falhou" "$R"
+[ "$(contas_ph10)" = "0" ] || falhou "conta do PH-10 sem a loja: a limpeza sem token não a tirou"
+[ "$(contar)" = "0 1 0 0 1 0" ] || falhou "conta do PH-10 sem a loja: esperava '0 1 0 0 1 0', veio '$(contar)'"
+echo "ok: só uma conta do PH-10 sem a loja: com token recusa; sem token sai"
 
 # 6. e 7. a conta da dona ligada à loja real (membro; cliente): recusa e o vínculo fica
 for caso in membro cliente; do
