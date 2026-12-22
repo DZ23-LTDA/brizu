@@ -432,6 +432,10 @@ export async function passeioDaPagina(
   if (!parcial && saltosParaCima > 3) {
     problemas.push(`a ordem do foco volta para cima ${saltosParaCima} vezes (mais de 3)`);
   }
+  // medida para ajustar o limiar do critério de ciclo na qa/: fração dos focáveis do DOM que o Tab alcançou
+  console.log(
+    `COBERTURA-TAB ${rotulo}: ${paradas}/${focaveis} focáveis (${Math.round((100 * paradas) / Math.max(focaveis, 1))}%)${parcial ? " [parcial]" : ""}`,
+  );
   expect(paradas, `${rotulo}: a página não tem parada de teclado`).toBeGreaterThan(0);
   expect(problemas, `${rotulo}: problemas de teclado e foco`).toEqual([]);
   return { paradas };
