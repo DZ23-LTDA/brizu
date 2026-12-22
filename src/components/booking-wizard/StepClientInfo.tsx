@@ -482,7 +482,8 @@ export function StepClientInfo({
 
           {/* PH-20: para que servem os dados, junto do botão que os envia */}
           <p className="text-xs text-muted-foreground" data-testid="finalidade-dos-dados">
-            Usamos seu nome e telefone só para este agendamento e para os avisos sobre ele.{" "}
+            Seu nome e telefone vão para o estabelecimento, para marcar este horário e mandar os
+            avisos sobre ele. Os demais usos e com quem compartilhamos estão na{" "}
             <a
               href="/politica"
               target="_blank"

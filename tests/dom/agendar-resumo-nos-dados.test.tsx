@@ -101,7 +101,13 @@ describe("resumo no passo dos dados", () => {
   it("PH-20: diz para que servem os dados e leva à Política, em nova aba, antes do botão", () => {
     render(dados);
     const frase = screen.getByTestId("finalidade-dos-dados");
-    expect(frase.textContent).toContain("Usamos seu nome e telefone só para este agendamento");
+    expect(frase.textContent).toContain(
+      "Seu nome e telefone vão para o estabelecimento, para marcar este horário",
+    );
+    // não promete uso exclusivo: a política tem outras finalidades (faturamento,
+    // atendimento) e a integração opcional com o Google Contatos
+    expect(frase.textContent).not.toMatch(/(^|\s)só(\s|$)|somente|apenas/);
+    expect(frase.textContent).toContain("Os demais usos e com quem compartilhamos estão na");
     const link = screen.getByRole("link", {
       name: /^Política de privacidade\s*\(abre em nova aba\)$/,
     });
