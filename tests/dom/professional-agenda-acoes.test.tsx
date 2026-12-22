@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   inicioEmMin: -60,
   // a gerência já desfez a falta deste atendimento
   faltaDesfeita: false,
+  historico: [] as unknown[],
+  leiturasDoHistorico: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -57,14 +59,18 @@ const horario = (min: number) => new Date(Date.now() + min * 60_000).toISOString
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: (nome: string) =>
-      Promise.resolve(
+    rpc: (nome: string, args?: unknown) => {
+      if (nome === "brizu_historico_do_atendimento") mocks.leiturasDoHistorico.push(args);
+      return Promise.resolve(
         nome === "my_professional_records"
           ? { data: [{ id: "pro-a", shop_id: "loja-a", active: true }], error: null }
-          : nome === "brizu_atendimentos_com_falta_desfeita"
-            ? { data: mocks.faltaDesfeita ? ["ag-1"] : [], error: null }
-            : { data: [{ id: "cli-1", name: "Ana" }], error: null },
-      ),
+          : nome === "brizu_historico_do_atendimento"
+            ? { data: mocks.historico, error: null }
+            : nome === "brizu_atendimentos_com_falta_desfeita"
+              ? { data: mocks.faltaDesfeita ? ["ag-1"] : [], error: null }
+              : { data: [{ id: "cli-1", name: "Ana" }], error: null },
+      );
+    },
     from: () => {
       const q = {
         select: () => q,
@@ -118,6 +124,8 @@ beforeEach(() => {
   mocks.chegou = null;
   mocks.inicioEmMin = -60;
   mocks.faltaDesfeita = false;
+  mocks.historico = [];
+  mocks.leiturasDoHistorico = [];
 });
 afterEach(cleanup);
 
@@ -129,6 +137,35 @@ async function abrirMenu() {
   });
   return await screen.findAllByRole("menuitem");
 }
+
+describe("Minha agenda: histórico do próprio atendimento", () => {
+  it("Ver histórico abre e mostra quem fez (o banco decide quem vê); Ocultar fecha", async () => {
+    mocks.historico = [
+      {
+        criado_em: new Date().toISOString(),
+        evento: "checkin",
+        de: "confirmed",
+        para: "confirmed",
+        quem: "Rui",
+        quem_e_cliente: false,
+        origem: "equipe",
+        motivo: null,
+      },
+    ];
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const abrir = await screen.findByRole("button", { name: /Ver histórico de Ana/ });
+    expect(abrir.getAttribute("aria-expanded")).toBe("false");
+    // fechado: nenhuma leitura do histórico
+    expect(mocks.leiturasDoHistorico).toEqual([]);
+    fireEvent.click(abrir);
+    expect(await screen.findByText(/Chegada registrada por Rui/)).toBeTruthy();
+    // aberto: uma leitura, só daquele atendimento
+    expect(mocks.leiturasDoHistorico).toEqual([{ _appointment_id: "ag-1" }]);
+    fireEvent.click(screen.getByRole("button", { name: /Ocultar histórico de Ana/ }));
+    expect(screen.queryByText(/Chegada registrada por Rui/)).toBeNull();
+  });
+});
 
 describe("Minha agenda: ações do profissional no próprio atendimento", () => {
   it("confirmado: Chegou em destaque e, no ⋯, só Concluir e Marcar falta (nada de Cancelar, Remarcar ou QR)", async () => {

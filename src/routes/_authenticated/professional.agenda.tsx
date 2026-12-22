@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -379,45 +380,51 @@ function ProAgenda() {
               </div>
               <ul className="divide-y">
                 {list.map((a) => (
-                  <li key={a.id} className="px-5 py-3 flex items-center justify-between">
-                    <div className="text-sm">
-                      <div className="font-medium">
-                        {format(new Date(a.starts_at), "HH:mm")} às{" "}
-                        {format(new Date(a.ends_at), "HH:mm")}
+                  <li key={a.id} className="px-5 py-3">
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm">
+                        <div className="font-medium">
+                          {format(new Date(a.starts_at), "HH:mm")} às{" "}
+                          {format(new Date(a.ends_at), "HH:mm")}
+                        </div>
+                        <div className="text-muted-foreground">
+                          {a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : "—"}
+                          {a.service_id ? ` • ${names[`s:${a.service_id}`] ?? "Serviço"}` : ""}
+                        </div>
                       </div>
-                      <div className="text-muted-foreground">
-                        {a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : "—"}
-                        {a.service_id ? ` • ${names[`s:${a.service_id}`] ?? "Serviço"}` : ""}
+                      <div className="flex items-center gap-3">
+                        {a.price != null && (
+                          <span className="text-sm">
+                            {Number(a.price).toLocaleString("pt-BR", {
+                              style: "currency",
+                              currency: "BRL",
+                            })}
+                          </span>
+                        )}
+                        <AcoesDoAtendimento
+                          atendimento={{
+                            status: a.status,
+                            checked_in_at: a.checked_in_at,
+                            starts_at: a.starts_at,
+                            clientName: nomeDoCliente(a),
+                          }}
+                          permitidas={
+                            // a falta só depois do horário marcado mais a tolerância e nunca numa falta já desfeita (o banco confere de novo)
+                            !faltaDesfeita.has(a.id) &&
+                            new Date(a.starts_at).getTime() + TOLERANCIA_DA_FALTA_MIN * 60_000 <=
+                              Date.now()
+                              ? ACOES_DO_PROFISSIONAL
+                              : ACOES_ANTES_DO_HORARIO
+                          }
+                          onAcao={(acao) => aoEscolherAcao(a, acao)}
+                        />
+                        <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      {a.price != null && (
-                        <span className="text-sm">
-                          {Number(a.price).toLocaleString("pt-BR", {
-                            style: "currency",
-                            currency: "BRL",
-                          })}
-                        </span>
-                      )}
-                      <AcoesDoAtendimento
-                        atendimento={{
-                          status: a.status,
-                          checked_in_at: a.checked_in_at,
-                          starts_at: a.starts_at,
-                          clientName: nomeDoCliente(a),
-                        }}
-                        permitidas={
-                          // a falta só depois do horário marcado mais a tolerância e nunca numa falta já desfeita (o banco confere de novo)
-                          !faltaDesfeita.has(a.id) &&
-                          new Date(a.starts_at).getTime() + TOLERANCIA_DA_FALTA_MIN * 60_000 <=
-                            Date.now()
-                            ? ACOES_DO_PROFISSIONAL
-                            : ACOES_ANTES_DO_HORARIO
-                        }
-                        onAcao={(acao) => aoEscolherAcao(a, acao)}
-                      />
-                      <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
-                    </div>
+                    <HistoricoSobDemanda
+                      appointmentId={a.id}
+                      descricao={`${nomeDoCliente(a)} às ${format(new Date(a.starts_at), "HH:mm")}`}
+                    />
                   </li>
                 ))}
               </ul>

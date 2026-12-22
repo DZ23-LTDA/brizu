@@ -9,6 +9,7 @@ import {
   RefreshCcw,
   Scissors,
 } from "lucide-react";
+import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -405,6 +406,12 @@ function ApptOperationalCard({
               }}
             />
           </div>
+        </div>
+        <div className="border-t border-border/50 px-4 pb-2">
+          <HistoricoSobDemanda
+            appointmentId={appt.id}
+            descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
+          />
         </div>
       </CardContent>
     </Card>

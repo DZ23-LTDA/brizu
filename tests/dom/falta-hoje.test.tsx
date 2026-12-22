@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   toastOk: vi.fn(),
   toastAviso: vi.fn(),
   filtros: [] as Array<[string, string]>,
+  rpcs: [] as Array<[string, unknown]>,
   falharLeitura: false,
 }));
 
@@ -55,6 +56,25 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    // o histórico do atendimento só é lido quando alguém abre "Ver histórico"
+    rpc: (nome: string, args: unknown) => {
+      mocks.rpcs.push([nome, args]);
+      return Promise.resolve({
+        data: [
+          {
+            criado_em: new Date().toISOString(),
+            evento: "status",
+            de: "confirmed",
+            para: "no_show",
+            quem: "Rui",
+            quem_e_cliente: false,
+            origem: "equipe",
+            motivo: null,
+          },
+        ],
+        error: null,
+      });
+    },
     from: () => {
       const q = {
         select: () => q,
@@ -117,6 +137,7 @@ beforeEach(() => {
   mocks.toastErro.mockReset();
   mocks.toastOk.mockReset();
   mocks.filtros = [];
+  mocks.rpcs = [];
   mocks.falharLeitura = false;
 });
 afterEach(cleanup);
@@ -131,6 +152,23 @@ async function abrirConfirmacao() {
   fireEvent.click(await screen.findByRole("menuitem", { name: /marcar falta de ana/i }));
   return await screen.findByRole("alertdialog");
 }
+
+describe("Hoje: histórico do atendimento sob demanda", () => {
+  it("fechado por padrão (nenhuma leitura); ao abrir lê só aquele atendimento e mostra quem fez; fechar esconde", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const abrir = await screen.findByRole("button", { name: /Ver histórico de Ana/ });
+    expect(abrir.getAttribute("aria-expanded")).toBe("false");
+    expect(mocks.rpcs).toEqual([]);
+    fireEvent.click(abrir);
+    expect(await screen.findByText(/Falta marcada por Rui/)).toBeTruthy();
+    expect(mocks.rpcs).toEqual([["brizu_historico_do_atendimento", { _appointment_id: "ag-1" }]]);
+    const fechar = screen.getByRole("button", { name: /Ocultar histórico de Ana/ });
+    expect(fechar.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(fechar);
+    expect(screen.queryByText(/Falta marcada por Rui/)).toBeNull();
+  });
+});
 
 describe("Hoje: marcar falta", () => {
   it("o botão de falta tem rótulo e não marca nada com um clique: abre a confirmação com a prévia", async () => {

@@ -97,3 +97,18 @@ describe("Histórico do atendimento", () => {
     expect(await screen.findByText(/por Beto/)).toBeTruthy();
   });
 });
+
+describe("Ver histórico: nome acessível (WCAG 2.5.3)", () => {
+  it("o nome começa pelo texto visível, fechado e aberto", async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    const { HistoricoSobDemanda } = await import("@/components/agenda/historico-sob-demanda");
+    render(<HistoricoSobDemanda appointmentId="ag-1" descricao="João, 14:00" />);
+    const fechado = screen.getByRole("button", { name: /^Ver histórico/ });
+    expect(fechado.textContent?.trim()).toBe("Ver histórico");
+    expect(fechado.getAttribute("aria-label")).toBe("Ver histórico de João, 14:00");
+    fireEvent.click(fechado);
+    const aberto = await screen.findByRole("button", { name: /^Ocultar histórico/ });
+    expect(aberto.textContent?.trim()).toBe("Ocultar histórico");
+    expect(aberto.getAttribute("aria-label")).toBe("Ocultar histórico de João, 14:00");
+  });
+});
