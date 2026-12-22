@@ -174,6 +174,8 @@ const PARES: Array<[string, string, number]> = [
   ["sidebar-ring", "sidebar", 3],
   ["foreground", "background", 4.5],
   ["foreground", "surface", 4.5],
+  // hover do botão outline (hover:bg-muted hover:text-foreground)
+  ["foreground", "muted", 4.5],
   ["card-foreground", "card", 4.5],
   ["popover-foreground", "popover", 4.5],
   ["primary-foreground", "primary", 4.5],

@@ -16,8 +16,10 @@ export const buttonVariants = cva(
           "bg-primary text-primary-foreground shadow-md hover:bg-primary/90 hover:shadow-lg hover:-translate-y-0.5",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 hover:shadow-md",
+        // secundário neutro: no claro o --accent é laranja, e "Cancelar" sob o mouse
+        // ganhava o mesmo peso do botão principal
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground hover:shadow-md dark:border-white/20 dark:hover:bg-white/10 dark:hover:text-white",
+          "border border-input bg-background shadow-sm hover:bg-muted hover:text-foreground hover:shadow-md dark:border-white/20 dark:hover:bg-white/10 dark:hover:text-white",
         secondary:
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80 hover:shadow-md dark:bg-surface dark:text-foreground dark:hover:bg-surface/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
