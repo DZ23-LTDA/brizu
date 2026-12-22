@@ -149,7 +149,16 @@ export function corpoDoSalvar(
       closes_at: d.close,
       closed: d.closed,
       ...(comIntervalo ? { break_start: d.breakStart, break_end: d.breakEnd } : {}),
-      antes: lido?.existe ? { open: lido.open, close: lido.close, closed: lido.closed } : null,
+      // o intervalo entra no "antes" quando a tela o edita: o banco confere os dois, e outra tela que mudou só o
+      // intervalo não tem a mudança apagada sem aviso
+      antes: lido?.existe
+        ? {
+            open: lido.open,
+            close: lido.close,
+            closed: lido.closed,
+            ...(comIntervalo ? { break_start: lido.breakStart, break_end: lido.breakEnd } : {}),
+          }
+        : null,
     };
   });
 }

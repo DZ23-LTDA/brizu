@@ -86,6 +86,31 @@ describe("computeShopAvailability", () => {
     expect(out.notes).toContain("shop_closed_this_weekday");
   });
 
+  it("dia com abertura igual ao fechamento: sem horários e a MESMA nota do dia fechado, sem erro (F20)", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "10:00", closes_at: "10:00", closed: false, shop_id: "s1" },
+        ...[1, 2, 3, 4, 5]
+          .filter((w) => w !== WEEKDAY)
+          .map((w) => ({
+            weekday: w,
+            opens_at: "09:00",
+            closes_at: "19:00",
+            closed: false,
+            shop_id: "s1",
+          })),
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE });
+    expect(out.slots).toEqual([]);
+    expect(out.notes).toContain("shop_closed_this_weekday");
+    expect(out.notes).not.toContain("shop_timezone_invalid");
+  });
+
   it("retorna no_active_professionals quando nenhum profissional está ativo", async () => {
     fixtures = {
       business_hours: [

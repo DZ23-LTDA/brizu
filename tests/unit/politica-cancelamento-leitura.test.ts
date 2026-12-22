@@ -153,6 +153,8 @@ describe("getCancellationPolicy é só leitura", () => {
       "20261124002310_brizu_ordem_das_travas_da_agenda.sql",
       "20261124002330_brizu_agendado_por.sql",
       "20261124002550_brizu_link_remarcar.sql",
+      // F20: recria funções vigentes (a prontidão e o onboarding citam a política); DEFAULT só de parâmetros de função
+      "20261124003035_brizu_duracao_zero_no_motor.sql",
       // enabled passa a nascer desligado
       A_2710,
     ];

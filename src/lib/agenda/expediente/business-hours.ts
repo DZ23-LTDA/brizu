@@ -20,13 +20,21 @@ const DEFAULT_HOURS = { startHour: 9, endHour: 19 } as const;
 
 /**
  * Regra única de "dia com expediente": existe a linha, não está marcada como
- * fechada e tem abertura e fechamento. Usada pela grade da Agenda, pelo motor
+ * fechada, tem abertura e fechamento e a abertura não é igual ao fechamento. Usada pela grade da Agenda, pelo motor
  * de horários (availability.server.ts) e pelos dias fechados do calendário.
  */
 export function diaTemExpediente<
   T extends { closed: boolean; opens_at: string | null; closes_at: string | null },
 >(linha: T | null | undefined): linha is T & { opens_at: string; closes_at: string } {
-  return !!linha && !linha.closed && !!linha.opens_at && !!linha.closes_at;
+  // abertura IGUAL ao fechamento (fora 00:00 às 00:00) não diz quando fecha: sem expediente neste dia (F20, a
+  // mesma regra do banco: private.brizu_no_expediente e brizu_remarcar_nucleo, migração 20261124003035)
+  return (
+    !!linha &&
+    !linha.closed &&
+    !!linha.opens_at &&
+    !!linha.closes_at &&
+    situacaoDoDia(linha).tipo !== "duracao_zero"
+  );
 }
 
 function weekdayFromISO(dateISO: string): number {

@@ -121,6 +121,35 @@ describe("o que mudou e o corpo do salvar", () => {
     expect(comPausa[0]).toMatchObject({ break_start: "", break_end: "" });
   });
 
+  it("com o intervalo editado, o 'antes' leva o intervalo lido (duas telas não apagam a mudança uma da outra)", () => {
+    const comIntervalo = semanaDasLinhas([linha(1, "09:00", "19:00", false, "12:00", "13:00")]);
+    const editados = comIntervalo.map((d) => (d.weekday === 1 ? { ...d, close: "20:00" } : d));
+    const [dia] = corpoDoSalvar(diasAlterados(editados, comIntervalo, true), comIntervalo, true);
+    expect(dia?.antes).toEqual({
+      open: "09:00",
+      close: "19:00",
+      closed: false,
+      break_start: "12:00",
+      break_end: "13:00",
+    });
+    expect(dia).toMatchObject({ break_start: "12:00", break_end: "13:00" });
+  });
+
+  it("dia fechado com horas nulas: o 'antes' leva vazio, que o banco lê como nulo (sem erro de conversão)", () => {
+    const lidos = semanaDasLinhas([linha(0, null, null, true)]);
+    const editados = lidos.map((d) =>
+      d.weekday === 0 ? { ...d, closed: false, open: "09:00", close: "13:00" } : d,
+    );
+    const [dia] = corpoDoSalvar(diasAlterados(editados, lidos, true), lidos, true);
+    expect(dia?.antes).toEqual({
+      open: "",
+      close: "",
+      closed: true,
+      break_start: "",
+      break_end: "",
+    });
+  });
+
   it("nomes dos dias para a mensagem de conflito", () => {
     expect(nomesDosDias([1, 0])).toBe("Segunda, Domingo");
   });

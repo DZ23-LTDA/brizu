@@ -118,7 +118,13 @@ describe("Funcionamento: o horário da semana", () => {
           closed: false,
           break_start: "12:00",
           break_end: "13:00",
-          antes: { open: "09:00", close: "19:00", closed: false },
+          antes: {
+            open: "09:00",
+            close: "19:00",
+            closed: false,
+            break_start: "12:00",
+            break_end: "13:00",
+          },
         },
       ],
     });

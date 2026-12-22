@@ -423,6 +423,10 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
     à mão, como diz o pré-voo.
   - Passo 6 com linha `tem = false` ou com menos de seis linhas:
     **BLOQUEADOR**. Conceda o privilégio que falta antes do deploy.
+  - Linhas no passo 31, ou erro `REPROVADO` no passo 31b: **BLOQUEADOR** da
+    003035 (F20). Há dia aberto com abertura igual ao fechamento (09:00 às 09:00): a 003035 tiraria o
+    agendamento dele sem aviso. A dona corrige o horário de cada loja listada (ou marca o dia como Fechado) e
+    os passos 31 e 31b se repetem até o 31b terminar com o aviso `APROVADO`. Item 1.25.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
 ### 1.2 R2 — Pix pendente duplicado (migração 001400)
@@ -990,6 +994,30 @@ nenhuma linha. Fechar depois da meia-noite (18:00 às 02:00) é válido e contin
   passo 31 voltar vazio vale pensar numa migração `VALIDATE CONSTRAINT` (não é obrigatória).
 - **Voltar atrás:** `docs/deploy/rollback/20261124003030-desfaz-duracao-do-expediente.sql`
   tira o CHECK e devolve a `salvar_expediente_cas` da 001490.
+
+### 1.25 O motor deixa de agendar o dia com abertura igual ao fechamento (migração 003035, F20)
+
+A 003035 troca o corpo de sete funções (mesma assinatura, ACL idêntica). Decidem expediente e passam a tratar o
+dia de abertura igual ao fechamento como sem expediente: `private.brizu_no_expediente`,
+`private.brizu_remarcar_nucleo`, `public.dz23_validate_public_booking` (a reserva pública), `public.shop_ready_for_bookings`,
+`public.barber_onboarding_readiness` e `public.complete_beauty_onboarding`; a `public.salvar_expediente_cas` passa a
+conferir também o intervalo. ATENÇÃO, mudança além da duração zero: a `barber_onboarding_readiness` tinha uma regra
+escondida "abre < fecha" e passa a aceitar 18:00 às 02:00 e 09:00 às 00:00 como agenda válida (lojas antes
+bloqueadas nesse ponto do onboarding passam). Um dia aberto com abertura IGUAL ao fechamento (09:00 às 09:00; fora
+00:00 às 00:00, que segue sendo 24 h) passa a valer como **sem expediente**: o painel pede confirmação, a Sofia
+não marca e o cliente não remarca nesse dia. Antes, o motor lia essa linha, por acidente, como 24 horas.
+Fechar depois da meia-noite (18:00 às 02:00) segue como era. Nenhuma linha é alterada.
+
+- **BLOQUEADOR, antes do push da 003035:** o passo 31 do pré-voo tem de estar **vazio** e o passo 31b (bloco
+  `DO`, que reprova com erro) tem de terminar com o aviso `APROVADO`. Se listar lojas, a dona
+  corrige o horário de cada uma (ou marca o dia como Fechado) ANTES; senão aquele dia deixa de agendar
+  no mesmo instante em que a migração entrar.
+- **Depois:** o passo 31 continua vazio e o calendário da loja mostra esse dia como fechado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003035-desfaz-duracao-zero-no-motor.sql` devolve os corpos
+  das sete funções (002370, 002570, 003030 e os do catálogo anterior). O rollback é só de banco: o código do app
+  (`diaTemExpediente` e `temDiaAberto`) segue tratando a abertura igual ao fechamento como dia fechado, e
+  `salvar_expediente_cas` volta a não conferir o intervalo; volte o app junto. Depois do rollback,
+  a linha de abertura igual ao fechamento volta a valer como 24 h no motor.
 
 ---
 

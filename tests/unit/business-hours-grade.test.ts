@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   computeDayHours,
+  diaTemExpediente,
   computeWeekHours,
   diasComHorarioInvalido,
   type BusinessHourRow,
@@ -116,5 +117,18 @@ describe("dias para corrigir", () => {
       linha(5, "00:00", "00:00"),
     ];
     expect(diasComHorarioInvalido(rows)).toEqual([1, 3]);
+  });
+});
+
+describe("dia com expediente (o espelho do banco, F20 / migração 3035)", () => {
+  it("abertura igual ao fechamento não tem expediente; 00:00 às 00:00, fechar depois da meia-noite e dia comum têm", () => {
+    expect(diaTemExpediente(linha(3, "10:00", "10:00"))).toBe(false);
+    expect(diaTemExpediente(linha(3, "10:00:00", "10:00:00"))).toBe(false);
+    expect(diaTemExpediente(linha(3, "00:00", "00:00"))).toBe(true);
+    expect(diaTemExpediente(linha(3, "18:00", "02:00"))).toBe(true);
+    expect(diaTemExpediente(linha(3, "09:00", "19:00"))).toBe(true);
+    expect(diaTemExpediente(linha(3, "09:00", "00:00"))).toBe(true);
+    expect(diaTemExpediente(linha(3, "10:00", "10:00", true))).toBe(false);
+    expect(diaTemExpediente(linha(3, null, "10:00"))).toBe(false);
   });
 });

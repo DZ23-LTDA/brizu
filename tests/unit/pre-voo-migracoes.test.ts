@@ -91,4 +91,33 @@ describe("pré-voo do deploy", () => {
       /partition by p\.shop_id order by p\.created_at desc, p\.id desc\) = 1\s+as fica_pendente/i,
     );
   });
+
+  it("passo 31b: o portão que reprova usa o MESMO predicado em minutos da migração 3035 e termina com RAISE EXCEPTION", () => {
+    const portao = /DO \$portao31b\$([\s\S]*?)\$portao31b\$;/.exec(preVoo)?.[1] ?? "";
+    expect(portao).toContain("RAISE EXCEPTION 'REPROVADO (passo 31b)");
+    expect(portao).toContain("RAISE NOTICE 'APROVADO (passo 31b)");
+    const migracao = readFileSync(
+      join(pastaMigracoes, "20261124003035_brizu_duracao_zero_no_motor.sql"),
+      "utf8",
+    );
+    const minutos = (sql: string, tabela: string) =>
+      sql.includes(
+        `floor(extract(epoch FROM ${tabela}.closes_at) / 60) = floor(extract(epoch FROM ${tabela}.opens_at) / 60)`,
+      ) && sql.includes(`floor(extract(epoch FROM ${tabela}.closes_at) / 60) <> 0`);
+    expect(minutos(portao, "bh")).toBe(true);
+    expect(minutos(migracao, "h")).toBe(true);
+  });
+
+  it("a própria 3035 PARA se houver linha de duração zero, com o mesmo predicado em minutos do passo 31b", () => {
+    const migracao = readFileSync(
+      join(pastaMigracoes, "20261124003035_brizu_duracao_zero_no_motor.sql"),
+      "utf8",
+    );
+    const guarda = /DO \$guarda\$([\s\S]*?)\$guarda\$;/.exec(migracao)?.[1] ?? "";
+    expect(guarda).toContain("RAISE EXCEPTION 'business_hours:");
+    expect(guarda).toContain(
+      "floor(extract(epoch FROM bh.closes_at) / 60) = floor(extract(epoch FROM bh.opens_at) / 60)",
+    );
+    expect(guarda).toContain("floor(extract(epoch FROM bh.closes_at) / 60) <> 0");
+  });
 });

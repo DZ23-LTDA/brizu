@@ -5,7 +5,8 @@
 --     de disponibilidade (a lista da tela): o teste da unidade lê este bloco e
 --     falha se as duas cópias divergirem;
 --   * expediente: sábado 09:00-18:00 com pausa 12:00-13:00; sexta 20:00-02:00
---     (passa da meia-noite); os outros dias fechados;
+--     (passa da meia-noite); quinta 00:00-00:00 (24 h); quarta 10:00-10:00 (abertura igual ao
+--     fechamento: SEM expediente, F20/3035); os outros dias fechados;
 --   * feriado (bloqueio da loja no dia inteiro): 'blocked';
 --   * a equipe move para um dia fechado só confirmando o aviso do expediente
 --     (brizu_mover_atendimento, 20261124002370).
@@ -37,7 +38,15 @@ INSERT INTO casos (dow, inicio, duracao, aceita) VALUES
   (5, '23:30', 60, true),
   (6, '01:00', 60, true),
   (6, '01:30', 60, false),
-  (1, '01:00', 30, false)
+  (1, '01:00', 30, false),
+  -- F20 migração 3035: quarta 10:00:30 às 10:00:00 é SEM expediente em minutos, em qualquer hora
+  (3, '10:00', 30, false),
+  (3, '10:30', 30, false),
+  (3, '00:30', 30, false),
+  -- quinta 00:00 às 00:00 segue sendo as 24 horas do dia
+  (4, '10:00', 30, true),
+  (4, '00:30', 30, true),
+  (4, '23:00', 60, true)
 -- casos-expediente:fim
 ;
 
@@ -69,14 +78,18 @@ BEGIN
   RETURNING id INTO v_serv;
   INSERT INTO public.clients (shop_id, name, phone, user_id) VALUES (v_loja, 'Cliente 1', '11900000301', v_u1)
   RETURNING id INTO v_c1;
+  -- a quarta (10:00 às 10:00) é uma linha ANTIGA inválida (a 3030 só recusa linha nova): o CHECK sai e volta NOT VALID
+  ALTER TABLE public.business_hours DROP CONSTRAINT IF EXISTS business_hours_duracao_check;
   INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, break_start, break_end, closed)
   SELECT v_loja, d,
-         CASE d WHEN 6 THEN '09:00'::time WHEN 5 THEN '20:00'::time END,
-         CASE d WHEN 6 THEN '18:00'::time WHEN 5 THEN '02:00'::time END,
+         CASE d WHEN 6 THEN '09:00'::time WHEN 5 THEN '20:00'::time WHEN 3 THEN '10:00:30'::time WHEN 4 THEN '00:00'::time END,
+         CASE d WHEN 6 THEN '18:00'::time WHEN 5 THEN '02:00'::time WHEN 3 THEN '10:00'::time WHEN 4 THEN '00:00'::time END,
          CASE d WHEN 6 THEN '12:00'::time END,
          CASE d WHEN 6 THEN '13:00'::time END,
-         d NOT IN (5, 6)
+         d NOT IN (3, 4, 5, 6)
     FROM generate_series(0, 6) AS d;
+  ALTER TABLE public.business_hours ADD CONSTRAINT business_hours_duracao_check
+    CHECK (closed OR opens_at IS NULL OR closes_at IS NULL OR closes_at <> opens_at OR closes_at = TIME '00:00') NOT VALID;
   SET LOCAL session_replication_role = origin;
 
   -- ── a tabela de casos: um profissional e um agendamento por caso ─────────

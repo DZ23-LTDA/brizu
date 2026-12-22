@@ -167,7 +167,8 @@ BEGIN
   PERFORM public.salvar_expediente_cas(pg_temp.id('loja'), jsonb_build_array(
     jsonb_build_object('weekday', 6, 'opens_at', '08:00', 'closes_at', '17:00', 'closed', false,
                        'break_start', '', 'break_end', '',
-                       'antes', jsonb_build_object('open', '08:00', 'close', '17:00', 'closed', false))));
+                       'antes', jsonb_build_object('open', '08:00', 'close', '17:00', 'closed', false,
+                                                   'break_start', '12:00', 'break_end', '13:00'))));
   RESET ROLE;
   PERFORM pg_temp.confere((SELECT break_start IS NULL AND break_end IS NULL FROM public.business_hours WHERE shop_id = pg_temp.id('loja') AND weekday = 6), 'chaves vazias removem o intervalo');
   -- intervalo pela metade ou igual: 22023, nada gravado
@@ -189,6 +190,75 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   RESET ROLE;
+END $$;
+
+-- ===== 2c) DUAS TELAS (achado do DeepSeek Flash): o intervalo entra no compare-and-swap
+DO $$
+DECLARE msg text;
+BEGIN
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  -- as duas telas leram a segunda (dia 1) como está: 18:00-02:00 sem intervalo; a tela B grava o intervalo 14:00-15:00
+  PERFORM public.salvar_expediente_cas(pg_temp.id('loja'), jsonb_build_array(
+    jsonb_build_object('weekday', 1, 'opens_at', '18:00', 'closes_at', '02:00', 'closed', false,
+                       'break_start', '14:00', 'break_end', '15:00',
+                       'antes', jsonb_build_object('open', '18:00', 'close', '02:00', 'closed', false,
+                                                   'break_start', '', 'break_end', ''))));
+  -- a tela A (que ainda acha que NÃO há intervalo) muda só o fechamento: BH409, e o intervalo da B fica
+  BEGIN
+    PERFORM public.salvar_expediente_cas(pg_temp.id('loja'), jsonb_build_array(
+      jsonb_build_object('weekday', 1, 'opens_at', '18:00', 'closes_at', '03:00', 'closed', false,
+                         'break_start', '', 'break_end', '',
+                         'antes', jsonb_build_object('open', '18:00', 'close', '02:00', 'closed', false,
+                                                     'break_start', '', 'break_end', ''))));
+    RAISE EXCEPTION 'FALHOU: a tela A com o intervalo velho deveria dar BH409';
+  EXCEPTION WHEN SQLSTATE 'BH409' THEN NULL;
+  END;
+  RESET ROLE;
+  PERFORM pg_temp.confere((SELECT to_char(break_start, 'HH24:MI') || '-' || to_char(break_end, 'HH24:MI') || '|' || to_char(closes_at, 'HH24:MI')
+                             FROM public.business_hours WHERE shop_id = pg_temp.id('loja') AND weekday = 1) = '14:00-15:00|02:00',
+    'o intervalo da tela B e o fechamento antigo seguem (nada foi apagado)');
+  -- sem as chaves do intervalo (Configurações) o compare-and-swap NÃO olha o intervalo: o mesmo "antes" antigo passa
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  PERFORM public.salvar_expediente_cas(pg_temp.id('loja'), jsonb_build_array(
+    jsonb_build_object('weekday', 1, 'opens_at', '18:00', 'closes_at', '03:00', 'closed', false,
+                       'antes', jsonb_build_object('open', '18:00', 'close', '02:00', 'closed', false))));
+  RESET ROLE;
+  PERFORM pg_temp.confere((SELECT to_char(break_start, 'HH24:MI') || '|' || to_char(closes_at, 'HH24:MI')
+                             FROM public.business_hours WHERE shop_id = pg_temp.id('loja') AND weekday = 1) = '14:00|03:00',
+    'sem as chaves o intervalo segue intocado e o fechamento muda');
+  -- dia FECHADO com horas nulas: o "antes" vazio é lido como nulo (sem erro de conversão nem BH409 permanente)
+  INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed) VALUES (pg_temp.id('loja'), 0, NULL, NULL, true);
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  PERFORM public.salvar_expediente_cas(pg_temp.id('loja'), jsonb_build_array(
+    jsonb_build_object('weekday', 0, 'opens_at', '09:00', 'closes_at', '13:00', 'closed', false,
+                       'break_start', '', 'break_end', '',
+                       'antes', jsonb_build_object('open', '', 'close', '', 'closed', true,
+                                                   'break_start', '', 'break_end', ''))));
+  RESET ROLE;
+  PERFORM pg_temp.confere((SELECT closed = false AND to_char(opens_at, 'HH24:MI') = '09:00'
+                             FROM public.business_hours WHERE shop_id = pg_temp.id('loja') AND weekday = 0),
+    'abrir um dia fechado com horas nulas funciona');
+END $$;
+
+-- ===== 2d) o intervalo pela metade (só uma chave) é recusado; o "antes" da tela ANTIGA (sem as chaves) não dá BH409 falso
+DO $$
+BEGIN
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  BEGIN
+    PERFORM public.salvar_expediente_cas(pg_temp.id('loja'), jsonb_build_array(
+      jsonb_build_object('weekday', 1, 'opens_at', '18:00', 'closes_at', '03:00', 'closed', false, 'break_end', '',
+                         'antes', jsonb_build_object('open', '18:00', 'close', '03:00', 'closed', false))));
+    RAISE EXCEPTION 'FALHOU: só a chave break_end deveria ser recusada';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  -- a tela antiga manda break_* no dia mas não no "antes": a conferência do intervalo é pulada (como antes da 3035)
+  PERFORM public.salvar_expediente_cas(pg_temp.id('loja'), jsonb_build_array(
+    jsonb_build_object('weekday', 1, 'opens_at', '18:00', 'closes_at', '04:00', 'closed', false,
+                       'break_start', '14:00', 'break_end', '15:00',
+                       'antes', jsonb_build_object('open', '18:00', 'close', '03:00', 'closed', false))));
+  RESET ROLE;
+  PERFORM pg_temp.confere((SELECT to_char(closes_at, 'HH24:MI') FROM public.business_hours WHERE shop_id = pg_temp.id('loja') AND weekday = 1) = '04:00',
+    'a tela antiga (antes sem o intervalo) ainda salva');
 END $$;
 
 -- ===== 3) LINHA ANTIGA INVÁLIDA: o que cada caminho que atualiza business_hours faz

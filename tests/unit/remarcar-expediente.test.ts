@@ -48,11 +48,30 @@ function casosDoSql(): Caso[] {
 /** Expediente da prova (o mesmo do teste SQL). */
 const LINHAS = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
   weekday: d,
-  opens_at: d === 6 ? "09:00:00" : d === 5 ? "20:00:00" : null,
-  closes_at: d === 6 ? "18:00:00" : d === 5 ? "02:00:00" : null,
+  // quarta 10:00:30-10:00:00 (abertura igual ao fechamento em minutos: sem expediente) e quinta 00:00-00:00 (24 h), F20
+  opens_at:
+    d === 6
+      ? "09:00:00"
+      : d === 5
+        ? "20:00:00"
+        : d === 3
+          ? "10:00:30"
+          : d === 4
+            ? "00:00:00"
+            : null,
+  closes_at:
+    d === 6
+      ? "18:00:00"
+      : d === 5
+        ? "02:00:00"
+        : d === 3
+          ? "10:00:00"
+          : d === 4
+            ? "00:00:00"
+            : null,
   break_start: d === 6 ? "12:00:00" : null,
   break_end: d === 6 ? "13:00:00" : null,
-  closed: d !== 5 && d !== 6,
+  closed: d !== 3 && d !== 4 && d !== 5 && d !== 6,
   shop_id: "s1",
 }));
 
