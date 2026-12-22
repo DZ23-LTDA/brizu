@@ -47,8 +47,9 @@ do Supabase.
 ## Visão geral (a ordem que não pode mudar)
 
 1. **Dias antes (etapa 0):** variáveis, segredos do Vault, TOTP do
-   super_admin, CI verde, backup e configuração do Supabase Auth (incluindo
-   o modelo de e-mail com o código).
+   super_admin, CI verde, ensaio da volta das migrações pendentes (0.4b),
+   backup e configuração do Supabase Auth (incluindo o modelo de e-mail com
+   o código).
 2. **Pré-checagens, só leitura (etapa 1):** `pre-voo-migracoes.sql` e
    `scripts/deploy/pre-checagens.sql`.
 3. **Janela de manutenção (etapa 2):** o app antigo é **parado** antes de
@@ -208,6 +209,65 @@ credenciais do WhatsApp oficial; sem ela, conectar qualquer um dos dois falha):
   migrações. Regere-o no banco recriado (comando na mensagem do portão),
   faça commit e espere a CI de novo (risco R14).
 - **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 0.4b Ensaio da volta das migrações pendentes
+
+O ensaio roda **só num banco descartável**: o do
+`scripts/db/ensaio-descartavel.sh` no PC, ou o do CI numa máquina do GitHub.
+**Nunca** aponte o `ensaio-reversao.sh` para produção nem para o banco
+compartilhado do PC: ele aplica os rollbacks e grava no banco. O roteiro passa
+pela guarda comum (`scripts/db/alvo-do-banco.sh`), que recusa (saída 2,
+`RECUSADO: ... não é banco descartável`) todo contêiner que não seja o
+descartável do ensaio.
+
+- **Fazer:** provar, antes da janela, que cada migração que vai para produção
+  volta atrás pelo rollback dela (`docs/deploy/rollback/`) e que, reaplicada,
+  chega ao mesmo esquema. O job `reversao-das-migracoes` da CI já faz isso para
+  as migrações novas de cada mudança; aqui o ensaio cobre o lote inteiro deste
+  deploy, a partir do ponto em que produção está.
+- **Quais versões:** as que vão ser aplicadas neste deploy, ou seja, as
+  `faltando` do passo 0 do pré-voo (as mesmas que a 3.1 vai listar), em ordem
+  crescente. O ponto de partida (`ENSAIO_ATE`) é a última versão que produção
+  já aplicou: a linha `ultima` de `docs/deploy/migracoes-em-producao.txt`
+  (etapa 6.10). No primeiro deploy esse arquivo ainda não existe: use a última
+  `aplicada` do passo 0 do pré-voo.
+- **Comando** (no PC, na raiz do repositório, no commit que vai para
+  produção):
+  1. `ENSAIO_MANTER=1 ENSAIO_SESSAO=deploy ENSAIO_ATE=<última em produção> sh scripts/db/ensaio-descartavel.sh`
+     sobe o banco descartável com as migrações até essa versão e termina com
+     `pronto até <versão>: contêiner <nome>`;
+  2. `sh scripts/db/ensaio-reversao.sh <nome do contêiner> <versões pendentes>`;
+  3. no fim, `docker rm -f -v <nome do contêiner>`.
+- **Esperado:** a última linha é
+  `ok: reversão conferida em: <versões>`, com saída 0. No caminho:
+  - `rollback de <versão>: <arquivos>`: o rollback que vai ser usado;
+  - `sem rollback por desenho: <versão> (<motivo>)` e, adiante,
+    `aplicada sem prova (sem rollback por desenho): <versão>`: essa versão
+    não tem a volta provada e só volta pelo backup da 0.5;
+  - `as migrações ... mudaram N linha(s) do esquema`: a comparação vale;
+  - `aviso: as migrações ... não mudaram o esquema`: são migrações só de dado;
+    a volta do dado não é conferida por este ensaio (só a do esquema).
+- **Se der diferente:** **BLOQUEADOR** para qualquer saída diferente de 0.
+  - `ACHADO: depois do rollback de <versão> o esquema não é o de antes dela`,
+    seguido do diff (`-` esperado, `+` obtido): o rollback daquela versão não
+    desfaz tudo (um GRANT, um dono, uma política, um gatilho, uma rotina do
+    `pg_cron`). Corrija o rollback.
+  - `ACHADO: reaplicada depois do rollback, <versão> ...`: a migração não é
+    repetível depois da volta. Corrija o rollback ou a migração (enquanto ela
+    não estiver em produção).
+  - `ACHADO: o rollback <arquivo> não rodou` ou
+    `ACHADO: a migração <versão> não aplicou` (ou `não reaplicou`): o erro do
+    Postgres vem logo abaixo.
+  - `ACHADO: <versão> não tem rollback em docs/deploy/rollback/ ...` ou
+    `... a ordem não está (inteira) em ...ordem-dos-rollbacks.txt`, seguido de
+    `FALHA: faltam arquivos; o ensaio no banco não roda`: escreva o rollback,
+    complete a ordem, ou ponha a versão em `sem-rollback-por-desenho.txt`, com
+    o motivo (aí ela só volta pelo backup).
+  - `RECUSADO: ... não é banco descartável`: o contêiner não é o do
+    `ensaio-descartavel.sh`. Use o nome que o passo 1 imprimiu.
+  - Depois da correção: commit, CI verde e ensaio de novo, num contêiner novo.
+- **Voltar atrás:** não se aplica a produção, porque nada é alterado nela.
+  Apague o contêiner descartável.
 
 ### 0.5 Backup
 
@@ -1053,7 +1113,13 @@ CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
 - **Voltar atrás:** as migrações só andam para a frente.
   - **Para continuar:** corrija a causa e rode o push de novo.
   - **Para desistir:** restaure o backup no ponto anotado na etapa 0.5, e só
-    então religue a versão antiga (2.1). Nunca religue o app antigo sobre o
+    então religue a versão antiga (2.1).
+  - **Para desfazer uma versão só**, sem restaurar o backup: o rollback dela
+    em `docs/deploy/rollback/` (os arquivos que o ensaio da 0.4b listou, na
+    ordem de `ordem-dos-rollbacks.txt`), da versão mais nova para a mais
+    antiga, depois de desfazer o código que depende dela. O rollback volta o
+    esquema, não o dado; as versões de `sem-rollback-por-desenho.txt` só
+    voltam pelo backup. Nunca religue o app antigo sobre o
     banco já migrado: as exigências da 001740, da fidelidade e da 002080
     proíbem.
 
@@ -1742,7 +1808,21 @@ esta trava de novo (R12).
   trava 6.3 e o que ficou pendente. Atualizar os riscos R2, R7 e R9.
 - **Se a 6.9e não foi feita:** registre também "sem monitor externo: o site
   fica sem aviso de queda até a etapa 6.9e (M09)".
-- **Esperado:** o plano mostra o deploy como feito, com evidência.
+- **Fazer também:** registrar até onde produção aplicou as migrações, em
+  `docs/deploy/migracoes-em-producao.txt` (sem segredo), num commit no ramo
+  principal. No primeiro deploy, crie o arquivo; nos seguintes, atualize a
+  linha. O conteúdo é uma única linha (comentários com `#` são permitidos):
+  `ultima <versão de 14 dígitos da última migração aplicada>`.
+- **Por quê:** a partir desse arquivo, o job `reversao-das-migracoes` da CI
+  **reprova** quem mudar ou apagar uma migração com versão até a `ultima`
+  (produção não reaplica migração já aplicada: a mudança tem de vir numa
+  migração nova). Sem o arquivo, a mudança só gera aviso. O arquivo só anda
+  para a frente: apagado, recuado, fora do formato ou apontando para uma
+  versão que não existe em `supabase/migrations/` também reprova. Depois de
+  cada deploy, os ramos abertos têm de ser atualizados sobre o principal: um
+  ramo com o arquivo atrás do principal (ou sem ele) reprova.
+- **Esperado:** o plano mostra o deploy como feito, com evidência, e o
+  arquivo traz a última versão aplicada.
 
 ---
 
@@ -1826,6 +1906,7 @@ depois de ler o passo inteiro.
 | Etapa | Bloqueia se                                                                                                                                                            |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                                       |
+| 0.4b  | ensaio da volta das migrações pendentes com saída diferente de 0                                                                                                       |
 | 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                                       |
 | 0.6   | confirmação automática do Auth, SAML ligado ou `saml_enabled` ausente (`conferir-auth.mjs` com saída 1)                                                                |
 | 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                          |

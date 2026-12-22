@@ -991,9 +991,70 @@ jobs:
           [ "$fora" = 0 ] || exit 1
           mapfile -t novas < <(printf '%s\n' "${acrescentados[@]}" \
             | sed -nE 's#^supabase/migrations/([0-9]{14})_[^/]+\.sql$#\1#p' | LC_ALL=C sort)
-          # migração já existente mudada: o banco de produção não reaplica; só avisa
-          git diff --no-renames --name-only --diff-filter=MD "$BASE" HEAD -- supabase/migrations/ \
-            | sed 's#^#::warning::migração existente mudada (produção não reaplica): #'
+          # migração já existente mudada ou apagada: o banco de produção não reaplica.
+          # Antes do primeiro deploy só avisa (o projeto edita migrações de propósito).
+          # Depois, o marco docs/deploy/migracoes-em-producao.txt (uma linha
+          # "ultima <14 dígitos>", criada no passo 6.10 do roteiro de deploy) diz até onde
+          # produção já aplicou: mudar ou apagar uma migração até essa versão reprova.
+          # O marco só anda para a frente: apagado, recuado ou fora do formato reprova.
+          # O marco do commit testado também não fica atrás do da ponta do ramo
+          # principal (que pode ter avançado depois que este ramo divergiu): o ramo
+          # tem de ser atualizado sobre o principal.
+          MARCO=docs/deploy/migracoes-em-producao.txt
+          marco_de() { # $1: a ref, ou vazio para a árvore do commit testado
+            local txt linhas
+            if [ -n "$1" ]; then
+              git cat-file -e "$1:$MARCO" 2>/dev/null || return 0
+              txt="$(git show "$1:$MARCO")"
+            else
+              [ -e "$MARCO" ] || return 0
+              txt="$(cat "$MARCO")"
+            fi
+            linhas="$(printf '%s\n' "$txt" | tr -d '\r' | grep -vE '^[[:space:]]*(#|$)' || true)"
+            [[ "$linhas" =~ ^ultima\ ([0-9]{14})$ ]] || return 1
+            printf '%s\n' "${BASH_REMATCH[1]}"
+          }
+          marco_base="$(marco_de "$BASE")" || { echo "::error::$MARCO fora do formato na base da comparação"; exit 1; }
+          marco_principal="$(marco_de origin/feat/base-dz23barber)" || {
+            echo "::error::$MARCO fora do formato no ramo principal"
+            exit 1
+          }
+          marco="$(marco_de "")" || {
+            echo "::error::$MARCO fora do formato: uma única linha 'ultima <14 dígitos>' (fora comentários com #)"
+            exit 1
+          }
+          if [ -n "$marco_base" ]; then
+            [ -n "$marco" ] || { echo "::error::$MARCO apagado: depois do primeiro deploy ele só anda para a frente"; exit 1; }
+            [[ ! "$marco" < "$marco_base" ]] || {
+              echo "::error::$MARCO recuou de $marco_base para $marco: ele só anda para a frente"
+              exit 1
+            }
+          fi
+          if [ -n "$marco_principal" ] && { [ -z "$marco" ] || [[ "$marco" < "$marco_principal" ]]; }; then
+            echo "::error::$MARCO deste commit (${marco:-ausente}) está atrás do ramo principal ($marco_principal): atualize o ramo sobre feat/base-dz23barber"
+            exit 1
+          fi
+          if [ -n "$marco" ]; then
+            compgen -G "supabase/migrations/${marco}_*.sql" > /dev/null || {
+              echo "::error::$MARCO aponta para $marco, que não existe em supabase/migrations"
+              exit 1
+            }
+            echo "produção já aplicou até $marco ($MARCO)"
+          fi
+          # tudo que não é acrescentado (minúscula = exclui): mudada, apagada, mudança de tipo
+          # (arquivo para symlink), etc.
+          mapfile -t mudadas < <(git diff --no-renames --name-only --diff-filter=a "$BASE" HEAD -- supabase/migrations/)
+          em_producao=0
+          for f in "${mudadas[@]}"; do
+            v="$(sed -nE 's#^supabase/migrations/([0-9]{14})_[^/]+\.sql$#\1#p' <<< "$f")"
+            if [ -n "$marco" ] && { [ -z "$v" ] || [[ ! "$v" > "$marco" ]]; }; then
+              echo "::error::migração já aplicada em produção (até $marco) mudada ou apagada: $f. Produção não reaplica: escreva uma migração nova"
+              em_producao=1
+            else
+              echo "::warning::migração existente mudada (produção não reaplica): $f"
+            fi
+          done
+          [ "$em_producao" = 0 ] || exit 1
           if [ "${#novas[@]}" -eq 0 ]; then
             echo "nenhuma migração nova: nada a reverter"
             echo "versoes=" >> "$GITHUB_OUTPUT"

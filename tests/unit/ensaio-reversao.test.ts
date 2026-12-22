@@ -3,13 +3,23 @@
 // verdade, contra uma raiz de exemplo e contra o repositório; o modo com banco é
 // provado no banco descartável e no CI (o vitest não sobe contêiner).
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const raiz = join(__dirname, "..", "..");
 const ROTEIRO = join(raiz, "scripts/db/ensaio-reversao.sh");
+// o marco de produção (passo 6.10 do roteiro de deploy): só nasce no primeiro deploy
+const MARCO = "docs/deploy/migracoes-em-producao.txt";
 
 function rodar(args: string[], raizDoTeste?: string): { codigo: number; saida: string } {
   try {
@@ -194,6 +204,37 @@ describe("ensaio da reversão: o roteiro com banco", () => {
   it("não escreve o banco compartilhado: o contêiner é argumento", () => {
     expect(semComentario).not.toMatch(/brizu-supabase-db/);
   });
+
+  it("passa pela guarda comum do descartável antes do primeiro docker exec", () => {
+    const guarda = semComentario.indexOf('exigir_descartavel "$CONTEINER"');
+    expect(semComentario).toContain('. "$(dirname "$0")/alvo-do-banco.sh"');
+    expect(guarda).toBeGreaterThan(0);
+    expect(semComentario.indexOf("docker exec")).toBeGreaterThan(guarda);
+  });
+
+  it("recusa (saída 2) o banco compartilhado sem rodar docker exec nenhum", () => {
+    // docker falso: o inspect "acha" qualquer contêiner (sem o rótulo do ensaio) e
+    // cada chamada fica anotada
+    const r = mkdtempSync(join(tmpdir(), "guarda-"));
+    pastas.push(r);
+    const log = join(r, "chamadas.txt");
+    writeFileSync(join(r, "docker"), `#!/bin/sh\necho "$*" >> "${log}"\nexit 0\n`, {
+      mode: 0o755,
+    });
+    const res = spawnSync("sh", [ROTEIRO, "brizu-supabase-db", "20261124003010"], {
+      encoding: "utf8",
+      // fora do CI do GitHub (lá a guarda aceita o contêiner que nasce no job)
+      env: {
+        ...process.env,
+        PATH: `${r}:${process.env.PATH}`,
+        GITHUB_ACTIONS: "",
+        BRIZU_ENSAIO_TOKEN: "",
+      },
+    });
+    expect(res.status, `${res.stdout}${res.stderr}`).toBe(2);
+    expect(res.stderr).toContain("RECUSADO: brizu-supabase-db não é banco descartável");
+    expect(readFileSync(log, "utf8")).not.toMatch(/^exec/m);
+  });
 });
 
 describe("ensaio descartável e ação do CI: só até uma versão (ENSAIO_ATE / ate)", () => {
@@ -256,6 +297,37 @@ describe("job reversao-das-migracoes (ci.yml)", () => {
     expect(job).toMatch(/fora de ordem/);
   });
 
+  it("lê o marco de produção: migração já aplicada mudada reprova; sem o marco, só avisa", () => {
+    expect(job).toContain("MARCO=docs/deploy/migracoes-em-producao.txt");
+    expect(job).toContain("::error::migração já aplicada em produção");
+    expect(job).toContain("::warning::migração existente mudada (produção não reaplica)");
+    // o marco ainda não existe: nasce no primeiro deploy (passo 6.10 do roteiro)
+    expect(spawnSync("test", ["-e", join(raiz, MARCO)]).status).not.toBe(0);
+  });
+
+  it("o roteiro de deploy ensina o ensaio (0.4b, só no descartável) e o marco (6.10)", () => {
+    const roteiro = readFileSync(join(raiz, "docs/deploy/roteiro-de-deploy.md"), "utf8");
+    const p04b = roteiro.slice(
+      roteiro.indexOf("### 0.4b Ensaio da volta das migrações pendentes"),
+      roteiro.indexOf("### 0.5 Backup"),
+    );
+    expect(p04b.length).toBeGreaterThan(500);
+    expect(p04b).toContain("**só num banco descartável**");
+    expect(p04b).toContain("**Nunca** aponte o `ensaio-reversao.sh` para produção");
+    expect(p04b).toContain("scripts/db/alvo-do-banco.sh");
+    expect(p04b).toContain("ENSAIO_ATE=<última em produção> sh scripts/db/ensaio-descartavel.sh");
+    expect(p04b).toContain(
+      "sh scripts/db/ensaio-reversao.sh <nome do contêiner> <versões pendentes>",
+    );
+    expect(p04b).toContain("ok: reversão conferida em:");
+    expect(p04b).toContain("**BLOQUEADOR**");
+    expect(p04b).toContain(MARCO);
+    const p610 = roteiro.slice(roteiro.indexOf("### 6.10 Fechar"));
+    expect(p610).toContain(MARCO);
+    expect(p610).toContain("`ultima <versão de 14 dígitos");
+    expect(roteiro).toMatch(/^\| 0\.4b +\| ensaio da volta/m);
+  });
+
   it("bloqueia no release-gate", () => {
     const gate = ci.slice(ci.indexOf("\n  release-gate:\n"));
     expect(gate).toMatch(/needs:[^\]]*reversao-das-migracoes/);
@@ -291,18 +363,26 @@ describe.skipIf(!temGit)(
     function detectar(
       mudar: (dir: string) => void,
       base = ["20270101000010_antiga.sql"],
+      marcoNaBase?: string,
+      depoisDoClone?: (origem: string) => void,
     ): { codigo: number; saida: string; out: string } {
       const r = mkdtempSync(join(tmpdir(), "deteccao-"));
       pastas.push(r);
       const origem = join(r, "origem");
       mkdirSync(join(origem, "supabase/migrations"), { recursive: true });
       for (const m of base) writeFileSync(join(origem, "supabase/migrations", m), "SELECT 1;\n");
+      if (marcoNaBase !== undefined) {
+        mkdirSync(join(origem, "docs/deploy"), { recursive: true });
+        writeFileSync(join(origem, MARCO), marcoNaBase);
+      }
       git(origem, "init", "-q", "-b", "feat/base-dz23barber");
       git(origem, "add", ".");
       git(origem, "commit", "-q", "-m", "base");
       const clone = join(r, "clone");
       git(r, "clone", "-q", origem, clone);
       git(clone, "checkout", "-q", "-b", "qa/teste");
+      // o ramo principal anda depois que este divergiu (o passo faz o fetch dele)
+      depoisDoClone?.(origem);
       mudar(clone);
       git(clone, "add", "-A");
       git(clone, "commit", "-q", "--allow-empty", "-m", "mudança");
@@ -327,6 +407,13 @@ describe.skipIf(!temGit)(
     }
     const mig = (dir: string, nome: string) =>
       writeFileSync(join(dir, "supabase/migrations", nome), "SELECT 1;\n");
+    const editar = (dir: string, nome: string) =>
+      writeFileSync(join(dir, "supabase/migrations", nome), "SELECT 2;\n");
+    const marco = (dir: string, texto: string) => {
+      mkdirSync(join(dir, "docs/deploy"), { recursive: true });
+      writeFileSync(join(dir, MARCO), texto);
+    };
+    const duas = ["20270101000010_antiga.sql", "20270101000020_segunda.sql"];
 
     it("sem migração nova: versoes vazio e verde", () => {
       const r = detectar(() => {});
@@ -373,6 +460,98 @@ describe.skipIf(!temGit)(
       expect(r.out).toContain("ate=20270101000010\n");
       expect(r.out).toContain("versoes=20270101000040\n");
       expect(r.saida).toContain("::warning::migração existente mudada");
+    });
+
+    it("sem o marco de produção, migração existente editada só avisa", () => {
+      const r = detectar((d) => editar(d, "20270101000010_antiga.sql"));
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.saida).toContain("::warning::migração existente mudada");
+    });
+
+    it("com o marco, editar ou apagar uma migração já em produção reprova", () => {
+      const editada = detectar(
+        (d) => editar(d, "20270101000010_antiga.sql"),
+        duas,
+        "# produção\nultima 20270101000010\n",
+      );
+      expect(editada.codigo, editada.saida).toBe(1);
+      expect(editada.saida).toContain("::error::migração já aplicada em produção");
+      const apagada = detectar(
+        (d) => rmSync(join(d, "supabase/migrations/20270101000010_antiga.sql")),
+        duas,
+        "ultima 20270101000010\n",
+      );
+      expect(apagada.codigo, apagada.saida).toBe(1);
+      // mudança de tipo (arquivo para symlink) também conta como mudada
+      const tipo = detectar(
+        (d) => {
+          rmSync(join(d, "supabase/migrations/20270101000010_antiga.sql"));
+          symlinkSync(
+            "20270101000020_segunda.sql",
+            join(d, "supabase/migrations/20270101000010_antiga.sql"),
+          );
+        },
+        duas,
+        "ultima 20270101000020\n",
+      );
+      expect(tipo.codigo, tipo.saida).toBe(1);
+      expect(tipo.saida).toContain("::error::migração já aplicada em produção");
+      // o marco nascendo no mesmo commit da edição já vale
+      const junto = detectar((d) => {
+        marco(d, "ultima 20270101000010\n");
+        editar(d, "20270101000010_antiga.sql");
+      });
+      expect(junto.codigo, junto.saida).toBe(1);
+    });
+
+    it("com o marco, editar uma migração posterior a ele (ainda fora de produção) só avisa", () => {
+      const r = detectar(
+        (d) => editar(d, "20270101000020_segunda.sql"),
+        duas,
+        "ultima 20270101000010\r\n",
+      );
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.saida).toContain("produção já aplicou até 20270101000010");
+      expect(r.saida).toContain("::warning::migração existente mudada");
+    });
+
+    it("o marco só anda para a frente: fora do formato, apagado, recuado ou sem a migração reprova", () => {
+      for (const texto of ["ultima 2027\n", "ultima 20270101000010\nultima 20270101000020\n", ""]) {
+        const r = detectar((d) => marco(d, texto));
+        expect(r.codigo, `${JSON.stringify(texto)}: ${r.saida}`).toBe(1);
+        expect(r.saida).toContain("fora do formato");
+      }
+      const apagado = detectar((d) => rmSync(join(d, MARCO)), duas, "ultima 20270101000020\n");
+      expect(apagado.codigo, apagado.saida).toBe(1);
+      expect(apagado.saida).toContain("apagado");
+      const recuado = detectar(
+        (d) => marco(d, "ultima 20270101000010\n"),
+        duas,
+        "ultima 20270101000020\n",
+      );
+      expect(recuado.codigo, recuado.saida).toBe(1);
+      expect(recuado.saida).toContain("recuou");
+      const inexistente = detectar((d) => marco(d, "ultima 20270101000099\n"));
+      expect(inexistente.codigo, inexistente.saida).toBe(1);
+      expect(inexistente.saida).toContain("não existe em supabase/migrations");
+      // o principal avançou o marco depois que este ramo divergiu: o ramo tem de ser
+      // atualizado, editando migração ou não
+      const avancaPrincipal = (o: string) => {
+        writeFileSync(join(o, MARCO), "ultima 20270101000020\n");
+        git(o, "commit", "-q", "-am", "deploy");
+      };
+      for (const mudar of [(d: string) => editar(d, "20270101000020_segunda.sql"), () => {}]) {
+        const r = detectar(mudar, duas, "ultima 20270101000010\n", avancaPrincipal);
+        expect(r.codigo, r.saida).toBe(1);
+        expect(r.saida).toContain("está atrás do ramo principal (20270101000020)");
+      }
+      // andar para a frente, sem editar migração, passa
+      const avancou = detectar(
+        (d) => marco(d, "ultima 20270101000020\n"),
+        duas,
+        "ultima 20270101000010\n",
+      );
+      expect(avancou.codigo, avancou.saida).toBe(0);
     });
   },
 );

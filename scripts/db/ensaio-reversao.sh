@@ -13,7 +13,8 @@
 #       em docs/deploy/rollback/sem-rollback-por-desenho.txt); versão com mais de
 #       um rollback tem a ordem em docs/deploy/rollback/ordem-dos-rollbacks.txt.
 #   sh scripts/db/ensaio-reversao.sh <contêiner> <versão>...
-#       o contêiner do banco DESCARTÁVEL, com as migrações aplicadas até ANTES da
+#       o contêiner do banco DESCARTÁVEL (a guarda de scripts/db/alvo-do-banco.sh
+#       recusa o resto: o banco compartilhado do PC e qualquer outro), com as migrações aplicadas até ANTES da
 #       primeira versão pedida (ENSAIO_ATE no ensaio-descartavel.sh, ou o input
 #       "ate" da ação banco-descartavel-pronto no CI). Passos:
 #       Em ordem, por trechos de versões com rollback (uma versão sem rollback por
@@ -175,6 +176,11 @@ case "$CONTEINER" in
   -*) uso ;;
 esac
 docker inspect "$CONTEINER" > /dev/null 2>&1 || { echo "FALHA: contêiner $CONTEINER não encontrado" >&2; exit 2; }
+# os rollbacks gravam no banco: só num DESCARTÁVEL (o do ensaio-descartavel.sh no PC, ou
+# o do CI numa máquina do GitHub); a guarda comum recusa o resto (saída 2), antes de
+# qualquer docker exec. Nunca aponte este roteiro para produção.
+. "$(dirname "$0")/alvo-do-banco.sh"
+exigir_descartavel "$CONTEINER"
 conferir "$@" || { echo "FALHA: faltam arquivos; o ensaio no banco não roda"; exit 1; }
 
 TMP=""
