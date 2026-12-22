@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { PLAN_TIERS, STRIPE_CATALOG } from "../../src/data/stripe-catalog";
 import { MARCA } from "../../src/lib/infra/marca";
@@ -119,6 +120,10 @@ test.describe("D7: head servido", () => {
         canonical: "/funcionalidades",
         exigeIndex: true,
       },
+      // /blog sem post semeado na qa/ também responde 200 com o Blog no JSON-LD;
+      // o BlogPosting de um post é provado no unit (seo-paginas-publicas)
+      { nome: "blog", path: "/blog", canonical: "/blog", exigeIndex: true },
+      { nome: "contato", path: "/contato", canonical: "/contato", exigeIndex: true },
       // a loja semeada pode estar fora do índice: aí tem de estar fora do sitemap
       { nome: "loja", path: `/${LOJA}`, canonical: `/${LOJA}`, exigeIndex: false },
       {
@@ -219,7 +224,20 @@ test.describe("D7: head servido", () => {
     }
     problemas.push(...conferirUnicidade(paginas), ...conferirUnicidade(hidratadas));
     expect(problemas).toEqual([]);
-    // as 5 páginas foram lidas (nenhuma saiu por HTTP diferente de 200)
+    // todas as páginas foram lidas (nenhuma saiu por HTTP diferente de 200)
     expect(paginas.map((p) => p.nome)).toEqual(definicoes.map((d) => d.nome));
   });
+});
+
+test("llms.txt e llms-full.txt servidos como texto, com o conteúdo de public/", async ({
+  request,
+}) => {
+  const llms = await request.get("/llms.txt");
+  expect(llms.status()).toBe(200);
+  expect(llms.headers()["content-type"] ?? "").toMatch(/^text\/plain/);
+  expect((await llms.text()).trim()).toBe(readFileSync("public/llms.txt", "utf8").trim());
+  const completo = await request.get("/llms-full.txt");
+  expect(completo.status()).toBe(200);
+  expect(completo.headers()["content-type"] ?? "").toMatch(/^text\/plain/);
+  expect(await completo.text()).toContain("# Brizu");
 });

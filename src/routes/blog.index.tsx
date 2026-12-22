@@ -8,6 +8,7 @@ import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { PublicLayout } from "@/components/public/public-layout";
 import { BlogPostCard, BlogEmptyState, type BlogCardPost } from "@/components/blog/blog-post-card";
 import { MARCA } from "@/lib/infra/marca";
+import { PUBLIC_BRANDS } from "@/lib/conteudo/discoverability";
 
 // renderizado nos dois lados: endereço fixo da marca, não o do ambiente
 const SITE_URL = MARCA.origem;
@@ -96,7 +97,13 @@ export const Route = createFileRoute("/blog/")({
           "@type": "Blog",
           name: "Blog Brizu",
           url: `${SITE_URL}/blog`,
-          publisher: { "@type": "Organization", name: "Brizu", url: SITE_URL },
+          inLanguage: "pt-BR",
+          publisher: {
+            "@type": "Organization",
+            name: "Brizu",
+            url: SITE_URL,
+            logo: { "@type": "ImageObject", url: `${SITE_URL}${PUBLIC_BRANDS.barber.logoPath}` },
+          },
         }),
       },
     ],

@@ -9,7 +9,7 @@
  * somam). As regras ficam em tests/support/regras-seo.ts, as mesmas do e2e
  * tests/e2e/seo-head.spec.ts, que confere o HTML servido pelo build.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { PAGINAS_FIXAS_DO_SITEMAP } from "@/lib/conteudo/paginas-fixas-do-sitemap";
@@ -23,6 +23,9 @@ import { Route as PlanosRoute } from "@/routes/planos";
 import { Route as FuncionalidadesRoute } from "@/routes/funcionalidades";
 import { Route as LojaRoute } from "@/routes/$slug";
 import { Route as AgendarRoute } from "@/routes/agendar.$shopSlug";
+import { Route as BlogRoute } from "@/routes/blog.index";
+import { Route as PostRoute } from "@/routes/blog.$slug";
+import { Route as ContatoRoute } from "@/routes/contato";
 import {
   casaRegra,
   conferirIndexacao,
@@ -94,6 +97,46 @@ const LOJA: BarberCatalogProfile = {
   longitude: -47.896,
   instagram_url: "https://instagram.com/belaforma",
 };
+
+/** Post publicado do blog, como a view blog_public_posts devolve. */
+const POST = {
+  id: "00000000-0000-4000-8000-000000000010",
+  slug: "como-reduzir-faltas",
+  title: "Como reduzir faltas na agenda",
+  excerpt: "Lembrete no WhatsApp e sinal via Pix contra falta sem aviso.",
+  content_md: "Texto do artigo.",
+  cover_url: "/assets/og-brizu.png",
+  og_image_url: null,
+  seo_title: null,
+  seo_description: null,
+  author_name: "Equipe Brizu",
+  published_at: "2026-11-30T12:00:00+00:00",
+  updated_at: "2026-12-02T09:30:00+00:00",
+  reading_minutes: 4,
+  category_id: null,
+  category: null,
+  tags: [],
+};
+
+/** Na view, datas e autor podem vir nulos. */
+type PostPublico = Omit<typeof POST, "published_at" | "updated_at" | "author_name"> & {
+  published_at: string | null;
+  updated_at: string | null;
+  author_name: string | null;
+};
+
+function paginaDoPost(post: PostPublico, nome = "post"): PaginaLida {
+  return {
+    nome,
+    path: `/blog/${post.slug}`,
+    canonical: `/blog/${post.slug}`,
+    exigeIndex: true,
+    cabeca: juntar(
+      cabecaDaRaiz(),
+      cabecaDe(PostRoute, { loaderData: post, params: { slug: post.slug } }),
+    ),
+  };
+}
 
 // ---------------------------------------------------------------- leitura do head
 
@@ -170,6 +213,9 @@ function paginas(): PaginaLida[] {
     fixa("home", "/", HomeRoute),
     fixa("planos", "/planos", PlanosRoute),
     fixa("funcionalidades", "/funcionalidades", FuncionalidadesRoute),
+    fixa("blog", "/blog", BlogRoute),
+    fixa("contato", "/contato", ContatoRoute),
+    paginaDoPost(POST),
     paginaDaLoja(LOJA),
     {
       nome: "agendar",
@@ -227,6 +273,54 @@ describe("JSON-LD das páginas públicas", () => {
 
   it("funcionalidades e /agendar: JSON-LD, se houver, passa pelas mesmas regras", () => {
     for (const nome of ["funcionalidades", "agendar"]) jsonLdValido(pagina(nome));
+  });
+
+  it("funcionalidades e contato: BreadcrumbList da raiz até a própria página", () => {
+    for (const [nome, caminho] of [
+      ["funcionalidades", "/funcionalidades"],
+      ["contato", "/contato"],
+    ] as const) {
+      const blocos = jsonLdValido(pagina(nome));
+      expect(blocos.map((b) => tiposDe(b)[0])).toEqual(["BreadcrumbList"]);
+      const itens = blocos[0]!["itemListElement"] as Objeto[];
+      expect(itens[0]?.["item"]).toBe(`${ORIGEM}/`);
+      expect(itens.at(-1)?.["item"]).toBe(`${ORIGEM}${caminho}`);
+    }
+  });
+
+  it("blog: Blog com publisher e logo que existe", () => {
+    const blocos = jsonLdValido(pagina("blog"));
+    expect(blocos.map((b) => tiposDe(b)[0])).toEqual(["Blog"]);
+    expect(blocos[0]).toMatchObject({ url: `${ORIGEM}/blog` });
+  });
+
+  it("post: BlogPosting com datas ISO, autor e publisher, e a trilha até o post", () => {
+    const blocos = jsonLdValido(pagina("post"));
+    expect(blocos.map((b) => tiposDe(b)[0])).toEqual(["BlogPosting", "BreadcrumbList"]);
+    expect(blocos[0]).toMatchObject({
+      headline: POST.title,
+      url: `${ORIGEM}/blog/${POST.slug}`,
+      mainEntityOfPage: `${ORIGEM}/blog/${POST.slug}`,
+      datePublished: POST.published_at,
+      dateModified: POST.updated_at,
+      author: { "@type": "Person", name: POST.author_name },
+    });
+    const itens = blocos[1]!["itemListElement"] as Objeto[];
+    expect(itens.at(-1)?.["item"]).toBe(`${ORIGEM}/blog/${POST.slug}`);
+  });
+
+  it("post sem data de publicação nem autor: nenhum campo nulo, a regra acusa a data que falta", () => {
+    const semData = paginaDoPost(
+      { ...POST, published_at: null, updated_at: null, author_name: null },
+      "post sem data",
+    );
+    const r = conferirJsonLd(semData, CTX);
+    const [post] = r.blocos;
+    expect(JSON.stringify(post)).not.toContain("null");
+    expect(post).not.toHaveProperty("datePublished");
+    expect(post).toMatchObject({ author: { "@type": "Organization" } });
+    // sem data o BlogPosting fica incompleto: o validador diz, não esconde
+    expect(r.problemas.join("\n")).toMatch(/datePublished: devia ser data ISO/);
   });
 
   it("empresa: tipo do ramo, endereço, serviços com preço e agendamento vêm do cadastro", () => {
@@ -310,8 +404,8 @@ describe("metadados das páginas públicas", () => {
 
   it("robots da página coerente com robots.txt e sitemap", () => {
     for (const p of paginas()) {
-      // páginas fixas: a lista do sitemap; a empresa entra pelo banco (tests/sql)
-      const noSitemap = p.nome === "loja" ? undefined : NO_SITEMAP.has(p.path);
+      // páginas fixas: a lista do sitemap; empresa e post entram pelo banco
+      const noSitemap = p.nome === "loja" || p.nome === "post" ? undefined : NO_SITEMAP.has(p.path);
       expect(conferirIndexacao(p, ROBOTS, noSitemap)).toEqual([]);
     }
   });
@@ -370,5 +464,70 @@ describe("metadados das páginas públicas", () => {
     const torta = { ...base, cabeca: { ...base.cabeca, meta: new Map([["og:image", "/x.png"]]) } };
     expect(() => conferirIndexacao(torta, ROBOTS, true)).not.toThrow();
     expect(conferirMetadados(torta, CTX).problemas.join()).toMatch(/URL inválida/);
+  });
+});
+
+describe("llms.txt coerente com as rotas", () => {
+  const LLMS = readFileSync("public/llms.txt", "utf8");
+  const ROTAS = readdirSync("src/routes", { recursive: true, encoding: "utf8" })
+    .filter((f) => /\.tsx?$/.test(f))
+    .map((f) => f.replaceAll("\\", "/"));
+
+  /**
+   * O arquivo de rota que atende o caminho (TanStack: "." separa segmentos, $ é
+   * parâmetro). Sem `modelo`, a rota precisa de ao menos um segmento literal: o
+   * $slug.tsx (página da empresa) casaria qualquer link de um segmento e
+   * esconderia um erro de digitação em /planos ou /contato.
+   */
+  function rotaDe(caminho: string, modelo = false): string | undefined {
+    const segs = caminho.replace(/^\//, "").replace(/\/$/, "").split("/").filter(Boolean);
+    if (segs.length === 0) return ROTAS.find((r) => r === "index.tsx");
+    // arquivo pedido literalmente (llms-full.txt, sitemap.xml, rss.xml…): "[.]" escapa o ponto
+    return ROTAS.find((r) => {
+      const nome = r
+        .replace(/\.(tsx|ts)$/, "")
+        .replace(/\.index$/, "")
+        .replace(/\[\.\]/g, "\u0000")
+        .split(/[./]/)
+        .map((p) => p.replaceAll("\u0000", "."))
+        .filter((p) => p !== "index" && !p.startsWith("_"));
+      if (nome.length !== segs.length) return false;
+      if (!modelo && nome.every((p) => p.startsWith("$"))) return false;
+      return nome.every((p, i) => p.startsWith("$") || p === segs[i]);
+    });
+  }
+
+  it("todo link do llms.txt para o site casa com uma rota que existe", () => {
+    // o caminho vai até espaço, ")" ou crase, aceitando modelos <uf>; pontuação final não conta
+    const links = [...LLMS.matchAll(/https:\/\/brizu\.com\.br(\/(?:[^\s)`<>]|<[^>\s]+>)*)?/g)].map(
+      (m) => (m[1] ?? "/").replace(/[.,;:]+$/, "") || "/",
+    );
+    expect(links.length).toBeGreaterThan(10);
+    // modelos com <nome-da-empresa>, <uf>, <cidade> viram parâmetro
+    const semRota = links.filter((l) => !rotaDe(l.replace(/<[^>]+>/g, "x"), /</.test(l)));
+    expect(semRota).toEqual([]);
+  });
+
+  it("os caminhos citados em exemplo também existem", () => {
+    const exemplos = [...LLMS.matchAll(/`(\/[a-z0-9/_-]+)`/g)].map((m) => m[1]!);
+    expect(exemplos.length).toBeGreaterThan(0);
+    expect(exemplos.filter((e) => !rotaDe(e))).toEqual([]);
+  });
+
+  it("as páginas fixas do sitemap que o visitante procura estão no llms.txt", () => {
+    for (const { path } of PAGINAS_FIXAS_DO_SITEMAP) {
+      if (path === "/") continue;
+      expect(LLMS, `${path} fora do llms.txt`).toContain(`https://brizu.com.br${path}`);
+    }
+  });
+
+  it("o leitor de rotas acusa caminho inexistente (sem falso verde)", () => {
+    expect(rotaDe("/planos")).toBe("planos.tsx");
+    expect(rotaDe("/buscar/sp/sao-paulo")).toBeTruthy();
+    expect(rotaDe("/llms-full.txt")).toBeTruthy();
+    expect(rotaDe("/rota-que-nao-existe/x/y")).toBeUndefined();
+    // um segmento só não cai na página da empresa por acaso
+    expect(rotaDe("/plano")).toBeUndefined();
+    expect(rotaDe("/x", true)).toBe("$slug.tsx");
   });
 });

@@ -2,7 +2,8 @@ import { MARCA } from "@/lib/infra/marca";
 import { linkWhatsApp } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { buscaDoContato } from "@/lib/comum/buscas-das-rotas";
-import { seoMeta } from "@/lib/conteudo/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
+import { trilhaJsonLd } from "@/lib/conteudo/discoverability";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { Phone, Mail, MapPin, MessageCircle, Clock, ShieldCheck, ChevronRight } from "lucide-react";
@@ -22,13 +23,25 @@ import { MARKETING_IMAGES } from "@/data/marketing-assets";
  */
 export const Route = createFileRoute("/contato")({
   validateSearch: buscaDoContato,
-  head: () =>
-    seoMeta({
+  head: () => ({
+    ...seoMeta({
       title: "Contato | Brizu — Fale com nossa Equipe",
       description:
         "Entre em contato com o Brizu. Tire suas dúvidas, peça uma demo ou suporte via WhatsApp, e-mail ou telefone.",
       path: "/contato",
     }),
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: jsonLdSeguro(
+          trilhaJsonLd(MARCA.origem, [
+            { nome: "Brizu", caminho: "/" },
+            { nome: "Contato", caminho: "/contato" },
+          ]),
+        ),
+      },
+    ],
+  }),
   component: ContactPage,
 });
 

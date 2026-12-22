@@ -178,6 +178,11 @@ export function organizationJsonLd(brand: PublicBrandSeo) {
   };
 }
 
+/**
+ * Post do blog como `BlogPosting` (subtipo de Article próprio para blog). Campo
+ * sem valor não vai: data nula sairia `null` no JSON-LD, inválido no
+ * schema.org. A data de modificação cai na de publicação quando falta.
+ */
 export function articleJsonLd(input: {
   brand: PublicBrandSeo;
   headline: string;
@@ -188,19 +193,22 @@ export function articleJsonLd(input: {
   image?: string;
   authorName?: string | null;
 }) {
+  const publicado = input.datePublished || null;
+  const modificado = input.dateModified || publicado;
   return {
     "@context": "https://schema.org",
-    "@type": "Article",
+    "@type": "BlogPosting",
     headline: input.headline,
     description: input.description,
+    url: input.url,
     mainEntityOfPage: input.url,
-    datePublished: input.datePublished,
-    dateModified: input.dateModified ?? input.datePublished,
+    ...(publicado ? { datePublished: publicado } : {}),
+    ...(modificado ? { dateModified: modificado } : {}),
     inLanguage: "pt-BR",
     ...(input.image ? { image: [input.image] } : {}),
     author: input.authorName
       ? { "@type": "Person", name: input.authorName }
-      : { "@type": "Organization", name: input.brand.name },
+      : { "@type": "Organization", name: input.brand.name, url: input.brand.origin },
     publisher: {
       "@type": "Organization",
       name: input.brand.name,
@@ -210,5 +218,25 @@ export function articleJsonLd(input: {
         url: `${input.brand.origin}${input.brand.logoPath}`,
       },
     },
+  };
+}
+
+/**
+ * Trilha (BreadcrumbList) de uma página pública: posições 1..n e URL absoluta no
+ * domínio canônico. `caminho` começa com "/".
+ */
+export function trilhaJsonLd(
+  origem: string,
+  itens: ReadonlyArray<{ nome: string; caminho: string }>,
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: itens.map((it, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: it.nome,
+      item: `${origem}${it.caminho}`,
+    })),
   };
 }

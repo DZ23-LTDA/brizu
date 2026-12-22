@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { handleBlogCoverError, getBlogCover } from "@/lib/conteudo/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { articleJsonLd, PUBLIC_BRANDS } from "@/lib/conteudo/discoverability";
+import { articleJsonLd, PUBLIC_BRANDS, trilhaJsonLd } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/infra/marca";
 
 // renderizado nos dois lados: endereço fixo da marca (MARCA.origem), não o do
@@ -74,17 +74,19 @@ export const Route = createFileRoute("/blog/$slug")({
     const description = post.seo_description ?? post.excerpt ?? "Artigo do blog Brizu.";
     const rawImage = getBlogCover(post.og_image_url ?? post.cover_url);
     const image = new URL(rawImage, MARCA.origem).toString();
+    // og:title e twitter:title repetem o <title> inteiro: o mesmo texto em todo cartão
+    const tituloCompleto = `${title} — Blog Brizu`;
     return {
       meta: [
-        { title: `${title} — Blog Brizu` },
+        { title: tituloCompleto },
         { name: "description", content: description },
-        { property: "og:title", content: title },
+        { property: "og:title", content: tituloCompleto },
         { property: "og:description", content: description },
         { property: "og:url", content: url },
         { property: "og:type", content: "article" },
         { property: "og:image", content: image },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: title },
+        { name: "twitter:title", content: tituloCompleto },
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: image },
         ...(post.author_name ? [{ name: "author", content: post.author_name } as const] : []),
@@ -108,15 +110,13 @@ export const Route = createFileRoute("/blog/$slug")({
         },
         {
           type: "application/ld+json",
-          children: jsonLdSeguro({
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Home", item: MARCA.origem },
-              { "@type": "ListItem", position: 2, name: "Blog", item: `${MARCA.origem}/blog` },
-              { "@type": "ListItem", position: 3, name: title, item: url },
-            ],
-          }),
+          children: jsonLdSeguro(
+            trilhaJsonLd(MARCA.origem, [
+              { nome: "Brizu", caminho: "/" },
+              { nome: "Blog", caminho: "/blog" },
+              { nome: title, caminho: `/blog/${post.slug}` },
+            ]),
+          ),
         },
       ],
     };

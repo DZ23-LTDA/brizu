@@ -77,7 +77,7 @@ describe("public discoverability", () => {
     expect(authenticatedLayout).toContain("privatePageMeta");
   });
 
-  it("builds variable-driven Article markup", () => {
+  it("builds variable-driven BlogPosting markup", () => {
     const schema = articleJsonLd({
       brand: PUBLIC_BRANDS.beauty,
       headline: "Agenda sem conflitos",
@@ -88,7 +88,7 @@ describe("public discoverability", () => {
       authorName: "Equipe DZ23",
     });
     expect(schema).toMatchObject({
-      "@type": "Article",
+      "@type": "BlogPosting",
       headline: "Agenda sem conflitos",
       mainEntityOfPage: "https://dz23beleza.com.br/blog/agenda-sem-conflitos",
     });

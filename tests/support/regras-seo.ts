@@ -247,6 +247,57 @@ function conferirSoftware(c: Coletor, no: Objeto, onde: string, ctx: ContextoSeo
     );
 }
 
+/** Organização que publica (Blog e BlogPosting): nome, URL do site e logo que existe. */
+function conferirPublicador(c: Coletor, valor: unknown, onde: string): void {
+  const org = c.objeto(valor, onde);
+  if (!org) return;
+  c.tipo(org, "Organization", onde);
+  c.texto(org, "name", onde);
+  c.url(org["url"], `${onde}.url`, true);
+  const logo = c.objeto(org["logo"], `${onde}.logo`);
+  if (!logo) return;
+  c.tipo(logo, "ImageObject", `${onde}.logo`);
+  const urlDoLogo = c.url(logo["url"], `${onde}.logo.url`, true);
+  if (urlDoLogo) c.arquivos.push(new URL(urlDoLogo).pathname);
+}
+
+/** Data ISO 8601 com hora (o Google pede datePublished com fuso). */
+function dataIso(c: Coletor, valor: unknown, onde: string): number | undefined {
+  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(valor)) {
+    c.erro(`${onde}: devia ser data ISO 8601 com hora (veio ${JSON.stringify(valor)})`);
+    return undefined;
+  }
+  const ms = Date.parse(valor);
+  if (!Number.isFinite(ms)) c.erro(`${onde}: data inválida (${valor})`);
+  return ms;
+}
+
+function conferirPost(c: Coletor, no: Objeto, onde: string): void {
+  c.texto(no, "headline", onde);
+  if (typeof no["headline"] === "string" && no["headline"].length > 110)
+    c.erro(`${onde}: headline passa de 110 caracteres`);
+  c.texto(no, "description", onde);
+  c.url(no["url"], `${onde}.url`, true);
+  c.url(no["mainEntityOfPage"], `${onde}.mainEntityOfPage`, true);
+  const publicado = dataIso(c, no["datePublished"], `${onde}.datePublished`);
+  if ("dateModified" in no) {
+    const modificado = dataIso(c, no["dateModified"], `${onde}.dateModified`);
+    if (publicado !== undefined && modificado !== undefined && modificado < publicado)
+      c.erro(`${onde}: dateModified antes de datePublished`);
+  }
+  if ("image" in no)
+    c.lista(no["image"], `${onde}.image`).forEach((u, i) => c.url(u, `${onde}.image[${i}]`));
+  const autor = c.objeto(no["author"], `${onde}.author`);
+  if (autor) {
+    const tipos = tiposDe(autor);
+    if (tipos.length !== 1 || !["Person", "Organization"].includes(tipos[0]!))
+      c.erro(`${onde}.author: @type devia ser Person ou Organization`);
+    c.texto(autor, "name", `${onde}.author`);
+  }
+  conferirPublicador(c, no["publisher"], `${onde}.publisher`);
+  c.semInventar(no, onde);
+}
+
 /** Campos obrigatórios por tipo (schema.org e o que o Google pede de cada campo). */
 function conferirNo(c: Coletor, no: Objeto, onde: string, ctx?: ContextoSeo): void {
   const tipos = tiposDe(no);
@@ -301,6 +352,12 @@ function conferirNo(c: Coletor, no: Objeto, onde: string, ctx?: ContextoSeo): vo
         c.url(item["item"], `${onde}.itemListElement[${i}].item`, true);
       });
       return;
+    case "Blog":
+      c.texto(no, "name", onde);
+      c.url(no["url"], `${onde}.url`, true);
+      return conferirPublicador(c, no["publisher"], `${onde}.publisher`);
+    case "BlogPosting":
+      return conferirPost(c, no, onde);
     case "Service":
       return c.texto(no, "name", onde);
     default:

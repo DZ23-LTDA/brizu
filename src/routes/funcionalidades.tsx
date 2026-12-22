@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { seoMeta } from "@/lib/conteudo/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
+import { trilhaJsonLd } from "@/lib/conteudo/discoverability";
+import { MARCA } from "@/lib/infra/marca";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public/public-header";
@@ -9,13 +11,25 @@ import { m } from "framer-motion";
 import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 
 export const Route = createFileRoute("/funcionalidades")({
-  head: () =>
-    seoMeta({
+  head: () => ({
+    ...seoMeta({
       title: "Funcionalidades do Brizu | Menos falta e menos tempo no WhatsApp",
       description:
         "Lembrete no WhatsApp com confirmação por resposta, sinal via Pix contra falta sem aviso e agenda online em que o cliente marca sozinho. Veja as telas reais do Brizu.",
       path: "/funcionalidades",
     }),
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: jsonLdSeguro(
+          trilhaJsonLd(MARCA.origem, [
+            { nome: "Brizu", caminho: "/" },
+            { nome: "Funcionalidades", caminho: "/funcionalidades" },
+          ]),
+        ),
+      },
+    ],
+  }),
   component: PaginaDeFuncionalidades,
 });
 
