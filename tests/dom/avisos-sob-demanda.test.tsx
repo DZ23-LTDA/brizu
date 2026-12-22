@@ -51,21 +51,54 @@ afterEach(async () => {
   await dispensarTodos();
 });
 
+/** A região do <Toaster> do sonner: existe desde a montagem, mesmo sem aviso. */
+const regiaoDoToaster = () => document.querySelector('section[aria-live="polite"]');
+
+/**
+ * Espera os dois eventos reais de que um aviso guardado antes da montagem depende: a
+ * fila de @/lib/aviso drenada no sonner (a promessa do carregarSonner, a mesma do
+ * download) e o <Toaster> montado. O import dele é dinâmico (e, no vitest, o
+ * primeiro import ainda transforma o módulo): com a máquina carregada a cadeia
+ * passou dos 5 s do prazo padrão do waitFor (asyncUtilTimeout do setup do dom).
+ */
+async function esperarFilaEToaster(aviso: { carregarSonner: () => Promise<unknown> }) {
+  await aviso.carregarSonner();
+  await waitFor(() => expect(regiaoDoToaster()).not.toBeNull(), { timeout: 15_000 });
+}
+
+const CRITICO = "🚨 CRÍTICO — Cliente há 20 min sem atendimento";
+
 describe("avisos com o sonner sob demanda", () => {
   it("aviso de erro crítico disparado antes de o Toaster montar aparece, uma vez só", async () => {
     // o momento ocioso nunca chega aqui: só o próprio aviso pode montar o Toaster
     vi.stubGlobal("requestIdleCallback", () => 0);
     vi.stubGlobal("cancelIdleCallback", () => undefined);
     const { AvisosSobDemanda, aviso } = await carregar();
-    aviso.toast.error("🚨 CRÍTICO — Cliente há 20 min sem atendimento", { duration: Infinity });
+    aviso.toast.error(CRITICO, { duration: Infinity });
     render(<AvisosSobDemanda />);
-    await waitFor(() =>
-      expect(textos()).toEqual(["🚨 CRÍTICO — Cliente há 20 min sem atendimento"]),
-    );
+    await esperarFilaEToaster(aviso);
+    await waitFor(() => expect(textos()).toEqual([CRITICO]));
     // nada chega depois em dobro
     await new Promise((r) => setTimeout(r, 100));
-    expect(textos()).toEqual(["🚨 CRÍTICO — Cliente há 20 min sem atendimento"]);
+    expect(textos()).toEqual([CRITICO]);
   });
+
+  it("o aviso crítico aparece mesmo com o Toaster demorando a chegar", async () => {
+    // reproduz a máquina carregada: o import do Toaster leva 6 s, mais que os 5 s do
+    // prazo padrão do waitFor; a espera é pelos eventos, com teto de 15 s
+    vi.doMock("@/components/ui/sonner", async (original) => {
+      await new Promise((r) => setTimeout(r, 6000));
+      return original();
+    });
+    vi.stubGlobal("requestIdleCallback", () => 0);
+    vi.stubGlobal("cancelIdleCallback", () => undefined);
+    const { AvisosSobDemanda, aviso } = await carregar();
+    aviso.toast.error(CRITICO, { duration: Infinity });
+    render(<AvisosSobDemanda />);
+    expect(regiaoDoToaster()).toBeNull();
+    await esperarFilaEToaster(aviso);
+    await waitFor(() => expect(textos()).toEqual([CRITICO]));
+  }, 30_000);
 
   it("vários avisos antes da montagem: todos aparecem, na ordem, sem repetir", async () => {
     const { AvisosSobDemanda, aviso } = await carregar();
