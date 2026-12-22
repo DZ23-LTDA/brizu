@@ -732,7 +732,8 @@ API direta.
   recusar é uma função logada do app.
 - **Se a API logada passar a responder 401 ou 500 para todos:** desligar o gancho
   com `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';`.
-- **Fica de fora:** Storage e Realtime aceitam o token até expirar (600 s).
+- **Fica de fora:** o Realtime aceita o token até expirar (600 s). O Storage
+  passa a recusar com a 1.28.
 - **Voltar atrás:** `docs/deploy/rollback/20261124002830-desfaz-barrar-sessao-revogada.sql`.
 
 ### 1.17 O código do WhatsApp prova o telefone (migração 002870)
@@ -1048,6 +1049,32 @@ chamador, `read_beauty_onboarding_schedule`, `read_beauty_onboarding_services` e
 - **Voltar atrás:** `docs/deploy/rollback/20261124003070-recria-funcoes-onboarding-sem-chamador.sql` recria as
   três funções e os GRANTs como eram. Para desfazer a 003050 também, desfaça esta primeiro (a v2 da 003050 chama
   a `read_beauty_onboarding_schedule_v2`).
+
+### 1.28 Storage recusa token de sessão apagada (migração 003080, R094)
+
+Completa a 1.16: o token de quem saiu deixa de valer também nos arquivos
+(fotos, galeria, anexos), não só na API e nas funções do app.
+
+- **Ordem:** qualquer uma; a migração não depende do app e o app não muda.
+  Precisa da 002830 (usa `brizu_sessao_viva`).
+- **Fazer:** depois de aplicar, o passo 32 do pré-voo.
+- **Esperado:** `politicas` = 2.
+- **Se `politicas` = 0** (o banco recusou criar política no Storage, a migração
+  avisou): os arquivos aceitam o token antigo até ele expirar (600 s, etapa
+  0.6), como antes. Criar as duas políticas pelo painel do Supabase com o texto
+  da migração e rodar o passo 32 de novo.
+- **Prova no ar:** entrar com uma conta de teste, copiar o token, sair, e pedir
+  com ele a lista de um bucket ou uma URL assinada:
+  **esperado** lista vazia ou "não encontrado"; com a sessão viva, o mesmo
+  pedido funciona.
+- **Se os arquivos pararem de abrir para todos os logados:** conferir se a
+  1.16 está aplicada (`funcoes` = 2 no passo 24); em último caso, o rollback.
+- **Fica de fora:** o Realtime (próxima migração, 003085).
+- **Limite (por desenho):** uma URL assinada emitida ANTES do "sair" é um link
+  portador, sem sessão: segue abrindo o arquivo até vencer (5 min na foto de
+  perfil, 1 h no logo das configurações). A política barra só pedidos novos
+  feitos com o token antigo (listar, enviar, assinar de novo).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003080-desfaz-storage-barra-sessao.sql`.
 
 ---
 

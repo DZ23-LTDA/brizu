@@ -5,6 +5,8 @@
 -- O roteiro de ACL do corte cita as duas funções: reverter o commit junto.
 -- Volta completa: PRIMEIRO o app sem a chamada de brizu_sessao_viva (ela ficaria
 -- "Unavailable" em toda função logada), depois este arquivo inteiro.
+-- Antes deste, desfazer a 20261124003080, cuja política do Storage usa
+-- brizu_sessao_viva (e não deixa apagar a função).
 
 -- Tudo numa transação: se o RESET for recusado, nada é apagado. Apagar a função
 -- com o gancho ainda ligado derrubaria a API inteira.
