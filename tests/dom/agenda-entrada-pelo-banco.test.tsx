@@ -229,6 +229,36 @@ describe("Agenda: todo ponto de entrada abre o diálogo; o banco decide", () => 
     semRecusa();
   });
 
+  it("Novo abre no primeiro horário livre do expediente: a abertura exata, não a hora cheia (PH-15)", async () => {
+    // quarta (2026-12-16) abre às 08:30: antes caía em 08:00, antes da abertura
+    mocks.expediente = semana(false).map((d) =>
+      d.weekday === 3 ? { ...d, ...ABERTO, opens_at: "08:30:00" } : d,
+    );
+    await abrir();
+    await irParaODia("2026-12-16");
+    await clicar("Novo");
+    expect(screen.getByRole("dialog").textContent).toContain("Novo agendamento às 08:30");
+  });
+
+  it("Novo pula o intervalo quando a abertura cai nele (PH-15)", async () => {
+    mocks.expediente = semana(false).map((d) =>
+      d.weekday === 3
+        ? {
+            ...d,
+            ...ABERTO,
+            opens_at: "12:00:00",
+            closes_at: "18:00:00",
+            break_start: "12:00:00",
+            break_end: "13:00:00",
+          }
+        : d,
+    );
+    await abrir();
+    await irParaODia("2026-12-16");
+    await clicar("Novo");
+    expect(screen.getByRole("dialog").textContent).toContain("Novo agendamento às 13:00");
+  });
+
   it("Novo em dia fechado de uma loja com expediente (2026-12-17 é quinta)", async () => {
     mocks.expediente = semana(true);
     await abrir();

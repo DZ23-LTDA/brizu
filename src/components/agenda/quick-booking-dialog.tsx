@@ -1,5 +1,5 @@
 import { formatMoney } from "@/lib/comum/format";
-import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
+import { dataValida, instanteNaLoja, rotuloDia } from "@/lib/shop-clock";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -512,7 +512,16 @@ export function QuickBookingDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Novo agendamento</DialogTitle>
+          {/* a data por extenso (PH-07): quem agenda vê para que dia está marcando; dentro do título, para o
+              leitor de tela anunciar junto */}
+          <DialogTitle>
+            Novo agendamento
+            {dataValida(date) ? (
+              <span className="block text-sm font-medium capitalize text-muted-foreground">
+                {rotuloDia(date, { weekday: "long", day: "numeric", month: "long" })}
+              </span>
+            ) : null}
+          </DialogTitle>
         </DialogHeader>
         {erroListas && (
           <AvisoDeErro

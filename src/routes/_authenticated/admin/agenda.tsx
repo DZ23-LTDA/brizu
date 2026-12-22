@@ -1,4 +1,5 @@
-import { encerrado } from "@/lib/estados-agendamento";
+import { encerrado, ocupaHorario } from "@/lib/estados-agendamento";
+import { primeiroHorarioLivre } from "@/lib/agenda/primeiro-horario-livre";
 import {
   dataValida,
   diaDaSemana,
@@ -110,7 +111,11 @@ import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-pa
 import { BlocksPanel } from "@/components/agenda/blocks-panel";
 import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
 import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";
-import { computeDayHours, computeWeekHours } from "@/lib/agenda/expediente/business-hours";
+import {
+  computeDayHours,
+  computeWeekHours,
+  diaTemExpediente,
+} from "@/lib/agenda/expediente/business-hours";
 
 import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
@@ -390,10 +395,31 @@ function AgendaPage() {
       return;
     }
     let minutos = dayHours.startHour * 60;
+    let aPartirDeMin = 0;
     if (diaExibido === hojeNaLoja()) {
       const agora = new Date();
       const agoraMin = (agora.getTime() - instanteNaLoja(diaExibido, "00:00").getTime()) / 60_000;
-      minutos = Math.max(minutos, Math.ceil(agoraMin / 15) * 15);
+      aPartirDeMin = Math.ceil(agoraMin / 15) * 15;
+      minutos = Math.max(minutos, aPartirDeMin);
+    }
+    // o primeiro horário LIVRE do expediente (PH-15): na abertura exata, pulando o intervalo e os
+    // atendimentos do profissional. Sem expediente no dia (ou sem horário livre), segue o ponto de
+    // partida de antes e o banco decide, com o aviso de sempre.
+    if (diaTemExpediente(expedienteDoDia)) {
+      const meiaNoite = instanteNaLoja(diaExibido, "00:00").getTime();
+      const livre = primeiroHorarioLivre({
+        abre: expedienteDoDia.opens_at,
+        fecha: expedienteDoDia.closes_at,
+        intervalo: intervaloDoDia,
+        aPartirDeMin,
+        ocupados: rows
+          .filter((r) => r.professional_id === prof && ocupaHorario(r.status))
+          .map((r) => ({
+            inicioMin: (new Date(r.starts_at).getTime() - meiaNoite) / 60_000,
+            fimMin: (new Date(r.ends_at).getTime() - meiaNoite) / 60_000,
+          })),
+      });
+      if (livre !== null) minutos = livre;
     }
     // a única recusa daqui é de calendário: o dia de hoje acabou
     if (minutos >= 24 * 60) {

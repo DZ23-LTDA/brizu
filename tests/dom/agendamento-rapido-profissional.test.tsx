@@ -79,6 +79,13 @@ Element.prototype.scrollIntoView = () => {};
 afterEach(cleanup);
 
 describe("profissional no agendamento rápido", () => {
+  it("o título mostra o dia por extenso (PH-07), em português", () => {
+    renderizar(pessoas);
+    const titulo = screen.getByText(/Novo agendamento/);
+    expect(titulo.textContent).toMatch(
+      /(segunda|terça|quarta|quinta|sexta)-feira, 10 de janeiro|sábado, 10 de janeiro|domingo, 10 de janeiro/,
+    );
+  });
   it("com mais de um, há um campo para escolher, com 44 px", () => {
     renderizar(pessoas);
     const campo = screen.getByLabelText("Profissional");

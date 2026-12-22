@@ -144,6 +144,13 @@ export function StepDate({
   }, []);
   const hojeDaLoja = format(hojeNoFuso(tz, new Date(agora)), "yyyy-MM-dd");
   const days = useMemo(() => diasOferecidos(hojeDaLoja), [hojeDaLoja]);
+  // a faixa rola sozinha até o dia escolhido, ao montar e ao trocar (PH-06): no celular o dia pode estar
+  // fora da tela. Só na horizontal (block "nearest": a página não pula).
+  const diaAtivo = useRef<HTMLButtonElement | null>(null);
+  const chaveDoDia = date ? date.toDateString() : null;
+  useEffect(() => {
+    diaAtivo.current?.scrollIntoView?.({ inline: "center", block: "nearest" });
+  }, [chaveDoDia]);
 
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
@@ -158,11 +165,16 @@ export function StepDate({
         {days.map((d) => {
           const active = date && d.toDateString() === date.toDateString();
           const fechado = diasFechados.includes(d.getDay());
+          // "date" é o dia de HOJE no conjunto; o dia ESCOLHIDO é o estado de seleção (aria-pressed)
+          const ehHoje = format(d, "yyyy-MM-dd") === hojeDaLoja;
           return (
             <button
               key={d.toISOString()}
               type="button"
+              ref={active ? diaAtivo : null}
               disabled={fechado}
+              aria-current={ehHoje ? "date" : undefined}
+              aria-pressed={!!active}
               aria-label={
                 fechado ? `${format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}: fechado` : undefined
               }
