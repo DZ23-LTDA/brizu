@@ -118,7 +118,12 @@ describe("Início: saudação", () => {
     expect(document.body.textContent).not.toMatch(/e2e-homolog-dona/);
   });
 
-  it("sem nome no perfil, usa o nome do cadastro", async () => {
+  it.each([
+    ["sem nome no perfil", null],
+    ["nome em branco no perfil", "   "],
+    ["nome que é e-mail no perfil", "dona@x.test"],
+  ])("%s: usa o nome do cadastro", async (_caso, nome) => {
+    mocks.nome = nome;
     mocks.metadados = { full_name: "Bia Lima" };
     montar();
     await waitFor(() => expect(subtitulo().textContent).toMatch(/^Olá, Bia\. /));

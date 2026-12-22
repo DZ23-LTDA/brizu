@@ -41,7 +41,7 @@ import { SinalEFaltas } from "@/components/admin/sinal-e-faltas";
 import { FaturamentoDoPeriodo } from "@/components/admin/faturamento-do-periodo";
 import { faturamentoPorDia } from "@/lib/financeiro/faturamento-diario";
 import { receitaConcluida } from "@/lib/loja/inicio-hoje";
-import { saudacao } from "@/lib/conta/saudacao";
+import { primeiroNome, saudacao } from "@/lib/conta/saudacao";
 import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/loja/inicio-periodo";
 import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
 import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
@@ -71,8 +71,10 @@ function AdminDashboard() {
       return data?.full_name ?? null;
     },
   });
-  const nomeParaSaudar =
-    nomeDoPerfil.data ?? (user?.user_metadata?.full_name as string | undefined) ?? null;
+  // nome em branco no perfil conta como sem nome: vale o do cadastro (P2 do Codex)
+  const nomeParaSaudar = primeiroNome(nomeDoPerfil.data)
+    ? nomeDoPerfil.data
+    : ((user?.user_metadata?.full_name as string | undefined) ?? null);
   const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
   const getIntegrationHealth = useServerFn(getDashboardIntegrationHealth);
   const integrationHealth = useQuery({
