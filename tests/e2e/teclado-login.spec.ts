@@ -39,7 +39,29 @@ test("teclado (J2): login da dona só com o teclado, desktop 1280, light", async
     await expect(page.locator("#password")).toBeFocused();
     await page.keyboard.type(senha);
     await page.keyboard.press("Enter");
-    // saiu do login e chegou a uma tela do painel (um contexto só: o app entra sozinho)
+    // a dona da semente tem DOIS contextos (dona da loja A e profissional dela: painel-do-profissional.sql),
+    // então depois do login o app pergunta "Como você quer entrar?"; o teste escolhe o contexto de
+    // dona só com o teclado (Tab até o cartão e Enter), o que também prova a escolha acessível
+    await page.waitForURL((u) => !/^\/login/.test(u.pathname), { timeout: 60_000 });
+    if (/^\/escolher-contexto/.test(new URL(page.url()).pathname)) {
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Como você quer entrar?" }),
+      ).toBeVisible();
+      let achouCartao = false;
+      for (let i = 0; i < 20 && !achouCartao; i += 1) {
+        await page.keyboard.press("Tab");
+        const doDono = await page.evaluate(
+          () =>
+            document.activeElement?.getAttribute("role") === "button" &&
+            /\(Dono\)/.test(document.activeElement.textContent ?? ""),
+        );
+        achouCartao = doDono;
+      }
+      // sem o cartão alcançável por Tab não há escolha só com teclado: falha aqui, não no Enter errado
+      expect(achouCartao, 'o cartão "(Dono)" não recebeu foco por Tab em 20 tentativas').toBe(true);
+      await page.keyboard.press("Enter");
+    }
+    // saiu do login e da escolha, e chegou a uma tela do painel
     await page.waitForURL((u) => !/^\/(login|escolher-contexto)/.test(u.pathname), {
       timeout: 60_000,
     });
