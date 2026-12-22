@@ -15,6 +15,7 @@ import {
 import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { BarraDeAgendar } from "@/components/vitrine/barra-de-agendar";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -231,7 +232,14 @@ function BarberCatalogProfilePage() {
   const contato = contatosDaLoja(profile);
 
   return (
-    <div className="group/vitrine flex min-h-screen flex-col bg-background">
+    <div
+      className={cn(
+        "group/vitrine flex min-h-screen flex-col bg-background",
+        // a barra do pé (72 px) fica por cima do que rola: o foco do teclado e o
+        // alvo de uma âncora param acima dela, nunca escondidos (WCAG 2.4.11)
+        podeAgendar && "max-lg:[html:has(&)]:scroll-pb-24",
+      )}
+    >
       {/* vitrine isolada (G1): só a identidade desta loja, sem navegação do diretório */}
       <VitrineCabecalho
         loja={{

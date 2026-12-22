@@ -73,6 +73,8 @@ describe("página da loja: Agendar fixo no celular", () => {
     ])
       expect(barra.classList.contains(classe), classe).toBe(true);
     expect(barra.parentElement?.classList.contains("group/vitrine")).toBe(true);
+    // PH-17: abaixo de lg o foco e as âncoras param acima da barra, sem ficar atrás dela
+    expect(barra.parentElement?.classList.contains("max-lg:[html:has(&)]:scroll-pb-24")).toBe(true);
     // no celular só a barra: o botão do cartão só aparece de lg para cima ou em tela baixa
     const [doCartao, ...resto] = screen
       .getAllByRole("link", { name: /agendar agora/i })
@@ -92,5 +94,7 @@ describe("página da loja: Agendar fixo no celular", () => {
     abrir(extra);
     expect(screen.queryByTestId("barra-de-agendar")).toBeNull();
     expect(screen.queryByRole("link", { name: /agendar agora/i })).toBeNull();
+    // sem barra, sem folga no pé da rolagem
+    expect(document.querySelector(".group\\/vitrine")?.className).not.toContain("scroll-pb");
   });
 });
