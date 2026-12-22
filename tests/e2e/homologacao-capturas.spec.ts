@@ -9,7 +9,7 @@ import {
   type Largura,
   type Tema,
 } from "./support/axe";
-import { capturar } from "./support/capturas";
+import { capturar, CHROMIUM_EM_PORTUGUES } from "./support/capturas";
 import { sessaoAoAbrir } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
@@ -35,6 +35,8 @@ const TOKEN = process.env.E2E_HOMOLOG_TOKEN ?? "";
 
 // 18 estados por variação (painel e páginas públicas)
 test.describe.configure({ mode: "serial", timeout: 480_000 });
+// campos de data e hora em dd/mm/aaaa e 24 h, como o usuário vê (PH-16)
+test.use(CHROMIUM_EM_PORTUGUES);
 
 /**
  * A Agenda na aba pedida, montada: no Dia, a coluna do profissional da fixture;

@@ -9,7 +9,7 @@ import {
   type Largura,
   type Tema,
 } from "./support/axe";
-import { capturar } from "./support/capturas";
+import { capturar, CHROMIUM_EM_PORTUGUES } from "./support/capturas";
 import { criarPortaoDaDisponibilidade } from "./support/consulta-da-disponibilidade";
 import { sessaoAoAbrir } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
@@ -44,6 +44,8 @@ const TOKEN = process.env.E2E_HOMOLOG_TOKEN ?? "";
 // 20 estados por variação (19 no computador: a ficha do cliente divide a tela com a conversa)
 // (teto de 8 min por variação, como a 15a: 4 × 8 + 4 × 8 = 64 min cabem no passo de 70)
 test.describe.configure({ mode: "serial", timeout: 480_000 });
+// campos de data e hora em dd/mm/aaaa e 24 h, como o usuário vê (PH-16)
+test.use(CHROMIUM_EM_PORTUGUES);
 
 /** Nenhuma imagem de fora do app à vista (fotos só sairiam de URL externa). */
 async function semImagemDeFora(page: Page, rotulo: string) {

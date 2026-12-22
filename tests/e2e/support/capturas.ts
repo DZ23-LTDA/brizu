@@ -7,6 +7,17 @@ import { medirTela } from "./medidas-de-tela";
 import { requireE2EEnv } from "./safety";
 
 /**
+ * O Chromium das capturas abre com a interface em português (PH-16). O locale e o
+ * fuso do contexto (playwright.config.ts, abrirContexto) já valem para Intl e para o
+ * Accept-Language, mas os campos nativos de data e hora (input type=date/time) são
+ * desenhados pelo idioma da INTERFACE do navegador: sem --lang a captura mostrava
+ * "12/21/2026" e "07:30 AM", que nenhum usuário brasileiro vê. Uso em cada spec de
+ * captura: test.use(CHROMIUM_EM_PORTUGUES). Não vale para os outros e2e, que não
+ * dependem disso.
+ */
+export const CHROMIUM_EM_PORTUGUES = { launchOptions: { args: ["--lang=pt-BR"] } };
+
+/**
  * Uma captura da homologação (comum aos specs homologacao-*.spec.ts; o executor
  * scripts/e2e/homologacao-capturas-banco-local.sh monta o índice e o manifest e
  * faz a checagem de segredo e de PII sobre o que ela grava). Cada captura:
