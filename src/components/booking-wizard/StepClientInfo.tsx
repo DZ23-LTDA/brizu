@@ -422,7 +422,7 @@ export function StepClientInfo({
           </div>
 
           <div className="space-y-3 pt-2 border-t">
-            <Label>Forma de Pagamento</Label>
+            <Label>Forma de pagamento</Label>
             {cobraOnline && previsao ? (
               <div className="p-3 rounded-lg border border-primary bg-primary/5">
                 <div className="text-sm font-semibold">
@@ -479,6 +479,19 @@ export function StepClientInfo({
               <span className="font-medium text-foreground">{authedUser.email ?? "cliente"}</span>
             </div>
           )}
+
+          {/* PH-20: para que servem os dados, junto do botão que os envia */}
+          <p className="text-xs text-muted-foreground" data-testid="finalidade-dos-dados">
+            Usamos seu nome e telefone só para este agendamento e para os avisos sobre ele.{" "}
+            <a
+              href="/politica"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              Política de privacidade <span className="sr-only">(abre em nova aba)</span>
+            </a>
+          </p>
 
           <TurnstileWidget
             ref={captchaRef}

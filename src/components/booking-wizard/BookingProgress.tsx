@@ -126,14 +126,18 @@ function ItemResumo({
   );
 }
 
-/** Uma parte por passo; o texto "Passo X de N" ao lado é quem informa. */
+/**
+ * Uma parte por passo; o texto "Passo X de N" ao lado é quem informa. O trilho
+ * das partes que faltam usa o token do contorno de campo (--input), que tem 3:1
+ * contra o fundo e o cartão nos dois temas (PH-13; bg-muted sumia no escuro).
+ */
 export function BarraDePassos({ atual, total }: { atual: number; total: number }) {
   return (
     <div aria-hidden="true" className="mt-1.5 flex gap-1">
       {Array.from({ length: total }, (_, i) => (
         <span
           key={i}
-          className={`h-1 flex-1 rounded-full ${i < atual ? "bg-primary" : "bg-muted"}`}
+          className={`h-1 flex-1 rounded-full ${i < atual ? "bg-primary" : "bg-input"}`}
         />
       ))}
     </div>

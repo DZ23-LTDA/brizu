@@ -72,7 +72,7 @@ const TABELAS_DA_LOJA = ["appointments", "clients", "shop_members"];
 const PRAZO_FINALIZAR_MS = 120_000;
 
 /**
- * Clica em "Finalizar Agendamento" até a reserva sair. Com o captcha (Turnstile)
+ * Clica em "Finalizar agendamento" até a reserva sair. Com o captcha (Turnstile)
  * ligado, o clique antes de o token chegar só mostra "Confirme que você não é um
  * robô", e o servidor pode recusar o token (403 CAPTCHA_REQUIRED, 503
  * CAPTCHA_UNAVAILABLE) antes de reservar: nos dois casos espera e tenta de novo.

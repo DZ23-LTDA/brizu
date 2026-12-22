@@ -385,7 +385,7 @@ for (const tema of TEMAS)
         await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible();
         await page.getByLabel(/^nome$/i).fill("Cliente Exemplo Novo");
         await page.getByLabel(/^telefone$/i).fill("61900000298");
-        await page.getByRole("button", { name: /Finalizar Agendamento|Agendar e pagar/ }).click();
+        await page.getByRole("button", { name: /Finalizar agendamento|Agendar e pagar/i }).click();
         const aviso = page.getByTestId("aviso-horario-ocupado");
         await expect(aviso).toBeVisible({ timeout: 30_000 });
         await expect(aviso).toBeFocused();

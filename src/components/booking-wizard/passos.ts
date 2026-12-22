@@ -57,10 +57,10 @@ export function rotuloDoEnvio(opcoes: {
   cobrancaOnline: string | null;
   precoDoServico: string;
 }): string {
-  if (!opcoes.previsaoConhecida) return "Finalizar Agendamento";
+  if (!opcoes.previsaoConhecida) return "Finalizar agendamento";
   return opcoes.cobrancaOnline !== null
     ? `Agendar e pagar · ${opcoes.cobrancaOnline}`
-    : `Finalizar Agendamento · ${opcoes.precoDoServico} no local`;
+    : `Finalizar agendamento · ${opcoes.precoDoServico} no local`;
 }
 
 /** Em que passo interno se escolhe cada um: a loja pode pedir o profissional antes (F27-6). */

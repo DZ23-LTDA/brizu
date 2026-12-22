@@ -16,7 +16,8 @@ vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
 }));
 
 const { StepClientInfo } = await import("@/components/booking-wizard/StepClientInfo");
-const { BookingProgress } = await import("@/components/booking-wizard/BookingProgress");
+const { BarraDePassos, BookingProgress } =
+  await import("@/components/booking-wizard/BookingProgress");
 
 afterEach(() => {
   cleanup();
@@ -95,6 +96,36 @@ describe("resumo no passo dos dados", () => {
     render(dados);
     const aviso = await screen.findByText(/Se esta loja cobrar online/);
     expect(aviso.parentElement?.className).toContain("min-h-[3.9rem]");
+  });
+
+  it("PH-20: diz para que servem os dados e leva à Política, em nova aba, antes do botão", () => {
+    render(dados);
+    const frase = screen.getByTestId("finalidade-dos-dados");
+    expect(frase.textContent).toContain("Usamos seu nome e telefone só para este agendamento");
+    const link = screen.getByRole("link", {
+      name: /^Política de privacidade\s*\(abre em nova aba\)$/,
+    });
+    expect(link.getAttribute("href")).toBe("/politica");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+    const botao = screen.getByRole("button", { name: /Finalizar agendamento/ });
+    expect(frase.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("PH-14: minúscula de frase no título do pagamento e no botão final", () => {
+    render(dados);
+    expect(screen.getByText("Forma de pagamento")).toBeTruthy();
+    expect(screen.queryByText(/Forma de Pagamento|Finalizar Agendamento/)).toBeNull();
+  });
+
+  it("PH-13: o trilho das etapas que faltam tem contraste (token do contorno de campo)", () => {
+    const { container } = render(<BarraDePassos atual={2} total={4} />);
+    const classes = [...container.querySelectorAll("span")].map((p) => p.className);
+    expect(classes).toHaveLength(4);
+    // feitas em primary; as que faltam no token do contorno de campo (3:1 nos dois temas)
+    expect(classes.filter((c) => c.includes("bg-primary"))).toHaveLength(2);
+    expect(classes.filter((c) => c.includes("bg-input"))).toHaveLength(2);
+    expect(classes.some((c) => c.includes("bg-muted"))).toBe(false);
   });
 
   it("'Trocar' tem 44 px em tela de toque", () => {

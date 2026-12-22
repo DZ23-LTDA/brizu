@@ -38,7 +38,7 @@ describe("total no botão de envio", () => {
   it("sem cobrança on-line mostra o preço do serviço", () => {
     expect(
       rotuloDoEnvio({ previsaoConhecida: true, cobrancaOnline: null, precoDoServico: "R$ 45,00" }),
-    ).toBe("Finalizar Agendamento · R$ 45,00 no local");
+    ).toBe("Finalizar agendamento · R$ 45,00 no local");
   });
 
   it("com cobrança on-line mostra o valor cobrado agora", () => {
@@ -54,7 +54,7 @@ describe("total no botão de envio", () => {
   it("sem a previsão da cobrança (consultando ou falhou) não promete valor", () => {
     expect(
       rotuloDoEnvio({ previsaoConhecida: false, cobrancaOnline: null, precoDoServico: "R$ 45,00" }),
-    ).toBe("Finalizar Agendamento");
+    ).toBe("Finalizar agendamento");
   });
 
   it("a rota usa o texto do passo e o módulo não puxa código de pagamento", () => {
