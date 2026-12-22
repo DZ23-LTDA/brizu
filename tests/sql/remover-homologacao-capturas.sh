@@ -18,7 +18,11 @@
 set -eu
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
-CT="${BRIZU_DB_CONTAINER:?defina BRIZU_DB_CONTAINER (o test-db-local define; à mão, o banco descartável)}"
+# a guarda comum (scripts/db/alvo-do-banco.sh): uma variável só e nada de banco
+# compartilhado; a trava abaixo soma as exigências próprias deste roteiro
+. scripts/db/alvo-do-banco.sh
+CT=$(alvo_do_banco) || exit 2
+exigir_descartavel "$CT"
 # Grava e apaga pelos IDs fixos: só em alvo DESCARTÁVEL, pela mesma regra do
 # scripts/test-db-local.mjs. No CI o banco é descartável por construção (a action
 # banco-descartavel-pronto o sobe na hora e até o renomeia como o do PC), e a regra
