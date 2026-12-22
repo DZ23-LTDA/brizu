@@ -9,7 +9,7 @@
 #      deixa intactas a loja real "Barbearia Exemplo" (sem source_url) e uma loja
 #      com o source_url e o slug de outra execução;
 #   4. sem token (limpeza à mão), apaga só a loja do ID fixo, mais nada;
-#   5. sem a loja, as contas da fixture (sobra) saem e a loja real fica;
+#   5. sem a loja, as contas da fixture (sobra): com token recusa, sem token saem;
 #   6. conta da fixture ligada a outra loja: recusa, com e sem token, e nada sai;
 #   7. conta da fixture como cliente de outra loja: recusa e o vínculo continua
 #      (clients.user_id é ON DELETE SET NULL).
@@ -28,7 +28,11 @@ CT="${BRIZU_DB_CONTAINER:?defina BRIZU_DB_CONTAINER (o test-db-local define; à 
 # brizu.ensaio igual ao BRIZU_ENSAIO_TOKEN. As marcas de banco local sozinhas não
 # bastam: o banco compartilhado também as tem. Vale para o --limpar também.
 alvo_descartavel() {
-  [ "${GITHUB_ACTIONS:-}" = "true" ] && return 0
+  # no CI: as variáveis que só o runner do GitHub define, não só GITHUB_ACTIONS
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo "${GITHUB_RUN_ID:-}" | grep -Eq '^[0-9]+$' && [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ]
+    return
+  fi
   nome_real=$(docker inspect --format '{{.Name}}' "$CT" 2>/dev/null) || return 1
   echo "${nome_real#/}" | grep -Eq '^brizu-ensaio-([a-z0-9]{1,16}-)?[0-9a-f]{12}$' || return 1
   echo "${BRIZU_ENSAIO_TOKEN:-}" | grep -Eq '^[0-9a-f]{24}$' || return 1
@@ -159,16 +163,20 @@ R=$(remover "") || falhou "a limpeza sem token falhou" "$R"
 [ "$(contar)" = "0 1 0 0" ] || falhou "sem token: esperava '0 1 0 0', veio '$(contar)'"
 echo "ok: sem token, só a loja do ID fixo sai; a fixture recusa loja de capturas de outra execução"
 
-# 5. sem a loja, as contas da fixture (sobra) saem com o token; a loja real fica
+# 5. sem a loja, as contas da fixture (sobra): com o token, recusa (não há como
+# provar que são desta execução); sem o token, saem; a loja real fica
 CONTAS="('e5c00000-0000-4000-8000-0000000000d1', 'e2e-homolog-dona@exemplo.test'),
         ('e5c00000-0000-4000-8000-0000000000d2', 'e2e-homolog-recepcao@exemplo.test')"
 psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
   SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'
     FROM (VALUES $CONTAS) v(id, email)" >/dev/null
 [ "$(contar)" = "0 1 0 2" ] || falhou "preparo do caso 5: esperava '0 1 0 2', veio '$(contar)'"
-R=$(remover "$T1") || falhou "sem a loja, a remoção das contas falhou" "$R"
+R=$(remover "$T1" || true)
+echo "$R" | grep -q "há contas das capturas sem a loja" || falhou "sem a loja, o token não foi recusado" "$R"
+[ "$(contar)" = "0 1 0 2" ] || falhou "sem a loja, com token: algo saiu: '$(contar)'"
+R=$(remover "") || falhou "sem a loja, a limpeza sem token falhou" "$R"
 [ "$(contar)" = "0 1 0 0" ] || falhou "sem a loja: esperava '0 1 0 0', veio '$(contar)'"
-echo "ok: sem a loja, as contas da fixture saem e a loja real fica"
+echo "ok: sem a loja, com token recusa; sem token as contas saem e a loja real fica"
 
 # 6. conta da fixture ligada a outra loja (a real): recusa e nada sai
 psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)

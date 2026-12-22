@@ -32,6 +32,8 @@ BEGIN;
 DO $remover$
 DECLARE
   v_dona uuid := 'e5d00000-0000-4000-8000-0000000000d1';
+  -- v_loja é a loja VAZIA da D8 (nome com o token da execução); v_loja_15a é a
+  -- loja das capturas (nome limpo; token no slug e no source_url)
   v_loja uuid := 'e5d00000-0000-4000-8000-0000000000a0';
   v_loja_15a uuid := 'e5c00000-0000-4000-8000-0000000000a0';
   -- as contas do PH-10, com o e-mail de cada uma

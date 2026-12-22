@@ -10,11 +10,14 @@
 -- Com o token da execução (e2e_dono), só remove a loja dessa execução: a do ID fixo
 -- com slug = 'e2e-homologacao-capturas-<token>' E source_url =
 -- 'https://e2e.exemplo.test/capturas/<token>', os dois por igualdade exata. A
--- remoção da loja conta as linhas: se não apagar exatamente a loja que havia (uma,
--- ou nenhuma quando não havia), aborta e nada sai.
+-- loja fica travada (FOR UPDATE) e o DELETE repete dona, slug e source_url e conta as
+-- linhas: se não apagar exatamente a loja que havia (uma, ou nenhuma quando não
+-- havia), aborta e nada sai. Com o token e contas da fixture SEM a loja, recusa (não
+-- há como provar que são desta execução).
 --   psql -v e2e_dono=<token> -f scripts/e2e/remover-homologacao-capturas.sql
 -- Sem o token (limpeza à mão), remove a loja do ID fixo se o slug for o das capturas
--- (o de hoje, com token, ou o antigo, sem).
+-- (o de hoje, com token, ou o antigo, sem), e as contas da fixture que sobraram sem
+-- loja. Nos dois modos, conta da fixture ligada a outra loja faz recusar.
 -- Prova: tests/sql/remover-homologacao-capturas.sh.
 
 \set ON_ERROR_STOP 1
@@ -46,6 +49,9 @@ BEGIN
                        AND 'app.ambiente=local' = ANY (s.setconfig)) THEN
     RAISE EXCEPTION 'recusado: este banco não tem as marcas de banco local';
   END IF;
+  -- a loja fica travada do começo ao fim: dona, slug e source_url não mudam entre
+  -- as guardas e o DELETE
+  PERFORM 1 FROM public.shops WHERE id = v_loja FOR UPDATE;
   IF EXISTS (SELECT 1 FROM public.shops
               WHERE id = v_loja
                 AND (coalesce(slug, '') !~ '^e2e-homologacao-capturas(-[0-9a-f]{12})?$'
@@ -93,9 +99,13 @@ BEGIN
       RAISE NOTICE 'nada das capturas da homologação no banco: nada a remover';
       RETURN;
     END IF;
-    -- sem a loja, contas com os IDs e e-mails da fixture e sem vínculo com outra
-    -- loja (as guardas acima) só podem ser sobra dela: saem também. Com a loja, ela
-    -- tem de ser desta execução: slug E source_url com o token, por igualdade exata.
+    -- sem a loja não há como provar que as contas são desta execução: recusa, e a
+    -- sobra sai pela limpeza à mão, sem o token (a fixture cria loja e contas num
+    -- bloco só, então isso só acontece com mexida manual). Com a loja, ela tem de
+    -- ser desta execução: slug E source_url com o token, por igualdade exata.
+    IF NOT EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja) THEN
+      RAISE EXCEPTION 'recusado: há contas das capturas sem a loja; remova à mão sem o token';
+    END IF;
     IF EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja)
        AND NOT EXISTS (SELECT 1 FROM public.shops
                         WHERE id = v_loja
@@ -139,6 +149,7 @@ BEGIN
   -- DELETE; a contagem tem de ser a loja que havia (1) ou nenhuma (0)
   DELETE FROM public.shops
    WHERE id = v_loja
+     AND owner_id = v_dona
      AND slug ~ '^e2e-homologacao-capturas(-[0-9a-f]{12})?$'
      AND (v_dono = ''
           OR (slug = 'e2e-homologacao-capturas-' || v_dono
