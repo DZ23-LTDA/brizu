@@ -22,8 +22,17 @@ const TITULO: Record<GrupoAberto["motivo"], string> = {
 
 type Alvo = { id: string; name: string; phone: string };
 
-/** As fichas que a forma canônica do telefone separou. Só para a gestão da loja. */
-export function ClientesPossiveisDuplicadas({ shopId }: { shopId: string }) {
+/**
+ * As fichas que a forma canônica do telefone separou, para a equipe da loja
+ * (R032: gestão e recepção). Só a gestão corrige o telefone (o banco confere).
+ */
+export function ClientesPossiveisDuplicadas({
+  shopId,
+  podeCorrigir,
+}: {
+  shopId: string;
+  podeCorrigir: boolean;
+}) {
   const grupos = useQuery({
     queryKey: chaveDosGrupos(shopId),
     queryFn: () => lerGruposAbertos(shopId),
@@ -71,9 +80,11 @@ export function ClientesPossiveisDuplicadas({ shopId }: { shopId: string }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Estas fichas dividem um telefone ou têm um número que o sistema não aceita. Dê o número
-        certo a cada uma: o grupo sai da lista sozinho quando nenhum número se repete. Juntar fichas
-        da mesma pessoa ainda não está disponível.
+        Estas fichas dividem um telefone ou têm um número que o sistema não aceita.{" "}
+        {podeCorrigir
+          ? "Dê o número certo a cada uma: o grupo sai da lista sozinho quando nenhum número se repete."
+          : "Peça à gestão da loja para corrigir o telefone de cada uma: o grupo sai da lista sozinho quando nenhum número se repete."}{" "}
+        Juntar fichas da mesma pessoa ainda não está disponível.
       </p>
       <ul className="space-y-4">
         {grupos.data.map((g) => (
@@ -99,16 +110,18 @@ export function ClientesPossiveisDuplicadas({ shopId }: { shopId: string }) {
                     {f.atendimentos} {f.atendimentos === 1 ? "atendimento" : "atendimentos"}
                     {" · "}última visita: {dataCurta(f.ultimaVisita)}
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="mt-3"
-                    aria-label={`Corrigir telefone de ${f.nome}`}
-                    onClick={() => setCorrigir({ id: f.id, name: f.nome, phone: f.telefone })}
-                  >
-                    Corrigir telefone
-                  </Button>
+                  {podeCorrigir && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-3"
+                      aria-label={`Corrigir telefone de ${f.nome}`}
+                      onClick={() => setCorrigir({ id: f.id, name: f.nome, phone: f.telefone })}
+                    >
+                      Corrigir telefone
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -116,11 +129,13 @@ export function ClientesPossiveisDuplicadas({ shopId }: { shopId: string }) {
         ))}
       </ul>
 
-      <CorrigirTelefoneDialog
-        shopId={shopId}
-        cliente={corrigir}
-        onOpenChange={(aberto) => !aberto && setCorrigir(null)}
-      />
+      {podeCorrigir && (
+        <CorrigirTelefoneDialog
+          shopId={shopId}
+          cliente={corrigir}
+          onOpenChange={(aberto) => !aberto && setCorrigir(null)}
+        />
+      )}
     </div>
   );
 }

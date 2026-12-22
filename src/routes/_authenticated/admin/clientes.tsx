@@ -5,7 +5,7 @@ import { Loader2, UsersRound } from "lucide-react";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
-import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
+import { equipeDaLoja, gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,9 @@ const ABAS = [
   ["sumidos", "Sumiram"],
   ["duplicadas", "Possíveis duplicadas"],
 ] as const;
+type Aba = (typeof ABAS)[number][0];
+/** Abas que a recepção vê (R032): a lista e as possíveis duplicadas, sem "Sumiram". */
+const ABAS_DA_RECEPCAO: ReadonlySet<Aba> = new Set<Aba>(["todos", "duplicadas"]);
 
 /** Espera depois da última tecla antes de buscar no servidor. */
 const ESPERA_DA_BUSCA_MS = 300;
@@ -161,7 +164,10 @@ function ClientsPage() {
   const qc = useQueryClient();
   const { contexts } = useUserContexts();
   const gerencia = gerenciaALoja(contexts, shopId);
-  const [aba, setAba] = useState<(typeof ABAS)[number][0]>("todos");
+  // R032: a recepção também vê as possíveis duplicadas (só a gestão corrige)
+  const equipe = equipeDaLoja(contexts, shopId);
+  const abas = ABAS.filter(([valor]) => gerencia || ABAS_DA_RECEPCAO.has(valor));
+  const [aba, setAba] = useState<Aba>("todos");
   const [corrigir, setCorrigir] = useState<{
     id: string;
     name: string;
@@ -169,8 +175,8 @@ function ClientsPage() {
     loja: string;
   } | null>(null);
   if (corrigir && corrigir.loja !== shopId) setCorrigir(null);
-  // só a gestão lê as duplicadas (a RLS também recusa a recepção)
-  const duplicadas = useQuantasDuplicadas(gerencia ? shopId : null);
+  // a equipe da loja (gestão e recepção) lê as duplicadas; o profissional não
+  const duplicadas = useQuantasDuplicadas(equipe ? shopId : null);
   const [q, setQ] = useState("");
   // F24: a busca vai ao servidor, 300 ms depois da última tecla e com 2+ caracteres
   const [busca, setBusca] = useState("");
@@ -268,9 +274,9 @@ function ClientsPage() {
         {shop && <NewClientDialog shopId={shop.id} onCreated={recarregarTudo} />}
       </div>
 
-      {gerencia && (
+      {equipe && (
         <div role="group" aria-label="Visão da lista" className="flex gap-1 border-b border-border">
-          {ABAS.map(([valor, rotulo]) => (
+          {abas.map(([valor, rotulo]) => (
             <button
               key={valor}
               type="button"
@@ -292,11 +298,11 @@ function ClientsPage() {
     </>
   );
 
-  if (aba === "duplicadas" && gerencia && shop) {
+  if (aba === "duplicadas" && equipe && shop) {
     return (
       <div className="space-y-6">
         {topo}
-        <ClientesPossiveisDuplicadas key={shop.id} shopId={shop.id} />
+        <ClientesPossiveisDuplicadas key={shop.id} shopId={shop.id} podeCorrigir={gerencia} />
       </div>
     );
   }
@@ -310,9 +316,34 @@ function ClientsPage() {
     );
   }
 
+  const quantasDuplicadas = equipe ? (duplicadas.data ?? 0) : 0;
+
   return (
     <div className="space-y-6">
       {topo}
+
+      {quantasDuplicadas > 0 && (
+        <div
+          role="status"
+          data-testid="aviso-duplicadas"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-aviso/40 bg-status-aviso-bg px-3 py-2 text-sm text-status-aviso-fg"
+        >
+          <span>
+            {quantasDuplicadas === 1
+              ? "1 grupo de possíveis fichas duplicadas para conferir."
+              : `${quantasDuplicadas} grupos de possíveis fichas duplicadas para conferir.`}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="any-pointer-coarse:min-h-11"
+            onClick={() => setAba("duplicadas")}
+          >
+            Ver possíveis duplicadas
+          </Button>
+        </div>
+      )}
 
       {/* Chips de segmento com contagem (v1 4.4): roláveis na própria faixa no celular */}
       <div

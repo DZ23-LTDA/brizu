@@ -135,9 +135,10 @@ BEGIN
   --     loja (is_shop_manager), só com a loja aceitando escrita, recusa ficha
   --     com conta do cliente (telefone_de_ficha_com_conta_exige_codigo, regra
   --     do R4) e só troca o telefone (o a01 normaliza);
-  --   - brizu_conciliacao_da_loja (20261124002840, R40): só a gestão; grava só
-  --     pela revisão sob demanda (tira a marca de quem ficou como único dono
-  --     do número e fecha grupo), nunca conta nem telefone.
+  --   - brizu_conciliacao_da_loja (20261124002840, R40; 20261124003000, R032):
+  --     a equipe lê, mas só a gestão grava, pela revisão sob demanda (tira a
+  --     marca de quem ficou como único dono do número e fecha grupo), nunca
+  --     conta nem telefone.
   -- Qualquer outra nessa lista precisa de revisão (pode contornar o gatilho do
   -- R4 ou ligar conta sem prova).
   PERFORM pg_temp.confere(

@@ -5,8 +5,8 @@ import { telefoneNacional } from "@/lib/comum/phone";
 
 /**
  * "Possíveis duplicadas" e "Telefone inválido" (R40): as fichas que a forma
- * canônica do telefone separou. Só a gestão da loja lê e age (as funções do
- * banco conferem). O grupo sai da lista sozinho quando cada ficha tem o próprio
+ * canônica do telefone separou. A equipe da loja (gestão e recepção, R032) lê;
+ * só a gestão corrige (as funções do banco conferem). O grupo sai da lista sozinho quando cada ficha tem o próprio
  * número; nada aqui junta fichas.
  */
 
@@ -134,7 +134,7 @@ export function mensagemDaConciliacao(erro: unknown): string | null {
 
 export const chaveDosGrupos = (shopId: string) => ["conciliacao-de-telefones", shopId] as const;
 
-/** Contagem para o rótulo da aba. Só ligar para quem gerencia a loja. */
+/** Contagem para o rótulo da aba e o aviso da lista. Só ligar para a equipe da loja. */
 export function useQuantasDuplicadas(shopId: string | null) {
   return useQuery({
     queryKey: chaveDosGrupos(shopId ?? ""),

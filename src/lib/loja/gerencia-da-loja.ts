@@ -13,3 +13,18 @@ export function gerenciaALoja(
     (c) => c.kind === "admin" && c.shopId === shopId && PAPEIS_DE_GERENCIA.has(c.role ?? ""),
   );
 }
+
+const PAPEIS_DA_EQUIPE = new Set<string>([...PAPEIS_DE_GERENCIA, "reception"]);
+
+/**
+ * Equipe da loja: a gestão e a recepção (a mesma regra de is_shop_staff no
+ * banco). O profissional não entra: não lê fichas de clientes da loja.
+ */
+export function equipeDaLoja(
+  contextos: ReadonlyArray<{ kind: string; shopId?: string | null; role?: string | null }>,
+  shopId: string | null | undefined,
+): boolean {
+  return contextos.some(
+    (c) => c.kind === "admin" && c.shopId === shopId && PAPEIS_DA_EQUIPE.has(c.role ?? ""),
+  );
+}

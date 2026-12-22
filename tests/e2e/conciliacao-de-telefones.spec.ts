@@ -4,9 +4,9 @@ import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 import { navegadorLogado } from "./support/equipe-de-teste";
 
 /**
- * Conciliação de telefones (R40), no navegador real: a aba "Possíveis duplicadas" do
- * painel de Clientes é só da gestão. A recepção não vê a aba nem o botão de corrigir
- * o telefone; a dona vê os dois grupos abertos (duas fichas com o mesmo número e uma
+ * Conciliação de telefones (R40 e R032), no navegador real: a aba "Possíveis
+ * duplicadas" do painel de Clientes é da equipe da loja. A recepção vê o aviso, a aba
+ * e os dois grupos, sem o botão de corrigir o telefone; a dona vê os dois grupos abertos (duas fichas com o mesmo número e uma
  * com número fora do padrão), tem o número fora do padrão e o da titular recusados
  * com frase e, com um número novo, o grupo some da lista e a aba passa a "(1)". O
  * executor confere no banco que só essa correção gravou (a irmã com o número novo e
@@ -52,13 +52,13 @@ async function abrirClientes(page: Page) {
   await expect(page.getByText(INVALIDA).first()).toBeVisible({ timeout: 60_000 });
 }
 
-test("conciliação: a gestão corrige o telefone e o grupo some; a recepção não vê a aba", async ({
+test("conciliação: a gestão corrige o telefone e o grupo some; a recepção só vê", async ({
   browser,
 }) => {
   test.setTimeout(300_000);
   const senha = requireE2EEnv("E2E_CONCILIACAO_SENHA");
 
-  // a recepção lê a lista, mas a aba e o botão de corrigir não existem para ela
+  // a recepção vê o aviso e a aba com os grupos, mas o botão de corrigir não existe para ela
   const recepcao = await navegadorLogado(browser, {
     email: "e2e-conciliacao-recepcao@teste.invalid",
     senha,
@@ -68,10 +68,13 @@ test("conciliação: a gestão corrige o telefone e o grupo some; a recepção n
     await abrirClientes(recepcao.page);
     // a ficha fora do padrão aparece com o selo, só para ler
     await expect(recepcao.page.getByText("Telefone inválido").first()).toBeVisible();
-    await expect(recepcao.page.getByRole("group", { name: "Visão da lista" })).toHaveCount(0);
-    await expect(recepcao.page.getByRole("button", { name: /Possíveis duplicadas/ })).toHaveCount(
-      0,
-    );
+    const aviso = recepcao.page.getByTestId("aviso-duplicadas");
+    await expect(aviso).toContainText("2 grupos de possíveis fichas duplicadas para conferir.", {
+      timeout: 30_000,
+    });
+    await expect(recepcao.page.getByRole("button", { name: "Sumiram" })).toHaveCount(0);
+    await aviso.getByRole("button", { name: "Ver possíveis duplicadas" }).click();
+    await expect(recepcao.page.getByTestId("grupo-duplicado")).toHaveCount(2, { timeout: 30_000 });
     await expect(recepcao.page.getByRole("button", { name: /Corrigir telefone/ })).toHaveCount(0);
   } finally {
     await recepcao.contexto.close();

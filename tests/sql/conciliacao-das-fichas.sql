@@ -1,9 +1,12 @@
 -- Conciliação das fichas pelo painel (migração 20261124002840, R40 fatia 1):
 --   ACL: as duas funções do painel só para authenticated; revisão e gatilho
 --     sem EXECUTE para os papéis da API e para o servidor;
---   leitura (brizu_conciliacao_da_loja): só a gestão da loja (dona, gerente);
---     recepção e dona de outra loja recusadas; id órfão e ficha de outra loja
---     no array ficam de fora; telefone inteiro;
+--   leitura (brizu_conciliacao_da_loja): a equipe da loja (dona, gerente e,
+--     desde a 20261124003000/R032, a recepção); profissional, dona de outra
+--     loja e recepção de outra loja recusados; id órfão e ficha de outra loja
+--     no array ficam de fora; telefone inteiro; a leitura da recepção não grava
+--     nada (nenhum UPDATE em clients nem nos grupos: xmin igual) e esconde o
+--     grupo que já não tem problema; só a leitura da gestão revê os grupos;
 --   correção (brizu_ficha_corrigir_telefone): recepção, outra loja e loja em
 --     modo de leitura recusadas; número inválido, igual ao da ficha marcada e
 --     já cadastrado em outra ficha com erro próprio; número novo grava a forma
@@ -93,12 +96,13 @@ DO $$
 DECLARE
   v_dona uuid := gen_random_uuid(); v_ger uuid := gen_random_uuid();
   v_rec uuid := gen_random_uuid(); v_outra uuid := gen_random_uuid();
-  v_dona_ro uuid := gen_random_uuid();
+  v_dona_ro uuid := gen_random_uuid(); v_prof_u uuid := gen_random_uuid();
+  v_rec_b uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_loja_ro uuid; v_c uuid; v_prof uuid; v_serv uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-2840-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_ger, v_rec, v_outra, v_dona_ro]) AS u;
+  SELECT u, 'prova-2840-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_ger, v_rec, v_outra, v_dona_ro, v_prof_u, v_rec_b]) AS u;
   INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova 2840', 'prova-2840-' || replace(v_dona::text, '-', ''), 'active', now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
@@ -111,10 +115,11 @@ BEGIN
   RETURNING id INTO v_loja_ro;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_ger, 'manager'), (v_loja, v_rec, 'reception'),
+    (v_loja, v_prof_u, 'professional'), (v_loja_b, v_rec_b, 'reception'),
     (v_loja_b, v_outra, 'owner'), (v_loja_ro, v_dona_ro, 'owner')
   ON CONFLICT DO NOTHING;
   INSERT INTO ids VALUES ('dona', v_dona), ('gerente', v_ger), ('recepcao', v_rec),
-    ('outra', v_outra), ('dona_ro', v_dona_ro), ('loja', v_loja), ('loja_b', v_loja_b), ('loja_ro', v_loja_ro);
+    ('outra', v_outra), ('dona_ro', v_dona_ro), ('profissional', v_prof_u), ('recepcao_b', v_rec_b), ('loja', v_loja), ('loja_b', v_loja_b), ('loja_ro', v_loja_ro);
 
   -- G1: duplicada, titular t e irmã m marcada
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'T Titular', '11922220001') RETURNING id INTO v_c; INSERT INTO ids VALUES ('t', v_c);
@@ -188,9 +193,51 @@ $f$;
 SELECT private.brizu_conciliacao_rever(pg_temp.id('orfao'));
 SELECT pg_temp.confere(NOT pg_temp.aberto('p'), 'grupo com órfão e ficha de outra loja fecha');
 
+-- retrato das fichas e dos grupos da loja, com o xmin de cada linha: qualquer
+-- UPDATE (mesmo sem mudar valor) troca o xmin e muda o retrato
+CREATE FUNCTION pg_temp.retrato() RETURNS text LANGUAGE sql STABLE AS $f$
+  SELECT md5(coalesce((SELECT string_agg(c.xmin::text || ':' || to_jsonb(c)::text, '|' ORDER BY c.id)
+                         FROM public.clients AS c WHERE c.shop_id = pg_temp.id('loja')), '')
+          || '#' ||
+          coalesce((SELECT string_agg(k.xmin::text || ':' || to_jsonb(k)::text, '|' ORDER BY k.id)
+                      FROM public.clientes_telefone_conciliacao AS k WHERE k.shop_id = pg_temp.id('loja')), ''))
+$f$;
+GRANT EXECUTE ON FUNCTION pg_temp.retrato() TO PUBLIC;
+
 -- 4. leitura da tela
-SELECT pg_temp.confere(pg_temp.le('recepcao', pg_temp.id('loja')) LIKE '42501:%', 'recepção não lê');
+SELECT pg_temp.confere(pg_temp.le('profissional', pg_temp.id('loja')) LIKE '42501:%', 'profissional não lê');
 SELECT pg_temp.confere(pg_temp.le('outra', pg_temp.id('loja')) LIKE '42501:%', 'dona de outra loja não lê');
+SELECT pg_temp.confere(pg_temp.le('recepcao_b', pg_temp.id('loja')) LIKE '42501:%', 'recepção de outra loja não lê');
+SELECT pg_temp.confere(pg_temp.tenta('profissional',
+  format('SELECT 1 FROM public.clientes_telefone_conciliacao WHERE shop_id = %L', pg_temp.id('loja'))) = 'ok:0',
+  'profissional não lê a tabela dos grupos');
+SELECT pg_temp.confere(pg_temp.tenta('recepcao_b',
+  format('SELECT 1 FROM public.clientes_telefone_conciliacao WHERE shop_id = %L', pg_temp.id('loja'))) = 'ok:0',
+  'recepção de outra loja não lê a tabela dos grupos');
+-- a tabela crua (client_ids pode ter id órfão ou de outra loja) segue só da
+-- gestão: a recepção lê só pela função, que filtra (P2 do Codex na 3000)
+SELECT pg_temp.confere(pg_temp.tenta('recepcao',
+  format('SELECT 1 FROM public.clientes_telefone_conciliacao WHERE shop_id = %L', pg_temp.id('loja'))) = 'ok:0',
+  'recepção não lê a tabela crua dos grupos');
+SELECT pg_temp.confere(pg_temp.tenta('gerente',
+  format('SELECT 1 FROM public.clientes_telefone_conciliacao WHERE shop_id = %L AND resolvido_em IS NULL', pg_temp.id('loja'))) = 'ok:10',
+  'gerente lê a tabela dos grupos da própria loja');
+-- R032: a recepção lê os grupos da própria loja SEM rever nada
+DO $$
+DECLARE antes text := pg_temp.retrato(); r jsonb;
+BEGIN
+  r := pg_temp.le('recepcao', pg_temp.id('loja'))::jsonb;
+  PERFORM pg_temp.confere(pg_temp.retrato() = antes,
+    'a leitura da recepção não grava nada (fichas e grupos com o mesmo xmin)');
+  -- sem a revisão, os 10 grupos abertos têm problema (ficha marcada ou número repetido)
+  PERFORM pg_temp.confere(jsonb_array_length(r) = 10, 'recepção lê os 10 grupos abertos, veio ' || r::text);
+  PERFORM pg_temp.confere(r::text LIKE '%11922220001%' AND r::text LIKE '%M Irmã%',
+    'recepção vê as fichas do grupo de t com o telefone');
+  PERFORM pg_temp.confere(NOT r::text LIKE '%' || pg_temp.id('q') || '%',
+    'ficha de outra loja fica fora da leitura da recepção');
+  PERFORM pg_temp.confere((SELECT telefone_em_conciliacao FROM public.clients WHERE id = pg_temp.id('z1'))
+    AND pg_temp.aberto('y'), 'a leitura da recepção não tira marca nem fecha grupo');
+END $$;
 DO $$
 DECLARE r jsonb := pg_temp.le('gerente', pg_temp.id('loja'))::jsonb; g jsonb;
 BEGIN
@@ -449,6 +496,14 @@ INSERT INTO ids SELECT lower(split_part(name, ' ', 1)), id FROM public.clients
  WHERE shop_id = pg_temp.id('loja') AND name IN ('G22 Uma', 'H22 Outra');
 INSERT INTO public.clientes_telefone_conciliacao (shop_id, motivo, client_ids, titular_id)
 VALUES (pg_temp.id('loja'), 'troca_conflito', ARRAY[pg_temp.id('g22'), pg_temp.id('h22')], NULL);
+DO $$
+DECLARE antes text := pg_temp.retrato();
+BEGIN
+  PERFORM pg_temp.confere(pg_temp.le('recepcao', pg_temp.id('loja')) NOT LIKE '%G22 Uma%',
+    'a recepção não vê o grupo parado sem problema');
+  PERFORM pg_temp.confere(pg_temp.retrato() = antes AND pg_temp.aberto('g22'),
+    'a leitura da recepção não fecha o grupo parado nem grava nada');
+END $$;
 SELECT pg_temp.confere(pg_temp.le('gerente', pg_temp.id('loja')) NOT LIKE '%G22 Uma%',
   'abrir a lista revê o grupo parado e ele não aparece');
 SELECT pg_temp.confere(NOT pg_temp.aberto('g22'), 'o grupo parado fechou ao abrir a lista');

@@ -4,7 +4,7 @@
 --     tests/unit/telefone-canonico-espelho.test.ts confere que as duas listas
 --     são iguais);
 --   estrutura: único por (loja, forma canônica), gatilhos novos, funções sem
---     prova removidas, conciliação só leitura para a gestão;
+--     prova removidas, conciliação só leitura para a gestão (a recepção, desde a 3000, só pela função);
 --   migração: fichas antigas em formatos misturados são normalizadas, as
 --     duplicadas NÃO são fundidas (titular pela ordem decidida, demais marcadas
 --     com o telefone como estava), inválidas ficam e são listadas, nenhum

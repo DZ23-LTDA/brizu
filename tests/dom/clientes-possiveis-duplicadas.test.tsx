@@ -1,5 +1,6 @@
-// R40, fatia 2: a aba "Possíveis duplicadas" e o selo "Telefone inválido" na lista
-// de Clientes. Só a gestão vê a aba e corrige; nada junta fichas.
+// R40, fatia 2, e R032: a aba "Possíveis duplicadas", o aviso na lista e o selo
+// "Telefone inválido" de Clientes. A equipe (gestão e recepção) vê a aba e o
+// aviso; só a gestão corrige; o profissional não vê nada; nada junta fichas.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType } from "react";
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   gerencia: true,
+  equipe: true,
   grupos: [] as unknown[],
   gruposErro: false as false | true | { code: string; message: string },
   chamadas: [] as { nome: string; args: unknown }[],
@@ -21,7 +23,10 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: "loja-a" }, loading: false }),
 }));
 vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: [] }) }));
-vi.mock("@/lib/loja/gerencia-da-loja", () => ({ gerenciaALoja: () => mocks.gerencia }));
+vi.mock("@/lib/loja/gerencia-da-loja", () => ({
+  gerenciaALoja: () => mocks.gerencia,
+  equipeDaLoja: () => mocks.equipe,
+}));
 vi.mock("@/components/admin/new-client-dialog", () => ({ NewClientDialog: () => null }));
 vi.mock("@/components/admin/client-groups-dialog", () => ({ ClientGroupsDialog: () => null }));
 vi.mock("@/components/admin/clientes-que-sumiram", () => ({ ClientesQueSumiram: () => null }));
@@ -108,6 +113,7 @@ const abrirAba = async () => {
 
 beforeEach(() => {
   mocks.gerencia = true;
+  mocks.equipe = true;
   mocks.gruposErro = false;
   mocks.chamadas = [];
   mocks.grupos = [par()];
@@ -121,13 +127,57 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("aba Possíveis duplicadas", () => {
-  it("a recepção não vê a aba nem a ação, só o selo, e nem pede os grupos", async () => {
+  it("o profissional não vê a aba, o aviso nem a ação, e nem pede os grupos", async () => {
     mocks.gerencia = false;
+    mocks.equipe = false;
     montar();
     expect((await screen.findAllByText("Telefone inválido")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("group", { name: "Visão da lista" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Possíveis duplicadas/ })).toBeNull();
+    expect(screen.queryByTestId("aviso-duplicadas")).toBeNull();
     expect(screen.queryByRole("button", { name: /Corrigir telefone/ })).toBeNull();
     expect(mocks.chamadas.some((c) => c.nome === "brizu_conciliacao_da_loja")).toBe(false);
+  });
+
+  it("a recepção vê o aviso e a aba (sem Sumiram), lê os grupos e não tem o botão de corrigir", async () => {
+    mocks.gerencia = false;
+    montar();
+    const aviso = await screen.findByTestId("aviso-duplicadas");
+    expect(aviso.getAttribute("role")).toBe("status");
+    expect(aviso.textContent).toContain("1 grupo de possíveis fichas duplicadas para conferir.");
+    expect(screen.queryByRole("button", { name: "Sumiram" })).toBeNull();
+    fireEvent.click(within(aviso).getByRole("button", { name: "Ver possíveis duplicadas" }));
+    const cartao = await screen.findByTestId("grupo-duplicado");
+    expect(within(cartao).getByText("Ana Titular")).toBeTruthy();
+    expect(within(cartao).getAllByText("(11) 98765-4321")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Corrigir telefone/ })).toBeNull();
+    expect(screen.getByText(/Peça à gestão da loja para corrigir o telefone/)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Possíveis duplicadas (1)" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("a gestão vê o aviso no plural e o botão leva à aba", async () => {
+    mocks.grupos = [par(), grupo("g2", [ficha("c", "Carla", "123")], "invalido")];
+    montar();
+    const aviso = await screen.findByTestId("aviso-duplicadas");
+    expect(aviso.textContent).toContain("2 grupos de possíveis fichas duplicadas para conferir.");
+    expect(screen.getByRole("button", { name: "Sumiram" })).toBeTruthy();
+    fireEvent.click(within(aviso).getByRole("button", { name: "Ver possíveis duplicadas" }));
+    expect(await screen.findAllByTestId("grupo-duplicado")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /Corrigir telefone de/ }).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("sem grupos, nenhum aviso na lista", async () => {
+    mocks.grupos = [];
+    montar();
+    expect((await screen.findAllByText("Normal")).length).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(mocks.chamadas.some((c) => c.nome === "brizu_conciliacao_da_loja")).toBe(true),
+    );
+    expect(screen.queryByTestId("aviso-duplicadas")).toBeNull();
   });
 
   it("ficha anonimizada (sem telefone) não ganha o selo de inválido", async () => {
