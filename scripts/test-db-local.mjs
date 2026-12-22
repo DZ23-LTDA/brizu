@@ -167,6 +167,8 @@ const USUARIO = new Map([
   ["tests/sql/horario-duracao-zero-no-motor.sql", "supabase_admin"],
   // remove-sync-beauty-onboarding-schedule: saem as funções de onboarding de horário sem chamador (20261124003050)
   ["tests/sql/remove-sync-beauty-onboarding-schedule.sql", "supabase_admin"],
+  // remove-onboarding-sem-chamador: saem read_..._schedule_v2 e sync_..._services/team, sem chamador (20261124003070)
+  ["tests/sql/remove-onboarding-sem-chamador.sql", "supabase_admin"],
   ["tests/sql/fila-worker-prioridade.sql", "supabase_admin"],
   // cliente-remarca-loja-ativa: o cliente remarca na loja ativa e a loja sem
   // plano o barra (dz23_can_write libera session_user postgres; 20261124002570),

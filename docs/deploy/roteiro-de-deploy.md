@@ -1003,7 +1003,9 @@ dia de abertura igual ao fechamento como sem expediente: `private.brizu_no_exped
 `public.barber_onboarding_readiness` e `public.complete_beauty_onboarding`; a `public.salvar_expediente_cas` passa a
 conferir também o intervalo. ATENÇÃO, mudança além da duração zero: a `barber_onboarding_readiness` tinha uma regra
 escondida "abre < fecha" e passa a aceitar 18:00 às 02:00 e 09:00 às 00:00 como agenda válida (lojas antes
-bloqueadas nesse ponto do onboarding passam). Um dia aberto com abertura IGUAL ao fechamento (09:00 às 09:00; fora
+bloqueadas nesse ponto do onboarding passam). MUDANÇA VISÍVEL: a `shop_ready_for_bookings` também aceita esses
+horários, então uma loja que hoje aparece como "não pronta" por causa deles passa a ficar pronta e a aparecer na
+vitrine e na reserva pública depois do deploy; avise a dona antes. Um dia aberto com abertura IGUAL ao fechamento (09:00 às 09:00; fora
 00:00 às 00:00, que segue sendo 24 h) passa a valer como **sem expediente**: o painel pede confirmação, a Sofia
 não marca e o cliente não remarca nesse dia. Antes, o motor lia essa linha, por acidente, como 24 horas.
 Fechar depois da meia-noite (18:00 às 02:00) segue como era. Nenhuma linha é alterada.
@@ -1030,6 +1032,22 @@ depois da meia-noite. A migração PARA, sem apagar nada, se alguma outra funç�
   saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003050-recria-sync-beauty-onboarding-schedule.sql` recria as duas
   funções e os GRANTs como eram.
+
+### 1.27 Saem mais três funções de onboarding que ninguém chama (migração 003070, limpeza)
+
+`public.read_beauty_onboarding_schedule_v2`, `public.sync_beauty_onboarding_services` e
+`public.sync_beauty_onboarding_team` são apagadas. Nenhuma tela, função do servidor, teste, script, workflow ou
+Edge Function as chama (varredura no repositório e no banco; a leitura da agenda só era chamada pela
+`sync_beauty_onboarding_schedule_v2`, que saiu na 003050). A migração PARA, sem apagar nada, se alguma outra
+função ou procedimento, em qualquer esquema que não seja de sistema, ainda as mencionar. Ficam, também sem
+chamador, `read_beauty_onboarding_schedule`, `read_beauty_onboarding_services` e `read_beauty_onboarding_team`
+(candidatas à próxima limpeza).
+
+- **Antes do push:** nada a conferir (não há dado). Depois, regere a ACL do corte (Etapa 4): as três rotinas
+  saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003070-recria-funcoes-onboarding-sem-chamador.sql` recria as
+  três funções e os GRANTs como eram. Para desfazer a 003050 também, desfaça esta primeiro (a v2 da 003050 chama
+  a `read_beauty_onboarding_schedule_v2`).
 
 ---
 

@@ -17973,10 +17973,6 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: Json
       }
-      read_beauty_onboarding_schedule_v2: {
-        Args: { _shop_id: string }
-        Returns: Json
-      }
       read_beauty_onboarding_services: {
         Args: { _shop_id: string }
         Returns: Json
@@ -18260,18 +18256,6 @@ export type Database = {
       switch_whatsapp_provider: {
         Args: { _provider: string; _shop_id: string }
         Returns: undefined
-      }
-      sync_beauty_onboarding_services: {
-        Args: { _expected_revision: string; _services: Json; _shop_id: string }
-        Returns: Json
-      }
-      sync_beauty_onboarding_team: {
-        Args: {
-          _expected_revision: string
-          _professionals: Json
-          _shop_id: string
-        }
-        Returns: Json
       }
       upsert_service_consumption_template: {
         Args: {

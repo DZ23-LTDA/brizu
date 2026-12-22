@@ -813,8 +813,6 @@ REVOKE EXECUTE ON ROUTINE public.quest_upsert_busy_intervals(uuid,jsonb) FROM PU
 GRANT EXECUTE ON ROUTINE public.quest_upsert_busy_intervals(uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.rate_limit_check(text,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.rate_limit_check(text,integer,integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.read_beauty_onboarding_schedule_v2(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.read_beauty_onboarding_schedule_v2(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.read_beauty_onboarding_schedule(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.read_beauty_onboarding_schedule(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.read_beauty_onboarding_services(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -894,10 +892,6 @@ REVOKE EXECUTE ON ROUTINE public.suggest_alternative_professionals(uuid,timestam
 GRANT EXECUTE ON ROUTINE public.suggest_alternative_professionals(uuid,timestamp with time zone,timestamp with time zone,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.switch_whatsapp_provider(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.switch_whatsapp_provider(uuid,text) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.sync_beauty_onboarding_services(uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.sync_beauty_onboarding_services(uuid,text,jsonb) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.sync_beauty_onboarding_team(uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.sync_beauty_onboarding_team(uuid,text,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.update_updated_at_column() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.upsert_service_consumption_template(uuid,uuid,uuid,numeric,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.upsert_service_consumption_template(uuid,uuid,uuid,numeric,boolean) TO service_role;
