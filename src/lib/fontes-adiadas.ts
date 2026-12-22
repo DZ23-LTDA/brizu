@@ -50,19 +50,57 @@ export const CHAVE_FONTES_NO_CACHE = "brizu-fontes-no-cache";
 export const VALIDADE_DO_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 const PREFIXO_DA_ROTA = "/agendar/";
 
-/** As fontes da marca ficam fora do caminho até a hidratação nesta rota? */
+/**
+ * Experimento E4a (dimensão 5): nas páginas públicas de marca, só no celular,
+ * as fontes também ficam para depois da hidratação. O LCP da home no simulate é
+ * o texto do h1 (= a primeira pintura), e as fontes em preload entram no caminho
+ * dela. Em tela larga o preload continua (media no link). As fontes entram pela
+ * mesma reserva do /agendar (depois do load, de RESERVA_DAS_FONTES_MS e do ocioso,
+ * com teto): carregadas logo depois do load (E4a, run 51134125766), subiram o TBT
+ * da home e do /planos no devtools.
+ */
+export const PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR: readonly string[] = [
+  "/",
+  "/planos",
+  "/funcionalidades",
+];
+/** A mesma media dos <source> de celular das páginas públicas. */
+export const MEDIA_CELULAR = "(max-width: 767px)";
+export const MEDIA_TELA_LARGA = "(min-width: 768px)";
+
+/** As fontes da marca ficam fora do caminho até a hidratação nesta rota, em qualquer tela? */
 export function rotaComFontesAdiadas(caminho: string): boolean {
   return caminho.startsWith(PREFIXO_DA_ROTA);
 }
 
+/** Página pública em que as fontes ficam para depois da hidratação só no celular. */
+export function paginaComFontesAdiadasNoCelular(caminho: string): boolean {
+  const normalizado = caminho.length > 1 ? caminho.replace(/\/+$/, "") : caminho;
+  return PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR.includes(normalizado);
+}
+
+/**
+ * Rede de segurança do script do <head>: se o JavaScript do app não chegar (rede
+ * caindo, bloqueador, erro de hidratação), ninguém tiraria a marca e a página
+ * ficaria nas reservas para sempre. Este tempo depois do load da janela, se a
+ * marca ainda estiver inteira ("adiadas", nenhuma troca começou), o próprio
+ * script a tira e as fontes entram pelo CSS. Longe da reserva (load + 4 s + o
+ * ocioso), para não disputar com ela; com economia de dados, não vale.
+ */
+export const SALVAGUARDA_DAS_FONTES_MS = 30_000;
+
 /** Script inline do <head>: marca o documento antes da primeira pintura. */
-export const SCRIPT_FONTES_ADIADAS = `(function(){try{if(location.pathname.indexOf(${JSON.stringify(
+export const SCRIPT_FONTES_ADIADAS = `(function(){try{var p=location.pathname;if(p.length>1)p=p.replace(/\\/+$/,"");var agendar=location.pathname.indexOf(${JSON.stringify(
   PREFIXO_DA_ROTA,
-)})!==0)return;var c=navigator.connection,poupa=!!(c&&c.saveData),noCache=false;try{var t=Number(localStorage.getItem(${JSON.stringify(
+)})===0;var celular=${JSON.stringify(PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR)}.indexOf(p)>=0&&!!window.matchMedia&&matchMedia(${JSON.stringify(
+  MEDIA_CELULAR,
+)}).matches;if(!agendar&&!celular)return;var c=navigator.connection,poupa=!!(c&&c.saveData),noCache=false;try{var t=Number(localStorage.getItem(${JSON.stringify(
   CHAVE_FONTES_NO_CACHE,
 )}));var idade=Date.now()-t;noCache=t>0&&idade>=0&&idade<${VALIDADE_DO_CACHE_MS};}catch(e){}if(!poupa&&noCache)return;document.documentElement.setAttribute(${JSON.stringify(
   ATRIBUTO_FONTES,
-)},${JSON.stringify(VALOR_ADIADAS)});}catch(e){}})();`;
+)},${JSON.stringify(VALOR_ADIADAS)});if(!poupa)window.addEventListener("load",function(){window.setTimeout(function(){var r=document.documentElement;if(r.getAttribute(${JSON.stringify(
+  ATRIBUTO_FONTES,
+)})===${JSON.stringify(VALOR_ADIADAS)})r.removeAttribute(${JSON.stringify(ATRIBUTO_FONTES)});},${SALVAGUARDA_DAS_FONTES_MS});});}catch(e){}})();`;
 
 /** A face de cada fonte da marca: um arquivo variável por família. */
 const FACES_DA_MARCA = ['400 1em "Inter"', '700 1em "Sora"'];
@@ -175,12 +213,24 @@ export function agendarReservaDasFontes(
   };
 }
 
+/** A tela de agora é de celular (a mesma media do script do <head>)? */
+function telaDeCelular(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.(MEDIA_CELULAR).matches;
+}
+
 /**
  * Fora do /agendar, a marca sai (navegação interna para uma página pública):
  * lá as fontes da marca valem, mesmo com economia de dados, como sempre foi.
+ * Nas páginas que adiam só no celular, ela fica só se a tela for de celular: em
+ * tela larga (vindo do /agendar), sai na hora, como o preload delas manda.
  */
-export function soltarFontesForaDaRota(caminho: string, documento: Document = document): boolean {
+export function soltarFontesForaDaRota(
+  caminho: string,
+  documento: Document = document,
+  celular: boolean = telaDeCelular(),
+): boolean {
   if (rotaComFontesAdiadas(caminho)) return false;
+  if (celular && paginaComFontesAdiadasNoCelular(caminho)) return false;
   if (documento.documentElement.getAttribute(ATRIBUTO_FONTES) !== VALOR_ADIADAS) return false;
   documento.documentElement.removeAttribute(ATRIBUTO_FONTES);
   return true;

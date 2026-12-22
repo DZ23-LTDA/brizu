@@ -4,17 +4,21 @@ import {
   ATRIBUTO_FONTES,
   CHAVE_FONTES_NO_CACHE,
   RESERVA_DAS_FONTES_MS,
+  SALVAGUARDA_DAS_FONTES_MS,
   SCRIPT_FONTES_ADIADAS,
   VALIDADE_DO_CACHE_MS,
   VALOR_ADIADAS,
   agendarReservaDasFontes,
   carregarFontesAdiadas,
+  MEDIA_CELULAR,
+  paginaComFontesAdiadasNoCelular,
   rotaComFontesAdiadas,
   soltarFontesForaDaRota,
 } from "../../src/lib/fontes-adiadas";
 
-// /agendar: as fontes da marca saem do caminho até a hidratação; nas páginas
-// públicas de marca o preload continua (decisão do orquestrador na fatia 5).
+// /agendar: as fontes da marca saem do caminho até a hidratação. Nas páginas
+// públicas de marca (home, planos, funcionalidades), só no celular (E4a,
+// experimento da dimensão 5); em tela larga o preload continua.
 
 function raizFalsa(inicial?: string) {
   const atributos = new Map<string, string>(inicial ? [[ATRIBUTO_FONTES, inicial]] : []);
@@ -26,11 +30,18 @@ function raizFalsa(inicial?: string) {
 }
 
 /** Roda o script inline do <head> num navegador de mentira. */
-function rodarScript(opcoes: {
+function rodarScript(opcoes: Parameters<typeof montarScript>[0]) {
+  return montarScript(opcoes).raiz.getAttribute(ATRIBUTO_FONTES);
+}
+
+/** O script e o que ele deixou agendado na janela (load e a rede de segurança). */
+function montarScript(opcoes: {
   caminho: string;
   salvo?: string | null;
   economia?: boolean;
   armazenamentoBloqueado?: boolean;
+  /** tela de celular (matchMedia da MEDIA_CELULAR); ausente: navegador sem matchMedia */
+  celular?: boolean;
 }) {
   const raiz = raizFalsa();
   const localStorage = {
@@ -44,30 +55,62 @@ function rodarScript(opcoes: {
     "navigator",
     "localStorage",
     "document",
+    "window",
+    "matchMedia",
     SCRIPT_FONTES_ADIADAS,
   );
+  const matchMedia =
+    opcoes.celular === undefined
+      ? undefined
+      : (consulta: string) => ({ matches: consulta === MEDIA_CELULAR && opcoes.celular });
+  const aoCarregar: Array<() => void> = [];
+  const timers: Array<{ fn: () => void; ms: number }> = [];
   executar(
     { pathname: opcoes.caminho },
     { connection: opcoes.economia ? { saveData: true } : undefined },
     localStorage,
     { documentElement: raiz },
+    {
+      matchMedia,
+      addEventListener: (tipo: string, fn: () => void) => {
+        if (tipo === "load") aoCarregar.push(fn);
+      },
+      setTimeout: (fn: () => void, ms: number) => void timers.push({ fn, ms }),
+    },
+    matchMedia,
   );
-  return raiz.getAttribute(ATRIBUTO_FONTES);
+  return { raiz, aoCarregar, timers };
 }
 
 describe("script do <head> das fontes adiadas", () => {
-  it("só o /agendar adia: as páginas públicas de marca ficam como estão", () => {
-    for (const caminho of [
-      "/",
-      "/planos",
-      "/funcionalidades",
-      "/sobre",
-      "/espaco-aurora",
-      "/agendar",
-    ])
-      expect(rodarScript({ caminho }), caminho).toBeNull();
+  it("em tela larga (ou sem matchMedia), só o /agendar adia", () => {
+    for (const celular of [false, undefined])
+      for (const caminho of [
+        "/",
+        "/planos",
+        "/funcionalidades",
+        "/sobre",
+        "/espaco-aurora",
+        "/agendar",
+      ])
+        expect(rodarScript({ caminho, celular }), `${caminho} ${celular}`).toBeNull();
     expect(rotaComFontesAdiadas("/agendar/espaco-aurora")).toBe(true);
     expect(rotaComFontesAdiadas("/agendamento")).toBe(false);
+  });
+
+  it("no celular, home, planos e funcionalidades também adiam; as outras páginas não", () => {
+    for (const caminho of ["/", "/planos", "/planos/", "/funcionalidades"])
+      expect(rodarScript({ caminho, celular: true }), caminho).toBe(VALOR_ADIADAS);
+    for (const caminho of ["/sobre", "/espaco-aurora", "/blog", "/agendar"])
+      expect(rodarScript({ caminho, celular: true }), caminho).toBeNull();
+    // segunda visita (fontes no cache): entram direto; economia de dados: adia sempre
+    const ontem = String(Date.now() - 24 * 60 * 60 * 1000);
+    expect(rodarScript({ caminho: "/", celular: true, salvo: ontem })).toBeNull();
+    expect(rodarScript({ caminho: "/", celular: true, salvo: ontem, economia: true })).toBe(
+      VALOR_ADIADAS,
+    );
+    expect(paginaComFontesAdiadasNoCelular("/planos/")).toBe(true);
+    expect(paginaComFontesAdiadasNoCelular("/planos/x")).toBe(false);
   });
 
   it("primeira visita ao /agendar: marca o documento antes da primeira pintura", () => {
@@ -90,6 +133,29 @@ describe("script do <head> das fontes adiadas", () => {
     expect(
       rodarScript({ caminho: "/agendar/espaco-aurora", salvo: recente(), economia: true }),
     ).toBe(VALOR_ADIADAS);
+  });
+
+  it("rede de segurança: sem o app (JavaScript que não chegou), a marca inteira sai um tempo depois do load", () => {
+    const m = montarScript({ caminho: "/agendar/espaco-aurora" });
+    expect(m.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    expect(m.timers).toEqual([]);
+    m.aoCarregar.forEach((fn) => fn());
+    expect(m.timers.map((t) => t.ms)).toEqual([SALVAGUARDA_DAS_FONTES_MS]);
+    m.timers[0]!.fn();
+    expect(m.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    // com o app já trocando (ou terminado), a rede de segurança não mexe
+    const trocando = montarScript({ caminho: "/agendar/espaco-aurora" });
+    trocando.aoCarregar.forEach((fn) => fn());
+    trocando.raiz.setAttribute(ATRIBUTO_FONTES, "outro-estado");
+    trocando.timers[0]!.fn();
+    expect(trocando.raiz.getAttribute(ATRIBUTO_FONTES)).toBe("outro-estado");
+  });
+
+  it("com economia de dados (ou sem marcar), não há rede de segurança: as reservas ficam", () => {
+    const poupa = montarScript({ caminho: "/agendar/espaco-aurora", economia: true });
+    expect(poupa.aoCarregar).toEqual([]);
+    const semMarca = montarScript({ caminho: "/sobre", celular: true });
+    expect(semMarca.aoCarregar).toEqual([]);
   });
 
   it("sem armazenamento (navegação privada), adia: sem preload, não há como saber do cache", () => {
@@ -277,10 +343,24 @@ describe("saída do /agendar", () => {
   const documento = (marca?: string) =>
     ({ documentElement: raizFalsa(marca) }) as unknown as Document;
 
-  it("numa página pública, a marca que sobrou (economia de dados, rede falhando) sai", () => {
+  it("numa página pública sem adiamento, a marca que sobrou (economia de dados, rede falhando) sai", () => {
     const d = documento(VALOR_ADIADAS);
-    expect(soltarFontesForaDaRota("/planos", d)).toBe(true);
+    expect(soltarFontesForaDaRota("/sobre", d)).toBe(true);
     expect(d.documentElement.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+  });
+
+  it("nas páginas que adiam no celular, a marca fica até as fontes carregarem (só no celular)", () => {
+    const d = documento(VALOR_ADIADAS);
+    expect(soltarFontesForaDaRota("/planos", d, true)).toBe(false);
+    expect(d.documentElement.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    // em tela larga (vindo do /agendar), sai na hora: lá o preload vale
+    const largo = documento(VALOR_ADIADAS);
+    expect(soltarFontesForaDaRota("/planos", largo, false)).toBe(true);
+    expect(largo.documentElement.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    // e o /agendar segue adiando em qualquer tela
+    expect(soltarFontesForaDaRota("/agendar/espaco-aurora", documento(VALOR_ADIADAS), false)).toBe(
+      false,
+    );
   });
 
   it("no próprio /agendar, ou sem marca, não mexe", () => {
@@ -300,6 +380,8 @@ describe("ligação com a raiz e o CSS", () => {
       /<script dangerouslySetInnerHTML=\{\{ __html: SCRIPT_FONTES_ADIADAS \}\} \/>/,
     );
     // na raiz, só a reserva do /agendar; quem carrega é a página, depois de hidratar
+    // nas páginas públicas que adiam no celular, a raiz carrega pela mesma reserva
+    // (depois do load, da espera e do ocioso), fora da janela em que a página trabalha
     expect(raiz).toMatch(/agendarReservaDasFontes\(\(\) => void carregarFontesAdiadas\(\)\)/);
     const pagina = readFileSync(
       new URL("../../src/routes/agendar.$shopSlug.tsx", import.meta.url),
@@ -312,6 +394,11 @@ describe("ligação com a raiz e o CSS", () => {
 
   it("o preload das fontes sai só na rota adiada", () => {
     expect(raiz).toMatch(/matches\.some\(\(m\) => rotaComFontesAdiadas\(m\.pathname\)\)/);
+    // a media de tela larga decide pela rota folha: o match da raiz é "/" em toda página
+    expect(raiz).toMatch(
+      /paginaComFontesAdiadasNoCelular\(matches\[matches\.length - 1\]\?\.pathname \?\? ""\)/,
+    );
+    expect(raiz).not.toMatch(/matches\.some\(\(m\) => paginaComFontesAdiadasNoCelular/);
   });
 
   it("com a marca, o texto e os títulos ficam só nas reservas", () => {

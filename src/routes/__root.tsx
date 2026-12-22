@@ -5,6 +5,8 @@ import {
   VALOR_ADIADAS,
   agendarReservaDasFontes,
   carregarFontesAdiadas,
+  MEDIA_TELA_LARGA,
+  paginaComFontesAdiadasNoCelular,
   rotaComFontesAdiadas,
   soltarFontesForaDaRota,
 } from "@/lib/fontes-adiadas";
@@ -177,6 +179,8 @@ export const Route = createRootRouteWithContext<{
        * No /agendar o preload sai: lá as fontes entram depois da hidratação
        * (src/lib/fontes-adiadas.ts), para não disputar a banda com o JavaScript.
        */
+      // Nas páginas públicas de marca (E4a), o preload vale só em tela larga:
+      // no celular as fontes entram depois da hidratação, como no /agendar.
       ...(matches.some((m) => rotaComFontesAdiadas(m.pathname))
         ? []
         : (["/fonts/inter-latin.woff2", "/fonts/sora-latin.woff2"] as const).map((href) => ({
@@ -185,6 +189,10 @@ export const Route = createRootRouteWithContext<{
             as: "font",
             type: "font/woff2",
             crossOrigin: "anonymous" as const,
+            // a rota folha: o match da raiz tem pathname "/" em qualquer página
+            ...(paginaComFontesAdiadasNoCelular(matches[matches.length - 1]?.pathname ?? "")
+              ? { media: MEDIA_TELA_LARGA }
+              : {}),
           }))),
       // PWA-001: estes quatro href apontavam para arquivos que NÃO existem em
       // public/ (apple-touch-icon.png, favicon-32x32.png, favicon-16x16.png,
@@ -282,9 +290,13 @@ function CarregadorDeFontes() {
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
   useEffect(() => {
     if (soltarFontesForaDaRota(caminho)) return;
-    if (!rotaComFontesAdiadas(caminho)) return;
+    const publica = paginaComFontesAdiadasNoCelular(caminho);
+    if (!rotaComFontesAdiadas(caminho) && !publica) return;
     // sem a marca (segunda visita, fontes no cache), não há o que reservar
     if (document.documentElement.getAttribute(ATRIBUTO_FONTES) !== VALOR_ADIADAS) return;
+    // páginas públicas (E4a'): ninguém mais chama; carrega depois do load e da
+    // espera, quando o navegador ficar ocioso (com teto), fora da janela em que a
+    // página ainda trabalha. No /agendar, a página chama e isto é reserva.
     return agendarReservaDasFontes(() => void carregarFontesAdiadas());
   }, [caminho]);
   return null;
