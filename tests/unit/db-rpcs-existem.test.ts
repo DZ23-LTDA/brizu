@@ -190,6 +190,7 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_mudar_status_atendimento",
   "brizu_escopo_do_ator_na_agenda",
   "brizu_atendimentos_com_falta_desfeita",
+  "brizu_historico_do_atendimento",
   "brizu_checkin_atendimento",
   "brizu_checkin_por_token",
   // Agenda: mover, recorrência e agendar com pacote (20261124001940).

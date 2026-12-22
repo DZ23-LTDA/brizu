@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { textoDoHistorico, type LinhaDoHistorico } from "@/lib/agenda/historico-texto";
+
+// 2026-12-21 17:32 UTC = 14:32 em São Paulo
+const AGORA = "2026-12-21T17:32:00.000Z";
+const HOJE = "2026-12-21";
+const linha = (o: Partial<LinhaDoHistorico>): LinhaDoHistorico => ({
+  criado_em: AGORA,
+  evento: "status",
+  de: "confirmed",
+  para: "no_show",
+  quem: "Ana",
+  origem: "equipe",
+  motivo: null,
+  ...o,
+});
+
+describe("textoDoHistorico", () => {
+  it('"Falta marcada por Ana, 14:32" (a hora é a da loja)', () => {
+    expect(textoDoHistorico(linha({}), HOJE)).toBe("Falta marcada por Ana, 14:32");
+  });
+
+  it("em outro dia leva a data", () => {
+    expect(textoDoHistorico(linha({}), "2026-12-22")).toBe("Falta marcada por Ana, 21/12 14:32");
+  });
+
+  it("chegada, chegada pelo QR, chegada desfeita com motivo e falta desfeita", () => {
+    expect(
+      textoDoHistorico(linha({ evento: "checkin", para: "confirmed", quem: "Rui" }), HOJE),
+    ).toBe("Chegada registrada por Rui, 14:32");
+    expect(
+      textoDoHistorico(linha({ evento: "checkin", origem: "checkin_qr", quem: null }), HOJE),
+    ).toBe("Chegada pelo QR do cliente pelo sistema, 14:32");
+    expect(
+      textoDoHistorico(
+        linha({ evento: "desfazer_chegada", quem: "Dona", motivo: " cliente errado " }),
+        HOJE,
+      ),
+    ).toBe("Chegada desfeita por Dona, 14:32 — cliente errado");
+    expect(textoDoHistorico(linha({ origem: "desfazer_falta", para: "confirmed" }), HOJE)).toBe(
+      "Falta desfeita por Ana, 14:32",
+    );
+  });
+
+  it("situações e eventos conhecidos; desconhecido não quebra", () => {
+    const t = (o: Partial<LinhaDoHistorico>) => textoDoHistorico(linha(o), HOJE);
+    expect(t({ para: "confirmed" })).toMatch(/^Confirmado por Ana/);
+    expect(t({ para: "canceled" })).toMatch(/^Cancelado por Ana/);
+    expect(t({ para: "completed" })).toMatch(/^Concluído por Ana/);
+    expect(t({ para: "pending" })).toMatch(/^Marcado como pendente por Ana/);
+    expect(t({ evento: "horario" })).toMatch(/^Horário alterado/);
+    expect(t({ evento: "pacote" })).toMatch(/^Sessão do pacote usada/);
+    expect(t({ evento: "pacote_estorno" })).toMatch(/^Sessão do pacote devolvida/);
+    expect(t({ evento: "recorrencia" })).toMatch(/^Repetição criada/);
+    expect(t({ evento: "novo_tipo", para: null })).toMatch(/^Atendimento alterado/);
+    expect(t({ para: "estranho" })).toMatch(/^Situação alterada/);
+  });
+
+  it('o cliente aparece como "(cliente)": "Remarcado por João (cliente)"', () => {
+    expect(
+      textoDoHistorico(
+        linha({ evento: "horario", para: "confirmed", quem: "João", quem_e_cliente: true }),
+        HOJE,
+      ),
+    ).toBe("Remarcado por João (cliente), 14:32");
+    // a equipe que remarca não leva o "(cliente)"
+    expect(
+      textoDoHistorico(linha({ evento: "horario", quem: "Rui", quem_e_cliente: false }), HOJE),
+    ).toBe("Horário alterado por Rui, 14:32");
+  });
+
+  it("nunca mostra um identificador: sem nome vira o que o banco mandou", () => {
+    expect(textoDoHistorico(linha({ quem: "Equipe" }), HOJE)).toBe(
+      "Falta marcada por Equipe, 14:32",
+    );
+    expect(textoDoHistorico(linha({ quem: null }), HOJE)).toBe("Falta marcada pelo sistema, 14:32");
+  });
+});

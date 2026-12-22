@@ -248,6 +248,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_grupo_do_cliente_mesma_loja() FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_grupo_do_cliente_mesma_loja() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_guarda_status_antes_da_falta() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_guarda_status_antes_da_falta() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_historico_do_atendimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_historico_do_atendimento(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_horario_pelo_link(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_horario_pelo_link(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) FROM PUBLIC, anon, authenticated, service_role;

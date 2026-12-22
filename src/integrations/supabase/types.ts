@@ -16433,6 +16433,19 @@ export type Database = {
         Args: { _actor_id: string; _professional_id: string; _shop_id: string }
         Returns: string
       }
+      brizu_historico_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: {
+          criado_em: string
+          de: string | null
+          evento: string
+          motivo: string | null
+          origem: string
+          para: string | null
+          quem: string | null
+          quem_e_cliente: boolean
+        }[]
+      }
       brizu_expirar_pedidos_de_midia_whatsapp: {
         Args: Record<PropertyKey, never>
         Returns: number

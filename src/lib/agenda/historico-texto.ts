@@ -1,0 +1,60 @@
+import { diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+
+/** Uma linha do histórico como a função brizu_historico_do_atendimento a devolve (nunca traz o uuid de quem fez). */
+export type LinhaDoHistorico = {
+  criado_em: string;
+  evento: string;
+  de: string | null;
+  para: string | null;
+  /** nome de quem fez ("Equipe" se a pessoa não tem nome); NULL = o sistema ou o servidor */
+  quem: string | null;
+  /** quem fez é o cliente do atendimento (a conta dele), não alguém da equipe, atual ou antiga */
+  quem_e_cliente?: boolean | null;
+  origem: string;
+  motivo: string | null;
+};
+
+const SITUACAO: Record<string, string> = {
+  pending: "Marcado como pendente",
+  confirmed: "Confirmado",
+  completed: "Concluído",
+  canceled: "Cancelado",
+  no_show: "Falta marcada",
+};
+
+/** O que aconteceu, em português do dia a dia (sem o "por quem" e sem a hora). */
+function oQueAconteceu(l: LinhaDoHistorico): string {
+  switch (l.evento) {
+    case "checkin":
+      return l.origem === "checkin_qr" ? "Chegada pelo QR do cliente" : "Chegada registrada";
+    case "desfazer_chegada":
+      return "Chegada desfeita";
+    case "horario":
+      return l.quem_e_cliente ? "Remarcado" : "Horário alterado";
+    case "pacote":
+      return "Sessão do pacote usada";
+    case "pacote_estorno":
+      return "Sessão do pacote devolvida";
+    case "recorrencia":
+      return "Repetição criada";
+    case "status":
+      if (l.origem === "desfazer_falta") return "Falta desfeita";
+      return (l.para && SITUACAO[l.para]) || "Situação alterada";
+    default:
+      return "Atendimento alterado";
+  }
+}
+
+/**
+ * "Falta marcada por Ana, 14:32" (e, em outro dia, "Falta marcada por Ana, 21/12 14:32"; com motivo, "… — motivo").
+ * Sem pessoa (NULL), "pelo sistema". A hora é a da loja, não a do navegador.
+ */
+export function textoDoHistorico(l: LinhaDoHistorico, hoje: string = hojeNaLoja()): string {
+  const quem = l.quem ? ` por ${l.quem}${l.quem_e_cliente ? " (cliente)" : ""}` : " pelo sistema";
+  const dia = diaNaLoja(l.criado_em);
+  const [, m, d] = dia.split("-");
+  const quando =
+    dia === hoje ? horarioNaLoja(l.criado_em) : `${d}/${m} ${horarioNaLoja(l.criado_em)}`;
+  const motivo = l.motivo?.trim() ? ` — ${l.motivo.trim()}` : "";
+  return `${oQueAconteceu(l)}${quem}, ${quando}${motivo}`;
+}

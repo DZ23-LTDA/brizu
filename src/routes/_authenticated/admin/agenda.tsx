@@ -97,6 +97,7 @@ import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
 import { RemarcarAtendimento } from "@/components/agenda/remarcar-atendimento";
 import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
+import { HistoricoDoAtendimento } from "@/components/agenda/historico-do-atendimento";
 import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
 import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
@@ -978,26 +979,29 @@ function AgendaPage() {
 
   // o conteúdo do detalhe é o mesmo na folha (celular) e na caixa (desktop)
   const detalheDoAtendimento = selectedAppointment && (
-    <ApptCard
-      a={selectedAppointment}
-      mostrarPagamento
-      onUpdate={async (id, status) => {
-        await updateStatus(id, status);
-        if (mountedRef.current) setSelectedAppointmentId(null);
-      }}
-      onFaltaDesfeita={() => {
-        setSelectedAppointmentId(null);
-        void loadRef.current();
-      }}
-      onSerieCriada={() => void loadRef.current()}
-      onRemarcado={() => {
-        setSelectedAppointmentId(null);
-        void loadRef.current();
-      }}
-      onIncerto={() => void loadRef.current()}
-      onChegou={registrarChegada}
-      lojaId={shop?.id}
-    />
+    <div className="space-y-4">
+      <ApptCard
+        a={selectedAppointment}
+        mostrarPagamento
+        onUpdate={async (id, status) => {
+          await updateStatus(id, status);
+          if (mountedRef.current) setSelectedAppointmentId(null);
+        }}
+        onFaltaDesfeita={() => {
+          setSelectedAppointmentId(null);
+          void loadRef.current();
+        }}
+        onSerieCriada={() => void loadRef.current()}
+        onRemarcado={() => {
+          setSelectedAppointmentId(null);
+          void loadRef.current();
+        }}
+        onIncerto={() => void loadRef.current()}
+        onChegou={registrarChegada}
+        lojaId={shop?.id}
+      />
+      <HistoricoDoAtendimento appointmentId={selectedAppointment.id} />
+    </div>
   );
 
   return (
