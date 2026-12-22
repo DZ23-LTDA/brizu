@@ -329,18 +329,7 @@ export async function fecharComEscDevolveFoco(
 export async function passeioDaPagina(
   page: Page,
   rotulo: string,
-  {
-    maximo = 45,
-    parcial,
-  }: {
-    maximo?: number;
-    /**
-     * Passeio EXPLÍCITO e limitado: só as primeiras `paradas`, sem exigir o fim da sequência nem a
-     * regra de saltos para cima. Cada parada continua conferida (nome, foco visível, encoberto).
-     * `motivo` é obrigatório e aparece no relatório: é lacuna registrada, nunca silêncio.
-     */
-    parcial?: { paradas: number; motivo: string };
-  } = {},
+  { maximo = 45 }: { maximo?: number } = {},
 ): Promise<{ paradas: number }> {
   const problemas: string[] = [];
   await page.evaluate(() => {
@@ -362,10 +351,7 @@ export async function passeioDaPagina(
           e.getClientRects().length > 0,
       ).length,
   );
-  // o parcial conta PARADAS (as visitas seguidas ao mesmo input de data gastam Tab sem virar parada): o
-  // limite de Tabs é só de segurança (4x; cada input segmentado gasta até 8) e o laço para ao cumprir as
-  // paradas prometidas; se o limite estourar, o relatório diz "teto"
-  const teto = parcial ? parcial.paradas * 4 : Math.min(150, Math.max(maximo, focaveis + 5));
+  const teto = Math.min(150, Math.max(maximo, focaveis + 5));
   let fim = "teto";
   let anterior: Parada | null = null;
   let paradas = 0;
@@ -374,11 +360,6 @@ export async function passeioDaPagina(
   let visitasSeguidas = 0;
   let primeira = "";
   for (let i = 0; i < teto; i += 1) {
-    if (parcial && paradas >= parcial.paradas) {
-      terminou = true;
-      fim = "paradas prometidas cumpridas";
-      break;
-    }
     await page.keyboard.press("Tab");
     const parada = await lerParada(page, null);
     // o foco saiu da página (corpo): fim da sequência
@@ -405,7 +386,7 @@ export async function passeioDaPagina(
       }
       // a volta ao primeiro controle só é o fim normal depois de cobrir ao menos metade dos focáveis da
       // página (a folga cobre grupos de rádio e conteúdo recolhido); antes disso é ciclo A→B→C→A
-      else if (!parcial && paradas < Math.floor(focaveis / 2)) {
+      else if (paradas < Math.floor(focaveis / 2)) {
         problemas.push(
           `ciclo: o Tab voltou ao primeiro controle após só ${paradas} de ${focaveis} controles focáveis`,
         );
@@ -426,26 +407,17 @@ export async function passeioDaPagina(
     }
     anterior = parada;
   }
-  if (parcial) {
-    if (paradas < parcial.paradas) {
-      problemas.push(
-        `o passeio parcial acabou com ${paradas} de ${parcial.paradas} paradas (${fim}): a cobertura prometida não foi feita`,
-      );
-    }
-    console.log(
-      `${rotulo}: passeio PARCIAL de ${parcial.paradas} paradas (${paradas} feitas; fim: ${fim}). ${parcial.motivo}`,
-    );
-  } else if (!terminou) {
+  if (!terminou) {
     problemas.push(
-      `o passeio gastou o teto de ${teto} paradas sem chegar ao fim (${focaveis} controles focáveis)`,
+      `o passeio gastou o teto de ${teto} paradas sem chegar ao fim (${focaveis} controles focáveis; ${fim})`,
     );
   }
-  if (!parcial && saltosParaCima > 3) {
+  if (saltosParaCima > 3) {
     problemas.push(`a ordem do foco volta para cima ${saltosParaCima} vezes (mais de 3)`);
   }
   // medida para ajustar o limiar do critério de ciclo na qa/: fração dos focáveis do DOM que o Tab alcançou
   console.log(
-    `COBERTURA-TAB ${rotulo}: ${paradas}/${focaveis} focáveis (${Math.round((100 * paradas) / Math.max(focaveis, 1))}%)${parcial ? " [parcial]" : ""}`,
+    `COBERTURA-TAB ${rotulo}: ${paradas}/${focaveis} focáveis (${Math.round((100 * paradas) / Math.max(focaveis, 1))}%)`,
   );
   expect(paradas, `${rotulo}: a página não tem parada de teclado`).toBeGreaterThan(0);
   expect(problemas, `${rotulo}: problemas de teclado e foco`).toEqual([]);

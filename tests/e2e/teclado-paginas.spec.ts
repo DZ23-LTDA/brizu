@@ -39,17 +39,6 @@ const PAINEL = [
   { caminho: "/admin/pedidos-lgpd", titulo: /^Pedidos LGPD$/, entrada: false },
 ];
 
-// LACUNA REGISTRADA (PRONTIDAO, dimensão 6): na agenda cada quarto de hora de cada profissional é um
-// botão no Tab (timeline-day.tsx), o que dá mais de 200 paradas e a ordem do foco volta ao topo a cada
-// coluna. O conserto é a grade como UM ponto de Tab com setas (roving tabindex) e um "pular a grade", no
-// lote da agenda. Até lá o passeio cobre só o começo da página (menu e barra de ferramentas), com as
-// mesmas conferências por parada; o fim da sequência e a regra de saltos ficam de fora, às claras.
-const AGENDA_PARCIAL = {
-  paradas: 40,
-  motivo:
-    "grade da agenda com um Tab por quarto de hora (lacuna da dimensão 6: roving tabindex em timeline-day.tsx)",
-};
-
 const DESKTOP = LARGURAS.filter((l) => !l.celular);
 const CELULAR = LARGURAS.filter((l) => l.celular);
 
@@ -77,11 +66,7 @@ for (const tema of TEMAS) {
         const page = await ctx.newPage();
         try {
           await carregarTela(page, tela.caminho, tela.titulo, tema);
-          await passeioDaPagina(
-            page,
-            `${tela.caminho} ${l.nome} ${tema}`,
-            tela.caminho === "/admin/agenda" ? { parcial: AGENDA_PARCIAL } : {},
-          );
+          await passeioDaPagina(page, `${tela.caminho} ${l.nome} ${tema}`);
         } finally {
           await ctx.close();
         }
