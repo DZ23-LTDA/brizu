@@ -16,7 +16,7 @@ function caixaDoBotao(ids: string[]): HTMLElement {
   rota.ids = ids;
   render(<FloatingWhatsApp />);
   act(() => vi.advanceTimersByTime(3000));
-  return screen.getByRole("link", { name: "Falar com a Sofia no WhatsApp" }).parentElement!;
+  return screen.getByRole("button", { name: "Sofia, suporte do Brizu" }).parentElement!;
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -51,12 +51,12 @@ describe("posição do botão de suporte", () => {
   // o fim das páginas do /app reserva espaço para um botão de 64 px: a mascote não passa disso
   it("no /app a mascote tem a altura do botão antigo; nas páginas públicas, a grande", () => {
     const noApp = caixaDoBotao(["__root__", "/_authenticated/app/fidelidade"]);
-    const doApp = noApp.querySelector("a")!;
+    const doApp = noApp.querySelector("button")!;
     expect(doApp).toHaveClass("h-16", "w-12");
     expect(doApp.className).not.toMatch(/h-20|sm:h-28/);
 
     cleanup();
-    const publico = caixaDoBotao(["__root__", "/"]).querySelector("a")!;
+    const publico = caixaDoBotao(["__root__", "/"]).querySelector("button")!;
     expect(publico).toHaveClass("h-20", "sm:h-28");
     expect(publico).not.toHaveClass("h-16");
   });
@@ -73,7 +73,7 @@ describe("posição do botão de suporte", () => {
   });
 });
 
-const botao = () => screen.queryByRole("link", { name: "Falar com a Sofia no WhatsApp" });
+const botao = () => screen.queryByRole("button", { name: "Sofia, suporte do Brizu" });
 
 describe("o botão de suporte só aparece fora dos painéis internos", () => {
   function montar(ids: string[]) {
@@ -97,7 +97,7 @@ describe("o botão de suporte só aparece fora dos painéis internos", () => {
 
     expect(botao()).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Suporte ao cliente" })).toBeNull();
-    expect(document.body.textContent).not.toContain("Suporte Online");
+    expect(document.body.textContent).not.toContain("Suporte do Brizu");
   });
 
   it.each([

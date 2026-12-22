@@ -1,8 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** O balão de suporte sai com transição; com movimento reduzido, sai na hora. */
-vi.mock("@tanstack/react-router", () => ({ useRouterState: () => false }));
+vi.mock("@tanstack/react-router", () => ({
+  useRouterState: () => false,
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
 vi.mock("@/components/logo-marca", () => ({ LogoMarca: () => <span /> }));
 
 const { FloatingWhatsApp } = await import("@/components/public/FloatingWhatsApp");
@@ -18,8 +22,11 @@ describe("saída do balão de suporte", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     reduzido = false;
+    // tela de `sm` para cima: o cartão se abre sozinho, como convite
     vi.stubGlobal("matchMedia", (consulta: string) => ({
-      matches: reduzido && consulta === "(prefers-reduced-motion: reduce)",
+      matches:
+        consulta === "(min-width: 640px)" ||
+        (reduzido && consulta === "(prefers-reduced-motion: reduce)"),
     }));
     render(<FloatingWhatsApp />);
     act(() => vi.advanceTimersByTime(3_000));
@@ -39,7 +46,7 @@ describe("saída do balão de suporte", () => {
     expect(balao()).not.toBeNull();
     act(() => vi.advanceTimersByTime(1));
     expect(balao()).toBeNull();
-    expect(screen.getByRole("link", { name: "Falar com a Sofia no WhatsApp" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sofia, suporte do Brizu" })).toBeTruthy();
   });
 
   it("é um convite, não um alerta: não interrompe o leitor de tela", () => {

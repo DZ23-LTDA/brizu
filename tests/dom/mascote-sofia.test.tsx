@@ -1,17 +1,11 @@
 // Mascote do botão de suporte: imagem parada por padrão; os clipes só onde há suporte, ninguém
 // pediu menos movimento ou economia de dados, e nunca durante o carregamento da página.
-// Esc fecha o balão.
+// O botão e o cartão em volta dela estão em cartao-da-sofia.test.tsx.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@tanstack/react-router", () => ({
-  useRouterState: ({ select }: { select: (s: { matches: never[] }) => unknown }) =>
-    select({ matches: [] }),
-}));
-
-const { FloatingWhatsApp } = await import("@/components/public/FloatingWhatsApp");
-const { MascoteSofia } = await import("@/components/public/MascoteSofia");
-const { usePoseDaMascote } = await import("@/components/public/use-pose-da-mascote");
+import { MascoteSofia } from "@/components/public/MascoteSofia";
+import { usePoseDaMascote } from "@/components/public/use-pose-da-mascote";
 
 /** A mascote com a pose ligada, num botão que recebe o foco (como no botão de suporte). */
 function Palco() {
@@ -243,35 +237,5 @@ describe("mascote Sofia", () => {
     expect(video(container)).toBeNull();
     act(() => vi.advanceTimersByTime(1));
     expect(video(container)).not.toBeNull();
-  });
-});
-
-describe("botão de suporte com a mascote", () => {
-  const link = () => screen.getByRole("link", { name: "Falar com a Sofia no WhatsApp" });
-
-  it.each([
-    ["o foco do teclado", (el: HTMLElement) => fireEvent.focus(el)],
-    ["o ponteiro", (el: HTMLElement) => fireEvent.pointerEnter(el)],
-  ])("%s na mascote adianta o aceno", (_nome, chegarNoLink) => {
-    // só o setTimeout é de mentira: o ocioso continua na mão do teste (e aqui não chega)
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { container } = render(<FloatingWhatsApp />);
-    act(() => vi.advanceTimersByTime(3000));
-    expect(video(container)).toBeNull();
-
-    chegarNoLink(link());
-    expect(video(container)).not.toBeNull();
-  });
-
-  it("Esc fecha o balão e o botão continua", () => {
-    vi.useFakeTimers();
-    render(<FloatingWhatsApp />);
-    act(() => vi.advanceTimersByTime(3000));
-    act(() => vi.advanceTimersByTime(2000));
-    expect(screen.getByText("Sofia · Suporte Online")).toBeTruthy();
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByText("Sofia · Suporte Online")).toBeNull();
-    expect(link()).toBeTruthy();
   });
 });

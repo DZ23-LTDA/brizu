@@ -75,6 +75,10 @@ export function usePoseDaMascote() {
     pose,
     /** A pessoa pôs o ponteiro ou o foco na mascote. */
     aoChegar: useCallback(() => enviar("chegou"), [enviar]),
+    /** A pessoa abriu o cartão. */
+    aoAbrir: useCallback(() => enviar("abriu"), [enviar]),
+    /** A pessoa pôs o ponteiro ou o foco no link do WhatsApp. */
+    aoIndicar: useCallback(() => enviar("indicou"), [enviar]),
     aoTerminar: useCallback(() => enviar("terminou"), [enviar]),
     aoFalhar: useCallback(() => {
       setPose((atual) => {

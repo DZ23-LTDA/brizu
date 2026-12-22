@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// O balão "Suporte Online" aparece em todas as páginas públicas e no painel. Com
+// O cartão da Sofia ("Suporte do Brizu") aparece nas páginas públicas e no /app. Com
 // fundo branco fixo e texto do tema, no escuro o texto ficava quase invisível
 // (1,70:1). Fundo e texto vêm do mesmo par de tokens do tema (card), definido
 // nos dois temas.
@@ -42,7 +42,7 @@ function classeDaTagDoTexto(texto: string): string[] {
   return classe[1].split(/\s+/);
 }
 
-describe("balão Suporte Online do WhatsApp", () => {
+describe("cartão de suporte da Sofia", () => {
   it("o cartão usa o fundo do tema, sem branco fixo", () => {
     const cartao = classeDoElemento("data-saindo={saindo}");
     expect(cartao).toContain("bg-card");
