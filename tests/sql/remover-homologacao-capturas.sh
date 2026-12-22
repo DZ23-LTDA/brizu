@@ -20,15 +20,17 @@ export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 CT="${BRIZU_DB_CONTAINER:?defina BRIZU_DB_CONTAINER (o test-db-local define; à mão, o banco descartável)}"
 # Grava e apaga pelos IDs fixos: só em alvo DESCARTÁVEL, pela mesma regra do
-# scripts/test-db-local.mjs (CI, ou contêiner de nome sorteado pelo
-# scripts/db/ensaio-descartavel.sh com o rótulo brizu.ensaio igual ao token). As
-# marcas de banco local sozinhas não bastam: o banco compartilhado também as tem.
-# Vale para o --limpar também.
+# scripts/test-db-local.mjs. No CI o banco é descartável por construção (a action
+# banco-descartavel-pronto o sobe na hora e até o renomeia como o do PC), e a regra
+# é GITHUB_ACTIONS=true. No PC, o contêiner tem de ser o sorteado pelo
+# scripts/db/ensaio-descartavel.sh: o nome REAL (lido pelo docker inspect, para um
+# ID não passar por nome) no padrão brizu-ensaio-[sessão-]<12 hex> e o rótulo
+# brizu.ensaio igual ao BRIZU_ENSAIO_TOKEN. As marcas de banco local sozinhas não
+# bastam: o banco compartilhado também as tem. Vale para o --limpar também.
 alvo_descartavel() {
-  # o banco compartilhado do PC nunca, nem com GITHUB_ACTIONS herdado por engano
-  [ "$CT" = "brizu-supabase-db" ] && return 1
   [ "${GITHUB_ACTIONS:-}" = "true" ] && return 0
-  echo "$CT" | grep -Eq '^brizu-ensaio-([a-z0-9]{1,16}-)?[0-9a-f]{12}$' || return 1
+  nome_real=$(docker inspect --format '{{.Name}}' "$CT" 2>/dev/null) || return 1
+  echo "${nome_real#/}" | grep -Eq '^brizu-ensaio-([a-z0-9]{1,16}-)?[0-9a-f]{12}$' || return 1
   echo "${BRIZU_ENSAIO_TOKEN:-}" | grep -Eq '^[0-9a-f]{24}$' || return 1
   [ "$(docker inspect --format '{{index .Config.Labels "brizu.ensaio"}}' "$CT" 2>/dev/null)" = "$BRIZU_ENSAIO_TOKEN" ]
 }
@@ -44,6 +46,14 @@ psql_db() { docker exec -i "$CT" psql -X -U postgres -d postgres -v ON_ERROR_STO
 
 # as lojas de prova (a real e a de outra execução) e a dona delas
 apagar_provas() {
+  # IDs fixos só apagam o que é da prova: loja de outro dono, ou conta de outro
+  # e-mail, com esses IDs aborta a limpeza
+  C=$(psql_db -c "SELECT count(*) FROM public.shops
+                   WHERE id IN ('$REAL', '$OUTRA') AND owner_id IS DISTINCT FROM '$DONO_REAL'")
+  C2=$(psql_db -c "SELECT count(*) FROM auth.users
+                    WHERE id = '$DONO_REAL' AND email IS DISTINCT FROM 'prova-remover-real@exemplo.test'")
+  [ "$C" = "0" ] && [ "$C2" = "0" ] \
+    || { echo "FALHOU: há loja ou conta alheia com os IDs da prova; nada foi apagado"; return 1; }
   psql_db <<SQL >/dev/null
 DELETE FROM public.shop_members WHERE shop_id IN ('$REAL', '$OUTRA');
 DELETE FROM public.professionals WHERE shop_id IN ('$REAL', '$OUTRA');
