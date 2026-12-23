@@ -1,6 +1,12 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 
-import { blocosDaPrimeiraTela } from "../support/fontes-reserva";
+import {
+  FOLGA_MINIMA,
+  blocosDaPrimeiraTela,
+  medirFolgaDoH1,
+  registroDaFolga,
+  type FolgaDoH1,
+} from "../support/fontes-reserva";
 
 /**
  * CLS das páginas públicas: até a Inter e a Sora ficarem prontas, o texto pinta
@@ -115,6 +121,8 @@ for (const largura of LARGURAS) {
     }) => {
       const comMarca = await abrir(browser, rota, largura, false);
       let marca: Awaited<ReturnType<typeof medir>>;
+      let h1Marca: FolgaDoH1 | null = null;
+      let h1Reserva: FolgaDoH1 | null = null;
       try {
         // mede só com a Inter e a Sora já carregadas (senão compararia reserva
         // com reserva), e confere de novo depois: uma face pedida durante a
@@ -143,6 +151,7 @@ for (const largura of LARGURAS) {
           expect(h1!.hero, `${rota} em ${largura}px: o h1 deixou a classe titulo-hero`).toBe(true);
         if (h1!.hero)
           expect(h1!.px, `${rota} em ${largura}px: tamanho do h1`).toBe(TITULO_HERO_PX[largura]);
+        h1Marca = await comMarca.evaluate(medirFolgaDoH1);
         await comMarca.waitForFunction(
           () => ![...document.fonts].some((f) => f.status === "loading"),
         );
@@ -160,6 +169,7 @@ for (const largura of LARGURAS) {
       let reserva: Awaited<ReturnType<typeof medir>>;
       try {
         reserva = await medir(semMarca);
+        h1Reserva = await semMarca.evaluate(medirFolgaDoH1);
         const estados = await faces(semMarca);
         // a Inter e a Sora não chegaram; as reservas vieram do aparelho: a da
         // Arial (Windows, macOS) ou, sem ela, a da Liberation Sans (Linux, CI).
@@ -181,6 +191,25 @@ for (const largura of LARGURAS) {
         await semMarca.context().close();
       }
 
+      // a folga do h1 nas duas fontes, no log: um título cuja quebra muda com a
+      // coluna 3% mais larga ou mais estreita quebra diferente com outra fonte
+      // do aparelho, mesmo quando as linhas ainda batem aqui. Só registro, menos
+      // em /planos (o caso que já falhou), onde a folga e a quebra igual valem
+      expect(h1Marca, `${rota} em ${largura}px: h1 sem medida`).not.toBeNull();
+      expect(h1Reserva, `${rota} em ${largura}px: h1 sem medida`).not.toBeNull();
+      console.log(
+        `[folga do h1] ${rota} em ${largura}px — ${registroDaFolga("marca", h1Marca!)}; ${registroDaFolga("reserva", h1Reserva!)}; mesmas quebras: ${h1Marca!.quebras === h1Reserva!.quebras ? "sim" : "NÃO"}`,
+      );
+      // só no degrau da coluna fixa (640 px em diante): abaixo, a coluna é a da tela
+      if (rota === "/planos" && largura >= 640) {
+        expect(h1Reserva!.quebras, "/planos: quebras do h1 na reserva").toBe(h1Marca!.quebras);
+        expect(h1Marca!.folga, "/planos: folga do h1 na marca").toBeGreaterThanOrEqual(
+          FOLGA_MINIMA,
+        );
+        expect(h1Reserva!.folga, "/planos: folga do h1 na reserva").toBeGreaterThanOrEqual(
+          FOLGA_MINIMA,
+        );
+      }
       // as duas aberturas têm de mostrar os mesmos blocos, na mesma ordem, para o
       // pareamento abaixo comparar o mesmo elemento
       expect(reserva.blocos.map((b) => b.chave)).toEqual(marca.blocos.map((b) => b.chave));
@@ -208,3 +237,62 @@ for (const largura of LARGURAS) {
     });
   }
 }
+
+// o degrau de 48 px vai de 640 a 1023 px, e o de 60 de 1024 em diante: o h1 de
+// /planos tem a coluna fixa nos dois (src/routes/planos.tsx). Nas bordas e no
+// meio de cada faixa, a quebra do h1 é a mesma na Sora e na reserva, e não muda
+// com a coluna 3% mais larga ou mais estreita
+const LARGURAS_DO_DEGRAU = [640, 700, 767, 768, 900, 1023, 1024, 1280];
+// as linhas que o comentário do h1 promete: uma frase em cada par de 640 a 767
+// px, e 3 linhas com "cheia." na terceira de 768 em diante
+const LINHAS_DO_H1_DE_PLANOS = (largura: number) =>
+  largura < 768
+    ? ["O preço de um", "atendimento.", "O retorno de uma", "agenda cheia."]
+    : ["O preço de um atendimento.", "O retorno de uma agenda", "cheia."];
+if (ROTAS.includes("/planos"))
+  test("/planos: a quebra do h1 é a mesma nas duas fontes, com folga, em todo o degrau de 48 e 60 px", async ({
+    browser,
+  }) => {
+    const medirNasLarguras = async (semFontes: boolean) => {
+      const page = await abrir(browser, "/planos", LARGURAS_DO_DEGRAU[0]!, semFontes);
+      try {
+        // com a marca, a face do h1 (Sora 700) carregada; sem ela, nenhuma Sora
+        const soraDoH1 = () =>
+          [...document.fonts].some(
+            (f) => f.family.replaceAll('"', "") === "Sora" && f.status === "loaded",
+          ) && document.fonts.check('700 48px "Sora"');
+        if (!semFontes) await page.waitForFunction(soraDoH1);
+        const medidas: Record<number, FolgaDoH1 | null> = {};
+        for (const largura of LARGURAS_DO_DEGRAU) {
+          await page.setViewportSize({ width: largura, height: ALTURA_DA_TELA });
+          // dois quadros: o layout da largura nova assentado antes de medir
+          await page.evaluate(
+            () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))),
+          );
+          // nenhuma face chegando no meio da medida (a largura nova pode pedir outra)
+          await page.waitForFunction(
+            () => ![...document.fonts].some((f) => f.status === "loading"),
+          );
+          expect(await page.evaluate(soraDoH1), `${largura}px: Sora do h1`).toBe(!semFontes);
+          medidas[largura] = await page.evaluate(medirFolgaDoH1);
+        }
+        return medidas;
+      } finally {
+        await page.context().close();
+      }
+    };
+    const marca = await medirNasLarguras(false);
+    const reserva = await medirNasLarguras(true);
+    for (const largura of LARGURAS_DO_DEGRAU) {
+      const [m, r] = [marca[largura], reserva[largura]];
+      expect(m, `${largura}px: h1 sem medida`).not.toBeNull();
+      expect(r, `${largura}px: h1 sem medida`).not.toBeNull();
+      console.log(
+        `[folga do h1] /planos em ${largura}px (degrau) — ${registroDaFolga("marca", m!)}; ${registroDaFolga("reserva", r!)}`,
+      );
+      expect(m!.textos, `${largura}px: linhas do h1`).toEqual(LINHAS_DO_H1_DE_PLANOS(largura));
+      expect(r!.quebras, `${largura}px: quebras do h1 na reserva`).toBe(m!.quebras);
+      expect(m!.folga, `${largura}px: folga do h1 na marca`).toBeGreaterThanOrEqual(FOLGA_MINIMA);
+      expect(r!.folga, `${largura}px: folga do h1 na reserva`).toBeGreaterThanOrEqual(FOLGA_MINIMA);
+    }
+  });
