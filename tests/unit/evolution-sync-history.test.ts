@@ -367,7 +367,7 @@ describe("evolutionSyncHistory", () => {
     expect(r.proximaPagina).toBeNull();
     expect(r.importacao.processadas).toBe(1003);
     expect(mensagens()).toHaveLength(1003);
-  });
+  }, 30_000); // 1003 mensagens pela sincronização inteira (o tamanho é o que o caso prova, acima do teto de 1000): 1,2 a 2,3 s sozinho no brizu-unit e mais de 5 s com a máquina ocupada
 
   it("histórico paginado: lê todas as páginas até o fim", async () => {
     montar([{ id: "conv-1", phone: "5511999990000" }]);

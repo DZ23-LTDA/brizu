@@ -315,11 +315,15 @@ describe("trocarArquivosPorLinks (fotos do formato 2)", () => {
         x: Object.fromEntries(Array.from({ length: 200_000 }, (_, i) => [`k${i}`, i])),
       }),
     ],
-  ])("foto com %s: falha controlada no teto, sem RangeError", async (_n, montar) => {
-    await expect(
-      trocarArquivosPorLinks({ fotos: [montar()] }, async () => [], ORIGEM, agora),
-    ).rejects.toThrow(FALHA_EXPORTACAO);
-  });
+  ])(
+    "foto com %s: falha controlada no teto, sem RangeError",
+    async (_n, montar) => {
+      await expect(
+        trocarArquivosPorLinks({ fotos: [montar()] }, async () => [], ORIGEM, agora),
+      ).rejects.toThrow(FALHA_EXPORTACAO);
+    },
+    30_000,
+  ); // monta e varre 1 milhão de itens ou 200 mil chaves (o tamanho é o que se prova): até 1,8 s sozinho no brizu-unit e mais de 5 s com a máquina ocupada
 
   it("foto rasa comum passa pela trava", async () => {
     const rasa = { origem: "ficha", legenda: "x", tipo: "reference", arquivo: "peça à loja" };

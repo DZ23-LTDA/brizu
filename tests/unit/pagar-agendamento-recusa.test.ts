@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Correção 2b, no nível da RESPOSTA FINAL ao cliente: credencial da Stripe recusada
 // (ou qualquer "tente de novo") nunca vira "pague no local" nem solta a reserva do
@@ -30,6 +30,13 @@ vi.mock("@/lib/financeiro/cobranca-cliente.server", async (orig) => ({
 
 const POSSE = { agendamentoId: "ag-1", lojaId: "loja-1", clienteId: "cli-1" } as never;
 const fabrica = () => ({ checkout: {} }) as never;
+
+// Aquece a importação do módulo (transform + carga, de 2,5 a 5 s com o cache frio) fora do prazo de um
+// caso: ela custava o primeiro caso do arquivo, que passava de 5 s numa máquina fria ou ocupada.
+// Prazo do hook próprio, só para isto.
+beforeAll(async () => {
+  await import("@/lib/financeiro/pagamento-agendamento.server");
+}, 60_000);
 
 beforeEach(() => {
   sb.rpcs = [];

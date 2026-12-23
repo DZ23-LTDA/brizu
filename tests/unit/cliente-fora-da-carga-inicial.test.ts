@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Hidratação do /agendar, fatia 3: estes módulos caem na carga inicial (o pedaço
 // de entrada ou o do /agendar). Um import estático de integrations/supabase/client
@@ -87,6 +87,13 @@ vi.mock("@/integrations/supabase/client-sob-demanda", () => ({
 }));
 
 describe("middleware das server functions com o cliente sob demanda", () => {
+  // O primeiro caso pagava o import() frio do auth-attacher (puxa o @tanstack/react-start) dentro do
+  // seu prazo de 5 s, e estourava com a suíte inteira em paralelo. Aqui o custo fica no hook (prazo
+  // próprio); os mocks do arquivo são içados, então valem para este import também.
+  beforeAll(async () => {
+    await import("@/integrations/supabase/auth-attacher");
+  }, 60_000);
+
   beforeEach(() => {
     carga.falhar = false;
     carga.pendurarSessao = false;

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertAdminAccess } from "@/lib/plataforma/rbac-matrix";
 
 /**
@@ -34,6 +34,13 @@ async function chamar(init: RequestInit): Promise<Response> {
 }
 const corpo = (context: string) =>
   JSON.stringify({ messages: [{ role: "user", content: "oi" }], context });
+
+// Aquece a importação da rota (transform + carga do módulo e do que ela puxa: de 2 a 5 s com o cache
+// frio) fora do prazo de um caso: ela custava o primeiro caso do arquivo, que passava de 5 s numa máquina
+// fria ou ocupada. Prazo do hook próprio, só para isto.
+beforeAll(async () => {
+  await import("@/routes/api/sofia/chat");
+}, 60_000);
 
 beforeEach(() => {
   estado.liberada = false;
