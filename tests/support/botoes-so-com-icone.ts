@@ -12,7 +12,14 @@ import ts from "typescript";
  * Elementos com spread de props ({...props}) não são julgados: o nome pode vir de fora.
  */
 
-const ETIQUETAS_JULGADAS = new Set(["Button", "button", "a", "Link", "Toggle", "IconButton"]);
+export const ETIQUETAS_JULGADAS: ReadonlySet<string> = new Set([
+  "Button",
+  "button",
+  "a",
+  "Link",
+  "Toggle",
+  "IconButton",
+]);
 const ATRIBUTOS_DE_NOME = new Set(["aria-label", "aria-labelledby", "title"]);
 
 export type BotaoSemNome = { arquivo: string; linha: number; etiqueta: string };
@@ -100,10 +107,17 @@ function filhosDe(no: ts.JsxElement | ts.JsxSelfClosingElement): ts.NodeArray<ts
   return ts.isJsxElement(no) ? no.children : [];
 }
 
+/**
+ * Sem nenhuma das etiquetas julgadas aberta, o arquivo não tem o que julgar e nem precisa ser lido pelo
+ * compilador. Montado a partir de ETIQUETAS_JULGADAS, para as duas listas nunca divergirem.
+ */
+const ABRE_ETIQUETA_JULGADA = new RegExp(`<(?:${[...ETIQUETAS_JULGADAS].join("|")})(?![\\w$.:-])`);
+
 export function acharBotoesSemNome(
   arquivo: string,
   codigo: string,
 ): Array<{ linha: number; etiqueta: string }> {
+  if (!ABRE_ETIQUETA_JULGADA.test(codigo)) return [];
   const fonte = ts.createSourceFile(
     arquivo,
     codigo,

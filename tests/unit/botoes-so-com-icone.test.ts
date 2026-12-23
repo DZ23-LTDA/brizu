@@ -1,14 +1,22 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { acharBotoesSemNome, varrerSrc } from "../support/botoes-so-com-icone";
+import { acharBotoesSemNome, ETIQUETAS_JULGADAS, varrerSrc } from "../support/botoes-so-com-icone";
 
 const raiz = path.resolve(__dirname, "../..");
 
+const PRAZO_DA_VARREDURA_MS = 30_000;
+
 describe("botões e links só com ícone têm nome acessível", () => {
-  it("nenhum botão ou link do src tem só o ícone e nenhum nome", () => {
-    const sem = varrerSrc(raiz).map((b) => `${b.arquivo}:${b.linha} <${b.etiqueta}>`);
-    expect(sem).toEqual([]);
-  });
+  // Varre o src inteiro com o compilador do TypeScript (só o parse, sem checagem de tipos):
+  // sozinho leva de 2 a 4 s; com o brizu-unit ocupado passa dos 5 s do padrão.
+  it(
+    "nenhum botão ou link do src tem só o ícone e nenhum nome",
+    () => {
+      const sem = varrerSrc(raiz).map((b) => `${b.arquivo}:${b.linha} <${b.etiqueta}>`);
+      expect(sem).toEqual([]);
+    },
+    PRAZO_DA_VARREDURA_MS,
+  );
 
   describe("a varredura em si", () => {
     const comIcone = (corpo: string) =>
@@ -34,6 +42,22 @@ describe("botões e links só com ícone têm nome acessível", () => {
       ]) {
         expect(acharBotoesSemNome("a.tsx", comIcone(corpo)), corpo).toHaveLength(1);
       }
+    });
+
+    it("julga cada etiqueta da lista, inclusive depois do filtro que pula arquivo sem etiqueta", () => {
+      for (const etiqueta of ETIQUETAS_JULGADAS) {
+        expect(
+          acharBotoesSemNome("a.tsx", comIcone(`<${etiqueta}><Plus /></${etiqueta}>`)),
+          etiqueta,
+        ).toHaveLength(1);
+      }
+    });
+
+    it("julga a etiqueta com argumento de tipo e não confunde etiquetas de nome parecido", () => {
+      expect(
+        acharBotoesSemNome("a.tsx", comIcone(`<Button<string>><Plus /></Button>`)),
+      ).toHaveLength(1);
+      expect(acharBotoesSemNome("a.tsx", comIcone(`<aside><Plus /></aside>`))).toEqual([]);
     });
 
     it("pega link só com ícone", () => {
