@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { fetchEntitlements, accessMessage, type Entitlements } from "@/lib/financeiro/entitlements";
 import { logger } from "@/lib/infra/logger";
 
+/** Com mais dias de teste do que isto, o aviso é lembrete; daqui para baixo, é urgente. */
+const DIAS_DE_URGENCIA = 3;
+
 /**
  * Estado da assinatura no topo do /admin.
  *
@@ -63,20 +66,34 @@ export function TrialBanner({
     msg?.detail ??
     "Assine um plano para continuar com tudo liberado quando o teste terminar. Seus dados ficam como estão.";
 
+  // Lembrete, não urgência: teste com mais de 3 dias pela frente e nenhuma mensagem de acesso.
+  // No celular o aviso inteiro ocupava a primeira tela de TODA página do painel, acima do título,
+  // com um botão cheio disputando com a ação da tela. Como lembrete ele fica em uma faixa: o
+  // título (que diz quantos dias faltam) e o atalho em contorno; a frase de detalhe aparece de md
+  // para cima. Nos últimos 3 dias, no atraso e no modo de leitura, volta inteiro e com botão cheio.
+  const lembrete = !msg && daysLeft !== null && daysLeft > DIAS_DE_URGENCIA;
+  // a faixa de uma linha só cabe com o botão ao lado; o pedido à dona (recepção) vai embaixo
+  const emLinha = lembrete && podeEscolherPlano;
+
   return (
     <div
       role="status"
-      className={`mb-4 flex flex-col gap-3 rounded-lg border p-4 md:flex-row md:items-center md:justify-between ${
+      data-lembrete={lembrete || undefined}
+      className={`mb-4 flex gap-3 rounded-lg border md:flex-row md:items-center md:justify-between md:p-4 ${
+        emLinha ? "flex-row items-center justify-between p-3" : "flex-col p-4"
+      } ${
         severe
           ? "border-destructive/50 bg-destructive/10"
           : "border-status-aviso/50 bg-status-aviso/10"
       }`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-semibold">{title}</p>
-          <p className="text-sm text-muted-foreground">{detail}</p>
+          <p className={`text-sm text-muted-foreground ${lembrete ? "hidden md:block" : ""}`}>
+            {detail}
+          </p>
         </div>
       </div>
       {!podeEscolherPlano ? (
@@ -87,7 +104,7 @@ export function TrialBanner({
             : "Peça à dona da loja para ver os planos."}
         </p>
       ) : (
-        <Button asChild size="sm" className="shrink-0">
+        <Button asChild size="sm" variant={lembrete ? "outline" : "default"} className="shrink-0">
           <Link to="/planos">
             <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
             {severe ? "Escolher um plano" : "Ver planos"}
