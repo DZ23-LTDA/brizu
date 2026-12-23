@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   },
   erro: null as unknown,
   estado: { tier: "pro", access: "GRACE" } as null | { tier: string; access: string },
+  venceu: "2026-12-22T18:00:00Z" as string | null,
+  vencimentoErro: false,
   contextos: [{ kind: "admin", shopId: "loja-1", role: "owner" }] as Array<{
     kind: string;
     shopId: string;
@@ -25,7 +27,20 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: () => Promise.resolve({ data: mocks.prontidao.data, error: mocks.erro }) },
+  supabase: {
+    rpc: () => Promise.resolve({ data: mocks.prontidao.data, error: mocks.erro }),
+    // o vencimento do plano (lido só na carência): shops.plan_expires_at
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () =>
+            mocks.vencimentoErro
+              ? Promise.resolve({ data: null, error: { message: "falhou" } })
+              : Promise.resolve({ data: { plan_expires_at: mocks.venceu }, error: null }),
+        }),
+      }),
+    }),
+  },
 }));
 vi.mock("@/hooks/use-estado-do-plano", () => ({ useEstadoDoPlano: () => mocks.estado }));
 vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: mocks.contextos }) }));
@@ -38,6 +53,8 @@ beforeEach(() => {
   };
   mocks.erro = null;
   mocks.estado = { tier: "pro", access: "GRACE" };
+  mocks.venceu = "2026-12-22T18:00:00Z";
+  mocks.vencimentoErro = false;
   mocks.contextos = [{ kind: "admin", shopId: "loja-1", role: "owner" }];
 });
 afterEach(cleanup);
@@ -57,6 +74,10 @@ describe("AvisoDeProntidao: motivos de plano", () => {
     expect(
       await screen.findByText(/Pagamento pendente: o agendamento online está pausado/),
     ).toBeInTheDocument();
+    // o vencimento chega por uma leitura própria: com ele, o aviso diz o dia (vencimento + 3 dias, no fuso da loja)
+    expect(
+      await screen.findByText(/em 25\/12 a conta passa a perfil Vitrine \(sem agenda\)/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/plan_no_online_booking/)).toBeNull();
     expect(screen.queryByText("O plano da conta não está ativo")).toBeNull();
     expect(screen.getByText(/Falta 1 item/)).toBeInTheDocument();
@@ -64,6 +85,24 @@ describe("AvisoDeProntidao: motivos de plano", () => {
       "href",
       "/admin/assinaturas",
     );
+  });
+
+  it("carência sem o vencimento conhecido: a frase sem data, sem inventar dia", async () => {
+    mocks.venceu = null;
+    abrir();
+    expect(
+      await screen.findByText(/passada a carência a conta passa a perfil Vitrine/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\d\d\/\d\d/)).toBeNull();
+  });
+
+  it("carência com a leitura do vencimento falhando: a frase sem data", async () => {
+    mocks.vencimentoErro = true;
+    abrir();
+    expect(
+      await screen.findByText(/passada a carência a conta passa a perfil Vitrine/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\d\d\/\d\d/)).toBeNull();
   });
 
   it("modo de leitura: a linha do modo de leitura", async () => {

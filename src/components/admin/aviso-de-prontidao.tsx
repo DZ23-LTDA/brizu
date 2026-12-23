@@ -14,12 +14,34 @@ import { itensDeProntidao } from "@/lib/loja/motivos-de-prontidao";
 /**
  * Aviso do Início com o que falta para a empresa receber agendamento online (o contexto e a razão de ser
  * estão em src/lib/loja/motivos-de-prontidao.ts). Os motivos de plano trazem o texto do estado de acesso
- * (carência, modo de leitura) e o botão "Ver plano" só aparece para quem gerencia a loja. Hoje a leitura
+ * (carência com o dia do fim, modo de leitura) e o botão "Ver plano" só aparece para quem gerencia a loja. Hoje a leitura
  * (barber_onboarding_readiness) é só da dona, então a trava do botão é defesa: vale se a leitura abrir para a
  * gestão ou para a equipe.
  */
 export function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
   const estadoDoPlano = useEstadoDoPlano(shopId);
+  // o vencimento (shops.plan_expires_at) só é lido na CARÊNCIA, para dizer até quando ela vai: a lista de
+  // colunas do hook da loja não o traz, e não vale uma leitura em todo Início por causa de um estado raro
+  const naCarencia =
+    String(estadoDoPlano?.access ?? "")
+      .trim()
+      .toUpperCase() === "GRACE";
+  const vencimento = useQuery({
+    queryKey: ["shop-plan-expires-at", shopId],
+    enabled: !!shopId && naCarencia,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("shops")
+        .select("plan_expires_at")
+        .eq("id", shopId!)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as { plan_expires_at: string | null } | null)?.plan_expires_at ?? null;
+    },
+  });
+  // leitura que falha ou não chegou: a frase sem data (nunca um dia inventado)
+  const planExpiresAt = vencimento.isSuccess ? vencimento.data : null;
   const { contexts } = useUserContexts();
   const prontidao = useQuery({
     queryKey: ["shop-readiness", shopId],
@@ -71,7 +93,7 @@ export function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
   const dados = prontidao.data;
   if (!dados || dados.ready) return null;
 
-  const faltas = itensDeProntidao(dados.missing ?? [], estadoDoPlano);
+  const faltas = itensDeProntidao(dados.missing ?? [], estadoDoPlano, planExpiresAt);
   if (faltas.length === 0) return null;
 
   return (

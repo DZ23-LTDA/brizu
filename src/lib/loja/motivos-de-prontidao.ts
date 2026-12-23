@@ -1,4 +1,6 @@
+import { CARENCIA_DIAS } from "@/lib/financeiro/billing/trial";
 import type { EstadoDoPlano } from "@/lib/financeiro/billing/rotulo-do-plano";
+import { diaNaLoja } from "@/lib/shop-clock";
 
 /**
  * AVISO DE PRONTIDÃO — o dono precisa saber o que falta para receber agendamento.
@@ -61,6 +63,21 @@ export const MOTIVOS: Record<string, MotivoDeProntidao> = {
     para: "/admin/profissionais",
     acao: "Vincular serviço ao profissional",
   },
+  business_contact_incomplete: {
+    texto: "Faltam telefone, endereço, cidade, estado ou fuso da empresa",
+    para: "/admin/configuracoes",
+    acao: "Completar dados",
+  },
+  no_bookable_service_assignment: {
+    texto: "Nenhum serviço ativo e visível está ligado a um profissional ativo",
+    para: "/admin/profissionais",
+    acao: "Vincular serviço ao profissional",
+  },
+  shop_not_found: {
+    texto: "Não encontramos esta empresa. Atualize a página ou entre de novo",
+    para: "/admin/configuracoes",
+    acao: "Conferir a empresa",
+  },
   no_valid_schedule: {
     texto: "Nenhum dia de atendimento aberto nos horários",
     para: "/admin/configuracoes",
@@ -77,8 +94,28 @@ const MOTIVOS_DE_PLANO = ["plan_not_active", "plan_no_online_booking"] as const;
  * Vitrine (sem agenda)" (lembretes-cobranca.server.ts), "agendamento online pausado" (decisão da carência,
  * migração 20261124001350). Sem data nem valor: os lembretes de cobrança é que dizem o prazo.
  */
-const TEXTO_DA_CARENCIA =
+const TEXTO_DA_CARENCIA_SEM_DATA =
   "Pagamento pendente: o agendamento online está pausado; a agenda no painel continua. Se o pagamento não for regularizado, passada a carência a conta passa a perfil Vitrine (sem agenda).";
+
+/**
+ * O dia (DD/MM, no fuso da loja) em que a carência acaba e a conta passa a perfil Vitrine: o vencimento
+ * (plan_expires_at) mais os dias de carência, a MESMA conta dos lembretes de cobrança
+ * (lembretes-cobranca.server.ts: vencimento + CARENCIA_DIAS). Sem data válida, null (a frase sem data).
+ */
+export function fimDaCarencia(planExpiresAt: string | null | undefined): string | null {
+  if (!planExpiresAt) return null;
+  const vencimento = new Date(planExpiresAt);
+  if (Number.isNaN(vencimento.getTime())) return null;
+  const corte = new Date(vencimento.getTime() + CARENCIA_DIAS * 86_400_000);
+  const [, mes, dia] = diaNaLoja(corte).split("-");
+  return mes && dia ? `${dia}/${mes}` : null;
+}
+
+function textoDaCarencia(fim: string | null): string {
+  return fim
+    ? `Pagamento pendente: o agendamento online está pausado; a agenda no painel continua. Se o pagamento não for regularizado, em ${fim} a conta passa a perfil Vitrine (sem agenda).`
+    : TEXTO_DA_CARENCIA_SEM_DATA;
+}
 const TEXTO_DO_MODO_DE_LEITURA = "Modo de leitura: a conta está em perfil Vitrine (sem agenda).";
 
 export type ItemDeProntidao = MotivoDeProntidao & {
@@ -95,13 +132,15 @@ export type ItemDeProntidao = MotivoDeProntidao & {
 export function itensDeProntidao(
   faltas: readonly string[],
   estado: EstadoDoPlano | null | undefined,
+  /** o vencimento do plano (shops.plan_expires_at), para dizer até quando vai a carência */
+  planExpiresAt?: string | null,
 ): ItemDeProntidao[] {
   const acesso = String(estado?.access ?? "")
     .trim()
     .toUpperCase();
   const textoDoEstado =
     acesso === "GRACE"
-      ? TEXTO_DA_CARENCIA
+      ? textoDaCarencia(fimDaCarencia(planExpiresAt))
       : acesso === "RESTRICTED"
         ? TEXTO_DO_MODO_DE_LEITURA
         : null;
