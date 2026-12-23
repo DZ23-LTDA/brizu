@@ -10,10 +10,12 @@ import { test, expect, type BrowserContext, type Page } from "@playwright/test";
  *   sai e o aparelho lembra;
  * - segunda visita: as fontes entram direto (sem a marca);
  * - economia de dados: a marca fica e as fontes nunca são pedidas;
- * - página pública de marca: o preload continua;
- * - a troca é em partes ("adiadas" → "adiadas-inter" → sem marca: a Sora, depois
- *   a Inter), e o log guarda as tarefas longas em volta de cada troca (só
- *   registro, para saber se o TBT vem dela antes de gastar uma rodada de A/B).
+ * - página pública de marca: o preload continua (no /planos, também no celular);
+ * - no /agendar a troca é de uma vez ("adiadas" → sem marca, trocaEmPartes); na
+ *   home e nas funcionalidades, no celular, em partes ("adiadas" →
+ *   "adiadas-inter" → sem marca: a Sora, depois a Inter por blocos), e o log
+ *   guarda as tarefas longas em volta de cada troca (só registro, para saber se
+ *   o TBT vem dela antes de gastar uma rodada de A/B).
  * Que a troca não mexe no layout, o fontes-reserva.spec confere (com o
  * /agendar em E2E_ROTAS_FONTES).
  */
@@ -238,9 +240,10 @@ test("primeira visita: as fontes só são pedidas depois de o serviço estar hid
     const e = await estado(page);
     expect(e.noInicio).toBe("adiadas");
     expect(e.preloads).toBe(0);
-    // em partes: a Sora entra primeiro, depois a Inter
-    expect(await historicoDaMarca(page)).toEqual(["adiadas", "adiadas-inter", null]);
-    await registrarTarefasDaTroca(page, ROTA);
+    // no /agendar, de uma vez (trocaEmPartes): a marca sai num passo só, sem blocos
+    expect(await historicoDaMarca(page)).toEqual(["adiadas", null]);
+    const registro = await registrarTarefasDaTroca(page, ROTA);
+    expect(registro.blocos, "o /agendar trocou por blocos").toBe(0);
     // lembra quando carregou (a validade do cache conta daí)
     expect(e.lembrou).toMatch(/^\d{13}$/);
     const pedidos = await pedidosDeFonte(page);
@@ -320,8 +323,10 @@ test("registro no celular com a CPU 4x mais lenta: a troca em partes e as tarefa
 }) => {
   test.skip(browserName !== "chromium", "a CPU lenta é emulada pelo DevTools do Chromium");
   test.setTimeout(180_000);
-  // home e planos adiam só no celular (E4a'); o /agendar, sempre
-  for (const rota of ["/", "/planos", ROTA]) {
+  // home e funcionalidades adiam só no celular (E4a') e trocam em partes; o
+  // /agendar adia sempre e troca de uma vez (trocaEmPartes)
+  for (const rota of ["/", "/funcionalidades", ROTA]) {
+    const emPartes = rota !== ROTA;
     const contexto = await novoContexto(browser);
     try {
       const page = await contexto.newPage();
@@ -340,7 +345,9 @@ test("registro no celular com a CPU 4x mais lenta: a troca em partes e as tarefa
           timeout: 60_000,
         },
       );
-      expect(await historicoDaMarca(page), rota).toEqual(["adiadas", "adiadas-inter", null]);
+      expect(await historicoDaMarca(page), rota).toEqual(
+        emPartes ? ["adiadas", "adiadas-inter", null] : ["adiadas", null],
+      );
       // quem terminou foi o carregador (só ele lembra o cache), não a rede de
       // segurança de 30 s do script do <head>
       expect(
@@ -348,6 +355,10 @@ test("registro no celular com a CPU 4x mais lenta: a troca em partes e as tarefa
         `${rota}: o carregador não terminou a troca`,
       ).toMatch(/^\d{13}$/);
       const registro = await registrarTarefasDaTroca(page, `${rota} cpu4x`);
+      if (!emPartes) {
+        expect(registro.blocos, `${rota}: o /agendar trocou por blocos`).toBe(0);
+        continue;
+      }
       // a Inter entrou por blocos (E4d), e não de uma vez com a saída da marca
       expect(registro.blocos, `${rota}: a Inter não entrou por blocos`).toBeGreaterThan(1);
       // a primeira tela antes: depois do primeiro bloco fora da tela, nenhum da tela
@@ -400,6 +411,26 @@ test("CSS dos blocos no navegador: o bloco marcado já usa a Inter, os títulos 
   expect(fontes.meio.titulo, "título do bloco marcado").toMatch(/^"?Sora"?,/);
   expect(fontes.meio.fora, "texto fora do bloco").toMatch(/^"?Inter Fallback"?,/);
   expect(fontes.depois.fora, "texto fora do bloco, sem a marca").toMatch(/^"?Inter"?,/);
+});
+
+test("/planos no celular: o preload das duas fontes continua e nenhuma marca", async ({
+  browser,
+}) => {
+  const contexto = await novoContexto(browser);
+  try {
+    const page = await contexto.newPage();
+    const resposta = await page.goto("/planos");
+    expect(resposta?.status()).toBe(200);
+    // sem media: o preload vale também no celular (nas páginas que adiam, ele
+    // leva a media de tela larga e a contagem sozinha não veria a diferença)
+    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(2);
+    await expect(page.locator('link[rel="preload"][as="font"]:not([media])')).toHaveCount(2);
+    const e = await estado(page);
+    expect(e.noInicio).toBeNull();
+    expect(e.agora).toBeNull();
+  } finally {
+    await contexto.close();
+  }
 });
 
 test("página pública de marca: o preload das fontes continua", async ({ page }) => {

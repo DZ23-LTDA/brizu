@@ -19,9 +19,9 @@
  *   visita volta a adiar; sem armazenamento (navegação privada), adia sempre;
  * - com economia de dados (Save-Data), a marca fica e as fontes nunca são
  *   baixadas: as reservas bastam;
- * - depois de hidratar, carregarFontesAdiadas baixa as duas, as troca uma de
- *   cada vez (a Sora, depois a Inter; "adiadas-inter" no meio), tira a marca e
- *   lembra quando carregou. Quem chama é a própria página do /agendar, no efeito
+ * - depois de hidratar, carregarFontesAdiadas baixa as duas, tira a marca de
+ *   uma vez e lembra quando carregou (no /agendar a troca não vai em partes:
+ *   trocaEmPartes). Quem chama é a própria página do /agendar, no efeito
  *   que roda depois de a subárvore dela hidratar (com a lista de serviços já com o
  *   clique do React): o efeito da raiz rodava antes de a rota hidratar e as fontes
  *   disputavam a banda com a hidratação. Se a página não montar (erro da rota),
@@ -31,8 +31,9 @@
  * - fora do /agendar a marca nunca fica (soltarFontesForaDaRota): quem sai do
  *   /agendar sem as fontes (economia de dados, rede falhando) volta a ver a
  *   marca nas outras páginas.
- * Nas páginas públicas de marca (home, planos...) nada disso vale: lá o
- * preload continua, porque a primeira impressão da marca pesa mais.
+ * Nas outras páginas públicas (o /planos incluído) nada disso vale: lá o
+ * preload continua, porque a primeira impressão da marca pesa mais; a home e as
+ * funcionalidades adiam só no celular (PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR).
  *
  * Medido, não mexer sem medir de novo (dimensão 5, 21/12): tirar o preload da
  * Inter nas páginas públicas e deixar só o da Sora (fatia F2, 78d8df5f) não
@@ -90,11 +91,18 @@ const PREFIXO_DA_ROTA = "/agendar/";
  * com teto): carregadas logo depois do load (E4a, run 51134125766), subiram o TBT
  * da home e do /planos no devtools.
  */
-export const PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR: readonly string[] = [
-  "/",
-  "/planos",
-  "/funcionalidades",
-];
+export const PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR: readonly string[] = ["/", "/funcionalidades"];
+/*
+ * O /planos saiu da lista (A/B do run 51295782715, 36d507e5 -> 40d3ad79, 5 de 5
+ * rodadas): lá o LCP é a foto do hero e, sem o preload, a primeira pintura
+ * (só o texto, na reserva) se separou dela, 60 a 70 ms antes. O FCP do simulate
+ * piorou nas 5 rodadas (2,09 -> 2,28 s, faixas sem sobreposição) e o TBT do
+ * devtools subiu (297 -> 362 ms): com a primeira pintura uns 100 ms antes, a
+ * tarefa da hidratação (~800-1000 ms) passou a cair dentro da janela do TBT
+ * (as rodadas com FCP perto de 1000 ms ficaram em 311-320 ms, como a base), e
+ * as trocas da reserva (~7,2 e ~8,7 s) somaram de 5 a 32 ms. Voltou a ser como
+ * na base: preload das duas fontes e nenhuma marca, em qualquer tela.
+ */
 /** A mesma media dos <source> de celular das páginas públicas. */
 export const MEDIA_CELULAR = "(max-width: 767px)";
 export const MEDIA_TELA_LARGA = "(min-width: 768px)";
@@ -194,6 +202,8 @@ interface Ambiente {
   documento: Document;
   janela: JanelaDaTroca;
   conexao?: { saveData?: boolean } | undefined;
+  /** false: a troca vai de uma vez (o /agendar, trocaEmPartes); ausente, em partes */
+  emPartes?: boolean;
   armazenamento?: Pick<Storage, "setItem"> | undefined;
 }
 
@@ -256,7 +266,20 @@ function ambienteDoNavegador(): Ambiente {
     janela: window,
     conexao: (navigator as Navigator & { connection?: { saveData?: boolean } }).connection,
     armazenamento,
+    emPartes: trocaEmPartes(window.location.pathname),
   };
+}
+
+/**
+ * A troca em partes (a Sora, depois a Inter por blocos) vale nesta página? No
+ * /agendar, não: lá a troca não deu tarefa longa nem com a CPU 4x (e2e
+ * fontes-adiadas, linha [fontes-tarefas-longas], run 51288307879: maior 0) e o
+ * A/B não mostrou ganho (run 51295782715: TBT do devtools 64 -> 69 ms, primeiro
+ * horário clicável 4,19 -> 4,18 s). A troca de uma vez é a de antes da E4c: as
+ * duas carregam e a marca sai num passo só.
+ */
+export function trocaEmPartes(caminho: string): boolean {
+  return !rotaComFontesAdiadas(caminho);
 }
 
 /** Uma carga em curso por documento: a página e a reserva não baixam duas vezes. */
@@ -294,6 +317,7 @@ async function carregar(ambiente: Ambiente): Promise<ResultadoDasFontes> {
   const faltam = familiasNaReserva(raiz.getAttribute(ATRIBUTO_FONTES));
   if (faltam.length === 0) return "sem-adiamento";
   if (ambiente.conexao?.saveData) return "economia-de-dados";
+  if (ambiente.emPartes === false) return trocarDeUmaVez(ambiente, faltam);
   // as duas baixam juntas (é rede); só a troca, que custa layout, vai em partes
   const cargas = new Map(
     ORDEM_DA_TROCA.filter((f) => faltam.includes(f)).map((f) => [f, baixar(ambiente.documento, f)]),
@@ -416,6 +440,26 @@ async function trocar(
   // (rede de segurança, navegação) enquanto uma família falhava, nada de
   // "carregou", e o aparelho não lembra fontes que não chegaram
   if (falhou || fontesNaReserva(raiz)) return "falhou";
+  return lembrarACarga(ambiente);
+}
+
+/**
+ * A troca de uma vez (o /agendar, trocaEmPartes), como antes da E4c: as que
+ * faltam carregam juntas e, se todas chegaram, a marca sai num passo só; se uma
+ * falhar, a marca fica inteira e a página segue nas reservas métricas.
+ */
+async function trocarDeUmaVez(
+  ambiente: Ambiente,
+  faltam: readonly Familia[],
+): Promise<ResultadoDasFontes> {
+  const cargas = await Promise.all(faltam.map((familia) => baixar(ambiente.documento, familia)));
+  if (cargas.some((carregou) => !carregou)) return "falhou";
+  ambiente.documento.documentElement.removeAttribute(ATRIBUTO_FONTES);
+  return lembrarACarga(ambiente);
+}
+
+/** O aparelho lembra quando as fontes carregaram (a validade do cache conta daí). */
+function lembrarACarga(ambiente: Ambiente): ResultadoDasFontes {
   try {
     ambiente.armazenamento?.setItem(CHAVE_FONTES_NO_CACHE, String(Date.now()));
   } catch {

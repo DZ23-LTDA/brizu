@@ -20,11 +20,13 @@ import {
   paginaComFontesAdiadasNoCelular,
   rotaComFontesAdiadas,
   soltarFontesForaDaRota,
+  trocaEmPartes,
 } from "../../src/lib/fontes-adiadas";
 
 // /agendar: as fontes da marca saem do caminho até a hidratação. Nas páginas
-// públicas de marca (home, planos, funcionalidades), só no celular (E4a,
-// experimento da dimensão 5); em tela larga o preload continua.
+// públicas de marca (home e funcionalidades), só no celular (E4a, experimento
+// da dimensão 5); em tela larga, e no /planos em qualquer tela, o preload
+// continua.
 
 function raizFalsa(inicial?: string) {
   const atributos = new Map<string, string>(inicial ? [[ATRIBUTO_FONTES, inicial]] : []);
@@ -104,10 +106,11 @@ describe("script do <head> das fontes adiadas", () => {
     expect(rotaComFontesAdiadas("/agendamento")).toBe(false);
   });
 
-  it("no celular, home, planos e funcionalidades também adiam; as outras páginas não", () => {
-    for (const caminho of ["/", "/planos", "/planos/", "/funcionalidades"])
+  it("no celular, home e funcionalidades também adiam; as outras páginas (o /planos incluído) não", () => {
+    for (const caminho of ["/", "/funcionalidades", "/funcionalidades/"])
       expect(rodarScript({ caminho, celular: true }), caminho).toBe(VALOR_ADIADAS);
-    for (const caminho of ["/sobre", "/espaco-aurora", "/blog", "/agendar"])
+    // o /planos saiu (A/B do run 51295782715): preload e nenhuma marca, como na base
+    for (const caminho of ["/planos", "/planos/", "/sobre", "/espaco-aurora", "/blog", "/agendar"])
       expect(rodarScript({ caminho, celular: true }), caminho).toBeNull();
     // segunda visita (fontes no cache): entram direto; economia de dados: adia sempre
     const ontem = String(Date.now() - 24 * 60 * 60 * 1000);
@@ -115,8 +118,9 @@ describe("script do <head> das fontes adiadas", () => {
     expect(rodarScript({ caminho: "/", celular: true, salvo: ontem, economia: true })).toBe(
       VALOR_ADIADAS,
     );
-    expect(paginaComFontesAdiadasNoCelular("/planos/")).toBe(true);
-    expect(paginaComFontesAdiadasNoCelular("/planos/x")).toBe(false);
+    expect(paginaComFontesAdiadasNoCelular("/funcionalidades/")).toBe(true);
+    expect(paginaComFontesAdiadasNoCelular("/funcionalidades/x")).toBe(false);
+    expect(paginaComFontesAdiadasNoCelular("/planos")).toBe(false);
   });
 
   it("primeira visita ao /agendar: marca o documento antes da primeira pintura", () => {
@@ -251,6 +255,8 @@ function ambienteFalso(opcoes: {
   estados?: string[];
   rejeita?: boolean;
   janela?: ReturnType<typeof janelaControlada>["janela"];
+  /** false: a troca de uma vez (o /agendar); ausente, em partes */
+  emPartes?: boolean;
 }) {
   const raiz = raizFalsa(opcoes.marca);
   const estados = opcoes.estados ?? ["loaded", "loaded"];
@@ -269,6 +275,7 @@ function ambienteFalso(opcoes: {
       janela: opcoes.janela ?? janelaNaHora,
       conexao: opcoes.economia ? { saveData: true } : undefined,
       armazenamento: { setItem },
+      ...(opcoes.emPartes === undefined ? {} : { emPartes: opcoes.emPartes }),
     },
   };
 }
@@ -304,6 +311,50 @@ describe("carregador depois da hidratação", () => {
     await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("falhou");
     expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
     expect(t.setItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("troca de uma vez no /agendar (trocaEmPartes)", () => {
+  it("só o /agendar troca de uma vez; as páginas públicas que adiam, em partes", () => {
+    expect(trocaEmPartes("/agendar/espaco-aurora")).toBe(false);
+    for (const caminho of ["/", "/funcionalidades", "/sobre"])
+      expect(trocaEmPartes(caminho), caminho).toBe(true);
+  });
+
+  it("as duas carregam e a marca sai num passo só, sem esperar quadro nem ocioso", async () => {
+    const j = janelaControlada();
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, janela: j.janela, emPartes: false });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("carregou");
+    expect(t.load.mock.calls.map(([f]) => f)).toEqual([SORA, INTER]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    expect(t.setItem).toHaveBeenCalledTimes(1);
+    // nenhuma espera foi pedida: nem quadro, nem ocioso, nem teto
+    expect([j.quadros.size, j.ociosos.size, j.timers.size]).toEqual([0, 0, 0]);
+  });
+
+  it("se uma falhar, a marca fica inteira (nenhum estado do meio) e o aparelho não lembra", async () => {
+    for (const estados of [
+      ["loaded", "error"],
+      ["error", "loaded"],
+    ]) {
+      const t = ambienteFalso({ marca: VALOR_ADIADAS, estados, emPartes: false });
+      await expect(carregarFontesAdiadas(t.ambiente), estados.join()).resolves.toBe("falhou");
+      expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+      expect(t.setItem).not.toHaveBeenCalled();
+    }
+  });
+
+  it("vindo de uma página no meio da troca (uma família na reserva), pede só a que falta", async () => {
+    const t = ambienteFalso({ marca: VALOR_SO_INTER, emPartes: false });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("carregou");
+    expect(t.load.mock.calls.map(([f]) => f)).toEqual([INTER]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+  });
+
+  it("com economia de dados, também não baixa nada", async () => {
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, economia: true, emPartes: false });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("economia-de-dados");
+    expect(t.load).not.toHaveBeenCalled();
   });
 });
 
@@ -559,11 +610,15 @@ describe("saída do /agendar", () => {
 
   it("nas páginas que adiam no celular, a marca fica até as fontes carregarem (só no celular)", () => {
     const d = documento(VALOR_ADIADAS);
-    expect(soltarFontesForaDaRota("/planos", d, true)).toBe(false);
+    expect(soltarFontesForaDaRota("/funcionalidades", d, true)).toBe(false);
     expect(d.documentElement.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    // o /planos não adia mais: lá a marca sai na hora, até no celular
+    const planos = documento(VALOR_ADIADAS);
+    expect(soltarFontesForaDaRota("/planos", planos, true)).toBe(true);
+    expect(planos.documentElement.getAttribute(ATRIBUTO_FONTES)).toBeNull();
     // em tela larga (vindo do /agendar), sai na hora: lá o preload vale
     const largo = documento(VALOR_ADIADAS);
-    expect(soltarFontesForaDaRota("/planos", largo, false)).toBe(true);
+    expect(soltarFontesForaDaRota("/funcionalidades", largo, false)).toBe(true);
     expect(largo.documentElement.getAttribute(ATRIBUTO_FONTES)).toBeNull();
     // e o /agendar segue adiando em qualquer tela
     expect(soltarFontesForaDaRota("/agendar/espaco-aurora", documento(VALOR_ADIADAS), false)).toBe(
@@ -577,7 +632,7 @@ describe("saída do /agendar", () => {
       expect(soltarFontesForaDaRota("/sobre", fora)).toBe(true);
       expect(fora.documentElement.getAttribute(ATRIBUTO_FONTES)).toBeNull();
       const dentro = documento(valor);
-      expect(soltarFontesForaDaRota("/planos", dentro, true)).toBe(false);
+      expect(soltarFontesForaDaRota("/funcionalidades", dentro, true)).toBe(false);
       expect(dentro.documentElement.getAttribute(ATRIBUTO_FONTES)).toBe(valor);
     }
   });
