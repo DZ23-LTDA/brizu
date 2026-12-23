@@ -271,12 +271,31 @@ function NotificationsHistory({ reviewId }: { reviewId: string }) {
   );
 }
 
+/**
+ * Quem não entrou vê o caminho, não só a frase: o link leva ao login e volta a esta
+ * página, no bloco das avaliações (`volta` é um caminho interno, ex.: `/loja#avaliar`).
+ */
+export function AvisoParaEntrarEAvaliar({ volta }: { volta?: string }) {
+  const destino = volta ? `/login?redirect=${encodeURIComponent(volta)}` : "/login";
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-muted-foreground">
+      <span>Entre na sua conta para deixar uma avaliação.</span>
+      <Button asChild size="sm" variant="outline">
+        <a href={destino}>Entrar para avaliar</a>
+      </Button>
+    </Card>
+  );
+}
+
 export function ShopReviews({
   shopId,
   onAggregateChange,
+  voltaParaAvaliar,
 }: {
   shopId: string;
   onAggregateChange?: (data: { average: number; total: number }) => void;
+  /** Caminho interno para onde o login devolve quem quer avaliar. */
+  voltaParaAvaliar?: string;
 }) {
   const { user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -426,9 +445,7 @@ export function ShopReviews({
           </div>
         </Card>
       ) : (
-        <Card className="p-4 text-sm text-muted-foreground">
-          Entre na sua conta para deixar uma avaliação.
-        </Card>
+        <AvisoParaEntrarEAvaliar volta={voltaParaAvaliar} />
       )}
 
       {loading ? (

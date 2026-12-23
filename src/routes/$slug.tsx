@@ -422,20 +422,33 @@ function BarberCatalogProfilePage() {
               <Suspense
                 fallback={<p className="text-sm text-muted-foreground">Carregando avaliações…</p>}
               >
-                <ShopReviews shopId={profile.shop_id} onAggregateChange={guardarNota} />
+                <ShopReviews
+                  shopId={profile.shop_id}
+                  onAggregateChange={guardarNota}
+                  voltaParaAvaliar={`/${profile.slug}#avaliar`}
+                />
               </Suspense>
             </div>
           </section>
         )}
 
-        <section className="mt-10 grid gap-6 border border-border p-5 text-sm md:grid-cols-2">
-          <div>
-            <h2 className="titulo-cartao">Sobre as informações desta página</h2>
-            <p className="mt-2 leading-6 text-muted-foreground">
-              Exibimos somente dados aprovados na revisão de origem e proveniência. Um perfil não
-              reivindicado não significa que o estabelecimento usa o sistema Brizu.
-            </p>
-          </div>
+        <section
+          className={cn(
+            "mt-10 grid gap-6 border border-border p-5 text-sm",
+            unclaimed && "md:grid-cols-2",
+          )}
+        >
+          {/* o aviso de "perfil não reivindicado" é só de perfil não reivindicado: uma loja que
+              agenda pelo Brizu é reivindicada e não pode ler que talvez nem use o sistema */}
+          {unclaimed ? (
+            <div>
+              <h2 className="titulo-cartao">Sobre as informações desta página</h2>
+              <p className="mt-2 leading-6 text-muted-foreground">
+                Exibimos somente dados aprovados na revisão de origem e proveniência. Um perfil não
+                reivindicado não significa que o estabelecimento usa o sistema Brizu.
+              </p>
+            </div>
+          ) : null}
           <div>
             <h2 className="titulo-cartao">Encontrou algo incorreto?</h2>
             <a
