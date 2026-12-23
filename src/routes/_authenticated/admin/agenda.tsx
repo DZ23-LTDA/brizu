@@ -272,7 +272,11 @@ function AgendaPage() {
   const diaDaSemanaSincronizada = useRef(hojeNaLoja());
   // agendamentos AMARRADOS à loja em que foram lidos: no render da troca de loja
   // (antes de qualquer efeito limpar o estado) a grade já não mostra a anterior
-  const [linhasLidas, setLinhasLidas] = useState<{ loja: string | null; rows: Row[] }>({
+  const [linhasLidas, setLinhasLidas] = useState<{
+    loja: string | null;
+    rows: Row[];
+    dia?: string;
+  }>({
     loja: null,
     rows: SEM_LINHAS,
   });
@@ -424,6 +428,15 @@ function AgendaPage() {
     }
     // a única recusa daqui é de calendário: o dia de hoje acabou
     if (minutos >= 24 * 60) {
+      if (telefone) {
+        // veio do "Agendar" de um alerta: a pessoa não perde o telefone nem o caminho; o agendamento
+        // abre no dia seguinte (o efeito do atalho chama de novo, já com o dia trocado)
+        toast.info("Hoje já acabou. Abrindo o agendamento para amanhã.");
+        const amanha = somarDias(diaExibido, 1);
+        setDate(amanha);
+        setTelefonePendente({ telefone, loja: shop?.id, aguardaDia: amanha });
+        return;
+      }
       toast.info("Não há mais horário hoje. Escolha outro dia para agendar.");
       return;
     }
@@ -439,6 +452,8 @@ function AgendaPage() {
   const [telefonePendente, setTelefonePendente] = useState<{
     telefone: string;
     loja: string | undefined;
+    /** o atalho foi levado para este dia (o de hoje acabou): só abre depois da leitura dele */
+    aguardaDia?: string;
   } | null>(null);
   useEffect(() => {
     if (!atalho.phone && !atalho.aba) return;
@@ -452,13 +467,23 @@ function AgendaPage() {
   const abrirNovoRef = useRef(novoAgendamento);
   abrirNovoRef.current = novoAgendamento;
   const cadastroPronto = Boolean(shop?.id) && blocosValem && cadastroLidoDe === shop?.id;
+  const diaDasLinhas = linhasLidas.loja === (shop?.id ?? null) ? linhasLidas.dia : undefined;
   useEffect(() => {
     if (!telefonePendente || !cadastroPronto) return;
+    if (telefonePendente.aguardaDia) {
+      // levado para amanhã: se a pessoa foi para outro dia, o atalho vale só para o dia dele; senão
+      // espera a leitura de amanhã (o primeiro horário livre depende dos atendimentos do dia certo)
+      if (diaExibido !== telefonePendente.aguardaDia) {
+        setTelefonePendente(null);
+        return;
+      }
+      if (diaDasLinhas !== telefonePendente.aguardaDia) return;
+    }
     // sem como abrir (loja sem profissional, dia acabado), o telefone é descartado
     setTelefonePendente(null);
     if (telefonePendente.loja && telefonePendente.loja !== shop?.id) return;
     abrirNovoRef.current(telefonePendente.telefone);
-  }, [telefonePendente, cadastroPronto, shop?.id]);
+  }, [telefonePendente, cadastroPronto, shop?.id, diaExibido, diaDasLinhas]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -564,10 +589,14 @@ function AgendaPage() {
         // Tentar de novo no lugar da grade (PLANO-BRIZU 2.3a)
         logger.warn("[agenda] agendamentos não carregaram", error);
         setErroAgenda(shop.id);
-        setLinhasLidas({ loja: shop.id, rows: SEM_LINHAS });
+        setLinhasLidas({ loja: shop.id, rows: SEM_LINHAS, dia: diaExibido });
       } else {
         setErroAgenda(null);
-        setLinhasLidas({ loja: shop.id, rows: (data ?? []) as unknown as Row[] });
+        setLinhasLidas({
+          loja: shop.id,
+          rows: (data ?? []) as unknown as Row[],
+          dia: diaExibido,
+        });
       }
       setLoading(false);
     },

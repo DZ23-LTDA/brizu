@@ -62,6 +62,16 @@ BEGIN
             CASE WHEN i = 1 THEN now() END);
   END LOOP;
 
+  -- A Maria também tem um atendimento AMANHÃ (16:30): o e2e dura vários minutos e pode atravessar a meia-noite
+  -- da LOJA (00:00 em São Paulo = 03:00 UTC); passada a virada o "hoje" é o dia seguinte e a tela Hoje precisa
+  -- continuar com o nome comprido (o spec medidas-admin-operacao confere o dado em Hoje).
+  SELECT id INTO v_cli FROM public.clients WHERE shop_id = v_loja AND name = nomes[1];
+  inicio := ((v_hoje + 1) + time '16:30') AT TIME ZONE 'America/Sao_Paulo';
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id,
+                                   starts_at, ends_at, status, price, notes)
+  VALUES (v_loja, v_prof, v_serv, v_cli, inicio, inicio + interval '30 minutes', 'confirmed',
+          1250, 'Segundo atendimento, para a tela Hoje após a virada do dia');
+
   -- uma falta ANTIGA sem registro de cobrança (do tempo dos dois passos, sem o evento): é o caso
   -- da faixa de faltas da Agenda. A medição de admin/operação abre a faixa e confere as duas formas
   INSERT INTO public.clients (shop_id, name, phone)

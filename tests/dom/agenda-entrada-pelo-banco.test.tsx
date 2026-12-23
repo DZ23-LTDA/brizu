@@ -314,6 +314,13 @@ describe("Agenda: todo ponto de entrada abre o diálogo; o banco decide", () => 
 });
 
 describe("Agenda aberta por um atalho de outra tela (?phone e ?aba)", () => {
+  // O "hoje" da Agenda é o da LOJA e a tela decide pelo horário (hoje já acabou perto da meia-noite): sem
+  // relógio fixo estes casos dependiam da hora de rodar e caíam entre 23:45 e 24:00 em São Paulo.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-16T15:00:00-03:00")); // quarta, 15:00 na loja
+  });
+
   it("o 'Agendar' do alerta humano abre o novo agendamento com o telefone e o tira do endereço", async () => {
     mocks.busca = { phone: "5511999998888" };
     mocks.expediente = semana(true);
@@ -335,6 +342,40 @@ describe("Agenda aberta por um atalho de outra tela (?phone e ?aba)", () => {
     await clicar("aba Semana");
     await clicar("célula da semana");
     expect(screen.getByRole("dialog").textContent).not.toContain("para ");
+  });
+
+  it("o telefone do alerta às 23:47, com o dia de hoje acabado, abre o agendamento para AMANHÃ com o telefone", async () => {
+    vi.setSystemTime(new Date("2026-12-16T23:47:00-03:00")); // 02:47 UTC do dia seguinte
+    mocks.busca = { phone: "5511999998888" };
+    mocks.expediente = semana(true);
+    await abrir();
+    expect((await screen.findByRole("dialog")).textContent).toContain("para 5511999998888");
+    // quinta (amanhã) é dia FECHADO nesta loja e mesmo assim abre: o banco decide, como em todo ponto de entrada
+    // o diálogo abre uma vez só (o atalho é consumido) e o telefone sai do endereço
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(mocks.navegar).toHaveBeenCalledTimes(1);
+    // a pessoa foi avisada e o dia da tela virou amanhã (quinta, 2026-12-17)
+    expect(mocks.toastInfo).toHaveBeenCalledWith(
+      "Hoje já acabou. Abrindo o agendamento para amanhã.",
+    );
+    expect((screen.getByLabelText("Data") as HTMLInputElement).value).toBe("2026-12-17");
+    // e a recusa seca de hoje não aparece para quem veio de um alerta
+    expect(mocks.toastInfo).not.toHaveBeenCalledWith(
+      "Não há mais horário hoje. Escolha outro dia para agendar.",
+    );
+  });
+
+  it("levado para amanhã, o atalho some se a pessoa trocar de dia antes da leitura (não abre depois, fora de hora)", async () => {
+    vi.setSystemTime(new Date("2026-12-16T23:47:00-03:00"));
+    mocks.busca = { phone: "5511999998888" };
+    mocks.expediente = semana(true);
+    await abrir();
+    await irParaODia("2026-12-20");
+    // o dia de amanhã ficou para trás: o diálogo do atalho não aparece mais tarde
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByText(/para 5511999998888/)).toBeNull();
   });
 
   it("sem telefone no endereço, nada abre sozinho", async () => {
