@@ -3,26 +3,22 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle,
   CalendarDays,
   DollarSign,
   GripVertical,
   Star,
-  ChevronRight,
   MessageSquare,
   ShieldCheck,
   Brain,
   Play,
-  AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/comum/format";
 import { cn } from "@/lib/utils";
@@ -34,6 +30,7 @@ import { MedicaoDeRetorno } from "@/components/admin/medicao-de-retorno";
 import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
+import { AvisoDeProntidao } from "@/components/admin/aviso-de-prontidao";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { type BackendAvailability } from "@/lib/contracts/backend-contract";
 import { getDashboardIntegrationHealth } from "@/lib/plataforma/dashboard-health.functions";
@@ -475,157 +472,6 @@ function IntegrationHealthItem({
   );
 }
 
-/**
- * AVISO DE PRONTIDÃO — o dono precisa saber o que falta para receber agendamento.
- *
- * Por que existe (GOAL-NEXT-01 · §10.2.1): "o dono chega ao primeiro agendamento
- * lendo só o que a tela mostra". Medido em produção: três barbearias tinham
- * serviço ativo, profissional ativo e horário aberto, e continuavam fora da
- * projeção pública porque o vínculo `professional_services` estava zerado. A
- * tela dizia "Salvo" em cada cadastro e nunca dizia o que ainda faltava — a
- * única pista era o link público responder "não está recebendo agendamentos".
- *
- * A autoridade é a RPC `shop_ready_for_bookings`, a mesma que decide a projeção
- * pública. Aqui ela é só traduzida para ações.
- */
-const MOTIVOS: Record<string, { texto: string; para: string; acao: string }> = {
-  business_not_configured: {
-    texto: "Faltam dados do negócio (nome com 2+ letras)",
-    para: "/admin/configuracoes",
-    acao: "Completar dados",
-  },
-  no_location: {
-    texto: "Endereço ou cidade não informados",
-    para: "/admin/configuracoes",
-    acao: "Informar endereço",
-  },
-  plan_not_active: {
-    texto: "O plano da conta não está ativo",
-    para: "/admin/assinaturas",
-    acao: "Ver plano",
-  },
-  bookings_disabled: {
-    texto: "Agendamento online está desligado",
-    para: "/admin/configuracoes",
-    acao: "Ligar agendamento",
-  },
-  invalid_slug: {
-    texto: "O endereço público (link) está inválido",
-    para: "/admin/configuracoes",
-    acao: "Corrigir link",
-  },
-  no_public_active_service: {
-    texto: "Nenhum serviço ativo e visível no link público",
-    para: "/admin/servicos",
-    acao: "Cadastrar serviço",
-  },
-  no_active_professional: {
-    texto: "Nenhum profissional ativo cadastrado",
-    para: "/admin/profissionais",
-    acao: "Cadastrar profissional",
-  },
-  no_bookable_service_professional: {
-    texto: "Serviço sem profissional vinculado: é isto que deixa a loja fora do link",
-    para: "/admin/profissionais",
-    acao: "Vincular serviço ao profissional",
-  },
-  no_valid_schedule: {
-    texto: "Nenhum dia de atendimento aberto nos horários",
-    para: "/admin/configuracoes",
-    acao: "Abrir horários",
-  },
-};
-
-function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
-  const prontidao = useQuery({
-    queryKey: ["shop-readiness", shopId],
-    enabled: !!shopId,
-    queryFn: async () => {
-      /*
-       * `barber_onboarding_readiness`, NÃO `shop_ready_for_bookings`.
-       *
-       * As duas devolvem (ready, missing), mas só esta tem GRANT para
-       * `authenticated` — conferido em pg_proc.proacl:
-       *
-       *   shop_ready_for_bookings .... postgres, service_role   (SEM authenticated)
-       *   barber_onboarding_readiness  postgres, authenticated
-       *
-       * A primeira versão deste componente chamava a errada: o RPC devolvia
-       * erro de permissão, o `isError` escondia o banner, e o painel continuava
-       * sem dizer nada ao dono — exatamente o defeito que este aviso existe
-       * para corrigir. Só apareceu porque fui olhar a tela depois do deploy.
-       *
-       * Esta é SECURITY DEFINER, exige `owner_id = auth.uid()` e
-       * `business_type = 'barbearia'`, e delega a checagem canônica para
-       * shop_ready_for_bookings — então o diagnóstico é o mesmo.
-       */
-      const { data, error } = await supabase.rpc(
-        "barber_onboarding_readiness" as never,
-        {
-          _shop_id: shopId,
-        } as never,
-      );
-      if (error) throw error;
-      const linha = Array.isArray(data) ? data[0] : data;
-      return (linha ?? { ready: true, missing: [] }) as { ready: boolean; missing: string[] };
-    },
-    refetchInterval: 60_000,
-  });
-
-  if (!shopId) return null;
-  // sem a conferência, o dono não pode achar que a página está no ar só porque
-  // nada apareceu (PLANO-BRIZU 2.3b)
-  if (prontidao.isError) {
-    return (
-      <AvisoDeErro
-        mensagem="Não foi possível conferir se a sua empresa já recebe agendamentos online."
-        onTentar={() => void prontidao.refetch()}
-        tentando={prontidao.isFetching}
-      />
-    );
-  }
-  const dados = prontidao.data;
-  if (!dados || dados.ready) return null;
-
-  const faltas = (dados.missing ?? []).map(
-    (m) => MOTIVOS[m] ?? { texto: m, para: "/admin", acao: "Abrir" },
-  );
-  if (faltas.length === 0) return null;
-
-  return (
-    <Card className="border-status-aviso/40 bg-status-aviso/5">
-      <CardHeader className="pb-3">
-        <CardTitle className="titulo-cartao flex items-center gap-2">
-          <AlertTriangle className="h-5 w-5 text-status-aviso-fg" aria-hidden="true" />
-          Sua empresa ainda não aparece para agendamento online
-        </CardTitle>
-        <CardDescription>
-          Falta {faltas.length === 1 ? "1 item" : `${faltas.length} itens`}. Enquanto isso, o link
-          público responde “ainda não está recebendo agendamentos”.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {faltas.map((falta) => (
-          <div
-            key={falta.texto}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/70 px-3 py-2 text-sm"
-          >
-            <span className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-status-aviso-fg" aria-hidden="true" />
-              {falta.texto}
-            </span>
-            <Button asChild size="sm" variant="outline">
-              <Link to={falta.para}>
-                {falta.acao}
-                <ChevronRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
 function QuickAccess() {
   const { user } = useAuth();
   const { favs, reorder } = useFavorites(user?.id);
