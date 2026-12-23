@@ -37,7 +37,7 @@ function AboutPage() {
           </div>
 
           <div className="container mx-auto px-4 relative z-10 text-center">
-            <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto">
+            <h1 className="titulo-pagina mx-auto mb-8 max-w-4xl">
               Sinal via Pix e lembretes no WhatsApp para{" "}
               <span className="text-gold-ink">negócios de beleza e bem-estar.</span>
             </h1>
@@ -61,7 +61,7 @@ function AboutPage() {
                       quebram nas mesmas 8 linhas com 3,5 px de folga ou mais, medido
                       palavra por palavra no CI (workflow de medida, run 50095873982). */}
                   <p className="max-w-[333.5px] sm:max-w-none">
-                    A <strong className="text-foreground font-black">Brizu</strong> é uma plataforma
+                    A <strong className="text-foreground font-bold">Brizu</strong> é uma plataforma
                     brasileira que combina agenda inteligente, sinal via Pix, lembretes automáticos
                     no WhatsApp e gestão financeira em um único produto, pensado para salões,
                     barbearias, clínicas, estúdios, academias e escolas que querem crescer sem
@@ -78,7 +78,7 @@ function AboutPage() {
                   <Button
                     asChild
                     size="lg"
-                    className="bg-gold text-gold-foreground hover:bg-gold/90 font-black px-8"
+                    className="bg-gold text-gold-foreground hover:bg-gold/90 font-bold px-8"
                   >
                     <Link to="/funcionalidades">Ver funcionalidades</Link>
                   </Button>
@@ -177,7 +177,7 @@ function AboutCard({
       <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/10 text-gold-ink group-hover:scale-110 transition-transform">
         <Icon className="h-6 w-6" />
       </div>
-      <h2 className="mt-6 text-xl font-black tracking-tighter">{title}</h2>
+      <h2 className="titulo-subsecao mt-6">{title}</h2>
       <p className="mt-3 text-sm text-muted-foreground leading-relaxed">{desc}</p>
     </Card>
   );

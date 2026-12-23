@@ -45,6 +45,7 @@ const ARQUIVOS = [
   "src/components/public/public-layout.tsx",
   "src/components/blog/blog-post-card.tsx",
   "src/routes/blog.$slug.tsx",
+  "src/routes/sobre.tsx",
 ];
 
 /** a tag de abertura de cada h1, h2 e h3 do arquivo, inteira */
