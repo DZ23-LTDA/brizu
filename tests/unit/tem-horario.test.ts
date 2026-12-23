@@ -200,7 +200,7 @@ describe("tem horário: aceite do robô (abuso e custo)", () => {
     expect(deps.lerServicos).toHaveBeenCalledTimes(4);
   });
 
-  it("motor com defeito numa loja: ela fica sem horário, a outra responde e o defeito não entra no cache", async () => {
+  it("motor com defeito numa loja: ela fica incerta, a outra responde e o defeito não entra no cache", async () => {
     let quebrar = true;
     const { consulta, deps } = montar({
       primeiroHorario: vi.fn(async ({ serviceId }) => {
@@ -210,7 +210,7 @@ describe("tem horário: aceite do robô (abuso e custo)", () => {
     });
     const r = await consulta.consultar({ shopIds: [A, B], servico: "corte", dia: HOJE });
     expect(r).toEqual([
-      { shopId: A, tem: false, primeiro: null },
+      { shopId: A, tem: false, primeiro: null, incerto: true },
       { shopId: B, tem: true, primeiro: "09:00" },
     ]);
     quebrar = false;
@@ -501,7 +501,7 @@ describe("tem horário: vez no processo inteiro", () => {
     expect(maximo).toBeGreaterThan(6); // e mais de um pedido anda junto
   });
 
-  it("prontidão que lança conta como não pronta e não derruba o pedido", async () => {
+  it("prontidão que lança deixa a loja incerta e não derruba o pedido", async () => {
     const { consulta } = montar({
       lojaPronta: vi.fn(async (id: string) => {
         if (id === A) throw new Error("rede");
@@ -509,7 +509,7 @@ describe("tem horário: vez no processo inteiro", () => {
       }),
     });
     expect(await consulta.consultar({ shopIds: [A, B], servico: "corte", dia: HOJE })).toEqual([
-      { shopId: A, tem: false, primeiro: null },
+      { shopId: A, tem: false, primeiro: null, incerto: true },
       { shopId: B, tem: true, primeiro: "09:00" },
     ]);
   });
@@ -608,15 +608,18 @@ describe("tem horário: falhas e capacidade", () => {
 });
 
 describe("tem horário: negativo incompleto e capacidade", () => {
-  it("com mais de 3 serviços com o nome e nenhum horário nos 3, o 'sem horário' não entra no cache", async () => {
+  it("com mais de 3 serviços com o nome e nenhum horário nos 3: incerto, fora do cache", async () => {
     const quatro = [10, 20, 30, 40].map((d, i) => servico(`a-${i}`, A, d));
     const { consulta } = montar({
       lerServicos: vi.fn(async () => quatro),
       primeiroHorario: vi.fn(async () => null),
     });
-    expect((await consulta.consultar({ shopIds: [A], servico: "corte", dia: HOJE }))[0]!.tem).toBe(
-      false,
-    );
+    expect((await consulta.consultar({ shopIds: [A], servico: "corte", dia: HOJE }))[0]).toEqual({
+      shopId: A,
+      tem: false,
+      primeiro: null,
+      incerto: true,
+    });
     expect(consulta.tamanhoDoCache()).toBe(0);
   });
 
@@ -649,7 +652,7 @@ describe("tem horário: negativo incompleto e capacidade", () => {
 });
 
 describe("tem horário: vaga para a leitura das lojas", () => {
-  it("com LEITURAS_AO_MESMO_TEMPO leituras presas, o próximo pedido não lê e responde sem horário", async () => {
+  it("com LEITURAS_AO_MESMO_TEMPO leituras presas, o próximo pedido não lê e responde incerto", async () => {
     let soltar: () => void = () => {};
     const preso = new Promise<void>((ok) => (soltar = ok));
     const { consulta, deps } = montar({
@@ -663,7 +666,7 @@ describe("tem horário: vaga para a leitura das lojas", () => {
     );
     await new Promise((ok) => setTimeout(ok, 0));
     const recusado = await consulta.consultar({ shopIds: [B], servico: "corte", dia: HOJE });
-    expect(recusado).toEqual([{ shopId: B, tem: false, primeiro: null }]);
+    expect(recusado).toEqual([{ shopId: B, tem: false, primeiro: null, incerto: true }]);
     expect(deps.lerLojas).toHaveBeenCalledTimes(LEITURAS_AO_MESMO_TEMPO);
     soltar();
     await Promise.all(presos);
@@ -690,5 +693,144 @@ describe("tem horário: vaga para a leitura das lojas", () => {
     expect((await consulta.consultar({ shopIds: [A], servico: "corte", dia: HOJE }))[0]!.tem).toBe(
       true,
     );
+  });
+});
+
+describe("tem horário: loja não conferida responde incerto, nunca 'sem horário'", () => {
+  const OCULTA = "55555555-5555-4555-8555-555555555555";
+  const INCERTO = { tem: false, primeiro: null, incerto: true };
+
+  it("sem ficha nem vaga: incerto para qualquer id (real, oculta ou inventada), sem ler nada", async () => {
+    const ids = Array.from(
+      { length: FOLGA_DE_FICHAS },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    );
+    const { consulta, deps } = montar({
+      lerLojas: vi.fn(async (pedidos: string[]) =>
+        [...ids, A].filter((id) => pedidos.includes(id)).map((id) => loja(id)),
+      ),
+      lerServicos: vi.fn(async (id: string) => [servico(`s-${id}`, id, 30)]),
+      primeiroHorario: vi.fn(async () => "10:00"),
+    });
+    for (let i = 0; i < FOLGA_DE_FICHAS; i += 24) {
+      await consulta.consultar({ shopIds: ids.slice(i, i + 24), servico: "corte", dia: HOJE });
+    }
+    vi.mocked(deps.lerLojas).mockClear();
+    const r = await consulta.consultar({
+      shopIds: [A, OCULTA, INVENTADA],
+      servico: "corte",
+      dia: HOJE,
+    });
+    expect(r).toEqual([A, OCULTA, INVENTADA].map((shopId) => ({ shopId, ...INCERTO })));
+    expect(deps.lerLojas).not.toHaveBeenCalled();
+    expect(consulta.tamanhoDoCache()).toBe(FOLGA_DE_FICHAS);
+    // e a que está no cache continua servida (lida para conferir a vitrine), não incerta
+    const misto = await consulta.consultar({
+      shopIds: [ids[0]!, INVENTADA],
+      servico: "corte",
+      dia: HOJE,
+    });
+    expect(misto).toEqual([
+      { shopId: ids[0], tem: true, primeiro: "10:00" },
+      { shopId: INVENTADA, ...INCERTO },
+    ]);
+  });
+
+  it("leituras cheias: incerto para todos os ids do pedido, sem ler", async () => {
+    let soltar: () => void = () => {};
+    const preso = new Promise<void>((ok) => (soltar = ok));
+    const { consulta } = montar({
+      lerLojas: vi.fn(async (pedidos: string[]) => {
+        await preso;
+        return [loja(A), loja(B)].filter((l) => pedidos.includes(l.id));
+      }),
+    });
+    const presos = Array.from({ length: LEITURAS_AO_MESMO_TEMPO }, () =>
+      consulta.consultar({ shopIds: [A], servico: "corte", dia: HOJE }),
+    );
+    await new Promise((ok) => setTimeout(ok, 0));
+    const r = await consulta.consultar({
+      shopIds: [B, OCULTA, INVENTADA],
+      servico: "corte",
+      dia: HOJE,
+    });
+    expect(r).toEqual([B, OCULTA, INVENTADA].map((shopId) => ({ shopId, ...INCERTO })));
+    soltar();
+    await Promise.all(presos);
+  });
+
+  it("motor que falha (exceção ou nota) e prontidão que falha: incerto naquela loja, sem cache", async () => {
+    const { consulta } = montar({
+      lojaPronta: vi.fn(async (id: string) => {
+        if (id === B) throw new Error("rede");
+        return true;
+      }),
+      primeiroHorario: vi.fn(async () => {
+        throw new Error("tem_horario_motor_falhou");
+      }),
+    });
+    const r = await consulta.consultar({ shopIds: [A, B], servico: "corte", dia: HOJE });
+    expect(r).toEqual([
+      { shopId: A, ...INCERTO },
+      { shopId: B, ...INCERTO },
+    ]);
+    expect(consulta.tamanhoDoCache()).toBe(0);
+  });
+
+  it("sem vazamento: com o motor e a prontidão falhando, oculta e inventada seguem iguais, sem incerto", async () => {
+    const { consulta, deps } = montar({
+      lerLojas: vi.fn(async (ids: string[]) =>
+        [loja(A), loja(OCULTA, { marketplace_visible: false })].filter((l) => ids.includes(l.id)),
+      ),
+      lojaPronta: vi.fn(async () => {
+        throw new Error("rede");
+      }),
+      primeiroHorario: vi.fn(async () => {
+        throw new Error("tem_horario_motor_falhou");
+      }),
+    });
+    const r = await consulta.consultar({
+      shopIds: [OCULTA, INVENTADA, A],
+      servico: "corte",
+      dia: HOJE,
+    });
+    expect(r[0]).toEqual({ shopId: OCULTA, tem: false, primeiro: null });
+    expect(r[1]).toEqual({ shopId: INVENTADA, tem: false, primeiro: null });
+    expect(r[2]).toEqual({ shopId: A, ...INCERTO });
+    // a oculta nunca chega à prontidão nem ao motor
+    expect(vi.mocked(deps.lojaPronta).mock.calls.map((c) => c[0])).toEqual([A]);
+    expect(deps.primeiroHorario).not.toHaveBeenCalled();
+  });
+});
+
+describe("tem horário: incerto sem capacidade não separa oculta de inventada", () => {
+  it("loja do cache que saiu da vitrine e id inventado respondem os dois incerto", async () => {
+    const ids = Array.from(
+      { length: FOLGA_DE_FICHAS },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    );
+    const ocultas = new Set<string>();
+    const { consulta } = montar({
+      lerLojas: vi.fn(async (pedidos: string[]) =>
+        ids
+          .filter((id) => pedidos.includes(id))
+          .map((id) => loja(id, { marketplace_visible: !ocultas.has(id) })),
+      ),
+      lerServicos: vi.fn(async (id: string) => [servico(`s-${id}`, id, 30)]),
+      primeiroHorario: vi.fn(async () => "10:00"),
+    });
+    for (let i = 0; i < FOLGA_DE_FICHAS; i += 24) {
+      await consulta.consultar({ shopIds: ids.slice(i, i + 24), servico: "corte", dia: HOJE });
+    }
+    ocultas.add(ids[0]!);
+    const r = await consulta.consultar({
+      shopIds: [ids[0]!, INVENTADA],
+      servico: "corte",
+      dia: HOJE,
+    });
+    expect(r).toEqual([
+      { shopId: ids[0], tem: false, primeiro: null, incerto: true },
+      { shopId: INVENTADA, tem: false, primeiro: null, incerto: true },
+    ]);
   });
 });

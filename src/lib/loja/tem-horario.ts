@@ -7,7 +7,12 @@ import { dataValida, FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-c
 export const MAX_LOJAS_POR_PEDIDO = 24;
 export const JANELA_DE_DIAS = 30;
 
-export type TemHorario = { shopId: string; tem: boolean; primeiro: string | null };
+/**
+ * Por loja: `tem` e o `primeiro` horário. `incerto: true` (só presente quando verdadeiro, sempre com
+ * tem false e primeiro null) = a loja NÃO foi conferida agora (sem capacidade ou falha): a página não
+ * pode dizer "sem horário" nem guardar a resposta.
+ */
+export type TemHorario = { shopId: string; tem: boolean; primeiro: string | null; incerto?: true };
 
 /** O dia pedido está entre hoje e hoje+30 (fuso da plataforma, o único das lojas)? */
 export function diaNaJanela(dia: string, agora: number): boolean {

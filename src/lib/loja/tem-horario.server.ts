@@ -147,11 +147,14 @@ export function criarConsultaTemHorario(deps: Dependencias) {
     const ids = [...new Set(pedido.shopIds.map((id) => id.toLowerCase()))];
     if (ids.length === 0 || ids.length > MAX_LOJAS_POR_PEDIDO) throw new Error("lojas_invalidas");
 
-    const resposta = new Map<string, { tem: boolean; primeiro: string | null }>();
+    const resposta = new Map<string, { tem: boolean; primeiro: string | null; incerto?: true }>();
+    // não conferida agora (capacidade ou falha): incerto, nunca "sem horário"; nunca entra no cache
+    const incerto = { tem: false, primeiro: null, incerto: true } as const;
     const chaveDe = (id: string) => `${id}|${servico}|${pedido.dia}`;
 
     // Sem ficha nem vaga, só as lojas com cache válido são lidas (para servir o cache); as outras
-    // respondem "sem horário" sem leitura nenhuma, igual para loja real, oculta ou inventada.
+    // respondem INCERTO sem leitura nenhuma. Decidido antes de saber se a loja existe ou está na
+    // vitrine: igual para loja real, oculta ou inventada (o incerto aqui não revela nada).
     encher();
     const semCapacidade = fichas < 1 || emAndamento >= TETO_EM_ANDAMENTO;
     const aLer = semCapacidade
@@ -161,16 +164,18 @@ export function criarConsultaTemHorario(deps: Dependencias) {
         })
       : ids;
     if (aLer.length === 0) {
-      return ids.map((id) => ({ shopId: id, tem: false, primeiro: null }));
+      return ids.map((id) => ({ shopId: id, ...incerto }));
     }
+    for (const id of ids) if (!aLer.includes(id)) resposta.set(id, incerto);
 
     // A loja é lida A CADA pedido, inclusive a que está no cache: a que saiu da vitrine há
     // pouco deixa de responder na hora (e fica igual a um id inventado: só esta leitura).
     // As mesmas condições da consulta pública de horários (getPublicAvailability).
     // a leitura das lojas também tem vaga, reservada ANTES dela: rajada de pedidos juntos não vira
-    // rajada de consultas ao banco (sem vaga, "sem horário" sem ler nada)
+    // rajada de consultas ao banco. Sem vaga: incerto para TODOS os ids, sem ler nada (decidido antes
+    // de saber se a loja existe: não revela nada)
     if (leiturasEmCurso >= LEITURAS_AO_MESMO_TEMPO) {
-      return ids.map((id) => ({ shopId: id, tem: false, primeiro: null }));
+      return ids.map((id) => ({ shopId: id, ...incerto }));
     }
     leiturasEmCurso++;
     let lidas: LojaLida[];
@@ -194,11 +199,14 @@ export function criarConsultaTemHorario(deps: Dependencias) {
         resposta.set(loja.id, { tem: guardado.tem, primeiro: guardado.primeiro });
       } else {
         if (guardado) cache.delete(chaveDe(loja.id));
-        // sem ficha: "sem horário" agora, sem cache e sem prontidão, serviços nem motor
-        // fila cheia também: a espera não cresce sem fim quando o motor está lento
+        // sem ficha ou fila cheia: incerto, sem prontidão, serviços nem motor. Só loja que está na
+        // vitrine chega aqui (a oculta e a inventada já saíram, iguais): o incerto só diz que a loja
+        // está na vitrine, o que a vitrine já mostra
         if (emAndamento < TETO_EM_ANDAMENTO && gastarFicha()) {
           emAndamento++;
           pendentes.push(loja);
+        } else {
+          resposta.set(loja.id, incerto);
         }
       }
     }
@@ -207,9 +215,10 @@ export function criarConsultaTemHorario(deps: Dependencias) {
       try {
         const elegiveis: LojaLida[] = [];
         await emLotes(pendentes, LOJAS_AO_MESMO_TEMPO, async (loja) => {
-          // prontidão que falha conta como "não pronta" (sem horário), não derruba o pedido
-          const pronta = await naVez(() => deps.lojaPronta(loja.id)).catch(() => false);
-          if (pronta) elegiveis.push(loja);
+          // prontidão que falha: incerto (não derruba o pedido); só loja da vitrine chega aqui
+          const pronta = await naVez(() => deps.lojaPronta(loja.id)).catch(() => null);
+          if (pronta === null) resposta.set(loja.id, incerto);
+          else if (pronta) elegiveis.push(loja);
         });
 
         // os serviços são lidos POR LOJA, com teto em cada uma: uma loja com muitos serviços com o
@@ -244,12 +253,17 @@ export function criarConsultaTemHorario(deps: Dependencias) {
                 if (h && (primeiro === null || h < primeiro)) primeiro = h;
               }
               const valor = { tem: primeiro !== null, primeiro };
-              resposta.set(loja.id, valor);
-              // o negativo incompleto não entra no cache (a próxima confere de novo)
-              if (valor.tem || !haMais) guardar(chaveDe(loja.id), valor);
+              if (!valor.tem && haMais) {
+                // negativo incompleto (sobraram serviços com o nome sem conferir): incerto, sem cache
+                resposta.set(loja.id, incerto);
+              } else {
+                resposta.set(loja.id, valor);
+                guardar(chaveDe(loja.id), valor);
+              }
             } catch {
-              // leitura ou motor com defeito nesta loja: sem horário agora, sem cache (a próxima tenta)
-              resposta.set(loja.id, { tem: false, primeiro: null });
+              // leitura ou motor com defeito nesta loja (só loja da vitrine e pronta chega aqui):
+              // incerto, sem cache (a próxima tenta)
+              resposta.set(loja.id, incerto);
             }
           }),
         );
@@ -258,9 +272,14 @@ export function criarConsultaTemHorario(deps: Dependencias) {
       }
     }
 
-    // na ordem pedida; loja inexistente ou fora da vitrine responde igual a "sem horário"
-    return ids.map((id) => {
+    // na ordem pedida; loja inexistente ou fora da vitrine responde igual a "sem horário" (nunca
+    // incerto: não passa da leitura das lojas)
+    return ids.map((id): TemHorario => {
       const r = resposta.get(id);
+      if (r?.incerto) return { shopId: id, ...incerto };
+      // sem capacidade, o que não saiu do cache é incerto: a loja do cache que saiu da vitrine fica
+      // igual a um id inventado (os dois incertos), nunca "sem horário" de um lado e incerto do outro
+      if (semCapacidade && !r) return { shopId: id, ...incerto };
       return { shopId: id, tem: r?.tem ?? false, primeiro: r?.primeiro ?? null };
     });
   }
@@ -285,7 +304,9 @@ export function dependenciasReais(): Dependencias {
       const { data, error } = await supabaseAdmin.rpc("dz23_shop_ready_for_booking", {
         _shop_id: id,
       });
-      return !error && data === true;
+      // erro da RPC é falha (incerto), não "não pronta"
+      if (error) throw new Error("tem_horario_prontidao_falhou");
+      return data === true;
     },
     daVertical(businessType) {
       return belongsToVertical(CURRENT_VERTICAL, businessType?.trim().toLowerCase());
