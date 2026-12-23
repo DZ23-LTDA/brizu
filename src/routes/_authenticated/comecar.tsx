@@ -15,7 +15,13 @@ import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 import { slugify } from "@/lib/loja/slug";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
-import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/loja/ramos";
+import {
+  GRUPOS_RAMO,
+  NOTA_RAMO_FORA_DA_VITRINE,
+  RAMOS,
+  ramoNaVitrine,
+  type RamoId,
+} from "@/lib/loja/ramos";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { logger } from "@/lib/infra/logger";
@@ -315,29 +321,39 @@ function ComecarPage() {
                   const marcado = ramos.includes(r.id);
                   const principal = ramos[0] === r.id;
                   return (
-                    <label
-                      key={r.id}
-                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-                    >
-                      <input
-                        type="checkbox"
-                        name="ramo"
-                        value={r.id}
-                        checked={marcado}
-                        onChange={(e) =>
-                          setRamos((atual) =>
-                            e.target.checked ? [...atual, r.id] : atual.filter((id) => id !== r.id),
-                          )
-                        }
-                        className="h-4 w-4 shrink-0 accent-primary"
-                      />
-                      <span className="min-w-0 flex-1">{r.descricao}</span>
-                      {principal && (
-                        <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
-                          principal
-                        </span>
+                    <div key={r.id} className="min-w-0 space-y-1">
+                      <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input
+                          type="checkbox"
+                          name="ramo"
+                          value={r.id}
+                          checked={marcado}
+                          aria-describedby={ramoNaVitrine(r) ? undefined : `comecar-nota-${r.id}`}
+                          onChange={(e) =>
+                            setRamos((atual) =>
+                              e.target.checked
+                                ? [...atual, r.id]
+                                : atual.filter((id) => id !== r.id),
+                            )
+                          }
+                          className="h-4 w-4 shrink-0 accent-primary"
+                        />
+                        <span className="min-w-0 flex-1">{r.descricao}</span>
+                        {principal && (
+                          <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
+                            principal
+                          </span>
+                        )}
+                      </label>
+                      {!ramoNaVitrine(r) && (
+                        <p
+                          id={`comecar-nota-${r.id}`}
+                          className="px-1 text-xs text-muted-foreground"
+                        >
+                          {NOTA_RAMO_FORA_DA_VITRINE}
+                        </p>
                       )}
-                    </label>
+                    </div>
                   );
                 })}
               </div>

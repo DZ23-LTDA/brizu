@@ -44,7 +44,24 @@ export type Ramo = {
   grupo: GrupoRamo;
   /** Como chamar o lugar (no singular), para textos do tipo "Esta ___ é sua?". */
   lugar: string;
+  /**
+   * Pode aparecer como cartão ou chip da vitrine pública? Padrão: sim. `false` tira o
+   * ramo só da vitrine (os chips da busca usam `segmentosNaVitrine`; os cartões da home
+   * são conferidos pelo contrato em tests/unit/vitrine-individual.test.ts): ele segue
+   * no cadastro, no banco e na busca por texto, porque uma loja desses ramos pode
+   * vender atendimento individual com hora marcada.
+   */
+  naVitrine?: boolean;
 };
+
+/** Aviso do cadastro nos ramos que o Brizu não vende na vitrine (sem promessa futura). */
+export const NOTA_RAMO_FORA_DA_VITRINE =
+  "Funciona para atendimento individual com hora marcada. Turmas e matrículas ainda não.";
+
+/** O ramo aparece na vitrine pública? (ausente = sim) */
+export function ramoNaVitrine(ramo: Pick<Ramo, "naVitrine">): boolean {
+  return ramo.naVitrine !== false;
+}
 
 export const GRUPOS_RAMO: readonly { id: GrupoRamo; nome: string }[] = [
   { id: "beleza", nome: "Beleza" },
@@ -139,6 +156,7 @@ export const RAMOS: readonly Ramo[] = [
     descricao: "Academia, pilates, yoga e personal",
     grupo: "corpo",
     lugar: "academia",
+    naVitrine: false,
   },
   {
     id: "aulas",
@@ -146,6 +164,7 @@ export const RAMOS: readonly Ramo[] = [
     descricao: "Dança, lutas, meditação e hidro",
     grupo: "corpo",
     lugar: "estúdio",
+    naVitrine: false,
   },
   {
     id: "holistico",
@@ -160,6 +179,7 @@ export const RAMOS: readonly Ramo[] = [
     descricao: "Cursos e escola de beleza",
     grupo: "cursos",
     lugar: "escola",
+    naVitrine: false,
   },
 ];
 

@@ -33,6 +33,19 @@ function montar(busca = semFiltro) {
   return { botao, form };
 }
 
+describe("Catálogo: rótulo do filtro de agendamento", () => {
+  it('o filtro se chama "Agendamento online" (não é horário livre) e mantém o valor "sim"', () => {
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    const campo = screen.getByLabelText("Agendamento online", { selector: "select" });
+    expect(screen.queryByLabelText("Disponibilidade")).toBeNull();
+    const opcoes = Array.from((campo as HTMLSelectElement).options).map((o) => [o.value, o.text]);
+    expect(opcoes).toEqual([
+      ["", "Todos"],
+      ["sim", "Com agendamento online"],
+    ]);
+  });
+});
+
 describe("Catálogo: filtros num painel no celular", () => {
   beforeEach(() => {
     mocks.navigate.mockReset();
@@ -117,7 +130,7 @@ describe("Catálogo: filtros num painel no celular", () => {
     await waitFor(() => expect(mocks.buscar).toHaveBeenCalledTimes(1));
     // o resultado do perto de mim chegou (a frase aparece no contador e no aviso)
     expect((await screen.findAllByText(/a até 10 km/)).length).toBeGreaterThan(0);
-    // no perto de mim só Serviços e Disponibilidade valem; contam só depois de aplicados
+    // no perto de mim só Serviços e Agendamento online valem; contam só depois de aplicados
     fireEvent.click(botao);
     expect(screen.queryByLabelText("Estado")).toBeNull();
     fireEvent.change(screen.getByLabelText("Serviços"), { target: { value: "Corte" } });

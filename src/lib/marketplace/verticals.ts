@@ -43,6 +43,11 @@ type MarketplaceSegment = {
   id: string;
   label: string;
   match: readonly string[];
+  /**
+   * Aparece como chip de filtro na vitrine? Padrão: sim. `false` esconde só o chip:
+   * o segmento continua casando categorias (rótulo no cartão da loja, busca por texto).
+   */
+  naVitrine?: boolean;
 };
 
 export type VerticalDef = {
@@ -156,18 +161,25 @@ const BRIZU_SEGMENTS: readonly MarketplaceSegment[] = [
     id: "academia",
     label: "Academia e pilates",
     match: ["pilates", "yoga", "ioga", "musculacao", "personal", "funcional", "crossfit", "treino"],
+    naVitrine: false,
   },
   {
     id: "aulas",
     label: "Aulas",
     match: ["danca", "luta", "jiu", "muay", "boxe", "meditacao", "hidroginastica", "natacao"],
+    naVitrine: false,
   },
   {
     id: "terapias",
     label: "Terapias integrativas",
     match: ["reiki", "acupuntura", "terapia", "aromaterapia", "reflexologia", "quiropraxia"],
   },
-  { id: "cursos", label: "Cursos", match: ["curso", "workshop", "aula de", "formacao"] },
+  {
+    id: "cursos",
+    label: "Cursos",
+    match: ["curso", "workshop", "aula de", "formacao"],
+    naVitrine: false,
+  },
 ];
 
 export const VERTICALS: Record<VerticalId, VerticalDef> = {
@@ -218,6 +230,14 @@ export const VERTICALS: Record<VerticalId, VerticalDef> = {
     segments: BRIZU_SEGMENTS,
   },
 };
+
+/** Segmentos que viram chip de filtro na vitrine (os marcados `naVitrine: false` ficam de fora). */
+export function segmentosNaVitrine(vertical: Pick<VerticalDef, "segments">): readonly {
+  id: string;
+  label: string;
+}[] {
+  return vertical.segments.filter((s) => s.naVitrine !== false);
+}
 
 /** Normaliza para comparação: minúsculas, sem acento, sem pontuação. */
 export function normalizeTerm(value: string | null | undefined): string {

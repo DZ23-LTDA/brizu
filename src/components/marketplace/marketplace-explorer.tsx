@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { ShopCard } from "./shop-card";
 import { MarketplaceEmpty, MarketplaceError, MarketplaceLoading } from "./marketplace-states";
 import { distanceKm, useGeolocation } from "@/lib/comum/geo";
-import { normalizeTerm, type VerticalDef } from "@/lib/marketplace/verticals";
+import { normalizeTerm, segmentosNaVitrine, type VerticalDef } from "@/lib/marketplace/verticals";
 
 /** Raios (km) da busca progressiva por proximidade. */
 const RADIUS_STEPS = [25, 50, 100] as const;
@@ -59,7 +59,7 @@ export function MarketplaceExplorer({
   const availableSegments = useMemo(() => {
     const present = new Set<string>();
     for (const s of shops) for (const id of s.segments) present.add(id);
-    return vertical.segments.filter((s) => present.has(s.id));
+    return segmentosNaVitrine(vertical).filter((s) => present.has(s.id));
   }, [shops, vertical]);
 
   const ufOptions = useMemo(() => {

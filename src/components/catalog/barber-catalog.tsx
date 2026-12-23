@@ -474,14 +474,14 @@ export function BarberCatalog({
           )}
           <FilterInput label="Serviços" value={service} onChange={mudarService} />
           <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
-            Disponibilidade
+            Agendamento online
             <select
               value={availability}
               onChange={(event) => mudarAvailability(event.target.value as "" | "sim")}
               className="h-10 any-pointer-coarse:h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
             >
-              <option value="">Todas</option>
-              <option value="sim">Agenda habilitada</option>
+              <option value="">Todos</option>
+              <option value="sim">Com agendamento online</option>
             </select>
           </label>
           <Button type="submit" variant="outline" className="self-end">
