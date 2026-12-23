@@ -42,9 +42,35 @@ const resposta = (faltas: ReturnType<typeof falta>[], truncado = false) => ({
   truncado,
 });
 
+/** Promessa que o teste resolve quando quer: a varredura "em voo". */
+function adiada<T>() {
+  let resolver!: (v: T) => void;
+  const promessa = new Promise<T>((r) => {
+    resolver = r;
+  });
+  return { promessa, resolver };
+}
+
+/**
+ * O servidor: a varredura não lista o que já foi registrado (registrar invalida e relê a varredura,
+ * então o mock tem de refletir o banco depois do registro, como o servidor de verdade).
+ */
+let registradas = new Set<string>();
+function servidor(faltas: ReturnType<typeof falta>[]) {
+  mocks.ler.mockImplementation(async () => resposta(faltas.filter((f) => !registradas.has(f.id))));
+}
+const registrarNoBanco = (a: { data: { appointmentId: string } }) => {
+  registradas.add(a.data.appointmentId);
+};
+
 beforeEach(() => {
-  mocks.ler.mockReset().mockResolvedValue(resposta([falta("ag-1", "Ana"), falta("ag-3", "Cris")]));
-  mocks.registrar.mockReset().mockResolvedValue({ ok: true, eventId: "evt-1" });
+  registradas = new Set();
+  mocks.ler.mockReset();
+  servidor([falta("ag-1", "Ana"), falta("ag-3", "Cris")]);
+  mocks.registrar.mockReset().mockImplementation(async (a: { data: { appointmentId: string } }) => {
+    registrarNoBanco(a);
+    return { ok: true, eventId: "evt-1" };
+  });
   mocks.toastOk.mockReset();
   mocks.toastErro.mockReset();
   mocks.toastInfo.mockReset();
@@ -92,6 +118,44 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
     expect(screen.getByRole("button", { name: /falta de Cris/ })).toBeTruthy();
   });
 
+  it("faixa do Início: leitura em voo que chega depois do registro da última falta não traz o aviso de volta", async () => {
+    const emVoo = adiada<ReturnType<typeof resposta>>();
+    mocks.ler
+      .mockReset()
+      .mockResolvedValueOnce(resposta([falta("ag-1", "Ana")]))
+      .mockReturnValueOnce(emVoo.promessa)
+      .mockResolvedValue(resposta([]));
+    const { rerender } = render(
+      <main id="conteudo" tabIndex={-1}>
+        <FaltasSemRegistro shopId="loja-a" atualizacao={[1]} />
+      </main>,
+    );
+    await verFaltas();
+    rerender(
+      <main id="conteudo" tabIndex={-1}>
+        <FaltasSemRegistro shopId="loja-a" atualizacao={[2]} />
+      </main>,
+    );
+    await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /falta de Ana/ }));
+    });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await act(async () => {
+      emVoo.resolver(resposta([falta("ag-1", "Ana")]));
+      await emVoo.promessa;
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.activeElement?.id).toBe("conteudo");
+    expect(mocks.toastOk).toHaveBeenCalledTimes(1);
+    // e a varredura foi relida depois do registro
+    await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(3));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("registro que falha de novo (passageiro) mantém o aviso", async () => {
     mocks.registrar.mockResolvedValue({ ok: false, code: "X" });
     render(<FaltasSemRegistro shopId="loja-a" />);
@@ -105,7 +169,11 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
   });
 
   it("recusa permanente (não está mais em falta) avisa e tira da lista, sem 'tente de novo'", async () => {
-    mocks.registrar.mockResolvedValue({ ok: false, code: "NAO_ESTA_EM_FALTA" });
+    // o atendimento saiu de falta: a varredura também já não o lista
+    mocks.registrar.mockImplementation(async (a: { data: { appointmentId: string } }) => {
+      registrarNoBanco(a);
+      return { ok: false, code: "NAO_ESTA_EM_FALTA" };
+    });
     render(<FaltasSemRegistro shopId="loja-a" />);
     await verFaltas();
     const botao = await screen.findByRole("button", { name: /falta de Ana/ });
@@ -192,7 +260,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
     });
 
     it("registrar a última falta fecha a janela e o chip some sem erro", async () => {
-      mocks.ler.mockResolvedValue(resposta([falta("ag-1", "Ana")]));
+      servidor([falta("ag-1", "Ana")]);
       render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
       const chip = await screen.findByRole("button", { name: /^1 falta sem registro/ });
       await act(async () => {
@@ -208,7 +276,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
     });
 
     it("com 1 falta, o nome é no singular; sem falta, nada aparece", async () => {
-      mocks.ler.mockResolvedValue(resposta([falta("ag-1", "Ana")]));
+      servidor([falta("ag-1", "Ana")]);
       const { unmount } = render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
       expect(await screen.findByRole("button", { name: /^1 falta sem registro/ })).toBeTruthy();
       unmount();
@@ -220,6 +288,90 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
         await Promise.resolve();
       });
       expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("registrar a última falta: leitura em voo que chega DEPOIS não traz o chip de volta; o foco vai ao conteúdo e a confirmação sai uma vez", async () => {
+      const emVoo = adiada<ReturnType<typeof resposta>>();
+      mocks.ler
+        .mockReset()
+        .mockResolvedValueOnce(resposta([falta("ag-1", "Ana")]))
+        // a nova carga da grade dispara outra varredura, que ainda leu o banco ANTES do registro
+        .mockReturnValueOnce(emVoo.promessa)
+        // a releitura depois do registro já vê o banco atualizado
+        .mockResolvedValue(resposta([]));
+      const { rerender } = render(
+        <main id="conteudo" tabIndex={-1}>
+          <FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[1]} />
+        </main>,
+      );
+      const chip = await screen.findByRole("button", { name: /^1 falta sem registro/ });
+      rerender(
+        <main id="conteudo" tabIndex={-1}>
+          <FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[2]} />
+        </main>,
+      );
+      await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
+      await act(async () => {
+        fireEvent.click(chip);
+      });
+      await act(async () => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: /Registrar para cobrança a falta de Ana/ }),
+        );
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      // a resposta antiga chega agora, com a falta que acabou de ser registrada
+      await act(async () => {
+        emVoo.resolver(resposta([falta("ag-1", "Ana")]));
+        await emVoo.promessa;
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.queryByRole("button", { name: /faltas? sem registro/ })).toBeNull();
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(document.activeElement?.id).toBe("conteudo");
+      expect(mocks.toastOk).toHaveBeenCalledTimes(1);
+      // e a varredura foi relida depois do registro
+      await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(3));
+      expect(screen.queryByRole("button", { name: /faltas? sem registro/ })).toBeNull();
+    });
+
+    it("registro que falha com leitura em voo: a falta continua, a pessoa é avisada e a lista é relida", async () => {
+      const emVoo = adiada<ReturnType<typeof resposta>>();
+      mocks.registrar.mockResolvedValue({ ok: false, code: "X" });
+      mocks.ler
+        .mockReset()
+        .mockResolvedValueOnce(resposta([falta("ag-1", "Ana")]))
+        .mockReturnValueOnce(emVoo.promessa)
+        .mockResolvedValue(resposta([falta("ag-1", "Ana")]));
+      const { rerender } = render(
+        <FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[1]} />,
+      );
+      const chip = await screen.findByRole("button", { name: /^1 falta sem registro/ });
+      rerender(<FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[2]} />);
+      await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
+      await act(async () => {
+        fireEvent.click(chip);
+      });
+      await act(async () => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: /Registrar para cobrança a falta de Ana/ }),
+        );
+      });
+      await waitFor(() => expect(mocks.toastErro).toHaveBeenCalledTimes(1));
+      // a leitura antiga (vazia, de antes de a falta existir) não apaga o aviso
+      await act(async () => {
+        emVoo.resolver(resposta([]));
+        await emVoo.promessa;
+      });
+      await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(3));
+      expect(
+        await screen.findByRole("button", {
+          name: /Registrar para cobrança a falta de Ana/,
+        }),
+      ).toBeTruthy();
+      expect(mocks.toastOk).not.toHaveBeenCalled();
     });
 
     it("não conseguir conferir continua sendo alerta (nunca vira 'nada pendente')", async () => {

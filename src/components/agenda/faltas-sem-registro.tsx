@@ -19,6 +19,7 @@ import { registrarFaltaPendente } from "@/lib/marcar-falta";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
+import { ID_DO_CONTEUDO } from "@/components/pular-para-conteudo";
 
 type FaltaPendente = { id: string; starts_at: string; cliente: string | null };
 
@@ -38,6 +39,10 @@ type Leitura =
  *
  * `atualizacao`: qualquer valor que muda quando a tela recarrega (a lista carregada);
  * cada mudança relê a varredura.
+ *
+ * Registrar invalida a varredura: as leituras já em voo (que podem ter lido o banco ANTES do registro)
+ * são descartadas e, terminado o registro, a varredura é relida. Assim uma resposta antiga nunca repõe
+ * na tela a falta que acabou de ser registrada (nem o chip com a contagem errada).
  *
  * `variante`: "faixa" (padrão, o aviso com a contagem e "Ver faltas") ou "chip" (a Agenda): é pendência
  * de trabalho, não erro, então vira um chip de atenção no nível do título, com a contagem no nome, que
@@ -62,6 +67,11 @@ export function FaltasSemRegistro({
   }, [ler]);
 
   const [versao, setVersao] = useState(0);
+  // geração da varredura: só a resposta da leitura da geração ATUAL entra na tela. Registrar avança a
+  // geração no início (descarta o que estava em voo) e no fim (descarta o que começou durante o registro)
+  const geracao = useRef(0);
+  // registrou a última pendência: o aviso sai da página e o foco iria para o <body>
+  const [focarConteudo, setFocarConteudo] = useState(0);
   const [lido, setLido] = useState<{ shopId: string; leitura: Leitura } | null>(null);
   const [registrando, setRegistrando] = useState<string | null>(null);
   // compacto por padrão: uma linha com a contagem; a lista abre com "Ver faltas"
@@ -75,8 +85,9 @@ export function FaltasSemRegistro({
   useEffect(() => {
     if (!shopId) return;
     let cancelado = false;
+    const minha = geracao.current;
     const gravar = (leitura: Leitura) => {
-      if (!cancelado) setLido({ shopId, leitura });
+      if (!cancelado && minha === geracao.current) setLido({ shopId, leitura });
     };
     lerRef
       .current({ data: { shopId } })
@@ -95,6 +106,15 @@ export function FaltasSemRegistro({
       cancelado = true;
     };
   }, [shopId, atualizacao, versao]);
+
+  // o elemento com o foco (o botão do aviso) saiu da página: o foco vai ao conteúdo principal, o mesmo
+  // alvo do "Pular para o conteúdo", em vez de cair no início da página
+  useEffect(() => {
+    if (focarConteudo === 0) return;
+    const ativo = document.activeElement;
+    if (ativo && ativo !== document.body && ativo.isConnected) return;
+    document.getElementById(ID_DO_CONTEUDO)?.focus();
+  }, [focarConteudo]);
 
   // Só vale a leitura da loja ATUAL (nunca a de outra loja). Enquanto relê a mesma loja
   // (nova carga ou "conferir de novo"), a última leitura fica na tela até a resposta,
@@ -135,17 +155,27 @@ export function FaltasSemRegistro({
 
   async function registrar(id: string) {
     setRegistrando(id);
-    let r: Awaited<ReturnType<typeof registrarFaltaPendente>>;
+    // a leitura em voo pode ter lido o banco antes do registro: não vale mais
+    geracao.current += 1;
+    let r: Awaited<ReturnType<typeof registrarFaltaPendente>> = "falhou";
     try {
       r = await registrarFaltaPendente({ registrarFalta: registrarFn }, id);
     } finally {
       setRegistrando(null);
+      // nem a que começou durante o registro; a releitura abaixo já vê o banco depois dele
+      geracao.current += 1;
+      setVersao((v) => v + 1);
     }
+    // falhou: a falta continua na tela (o aviso de erro já saiu em registrarFaltaPendente)
     if (r === "falhou") return;
     if (r === "ok") toast.success("Falta registrada para cobrança.");
+    const ultima = pendentes.every((f) => f.id === id);
     // era a última: a janela fecha antes de o chip sumir (sem desmontar aberta, com o foco perdido)
-    if (pendentes.every((f) => f.id === id)) setAberta(false);
-    // tira SÓ esta; as outras pendências continuam na tela
+    if (ultima) {
+      setAberta(false);
+      setFocarConteudo((n) => n + 1);
+    }
+    // tira SÓ esta; as outras pendências continuam na tela até a releitura confirmar
     setLido((atual) =>
       atual && atual.leitura.estado === "ok"
         ? {
