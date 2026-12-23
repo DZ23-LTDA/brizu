@@ -18,7 +18,8 @@
 #    nem log. O token da execução vira o nome da loja A: o spec só segue se a
 #    página pública do APP mostrar esse nome, prova de que o app lê ESTE banco;
 # 4. roda contraste-campos.spec.ts (/login), agendar-ultima-escolha.spec.ts e agendar-dia-visivel.spec.ts (celular),
-#    fontes-adiadas.spec.ts e fontes-reserva.spec.ts (o /agendar da loja A), agendar-disputa.spec.ts
+#    fontes-adiadas.spec.ts e fontes-reserva.spec.ts (o /agendar da loja A), css-no-html-com-banco.spec.ts
+#    (o /agendar e a página da loja A sem folha de estilo por link), agendar-disputa.spec.ts
 #    (celular e desktop, 4 reservas conferidas no banco) e agendamento.spec.ts
 #    (cls-paginas.spec.ts, o CLS da loja A e do /agendar dela, roda no grupo 3);
 # 5. confere no banco que o MESMO id da resposta 201 foi gravado na loja A, hoje
@@ -297,6 +298,9 @@ $PW test tests/e2e/agendar-dia-visivel.spec.ts --project=mobile-chromium --retri
 : "${E2E_BOOK_SLUG:?a loja semeada é obrigatória para os specs das fontes}"
 E2E_LOJA_FONTES="$E2E_BOOK_SLUG" $PW test tests/e2e/fontes-adiadas.spec.ts --project=desktop-chromium --retries=0
 E2E_ROTAS_FONTES="/agendar/$E2E_BOOK_SLUG,/$E2E_BOOK_SLUG" E2E_VITRINE_FONTES="/$E2E_BOOK_SLUG" $PW test tests/e2e/fontes-reserva.spec.ts --project=desktop-chromium --retries=0
+# o CSS vem no HTML e não volta por link no /agendar da loja nem na página da loja
+# (celular, depois dos pedaços sob demanda): zero <link> de estilo, zero pedido de .css
+$PW test tests/e2e/css-no-html-com-banco.spec.ts --project=mobile-chromium --retries=0
 # TEC-23: dois visitantes disputam a mesma vaga, no celular e no computador
 if command -v cygpath > /dev/null 2>&1; then
   export E2E_RESULTADO_DISPUTA="$(cygpath -m "$SAIDA")/disputa.txt"

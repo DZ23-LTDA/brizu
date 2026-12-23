@@ -43,6 +43,11 @@ describe("e2e do agendamento em três grupos", () => {
     expect(ROTEIRO).toContain(
       "$PW test tests/e2e/agendar-dia-visivel.spec.ts --project=mobile-chromium --retries=0",
     );
+    // o CSS no HTML das telas com banco (o /agendar e a página da loja) também roda em todos
+    expect(comum.map((s) => s.spec)).toContain("css-no-html-com-banco");
+    expect(ROTEIRO).toContain(
+      "$PW test tests/e2e/css-no-html-com-banco.spec.ts --project=mobile-chromium --retries=0",
+    );
     expect(comum.filter((s) => s.grupo !== null)).toEqual([]);
   });
 

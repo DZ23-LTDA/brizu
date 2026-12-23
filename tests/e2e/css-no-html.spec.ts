@@ -1,5 +1,6 @@
 import { brotliCompressSync } from "node:zlib";
 import { test, expect } from "@playwright/test";
+import { vigiar } from "./support/rede-parada";
 
 /**
  * O CSS da rota vem dentro do HTML do servidor (G6 item 9, alvo 1): a primeira
@@ -78,11 +79,7 @@ for (const rota of TELAS_SEM_FOLHA) {
   test(`${rota}: depois dos imports sob demanda, nenhum <link> de estilo nem pedido de .css`, async ({
     page,
   }) => {
-    const pedidosDeCss: string[] = [];
-    page.on("request", (r) => {
-      if (r.resourceType() === "stylesheet" || /\.css(?:[?#]|$)/.test(new URL(r.url()).pathname))
-        pedidosDeCss.push(r.url());
-    });
+    const vigia = vigiar(page);
     const resposta = await page.goto(rota);
     expect(resposta?.status()).toBe(200);
     // o HTML que o servidor mandou já traz a folha inteira (também na rota sem SSR)
@@ -100,14 +97,15 @@ for (const rota of TELAS_SEM_FOLHA) {
         await new Promise((r) => setTimeout(r, 50));
       }
     });
-    await page.waitForLoadState("networkidle");
+    // o networkidle só vale para a carga do documento: depois de rolar, espera a rede parar
+    await vigia.redeParada();
     const medida = await page.evaluate(() => ({
       links: document.querySelectorAll("link[rel~=stylesheet]").length,
       fundo: getComputedStyle(document.body).backgroundColor,
       fonte: getComputedStyle(document.body).fontFamily,
     }));
     expect(medida.links).toBe(0);
-    expect(pedidosDeCss).toEqual([]);
+    expect(vigia.pedidos).toEqual([]);
     // o CSS embutido está valendo: fundo do tema e a família do texto
     expect(medida.fundo).not.toBe("rgba(0, 0, 0, 0)");
     expect(medida.fonte).toMatch(/Inter/);
@@ -117,10 +115,7 @@ for (const rota of TELAS_SEM_FOLHA) {
 test("de /login para a home pelo app, a folha continua sem link e o estilo continua aplicado", async ({
   page,
 }) => {
-  const pedidosDeCss: string[] = [];
-  page.on("request", (r) => {
-    if (r.resourceType() === "stylesheet") pedidosDeCss.push(r.url());
-  });
+  const vigia = vigiar(page);
   await page.goto("/login");
   await page.waitForLoadState("networkidle");
   const estilosAntes = await page.evaluate(() => document.querySelectorAll("style").length);
@@ -128,7 +123,8 @@ test("de /login para a home pelo app, a folha continua sem link e o estilo conti
   // destino fixo: a marca no topo do /login leva à home
   await page.locator("a[href='/']:visible").first().click();
   await page.waitForURL((u) => u.pathname === "/");
-  await page.waitForLoadState("networkidle");
+  // sem documento novo, o networkidle não espera nada: espera a rede parar de verdade
+  await vigia.redeParada();
   const medida = await page.evaluate(() => {
     const titulo = document.querySelector("h1");
     return {
@@ -141,7 +137,7 @@ test("de /login para a home pelo app, a folha continua sem link e o estilo conti
     };
   });
   expect(medida.links).toBe(0);
-  expect(pedidosDeCss).toEqual([]);
+  expect(vigia.pedidos).toEqual([]);
   expect(medida.estilos).toBeLessThanOrEqual(estilosAntes);
   expect(medida.fundo).not.toBe("rgba(0, 0, 0, 0)");
   expect(medida.fonte).toMatch(/Inter/);
