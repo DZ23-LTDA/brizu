@@ -290,10 +290,10 @@ function BotaoDeSuporte() {
             >
               <X className="h-3 w-3" />
             </button>
-            <div id={ID_DO_TITULO} className="text-xs font-bold text-status-sucesso-fg mb-1">
+            <div id={ID_DO_TITULO} className="text-xs font-semibold text-status-sucesso-fg mb-1">
               Sofia · Suporte do Brizu
             </div>
-            <p className="text-sm font-medium text-card-foreground leading-tight">
+            <p className="text-sm text-card-foreground leading-snug">
               Oi! Sou a Sofia. Ficou com alguma dúvida? Fale com a gente no WhatsApp.
             </p>
             <div className="mt-3 flex flex-col gap-2">

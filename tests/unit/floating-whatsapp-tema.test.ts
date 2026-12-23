@@ -55,6 +55,16 @@ describe("cartão de suporte da Sofia", () => {
     expect(classe).not.toContain("text-foreground");
   });
 
+  it("o nome e a fala têm pesos distintos: o nome identifica, a fala é texto corrido", () => {
+    // antes eram vizinhos (12 px em 700 e 14 px em 500): os dois pediam atenção igual
+    const nome = classeDaTagDoTexto("Sofia · Suporte do Brizu");
+    const fala = classeDaTagDoTexto("Oi! Sou a Sofia");
+    expect(nome).toContain("font-semibold");
+    expect(nome).not.toContain("font-bold"); // nunca 700 em 12 px
+    expect(fala.filter((c) => c.startsWith("font-"))).toEqual([]);
+    expect(fala).toContain("leading-snug");
+  });
+
   it("o par card / card-foreground existe no tema claro e no escuro", () => {
     for (const seletor of [":root", ':root[data-theme="dark"]']) {
       const corpo = bloco(seletor);
