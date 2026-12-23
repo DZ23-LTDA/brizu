@@ -1,9 +1,9 @@
 import { MARCA } from "@/lib/infra/marca";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 
-export type PublicBrandKey = "barber" | "beauty";
+type PublicBrandKey = "barber" | "beauty";
 
-export type PublicBrandSeo = {
+type PublicBrandSeo = {
   key: PublicBrandKey;
   name: string;
   origin: string;

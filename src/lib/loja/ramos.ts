@@ -33,7 +33,7 @@ export const RAMO_IDS = [
 
 export type RamoId = (typeof RAMO_IDS)[number];
 
-export type GrupoRamo = "beleza" | "estetica" | "corpo";
+type GrupoRamo = "beleza" | "estetica" | "corpo";
 
 export type Ramo = {
   id: RamoId;

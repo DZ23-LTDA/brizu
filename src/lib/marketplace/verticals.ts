@@ -18,7 +18,7 @@
  */
 
 /** Valores reais da coluna `shops.business_type`. */
-export type BusinessType = "barbearia" | "salao" | "estetica";
+type BusinessType = "barbearia" | "salao" | "estetica";
 
 export const ALL_BUSINESS_TYPES: readonly BusinessType[] = ["barbearia", "salao", "estetica"];
 
@@ -28,7 +28,7 @@ export const ALL_BUSINESS_TYPES: readonly BusinessType[] = ["barbearia", "salao"
  */
 export const MOTOR_DE_AGENDA: BusinessType = "barbearia";
 
-export type VerticalId = "barber" | "beauty" | "brizu";
+type VerticalId = "barber" | "beauty" | "brizu";
 
 /**
  * Segmento de serviço exibido como filtro.
