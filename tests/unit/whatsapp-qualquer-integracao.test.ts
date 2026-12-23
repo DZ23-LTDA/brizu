@@ -35,6 +35,8 @@ const m = vi.hoisted(() => ({
   /** instante (performance.now) em que a RPC de reserva pendurada foi chamada */
   rpcPenduradaEm: undefined as number | undefined,
   gravarEPendurar: false,
+  /** instante (performance.now) em que a RPC que grava e pendura foi chamada */
+  gravouEPendurouEm: undefined as number | undefined,
   pendurarLista: false,
   pendurarFuso: false,
   gravarDepoisDoCorte: false,
@@ -301,6 +303,7 @@ async function rpcDublê(nome: string, args: Record<string, unknown>): Promise<u
     }
     if (m.gravarEPendurar) {
       // a reserva e o marcador foram gravados, mas a resposta não chega a tempo
+      m.gravouEPendurouEm ??= performance.now();
       gravarReservaDaConversa(String(args._professional_id));
       return new Promise(() => {});
     }
@@ -381,6 +384,7 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
     m.pendurarRpc = false;
     m.rpcPenduradaEm = undefined;
     m.gravarEPendurar = false;
+    m.gravouEPendurouEm = undefined;
     m.pendurarLista = false;
     m.pendurarFuso = false;
     m.gravarDepoisDoCorte = false;
@@ -544,12 +548,27 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
   it("reserva gravada no limite do prazo: confirma pela checagem durável, não pede nova tentativa", async () => {
     m.gravarEPendurar = true;
     const original = limites.prazoQualquerMs;
-    limites.prazoQualquerMs = 50;
+    const relogioOriginal = relogio.agora;
+    // Sob a carga da suíte, com 50 ms os passos anteriores às vezes gastavam o
+    // prazo e a RPC nem era chamada (nada gravado, nada a confirmar). Duas
+    // proteções: o relógio do pedido fica parado até a RPC que grava e pendura
+    // (o tempo dos passos anteriores não sai do prazo das tentativas) e o prazo
+    // é de 500 ms, porque cada passo anterior também arma o próprio timer real
+    // com o restante. Dali em diante o relógio anda com o tempo real, e o corte
+    // da RPC pendurada é o timer de verdade, como antes.
+    limites.prazoQualquerMs = 500;
+    relogio.agora = () =>
+      m.gravouEPendurouEm === undefined
+        ? 1_000_000
+        : 1_000_000 + performance.now() - m.gravouEPendurouEm;
     try {
       const r = await executeWhatsAppBooking(pedido(), 30);
+      // a RPC foi chamada e gravou: a confirmação vem da checagem durável
+      expect(m.gravouEPendurouEm).toBeDefined();
       expect(r).toMatchObject({ ok: true, appointmentId: "ag-prof-a" });
     } finally {
       limites.prazoQualquerMs = original;
+      relogio.agora = relogioOriginal;
     }
   });
 
