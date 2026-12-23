@@ -83,11 +83,24 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   {
     camada: "59a888a866",
     id: "funcionalidades-hero",
-    chaves: ["primary-foreground|", "primary-foreground/80|"],
+    // "gold-foreground|gold/90": o botão "Testar grátis" entrou no hero.
+    // MEDIÇÃO PENDENTE: as medidas deste bloco e as do botão abaixo são
+    // provisórias (as do bloco são as de antes do botão; as do botão repetem as
+    // do botão dourado do /faq) até a qa/ de medição imprimir as reais.
+    chaves: ["primary-foreground|", "primary-foreground/80|", "gold-foreground|gold/90"],
     modo: "bloco",
     medidas: m(10.53, 4.95, 10.53, 4.95),
     pagina: "/funcionalidades",
     seletor: '[data-conferido="funcionalidades-hero"]',
+  },
+  {
+    camada: "59a888a866",
+    chaves: ["gold-foreground|gold/90"],
+    modo: "elemento",
+    minimo: 4.5,
+    medidas: m(5.15, 6.51, 6.12, 6.62),
+    pagina: "/funcionalidades",
+    seletor: "[data-conferido='funcionalidades-hero'] a:has-text('Testar grátis')",
   },
   // home, hero: foto sob degradê marinho (mais escuro no celular). O meio do
   // degradê no desktop foi de 80% a 90% quando o balance dos títulos públicos

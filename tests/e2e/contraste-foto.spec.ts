@@ -470,6 +470,7 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
       "elemento / ul[aria-label='Buscas populares'] a",
       "elemento /faq a:has-text('Falar com Consultor')",
       "elemento /faq div.bg-primary-foreground\\/10",
+      "elemento /funcionalidades [data-conferido='funcionalidades-hero'] a:has-text('Testar grátis')",
     ].sort(),
   );
   // e o aviso de cookies: texto (bloco) e botões (elemento, com hover)

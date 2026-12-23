@@ -8,6 +8,8 @@ import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { REAL_FEATURES, type FeatureMetadata } from "@/lib/plataforma/features-inventory";
 import { m } from "framer-motion";
+import { Store } from "lucide-react";
+import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
 import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 
 export const Route = createFileRoute("/funcionalidades")({
@@ -71,6 +73,16 @@ function FeaturesPage() {
               Controle sua agenda e cobre sinal via Pix para acabar com as faltas — tudo em uma
               única tela.
             </p>
+            {/* O mesmo botão, texto e destino da home: quem chega por esta página
+                começa o teste sem rolar até o fim. */}
+            <div className="mt-8 flex justify-center">
+              <Button asChild size="lg" className="bg-gold text-gold-foreground hover:bg-gold/90">
+                <Link to="/login" search={{ cadastro: true }}>
+                  <Store className="mr-2 h-5 w-5" aria-hidden="true" />
+                  Testar grátis por {TRIAL_LABEL}
+                </Link>
+              </Button>
+            </div>
           </div>
         </section>
 
