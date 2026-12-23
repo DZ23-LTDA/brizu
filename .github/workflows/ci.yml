@@ -981,14 +981,24 @@ jobs:
         env:
           EVENTO: ${{ github.event_name }}
           BASE_DO_PR: ${{ github.event.pull_request.base.sha }}
+          RAMO_BASE_DO_PR: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
           # repositório público: a ref do ramo principal vem sem credencial
           git fetch --no-tags origin +refs/heads/feat/base-dz23barber:refs/remotes/origin/feat/base-dz23barber
-          if [ "$EVENTO" = pull_request ]; then
+          # A base é sempre o ramo principal. Num PR de fatia PARA ele, a base do PR (o
+          # ponto em que o PR foi aberto ou sincronizado). Em todo o resto (push nas
+          # qa/, e o PR do próprio principal para main, o #1, em que contra main todas
+          # as migrações do produto seriam "novas"), o merge-base com o principal. Num PR
+          # para outro ramo, o que o principal ainda não tem é ensaiado (mais estrito,
+          # como numa qa/). O ramo principal não tem gatilho de push: o que entra nele
+          # passou pela qa/.
+          if [ "$EVENTO" = pull_request ] && [ "$RAMO_BASE_DO_PR" = feat/base-dz23barber ]; then
             BASE="$(git merge-base "$BASE_DO_PR" HEAD)"
+            echo "PR para o ramo principal: base do PR"
           else
             BASE="$(git merge-base origin/feat/base-dz23barber HEAD)"
+            echo "evento $EVENTO${RAMO_BASE_DO_PR:+ (PR para $RAMO_BASE_DO_PR)}: merge-base com o ramo principal"
           fi
           test -n "$BASE"
           echo "base da comparação: $BASE"

@@ -277,6 +277,12 @@ describe("job reversao-das-migracoes (ci.yml)", () => {
       "git fetch --no-tags origin +refs/heads/feat/base-dz23barber:refs/remotes/origin/feat/base-dz23barber",
     );
     expect(job).toContain('BASE="$(git merge-base "$BASE_DO_PR" HEAD)"');
+    // a base do PR só num PR PARA o ramo principal; o PR do principal para main (#1)
+    // compara com o principal, senão todas as migrações do produto seriam "novas"
+    expect(job).toContain("RAMO_BASE_DO_PR: ${{ github.event.pull_request.base.ref }}");
+    expect(job).toContain(
+      'if [ "$EVENTO" = pull_request ] && [ "$RAMO_BASE_DO_PR" = feat/base-dz23barber ]; then',
+    );
     expect(job).toContain('BASE="$(git merge-base origin/feat/base-dz23barber HEAD)"');
     expect(job).toContain("git diff --no-renames --name-only --diff-filter=A");
     // nenhum arquivo novo na pasta some da lista: fora do formato, reprova
@@ -365,6 +371,9 @@ describe.skipIf(!temGit)(
       base = ["20270101000010_antiga.sql"],
       marcoNaBase?: string,
       depoisDoClone?: (origem: string) => void,
+      // o evento simulado; "{main}" e "{principal}" viram o commit de main (sem
+      // migração, anterior ao principal) e a ponta do principal no clone
+      evento: Record<string, string> = { EVENTO: "push", BASE_DO_PR: "", RAMO_BASE_DO_PR: "" },
     ): { codigo: number; saida: string; out: string } {
       const r = mkdtempSync(join(tmpdir(), "deteccao-"));
       pastas.push(r);
@@ -376,6 +385,9 @@ describe.skipIf(!temGit)(
         writeFileSync(join(origem, MARCO), marcoNaBase);
       }
       git(origem, "init", "-q", "-b", "feat/base-dz23barber");
+      // main: o começo do histórico, sem migração (o PR #1 é main <- principal)
+      git(origem, "commit", "-q", "--allow-empty", "-m", "main");
+      git(origem, "branch", "main");
       git(origem, "add", ".");
       git(origem, "commit", "-q", "-m", "base");
       const clone = join(r, "clone");
@@ -388,11 +400,23 @@ describe.skipIf(!temGit)(
       git(clone, "commit", "-q", "--allow-empty", "-m", "mudança");
       const out = join(r, "github-output");
       writeFileSync(out, "");
+      const sha = (ref: string) =>
+        execFileSync("git", ["rev-parse", ref], { cwd: clone, encoding: "utf8" }).trim();
+      const env = Object.fromEntries(
+        Object.entries(evento).map(([k, v]) => [
+          k,
+          v === "{main}"
+            ? sha("origin/main")
+            : v === "{principal}"
+              ? sha("origin/feat/base-dz23barber")
+              : v,
+        ]),
+      );
       try {
         const saida = execFileSync("bash", ["-c", script], {
           cwd: clone,
           encoding: "utf8",
-          env: { ...process.env, EVENTO: "push", BASE_DO_PR: "", GITHUB_OUTPUT: out },
+          env: { ...process.env, ...env, GITHUB_OUTPUT: out },
           stdio: ["ignore", "pipe", "pipe"],
         });
         return { codigo: 0, saida, out: readFileSync(out, "utf8") };
@@ -417,6 +441,67 @@ describe.skipIf(!temGit)(
 
     it("sem migração nova: versoes vazio e verde", () => {
       const r = detectar(() => {});
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.out).toBe("versoes=\n");
+    });
+
+    const prParaMain = { EVENTO: "pull_request", BASE_DO_PR: "{main}", RAMO_BASE_DO_PR: "main" };
+    const prDeFatia = {
+      EVENTO: "pull_request",
+      BASE_DO_PR: "{principal}",
+      RAMO_BASE_DO_PR: "feat/base-dz23barber",
+    };
+
+    it("PR do principal para main (o #1): nenhuma migração nova, verde em segundos", () => {
+      // contra main, a antiga seria "nova" e o job caía em "sem migração antiga"
+      const r = detectar(() => {}, undefined, undefined, undefined, prParaMain);
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.out).toBe("versoes=\n");
+      expect(r.saida).toContain("nenhuma migração nova");
+      expect(r.saida).toContain("(PR para main): merge-base com o ramo principal");
+    });
+
+    it("PR para main com migração que o principal não tem: ensaia (não afrouxa)", () => {
+      const r = detectar(
+        (d) => mig(d, "20270101000020_nova.sql"),
+        undefined,
+        undefined,
+        undefined,
+        prParaMain,
+      );
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.out).toContain("ate=20270101000010\n");
+      expect(r.out).toContain("versoes=20270101000020\n");
+    });
+
+    it("PR de fatia para o principal com migração nova: base do PR, ensaia", () => {
+      const r = detectar(
+        (d) => mig(d, "20270101000020_nova.sql"),
+        undefined,
+        undefined,
+        undefined,
+        prDeFatia,
+      );
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.saida).toContain("PR para o ramo principal: base do PR");
+      expect(r.out).toContain("versoes=20270101000020\n");
+    });
+
+    it("PR para outro ramo com migração que o principal não tem: ensaia", () => {
+      const r = detectar(
+        (d) => mig(d, "20270101000020_nova.sql"),
+        undefined,
+        undefined,
+        undefined,
+        { EVENTO: "pull_request", BASE_DO_PR: "{main}", RAMO_BASE_DO_PR: "release/x" },
+      );
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.saida).toContain("(PR para release/x): merge-base com o ramo principal");
+      expect(r.out).toContain("versoes=20270101000020\n");
+    });
+
+    it("PR de fatia sem migração nova: versoes vazio", () => {
+      const r = detectar(() => {}, undefined, undefined, undefined, prDeFatia);
       expect(r.codigo, r.saida).toBe(0);
       expect(r.out).toBe("versoes=\n");
     });
