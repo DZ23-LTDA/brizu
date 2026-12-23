@@ -251,21 +251,26 @@ function BarberCatalogProfilePage() {
         }}
       />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-8 sm:pt-10">
-        <section className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
+        <section className="grid gap-8 sm:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)_360px]">
           {/* A caixa tem proporção fixa antes de a foto chegar: com width/height de
               560x560 e altura automática, o navegador reservava um quadrado e, quando
               a capa retrato carregava, ela crescia ~90 px e empurrava o nome e o
               endereço (CLS 0,039 no celular, run 51184431085 e os A/B do
               medir-desempenho). A capa padrão (600x745) vai em 4:5; a foto própria,
-              de proporção desconhecida, num quadrado, a reserva de antes, recortada. */}
+              de proporção desconhecida, num quadrado, a reserva de antes, recortada.
+              De sm (640 px) a lg a foto fica numa coluna de 280 px, ao lado do nome e do cartão
+              (row-span-2): em coluna única a capa tomava 920 px a 768 px de largura e a
+              primeira tela do tablet era só a foto, sem nome nem ação. */}
           <ResponsiveImage
             src={fotoDaVitrine(profile)}
             alt={profile.image_url ? `Foto de ${profile.name}` : ""}
             width={profile.image_url ? 560 : 600}
             height={profile.image_url ? 560 : 750}
             priority
+            // o item da grade é o <picture> (ou o aviso, se a foto falhar): o row-span vai nos dois
+            pictureClassName="sm:row-span-2 lg:row-span-1"
             className={cn(
-              "min-h-72 w-full border border-border object-cover",
+              "min-h-72 w-full border border-border object-cover sm:row-span-2 lg:row-span-1",
               profile.image_url ? "aspect-square" : "aspect-[4/5]",
             )}
           />
