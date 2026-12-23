@@ -101,7 +101,7 @@ function FeaturesPage() {
             <div className="grid md:grid-cols-2 gap-12 max-w-7xl mx-auto">
               <div>
                 <div className="mb-8">
-                  <h3 className="titulo-bloco">Fidelize e Escalone</h3>
+                  <h3 className="titulo-bloco">Fidelize e escalone</h3>
                 </div>
                 <div className="space-y-4">
                   {GROWTH_FEATURES.map((f, i) => (
@@ -111,7 +111,7 @@ function FeaturesPage() {
               </div>
               <div>
                 <div className="mb-8">
-                  <h3 className="titulo-bloco">Para o seu Cliente</h3>
+                  <h3 className="titulo-bloco">Para o seu cliente</h3>
                 </div>
                 <div className="space-y-4">
                   {EXPERIENCE_FEATURES.map((f, i) => (
