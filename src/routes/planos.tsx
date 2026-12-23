@@ -588,7 +588,11 @@ function PricingCard({
               : "bg-background border border-border hover:bg-surface text-foreground",
           )}
         >
-          <Link to="/login">Testar {TRIAL_LABEL} grátis</Link>
+          {/* quem clica em "testar" é visitante novo: abre o cadastro, não a tela de entrar.
+              O cadastro não recebe o plano (o teste libera tudo; o plano se escolhe depois). */}
+          <Link to="/login" search={{ cadastro: true }}>
+            Testar {TRIAL_LABEL} grátis
+          </Link>
         </Button>
 
         <ul className="space-y-4 pt-6 border-t border-border">
