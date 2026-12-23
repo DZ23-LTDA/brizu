@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
+import { TimelineLegend } from "./timeline-day";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Clock, Users } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_DEPENDENCIA, NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
-import { TimelineLegend } from "./timeline-day";
 import type { TimelineAppt } from "./timeline-day";
 
 type WaitingItem = {
@@ -186,10 +186,7 @@ export function AgendaSidePanel({
         )}
       </Card>
 
-      <Card className="p-4">
-        <h3 className="font-semibold text-sm mb-3">Legenda</h3>
-        <TimelineLegend />
-      </Card>
+      <TimelineLegend />
     </div>
   );
 }

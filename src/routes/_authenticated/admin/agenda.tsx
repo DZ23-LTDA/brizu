@@ -1044,12 +1044,12 @@ function AgendaPage() {
       <div className="flex flex-wrap items-end gap-4 justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>
-          <p className="text-sm text-muted-foreground">
-            {/* no celular não há arraste (a remarcação é pelo detalhe do atendimento) */}
-            {celular
-              ? "Por dia, por semana, por mês ou por situação."
-              : "Por dia, por semana (arraste para remarcar), por mês ou por situação."}
-          </p>
+          {/* no celular as abas logo abaixo já dizem isso (e não há arraste): sem a frase, a grade sobe */}
+          {celular ? null : (
+            <p className="text-sm text-muted-foreground">
+              Por dia, por semana (arraste para remarcar), por mês ou por situação.
+            </p>
+          )}
         </div>
         {(view === "day" || view === "lista") && celular ? (
           // no celular a data e o "Hoje" ficam na barra fixa abaixo das abas

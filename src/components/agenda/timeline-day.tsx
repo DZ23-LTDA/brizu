@@ -601,8 +601,17 @@ export function TimelineLegend() {
     { label: "Cancelado", status: "canceled" },
     { label: "Faltou", status: "no_show" },
   ];
+  // Chave de leitura da grade, não uma seção: um rótulo discreto (apoio, no corpo normal e na cor de apoio) e os
+  // selos na mesma linha. Sem título em negrito e sem cartão, para não competir com "Horários disponíveis".
   return (
-    <div className="flex flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label="Legenda"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1.5"
+    >
+      <span aria-hidden="true" className="text-xs text-muted-foreground">
+        Legenda
+      </span>
       {items.map((i) => (
         <Badge
           key={i.status}

@@ -386,6 +386,15 @@ describe("Agenda no celular", () => {
     }
   });
 
+  it("o título não repete as abas em uma frase de apoio (a grade sobe na tela de 390 px)", async () => {
+    simularTela(true);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByTestId("agenda-lista-appt");
+    expect(screen.getByRole("heading", { level: 1, name: "Agenda" })).toBeTruthy();
+    expect(screen.queryByText(/Por dia, por semana/)).toBeNull();
+  });
+
   it("Dia de um profissional sem atendimentos diz de quem é o dia", async () => {
     simularTela(true);
     const Tela = mocks.componente!;
