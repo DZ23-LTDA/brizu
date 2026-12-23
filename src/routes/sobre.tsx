@@ -37,9 +37,19 @@ function AboutPage() {
           </div>
 
           <div className="container mx-auto px-4 relative z-10 text-center">
+            {/* De md (768 px, 48 px) em diante as quebras são explícitas: deixadas ao
+                text-wrap: balance, de 1024 px em diante o título ia em 2 linhas com a primeira a
+                0,5% da borda da coluna de 896 px ("Sinal via Pix e lembretes no WhatsApp", 891
+                px na Sora), e a troca da reserva pela Sora podia mudar a quebra. Linhas fixas, a
+                mais longa com 631 px na Sora e 629 na reserva Arial: 86% da coluna a 768 px e
+                70% a 1024. Abaixo de md o título corre solto, como os outros. */}
             <h1 className="titulo-pagina mx-auto mb-8 max-w-4xl">
-              Sinal via Pix e lembretes no WhatsApp para{" "}
-              <span className="text-gold-ink">negócios de beleza e bem-estar.</span>
+              Sinal via Pix e lembretes no <br className="hidden md:block" />
+              WhatsApp para{" "}
+              <span className="text-gold-ink">
+                negócios <br className="hidden md:block" />
+                de beleza e bem-estar.
+              </span>
             </h1>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
               Nascemos da necessidade de profissionalizar a gestão no Brasil: menos falta sem aviso,

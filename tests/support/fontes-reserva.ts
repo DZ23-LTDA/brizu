@@ -113,5 +113,5 @@ export function medirFolgaDoH1(): FolgaDoH1 | null {
 export function registroDaFolga(fonte: string, h1: FolgaDoH1): string {
   const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
   const folga = h1.folga >= 0.1 ? "10% ou mais" : pct(h1.folga);
-  return `${fonte}: ${h1.linhas} linhas numa coluna de ${h1.coluna.toFixed(1)} px, quebra igual com a coluna ±${folga}${h1.folga < FOLGA_MINIMA ? " (ABAIXO DE 3%)" : ""}`;
+  return `${fonte}: ${h1.linhas} linhas numa coluna de ${h1.coluna.toFixed(1)} px, quebra igual com a coluna ±${folga}${h1.folga < FOLGA_MINIMA ? ` (ABAIXO DE ${pct(FOLGA_MINIMA)})` : ""}`;
 }

@@ -23,12 +23,16 @@ function classesDosTitulos(texto: string): string[] {
 describe("texto das páginas públicas", () => {
   it("o H1 de /planos é multi-ramo", () => {
     const texto = fonte("src/routes/planos.tsx");
-    // a quebra de linha do código-fonte no meio da frase não conta: vale o texto corrido
-    const h1 = (/<h1[\s\S]*?<\/h1>/.exec(texto)?.[0] ?? "").replace(/\s+/g, " ");
-    expect(h1).toContain("O preço de um atendimento.");
-    expect(h1).toContain("O retorno de uma agenda cheia.");
-    // só o texto visível (sem os comentários JSX)
-    const visivel = h1.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    // só o texto visível: sem os comentários JSX (que podem citar as frases), e
+    // sem a quebra de linha do código-fonte, os <br> das quebras explícitas e os
+    // {" "} no meio da frase; vale o texto corrido
+    const visivel = (/<h1[\s\S]*?<\/h1>/.exec(texto)?.[0] ?? "")
+      .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
+      .replace(/<br[^>]*\/>/g, " ")
+      .replace(/\{" "\}/g, " ")
+      .replace(/\s+/g, " ");
+    expect(visivel).toContain("O preço de um atendimento.");
+    expect(visivel).toContain("O retorno de uma agenda cheia.");
     expect(visivel).not.toMatch(/corte|barb/i);
     // o título da aba também serve a todo ramo
     // o title do seoMeta (o da aba), não um title qualquer do arquivo

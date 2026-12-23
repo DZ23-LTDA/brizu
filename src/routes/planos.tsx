@@ -153,23 +153,28 @@ function PlansPage() {
                   /        2308 ms (já com CSS) · /funcionalidades 1852 ms
                 Agora a entrada é CSS: o título pinta com o HTML. */}
             <div className="animate-hero-in">
-              {/* A coluna do título fica fixa no degrau de 48 px (e no de 60), e não na largura
-                  da tela: com a coluna no limite, a troca da reserva pela Sora mudava a quebra
-                  (a 768 px, "O retorno de uma agenda cheia." media 739,8 px na Sora e 734,5 na
-                  reserva Arial numa coluna de 736: 3 linhas numa, 2 na outra, e a página descia
-                  50 px). Medido no Chromium, Sora 700 contra Arial Bold, -0.03em, as quebras
-                  ficam iguais nas duas fontes com a coluna 3% mais larga ou mais estreita:
-                  - sm (640 a 767): quebra entre as frases e 10,5 em (504 px); cada frase em 2
-                    linhas; qualquer coluna de 440 a 568 px dá as mesmas quebras;
-                  - md e lg: 14,55 em (698 px a 48, 873 a 60); a primeira frase ocupa 95,5% da
-                    coluna na Sora e 93,7% na reserva, a segunda não cabe (106% e 105%): 3 linhas,
-                    "cheia." na terceira, como a Sora já desenhava.
-                  O e2e fontes-reserva registra a folga de cada h1. */}
-              <h1 className="titulo-hero mx-auto mb-6 max-w-4xl sm:max-w-[10.5em] md:max-w-[14.55em]">
+              {/* As quebras do título são todas explícitas desde sm (640 px): nenhuma linha fica
+                  para o text-wrap: balance das páginas públicas decidir. Com a quebra deixada a
+                  ele, a troca da reserva pela Sora mudava a linha: a 768 px, "O retorno de uma
+                  agenda cheia." media 739,8 px na Sora e 734,5 na reserva Arial numa coluna de
+                  736 (3 linhas numa, 2 na outra, a página descia 50 px); de 640 a 767, o balance
+                  quebrava "O preço de / um atendimento." na reserva e "O preço de um /
+                  atendimento." na Sora. Com cada linha fixa, basta ela caber com folga nas duas
+                  fontes (medido no Chromium, Sora 700 contra Arial Bold, -0.03em; a coluna é a
+                  da tela menos o px-4, até max-w-4xl):
+                  - sm (640 a 767, 48 px): "O preço de um / atendimento. / O retorno de uma /
+                    agenda cheia."; a mais longa ocupa no máximo 67% da coluna;
+                  - md e lg: "O preço de um atendimento. / O retorno de uma / agenda cheia."; a
+                    mais longa ocupa no máximo 91% da coluna (768 px) e 93% (1024 px, 60 px).
+                  Abaixo de 640 px o título corre solto, como os outros. O e2e fontes-reserva
+                  confere as linhas e a folga. */}
+              <h1 className="titulo-hero mx-auto mb-6 max-w-4xl">
                 {/* multi-ramo: nada de "corte" (decisão do orquestrador, 2026-12-09). Uma cor só:
                     a palavra colorida no título fica para o hero da home. */}
-                O preço de um atendimento. <br className="hidden sm:block" />O retorno de uma agenda
-                cheia.
+                O preço de um <br className="hidden sm:block md:hidden" />
+                atendimento. <br className="hidden sm:block" />O retorno de uma{" "}
+                <br className="hidden sm:block" />
+                agenda cheia.
               </h1>
               {/* sem os três selos que ficavam aqui: repetiam esta frase e a faixa de garantias
                   mais abaixo */}

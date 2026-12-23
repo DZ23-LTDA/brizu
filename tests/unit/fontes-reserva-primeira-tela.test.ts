@@ -77,7 +77,7 @@ describe("e2e fontes-reserva: registro da folga do h1", () => {
   });
 
   it("avisa abaixo de 3%, e no teto da busca diz 10% ou mais", () => {
-    expect(registroDaFolga("reserva", h1(0.02))).toMatch(/±2\.0% \(ABAIXO DE 3%\)$/);
+    expect(registroDaFolga("reserva", h1(0.02))).toMatch(/±2\.0% \(ABAIXO DE 3\.0%\)$/);
     expect(registroDaFolga("reserva", h1(FOLGA_MINIMA))).not.toMatch(/ABAIXO/);
     expect(registroDaFolga("marca", h1(0.1))).toMatch(/±10% ou mais$/);
   });
