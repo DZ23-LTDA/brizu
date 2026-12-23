@@ -19,9 +19,9 @@ export const PUBLIC_BRANDS: Record<PublicBrandKey, PublicBrandSeo> = {
     // Brizu: a chave "barber" ficou por compatibilidade; o conteúdo é o do Brizu.
     name: "Brizu",
     origin: MARCA.origem,
-    audience: "Salões, barbearias, estética, unhas, academias, pilates, terapias e cursos",
+    audience: "Salões, barbearias, estética, unhas, tattoo, massagem e terapias",
     description:
-      "Agenda, clientes, WhatsApp, financeiro e vitrine para negócios de beleza, estética e bem-estar.",
+      "Agenda, clientes, WhatsApp, financeiro e vitrine para negócios de beleza, estética e bem-estar com atendimento individual e hora marcada.",
     tone: "Acolhedor, claro e prático.",
     logoPath: "/brand/icon-512.png",
   },

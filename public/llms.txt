@@ -1,6 +1,6 @@
 # Brizu
 
-> Brizu é um marketplace e um sistema de gestão brasileiro para negócios de beleza, estética, bem-estar, fitness e cursos. Clientes encontram e agendam serviços perto de casa, de graça; donos de negócios usam agenda online, sinal via Pix, lembretes no WhatsApp, clientes, caixa e pagamentos.
+> Brizu é um marketplace e um sistema de gestão brasileiro para negócios de beleza, estética e bem-estar com atendimento individual e hora marcada. Clientes encontram e agendam serviços perto de casa, de graça; donos de negócios usam agenda online, sinal via Pix, lembretes no WhatsApp, clientes, caixa e pagamentos.
 
 ## O que é
 
@@ -11,7 +11,7 @@ O Brizu tem duas partes:
 
 ## Para quem é
 
-Barbearias, salões de cabelo, unhas, cílios e sobrancelha, maquiagem, depilação, micropigmentação, bronzeamento, tattoo e piercing, estética e spa, clínicas estéticas, podologia, massagem, academias e pilates, aulas, terapias integrativas e cursos — de profissionais autônomos a equipes com mais de 15 profissionais. Atende todo o Brasil, em português.
+Barbearias, salões de cabelo, unhas, cílios e sobrancelha, maquiagem, depilação, micropigmentação, bronzeamento, tattoo e piercing, estética e spa, clínicas estéticas, podologia, massagem e terapias integrativas, sempre com atendimento individual e hora marcada (aula individual ou personal com hora marcada serve; turmas, matrículas e acesso livre ainda não) — de profissionais autônomos a equipes com mais de 15 profissionais. Atende todo o Brasil, em português.
 
 ## Como funciona
 

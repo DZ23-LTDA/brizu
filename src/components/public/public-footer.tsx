@@ -30,8 +30,8 @@ export function PublicFooter() {
             </Link>
 
             <p className="text-white/70 text-sm leading-relaxed max-w-xs">
-              Agenda, clientes, WhatsApp e vitrine para salões, barbearias, estética, academias,
-              terapias e cursos. Tudo num lugar só.
+              Agenda, clientes, WhatsApp e vitrine para salões, barbearias, estética, massagem e
+              terapias. Atendimento individual, com hora marcada.
             </p>
 
             {/* Redes sociais do Brizu: entram quando os perfis existirem (os do Barber saíram). */}

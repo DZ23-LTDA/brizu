@@ -535,11 +535,11 @@ function LoginPage() {
                 Sua empresa num lugar só.
               </h2>
               <p className="text-lg text-white/70 leading-relaxed mb-8">
-                Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética,
-                bem-estar e cursos.
+                Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética e
+                bem-estar, com atendimento individual e hora marcada.
               </p>
               <div className="flex flex-wrap gap-2">
-                {["Beleza", "Estética", "Bem-estar", "Cursos"].map((s) => (
+                {["Beleza", "Estética", "Bem-estar"].map((s) => (
                   <span
                     key={s}
                     className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/70"

@@ -40,7 +40,7 @@ describe("texto da tela de login", () => {
 
   it("descreve o que já existe: agenda, clientes, lembretes no WhatsApp e financeiro", () => {
     expect(login.replace(/\s+/g, " ")).toContain(
-      "Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética, bem-estar e cursos.",
+      "Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética e bem-estar, com atendimento individual e hora marcada.",
     );
   });
 });

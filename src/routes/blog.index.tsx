@@ -102,7 +102,7 @@ export const Route = createFileRoute("/blog/")({
     ...seoMeta({
       title: "Blog Brizu — Gestão, marketing e tendências para negócios de beleza e bem-estar",
       description:
-        "Conteúdo prático para donos e profissionais de salões, barbearias, estética, bem-estar, fitness e cursos: gestão, marketing, IA, WhatsApp, fidelização e tendências.",
+        "Conteúdo prático para donos e profissionais de salões, barbearias, estética e bem-estar: gestão, marketing, IA, WhatsApp, fidelização e tendências.",
       path: "/blog",
     }),
     scripts: [

@@ -131,8 +131,8 @@ const BARBER_SEGMENTS: readonly MarketplaceSegment[] = [
 ] as const;
 
 /**
- * Brizu: um produto só para todos os ramos (beleza, estética, bem-estar, fitness
- * e cursos). Os segmentos juntam os das duas verticais antigas e acrescentam os
+ * Brizu: um produto só para todos os ramos (beleza, estética e bem-estar com atendimento
+ * individual; academia, aulas e cursos ficam no cadastro, fora da vitrine). Os segmentos juntam os das duas verticais antigas e acrescentam os
  * ramos novos; continuam casando só com categorias de serviço que existem de fato.
  */
 const BRIZU_SEGMENTS: readonly MarketplaceSegment[] = [
@@ -226,7 +226,7 @@ export const VERTICALS: Record<VerticalId, VerticalDef> = {
     marketplaceTitle: "Encontre o seu",
     marketplaceTitleAccent: "lugar de beleza e bem-estar",
     marketplaceSubtitle:
-      "Salões, barbearias, estética, unhas, academias, pilates, terapias e cursos na sua região.",
+      "Salões, barbearias, estética, unhas, tattoo, massagem e terapias na sua região, com hora marcada.",
     segments: BRIZU_SEGMENTS,
   },
 };

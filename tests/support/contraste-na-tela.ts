@@ -130,7 +130,11 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   // home, cartões de segmento: foto com degradê preto (85% → 60% → transparente)
   {
     // G6 item 9: fotos de 928 px reduzidas a 600x745 e medidas de novo (2026-12-09)
-    camada: "e4ff7b3d9d",
+    // 23/12: a grade passou de 12 para 7 cartões (só atendimento individual) e o primeiro,
+    // Cabelo, é o destaque de duas colunas; o texto continua branco sobre o mesmo degradê.
+    // Medidas mantidas até a qa/ medir a grade nova (esperado: iguais, ±0,5; o pior caso
+    // provável é o destaque no celular, recortado a 16:10)
+    camada: "d451df40b0",
     id: "home-segmento",
     chaves: ["white|", "white|black/60", "white|black/85"],
     modo: "bloco",

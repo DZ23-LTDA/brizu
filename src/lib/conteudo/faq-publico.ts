@@ -20,7 +20,7 @@ export const FAQ_HOME: { q: string; a: string }[] = [
   },
   {
     q: "O Brizu é só para salões?",
-    a: "Não. É para todos os cuidados: cabelo, barba, unhas, cílios, estética, clínicas, tattoo, massagem, academias, pilates, yoga, terapias integrativas e cursos.",
+    a: "Não. É para beleza, estética e bem-estar com atendimento individual e hora marcada: cabelo, barba, unhas, cílios, estética, clínicas, tattoo, massagem e terapias integrativas.",
   },
   {
     q: "Como cadastro meu negócio?",
@@ -101,7 +101,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "O Brizu serve para academia, pilates, tatuagem e cursos?",
-    a: "Sim. Além de salões, barbearias e estética, o Brizu atende unhas, cílios, maquiagem, depilação, micropigmentação, tattoo e piercing, clínicas, podologia, massagem, academias, pilates, aulas, terapias integrativas e cursos.",
+    a: "Tatuagem e piercing, sim: cada atendimento tem um profissional, um horário e uma duração. Aula individual ou personal com hora marcada também funciona do mesmo jeito. Turmas, matrículas e acesso livre ainda não: o Brizu não controla vagas por aula nem lista de alunos. Além disso, atende salões, barbearias, estética, unhas, cílios, maquiagem, depilação, micropigmentação, clínicas, podologia, massagem e terapias integrativas.",
   },
   {
     q: "Como funciona a migração de outros sistemas?",

@@ -74,8 +74,7 @@ function AboutPage() {
                     A <strong className="text-foreground font-bold">Brizu</strong> é uma plataforma
                     brasileira que combina agenda inteligente, sinal via Pix, lembretes automáticos
                     no WhatsApp e gestão financeira em um único produto, pensado para salões,
-                    barbearias, clínicas, estúdios, academias e escolas que querem crescer sem
-                    perder o controle.
+                    barbearias, clínicas e estúdios que querem crescer sem perder o controle.
                   </p>
                   <p>
                     Atendemos donos que cansaram de planilhas, lembretes manuais e perda de cliente
@@ -124,12 +123,12 @@ function AboutPage() {
                 </div>
                 <div className="space-y-4 pt-8">
                   <img
-                    src="/marketing/brizu/sobre-pilates.webp"
+                    src="/marketing/brizu/massagem.webp"
                     className="rounded-2xl w-full aspect-square object-cover border border-white/5"
-                    alt="Instrutora orientando aluna no aparelho de pilates"
+                    alt="Massagista fazendo massagem com pedras quentes em uma cliente"
                     loading="lazy"
-                    width={800}
-                    height={800}
+                    width={600}
+                    height={745}
                   />
                   <img
                     src="/marketing/brizu/sobre-salao.webp"

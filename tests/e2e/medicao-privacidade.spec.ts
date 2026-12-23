@@ -253,7 +253,7 @@ test.describe("medição pública sem o texto da busca (TEC-10)", () => {
     await page.goto(base() + "/");
     await escolher(page, "Aceitar");
     await expect.poll(() => r.gtm.length).toBeGreaterThan(0);
-    await page.getByPlaceholder("Corte, unhas, pilates…").fill(MARCA);
+    await page.getByPlaceholder("Corte, unhas, massagem…").fill(MARCA);
     await page.getByPlaceholder("Cidade").fill(`${MARCA}c`);
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(MARCA));
@@ -286,7 +286,7 @@ test.describe("medição pública sem o texto da busca (TEC-10)", () => {
     const r = await interceptar(page);
     await page.goto(base() + "/");
     await escolher(page, "Só os essenciais");
-    await page.getByPlaceholder("Corte, unhas, pilates…").fill(MARCA);
+    await page.getByPlaceholder("Corte, unhas, massagem…").fill(MARCA);
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(MARCA));
     await page.goto(`${base()}/sou-cliente?q=${MARCA}&servico=${MARCA}s`);

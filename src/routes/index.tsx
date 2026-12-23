@@ -24,8 +24,10 @@ import {
 } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/infra/marca";
 import { FAQ_HOME } from "@/lib/conteudo/faq-publico";
+import type { RamoId } from "@/lib/loja/ramos";
 import { listarNovidades } from "@/lib/conteudo/novidades.functions";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { AppPromoSection } from "@/components/marketing/app-promo-section";
@@ -42,104 +44,85 @@ import { BrizuLogo } from "@/components/ui/BrandIdentity";
 const IMG = "/marketing/brizu";
 
 /** Atalhos de busca: caem na vitrine (/sou-cliente) já filtrada pelo termo. */
-const BUSCAS_POPULARES = ["Corte", "Unhas em gel", "Sobrancelha", "Massagem", "Pilates"];
+const BUSCAS_POPULARES = ["Corte", "Unhas em gel", "Sobrancelha", "Massagem", "Barba"];
 
+/*
+ * O Brizu vende atendimento individual com hora marcada (profissional + serviço +
+ * duração): não tem turma, vaga por aula nem matrícula. Cada categoria abaixo aponta o
+ * `ramo` do catálogo (src/lib/loja/ramos.ts) que ela representa, e o teste
+ * tests/unit/vitrine-individual.test.ts confere que todos estão na vitrine (naVitrine).
+ */
+
+/** Cartões com foto. O primeiro é o destaque (ocupa duas colunas). */
 const SEGMENTOS: {
   titulo: string;
   busca: string;
   img: string;
   alt: string;
+  ramo: RamoId;
 }[] = [
-  {
-    titulo: "Barba & visagismo",
-    busca: "Barba",
-    img: "barbearia",
-    alt: "Barbeiro acertando a barba de um cliente com navalha",
-  },
   {
     titulo: "Cabelo",
     busca: "Cabelo",
     img: "salao",
     alt: "Cabeleireira finalizando o cabelo ondulado de uma cliente sorridente",
+    ramo: "salao",
+  },
+  {
+    titulo: "Barba & visagismo",
+    busca: "Barba",
+    img: "barbearia",
+    alt: "Barbeiro acertando a barba de um cliente com navalha",
+    ramo: "barbearia",
   },
   {
     titulo: "Unhas",
     busca: "Unhas",
     img: "unhas",
     alt: "Manicure aplicando esmalte coral nas unhas de uma cliente",
+    ramo: "nails",
   },
   {
     titulo: "Estética facial",
     busca: "Estética",
     img: "estetica",
     alt: "Esteticista fazendo tratamento facial relaxante",
-  },
-  {
-    titulo: "Tattoo & piercing",
-    busca: "Tatuagem",
-    img: "tattoo",
-    alt: "Tatuador fazendo traço fino no antebraço de um cliente",
+    ramo: "estetica",
   },
   {
     titulo: "Massagem",
     busca: "Massagem",
     img: "massagem",
     alt: "Massagista fazendo massagem com pedras quentes",
-  },
-  // fotos geradas com o fal (google/nano-banana-2.1) em 2026-11-23, no estilo das acima
-  {
-    titulo: "Pilates & academia",
-    busca: "Pilates",
-    img: "pilates",
-    alt: "Instrutora ajustando a postura de uma aluna no aparelho de pilates",
+    ramo: "massagem",
   },
   {
-    titulo: "Yoga",
-    busca: "Yoga",
-    img: "yoga",
-    alt: "Turma de yoga alongando em um estúdio iluminado com plantas",
-  },
-  {
-    titulo: "Dança",
-    busca: "Dança",
-    img: "danca",
-    alt: "Casal sorrindo enquanto dança forró numa aula",
-  },
-  {
-    titulo: "Lutas",
-    busca: "Jiu-jitsu",
-    img: "lutas",
-    alt: "Aluna de jiu-jítsu sorrindo enquanto treina uma técnica no tatame",
+    titulo: "Tattoo & piercing",
+    busca: "Tatuagem",
+    img: "tattoo",
+    alt: "Tatuador fazendo traço fino no antebraço de um cliente",
+    ramo: "tattoo",
   },
   {
     titulo: "Terapias integrativas",
     busca: "Reiki",
     img: "terapias",
     alt: "Terapeuta fazendo reiki em uma cliente deitada numa sala tranquila",
-  },
-  {
-    titulo: "Cursos",
-    busca: "Curso",
-    img: "cursos",
-    alt: "Instrutora ensinando penteado em cabeça de treino para duas alunas",
+    ramo: "holistico",
   },
 ];
 
-const OUTRAS_CATEGORIAS = [
-  "Sobrancelhas & cílios",
-  "Estética corporal",
-  "Maquiagem",
-  "Depilação",
-  "Micropigmentação",
-  "Harmonização",
-  "Podologia",
-  "Bronzeamento",
-  "Academia",
-  "Personal trainer",
-  "Meditação",
-  "Hidroginástica",
-  "Acupuntura",
-  "Escola de beleza",
+/** Etiquetas rápidas, sem foto. */
+const OUTRAS_CATEGORIAS: { nome: string; ramo: RamoId }[] = [
+  { nome: "Sobrancelhas & cílios", ramo: "cilios" },
+  { nome: "Estética corporal", ramo: "estetica" },
+  { nome: "Maquiagem", ramo: "maquiagem" },
+  { nome: "Depilação", ramo: "depilacao" },
+  { nome: "Micropigmentação", ramo: "micro" },
+  { nome: "Harmonização", ramo: "clinica" },
+  { nome: "Podologia", ramo: "podologia" },
+  { nome: "Bronzeamento", ramo: "bronze" },
+  { nome: "Acupuntura", ramo: "holistico" },
 ];
 
 const PASSOS = [
@@ -195,7 +178,7 @@ export const Route = createFileRoute("/")({
     ...seoMeta({
       title: "Brizu — agende salão, barbearia, estética e bem-estar perto de você",
       description:
-        "Encontre e agende online cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos perto de você. Para negócios: agenda, sinal via Pix, lembretes no WhatsApp e gestão.",
+        "Encontre e agende online cabelo, barba, unhas, estética, tattoo e massagem perto de você, com hora marcada. Para negócios: agenda, sinal via Pix, lembretes no WhatsApp e gestão.",
       path: "/",
       image: `${MARCA.origem}/assets/og-brizu.png`,
     }),
@@ -315,8 +298,8 @@ function Hero() {
             Agende beleza, estética e bem-estar <span className="text-gold">perto de você.</span>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
-            Cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos. Veja serviços e
-            horários livres e agende em poucos toques.
+            Cabelo, barba, unhas, estética, tattoo e massagem, com atendimento individual. Veja
+            serviços e horários livres e agende em poucos toques.
           </p>
 
           <div role="search">
@@ -331,7 +314,7 @@ function Hero() {
                   type="search"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Corte, unhas, pilates…"
+                  placeholder="Corte, unhas, massagem…"
                   autoComplete="off"
                   enterKeyHint="next"
                   className="min-w-0 bg-transparent py-1 text-base shadow-none outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
@@ -432,34 +415,49 @@ function Segmentos() {
         Para cada estilo, um especialista
       </h2>
       <p className="mt-3 max-w-2xl text-muted-foreground">
-        Do degradê à drenagem, da manicure ao pilates, da dança ao reiki. Tudo num lugar só.
+        Do degradê à drenagem, da manicure ao reiki. Atendimento individual, com hora marcada.
       </p>
-      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {SEGMENTOS.map((seg) => (
-          <Link
-            key={seg.titulo}
-            to="/sou-cliente"
-            search={{ q: seg.busca }}
-            className="group relative overflow-hidden rounded-2xl"
-          >
-            <img
-              src={`${IMG}/${seg.img}.webp`}
-              // todas as fotos da grade têm 600x745 (G6 item 9: as de 928 px eram
-              // 2,5x mais pesadas para o mesmo quadradinho)
-              width={600}
-              height={745}
-              alt={seg.alt}
-              loading="lazy"
-              className="aspect-[4/5] h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-            <span
-              data-conferido="home-segmento"
-              className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/60 to-transparent p-3 pt-10 font-semibold text-white"
+      {/* 7 cartões: o destaque (Cabelo) ocupa duas colunas. 2 colunas no celular (1 + 3 pares) e
+          4 de 640 px (sm) em diante (destaque + 2, depois 4): nenhuma fileira fica com cartão sozinho */}
+      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {SEGMENTOS.map((seg, i) => {
+          const destaque = i === 0;
+          return (
+            <Link
+              key={seg.titulo}
+              to="/sou-cliente"
+              search={{ q: seg.busca }}
+              className={cn(
+                "group relative overflow-hidden rounded-2xl",
+                destaque && "col-span-2 aspect-[16/10] sm:aspect-auto",
+              )}
             >
-              {seg.titulo}
-            </span>
-          </Link>
-        ))}
+              <img
+                src={`${IMG}/${seg.img}.webp`}
+                // todas as fotos da grade têm 600x745 (G6 item 9: as de 928 px eram
+                // 2,5x mais pesadas para o mesmo quadradinho); o tamanho na tela vem da
+                // classe (aspecto fixo), então nada se mexe quando a foto chega
+                width={600}
+                height={745}
+                alt={seg.alt}
+                loading="lazy"
+                className={cn(
+                  "w-full object-cover transition-transform duration-300 group-hover:scale-105",
+                  destaque ? "absolute inset-0 h-full object-[50%_30%]" : "aspect-[4/5] h-full",
+                )}
+              />
+              <span
+                data-conferido="home-segmento"
+                className={cn(
+                  "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/60 to-transparent p-3 pt-10 font-semibold text-white",
+                  destaque && "text-lg sm:p-4 sm:pt-12",
+                )}
+              >
+                {seg.titulo}
+              </span>
+            </Link>
+          );
+        })}
       </div>
       <ul
         id="outras-categorias"
@@ -467,13 +465,13 @@ function Segmentos() {
         className="mt-6 flex flex-wrap gap-2"
       >
         {OUTRAS_CATEGORIAS.map((cat, i) => (
-          <li key={cat} hidden={!todas && i >= CATEGORIAS_VISIVEIS}>
+          <li key={cat.nome} hidden={!todas && i >= CATEGORIAS_VISIVEIS}>
             <Link
               to="/sou-cliente"
-              search={{ q: cat }}
+              search={{ q: cat.nome }}
               className="inline-flex items-center rounded-full border border-border px-3 py-1.5 any-pointer-coarse:min-h-11 text-sm hover:border-gold-ink hover:text-gold-ink"
             >
-              {cat}
+              {cat.nome}
             </Link>
           </li>
         ))}
@@ -531,7 +529,7 @@ function ParaNegocios() {
           <p className="mt-3 text-white/75">
             Cada cliente que não aparece deixa um horário vago que ninguém mais pode usar. E cada
             &quot;tem horário amanhã?&quot; respondido à mão é tempo longe do atendimento. O Brizu
-            cuida disso para salões, barbearias, clínicas, estúdios, academias e escolas.
+            cuida disso para salões, barbearias, clínicas e estúdios.
           </p>
           {/* G6, item 1: no celular, sem rolar, o que faz, o ganho em dinheiro e o
               teste grátis vêm antes da lista de recursos */}

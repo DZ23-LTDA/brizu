@@ -580,7 +580,6 @@ const CURATED_COVERS: Record<BlogBrand, readonly string[]> = {
     `${MARCA.origem}/marketing/brizu/sobre-hero.webp`,
     `${MARCA.origem}/marketing/brizu/sobre-estetica.webp`,
     `${MARCA.origem}/marketing/brizu/sobre-unhas.webp`,
-    `${MARCA.origem}/marketing/brizu/sobre-pilates.webp`,
     `${MARCA.origem}/marketing/brizu/sobre-salao.webp`,
     `${MARCA.origem}/marketing/brizu/planos-hero.webp`,
   ],
