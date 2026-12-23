@@ -24,8 +24,8 @@ persona, sem montar ambiente:
 - **páginas públicas, para a revisão da hierarquia editorial**
   (`tests/e2e/homologacao-publicas.spec.ts`), página inteira e sem sessão: a home,
   /planos, /funcionalidades, o /blog, um artigo com subtítulos, lista e parágrafo longo
-  (o post de `tests/e2e/fixtures/blog-publicado.sql`, removido no fim), /termos,
-  /politica e o cartão da Sofia aberto sobre a home (de 640 px para cima ele abre sozinho;
+  (o post de `tests/e2e/fixtures/blog-publicado.sql`, removido no fim), /sobre,
+  /termos, /politica e o cartão da Sofia aberto sobre a home (de 640 px para cima ele abre sozinho;
   em 390, pelo clique). Nas outras páginas a mascote aparece com o cartão fechado. A
   captura mostra a página sem texto trocado: o domínio público da marca que ela escreve
   (`brizu.com.br`, `brizu.com.br/seu-negocio` e, no lembrete de exemplo da home,

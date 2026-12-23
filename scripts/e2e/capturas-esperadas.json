@@ -65,6 +65,7 @@
     { "captura": "funcionalidades--pagina-inteira" },
     { "captura": "blog--indice" },
     { "captura": "blog--artigo" },
+    { "captura": "sobre--pagina-inteira" },
     { "captura": "termos--pagina-inteira" },
     { "captura": "politica--pagina-inteira" },
     { "captura": "sofia--cartao-aberto-na-home" }

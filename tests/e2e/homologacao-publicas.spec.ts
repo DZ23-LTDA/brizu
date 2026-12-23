@@ -16,15 +16,15 @@ import { requireE2EEnv } from "./support/safety";
 /**
  * Capturas das páginas PÚBLICAS para a revisão da hierarquia editorial: a home, os
  * planos, as funcionalidades, o blog (índice e um artigo com subtítulos, lista e
- * parágrafo longo, o post de tests/e2e/fixtures/blog-publicado.sql), os termos, a
- * política e o cartão da Sofia aberto sobre a home. Saem em 390 e 1280 px, nos dois
+ * parágrafo longo, o post de tests/e2e/fixtures/blog-publicado.sql), o /sobre, os
+ * termos, a política e o cartão da Sofia aberto sobre a home. Saem em 390 e 1280 px, nos dois
  * temas, página inteira, sem sessão (como o visitante as vê). Nada é gravado: as
  * páginas só são lidas.
  *
  * A Sofia: o cartão abre sozinho uma vez por sessão, de 640 px para cima, aos 5 s.
- * Nas seis páginas o convite já conta como feito (a chave da sessão gravada antes de
+ * Nas oito telas o convite já conta como feito (a chave da sessão gravada antes de
  * abrir): a mascote aparece, o cartão não, e a captura não depende do relógio. Na
- * sétima, num contexto novo, em 1280 espera a abertura sozinha e em 390 (sem convite
+ * nona, num contexto novo, em 1280 espera a abertura sozinha e em 390 (sem convite
  * automático) abre pelo clique. Com o movimento reduzido do contexto, a mascote fica
  * na imagem parada (sem vídeo, que a captura recusa).
  *
@@ -60,6 +60,7 @@ const TITULOS = {
   funcionalidades: /Menos falta/,
   blog: /Conhecimento para negócios de beleza e bem-estar/,
   artigo: /^Post de teste do axe$/,
+  sobre: /^Sinal via Pix e lembretes no WhatsApp para negócios de beleza e bem-estar\.$/,
   termos: /^Termos de Uso$/,
   politica: /Política de Privacidade/,
 } as const;
@@ -151,7 +152,7 @@ for (const tema of TEMAS)
         }
       }
 
-      // as seis páginas, com o convite da Sofia já feito nesta sessão
+      // as oito telas, com o convite da Sofia já feito nesta sessão
       const ctx = await abrirContexto(browser, l, tema);
       try {
         await conviteFeito(ctx);
@@ -166,6 +167,8 @@ for (const tema of TEMAS)
         await capturar(page, l, tema, "blog", "indice");
         await pronta(page, tema, "/blog/post-de-teste-axe", TITULOS.artigo);
         await capturar(page, l, tema, "blog", "artigo");
+        await pronta(page, tema, "/sobre", TITULOS.sobre);
+        await capturar(page, l, tema, "sobre", "pagina-inteira");
         await pronta(page, tema, "/termos", TITULOS.termos);
         await capturar(page, l, tema, "termos", "pagina-inteira");
         await pronta(page, tema, "/politica", TITULOS.politica);

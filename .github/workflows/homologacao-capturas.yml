@@ -6,7 +6,7 @@ name: Capturas da homologação
 # dado (Início, Agenda, Atendimento, cabeçalho, Clientes, Financeiro e o 409 do
 # /agendar) e, no PH-10, as telas do profissional, das comandas, do checkout do
 # plano e da área do cliente nas duas visões, e, nas páginas públicas, a home, os
-# planos, as funcionalidades, o blog, um artigo, os termos, a política e o cartão da
+# planos, as funcionalidades, o blog, um artigo, o /sobre, os termos, a política e o cartão da
 # Sofia (com o LCP da home e dos planos em lcp.json), em 390 e 1280 nos dois temas, com
 # dados 100% sintéticos, para a sessão de homologação (PROMPT DE HOMOLOGAÇÃO v2)
 # percorrer por persona. Fora
