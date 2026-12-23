@@ -436,6 +436,91 @@ describe("poses no cartão", () => {
   });
 });
 
+/*
+ * CLS: a mascote já está pintada quando o cartão aparece (sozinho aos 5 s no computador, ou no
+ * toque). Se o cartão entrar no fluxo da caixa fixa, a caixa cresce e o navegador conta a mascote
+ * como deslocada (0,0172 na home e no /planos a 1280 px, medido em tests/e2e/cls-paginas.spec.ts).
+ * O jsdom não calcula layout; o que se trava aqui é o que decide o layout: a caixa fixa e a
+ * mascote não mudam de classe nem de lugar na árvore, e o cartão fica fora do fluxo.
+ */
+describe("a mascote não sai do lugar quando o cartão aparece", () => {
+  const FLUXO = /^(?:flex|inline-flex|grid|flex-col|flex-col-reverse|gap-\S+|items-\S+)$/;
+  const retrato = () => {
+    const caixa = mascote().parentElement!;
+    return {
+      caixa,
+      classesDaCaixa: caixa.className,
+      classesDaMascote: mascote().className,
+      // a mascote é sempre o primeiro filho da caixa: nada entra antes dela
+      primeiroFilho: caixa.firstElementChild,
+    };
+  };
+  const confere = (antes: ReturnType<typeof retrato>) => {
+    const depois = retrato();
+    expect(depois.caixa).toBe(antes.caixa);
+    expect(depois.classesDaCaixa).toBe(antes.classesDaCaixa);
+    expect(depois.classesDaMascote).toBe(antes.classesDaMascote);
+    expect(depois.primeiroFilho).toBe(mascote());
+    expect(antes.primeiroFilho).toBe(mascote());
+    // o cartão mora na mesma caixa, mas em absoluto, acima da mascote: não empurra nada
+    expect(cartao()!.parentElement).toBe(depois.caixa);
+    expect(cartao()).toHaveClass("absolute", "bottom-full", "right-0");
+    expect(cartao()).not.toHaveClass("relative");
+    expect(cartao()).not.toHaveClass("static");
+  };
+
+  it("a caixa fixa não é coluna nem grade: tem só a mascote no fluxo", () => {
+    montar();
+    const { caixa } = retrato();
+    expect(caixa).toHaveClass("fixed");
+    expect(caixa.className.split(/\s+/).filter((c) => FLUXO.test(c))).toEqual([]);
+    // sem flex na caixa, o que está no fluxo é bloco: em linha sobraria a folga da linha de texto
+    expect(mascote()).toHaveClass("block");
+    abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Esconder a Sofia" }));
+    expect(screen.getByRole("button", { name: "Mostrar a Sofia" })).toHaveClass("block");
+  });
+
+  it("convite automático no computador: mesma caixa e mesma mascote antes e depois", () => {
+    telaLarga = true;
+    montar();
+    const antes = retrato();
+    expect(cartao()).toBeNull();
+    passar(2000);
+    expect(cartao()).not.toBeNull();
+    confere(antes);
+  });
+
+  it("toque na mascote no celular: mesma caixa e mesma mascote antes e depois", () => {
+    montar();
+    const antes = retrato();
+    abrir();
+    expect(cartao()).not.toBeNull();
+    confere(antes);
+  });
+
+  it("na conta do cliente (botão menor, acima da barra de abas) vale o mesmo", () => {
+    rota.ids = ["__root__", "/_authenticated/app/"];
+    montar();
+    const antes = retrato();
+    abrir();
+    confere(antes);
+  });
+
+  it("o cartão entra e sai só com opacidade e transformação", () => {
+    montar();
+    abrir();
+    const classes = cartao()!.className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(["animate-in", "fade-in", "transition"]));
+    // nenhuma transição ou animação de tamanho, margem ou posição
+    const queMexeNoLayout = /(?:height|width|margin|padding|inset|top|bottom|left|right)/;
+    expect(classes.filter((c) => c.startsWith("transition-[") && queMexeNoLayout.test(c))).toEqual(
+      [],
+    );
+    expect(classes.filter((c) => /slide-in-from-(?:top|bottom)/.test(c))).toEqual([]);
+  });
+});
+
 describe("onde a mascote não aparece", () => {
   it.each([
     ...ROTAS_DA_VITRINE,

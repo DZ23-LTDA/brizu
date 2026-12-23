@@ -210,8 +210,12 @@ function BotaoDeSuporte() {
     <aside ref={raiz} aria-label="Suporte ao cliente">
       <div
         className={cn(
-          // a mascote vem antes do cartão no código (Tab segue dela para ele) e abaixo dele na tela
-          "fixed right-[calc(1.5rem+env(safe-area-inset-right))] z-[60] flex flex-col-reverse items-end gap-4 pointer-events-none",
+          // A caixa fixa tem o tamanho da mascote e NÃO cresce quando o cartão abre: o cartão fica
+          // fora do fluxo, em absoluto, acima dela. Antes a caixa era uma coluna que crescia de
+          // 84x112 para 288x359 quando o convite abria sozinho aos 5 s, e o navegador contava a
+          // mascote, já pintada, como deslocada (CLS 0,0172 na home e no /planos a 1280 px).
+          // A mascote vem antes do cartão no código (Tab segue dela para ele) e abaixo dele na tela.
+          "fixed right-[calc(1.5rem+env(safe-area-inset-right))] z-[60] pointer-events-none",
           // a área segura do iPhone (barra de início) soma-se a cada posição
           comBarraDeAbas
             ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]"
@@ -225,7 +229,9 @@ function BotaoDeSuporte() {
             onClick={mostrar}
             aria-label="Mostrar a Sofia"
             className={cn(
-              "pointer-events-auto h-11 w-11 overflow-hidden rounded-full border border-border bg-card shadow-lg",
+              // block: a caixa fixa deixou de ser flex; em linha, o botão ganharia a folga da
+              // linha de texto por baixo e subiria alguns px
+              "pointer-events-auto block h-11 w-11 overflow-hidden rounded-full border border-border bg-card shadow-lg",
               FOCO_VISIVEL,
             )}
           >
@@ -267,7 +273,7 @@ function BotaoDeSuporte() {
         {isVisible && !escondida && aberto && (
           <div
             data-saindo={saindo}
-            className="animate-in fade-in motion-safe:slide-in-from-right-5 motion-safe:zoom-in-95 transition duration-200 data-[saindo=true]:pointer-events-none data-[saindo=true]:opacity-0 motion-safe:data-[saindo=true]:translate-x-5 motion-safe:data-[saindo=true]:scale-95 pointer-events-auto bg-card rounded-2xl p-4 shadow-2xl border border-border w-72 max-w-[calc(100vw-3rem-env(safe-area-inset-left)-env(safe-area-inset-right))] relative"
+            className="animate-in fade-in motion-safe:slide-in-from-right-5 motion-safe:zoom-in-95 transition duration-200 data-[saindo=true]:pointer-events-none data-[saindo=true]:opacity-0 motion-safe:data-[saindo=true]:translate-x-5 motion-safe:data-[saindo=true]:scale-95 pointer-events-auto bg-card rounded-2xl p-4 shadow-2xl border border-border w-72 max-w-[calc(100vw-3rem-env(safe-area-inset-left)-env(safe-area-inset-right))] absolute bottom-full right-0 mb-4"
             id={ID_DO_CARTAO}
             role="group"
             aria-labelledby={ID_DO_TITULO}
