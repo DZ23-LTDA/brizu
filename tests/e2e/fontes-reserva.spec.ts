@@ -27,7 +27,15 @@ const ROTAS =
     : ROTAS_PEDIDAS.split(",").filter(Boolean);
 // definida e vazia (slug que não veio, vars sem valor) não pode virar verde sem medir nada
 if (ROTAS.length === 0) throw new Error("E2E_ROTAS_FONTES veio sem rota nenhuma para medir");
-const LARGURAS = [390, 1280];
+// 768: o degrau do meio da escala de títulos (o h1 do hero vai a 48 px entre 640 e
+// 1023 px; 36 no celular e 60 em tela larga) só existe nessa faixa
+const LARGURAS = [390, 768, 1280];
+// tamanho do h1 com a classe titulo-hero em cada largura (text-4xl, sm:text-5xl,
+// lg:text-6xl): confere que cada largura cai mesmo no seu degrau da escala
+const TITULO_HERO_PX: Record<number, number> = { 390: 36, 768: 48, 1280: 60 };
+// páginas cujo h1 tem de usar a escala: se a classe sumir de uma delas, o caso
+// falha em vez de pular a conferência do tamanho
+const ROTAS_COM_TITULO_HERO = new Set(["/", "/planos", "/funcionalidades"]);
 /** Diferença de altura (px) até onde um bloco conta como "mesma linha". */
 const TOLERANCIA_PX = 3;
 const ALTURA_DA_TELA = 900;
@@ -119,6 +127,22 @@ for (const largura of LARGURAS) {
           ),
         );
         marca = await medir(comMarca);
+        // nas páginas cujo h1 usa a escala de títulos, a largura cai no degrau
+        // esperado (sem isso, um breakpoint quebrado passaria com o h1 noutro tamanho)
+        const h1 = await comMarca.evaluate(() => {
+          const e = document.querySelector("main h1");
+          return e
+            ? {
+                hero: e.classList.contains("titulo-hero"),
+                px: parseFloat(getComputedStyle(e).fontSize),
+              }
+            : null;
+        });
+        expect(h1, `${rota} em ${largura}px: a página não tem h1 no main`).not.toBeNull();
+        if (ROTAS_COM_TITULO_HERO.has(rota))
+          expect(h1!.hero, `${rota} em ${largura}px: o h1 deixou a classe titulo-hero`).toBe(true);
+        if (h1!.hero)
+          expect(h1!.px, `${rota} em ${largura}px: tamanho do h1`).toBe(TITULO_HERO_PX[largura]);
         await comMarca.waitForFunction(
           () => ![...document.fonts].some((f) => f.status === "loading"),
         );
@@ -163,6 +187,12 @@ for (const largura of LARGURAS) {
       // na primeira tela com a marca OU com a reserva (tests/support/fontes-reserva.ts)
       const naTela = blocosDaPrimeiraTela(marca.blocos, reserva.blocos, ALTURA_DA_TELA);
       expect(naTela.length).toBeGreaterThan(0);
+      // o título da página está entre os medidos, em toda largura: é ele que muda
+      // de degrau na escala (36, 48 e 60 px), e sem ele a largura não provaria nada
+      expect(
+        naTela.some((b) => b.chave.startsWith("H1:")),
+        `${rota} em ${largura}px: o h1 não está na primeira tela medida`,
+      ).toBe(true);
       const mudaram = naTela
         .filter(
           (b) =>
