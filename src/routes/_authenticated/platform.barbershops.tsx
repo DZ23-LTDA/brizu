@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
+import { Table } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -257,11 +258,15 @@ function BarbershopsPage() {
       ) : !shops.length ? (
         <Card className="p-6 text-sm text-muted-foreground">Nenhuma loja encontrada.</Card>
       ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs">
+        <Card>
+          {/* região que rola nomeada e alcançável pelo teclado (WCAG 2.1.1); a 1ª coluna (a loja) fica
+              fixa à esquerda ao rolar, para o nome nunca sair da vista */}
+          <Table rotuloDaRolagem="Lojas da plataforma">
+            <thead className="bg-muted text-xs">
               <tr className="text-left">
-                <th className="p-2">Nome / CNPJ</th>
+                <th className="sticky left-0 z-[1] border-r border-border bg-muted p-2">
+                  Nome / CNPJ
+                </th>
                 <th className="p-2">Local</th>
                 <th className="p-2">Plano</th>
                 <th className="p-2">Dono</th>
@@ -275,8 +280,8 @@ function BarbershopsPage() {
             </thead>
             <tbody>
               {shops.map((s) => (
-                <tr key={s.id} className="border-t border-border hover:bg-muted/20">
-                  <td className="p-2">
+                <tr key={s.id} className="group border-t border-border hover:bg-muted/20">
+                  <td className="sticky left-0 z-[1] border-r border-border bg-background p-2 group-hover:bg-[color-mix(in_oklab,var(--color-muted)_20%,var(--color-background))]">
                     <div className="font-medium">{s.name}</div>
                     <div className="text-xs text-muted-foreground">
                       /{s.slug} {s.cnpj ? `· ${s.cnpj}` : ""}
@@ -375,7 +380,7 @@ function BarbershopsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </Card>
       )}
 
