@@ -283,3 +283,139 @@ for (const tema of TEMAS)
         await ctx.close();
       }
     });
+
+/**
+ * F17 (fatia 1): as telas da plataforma com tabela, a 390 px. A passada acima já garante que a PÁGINA não
+ * estoura nem tem alvo pequeno; o que ela não diz é quanto cada tabela rola de lado e se a ação principal da
+ * linha fica à vista sem rolar. Os números vão para o relatório (anotação e anexo "tabelas-390") e decidem a
+ * fatia 3 (cartões no celular nas listas que o operador usa). O que reprova é a REGRA: uma tabela que rola de
+ * lado tem de ser uma região nomeada e alcançável pelo teclado (WCAG 2.1.1), como o componente Table faz.
+ */
+const TELAS_COM_TABELA = [
+  "/platform/activations",
+  "/platform/barbershops",
+  "/platform/imports",
+  "/platform/sofia-recomendacoes",
+  "/platform/users",
+] as const;
+
+/** a largura do celular comum da passada, achada pelo valor (não pela posição no array) */
+const LARGURA_390 = LARGURAS_DA_PASSADA.find((l) => l.width === 390)!;
+
+type MedidaDeTabela = {
+  tabela: number;
+  colunas: number;
+  linhas: number;
+  largura: number;
+  visivel: number;
+  vezes: number;
+  rolaDeLado: boolean;
+  regiaoNomeada: boolean;
+  primeiraColunaPx: number;
+  acoesNaPrimeiraLinha: number;
+  acoesFora: number;
+  /** não há ancestral que role: a largura medida é a da página */
+  semRegiaoQueRola: boolean;
+};
+
+test("plataforma: tabelas a 390 px (quanto rolam de lado e se a ação fica à vista)", async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const ctx = await abrirContexto(browser, LARGURA_390, "light", {
+    storageState: sessaoComSegundoFator(),
+  });
+  const page = await ctx.newPage();
+  const relatorio: Record<string, MedidaDeTabela[] | string> = {};
+  const faltas: string[] = [];
+  let medidas = 0;
+  try {
+    for (const caminho of TELAS_COM_TABELA) {
+      try {
+        await abrirTela(page, caminho, "light");
+      } catch (erro) {
+        relatorio[caminho] = `não abriu: ${(erro as Error).message.split("\n")[0]}`;
+        continue;
+      }
+      // a lista chega por uma leitura assíncrona: espera a primeira tabela (ou o fim do prazo, quando a tela
+      // está sem dados) antes de medir, para o relatório não registrar uma tabela ainda vazia
+      await page
+        .locator("main table")
+        .first()
+        .waitFor({ state: "visible", timeout: 15_000 })
+        .catch(() => {});
+      const tabelas = await page.evaluate((): MedidaDeTabela[] => {
+        const visivel = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+        };
+        const quemRola = (el: Element) => {
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return p as HTMLElement;
+          }
+          return null;
+        };
+        return [...document.querySelectorAll("table")].filter(visivel).map((t, i) => {
+          const regiao = quemRola(t);
+          const largura = regiao?.scrollWidth ?? t.scrollWidth;
+          const visivelPx = regiao?.clientWidth ?? document.documentElement.clientWidth;
+          const caixa = (regiao ?? document.documentElement).getBoundingClientRect();
+          const acoes = [
+            ...t.querySelectorAll("tbody tr:first-child td:last-child :is(a[href], button)"),
+          ].filter(visivel);
+          const fora = acoes.filter((a) => {
+            const r = a.getBoundingClientRect();
+            return r.right > caixa.right + 1 || r.left < caixa.left - 1;
+          });
+          const primeira = t.querySelector("thead th:first-child, tbody td:first-child");
+          return {
+            tabela: i,
+            colunas: t.querySelectorAll("thead th").length,
+            linhas: t.querySelectorAll("tbody tr").length,
+            largura,
+            visivel: visivelPx,
+            vezes: Math.round((largura / Math.max(visivelPx, 1)) * 10) / 10,
+            rolaDeLado: largura > visivelPx + 1,
+            regiaoNomeada:
+              !!regiao &&
+              regiao.getAttribute("role") === "region" &&
+              !!regiao.getAttribute("aria-label") &&
+              regiao.tabIndex === 0,
+            primeiraColunaPx: Math.round(primeira?.getBoundingClientRect().width ?? 0),
+            acoesNaPrimeiraLinha: acoes.length,
+            acoesFora: fora.length,
+            semRegiaoQueRola: !regiao,
+          };
+        });
+      });
+      relatorio[caminho] = tabelas.length ? tabelas : "sem tabela visível (sem dados na fixture?)";
+      medidas += tabelas.length;
+      for (const t of tabelas)
+        if (t.rolaDeLado && !t.regiaoNomeada)
+          faltas.push(
+            t.semRegiaoQueRola
+              ? `${caminho} tabela ${t.tabela}: estoura a PÁGINA (${t.largura}px em ${t.visivel}px), fora de qualquer região que rola`
+              : `${caminho} tabela ${t.tabela}: rola de lado (${t.largura}px em ${t.visivel}px) sem ser uma região nomeada e alcançável pelo teclado`,
+          );
+    }
+  } finally {
+    await ctx.close();
+  }
+  const texto = JSON.stringify(relatorio, null, 2);
+  // a anotação é um resumo por tela (o anexo tem tudo); o log só a contagem
+  const resumo = Object.entries(relatorio)
+    .map(([caminho, v]) =>
+      typeof v === "string"
+        ? `${caminho}: ${v}`
+        : `${caminho}: ${v.map((t) => `${t.colunas} col, ${t.vezes}x, ${t.rolaDeLado ? "rola" : "cabe"}, ações fora ${t.acoesFora}/${t.acoesNaPrimeiraLinha}`).join(" | ")}`,
+    )
+    .join("\n");
+  test.info().annotations.push({ type: "tabelas-390", description: resumo });
+  await test.info().attach("tabelas-390.json", { body: texto, contentType: "application/json" });
+  console.log(
+    `tabelas-390: ${medidas} tabela(s) medida(s) em ${TELAS_COM_TABELA.length} telas; ${faltas.length} falta(s)`,
+  );
+  // sem nenhuma tabela medida o teste não provaria nada: a fixture ou a tela mudou
+  expect(medidas, "nenhuma tabela foi medida nas cinco telas").toBeGreaterThan(0);
+  expect(faltas).toEqual([]);
+});
