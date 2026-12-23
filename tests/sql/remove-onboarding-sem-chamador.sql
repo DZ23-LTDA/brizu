@@ -42,7 +42,7 @@ BEGIN
    WHERE n.nspname NOT LIKE 'pg\_%'
      AND n.nspname <> 'information_schema'
      AND p.prokind IN ('f', 'p')
-     AND pg_catalog.pg_get_functiondef(p.oid) ~ '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)';
+     AND pg_catalog.pg_get_functiondef(p.oid) ~* '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)';
   PERFORM pg_temp.confere(v_mencionam = 0, 'nenhuma função menciona os três nomes: ' || v_mencionam);
 END $$;
 
@@ -81,7 +81,7 @@ BEGIN
        'public.sync_beauty_onboarding_services(uuid, text, jsonb)'::regprocedure,
        'public.sync_beauty_onboarding_team(uuid, text, jsonb)'::regprocedure
      )
-     AND pg_catalog.pg_get_functiondef(p.oid) ~ '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)';
+     AND pg_catalog.pg_get_functiondef(p.oid) ~* '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)';
   PERFORM pg_temp.confere(v_por_oid = 4,
     'a conferência da migração detecta a função, o procedimento, a função de outro esquema e a de mesmo nome plantados: ' || v_por_oid);
 
@@ -93,9 +93,36 @@ BEGIN
      AND n.nspname <> 'information_schema'
      AND p.prokind IN ('f', 'p')
      AND p.proname NOT IN ('read_beauty_onboarding_schedule_v2', 'sync_beauty_onboarding_services', 'sync_beauty_onboarding_team')
-     AND pg_catalog.pg_get_functiondef(p.oid) ~ '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)';
+     AND pg_catalog.pg_get_functiondef(p.oid) ~* '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)';
   PERFORM pg_temp.confere(v_por_nome = 3, 'a exclusão pelo nome perderia a rotina de mesmo nome: ' || v_por_nome);
   RAISE NOTICE 'OK: onboarding sem chamador removido e sem referência';
+END $$;
+
+-- job do pg_cron: a conferência da migração e o passo 34 do pré-voo enxergam um comando agendado que mencione uma
+-- das funções, inclusive em maiúsculas (esquema cron plantado só se o banco não tiver o pg_cron; com o pg_cron real
+-- o job é plantado com UPDATE/INSERT nas colunas obrigatórias; tudo desfeito pelo ROLLBACK)
+DO $$
+DECLARE
+  v_antes bigint;
+  v_depois bigint;
+BEGIN
+  IF to_regclass('cron.job') IS NULL THEN
+    CREATE SCHEMA cron;
+    CREATE TABLE cron.job (jobid bigserial, jobname text, schedule text NOT NULL, command text NOT NULL);
+  END IF;
+  EXECUTE $q$SELECT count(*) FROM cron.job
+               WHERE command ~* '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)'$q$
+     INTO v_antes;
+  IF NOT EXISTS (SELECT 1 FROM cron.job) THEN
+    INSERT INTO cron.job (jobname, schedule, command) VALUES ('zz_prova', '* * * * *', 'SELECT 1');
+  END IF;
+  UPDATE cron.job SET command = 'SELECT public.SYNC_BEAUTY_ONBOARDING_TEAM(NULL, NULL, NULL)'
+   WHERE jobid = (SELECT min(jobid) FROM cron.job);
+  EXECUTE $q$SELECT count(*) FROM cron.job
+               WHERE command ~* '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)'$q$
+     INTO v_depois;
+  PERFORM pg_temp.confere(v_depois >= 1, 'a conferência de cron.job enxerga o job plantado (também em maiúsculas): ' || v_antes || ' -> ' || v_depois);
+  RAISE NOTICE 'OK: cron.job conferido';
 END $$;
 
 ROLLBACK;

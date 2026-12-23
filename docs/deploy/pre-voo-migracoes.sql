@@ -1076,3 +1076,30 @@ select (select count(*) from pg_trigger
                             from (select proowner as dono from pg_proc
                                    where oid = to_regprocedure('private.brizu_realtime_tira_sessoes_apagadas()')) d)
                end) as dono_apaga_inscricoes;
+
+-- 34) Portão das limpezas 20261124003050 e 20261124003070: REPROVA (erro) se um job do pg_cron agendar o nome de uma
+--     função que essas migrações apagam (sync_beauty_onboarding_schedule e a _v2, read_beauty_onboarding_schedule_v2,
+--     sync_beauty_onboarding_services, sync_beauty_onboarding_team). O banco de produção pode ter um job que o
+--     repositório não conhece, e um chamador guardado como texto não aparece no catálogo de funções. SOMENTE
+--     LEITURA. A busca ignora maiúsculas. Sem o esquema cron, termina com o aviso APROVADO. Tem de terminar SEM ERRO antes do push da 3050
+--     (roteiro, itens 1.26 e 1.27). Não mostra o comando nem o nome do job (podem ter dado): só o jobid; consulte o job pelo id.
+DO $portao34$
+DECLARE
+  v_jobs bigint := 0;
+  v_lista text := '';
+BEGIN
+  IF to_regclass('cron.job') IS NULL THEN
+    RAISE NOTICE 'APROVADO (passo 34): o esquema cron não existe; nenhum job a conferir.';
+    RETURN;
+  END IF;
+  EXECUTE $q$SELECT count(*), coalesce(string_agg(jobid::text, ', ' ORDER BY jobid), '')
+                FROM cron.job
+               WHERE command ~* '(sync_beauty_onboarding_schedule|read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)'$q$
+    INTO v_jobs, v_lista;
+  IF v_jobs > 0 THEN
+    RAISE EXCEPTION 'REPROVADO (passo 34): % job(s) do pg_cron mencionam função que a 003050 ou a 003070 apaga (jobid): %. Tire o job (ou troque o comando) antes do push.',
+      v_jobs, v_lista;
+  END IF;
+  RAISE NOTICE 'APROVADO (passo 34): nenhum job do pg_cron menciona as funções removidas.';
+END
+$portao34$;

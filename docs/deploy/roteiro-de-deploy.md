@@ -1029,7 +1029,8 @@ tela, função do servidor, teste ou gatilho as chama (varredura no repositório
 v1), e elas guardavam uma segunda regra de horário (abertura menor que fechamento) que recusava fechar
 depois da meia-noite. A migração PARA, sem apagar nada, se alguma outra função ainda as mencionar.
 
-- **Antes do push:** nada a conferir (não há dado). Depois, regere a ACL do corte (Etapa 4): as duas linhas
+- **Antes do push:** o passo 34 do pré-voo tem de terminar com `APROVADO` (nenhum job do pg_cron menciona as
+  funções removidas). Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as duas linhas
   saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003050-recria-sync-beauty-onboarding-schedule.sql` recria as duas
   funções e os GRANTs como eram.
@@ -1044,7 +1045,9 @@ função ou procedimento, em qualquer esquema que não seja de sistema, ainda as
 chamador, `read_beauty_onboarding_schedule`, `read_beauty_onboarding_services` e `read_beauty_onboarding_team`
 (candidatas à próxima limpeza).
 
-- **Antes do push:** nada a conferir (não há dado). Depois, regere a ACL do corte (Etapa 4): as três rotinas
+- **Antes do push:** o passo 34 do pré-voo (bloco `DO`, só leitura) tem de terminar com `APROVADO`: reprova se um
+  job do pg_cron (que o repositório pode não conhecer) agendar o nome de uma função removida pela 003050 ou pela
+  003070; a própria 003070 também para nesse caso. Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as três rotinas
   saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003070-recria-funcoes-onboarding-sem-chamador.sql` recria as
   três funções e os GRANTs como eram. Para desfazer a 003050 também, desfaça esta primeiro (a v2 da 003050 chama

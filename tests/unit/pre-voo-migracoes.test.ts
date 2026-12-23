@@ -120,4 +120,30 @@ describe("pré-voo do deploy", () => {
     );
     expect(guarda).toContain("floor(extract(epoch FROM bh.closes_at) / 60) <> 0");
   });
+
+  it("passo 34: reprova se um job do pg_cron mencionar função removida pela 3050 ou pela 3070 e é só leitura", () => {
+    const portao = /DO \$portao34\$([\s\S]*?)\$portao34\$;/.exec(preVoo)?.[1] ?? "";
+    expect(portao).toContain("RAISE EXCEPTION 'REPROVADO (passo 34)");
+    expect(portao).toContain("RAISE NOTICE 'APROVADO (passo 34)");
+    expect(portao).toContain("to_regclass('cron.job')");
+    for (const nome of [
+      "sync_beauty_onboarding_schedule",
+      "read_beauty_onboarding_schedule_v2",
+      "sync_beauty_onboarding_services",
+      "sync_beauty_onboarding_team",
+    ]) {
+      expect(portao).toContain(nome);
+    }
+    expect(portao).not.toMatch(/\b(delete|update|insert|drop)\b/i);
+  });
+
+  it("a 3070 também PARA se um job do pg_cron mencionar uma das três funções", () => {
+    const migracao = readFileSync(
+      join(pastaMigracoes, "20261124003070_brizu_remove_onboarding_sem_chamador.sql"),
+      "utf8",
+    );
+    expect(migracao).toContain("to_regclass('cron.job')");
+    expect(migracao).toContain("cron.job");
+    expect(migracao).toContain("job(s) do pg_cron ainda as mencionam");
+  });
 });

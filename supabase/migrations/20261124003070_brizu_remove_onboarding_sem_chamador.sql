@@ -6,7 +6,7 @@
 -- (o DROP sem CASCADE para se algo depender).
 -- Ficam, ainda sem chamador e fora deste lote: read_beauty_onboarding_schedule, read_beauty_onboarding_services e
 -- read_beauty_onboarding_team (eram chamadas só por estas); candidatas à próxima limpeza.
--- Esta migração faz a conferência e PARA se alguma OUTRA função ou procedimento as mencionar. Rollback (recria as
+-- Esta migração faz a conferência e PARA se alguma OUTRA função ou procedimento, ou algum job do pg_cron, as mencionar. Rollback (recria as
 -- três, com os mesmos GRANTs): docs/deploy/rollback/20261124003070-recria-funcoes-onboarding-sem-chamador.sql.
 BEGIN;
 
@@ -30,9 +30,28 @@ BEGIN
          'public.sync_beauty_onboarding_services(uuid, text, jsonb)'::regprocedure,
          'public.sync_beauty_onboarding_team(uuid, text, jsonb)'::regprocedure
        )
-       AND pg_catalog.pg_get_functiondef(p.oid) ~ '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)'
+       AND pg_catalog.pg_get_functiondef(p.oid) ~* '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)'
   ) THEN
     RAISE EXCEPTION 'onboarding sem chamador: outra função ou procedimento ainda as menciona; nada foi apagado';
+  END IF;
+END
+$$;
+
+-- (A busca ignora maiúsculas: o PostgreSQL dobra para minúsculas o nome sem aspas, então SYNC_BEAUTY_... chama a mesma função.)
+-- Um chamador registrado como TEXTO não aparece no pg_proc: um job do pg_cron guarda o comando em cron.job.command.
+-- Quando o esquema cron existe, a mesma conferência vale para os comandos agendados (dinâmico: o esquema pode não
+-- existir, e a migração tem de rodar nos dois casos). O pré-voo (passo 34) lista esses jobs antes do push.
+DO $$
+DECLARE
+  v_jobs bigint := 0;
+BEGIN
+  IF pg_catalog.to_regclass('cron.job') IS NOT NULL THEN
+    EXECUTE $q$SELECT count(*) FROM cron.job
+                 WHERE command ~* '(read_beauty_onboarding_schedule_v2|sync_beauty_onboarding_services|sync_beauty_onboarding_team)'$q$
+       INTO v_jobs;
+    IF v_jobs > 0 THEN
+      RAISE EXCEPTION 'onboarding sem chamador: % job(s) do pg_cron ainda as mencionam (cron.job.command); nada foi apagado', v_jobs;
+    END IF;
   END IF;
 END
 $$;
