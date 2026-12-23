@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { ELEMENTOS_POR_BLOCO } from "../../src/lib/blocos-da-troca";
 import {
+  ATRIBUTO_BLOCO_PRONTO,
   ATRIBUTO_FONTES,
   CHAVE_FONTES_NO_CACHE,
+  PASSOS_DA_TROCA,
   RESERVA_DAS_FONTES_MS,
   SALVAGUARDA_DAS_FONTES_MS,
   SCRIPT_FONTES_ADIADAS,
@@ -628,5 +631,248 @@ describe("ligação com a raiz e o CSS", () => {
     );
     expect(VALOR_SO_INTER).toBe("adiadas-inter");
     expect(VALOR_SO_SORA).toBe("adiadas-sora");
+  });
+
+  it("o bloco marcado e o .font-sans de dentro dele já usam a Inter, menos os títulos", () => {
+    expect(css).toMatch(
+      /html:is\(\[data-fontes="adiadas"\], \[data-fontes="adiadas-inter"\]\)\s+:is\(\s*\[data-fonte-pronta\]:not\(h1, h2, h3, h4, \.font-display\),\s*\[data-fonte-pronta\] \.font-sans:not\(h1, h2, h3, h4, \.font-display\)\s*\) \{\s*font-family:\s*"Inter", "Inter Fallback", "Inter Fallback Liberation", ui-sans-serif/,
+    );
+    expect(ATRIBUTO_BLOCO_PRONTO).toBe("data-fonte-pronta");
+  });
+});
+
+/** Elemento de mentira: filhos, quantos elementos tem dentro, onde está na tela e se está no documento. */
+interface ElementoFalso {
+  nome: string;
+  children: ElementoFalso[];
+  isConnected: boolean;
+  setAttribute: (n: string, v: string) => void;
+  removeAttribute: (n: string) => void;
+  getAttribute: (n: string) => string | null;
+  getElementsByTagName: (t: string) => { length: number };
+  contains: (o: ElementoFalso) => boolean;
+  getBoundingClientRect: () => { top: number; bottom: number };
+}
+
+/** Cada bloco de mentira com o teto de elementos de um passo: um bloco por passo. */
+function elemento(nome: string, topo: number): ElementoFalso {
+  const atributos = new Map<string, string>();
+  return {
+    nome,
+    children: [],
+    isConnected: true,
+    setAttribute: (n, v) => void atributos.set(n, v),
+    removeAttribute: (n) => void atributos.delete(n),
+    getAttribute: (n) => atributos.get(n) ?? null,
+    getElementsByTagName: () => ({ length: ELEMENTOS_POR_BLOCO }),
+    contains: (o) => o.nome === nome,
+    getBoundingClientRect: () => ({ top: topo, bottom: topo + 100 }),
+  };
+}
+
+/** A página de agora: a lista de blocos pode mudar (navegação no cliente). */
+function paginaFalsa(inicial: ElementoFalso[]) {
+  const pagina = { blocos: inicial };
+  return {
+    pagina,
+    querySelectorAll: () => pagina.blocos as unknown as NodeListOf<Element>,
+  };
+}
+
+describe("a Inter entra por blocos (E4d)", () => {
+  function ambienteComBlocos(
+    pagina: ReturnType<typeof paginaFalsa>,
+    j: ReturnType<typeof janelaControlada>,
+  ) {
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, janela: j.janela });
+    (t.ambiente.documento as unknown as Record<string, unknown>)["querySelectorAll"] =
+      pagina.querySelectorAll;
+    return { ...t, ambiente: { ...t.ambiente, janela: { ...j.janela, innerHeight: 844 } } };
+  }
+
+  /** Dispara o quadro e o ocioso do próximo passo. */
+  async function proximoPasso(j: ReturnType<typeof janelaControlada>) {
+    j.dispararQuadros();
+    await assentar();
+    j.dispararOciosos();
+    await assentar();
+  }
+
+  /** Começa a carga e deixa a Sora entrar. */
+  async function depoisDaSora(
+    t: ReturnType<typeof ambienteComBlocos>,
+    j: ReturnType<typeof janelaControlada>,
+  ) {
+    const carga = carregarFontesAdiadas(t.ambiente);
+    await assentar();
+    j.dispararOciosos();
+    await assentar();
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    // num objeto: devolver a promessa direto faria o await de quem chama esperar a carga inteira
+    return { carga };
+  }
+
+  const marcados = (blocos: ElementoFalso[]) =>
+    blocos.filter((b) => b.getAttribute(ATRIBUTO_BLOCO_PRONTO) !== null).map((b) => b.nome);
+
+  it("depois da Sora, cada bloco recebe a Inter num ocioso próprio, a primeira tela antes; a marca sai por último e o atributo sai depois, um bloco por vez", async () => {
+    const j = janelaControlada();
+    const blocos = [elemento("rodape", 3000), elemento("hero", 0), elemento("meio", 1200)];
+    const t = ambienteComBlocos(paginaFalsa(blocos), j);
+    const { carga } = await depoisDaSora(t, j);
+    expect(marcados(blocos)).toEqual([]);
+    // cada passo espera o seu quadro e o seu ocioso: um bloco por vez, a primeira tela antes
+    await proximoPasso(j);
+    expect(marcados(blocos)).toEqual(["hero"]);
+    expect(j.quadros.size + j.ociosos.size).toBe(1);
+    await proximoPasso(j);
+    expect(marcados(blocos)).toEqual(["rodape", "hero"]);
+    await proximoPasso(j);
+    expect(marcados(blocos)).toEqual(["rodape", "hero", "meio"]);
+    // a marca ainda está: um passo confere que não falta bloco, e o seguinte a
+    // tira, mudando só o que ficou fora dos blocos
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    await proximoPasso(j);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    let terminou = false;
+    void carga.then(() => (terminou = true));
+    await proximoPasso(j);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    // a carga termina com a saída da marca (o cache já gravado), sem esperar a
+    // limpeza; o atributo sai depois, um bloco por passo
+    await expect(carga).resolves.toBe("carregou");
+    expect(terminou).toBe(true);
+    expect(t.setItem).toHaveBeenCalledTimes(1);
+    expect(marcados(blocos)).toHaveLength(3);
+    await proximoPasso(j);
+    expect(marcados(blocos)).toHaveLength(2);
+    await proximoPasso(j);
+    await proximoPasso(j);
+    expect(marcados(blocos)).toEqual([]);
+    expect(t.setItem).toHaveBeenCalledTimes(1);
+    expect([...j.timers.values()]).toEqual([]);
+  });
+
+  it("navegação para uma página sem adiamento no meio: a troca para, os blocos que faltam não são marcados e nenhum atributo fica no DOM", async () => {
+    const j = janelaControlada();
+    const blocos = [elemento("a", 0), elemento("b", 1000), elemento("c", 2000)];
+    const t = ambienteComBlocos(paginaFalsa(blocos), j);
+    const { carga } = await depoisDaSora(t, j);
+    await proximoPasso(j); // bloco a
+    expect(marcados(blocos)).toEqual(["a"]);
+    // soltarFontesForaDaRota tira a marca na navegação
+    t.raiz.removeAttribute(ATRIBUTO_FONTES);
+    for (let i = 0; i < 4; i++) await proximoPasso(j);
+    await expect(carga).resolves.toBe("sem-adiamento");
+    expect(marcados(blocos)).toEqual([]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    expect(t.setItem).not.toHaveBeenCalled();
+  });
+
+  it("navegação para outra página que também adia, no meio: os blocos são lidos de novo do DOM de agora, os da página velha não são marcados e no fim nenhum atributo fica", async () => {
+    const j = janelaControlada();
+    const cabecalho = elemento("cabecalho", 0); // fica nas duas páginas
+    const velhos = [elemento("velho-1", 100), elemento("velho-2", 1000)];
+    const novos = [elemento("novo-1", 100), elemento("novo-2", 1000)];
+    const pagina = paginaFalsa([cabecalho, ...velhos]);
+    const t = ambienteComBlocos(pagina, j);
+    const { carga } = await depoisDaSora(t, j);
+    await proximoPasso(j); // cabeçalho
+    await proximoPasso(j); // velho-1
+    expect(marcados([cabecalho, ...velhos])).toEqual(["cabecalho", "velho-1"]);
+    // o React desmonta a página velha e monta a nova; a marca continua (a nova também adia)
+    for (const v of velhos) v.isConnected = false;
+    pagina.pagina.blocos = [cabecalho, ...novos];
+    await proximoPasso(j);
+    expect(marcados(novos)).toEqual(["novo-1"]);
+    expect(velhos[1]!.getAttribute(ATRIBUTO_BLOCO_PRONTO)).toBeNull();
+    for (let i = 0; i < 8; i++) await proximoPasso(j);
+    await expect(carga).resolves.toBe("carregou");
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    expect(marcados([cabecalho, ...velhos, ...novos])).toEqual([]);
+  });
+
+  it("se a Sora falhar e a Inter carregar, a Inter entra por blocos do mesmo jeito e a marca termina em adiadas-sora", async () => {
+    const j = janelaControlada();
+    const blocos = [elemento("a", 0), elemento("b", 1000)];
+    const t = ambienteFalso({
+      marca: VALOR_ADIADAS,
+      estados: ["error", "loaded"],
+      janela: j.janela,
+    });
+    (t.ambiente.documento as unknown as Record<string, unknown>)["querySelectorAll"] =
+      paginaFalsa(blocos).querySelectorAll;
+    const carga = carregarFontesAdiadas({
+      ...t.ambiente,
+      janela: { ...j.janela, innerHeight: 844 },
+    });
+    await assentar();
+    // sem a Sora, o primeiro passo já é o primeiro bloco; a marca segue em "adiadas"
+    j.dispararOciosos();
+    await assentar();
+    expect(marcados(blocos)).toEqual(["a"]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    await proximoPasso(j);
+    expect(marcados(blocos)).toEqual(["a", "b"]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    // a Inter sai da reserva por último (depois do passo que vê que não falta
+    // bloco); a Sora fica nela
+    await proximoPasso(j);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    await proximoPasso(j);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_SORA);
+    for (let i = 0; i < 2; i++) await proximoPasso(j);
+    await expect(carga).resolves.toBe("falhou");
+    expect(marcados(blocos)).toEqual([]);
+  });
+
+  it("numa página que não para de crescer, a troca para no teto de passos e a marca sai mesmo assim", async () => {
+    const j = janelaControlada();
+    const pagina = paginaFalsa([]);
+    // a cada leitura, um bloco novo no fim da página (lista que carrega mais itens)
+    let n = 0;
+    const crescente = {
+      querySelectorAll: () => {
+        pagina.pagina.blocos = [...pagina.pagina.blocos, elemento(`item-${n++}`, 5000 + n)];
+        return pagina.pagina.blocos as unknown as NodeListOf<Element>;
+      },
+    };
+    const t = ambienteComBlocos({ ...pagina, ...crescente }, j);
+    const { carga } = await depoisDaSora(t, j);
+    for (let i = 0; i < PASSOS_DA_TROCA + 1; i++) await proximoPasso(j);
+    // o teto parou a marcação: a marca sai no passo seguinte
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    for (let i = 0; i < PASSOS_DA_TROCA + 2; i++) await proximoPasso(j);
+    await expect(carga).resolves.toBe("carregou");
+    expect(marcados(pagina.pagina.blocos)).toEqual([]);
+  });
+
+  it("a partição é feita uma vez e reaproveitada: cada bloco é medido uma vez só, não a cada passo", async () => {
+    const j = janelaControlada();
+    const medidas = new Map<string, number>();
+    const contado = (nome: string, topo: number) => {
+      const e = elemento(nome, topo);
+      const medir = e.getBoundingClientRect;
+      e.getBoundingClientRect = () => (medidas.set(nome, (medidas.get(nome) ?? 0) + 1), medir());
+      return e;
+    };
+    const blocos = [contado("hero", 0), contado("meio", 1200), contado("rodape", 3000)];
+    const t = ambienteComBlocos(paginaFalsa(blocos), j);
+    const { carga } = await depoisDaSora(t, j);
+    for (let i = 0; i < 3; i++) await proximoPasso(j);
+    expect(marcados(blocos)).toHaveLength(3);
+    for (let i = 0; i < 3; i++) await proximoPasso(j);
+    await expect(carga).resolves.toBe("carregou");
+    expect(Object.fromEntries(medidas)).toEqual({ hero: 1, meio: 1, rodape: 1 });
+  });
+
+  it("se a Inter falhar, nenhum bloco é marcado: a Inter segue na reserva", async () => {
+    const blocos = [elemento("a", 0)];
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, estados: ["loaded", "error"] });
+    (t.ambiente.documento as unknown as Record<string, unknown>)["querySelectorAll"] =
+      paginaFalsa(blocos).querySelectorAll;
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("falhou");
+    expect(marcados(blocos)).toEqual([]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
   });
 });

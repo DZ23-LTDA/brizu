@@ -43,14 +43,35 @@ async function novoContexto(browser: import("@playwright/test").Browser, economi
     w["__historicoFontes"] = historico;
     // observa o document (subtree), não o <html>: este script pode rodar antes
     // de o parser criar o <html>, e só a marca dele interessa
+    // e cada bloco que a Inter ocupou (data-fonte-pronta) e de onde o atributo
+    // saiu depois, com o instante
+    const blocos: Array<{ t: number; marcou: boolean; naTela: boolean }> = [];
+    w["__blocosDaInter"] = blocos;
     new MutationObserver((mudancas) => {
       for (const m of mudancas)
-        if (m.target === document.documentElement)
+        if (m.attributeName === "data-fonte-pronta")
+          blocos.push({
+            t: performance.now(),
+            marcou: (m.target as Element).hasAttribute("data-fonte-pronta"),
+            // na primeira tela no instante da marcação (a ordem da troca)
+            // (medido só na marcação: na limpeza, nenhum layout a mais dentro da janela medida)
+            naTela:
+              (m.target as Element).hasAttribute("data-fonte-pronta") &&
+              (() => {
+                const r = (m.target as Element).getBoundingClientRect();
+                return r.bottom > 0 && r.top < window.innerHeight;
+              })(),
+          });
+        else if (m.target === document.documentElement)
           historico.push({
             valor: document.documentElement.getAttribute("data-fontes"),
             t: performance.now(),
           });
-    }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-fontes"] });
+    }).observe(document, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-fontes", "data-fonte-pronta"],
+    });
     // tarefas longas e quadros longos (com o tempo de estilo e layout), só registro
     const tarefas: Array<{
       tipo: string;
@@ -156,24 +177,41 @@ async function historicoDaMarca(page: Page) {
 }
 
 /**
- * Registro no log (não reprova): as tarefas longas que começam de um pouco antes
- * até 400 ms depois de cada troca. Se nenhuma aparece em volta das trocas, a
- * tarefa longa do TBT não é delas.
+ * Registro no log (não reprova): as trocas da marca, quantos blocos a Inter
+ * ocupou antes de a marca sair, e as tarefas longas da janela da troca inteira
+ * (de um quadro antes da troca da Sora até 400 ms depois do último passo, a
+ * limpeza dos atributos incluída), com a maior delas ("maior", só longtask). É a triagem da E4d: maior até 50 ms com a
+ * CPU 4x quer dizer que nenhum passo da troca entrou no TBT. Devolve o registro.
  */
 async function registrarTarefasDaTroca(page: Page, rotulo: string) {
   const registro = await page.evaluate(() => {
     const w = window as unknown as Record<string, unknown>;
     const historico = w["__historicoFontes"] as Array<{ valor: string | null; t: number }>;
-    const tarefas = w["__tarefasLongas"] as Array<{ inicio: number; duracao: number }>;
-    return historico.slice(1).map((troca) => ({
-      para: troca.valor ?? "sem marca",
-      em: Math.round(troca.t),
-      tarefas: tarefas.filter(
-        (x) => x.inicio + x.duracao >= troca.t - 16 && x.inicio <= troca.t + 400,
-      ),
-    }));
+    const blocos = w["__blocosDaInter"] as Array<{ t: number; marcou: boolean; naTela: boolean }>;
+    const tarefas = w["__tarefasLongas"] as Array<{
+      tipo: string;
+      inicio: number;
+      duracao: number;
+    }>;
+    const trocas = historico.slice(1);
+    const inicio = (trocas[0]?.t ?? 0) - 16;
+    const fim = Math.max(trocas[trocas.length - 1]?.t ?? 0, ...blocos.map((b) => b.t)) + 400;
+    const naJanela = tarefas.filter((x) => x.inicio + x.duracao >= inicio && x.inicio <= fim);
+    return {
+      trocas: trocas.map((troca) => ({
+        para: troca.valor ?? "sem marca",
+        em: Math.round(troca.t),
+      })),
+      blocos: blocos.filter((b) => b.marcou).length,
+      // na ordem da marcação, se cada bloco estava na primeira tela
+      ordem: blocos.filter((b) => b.marcou).map((b) => b.naTela),
+      janela: [Math.round(inicio), Math.round(fim)],
+      maior: Math.max(0, ...naJanela.filter((x) => x.tipo === "longtask").map((x) => x.duracao)),
+      tarefas: naJanela,
+    };
   });
   console.log(`[fontes-tarefas-longas] ${rotulo} ${JSON.stringify(registro)}`);
+  return registro;
 }
 
 const estado = (page: Page) =>
@@ -292,8 +330,11 @@ test("registro no celular com a CPU 4x mais lenta: a troca em partes e as tarefa
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       const resposta = await page.goto(rota);
       expect(resposta?.status(), `${rota} respondeu`).toBe(200);
+      // a troca termina limpa: sem a marca no <html> e sem atributo de bloco no DOM
       await page.waitForFunction(
-        () => !document.documentElement.hasAttribute("data-fontes"),
+        () =>
+          !document.documentElement.hasAttribute("data-fontes") &&
+          !document.querySelector("[data-fonte-pronta]"),
         null,
         {
           timeout: 60_000,
@@ -306,11 +347,59 @@ test("registro no celular com a CPU 4x mais lenta: a troca em partes e as tarefa
         await page.evaluate(() => localStorage.getItem("brizu-fontes-no-cache")),
         `${rota}: o carregador não terminou a troca`,
       ).toMatch(/^\d{13}$/);
-      await registrarTarefasDaTroca(page, `${rota} cpu4x`);
+      const registro = await registrarTarefasDaTroca(page, `${rota} cpu4x`);
+      // a Inter entrou por blocos (E4d), e não de uma vez com a saída da marca
+      expect(registro.blocos, `${rota}: a Inter não entrou por blocos`).toBeGreaterThan(1);
+      // a primeira tela antes: depois do primeiro bloco fora da tela, nenhum da tela
+      const primeiroFora = registro.ordem.indexOf(false);
+      if (primeiroFora >= 0)
+        expect(
+          registro.ordem.slice(primeiroFora),
+          `${rota}: a primeira tela não veio antes`,
+        ).not.toContain(true);
+      expect(registro.ordem[0], `${rota}: o primeiro bloco não é da primeira tela`).toBe(true);
     } finally {
       await contexto.close();
     }
   }
+});
+
+test("CSS dos blocos no navegador: o bloco marcado já usa a Inter, os títulos dele seguem na Sora e o resto fica na reserva até a marca sair", async ({
+  page,
+}) => {
+  const resposta = await page.goto("/");
+  expect(resposta?.status()).toBe(200);
+  const fontes = await page.evaluate(async () => {
+    // a pilha calculada só diz a fonte desenhada se a face carregou: as duas carregadas antes
+    await document.fonts.ready;
+    const carregadas = {
+      inter: await document.fonts.load('400 16px "Inter"').then((f) => f.length > 0),
+      sora: await document.fonts.load('700 32px "Sora"').then((f) => f.length > 0),
+    };
+    const familia = (el: Element | null) => (el ? getComputedStyle(el).fontFamily : null);
+    const html = document.documentElement;
+    const blocos = [...document.querySelectorAll("main > *")];
+    const comTexto = (bloco: Element | undefined) => bloco?.querySelector("p") ?? null;
+    const [marcado, outro] = [blocos[0], blocos.find((b, i) => i > 0 && comTexto(b))];
+    // estado do meio da troca: a Sora entrou, a Inter ainda na reserva; um bloco marcado
+    html.setAttribute("data-fontes", "adiadas-inter");
+    marcado!.setAttribute("data-fonte-pronta", "");
+    const meio = {
+      texto: familia(comTexto(marcado)),
+      titulo: familia(marcado!.querySelector("h1, h2")),
+      fora: familia(comTexto(outro)),
+    };
+    html.removeAttribute("data-fontes");
+    return { carregadas, meio, depois: { fora: familia(comTexto(outro)) } };
+  });
+  expect(fontes.carregadas, "Inter e Sora carregadas (a pilha é a fonte desenhada)").toEqual({
+    inter: true,
+    sora: true,
+  });
+  expect(fontes.meio.texto, "texto do bloco marcado").toMatch(/^"?Inter"?,/);
+  expect(fontes.meio.titulo, "título do bloco marcado").toMatch(/^"?Sora"?,/);
+  expect(fontes.meio.fora, "texto fora do bloco").toMatch(/^"?Inter Fallback"?,/);
+  expect(fontes.depois.fora, "texto fora do bloco, sem a marca").toMatch(/^"?Inter"?,/);
 });
 
 test("página pública de marca: o preload das fontes continua", async ({ page }) => {

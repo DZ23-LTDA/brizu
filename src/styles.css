@@ -410,6 +410,20 @@ html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"]) .font-sans {
 html:is([data-fontes="adiadas"], [data-fontes="adiadas-sora"]) :is(h1, h2, h3, h4, .font-display) {
   font-family: "Sora Fallback", "Sora Fallback Liberation", ui-sans-serif, system-ui, sans-serif;
 }
+/*
+ * A Inter entra por blocos (E4d): com a Inter já carregada e a marca ainda no <html>, cada
+ * bloco marcado (data-fonte-pronta) e o .font-sans de dentro dele já usam a Inter, um bloco
+ * por tarefa, para o recálculo de estilo e layout não cair numa tarefa longa só. Os títulos
+ * ficam com a regra deles (a Sora, ou a reserva dela).
+ */
+html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"])
+  :is(
+    [data-fonte-pronta]:not(h1, h2, h3, h4, .font-display),
+    [data-fonte-pronta] .font-sans:not(h1, h2, h3, h4, .font-display)
+  ) {
+  font-family:
+    "Inter", "Inter Fallback", "Inter Fallback Liberation", ui-sans-serif, system-ui, sans-serif;
+}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
