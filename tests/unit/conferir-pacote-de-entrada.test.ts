@@ -1,8 +1,12 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
+import { conferir } from "../../scripts/conferir-pacote-de-entrada.mjs";
+
+const executar = promisify(execFile);
 
 // marcas de scripts/conferir-pacote-de-entrada.mjs (texto que só existe naquele módulo)
 const SUPABASE_JS = "supabase-js: Supabase Client is configured with the accessToken option";
@@ -24,11 +28,13 @@ const MANIFESTO = manifesto(
   '{ preloads: ["/assets/index-X.js"], scripts: [{ attrs: { type: "module", async: true, src: "/assets/index-X.js" } }] }',
 );
 
-let pasta = "";
+// todas as pastas de mentira do teste em curso (um caso monta mais de uma)
+const pastas: string[] = [];
 
 /** Um build de mentira: manifesto do servidor e pedaços em public/assets. */
 function montarBuild(pedacos: Record<string, string>, manifesto: string | null = MANIFESTO) {
-  pasta = mkdtempSync(join(tmpdir(), "pacote-de-entrada-"));
+  const pasta = mkdtempSync(join(tmpdir(), "pacote-de-entrada-"));
+  pastas.push(pasta);
   mkdirSync(join(pasta, "server"), { recursive: true });
   mkdirSync(join(pasta, "public", "assets"), { recursive: true });
   if (manifesto !== null)
@@ -39,21 +45,30 @@ function montarBuild(pedacos: Record<string, string>, manifesto: string | null =
   return pasta;
 }
 
-function rodar(build: string) {
-  const r = spawnSync(process.execPath, ["scripts/conferir-pacote-de-entrada.mjs", build], {
-    encoding: "utf8",
-  });
-  return { status: r.status, saida: r.stdout, erros: r.stderr };
+/** A conferência no mesmo processo (sem subir um node por caso): o que ela devolve, em texto. */
+async function rodar(build: string) {
+  const r = await conferir(build);
+  return { ...r, erros: r.problemas.join("\n") };
+}
+
+/** O roteiro como o CI o chama (node scripts/conferir-pacote-de-entrada.mjs <build>): código e mensagens. */
+async function rodarComoOCI(build: string) {
+  try {
+    const r = await executar(process.execPath, ["scripts/conferir-pacote-de-entrada.mjs", build]);
+    return { status: 0, saida: r.stdout, erros: r.stderr };
+  } catch (e) {
+    const f = e as { code?: number; stdout?: string; stderr?: string };
+    return { status: f.code ?? -1, saida: f.stdout ?? "", erros: f.stderr ?? "" };
+  }
 }
 
 afterEach(() => {
-  if (pasta) rmSync(pasta, { recursive: true, force: true });
-  pasta = "";
+  for (const p of pastas.splice(0)) rmSync(p, { recursive: true, force: true });
 });
 
 describe("conferência do pacote de entrada no build", () => {
-  it("marcas só em pedaço sob demanda (import dinâmico): passa e mede o pacote da raiz", () => {
-    const r = rodar(
+  it("marcas só em pedaço sob demanda (import dinâmico): passa e mede o pacote da raiz", async () => {
+    const r = await rodar(
       montarBuild({
         "index-X.js": 'import{a}from"./a-1.js";const p=()=>import("./sob-demanda-9.js");',
         "a-1.js": "export const a=1;",
@@ -62,13 +77,14 @@ describe("conferência do pacote de entrada no build", () => {
         "outra-1.js": todasAsMarcas,
       }),
     );
-    expect(r.erros).toBe("");
-    expect(r.status).toBe(0);
-    expect(r.saida).toMatch(/pacote de entrada: index-X\.js \+ 1 pedaços, [\d.]+ KB gzip/);
+    expect(r.problemas).toEqual([]);
+    expect(r.entrada).toBe("index-X.js");
+    expect(r.pedacos).toBe(2);
+    expect(r.kbComprimidos).toBeGreaterThan(0);
   });
 
-  it("marca na entrada ou em pedaço importado de forma estática: reprova, apontando o módulo", () => {
-    const r = rodar(
+  it("marca na entrada ou em pedaço importado de forma estática: reprova, apontando o módulo", async () => {
+    const r = await rodar(
       montarBuild({
         "index-X.js": `import"./b-2.js";const t="${MARCAS[0]}";`,
         "b-2.js": 'import"./rodape-5.js";',
@@ -76,35 +92,32 @@ describe("conferência do pacote de entrada no build", () => {
         "sob-demanda-9.js": todasAsMarcas,
       }),
     );
-    expect(r.status).toBe(1);
     expect(r.erros).toContain("/horario");
     expect(r.erros).toContain("rodape-5.js");
   });
 
-  it("marca com acento escapado pelo minificador também é achada", () => {
-    const r = rodar(
+  it("marca com acento escapado pelo minificador também é achada", async () => {
+    const r = await rodar(
       montarBuild({
         "index-X.js": 'const t="Abrindo seu hor\\u00e1rio";',
         "sob-demanda-9.js": todasAsMarcas,
       }),
     );
-    expect(r.status).toBe(1);
     expect(r.erros).toContain("/horario");
   });
 
-  it("marca que sumiu do build inteiro: reprova (a conferência não passa calada)", () => {
-    const r = rodar(
+  it("marca que sumiu do build inteiro: reprova (a conferência não passa calada)", async () => {
+    const r = await rodar(
       montarBuild({
         "index-X.js": "export const a=1;",
         "sob-demanda-9.js": `const m="${MARCAS[0]}";`,
       }),
     );
-    expect(r.status).toBe(1);
     expect(r.erros).toContain("não está em pedaço nenhum do build");
   });
 
-  it("script clássico na raiz antes do módulo: a entrada é o módulo", () => {
-    const r = rodar(
+  it("script clássico na raiz antes do módulo: a entrada é o módulo", async () => {
+    const r = await rodar(
       montarBuild(
         {
           "classico-0.js": todasAsMarcas,
@@ -116,25 +129,26 @@ describe("conferência do pacote de entrada no build", () => {
         ),
       ),
     );
-    expect(r.erros).toBe("");
-    expect(r.saida).toContain("index-X.js");
+    expect(r.problemas).toEqual([]);
+    expect(r.entrada).toBe("index-X.js");
   });
 
-  it("raiz sem script de módulo: falha em vez de medir o script de outra rota", () => {
-    const r = rodar(montarBuild({ "outra-1.js": todasAsMarcas }, manifesto("{ preloads: [] }")));
-    const soClassico = rodar(
-      montarBuild(
-        { "classico-0.js": "", "sob-demanda-9.js": todasAsMarcas },
-        manifesto('{ scripts: [{ attrs: { src: "/assets/classico-0.js" } }] }'),
-      ),
+  it("raiz sem script de módulo: falha em vez de medir o script de outra rota", async () => {
+    const semScripts = montarBuild({ "outra-1.js": todasAsMarcas }, manifesto("{ preloads: [] }"));
+    await expect(conferir(semScripts)).rejects.toThrow(
+      "script de módulo da rota raiz não encontrado",
     );
-    expect(soClassico.status).not.toBe(0);
-    expect(r.status).not.toBe(0);
-    expect(r.erros).toContain("script de módulo da rota raiz não encontrado");
+    const soClassico = montarBuild(
+      { "classico-0.js": "", "sob-demanda-9.js": todasAsMarcas },
+      manifesto('{ scripts: [{ attrs: { src: "/assets/classico-0.js" } }] }'),
+    );
+    await expect(conferir(soClassico)).rejects.toThrow(
+      "script de módulo da rota raiz não encontrado",
+    );
   });
 
-  it("supabase-js na carga inicial do /agendar (import estático): reprova, apontando a rota", () => {
-    const r = rodar(
+  it("supabase-js na carga inicial do /agendar (import estático): reprova, apontando a rota", async () => {
+    const r = await rodar(
       montarBuild({
         "index-X.js": "export const a=1;",
         "agendar-7.js": 'import{n as de}from"./client-3.js";',
@@ -142,12 +156,11 @@ describe("conferência do pacote de entrada no build", () => {
         "sob-demanda-9.js": todasAsMarcas,
       }),
     );
-    expect(r.status).toBe(1);
     expect(r.erros).toContain("voltou à carga inicial de /agendar/$shopSlug (em client-3.js)");
   });
 
-  it("supabase-js só por import dinâmico no /agendar: passa", () => {
-    const r = rodar(
+  it("supabase-js só por import dinâmico no /agendar: passa", async () => {
+    const r = await rodar(
       montarBuild({
         "index-X.js": "export const a=1;",
         "agendar-7.js": 'const c=()=>import("./client-3.js");',
@@ -155,12 +168,11 @@ describe("conferência do pacote de entrada no build", () => {
         "sob-demanda-9.js": todasAsMarcas,
       }),
     );
-    expect(r.erros).toBe("");
-    expect(r.status).toBe(0);
+    expect(r.problemas).toEqual([]);
   });
 
-  it("/agendar sumido do manifesto: reprova (a conferência da rota não passa calada)", () => {
-    const r = rodar(
+  it("/agendar sumido do manifesto: reprova (a conferência da rota não passa calada)", async () => {
+    const r = await rodar(
       montarBuild(
         { "index-X.js": "export const a=1;", "sob-demanda-9.js": todasAsMarcas },
         manifesto(
@@ -169,14 +181,33 @@ describe("conferência do pacote de entrada no build", () => {
         ),
       ),
     );
-    expect(r.status).toBe(1);
     expect(r.erros).toContain("rota /agendar/$shopSlug sem pedaços pré-carregados");
   });
 
-  it("sem manifesto ou sem build: falha com erro claro, nunca passa calado", () => {
-    expect(rodar(montarBuild({}, null)).status).not.toBe(0);
-    const semBuild = rodar(join(tmpdir(), "build-que-nao-existe-e2e"));
+  it("sem manifesto: falha com erro claro, nunca passa calado", async () => {
+    await expect(conferir(montarBuild({}, null))).rejects.toThrow(
+      "manifesto do TanStack Start não encontrado",
+    );
+  });
+
+  // O roteiro como o CI o chama (ci.yml): o único caso que sobe um node de verdade, e os dois juntos,
+  // em paralelo, para custar um só. Prova o código de saída, a linha de resumo e o ::error::.
+  it("pelo comando, como no CI: reprova com código 1 e ::error::; build ausente avisa e sai com 1", async () => {
+    const [reprovado, semBuild] = await Promise.all([
+      rodarComoOCI(
+        montarBuild({
+          "index-X.js": `import"./b-2.js";const t="${MARCAS[0]}";`,
+          "b-2.js": "export const b=1;",
+          "sob-demanda-9.js": todasAsMarcas,
+        }),
+      ),
+      rodarComoOCI(join(tmpdir(), "build-que-nao-existe-e2e")),
+    ]);
+    expect(reprovado.status).toBe(1);
+    expect(reprovado.saida).toMatch(/pacote de entrada: index-X\.js \+ 1 pedaços, [\d.]+ KB gzip/);
+    expect(reprovado.erros).toContain("::error::");
+    expect(reprovado.erros).toContain("/horario");
     expect(semBuild.status).toBe(1);
-    expect(semBuild.erros).toContain("build não encontrado");
+    expect(semBuild.erros).toContain("::error::build não encontrado");
   });
 });
