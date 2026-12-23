@@ -96,13 +96,6 @@ type GCalEvent = {
   endISO?: string;
 };
 
-export type GCalEventInput = {
-  summary: string;
-  description?: string;
-  startISO: string;
-  endISO: string;
-};
-
 // A loja é obrigatória: o agendamento só é lido dentro dela (o id sozinho é
 // global e serviria para alcançar outra loja se um chamador esquecesse a checagem).
 export async function upsertEventForAppointment(

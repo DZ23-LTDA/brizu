@@ -28,8 +28,6 @@ const ReviewInputSchema = z.object({
   reviewSource: z.enum(["dashboard", "api"]).optional(),
 });
 
-export type UpdateRecommendationStatusInput = z.infer<typeof ReviewInputSchema>;
-
 interface UpdateRecommendationStatusResponse {
   ok: boolean;
   code:

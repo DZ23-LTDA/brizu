@@ -19,8 +19,6 @@ const FiltersSchema = z.object({
   limit: z.number().int().min(1).max(200).optional(),
 });
 
-export type ListRecommendationsInput = z.infer<typeof FiltersSchema>;
-
 export interface RecommendationRow {
   id: string;
   action_type: string | null;
