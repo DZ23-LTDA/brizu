@@ -97,6 +97,7 @@ export function StepClientInfo({
   // avisos que ficam na tela (um toast some e a pessoa não sabe o que fazer)
   const [telefoneComConta, setTelefoneComConta] = useState(false);
   const [semResposta, setSemResposta] = useState(false);
+  const [erroAoSair, setErroAoSair] = useState(false);
   // o pedido que ficou sem resposta: "Tentar de novo" reenvia ESTE, mesmo se a pessoa editou os
   // campos depois (outro nome = outra chave, e o servidor diria "horário ocupado" sobre a
   // própria reserva que talvez já exista)
@@ -209,6 +210,7 @@ export function StepClientInfo({
         () => crypto.randomUUID(),
       );
       if (resumo) guardarTentativa(shop.id, bookingAttempt.current);
+      const chaveDesteEnvio = bookingAttempt.current.key;
       // logada: o servidor confere o token e só então usa a ficha com conta do
       // mesmo telefone (sem isso, a ficha com conta não aceita o agendamento)
       const sessao = authedUser ? (await supabase.auth.getSession()).data.session : null;
@@ -219,7 +221,8 @@ export function StepClientInfo({
         headers: {
           "Content-Type": "application/json",
           ...(sessao?.access_token ? { Authorization: `Bearer ${sessao.access_token}` } : {}),
-          "Idempotency-Key": bookingAttempt.current.key,
+          // a chave capturada ANTES do await: um envio concorrente pode ter trocado o ref
+          "Idempotency-Key": chaveDesteEnvio,
           ...(captcha ? { "CF-Turnstile-Response": captcha } : {}),
         },
         body: JSON.stringify(payload),
@@ -260,8 +263,8 @@ export function StepClientInfo({
         if (booked?.code === "PHONE_HAS_ACCOUNT") {
           // aviso fixo, com a saída ao lado (entrar e voltar a este passo, ou trocar o número).
           // Recusa definitiva: nada foi criado, a chave não precisa voltar depois do login.
-          esquecerTentativa(shop.id);
-          bookingAttempt.current = null;
+          esquecerTentativa(shop.id, chaveDesteEnvio);
+          if (bookingAttempt.current?.key === chaveDesteEnvio) bookingAttempt.current = null;
           setTelefoneComConta(true);
           return;
         }
@@ -289,8 +292,9 @@ export function StepClientInfo({
         throw new Error("O servidor não confirmou o agendamento.");
       }
       // a reserva existe: a chave cumpriu o papel (pedido igual depois é outro agendamento)
-      esquecerTentativa(shop.id);
-      bookingAttempt.current = null;
+      // só a chave DESTE envio: um envio mais novo pode ter gravado outra
+      esquecerTentativa(shop.id, chaveDesteEnvio);
+      if (bookingAttempt.current?.key === chaveDesteEnvio) bookingAttempt.current = null;
       // agendou: guarda (ou apaga) nome e telefone conforme a escolha do cliente
       // só grava com o opt-in; apagar é sempre ação explícita (desmarcar ou "Esquecer")
       // de um envio abandonado não: desfaria um "esquecer" ou o que veio depois
@@ -588,12 +592,17 @@ export function StepClientInfo({
                 <Button
                   type="button"
                   className={TOQUE}
-                  onClick={() =>
+                  onClick={() => {
+                    setErroAoSair(false);
+                    // só navega com a sessão encerrada: senão o /login devolve a mesma conta
                     void supabase.auth
                       .signOut()
-                      .catch(() => undefined)
-                      .then(() => window.location.assign(enderecoDoLogin(shop.slug)))
-                  }
+                      .then(({ error }) => {
+                        if (error) throw error;
+                        window.location.assign(enderecoDoLogin(shop.slug));
+                      })
+                      .catch(() => setErroAoSair(true));
+                  }}
                 >
                   Sair e entrar em outra conta
                 </Button>
@@ -602,6 +611,11 @@ export function StepClientInfo({
                   <a href={enderecoDoLogin(shop.slug)}>Entrar e continuar</a>
                 </Button>
               )}
+              {erroAoSair ? (
+                <p data-testid="erro-ao-sair" className="text-xs font-medium">
+                  Não deu para sair da conta agora. Tente de novo.
+                </p>
+              ) : null}
             </div>
           ) : null}
           {semResposta ? (

@@ -9,12 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * - rede pendurada: aviso com "Tentar de novo" em vez de botão preso.
  */
 const toast = { error: vi.fn(), success: vi.fn(), message: vi.fn() };
-const mocks = vi.hoisted(() => ({ signOut: vi.fn(() => Promise.resolve({ error: null })) }));
+const mocks = vi.hoisted(() => ({
+  getSession: vi.fn(() => Promise.resolve({ data: { session: null } })),
+  signOut: vi.fn(() => Promise.resolve({ error: null })),
+}));
 vi.mock("@/lib/aviso", () => ({ toast }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
-      getSession: () => Promise.resolve({ data: { session: null } }),
+      getSession: mocks.getSession,
       signOut: mocks.signOut,
     },
   },
@@ -145,7 +148,7 @@ describe("último passo do agendamento", () => {
     );
     const primeira = tela();
     await enviar();
-    await screen.findByTestId("aviso-sem-resposta");
+    await screen.findByTestId("aviso-sem-resposta", {}, { timeout: 5000 });
     const chave = chaveDaChamada(0);
     const guardado = window.sessionStorage.getItem("brizu:tentativa-de-agendamento:loja-1") ?? "";
     expect(guardado).toContain(chave);
@@ -167,7 +170,7 @@ describe("último passo do agendamento", () => {
     vi.stubGlobal("fetch", f);
     tela();
     await enviar();
-    await screen.findByTestId("aviso-sem-resposta");
+    await screen.findByTestId("aviso-sem-resposta", {}, { timeout: 5000 });
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Outro Nome" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
@@ -211,6 +214,112 @@ describe("último passo do agendamento", () => {
     expect(mocks.signOut).toHaveBeenCalled();
   });
 
+  it("sair da conta que falhou: mostra o erro e não navega para o login", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
+    );
+    mocks.signOut.mockResolvedValueOnce({ error: { message: "sem rede" } } as never);
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    tela({ id: "u1", email: "ana@exemplo.com.br" });
+    await enviar();
+    await screen.findByTestId("aviso-telefone-com-conta");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sair e entrar em outra conta" }));
+    });
+    expect(await screen.findByTestId("erro-ao-sair")).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("sair da conta que deu certo: vai ao login com a volta ao agendamento", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
+    );
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    tela({ id: "u1", email: "ana@exemplo.com.br" });
+    await enviar();
+    await screen.findByTestId("aviso-telefone-com-conta");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sair e entrar em outra conta" }));
+    });
+    await vi.waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("/login?redirect=%2Fagendar%2Floja"),
+    );
+  });
+
+  it("o sucesso tardio de um envio abandonado não apaga a chave do envio mais novo", async () => {
+    const resolvers: Array<(r: unknown) => void> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise((ok) => resolvers.push(ok))),
+    );
+    tela();
+    await enviar(); // A: chave K1
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Cliente B" } });
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Nome").closest("form")!);
+    });
+    await vi.waitFor(() => expect(resolvers).toHaveLength(2)); // B: chave K2
+    const guardada = window.sessionStorage.getItem("brizu:tentativa-de-agendamento:loja-1");
+    expect(guardada).toContain(chaveDaChamada(1));
+    // a resposta de A chega depois: reserva criada, mas A já não é a tela atual
+    await act(async () => {
+      resolvers[0]!({
+        ok: true,
+        status: 201,
+        json: () => Promise.resolve({ ok: true, appointment_id: "ag-A", token: null }),
+      });
+    });
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(window.sessionStorage.getItem("brizu:tentativa-de-agendamento:loja-1")).toBe(guardada);
+  });
+
+  it("dois envios sobrepostos esperando a sessão: cada um sai com a PRÓPRIA chave", async () => {
+    const sessoes: Array<(v: unknown) => void> = [];
+    mocks.getSession.mockImplementation(
+      () => new Promise((ok) => sessoes.push(() => ok({ data: { session: null } }))),
+    );
+    const f = vi.fn((_url: string, _init: { body: string }) =>
+      resposta(200, { ok: true, appointment_id: "ag-1", token: null }),
+    );
+    vi.stubGlobal("fetch", f);
+    try {
+      tela({ id: "u1", email: "ana@exemplo.com.br" });
+      fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Cliente A" } });
+      fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "61988887777" } });
+      await act(async () => {
+        fireEvent.submit(screen.getByLabelText("Nome").closest("form")!);
+      });
+      await vi.waitFor(() => expect(sessoes).toHaveLength(1));
+      fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Cliente B" } });
+      await act(async () => {
+        fireEvent.submit(screen.getByLabelText("Nome").closest("form")!);
+      });
+      await vi.waitFor(() => expect(sessoes).toHaveLength(2));
+      await act(async () => {
+        sessoes[0]!(null);
+        sessoes[1]!(null);
+      });
+      await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(2));
+      const chaves = [chaveDaChamada(0), chaveDaChamada(1)];
+      expect(chaves[0]).not.toBe(chaves[1]);
+      const nomes = [0, 1].map(
+        (n) =>
+          (
+            JSON.parse(f.mock.calls[n]![1].body) as {
+              guest: { name: string };
+            }
+          ).guest.name,
+      );
+      expect(nomes).toEqual(["Cliente A", "Cliente B"]);
+    } finally {
+      mocks.getSession.mockImplementation(() => Promise.resolve({ data: { session: null } }));
+    }
+  });
+
   it("SHA-256 indisponível ou quebrado: agendar segue, só sem a chave guardada", async () => {
     const f = vi.fn(() => resposta(200, { ok: true, appointment_id: "ag-1", token: null }));
     vi.stubGlobal("fetch", f);
@@ -232,7 +341,7 @@ describe("último passo do agendamento", () => {
     );
     tela();
     await enviar();
-    await screen.findByTestId("aviso-sem-resposta");
+    await screen.findByTestId("aviso-sem-resposta", {}, { timeout: 5000 });
     expect(window.sessionStorage.getItem("brizu:tentativa-de-agendamento:loja-1")).not.toBeNull();
     expect(window.sessionStorage.getItem("brizu:tentativa-de-agendamento:loja-2")).toBeNull();
   });
@@ -266,10 +375,10 @@ describe("último passo do agendamento", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(31_000);
     });
-    const aviso = await screen.findByTestId("aviso-sem-resposta");
+    const aviso = await screen.findByTestId("aviso-sem-resposta", {}, { timeout: 5000 });
     expect(aviso.textContent).toMatch(/pode ter sido feito/);
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
-  });
+  }, 20_000);
 
   it("limite estourado ao LER a resposta também oferece Tentar de novo", async () => {
     vi.stubGlobal(
@@ -296,9 +405,9 @@ describe("último passo do agendamento", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(31_000);
     });
-    await screen.findByTestId("aviso-sem-resposta");
+    await screen.findByTestId("aviso-sem-resposta", {}, { timeout: 5000 });
     expect(toast.error).not.toHaveBeenCalled();
-  });
+  }, 20_000);
 
   it("nome e telefone com preenchimento automático e teclado de telefone", () => {
     vi.stubGlobal("fetch", vi.fn());

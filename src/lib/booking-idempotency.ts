@@ -65,9 +65,14 @@ export function guardarTentativa(shopId: string, attempt: BookingAttempt): void 
   }
 }
 
-/** Agendou: a chave cumpriu o papel. Reusar a mesma num pedido igual devolveria a reserva velha. */
-export function esquecerTentativa(shopId: string): void {
+/**
+ * Agendou: a chave cumpriu o papel. Reusar a mesma num pedido igual devolveria a reserva velha.
+ * Com `key`, só apaga se a guardada for ESSA: a resposta tardia de um envio abandonado não
+ * pode levar a chave do envio mais novo (que ainda pode precisar do replay).
+ */
+export function esquecerTentativa(shopId: string, key?: string): void {
   try {
+    if (key !== undefined && lerTentativaGuardada(shopId)?.key !== key) return;
     window.sessionStorage.removeItem(chaveDaLoja(shopId));
   } catch {
     // armazenamento bloqueado: nada a limpar
