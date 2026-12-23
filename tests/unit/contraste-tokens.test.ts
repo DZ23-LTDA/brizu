@@ -222,7 +222,9 @@ const PARES: Array<[string, string, number]> = [
   // texto secundário da barra lateral (text-sidebar-foreground/70 no admin):
   // a cor do texto composta a 70% sobre a barra
   ["sidebar-foreground/70 sobre sidebar", "sidebar", 4.5],
-  // cartão de nível da fidelidade (TIERS leva a cor do texto junto do fundo)
+  // cartão de nível da fidelidade (COR_DO_NIVEL leva a cor do texto junto do fundo; os
+  // tokens nivel-* não mudam com o tema e o fundo é repetido com dark:bg-, travado em
+  // "<Card> com fundo sólido que não muda com o tema")
   ["white", "nivel-bronze", 4.5],
   ["marinho", "nivel-prata", 4.5],
   ["marinho", "nivel-ouro", 4.5],
@@ -1053,6 +1055,84 @@ function templatesSuspeitos(fonte: string, arquivo: string): string[] {
   return achados;
 }
 
+/**
+ * O <Card> de base pinta o próprio fundo no escuro (dark:bg-surface/50 em
+ * ui/card.tsx). Quem passa um fundo sólido de token que NÃO muda com o tema
+ * (bg-nivel-prata, bg-marinho...) e a cor de texto que combina com ele precisa
+ * repetir o fundo com dark:bg-...: senão, no escuro, o cn() mantém o
+ * dark:bg-surface/50 e o texto fica sobre o cartão escuro (marinho sobre
+ * marinho, 1,01:1 no e2e axe-cliente em /app/fidelidade). A classe que vem do
+ * dado (${cor.fundo}) é resolvida pelos valores literais da propriedade no
+ * próprio arquivo ({ fundo: "..." }). Devolve as linhas.
+ */
+function cardsSemFundoNoEscuro(fonte: string, arquivo: string): string[] {
+  const origem = ts.createSourceFile(
+    arquivo,
+    fonte,
+    ts.ScriptTarget.Latest,
+    true,
+    arquivo.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  // valores literais de cada propriedade de objeto no arquivo ({ fundo: "..." })
+  const porPropriedade = new Map<string, string[]>();
+  const juntar = (no: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(no) &&
+      (ts.isIdentifier(no.name) || ts.isStringLiteral(no.name)) &&
+      (ts.isStringLiteral(no.initializer) || ts.isNoSubstitutionTemplateLiteral(no.initializer))
+    ) {
+      const lista = porPropriedade.get(no.name.text) ?? [];
+      lista.push(no.initializer.text);
+      porPropriedade.set(no.name.text, lista);
+    }
+    ts.forEachChild(no, juntar);
+  };
+  juntar(origem);
+  // fundo sólido de token com o mesmo valor nos dois temas (nivel-*, marinho...)
+  const fixoNosDoisTemas = (c: string) => {
+    const m = c.match(/^bg-([a-z0-9-]+)$/);
+    return (
+      !!m &&
+      !["transparent", "white", "black"].includes(m[1]) &&
+      m[1] in CLARO &&
+      resolver(CLARO, m[1]) === resolver(ESCURO, m[1])
+    );
+  };
+  const achados: string[] = [];
+  const andar = (no: ts.Node) => {
+    const abertura = ts.isJsxElement(no)
+      ? no.openingElement
+      : ts.isJsxSelfClosingElement(no)
+        ? no
+        : null;
+    if (abertura && abertura.tagName.getText() === "Card") {
+      const attr = tagDe(abertura).classe;
+      const classesDe = (t: string) => t.split(/\s+/).filter(Boolean);
+      const temEscuro = (cs: string[]) => cs.some((c) => c.startsWith("dark:bg-"));
+      // as classes escritas no próprio className valem juntas
+      const proprias = pedacosDoAtributo(attr).flatMap((p) => classesDe(p.texto));
+      // ${x.prop} e ${x[...].prop}: cada valor literal de prop no arquivo é uma escolha
+      // possível (um nível, um estado) e precisa trazer o próprio dark:bg-, sem contar
+      // com o dos vizinhos
+      const doDado: string[][] = [];
+      const acessos = (n: ts.Node) => {
+        if (ts.isPropertyAccessExpression(n))
+          doDado.push(...(porPropriedade.get(n.name.text) ?? []).map(classesDe));
+        ts.forEachChild(n, acessos);
+      };
+      if (attr?.initializer) acessos(attr.initializer);
+      const defeito =
+        !temEscuro(proprias) &&
+        [proprias, ...doDado].some((cs) => cs.some(fixoNosDoisTemas) && !temEscuro(cs));
+      if (defeito)
+        achados.push(`${arquivo}:${origem.getLineAndCharacterOfPosition(no.getStart()).line + 1}`);
+    }
+    ts.forEachChild(no, andar);
+  };
+  andar(origem);
+  return achados;
+}
+
 /** Arquivos .ts/.tsx do src, com o caminho relativo. */
 function arquivosDoSrc(): Array<{ arquivo: string; fonte: string }> {
   const saida: Array<{ arquivo: string; fonte: string }> = [];
@@ -1221,6 +1301,46 @@ describe("contraste AA dos tokens de cor", () => {
     ]);
   });
 
+  it("<Card> com fundo sólido que não muda com o tema também troca o do escuro (o Card pinta dark:bg-surface/50)", () => {
+    // a premissa: o Card de base pinta o próprio fundo no escuro
+    expect(readFileSync(join(RAIZ, "src/components/ui/card.tsx"), "utf8")).toMatch(
+      /dark:bg-surface\/50/,
+    );
+    const achados = arquivosDoSrc().flatMap(({ arquivo, fonte }) =>
+      cardsSemFundoNoEscuro(fonte, arquivo),
+    );
+    expect(
+      achados,
+      "Repita o fundo com dark:bg-<token> no <Card> (ou no dado que o pinta), como COR_DO_NIVEL.",
+    ).toEqual([]);
+    const c = (fonte: string) => cardsSemFundoNoEscuro(fonte, "src/x.tsx").length;
+    // o defeito do e2e: o fundo vem do dado, sem o dark:bg-
+    expect(
+      c(
+        'const COR = { prata: { fundo: "bg-nivel-prata", texto: "text-marinho" } };\n' +
+          "const a = <Card className={`p-6 ${COR.prata.fundo} ${COR.prata.texto}`} />;",
+      ),
+    ).toBe(1);
+    expect(
+      c(
+        'const COR = { prata: { fundo: "bg-nivel-prata dark:bg-nivel-prata" } };\n' +
+          "const a = <Card className={`p-6 ${COR.prata.fundo}`} />;",
+      ),
+    ).toBe(0);
+    // um nível sem o dark:bg- reprova, mesmo com os outros certos
+    expect(
+      c(
+        'const COR = { a: { fundo: "bg-nivel-prata dark:bg-nivel-prata" }, b: { fundo: "bg-nivel-ouro" } };\n' +
+          "const a = <Card className={`p-6 ${COR.a.fundo}`} />;",
+      ),
+    ).toBe(1);
+    expect(c('const a = <Card className="bg-marinho text-white" />;')).toBe(1);
+    expect(c('const a = <Card className="bg-marinho dark:bg-marinho text-white" />;')).toBe(0);
+    // fundo de tema (muda no escuro) e translúcido não são este defeito
+    expect(c('const a = <Card className="bg-surface p-4" />;')).toBe(0);
+    expect(c('const a = <Card className="bg-nivel-prata/10" />;')).toBe(0);
+  }, 60_000); // varre o src inteiro pelo parser, como os vizinhos
+
   it("className montado com ${...} não fixa text-white / text-black nem monta nome de classe", () => {
     // `${cls.color} text-white` somava branco a qualquer fundo da variável (o
     // selo do Growth dava 3,11:1): o fundo e a cor do texto andam juntos no dado
@@ -1229,7 +1349,7 @@ describe("contraste AA dos tokens de cor", () => {
     );
     expect(
       achados,
-      "Leve a cor do texto junto com o fundo no dado (como TIERS e classify), com nomes de classe inteiros.",
+      "Leve a cor do texto junto com o fundo no dado (como COR_DO_NIVEL e classify), com nomes de classe inteiros.",
     ).toEqual([]);
     const t = (s: string) => templatesSuspeitos(s, "src/x.tsx").length;
     expect(t("const a = `${cor} text-white`;")).toBe(1);

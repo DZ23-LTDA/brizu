@@ -42,7 +42,8 @@ BEGIN
     RETURNING id INTO v_cli;
   END IF;
 
-  -- 250 pontos na prata: a barra do próximo nível aparece
+  -- 250 pontos, nível gravado prata: o cartão mostra o nível que o banco grava, e a
+  -- recompensa de 500 pontos abaixo mostra a barra dos pontos que faltam
   INSERT INTO public.loyalty_accounts (shop_id, client_id, points, cashback_cents, tier)
   VALUES (v_loja, v_cli, 250, 1500, 'silver')
   ON CONFLICT DO NOTHING;

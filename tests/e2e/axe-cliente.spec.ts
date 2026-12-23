@@ -294,9 +294,10 @@ for (const tema of TEMAS)
           await carregarTela(page, tela.caminho, tela.titulo, tema);
           await conferirAxe(page, `medidas ${tela.caminho} ${l.nome} ${tema}`);
           // com os dados da fixture as barras existem: sem elas a medida não provaria nada. Em
-          // /app/fidelidade são 2: a do nível seguinte e a da recompensa na lista da loja (a
-          // próxima recompensa é marcada na própria lista, sem repetir a barra num cartão à parte)
-          const barras = ({ "/app/fidelidade": 2 } as Record<string, number>)[tela.caminho];
+          // /app/fidelidade é 1: a dos pontos até a recompensa, na lista da loja (a próxima
+          // recompensa é marcada na própria lista, sem repetir a barra num cartão à parte). A
+          // barra do nível seguinte saiu: nenhuma função do banco sobe o nível ainda
+          const barras = ({ "/app/fidelidade": 1 } as Record<string, number>)[tela.caminho];
           if (barras) await expect(page.getByRole("progressbar")).toHaveCount(barras);
           const m = await medirTela(page, l.celular);
           if (m.estouro)

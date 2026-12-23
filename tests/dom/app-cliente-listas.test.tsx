@@ -405,6 +405,45 @@ describe("/app/fidelidade", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("o nível é o gravado na conta (com o nome do produto); nenhum nível inventado pela tela", async () => {
+    mocks.respostas.loyalty_accounts = {
+      data: [{ shop_id: "loja-1", points: 5000, cashback_cents: 250, tier: "bronze" }],
+      error: null,
+    };
+    render(<Fidelidade />);
+    expect(await screen.findByText("Seu nível")).toBeTruthy();
+    expect(screen.getByText("Bronze")).toBeTruthy();
+    // 5.000 pontos não viram "Diamante" nem "Ouro": quem decide o nível é o banco
+    expect(screen.queryByText(/Diamante|Ouro|Prata/)).toBeNull();
+    expect(screen.queryByText(/para alcançar o nível|nível máximo/)).toBeNull();
+    expect(screen.getByText(/2,50 de cashback/)).toBeTruthy();
+  });
+
+  it("loja só com recompensa acima do nível da pessoa diz isso com franqueza", async () => {
+    mocks.respostas.loyalty_rewards = {
+      data: [
+        {
+          id: "r-vip",
+          shop_id: "loja-1",
+          name: "Barba VIP",
+          description: null,
+          cost_points: 50,
+          cost_cashback_cents: 0,
+          min_tier: "vip",
+        },
+      ],
+      error: null,
+    };
+    render(<Fidelidade />);
+    expect(
+      await screen.findByText(
+        "Por enquanto, nenhuma recompensa desta loja está disponível para você.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Barba VIP")).toBeNull();
+    expect(screen.queryByText(/ainda não tem recompensas/)).toBeNull();
+  });
+
   it("falha na leitura vira aviso, nunca a mensagem de sem clube", async () => {
     mocks.respostas.loyalty_rewards = { data: null, error: { code: "57014" } };
     render(<Fidelidade />);
@@ -436,7 +475,9 @@ describe("/app/fidelidade", () => {
     expect(within(secao).getByText("120 pts")).toBeTruthy();
     expect(within(secao).getByText("80 pontos")).toBeTruthy();
     expect(within(secao).getByText(/Você já pode resgatar/)).toBeTruthy();
-    expect(within(secao).getByText("Disponível a partir do nível VIP")).toBeTruthy();
+    // acima do nível da pessoa não é oferecida: os níveis ainda não sobem sozinhos
+    expect(within(secao).queryByText("Barba VIP")).toBeNull();
+    expect(screen.queryByText(/a partir do nível/)).toBeNull();
     expect(
       within(secao).getByRole("progressbar", {
         name: "Pontos juntados para Corte grátis em Studio Bela Forma",
@@ -604,10 +645,11 @@ describe("/app/fidelidade: recompensa olha só a conta da loja dela", () => {
     await screen.findByText(/para resgatar/);
 
     const barras = screen.getAllByRole("progressbar");
-    // nível seguinte e a barra da recompensa no catálogo da loja; a próxima recompensa é
-    // marcada no próprio catálogo, sem um cartão à parte com a mesma barra
-    expect(barras).toHaveLength(2);
-    expect(screen.getByRole("progressbar", { name: /^Progresso para o nível / })).toBeTruthy();
+    // só a barra da recompensa no catálogo da loja (não há barra de nível: o banco não
+    // conhece limites de pontos por nível); a próxima recompensa é marcada no próprio
+    // catálogo, sem um cartão à parte com a mesma barra
+    expect(barras).toHaveLength(1);
+    expect(screen.queryByRole("progressbar", { name: /nível/ })).toBeNull();
     for (const barra of barras) expect(barra).toHaveAccessibleName();
     expect(
       screen.getByRole("progressbar", { name: /^Pontos juntados para Corte grátis em / }),

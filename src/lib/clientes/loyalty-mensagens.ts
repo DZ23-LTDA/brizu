@@ -24,6 +24,16 @@ export function nomeDoNivel(nivel: string | null | undefined): string {
   return ehNivel(nivel) ? NOME_DO_NIVEL[nivel] : (nivel ?? "sem nível");
 }
 
+/**
+ * Nível mínimo acima de Bronze. Hoje nenhuma função do banco sobe o nível da conta
+ * (loyalty_accounts.tier fica no padrão 'bronze'), então uma recompensa assim só vale
+ * para conta com nível gravado à mão: o painel avisa e a tela do cliente só a oferece a
+ * quem já tem o nível.
+ */
+export function nivelAcimaDeBronze(nivel: string | null | undefined): boolean {
+  return ehNivel(nivel) && nivel !== "bronze";
+}
+
 /** Tipos de recompensa que só valem aplicados a um agendamento do cliente. */
 export function exigeAgendamento(kind: string | null | undefined): boolean {
   return kind === "discount" || kind === "service";

@@ -54,6 +54,19 @@ it("a ordem dos níveis é a do CHECK de loyalty_accounts.tier no banco", async 
   expect([...ORDEM_DOS_NIVEIS].sort()).toEqual([...valores].sort());
 });
 
+it("as telas do cliente só citam níveis que o banco tem e não calculam nível por pontos", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const raiz = join(__dirname, "..", "..");
+  for (const tela of ["fidelidade.tsx", "pontos.tsx"]) {
+    const fonte = readFileSync(join(raiz, "src/routes/_authenticated/app", tela), "utf8");
+    // a escala inventada na tela (Bronze 0, Prata 300, Ouro 1000, Diamante 3000) saiu
+    expect(fonte, tela).not.toMatch(/\bTIERS\b|Diamante|tierFromPoints|nextTier/);
+    // nenhum nome de nível escrito à mão: os nomes saem de nomeDoNivel
+    expect(fonte, tela).not.toMatch(/"(Prata|Ouro|VIP)"/);
+  }
+});
+
 describe("proximaDoCatalogo: só a conta da loja da recompensa", () => {
   const conta = (shop_id: string, points: number, tier = "bronze", cashback_cents = 0) => ({
     shop_id,

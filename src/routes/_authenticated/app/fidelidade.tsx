@@ -1,9 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Sparkles, Trophy, Gift, ArrowRight, Crown } from "lucide-react";
+import { Loader2, Sparkles, Trophy, Gift, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fichasDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
-import { proximaDoCatalogo, recompensasPorLoja } from "@/lib/cliente/contas-de-fidelidade";
+import {
+  maiorNivel,
+  proximaDoCatalogo,
+  recompensasPorLoja,
+} from "@/lib/cliente/contas-de-fidelidade";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { nomeDoNivel } from "@/lib/clientes/loyalty-mensagens";
 import { formatMoney } from "@/lib/comum/format";
@@ -41,20 +45,18 @@ type Tx = {
   created_at: string;
 };
 
-// Cor do texto por nível: branco sobre prata, ouro e diamante dava 2,56, 1,92 e
-// 1,81:1. Marinho nesses três; branco no bronze (5,02:1). Travado no teste de contraste.
-const TIERS = [
-  { id: "bronze", label: "Bronze", min: 0, color: "bg-nivel-bronze", texto: "text-white" },
-  { id: "prata", label: "Prata", min: 300, color: "bg-nivel-prata", texto: "text-marinho" },
-  { id: "ouro", label: "Ouro", min: 1000, color: "bg-nivel-ouro", texto: "text-marinho" },
-  {
-    id: "diamante",
-    label: "Diamante",
-    min: 3000,
-    color: "bg-nivel-diamante",
-    texto: "text-marinho",
-  },
-];
+// Cor do cartão pelo nível GRAVADO na conta (loyalty_accounts.tier). Texto marinho sobre
+// prata, ouro e VIP (branco dava 2,56, 1,92 e 1,81:1); branco no bronze (5,02:1).
+// Travado no teste de contraste. Os tokens nivel-* são os mesmos nos dois temas, mas o
+// <Card> pinta dark:bg-surface/50 no escuro: sem o dark:bg- daqui, o texto marinho ficava
+// sobre o cartão escuro (1,01:1, e2e axe-cliente). Nenhum limite de pontos aqui: quem
+// decide o nível é o banco, e hoje nenhuma função o sobe (toda conta é Bronze).
+const COR_DO_NIVEL: Record<string, { fundo: string; texto: string }> = {
+  bronze: { fundo: "bg-nivel-bronze dark:bg-nivel-bronze", texto: "text-white" },
+  silver: { fundo: "bg-nivel-prata dark:bg-nivel-prata", texto: "text-marinho" },
+  gold: { fundo: "bg-nivel-ouro dark:bg-nivel-ouro", texto: "text-marinho" },
+  vip: { fundo: "bg-nivel-diamante dark:bg-nivel-diamante", texto: "text-marinho" },
+};
 
 /** Custo inteiro da recompensa: pontos e/ou cashback (o resgate exige os dois). */
 function textoDoCusto(r: Pick<Reward, "cost_points" | "cost_cashback_cents">): string {
@@ -77,15 +79,6 @@ function textoDoQueFalta(faltamPontos: number, faltamCashbackCents: number): str
   ]
     .filter(Boolean)
     .join(" e ");
-}
-
-function tierFromPoints(p: number) {
-  let t = TIERS[0];
-  for (const x of TIERS) if (p >= x.min) t = x;
-  return t;
-}
-function nextTier(p: number) {
-  return TIERS.find((x) => x.min > p) ?? null;
 }
 
 function FidelidadePage() {
@@ -178,17 +171,29 @@ function FidelidadePage() {
   }, [user, tentativa]);
 
   const totalPoints = useMemo(() => accounts.reduce((s, a) => s + a.points, 0), [accounts]);
-  const current = tierFromPoints(totalPoints);
-  const next = nextTier(totalPoints);
-  const progressPct = next
-    ? Math.min(100, ((totalPoints - current.min) / (next.min - current.min)) * 100)
-    : 100;
-  const pointsToNext = next ? next.min - totalPoints : 0;
+  const totalCashback = useMemo(
+    () => accounts.reduce((s, a) => s + (a.cashback_cents ?? 0), 0),
+    [accounts],
+  );
+  // o maior nível gravado nas contas da pessoa (o mesmo de /app/pontos)
+  const nivel = maiorNivel(accounts.map((a) => a.tier));
+  const cor = COR_DO_NIVEL[nivel] ?? COR_DO_NIVEL.bronze;
 
   // Saldo e nível da conta da LOJA da recompensa (o resgate é por conta):
   // pontos de outra loja não contam e o nível mínimo é respeitado.
+  // Recompensa acima do nível da pessoa não é oferecida: os níveis ainda não sobem
+  // sozinhos, então "disponível a partir do nível X" prometeria algo que não chega.
   const catalogo = useMemo(
-    () => recompensasPorLoja(lojas, rewards, accounts),
+    () =>
+      recompensasPorLoja(lojas, rewards, accounts).map((loja) => {
+        const ofertas = loja.recompensas.filter((s) => s.estado !== "exige_nivel");
+        return {
+          ...loja,
+          recompensas: ofertas,
+          // a loja tem recompensa, mas nenhuma vale para a pessoa hoje
+          soInalcancaveis: ofertas.length === 0 && loja.recompensas.length > 0,
+        };
+      }),
     [lojas, rewards, accounts],
   );
   // Próxima recompensa tirada do mesmo catálogo: mesma regra (ficha da loja,
@@ -247,35 +252,22 @@ function FidelidadePage() {
         </Link>
       </header>
 
-      {/* Card nível */}
-      <Card className={`p-6 relative overflow-hidden ${current.color} ${current.texto}`}>
-        <div className="relative z-10 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-medium">Seu nível</div>
-              <div className="text-3xl font-bold flex items-center gap-2">{current.label}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-xs font-medium">Pontos</div>
-              <div className="text-3xl font-bold">{totalPoints}</div>
-            </div>
-          </div>
-          {next ? (
-            <>
-              <Progress
-                value={progressPct}
-                aria-label={`Progresso para o nível ${next.label}`}
-                className="bg-white/20"
-              />
-              <div className="text-xs font-medium">
-                Faltam <strong>{pointsToNext} pts</strong> para {next.label}
+      {/* Pontos e cashback (reais) em destaque; o nível é o gravado na conta */}
+      <Card className={`p-6 ${cor.fundo} ${cor.texto}`}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="text-xs font-medium">Pontos</div>
+            <div className="text-3xl font-bold">{totalPoints}</div>
+            {totalCashback > 0 && (
+              <div className="text-sm font-medium">
+                {formatMoney(totalCashback / 100)} de cashback
               </div>
-            </>
-          ) : (
-            <div className="text-xs font-medium flex items-center gap-1">
-              <Crown className="h-3 w-3" /> Você atingiu o nível máximo!
-            </div>
-          )}
+            )}
+          </div>
+          <div className="text-right">
+            <div className="text-xs font-medium">Seu nível</div>
+            <div className="text-lg font-bold">{nomeDoNivel(nivel)}</div>
+          </div>
         </div>
       </Card>
 
@@ -289,11 +281,6 @@ function FidelidadePage() {
             <p>
               <strong>Sofia:</strong> Você possui <strong>{totalPoints} pontos</strong>.
             </p>
-            {next && (
-              <p>
-                Faltam <strong>{pointsToNext} pontos</strong> para alcançar o nível {next.label}.
-              </p>
-            )}
             {proxima?.estado === "faltam" && (
               <p>
                 Faltam{" "}
@@ -331,7 +318,9 @@ function FidelidadePage() {
                 </div>
                 {loja.recompensas.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Esta loja ainda não tem recompensas no clube.
+                    {loja.soInalcancaveis
+                      ? "Por enquanto, nenhuma recompensa desta loja está disponível para você."
+                      : "Esta loja ainda não tem recompensas no clube."}
                   </p>
                 ) : (
                   <ul className="divide-y divide-border">
@@ -383,11 +372,6 @@ function FidelidadePage() {
                                 Faltam <strong className="text-foreground">{falta}</strong>
                               </p>
                             </>
-                          )}
-                          {s.estado === "exige_nivel" && (
-                            <p className="text-muted-foreground">
-                              Disponível a partir do nível {nomeDoNivel(s.nivelExigido)}
-                            </p>
                           )}
                         </li>
                       );

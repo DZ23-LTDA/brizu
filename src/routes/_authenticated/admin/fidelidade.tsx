@@ -26,6 +26,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -39,10 +50,9 @@ import {
   setRewardMinTier,
 } from "@/lib/clientes/loyalty.functions";
 import {
-  NIVEIS,
-  ehNivel,
   exigeAgendamento,
   mensagemDeResgate,
+  nivelAcimaDeBronze,
   nomeDoNivel,
   type Nivel,
 } from "@/lib/clientes/loyalty-mensagens";
@@ -108,7 +118,7 @@ function LoyaltyPage() {
     mutationFn: (v: { rewardId: string; minTier: Nivel }) =>
       setTierFn({ data: { shopId: shop!.id, rewardId: v.rewardId, minTier: v.minTier } }),
     onSuccess: () => {
-      toast.success("Nível mínimo atualizado");
+      toast.success("Recompensa liberada para todos os clientes.");
       qc.invalidateQueries({ queryKey: ["loyalty-rewards", shop?.id] });
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -204,33 +214,52 @@ function LoyaltyPage() {
                       {r.description ? `, ${r.description}` : ""}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">Nível mínimo</span>
-                      <Select
-                        value={ehNivel(r.min_tier) ? r.min_tier : undefined}
-                        onValueChange={(v) => {
-                          if (ehNivel(v) && v !== r.min_tier) {
-                            mudarNivel.mutate({ rewardId: r.id, minTier: v });
-                          }
-                        }}
-                        disabled={mudarNivel.isPending}
-                      >
-                        <SelectTrigger
-                          className="h-8 w-[110px]"
-                          aria-label={`Nível mínimo de ${r.name}`}
-                        >
-                          <SelectValue placeholder={nomeDoNivel(r.min_tier)} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {NIVEIS.map((n) => (
-                            <SelectItem key={n} value={n}>
-                              {nomeDoNivel(n)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* os níveis ainda não sobem sozinhos (todo cliente é Bronze): recompensa
+                        acima de Bronze é inalcançável; o dado não muda sem a dona pedir */}
+                    {nivelAcimaDeBronze(r.min_tier) ? (
+                      <div className="flex flex-wrap items-center gap-2 rounded-md border border-status-aviso/60 bg-status-aviso/10 px-2 py-1 text-xs">
+                        <span>
+                          A partir do nível {nomeDoNivel(r.min_tier)}: só quem já tem esse nível
+                          gravado alcança. Os níveis ainda não sobem sozinhos.
+                        </span>
+                        {/* pede confirmação: a tela não oferece mais o nível acima de Bronze,
+                            então liberar não tem volta por aqui */}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8"
+                              disabled={mudarNivel.isPending}
+                              aria-label={`Liberar ${r.name} para todos os clientes (nível Bronze)`}
+                            >
+                              Liberar para todos
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Liberar “{r.name}” para todos?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                O nível mínimo passa de {nomeDoNivel(r.min_tier)} para Bronze: a
+                                recompensa passa a valer para todos os clientes, com o mesmo custo.
+                                Esta tela não volta ao nível anterior.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Manter como está</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() =>
+                                  mudarNivel.mutate({ rewardId: r.id, minTier: "bronze" })
+                                }
+                              >
+                                Liberar para todos
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    ) : null}
                     <div className="text-right">
                       <div className="font-bold">{resumoDaRecompensa(r)}</div>
                       {!r.active && (
@@ -328,7 +357,6 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
   const [kind, setKind] = useState<TipoDeRecompensa>("discount");
   const [name, setName] = useState("");
   const [points, setPoints] = useState("100");
-  const [tier, setTier] = useState<Nivel>("bronze");
   const [pct, setPct] = useState("10");
   const [serviceId, setServiceId] = useState("");
   const [cashback, setCashback] = useState("");
@@ -338,7 +366,7 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
   // mudar qualquer campo é outra intenção (outra recompensa)
   useEffect(() => {
     chave.nova();
-  }, [chave, kind, name, points, tier, pct, serviceId, cashback]);
+  }, [chave, kind, name, points, pct, serviceId, cashback]);
 
   // serviços ativos desta loja (para o brinde); o servidor confere de novo
   const servicos = useQuery({
@@ -361,7 +389,8 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
       const base = {
         shopId,
         name: name.trim(),
-        minTier: tier,
+        // os níveis ainda não sobem sozinhos: toda recompensa nova vale para todos (Bronze)
+        minTier: "bronze" as const,
         costPoints: Math.max(0, Math.round(Number(points) || 0)),
         idempotencyKey: chave.atual(),
       };
@@ -382,7 +411,6 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
       setKind("discount");
       setName("");
       setPoints("100");
-      setTier("bronze");
       setPct("10");
       setCashback("");
       setServiceId("");
@@ -415,6 +443,10 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
 
   return (
     <Card className="p-4 space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Os níveis ainda não sobem sozinhos. Por enquanto, toda recompensa vale para todos os
+        clientes.
+      </p>
       {/* travado enquanto a criação está em voo: a resposta não apaga um rascunho novo */}
       <fieldset disabled={criar.isPending} className="contents">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -448,21 +480,6 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
                 {(["discount", "service", "product", "cashback"] as const).map((k) => (
                   <SelectItem key={k} value={k}>
                     {TIPO_DA_RECOMPENSA[k]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label>Nível mínimo</Label>
-            <Select value={tier} onValueChange={(v) => ehNivel(v) && setTier(v)}>
-              <SelectTrigger aria-label="Nível mínimo da nova recompensa">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {NIVEIS.map((n) => (
-                  <SelectItem key={n} value={n}>
-                    {nomeDoNivel(n)}
                   </SelectItem>
                 ))}
               </SelectContent>

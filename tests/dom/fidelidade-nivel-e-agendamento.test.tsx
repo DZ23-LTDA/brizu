@@ -216,20 +216,62 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
-  it("mostra o nível mínimo de cada recompensa e permite editar", async () => {
+  it("recompensa acima de Bronze: aviso franco e ação para liberar a todos (o dado só muda se a dona pedir)", async () => {
     mocks.setTier.mockResolvedValue({ ok: true });
     montar();
     abrirAba(/recompensas/i);
-    const seletor = (await screen.findByLabelText(
-      /nível mínimo de desconto 10%/i,
-    )) as HTMLSelectElement;
-    expect(seletor.value).toBe("gold");
-    fireEvent.change(seletor, { target: { value: "vip" } });
-    await waitFor(() =>
-      expect(mocks.setTier).toHaveBeenCalledWith({
-        data: { shopId: "shop-a", rewardId: "rw-desc", minTier: "vip" },
+    expect(
+      await screen.findByText(
+        /A partir do nível Ouro: só quem já tem esse nível gravado alcança\. Os níveis ainda não sobem sozinhos\./,
+      ),
+    ).toBeTruthy();
+    // não há mais seletor para escolher um nível que não sobe sozinho
+    expect(screen.queryByLabelText(/nível mínimo de/i)).toBeNull();
+    expect(mocks.setTier).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Liberar Desconto 10% para todos os clientes (nível Bronze)",
       }),
     );
+    // confirmação antes de gravar: desistir não muda nada
+    const caixa = await screen.findByRole("alertdialog");
+    expect(within(caixa).getByText(/passa de Ouro para Bronze/)).toBeTruthy();
+    fireEvent.click(within(caixa).getByRole("button", { name: "Manter como está" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.setTier).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Liberar Desconto 10% para todos os clientes (nível Bronze)",
+      }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Liberar para todos",
+      }),
+    );
+    await waitFor(() =>
+      expect(mocks.setTier).toHaveBeenCalledWith({
+        data: { shopId: "shop-a", rewardId: "rw-desc", minTier: "bronze" },
+      }),
+    );
+  });
+
+  it("criar recompensa não oferece nível acima de Bronze e diz por quê", async () => {
+    mocks.create.mockResolvedValue({ ok: true, id: "nova" });
+    montar();
+    abrirAba(/recompensas/i);
+    expect(
+      await screen.findByText(
+        "Os níveis ainda não sobem sozinhos. Por enquanto, toda recompensa vale para todos os clientes.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText(/nível mínimo da nova recompensa/i)).toBeNull();
+    expect(screen.queryByText(/em breve/i)).toBeNull();
+    await escolher("Tipo da nova recompensa", "product");
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Pomada" } });
+    fireEvent.click(screen.getByRole("button", { name: /adicionar/i }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0]![0].data.minTier).toBe("bronze");
   });
 
   it("recusa por nível aparece em frase, não no texto técnico", async () => {

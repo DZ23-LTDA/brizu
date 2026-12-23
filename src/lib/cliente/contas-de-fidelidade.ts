@@ -1,7 +1,7 @@
 /**
  * Ordem real de loyalty_accounts.tier, como o banco grava (CHECK
- * loyalty_accounts_tier_check: bronze, silver, gold, vip). Os nomes em
- * português de /app/fidelidade são outra escala, calculada pelos pontos.
+ * loyalty_accounts_tier_check: bronze, silver, gold, vip). /app/fidelidade e
+ * /app/pontos mostram este nível gravado, com os nomes de nomeDoNivel.
  */
 export const ORDEM_DOS_NIVEIS = ["bronze", "silver", "gold", "vip"] as const;
 
