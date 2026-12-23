@@ -282,7 +282,7 @@ describe("evolutionSyncHistory", () => {
   it("quem não é o dono principal da loja: sem acesso, não fala com o provedor nem grava", async () => {
     m.mensagens = [msg("x", { remoteJid: "5511999990000@s.whatsapp.net" })];
     const r = await sincronizar(undefined, "outro-usuario");
-    expect(r).toMatchObject({ ok: false, error: "Sem acesso a esta shop." });
+    expect(r).toMatchObject({ ok: false, error: "Sem acesso a esta loja." });
     expect(m.paginasPedidas).toEqual([]);
     expect(m.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
     expect(m.sb!.chamadasRpc).toEqual([

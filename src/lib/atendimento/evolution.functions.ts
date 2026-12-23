@@ -330,7 +330,7 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
     // orçamento de tempo do pedido inteiro (contatos + páginas de mensagens)
     const inicioPedido = Date.now();
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true, true);
-    if (!access.ok) return { ok: false as const, error: "Sem acesso a esta shop." };
+    if (!access.ok) return { ok: false as const, error: "Sem acesso a esta loja." };
     const instanceName = access.instanceName!;
 
     const { findContacts, findMessages, buildWebhookUrl, findWebhook, MENSAGENS_POR_PAGINA } =

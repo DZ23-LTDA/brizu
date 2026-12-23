@@ -217,7 +217,7 @@ function RelatoriosPage() {
             <TabsTrigger value="clients">Clientes</TabsTrigger>
             <TabsTrigger value="services">Serviços</TabsTrigger>
             <TabsTrigger value="pros">Profissionais</TabsTrigger>
-            <TabsTrigger value="finance">DRE</TabsTrigger>
+            <TabsTrigger value="finance">Resultado (DRE)</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -403,9 +403,9 @@ function RelatoriosPage() {
               </Card>
             </div>
             <Card className="p-4 text-xs text-muted-foreground">
-              DRE simplificado: Receitas − Despesas no período selecionado. A receita de serviços (
-              {brl(data.finance.revenueAppt)}) é registrada automaticamente quando o atendimento é
-              marcado como concluído.
+              DRE (Demonstração do Resultado) simplificado: Receitas − Despesas no período
+              selecionado. A receita de serviços ({brl(data.finance.revenueAppt)}) é registrada
+              automaticamente quando o atendimento é marcado como concluído.
             </Card>
           </TabsContent>
         </Tabs>

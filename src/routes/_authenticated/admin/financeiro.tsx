@@ -235,7 +235,7 @@ function FinanceiroGeral() {
           <TabsTrigger value="sessao" asChild>
             <Link to="/admin/caixa">Sessão de Caixa</Link>
           </TabsTrigger>
-          <TabsTrigger value="dre">DRE</TabsTrigger>
+          <TabsTrigger value="dre">Resultado (DRE)</TabsTrigger>
           <TabsTrigger value="categorias">Categorias</TabsTrigger>
         </TabsList>
 

@@ -25,7 +25,7 @@ import {
 import { formatTimeBR } from "@/lib/comum/format";
 import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja/loja-somente-leitura";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { rotuloDia } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/agenda")({
   component: ProAgenda,
@@ -375,8 +375,8 @@ function ProAgenda() {
         <div className="space-y-4">
           {Object.entries(grouped).map(([day, list]) => (
             <Card key={day} className="p-0 overflow-hidden">
-              <div className="px-5 py-2 border-b bg-muted/30 text-sm font-medium capitalize">
-                {format(new Date(`${day}T12:00:00`), "EEEE, dd 'de' MMMM", { locale: ptBR })}
+              <div className="px-5 py-2 border-b bg-muted/30 text-sm font-medium first-letter:uppercase">
+                {rotuloDia(day, { weekday: "long", day: "numeric", month: "long" })}
               </div>
               <ul className="divide-y">
                 {list.map((a) => (

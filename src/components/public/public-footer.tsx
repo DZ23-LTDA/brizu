@@ -54,8 +54,8 @@ export function PublicFooter() {
             title="Suporte"
             links={[
               { to: "/faq", label: "FAQ" },
-              { to: "/ajuda", label: "Central Ajuda" },
-              { to: "/contato", label: "Falar Consultor" },
+              { to: "/ajuda", label: "Central de Ajuda" },
+              { to: "/contato", label: "Falar com Consultor" },
             ]}
           />
 

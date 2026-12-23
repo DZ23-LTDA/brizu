@@ -125,7 +125,7 @@ function ComecarPage() {
     setCepError(null);
     if (!digits) return;
     if (digits.length !== 8) {
-      setCepError("CEP deve ter 8 digitos (opcional).");
+      setCepError("CEP deve ter 8 dígitos (opcional).");
       return;
     }
     setCepLoading(true);

@@ -210,7 +210,7 @@ describe("importar histórico: só o dono, com a instância gravada", () => {
     estado.dono = false;
     expect(await chamar(evolutionSyncHistory, { shopId: LOJA })).toEqual({
       ok: false,
-      error: "Sem acesso a esta shop.",
+      error: "Sem acesso a esta loja.",
     });
     expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual(["is_shop_primary_owner"]);
   });
