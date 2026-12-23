@@ -163,6 +163,22 @@ describe("/agendar montado: o rótulo de cada passo", () => {
     expect(rotulo()).toBe("Passo 2 de 3");
   });
 
+  it("o 'Voltar' vem antes do resumo, e o resumo fica junto do título da etapa", async () => {
+    daLoja = [PROFISSIONAIS[0]!];
+    render(<Tela />);
+    await screen.findByText("Escolha o serviço");
+    // no primeiro passo não há para onde voltar
+    expect(screen.queryByRole("button", { name: /^Voltar$/ })).toBeNull();
+    await tocar(/Corte/);
+    const titulo = await screen.findByText("Escolha a data");
+    const voltar = screen.getByRole("button", { name: /^Voltar$/ });
+    const resumo = screen.getByRole("region", { name: "Resumo do agendamento" });
+    const vemAntes = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(vemAntes(voltar, resumo)).toBe(true);
+    expect(vemAntes(resumo, titulo)).toBe(true);
+  });
+
   it("Trocar horário: volta à data e horário mantendo serviço, profissional e dia", async () => {
     await atePassoQuatro();
     await tocar(/^Trocar horário$/);

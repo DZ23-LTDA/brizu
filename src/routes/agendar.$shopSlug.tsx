@@ -1270,6 +1270,34 @@ function BookingWizard() {
         ref={areaDaEtapa}
         className="mx-auto max-w-2xl px-4 py-6 flex-1 w-full [&_:is(a,button,input,select,textarea)]:scroll-mt-48"
       >
+        {/* o "Voltar" vem antes do resumo: assim o resumo fica junto do título da etapa, em vez
+            de um botão solto entre os dois */}
+        {step > 1 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mb-3"
+            disabled={enviando}
+            onClick={() => {
+              escolhaDeServico.invalidar();
+              if (step === 6) {
+                // o horário escolhido é descartado: um reload não pode ressuscitá-lo
+                setSlot(null);
+                esquecerHorarioDoRascunho(shopSlug);
+              }
+              // com um profissional só, a etapa 2 foi pulada: voltar da data é voltar ao serviço
+              setStep((s) =>
+                s === 3 && etapaDoProfissionalPulada
+                  ? 1
+                  : s === 6
+                    ? 3 // dos dados volta para a tela de data e horário
+                    : ((s - 1) as Step),
+              );
+            }}
+          >
+            <ChevronLeft className="h-4 w-4 mr-1" /> Voltar
+          </Button>
+        )}
         <BookingProgress
           step={step}
           service={service}
@@ -1308,32 +1336,6 @@ function BookingWizard() {
               </Button>
             </div>
           </div>
-        )}
-        {step > 1 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mb-3"
-            disabled={enviando}
-            onClick={() => {
-              escolhaDeServico.invalidar();
-              if (step === 6) {
-                // o horário escolhido é descartado: um reload não pode ressuscitá-lo
-                setSlot(null);
-                esquecerHorarioDoRascunho(shopSlug);
-              }
-              // com um profissional só, a etapa 2 foi pulada: voltar da data é voltar ao serviço
-              setStep((s) =>
-                s === 3 && etapaDoProfissionalPulada
-                  ? 1
-                  : s === 6
-                    ? 3 // dos dados volta para a tela de data e horário
-                    : ((s - 1) as Step),
-              );
-            }}
-          >
-            <ChevronLeft className="h-4 w-4 mr-1" /> Voltar
-          </Button>
         )}
 
         {profissionalPrimeiro && step <= 2 && !equipe && (
