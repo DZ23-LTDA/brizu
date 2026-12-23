@@ -116,6 +116,7 @@ const admin = {
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin }));
 
 const { createLoyaltyReward, setRewardMinTier } = await import("@/lib/clientes/loyalty.functions");
+const { NIVEIS_AINDA_NAO_SOBEM } = await import("@/lib/clientes/loyalty-mensagens");
 
 // contexto do usuário logado: is_shop_manager confere a gerência DELE nesta loja
 const contexto = (user = GERENTE) => ({
@@ -129,7 +130,7 @@ const contexto = (user = GERENTE) => ({
   },
 });
 
-const base = { name: "Recompensa", minTier: "silver", costPoints: 100 } as const;
+const base = { name: "Recompensa", minTier: "bronze", costPoints: 100 } as const;
 const criar = (shopId: string, extra: Record<string, unknown>) =>
   (
     createLoyaltyReward as unknown as (
@@ -196,7 +197,7 @@ describe("createLoyaltyReward", () => {
     await criar(LOJA_A, { kind: "cashback", costPoints: 0, costCashbackCents: 2000 });
     const gravadas = insercoes().map((e) => e.valores as Record<string, unknown>);
     expect(gravadas).toHaveLength(4);
-    for (const g of gravadas) expect(g).toMatchObject({ shop_id: LOJA_A, min_tier: "silver" });
+    for (const g of gravadas) expect(g).toMatchObject({ shop_id: LOJA_A, min_tier: "bronze" });
     expect(gravadas[0]).toMatchObject({ kind: "discount", discount_pct: 15, service_id: null });
     expect(gravadas[1]).toMatchObject({
       kind: "service",
@@ -206,6 +207,16 @@ describe("createLoyaltyReward", () => {
     expect(gravadas[2]).toMatchObject({ kind: "product", cost_cashback_cents: 500 });
     expect(gravadas[3]).toMatchObject({ kind: "cashback", cost_cashback_cents: 2000 });
   });
+
+  it.each(["silver", "gold", "vip"])(
+    "nível mínimo %s é recusado com a frase do painel e nada é gravado (os níveis ainda não sobem)",
+    async (minTier) => {
+      await expect(criar(LOJA_A, { kind: "discount", discountPct: 10, minTier })).rejects.toThrow(
+        NIVEIS_AINDA_NAO_SOBEM,
+      );
+      expect(estado.escritas).toEqual([]);
+    },
+  );
 
   it("nível fora da hierarquia é recusado", async () => {
     await expect(
@@ -282,19 +293,34 @@ describe("setRewardMinTier", () => {
       context: contexto(),
     });
 
-  it("muda o nível de recompensa da própria loja, filtrando a loja", async () => {
-    await expect(mudar(LOJA_A, RECOMPENSA_A, "gold")).resolves.toEqual({ ok: true });
+  it("baixa para Bronze a recompensa da própria loja, filtrando a loja", async () => {
+    await expect(mudar(LOJA_A, RECOMPENSA_A, "bronze")).resolves.toEqual({ ok: true });
     const u = estado.escritas.find((e) => e.op === "update")!;
-    expect(u.valores).toEqual({ min_tier: "gold" });
+    expect(u.valores).toEqual({ min_tier: "bronze" });
     expect(u.filtros).toMatchObject({ id: RECOMPENSA_A, shop_id: LOJA_A });
   });
 
   it("recompensa de outra loja não muda (nenhuma linha casa)", async () => {
-    await expect(mudar(LOJA_A, RECOMPENSA_B, "gold")).rejects.toThrow(/não encontrada nesta loja/);
+    await expect(mudar(LOJA_A, RECOMPENSA_B, "bronze")).rejects.toThrow(
+      /não encontrada nesta loja/,
+    );
   });
 
-  it("quem não gere a loja é recusado antes de qualquer escrita", async () => {
+  it("quem não gere a loja ouve a recusa de permissão, mesmo pedindo nível acima de Bronze", async () => {
     await expect(mudar(LOJA_B, RECOMPENSA_B, "gold")).rejects.toThrow(/gerente/);
     expect(estado.escritas).toEqual([]);
   });
+
+  it("quem não gere a loja é recusado antes de qualquer escrita", async () => {
+    await expect(mudar(LOJA_B, RECOMPENSA_B, "bronze")).rejects.toThrow(/gerente/);
+    expect(estado.escritas).toEqual([]);
+  });
+
+  it.each(["silver", "gold", "vip"])(
+    "subir para %s é recusado com a frase do painel, sem escrita (os níveis ainda não sobem)",
+    async (minTier) => {
+      await expect(mudar(LOJA_A, RECOMPENSA_A, minTier)).rejects.toThrow(NIVEIS_AINDA_NAO_SOBEM);
+      expect(estado.escritas).toEqual([]);
+    },
+  );
 });

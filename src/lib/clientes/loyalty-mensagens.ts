@@ -24,6 +24,10 @@ export function nomeDoNivel(nivel: string | null | undefined): string {
   return ehNivel(nivel) ? NOME_DO_NIVEL[nivel] : (nivel ?? "sem nível");
 }
 
+/** A mesma frase no painel e na recusa do servidor. */
+export const NIVEIS_AINDA_NAO_SOBEM =
+  "Os níveis ainda não sobem sozinhos. Por enquanto, toda recompensa vale para todos os clientes.";
+
 /**
  * Nível mínimo acima de Bronze. Hoje nenhuma função do banco sobe o nível da conta
  * (loyalty_accounts.tier fica no padrão 'bronze'), então uma recompensa assim só vale

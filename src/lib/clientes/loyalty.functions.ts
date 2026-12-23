@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { NIVEIS_AINDA_NAO_SOBEM } from "@/lib/clientes/loyalty-mensagens";
 
 async function loadAdmin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -143,6 +144,16 @@ export const listRedemptions = createServerFn({ method: "POST" })
 
 const NIVEL = z.enum(["bronze", "silver", "gold", "vip"]);
 
+/**
+ * Nenhuma função do banco sobe loyalty_accounts.tier (toda conta é Bronze): nível mínimo
+ * acima de Bronze faria uma recompensa que nenhum cliente alcança. Recusa com a frase do
+ * painel; baixar para Bronze continua permitido.
+ */
+function exigirNivelQueFunciona(minTier: z.infer<typeof NIVEL>) {
+  // quando o banco calcular o nível (caminho A), esta recusa sai junto
+  if (minTier !== "bronze") throw new Error(NIVEIS_AINDA_NAO_SOBEM);
+}
+
 /** Recusa se a conferência no banco (is_shop_manager) não disse "sim". */
 async function exigirGestaoDaLoja(
   conferencia: PromiseLike<{ data: unknown; error: unknown }>,
@@ -209,6 +220,7 @@ export const createLoyaltyReward = createServerFn({ method: "POST" })
     await exigirGestaoDaLoja(
       context.supabase.rpc("is_shop_manager", { _shop_id: data.shopId, _user_id: context.userId }),
     );
+    exigirNivelQueFunciona(data.minTier);
     const admin = await loadAdmin();
 
     const linha = {
@@ -300,6 +312,7 @@ export const setRewardMinTier = createServerFn({ method: "POST" })
     await exigirGestaoDaLoja(
       context.supabase.rpc("is_shop_manager", { _shop_id: data.shopId, _user_id: context.userId }),
     );
+    exigirNivelQueFunciona(data.minTier);
     const admin = await loadAdmin();
     const { data: rows, error } = await admin
       .from("loyalty_rewards")

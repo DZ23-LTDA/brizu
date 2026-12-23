@@ -52,6 +52,7 @@ import {
 import {
   exigeAgendamento,
   mensagemDeResgate,
+  NIVEIS_AINDA_NAO_SOBEM,
   nivelAcimaDeBronze,
   nomeDoNivel,
   type Nivel,
@@ -443,10 +444,7 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
 
   return (
     <Card className="p-4 space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Os níveis ainda não sobem sozinhos. Por enquanto, toda recompensa vale para todos os
-        clientes.
-      </p>
+      <p className="text-sm text-muted-foreground">{NIVEIS_AINDA_NAO_SOBEM}</p>
       {/* travado enquanto a criação está em voo: a resposta não apaga um rascunho novo */}
       <fieldset disabled={criar.isPending} className="contents">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
