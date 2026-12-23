@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +17,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opcoes: { component: () => ReactNode }) => ({ options: opcoes }),
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => ({
+    options: opcoes,
+  }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 // loja e contextos ESTÁVEIS entre renderizações, como os hooks reais
@@ -26,7 +29,11 @@ const fixos = vi.hoisted(() => ({
   semContextos: [] as unknown[],
 }));
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: fixos.loja, shopId: fixos.loja.id, loading: false }),
+  useActiveShop: () => ({
+    shop: fixos.loja,
+    shopId: fixos.loja.id,
+    loading: false,
+  }),
 }));
 vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({
@@ -38,8 +45,12 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/components/admin/professional-google-calendar", () => ({
   ProfessionalGoogleCalendar: () => null,
 }));
-vi.mock("@/lib/loja/professionals-core.functions", () => ({ syncProfessionalServices: vi.fn() }));
-vi.mock("@/lib/loja/inventory-core.functions", () => ({ listInventoryItems: vi.fn() }));
+vi.mock("@/lib/loja/professionals-core.functions", () => ({
+  syncProfessionalServices: vi.fn(),
+}));
+vi.mock("@/lib/loja/inventory-core.functions", () => ({
+  listInventoryItems: vi.fn(),
+}));
 vi.mock("@/lib/financeiro/consumption.functions", () => ({
   listConsumptionTemplates: vi.fn(),
   replaceConsumptionTemplates: vi.fn(),
@@ -72,6 +83,14 @@ const Profissionais = (await import("@/routes/_authenticated/admin/profissionais
 const Servicos = (await import("@/routes/_authenticated/admin/servicos")).Route.options
   .component as ComponentType;
 
+// a tela de Serviços lê os vínculos por react-query (como no app, sob o provider)
+function renderizar(tela: ReactNode) {
+  const cliente = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={cliente}>{tela}</QueryClientProvider>);
+}
+
 beforeEach(() => {
   mocks.falhar = false;
   mocks.rejeitar = false;
@@ -98,7 +117,7 @@ describe.each([
   it("lista que não carrega: aviso com Tentar de novo, nunca o estado vazio", async () => {
     mocks.falhar = true;
     const Tela = tela();
-    render(<Tela />);
+    renderizar(<Tela />);
     const aviso = await screen.findByText(mensagemErro);
     expect(aviso.closest("[role=alert]")).toBeTruthy();
     expect(screen.queryByText(mensagemVazio)).toBeNull();
@@ -115,14 +134,14 @@ describe.each([
   it("falha de rede (promessa rejeitada): aviso, nunca spinner eterno", async () => {
     mocks.rejeitar = true;
     const Tela = tela();
-    render(<Tela />);
+    renderizar(<Tela />);
     expect(await screen.findByText(mensagemErro)).toBeTruthy();
     expect(screen.queryByText(mensagemVazio)).toBeNull();
   });
 
   it("lista boa e vazia: o estado vazio aparece, sem aviso", async () => {
     const Tela = tela();
-    render(<Tela />);
+    renderizar(<Tela />);
     expect(await screen.findByText(mensagemVazio)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -131,7 +150,7 @@ describe.each([
 describe("Profissionais: leitura auxiliar das fotos", () => {
   it("fotos com falha de rede não seguram a lista", async () => {
     mocks.rejeitarFotos = true;
-    render(<Profissionais />);
+    renderizar(<Profissionais />);
     expect(await screen.findByText("Nenhum profissional cadastrado ainda.")).toBeTruthy();
     expect(screen.queryByText("Não foi possível carregar os profissionais.")).toBeNull();
   });
@@ -140,7 +159,7 @@ describe("Profissionais: leitura auxiliar das fotos", () => {
 describe("Serviços: papel ainda carregando", () => {
   it("não diz 'sem permissão' enquanto o papel carrega", () => {
     mocks.carregandoPapel = true;
-    render(<Servicos />);
+    renderizar(<Servicos />);
     expect(screen.queryByText(/não possui permissão/i)).toBeNull();
   });
 });

@@ -13,11 +13,31 @@ const uuid = z.string().uuid();
 
 // ---------------- Service assignment ----------------
 
-/** Sincroniza a lista de serviços do profissional (autoridade servidor). */
+/**
+ * Sincroniza a lista de serviços do profissional (autoridade servidor). Com `onlyAdd`, só INCLUI os serviços
+ * dados e nunca remove: quem liga um serviço a um profissional não apaga vínculo que outra sessão criou depois.
+ * Com `removeServiceIds`, grava só a DIFERENÇA (inclui `serviceIds` e remove só os listados), também sem
+ * trocar o conjunto: o que outra sessão vinculou no meio do caminho fica.
+ */
 export const syncProfessionalServices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { professionalId: string; shopId: string; serviceIds: string[] }) =>
-    z.object({ professionalId: uuid, shopId: uuid, serviceIds: z.array(uuid).max(200) }).parse(d),
+  .validator(
+    (d: {
+      professionalId: string;
+      shopId: string;
+      serviceIds: string[];
+      onlyAdd?: boolean;
+      removeServiceIds?: string[];
+    }) =>
+      z
+        .object({
+          professionalId: uuid,
+          shopId: uuid,
+          serviceIds: z.array(uuid).max(200),
+          onlyAdd: z.boolean().optional(),
+          removeServiceIds: z.array(uuid).max(200).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     // Serviços precisam existir e pertencer à MESMA loja (defesa em profundidade;
@@ -40,16 +60,14 @@ export const syncProfessionalServices = createServerFn({ method: "POST" })
     if (curErr) throw curErr;
     const currentIds = new Set((current ?? []).map((r) => r.service_id));
     const wanted = new Set(data.serviceIds);
-    const toRemove = [...currentIds].filter((id) => !wanted.has(id));
+    const toRemove = data.removeServiceIds
+      ? data.removeServiceIds.filter((id) => currentIds.has(id) && !wanted.has(id))
+      : data.onlyAdd
+        ? []
+        : [...currentIds].filter((id) => !wanted.has(id));
     const toAdd = [...wanted].filter((id) => !currentIds.has(id));
-    if (toRemove.length > 0) {
-      const { error } = await context.supabase
-        .from("professional_services")
-        .delete()
-        .eq("professional_id", data.professionalId)
-        .in("service_id", toRemove);
-      if (error) throw error;
-    }
+    // inclui ANTES de remover: se a inclusão falhar nada foi tirado; se a remoção falhar, sobra vínculo a mais
+    // (nunca a menos, que tiraria o serviço do agendamento)
     if (toAdd.length > 0) {
       const { error } = await context.supabase.from("professional_services").insert(
         toAdd.map((serviceId) => ({
@@ -58,6 +76,14 @@ export const syncProfessionalServices = createServerFn({ method: "POST" })
           shop_id: data.shopId,
         })),
       );
+      if (error) throw error;
+    }
+    if (toRemove.length > 0) {
+      const { error } = await context.supabase
+        .from("professional_services")
+        .delete()
+        .eq("professional_id", data.professionalId)
+        .in("service_id", toRemove);
       if (error) throw error;
     }
     return { ok: true as const, added: toAdd.length, removed: toRemove.length };

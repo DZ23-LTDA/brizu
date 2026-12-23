@@ -1,15 +1,17 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, PackageOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, PackageOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { useUserContexts } from "@/hooks/use-contexts";
+import { chaveDeVinculos, useServicosSemProfissional } from "@/hooks/use-servicos-sem-profissional";
 import { Card } from "@/components/ui/card";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,8 @@ import {
   replaceConsumptionTemplates,
 } from "@/lib/financeiro/consumption.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
+import { lerSituacaoDeVinculos } from "@/lib/loja/ler-vinculos-de-servicos";
 
 export const Route = createFileRoute("/_authenticated/admin/servicos")({
   component: ServicesPage,
@@ -58,7 +62,21 @@ function ServicesPage() {
   const listaFalhou = erroLista !== null && erroLista === (shop?.id ?? null);
   const [editing, setEditing] = useState<Service | null>(null);
   const [consumptionService, setConsumptionService] = useState<Service | null>(null);
+  const [vinculando, setVinculando] = useState<Service | null>(null);
   const [open, setOpen] = useState(false);
+  // serviços ativos e visíveis que nenhum profissional ativo atende (somem do agendamento e da Sofia)
+  const clienteDaPagina = useQueryClient();
+  // serviço criado, editado ou desativado muda quem está "sem ninguém": o aviso se refaz na hora
+  const refazerAvisos = () => {
+    void clienteDaPagina.invalidateQueries({
+      queryKey: chaveDeVinculos(shop?.id),
+    });
+    void clienteDaPagina.invalidateQueries({
+      queryKey: ["shop-readiness", shop?.id],
+    });
+  };
+  const vinculos = useServicosSemProfissional(canManageInventory ? (shop?.id ?? null) : null);
+  const idsSoltos = new Set(vinculos.soltos.map((x) => x.id));
 
   // trocou de loja: fecha edição e consumo abertos, que apontam para a anterior
   const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
@@ -67,6 +85,7 @@ function ServicesPage() {
     setOpen(false);
     setEditing(null);
     setConsumptionService(null);
+    setVinculando(null);
   }
 
   const load = useCallback(async () => {
@@ -105,6 +124,7 @@ function ServicesPage() {
     if (error) toast.error(mensagemDeErroParaTela(error));
     else {
       toast.success("Serviço desativado");
+      refazerAvisos();
       load();
     }
   }
@@ -142,6 +162,7 @@ function ServicesPage() {
               onSaved={() => {
                 setOpen(false);
                 setEditing(null);
+                refazerAvisos();
                 load();
               }}
             />
@@ -168,65 +189,128 @@ function ServicesPage() {
           Nenhum serviço cadastrado.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {rows.map((s) => (
-            <Card
-              key={s.id}
-              className="p-4 bg-card/50 backdrop-blur-sm hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] group"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
-                  <div className="font-medium">{s.name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {s.category ?? "Geral"}, {s.duration_minutes} min, {formatMoney(s.price)}
+        <>
+          {vinculos.carregando && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Conferindo quais serviços têm quem atenda…
+            </p>
+          )}
+          {vinculos.erro && (
+            <AvisoDeErro
+              mensagem="Não foi possível conferir quais serviços estão sem ninguém para atender."
+              onTentar={vinculos.refazer}
+              tentando={vinculos.refazendo}
+            />
+          )}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {rows.map((s) => (
+              <Card
+                key={s.id}
+                className="p-4 bg-card/50 backdrop-blur-sm hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] group"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+                    <div className="font-medium">{s.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {s.category ?? "Geral"}, {s.duration_minutes} min, {formatMoney(s.price)}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {canEditServices && `Comissão ${s.commission_pct ?? 0}%, `}
+                      {s.active ? "Ativo" : "Inativo"}, {s.public_visible ? "Público" : "Privado"}
+                    </div>
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    {canEditServices && `Comissão ${s.commission_pct ?? 0}%, `}
-                    {s.active ? "Ativo" : "Inativo"}, {s.public_visible ? "Público" : "Privado"}
+                  <div className="flex flex-col gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="hover:text-gold-ink"
+                      title="Configurar consumo de insumos"
+                      aria-label={`Configurar consumo de insumos de ${s.name}`}
+                      onClick={() => setConsumptionService(s)}
+                    >
+                      <PackageOpen className="h-4 w-4" />
+                    </Button>
+                    {canEditServices && (
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="hover:text-gold-ink"
+                          aria-label={`Editar ${s.name}`}
+                          onClick={() => {
+                            setEditing(s);
+                            setOpen(true);
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Desativar ${s.name}`}
+                          disabled={!s.active}
+                          onClick={() => remove(s.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="hover:text-gold-ink"
-                    title="Configurar consumo de insumos"
-                    aria-label={`Configurar consumo de insumos de ${s.name}`}
-                    onClick={() => setConsumptionService(s)}
+                {!vinculos.erro && idsSoltos.has(s.id) && (
+                  <div
+                    data-testid="servico-sem-ninguem"
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-aviso/40 bg-status-aviso/5 px-3 py-2 text-sm"
                   >
-                    <PackageOpen className="h-4 w-4" />
-                  </Button>
-                  {canEditServices && (
-                    <>
+                    <span className="flex items-center gap-2">
+                      <AlertTriangle
+                        className="h-4 w-4 shrink-0 text-status-aviso-fg"
+                        aria-hidden="true"
+                      />
+                      Ninguém atende este serviço. Ele não aparece no agendamento.
+                    </span>
+                    {canEditServices ? (
                       <Button
-                        size="icon"
-                        variant="ghost"
-                        className="hover:text-gold-ink"
-                        aria-label={`Editar ${s.name}`}
-                        onClick={() => {
-                          setEditing(s);
-                          setOpen(true);
-                        }}
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11 sm:min-h-8"
+                        aria-label={`Vincular profissional a ${s.name}`}
+                        onClick={() => setVinculando(s)}
                       >
-                        <Pencil className="h-4 w-4" />
+                        Vincular profissional
                       </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Desativar ${s.name}`}
-                        disabled={!s.active}
-                        onClick={() => remove(s.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Peça a quem administra a loja para vincular.
+                      </span>
+                    )}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        </>
       )}
+
+      <Dialog
+        open={Boolean(vinculando)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setVinculando(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Quem atende {vinculando?.name}</DialogTitle>
+          </DialogHeader>
+          {vinculando && shop && (
+            <VincularProfissionais
+              shopId={shop.id}
+              servico={vinculando}
+              onClose={() => setVinculando(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(consumptionService)}
@@ -247,6 +331,148 @@ function ServicesPage() {
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/**
+ * Liga o serviço a profissionais ativos, pela mesma server function da tela de Profissionais
+ * (syncProfessionalServices: a permissão é conferida no servidor). Ela troca o conjunto de serviços de UM
+ * profissional por vez, então o conjunto atual é relido na hora de salvar: um retrato velho apagaria vínculos
+ * feitos depois dele.
+ */
+function VincularProfissionais({
+  shopId,
+  servico,
+  onClose,
+}: {
+  shopId: string;
+  servico: Service;
+  onClose: () => void;
+}) {
+  const sync = useServerFn(syncProfessionalServices);
+  const cliente = useQueryClient();
+  const [ativos, setAtivos] = useState<{ id: string; name: string }[] | null>(null);
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [falhouLeitura, setFalhouLeitura] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+
+  const ler = useCallback(async () => {
+    setFalhouLeitura(false);
+    setAtivos(null);
+    try {
+      const { profissionais } = await lerSituacaoDeVinculos(shopId);
+      const lista = profissionais.filter((p) => p.active).map(({ id, name }) => ({ id, name }));
+      setAtivos(lista);
+      setMarcados(lista.map((p) => p.id));
+    } catch {
+      setFalhouLeitura(true);
+    }
+  }, [shopId]);
+  useEffect(() => {
+    void ler();
+  }, [ler]);
+
+  async function salvar() {
+    if (marcados.length === 0) return;
+    setSalvando(true);
+    const falhas: string[] = [];
+    for (const profissionalId of marcados) {
+      try {
+        // só inclui este serviço: o servidor não troca o conjunto do profissional (outra sessão pode ter vinculado algo)
+        await sync({
+          data: {
+            professionalId: profissionalId,
+            shopId,
+            serviceIds: [servico.id],
+            onlyAdd: true,
+          },
+        });
+      } catch {
+        falhas.push(profissionalId);
+      }
+    }
+    await cliente.invalidateQueries({ queryKey: chaveDeVinculos(shopId) });
+    await cliente.invalidateQueries({ queryKey: ["shop-readiness", shopId] });
+    setSalvando(false);
+    if (falhas.length === marcados.length) {
+      toast.error("Não foi possível vincular. Seu perfil pode não permitir esta alteração.");
+      return;
+    }
+    if (falhas.length > 0) {
+      toast.warning("Vinculado a parte dos profissionais. Tente de novo para os demais.");
+      return;
+    }
+    toast.success(`${servico.name} agora tem quem atenda.`);
+    onClose();
+  }
+
+  if (falhouLeitura) {
+    return (
+      <AvisoDeErro
+        mensagem="Não foi possível carregar os profissionais."
+        onTentar={() => void ler()}
+      />
+    );
+  }
+  if (ativos === null) {
+    return (
+      <div className="flex justify-center p-8" role="status" aria-label="Carregando profissionais">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (ativos.length === 0) {
+    return (
+      <div className="space-y-3 text-sm">
+        <p>
+          Nenhum profissional ativo. Cadastre ou reative um profissional para este serviço aparecer.
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/admin/profissionais">Abrir Profissionais</Link>
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-4">
+      <fieldset className="space-y-2">
+        <legend className="text-sm text-muted-foreground">
+          Marque quem atende este serviço. Os profissionais ativos já vêm marcados, como no cadastro
+          do serviço: desmarque quem não atende.
+        </legend>
+        {ativos.map((p) => (
+          <label
+            key={p.id}
+            className="flex min-h-11 items-center gap-3 rounded-md border px-3 text-sm"
+          >
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={marcados.includes(p.id)}
+              onChange={(e) =>
+                setMarcados((cur) =>
+                  e.target.checked ? [...cur, p.id] : cur.filter((id) => id !== p.id),
+                )
+              }
+            />
+            {p.name}
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button type="button" variant="outline" onClick={onClose} disabled={salvando}>
+          Cancelar
+        </Button>
+        <Button
+          type="button"
+          onClick={() => void salvar()}
+          disabled={salvando || marcados.length === 0}
+        >
+          {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Vincular
+        </Button>
+      </div>
     </div>
   );
 }
@@ -311,7 +537,10 @@ function ConsumptionTemplateForm({
     if (!shopId) return;
     const selected = Object.entries(quantities)
       .filter(([, value]) => value.trim() !== "")
-      .map(([productId, value]) => ({ productId, expectedQuantity: Number(value) }));
+      .map(([productId, value]) => ({
+        productId,
+        expectedQuantity: Number(value),
+      }));
     if (
       selected.some((item) => !Number.isFinite(item.expectedQuantity) || item.expectedQuantity <= 0)
     ) {
@@ -321,7 +550,9 @@ function ConsumptionTemplateForm({
     setSaving(true);
     let saved = false;
     try {
-      const result = await replaceFn({ data: { shopId, serviceId, items: selected } });
+      const result = await replaceFn({
+        data: { shopId, serviceId, items: selected },
+      });
       if (!result.ok) {
         toast.error("A ficha contém produto inválido ou de outra empresa.");
         return;
@@ -399,7 +630,10 @@ function ConsumptionTemplateForm({
                   placeholder="Não utilizar"
                   value={quantities[item.id] ?? ""}
                   onChange={(event) =>
-                    setQuantities((current) => ({ ...current, [item.id]: event.target.value }))
+                    setQuantities((current) => ({
+                      ...current,
+                      [item.id]: event.target.value,
+                    }))
                   }
                 />
               </div>
@@ -521,9 +755,10 @@ function ServiceForm({
         service_id: criado.id,
         professional_id: (p as { id: string }).id,
       }));
-      const { error: erroVinculo } = await supabase
-        .from("professional_services")
-        .upsert(vinculos, { onConflict: "professional_id,service_id", ignoreDuplicates: true });
+      const { error: erroVinculo } = await supabase.from("professional_services").upsert(vinculos, {
+        onConflict: "professional_id,service_id",
+        ignoreDuplicates: true,
+      });
       if (erroVinculo) {
         toast.warning(
           "Serviço salvo, mas não foi possível vinculá-lo aos profissionais. Abra Profissionais e marque este serviço.",

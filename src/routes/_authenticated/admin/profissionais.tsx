@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -28,12 +29,51 @@ import {
 } from "@/components/ui/dialog";
 import { professionalSchema, type ProfessionalInput } from "@/lib/comum/validation";
 import type { Professional } from "@/integrations/supabase/types-helpers";
+import { chaveDeVinculos } from "@/hooks/use-servicos-sem-profissional";
 import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
 import { textoAlternativoDaFoto } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { lerSituacaoDeVinculos } from "@/lib/loja/ler-vinculos-de-servicos";
+import {
+  AVISO_DE_CONFERENCIA_FALHOU,
+  avisoDeServicosQueSomem,
+  servicosQueFicariamSoltos,
+} from "@/lib/loja/servicos-sem-profissional";
 
-type ServiceOption = { id: string; name: string; active: boolean; public_visible: boolean };
+/**
+ * O texto a juntar à confirmação quando salvar ou desativar deixaria serviço ativo e visível sem ninguém
+ * para atender (ele some do agendamento online e da Sofia). Vazio: nada a avisar. Leitura que falha não
+ * vira "tudo certo": o texto diz que não deu para conferir.
+ */
+async function confirmacaoDeServicosQueSomem(
+  shopId: string,
+  professionalId: string,
+  novoAtivo: boolean,
+  novosServicos: (situacao: {
+    vinculos: readonly { service_id: string; professional_id: string }[];
+  }) => string[],
+): Promise<string> {
+  try {
+    const situacao = await lerSituacaoDeVinculos(shopId);
+    const soltos = servicosQueFicariamSoltos(
+      situacao,
+      professionalId,
+      novoAtivo,
+      novosServicos(situacao),
+    );
+    return soltos.length === 0 ? "" : avisoDeServicosQueSomem(soltos);
+  } catch {
+    return AVISO_DE_CONFERENCIA_FALHOU;
+  }
+}
+
+type ServiceOption = {
+  id: string;
+  name: string;
+  active: boolean;
+  public_visible: boolean;
+};
 
 export const Route = createFileRoute("/_authenticated/admin/profissionais")({
   component: ProfessionalsPage,
@@ -49,6 +89,12 @@ function ProfessionalsPage() {
     iniciar,
     emVigor,
   } = useDadosDaLoja<Professional[]>(shop?.id ?? null, SEM_PROFISSIONAIS);
+  const cliente = useQueryClient();
+  // gravou profissional ou vínculo: o aviso de "serviço sem ninguém" do painel e do Início se refaz
+  const refazerAvisos = useCallback(() => {
+    void cliente.invalidateQueries({ queryKey: chaveDeVinculos(shop?.id) });
+    void cliente.invalidateQueries({ queryKey: ["shop-readiness", shop?.id] });
+  }, [cliente, shop?.id]);
   const [loading, setLoading] = useState(true);
   // loja cuja lista não carregou (vale só para a loja em vigor)
   const [erroLista, setErroLista] = useState<string | null>(null);
@@ -122,7 +168,17 @@ function ProfessionalsPage() {
   }, [load]);
 
   async function remove(id: string) {
-    if (!shop || !confirm("Desativar este profissional? O histórico será preservado.")) return;
+    if (!shop) return;
+    // desativar quem é o único a atender um serviço o tira do agendamento: avisa antes
+    const aviso = await confirmacaoDeServicosQueSomem(shop.id, id, false, (sit) =>
+      sit.vinculos.filter((v) => v.professional_id === id).map((v) => v.service_id),
+    );
+    if (
+      !confirm(
+        `Desativar este profissional? O histórico será preservado.${aviso ? ` ${aviso}` : ""}`,
+      )
+    )
+      return;
     const { error } = await supabase
       .from("professionals")
       .update({ active: false })
@@ -131,6 +187,7 @@ function ProfessionalsPage() {
     if (error) toast.error(mensagemDeErroParaTela(error));
     else {
       toast.success("Profissional desativado");
+      refazerAvisos();
       load();
     }
   }
@@ -162,6 +219,7 @@ function ProfessionalsPage() {
               shopId={shop?.id ?? null}
               initial={editing}
               fotoPropria={editing ? (fotosProprias[editing.id] ?? null) : null}
+              onPersisted={refazerAvisos}
               onSaved={() => {
                 setOpen(false);
                 setEditing(null);
@@ -255,18 +313,23 @@ function ProfessionalForm({
   initial,
   fotoPropria,
   onSaved,
+  onPersisted,
 }: {
   shopId: string | null;
   initial: Professional | null;
   /** URL da foto que o próprio profissional pôs; com ela, a da gerência fica travada */
   fotoPropria: string | null;
   onSaved: () => void;
+  /** o profissional foi gravado (mesmo que os vínculos ainda falhem): refaz os avisos do painel */
+  onPersisted: () => void;
 }) {
   const syncServices = useServerFn(syncProfessionalServices);
   const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState(false);
+  // os serviços que o profissional tinha ao abrir o formulário: o que sai deles pode deixar serviço sem ninguém
+  const [servicosIniciais, setServicosIniciais] = useState<string[]>([]);
   const [savedProfessionalId, setSavedProfessionalId] = useState<string | null>(
     initial?.id ?? null,
   );
@@ -285,14 +348,19 @@ function ProfessionalForm({
               .select("service_id")
               .eq("shop_id", shopId!)
               .eq("professional_id", initial.id)
-          : Promise.resolve({ data: [] as { service_id: string }[], error: null }),
+          : Promise.resolve({
+              data: [] as { service_id: string }[],
+              error: null,
+            }),
       ]);
       if (cancelled) return;
       if (servicesResult.error || assignmentsResult.error) {
         setServicesError(true);
       } else {
         setServiceOptions(servicesResult.data ?? []);
-        setSelectedServiceIds((assignmentsResult.data ?? []).map((row) => row.service_id));
+        const atuais = (assignmentsResult.data ?? []).map((row) => row.service_id);
+        setSelectedServiceIds(atuais);
+        setServicosIniciais(atuais);
       }
       setServicesLoading(false);
     }
@@ -335,6 +403,22 @@ function ProfessionalForm({
       active: values.active,
       user_id: values.user_id ? values.user_id : null,
     };
+    // tirar um serviço ou desativar quem atende pode deixar serviço sem ninguém (some do agendamento e da Sofia):
+    // confirma antes de gravar qualquer coisa
+    if (initial) {
+      const retirou =
+        (initial.active && !values.active) ||
+        servicosIniciais.some((id) => !selectedServiceIds.includes(id));
+      if (retirou) {
+        const aviso = await confirmacaoDeServicosQueSomem(
+          shopId,
+          initial.id,
+          values.active,
+          () => selectedServiceIds,
+        );
+        if (aviso && !confirm(`${aviso} Salvar mesmo?`)) return;
+      }
+    }
     const existingId = savedProfessionalId ?? initial?.id;
     const { data: professional, error } = existingId
       ? await supabase
@@ -350,11 +434,25 @@ function ProfessionalForm({
       return;
     }
     setSavedProfessionalId(professional.id);
+    // o profissional já está gravado: os avisos se refazem mesmo se os vínculos falharem logo abaixo
+    onPersisted();
     try {
       await syncServices({
-        data: { professionalId: professional.id, shopId, serviceIds: selectedServiceIds },
+        data: {
+          professionalId: professional.id,
+          shopId,
+          // só a diferença do que a pessoa mexeu neste formulário: não apaga vínculo que outra sessão criou
+          serviceIds: selectedServiceIds.filter((id) => !servicosIniciais.includes(id)),
+          removeServiceIds: servicosIniciais.filter((id) => !selectedServiceIds.includes(id)),
+        },
       });
+      // gravado: uma nova tentativa neste formulário parte daqui
+      setServicosIniciais(selectedServiceIds);
+      // de novo agora que os vínculos foram gravados (a primeira invalidação veio antes deles)
+      onPersisted();
     } catch {
+      // pode ter gravado parte: os avisos se refazem mesmo assim
+      onPersisted();
       toast.error(
         "Profissional salvo, mas não foi possível vincular os serviços. Tente salvar novamente.",
       );
