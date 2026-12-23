@@ -132,13 +132,15 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
     // G6 item 9: fotos de 928 px reduzidas a 600x745 e medidas de novo (2026-12-09)
     // 23/12: a grade passou de 12 para 7 cartões (só atendimento individual) e o primeiro,
     // Cabelo, é o destaque de duas colunas; o texto continua branco sobre o mesmo degradê.
-    // Medidas mantidas até a qa/ medir a grade nova (esperado: iguais, ±0,5; o pior caso
-    // provável é o destaque no celular, recortado a 16:10)
+    // Medido na qa/ (run 51307331754, e6637809): desktop 7,41 (o pior dos 7 cartões; o pior
+    // antigo, 5,11, era de um cartão que saiu) e celular 5,08 (inalterado). O e2e mede TODOS
+    // os cartões e registra o pior. Tema escuro = claro: texto branco sobre o mesmo degradê
+    // preto e as mesmas fotos (antes também eram iguais nos dois temas).
     camada: "d451df40b0",
     id: "home-segmento",
     chaves: ["white|", "white|black/60", "white|black/85"],
     modo: "bloco",
-    medidas: m(5.11, 5.11, 5.08, 5.08),
+    medidas: m(7.41, 7.41, 5.08, 5.08),
     pagina: "/",
     seletor: '[data-conferido="home-segmento"]',
     // a grade inteira de segmentos, rolada e medida foto a foto: com um worker só

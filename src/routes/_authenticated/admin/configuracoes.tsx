@@ -820,8 +820,8 @@ function ConfiguracoesGerais() {
         </div>
         <Card className="p-6 space-y-4">
           <p className="text-sm text-muted-foreground">
-            O cadastro pergunta o seu ramo (salão, barbearia, estética, pilates e personal e outros)
-            para o painel já vir do jeito certo.
+            O cadastro pergunta o seu ramo (salão, barbearia, estética, tattoo, massagem, pilates e
+            personal, entre outros) para o painel já vir do jeito certo.
           </p>
           <Button asChild>
             <Link to="/comecar">Cadastrar minha empresa</Link>

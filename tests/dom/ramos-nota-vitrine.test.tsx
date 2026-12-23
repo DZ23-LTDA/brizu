@@ -51,7 +51,12 @@ describe("Ajustes > ramos: ramo fora da vitrine e ramos descontinuados", () => {
     expect(nota?.textContent).toBe(NOTA_RAMO_DESCONTINUADO);
     expect(caixa("cursos")).toBeNull();
     fireEvent.click(aulas);
-    expect(caixa("aulas")).toBeNull();
+    // desmarcar não faz o ramo sumir: dá para desfazer o clique sem recarregar
+    expect(caixa("aulas")!.checked).toBe(false);
+    fireEvent.click(caixa("aulas")!);
+    expect(caixa("aulas")!.checked).toBe(true);
+    fireEvent.click(caixa("aulas")!);
+    expect(caixa("aulas")!.checked).toBe(false);
     // e a saída é gravada: só o ramo que ficou vai para o banco
     fireEvent.click(screen.getByRole("button", { name: /Salvar ramos/ }));
     await waitFor(() => expect(gravar.update).toHaveBeenCalledWith({ ramos: ["salao"] }));

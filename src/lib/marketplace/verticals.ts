@@ -43,6 +43,8 @@ type MarketplaceSegment = {
   id: string;
   label: string;
   match: readonly string[];
+  /** Termos que só casam como palavra inteira ("personal" não casa "personalizado"). */
+  palavras?: readonly string[];
   /**
    * Aparece como chip de filtro na vitrine? Padrão: sim. `false` esconde só o chip:
    * o segmento continua casando categorias (rótulo no cartão da loja, busca por texto).
@@ -160,7 +162,8 @@ const BRIZU_SEGMENTS: readonly MarketplaceSegment[] = [
   {
     id: "academia",
     label: "Pilates e personal",
-    match: ["pilates", "yoga", "ioga", "personal", "funcional", "treino"],
+    match: [],
+    palavras: ["pilates", "personal", "personal trainer", "treino individual"],
     naVitrine: false,
   },
   {
@@ -278,6 +281,10 @@ export function segmentForCategory(
   for (const segment of vertical.segments) {
     for (const term of segment.match) {
       if (needle.includes(term)) return segment.id;
+    }
+    // palavra inteira: o texto normalizado só tem letras, números e espaços
+    for (const term of segment.palavras ?? []) {
+      if (` ${needle} `.includes(` ${term} `)) return segment.id;
     }
   }
   return null;

@@ -43,11 +43,28 @@ describe("vitrine só com atendimento individual (catálogo)", () => {
     const ids = segmentosNaVitrine(CURRENT_VERTICAL).map((s) => s.id);
     for (const fora of FORA_DA_VITRINE) expect(ids).not.toContain(fora);
     expect(ids).toEqual(expect.arrayContaining(["cabelo", "tattoo", "terapias", "estetica"]));
-    // o rótulo do cartão da loja e a busca por categoria não mudam
+    // o segmento segue casando categorias de pilates e personal (rótulo do cartão da loja)
     expect(segmentForCategory(CURRENT_VERTICAL, "Aula de pilates")).toBe("academia");
     // academia de acesso livre não é o que o Brizu atende: musculação e crossfit não viram o segmento
     expect(segmentForCategory(CURRENT_VERTICAL, "Musculação")).not.toBe("academia");
     expect(segmentForCategory(CURRENT_VERTICAL, "Crossfit")).not.toBe("academia");
+    // turma e acesso livre não: "treino funcional", "treino" solto, yoga e ioga (aula individual
+    // de yoga aparece pelo nome do serviço, não por este segmento)
+    // nem por pedaço de palavra
+    for (const c of [
+      "Treino funcional",
+      "Treino",
+      "Aula de yoga",
+      "Ioga",
+      "Funcional",
+      "Personalizado",
+      "Treino individualizado",
+      "Corte personalizado",
+    ])
+      expect(segmentForCategory(CURRENT_VERTICAL, c), c).not.toBe("academia");
+    // o que o segmento promete: pilates, personal e treino individual
+    for (const c of ["Pilates", "Personal trainer", "Personal", "Treino individual"])
+      expect(segmentForCategory(CURRENT_VERTICAL, c), c).toBe("academia");
     expect(segmentForCategory(CURRENT_VERTICAL, "Workshop de atendimento")).toBe("cursos");
   });
 

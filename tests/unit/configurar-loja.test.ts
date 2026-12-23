@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MODELOS_EXPEDIENTE, modeloExpediente } from "@/lib/agenda/expediente/expediente-modelos";
 import { SERVICOS_SUGERIDOS, sugestoesParaRamos } from "@/lib/loja/servicos-sugeridos";
-import { RAMO_IDS } from "@/lib/loja/ramos";
+import { RAMO_IDS, RAMOS, ramoOferecido } from "@/lib/loja/ramos";
 import { diasFechadosDoExpediente } from "@/lib/agenda/expediente/dias-fechados.functions";
 import { caminhoDoAssistente, extensaoDaFoto } from "@/lib/loja/fotos-assistente";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -44,7 +44,7 @@ describe("assistente: serviços sugeridos", () => {
   it("todo ramo oferecido tem sugestões válidas; os descontinuados não sugerem nada", () => {
     for (const ramo of RAMO_IDS) {
       const lista = SERVICOS_SUGERIDOS[ramo];
-      if (ramo === "aulas" || ramo === "cursos") {
+      if (!ramoOferecido(RAMOS.find((r) => r.id === ramo)!)) {
         expect(lista).toEqual([]);
         continue;
       }

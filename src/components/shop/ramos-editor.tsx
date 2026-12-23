@@ -68,7 +68,7 @@ export function RamosEditor({
       <p className="text-xs text-muted-foreground">
         Pode marcar mais de um. O primeiro marcado é o principal (aparece na sua página).
       </p>
-      {gruposParaEscolher(ramos).map((grupo) => (
+      {gruposParaEscolher(original).map((grupo) => (
         <div key={grupo.id} className="space-y-1.5">
           <p className="text-xs font-semibold text-muted-foreground">{grupo.nome}</p>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
