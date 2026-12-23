@@ -38,6 +38,11 @@ describe("e2e do agendamento em três grupos", () => {
     expect(fim).toBeGreaterThan(0);
     const comum = specsDe(ROTEIRO.slice(0, fim));
     expect(comum.map((s) => s.spec)).toContain("agendamento");
+    // a guarda de layout da faixa de dias (390 px) roda em todos os grupos, ao lado da última escolha
+    expect(comum.map((s) => s.spec)).toContain("agendar-dia-visivel");
+    expect(ROTEIRO).toContain(
+      "$PW test tests/e2e/agendar-dia-visivel.spec.ts --project=mobile-chromium --retries=0",
+    );
     expect(comum.filter((s) => s.grupo !== null)).toEqual([]);
   });
 

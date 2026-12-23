@@ -17,7 +17,7 @@
 #    saída dela para uma variável — nunca vai para o Git, argumento de processo
 #    nem log. O token da execução vira o nome da loja A: o spec só segue se a
 #    página pública do APP mostrar esse nome, prova de que o app lê ESTE banco;
-# 4. roda contraste-campos.spec.ts (/login), agendar-ultima-escolha.spec.ts (celular),
+# 4. roda contraste-campos.spec.ts (/login), agendar-ultima-escolha.spec.ts e agendar-dia-visivel.spec.ts (celular),
 #    fontes-adiadas.spec.ts e fontes-reserva.spec.ts (o /agendar da loja A), agendar-disputa.spec.ts
 #    (celular e desktop, 4 reservas conferidas no banco) e agendamento.spec.ts
 #    (cls-paginas.spec.ts, o CLS da loja A e do /agendar dela, roda no grupo 3);
@@ -289,6 +289,8 @@ fi
 # contorno dos campos de /login (WCAG 1.4.11): precisa do app com o banco configurado
 $PW test tests/e2e/contraste-campos.spec.ts --project=desktop-chromium --retries=0
 $PW test tests/e2e/agendar-ultima-escolha.spec.ts --project=mobile-chromium --retries=0
+# a 390 px, o dia escolhido no fim da faixa de dias fica dentro da área visível da faixa (PH-06); não reserva
+$PW test tests/e2e/agendar-dia-visivel.spec.ts --project=mobile-chromium --retries=0
 # /agendar com as fontes da marca depois da hidratação (src/lib/fontes-adiadas.ts):
 # o adiamento em si e, com a loja semeada, a troca sem pulo de layout
 : "${E2E_BOOK_SLUG:?a loja semeada é obrigatória para os specs das fontes}"

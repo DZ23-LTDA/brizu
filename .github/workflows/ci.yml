@@ -631,7 +631,8 @@ jobs:
         with:
           parte: subir-app
       # Tempos do run 49745148256 (banco-descartavel, 20 min 12 s de passo; estourou o limite de 20):
-      # contraste-campos 3 s; agendar-ultima-escolha 8 s; agendar-disputa 12 s (celular e desktop);
+      # contraste-campos 3 s; agendar-ultima-escolha 8 s; agendar-dia-visivel (estimado, 10 s; mede na primeira qa/);
+      # agendar-disputa 12 s (celular e desktop);
       # agendamento 7 s; axe-logado (43 testes) 2,4 min; medidas-profissional 1,2 min;
       # medidas-admin-operacao 3,1 min; medidas-admin-cadastros 5,5 min; axe-cliente (26) 6,7 min;
       # pwa-offline (14) ~0,5 min; altura-cabecalho-toast (4) ~45 s (ainda não estava no run).
