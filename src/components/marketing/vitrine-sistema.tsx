@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Link } from "@tanstack/react-router";
 import { AnimatePresence, MotionConfig, m, type Variants } from "framer-motion";
 import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 import {
@@ -46,7 +45,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
+import { BotaoTestarGratis } from "@/components/public/botao-testar-gratis";
 import { MARCA } from "@/lib/infra/marca";
 import { textoDoLembrete } from "@/lib/lembrete-texto";
 import { cn } from "@/lib/utils";
@@ -1145,11 +1144,7 @@ function TresPassos({ demo }: { demo: string }) {
         ))}
       </ol>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button asChild size="lg" className="bg-gold text-gold-foreground hover:bg-gold/90">
-          <Link to="/login" search={{ cadastro: true }}>
-            Testar grátis por {TRIAL_LABEL}
-          </Link>
-        </Button>
+        <BotaoTestarGratis />
         <Button
           asChild
           size="lg"

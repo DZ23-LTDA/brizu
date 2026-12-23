@@ -260,6 +260,20 @@ const PARES: Array<[string, string, number]> = [
 
 // componentes que não desenham texto sobre o próprio fundo
 const SEM_TEXTO = new Set(["Progress", "Separator", "Skeleton"]);
+// Componentes que desenham o PRÓPRIO fundo translúcido por dentro: quem os usa
+// não escreve as classes, então a varredura por arquivo não veria o par sobre a
+// foto ou a textura do bloco em que o componente está. Aqui, cada uso conta como
+// um elemento com estas classes, no contexto de onde está. O texto tem de ser o
+// que o componente escreve (conferido em "os componentes com classe própria...").
+const CLASSES_DE_COMPONENTE = new Map<string, { arquivo: string; classes: string }>([
+  [
+    "BotaoTestarGratis",
+    {
+      arquivo: "src/components/public/botao-testar-gratis.tsx",
+      classes: "bg-gold text-gold-foreground hover:bg-gold/90",
+    },
+  ],
+]);
 // todo token do tema (e white/black) conta como fundo
 const TOKENS_DE_FUNDO = new Set(Object.keys(CLARO));
 
@@ -917,6 +931,8 @@ function paresDaFonte(fonte: string, arquivo: string): Ocorrencia[] {
           }
         : ctx;
       if (classe && !semTexto) anotar(classe, paresDoElemento(pedacos, propria.textos), propria);
+      const doComponente = CLASSES_DE_COMPONENTE.get(nome);
+      if (doComponente) anotar(abertura, paresDaClasse(doComponente.classes, ctx.textos), ctx);
       const filhos = ts.isJsxElement(no) ? contextoDosFilhos(no, ctx) : propria;
       // camada nova neste elemento (a de fora já vem com o arquivo)
       const dentro =
@@ -1181,6 +1197,29 @@ describe("contraste AA dos tokens de cor", () => {
     );
     expect(sem).toEqual([]);
   }, 60_000);
+
+  it("os componentes com classe própria: a tabela diz o que o componente escreve, e o uso sobre foto pede conferência", () => {
+    for (const [nome, { arquivo, classes }] of CLASSES_DE_COMPONENTE) {
+      const fonte = readFileSync(join(RAIZ, arquivo), "utf8");
+      expect(fonte, `${nome}: as classes da tabela não estão em ${arquivo}`).toContain(
+        `"${classes}"`,
+      );
+      expect(fonte, nome).toMatch(new RegExp(`export function ${nome}\\b`));
+    }
+    // sobre textura, o uso do componente vira o par do botão na camada
+    expect(
+      resumos(
+        `<section data-conferido="x" className="relative bg-primary">
+           <div className="absolute inset-0 opacity-10 bg-[url('/textures/cubes.png')]" />
+           <BotaoTestarGratis icone />
+         </section>`,
+      ),
+    ).toContain("gold-foreground|gold/90@imagem");
+    // fora de bloco, sobre a página
+    expect(resumos(`<div><BotaoTestarGratis /></div>`)).toEqual([
+      "gold-foreground|gold/90@background+card",
+    ]);
+  });
 
   it("className montado com ${...} não fixa text-white / text-black nem monta nome de classe", () => {
     // `${cls.color} text-white` somava branco a qualquer fundo da variável (o

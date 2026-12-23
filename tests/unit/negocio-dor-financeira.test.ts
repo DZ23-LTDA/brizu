@@ -97,7 +97,11 @@ describe("só promessas que o produto cumpre (G3)", () => {
 
   it("/planos: o botão da calculadora leva ao cadastro, não ao próprio /planos", () => {
     const calc = LADO_DO_NEGOCIO["/planos (calculadora)"];
-    expect(calc).toMatch(/<Link to="\/login" search=\{\{ cadastro: true \}\}>/);
+    // o botão é o componente comum, e é nele que o destino está escrito
+    expect(calc).toMatch(/<BotaoTestarGratis formato="largo" \/>/);
+    expect(ler("../components/public/botao-testar-gratis.tsx")).toMatch(
+      /<Link to="\/login" search=\{\{ cadastro: true \}\}>/,
+    );
     expect(calc).not.toMatch(/<Link to="\/planos"/);
   });
 });

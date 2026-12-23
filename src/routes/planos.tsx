@@ -20,6 +20,7 @@ import {
   type BillingCycle as CatalogCycle,
 } from "@/data/stripe-catalog";
 import { Button } from "@/components/ui/button";
+import { BotaoTestarGratis } from "@/components/public/botao-testar-gratis";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { MARKETING_IMAGES } from "@/data/marketing-assets";
@@ -412,14 +413,7 @@ function PlansPage() {
                         que deixam de faltar no mês.
                       </p>
                     )}
-                    <Button
-                      asChild
-                      className="w-full h-14 bg-gold text-gold-foreground hover:bg-gold/90 text-sm font-bold rounded-xl"
-                    >
-                      <Link to="/login" search={{ cadastro: true }}>
-                        Testar grátis por {TRIAL_LABEL}
-                      </Link>
-                    </Button>
+                    <BotaoTestarGratis formato="largo" />
                   </div>
                 </div>
               </div>

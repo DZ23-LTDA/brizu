@@ -5,17 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 // `as never` nos `search` de /sou-cliente: o schema da vitrine transforma valores
 // (catalogSearchSchema) e o tipo de entrada do router não aceita o objeto parcial.
 // Os nomes conferem: q e cidade (src/lib/marketplace/search-params.ts).
-import {
-  CalendarDays,
-  CreditCard,
-  MessageCircle,
-  Search,
-  Store,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { CalendarDays, CreditCard, MessageCircle, Search, Users, Wallet } from "lucide-react";
 
 import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
+import { BotaoTestarGratis } from "@/components/public/botao-testar-gratis";
 import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import {
   PUBLIC_BRANDS,
@@ -538,12 +531,7 @@ function ParaNegocios() {
             hora do agendamento. Quem marca e não aparece não leva o seu horário de graça.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild size="lg" className="bg-gold text-gold-foreground hover:bg-gold/90">
-              <Link to="/login" search={{ cadastro: true }}>
-                <Store className="mr-2 h-5 w-5" aria-hidden="true" />
-                Testar grátis por {TRIAL_LABEL}
-              </Link>
-            </Button>
+            <BotaoTestarGratis icone />
             <Button
               asChild
               size="lg"
