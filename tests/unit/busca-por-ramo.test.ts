@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
 
 import { RAMO_IDS } from "@/lib/loja/ramos";
-import { migracao } from "../support/schema-brizu";
+import { funcao, migracao } from "../support/schema-brizu";
 
 const sql = migracao("20261124000700_brizu_busca_por_ramo.sql");
+// o texto de busca VIGENTE (a última recriação; hoje a 20261124003095, R56): um ramo novo só no app ou só
+// numa migração futura faz o teste falhar
+const textoDosRamos = funcao("public.brizu_ramos_texto");
 
 describe("busca da vitrine pelo ramo da empresa", () => {
   it("todo ramo do app tem palavras de busca no banco", () => {
-    const comSinonimos = [...sql.matchAll(/WHEN '([a-z]+)' THEN '/g)].map((m) => m[1]);
+    const comSinonimos = [...textoDosRamos.matchAll(/WHEN '([a-z]+)' THEN '/g)].map((m) => m[1]);
     expect(comSinonimos.sort()).toEqual([...RAMO_IDS].sort());
   });
 
-  it("pilates e yoga levam à academia; manicure às unhas", () => {
-    const academia = sql.match(/WHEN 'academia' THEN '([^']+)'/)![1];
-    expect(academia).toMatch(/\bpilates\b/);
-    expect(academia).toMatch(/\byoga\b/);
-    expect(sql.match(/WHEN 'nails' THEN '([^']+)'/)![1]).toMatch(/\bmanicure\b/);
+  it("pilates e personal levam à academia, yoga e crossfit não (R56); manicure às unhas", () => {
+    const academia = textoDosRamos.match(/WHEN 'academia' THEN '([^']+)'/)![1];
+    expect(academia).toBe("academia pilates personal trainer");
+    expect(textoDosRamos.match(/WHEN 'nails' THEN '([^']+)'/)![1]).toMatch(/\bmanicure\b/);
+    expect(textoDosRamos).not.toMatch(/WHEN '(aulas|cursos)'/);
   });
 
   it("as duas buscas usam o texto do ramo e as três visões ganham a coluna no fim", () => {

@@ -8,17 +8,34 @@ import {
   ramoPrincipal,
   ramosDaEmpresa,
 } from "@/lib/loja/ramos";
-import { funcao, migracao, permissoes } from "../support/schema-brizu";
+import { MIGRACOES, funcao, migracao, permissoes } from "../support/schema-brizu";
 
 const migracaoRamos = migracao("20261124000400_brizu_ramos.sql");
 
+/**
+ * A regra shops_ramos_validos VIGENTE: a da última migração que a recria (hoje a 20261124003095, R56).
+ * Uma migração futura que mude a lista passa a ser a conferida, e um ramo novo só no app ou só no banco
+ * faz o teste falhar.
+ */
+function regraDeRamosVigente(): { arquivo: string; regra: string } {
+  const marca = "ADD CONSTRAINT shops_ramos_validos CHECK (";
+  const arquivo = MIGRACOES.filter((m) => migracao(m).includes(marca)).at(-1);
+  if (!arquivo) throw new Error("nenhuma migração cria a regra shops_ramos_validos");
+  const texto = migracao(arquivo);
+  const inicio = texto.lastIndexOf(marca);
+  return { arquivo, regra: texto.slice(inicio, texto.indexOf(");", inicio)) };
+}
+
 describe("Brizu: ramos de atividade", () => {
   it("app e banco aceitam exatamente a mesma lista de ramos", () => {
-    const bloco = migracaoRamos.match(/ramos <@ ARRAY\[([\s\S]*?)\]::text\[\]/);
+    const { arquivo, regra } = regraDeRamosVigente();
+    // o R56 tirou aulas e cursos: a regra vigente não pode ser mais antiga que a 20261124003095
+    expect(arquivo >= "20261124003095").toBe(true);
+    const bloco = regra.match(/ramos <@ ARRAY\[([\s\S]*?)\]::text\[\]/);
     expect(bloco).not.toBeNull();
     const doBanco = [...bloco![1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
     expect(doBanco).toEqual([...RAMO_IDS]);
-    expect(migracaoRamos).toContain(`cardinality(ramos) BETWEEN 1 AND ${RAMO_IDS.length}`);
+    expect(regra).toContain(`cardinality(ramos) BETWEEN 1 AND ${RAMO_IDS.length}`);
   });
 
   it("todo ramo tem nome, grupo existente e aparece uma vez", () => {

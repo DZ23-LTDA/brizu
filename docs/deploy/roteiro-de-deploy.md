@@ -1144,6 +1144,23 @@ em qualquer esquema que não seja de sistema, ou algum job do pg_cron as mencion
   e os GRANTs. Para desfazer também a 003070 e a 003050, desfaça PRIMEIRO esta: as `sync_*` que elas recriam
   chamam estas leituras. Ordem: 003090, 003070, 003050.
 
+### 1.31 Só atendimento individual: saem os ramos aulas e cursos (migração 003095, R56)
+
+A regra `shops_ramos_validos` passa a aceitar 15 ramos (sem `aulas` e `cursos`) e o texto de busca do ramo
+`academia` fica só "academia pilates personal trainer" (yoga, musculação, crossfit, funcional e treino deixam de
+achar loja pelo ramo; o nome do serviço segue indexado). A interface que já não oferece esses ramos entra antes ou
+junto. A migração trava `public.shops` (lock_timeout de 5 s) e PARA, sem mudar nada, se alguma loja ainda tiver
+`aulas` ou `cursos`, ou com mais de 15 posições em `ramos` (o novo máximo), dizendo quantas.
+
+- **Antes do push:** o passo 35 do pré-voo tem de mostrar `lojas_com_aulas_ou_cursos = 0` e
+  `lojas_com_mais_de_15_ramos = 0`. Se mostrar mais, troque o ramo (ou tire os repetidos) de cada loja listada
+  antes (é decisão do negócio; a migração não reclassifica). Depois, regere a ACL do corte (Etapa 4): nenhuma
+  rotina entra nem sai.
+- **Se der diferente:** `lock_timeout` estourado = havia transação longa em `shops`; espere ela terminar e rode de
+  novo (a migração é uma transação só: nada ficou pela metade).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003095-volta-ramos-aulas-e-cursos.sql` devolve a regra de 17
+  ramos e o texto de busca antigo. Não há dado a desfazer.
+
 ---
 
 ## Etapa 2 — Abrir a janela
