@@ -159,22 +159,12 @@ function PlansPage() {
                 O preço de um atendimento. <br className="hidden md:block" />O retorno de uma agenda
                 cheia.
               </h1>
-              <p className="mx-auto mb-8 max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
+              {/* sem os três selos que ficavam aqui: repetiam esta frase e a faixa de garantias
+                  mais abaixo */}
+              <p className="mx-auto max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
                 {TRIAL_LABEL} grátis, sem cartão de crédito. <br className="md:hidden" />
                 Sem fidelidade: cancele pelo painel quando quiser.
               </p>
-
-              <div className="flex flex-wrap justify-center gap-6 md:gap-10 text-sm font-semibold text-muted-foreground">
-                <span className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-gold-ink" /> Sem fidelidade
-                </span>
-                <span className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-gold-ink" /> Cancele quando quiser
-                </span>
-                <span className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-gold-ink" /> Suporte por WhatsApp
-                </span>
-              </div>
             </div>
           </div>
         </section>
