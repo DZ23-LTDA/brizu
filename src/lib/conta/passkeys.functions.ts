@@ -211,7 +211,7 @@ async function podeCadastrar(
   return { email };
 }
 
-export type PedidoDeCodigo =
+type PedidoDeCodigo =
   | { resultado: "enviado" }
   | { resultado: "indisponivel"; mensagem: string }
   | Barrado;
@@ -621,7 +621,7 @@ export const listMyPasskeys = createServerFn({ method: "GET" })
     }));
   });
 
-export type ResultadoRemocao =
+type ResultadoRemocao =
   | { resultado: "removida"; restantes: number | null }
   | { resultado: "nao_encontrada" }
   | { resultado: "reautenticar" }

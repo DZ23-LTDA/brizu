@@ -1,6 +1,6 @@
 import { diaNaLoja, somarDias } from "@/lib/shop-clock";
 
-export type LinhaDeFaturamento = {
+type LinhaDeFaturamento = {
   starts_at: string;
   price: number | string | null;
   status: string;

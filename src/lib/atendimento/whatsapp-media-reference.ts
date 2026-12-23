@@ -19,7 +19,7 @@ type WhatsAppStorageReference = Readonly<{
   path: string;
 }>;
 
-export type ParsedWhatsAppMediaReference =
+type ParsedWhatsAppMediaReference =
   | Readonly<{ kind: "storage"; reference: WhatsAppStorageReference }>
   | Readonly<{ kind: "legacy-url"; value: string }>
   | Readonly<{ kind: "invalid" }>;

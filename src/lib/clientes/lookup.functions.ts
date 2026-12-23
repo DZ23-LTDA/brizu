@@ -4,7 +4,7 @@ import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 
 const onlyDigits = (s: string) => (s || "").replace(/\D+/g, "");
 
-export interface CepResult {
+interface CepResult {
   cep: string;
   street: string;
   neighborhood: string;
@@ -14,7 +14,7 @@ export interface CepResult {
   lng?: number | null;
 }
 
-export interface CnpjResult {
+interface CnpjResult {
   cnpj: string;
   razao_social: string;
   nome_fantasia: string | null;

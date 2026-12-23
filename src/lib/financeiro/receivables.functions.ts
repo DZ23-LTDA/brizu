@@ -16,7 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { hojeNaLoja, inicioDoMes, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
-export type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";
+type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";
 
 export type CustomerReceipt = {
   id: string;
@@ -28,7 +28,7 @@ export type CustomerReceipt = {
   itemsSummary: string | null;
 };
 
-export type CustomerReceiptsResult = {
+type CustomerReceiptsResult = {
   receipts: CustomerReceipt[];
   /**
    * Somas das comandas fechadas. null quando não puderam ser somadas por

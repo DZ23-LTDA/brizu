@@ -11,7 +11,7 @@
 
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
-export type AcaoDeComanda = "abrir" | "cancelar" | "remover_item" | "incluir_item";
+type AcaoDeComanda = "abrir" | "cancelar" | "remover_item" | "incluir_item";
 
 const VERBO: Record<AcaoDeComanda, string> = {
   abrir: "abrir a comanda",

@@ -15,7 +15,7 @@ import { diaNaLoja } from "@/lib/shop-clock";
  * A autoridade é a RPC `shop_ready_for_bookings`, a mesma que decide a projeção
  * pública. Aqui ela é só traduzida para ações.
  */
-export type MotivoDeProntidao = { texto: string; para: string; acao: string };
+type MotivoDeProntidao = { texto: string; para: string; acao: string };
 
 export const MOTIVOS: Record<string, MotivoDeProntidao> = {
   business_not_configured: {
@@ -118,7 +118,7 @@ function textoDaCarencia(fim: string | null): string {
 }
 const TEXTO_DO_MODO_DE_LEITURA = "Modo de leitura: a conta está em perfil Vitrine (sem agenda).";
 
-export type ItemDeProntidao = MotivoDeProntidao & {
+type ItemDeProntidao = MotivoDeProntidao & {
   /** o botão leva ao plano: só a gestão da loja o vê (a recepção e o profissional não gerenciam o plano) */
   ehDePlano: boolean;
 };

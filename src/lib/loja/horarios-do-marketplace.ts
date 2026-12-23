@@ -15,7 +15,7 @@ const HoursSchema = z.object({
   closed: z.boolean().optional(),
 });
 
-export type LinhaDeHorario = {
+type LinhaDeHorario = {
   shop_id: string;
   weekday: number;
   opens_at: string | null;

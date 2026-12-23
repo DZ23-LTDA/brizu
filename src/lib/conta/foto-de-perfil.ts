@@ -62,7 +62,7 @@ export async function comprimirAteOAlvo(
   return ultima && ultima.length <= MAX_BYTES_DA_FOTO ? ultima : null;
 }
 
-export type ValidacaoDaFoto = { ok: true } | { ok: false; motivo: string };
+type ValidacaoDaFoto = { ok: true } | { ok: false; motivo: string };
 
 const ascii = (b: Uint8Array, i: number) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
 const u32 = (b: Uint8Array, i: number) =>

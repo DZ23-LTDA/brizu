@@ -14,7 +14,7 @@ import { soDigitos } from "@/lib/comum/phone";
  * `ambiguo` avisa quem já tinha um vínculo antigo para descartá-lo.
  * O motivo de não achar fica registrado sem o número (só os 4 últimos dígitos).
  */
-export type FichaDoWhatsApp = {
+type FichaDoWhatsApp = {
   ficha: { id: string; name: string } | null;
   nacional: string | null;
   podeCriar: boolean;

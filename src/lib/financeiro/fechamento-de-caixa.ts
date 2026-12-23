@@ -7,7 +7,7 @@
  *    inventado nem erro (o operador tentaria fechar de novo);
  *  - ok false: recusado, com o motivo em português.
  */
-export type ResultadoDoFechamento =
+type ResultadoDoFechamento =
   | { tipo: "fechado"; expectedCents: number; differenceCents: number }
   | { tipo: "fechado_sem_valores" }
   | { tipo: "recusado"; motivo: string; mensagem: string };

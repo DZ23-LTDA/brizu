@@ -55,9 +55,9 @@ export function pseudonimoDoIpPorDia(ip: string, agora: Date, segredo: Valor): s
   return pseudonimo(segredo, `${agora.toISOString().slice(0, 10)}|${ip}`);
 }
 
-export type ResultadoSegredoDoPedido = "ok" | "sem_segredo" | "recusado";
+type ResultadoSegredoDoPedido = "ok" | "sem_segredo" | "recusado";
 
-export type OpcoesSegredoDoPedido = {
+type OpcoesSegredoDoPedido = {
   /** Authorization sem o prefixo `Bearer ` também vale (o cabeçalho inteiro é o segredo). */
   aceitaSemBearer?: boolean;
   /** Espaços nas pontas do segredo configurado e do recebido não contam. */
@@ -107,7 +107,7 @@ export function conferirSegredoDoPedido(
 /** Janela da Stripe para o carimbo `t` do cabeçalho (5 minutos). */
 const JANELA_ASSINATURA_STRIPE_S = 300;
 
-export type ResultadoAssinaturaStripe = "ok" | "formato" | "expirada" | "invalida";
+type ResultadoAssinaturaStripe = "ok" | "formato" | "expirada" | "invalida";
 
 /**
  * Confere o cabeçalho `stripe-signature` (`t=<unix>,v1=<hex>[,v1=<hex>...]`):
@@ -143,9 +143,9 @@ export function conferirAssinaturaStripe(
 /** Tolerância do carimbo `webhook-timestamp` do Standard Webhooks (5 minutos, a da especificação). */
 export const JANELA_STANDARD_WEBHOOKS_S = 300;
 
-export type ResultadoStandardWebhooks = "ok" | "sem_segredo" | "formato" | "expirada" | "invalida";
+type ResultadoStandardWebhooks = "ok" | "sem_segredo" | "formato" | "expirada" | "invalida";
 
-export type CabecalhosStandardWebhooks = {
+type CabecalhosStandardWebhooks = {
   id: string | null;
   timestamp: string | null;
   assinatura: string | null;

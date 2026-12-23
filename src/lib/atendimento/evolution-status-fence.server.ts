@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export type PersistedEvolutionStatus = "connected" | "connecting" | "disconnected";
 
-export interface EvolutionStatusSnapshot {
+interface EvolutionStatusSnapshot {
   /** null: a loja não tem linha de lease (nenhuma operação de instância ainda); a leitura não cria. */
   generation: number | null;
   instanceName: string | null;
@@ -11,7 +11,7 @@ export interface EvolutionStatusSnapshot {
   leaseActive: boolean;
 }
 
-export interface EvolutionStatusApplyResult {
+interface EvolutionStatusApplyResult {
   applied: boolean;
   reason?: string;
   generation?: number;

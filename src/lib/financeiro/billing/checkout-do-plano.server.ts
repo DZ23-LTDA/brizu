@@ -41,7 +41,7 @@ import {
   type StripeEnv,
 } from "@/lib/financeiro/stripe.server";
 
-export type PedidoDeCheckout = {
+type PedidoDeCheckout = {
   shopId: string;
   /** Usuário JÁ autenticado pelo ponto de entrada (sessão ou token conferido). */
   userId: string;
@@ -52,7 +52,7 @@ export type PedidoDeCheckout = {
   doAppNativo?: boolean;
 };
 
-export type ResultadoDoCheckout =
+type ResultadoDoCheckout =
   | { tipo: "ok"; url: string; id: string }
   /** não é a dona da loja (ou a conferência falhou: fecha) */
   | { tipo: "proibido" }

@@ -57,7 +57,7 @@ export const AVISO_CONFLITO =
 export const AVISO_SEM_CONFERIR =
   "Telefone da conta trocado. Não conseguimos conferir o cadastro na loja agora; recarregue a página daqui a pouco.";
 
-export type NumeroNovo =
+type NumeroNovo =
   | { ok: true; nacional: string; paraOAuth: string }
   | { ok: false; mensagem: string };
 

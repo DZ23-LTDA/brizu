@@ -18,7 +18,7 @@ export function toBillingCycle(value: string | null | undefined): BillingCycle {
   return value === "yearly" ? "yearly" : "monthly";
 }
 
-export interface SubscriptionUpdate {
+interface SubscriptionUpdate {
   shopId: string;
   status: SubscriptionStatus;
   plan: string;

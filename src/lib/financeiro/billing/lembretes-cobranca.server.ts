@@ -13,11 +13,7 @@
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 
-export type TipoLembrete =
-  | "vence_em_2_dias"
-  | "atrasado_dia_1"
-  | "atrasado_dia_2"
-  | "atrasado_dia_3";
+type TipoLembrete = "vence_em_2_dias" | "atrasado_dia_1" | "atrasado_dia_2" | "atrasado_dia_3";
 
 const DIA_MS = 24 * 3600 * 1000;
 const FUSO = DEFAULT_TZ;

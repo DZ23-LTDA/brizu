@@ -194,7 +194,7 @@ const ALERTA_MS = 60 * 60 * 1000;
 /** ...ou que já falhou isto de vezes (a rotina roda a cada 10 min). */
 const ALERTA_TENTATIVAS = 6;
 
-export type ResultadoDaLimpeza = {
+type ResultadoDaLimpeza = {
   /** a lista das pendentes não pôde ser lida */
   falhou: boolean;
   limpas: number;

@@ -25,7 +25,7 @@ import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
  * super_admin da conta passa); os papéis da conta nunca liberam. Nunca devolve papéis de
  * outra loja.
  */
-export type ContextoDoBeforeLoad =
+type ContextoDoBeforeLoad =
   | { tipo: "papeis"; papeis: AppRoleStr[] }
   | { tipo: "sem_contexto_admin" }
   | { tipo: "contexto_invalido" }
@@ -33,7 +33,7 @@ export type ContextoDoBeforeLoad =
 
 const PAPEIS_DE_ADMIN: AdminRole[] = ["owner", "admin", "manager", "reception"];
 
-export type ChaveDeContexto = { kind: string; role: string; shopId: string };
+type ChaveDeContexto = { kind: string; role: string; shopId: string };
 
 /** "admin:reception:<loja>" → partes; qualquer outro formato → null. */
 export function lerChaveDeContexto(chave: string | null): ChaveDeContexto | null {

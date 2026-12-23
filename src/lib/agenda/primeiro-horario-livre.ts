@@ -4,7 +4,7 @@
  * atendimentos do profissional, e não passa do fechamento. Devolve minutos desde a meia-noite, ou `null` se o
  * expediente não tem mais horário. Só a PRIMEIRA sugestão: quem decide se pode é o banco, e a pessoa pode mudar.
  */
-export type OcupacaoEmMinutos = { inicioMin: number; fimMin: number };
+type OcupacaoEmMinutos = { inicioMin: number; fimMin: number };
 
 const PASSO_MIN = 15;
 

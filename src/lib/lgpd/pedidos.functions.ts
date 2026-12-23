@@ -20,7 +20,7 @@ import { logger } from "@/lib/infra/logger";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 /** encerrado: a ficha foi apagada ou passou a outra conta com o pedido aberto. */
-export type SituacaoDoPedido = "aberto" | "recusado" | "cancelado" | "anonimizado" | "encerrado";
+type SituacaoDoPedido = "aberto" | "recusado" | "cancelado" | "anonimizado" | "encerrado";
 
 export type PedidoResumo = {
   id: string;
@@ -49,7 +49,7 @@ export type PedidoDaLoja = PedidoResumo & {
   origem: OrigemDoPedido;
 };
 
-export type PedidoNaPlataforma = {
+type PedidoNaPlataforma = {
   id: string;
   loja: string;
   situacao: SituacaoDoPedido;
@@ -62,7 +62,7 @@ export type PedidoNaPlataforma = {
 };
 
 /** Lista da loja: até 500 (abertos primeiro, pelo prazo) e o total da loja. */
-export type PedidosDaLoja = { total: number; pedidos: PedidoDaLoja[] };
+type PedidosDaLoja = { total: number; pedidos: PedidoDaLoja[] };
 
 /** Plataforma: contagens de TODOS os abertos e até 500 deles. */
 export type PedidosNaPlataforma = {
@@ -72,7 +72,7 @@ export type PedidosNaPlataforma = {
   pedidos: PedidoNaPlataforma[];
 };
 
-export type ResultadoDoPedido =
+type ResultadoDoPedido =
   | { resultado: "criado"; id: string; prazoEm: string }
   | { resultado: "ja_aberto"; prazoEm: string }
   | { resultado: "limite" };

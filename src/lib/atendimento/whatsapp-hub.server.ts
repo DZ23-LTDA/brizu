@@ -3,7 +3,7 @@
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import type { FinalidadeDoEnvio } from "./finalidade-do-envio";
 
-export interface SendTextInput {
+interface SendTextInput {
   to: string; // E.164
   text: string;
   externalId?: string;
@@ -25,7 +25,7 @@ export interface SendTextInput {
   shopId: string;
 }
 
-export interface SendTemplateInput {
+interface SendTemplateInput {
   to: string;
   template: string;
   variables?: Record<string, string>;
@@ -36,7 +36,7 @@ export interface SendTemplateInput {
   finalidade: FinalidadeDoEnvio;
 }
 
-export interface SendResult {
+interface SendResult {
   id?: string;
   status?: string;
 }
@@ -331,7 +331,7 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
   }
 }
 
-export type SendMediaInput = {
+type SendMediaInput = {
   to: string;
   shopId: string;
   /** Chave da trava durável: o event_id do outbox. Obrigatória (mídia nunca sai sem trava). */

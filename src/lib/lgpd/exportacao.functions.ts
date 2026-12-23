@@ -25,7 +25,7 @@ import { MARCA } from "@/lib/infra/marca";
 import { getClientIp } from "@/lib/infra/rate-limit.server";
 import type { ArquivoDoTitular } from "@/lib/lgpd/arquivo-do-titular";
 
-export type ResultadoExportacao =
+type ResultadoExportacao =
   | { resultado: "ok"; arquivo: ArquivoDoTitular }
   | { resultado: "limite"; tentarEmSegundos: number };
 
@@ -79,7 +79,7 @@ function caminhoDaFicha(caminho: unknown, fichaId: unknown): caminho is string {
 }
 
 /** Assina caminhos de um bucket privado; devolve um link por caminho (ou null). */
-export type CriarLinks = (caminhos: string[]) => Promise<(string | null)[]>;
+type CriarLinks = (caminhos: string[]) => Promise<(string | null)[]>;
 
 /** Pasta da loja (uuid) + resto só com [A-Za-z0-9._/-], sem subir de pasta nem barra dupla. */
 function caminhoValido(caminho: unknown): caminho is string {

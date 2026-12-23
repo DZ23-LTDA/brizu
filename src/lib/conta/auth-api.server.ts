@@ -13,7 +13,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
 import { estadoDaSessao } from "@/lib/conta/sessao-viva";
 
-export type ApiAuthContext = {
+type ApiAuthContext = {
   userId: string;
   claims: Record<string, unknown>;
   /** Client com o JWT do usuário — RLS aplicada. */
@@ -230,7 +230,7 @@ export const IDEMPOTENCIA_ESPERA_AO_PARAR_MS = 5_000;
  * - `em_andamento`: outra requisição com a mesma chave está executando agora;
  * - `dono`: esta requisição reservou a chave e deve executar (`dono` = reserva_dono).
  */
-export type ReservaIdempotente =
+type ReservaIdempotente =
   | { tipo: "replay"; key: string; status: number; body: unknown }
   | { tipo: "em_andamento"; key: string }
   | { tipo: "dono"; key: string; dono: string };

@@ -7,7 +7,7 @@ import {
   type SituacaoDosContatos,
 } from "@/lib/clientes/google-contatos-situacao";
 
-export type RespostaDaSituacaoDosContatos =
+type RespostaDaSituacaoDosContatos =
   | { ok: true; situacao: SituacaoDosContatos }
   /** `indisponivel`: o servidor não conseguiu ler; NUNCA vale como "não conectado" */
   | { ok: false; error: "forbidden" | "indisponivel" };

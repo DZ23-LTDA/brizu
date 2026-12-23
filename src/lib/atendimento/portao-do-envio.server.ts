@@ -4,7 +4,7 @@
 import { logger } from "@/lib/infra/logger";
 import type { FinalidadeDoEnvio } from "./finalidade-do-envio";
 
-export type ResultadoDoPortao = "liberado" | "bloqueado" | "indisponivel";
+type ResultadoDoPortao = "liberado" | "bloqueado" | "indisponivel";
 
 export const MOTIVO_ENVIO_BLOQUEADO = "envio_bloqueado";
 export const MOTIVO_PORTAO_INDISPONIVEL = "portao_indisponivel";

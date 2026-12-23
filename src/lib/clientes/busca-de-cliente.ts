@@ -9,7 +9,7 @@ export const TAMANHO_DA_BUSCA = 80;
 /** Quantos a lista mostra; com mais que isso, pede-se para continuar digitando. */
 export const CLIENTES_NA_LISTA = 20;
 
-export type FiltroDaBusca =
+type FiltroDaBusca =
   | { coluna: "phone"; operador: "like"; valor: string }
   | { coluna: "name"; operador: "imatch"; valor: string };
 

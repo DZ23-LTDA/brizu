@@ -69,7 +69,7 @@ const PRAZO_DA_TRAVA_S = 10 * 60;
 /** Renova a posse se passou isto desde a última renovação (bem abaixo do prazo). */
 const RENOVAR_A_CADA_MS = 60 * 1000;
 
-export type ResumoVarredura = {
+type ResumoVarredura = {
   ocupada: boolean;
   confirmados: number;
   estornados: number;

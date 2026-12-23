@@ -17,7 +17,7 @@ import type { Professional, Service, Shop } from "@/integrations/supabase/types-
 import { logger } from "@/lib/infra/logger";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
-export type CatalogoParaAgendar = {
+type CatalogoParaAgendar = {
   shop: Shop;
   services: Service[];
   /** Por serviço. Sem a entrada, a tela consulta no toque. */

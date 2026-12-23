@@ -16,7 +16,7 @@ import { paraContatoGoogle, soDigitos } from "@/lib/comum/phone";
 const PEOPLE = "https://people.googleapis.com/v1";
 const CAMPOS = "names,phoneNumbers,emailAddresses";
 
-export type ResultadoContato =
+type ResultadoContato =
   | "criado"
   | "atualizado"
   | "sem_escopo"

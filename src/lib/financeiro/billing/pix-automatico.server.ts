@@ -18,7 +18,7 @@ import {
 } from "@/lib/financeiro/billing/pix-automatico";
 
 /** Quem pede o checkout e de quê. */
-export type Intencao = {
+type Intencao = {
   caminho: "app" | "api";
   loja: string;
   usuario: string;
@@ -34,7 +34,7 @@ type LinhaIntencao = {
 };
 
 /** Onde a intenção fica gravada (o banco; nos testes, um falso). */
-export type RepositorioIntencoes = {
+type RepositorioIntencoes = {
   reservar(i: Intencao): Promise<LinhaIntencao>;
   novaRodada(id: string, rodadaAtual: number): Promise<LinhaIntencao>;
   /** true = gravou (1 linha); false = não confirmou (a sessão segue recuperável pela chave). */

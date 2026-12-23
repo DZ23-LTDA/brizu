@@ -6,7 +6,7 @@
  * um minuto) ou com um pedido já aberto. Pedido encerrado, ou um pedido novo
  * por outro motivo depois, não mostra aviso velho.
  */
-export type ConversaComAviso = {
+type ConversaComAviso = {
   human_requested: boolean | null;
   human_requested_at: string | null;
   aviso_para_equipe?: string | null;

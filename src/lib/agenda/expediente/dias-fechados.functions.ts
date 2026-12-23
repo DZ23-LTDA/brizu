@@ -101,7 +101,7 @@ export type ResultadoConsulta = { dias: number[]; validadeMs: number } | null;
 export type ConsultaDiasFechados = (slug: string, sinal: AbortSignal) => Promise<ResultadoConsulta>;
 
 /** `incerto`: não foi possível confirmar (erro, tempo, limite); `dias` vem vazio. */
-export type EstadoDiasFechados = { dias: number[]; incerto: boolean };
+type EstadoDiasFechados = { dias: number[]; incerto: boolean };
 const incerto = (): EstadoDiasFechados => ({ dias: [], incerto: true });
 
 /**

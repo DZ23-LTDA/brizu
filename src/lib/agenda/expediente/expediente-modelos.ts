@@ -5,7 +5,7 @@ import { horarioDoDiaValido } from "@/lib/agenda/expediente/horario-valido";
  * configuração. 0 = domingo … 6 = sábado. Cada dia é aberto (com horário e
  * intervalo opcional) ou fechado. Ajuste fino depois em /admin/funcionamento.
  */
-export type DiaExpediente = {
+type DiaExpediente = {
   weekday: number;
   closed: boolean;
   opens_at: string | null;

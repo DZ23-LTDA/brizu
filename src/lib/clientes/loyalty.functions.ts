@@ -200,7 +200,7 @@ const NOVA_RECOMPENSA = z
     message: "Desconto e serviço de brinde precisam custar pelo menos 1 ponto.",
   });
 
-export type NovaRecompensa = z.input<typeof NOVA_RECOMPENSA>;
+type NovaRecompensa = z.input<typeof NOVA_RECOMPENSA>;
 
 export const createLoyaltyReward = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

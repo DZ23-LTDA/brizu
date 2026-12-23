@@ -1,13 +1,13 @@
 // SERVER-ONLY. Meta Cloud API client for DZ23 Barber.
 
-export interface MetaSendTextInput {
+interface MetaSendTextInput {
   phoneNumberId: string;
   accessToken: string;
   to: string;
   text: string;
 }
 
-export interface MetaSendResult {
+interface MetaSendResult {
   sent: boolean;
   messageId?: string;
   error?: string;

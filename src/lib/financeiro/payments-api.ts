@@ -55,14 +55,14 @@ async function authed<T>(path: string, init?: RequestInit & { idempotent?: boole
   return (json.data ?? (json as unknown)) as T;
 }
 
-export type CustomerChargeClientInput = {
+type CustomerChargeClientInput = {
   method: "PIX" | "CARD";
   serviceId?: string;
   appointmentId?: string;
   clientId?: string;
   customerName?: string;
 };
-export type CustomerChargeClientResult = {
+type CustomerChargeClientResult = {
   paymentId: string;
   provider: "STRIPE";
   status: string;

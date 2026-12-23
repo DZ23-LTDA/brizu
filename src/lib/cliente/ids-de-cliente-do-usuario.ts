@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_SEGURO = /^[0-9A-Za-z-]+$/;
 
-export type FichaDeCliente = { id: string; shop_id: string };
+type FichaDeCliente = { id: string; shop_id: string };
 
 /**
  * Fichas de cliente do usuário logado, pelos DOIS vínculos: auth_user_id (o que

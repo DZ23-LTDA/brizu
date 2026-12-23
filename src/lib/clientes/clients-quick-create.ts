@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
 
-export type QuickCreateClientInput = {
+type QuickCreateClientInput = {
   shopId: string;
   name: string;
   phone: string;
@@ -18,7 +18,7 @@ export const MENSAGEM_TELEFONE_DE_OUTRA_FICHA =
 /** O índice único do telefone da ficha (20261124002390). */
 const UNICO_DO_TELEFONE = "clients_shop_fone_nacional_uniq";
 
-export type QuickCreateClientResult = {
+type QuickCreateClientResult = {
   id: string;
   name: string;
   phone: string;

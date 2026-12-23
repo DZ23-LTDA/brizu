@@ -38,7 +38,7 @@ const BR_UFS = new Set([
 const STREET_RE =
   /(Rua|Avenida|Av\.|Travessa|Tv\.|Alameda|Praça|Praca|Rodovia|Rod\.|Estrada|Largo|Quadra|R\. |BR-?\d+)\s/;
 
-export type AppBarberParsed = {
+type AppBarberParsed = {
   rating: number | null;
   name: string;
   address: string | null;

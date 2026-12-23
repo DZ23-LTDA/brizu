@@ -31,7 +31,7 @@ export type AcaoDoAtendimento =
   | "desfazer-chegada"
   | "desfazer-falta";
 
-export type AcoesDaSituacao = {
+type AcoesDaSituacao = {
   situacao: UiAppointmentStatus;
   /** a ação em destaque: no máximo uma por situação */
   principal: AcaoDoAtendimento | null;

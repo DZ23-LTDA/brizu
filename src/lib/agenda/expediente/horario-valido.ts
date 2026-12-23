@@ -20,7 +20,7 @@ export type HorarioDoDia = {
   closes_at: string | null;
 };
 
-export type SituacaoDoDia =
+type SituacaoDoDia =
   | { tipo: "fechado" }
   /** aberto sem uma das duas horas: não tem expediente (quem grava exige as duas) */
   | { tipo: "incompleto" }

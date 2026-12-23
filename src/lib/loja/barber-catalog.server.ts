@@ -195,7 +195,7 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
     return (await signCatalogImages([row as unknown as BarberCatalogProfile]))[0] ?? null;
   });
 
-export type IdentidadeDaLojaPublicada = { slug: string; nome: string; podeAgendar: boolean };
+type IdentidadeDaLojaPublicada = { slug: string; nome: string; podeAgendar: boolean };
 
 /**
  * Nome da empresa PUBLICADA e se ela agenda online (mesma regra da página da loja:

@@ -14,7 +14,7 @@ export function janelaDoPeriodo(dias: number, agora: Date = new Date()) {
 }
 
 // price: numeric do PostgREST pode chegar como texto; quem soma usa Number()
-export type AtendimentoDoPeriodo = {
+type AtendimentoDoPeriodo = {
   id: string;
   starts_at: string;
   price: number | string | null;

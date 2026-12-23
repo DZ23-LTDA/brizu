@@ -3,7 +3,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Text-to-Speech via Lovable AI Gateway (openai/gpt-4o-mini-tts).
 // Retorna o áudio MP3 em base64 — pronto para enviar via Evolution sendWhatsAppAudio.
 
-export interface TtsOptions {
+interface TtsOptions {
   voice?: string; // alloy | ash | ballad | coral | echo | sage | shimmer | verse | marin | cedar
   instructions?: string;
 }

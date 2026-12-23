@@ -18,7 +18,7 @@ export type EstadoDoPlano = {
   access: "FULL" | "TRIAL" | "GRACE" | "RESTRICTED" | string;
 };
 
-export type SeloDoPlano = {
+type SeloDoPlano = {
   texto: string;
   /** o selo pede atenção (carência ou modo de leitura) */
   alerta: boolean;

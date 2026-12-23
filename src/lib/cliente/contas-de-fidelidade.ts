@@ -48,7 +48,7 @@ type Recompensa = { shop_id: string; cost_points: number; min_tier: string | nul
 type RecompensaDoCatalogo = Recompensa & { id: string; cost_cashback_cents?: number | null };
 
 /** Como uma recompensa está para o cliente, na loja dela. */
-export type SituacaoNoCatalogo<R> = {
+type SituacaoNoCatalogo<R> = {
   recompensa: R;
   /**
    * pode_resgatar: saldo de pontos e de cashback cobre o custo;
@@ -63,7 +63,7 @@ export type SituacaoNoCatalogo<R> = {
   nivelExigido: string;
 };
 
-export type LojaDoCatalogo<R> = {
+type LojaDoCatalogo<R> = {
   shop_id: string;
   /** A pessoa já tem conta de pontos nesta loja (pelo menos uma ficha). */
   temConta: boolean;

@@ -45,7 +45,7 @@ async function fetchWithTimeout(url: string, ms: number): Promise<Response | nul
   }
 }
 
-export type ScrapedPhoto = { storagePath: string; sortOrder: number };
+type ScrapedPhoto = { storagePath: string; sortOrder: number };
 
 /**
  * Scrape `profileUrl`, download up to MAX_IMAGES real photos, and upload

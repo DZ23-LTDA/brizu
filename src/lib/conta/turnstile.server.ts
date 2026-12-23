@@ -33,9 +33,9 @@ const SEGREDO_TESTE = "1x0000000000000000000000000000000AA";
 const CHAVE_SITE_TESTE = "1x00000000000000000000AA";
 const PREFIXOS_TESTE = ["1x0000", "2x0000", "3x0000"];
 
-export type AcaoTurnstile = "agendar" | "login_whatsapp";
+type AcaoTurnstile = "agendar" | "login_whatsapp";
 
-export type ResultadoTurnstile =
+type ResultadoTurnstile =
   | { ok: true; desligado?: true }
   | { ok: false; motivo: "sem_token" | "recusado" | "indisponivel" };
 

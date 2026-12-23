@@ -28,7 +28,7 @@ export type ClienteQueSumiu = {
 /** Onde a página seguinte começa: a última linha já mostrada. */
 export type CursorDeSumidos = { ultima: string; id: string };
 
-export type PaginaDeSumidos = { clientes: ClienteQueSumiu[]; proximo: CursorDeSumidos | null };
+type PaginaDeSumidos = { clientes: ClienteQueSumiu[]; proximo: CursorDeSumidos | null };
 
 /** Pede uma linha a mais para saber se há próxima página. */
 export async function lerClientesQueSumiram(

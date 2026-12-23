@@ -8,7 +8,7 @@
  * no mesmo lote.
  */
 
-export type ItemDaRetencaoDaSofia =
+type ItemDaRetencaoDaSofia =
   | "fila_payload"
   | "confirmacoes"
   | "quality_events"
@@ -24,7 +24,7 @@ export type ItemDaRetencaoDaSofia =
   | "threads_equipe"
   | "sofia_actions";
 
-export type PrazoDaSofia = {
+type PrazoDaSofia = {
   item: ItemDaRetencaoDaSofia;
   dias: number;
   /** Como a página de saúde nomeia o item (para a dona e a equipe). */

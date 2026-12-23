@@ -61,7 +61,7 @@ export function receitaConcluida(linhas: readonly AtendimentoDeHoje[]): number {
     .reduce((soma, a) => soma + Number(a.price ?? 0), 0);
 }
 
-export type GrupoDoProfissional = {
+type GrupoDoProfissional = {
   chave: string;
   nome: string;
   atendimentos: AtendimentoDeHoje[];

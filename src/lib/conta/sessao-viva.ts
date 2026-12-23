@@ -9,7 +9,7 @@
  */
 import { logger } from "@/lib/infra/logger";
 
-export type EstadoDaSessao = "viva" | "encerrada" | "indisponivel";
+type EstadoDaSessao = "viva" | "encerrada" | "indisponivel";
 
 type Resposta = { data: unknown; error: { code?: string } | null; status?: number };
 

@@ -22,11 +22,11 @@ interface WhatsAppStorageBucket {
   remove(paths: string[]): Promise<{ data: unknown; error: { message: string } | null }>;
 }
 
-export interface WhatsAppMediaRetentionStorage {
+interface WhatsAppMediaRetentionStorage {
   from(bucket: typeof WHATSAPP_MEDIA_BUCKET): WhatsAppStorageBucket;
 }
 
-export interface WhatsAppMediaRetentionResult {
+interface WhatsAppMediaRetentionResult {
   scanned: number;
   eligible: number;
   removed: number;

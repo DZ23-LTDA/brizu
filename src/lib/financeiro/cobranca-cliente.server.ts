@@ -47,7 +47,7 @@ export const RESERVA_MINIMA_DO_HORARIO_MS = VALIDADE_DA_SESSAO_MS + FOLGA_RELOGI
 /** Sessão com menos tempo que isto não é entregue ao cliente: abre-se outra. */
 const TEMPO_MINIMO_PARA_PAGAR_MS = 5 * 60 * 1000;
 
-export type PoliticaDeCobranca =
+type PoliticaDeCobranca =
   | { tipo: "NONE" }
   | { tipo: "FULL" }
   | { tipo: "DEPOSIT"; deposito: "PERCENTAGE" | "FIXED"; valor: number };

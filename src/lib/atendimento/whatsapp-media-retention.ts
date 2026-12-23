@@ -1,4 +1,4 @@
-export type WhatsAppMediaRetentionKind = "image" | "video" | "document" | "audio";
+type WhatsAppMediaRetentionKind = "image" | "video" | "document" | "audio";
 
 export const WHATSAPP_MEDIA_RETENTION_CONTRACT = "whatsapp-media-v1";
 

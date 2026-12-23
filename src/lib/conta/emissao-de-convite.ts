@@ -4,7 +4,7 @@
  * (issuePreRegistrationInvite e brizu_emitir_convite_pre_cadastro, migrações
  * 20261124002050 e 20261124002080).
  */
-export type AcaoDeConvite =
+type AcaoDeConvite =
   | { tipo: "emitir" }
   | { tipo: "reemitir" }
   /** link já aberto: só a reemissão forçada, com motivo (auditada) */
@@ -58,7 +58,7 @@ const CODIGOS = [
   "convite_invalido",
   "forcar_inaplicavel",
 ] as const;
-export type CodigoDaEmissao = (typeof CODIGOS)[number] | "forbidden" | null;
+type CodigoDaEmissao = (typeof CODIGOS)[number] | "forbidden" | null;
 
 /**
  * O código de um erro da emissão. O transporte pode embrulhar a mensagem
