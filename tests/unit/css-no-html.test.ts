@@ -16,6 +16,20 @@ describe("CSS dentro do HTML", () => {
     expect(ler("vite.config.ts")).toMatch(/inlineCss:\s*true/);
   });
 
+  it("o build tira o .css das dependências dos imports dinâmicos", () => {
+    // Sem o plugin, o auxiliar de pré-carga do Vite insere <link rel="stylesheet">
+    // depois de hidratar (a folha já está no HTML e é baixada de novo).
+    // build.modulePreload.resolveDependencies NÃO serve: o Vite junta os .css de volta.
+    const config = ler("vite.config.ts");
+    expect(config).toMatch(
+      /import \{ semCssNoImportDinamico \} from "\.\/scripts\/vite\/sem-css-no-import-dinamico";/,
+    );
+    const plugins = config.slice(config.indexOf("plugins: ["));
+    expect(plugins).toMatch(/\bsemCssNoImportDinamico\(\),/);
+    // modulePreload desligado faria o contrário: sobrariam SÓ os .css na lista
+    expect(config).not.toMatch(/modulePreload:\s*false/);
+  });
+
   it("o __root importa o CSS e não o liga por link", () => {
     const rotaRaiz = ler("src/routes/__root.tsx");
     expect(rotaRaiz).toMatch(/import\s+["']\.\.\/styles\.css["']/);

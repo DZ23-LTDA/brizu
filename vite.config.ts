@@ -7,6 +7,7 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
 import { preloadDoFechoInteiro } from "./scripts/vite/preload-do-fecho";
+import { semCssNoImportDinamico } from "./scripts/vite/sem-css-no-import-dinamico";
 
 /**
  * G6 item 9: o Nitro grava .br e .gz dos arquivos públicos (JS, CSS, SVG,
@@ -50,6 +51,8 @@ export default defineConfig({
   vite: {
     plugins: [
       preloadDoFechoInteiro(),
+      // O CSS já vem no HTML (inlineCss): sem isto, o import dinâmico pedia a folha de novo por <link>.
+      semCssNoImportDinamico(),
       VitePWA({
         registerType: "autoUpdate",
         injectRegister: null,
