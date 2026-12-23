@@ -272,21 +272,36 @@ function LoginPage() {
     let cancelled = false;
     const cancelado = () => cancelled;
     let agendado: ReturnType<typeof setTimeout> | undefined;
+    // sem sessão legível (cliente sem configuração, rede), a tela vale como para
+    // visitante: o formulário fica, e quem tenta entrar recebe o erro do envio.
+    // Sem isto, a falha do cliente subia ao ErrorComponent da raiz e trocava o
+    // login por "Algo deu errado"
     void (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (cancelled || !data.session) return;
+      let sessao: unknown = null;
+      try {
+        sessao = (await supabase.auth.getSession()).data.session;
+      } catch {
+        return;
+      }
+      if (cancelled || !sessao) return;
       await seguir({ cancelado });
     })();
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      // fora do callback: chamar o Auth aqui dentro pode travar o cliente (deadlock)
-      if (event === "SIGNED_IN" && safeRedirect) {
-        agendado = setTimeout(() => void seguir({ cancelado }), 0);
-      }
-    });
+    let parar: (() => void) | undefined;
+    try {
+      const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+        // fora do callback: chamar o Auth aqui dentro pode travar o cliente (deadlock)
+        if (event === "SIGNED_IN" && safeRedirect) {
+          agendado = setTimeout(() => void seguir({ cancelado }), 0);
+        }
+      });
+      parar = () => sub.subscription.unsubscribe();
+    } catch {
+      /* sem cliente: não há sessão para acompanhar */
+    }
     return () => {
       cancelled = true;
       clearTimeout(agendado);
-      sub.subscription.unsubscribe();
+      parar?.();
     };
   }, [safeRedirect, seguir]);
 

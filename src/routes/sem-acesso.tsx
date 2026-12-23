@@ -1,13 +1,12 @@
 import { CHAVE_LEMBRAR_EMAIL } from "@/lib/comum/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ShieldAlert, LogOut, Home, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/use-auth";
 import { logoutWithLocalCleanup } from "@/lib/conta/logout";
 import { privatePageMeta } from "@/lib/conteudo/seo";
-import { supabase } from "@/integrations/supabase/client";
+import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 
 /**
  * Fim de linha honesto para quem entrou com uma conta que não tem o papel pedido.
@@ -34,6 +33,13 @@ import { supabase } from "@/integrations/supabase/client";
  *
  * Não é afrouxamento: a autoridade continua sendo o servidor (RLS e RPCs). Esta
  * tela só explica a recusa e oferece saída.
+ *
+ * Pelo mesmo motivo, ela não depende do cliente do Supabase para aparecer: lê a
+ * sessão sob demanda, depois da primeira tela. Até ler, e se a leitura falhar
+ * (sem configuração, pedaço que não baixou) ou não houver sessão, a tela fala
+ * como para visitante: não afirma que alguém entrou e não oferece "Sair". Com o
+ * cliente estático (useAuth), a falha dele subia ao ErrorComponent da raiz e
+ * trocava esta tela por "Algo deu errado".
  */
 export const Route = createFileRoute("/sem-acesso")({
   head: () =>
@@ -45,15 +51,32 @@ export const Route = createFileRoute("/sem-acesso")({
 });
 
 function SemAcessoPage() {
-  const { user } = useAuth();
   const navigate = useNavigate();
+  // undefined: ainda lendo; null: sem sessão legível (visitante)
+  const [sessao, setSessao] = useState<{ email: string | null } | null | undefined>(undefined);
   const [saindo, setSaindo] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    carregarSupabase()
+      .then((supabase) => supabase.auth.getSession())
+      .then(({ data }) => {
+        if (ativo) setSessao(data.session ? { email: data.session.user?.email ?? null } : null);
+      })
+      .catch(() => {
+        // sem cliente: não há sessão legível, e a tela segue como para visitante
+        if (ativo) setSessao(null);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   async function sair() {
     setSaindo(true);
     try {
       await logoutWithLocalCleanup({
-        signOut: () => supabase.auth.signOut({ scope: "local" }),
+        signOut: async () => (await carregarSupabase()).auth.signOut({ scope: "local" }),
         clearLocalState: () => {
           try {
             // Mesmas chaves que o app usa para "lembrar" estado de sessão.
@@ -75,8 +98,9 @@ function SemAcessoPage() {
         <ShieldAlert className="mx-auto h-8 w-8 text-gold-ink" aria-hidden="true" />
         <h1 className="text-xl font-bold">Sua conta não tem acesso a esta área</h1>
         <p className="text-sm text-muted-foreground">
-          Você entrou{user?.email ? ` como ${user.email}` : ""}, mas essa conta não tem o papel
-          necessário para esta parte do Brizu.
+          {sessao
+            ? `Você entrou${sessao.email ? ` como ${sessao.email}` : ""}, mas essa conta não tem o papel necessário para esta parte do Brizu.`
+            : "Esta parte do Brizu pede uma conta com o papel necessário. Volte ao site ou entre com uma conta que tenha acesso."}
           {/*
             Duas recusas diferentes caem aqui, e a mensagem cobre as duas sem
             mentir para nenhuma: (a) conta de outro tenant tentando abrir esta
@@ -91,21 +115,23 @@ function SemAcessoPage() {
               Ir para o site
             </Link>
           </Button>
-          <Button variant="outline" className="w-full" onClick={() => void sair()}>
-            {saindo ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                Saindo…
-              </>
-            ) : (
-              <>
-                <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
-                Sair desta conta
-              </>
-            )}
-          </Button>
+          {sessao ? (
+            <Button variant="outline" className="w-full" onClick={() => void sair()}>
+              {saindo ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  Saindo…
+                </>
+              ) : (
+                <>
+                  <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Sair desta conta
+                </>
+              )}
+            </Button>
+          ) : null}
           <Button asChild variant="ghost" className="w-full">
-            <Link to="/login">Entrar com outra conta</Link>
+            <Link to="/login">{sessao ? "Entrar com outra conta" : "Entrar"}</Link>
           </Button>
         </div>
       </div>

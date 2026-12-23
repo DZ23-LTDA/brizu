@@ -84,7 +84,8 @@ export async function abrirContexto(
  */
 export async function carregarTela(page: Page, caminho: string, titulo: RegExp, tema: Tema) {
   await page.goto(caminho, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { level: 1, name: titulo }).first()).toBeAttached({
+  const tituloDaTela = page.getByRole("heading", { level: 1, name: titulo }).first();
+  await expect(tituloDaTela).toBeAttached({
     timeout: 90_000,
   });
   expect(new URL(page.url()).pathname, "a tela medida tem de ser a pedida").toBe(
@@ -107,6 +108,28 @@ export async function carregarTela(page: Page, caminho: string, titulo: RegExp, 
     window.scrollTo(0, 0);
     await new Promise((r) => setTimeout(r, 300));
   });
+  // o título ainda é o da tela pedida, já hidratada: o h1 do HTML do servidor
+  // aparece antes da hidratação, e uma falha dela troca a página pelo
+  // ErrorComponent da raiz; sem esta conferência o axe e as medidas varriam a
+  // tela de erro (caso /sem-acesso sem o cliente do Supabase). O React marca
+  // cada nó que assume (chave __reactFiber$): espera um h1 assumido, que é o da
+  // tela ou o da tela de erro, e dois quadros para os efeitos rodarem
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("h1")].some((h) =>
+        Object.keys(h).some((k) => k.startsWith("__reactFiber$")),
+      ),
+    null,
+    { timeout: 30_000 },
+  );
+  await page.evaluate(
+    () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))),
+  );
+  // uma leitura só, sem nova espera: a hidratação já assentou
+  expect(
+    await tituloDaTela.count(),
+    "a tela pedida virou outra depois de hidratar",
+  ).toBeGreaterThan(0);
 }
 
 /**
