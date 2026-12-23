@@ -1,10 +1,9 @@
 import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/infra/app-nativo";
 import {
   SCRIPT_FONTES_ADIADAS,
-  ATRIBUTO_FONTES,
-  VALOR_ADIADAS,
   agendarReservaDasFontes,
   carregarFontesAdiadas,
+  fontesNaReserva,
   MEDIA_TELA_LARGA,
   paginaComFontesAdiadasNoCelular,
   rotaComFontesAdiadas,
@@ -293,7 +292,7 @@ function CarregadorDeFontes() {
     const publica = paginaComFontesAdiadasNoCelular(caminho);
     if (!rotaComFontesAdiadas(caminho) && !publica) return;
     // sem a marca (segunda visita, fontes no cache), não há o que reservar
-    if (document.documentElement.getAttribute(ATRIBUTO_FONTES) !== VALOR_ADIADAS) return;
+    if (!fontesNaReserva(document.documentElement)) return;
     // páginas públicas (E4a'): ninguém mais chama; carrega depois do load e da
     // espera, quando o navegador ficar ocioso (com teto), fora da janela em que a
     // página ainda trabalha. No /agendar, a página chama e isto é reserva.

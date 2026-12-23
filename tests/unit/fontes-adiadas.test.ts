@@ -6,8 +6,11 @@ import {
   RESERVA_DAS_FONTES_MS,
   SALVAGUARDA_DAS_FONTES_MS,
   SCRIPT_FONTES_ADIADAS,
+  TETO_DA_TROCA_MS,
   VALIDADE_DO_CACHE_MS,
   VALOR_ADIADAS,
+  VALOR_SO_INTER,
+  VALOR_SO_SORA,
   agendarReservaDasFontes,
   carregarFontesAdiadas,
   MEDIA_CELULAR,
@@ -143,12 +146,20 @@ describe("script do <head> das fontes adiadas", () => {
     expect(m.timers.map((t) => t.ms)).toEqual([SALVAGUARDA_DAS_FONTES_MS]);
     m.timers[0]!.fn();
     expect(m.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
-    // com o app já trocando (ou terminado), a rede de segurança não mexe
-    const trocando = montarScript({ caminho: "/agendar/espaco-aurora" });
-    trocando.aoCarregar.forEach((fn) => fn());
-    trocando.raiz.setAttribute(ATRIBUTO_FONTES, "outro-estado");
-    trocando.timers[0]!.fn();
-    expect(trocando.raiz.getAttribute(ATRIBUTO_FONTES)).toBe("outro-estado");
+    // num estado do meio (uma família falhou e ninguém tentou de novo), também sai
+    for (const valor of [VALOR_SO_INTER, VALOR_SO_SORA]) {
+      const meio = montarScript({ caminho: "/agendar/espaco-aurora" });
+      meio.aoCarregar.forEach((fn) => fn());
+      meio.raiz.setAttribute(ATRIBUTO_FONTES, valor);
+      meio.timers[0]!.fn();
+      expect(meio.raiz.getAttribute(ATRIBUTO_FONTES), valor).toBeNull();
+    }
+    // um valor que não é da troca, a rede de segurança não mexe
+    const outro = montarScript({ caminho: "/agendar/espaco-aurora" });
+    outro.aoCarregar.forEach((fn) => fn());
+    outro.raiz.setAttribute(ATRIBUTO_FONTES, "outro-estado");
+    outro.timers[0]!.fn();
+    expect(outro.raiz.getAttribute(ATRIBUTO_FONTES)).toBe("outro-estado");
   });
 
   it("com economia de dados (ou sem marcar), não há rede de segurança: as reservas ficam", () => {
@@ -165,11 +176,78 @@ describe("script do <head> das fontes adiadas", () => {
   });
 });
 
+const SORA = '700 1em "Sora"';
+const INTER = '400 1em "Inter"';
+
+/** Quadro, ocioso e teto na hora (microtarefa): os casos que não olham o tempo. */
+const janelaNaHora = {
+  requestAnimationFrame: (fn: () => void) => {
+    queueMicrotask(fn);
+    return 0;
+  },
+  setTimeout: (fn: () => void) => {
+    queueMicrotask(fn);
+    return 0 as unknown as ReturnType<typeof setTimeout>;
+  },
+  clearTimeout: () => undefined,
+};
+
+/** Quadro, ocioso e teto disparados pelo teste, um de cada vez. */
+function janelaControlada() {
+  let proximo = 0;
+  const quadros = new Map<number, () => void>();
+  const ociosos = new Map<number, { fn: () => void; teto: number }>();
+  const timers = new Map<number, { fn: () => void; ms: number }>();
+  const disparar = <T>(mapa: Map<number, T>, chamar: (v: T) => void) => {
+    const itens = [...mapa.entries()];
+    mapa.clear();
+    itens.forEach(([, v]) => chamar(v));
+  };
+  return {
+    quadros,
+    ociosos,
+    timers,
+    dispararQuadros: () => disparar(quadros, (fn) => fn()),
+    dispararOciosos: () => disparar(ociosos, (o) => o.fn()),
+    /** só os tetos (aba em segundo plano: nem quadro nem ocioso chegam) */
+    dispararTetos: () => {
+      for (const [id, t] of [...timers.entries()])
+        if (t.ms === TETO_DA_TROCA_MS) {
+          timers.delete(id);
+          t.fn();
+        }
+    },
+    janela: {
+      requestAnimationFrame: (fn: () => void) => {
+        quadros.set(++proximo, fn);
+        return proximo;
+      },
+      cancelAnimationFrame: (id: number) => void quadros.delete(id),
+      requestIdleCallback: (fn: () => void, opcoes: { timeout: number }) => {
+        ociosos.set(++proximo, { fn, teto: opcoes.timeout });
+        return proximo;
+      },
+      cancelIdleCallback: (id: number) => void ociosos.delete(id),
+      setTimeout: (fn: () => void, ms: number) => {
+        timers.set(++proximo, { fn, ms });
+        return proximo as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearTimeout: (id: ReturnType<typeof setTimeout>) =>
+        void timers.delete(id as unknown as number),
+    },
+  };
+}
+
+/** Deixa as promessas pendentes andarem até a próxima espera. */
+const assentar = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 function ambienteFalso(opcoes: {
   marca?: string;
   economia?: boolean;
+  /** status de cada fonte, na ordem em que são pedidas (a Sora primeiro) */
   estados?: string[];
   rejeita?: boolean;
+  janela?: ReturnType<typeof janelaControlada>["janela"];
 }) {
   const raiz = raizFalsa(opcoes.marca);
   const estados = opcoes.estados ?? ["loaded", "loaded"];
@@ -185,6 +263,7 @@ function ambienteFalso(opcoes: {
     setItem,
     ambiente: {
       documento: { documentElement: raiz, fonts: { load } } as unknown as Document,
+      janela: opcoes.janela ?? janelaNaHora,
       conexao: opcoes.economia ? { saveData: true } : undefined,
       armazenamento: { setItem },
     },
@@ -208,7 +287,7 @@ describe("carregador depois da hidratação", () => {
   it("baixa a Inter e a Sora, tira a marca e lembra que estão no cache", async () => {
     const t = ambienteFalso({ marca: VALOR_ADIADAS });
     await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("carregou");
-    expect(t.load.mock.calls.map(([f]) => f)).toEqual(['400 1em "Inter"', '700 1em "Sora"']);
+    expect(t.load.mock.calls.map(([f]) => f)).toEqual([SORA, INTER]);
     expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
     // lembra quando carregou (a validade do cache conta daí)
     expect(t.setItem).toHaveBeenCalledWith(
@@ -217,13 +296,139 @@ describe("carregador depois da hidratação", () => {
     );
   });
 
-  it("se uma fonte não carregar, a página segue nas reservas", async () => {
-    for (const opcoes of [{ estados: ["loaded", "error"] }, { rejeita: true }]) {
-      const t = ambienteFalso({ marca: VALOR_ADIADAS, ...opcoes });
-      await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("falhou");
-      expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
-      expect(t.setItem).not.toHaveBeenCalled();
+  it("se as fontes não carregarem, a página segue nas reservas", async () => {
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, rejeita: true });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("falhou");
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    expect(t.setItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("troca em partes (uma família por tarefa)", () => {
+  it("a Sora troca primeiro, num ocioso; a Inter, depois de um quadro e de outro ocioso", async () => {
+    const j = janelaControlada();
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, janela: j.janela });
+    const carga = carregarFontesAdiadas(t.ambiente);
+    await assentar();
+    // as duas baixam juntas; nenhuma troca antes do navegador ficar ocioso
+    expect(t.load.mock.calls.map(([f]) => f)).toEqual([SORA, INTER]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    expect([...j.ociosos.values()].map((o) => o.teto)).toEqual([TETO_DA_TROCA_MS]);
+    j.dispararOciosos();
+    await assentar();
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    // a Inter espera o quadro da troca da Sora (ela é desenhada à parte)
+    expect(j.quadros.size).toBe(1);
+    expect(j.ociosos.size).toBe(0);
+    j.dispararQuadros();
+    await assentar();
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    expect(j.ociosos.size).toBe(1);
+    j.dispararOciosos();
+    await expect(carga).resolves.toBe("carregou");
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    expect(t.setItem).toHaveBeenCalledTimes(1);
+    // cada espera tem teto, e o teto de quem já chegou foi cancelado
+    expect([...j.timers.values()]).toEqual([]);
+  });
+
+  it("sem quadro nem ocioso (aba em segundo plano): quando o timer do teto dispara, a troca anda e o estado do meio não fica preso", async () => {
+    const j = janelaControlada();
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, janela: j.janela });
+    const vistos: Array<string | null> = [];
+    const carga = carregarFontesAdiadas(t.ambiente);
+    for (let i = 0; i < 4; i++) {
+      await assentar();
+      j.dispararTetos();
+      vistos.push(t.raiz.getAttribute(ATRIBUTO_FONTES));
     }
+    await expect(carga).resolves.toBe("carregou");
+    expect(vistos).toContain(VALOR_SO_INTER);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+    // o teto que chegou primeiro cancelou o quadro e o ocioso que ficaram para trás
+    expect(j.quadros.size + j.ociosos.size).toBe(0);
+  });
+
+  it("sem requestIdleCallback (Safari antigo), a troca vai na tarefa seguinte", async () => {
+    const j = janelaControlada();
+    const {
+      requestIdleCallback: _semOcioso,
+      cancelIdleCallback: _semCancelar,
+      ...semOcioso
+    } = j.janela;
+    const t = ambienteFalso({
+      marca: VALOR_ADIADAS,
+      janela: semOcioso as ReturnType<typeof janelaControlada>["janela"],
+    });
+    const carga = carregarFontesAdiadas(t.ambiente);
+    await assentar();
+    expect([...j.timers.values()].map((x) => x.ms).sort()).toEqual([0, TETO_DA_TROCA_MS]);
+    for (const [id, x] of [...j.timers.entries()])
+      if (x.ms === 0) {
+        j.timers.delete(id);
+        x.fn();
+      }
+    await assentar();
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    j.dispararQuadros();
+    await assentar();
+    for (const [id, x] of [...j.timers.entries()])
+      if (x.ms === 0) {
+        j.timers.delete(id);
+        x.fn();
+      }
+    await expect(carga).resolves.toBe("carregou");
+  });
+
+  it("se a Inter falhar, a Sora fica e a Inter segue na reserva; a próxima chamada pede só a Inter", async () => {
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, estados: ["loaded", "error", "loaded"] });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("falhou");
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    expect(t.setItem).not.toHaveBeenCalled();
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("carregou");
+    expect(t.load.mock.calls.map(([f]) => f)).toEqual([SORA, INTER, INTER]);
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+  });
+
+  it("se a Sora falhar, a Inter entra e a Sora segue na reserva", async () => {
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, estados: ["error", "loaded"] });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("falhou");
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_SORA);
+  });
+
+  it("com economia de dados, o estado do meio também não baixa nada", async () => {
+    const t = ambienteFalso({ marca: VALOR_SO_INTER, economia: true });
+    await expect(carregarFontesAdiadas(t.ambiente)).resolves.toBe("economia-de-dados");
+    expect(t.load).not.toHaveBeenCalled();
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+  });
+
+  it("se a marca sumir por fora enquanto uma família falha, não diz que carregou nem lembra o cache", async () => {
+    const j = janelaControlada();
+    const t = ambienteFalso({
+      marca: VALOR_ADIADAS,
+      estados: ["loaded", "error"],
+      janela: j.janela,
+    });
+    const carga = carregarFontesAdiadas(t.ambiente);
+    await assentar();
+    j.dispararOciosos(); // a Sora troca
+    await assentar();
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_SO_INTER);
+    t.raiz.removeAttribute(ATRIBUTO_FONTES); // rede de segurança ou navegação
+    await expect(carga).resolves.toBe("falhou");
+    expect(t.setItem).not.toHaveBeenCalled();
+  });
+
+  it("se a marca sair no meio (navegação para uma página sem adiamento), a troca não a põe de volta", async () => {
+    const j = janelaControlada();
+    const t = ambienteFalso({ marca: VALOR_ADIADAS, janela: j.janela });
+    const carga = carregarFontesAdiadas(t.ambiente);
+    await assentar();
+    t.raiz.removeAttribute(ATRIBUTO_FONTES);
+    j.dispararOciosos();
+    await expect(carga).resolves.toBe("sem-adiamento");
+    expect(t.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
   });
 });
 
@@ -363,6 +568,17 @@ describe("saída do /agendar", () => {
     );
   });
 
+  it("o estado do meio (uma família na reserva) também sai fora das páginas que adiam", () => {
+    for (const valor of [VALOR_SO_INTER, VALOR_SO_SORA]) {
+      const fora = documento(valor);
+      expect(soltarFontesForaDaRota("/sobre", fora)).toBe(true);
+      expect(fora.documentElement.getAttribute(ATRIBUTO_FONTES)).toBeNull();
+      const dentro = documento(valor);
+      expect(soltarFontesForaDaRota("/planos", dentro, true)).toBe(false);
+      expect(dentro.documentElement.getAttribute(ATRIBUTO_FONTES)).toBe(valor);
+    }
+  });
+
   it("no próprio /agendar, ou sem marca, não mexe", () => {
     const d = documento(VALOR_ADIADAS);
     expect(soltarFontesForaDaRota("/agendar/espaco-aurora", d)).toBe(false);
@@ -401,12 +617,16 @@ describe("ligação com a raiz e o CSS", () => {
     expect(raiz).not.toMatch(/matches\.some\(\(m\) => paginaComFontesAdiadasNoCelular/);
   });
 
-  it("com a marca, o texto e os títulos ficam só nas reservas", () => {
+  it("com a marca, o texto e os títulos ficam só nas reservas, cada família no seu estado", () => {
+    // o corpo fica na reserva da Inter em "adiadas" e em "adiadas-inter"
     expect(css).toMatch(
-      /html\[data-fontes="adiadas"\] \.font-sans \{\s*font-family: "Inter Fallback", "Inter Fallback Liberation", ui-sans-serif/,
+      /html:is\(\[data-fontes="adiadas"\], \[data-fontes="adiadas-inter"\]\) \.font-sans \{\s*font-family: "Inter Fallback", "Inter Fallback Liberation", ui-sans-serif/,
     );
+    // os títulos, na da Sora em "adiadas" e em "adiadas-sora"
     expect(css).toMatch(
-      /html\[data-fontes="adiadas"\] :is\(h1, h2, h3, h4, \.font-display\) \{\s*font-family: "Sora Fallback", "Sora Fallback Liberation", ui-sans-serif/,
+      /html:is\(\[data-fontes="adiadas"\], \[data-fontes="adiadas-sora"\]\) :is\(h1, h2, h3, h4, \.font-display\) \{\s*font-family: "Sora Fallback", "Sora Fallback Liberation", ui-sans-serif/,
     );
+    expect(VALOR_SO_INTER).toBe("adiadas-inter");
+    expect(VALOR_SO_SORA).toBe("adiadas-sora");
   });
 });

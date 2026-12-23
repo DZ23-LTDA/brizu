@@ -19,7 +19,8 @@
  *   visita volta a adiar; sem armazenamento (navegação privada), adia sempre;
  * - com economia de dados (Save-Data), a marca fica e as fontes nunca são
  *   baixadas: as reservas bastam;
- * - depois de hidratar, carregarFontesAdiadas baixa as duas, tira a marca e
+ * - depois de hidratar, carregarFontesAdiadas baixa as duas, as troca uma de
+ *   cada vez (a Sora, depois a Inter; "adiadas-inter" no meio), tira a marca e
  *   lembra quando carregou. Quem chama é a própria página do /agendar, no efeito
  *   que roda depois de a subárvore dela hidratar (com a lista de serviços já com o
  *   clique do React): o efeito da raiz rodava antes de a rota hidratar e as fontes
@@ -44,6 +45,17 @@
 
 export const ATRIBUTO_FONTES = "data-fontes";
 export const VALOR_ADIADAS = "adiadas";
+/**
+ * A troca em partes (E4c, fatia 3): cada família sai da reserva numa tarefa
+ * própria, para a recalculagem de estilo e layout da página não cair numa
+ * tarefa longa só. O valor diz quem ainda está na reserva: "adiadas-inter" (a
+ * Sora já entrou) e "adiadas-sora" (a Inter entrou e a Sora falhou). Se uma
+ * família não carregar, o atributo fica no estado dela e a reserva métrica
+ * segura o layout, sem pulo; a rede de segurança do script do <head>
+ * (SALVAGUARDA_DAS_FONTES_MS) depois devolve a fonte ao CSS, que tenta de novo.
+ */
+export const VALOR_SO_INTER = "adiadas-inter";
+export const VALOR_SO_SORA = "adiadas-sora";
 /** Quando as fontes carregaram neste aparelho (ms desde 1970): estão no cache do navegador. */
 export const CHAVE_FONTES_NO_CACHE = "brizu-fontes-no-cache";
 /** Por quanto tempo a carga anterior vale como "no cache": o Safari limpa o de site pouco usado em 7 dias. */
@@ -83,9 +95,11 @@ export function paginaComFontesAdiadasNoCelular(caminho: string): boolean {
  * Rede de segurança do script do <head>: se o JavaScript do app não chegar (rede
  * caindo, bloqueador, erro de hidratação), ninguém tiraria a marca e a página
  * ficaria nas reservas para sempre. Este tempo depois do load da janela, se a
- * marca ainda estiver inteira ("adiadas", nenhuma troca começou), o próprio
- * script a tira e as fontes entram pelo CSS. Longe da reserva (load + 4 s + o
- * ocioso), para não disputar com ela; com economia de dados, não vale.
+ * marca ainda estiver lá (inteira, ou num estado do meio porque uma família
+ * falhou e ninguém tentou de novo), o próprio script a tira e as fontes entram
+ * pelo CSS, que tenta baixá-las outra vez; se falharem de novo, a pilha cai na
+ * mesma reserva métrica, sem pulo. Longe da reserva (load + 4 s + o ocioso),
+ * para não disputar com ela; com economia de dados, não vale.
  */
 export const SALVAGUARDA_DAS_FONTES_MS = 30_000;
 
@@ -98,19 +112,115 @@ export const SCRIPT_FONTES_ADIADAS = `(function(){try{var p=location.pathname;if
   CHAVE_FONTES_NO_CACHE,
 )}));var idade=Date.now()-t;noCache=t>0&&idade>=0&&idade<${VALIDADE_DO_CACHE_MS};}catch(e){}if(!poupa&&noCache)return;document.documentElement.setAttribute(${JSON.stringify(
   ATRIBUTO_FONTES,
-)},${JSON.stringify(VALOR_ADIADAS)});if(!poupa)window.addEventListener("load",function(){window.setTimeout(function(){var r=document.documentElement;if(r.getAttribute(${JSON.stringify(
+)},${JSON.stringify(VALOR_ADIADAS)});if(!poupa)window.addEventListener("load",function(){window.setTimeout(function(){var r=document.documentElement;if((r.getAttribute(${JSON.stringify(
   ATRIBUTO_FONTES,
-)})===${JSON.stringify(VALOR_ADIADAS)})r.removeAttribute(${JSON.stringify(ATRIBUTO_FONTES)});},${SALVAGUARDA_DAS_FONTES_MS});});}catch(e){}})();`;
+)})||"").indexOf(${JSON.stringify(VALOR_ADIADAS)})===0)r.removeAttribute(${JSON.stringify(ATRIBUTO_FONTES)});},${SALVAGUARDA_DAS_FONTES_MS});});}catch(e){}})();`;
 
+type Familia = "sora" | "inter";
 /** A face de cada fonte da marca: um arquivo variável por família. */
-const FACES_DA_MARCA = ['400 1em "Inter"', '700 1em "Sora"'];
+const FACE: Record<Familia, string> = { sora: '700 1em "Sora"', inter: '400 1em "Inter"' };
+/**
+ * A Sora troca primeiro: ela só está nos títulos (h1–h4 e font-display), uma
+ * troca pequena; a Inter, o corpo da página inteira, vem depois.
+ */
+const ORDEM_DA_TROCA: readonly Familia[] = ["sora", "inter"];
+
+/** Quem está na reserva em cada valor do atributo (vazio: nada adiado). */
+function familiasNaReserva(valor: string | null): Familia[] {
+  if (valor === VALOR_ADIADAS) return ["sora", "inter"];
+  if (valor === VALOR_SO_INTER) return ["inter"];
+  if (valor === VALOR_SO_SORA) return ["sora"];
+  return [];
+}
+
+function valorDoAtributo(naReserva: readonly Familia[]): string | null {
+  const sora = naReserva.includes("sora");
+  const inter = naReserva.includes("inter");
+  if (sora && inter) return VALOR_ADIADAS;
+  if (inter) return VALOR_SO_INTER;
+  if (sora) return VALOR_SO_SORA;
+  return null;
+}
+
+/** Alguma fonte da marca ainda está na reserva neste documento? */
+export function fontesNaReserva(raiz: Pick<Element, "getAttribute">): boolean {
+  return familiasNaReserva(raiz.getAttribute(ATRIBUTO_FONTES)).length > 0;
+}
 
 export type ResultadoDasFontes = "sem-adiamento" | "economia-de-dados" | "carregou" | "falhou";
 
+/**
+ * Teto de cada espera entre trocas: o atraso pedido ao setTimeout que corre ao
+ * lado do quadro e do ocioso, porque aba em segundo plano não pinta nem fica
+ * ociosa. Não é um limite de tempo de relógio: lá o próprio setTimeout é
+ * estrangulado pelo navegador (no Chrome, até um disparo por minuto), então o
+ * estado do meio pode durar mais; quando a aba volta, quadro e timers voltam a
+ * correr e a troca termina. O layout não sofre: a reserva métrica segue valendo.
+ */
+export const TETO_DA_TROCA_MS = 1_000;
+
+interface JanelaDaTroca {
+  requestAnimationFrame: (fn: () => void) => number;
+  cancelAnimationFrame?: (id: number) => void;
+  setTimeout: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  clearTimeout: (id: ReturnType<typeof setTimeout>) => void;
+  /** ausente no Safari antigo: lá a troca vai na próxima tarefa */
+  requestIdleCallback?: (fn: () => void, opcoes: { timeout: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+}
+
 interface Ambiente {
   documento: Document;
+  janela: JanelaDaTroca;
   conexao?: { saveData?: boolean } | undefined;
   armazenamento?: Pick<Storage, "setItem"> | undefined;
+}
+
+/**
+ * Resolve no primeiro que vier: o passo pedido ou o teto. O passo devolve como
+ * se cancelar, e quem chegar primeiro cancela o outro.
+ */
+function comTeto(
+  janela: JanelaDaTroca,
+  iniciar: (pronto: () => void) => () => void,
+): Promise<void> {
+  return new Promise((resolve) => {
+    let feito = false;
+    const passo: { cancelar?: () => void } = {};
+    const pronto = () => {
+      if (feito) return;
+      feito = true;
+      janela.clearTimeout(teto);
+      passo.cancelar?.();
+      resolve();
+    };
+    const teto = janela.setTimeout(pronto, TETO_DA_TROCA_MS);
+    passo.cancelar = iniciar(pronto);
+  });
+}
+
+/** O navegador ocioso (a troca fora do trabalho da página), com teto. */
+function ocioso(janela: JanelaDaTroca): Promise<void> {
+  return comTeto(janela, (pronto) => {
+    if (janela.requestIdleCallback) {
+      const id = janela.requestIdleCallback(pronto, { timeout: TETO_DA_TROCA_MS });
+      return () => janela.cancelIdleCallback?.(id);
+    }
+    const id = janela.setTimeout(pronto, 0);
+    return () => janela.clearTimeout(id);
+  });
+}
+
+/**
+ * O próximo quadro, com teto: o requestAnimationFrame roda antes da pintura
+ * dele, e o ocioso que vem depois cai depois dela, então a troca anterior já
+ * foi desenhada numa tarefa à parte.
+ */
+function proximoQuadro(janela: JanelaDaTroca): Promise<void> {
+  return comTeto(janela, (pronto) => {
+    const id = janela.requestAnimationFrame(pronto);
+    return () => janela.cancelAnimationFrame?.(id);
+  });
 }
 
 function ambienteDoNavegador(): Ambiente {
@@ -122,6 +232,7 @@ function ambienteDoNavegador(): Ambiente {
   }
   return {
     documento: document,
+    janela: window,
     conexao: (navigator as Navigator & { connection?: { saveData?: boolean } }).connection,
     armazenamento,
   };
@@ -131,10 +242,12 @@ function ambienteDoNavegador(): Ambiente {
 const cargasEmCurso = new WeakMap<Document, Promise<ResultadoDasFontes>>();
 
 /**
- * Chamada depois da hidratação. Baixa a Inter e a Sora e tira a marca do
- * <html>, quando ela estiver lá e a pessoa não pedir economia de dados. Se o
- * download falhar, a página segue nas reservas. Chamadas ao mesmo tempo dividem
- * a mesma carga; terminada (ou falhada), uma nova chamada tenta de novo.
+ * Chamada depois da hidratação. Baixa as fontes que estão na reserva e as troca
+ * uma de cada vez (a Sora, depois a Inter), cada troca num ocioso próprio e com
+ * um quadro entre as duas, quando a marca estiver lá e a pessoa não pedir
+ * economia de dados. Se uma falhar, ela segue na reserva e a outra entra.
+ * Chamadas ao mesmo tempo dividem a mesma carga; terminada (ou falhada), uma nova
+ * chamada tenta de novo só o que faltou.
  */
 export function carregarFontesAdiadas(
   ambiente: Ambiente = ambienteDoNavegador(),
@@ -146,17 +259,46 @@ export function carregarFontesAdiadas(
   return carga;
 }
 
+async function baixar(documento: Document, familia: Familia): Promise<boolean> {
+  try {
+    const lista = await documento.fonts.load(FACE[familia]);
+    return lista.some((face) => face.status === "loaded");
+  } catch {
+    return false;
+  }
+}
+
 async function carregar(ambiente: Ambiente): Promise<ResultadoDasFontes> {
   const raiz = ambiente.documento.documentElement;
-  if (raiz.getAttribute(ATRIBUTO_FONTES) !== VALOR_ADIADAS) return "sem-adiamento";
+  const faltam = familiasNaReserva(raiz.getAttribute(ATRIBUTO_FONTES));
+  if (faltam.length === 0) return "sem-adiamento";
   if (ambiente.conexao?.saveData) return "economia-de-dados";
-  try {
-    const faces = await Promise.all(FACES_DA_MARCA.map((f) => ambiente.documento.fonts.load(f)));
-    if (faces.some((lista) => !lista.some((face) => face.status === "loaded"))) return "falhou";
-  } catch {
-    return "falhou";
+  // as duas baixam juntas (é rede); só a troca, que custa layout, vai em partes
+  const cargas = new Map(
+    ORDEM_DA_TROCA.filter((f) => faltam.includes(f)).map((f) => [f, baixar(ambiente.documento, f)]),
+  );
+  let trocou = false;
+  let falhou = false;
+  for (const [familia, carga] of cargas) {
+    if (!(await carga)) {
+      falhou = true; // fica na reserva, e a outra entra
+      continue;
+    }
+    if (trocou) await proximoQuadro(ambiente.janela);
+    await ocioso(ambiente.janela);
+    // relido na hora: se a marca saiu no meio (navegação para uma página sem
+    // adiamento), não volta; a troca só tira famílias da reserva
+    const agora = familiasNaReserva(raiz.getAttribute(ATRIBUTO_FONTES));
+    if (agora.length === 0) return "sem-adiamento";
+    const proximo = valorDoAtributo(agora.filter((f) => f !== familia));
+    if (proximo === null) raiz.removeAttribute(ATRIBUTO_FONTES);
+    else raiz.setAttribute(ATRIBUTO_FONTES, proximo);
+    trocou = true;
   }
-  raiz.removeAttribute(ATRIBUTO_FONTES);
+  // falha decidida pela carga, não pelo atributo: se a marca sumiu por fora
+  // (rede de segurança, navegação) enquanto uma família falhava, nada de
+  // "carregou", e o aparelho não lembra fontes que não chegaram
+  if (falhou || fontesNaReserva(raiz)) return "falhou";
   try {
     ambiente.armazenamento?.setItem(CHAVE_FONTES_NO_CACHE, String(Date.now()));
   } catch {
@@ -231,7 +373,7 @@ export function soltarFontesForaDaRota(
 ): boolean {
   if (rotaComFontesAdiadas(caminho)) return false;
   if (celular && paginaComFontesAdiadasNoCelular(caminho)) return false;
-  if (documento.documentElement.getAttribute(ATRIBUTO_FONTES) !== VALOR_ADIADAS) return false;
+  if (!fontesNaReserva(documento.documentElement)) return false;
   documento.documentElement.removeAttribute(ATRIBUTO_FONTES);
   return true;
 }
