@@ -256,6 +256,7 @@ for (const largura of LARGURAS) {
       // e o nome começa abaixo da tela de 900 px. Lá a tela medida é a que começa no
       // fim da capa (quem rola para ler o nome); em toda outra rota, a do topo.
       let inicio = 0;
+      // TEMPORÁRIO (só a vitrine, até 1023 px, e só com a primeira tela sem texto): apagar este ramo à mão quando a vitrine puser o nome e a ação na primeira tela em tablet; aí todas as rotas voltam ao caminho estrito
       if (blocosDaPrimeiraTela(marca.blocos, reserva.blocos, ALTURA_DA_TELA).length === 0) {
         expect(
           rota,
