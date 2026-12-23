@@ -813,12 +813,6 @@ REVOKE EXECUTE ON ROUTINE public.quest_upsert_busy_intervals(uuid,jsonb) FROM PU
 GRANT EXECUTE ON ROUTINE public.quest_upsert_busy_intervals(uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.rate_limit_check(text,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.rate_limit_check(text,integer,integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.read_beauty_onboarding_schedule(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.read_beauty_onboarding_schedule(uuid) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.read_beauty_onboarding_services(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.read_beauty_onboarding_services(uuid) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.read_beauty_onboarding_team(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.read_beauty_onboarding_team(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.recalc_client_reliability() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.recalc_comanda_total() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.record_stock_movement(uuid,uuid,text,numeric,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;

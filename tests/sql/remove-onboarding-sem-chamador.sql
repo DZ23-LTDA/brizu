@@ -1,7 +1,7 @@
 -- Limpeza (migração 20261124003070): saem read_beauty_onboarding_schedule_v2, sync_beauty_onboarding_services e
 -- sync_beauty_onboarding_team, que ninguém chamava. Prova:
---   * as três deixaram de existir; as que ficaram (read_beauty_onboarding_schedule, _services e _team) seguem
---     de pé (a limpeza não apagou a mais), e o gatilho beauty_schedule_* de business_hours também;
+--   * as três deixaram de existir (as leituras que ficaram saíram depois, na 20261124003090, e têm teste próprio),
+--     e o gatilho beauty_schedule_* de business_hours segue de pé;
 --   * nenhuma OUTRA função ou procedimento, em qualquer esquema que não seja de sistema, menciona as três (a
 --     mesma conferência que a migração faz antes do DROP), e a conferência DETECTA uma função, um procedimento e
 --     uma função de outro esquema plantados (prova de que não é vazia por defeito).
@@ -16,18 +16,12 @@ END $f$;
 DO $$
 DECLARE
   v_existem int;
-  v_ficaram int;
   v_mencionam int;
 BEGIN
   SELECT count(*) INTO v_existem FROM pg_catalog.pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace
      AND p.proname IN ('read_beauty_onboarding_schedule_v2', 'sync_beauty_onboarding_services', 'sync_beauty_onboarding_team');
   PERFORM pg_temp.confere(v_existem = 0, 'as três funções não existem mais: ' || v_existem);
-
-  SELECT count(*) INTO v_ficaram FROM pg_catalog.pg_proc p
-   WHERE p.pronamespace = 'public'::regnamespace
-     AND p.proname IN ('read_beauty_onboarding_schedule', 'read_beauty_onboarding_services', 'read_beauty_onboarding_team');
-  PERFORM pg_temp.confere(v_ficaram = 3, 'as três leituras que ficaram continuam: ' || v_ficaram);
 
   PERFORM pg_temp.confere(
     (SELECT count(*) FROM pg_catalog.pg_trigger t

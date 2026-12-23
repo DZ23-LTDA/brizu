@@ -1043,11 +1043,12 @@ Edge Function as chama (varredura no repositório e no banco; a leitura da agend
 `sync_beauty_onboarding_schedule_v2`, que saiu na 003050). A migração PARA, sem apagar nada, se alguma outra
 função ou procedimento, em qualquer esquema que não seja de sistema, ainda as mencionar. Ficam, também sem
 chamador, `read_beauty_onboarding_schedule`, `read_beauty_onboarding_services` e `read_beauty_onboarding_team`
-(candidatas à próxima limpeza).
+(saem na 003090, item 1.30).
 
 - **Antes do push:** o passo 34 do pré-voo (bloco `DO`, só leitura) tem de terminar com `APROVADO`: reprova se um
-  job do pg_cron (que o repositório pode não conhecer) agendar o nome de uma função removida pela 003050 ou pela
-  003070; a própria 003070 também para nesse caso. Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as três rotinas
+  job do pg_cron (que o repositório pode não conhecer) agendar o nome de uma função removida pela 003050, pela
+  003070 ou pela 003090 (item 1.30); a própria 003070 também para nesse caso. Rode o pré-voo com
+  `psql -v ON_ERROR_STOP=1`, no banco de metadados do cron. Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as três rotinas
   saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003070-recria-funcoes-onboarding-sem-chamador.sql` recria as
   três funções e os GRANTs como eram. Para desfazer a 003050 também, desfaça esta primeiro (a v2 da 003050 chama
@@ -1127,6 +1128,21 @@ Realtime da sessão apagada ficaram` no log). Esse aviso repetido indica o
 - **Se o logout ficar lento ou o Realtime recusar inscrições de quem está
   logado:** os dois `DROP TRIGGER` do começo do rollback já resolvem.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003085-desfaz-realtime-barra-sessao.sql`.
+
+### 1.30 Saem as três leituras de onboarding que ninguém chama (migração 003090, limpeza)
+
+`public.read_beauty_onboarding_schedule`, `public.read_beauty_onboarding_services` e
+`public.read_beauty_onboarding_team` são apagadas. Só eram chamadas pelas `sync_beauty_onboarding_*` que saíram
+na 003050 e na 003070; nenhuma tela, função do servidor, teste, script, workflow ou Edge Function as chama
+(varredura no repositório e no banco). A migração PARA, sem apagar nada, se alguma outra função ou procedimento,
+em qualquer esquema que não seja de sistema, ou algum job do pg_cron as mencionar.
+
+- **Antes do push:** o passo 34 do pré-voo tem de terminar com `APROVADO` (agora cobre também estes três nomes).
+  Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as três rotinas saem de
+  `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003090-recria-leituras-onboarding-sem-chamador.sql` recria as três
+  e os GRANTs. Para desfazer também a 003070 e a 003050, desfaça PRIMEIRO esta: as `sync_*` que elas recriam
+  chamam estas leituras. Ordem: 003090, 003070, 003050.
 
 ---
 

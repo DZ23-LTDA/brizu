@@ -17969,15 +17969,6 @@ export type Database = {
           retry_after: number
         }[]
       }
-      read_beauty_onboarding_schedule: {
-        Args: { _shop_id: string }
-        Returns: Json
-      }
-      read_beauty_onboarding_services: {
-        Args: { _shop_id: string }
-        Returns: Json
-      }
-      read_beauty_onboarding_team: { Args: { _shop_id: string }; Returns: Json }
       record_stock_movement: {
         Args: {
           _created_by?: string

@@ -121,14 +121,17 @@ describe("pré-voo do deploy", () => {
     expect(guarda).toContain("floor(extract(epoch FROM bh.closes_at) / 60) <> 0");
   });
 
-  it("passo 34: reprova se um job do pg_cron mencionar função removida pela 3050 ou pela 3070 e é só leitura", () => {
+  it("passo 34: reprova se um job do pg_cron mencionar função removida pela 3050, pela 3070 ou pela 3090 e é só leitura", () => {
     const portao = /DO \$portao34\$([\s\S]*?)\$portao34\$;/.exec(preVoo)?.[1] ?? "";
     expect(portao).toContain("RAISE EXCEPTION 'REPROVADO (passo 34)");
     expect(portao).toContain("RAISE NOTICE 'APROVADO (passo 34)");
     expect(portao).toContain("to_regclass('cron.job')");
+    // read_beauty_onboarding_schedule também cobre a _v2 (substring)
     for (const nome of [
       "sync_beauty_onboarding_schedule",
-      "read_beauty_onboarding_schedule_v2",
+      "read_beauty_onboarding_schedule",
+      "read_beauty_onboarding_services",
+      "read_beauty_onboarding_team",
       "sync_beauty_onboarding_services",
       "sync_beauty_onboarding_team",
     ]) {
@@ -145,5 +148,18 @@ describe("pré-voo do deploy", () => {
     expect(migracao).toContain("to_regclass('cron.job')");
     expect(migracao).toContain("cron.job");
     expect(migracao).toContain("job(s) do pg_cron ainda as mencionam");
+  });
+
+  it("a 3090 também PARA se um job do pg_cron mencionar uma das três leituras, sem diferenciar maiúsculas", () => {
+    const migracao = readFileSync(
+      join(pastaMigracoes, "20261124003090_brizu_remove_leituras_onboarding_sem_chamador.sql"),
+      "utf8",
+    );
+    expect(migracao).toContain("to_regclass('cron.job')");
+    expect(migracao).toContain("job(s) do pg_cron ainda as mencionam");
+    expect(migracao.match(/~\* '\(read_beauty_onboarding_schedule\|/g)).toHaveLength(2);
+    // as três saem da busca pelo OID da assinatura exata, não pelo nome
+    expect(migracao).toContain("'public.read_beauty_onboarding_team(uuid)'::regprocedure");
+    expect(migracao).not.toMatch(/p\.proname\s+NOT IN/);
   });
 });
