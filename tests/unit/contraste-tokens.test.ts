@@ -1705,13 +1705,20 @@ describe("contorno dos campos (WCAG 1.4.11)", () => {
   const CAMPOS = new Set(["input", "select", "textarea", "Input", "Textarea", "SelectTrigger"]);
   const COR_DE_CONTORNO = /^border(-[trblxy])?-(?!input$|[1-9]|[trblxy]$|solid$|dashed$).+/;
 
+  // Lê e analisa cada .tsx do src pelo compilador do TypeScript: 3,2 s sozinho no brizu-unit e mais de
+  // 5 s com a máquina ocupada (medido em 23/12). Pula o parse de quem não tem nenhuma etiqueta de campo
+  // (não há o que achar ali); o prazo próprio, 30 s, cobre a variação por carga, só neste caso.
   it("nenhum campo do src troca ou dispensa a cor de contorno padrão", () => {
     const erros: string[] = [];
+    // montado a partir de CAMPOS: as duas listas não divergem
+    const TEM_CAMPO = new RegExp(`<(?:${[...CAMPOS].join("|")})(?![\\w$.:-])`);
     for (const arquivo of readdirSync(join(RAIZ, "src"), { recursive: true }) as string[]) {
       if (!arquivo.endsWith(".tsx")) continue;
+      const codigo = readFileSync(join(RAIZ, "src", arquivo), "utf8");
+      if (!TEM_CAMPO.test(codigo)) continue;
       const fonte = ts.createSourceFile(
         arquivo,
-        readFileSync(join(RAIZ, "src", arquivo), "utf8"),
+        codigo,
         ts.ScriptTarget.Latest,
         true,
         ts.ScriptKind.TSX,
@@ -1738,5 +1745,5 @@ describe("contorno dos campos (WCAG 1.4.11)", () => {
       visitar(fonte);
     }
     expect(erros).toEqual([]);
-  });
+  }, 30_000);
 });

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 /*
  * O `supabase start` do CI só repete quando a falha é de AMBIENTE (limite do
@@ -18,6 +18,12 @@ import { afterEach, describe, expect, it } from "vitest";
  * projeto entre as tentativas pelo nome exato; qualquer outro erro falha na
  * primeira. Aqui o supabase, o docker e o sleep são dublês que anotam as chamadas.
  */
+// Cada caso roda o roteiro de verdade num bash, com o supabase, o docker e o sleep de mentira, e o
+// roteiro chama o docker e o start várias vezes por tentativa: de 0,3 a 3,6 s por caso sozinho no
+// brizu-unit (medido em 23/12), mais com a máquina ocupada. Prazo próprio de 30 s por caso, só neste
+// arquivo (o custo é o do bash e dos subprocessos, não dá para encurtá-lo sem deixar de rodar o roteiro).
+vi.setConfig({ testTimeout: 30_000 });
+
 const barras = (caminho: string) => caminho.split("\\").join("/");
 const raiz = resolve(__dirname, "../..");
 const ROTEIRO = barras(join(raiz, "scripts/ci/supabase-start-tolerante.sh"));
