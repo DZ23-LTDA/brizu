@@ -186,6 +186,69 @@ describe("consultarPagina: uma consulta por página, cache pela mesma chave", ()
     expect(r.get(A)).toEqual({ fase: "pronto", tem: true, primeiro: "09:00" });
   });
 
+  it("mesma chave emitida no MESMO milissegundo: vale a ordem de emissão, não o relógio", async () => {
+    const cache = criarCacheDoTemHorario();
+    const pedido = { shopIds: [A], servico: "corte", dia: "2030-06-10" };
+    let liberarVelha!: (m: Map<string, { tem: boolean; primeiro: string | null }>) => void;
+    const velha = new Promise<Map<string, { tem: boolean; primeiro: string | null }>>((ok) => {
+      liberarVelha = ok;
+    });
+    const parada = () => 5_000; // o relógio não distingue as duas emissões
+    const pVelha = consultarPagina(() => velha, cache, pedido, parada);
+    await consultarPagina(
+      async () => resposta({ [A]: { tem: true, primeiro: "09:00" } }),
+      cache,
+      pedido,
+      parada,
+    );
+    liberarVelha(resposta({ [A]: { tem: false, primeiro: null } }));
+    await pVelha;
+    const r = await consultarPagina(async () => resposta({}), cache, pedido, parada);
+    expect(r.get(A)).toEqual({ fase: "pronto", tem: true, primeiro: "09:00" });
+  });
+
+  it("o relógio avança DURANTE a espera: o que venceu nesse meio-tempo volta como falha", async () => {
+    const cache = criarCacheDoTemHorario();
+    let agora = 1_000;
+    await consultarPagina(
+      async () => resposta({ [A]: { tem: true, primeiro: "10:00" } }),
+      cache,
+      { shopIds: [A], servico: "corte", dia: "2030-06-10" },
+      () => agora,
+    );
+    agora = 1_000 + VALIDADE_DO_CACHE_MS - 1; // A ainda vale; B não está no cache
+    const r = await consultarPagina(
+      async () => {
+        agora += 5; // a fonte demora: A vence antes de a resposta voltar
+        return resposta({ [B]: { tem: false, primeiro: null } });
+      },
+      cache,
+      { shopIds: [A, B], servico: "corte", dia: "2030-06-10" },
+      () => agora,
+    );
+    expect(r.get(B)).toEqual({ fase: "pronto", tem: false, primeiro: null });
+    expect(r.get(A)).toEqual({ fase: "falha" });
+  });
+
+  it("acima de 24 lojas, 'Tentar de novo' avança para as excedentes (o cache vale antes do corte)", async () => {
+    const ids = Array.from(
+      { length: 30 },
+      (_, i) => `${String(i).padStart(8, "0")}-0000-4000-8000-000000000000`,
+    );
+    const cache = criarCacheDoTemHorario();
+    const fonte = vi.fn<FonteDoTemHorario>(
+      async (p) => new Map(p.shopIds.map((id) => [id, { tem: true, primeiro: "10:00" }])),
+    );
+    const pedido = { shopIds: ids, servico: "corte", dia: "2030-06-10" };
+    const primeira = await consultarPagina(fonte, cache, pedido, () => 1_000);
+    expect(fonte.mock.calls[0]![0].shopIds).toEqual(ids.slice(0, 24));
+    expect(primeira.get(ids[29]!)).toEqual({ fase: "falha" });
+    const segunda = await consultarPagina(fonte, cache, pedido, () => 1_001);
+    // só as seis que faltavam, não as mesmas 24 de novo
+    expect(fonte.mock.calls[1]![0].shopIds).toEqual(ids.slice(24));
+    expect([...segunda.values()].every((e) => e.fase === "pronto")).toBe(true);
+  });
+
   it("não passa de 24 lojas no pedido", async () => {
     const ids = Array.from(
       { length: 30 },

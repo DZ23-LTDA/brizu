@@ -1,6 +1,6 @@
 // R57 F3: filtros "Quando" e etiqueta de "próximo horário" no catálogo. O jsdom não aplica CSS:
 // o teste confere estados, textos, ordem, links e quantas consultas saem.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), buscar: vi.fn(), consultar: vi.fn() }));
@@ -236,6 +236,96 @@ describe("catálogo: filtro Quando e etiqueta de horário", () => {
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.objectContaining({ search: expect.objectContaining({ data: ultimo }) }),
     );
+  });
+
+  it("resposta tardia de um dia que já foi trocado não mexe na tela", async () => {
+    const hoje = hojeDaPlataforma();
+    const amanha = amanhaDaPlataforma();
+    let liberarHoje!: (v: unknown) => void;
+    mocks.consultar.mockReturnValueOnce(new Promise((ok) => (liberarHoje = ok)));
+    mocks.consultar.mockResolvedValueOnce(
+      resposta(amanha, [{ n: 21, tem: true, primeiro: "09:00" }]),
+    );
+    render(
+      <BarberCatalog
+        result={pagina([loja(21)])}
+        search={{ ...base, servico: "Sobrancelha", data: hoje }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Amanhã" }));
+    await screen.findByRole("link", { name: "Próximo horário: amanhã 09:00" });
+    // a de hoje chega DEPOIS, com outro horário: nada muda
+    await act(async () => {
+      liberarHoje(resposta(hoje, [{ n: 21, tem: true, primeiro: "18:00" }]));
+    });
+    expect(screen.getByRole("link", { name: "Próximo horário: amanhã 09:00" })).toBeTruthy();
+    expect(screen.queryByText(/18:00/)).toBeNull();
+  });
+
+  it("voltar ao mesmo dia antes de o outro responder: esqueleto, nunca o horário de antes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const hoje = hojeDaPlataforma();
+      mocks.consultar.mockResolvedValueOnce(
+        resposta(hoje, [{ n: 22, tem: true, primeiro: "15:30" }]),
+      );
+      // a consulta de amanhã nunca volta, e a de hoje (de novo, com o cache de 60 s já vencido) também não
+      mocks.consultar.mockReturnValueOnce(new Promise(() => {}));
+      mocks.consultar.mockReturnValueOnce(new Promise(() => {}));
+      render(
+        <BarberCatalog
+          result={pagina([loja(22)])}
+          search={{ ...base, servico: "Cílios", data: hoje }}
+        />,
+      );
+      await screen.findByRole("link", { name: "Próximo horário: hoje 15:30" });
+      fireEvent.click(screen.getByRole("button", { name: "Amanhã" }));
+      await waitFor(() => expect(mocks.consultar).toHaveBeenCalledTimes(2));
+      vi.setSystemTime(Date.now() + 61_000);
+      fireEvent.click(screen.getByRole("button", { name: "Hoje" }));
+      await waitFor(() => expect(mocks.consultar).toHaveBeenCalledTimes(3));
+      expect(screen.queryByText(/15:30/)).toBeNull();
+      expect(screen.queryByText(/Próximo horário/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sair do perto de mim devolve o dia da URL (lista e etiqueta voltam a falar do mesmo dia)", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: PositionCallback) =>
+          ok({ coords: { latitude: -15.8, longitude: -47.88 } } as GeolocationPosition),
+      },
+    });
+    try {
+      mocks.buscar.mockResolvedValue({ items: [loja(23)], total: 1, page: 0, page_size: 24 });
+      mocks.consultar.mockResolvedValue(
+        resposta(amanhaDaPlataforma(), [{ n: 23, tem: true, primeiro: "09:00" }]),
+      );
+      render(
+        <BarberCatalog result={pagina([loja(23)])} search={{ ...base, servico: "Massagem" }} />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /perto de mim/i }));
+      await screen.findByText("Sair do perto de mim");
+      fireEvent.click(screen.getByRole("button", { name: "Amanhã" }));
+      await waitFor(() =>
+        expect(mocks.buscar.mock.calls.at(-1)![0].data.data).toBe(amanhaDaPlataforma()),
+      );
+      expect(screen.getByRole("button", { name: "Amanhã" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Sair do perto de mim/ }));
+      // a URL não tinha dia: volta a "Qualquer dia"
+      expect(screen.getByRole("button", { name: "Qualquer dia" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    } finally {
+      Reflect.deleteProperty(navigator, "geolocation");
+    }
   });
 
   it("o filtro 'Agendamento online' continua como estava", () => {

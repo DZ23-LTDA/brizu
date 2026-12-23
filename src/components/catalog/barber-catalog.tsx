@@ -294,6 +294,9 @@ export function BarberCatalog({
 
   function sairDoPerto() {
     geracao.current++;
+    // a lista volta a ser a da URL: o dia também (o escolhido no perto de mim não vale mais)
+    diaAplicado.current = search.data ?? "";
+    setDia(search.data ?? "");
     setPerto({ fase: "desligado" });
     setPaginaPerto(0);
   }

@@ -45,6 +45,8 @@ export function useTemHorarioDaPagina({
   const [resposta, setResposta] = useState<{
     chave: string;
     estados: Map<string, EstadoDaLoja>;
+    /** a pessoa saiu desta chave (outro dia/página): voltar a ela não reaproveita esta resposta */
+    aposentada?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -60,6 +62,9 @@ export function useTemHorarioDaPagina({
     });
     return () => {
       vigente = false;
+      // saiu desta chave: a resposta fica velha de verdade (pode ser tomada); se a pessoa voltar a
+      // ela, a etiqueta é esqueleto até a nova consulta (ou o cache válido) responder
+      setResposta((prev) => (prev && prev.chave === chave ? { ...prev, aposentada: true } : prev));
     };
   }, [ativo, chave, idsEstaveis, servico, dia, fonte]);
 
@@ -70,7 +75,7 @@ export function useTemHorarioDaPagina({
       ),
     [idsEstaveis],
   );
-  const pronta = ativo && resposta?.chave === chave;
+  const pronta = ativo && resposta?.chave === chave && !resposta.aposentada;
   const estados = pronta ? resposta.estados : ativo ? carregando : SEM_ESTADOS;
 
   const tentarDeNovo = useCallback(() => {

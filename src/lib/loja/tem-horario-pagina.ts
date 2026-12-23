@@ -90,7 +90,10 @@ export function textoSemHorario(dia: string, agora: Date = new Date()): string {
   return nome === "hoje" || nome === "amanhã" ? `Sem horário ${nome}` : "Sem horário neste dia";
 }
 
-type Cache = Map<string, { em: number; resposta: RespostaDeLoja }>;
+/** `seq` = a ordem de EMISSÃO do pedido (contador): vale mais que o relógio, que pode empatar. */
+type Cache = Map<string, { em: number; seq: number; resposta: RespostaDeLoja }>;
+
+let emissoes = 0;
 
 export function criarCacheDoTemHorario(): Cache {
   return new Map();
@@ -124,15 +127,19 @@ export async function consultarPagina(
   agora: () => number = Date.now,
 ): Promise<Map<string, EstadoDaLoja>> {
   const todos = [...new Set(pedido.shopIds.map(idDaLoja))];
-  // acima do teto do servidor o pedido inteiro seria recusado: manda só as primeiras; as que
-  // ficaram de fora voltam como "falha" (não consultadas), nunca como esqueleto eterno
-  const ids = todos.slice(0, MAX_LOJAS_POR_PEDIDO);
-  const faltam = lojasSemCache(cache, ids, pedido.servico, pedido.dia, agora());
+  // o cache vale ANTES do corte: acima do teto do servidor (o pedido inteiro seria recusado) manda
+  // só as primeiras que faltam; as outras voltam como "falha" (não consultadas) e a nova tentativa
+  // avança para elas, nunca esqueleto eterno nem as mesmas 24 de novo
+  const faltam = lojasSemCache(cache, todos, pedido.servico, pedido.dia, agora()).slice(
+    0,
+    MAX_LOJAS_POR_PEDIDO,
+  );
   const estados = new Map<string, EstadoDaLoja>();
   if (faltam.length) {
     // o instante em que o pedido SAIU: duas consultas da mesma chave podem voltar fora de ordem, e
     // a mais velha não pode sobrescrever a mais nova no cache (nem esticar a validade dela)
     const emissao = agora();
+    const ordem = ++emissoes;
     try {
       const resposta = await fonte({ shopIds: faltam, servico: pedido.servico, dia: pedido.dia });
       for (const id of faltam) {
@@ -141,7 +148,9 @@ export async function consultarPagina(
         if (r && !r.incerto) {
           const chave = chaveDoTemHorario(id, pedido.servico, pedido.dia);
           const atual = cache.get(chave);
-          if (!atual || atual.em <= emissao) cache.set(chave, { em: emissao, resposta: r });
+          if (!atual || atual.seq <= ordem) {
+            cache.set(chave, { em: emissao, seq: ordem, resposta: r });
+          }
         }
       }
     } catch {
@@ -189,8 +198,16 @@ export function ordenarPelaPagina<T>(
 }
 
 /** A fonte real: a função de servidor da F2 (importada só quando a página consulta). */
+// uma importação só, compartilhada: consultas juntas (outra página, outro dia) não competem por ela
+let funcaoDoServidor: Promise<typeof import("@/lib/loja/tem-horario.functions")> | null = null;
+const carregarFuncaoDoServidor = () =>
+  (funcaoDoServidor ??= import("@/lib/loja/tem-horario.functions").catch((erro: unknown) => {
+    funcaoDoServidor = null; // falhou ao carregar: a próxima consulta tenta de novo
+    throw erro;
+  }));
+
 export const fonteDoServidor: FonteDoTemHorario = async (pedido) => {
-  const { consultarTemHorario } = await import("@/lib/loja/tem-horario.functions");
+  const { consultarTemHorario } = await carregarFuncaoDoServidor();
   const { lojas } = await consultarTemHorario({ data: pedido });
   return new Map(
     lojas.map((l) => [
