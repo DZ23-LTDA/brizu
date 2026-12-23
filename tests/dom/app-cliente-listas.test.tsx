@@ -131,6 +131,16 @@ describe("/app — próximos agendamentos", () => {
     expect(cartao.textContent).not.toContain("·");
   });
 
+  it("sem o nome do serviço, a linha dele não aparece (nada de 'Serviço: Serviço')", async () => {
+    mocks.respostas.appointments = { data: [{ ...agendamento, service: null }], error: null };
+    render(<Inicio />);
+    const profissional = await screen.findByText("Ana Paula");
+    const rotulos = [...profissional.closest("dl")!.querySelectorAll("dt")].map(
+      (dt) => dt.textContent,
+    );
+    expect(rotulos).toEqual(["Profissional", "Estabelecimento", "Valor"]);
+  });
+
   it("sem profissional e sem o nome da loja, as linhas deles não aparecem vazias", async () => {
     mocks.respostas.appointments = {
       data: [{ ...agendamento, professional: null }],
@@ -210,8 +220,20 @@ describe("/app/historico", () => {
 
   it("mostra serviço, profissional e o nome da loja (view client_booked_shops)", async () => {
     render(<Historico />);
-    expect(await screen.findByText("Design de sobrancelha · Ana Paula")).toBeTruthy();
+    expect(await screen.findByText("Design de sobrancelha")).toBeTruthy();
+    expect(screen.getByText("Ana Paula")).toBeTruthy();
     expect(screen.getByText("Studio Bela Forma")).toBeTruthy();
+    // a data e a hora lideram o cartão; cada dado tem rótulo, a situação por último
+    const cartao = screen.getByText("Design de sobrancelha").closest("dl")!.parentElement!;
+    expect(cartao.firstElementChild?.textContent).toMatch(/^10\/01\/2020 às \d{2}:\d{2}$/);
+    expect([...cartao.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([
+      "Serviço",
+      "Profissional",
+      "Estabelecimento",
+      "Valor",
+      "Situação",
+    ]);
+    expect(cartao.querySelector("dl")!.textContent).not.toContain("·");
     const consulta = mocks.chamadas.find((c) => c.tabela === "appointments");
     expect(consulta?.select).toContain("shop_id");
     expect(consulta?.select).toContain("service:client_booked_services(name)");
@@ -251,7 +273,7 @@ describe("/app/historico", () => {
     comIds();
     mocks.respostas.marketplace_shops = resposta;
     render(<Historico />);
-    expect(await screen.findByText("Design de sobrancelha · Ana Paula")).toBeTruthy();
+    expect(await screen.findByText("Design de sobrancelha")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Agendar de novo/ })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -259,7 +281,7 @@ describe("/app/historico", () => {
   it("falha só no nome da loja: o histórico aparece com o aviso discreto", async () => {
     mocks.respostas.client_booked_shops = { data: null, error: { code: "42501" } };
     render(<Historico />);
-    expect(await screen.findByText("Design de sobrancelha · Ana Paula")).toBeTruthy();
+    expect(await screen.findByText("Design de sobrancelha")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
     expect(screen.queryByRole("alert")).toBeNull();
   });

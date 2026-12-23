@@ -34,6 +34,7 @@ const ARQUIVOS = [
   "src/components/booking-wizard/StepClientInfo.tsx",
   "src/components/booking-wizard/BookingConfirmation.tsx",
   "src/routes/_authenticated/app/index.tsx",
+  "src/routes/_authenticated/app/historico.tsx",
   "src/routes/_authenticated/admin/index.tsx",
   "src/components/admin/hoje-no-inicio.tsx",
   "src/components/admin/medicao-de-retorno.tsx",

@@ -5,7 +5,6 @@ import { Loader2, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
-import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
 import {
   filtroDeAgendamentosDoUsuario,
   idsDeClienteDoUsuario,
@@ -15,6 +14,7 @@ import { slugsParaAgendar } from "@/lib/cliente/slugs-para-agendar";
 import { linkDeAgendarDeNovo } from "@/lib/link-de-agendamento";
 import type { StatusAgendamento } from "@/lib/estados-agendamento";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
+import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 
 // o banco guarda o estado em inglês; o cliente lê (e ouve) em português
 const ROTULO_STATUS: Record<StatusAgendamento, string> = {
@@ -131,7 +131,7 @@ function History() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Histórico</h1>
+      <h1 className="titulo-tela">Histórico</h1>
       {loading ? (
         <div className="flex justify-center p-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -145,14 +145,14 @@ function History() {
           {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTentativa((t) => t + 1)} />}
           {rows.map((r) => (
             <Card key={r.id} className="p-4">
-              <div className="font-medium">
-                {r.service?.name ?? "Serviço"} · {r.professional?.name ?? ""}
-              </div>
-              {r.shop && <div className="text-sm text-muted-foreground">{r.shop.name}</div>}
-              <div className="text-sm text-muted-foreground">
-                {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)} · {formatMoney(r.price)}{" "}
-                · {ROTULO_STATUS[r.status as StatusAgendamento] ?? r.status}
-              </div>
+              <DadosDoAgendamento
+                inicio={r.starts_at}
+                servico={r.service?.name}
+                profissional={r.professional?.name}
+                estabelecimento={r.shop?.name}
+                valor={r.price}
+                situacao={ROTULO_STATUS[r.status as StatusAgendamento] ?? r.status}
+              />
               {r.deNovo && (
                 // <a>, e não Link: o /agendar abre do zero, como no link das mensagens
                 <a
