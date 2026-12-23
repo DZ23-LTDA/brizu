@@ -217,7 +217,7 @@ describe("§13 Meta webhook — assinatura / anti-spoof (POST)", () => {
     expect(res.status).toBe(400);
   });
 
-  it("assinatura válida + tenant desconhecido usa secret institucional → 200", async () => {
+  it("assinatura institucional válida + tenant desconhecido → 200 sem processar (loja nunca sai do telefone)", async () => {
     process.env.DZ23_META_APP_SECRET = "inst-secret";
     dbResults["integration_providers"] = { data: [], error: null };
     dbResults["idempotency_keys"] = { data: null, error: null };
@@ -225,7 +225,7 @@ describe("§13 Meta webhook — assinatura / anti-spoof (POST)", () => {
       request: signedRequest(JSON.stringify(metaPayload()), "inst-secret"),
     });
     expect(res.status).toBe(200);
-    expect(processWhatsAppInbound).toHaveBeenCalledTimes(1);
+    expect(processWhatsAppInbound).not.toHaveBeenCalled();
   });
 
   it("anti-replay: mensagem >10min é descartada mesmo com assinatura válida", async () => {

@@ -6,10 +6,15 @@
  *   token ausente → 503 (fail-closed, sem fallback hardcoded).
  * - POST: X-Hub-Signature-256 = HMAC-SHA256(secret, RAW BODY) com
  *   comparação constant-time. Secret institucional (DZ23_META_APP_SECRET)
- *   ou app secret do tenant (BYOC em integration_providers, resolvido por
- *   phone_number_id). Nunca confiar em display_phone_number/shop_id/
+ *   ou app secret da loja (BYOC em integration_providers, resolvido por
+ *   phone_number_id) — este só vale para um corpo cujos phone_number_id são
+ *   TODOS dessa loja. A loja de destino vai explícita ao processamento (nada
+ *   de procurar pelo telefone). Nunca confiar em display_phone_number/shop_id/
  *   tenant_id do payload como autoridade: a autoridade é o banco.
- * - Sem candidato a secret → 401 signature_unverifiable (fail-closed).
+ * - Sem candidato a secret → 401 (fail-closed), com a MESMA resposta da
+ *   assinatura errada (um POST anônimo não descobre quais ids existem).
+ * - phone_number_id declarado por mais de uma loja: ninguém recebe; com
+ *   assinatura válida, 503 para a Meta reenviar depois da correção.
  * - Anti-replay (janela de 10 min), dedup por message id
  *   (idempotency_keys) e rate limit por IP.
  * - Nunca logar secret nem payload completo.
@@ -22,6 +27,15 @@ import { decryptSecret, timingSafeEqualStr } from "@/lib/infra/secrets.server";
 import { createFileRoute } from "@tanstack/react-router";
 
 const REPLAY_WINDOW_SECONDS = 10 * 60;
+/**
+ * Teto de phone_number_id distintos num corpo. O corpo ainda não está
+ * autenticado quando a loja de cada id é buscada no banco: sem teto, um POST
+ * anônimo de 1 MiB viraria milhares de consultas. Uma entrega real da Meta
+ * traz os números de uma conta, poucos.
+ */
+export const META_WEBHOOK_MAX_PHONE_NUMBER_IDS = 10;
+/** phone_number_id da Meta: identificador curto, sem espaço nem pontuação de filtro. */
+const PHONE_NUMBER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const META_WEBHOOK_MAX_BYTES = 1024 * 1024;
 
 class MetaWebhookBodyTooLargeError extends Error {
@@ -91,6 +105,12 @@ interface MetaTenantRow {
   enabled: boolean;
 }
 
+/** A loja de um phone_number_id e todas as linhas habilitadas dela com esse id. */
+interface MetaDestino {
+  shopId: string;
+  linhas: MetaTenantRow[];
+}
+
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -153,49 +173,131 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-          // Tenant resolution segura: phone_number_id → integration_providers.
-          // display_phone_number/shop_id/tenant_id do payload NUNCA são autoridade.
+          // Tenant: cada phone_number_id do corpo resolve UMA loja pelas linhas
+          // habilitadas de integration_providers. Duas lojas declarando o mesmo
+          // id (é texto que cada dona grava) é ambíguo: ninguém recebe (falha
+          // fechada). display_phone_number/shop_id/tenant_id do payload NUNCA são
+          // autoridade.
           const phoneNumberIds = new Set<string>();
           for (const entry of payload?.entry ?? []) {
             for (const change of entry?.changes ?? []) {
+              // só as mudanças que o webhook processa contam
+              if (change?.field !== "messages") continue;
               const id = change?.value?.metadata?.phone_number_id;
               if (typeof id === "string" && id) phoneNumberIds.add(id);
             }
           }
-          const phoneNumberId = [...phoneNumberIds][0];
+          // antes de qualquer consulta: teto e formato (corpo ainda não autenticado)
+          if (phoneNumberIds.size > META_WEBHOOK_MAX_PHONE_NUMBER_IDS) {
+            logger.warn("[meta-webhook] too many phone_number_id in one body", {
+              total: phoneNumberIds.size,
+              ip,
+            });
+            return json(400, { error: "too_many_phone_number_ids" });
+          }
+          if ([...phoneNumberIds].some((id) => !PHONE_NUMBER_ID_RE.test(id))) {
+            return json(400, { error: "invalid_phone_number_id" });
+          }
+          /** null = nenhuma loja ou mais de uma (ambíguo): não recebe */
+          const destinos = new Map<string, MetaDestino | null>();
+          /** id ambíguo -> as linhas ligadas de todas as lojas que o declaram */
+          const ambiguos = new Map<string, MetaTenantRow[]>();
+          for (const id of phoneNumberIds) {
+            const { data, error } = await supabaseAdmin
+              .from("integration_providers")
+              .select("shop_id, config, credentials_enc, enabled")
+              .eq("kind", "whatsapp")
+              .filter("config->>phone_number_id", "eq", id);
+            if (error) {
+              logger.error("[meta-webhook] tenant lookup failed", undefined, {
+                extra: { codigo: error.code ?? "desconhecido" },
+              });
+              // a Meta reenvia: nada foi processado
+              return json(503, { error: "tenant_lookup_failed" });
+            }
+            const todas = (data as MetaTenantRow[] | null) ?? [];
+            // Ambiguidade conta TODA loja que declara o id, ligada ou não: se a
+            // dona legítima desligar a dela, a mensagem não pode cair na outra.
+            const lojas = new Set(todas.map((r) => r.shop_id));
+            if (lojas.size > 1) {
+              ambiguos.set(
+                id,
+                todas.filter((r) => r?.enabled),
+              );
+              logger.warn("[meta-webhook] phone_number_id declarado por mais de uma loja", {
+                phoneNumberId: id,
+                lojas: lojas.size,
+              });
+            }
+            const linhas = todas.filter((r) => r?.enabled);
+            destinos.set(
+              id,
+              lojas.size === 1 && linhas.length > 0 ? { shopId: linhas[0]!.shop_id, linhas } : null,
+            );
+          }
 
-          const candidates: string[] = [];
+          // Assinatura. Dois modelos convivem:
+          //  - app da plataforma: o segredo institucional (só a Meta assina com
+          //    ele), e então cada phone_number_id do corpo é autoridade;
+          //  - app da própria loja: o appSecret DAQUELA loja, e só para um corpo
+          //    que é TODO dela (todo phone_number_id resolve a mesma loja). O
+          //    segredo da loja A nunca autentica um corpo que aponta para a B.
           // Dois nomes para o secret institucional: `.env.example` e a outra
           // linha de trabalho convergida usam META_APP_SECRET; esta usa
           // DZ23_META_APP_SECRET. Aceitar so um deixaria toda notificacao da
           // Meta em 401 numa implantacao ja configurada pelo template.
           const institucional =
             lerAmbiente("DZ23_META_APP_SECRET") || lerAmbiente("META_APP_SECRET");
-          if (institucional) candidates.push(institucional);
-          let tenant: MetaTenantRow | null = null;
-          if (phoneNumberId) {
-            const { data } = await supabaseAdmin
-              .from("integration_providers")
-              .select("shop_id, config, credentials_enc, enabled")
-              .eq("kind", "whatsapp")
-              .filter("config->>phone_number_id", "eq", phoneNumberId);
-            for (const row of (data as MetaTenantRow[] | null) ?? []) {
-              if (!row?.enabled) continue;
-              if (!tenant) tenant = row;
-              const appSecret = await decryptSecret(row.credentials_enc?.appSecret ?? null);
-              if (appSecret) candidates.push(appSecret);
-            }
+          const assinadoPelaPlataforma = institucional
+            ? verifyHmacSha256(rawBody, institucional, signature)
+            : false;
+          // Corpo todo de uma loja: os ids RESOLVIDOS apontam todos a mesma loja
+          // e nenhum é ambíguo. Um id sem destino (nunca cadastrado ou com a
+          // linha desligada) não recebe nada no laço abaixo, como no app da
+          // plataforma, e não derruba as mensagens dos números da loja que vêm
+          // no mesmo POST. Id ambíguo segue barrando: ele tem o 503 próprio.
+          const resolvidos = [...destinos.values()].filter((d): d is MetaDestino => d !== null);
+          const lojasDoCorpo = new Set(resolvidos.map((d) => d.shopId));
+          // as linhas de TODOS os ids dela (cada número pode ter o appSecret na
+          // própria linha)
+          const linhasDaLojaUnica =
+            ambiguos.size === 0 && lojasDoCorpo.size === 1
+              ? resolvidos.flatMap((d) => d.linhas)
+              : [];
+          let temSegredoDaLoja = false;
+          let assinadoPelaLoja = false;
+          for (const row of linhasDaLojaUnica) {
+            const appSecret = await decryptSecret(row.credentials_enc?.appSecret ?? null);
+            if (!appSecret) continue;
+            temSegredoDaLoja = true;
+            // todas conferidas (sem atalho), cada uma em tempo constante
+            if (verifyHmacSha256(rawBody, appSecret, signature)) assinadoPelaLoja = true;
           }
 
-          if (candidates.length === 0) {
-            logger.warn("[meta-webhook] signature_unverifiable: no secret configured", {
-              phoneNumberId: phoneNumberId ?? null,
-            });
-            return json(401, { error: "signature_unverifiable" });
+          if (!assinadoPelaPlataforma && !assinadoPelaLoja && ambiguos.size > 0) {
+            // App da própria loja com id ambíguo: se o corpo foi assinado por uma
+            // das lojas que o declaram, a entrega é legítima mas ninguém recebe
+            // (não se escolhe loja). 503 deixa a Meta reenviar depois da correção.
+            let assinadoPorQuemDeclara = false;
+            for (const row of [...ambiguos.values()].flat()) {
+              const appSecret = await decryptSecret(row.credentials_enc?.appSecret ?? null);
+              if (appSecret && verifyHmacSha256(rawBody, appSecret, signature)) {
+                assinadoPorQuemDeclara = true;
+              }
+            }
+            if (assinadoPorQuemDeclara) return json(503, { error: "retry_later" });
           }
-          if (!candidates.some((secret) => verifyHmacSha256(rawBody, secret, signature))) {
+          if (!institucional && !temSegredoDaLoja) {
+            logger.warn("[meta-webhook] signature_unverifiable: no secret configured", {
+              phoneNumberId: [...phoneNumberIds][0] ?? null,
+            });
+            // a mesma resposta da assinatura errada: um POST anônimo não
+            // descobre quais phone_number_id existem (a diferença fica no log)
+            return json(401, { error: "invalid_signature" });
+          }
+          if (!assinadoPelaPlataforma && !assinadoPelaLoja) {
             logger.warn("[meta-webhook] invalid_signature", {
-              phoneNumberId: phoneNumberId ?? null,
+              phoneNumberId: [...phoneNumberIds][0] ?? null,
               ip,
             });
             return json(401, { error: "invalid_signature" });
@@ -207,22 +309,36 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
 
           const { processWhatsAppInbound } =
             await import("@/lib/atendimento/whatsapp-inbound.server");
-          // 'to' vem do tenant resolvido no banco quando existe; o valor do
-          // payload só é usado como fallback após assinatura válida.
-          const tenantConfig = (tenant?.config ?? {}) as Record<string, unknown>;
-          const resolvedTo =
-            typeof tenantConfig.display_phone_number === "string"
-              ? tenantConfig.display_phone_number
-              : null;
           const nowSec = Math.floor(Date.now() / 1000);
+          // alguma mensagem não foi gravada (falha do processamento ou id
+          // ambíguo): responde 503 no fim para a Meta reenviar; as já gravadas
+          // têm a chave de idempotência e não se repetem
+          let reenviar = false;
 
           for (const entry of payload.entry ?? []) {
             for (const change of entry?.changes ?? []) {
               if (change?.field !== "messages") continue;
               const value = change.value;
-              const fallbackTo =
-                typeof value?.metadata?.display_phone_number === "string"
-                  ? value.metadata.display_phone_number
+              // a loja de destino é a do phone_number_id DESTA mudança, resolvida
+              // no banco; sem loja única, a mensagem não entra em atendimento nenhum
+              const id = value?.metadata?.phone_number_id;
+              const destino = typeof id === "string" ? destinos.get(id) : undefined;
+              if (!destino) {
+                // ambíguo se corrige na configuração: a Meta reenvia depois
+                if (typeof id === "string" && ambiguos.has(id) && value?.messages?.length) {
+                  reenviar = true;
+                }
+                if (value?.messages?.length) {
+                  logger.warn("[meta-webhook] message without a single tenant discarded", {
+                    phoneNumberId: typeof id === "string" ? id : null,
+                  });
+                }
+                continue;
+              }
+              const configDaLoja = (destino.linhas[0]!.config ?? {}) as Record<string, unknown>;
+              const numeroDaLoja =
+                typeof configDaLoja.display_phone_number === "string"
+                  ? configDaLoja.display_phone_number
                   : "";
 
               for (const message of value?.messages ?? []) {
@@ -252,13 +368,22 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
                 }
 
                 if (message.type !== "text") continue;
-                await processWhatsAppInbound({
+                const processado = await processWhatsAppInbound({
+                  shop_id: destino.shopId,
                   from: message.from,
-                  to: resolvedTo ?? fallbackTo,
+                  to: numeroDaLoja,
                   body: message.text?.body ?? "",
                   external_id: message.id,
                   contact_name: value?.contacts?.[0]?.profile?.name ?? null,
                 });
+                if (!processado?.ok) {
+                  // sem a chave: a reentrega da Meta tenta de novo
+                  logger.warn("[meta-webhook] message not stored; asking Meta to retry", {
+                    messageId: message.id,
+                  });
+                  reenviar = true;
+                  continue;
+                }
                 await supabaseAdmin.from("idempotency_keys").insert({
                   key: dedupKey,
                   scope: "meta-webhook",
@@ -269,6 +394,7 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
             }
           }
 
+          if (reenviar) return json(503, { error: "retry_later" });
           return json(200, { ok: true });
         } catch (e) {
           if (e instanceof MetaWebhookBodyTooLargeError) {

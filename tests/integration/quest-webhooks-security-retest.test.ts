@@ -233,7 +233,7 @@ describe("Security retest — Meta webhook", () => {
     expect(res.status).toBe(200);
     expect(mockProcessWhatsAppInbound).toHaveBeenCalledTimes(1);
     expect(mockProcessWhatsAppInbound).toHaveBeenCalledWith(
-      expect.objectContaining({ to: "5511REAL" }),
+      expect.objectContaining({ shop_id: "shop-real", to: "5511REAL" }),
     );
   });
 });

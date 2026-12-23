@@ -78,3 +78,34 @@ describe("entrada do WhatsApp: remetente com o DDI", () => {
     expect(conversas()[0]).toMatchObject({ phone: "5579991234567", client_id: "ficha-br-79" });
   });
 });
+
+describe("entrada do WhatsApp: loja resolvida por quem autenticou", () => {
+  beforeEach(montar);
+
+  it("com shop_id (webhook da Meta), a loja é ESSA: o telefone de destino não decide", async () => {
+    estado.ficha.mockResolvedValue({ ficha: null, nacional: null, podeCriar: false, erro: null });
+    const r = await processWhatsAppInbound({
+      shop_id: "loja-do-phone-number-id",
+      from: "5511988887777",
+      // o número da loja-1: procurar pelo telefone levaria a mensagem para ela
+      to: "5511900000000",
+      external_id: "msg-com-loja",
+      body: "oi",
+    });
+    expect(r).toEqual({ ok: true });
+    expect(estado.ficha).toHaveBeenCalledWith("loja-do-phone-number-id", "5511988887777");
+    expect(conversas()[0]).toMatchObject({ shop_id: "loja-do-phone-number-id" });
+  });
+
+  it("shop_id informado e vazio: erro, sem cair na busca pelo telefone", async () => {
+    const r = await processWhatsAppInbound({
+      shop_id: "  ",
+      from: "5511988887777",
+      to: "5511900000000",
+      external_id: "msg-loja-vazia",
+      body: "oi",
+    });
+    expect(r).toMatchObject({ ok: false, error: "shop_not_found" });
+    expect(conversas()).toHaveLength(0);
+  });
+});

@@ -4,6 +4,12 @@ import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server"
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 
 export async function processWhatsAppInbound(payload: {
+  /**
+   * A loja já resolvida no banco por quem autenticou a entrega (o webhook da
+   * Meta, pelo phone_number_id). Quando vem, é a única autoridade: não se
+   * procura loja pelo telefone de destino.
+   */
+  shop_id?: string;
   from: string;
   to: string;
   contact_name?: string | null;
@@ -20,22 +26,30 @@ export async function processWhatsAppInbound(payload: {
   const phone = phoneRaw;
   const toDigits = payload.to.replace(/\D/g, "");
 
-  // Resolve shop exclusively by phone/instance to ensure isolation
-  const { data: shops } = await supabaseAdmin
-    .from("shops")
-    .select("id, phone")
-    .not("phone", "is", null)
-    .eq("whatsapp_status", "connected");
-
-  const shop = (shops ?? []).find((s) =>
-    (s.phone ?? "").replace(/\D/g, "").endsWith(toDigits.slice(-10)),
-  );
-
-  if (!shop) {
+  // informado é autoridade; informado e vazio é erro (nunca cai na busca pelo telefone)
+  if (payload.shop_id !== undefined && !payload.shop_id.trim()) {
     tracer.emit("whatsapp_inbound_failed", { reason: "shop_not_found", recipient: toDigits });
     return { error: "shop_not_found", ok: false };
   }
-  const shopId = shop.id;
+  let shopId = payload.shop_id ?? null;
+  if (!shopId) {
+    // Sem loja resolvida por quem autenticou: procura pelo telefone de destino
+    const { data: shops } = await supabaseAdmin
+      .from("shops")
+      .select("id, phone")
+      .not("phone", "is", null)
+      .eq("whatsapp_status", "connected");
+
+    const shop = (shops ?? []).find((s) =>
+      (s.phone ?? "").replace(/\D/g, "").endsWith(toDigits.slice(-10)),
+    );
+    shopId = shop?.id ?? null;
+  }
+
+  if (!shopId) {
+    tracer.emit("whatsapp_inbound_failed", { reason: "shop_not_found", recipient: toDigits });
+    return { error: "shop_not_found", ok: false };
+  }
 
   // Link client: a ficha do remetente pela regra única do banco (F23,
   // 20261124002390: só 55 + número do Brasil; nada se ambíguo com ficha
