@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   QrCode,
   CalendarDays,
+  Contact,
   CreditCard,
   Mail,
   Bot,
@@ -24,6 +25,8 @@ import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { CATALOG, type ProviderRow } from "@/lib/plataforma/integration-hub-catalog";
 import { listProviders } from "@/lib/plataforma/integration-hub.functions";
+import { lerSituacaoDosContatos } from "@/lib/clientes/google-contatos-situacao.functions";
+import type { SituacaoDosContatos } from "@/lib/clientes/google-contatos-situacao";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/integracoes")({
@@ -38,8 +41,22 @@ export const Route = createFileRoute("/_authenticated/admin/configuracoes/integr
 type IntegrationState =
   | { kind: "loading" }
   | { kind: "error" }
-  | { kind: "connected"; providerLabel: string; lastCheckedAt: string | null }
-  | { kind: "degraded"; providerLabel: string; lastCheckedAt: string | null; lastError: string }
+  | {
+      kind: "connected";
+      providerLabel: string;
+      lastCheckedAt: string | null;
+      /** quando existe, substitui a linha "última verificação" (integrações sem teste de conexão) */
+      detail?: string;
+    }
+  | {
+      kind: "degraded";
+      providerLabel: string;
+      lastCheckedAt: string | null;
+      lastError: string;
+      detail?: string;
+    }
+  /** conectado, mas falta uma permissão: o dono precisa agir (não é erro do sistema) */
+  | { kind: "attention"; note: string }
   | { kind: "disabled"; providerLabel: string }
   | { kind: "not_configured" }
   /** O servidor não expõe esse estado nesta tela — dizemos isso em vez de chutar. */
@@ -60,6 +77,7 @@ function formatChecked(iso: string | null): string {
 function IntegrationCenterPage() {
   const { shop, loading: shopLoading, error: shopError } = useActiveShop({ kind: "admin" });
   const fetchProviders = useServerFn(listProviders);
+  const lerContatos = useServerFn(lerSituacaoDosContatos);
 
   const providers = useQuery({
     queryKey: ["integration-providers", shop?.id],
@@ -94,6 +112,17 @@ function IntegrationCenterPage() {
     return { kind: "connected", providerLabel: label, lastCheckedAt: active.last_checked_at };
   }
 
+  const contatos = useQuery({
+    queryKey: ["google-contatos-situacao", shop?.id],
+    enabled: !!shop?.id,
+    queryFn: () => lerContatos({ data: { shop_id: shop!.id } }),
+  });
+  const googleContacts = estadoDosContatos(
+    shopLoading || (!!shop?.id && contatos.isPending),
+    !!shopError || contatos.isError || (contatos.data ? !contatos.data.ok : false),
+    contatos.data?.ok ? contatos.data.situacao : null,
+  );
+
   const whatsapp = stateFor("whatsapp");
   const payments = stateFor("payments");
   const ai = stateFor("ai");
@@ -112,7 +141,14 @@ function IntegrationCenterPage() {
     ? ai
     : { kind: "unknown", note: "Disponível quando a Sofia atender pelo WhatsApp." };
 
-  const cards: IntegrationState[] = [whatsapp, googleCalendar, payments, sofia, email];
+  const cards: IntegrationState[] = [
+    whatsapp,
+    googleCalendar,
+    googleContacts,
+    payments,
+    sofia,
+    email,
+  ];
   const connectedCount = cards.filter((s) => s.kind === "connected").length;
   const knownCount = cards.filter((s) => s.kind !== "unknown").length;
 
@@ -163,6 +199,13 @@ function IntegrationCenterPage() {
           action={<Link to="/admin/profissionais">Ver profissionais</Link>}
         />
         <IntegrationCard
+          icon={<Contact className="h-5 w-5" aria-hidden="true" />}
+          name="Google Contatos"
+          description="Cada cliente novo vira um contato na conta Google do dono da loja, com nome e telefone."
+          state={googleContacts}
+          action={<Link to="/admin/profissionais">Conectar em Profissionais</Link>}
+        />
+        <IntegrationCard
           icon={<CreditCard className="h-5 w-5" aria-hidden="true" />}
           name="Pagamentos (Stripe)"
           description="Receba por cartão ou Pix pela conta Stripe da sua empresa."
@@ -210,6 +253,53 @@ function IntegrationCenterPage() {
       </Card>
     </div>
   );
+}
+
+/**
+ * Estado do cartão de Contatos. Erro de leitura é "Não verificado", nunca "não conectado": a tela não
+ * afirma o que o servidor não confirmou.
+ */
+function estadoDosContatos(
+  carregando: boolean,
+  falhou: boolean,
+  situacao: SituacaoDosContatos | null,
+): IntegrationState {
+  if (carregando) return { kind: "loading" };
+  if (falhou || !situacao) return { kind: "error" };
+  switch (situacao) {
+    case "ativo":
+      return {
+        kind: "connected",
+        providerLabel: "Conta Google do dono",
+        lastCheckedAt: null,
+        detail: "A conta está conectada e com a permissão de Contatos.",
+      };
+    case "sem_permissao":
+      return {
+        kind: "attention",
+        note: "Conectado, mas sem a permissão de Contatos. Reconecte o Google do dono e deixe a caixa de Contatos marcada.",
+      };
+    case "reconectar":
+      return {
+        kind: "degraded",
+        providerLabel: "Conta Google do dono",
+        lastCheckedAt: null,
+        lastError: "A conexão com o Google venceu ou foi retirada. Reconecte o Google do dono.",
+        detail: "Os clientes novos não vão para os Contatos até reconectar.",
+      };
+    case "nao_conectado":
+      return { kind: "not_configured" };
+    case "indeterminado":
+      return {
+        kind: "unknown",
+        note: "Não foi possível confirmar a situação agora. Veja de novo em instantes.",
+      };
+    case "sem_profissional":
+      return {
+        kind: "unknown",
+        note: "O dono precisa estar cadastrado como profissional para conectar o Google.",
+      };
+  }
 }
 
 /** Resumo honesto: conta o que foi realmente lido do servidor. */
@@ -272,6 +362,11 @@ const STATUS_UI: Record<
     icon: AlertCircle,
   },
   disabled: { label: "Desativado", color: "text-muted-foreground bg-muted", icon: Settings2 },
+  attention: {
+    label: "Falta permissão",
+    color: "text-status-aviso-fg bg-status-aviso-bg border-status-aviso/30",
+    icon: AlertTriangle,
+  },
   not_configured: {
     label: "Não configurado",
     color: "text-muted-foreground bg-muted",
@@ -321,17 +416,25 @@ function IntegrationCard({
       </CardHeader>
       <CardContent className="pt-0 mt-auto space-y-4">
         <div className="text-xs text-muted-foreground font-bold tracking-tighter min-h-[16px]">
-          {(state.kind === "connected" || state.kind === "degraded") && (
+          {(state.kind === "connected" || state.kind === "degraded") && state.detail ? (
+            <span className="normal-case">{state.detail}</span>
+          ) : null}
+          {(state.kind === "connected" || state.kind === "degraded") && !state.detail && (
             <span className="flex items-center gap-1.5">
               <Clock className="h-3 w-3" aria-hidden="true" />
               {state.providerLabel}, última verificação: {formatChecked(state.lastCheckedAt)}
+            </span>
+          )}
+          {state.kind === "attention" && (
+            <span role="status" className="normal-case">
+              {state.note}
             </span>
           )}
           {state.kind === "disabled" && (
             <span>{state.providerLabel} cadastrado, porém inativo</span>
           )}
           {state.kind === "unknown" && <span className="normal-case">{state.note}</span>}
-          {state.kind === "error" && <span>o servidor não respondeu</span>}
+          {state.kind === "error" && <span role="status">o servidor não respondeu</span>}
         </div>
         {state.kind === "degraded" && (
           <p className="text-xs text-status-faltou-fg break-words" role="alert">

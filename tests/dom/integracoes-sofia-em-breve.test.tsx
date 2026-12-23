@@ -23,6 +23,9 @@ vi.mock("@/lib/plataforma/integration-hub.functions", () => ({
     { kind: "ai", provider: "openai", enabled: true, last_status: "ok", last_checked_at: null },
   ],
 }));
+vi.mock("@/lib/clientes/google-contatos-situacao.functions", () => ({
+  lerSituacaoDosContatos: async () => ({ ok: true, situacao: "nao_conectado" }),
+}));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: <T,>(fn: T) => fn,
 }));
