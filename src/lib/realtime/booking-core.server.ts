@@ -28,9 +28,9 @@ import { logEvent, metricCounter, METRICS } from "./observability.server";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-export type BookingChannel = "web" | "pwa" | "android" | "ios" | "whatsapp" | "admin";
+type BookingChannel = "web" | "pwa" | "android" | "ios" | "whatsapp" | "admin";
 
-export interface BookingRequest {
+interface BookingRequest {
   shopId: string;
   professionalId: string;
   serviceId: string;

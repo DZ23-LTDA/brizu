@@ -24,7 +24,7 @@ import { iniciais } from "@/lib/loja/vitrine-isolada";
 const ALVO =
   "inline-flex items-center justify-center any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11";
 
-export type IdentidadeDaLoja = {
+type IdentidadeDaLoja = {
   nome: string;
   /** Endereço da página da loja (/<slug>); sem ele o nome não vira link. */
   href?: string | null;

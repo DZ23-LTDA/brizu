@@ -27,7 +27,7 @@ function scorePassword(pw: string): {
   return { score, checks };
 }
 
-export interface PasswordInputProps extends Omit<ComponentProps<typeof Input>, "type"> {
+interface PasswordInputProps extends Omit<ComponentProps<typeof Input>, "type"> {
   /** Show password-strength meter (only useful for new passwords). */
   showStrength?: boolean;
   /** Internal class for the wrapping div. */

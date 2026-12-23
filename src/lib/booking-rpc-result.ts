@@ -10,7 +10,7 @@
 // `appointments_no_overlap` antes da função formatar a linha — nesse caso
 // `error.message` contém esse texto e devemos tratar como slot_taken.
 
-export type BookRpcRow = {
+type BookRpcRow = {
   ok: boolean;
   appointment_id: string | null;
   error: string | null;

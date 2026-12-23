@@ -19,7 +19,7 @@ type EventoInstalacao = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-export type EstadoInstalacao = "instalado" | "pronto" | "ios" | "manual";
+type EstadoInstalacao = "instalado" | "pronto" | "ios" | "manual";
 
 let pedido: EventoInstalacao | null = null;
 let instalou = false;

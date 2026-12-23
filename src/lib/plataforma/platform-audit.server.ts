@@ -5,7 +5,7 @@ import { logger } from "@/lib/infra/logger";
  */
 import { getRequestHeader } from "@tanstack/react-start/server";
 
-export interface AuditEvent {
+interface AuditEvent {
   action: string;
   actor_id: string | null;
   actor_email?: string | null;

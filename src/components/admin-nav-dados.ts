@@ -50,13 +50,13 @@ export type NomeDoIcone =
   | "Wrench";
 
 export type NavLeafDados = { to: string; label: string; icone: NomeDoIcone; exact?: boolean };
-export type NavGroupDados = {
+type NavGroupDados = {
   id: string;
   label: string;
   icone: NomeDoIcone;
   children: NavLeafDados[];
 };
-export type NavEntryDados = NavLeafDados | NavGroupDados;
+type NavEntryDados = NavLeafDados | NavGroupDados;
 
 export const isGroupDados = (n: NavEntryDados): n is NavGroupDados => "children" in n;
 

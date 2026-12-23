@@ -38,7 +38,7 @@ export const TAMANHO_MINIMO = 1024;
 const TIPO_COMPRIMIVEL =
   /^(?:text\/(?:html|plain|css|xml|javascript|csv)|application\/(?:json|[a-z.+-]+\+json|javascript|xml|[a-z.+-]+\+xml|x-ndjson)|image\/svg\+xml)\b/i;
 
-export type Codificacao = "br" | "gzip";
+type Codificacao = "br" | "gzip";
 
 /**
  * Escolhe a codificação pelo Accept-Encoding: a de maior q entre br e gzip

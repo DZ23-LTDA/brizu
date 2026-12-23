@@ -8,7 +8,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 const RESEND_API = "https://api.resend.com/emails";
 
-export interface SendEmailInput {
+interface SendEmailInput {
   to: string | string[];
   subject: string;
   html?: string;
@@ -18,7 +18,7 @@ export interface SendEmailInput {
   tags?: { name: string; value: string }[];
 }
 
-export interface SendEmailResult {
+interface SendEmailResult {
   ok: boolean;
   id?: string;
   error?: string;

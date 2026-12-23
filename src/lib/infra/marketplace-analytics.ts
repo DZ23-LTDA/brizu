@@ -15,7 +15,7 @@ type MarketplaceEvent =
   | "share_click"
   | "favorite_click";
 
-export interface TrackParams {
+interface TrackParams {
   event: MarketplaceEvent;
   shopId?: string | null;
   city?: string | null;

@@ -13,7 +13,7 @@
  * (`/api/public/marketplace-event`).
  */
 
-export type PassoDoAgendamento =
+type PassoDoAgendamento =
   | "booking_started"
   | "service_selected"
   | "professional_selected"

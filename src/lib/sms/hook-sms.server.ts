@@ -131,7 +131,7 @@ const entregasNoBanco: EntregasSms = {
   },
 };
 
-export type DependenciasHookSms = {
+type DependenciasHookSms = {
   fetch?: typeof fetch;
   /** Hora usada na conferência da assinatura. */
   agoraMs?: number;

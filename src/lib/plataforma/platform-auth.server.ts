@@ -16,7 +16,7 @@ import type { Database } from "@/integrations/supabase/types-helpers";
 export type TypedSupabase = SupabaseClient<Database>;
 
 /** O que a guarda precisa do contexto do requireSupabaseAuth. */
-export type ContextoDaPlataforma = {
+type ContextoDaPlataforma = {
   supabase: TypedSupabase;
   userId: string;
   /** obrigatório: esquecer as claims é erro de compilação, não recusa silenciosa */

@@ -46,7 +46,7 @@ export const NOMES_PUBLICOS = [
   "PUBLIC_APP_HOST",
   "INDEXNOW_KEY",
 ] as const;
-export type NomePublico = (typeof NOMES_PUBLICOS)[number];
+type NomePublico = (typeof NOMES_PUBLICOS)[number];
 
 /**
  * Valor público do processo, lido na hora. No navegador não há `process` e a

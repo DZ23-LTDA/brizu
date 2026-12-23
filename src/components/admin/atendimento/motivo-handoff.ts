@@ -4,7 +4,7 @@
  * em vez do texto técnico em inglês. Cobre a corrida entre operadores: quem
  * clica em "Assumir" numa fila ainda não atualizada vê "outra pessoa já assumiu".
  */
-export type ResultadoRecusa = { mensagem: string; atualizarFila: boolean };
+type ResultadoRecusa = { mensagem: string; atualizarFila: boolean };
 
 const MOTIVOS: Array<{ trecho: string; mensagem: string; atualizarFila: boolean }> = [
   {

@@ -3,7 +3,7 @@
  * causa (rede, RPC recusada, permissão, contrato quebrado) se perderia. Guarda só tipo,
  * mensagem e código (o do PostgREST/Postgres, ex.: "42501"), nunca dados da consulta.
  */
-export type ResumoDoErro = { tipo: string; message: string; code?: string };
+type ResumoDoErro = { tipo: string; message: string; code?: string };
 
 export function resumoDoErro(e: unknown): ResumoDoErro {
   if (e && typeof e === "object") {

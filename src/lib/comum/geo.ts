@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type Coords = { lat: number; lng: number };
+type Coords = { lat: number; lng: number };
 
 /** Haversine distance in km between two coordinates. */
 export function distanceKm(a: Coords, b: Coords): number {

@@ -26,7 +26,7 @@ import { zonedLocalEpoch } from "@/lib/availability.server";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-export interface WhatsAppBookingIntent {
+interface WhatsAppBookingIntent {
   shopId: string;
   serviceId: string;
   professionalId: string | "any"; // "any" means any available professional
@@ -38,7 +38,7 @@ export interface WhatsAppBookingIntent {
   conversationId: string; // WhatsApp conversation ID for idempotency
 }
 
-export type WhatsAppBookingResult =
+type WhatsAppBookingResult =
   | { ok: true; appointmentId: string; message: string }
   | {
       ok: false;

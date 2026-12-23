@@ -51,7 +51,7 @@ export type TemplateName =
   | "review-reply"
   | "notification";
 
-export interface TemplateData {
+interface TemplateData {
   name?: string;
   link?: string;
   message?: string;
@@ -63,7 +63,7 @@ export interface TemplateData {
 
 const AVISO_PADRAO = "Você tem uma nova notificação no Brizu.";
 
-export interface EmailRenderizado {
+interface EmailRenderizado {
   subject: string;
   html: string;
   /** a mesma mensagem em texto puro, com os links por extenso */

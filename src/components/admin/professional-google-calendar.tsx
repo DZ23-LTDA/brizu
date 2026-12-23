@@ -57,7 +57,7 @@ function formatDateTime(iso: string | null): string {
   return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
-export interface ProfessionalGoogleCalendarProps {
+interface ProfessionalGoogleCalendarProps {
   professionalId: string | null;
   professionalName: string;
   /** true quando o profissional NÃO possui login DZ23 (fluxo de convite). */

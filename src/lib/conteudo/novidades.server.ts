@@ -15,7 +15,7 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request } from "node:https";
 import { Readable } from "node:stream";
 
-export type FonteNovidades = {
+type FonteNovidades = {
   id: string;
   nome: string;
   url: string;

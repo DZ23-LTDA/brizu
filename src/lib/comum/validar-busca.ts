@@ -22,7 +22,7 @@ class ErroDeBusca extends Error {
 
 type Resultado<T> = { value: T; issues?: undefined } | { issues: { message: string }[] };
 
-export type EsquemaDeBusca<T> = {
+type EsquemaDeBusca<T> = {
   parse(entrada: unknown): T;
   safeParse(entrada: unknown): { success: true; data: T } | { success: false; error: Error };
   readonly "~standard": {
@@ -116,7 +116,7 @@ export function textoOpcional(campo: string, valor: unknown, maximo: number): st
 
 type ChavesOpcionais<T> = { [K in keyof T]-?: undefined extends T[K] ? K : never }[keyof T];
 /** Campo que pode faltar vira opcional (campo?:), como no tipo que o zod gera. */
-export type SemAusentes<T> = { [K in Exclude<keyof T, ChavesOpcionais<T>>]: T[K] } & {
+type SemAusentes<T> = { [K in Exclude<keyof T, ChavesOpcionais<T>>]: T[K] } & {
   [K in ChavesOpcionais<T>]?: Exclude<T[K], undefined>;
 };
 

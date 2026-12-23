@@ -3,13 +3,13 @@ import { sendTextForShop } from "@/lib/atendimento/evolution.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { OPERACIONAL, type FinalidadeDoEnvio } from "@/lib/atendimento/finalidade-do-envio";
 
-export type AppointmentDeliveryKind =
+type AppointmentDeliveryKind =
   | "review"
   | "confirmation"
   | "reminder_24h"
   | "reminder_2h"
   | "custom_reminder";
-export type AppointmentDeliveryResult = "sent" | "skipped" | "replayed" | "recovery_required";
+type AppointmentDeliveryResult = "sent" | "skipped" | "replayed" | "recovery_required";
 const scope = "barber_appointment_delivery_v1";
 const noDispatchReasons = new Set([
   "shop_not_found",

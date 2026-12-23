@@ -51,7 +51,7 @@ export function voltarPorHorarioOcupado(
   acoes.irParaEtapaDoHorario();
 }
 
-export type AcoesDoContexto = {
+type AcoesDoContexto = {
   apagarDados: () => void;
   desligarAviso: () => void;
   esquecerSemPreferencia: () => void;

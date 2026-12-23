@@ -12,7 +12,7 @@ import { avisoParaEquipe, rotuloDoAviso } from "@/lib/atendimento/aviso-para-equ
 /** Filtro da caixa de atendimento. União fechada: a página que o controla usa
  *  exatamente estes valores, e alargá-los para `string` deixava o componente
  *  aceitar um estado que o consumidor não sabe representar. */
-export type ConversationFilterKind = "all" | "mine" | "unassigned" | "dept";
+type ConversationFilterKind = "all" | "mine" | "unassigned" | "dept";
 type ConversationFilter = { kind: ConversationFilterKind; deptId?: string };
 
 const FILTER_KINDS: readonly ConversationFilterKind[] = ["all", "mine", "unassigned", "dept"];

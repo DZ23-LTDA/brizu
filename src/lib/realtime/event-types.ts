@@ -25,7 +25,7 @@ export const EVENT_TYPES = [
   "PAYMENT_FAILED",
 ] as const;
 
-export type DomainEventType = (typeof EVENT_TYPES)[number];
+type DomainEventType = (typeof EVENT_TYPES)[number];
 
 /** Runtime guard: values come from Postgres enum domain_event_type. */
 export function isDomainEventType(value: string): value is DomainEventType {

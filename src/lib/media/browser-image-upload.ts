@@ -6,12 +6,12 @@ import {
   type SupportedImageMimeType,
 } from "./image-security";
 
-export type PreparedBrowserImage = ImageInspection & {
+type PreparedBrowserImage = ImageInspection & {
   file: File;
   compressed: boolean;
 };
 
-export type BrowserImagePreparationOptions = {
+type BrowserImagePreparationOptions = {
   allowedMimeTypes: readonly SupportedImageMimeType[];
   /** Maximum size accepted before bounded header validation and optional browser conversion. */
   maxInputBytes?: number;

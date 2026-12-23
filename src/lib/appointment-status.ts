@@ -20,7 +20,7 @@ import { Clock, CheckCircle2, UserCheck, CheckCircle, XCircle, AlertCircle } fro
  */
 export type UiAppointmentStatus = AppointmentStatus | "arrived";
 
-export type AppointmentStatusDef = {
+type AppointmentStatusDef = {
   status: UiAppointmentStatus;
   label: string;
   icon: typeof Clock;

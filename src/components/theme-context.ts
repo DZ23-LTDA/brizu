@@ -2,7 +2,7 @@ import * as React from "react";
 
 export type Theme = "dark" | "light" | "system";
 
-export type ThemeContextValue = {
+type ThemeContextValue = {
   theme: Theme;
   /** O tema que está valendo na tela: "system" já resolvido para claro ou escuro. */
   resolvedTheme: "light" | "dark";

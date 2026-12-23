@@ -49,7 +49,7 @@ import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
 
 export type NavLeaf = { to: string; label: string; icon: typeof LayoutDashboard; exact?: boolean };
-export type NavGroup = {
+type NavGroup = {
   id: string;
   label: string;
   icon: typeof LayoutDashboard;

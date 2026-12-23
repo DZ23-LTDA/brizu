@@ -35,7 +35,7 @@ export function siteOrigin(): string {
   return MARCA.origem;
 }
 
-export type SeoInput = {
+type SeoInput = {
   title: string;
   description: string;
   /** Caminho iniciado por `/`. */

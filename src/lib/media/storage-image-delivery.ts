@@ -11,7 +11,7 @@ export const IMAGE_DELIVERY_PROFILES = {
   "blog-covers": { width: 1600, height: 900, resize: "cover", quality: 78 },
 } as const;
 
-export type ImageDeliveryBucket = keyof typeof IMAGE_DELIVERY_PROFILES;
+type ImageDeliveryBucket = keyof typeof IMAGE_DELIVERY_PROFILES;
 type Transform = (typeof IMAGE_DELIVERY_PROFILES)[ImageDeliveryBucket];
 
 type SignResult = Promise<{
@@ -19,7 +19,7 @@ type SignResult = Promise<{
   error: unknown | null;
 }>;
 
-export type ImageSigningStorage = {
+type ImageSigningStorage = {
   from(bucket: string): {
     createSignedUrl(
       path: string,
@@ -29,7 +29,7 @@ export type ImageSigningStorage = {
   };
 };
 
-export type OptimizedImageUrlMap = Readonly<Record<string, string>>;
+type OptimizedImageUrlMap = Readonly<Record<string, string>>;
 
 /**
  * Uses Storage render/image with a deliberate profile. A self-hosted Storage

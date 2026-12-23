@@ -31,7 +31,7 @@ export const EVOLUTION_STATES = [
   "DISCONNECTED",
   "ERROR",
 ] as const;
-export type EvolutionState = (typeof EVOLUTION_STATES)[number];
+type EvolutionState = (typeof EVOLUTION_STATES)[number];
 
 /** Metadata segura de credencial. O secret nunca trafega para o browser. */
 interface CredentialMetadata {

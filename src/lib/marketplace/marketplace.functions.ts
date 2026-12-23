@@ -291,7 +291,7 @@ type MarketplaceProfessional = {
   foto_propria: string | null;
 };
 
-export type MarketplaceShopProfile = MarketplaceShop & {
+type MarketplaceShopProfile = MarketplaceShop & {
   phone: string | null;
   instagram_url: string | null;
   website_url: string | null;

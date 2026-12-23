@@ -12,7 +12,7 @@ const CHAVE = "brizu:dados-lembrados:v1";
 const VALIDADE_MS = 90 * 24 * 60 * 60 * 1000;
 const FOLGA_RELOGIO_MS = 24 * 60 * 60 * 1000;
 
-export type DadosLembrados = { nome: string; telefone: string };
+type DadosLembrados = { nome: string; telefone: string };
 
 function armazenamento(): Storage | null {
   try {

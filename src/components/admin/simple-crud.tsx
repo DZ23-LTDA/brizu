@@ -51,7 +51,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export type FieldDef =
+type FieldDef =
   | {
       name: string;
       label: string;

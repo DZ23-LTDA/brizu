@@ -24,7 +24,7 @@ import { isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js
  * type guards que o próprio SDK exporta.
  */
 
-export type BackendReachability =
+type BackendReachability =
   | { reachable: false; kind: "transport" | "server_error"; reason: string }
   | { kind: "auth_failure"; reachable: true; reason: string }
   | { kind: "other"; reachable: true; reason: string };

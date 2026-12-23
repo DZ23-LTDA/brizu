@@ -23,7 +23,7 @@ export class LeituraGrandeDemais extends Error {
   }
 }
 
-export type ResultadoDaLeitura<T> =
+type ResultadoDaLeitura<T> =
   | { tipo: "ok"; linhas: T[] }
   | { tipo: "erro"; erro: unknown }
   | { tipo: "cancelada" };

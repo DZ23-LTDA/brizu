@@ -323,7 +323,7 @@ const auditSchema = z.object({
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 
-export interface AuditLogRow {
+interface AuditLogRow {
   id: string;
   action: string;
   actor_id: string | null;

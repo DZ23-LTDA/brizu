@@ -8,7 +8,7 @@ export type ImageInspection = {
   height: number;
 };
 
-export type ImageInspectionLimits = {
+type ImageInspectionLimits = {
   allowedMimeTypes: readonly SupportedImageMimeType[];
   maxWidth: number;
   maxHeight: number;

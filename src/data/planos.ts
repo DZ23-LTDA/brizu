@@ -14,7 +14,7 @@ import {
   type PlanTier,
 } from "@/data/stripe-catalog";
 
-export interface PlanDef {
+interface PlanDef {
   id: PlanTier;
   name: string;
   professionalRange: string;

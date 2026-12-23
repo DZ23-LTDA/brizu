@@ -26,13 +26,13 @@ export type SitemapEntry = {
 };
 
 /** Perfil do catálogo com página: publica /<slug>. */
-export type MarketplaceSitemapRow = {
+type MarketplaceSitemapRow = {
   slug: string | null;
   updated_at: string | null;
 };
 
 /** Par (UF, cidade) da vitrine elegível, com o número de lojas e a última atualização. */
-export type MarketplaceLugarRow = {
+type MarketplaceLugarRow = {
   city_slug: string | null;
   state: string | null;
   lojas: number;

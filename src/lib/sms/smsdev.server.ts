@@ -26,7 +26,7 @@ export type ResultadoSmsDev =
   | { ok: true }
   | { ok: false; motivo: MotivoFalhaSmsDev; incerto: boolean };
 
-export type EnvioSmsDev = {
+type EnvioSmsDev = {
   chave: string;
   /** 55 + DDD + número, só dígitos. */
   numero: string;

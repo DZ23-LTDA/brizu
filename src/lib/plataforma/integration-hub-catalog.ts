@@ -2,7 +2,7 @@
 // Dado puro, sem dependência de servidor: a tela da Central de Integrações o lê
 // daqui, sem carregar a função de servidor (zod, middleware de sessão) só por ele.
 
-export type ProviderKind =
+type ProviderKind =
   | "whatsapp"
   | "email"
   | "ai"

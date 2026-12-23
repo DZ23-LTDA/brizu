@@ -20,7 +20,7 @@ import { blocoDeLink, CORES_CLARAS, layoutDoEmail } from "../../src/lib/email/la
 const LINK = "{{ .ConfirmationURL }}";
 const CODIGO = "{{ .Token }}";
 
-export type ModeloDoAuth = {
+type ModeloDoAuth = {
   /** tipo no config.toml e no painel do Supabase */
   tipo: "confirmation" | "invite" | "recovery" | "magic_link" | "email_change";
   arquivo: string;

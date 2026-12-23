@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 
-export interface PublicBookingLinkProps {
+interface PublicBookingLinkProps {
   slug: string;
   shopName?: string;
   /** id do texto visível que nomeia o campo do link para o leitor de tela. */

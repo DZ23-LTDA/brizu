@@ -15,7 +15,7 @@ export const LARGURAS_DA_PASSADA: Largura[] = [360, 390, 768, 1280].map((width) 
   celular: width < 1000,
 }));
 
-export type Medidas = {
+type Medidas = {
   /** largura do documento maior que a da janela: aparece barra de rolagem horizontal */
   estouro: { pagina: number; janela: number } | null;
   /** elementos visíveis que passam da borda sem estarem num contêiner que rola ou corta */

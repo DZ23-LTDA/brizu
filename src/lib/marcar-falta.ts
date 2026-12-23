@@ -23,14 +23,14 @@ type ResultadoDoStatus =
   | { ok: true; idempotentHit?: boolean; falta?: { eventId: string; chargeAmount: number } }
   | { ok: false; code: string };
 
-export type PassosDaFalta = {
+type PassosDaFalta = {
   gravarStatus: (args: {
     data: { shopId: string; appointmentId: string; status: "no_show" };
   }) => Promise<ResultadoDoStatus>;
   registrarFalta: (args: { data: { appointmentId: string } }) => Promise<unknown>;
 };
 
-export type ResultadoDaFalta =
+type ResultadoDaFalta =
   /** `valorGravado`: o que o BANCO gravou (pode diferir da prévia se a política mudou). */
   | { tipo: "ok"; valorGravado?: number }
   | { tipo: "status_falhou" }

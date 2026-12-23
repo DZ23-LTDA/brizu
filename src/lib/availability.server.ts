@@ -20,7 +20,7 @@ export type SlotOut = {
 };
 
 /** Horário tomado, para a tela mostrar riscado: só a hora, nunca quem nem por quê. */
-export type OcupadoOut = Pick<SlotOut, "starts_at" | "professional_id" | "label">;
+type OcupadoOut = Pick<SlotOut, "starts_at" | "professional_id" | "label">;
 
 /** A lista é curta por construção (um dia); o teto (24 h de 5 em 5 min) só protege a resposta. */
 const MAX_OCUPADOS_POR_PROFISSIONAL = 288;
@@ -43,7 +43,7 @@ function cobreOExpediente(
   return ate >= fecha;
 }
 
-export type ComputeOpts = {
+type ComputeOpts = {
   /** Devolve também os horários tomados (só a consulta pública pede). */
   incluirOcupados?: boolean;
   shopId: string;

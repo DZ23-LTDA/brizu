@@ -43,7 +43,7 @@ import { Label } from "@/components/ui/label";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
-export type AppointmentForActions = {
+type AppointmentForActions = {
   id: string;
   starts_at: string;
   status: string;

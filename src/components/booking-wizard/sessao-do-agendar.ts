@@ -20,7 +20,7 @@ import { logger } from "@/lib/infra/logger";
 /** Quanto a tela espera cliente + leitura da sessão antes de seguir sem ela. */
 export const PRAZO_DA_LEITURA_MS = 5_000;
 
-export type UsuarioDaSessao = { id: string; email: string | null };
+type UsuarioDaSessao = { id: string; email: string | null };
 
 type ComUsuario = { user?: { id: string; email?: string | null } | null } | null | undefined;
 

@@ -6,7 +6,7 @@ import {
   type SupportedImageMimeType,
 } from "./image-security";
 
-export type ImageUploadValidationOptions = {
+type ImageUploadValidationOptions = {
   maxBytes: number;
   allowedMimeTypes?: readonly SupportedImageMimeType[];
 };

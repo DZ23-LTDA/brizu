@@ -25,7 +25,7 @@ import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.
 /** Limite de envios de campanha por loja por minuto (protege o número da loja). */
 export const CAMPANHA_ENVIOS_POR_MINUTO = 20;
 
-export type EventoDeCampanha = {
+type EventoDeCampanha = {
   id: string;
   tenant_id: string;
   aggregate_id: string;

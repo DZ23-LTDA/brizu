@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { estiloDoAviso } from "@/lib/ui/aviso-de-imagem";
 import { getPictureSources } from "@/lib/conteudo/picture-sources";
 
-export type ResponsiveImageProps = Omit<
+type ResponsiveImageProps = Omit<
   ImgHTMLAttributes<HTMLImageElement>,
   "src" | "loading" | "decoding"
 > & {

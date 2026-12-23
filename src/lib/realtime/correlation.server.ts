@@ -8,7 +8,7 @@
 
 import { randomUUID } from "crypto";
 
-export interface RequestContext {
+interface RequestContext {
   requestId: string;
   correlationId: string;
   tenantId: string | null;

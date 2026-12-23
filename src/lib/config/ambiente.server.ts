@@ -370,7 +370,7 @@ export const CHAVES_DE_IA = [
 const CHAVE_DE_IA_DO_E2E = /^ia_test_e2e[0-9a-f]{32,}$/;
 const SITES_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-export type DestinoDaIa = { simulada: false } | { simulada: true; baseURL: string };
+type DestinoDaIa = { simulada: false } | { simulada: true; baseURL: string };
 
 function urlLocal(bruto: string | undefined): boolean {
   if (bruto === undefined) return false;
@@ -476,7 +476,7 @@ export function lerAmbiente(nome: NomeDoAmbiente): string | undefined {
   return valorDe(process.env, nome);
 }
 
-export type ResultadoDoAmbiente = {
+type ResultadoDoAmbiente = {
   /** Obrigatórias ausentes (por grupo, o primeiro nome). */
   faltando: string[];
   /** Presentes com formato errado: "NOME (regra)". Nunca o valor. */

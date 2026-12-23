@@ -25,7 +25,7 @@ function maskObject(obj: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-export type ErrorContext = {
+type ErrorContext = {
   shopId?: string | null;
   userId?: string | null;
   payload?: unknown;

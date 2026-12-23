@@ -5,7 +5,7 @@
  */
 export const COR_DA_BARRA = { light: "#F7F4EF", dark: "#0E1320" } as const;
 
-export type TemaResolvido = keyof typeof COR_DA_BARRA;
+type TemaResolvido = keyof typeof COR_DA_BARRA;
 
 /** O `media` de cada marca no HTML do servidor: vale o tema do aparelho. */
 export const MEDIA_DA_BARRA = {

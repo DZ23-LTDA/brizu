@@ -4,7 +4,7 @@
  * rota confere os dois contra o que a loja oferece hoje antes de usar.
  */
 
-export type EscolhaDoLink = { servico: string; profissional: string };
+type EscolhaDoLink = { servico: string; profissional: string };
 
 /**
  * Lê `?servico=&profissional=`. Null = o endereço não pede nada. Pedido pela

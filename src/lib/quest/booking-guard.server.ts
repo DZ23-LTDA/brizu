@@ -10,7 +10,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
 
-export interface SlotAvailability {
+interface SlotAvailability {
   available: boolean;
   reason: "ok" | "google_busy" | "invalid_window" | "check_failed";
   conflict?: { start: string; end: string; source: string };
