@@ -2,6 +2,8 @@ import { formatCents } from "@/lib/comum/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { diaNaLoja } from "@/lib/shop-clock";
+import { useVencimentoDoPlano } from "@/hooks/use-vencimento-do-plano";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,12 +32,26 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
+/**
+ * O dia do vencimento no fuso da LOJA (não no do navegador): um vencimento às 22:00 de São Paulo é 01:00 do
+ * dia seguinte em UTC, e o navegador de quem viaja diria outro dia. "N/A" se a data não for válida.
+ */
+function diaDoVencimento(instante: string): string {
+  const quando = new Date(instante);
+  if (Number.isNaN(quando.getTime())) return "N/A";
+  const [ano, mes, dia] = diaNaLoja(quando).split("-").map(Number);
+  if (!ano || !mes || !dia) return "N/A";
+  return format(new Date(ano, mes - 1, dia, 12), "dd 'de' MMMM, yyyy", { locale: ptBR });
+}
+
 export const Route = createFileRoute("/_authenticated/admin/assinaturas")({
   component: AssinaturasPage,
 });
 
 function AssinaturasPage() {
   const { shop, loading: shopLoading } = useActiveShop({ kind: "admin" });
+  // o hook da loja não traz plan_expires_at (lista de colunas seguras): leitura própria, compartilhada
+  const { vencimento, carregando: carregandoVencimento } = useVencimentoDoPlano(shop?.id);
 
   const { data: stripeSub, isLoading: loadingStripe } = useQuery({
     queryKey: ["stripe_subscription", shop?.id],
@@ -124,7 +140,7 @@ function AssinaturasPage() {
   // existe. Agora null é null.
   const status = shop?.plan_status ?? null;
   const planName = shop?.plan ?? null;
-  const expiresAt = shop?.plan_expires_at;
+  const expiresAt = vencimento;
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -180,9 +196,13 @@ function AssinaturasPage() {
                   <Calendar className="w-4 h-4" /> Próxima cobrança
                 </div>
                 <div className="text-xl font-bold">
-                  {expiresAt
-                    ? format(new Date(expiresAt), "dd 'de' MMMM, yyyy", { locale: ptBR })
-                    : "N/A"}
+                  {carregandoVencimento ? (
+                    <Skeleton className="h-7 w-40" />
+                  ) : expiresAt ? (
+                    diaDoVencimento(expiresAt)
+                  ) : (
+                    "N/A"
+                  )}
                 </div>
               </div>
 

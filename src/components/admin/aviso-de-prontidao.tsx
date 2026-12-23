@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useEstadoDoPlano } from "@/hooks/use-estado-do-plano";
 import { supabase } from "@/integrations/supabase/client";
+import { useVencimentoDoPlano } from "@/hooks/use-vencimento-do-plano";
 import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { itensDeProntidao } from "@/lib/loja/motivos-de-prontidao";
 
@@ -20,28 +21,13 @@ import { itensDeProntidao } from "@/lib/loja/motivos-de-prontidao";
  */
 export function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
   const estadoDoPlano = useEstadoDoPlano(shopId);
-  // o vencimento (shops.plan_expires_at) só é lido na CARÊNCIA, para dizer até quando ela vai: a lista de
-  // colunas do hook da loja não o traz, e não vale uma leitura em todo Início por causa de um estado raro
+  // o vencimento (shops.plan_expires_at) só é lido na CARÊNCIA, para dizer até quando ela vai: o hook da loja
+  // não o traz (use-vencimento-do-plano.ts, a mesma leitura de Minha Assinatura)
   const naCarencia =
     String(estadoDoPlano?.access ?? "")
       .trim()
       .toUpperCase() === "GRACE";
-  const vencimento = useQuery({
-    queryKey: ["shop-plan-expires-at", shopId],
-    enabled: !!shopId && naCarencia,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("shops")
-        .select("plan_expires_at")
-        .eq("id", shopId!)
-        .maybeSingle();
-      if (error) throw error;
-      return (data as { plan_expires_at: string | null } | null)?.plan_expires_at ?? null;
-    },
-  });
-  // leitura que falha ou não chegou: a frase sem data (nunca um dia inventado)
-  const planExpiresAt = vencimento.isSuccess ? vencimento.data : null;
+  const { vencimento: planExpiresAt } = useVencimentoDoPlano(shopId, naCarencia);
   const { contexts } = useUserContexts();
   const prontidao = useQuery({
     queryKey: ["shop-readiness", shopId],
