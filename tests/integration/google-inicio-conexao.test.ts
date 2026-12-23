@@ -36,7 +36,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
 vi.mock("@/lib/conta/auth-api.server", async (original) => ({
   ...(await original<typeof import("@/lib/conta/auth-api.server")>()),
   requireApiAuth: g.autenticar,
-  assertCanManageProfessional: g.autorizar,
+  assertPodeConectarGoogleDoProfissional: g.autorizar,
 }));
 // server function: createServerFn simulado como nos outros testes de comportamento
 vi.mock("@tanstack/react-start", () => ({
@@ -92,11 +92,15 @@ const post = (Connect.options.server as { handlers: { POST: Post } }).handlers.P
 /**
  * supabase do contexto (a RLS decide o que o usuário enxerga): por padrão o
  * profissional é do próprio usuário; cada caso pode trocar o que a consulta
- * devolve e a resposta de is_shop_member.
+ * devolve, se o usuário é membro (is_shop_member), se é dono/admin da loja
+ * (is_shop_owner, a regra de quem conecta) e se é da gerência (is_shop_manager,
+ * que inclui o gerente e NÃO basta).
  */
 const visao = vi.hoisted(() => ({
   profissional: null as null | { id: string; shop_id: string; user_id: string },
   membro: true,
+  dona: false,
+  gerente: false,
   rpcs: [] as Array<{ nome: string; args: unknown }>,
 }));
 const contexto = {
@@ -112,7 +116,10 @@ const contexto = {
     },
     rpc: async (nome: string, args: unknown) => {
       visao.rpcs.push({ nome, args });
-      return { data: visao.membro };
+      if (nome === "is_shop_owner") return { data: visao.dona };
+      if (nome === "is_shop_manager") return { data: visao.dona || visao.gerente };
+      if (nome === "is_shop_member") return { data: visao.membro };
+      return { data: null };
     },
   },
 };
@@ -120,6 +127,8 @@ const contexto = {
 beforeEach(() => {
   visao.profissional = { id: PRO, shop_id: "loja-1", user_id: "u1" };
   visao.membro = true;
+  visao.dona = false;
+  visao.gerente = false;
   visao.rpcs = [];
   g.autenticar.mockReset().mockResolvedValue({ userId: "u1" });
   g.autorizar.mockReset().mockResolvedValue(undefined);
@@ -154,7 +163,8 @@ describe("rota connect", () => {
     async (corpo, tipo) => {
       const r = await chamar(corpo);
       expect(r.status).toBe(200);
-      expect(g.iniciar).toHaveBeenCalledWith(tipo, PRO);
+      // a tentativa leva quem iniciou (vai assinado no state)
+      expect(g.iniciar).toHaveBeenCalledWith(tipo, PRO, "u1");
       conferirCookie();
       const url = JSON.stringify(await r.json()).match(/https:\/\/accounts\.google\.com[^"]+/);
       expect(url, "a resposta deve trazer a URL de consentimento").not.toBeNull();
@@ -226,7 +236,7 @@ describe("server function getGoogleAuthUrl", () => {
   it("registra a tentativa, grava o cookie e não assina state solto", async () => {
     const r = await chamar();
     conferirConsentimento(r.url);
-    expect(g.iniciar).toHaveBeenCalledWith("pro", PRO);
+    expect(g.iniciar).toHaveBeenCalledWith("pro", PRO, "u1");
     conferirCookie();
     expect(g.assinarSolto).not.toHaveBeenCalled();
   });
@@ -243,16 +253,38 @@ describe("server function getGoogleAuthUrl", () => {
     visao.membro = false;
     await expect(chamar()).rejects.toThrow("forbidden");
     expect(visao.rpcs).toEqual([
-      { nome: "is_shop_member", args: { _shop_id: "loja-2", _user_id: "u1" } },
+      { nome: "is_shop_owner", args: { _shop_id: "loja-2", _user_id: "u1" } },
     ]);
     expect(g.iniciar).not.toHaveBeenCalled();
   });
 
-  it("membro da loja do profissional: pode conectar", async () => {
+  it("colega da mesma loja (só membro, sem gerência): forbidden, sem tentativa nem cookie", async () => {
+    // o colega conectaria o Google DELE à agenda do outro e receberia os clientes
     visao.profissional = { id: PRO, shop_id: "loja-1", user_id: "outra-pessoa" };
     visao.membro = true;
+    visao.dona = false;
+    await expect(chamar()).rejects.toThrow("forbidden");
+    expect(g.iniciar).not.toHaveBeenCalled();
+    expect(g.cookie).not.toHaveBeenCalled();
+  });
+
+  it("gerente da loja (gerência, mas não dono/admin): forbidden, sem tentativa nem cookie", async () => {
+    // conectar leva os clientes para a conta Google pessoal: fica com dono/admin
+    visao.profissional = { id: PRO, shop_id: "loja-1", user_id: "outra-pessoa" };
+    visao.gerente = true;
+    await expect(chamar()).rejects.toThrow("forbidden");
+    expect(g.iniciar).not.toHaveBeenCalled();
+    expect(g.cookie).not.toHaveBeenCalled();
+  });
+
+  it("dono/admin da loja do profissional: pode conectar", async () => {
+    visao.profissional = { id: PRO, shop_id: "loja-1", user_id: "outra-pessoa" };
+    visao.dona = true;
     await chamar();
-    expect(g.iniciar).toHaveBeenCalledWith("pro", PRO);
+    expect(g.iniciar).toHaveBeenCalledWith("pro", PRO, "u1");
+    expect(visao.rpcs).toEqual([
+      { nome: "is_shop_owner", args: { _shop_id: "loja-1", _user_id: "u1" } },
+    ]);
   });
 
   it("origem fora da lista: recusa sem abrir tentativa", async () => {

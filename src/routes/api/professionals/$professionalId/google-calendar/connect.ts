@@ -10,7 +10,7 @@ import { z } from "zod";
 import {
   apiError,
   apiOk,
-  assertCanManageProfessional,
+  assertPodeConectarGoogleDoProfissional,
   requireApiAuth,
   withApiError,
 } from "@/lib/conta/auth-api.server";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
     handlers: {
       POST: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
-        await assertCanManageProfessional(ctx, params.professionalId);
+        await assertPodeConectarGoogleDoProfissional(ctx, params.professionalId);
 
         const body = await request.json().catch(() => ({}));
         const { redirectTo, origem } = z
@@ -39,6 +39,7 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
         const state = await gcal.iniciarOAuthGoogle(
           origem === "assistente" ? "wiz" : "pro",
           params.professionalId,
+          ctx.userId,
         );
         setCookie(
           gcal.nomeCookieOAuth(state),

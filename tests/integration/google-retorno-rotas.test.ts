@@ -12,7 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * Confere-se: a tentativa vai junto (só a última grava), o retorno recusado
  * pede reconectar, os clientes antigos vão para a fila de Contatos depois de
  * gravar a conexão, e state forjado, vencido, de outro navegador ou mal formado
- * não troca o código nem grava.
+ * não troca o código nem grava. A reconferência de quem iniciou também é a REAL
+ * (iniciadorAindaPodeConectar), sobre um banco simulado: só o próprio
+ * profissional ou a gerência da loja dele grava; colega que é só membro, não.
  */
 const g = vi.hoisted(() => ({
   store: vi.fn(),
@@ -23,6 +25,14 @@ const g = vi.hoisted(() => ({
   watch: vi.fn(),
   reconcile: vi.fn(),
   marcar: vi.fn(),
+  /** banco simulado da reconferência: profissionais e quem é gerência de qual loja */
+  banco: {
+    profissionais: {} as Record<string, { id: string; shop_id: string; user_id: string | null }>,
+    donos: new Set<string>(),
+    gerentes: new Set<string>(),
+    falhar: false,
+    consultas: [] as string[],
+  },
 }));
 
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -30,7 +40,33 @@ vi.mock("@tanstack/react-start/server", () => ({
   getCookie: g.getCookie,
   deleteCookie: g.deleteCookie,
 }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: (tabela: string) => ({
+      select: () => ({
+        eq: (_coluna: string, id: string) => ({
+          maybeSingle: async () => {
+            g.banco.consultas.push(`${tabela}:${id}`);
+            if (g.banco.falhar) return { data: null, error: { message: "banco fora" } };
+            return { data: g.banco.profissionais[id] ?? null, error: null };
+          },
+        }),
+      }),
+    }),
+    rpc: async (nome: string, args: { _shop_id: string; _user_id: string }) => {
+      g.banco.consultas.push(`rpc:${nome}`);
+      return {
+        data:
+          // is_shop_owner: dono/admin; is_shop_manager inclui o gerente (e não decide)
+          (nome === "is_shop_owner" || nome === "is_shop_manager") &&
+          (g.banco.donos.has(`${args._shop_id}:${args._user_id}`) ||
+            (nome === "is_shop_manager" &&
+              g.banco.gerentes.has(`${args._shop_id}:${args._user_id}`))),
+        error: null,
+      };
+    },
+  },
+}));
 vi.mock("@/lib/quest/google-calendar-api.server", async (original) => ({
   ...(await original<typeof import("@/lib/quest/google-calendar-api.server")>()),
   storeGoogleTokens: g.store,
@@ -71,10 +107,22 @@ const ROTAS = [
 ] as const;
 
 const SEGREDO = "segredo-sintetico";
+/** o usuário do profissional p1 (ele mesmo conecta) */
+const DONO_DA_AGENDA = "11111111-1111-4111-8111-111111111111";
+/** colega da mesma loja: só membro */
+const COLEGA = "22222222-2222-4222-8222-222222222222";
+/** dono/admin da loja de p1 (is_shop_owner) */
+const DONA = "33333333-3333-4333-8333-333333333333";
+/** gerente da loja de p1: gerência, mas NÃO dono/admin */
+const GERENTE = "44444444-4444-4444-8444-444444444444";
 /** state real, assinado como o connect/convite assinam, para o profissional p1 */
-const assinar = (tipo: "pro" | "invite" | "wiz" = "pro", ref = "p1") => {
+const assinar = (
+  tipo: "pro" | "invite" | "wiz" = "pro",
+  ref = "p1",
+  iniciador: string | undefined = DONO_DA_AGENDA,
+) => {
   vi.stubEnv("GOOGLE_CLIENT_SECRET", SEGREDO);
-  return signOAuthState(tipo, ref);
+  return signOAuthState(tipo, ref, tipo === "invite" ? undefined : iniciador);
 };
 const nonceDe = (state: string) => state.split(".")[3]!;
 let STATE = "";
@@ -88,6 +136,11 @@ beforeEach(() => {
   vi.stubEnv("GOOGLE_CLIENT_SECRET", SEGREDO);
   vi.stubEnv("GOOGLE_REDIRECT_URI", "");
   STATE = assinar();
+  g.banco.profissionais = { p1: { id: "p1", shop_id: "loja-a", user_id: DONO_DA_AGENDA } };
+  g.banco.donos = new Set([`loja-a:${DONA}`]);
+  g.banco.gerentes = new Set([`loja-a:${GERENTE}`]);
+  g.banco.falhar = false;
+  g.banco.consultas = [];
   g.store.mockReset().mockResolvedValue(undefined);
   g.enfileirar.mockReset().mockResolvedValue(undefined);
   // o navegador devolve o cookie DESTE fluxo (nome derivado do nonce)
@@ -169,7 +222,7 @@ describe.each(ROTAS)("%s", (_nome, handler, caminho) => {
       "assinatura de outro segredo",
       () => {
         vi.stubEnv("GOOGLE_CLIENT_SECRET", "outro-segredo");
-        const s = signOAuthState("pro", "p1");
+        const s = signOAuthState("pro", "p1", DONO_DA_AGENDA);
         vi.stubEnv("GOOGLE_CLIENT_SECRET", SEGREDO);
         return s;
       },
@@ -186,7 +239,19 @@ describe.each(ROTAS)("%s", (_nome, handler, caminho) => {
         return s;
       },
     ],
+    // trocar quem iniciou (colega se passando pelo dono da agenda) invalida a assinatura
+    ["iniciador trocado", () => STATE.replace(DONO_DA_AGENDA, COLEGA)],
     ["mal formado (4 partes)", () => STATE.split(".").slice(0, 4).join(".")],
+    // formato antigo, sem o campo de quem iniciou
+    [
+      "sem o campo de quem iniciou (5 partes)",
+      () =>
+        STATE.split(".")
+          .filter((_p, i) => i !== 4)
+          .join("."),
+    ],
+    // convite com usuário enfiado (o convite nunca tem iniciador)
+    ["convite com iniciador", () => assinar("invite").replace(".-.", `.${COLEGA}.`)],
     ["nonce fora do formato", () => STATE.replace(nonceDe(STATE), "nonce-curto")],
   ];
 
@@ -210,6 +275,74 @@ describe.each(ROTAS)("%s", (_nome, handler, caminho) => {
     expect(motivo(r)).toBe("invalid_state");
     expect(g.fetch).not.toHaveBeenCalled();
     expect(g.store).not.toHaveBeenCalled();
+  });
+
+  const usarState = (novo: string) => {
+    STATE = novo;
+    g.getCookie.mockImplementation((nome: string) =>
+      nome === nomeCookieOAuth(STATE) ? nonceDe(STATE) : undefined,
+    );
+  };
+
+  it("colega da loja (só membro) que iniciou: recusa sem trocar o código nem gravar", async () => {
+    usarState(assinar("pro", "p1", COLEGA));
+    const r = await chamar(handler, caminho);
+    expect(gcal(r)).toBe("error");
+    expect(motivo(r)).toBe("forbidden");
+    expect(g.fetch).not.toHaveBeenCalled();
+    expect(g.store).not.toHaveBeenCalled();
+    expect(g.banco.consultas).toEqual(["professionals:p1", "rpc:is_shop_owner"]);
+  });
+
+  it("gerente da loja que iniciou (gerência, não dono/admin): recusa sem trocar o código nem gravar", async () => {
+    usarState(assinar("pro", "p1", GERENTE));
+    const r = await chamar(handler, caminho);
+    expect(motivo(r)).toBe("forbidden");
+    expect(g.fetch).not.toHaveBeenCalled();
+    expect(g.store).not.toHaveBeenCalled();
+  });
+
+  it("dono/admin da loja que iniciou (assistente): grava", async () => {
+    usarState(assinar("wiz", "p1", DONA));
+    const r = await chamar(handler, caminho);
+    expect(gcal(r)).toBe("ok");
+    expect(g.store).toHaveBeenCalledTimes(1);
+  });
+
+  it("quem iniciou deixou de ser dono/admin durante o consentimento: recusa", async () => {
+    usarState(assinar("pro", "p1", DONA));
+    g.banco.donos.clear();
+    const r = await chamar(handler, caminho);
+    expect(motivo(r)).toBe("forbidden");
+    expect(g.store).not.toHaveBeenCalled();
+  });
+
+  it("deixou de ser dono/admin enquanto o Google trocava o código: reconfere antes de gravar e recusa", async () => {
+    usarState(assinar("pro", "p1", DONA));
+    const trocar = g.fetch.getMockImplementation();
+    g.fetch.mockImplementation(async (...a: unknown[]) => {
+      g.banco.donos.clear(); // retirado no meio da troca
+      return trocar!(...a);
+    });
+    const r = await chamar(handler, caminho);
+    expect(g.fetch).toHaveBeenCalledTimes(1);
+    expect(motivo(r)).toBe("forbidden");
+    expect(g.store).not.toHaveBeenCalled();
+  });
+
+  it("banco fora na reconferência: falha fechada, sem gravar", async () => {
+    g.banco.falhar = true;
+    const r = await chamar(handler, caminho);
+    expect(motivo(r)).toBe("forbidden");
+    expect(g.fetch).not.toHaveBeenCalled();
+    expect(g.store).not.toHaveBeenCalled();
+  });
+
+  it("convite: não há usuário a reconferir e grava", async () => {
+    usarState(assinar("invite"));
+    const r = await chamar(handler, caminho);
+    expect(gcal(r)).toBe("ok");
+    expect(g.banco.consultas).toEqual([]);
   });
 
   it("state válido sem cookie nenhum: recusa", async () => {

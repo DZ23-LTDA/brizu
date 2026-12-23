@@ -7,7 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   apiOk,
-  assertCanManageProfessional,
+  assertPodeConectarGoogleDoProfissional,
   requireApiAuth,
   withApiError,
 } from "@/lib/conta/auth-api.server";
@@ -18,7 +18,10 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
     handlers: {
       POST: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
-        const professional = await assertCanManageProfessional(ctx, params.professionalId);
+        const professional = await assertPodeConectarGoogleDoProfissional(
+          ctx,
+          params.professionalId,
+        );
 
         const rl = await checkRateLimit(`gcal-invite:${ctx.userId}`, 10, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);

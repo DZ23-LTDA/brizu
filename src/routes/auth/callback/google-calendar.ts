@@ -88,6 +88,14 @@ export const Route = createFileRoute("/auth/callback/google-calendar")({
             302,
           );
         }
+        // Quem iniciou ainda pode gerir esta agenda? (a autorização pode ter
+        // mudado nos minutos do consentimento; falha fechada)
+        if (!(await gcal.iniciadorAindaPodeConectar(v))) {
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=forbidden`,
+            302,
+          );
+        }
         const professionalId = v.refId;
 
         const redirectUri = gcal.redirectUriDoRetorno(origin, "/auth/callback/google-calendar");
@@ -140,6 +148,14 @@ export const Route = createFileRoute("/auth/callback/google-calendar")({
           }
         }
 
+        // De novo logo antes de gravar: a troca do código esperou o Google, e a
+        // gerência pode ter sido retirada nesse meio tempo.
+        if (!(await gcal.iniciadorAindaPodeConectar(v))) {
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=forbidden`,
+            302,
+          );
+        }
         try {
           // Criptografa e zera o plaintext; upsert por (professional_id, provider).
           await gcal.storeGoogleTokens({

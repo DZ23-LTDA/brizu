@@ -12,6 +12,7 @@ import { logger } from "@/lib/infra/logger";
  */
 import { createHmac, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { podeConectarGoogleDoProfissional } from "@/lib/google/quem-conecta-google.server";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do
 // Supabase. Client sem tipagem para as tabelas novas — o contrato de
@@ -55,17 +56,30 @@ export function getGoogleEnv(): {
 
 /* ----------------------------- OAuth state ----------------------------- */
 
-/** state = kind.refId.timestamp.nonce.hmac — assinado e preso ao navegador iniciador. */
-export function signOAuthState(kind: OAuthKind, refId: string): string {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Marca do campo "quem iniciou" no convite: lá não há usuário logado. */
+const SEM_INICIADOR = "-";
+
+/**
+ * state = kind.refId.timestamp.nonce.iniciador.hmac — assinado, preso ao
+ * navegador iniciador (cookie com o nonce) e ao USUÁRIO que iniciou: em
+ * "pro"/"wiz" o iniciador é o id dele (o callback reconfere que ele ainda pode
+ * gerir a agenda do profissional); no convite é "-" (o profissional não tem login).
+ */
+export function signOAuthState(kind: OAuthKind, refId: string, iniciador?: string): string {
   const { clientSecret } = getGoogleEnv();
   if (!clientSecret) throw new Error("google_oauth_not_configured");
+  const quem = kind === "invite" ? SEM_INICIADOR : (iniciador ?? "");
+  if (kind === "invite" ? iniciador !== undefined : !UUID_RE.test(quem)) {
+    throw new Error("google_oauth_iniciador_invalido");
+  }
   const ts = Date.now().toString();
   const nonce = randomBytes(24).toString("hex");
   const sig = createHmac("sha256", clientSecret)
-    .update(`${kind}.${refId}.${ts}.${nonce}`)
+    .update(`${kind}.${refId}.${ts}.${nonce}.${quem}`)
     .digest("hex")
     .slice(0, 32);
-  return `${kind}.${refId}.${ts}.${nonce}.${sig}`;
+  return `${kind}.${refId}.${ts}.${nonce}.${quem}.${sig}`;
 }
 
 /**
@@ -92,22 +106,25 @@ function verifyOAuthState(state: string): {
   kind?: OAuthKind;
   refId?: string;
   nonce?: string;
+  iniciador?: string | null;
 } {
   const { clientSecret } = getGoogleEnv();
   if (!clientSecret) return { ok: false };
   const parts = state.split(".");
-  if (parts.length !== 5) return { ok: false };
-  const [kind, refId, ts, nonce, sig] = parts;
+  if (parts.length !== 6) return { ok: false };
+  const [kind, refId, ts, nonce, quem, sig] = parts;
   if (kind !== "pro" && kind !== "invite" && kind !== "wiz") return { ok: false };
   if (!/^[a-f0-9]{48}$/.test(nonce)) return { ok: false };
+  // convite: sempre sem iniciador; pro/wiz: sempre um usuário
+  if (kind === "invite" ? quem !== SEM_INICIADOR : !UUID_RE.test(quem)) return { ok: false };
   const expected = createHmac("sha256", clientSecret)
-    .update(`${kind}.${refId}.${ts}.${nonce}`)
+    .update(`${kind}.${refId}.${ts}.${nonce}.${quem}`)
     .digest("hex")
     .slice(0, 32);
   if (!timingSafeEqualStr(sig, expected)) return { ok: false };
   const age = Date.now() - Number.parseInt(ts, 10);
   if (!Number.isFinite(age) || age < 0 || age > STATE_TTL_MS) return { ok: false };
-  return { ok: true, kind, refId, nonce };
+  return { ok: true, kind, refId, nonce, iniciador: quem === SEM_INICIADOR ? null : quem };
 }
 
 export function verifyOAuthStateCookie(
@@ -117,13 +134,42 @@ export function verifyOAuthStateCookie(
   ok: boolean;
   kind?: OAuthKind;
   refId?: string;
+  iniciador?: string | null;
 } {
   const verified = verifyOAuthState(state);
   if (!verified.ok || !verified.kind || !verified.refId || !verified.nonce || !cookieValue) {
     return { ok: false };
   }
   if (!timingSafeEqualStr(verified.nonce, cookieValue)) return { ok: false };
-  return { ok: true, kind: verified.kind, refId: verified.refId };
+  return {
+    ok: true,
+    kind: verified.kind,
+    refId: verified.refId,
+    iniciador: verified.iniciador ?? null,
+  };
+}
+
+/**
+ * No retorno do Google, ANTES de gravar o token: quem iniciou o fluxo ainda
+ * pode conectar a agenda deste profissional? A mesma regra das rotas
+ * (podeConectarGoogleDoProfissional): o próprio profissional ou o dono/admin
+ * da loja dele, sem o gerente. Convite não tem usuário (o link de uso único é
+ * a autorização). Falha de banco = negado (falha fechada).
+ */
+export async function iniciadorAindaPodeConectar(v: {
+  kind?: OAuthKind;
+  refId?: string;
+  iniciador?: string | null;
+}): Promise<boolean> {
+  if (v.kind === "invite") return v.iniciador === null;
+  if (!v.refId || !v.iniciador || !UUID_RE.test(v.iniciador)) return false;
+  const decisao = await podeConectarGoogleDoProfissional(supabaseAdmin, v.iniciador, v.refId);
+  if (!decisao.ok && decisao.motivo === "erro") {
+    logger.warn("[gcal] reconferência de quem iniciou falhou no banco", {
+      extra: { codigo: decisao.codigo },
+    });
+  }
+  return decisao.ok;
 }
 
 /**
@@ -344,8 +390,12 @@ export async function getValidAccessToken(
  * como a ÚLTIMA tentativa do profissional. Só o retorno dessa tentativa pode
  * gravar a conexão (abas/cliques simultâneos não se sobrescrevem fora de ordem).
  */
-export async function iniciarOAuthGoogle(kind: OAuthKind, professionalId: string): Promise<string> {
-  const state = signOAuthState(kind, professionalId);
+export async function iniciarOAuthGoogle(
+  kind: "pro" | "wiz",
+  professionalId: string,
+  iniciador: string,
+): Promise<string> {
+  const state = signOAuthState(kind, professionalId, iniciador);
   const { error } = await supabaseAdmin.rpc("brizu_registrar_tentativa_google", {
     p_professional: professionalId,
     p_nonce: state.split(".")[3],

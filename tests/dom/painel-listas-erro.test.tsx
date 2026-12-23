@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   rejeitarFotos: false,
   leituras: 0,
   carregandoPapel: false,
+  gerente: false,
+  erroPapel: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -26,6 +28,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 const fixos = vi.hoisted(() => ({
   loja: { id: "loja-a" },
   contextos: [{ kind: "admin", shopId: "loja-a", role: "owner", key: "admin:loja-a" }],
+  contextosGerente: [{ kind: "admin", shopId: "loja-a", role: "manager", key: "admin:loja-a" }],
   semContextos: [] as unknown[],
 }));
 vi.mock("@/hooks/use-active-shop", () => ({
@@ -37,13 +40,18 @@ vi.mock("@/hooks/use-active-shop", () => ({
 }));
 vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({
-    contexts: mocks.carregandoPapel ? fixos.semContextos : fixos.contextos,
+    contexts: mocks.carregandoPapel
+      ? fixos.semContextos
+      : mocks.gerente
+        ? fixos.contextosGerente
+        : fixos.contextos,
     loading: mocks.carregandoPapel,
+    erro: mocks.erroPapel ? "falhou" : null,
   }),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/components/admin/professional-google-calendar", () => ({
-  ProfessionalGoogleCalendar: () => null,
+  ProfessionalGoogleCalendar: () => "BLOCO-DO-GOOGLE",
 }));
 vi.mock("@/lib/loja/professionals-core.functions", () => ({
   syncProfessionalServices: vi.fn(),
@@ -93,6 +101,8 @@ function renderizar(tela: ReactNode) {
 
 beforeEach(() => {
   mocks.falhar = false;
+  mocks.gerente = false;
+  mocks.erroPapel = false;
   mocks.rejeitar = false;
   mocks.rejeitarFotos = false;
   mocks.leituras = 0;
@@ -153,6 +163,47 @@ describe("Profissionais: leitura auxiliar das fotos", () => {
     renderizar(<Profissionais />);
     expect(await screen.findByText("Nenhum profissional cadastrado ainda.")).toBeTruthy();
     expect(screen.queryByText("Não foi possível carregar os profissionais.")).toBeNull();
+  });
+});
+
+describe("Profissionais: quem vê o bloco do Google Agenda", () => {
+  it("dona: vê o bloco de conectar", async () => {
+    renderizar(<Profissionais />);
+    await screen.findByText("Nenhum profissional cadastrado ainda.");
+    fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+    expect(await screen.findByText("BLOCO-DO-GOOGLE")).toBeTruthy();
+  });
+
+  it("gerente: não vê o botão que daria 403, e sim quem pode conectar", async () => {
+    mocks.gerente = true;
+    renderizar(<Profissionais />);
+    await screen.findByText("Nenhum profissional cadastrado ainda.");
+    fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+    expect(await screen.findByText(/só a dona ou o admin da loja conecta/)).toBeTruthy();
+    expect(screen.queryByText("BLOCO-DO-GOOGLE")).toBeNull();
+  });
+});
+
+describe("Profissionais: papel ainda carregando", () => {
+  it("não mostra o bloco do Google nem o aviso de restrição enquanto o papel carrega", async () => {
+    mocks.carregandoPapel = true;
+    renderizar(<Profissionais />);
+    await screen.findByText("Nenhum profissional cadastrado ainda.");
+    fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+    await screen.findByText("Novo profissional");
+    expect(screen.queryByText("BLOCO-DO-GOOGLE")).toBeNull();
+    expect(screen.queryByText(/só a dona ou o admin da loja conecta/)).toBeNull();
+  });
+
+  it("a leitura do papel falhou: também não afirma a restrição", async () => {
+    mocks.erroPapel = true;
+    mocks.gerente = true;
+    renderizar(<Profissionais />);
+    await screen.findByText("Nenhum profissional cadastrado ainda.");
+    fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+    await screen.findByText("Novo profissional");
+    expect(screen.queryByText("BLOCO-DO-GOOGLE")).toBeNull();
+    expect(screen.queryByText(/só a dona ou o admin da loja conecta/)).toBeNull();
   });
 });
 

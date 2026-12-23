@@ -7,7 +7,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   ApiError,
   apiOk,
-  assertCanManageProfessional,
+  assertPodeConectarGoogleDoProfissional,
   requireApiAuth,
   withApiError,
   withIdempotency,
@@ -18,13 +18,13 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
     handlers: {
       GET: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
-        await assertCanManageProfessional(ctx, params.professionalId);
+        await assertPodeConectarGoogleDoProfissional(ctx, params.professionalId);
         const { getGoogleCalendarStatus } = await import("@/lib/quest/google-calendar-api.server");
         return apiOk(await getGoogleCalendarStatus(params.professionalId));
       }),
       DELETE: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
-        await assertCanManageProfessional(ctx, params.professionalId);
+        await assertPodeConectarGoogleDoProfissional(ctx, params.professionalId);
         return withIdempotency(
           ctx,
           request,

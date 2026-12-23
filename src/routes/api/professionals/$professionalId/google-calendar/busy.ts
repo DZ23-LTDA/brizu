@@ -9,7 +9,7 @@ import { z } from "zod";
 import {
   apiError,
   apiOk,
-  assertCanManageProfessional,
+  assertPodeConectarGoogleDoProfissional,
   badRequest,
   requireApiAuth,
   withApiError,
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
     handlers: {
       GET: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
-        await assertCanManageProfessional(ctx, params.professionalId);
+        await assertPodeConectarGoogleDoProfissional(ctx, params.professionalId);
 
         const url = new URL(request.url);
         const parsed = z

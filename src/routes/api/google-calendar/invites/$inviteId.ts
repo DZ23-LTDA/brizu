@@ -6,6 +6,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  assertPodeConectarGoogleDoProfissional,
   forbidden,
   requireApiAuth,
   withApiError,
@@ -18,19 +19,19 @@ export const Route = createFileRoute("/api/google-calendar/invites/$inviteId")({
       DELETE: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
 
-        // Autorização: o convite precisa pertencer a uma loja da qual o
-        // usuário é membro (tenant isolation).
+        // Autorização: a mesma regra de quem conecta o Google Agenda do
+        // profissional do convite (o próprio profissional ou dono/admin da
+        // loja dele), de uma fonte só (assertPodeConectarGoogleDoProfissional).
         const { data: invite } = await supabaseAdmin
           .from("google_connect_invites")
-          .select("id, shop_id")
+          .select("id, professional_id")
           .eq("id", params.inviteId)
           .maybeSingle();
         if (!invite) throw forbidden();
-        const { data: isMember } = await ctx.supabase.rpc("is_shop_member", {
-          _shop_id: (invite as { shop_id: string }).shop_id,
-          _user_id: ctx.userId,
-        });
-        if (!isMember) throw forbidden();
+        await assertPodeConectarGoogleDoProfissional(
+          ctx,
+          (invite as { professional_id: string }).professional_id,
+        );
 
         return withIdempotency(ctx, request, `gcal:invite-revoke:${params.inviteId}`, async () => {
           const gcal = await import("@/lib/quest/google-calendar-api.server");

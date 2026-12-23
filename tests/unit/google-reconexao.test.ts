@@ -220,7 +220,7 @@ beforeEach(() => {
 describe("conexão com o Google: só a última tentativa grava", () => {
   it("iniciar registra o nonce do state como a última tentativa", async () => {
     const g = await api();
-    const state = await g.iniciarOAuthGoogle("pro", "p1");
+    const state = await g.iniciarOAuthGoogle("pro", "p1", "99999999-9999-4999-8999-999999999999");
     expect(rpc("brizu_registrar_tentativa_google").map((c) => c.args)).toEqual([
       { p_professional: "p1", p_nonce: state.split(".")[3] },
     ]);
@@ -236,9 +236,9 @@ describe("conexão com o Google: só a última tentativa grava", () => {
 
   it("falha ao registrar a tentativa: não devolve state (nenhum OAuth solto)", async () => {
     montar({ rpcErro: "brizu_registrar_tentativa_google" });
-    await expect((await api()).iniciarOAuthGoogle("pro", "p1")).rejects.toThrow(
-      /google_oauth_tentativa_falhou/,
-    );
+    await expect(
+      (await api()).iniciarOAuthGoogle("pro", "p1", "99999999-9999-4999-8999-999999999999"),
+    ).rejects.toThrow(/google_oauth_tentativa_falhou/);
   });
 
   it("grava pela função atômica com a tentativa e o refresh token cifrado", async () => {
@@ -287,7 +287,7 @@ describe("conexão com o Google: só a última tentativa grava", () => {
 
   it("retorno de tentativa antiga é recusado (outra aba iniciou depois)", async () => {
     const g = await api();
-    await g.iniciarOAuthGoogle("pro", "p1"); // a tentativa nova vira a última
+    await g.iniciarOAuthGoogle("pro", "p1", "99999999-9999-4999-8999-999999999999"); // a tentativa nova vira a última
     await expect(g.storeGoogleTokens({ ...base, refreshToken: "novo" })).rejects.toThrow(
       /obsoleta/,
     );

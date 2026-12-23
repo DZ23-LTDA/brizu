@@ -1,7 +1,7 @@
 /**
  * Rotas do Google Agenda do profissional (calendar.ts e sync.ts) por
  * COMPORTAMENTO (correção 11): auth-api.server.ts REAL inteiro (sessão,
- * assertCanManageProfessional, withApiError, withIdempotency). Simulados só a
+ * assertPodeConectarGoogleDoProfissional, withApiError, withIdempotency). Simulados só a
  * borda: o createClient do Supabase (token → usuário; profissionais e vínculo
  * com a loja no mock único), a tabela idempotency_keys (mock único estrito) e a
  * integração com o Google.
@@ -133,7 +133,7 @@ beforeEach(() => {
   // sessão do usuário (RLS): o profissional e o vínculo com a loja
   estado.usuario = makeSupabaseMock(
     { professionals: [{ id: PROF, shop_id: LOJA, user_id: "prof-user" }] },
-    { rpc: { is_shop_member: () => false } },
+    { rpc: { is_shop_member: () => false, is_shop_owner: () => false } },
   );
   estado.sb = makeSupabaseMock(
     {

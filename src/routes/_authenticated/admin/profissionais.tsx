@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +84,16 @@ const SEM_PROFISSIONAIS: Professional[] = [];
 
 function ProfessionalsPage() {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
+  const { contexts, loading: carregandoPapel, erro: erroDoPapel } = useUserContexts();
+  // o papel é o da pessoa NA LOJA resolvida. Conectar o Google Agenda de um
+  // profissional é só da dona ou do admin (is_shop_owner no servidor): leva
+  // nome e telefone dos clientes para a conta Google de quem conecta.
+  const papel = contexts.find((c) => c.kind === "admin" && c.shopId === shop?.id)?.role;
+  // null = ainda não dá para saber (papel ou loja carregando, ou a leitura do
+  // papel falhou): não mostra o bloco nem diz "só a dona" à dona. O servidor
+  // segue sendo quem decide (403 para quem não pode).
+  const papelIndefinido = carregandoPapel || lendoLoja || !shop || Boolean(erroDoPapel);
+  const podeConectarGoogle = papelIndefinido ? null : papel === "owner" || papel === "admin";
   // profissionais presos à loja que os carregou (troca de loja não mostra os da anterior)
   const {
     dados: rows,
@@ -220,6 +231,7 @@ function ProfessionalsPage() {
               initial={editing}
               fotoPropria={editing ? (fotosProprias[editing.id] ?? null) : null}
               onPersisted={refazerAvisos}
+              podeConectarGoogle={podeConectarGoogle}
               onSaved={() => {
                 setOpen(false);
                 setEditing(null);
@@ -312,6 +324,7 @@ function ProfessionalForm({
   shopId,
   initial,
   fotoPropria,
+  podeConectarGoogle,
   onSaved,
   onPersisted,
 }: {
@@ -319,6 +332,8 @@ function ProfessionalForm({
   initial: Professional | null;
   /** URL da foto que o próprio profissional pôs; com ela, a da gerência fica travada */
   fotoPropria: string | null;
+  /** dona ou admin da loja: só eles conectam o Google Agenda de outra pessoa (null = carregando) */
+  podeConectarGoogle: boolean | null;
   onSaved: () => void;
   /** o profissional foi gravado (mesmo que os vínculos ainda falhem): refaz os avisos do painel */
   onPersisted: () => void;
@@ -600,11 +615,19 @@ function ProfessionalForm({
         </div>
       </fieldset>
 
-      <ProfessionalGoogleCalendar
-        professionalId={initial?.id ?? null}
-        professionalName={initial?.name ?? "Este profissional"}
-        hasSystemAccess={hasSystemAccess}
-      />
+      {podeConectarGoogle === null ? null : podeConectarGoogle ? (
+        <ProfessionalGoogleCalendar
+          professionalId={initial?.id ?? null}
+          professionalName={initial?.name ?? "Este profissional"}
+          hasSystemAccess={hasSystemAccess}
+        />
+      ) : (
+        <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
+          Google Agenda: só a dona ou o admin da loja conecta a agenda de outra pessoa, porque os
+          horários vão com o nome e o telefone dos clientes. O próprio profissional pode conectar a
+          dele no perfil.
+        </p>
+      )}
 
       <Button type="submit" disabled={isSubmitting || servicesLoading || servicesError}>
         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}

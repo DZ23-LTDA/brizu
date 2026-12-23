@@ -12,6 +12,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
 import { estadoDaSessao } from "@/lib/conta/sessao-viva";
+import { podeConectarGoogleDoProfissional } from "@/lib/google/quem-conecta-google.server";
 
 type ApiAuthContext = {
   userId: string;
@@ -152,27 +153,27 @@ export async function assertShopOwner(ctx: ApiAuthContext, shopId: string): Prom
  */
 
 /**
- * O usuário precisa poder gerir o profissional: o próprio profissional
- * (professionals.user_id) ou membro da loja do profissional. Lança 403/404.
+ * O usuário precisa poder conectar e gerir o Google Agenda do profissional: o
+ * próprio profissional ou o dono/admin da loja dele. A regra está em
+ * podeConectarGoogleDoProfissional (src/lib/google/quem-conecta-google.server.ts),
+ * a mesma das funções do servidor e dos retornos do Google. Lança 400/403;
+ * erro de banco também nega.
  */
-export async function assertCanManageProfessional(
+export async function assertPodeConectarGoogleDoProfissional(
   ctx: ApiAuthContext,
   professionalId: string,
 ): Promise<{ id: string; shop_id: string; user_id: string | null }> {
   if (!/^[0-9a-f-]{36}$/i.test(professionalId)) throw badRequest("invalid_professional_id");
-  const { data: professional } = await ctx.supabase
-    .from("professionals")
-    .select("id, shop_id, user_id")
-    .eq("id", professionalId)
-    .maybeSingle();
-  if (!professional) throw forbidden();
-  if (professional.user_id === ctx.userId) return professional;
-  const { data: isMember } = await ctx.supabase.rpc("is_shop_member", {
-    _shop_id: professional.shop_id,
-    _user_id: ctx.userId,
-  });
-  if (!isMember) throw forbidden();
-  return professional;
+  const decisao = await podeConectarGoogleDoProfissional(ctx.supabase, ctx.userId, professionalId);
+  if (!decisao.ok) {
+    if (decisao.motivo === "erro") {
+      logger.warn("[gcal] autorização da agenda falhou no banco", {
+        extra: { codigo: decisao.codigo },
+      });
+    }
+    throw forbidden();
+  }
+  return decisao.profissional;
 }
 
 /**

@@ -41,14 +41,23 @@ describe("security boundaries", () => {
 
   it("binds Google OAuth state to the browser nonce", async () => {
     const gcal = await import("@/lib/quest/google-calendar-api.server");
-    const state = gcal.signOAuthState("pro", "11111111-1111-4111-8111-111111111111");
+    const quem = "22222222-2222-4222-8222-222222222222";
+    const state = gcal.signOAuthState("pro", "11111111-1111-4111-8111-111111111111", quem);
     const nonce = state.split(".")[3];
 
     expect(gcal.verifyOAuthStateCookie(state, nonce)).toMatchObject({
       ok: true,
       kind: "pro",
       refId: "11111111-1111-4111-8111-111111111111",
+      iniciador: quem,
     });
+    // pro/wiz sem usuário, ou convite com usuário: nem assina
+    expect(() => gcal.signOAuthState("pro", "11111111-1111-4111-8111-111111111111")).toThrow(
+      "google_oauth_iniciador_invalido",
+    );
+    expect(() =>
+      gcal.signOAuthState("invite", "11111111-1111-4111-8111-111111111111", quem),
+    ).toThrow("google_oauth_iniciador_invalido");
     expect(gcal.verifyOAuthStateCookie(state, "0".repeat(48))).toEqual({ ok: false });
     expect(gcal.verifyOAuthStateCookie(state, undefined)).toEqual({ ok: false });
   });

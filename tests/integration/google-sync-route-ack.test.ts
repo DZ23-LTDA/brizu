@@ -9,12 +9,12 @@ import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-moc
  * teste confere o que ficou na tabela em vez de qual método foi chamado.
  *
  * ESCOPO: comportamento da rota (recibo/ACK, estados transitórios). A camada
- * de auth-api (requireApiAuth, withIdempotency, assertCanManageProfessional) é
+ * de auth-api (requireApiAuth, withIdempotency, assertPodeConectarGoogleDoProfissional) é
  * SIMULADA aqui de propósito. A mesma rota com essa camada REAL (chave exigida
  * e validada, claim/replay em idempotency_keys, falha ao gravar a resposta,
  * corrida com a mesma chave, 401/403) é testada em
  * tests/unit/google-agenda-rotas-idempotencia.test.ts; a autorização real
- * também no describe "assertCanManageProfessional (função real)" abaixo.
+ * também no describe "assertPodeConectarGoogleDoProfissional (função real)" abaixo.
  */
 const mocks = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
@@ -44,7 +44,7 @@ vi.mock("@/lib/infra/secrets.server", () => ({
 }));
 vi.mock("@/lib/conta/auth-api.server", () => ({
   requireApiAuth: vi.fn().mockResolvedValue({ tenantId: "shop-a" }),
-  assertCanManageProfessional: mocks.autorizar,
+  assertPodeConectarGoogleDoProfissional: mocks.autorizar,
   withApiError: (handler: unknown) => handler,
   // como o real: resposta definitiva fica gravada e é repetida sem reexecutar;
   // a transitória não é gravada (repetir a mesma chave reavalia)
@@ -324,7 +324,7 @@ describe("manual Google sync acknowledges only confirmed work", () => {
 
   // Prova só a ORDEM na rota (a autorização roda antes de qualquer leitura ou
   // ida ao Google). A regra da autorização em si (dono, membro, outra loja) é
-  // provada com a função REAL no describe "assertCanManageProfessional" abaixo.
+  // provada com a função REAL no describe "assertPodeConectarGoogleDoProfissional" abaixo.
   it("autorização recusada: a rota para antes de ler a conexão ou ir ao Google", async () => {
     mocks.autorizar.mockRejectedValue(new Error("FORBIDDEN"));
     await expect(execute("k-x", "pro-b")).rejects.toThrow("FORBIDDEN");
@@ -371,7 +371,7 @@ describe("manual Google sync acknowledges only confirmed work", () => {
  * de um profissional. O banco do usuário (RLS) é o mock único; a loja de cada
  * profissional vem da tabela, e a pertinência à loja vem da função do banco.
  */
-describe("assertCanManageProfessional (função real)", () => {
+describe("assertPodeConectarGoogleDoProfissional (função real)", () => {
   const USUARIO = "11111111-1111-4111-8111-111111111111";
   const PRO_PROPRIO = "22222222-2222-4222-8222-222222222222"; // o próprio usuário
   const PRO_DA_LOJA = "33333333-3333-4333-8333-333333333333"; // loja onde ele é membro
@@ -382,7 +382,7 @@ describe("assertCanManageProfessional (função real)", () => {
     const real = await vi.importActual<typeof import("@/lib/conta/auth-api.server")>(
       "@/lib/conta/auth-api.server",
     );
-    return real.assertCanManageProfessional;
+    return real.assertPodeConectarGoogleDoProfissional;
   }
 
   // O módulo real (e o que ele importa) é carregado UMA vez, aqui, com prazo
@@ -393,7 +393,7 @@ describe("assertCanManageProfessional (função real)", () => {
   beforeAll(async () => {
     autorizar = await autorizacaoReal();
   }, 30_000);
-  function contexto() {
+  function contexto({ donaOuAdmin = false, gerente = false } = {}) {
     const banco = makeSupabaseMock(
       {
         professionals: [
@@ -405,9 +405,20 @@ describe("assertCanManageProfessional (função real)", () => {
       {
         gravar: true,
         rpc: {
+          // membro de qualquer papel da loja-a...
           is_shop_member: (args) => {
             const a = args as { _shop_id: string; _user_id: string };
             return a._shop_id === "loja-a" && a._user_id === USUARIO;
+          },
+          // ...da gerência (dono/admin/gerente) quando o caso diz: NÃO decide
+          is_shop_manager: (args) => {
+            const a = args as { _shop_id: string; _user_id: string };
+            return (donaOuAdmin || gerente) && a._shop_id === "loja-a" && a._user_id === USUARIO;
+          },
+          // ...e dono/admin (is_shop_owner): a regra de quem conecta o Google
+          is_shop_owner: (args) => {
+            const a = args as { _shop_id: string; _user_id: string };
+            return donaOuAdmin && a._shop_id === "loja-a" && a._user_id === USUARIO;
           },
         },
       },
@@ -427,10 +438,26 @@ describe("assertCanManageProfessional (função real)", () => {
     semGravar(banco);
   });
 
-  it("membro da loja do profissional pode", async () => {
+  it("colega da loja (só membro): 403, sem gravar", async () => {
+    // conectar o Google dele à agenda de outro levaria os clientes do colega
+    // para a conta Google de quem conectou
     const { banco, ctx } = contexto();
+    await expect(autorizar(ctx, PRO_DA_LOJA)).rejects.toMatchObject({ status: 403 });
+    expect(banco.chamadasRpc).toEqual([expect.objectContaining({ nome: "is_shop_owner" })]);
+    semGravar(banco);
+  });
+
+  it("gerente da loja (gerência, não dono/admin): 403, sem gravar", async () => {
+    // conectar leva nome e telefone dos clientes para a conta Google pessoal
+    const { banco, ctx } = contexto({ gerente: true });
+    await expect(autorizar(ctx, PRO_DA_LOJA)).rejects.toMatchObject({ status: 403 });
+    semGravar(banco);
+  });
+
+  it("dono/admin da loja do profissional pode", async () => {
+    const { banco, ctx } = contexto({ donaOuAdmin: true });
     await expect(autorizar(ctx, PRO_DA_LOJA)).resolves.toMatchObject({ shop_id: "loja-a" });
-    expect(banco.chamadasRpc).toEqual([expect.objectContaining({ nome: "is_shop_member" })]);
+    expect(banco.chamadasRpc).toEqual([expect.objectContaining({ nome: "is_shop_owner" })]);
   });
 
   it("profissional de OUTRA loja: 403, perguntando pela loja DELE (não pela do usuário)", async () => {

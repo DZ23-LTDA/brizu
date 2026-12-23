@@ -30,7 +30,7 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
     if (professionalId === "me") {
       professionalId = await resolveMyProfessionalId(context.supabase, context.userId);
     }
-    await assertCanManageProfessional(context.supabase, context.userId, professionalId);
+    await assertPodeConectarGoogleDoProfissional(context.supabase, context.userId, professionalId);
 
     /*
      * A allow-list anterior incluía `data.origin` como primeiro elemento, então
@@ -60,7 +60,7 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
     }
 
     const gcal = await import("@/lib/quest/google-calendar-api.server");
-    const state = await gcal.iniciarOAuthGoogle("pro", professionalId);
+    const state = await gcal.iniciarOAuthGoogle("pro", professionalId, context.userId);
     setCookie(gcal.nomeCookieOAuth(state), state.split(".")[3]!, gcal.oauthStateCookieOptions());
     return { url: gcal.buildAuthorizationUrl(state, origin) };
   });
@@ -102,31 +102,21 @@ async function resolveMyProfessionalId(supabase: AuthedSupabase, userId: string)
 }
 
 /**
- * Autoriza o caller a agir sobre a agenda de um profissional.
- * Aceita: o próprio profissional (professionals.user_id) ou um membro da loja
- * à qual o profissional pertence. A leitura passa pelo client com RLS do usuário,
- * então lojas de terceiros simplesmente não retornam linha.
+ * Autoriza o caller a agir sobre o Google Agenda de um profissional: a mesma
+ * regra das rotas de API e dos retornos do Google, de uma fonte só
+ * (podeConectarGoogleDoProfissional): o próprio profissional ou o dono/admin
+ * da loja dele. A leitura passa pelo client com RLS do usuário.
  */
-async function assertCanManageProfessional(
+async function assertPodeConectarGoogleDoProfissional(
   supabase: AuthedSupabase,
   userId: string,
   professionalId: string,
 ) {
-  const { data: professional } = await supabase
-    .from("professionals")
-    .select("id, shop_id, user_id")
-    .eq("id", professionalId)
-    .maybeSingle();
-
-  if (!professional) throw new Error("forbidden");
-  if (professional.user_id === userId) return professional;
-
-  const { data: isMember } = await supabase.rpc("is_shop_member", {
-    _shop_id: professional.shop_id,
-    _user_id: userId,
-  });
-  if (!isMember) throw new Error("forbidden");
-  return professional;
+  const { podeConectarGoogleDoProfissional } =
+    await import("@/lib/google/quem-conecta-google.server");
+  const decisao = await podeConectarGoogleDoProfissional(supabase, userId, professionalId);
+  if (!decisao.ok) throw new Error("forbidden");
+  return decisao.profissional;
 }
 
 /**

@@ -10,7 +10,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
 
 import {
-  assertCanManageProfessional,
+  assertPodeConectarGoogleDoProfissional,
   requireApiAuth,
   withApiError,
   withIdempotency,
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
     handlers: {
       POST: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
-        await assertCanManageProfessional(ctx, params.professionalId);
+        await assertPodeConectarGoogleDoProfissional(ctx, params.professionalId);
 
         return withIdempotency(ctx, request, `gcal:sync:${params.professionalId}`, async () => {
           const gcal = await import("@/lib/quest/google-calendar-api.server");

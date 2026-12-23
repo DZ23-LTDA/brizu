@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 
+/** quem iniciou o fluxo (vai assinado no state de "pro" e "wiz") */
+const QUEM = "99999999-9999-4999-8999-999999999999";
+
 beforeAll(() => {
   // Segredo só de teste: assina/verifica o state.
   process.env.GOOGLE_CLIENT_ID = "cliente-teste";
@@ -22,7 +25,7 @@ describe("Google num clique: volta segura ao assistente", () => {
 
   it("state 'wiz' assinado E com o cookie deste navegador volta ao /configurar", async () => {
     const g = await import("@/lib/quest/google-calendar-api.server");
-    const state = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111");
+    const state = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111", QUEM);
     const cookie = state.split(".")[3];
     expect(g.destinoDoRetornoGoogle("https://brizu.com.br", state, cookie)).toBe(
       "https://brizu.com.br/configurar?passo=google",
@@ -32,12 +35,12 @@ describe("Google num clique: volta segura ao assistente", () => {
   it("sem cookie, com cookie de outro fluxo, adulterado ou ausente volta ao perfil", async () => {
     const g = await import("@/lib/quest/google-calendar-api.server");
     const perfil = "https://brizu.com.br/professional/perfil";
-    const wiz = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111");
-    const outro = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111");
+    const wiz = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111", QUEM);
+    const outro = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111", QUEM);
     // state capturado de outro navegador (sem o cookie) não leva ao assistente
     expect(g.destinoDoRetornoGoogle("https://brizu.com.br", wiz, undefined)).toBe(perfil);
     expect(g.destinoDoRetornoGoogle("https://brizu.com.br", wiz, outro.split(".")[3])).toBe(perfil);
-    const pro = g.signOAuthState("pro", "11111111-1111-1111-1111-111111111111");
+    const pro = g.signOAuthState("pro", "11111111-1111-1111-1111-111111111111", QUEM);
     expect(g.destinoDoRetornoGoogle("https://brizu.com.br", pro, pro.split(".")[3])).toBe(perfil);
     expect(g.destinoDoRetornoGoogle("https://brizu.com.br", null, undefined)).toBe(perfil);
     expect(g.destinoDoRetornoGoogle("https://brizu.com.br", "lixo", "x")).toBe(perfil);
@@ -125,7 +128,11 @@ describe("Google num clique: volta segura ao assistente", () => {
         if (env === undefined) delete process.env.GOOGLE_REDIRECT_URI;
         else process.env.GOOGLE_REDIRECT_URI = env;
         for (const kind of ["pro", "wiz", "invite"] as const) {
-          const st = g.signOAuthState(kind, "11111111-1111-1111-1111-111111111111");
+          const st = g.signOAuthState(
+            kind,
+            "11111111-1111-1111-1111-111111111111",
+            kind === "invite" ? undefined : QUEM,
+          );
           const enviado = new URL(
             g.buildAuthorizationUrl(st, "https://brizu.com.br"),
           ).searchParams.get("redirect_uri");
@@ -142,8 +149,8 @@ describe("Google num clique: volta segura ao assistente", () => {
 
   it("cada conexão tem o próprio cookie: duas abas não se atrapalham", async () => {
     const g = await import("@/lib/quest/google-calendar-api.server");
-    const a = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111");
-    const b = g.signOAuthState("pro", "11111111-1111-1111-1111-111111111111");
+    const a = g.signOAuthState("wiz", "11111111-1111-1111-1111-111111111111", QUEM);
+    const b = g.signOAuthState("pro", "11111111-1111-1111-1111-111111111111", QUEM);
     expect(g.nomeCookieOAuth(a)).not.toBe(g.nomeCookieOAuth(b));
     expect(g.nomeCookieOAuth(a)).toMatch(/^dz23_gcal_oauth_[a-f0-9]{16}$/);
     expect(g.nomeCookieOAuth("lixo")).toBe("dz23_gcal_oauth");

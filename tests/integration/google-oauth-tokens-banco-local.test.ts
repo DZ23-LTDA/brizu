@@ -160,7 +160,8 @@ describe.runIf(LIGADO)("retorno do OAuth grava os tokens cifrados no banco local
 
   it("grava só o envelope cifrado, que abre com a chave; nada em claro na linha, no log ou na resposta", async () => {
     const gcal = await import("@/lib/quest/google-calendar-api.server");
-    const state = await gcal.iniciarOAuthGoogle("pro", prof);
+    // a dona da agenda inicia (o retorno reconfere que ela ainda pode conectar)
+    const state = await gcal.iniciarOAuthGoogle("pro", prof, dona);
     g.cookies.set(gcal.nomeCookieOAuth(state), state.split(".")[3]!);
     const { Route } = await import("@/routes/auth/callback/google-calendar");
     const GET = (
