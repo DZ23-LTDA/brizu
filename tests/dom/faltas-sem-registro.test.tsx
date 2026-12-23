@@ -159,4 +159,74 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
     await verFaltas();
     expect(await screen.findByText(/confira também as mais antigas/)).toBeTruthy();
   });
+
+  describe("variante chip (a Agenda)", () => {
+    it("vira um chip com a contagem no nome, anunciado como status e com alvo de 44 px", async () => {
+      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      const chip = await screen.findByRole("button", { name: /^2 faltas sem registro/ });
+      expect(chip.className).toContain("h-11");
+      expect(chip.closest('[role="status"]')).toBeTruthy();
+      // pendência de trabalho, não erro: nada de alerta nem de vermelho cheio
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(chip.className).not.toContain("faltou");
+      expect(screen.queryByRole("button", { name: /Registrar para cobrança/ })).toBeNull();
+    });
+
+    it("abre a lista numa janela, registra uma falta e o chip segue com as que restam", async () => {
+      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      const chip = await screen.findByRole("button", { name: /^2 faltas sem registro/ });
+      await act(async () => {
+        fireEvent.click(chip);
+      });
+      expect(await screen.findByRole("dialog")).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: /Registrar para cobrança a falta de Ana/ }),
+        );
+      });
+      await waitFor(() => expect(mocks.registrar).toHaveBeenCalledTimes(1));
+      // com a janela aberta o resto da página fica oculto para o leitor de tela: confere o chip assim mesmo
+      expect(
+        await screen.findByRole("button", { name: /^1 falta sem registro/, hidden: true }),
+      ).toBeTruthy();
+    });
+
+    it("registrar a última falta fecha a janela e o chip some sem erro", async () => {
+      mocks.ler.mockResolvedValue(resposta([falta("ag-1", "Ana")]));
+      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      const chip = await screen.findByRole("button", { name: /^1 falta sem registro/ });
+      await act(async () => {
+        fireEvent.click(chip);
+      });
+      await act(async () => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: /Registrar para cobrança a falta de Ana/ }),
+        );
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.queryByRole("button", { name: /faltas? sem registro/ })).toBeNull();
+    });
+
+    it("com 1 falta, o nome é no singular; sem falta, nada aparece", async () => {
+      mocks.ler.mockResolvedValue(resposta([falta("ag-1", "Ana")]));
+      const { unmount } = render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      expect(await screen.findByRole("button", { name: /^1 falta sem registro/ })).toBeTruthy();
+      unmount();
+      mocks.ler.mockResolvedValue(resposta([]));
+      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
+      // a resposta sem faltas já foi aplicada: o chip não volta
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("não conseguir conferir continua sendo alerta (nunca vira 'nada pendente')", async () => {
+      mocks.ler.mockRejectedValue(new Error("falhou"));
+      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Conferir de novo" })).toBeTruthy();
+    });
+  });
 });

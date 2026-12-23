@@ -47,7 +47,7 @@ describe("Agenda, aba Por situação", () => {
     const { APPOINTMENT_STATUS_DEFS } = await import("@/lib/appointment-status");
     expect(APPOINTMENT_STATUS_DEFS.arrived.label).toBe("Chegou");
     expect(APPOINTMENT_STATUS_DEFS.no_show.label).toBe("Faltou");
-    const legenda = fonte("src/components/agenda/timeline-day.tsx");
+    const legenda = fonte("src/components/agenda/legenda-da-agenda.tsx");
     expect(legenda).toContain('{ label: "Faltou", status: "no_show" }');
     expect(legenda).not.toMatch(/label: "No-show"/);
   });

@@ -119,6 +119,7 @@ import {
 } from "@/lib/agenda/expediente/business-hours";
 
 import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
+import { LegendaDaAgenda } from "@/components/agenda/legenda-da-agenda";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
@@ -1072,7 +1073,14 @@ function AgendaPage() {
       />
       <div className="flex flex-wrap items-end gap-4 justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>
+            {/* varredura da LOJA (não depende do dia/visão nem de a grade ter carregado); relê a cada nova
+                carga da grade. Pendência de trabalho, não erro: um chip de atenção no nível do título, depois
+                dele no DOM (o leitor de tela ouve "Agenda" antes) e sem empurrar a grade (era uma faixa de
+                ~58 px mais o respiro, acima das abas) */}
+            <FaltasSemRegistro variante="chip" shopId={shop?.id ?? null} atualizacao={rows} />
+          </div>
           {/* no celular as abas logo abaixo já dizem isso (e não há arraste): sem a frase, a grade sobe */}
           {celular ? null : (
             <p className="text-sm text-muted-foreground">
@@ -1155,11 +1163,6 @@ function AgendaPage() {
         />
       )}
 
-      {/* varredura da LOJA (não depende do dia/visão nem de a grade ter carregado); relê a cada
-          nova carga da grade. Logo acima das abas, em todas as larguras, com a ordem do DOM igual à
-          visual: o aviso entra depois da leitura e, no topo, empurrava a página inteira (CLS); aqui só
-          empurra as abas e a lista, e o leitor de tela ouve o título "Agenda" antes dele */}
-      <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={rows} />
       <Tabs
         value={view}
         onValueChange={(v) => {
@@ -1303,70 +1306,76 @@ function AgendaPage() {
                   em &quot;Novo&quot; para agendar.
                 </p>
               ) : null}
-              <TimelineDay
-                date={diaExibido}
-                startHour={dayHours.startHour}
-                endHour={dayHours.endHour}
-                professionals={profissionaisDoDia}
-                appointments={
-                  rows.map((r) => ({
-                    ...r,
-                    client: r.client
-                      ? {
-                          ...r.client,
-                          com_clube: !!r.client.id && clientesComClube.has(r.client.id),
-                        }
-                      : null,
-                  })) as unknown as TimelineAppt[]
-                }
-                intervalo={intervaloDoDia}
-                clubeLigado={clubeLigado}
-                lojaId={shop?.id ?? null}
-                blocks={(
-                  blocks as unknown as Array<{
-                    id: string;
-                    professional_id: string | null;
-                    starts_at: string;
-                    ends_at: string;
-                    title: string;
-                  }>
-                ).filter((b) => diaNaLoja(b.starts_at) === diaExibido)}
-                onSlotClick={(profId, time) => {
-                  if (profId === "none") {
-                    toast.error("Selecione um profissional válido para agendar.");
-                    return;
+              {/* a grade e, logo abaixo dela, a legenda que a explica */}
+              <div className="min-w-0 space-y-3">
+                <TimelineDay
+                  date={diaExibido}
+                  startHour={dayHours.startHour}
+                  endHour={dayHours.endHour}
+                  professionals={profissionaisDoDia}
+                  appointments={
+                    rows.map((r) => ({
+                      ...r,
+                      client: r.client
+                        ? {
+                            ...r.client,
+                            com_clube: !!r.client.id && clientesComClube.has(r.client.id),
+                          }
+                        : null,
+                    })) as unknown as TimelineAppt[]
                   }
-                  setBookingSlot({ profId, time });
-                  setBookingOpen(true);
-                }}
-                onApptClick={setSelectedAppointmentId}
-                onApptMove={async (apptId, profId, time) => {
-                  const appt = rows.find((r) => r.id === apptId);
-                  const lojaDoMovimento = shop?.id ?? null;
-                  if (!appt || !lojaDoMovimento) return;
-                  // mesmo dia que a grade carregou; a duração é a do atendimento,
-                  // decidida no banco
-                  const newStart = instanteNaLoja(diaExibido, time);
-                  const targetProf = profId === "none" ? appt.professional_id : profId;
-                  if (!targetProf) {
-                    toast.error("Selecione um profissional válido para mover.");
-                    return;
-                  }
-                  if (!mountedRef.current || lojaVivaRef.current !== lojaDoMovimento) {
-                    toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
-                    return;
-                  }
-                  tentativaDeMoverRef.current += 1;
-                  await moverNoBanco({
-                    apptId,
-                    targetProf,
-                    inicio: newStart.toISOString(),
-                    loja: lojaDoMovimento,
-                    tentativa: tentativaDeMoverRef.current,
-                    confirmados: { google: false, expediente: false },
-                  });
-                }}
-              />
+                  intervalo={intervaloDoDia}
+                  clubeLigado={clubeLigado}
+                  lojaId={shop?.id ?? null}
+                  blocks={(
+                    blocks as unknown as Array<{
+                      id: string;
+                      professional_id: string | null;
+                      starts_at: string;
+                      ends_at: string;
+                      title: string;
+                    }>
+                  ).filter((b) => diaNaLoja(b.starts_at) === diaExibido)}
+                  onSlotClick={(profId, time) => {
+                    if (profId === "none") {
+                      toast.error("Selecione um profissional válido para agendar.");
+                      return;
+                    }
+                    setBookingSlot({ profId, time });
+                    setBookingOpen(true);
+                  }}
+                  onApptClick={setSelectedAppointmentId}
+                  onApptMove={async (apptId, profId, time) => {
+                    const appt = rows.find((r) => r.id === apptId);
+                    const lojaDoMovimento = shop?.id ?? null;
+                    if (!appt || !lojaDoMovimento) return;
+                    // mesmo dia que a grade carregou; a duração é a do atendimento,
+                    // decidida no banco
+                    const newStart = instanteNaLoja(diaExibido, time);
+                    const targetProf = profId === "none" ? appt.professional_id : profId;
+                    if (!targetProf) {
+                      toast.error("Selecione um profissional válido para mover.");
+                      return;
+                    }
+                    if (!mountedRef.current || lojaVivaRef.current !== lojaDoMovimento) {
+                      toast.error(
+                        "A loja mudou no meio da operação. O agendamento não foi movido.",
+                      );
+                      return;
+                    }
+                    tentativaDeMoverRef.current += 1;
+                    await moverNoBanco({
+                      apptId,
+                      targetProf,
+                      inicio: newStart.toISOString(),
+                      loja: lojaDoMovimento,
+                      tentativa: tentativaDeMoverRef.current,
+                      confirmados: { google: false, expediente: false },
+                    });
+                  }}
+                />
+                <LegendaDaAgenda />
+              </div>
               <AgendaSidePanel
                 shopId={shop?.id}
                 date={diaExibido}

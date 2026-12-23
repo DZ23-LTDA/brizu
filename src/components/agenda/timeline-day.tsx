@@ -9,8 +9,8 @@ import {
 import { useEffect, useId, useMemo, useState, useRef, type KeyboardEvent } from "react";
 import { Cake, Crown, Repeat } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { STATUS_SHELL, STATUS_TEXT } from "@/components/agenda/estilo-do-status";
 import type { UiAppointmentStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { formatMoney } from "@/lib/comum/format";
@@ -48,27 +48,6 @@ type Professional = { id: string; name: string };
 // (ex.: chamadas legadas). A grade real vem de business_hours, propagada pela página da Agenda.
 const DEFAULT_START_HOUR = 7;
 const DEFAULT_END_HOUR = 22;
-
-// Shell = background + border only. Text colors are applied explicitly
-// (#111827 / #374151) so contrast stays WCAG AA in light mode regardless
-// of the status color. Dark-mode shells keep their own lighter text tokens.
-const STATUS_SHELL: Record<UiAppointmentStatus, string> = {
-  pending: "bg-status-aviso-bg border-status-aviso",
-  confirmed: "bg-status-info-bg border-status-info",
-  arrived: "bg-status-chegou-bg border-status-chegou",
-  completed: "bg-status-sucesso-bg border-status-sucesso",
-  canceled: "bg-status-neutro-bg border-status-neutro",
-  no_show: "bg-status-faltou-bg border-status-faltou",
-};
-
-const STATUS_TEXT: Record<UiAppointmentStatus, string> = {
-  pending: "text-status-aviso-fg",
-  confirmed: "text-status-info-fg",
-  arrived: "text-status-chegou-fg",
-  completed: "text-status-sucesso-fg",
-  canceled: "text-status-neutro-fg",
-  no_show: "text-status-faltou-fg",
-};
 
 const ROTULO_STATUS: Record<UiAppointmentStatus, string> = {
   pending: "Aguardando",
@@ -323,7 +302,7 @@ export function TimelineDay({
             {labels.map((t) => (
               <div
                 key={t}
-                className="text-xs text-muted-foreground text-right pr-2 border-b border-border/40"
+                className="text-xs text-muted-foreground text-right pl-3 pr-2 border-b border-border/40"
                 style={{ height: PX_PER_SLOT }}
               >
                 {t.endsWith(":00") ? t : ""}
@@ -586,41 +565,5 @@ function CartaoConteudo({
         <div className="sr-only">{a.service?.name ?? "Serviço"}</div>
       )}
     </>
-  );
-}
-
-export function TimelineLegend() {
-  // A legenda lista exatamente os estados que esta timeline consegue renderizar.
-  // "Em curso" saiu: não existe no enum `appointment_status` nem em coluna alguma,
-  // então nenhum agendamento jamais apareceria com essa cor.
-  const items: { label: string; status: UiAppointmentStatus }[] = [
-    { label: "Aguardando", status: "pending" },
-    { label: "Confirmado", status: "confirmed" },
-    { label: "Chegou", status: "arrived" },
-    { label: "Finalizado", status: "completed" },
-    { label: "Cancelado", status: "canceled" },
-    { label: "Faltou", status: "no_show" },
-  ];
-  // Chave de leitura da grade, não uma seção: um rótulo discreto (apoio, no corpo normal e na cor de apoio) e os
-  // selos na mesma linha. Sem título em negrito e sem cartão, para não competir com "Horários disponíveis".
-  return (
-    <div
-      role="group"
-      aria-label="Legenda"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1.5"
-    >
-      <span aria-hidden="true" className="text-xs text-muted-foreground">
-        Legenda
-      </span>
-      {items.map((i) => (
-        <Badge
-          key={i.status}
-          variant="outline"
-          className={cn("border font-medium", STATUS_SHELL[i.status], STATUS_TEXT[i.status])}
-        >
-          {i.label}
-        </Badge>
-      ))}
-    </div>
   );
 }

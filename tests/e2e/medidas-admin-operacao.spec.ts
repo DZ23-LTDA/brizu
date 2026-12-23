@@ -79,35 +79,39 @@ for (const tema of TEMAS)
               await page.evaluate(() => window.scrollTo(0, 0));
             }
           }
-          // a faixa de faltas sem registro (fixture painel-do-profissional.sql) tem de estar na
-          // Agenda: fechada (uma linha) e aberta (a lista com "Registrar para cobrança")
+          // o chip de faltas sem registro (fixture painel-do-profissional.sql) tem de estar na
+          // Agenda: fechado (no nível do título, com alvo de 44 px) e aberto (a janela com a lista
+          // e "Registrar para cobrança")
           if (tela.caminho === "/admin/agenda") {
-            const verFaltas = page.getByRole("button", { name: "Ver faltas" });
+            const verFaltas = page.getByRole("button", { name: /^\d+ faltas? sem registro/ });
             await expect(
               verFaltas,
-              "a faixa de faltas sem registro aparece na Agenda",
+              "o chip de faltas sem registro aparece na Agenda",
             ).toBeVisible();
+            const caixaDoChip = await verFaltas.boundingBox();
+            expect(caixaDoChip?.height ?? 0, "alvo do chip de faltas").toBeGreaterThanOrEqual(44);
             const fechada = await medirTela(page, l.celular);
             for (const f of fechada.foraDaTela)
-              problemas.push(`${tela.caminho} faixa fechada: fora da tela ${f}`);
+              problemas.push(`${tela.caminho} chip fechado: fora da tela ${f}`);
             await verFaltas.click();
             await expect(
               page.getByRole("button", { name: /Registrar para cobrança/ }).first(),
             ).toBeVisible();
-            await conferirAxe(page, `${tela.caminho} faixa aberta ${l.nome} ${tema}`).catch(
+            await conferirAxe(page, `${tela.caminho} chip aberto ${l.nome} ${tema}`).catch(
               (erro: Error) =>
                 problemas.push(
-                  `${tela.caminho} faixa aberta: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,
+                  `${tela.caminho} chip aberto: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,
                 ),
             );
-            // a faixa aberta também é medida (rolagem, fora da tela, toque), não só o axe
+            // a chip aberto também é medida (rolagem, fora da tela, toque), não só o axe
             const aberta = await medirTela(page, l.celular);
-            if (aberta.estouro) problemas.push(`${tela.caminho} faixa aberta: rolagem horizontal`);
+            if (aberta.estouro) problemas.push(`${tela.caminho} chip aberto: rolagem horizontal`);
             for (const f of aberta.foraDaTela)
-              problemas.push(`${tela.caminho} faixa aberta: fora da tela ${f}`);
+              problemas.push(`${tela.caminho} chip aberto: fora da tela ${f}`);
             for (const a of aberta.alvosPequenos)
-              problemas.push(`${tela.caminho} faixa aberta: toque pequeno ${a}`);
-            await page.getByRole("button", { name: "Ocultar faltas" }).click();
+              problemas.push(`${tela.caminho} chip aberto: toque pequeno ${a}`);
+            await page.keyboard.press("Escape");
+            await expect(verFaltas).toBeVisible();
           }
           const m = await medirTela(page, l.celular);
           if (m.estouro)

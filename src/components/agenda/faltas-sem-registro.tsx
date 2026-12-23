@@ -4,6 +4,13 @@ import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   JANELA_FALTAS_SEM_REGISTRO_DIAS,
   faltasSemRegistro,
   recordNoShow,
@@ -31,14 +38,22 @@ type Leitura =
  *
  * `atualizacao`: qualquer valor que muda quando a tela recarrega (a lista carregada);
  * cada mudança relê a varredura.
+ *
+ * `variante`: "faixa" (padrão, o aviso com a contagem e "Ver faltas") ou "chip" (a Agenda): é pendência
+ * de trabalho, não erro, então vira um chip de atenção no nível do título, com a contagem no nome, que
+ * abre a lista numa janela. O chip nunca some enquanto houver falta sem registro.
  */
 export function FaltasSemRegistro({
   shopId,
   atualizacao,
+  variante = "faixa",
 }: {
   shopId: string | null;
   atualizacao?: unknown;
+  variante?: "faixa" | "chip";
 }) {
+  // no chip, os avisos de erro e de teto ocupam a linha inteira do cabeçalho
+  const cheio = variante === "chip" ? "basis-full " : "";
   const ler = useServerFn(faltasSemRegistro);
   const registrarFn = useServerFn(recordNoShow);
   const lerRef = useRef(ler);
@@ -92,7 +107,7 @@ export function FaltasSemRegistro({
     return (
       <div
         role="alert"
-        className="rounded-md border border-status-faltou-fg/40 bg-status-faltou-bg p-3 text-sm space-y-2"
+        className={`${cheio}rounded-md border border-status-faltou-fg/40 bg-status-faltou-bg p-3 text-sm space-y-2`}
       >
         <p className="flex items-center gap-2 font-semibold text-status-faltou-fg">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
@@ -111,7 +126,7 @@ export function FaltasSemRegistro({
     // mais antiga da janela sem registro; isso não pode sumir calado
     if (!leitura.truncado) return null;
     return (
-      <div role="alert" className="rounded-md border p-3 text-sm text-muted-foreground">
+      <div role="alert" className={`${cheio}rounded-md border p-3 text-sm text-muted-foreground`}>
         Há muitas faltas nos últimos {JANELA_FALTAS_SEM_REGISTRO_DIAS} dias e nem todas puderam ser
         conferidas. Confira as faltas mais antigas pela Agenda.
       </div>
@@ -128,6 +143,8 @@ export function FaltasSemRegistro({
     }
     if (r === "falhou") return;
     if (r === "ok") toast.success("Falta registrada para cobrança.");
+    // era a última: a janela fecha antes de o chip sumir (sem desmontar aberta, com o foco perdido)
+    if (pendentes.every((f) => f.id === id)) setAberta(false);
     // tira SÓ esta; as outras pendências continuam na tela
     setLido((atual) =>
       atual && atual.leitura.estado === "ok"
@@ -143,6 +160,69 @@ export function FaltasSemRegistro({
     pendentes.length === 1
       ? "1 falta marcada está sem registro para cobrança."
       : `${pendentes.length} faltas marcadas estão sem registro para cobrança.`;
+
+  const lista = (
+    <div id={idLista} className="space-y-2">
+      <p className="text-muted-foreground">
+        Sem o registro, a falta não pode ser cobrada (faltas dos últimos{" "}
+        {JANELA_FALTAS_SEM_REGISTRO_DIAS} dias).
+        {leitura.truncado ? " Há muitas faltas no período: confira também as mais antigas." : ""}
+      </p>
+      <ul className="space-y-1">
+        {pendentes.map((f) => {
+          const quem = `${f.cliente || "cliente"} em ${formatDateBR(f.starts_at)} às ${formatTimeBR(f.starts_at)}`;
+          return (
+            <li key={f.id} className="flex items-center justify-between gap-2">
+              <span>{quem}</span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={registrando !== null}
+                aria-label={`Registrar para cobrança a falta de ${quem}`}
+                onClick={() => void registrar(f.id)}
+              >
+                Registrar para cobrança
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+
+  if (variante === "chip") {
+    const rotuloN = pendentes.length === 1 ? "1 falta" : `${pendentes.length} faltas`;
+    return (
+      <div role="status">
+        <Button
+          type="button"
+          variant="outline"
+          aria-haspopup="dialog"
+          // o nome acessível tem a contagem e a frase inteira em qualquer largura (o texto visível encurta no celular)
+          aria-label={`${rotuloN} sem registro para cobrança`}
+          onClick={() => setAberta(true)}
+          className="h-11 min-w-11 gap-2 rounded-full border-status-aviso/60 bg-status-aviso/10 px-4 text-foreground"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-status-aviso-fg" aria-hidden="true" />
+          <span aria-hidden="true">
+            {rotuloN}
+            <span className="hidden md:inline"> sem registro</span>
+          </span>
+        </Button>
+        <Dialog open={aberta} onOpenChange={setAberta}>
+          <DialogContent className="max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{titulo}</DialogTitle>
+              <DialogDescription className="sr-only">
+                Registre cada falta para que ela possa ser cobrada.
+              </DialogDescription>
+            </DialogHeader>
+            {lista}
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
 
   // o alerta anuncia só o título; o botão e a lista ficam fora dele (não se re-anunciam ao abrir)
   return (
@@ -167,36 +247,7 @@ export function FaltasSemRegistro({
           {aberta ? "Ocultar faltas" : "Ver faltas"}
         </Button>
       </div>
-      {aberta ? (
-        <div id={idLista} className="space-y-2">
-          <p className="text-muted-foreground">
-            Sem o registro, a falta não pode ser cobrada (faltas dos últimos{" "}
-            {JANELA_FALTAS_SEM_REGISTRO_DIAS} dias).
-            {leitura.truncado
-              ? " Há muitas faltas no período: confira também as mais antigas."
-              : ""}
-          </p>
-          <ul className="space-y-1">
-            {pendentes.map((f) => {
-              const quem = `${f.cliente || "cliente"} em ${formatDateBR(f.starts_at)} às ${formatTimeBR(f.starts_at)}`;
-              return (
-                <li key={f.id} className="flex items-center justify-between gap-2">
-                  <span>{quem}</span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={registrando !== null}
-                    aria-label={`Registrar para cobrança a falta de ${quem}`}
-                    onClick={() => void registrar(f.id)}
-                  >
-                    Registrar para cobrança
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
+      {aberta ? lista : null}
     </div>
   );
 }

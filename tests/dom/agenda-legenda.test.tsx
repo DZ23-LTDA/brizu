@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { TimelineLegend } from "@/components/agenda/timeline-day";
+import { LegendaDaAgenda } from "@/components/agenda/legenda-da-agenda";
 
 // A legenda da Agenda é uma CHAVE de leitura da grade, não uma seção: sem título em negrito
 // (não entra na lista de títulos da página ao lado de "Horários disponíveis"), com os seis
@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 describe("Legenda da Agenda", () => {
   it("é um grupo nomeado com os seis estados, sem virar título da página", () => {
-    render(<TimelineLegend />);
+    render(<LegendaDaAgenda />);
     const grupo = screen.getByRole("group", { name: "Legenda" });
     for (const estado of [
       "Aguardando",
@@ -27,7 +27,7 @@ describe("Legenda da Agenda", () => {
   });
 
   it("o rótulo visível é de apoio (pequeno, cor de apoio) e não é lido duas vezes", () => {
-    render(<TimelineLegend />);
+    render(<LegendaDaAgenda />);
     const rotulo = screen.getByText("Legenda");
     expect(rotulo.getAttribute("aria-hidden")).toBe("true");
     expect(rotulo.className).toContain("text-muted-foreground");

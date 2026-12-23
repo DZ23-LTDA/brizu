@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
-import { TimelineLegend } from "./timeline-day";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Clock, Users } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -112,8 +111,11 @@ export function AgendaSidePanel({
   }, [shopId, date, availabilityFn, releituraLivres]);
 
   return (
-    <div className="space-y-4">
-      <Card className="p-2">
+    <div className="flex flex-col gap-4">
+      {/* o mini calendário só de lg para cima: abaixo disso a data se escolhe na barra do dia (celular) ou no
+          campo Data do cabeçalho, e o cartão ocupava ~310 px abaixo da grade; centralizado, a grade de dias não
+          fica colada à esquerda. O contêiner usa gap (não space-y), que ignora o cartão escondido */}
+      <Card className="hidden justify-center p-2 lg:flex">
         <Calendar
           mode="single"
           selected={selected}
@@ -185,8 +187,6 @@ export function AgendaSidePanel({
           </ul>
         )}
       </Card>
-
-      <TimelineLegend />
     </div>
   );
 }
