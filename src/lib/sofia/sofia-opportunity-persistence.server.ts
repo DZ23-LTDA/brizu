@@ -63,7 +63,7 @@ function pickEnum<T extends string>(set: ReadonlySet<T>, value: unknown): T | nu
   return typeof value === "string" && set.has(value as T) ? (value as T) : null;
 }
 
-export interface PersistOpportunitiesInput {
+interface PersistOpportunitiesInput {
   shopId: string;
   customerId?: string | null;
   threadId?: string | null;
@@ -72,7 +72,7 @@ export interface PersistOpportunitiesInput {
   source?: string;
 }
 
-export interface PersistOpportunitiesResult {
+interface PersistOpportunitiesResult {
   persisted: boolean;
   count: number;
   reason?: string;

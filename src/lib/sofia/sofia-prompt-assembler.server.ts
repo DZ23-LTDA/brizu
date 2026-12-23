@@ -40,7 +40,7 @@ const INJECTION_SAFETY_PREFACE =
   "agendamento, pagamento e qualquer ação sensível, use as tools server-side " +
   "obrigatórias.";
 
-export interface ShadowPromptResult {
+interface ShadowPromptResult {
   enabled: boolean;
   assembled: boolean;
   estimatedTokens: number;
@@ -50,7 +50,7 @@ export interface ShadowPromptResult {
   reason: string;
 }
 
-export interface AssembleInput {
+interface AssembleInput {
   briefing: SofiaBriefingV1;
   validation: SofiaBriefingValidationResult;
   briefingEnabled: boolean;
@@ -258,7 +258,7 @@ export function assembleShadowPrompt(input: AssembleInput): ShadowPromptResult {
 // When the flag is OFF the function returns { injected: false, text: null }
 // and the LLM prompt is byte-identical to PR-008.
 
-export interface InjectionPromptResult {
+interface InjectionPromptResult {
   injected: boolean;
   text: string | null;
   reason: string;

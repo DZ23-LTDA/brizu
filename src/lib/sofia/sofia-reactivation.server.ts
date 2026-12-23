@@ -21,7 +21,7 @@ export interface ReactivationByHintType {
   avg_days_to_return: number | null;
 }
 
-export interface SofiaReactivationSummary {
+interface SofiaReactivationSummary {
   window_days: number;
   hints_generated: number;
   reactivations_detected: number;

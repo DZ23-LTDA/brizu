@@ -52,13 +52,13 @@ export type PedidoDaSofia = {
 };
 
 /** Débito do pacote feito NA transação da reserva (repetido no retry, sem debitar). */
-export type PacoteDaReserva = {
+type PacoteDaReserva = {
   consumido: boolean;
   sessoesRestantes: number | null;
   erro: string | null;
 };
 
-export type PedidoAtendido = {
+type PedidoAtendido = {
   serviceId: string;
   startsAt: string;
   professionalId: string | null;
@@ -66,7 +66,7 @@ export type PedidoAtendido = {
   status: string;
 };
 
-export type ReservaDaSofia =
+type ReservaDaSofia =
   | {
       situacao: "nova";
       appointmentId: string;

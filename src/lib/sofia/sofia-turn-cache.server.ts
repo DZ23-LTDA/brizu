@@ -15,7 +15,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type { SofiaCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 
-export type SofiaCacheableResource = "services" | "professionals" | "shop_basic";
+type SofiaCacheableResource = "services" | "professionals" | "shop_basic";
 
 // Hard allow-list — adding a resource here requires a security review.
 const ALLOWED_RESOURCES: ReadonlySet<SofiaCacheableResource> = new Set([
@@ -40,7 +40,7 @@ export function isTurnCacheEnabled(): boolean {
   return lerAmbiente("SOFIA_TURN_CACHE") === "true";
 }
 
-export type TurnCacheScope = {
+type TurnCacheScope = {
   shopId: string | null | undefined;
   threadId: string | null | undefined;
 };
@@ -82,7 +82,7 @@ function emit(
   });
 }
 
-export type GetOrLoadOptions<T> = {
+type GetOrLoadOptions<T> = {
   scope: TurnCacheScope;
   resource: SofiaCacheableResource;
   loader: () => Promise<T>;

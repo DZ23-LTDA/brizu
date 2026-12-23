@@ -15,18 +15,18 @@ import type { SofiaManagerStatus } from "@/lib/sofia/sofia-manager-core.server";
 /* Public types                                                               */
 /* -------------------------------------------------------------------------- */
 
-export type ManagerTrendDirection = "improving" | "stable" | "degrading" | "volatile" | "unknown";
+type ManagerTrendDirection = "improving" | "stable" | "degrading" | "volatile" | "unknown";
 
-export type ManagerStatusTransitionKind = "positive" | "neutral" | "negative" | "critical";
+type ManagerStatusTransitionKind = "positive" | "neutral" | "negative" | "critical";
 
-export interface ManagerStatusTransition {
+interface ManagerStatusTransition {
   from: SofiaManagerStatus | "unknown";
   to: SofiaManagerStatus | "unknown";
   kind: ManagerStatusTransitionKind;
   occurred: boolean;
 }
 
-export interface ManagerModuleDelta {
+interface ManagerModuleDelta {
   module: string;
   current_avg: number;
   previous_avg: number;
@@ -157,7 +157,7 @@ function recommend(
 /* Public entry                                                               */
 /* -------------------------------------------------------------------------- */
 
-export interface BuildManagerTrendInput {
+interface BuildManagerTrendInput {
   rows: ManagerSnapshotRow[];
   windowDays: number;
   shopId?: string | null;

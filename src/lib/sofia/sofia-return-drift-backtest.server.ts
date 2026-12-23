@@ -16,7 +16,7 @@ const DAY_MS = 86_400_000;
 const DEFAULT_WINDOW = 90;
 const MAX_SHOPS_PER_RUN = 200;
 
-export interface DriftBacktestResult {
+interface DriftBacktestResult {
   shops_processed: number;
   snapshots_created: number;
   snapshots_failed: number;

@@ -15,7 +15,7 @@
 
 import type { SofiaConversationQuality } from "@/lib/sofia/sofia-conversation-quality.server";
 
-export type PersistQualityEventInput = {
+type PersistQualityEventInput = {
   shopId: string;
   userId?: string | null;
   threadId?: string | null;

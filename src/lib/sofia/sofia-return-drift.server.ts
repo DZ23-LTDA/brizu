@@ -12,7 +12,7 @@
 
 const DAY_MS = 86_400_000;
 
-export interface ReturnDriftSummary {
+interface ReturnDriftSummary {
   window_days: number;
   total_predictions: number;
   evaluated_predictions: number;

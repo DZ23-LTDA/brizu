@@ -79,9 +79,9 @@ function safeThreadId(v: unknown): string | null {
   return v;
 }
 
-export type RelationshipHintEventName = "relationship_hint_generated" | "relationship_hint_skipped";
+type RelationshipHintEventName = "relationship_hint_generated" | "relationship_hint_skipped";
 
-export interface PersistRelationshipHintEventInput {
+interface PersistRelationshipHintEventInput {
   shopId: string;
   customerId?: string | null;
   threadId?: string | null;
@@ -97,7 +97,7 @@ export interface PersistRelationshipHintEventInput {
   tracer?: SofiaTracer;
 }
 
-export interface PersistRelationshipHintEventResult {
+interface PersistRelationshipHintEventResult {
   persisted: boolean;
   reason?: string;
 }
@@ -195,7 +195,7 @@ async function persistRelationshipHintEvent(
 // Convenience: persist from a build result
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface PersistGeneratedRelationshipHintInput {
+interface PersistGeneratedRelationshipHintInput {
   shopId: string;
   customerId?: string | null;
   threadId?: string | null;
@@ -224,7 +224,7 @@ export async function persistGeneratedRelationshipHint(
   });
 }
 
-export interface PersistSkippedRelationshipHintInput {
+interface PersistSkippedRelationshipHintInput {
   shopId: string;
   customerId?: string | null;
   threadId?: string | null;

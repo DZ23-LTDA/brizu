@@ -30,7 +30,7 @@ export type SofiaPromptGuidance = {
   qualityScore: number;
 };
 
-export type PromptGuidanceInput = {
+type PromptGuidanceInput = {
   state: SofiaConversationState | null;
   hints: SofiaDecisionHints | null;
   briefingCanBeUsed: boolean;

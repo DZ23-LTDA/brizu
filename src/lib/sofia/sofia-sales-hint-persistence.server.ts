@@ -88,12 +88,9 @@ function safeShortString(v: unknown, max = 64): string | null {
 // Public types
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type SalesHintEventName =
-  | "sales_hint_generated"
-  | "sales_hint_applied"
-  | "sales_hint_skipped";
+type SalesHintEventName = "sales_hint_generated" | "sales_hint_applied" | "sales_hint_skipped";
 
-export interface PersistSalesHintEventInput {
+interface PersistSalesHintEventInput {
   shopId: string;
   customerId?: string | null;
   threadId?: string | null;
@@ -106,7 +103,7 @@ export interface PersistSalesHintEventInput {
   tracer?: SofiaTracer;
 }
 
-export interface PersistSalesHintEventResult {
+interface PersistSalesHintEventResult {
   persisted: boolean;
   reason?: string;
 }
@@ -215,7 +212,7 @@ function clam01OrZero(v: unknown): number {
 // Closed-loop conversion tracking
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface AttemptOpportunityConversionInput {
+interface AttemptOpportunityConversionInput {
   shopId: string;
   customerId: string;
   threadId?: string | null;
@@ -227,7 +224,7 @@ export interface AttemptOpportunityConversionInput {
   source?: string;
 }
 
-export interface AttemptOpportunityConversionResult {
+interface AttemptOpportunityConversionResult {
   converted: number;
   reason?: string;
 }
@@ -318,7 +315,7 @@ export async function attemptOpportunityConversion(
 // Convenience: persist a build result (generated + optionally applied/skipped)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface PersistFromBuildInput {
+interface PersistFromBuildInput {
   shopId: string;
   customerId?: string | null;
   threadId?: string | null;

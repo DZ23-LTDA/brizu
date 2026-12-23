@@ -25,9 +25,9 @@ const inputSchema = z.object({
   source: z.string().min(1).max(64).optional(),
 });
 
-export type NotifyBookingForConversionInput = z.infer<typeof inputSchema>;
+type NotifyBookingForConversionInput = z.infer<typeof inputSchema>;
 
-export type NotifyBookingForConversionResult = {
+type NotifyBookingForConversionResult = {
   ok: boolean;
   converted: number;
   reason?: string;

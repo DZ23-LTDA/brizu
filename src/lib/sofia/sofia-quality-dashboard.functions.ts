@@ -11,7 +11,7 @@ import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 export type QualityBand = "excellent" | "very_good" | "good" | "fair" | "poor";
 export type ExperimentGroup = "guidance_on" | "guidance_off";
 
-export type QualityGroupAggregate = {
+type QualityGroupAggregate = {
   group: ExperimentGroup | "unknown";
   events: number;
   avg_score: number;
@@ -22,19 +22,19 @@ export type QualityGroupAggregate = {
   guidance_usage_rate: number;
 };
 
-export type QualityDailyPoint = {
+type QualityDailyPoint = {
   day: string; // YYYY-MM-DD
   events: number;
   avg_score: number;
 };
 
-export type QualityCountPoint = {
+type QualityCountPoint = {
   key: string;
   events: number;
   share: number; // 0..100
 };
 
-export type QualityDailyKeyPoint = {
+type QualityDailyKeyPoint = {
   day: string;
   key: string;
   events: number;

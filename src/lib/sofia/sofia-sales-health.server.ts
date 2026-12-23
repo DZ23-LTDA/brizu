@@ -8,9 +8,9 @@ import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 
 export const SOFIA_SALES_ENGINE_VERSION = "phase-3.PR-028";
 
-export type SalesHealthStatus = "HEALTHY" | "WARNING" | "CRITICAL";
+type SalesHealthStatus = "HEALTHY" | "WARNING" | "CRITICAL";
 
-export type SalesHealthModuleKey =
+type SalesHealthModuleKey =
   | "engine_enabled"
   | "persistence"
   | "conversion_tracking"
@@ -20,7 +20,7 @@ export type SalesHealthModuleKey =
   | "cron"
   | "readiness";
 
-export interface SalesHealthModule {
+interface SalesHealthModule {
   key: SalesHealthModuleKey;
   enabled: boolean;
   status: SalesHealthStatus;
@@ -53,7 +53,7 @@ function mod(
   };
 }
 
-export interface EvaluateSalesHealthInput {
+interface EvaluateSalesHealthInput {
   /** Optional probe results, when caller measured live signals. */
   dashboard_ok?: boolean;
   persistence_ok?: boolean;

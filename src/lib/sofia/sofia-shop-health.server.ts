@@ -106,7 +106,7 @@ export interface ExecutiveInsights {
   priorities: ExecutiveInsight[];
 }
 
-export interface ShopHealthInput {
+interface ShopHealthInput {
   snapshot: SofiaManagerSnapshot | null;
   trend: SofiaManagerTrendAnalysis | null;
   alerts: SofiaManagerAlertsResult | null;

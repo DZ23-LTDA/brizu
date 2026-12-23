@@ -11,9 +11,9 @@ import {
   type SofiaSalesEngineHealth,
 } from "@/lib/sofia/sofia-sales-health.server";
 
-export type SalesReadinessStatus = "pass" | "warn" | "fail" | "unknown";
+type SalesReadinessStatus = "pass" | "warn" | "fail" | "unknown";
 
-export interface SalesReadinessItem {
+interface SalesReadinessItem {
   key: string;
   label: string;
   status: SalesReadinessStatus;
@@ -38,7 +38,7 @@ function flagItem(key: string, label: string, envName: NomeDoAmbiente): SalesRea
   };
 }
 
-export interface SalesReadinessProbes {
+interface SalesReadinessProbes {
   pipelines_ok?: boolean;
   dashboard_ok?: boolean;
   persistence_ok?: boolean;

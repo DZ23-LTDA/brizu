@@ -42,9 +42,9 @@ export type OpportunityPriority = "low" | "medium" | "high" | "critical";
 export type OpportunityBand = "ignore" | "low" | "medium" | "high" | "very_high";
 
 /** Opportunity score in 0..100. */
-export type OpportunityScore = number;
+type OpportunityScore = number;
 
-export type OpportunitySource =
+type OpportunitySource =
   | "customer_profile"
   | "briefing"
   | "conversation_state"
@@ -90,7 +90,7 @@ export interface OpportunityDetectionContext {
   has_membership_program?: boolean | null;
 }
 
-export interface DetectOpportunitiesInput {
+interface DetectOpportunitiesInput {
   profile: SofiaCustomerProfile;
   context?: OpportunityDetectionContext;
   tracer?: SofiaTracer;
@@ -427,7 +427,7 @@ const DETECTORS: ReadonlyArray<Detector> = [
 // Public API
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface DetectOpportunitiesResult {
+interface DetectOpportunitiesResult {
   opportunities: SofiaOpportunity[];
   /** Total detectors run. */
   detectors_run: number;

@@ -72,7 +72,7 @@ function toPercent(v: number): number {
   return Math.max(0, Math.min(100, Math.round(pct * 100) / 100));
 }
 
-export interface PersistReturnPredictionInput {
+interface PersistReturnPredictionInput {
   shopId: string;
   customerId: string;
   prediction: SofiaReturnPrediction;
@@ -80,7 +80,7 @@ export interface PersistReturnPredictionInput {
   tracer?: SofiaTracer;
 }
 
-export interface PersistReturnPredictionResult {
+interface PersistReturnPredictionResult {
   persisted: boolean;
   reason?: string;
 }

@@ -28,7 +28,7 @@ export type RelationshipActionType =
   | "recommend_no_action";
 
 export type RelationshipActionPriority = "low" | "medium" | "high" | "critical";
-export type RelationshipActionTiming = "now" | "today" | "this_week" | "later" | "never";
+type RelationshipActionTiming = "now" | "today" | "this_week" | "later" | "never";
 
 export interface RelationshipActionRecommendation {
   action_type: RelationshipActionType;
@@ -49,7 +49,7 @@ export interface RelationshipActionRecommendation {
 // Input contract (all optional — engine degrades gracefully)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface RelationshipActionPolicyInput {
+interface RelationshipActionPolicyInput {
   relationship?: {
     score?: number | null;
     band?: "excellent" | "good" | "regular" | "attention" | "critical" | null;

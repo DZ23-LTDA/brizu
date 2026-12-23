@@ -74,7 +74,7 @@ function safeShortString(v: unknown, max = 64): string | null {
   return s;
 }
 
-export interface PersistRelationshipHealthInput {
+interface PersistRelationshipHealthInput {
   shopId: string;
   customerId: string;
   health: RelationshipHealth;
@@ -82,7 +82,7 @@ export interface PersistRelationshipHealthInput {
   tracer?: SofiaTracer;
 }
 
-export interface PersistRelationshipHealthResult {
+interface PersistRelationshipHealthResult {
   persisted: boolean;
   inserted: number;
   updated: number;

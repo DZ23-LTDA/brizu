@@ -8,11 +8,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
-export type RelationshipBandKey = "excellent" | "good" | "regular" | "attention" | "critical";
+type RelationshipBandKey = "excellent" | "good" | "regular" | "attention" | "critical";
 
-export type RelationshipRiskKey = "low" | "medium" | "high" | "critical";
+type RelationshipRiskKey = "low" | "medium" | "high" | "critical";
 
-export type RelationshipHintTypeKey =
+type RelationshipHintTypeKey =
   | "reengage_client"
   | "thank_loyal_client"
   | "invite_loyalty"
@@ -23,22 +23,17 @@ export type RelationshipHintTypeKey =
   | "human_follow_up"
   | "unknown";
 
-export type RelationshipHintPriorityKey = "low" | "medium" | "high" | "critical";
+type RelationshipHintPriorityKey = "low" | "medium" | "high" | "critical";
 
-export type RelationshipHintMomentKey =
-  | "now"
-  | "after_booking"
-  | "post_service"
-  | "later"
-  | "never";
+type RelationshipHintMomentKey = "now" | "after_booking" | "post_service" | "later" | "never";
 
-export interface RelationshipHintDaily {
+interface RelationshipHintDaily {
   date: string; // YYYY-MM-DD
   generated: number;
   skipped: number;
 }
 
-export interface SofiaRelationshipHintFunnel {
+interface SofiaRelationshipHintFunnel {
   total: number;
   generated: number;
   skipped: number;
@@ -63,7 +58,7 @@ export interface ReactivationByHintType {
   avg_days_to_return: number | null;
 }
 
-export interface SofiaRelationshipPredictorSummary {
+interface SofiaRelationshipPredictorSummary {
   window_days: number;
   hints_generated: number;
   reactivations_detected: number;
@@ -80,7 +75,7 @@ export interface SofiaRelationshipPredictorSummary {
   overdue_clients: number;
 }
 
-export interface SofiaReturnDriftSummary {
+interface SofiaReturnDriftSummary {
   window_days: number;
   total_predictions: number;
   evaluated_predictions: number;
@@ -103,14 +98,14 @@ export interface SofiaReturnDriftSummary {
   drift_trend: "up" | "down" | "flat" | "unknown";
 }
 
-export interface DriftSnapshotPoint {
+interface DriftSnapshotPoint {
   computed_at: string;
   drift_score: number | null;
   prediction_accuracy: number | null;
   prediction_count: number;
 }
 
-export interface SofiaReturnDriftAlertsSummary {
+interface SofiaReturnDriftAlertsSummary {
   last_evaluated_at: string | null;
   worst_severity: "info" | "warning" | "critical" | "none";
   alerts_generated: number;
@@ -143,12 +138,12 @@ export interface SofiaRelationshipDashboard {
   review: SofiaRecommendationReviewSummary;
 }
 
-export interface SofiaRecommendationReviewDaily {
+interface SofiaRecommendationReviewDaily {
   date: string; // YYYY-MM-DD
   reviewed: number;
 }
 
-export interface SofiaRecommendationReviewSummary {
+interface SofiaRecommendationReviewSummary {
   pending: number;
   completed: number;
   dismissed: number;
@@ -164,12 +159,12 @@ export interface SofiaRecommendationReviewSummary {
   last_reviewed_at: string | null;
 }
 
-export interface SofiaActionRecommendationDaily {
+interface SofiaActionRecommendationDaily {
   date: string; // YYYY-MM-DD
   recommended: number;
 }
 
-export interface SofiaRelationshipActionPolicySummary {
+interface SofiaRelationshipActionPolicySummary {
   /** PR-038 — flips true when SOFIA_RELATIONSHIP_ACTION_PERSISTENCE_ENABLED. */
   persistence_enabled: boolean;
   recommendations_generated: number;

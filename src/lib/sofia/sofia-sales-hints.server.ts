@@ -29,7 +29,7 @@ import type {
 export type SofiaHintMoment = "now" | "after_booking" | "post_service" | "later" | "never";
 
 /** Suggested tonal register — advisory only, never enforced. */
-export type SofiaHintTone = "soft" | "consultative" | "celebratory" | "informative";
+type SofiaHintTone = "soft" | "consultative" | "celebratory" | "informative";
 
 export interface SofiaSalesHint {
   opportunity_type: OpportunityType;
@@ -46,7 +46,7 @@ export interface SofiaSalesHint {
   generated_at: string;
 }
 
-export interface BuildSalesHintsInput {
+interface BuildSalesHintsInput {
   opportunities: ReadonlyArray<SofiaOpportunity>;
   /** Cognitive context — used to short-circuit on unsafe moments. */
   context: {
@@ -59,7 +59,7 @@ export interface BuildSalesHintsInput {
   tracer?: SofiaTracer;
 }
 
-export interface SalesHintsResult {
+interface SalesHintsResult {
   enabled: boolean;
   applied: boolean;
   hint: SofiaSalesHint | null;

@@ -57,7 +57,7 @@ export interface SofiaReturnPrediction {
   calculated_at: string;
 }
 
-export interface ComputeReturnPredictionInput {
+interface ComputeReturnPredictionInput {
   profile?: SofiaCustomerProfile | null;
   history?: ReadonlyArray<CustomerHistoryPoint>;
   health?: RelationshipHealth | null;

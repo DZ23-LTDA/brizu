@@ -4,7 +4,7 @@
 import { logger } from "@/lib/infra/observability.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 
-export type SofiaTraceEvent =
+type SofiaTraceEvent =
   | "message_received"
   | "context_loaded"
   | "tools_available"
@@ -107,7 +107,7 @@ export type SofiaTraceEvent =
   | "whatsapp_inbound_processed"
   | "whatsapp_inbound_failed";
 
-export type SofiaTraceBase = {
+type SofiaTraceBase = {
   conversation_id?: string | null;
   thread_id?: string | null;
   shop_id?: string | null;

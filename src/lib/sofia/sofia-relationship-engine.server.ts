@@ -49,7 +49,7 @@ export interface RelationshipHealth {
   updated_at: string;
 }
 
-export interface ComputeRelationshipHealthInput {
+interface ComputeRelationshipHealthInput {
   profile?: SofiaCustomerProfile | null;
   history?: ReadonlyArray<CustomerHistoryPoint>;
   loyalty?: { active?: boolean; points?: number | null } | null;

@@ -33,7 +33,7 @@ const RETURN_DRIFT_ALERT_THRESHOLDS = {
   max_snapshot_rows: 1000,
 } as const;
 
-export type ReturnDriftAlertType =
+type ReturnDriftAlertType =
   | "drift_degradation"
   | "accuracy_drop"
   | "overdue_spike"
@@ -41,9 +41,9 @@ export type ReturnDriftAlertType =
   | "backtest_failed"
   | "insufficient_predictions";
 
-export type ReturnDriftAlertSeverity = "info" | "warning" | "critical";
+type ReturnDriftAlertSeverity = "info" | "warning" | "critical";
 
-export interface ReturnDriftAlert {
+interface ReturnDriftAlert {
   alert_type: ReturnDriftAlertType;
   severity: ReturnDriftAlertSeverity;
   shop_id: string;
@@ -57,7 +57,7 @@ export interface ReturnDriftAlert {
   observed_at: string;
 }
 
-export interface ReturnDriftAlertEvaluation {
+interface ReturnDriftAlertEvaluation {
   evaluated_at: string;
   shops_evaluated: number;
   alerts_generated: number;

@@ -46,7 +46,7 @@ function isUuid(v: string | null | undefined): v is string {
   return typeof v === "string" && UUID_RE.test(v);
 }
 
-export interface RunRelationshipPipelineInput {
+interface RunRelationshipPipelineInput {
   shopId: string | null;
   customerId: string | null;
   threadId?: string | null;
@@ -59,7 +59,7 @@ export interface RunRelationshipPipelineInput {
   source?: string;
 }
 
-export interface RunRelationshipPipelineResult {
+interface RunRelationshipPipelineResult {
   ran: boolean;
   reason?: string;
   hint: RelationshipHintsResult | null;

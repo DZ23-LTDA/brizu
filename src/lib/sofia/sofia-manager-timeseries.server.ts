@@ -19,13 +19,13 @@ export interface ManagerSnapshotRow {
   alerts_count: number | null;
 }
 
-export interface ManagerTrendPoint {
+interface ManagerTrendPoint {
   day: string; // YYYY-MM-DD (UTC)
   avg_score: number;
   samples: number;
 }
 
-export interface ManagerModuleTrend {
+interface ManagerModuleTrend {
   module: "relationship" | "sales" | "concierge" | "ai" | "booking" | "conversation" | "cache";
   current_avg: number; // last day with data
   previous_avg: number; // prior period of same span

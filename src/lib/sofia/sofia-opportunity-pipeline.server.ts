@@ -30,7 +30,7 @@ function isUuid(v: string | null | undefined): v is string {
   return typeof v === "string" && UUID_RE.test(v);
 }
 
-export interface RunOpportunityPipelineInput {
+interface RunOpportunityPipelineInput {
   shopId: string | null;
   customerId: string | null;
   threadId?: string | null;
@@ -39,7 +39,7 @@ export interface RunOpportunityPipelineInput {
   source?: string;
 }
 
-export interface RunOpportunityPipelineResult {
+interface RunOpportunityPipelineResult {
   ran: boolean;
   reason?: string;
   count?: number;

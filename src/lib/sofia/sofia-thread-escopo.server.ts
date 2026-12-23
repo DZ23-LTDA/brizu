@@ -12,9 +12,9 @@
 // Tudo conferido no servidor: o que a tela manda (threadId, shopId) não é confiado.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type MotivoRecusaThread = "nao_encontrada" | "outra_loja" | "sem_vinculo";
+type MotivoRecusaThread = "nao_encontrada" | "outra_loja" | "sem_vinculo";
 
-export type ResultadoEscopoThread = { ok: true } | { ok: false; motivo: MotivoRecusaThread };
+type ResultadoEscopoThread = { ok: true } | { ok: false; motivo: MotivoRecusaThread };
 
 // O cliente tipado do projeto é mais estreito que este; o helper só usa
 // from/select/eq/limit/maybeSingle/rpc, então aceita qualquer SupabaseClient.

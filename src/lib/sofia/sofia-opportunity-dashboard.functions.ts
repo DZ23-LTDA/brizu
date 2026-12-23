@@ -11,10 +11,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OpportunityType } from "@/lib/sofia/sofia-opportunity-engine.server";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
-export type OpportunityBandKey = "ignore" | "low" | "medium" | "high" | "very_high";
-export type OpportunityStatusKey = "detected" | "ignored" | "converted" | "expired";
+type OpportunityBandKey = "ignore" | "low" | "medium" | "high" | "very_high";
+type OpportunityStatusKey = "detected" | "ignored" | "converted" | "expired";
 
-export type SofiaSalesHintsAggregate = {
+type SofiaSalesHintsAggregate = {
   /** Whether persisted hint aggregates are available. PR-027: true when the table has rows. */
   persisted: boolean;
   hints_enabled: boolean;

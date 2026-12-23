@@ -49,7 +49,7 @@ export interface SofiaRelationshipHint {
   generated_at: string;
 }
 
-export interface BuildRelationshipHintsInput {
+interface BuildRelationshipHintsInput {
   health: RelationshipHealth | null;
   context: {
     intent?: string | null;
