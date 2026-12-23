@@ -296,7 +296,7 @@ $PW test tests/e2e/agendar-dia-visivel.spec.ts --project=mobile-chromium --retri
 # com a loja semeada, a troca sem pulo de layout no /agendar e na vitrine da loja
 : "${E2E_BOOK_SLUG:?a loja semeada é obrigatória para os specs das fontes}"
 E2E_LOJA_FONTES="$E2E_BOOK_SLUG" $PW test tests/e2e/fontes-adiadas.spec.ts --project=desktop-chromium --retries=0
-E2E_ROTAS_FONTES="/agendar/$E2E_BOOK_SLUG,/$E2E_BOOK_SLUG" $PW test tests/e2e/fontes-reserva.spec.ts --project=desktop-chromium --retries=0
+E2E_ROTAS_FONTES="/agendar/$E2E_BOOK_SLUG,/$E2E_BOOK_SLUG" E2E_VITRINE_FONTES="/$E2E_BOOK_SLUG" $PW test tests/e2e/fontes-reserva.spec.ts --project=desktop-chromium --retries=0
 # TEC-23: dois visitantes disputam a mesma vaga, no celular e no computador
 if command -v cygpath > /dev/null 2>&1; then
   export E2E_RESULTADO_DISPUTA="$(cygpath -m "$SAIDA")/disputa.txt"

@@ -31,8 +31,18 @@ const ROTAS =
   ROTAS_PEDIDAS === undefined
     ? ["/", "/planos", "/funcionalidades", "/sobre", "/faq"]
     : ROTAS_PEDIDAS.split(",").filter(Boolean);
+// a vitrine da loja semeada (E2E_VITRINE_FONTES): a única rota em que a primeira
+// tela pode ser só a capa, abaixo de 1024 px (veja o caso)
+const VITRINE = process.env["E2E_VITRINE_FONTES"];
+
+/** Abaixo disso a vitrine tem uma coluna só e a capa vai na largura toda. */
+const VITRINE_UMA_COLUNA_ATE = 1023;
 // definida e vazia (slug que não veio, vars sem valor) não pode virar verde sem medir nada
 if (ROTAS.length === 0) throw new Error("E2E_ROTAS_FONTES veio sem rota nenhuma para medir");
+// a vitrine nomeada tem de ser medida: senão o desvio dela nunca roda e o spec
+// passaria sem cobrir a loja
+if (VITRINE !== undefined && !ROTAS.includes(VITRINE))
+  throw new Error(`E2E_VITRINE_FONTES (${VITRINE || "vazia"}) fora de E2E_ROTAS_FONTES`);
 // 768: o degrau do meio da escala de títulos (o h1 do hero vai a 48 px entre 640 e
 // 1023 px; 36 no celular e 60 em tela larga) só existe nessa faixa
 const LARGURAS = [390, 768, 1280];
@@ -87,8 +97,33 @@ async function medir(page: Page) {
           y: Math.round(e.getBoundingClientRect().top + window.scrollY),
           altura: Math.round(e.getBoundingClientRect().height),
         }));
+      // a foto que abre o main (a capa da vitrine), com o que prova que ela está lá:
+      // carregada, visível e com a caixa que ocupa
+      // só imagem com caixa (uma oculta antes da capa tem retângulo zerado)
+      const img = [...document.querySelectorAll<HTMLImageElement>("main img")].find((e) => {
+        const caixa = e.getBoundingClientRect();
+        return caixa.width > 0 && Math.abs(caixa.top - main.top) <= 64;
+      });
+      const r = img?.getBoundingClientRect();
+      const capa =
+        img && r
+          ? {
+              topo: r.top + window.scrollY,
+              fundo: r.bottom + window.scrollY,
+              largura: r.width,
+              altura: r.height,
+              carregada: img.complete && img.naturalWidth > 0,
+              // ancestrais incluídos (opacidade e visibility não herdadas no próprio img)
+              visivel: img.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+            }
+          : null;
+      // o h1 visível de verdade (ancestrais incluídos), para o desvio da capa
+      const h1Visivel =
+        document
+          .querySelector("main h1")
+          ?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ?? false;
       // o topo do main pega o cabeçalho
-      return { blocos, topo: Math.round(main.top + window.scrollY) };
+      return { blocos, topo: Math.round(main.top + window.scrollY), capa, h1Visivel };
     });
   // a home completa blocos depois de hidratar: mede quando a tela ficar igual
   // em 3 leituras seguidas; se não parar em ~10 s, falha dizendo isso
@@ -215,7 +250,60 @@ for (const largura of LARGURAS) {
       // pareamento abaixo comparar o mesmo elemento
       expect(reserva.blocos.map((b) => b.chave)).toEqual(marca.blocos.map((b) => b.chave));
       // na primeira tela com a marca OU com a reserva (tests/support/fontes-reserva.ts)
-      const naTela = blocosDaPrimeiraTela(marca.blocos, reserva.blocos, ALTURA_DA_TELA);
+      // a primeira tela de texto. Na vitrine da loja abaixo de 1024 px, a capa vai
+      // numa coluna só, na largura toda, em 4:5 (capa padrão) ou 1:1 (foto própria),
+      // src/routes/$slug.tsx: a 768 px são 736 x 920 px (768 menos 2 x 16 de margem),
+      // e o nome começa abaixo da tela de 900 px. Lá a tela medida é a que começa no
+      // fim da capa (quem rola para ler o nome); em toda outra rota, a do topo.
+      let inicio = 0;
+      if (blocosDaPrimeiraTela(marca.blocos, reserva.blocos, ALTURA_DA_TELA).length === 0) {
+        expect(
+          rota,
+          `${rota} em ${largura}px: primeira tela sem texto fora da vitrine da loja`,
+        ).toBe(VITRINE);
+        expect(
+          largura,
+          `${rota} em ${largura}px: primeira tela sem texto com a vitrine em colunas`,
+        ).toBeLessThanOrEqual(VITRINE_UMA_COLUNA_ATE);
+        for (const [fonte, medida] of [
+          ["marca", marca],
+          ["reserva", reserva],
+        ] as const) {
+          const c = medida.capa;
+          const onde = `${rota} em ${largura}px (${fonte})`;
+          expect(medida.blocos.length, `${onde}: nenhum bloco de texto`).toBeGreaterThan(0);
+          expect(c, `${onde}: sem a capa no topo do main`).not.toBeNull();
+          expect(c!.topo, `${onde}: a capa não começa na primeira tela`).toBeLessThan(
+            ALTURA_DA_TELA / 2,
+          );
+          expect(c!.carregada, `${onde}: capa não carregou`).toBe(true);
+          expect(c!.visivel, `${onde}: capa escondida`).toBe(true);
+          expect(c!.largura, `${onde}: capa mais larga que a tela`).toBeLessThanOrEqual(largura);
+          expect(medida.h1Visivel, `${onde}: h1 escondido`).toBe(true);
+          const proporcao = c!.altura / c!.largura;
+          expect(
+            [5 / 4, 1].some((p) => Math.abs(proporcao - p) <= 0.02),
+            `${onde}: capa em ${proporcao.toFixed(3)}, nem 4:5 nem 1:1`,
+          ).toBe(true);
+          expect(
+            Math.floor(c!.fundo),
+            `${onde}: a capa não chega à borda da tela`,
+          ).toBeGreaterThanOrEqual(ALTURA_DA_TELA);
+          // nada de texto acima ou ao lado dela: o texto começa onde a capa acaba
+          expect(
+            Math.min(...medida.blocos.map((b) => b.y)),
+            `${onde}: texto antes do fim da capa`,
+          ).toBeGreaterThanOrEqual(Math.floor(c!.fundo) - TOLERANCIA_PX);
+        }
+        expect(Math.abs(reserva.capa!.fundo - marca.capa!.fundo)).toBeLessThanOrEqual(
+          TOLERANCIA_PX,
+        );
+        inicio = Math.floor(marca.capa!.fundo);
+        console.log(
+          `[fontes-reserva] ${rota} em ${largura}px: a capa ocupa a primeira tela (até y=${inicio}); medida a tela que começa nela`,
+        );
+      }
+      const naTela = blocosDaPrimeiraTela(marca.blocos, reserva.blocos, inicio + ALTURA_DA_TELA);
       expect(naTela.length).toBeGreaterThan(0);
       // o título da página está entre os medidos, em toda largura: é ele que muda
       // de degrau na escala (36, 48 e 60 px), e sem ele a largura não provaria nada
