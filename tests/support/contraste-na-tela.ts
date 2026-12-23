@@ -77,7 +77,9 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
     minimo: 4.5,
     medidas: m(5.15, 6.51, 6.12, 6.62),
     pagina: "/faq",
-    seletor: "a:has-text('Falar com Consultor')",
+    // só o botão do bloco final: o rodapé de toda página pública também tem um link "Falar com
+    // Consultor" (outro fundo, outra medida), que um seletor solto passava a medir junto
+    seletor: "[data-conferido='faq-final'] a:has-text('Falar com Consultor')",
   },
   // /funcionalidades, hero: bg-primary com textura cubes a 10%
   {
