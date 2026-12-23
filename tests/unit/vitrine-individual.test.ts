@@ -9,7 +9,6 @@ import {
   capaPadraoDaEmpresa,
   gruposParaEscolher,
   nomesDosRamos,
-  ramoOferecido,
   RAMO_IDS,
   type RamoId,
   ramoNaVitrine,
@@ -22,17 +21,17 @@ import { segmentForCategory, segmentosNaVitrine } from "@/lib/marketplace/vertic
 // A vitrine do Brizu vende atendimento individual com hora marcada. Ramos de turma,
 // matrícula e acesso livre saem DA VITRINE, mas ficam no cadastro, no banco e na busca
 // por texto (uma loja pode vender aula individual).
-const FORA_DA_VITRINE = ["academia", "aulas", "cursos"];
+const FORA_DA_VITRINE = ["academia"];
 
 describe("vitrine só com atendimento individual (catálogo)", () => {
-  it("só academia, aulas e cursos ficam fora da vitrine, e todos os 17 ramos seguem no cadastro", () => {
+  it("só a academia (Pilates e personal) fica fora da vitrine, e todos os 15 ramos seguem no cadastro", () => {
     expect(
       RAMOS.filter((r) => !ramoNaVitrine(r))
         .map((r) => r.id)
         .sort(),
     ).toEqual([...FORA_DA_VITRINE].sort());
     expect(RAMOS.map((r) => r.id).sort()).toEqual([...RAMO_IDS].sort());
-    expect(RAMOS).toHaveLength(17);
+    expect(RAMOS).toHaveLength(15);
   });
 
   it("um ramo fora da vitrine continua válido para a empresa (loja já cadastrada)", () => {
@@ -65,7 +64,9 @@ describe("vitrine só com atendimento individual (catálogo)", () => {
     // o que o segmento promete: pilates, personal e treino individual
     for (const c of ["Pilates", "Personal trainer", "Personal", "Treino individual"])
       expect(segmentForCategory(CURRENT_VERTICAL, c), c).toBe("academia");
-    expect(segmentForCategory(CURRENT_VERTICAL, "Workshop de atendimento")).toBe("cursos");
+    // turma e curso não são segmento: nem rótulo
+    expect(segmentForCategory(CURRENT_VERTICAL, "Workshop de atendimento")).toBeNull();
+    expect(segmentForCategory(CURRENT_VERTICAL, "Aula de dança")).toBeNull();
   });
 
   it("os segmentos de fora da vitrine têm o mesmo id de um ramo marcado como fora", () => {
@@ -195,7 +196,9 @@ describe("vitrine só com atendimento individual (home)", () => {
           /\.(tsx?|css|txt|json|md|html)$/.test(e.name) &&
           !caminho.endsWith("vitrine-individual.test.ts")
         ) {
-          if (/sobre-pilates|brizu\/(yoga|lutas)\b/.test(readFileSync(caminho, "utf8")))
+          if (
+            /sobre-pilates|brizu\/(yoga|lutas|danca|cursos)\b/.test(readFileSync(caminho, "utf8"))
+          )
             achados.push(caminho);
         }
       }
@@ -204,60 +207,43 @@ describe("vitrine só com atendimento individual (home)", () => {
     expect(achados).toEqual([]);
   });
 
-  it("as imagens que só os cartões de fora usavam saíram; as da capa padrão das lojas ficam", () => {
-    for (const nome of ["yoga", "lutas", "sobre-pilates"]) {
+  it("as imagens dos cartões de fora e dos ramos removidos saíram; a do ramo que fica e a da massagem ficam", () => {
+    for (const nome of ["yoga", "lutas", "sobre-pilates", "danca", "cursos"]) {
       expect(existsSync(`public/marketing/brizu/${nome}.webp`), nome).toBe(false);
     }
-    for (const nome of ["pilates", "danca", "cursos", "massagem"]) {
+    for (const nome of ["pilates", "massagem"]) {
       expect(existsSync(`public/marketing/brizu/${nome}.webp`), nome).toBe(true);
     }
   });
 });
 
-describe("ramos descontinuados (Aulas e Cursos): fora do cadastro, legíveis na loja gravada", () => {
-  const DESCONTINUADOS = ["aulas", "cursos"];
-
-  it("só aulas e cursos estão descontinuados; o banco ainda os aceita", () => {
-    expect(
-      RAMOS.filter((r) => !ramoOferecido(r))
-        .map((r) => r.id)
-        .sort(),
-    ).toEqual(DESCONTINUADOS);
-    expect(RAMO_IDS).toEqual(expect.arrayContaining(DESCONTINUADOS));
-    expect(RAMOS).toHaveLength(17);
+describe("ramos Aulas e Cursos removidos do catálogo (a migração do banco os recusa)", () => {
+  it("o catálogo tem 15 ramos, sem aulas nem cursos, e sem grupo de cursos", () => {
+    expect(RAMO_IDS).toHaveLength(15);
+    for (const id of ["aulas", "cursos"]) {
+      expect(RAMO_IDS as readonly string[]).not.toContain(id);
+      expect(RAMOS.map((r) => r.id as string)).not.toContain(id);
+    }
+    expect(RAMO_IDS).toContain("academia");
+    expect(gruposParaEscolher().map((g) => g.id)).toEqual(["beleza", "estetica", "corpo"]);
+    expect(gruposParaEscolher().flatMap((g) => g.ramos)).toHaveLength(15);
   });
 
-  it("o cadastro novo não oferece ramo descontinuado nem grupo vazio, e oferece Pilates e personal", () => {
-    const grupos = gruposParaEscolher();
-    const ids = grupos.flatMap((g) => g.ramos.map((r) => r.id));
-    for (const d of DESCONTINUADOS) expect(ids).not.toContain(d);
-    expect(ids).toHaveLength(15);
-    expect(grupos.map((g) => g.id)).not.toContain("cursos");
+  it("academia é Pilates e personal, fora da vitrine, com nome e descrição do que se atende", () => {
     const academia = RAMOS.find((r) => r.id === "academia")!;
     expect(academia.nome).toBe("Pilates e personal");
     expect(academia.descricao).toBe("Pilates, personal e treino individual com hora marcada");
     expect(ramoNaVitrine(academia)).toBe(false);
-  });
-
-  it("loja que já tem o ramo descontinuado vê o ramo marcado no cadastro, para poder tirá-lo", () => {
-    const ids = gruposParaEscolher(["aulas"]).flatMap((g) => g.ramos.map((r) => r.id));
-    expect(ids).toContain("aulas");
-    expect(ids).not.toContain("cursos");
-  });
-
-  it("loja gravada com ramo descontinuado segue com rótulo e capa", () => {
-    expect(nomesDosRamos(["aulas"])).toBe("Aulas");
-    expect(nomesDosRamos(["cursos", "salao"])).toBe("Cursos · Salão");
-    expect(capaPadraoDaEmpresa(["aulas"])).toBe("/marketing/brizu/danca.webp");
-    expect(capaPadraoDaEmpresa(["cursos"])).toBe("/marketing/brizu/cursos.webp");
     expect(capaPadraoDaEmpresa(["academia"])).toBe("/marketing/brizu/pilates.webp");
-    // e as fotos existem enquanto o banco aceitar os ramos (saem na fatia do banco)
-    for (const f of ["danca", "cursos", "pilates"])
-      expect(existsSync(`public/marketing/brizu/${f}.webp`), f).toBe(true);
   });
 
-  it("as sugestões de serviço não trazem turma: descontinuados vazios, academia só individual", () => {
-    for (const d of DESCONTINUADOS) expect(SERVICOS_SUGERIDOS[d as "aulas" | "cursos"]).toEqual([]);
+  it("id desconhecido (um ramo antigo) é ignorado, sem rótulo e com a capa geral", () => {
+    expect(nomesDosRamos(["aulas"])).toBe("");
+    expect(capaPadraoDaEmpresa(["cursos"])).toBe("/marketing/brizu/hero-900.webp");
+  });
+
+  it("as sugestões de serviço não trazem turma e não há chave para os ramos removidos", () => {
+    expect(Object.keys(SERVICOS_SUGERIDOS).sort()).toEqual([...RAMO_IDS].sort());
     expect(sugestoesParaRamos(["aulas", "cursos"])).toEqual([]);
     const nomes = SERVICOS_SUGERIDOS.academia.map((x) => x.nome);
     expect(nomes).toContain("Pilates (aula individual)");

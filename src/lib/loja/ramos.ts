@@ -1,11 +1,11 @@
 /**
  * Ramos de atividade do Brizu (beleza, estética e bem-estar com atendimento individual
- * e hora marcada). "Aulas" e "Cursos" estão descontinuados (`ativo: false`): continuam
- * aceitos pelo banco e legíveis em loja já gravada, mas o cadastro não os oferece.
+ * e hora marcada). Não há turma, vaga por aula nem matrícula: ramos desse tipo não existem.
  *
  * Fonte única no app. O banco aceita exatamente esta lista em `shops.ramos`
- * (constraint `shops_ramos_validos`, migração 20261124000400_brizu_ramos) e há
- * teste conferindo que as duas listas são iguais. Os ids são os mesmos do
+ * (constraint `shops_ramos_validos`: migração 20261124000400_brizu_ramos, e a
+ * 20261124003095, que tirou aulas e cursos) e há teste conferindo que as duas listas
+ * são iguais. Os ids são os mesmos do
  * questionário do protótipo.
  *
  * Toda empresa do Brizu roda no mesmo motor de regras (`shops.business_type =
@@ -28,14 +28,12 @@ export const RAMO_IDS = [
   "podologia",
   "bronze",
   "academia",
-  "aulas",
   "holistico",
-  "cursos",
 ] as const;
 
 export type RamoId = (typeof RAMO_IDS)[number];
 
-export type GrupoRamo = "beleza" | "estetica" | "corpo" | "cursos";
+export type GrupoRamo = "beleza" | "estetica" | "corpo";
 
 export type Ramo = {
   id: RamoId;
@@ -54,37 +52,17 @@ export type Ramo = {
    * vender atendimento individual com hora marcada.
    */
   naVitrine?: boolean;
-  /**
-   * Ramo descontinuado quando `false`: o cadastro não oferece mais, mas o banco ainda o
-   * aceita (constraint shops_ramos_validos), então a entrada fica para a loja já gravada
-   * continuar com rótulo e capa. Sai daqui junto com a migração do banco.
-   */
-  ativo?: boolean;
 };
 
 /** Aviso do cadastro nos ramos que o Brizu não vende na vitrine (sem promessa futura). */
 export const NOTA_RAMO_FORA_DA_VITRINE =
   "Funciona para atendimento individual com hora marcada. Turmas e matrículas ainda não.";
 
-/** Aviso do cadastro numa loja que já tem um ramo descontinuado (ela pode desmarcá-lo). */
-export const NOTA_RAMO_DESCONTINUADO = "Este ramo não é mais oferecido. Você pode desmarcá-lo.";
-
-/** O cadastro ainda oferece o ramo? (ausente = sim) */
-export function ramoOferecido(ramo: Pick<Ramo, "ativo">): boolean {
-  return ramo.ativo !== false;
-}
-
-/**
- * Grupos e ramos que o cadastro mostra: só os oferecidos, mais os descontinuados que a
- * empresa já tem marcados (para ela poder desmarcar). Grupo sem ramo some.
- */
-export function gruposParaEscolher(
-  jaMarcados: readonly string[] = [],
-): { id: GrupoRamo; nome: string; ramos: Ramo[] }[] {
-  return GRUPOS_RAMO.map((g) => ({
-    ...g,
-    ramos: RAMOS.filter((r) => r.grupo === g.id && (ramoOferecido(r) || jaMarcados.includes(r.id))),
-  })).filter((g) => g.ramos.length > 0);
+/** Grupos de ramos que o cadastro mostra, cada um com os seus ramos. */
+export function gruposParaEscolher(): { id: GrupoRamo; nome: string; ramos: Ramo[] }[] {
+  return GRUPOS_RAMO.map((g) => ({ ...g, ramos: RAMOS.filter((r) => r.grupo === g.id) })).filter(
+    (g) => g.ramos.length > 0,
+  );
 }
 
 /** O ramo aparece na vitrine pública? (ausente = sim) */
@@ -96,7 +74,6 @@ export const GRUPOS_RAMO: readonly { id: GrupoRamo; nome: string }[] = [
   { id: "beleza", nome: "Beleza" },
   { id: "estetica", nome: "Estética e saúde" },
   { id: "corpo", nome: "Corpo, movimento e bem-estar" },
-  { id: "cursos", nome: "Cursos e escolas" },
 ];
 
 export const RAMOS: readonly Ramo[] = [
@@ -188,29 +165,11 @@ export const RAMOS: readonly Ramo[] = [
     naVitrine: false,
   },
   {
-    id: "aulas",
-    nome: "Aulas",
-    descricao: "Dança, lutas, meditação e hidro",
-    grupo: "corpo",
-    lugar: "estúdio",
-    naVitrine: false,
-    ativo: false,
-  },
-  {
     id: "holistico",
     nome: "Terapias integrativas",
     descricao: "Terapias integrativas (reiki, acupuntura)",
     grupo: "corpo",
     lugar: "espaço",
-  },
-  {
-    id: "cursos",
-    nome: "Cursos",
-    descricao: "Cursos e escola de beleza",
-    grupo: "cursos",
-    lugar: "escola",
-    naVitrine: false,
-    ativo: false,
   },
 ];
 
@@ -253,9 +212,7 @@ const FOTO_DO_RAMO: Partial<Record<RamoId, string>> = {
   tattoo: "tattoo",
   massagem: "massagem",
   academia: "pilates",
-  aulas: "danca",
   holistico: "terapias",
-  cursos: "cursos",
 };
 
 /**

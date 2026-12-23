@@ -119,16 +119,12 @@ export const SERVICOS_SUGERIDOS: Record<RamoId, readonly ServicoSugerido[]> = {
     s("Personal trainer (sessão)", 60, 120),
     s("Avaliação física", 45, 80),
   ],
-  // ramo descontinuado (turma): o cadastro não o oferece e não sugere serviço
-  aulas: [],
   holistico: [
     s("Reiki", 60, 120),
     s("Acupuntura", 60, 150),
     s("Terapia integrativa", 60, 150),
     s("Meditação guiada", 45, 60),
   ],
-  // ramo descontinuado (curso e turma): o cadastro não o oferece e não sugere serviço
-  cursos: [],
 };
 
 /**

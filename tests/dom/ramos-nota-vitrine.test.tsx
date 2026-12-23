@@ -15,13 +15,13 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { RamosEditor } from "@/components/shop/ramos-editor";
-import { NOTA_RAMO_DESCONTINUADO, NOTA_RAMO_FORA_DA_VITRINE } from "@/lib/loja/ramos";
+import { NOTA_RAMO_FORA_DA_VITRINE } from "@/lib/loja/ramos";
 
 const caixa = (id: string) =>
   document.querySelector(`input[name="ramo"][value="${id}"]`) as HTMLInputElement | null;
 
-describe("Ajustes > ramos: ramo fora da vitrine e ramos descontinuados", () => {
-  it("só o Pilates e personal traz a nota; Aulas e Cursos não são oferecidos", () => {
+describe("Ajustes > ramos: Pilates e personal e o que não é mais oferecido", () => {
+  it("só o Pilates e personal traz a nota; Aulas e Cursos não existem mais", async () => {
     render(<RamosEditor shopId="loja-1" ramosAtuais={["salao"]} />);
 
     expect(screen.getAllByText(NOTA_RAMO_FORA_DA_VITRINE)).toHaveLength(1);
@@ -37,29 +37,22 @@ describe("Ajustes > ramos: ramo fora da vitrine e ramos descontinuados", () => {
     const nota = document.getElementById(academia.getAttribute("aria-describedby") ?? "");
     expect(nota?.textContent).toBe(NOTA_RAMO_FORA_DA_VITRINE);
     expect(caixa("salao")!.getAttribute("aria-describedby")).toBeNull();
+
+    // e a escolha é gravada, na ordem marcada
+    fireEvent.click(screen.getByRole("button", { name: /Salvar ramos/ }));
+    await waitFor(() =>
+      expect(gravar.update).toHaveBeenCalledWith({ ramos: ["salao", "academia"] }),
+    );
+    expect(gravar.eq).toHaveBeenCalledWith("id", "loja-1");
   });
 
-  it("loja que já tem o ramo Aulas o vê marcado, sem a nota da vitrine, e pode desmarcá-lo", async () => {
-    render(<RamosEditor shopId="loja-1" ramosAtuais={["aulas", "salao"]} />);
-
-    const aulas = caixa("aulas")!;
-    expect(aulas.checked).toBe(true);
-    expect(screen.getByText(NOTA_RAMO_DESCONTINUADO)).toBeTruthy();
-    // a nota da vitrine é só do Pilates e personal; a das Aulas é a de descontinuado
-    expect(screen.getAllByText(NOTA_RAMO_FORA_DA_VITRINE)).toHaveLength(1);
-    const nota = document.getElementById(aulas.getAttribute("aria-describedby") ?? "");
-    expect(nota?.textContent).toBe(NOTA_RAMO_DESCONTINUADO);
-    expect(caixa("cursos")).toBeNull();
-    fireEvent.click(aulas);
-    // desmarcar não faz o ramo sumir: dá para desfazer o clique sem recarregar
-    expect(caixa("aulas")!.checked).toBe(false);
-    fireEvent.click(caixa("aulas")!);
-    expect(caixa("aulas")!.checked).toBe(true);
-    fireEvent.click(caixa("aulas")!);
-    expect(caixa("aulas")!.checked).toBe(false);
-    // e a saída é gravada: só o ramo que ficou vai para o banco
+  it("loja com um id de ramo antigo no banco abre sem ele e grava só os ramos conhecidos", async () => {
+    gravar.update.mockClear();
+    render(<RamosEditor shopId="loja-2" ramosAtuais={["aulas", "salao"]} />);
+    expect(caixa("aulas")).toBeNull();
+    expect(caixa("salao")!.checked).toBe(true);
+    fireEvent.click(caixa("nails")!);
     fireEvent.click(screen.getByRole("button", { name: /Salvar ramos/ }));
-    await waitFor(() => expect(gravar.update).toHaveBeenCalledWith({ ramos: ["salao"] }));
-    expect(gravar.eq).toHaveBeenCalledWith("id", "loja-1");
+    await waitFor(() => expect(gravar.update).toHaveBeenCalledWith({ ramos: ["salao", "nails"] }));
   });
 });

@@ -58,8 +58,6 @@ const TIPO_POR_RAMO: Record<string, string> = {
   massagem: "DaySpa",
   holistico: "DaySpa",
   academia: "ExerciseGym",
-  aulas: "SportsActivityLocation",
-  cursos: "EducationalOrganization",
 };
 
 export function tiposDaEmpresa(ramos: string[] | null | undefined): string | string[] {

@@ -134,8 +134,8 @@ const BARBER_SEGMENTS: readonly MarketplaceSegment[] = [
 
 /**
  * Brizu: um produto só para todos os ramos (beleza, estética e bem-estar com atendimento
- * individual; academia, aulas e cursos ficam no cadastro, fora da vitrine). Os segmentos juntam os das duas verticais antigas e acrescentam os
- * ramos novos; continuam casando só com categorias de serviço que existem de fato.
+ * individual; a academia, hoje "Pilates e personal", fica no cadastro, fora da vitrine).
+ * Os segmentos juntam os das duas verticais antigas e acrescentam os ramos novos; continuam casando só com categorias de serviço que existem de fato.
  */
 const BRIZU_SEGMENTS: readonly MarketplaceSegment[] = [
   ...BEAUTY_SEGMENTS.filter((s) => s.id !== "cabelo"),
@@ -167,21 +167,9 @@ const BRIZU_SEGMENTS: readonly MarketplaceSegment[] = [
     naVitrine: false,
   },
   {
-    id: "aulas",
-    label: "Aulas",
-    match: ["danca", "luta", "jiu", "muay", "boxe", "meditacao", "hidroginastica", "natacao"],
-    naVitrine: false,
-  },
-  {
     id: "terapias",
     label: "Terapias integrativas",
     match: ["reiki", "acupuntura", "terapia", "aromaterapia", "reflexologia", "quiropraxia"],
-  },
-  {
-    id: "cursos",
-    label: "Cursos",
-    match: ["curso", "workshop", "aula de", "formacao"],
-    naVitrine: false,
   },
 ];
 

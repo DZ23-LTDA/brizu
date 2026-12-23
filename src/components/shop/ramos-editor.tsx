@@ -6,17 +6,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   gruposParaEscolher,
-  NOTA_RAMO_DESCONTINUADO,
   NOTA_RAMO_FORA_DA_VITRINE,
   ramoNaVitrine,
-  ramoOferecido,
   ramosDaEmpresa,
   type RamoId,
 } from "@/lib/loja/ramos";
 
-/** Nota sob o ramo: descontinuado (já marcado) ou fora da vitrine; os demais não têm. */
-function textoDaNota(r: Parameters<typeof ramoOferecido>[0] & Parameters<typeof ramoNaVitrine>[0]) {
-  if (!ramoOferecido(r)) return NOTA_RAMO_DESCONTINUADO;
+/** Nota sob o ramo fora da vitrine; os demais não têm. */
+function textoDaNota(r: Parameters<typeof ramoNaVitrine>[0]) {
   return ramoNaVitrine(r) ? null : NOTA_RAMO_FORA_DA_VITRINE;
 }
 
@@ -68,7 +65,7 @@ export function RamosEditor({
       <p className="text-xs text-muted-foreground">
         Pode marcar mais de um. O primeiro marcado é o principal (aparece na sua página).
       </p>
-      {gruposParaEscolher(original).map((grupo) => (
+      {gruposParaEscolher().map((grupo) => (
         <div key={grupo.id} className="space-y-1.5">
           <p className="text-xs font-semibold text-muted-foreground">{grupo.nome}</p>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">

@@ -29,8 +29,8 @@ describe("Brizu: ramos de atividade", () => {
       expect(ramo.nome.length).toBeGreaterThan(2);
       expect(grupos.has(ramo.grupo)).toBe(true);
     }
-    // os ramos de corpo e cursos que o Brizu cobre
-    expect(RAMO_IDS).toEqual(expect.arrayContaining(["academia", "aulas", "holistico", "cursos"]));
+    // os ramos de corpo que o Brizu cobre (sem turma nem curso)
+    expect(RAMO_IDS).toEqual(expect.arrayContaining(["academia", "holistico"]));
   });
 
   it("lê os ramos da empresa sem repetir, ignorando lixo, com o principal primeiro", () => {

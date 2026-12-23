@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MODELOS_EXPEDIENTE, modeloExpediente } from "@/lib/agenda/expediente/expediente-modelos";
 import { SERVICOS_SUGERIDOS, sugestoesParaRamos } from "@/lib/loja/servicos-sugeridos";
-import { RAMO_IDS, RAMOS, ramoOferecido } from "@/lib/loja/ramos";
+import { RAMO_IDS } from "@/lib/loja/ramos";
 import { diasFechadosDoExpediente } from "@/lib/agenda/expediente/dias-fechados.functions";
 import { caminhoDoAssistente, extensaoDaFoto } from "@/lib/loja/fotos-assistente";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -41,13 +41,9 @@ describe("assistente: modelos de horário", () => {
 });
 
 describe("assistente: serviços sugeridos", () => {
-  it("todo ramo oferecido tem sugestões válidas; os descontinuados não sugerem nada", () => {
+  it("todo ramo do Brizu tem sugestões válidas", () => {
     for (const ramo of RAMO_IDS) {
       const lista = SERVICOS_SUGERIDOS[ramo];
-      if (!ramoOferecido(RAMOS.find((r) => r.id === ramo)!)) {
-        expect(lista).toEqual([]);
-        continue;
-      }
       expect(lista.length).toBeGreaterThan(0);
       for (const s of lista) {
         expect(s.nome.length).toBeGreaterThanOrEqual(2);
@@ -58,7 +54,7 @@ describe("assistente: serviços sugeridos", () => {
   });
 
   it("junta vários ramos começando pelo principal, sem repetir nome", () => {
-    const lista = sugestoesParaRamos(["academia", "massagem", "aulas"]);
+    const lista = sugestoesParaRamos(["academia", "massagem"]);
     expect(lista[0].nome).toBe("Aula experimental individual");
     expect(lista.map((s) => s.nome)).toContain("Massagem relaxante");
     const nomes = lista.map((s) => s.nome.toLowerCase());

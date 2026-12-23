@@ -312,7 +312,7 @@ function ComecarPage() {
           <p className="text-xs text-muted-foreground">
             Pode marcar mais de um. O primeiro que você marcar vira o principal.
           </p>
-          {gruposParaEscolher(ramos).map((grupo) => (
+          {gruposParaEscolher().map((grupo) => (
             <div key={grupo.id} className="space-y-1.5">
               <p className="text-xs font-semibold text-muted-foreground">{grupo.nome}</p>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
