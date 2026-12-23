@@ -41,12 +41,18 @@ function FaqPage() {
       <PublicHeader />
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="relative py-24 md:py-32 overflow-hidden bg-surface/30 transition-colors duration-300">
+        <section className="relative py-16 md:py-20 overflow-hidden bg-surface/30 transition-colors duration-300">
           <div className="container mx-auto px-4 relative z-10 text-center">
-            <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto">
-              Dúvidas <span className="text-gold-ink">frequentes.</span>
+            {/* Linhas do título, iguais na Sora e na fonte de reserva (e2e fontes-reserva):
+                abaixo de 640 px, duas ("Dúvidas" / "frequentes."), com a quebra escrita, porque
+                a 30 px a frase inteira fica no limite dos 358 px da coluna e o balance decidia
+                por fonte; de 640 px para cima, uma linha (a 48 px, desde 768, a frase ocupa
+                perto de 550 px numa coluna de 736 ou mais). */}
+            <h1 className="titulo-pagina mx-auto mb-8 max-w-4xl">
+              Dúvidas <br className="sm:hidden" />
+              <span className="text-gold-ink">frequentes.</span>
             </h1>
-            <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+            <p className="mx-auto max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
               Encontre respostas rápidas para as principais perguntas sobre a plataforma e como
               transformar sua gestão.
             </p>
@@ -73,9 +79,7 @@ function FaqPage() {
                 <div className="h-16 w-16 bg-primary-foreground/10 rounded-2xl flex items-center justify-center text-primary-foreground mx-auto mb-6">
                   <HelpCircle className="h-8 w-8" />
                 </div>
-                <h2 className="text-3xl font-black text-primary-foreground mb-4 tracking-tighter">
-                  Ainda com dúvidas?
-                </h2>
+                <h2 className="titulo-bloco mb-4 text-primary-foreground">Ainda com dúvidas?</h2>
                 <p className="text-primary-foreground mb-8 text-lg">
                   Nosso time de consultores está pronto para te atender agora no WhatsApp.
                 </p>

@@ -293,7 +293,7 @@ function PlansPage() {
           <div className="container mx-auto px-4 max-w-6xl">
             <div className="text-center mb-16">
               <h2 className="titulo-secao mb-4">Compare os planos</h2>
-              <p className="text-muted-foreground">
+              <p className="mx-auto max-w-2xl text-muted-foreground">
                 Todos os planos pagos têm as mesmas funções. Muda só quantos profissionais cabem na
                 agenda.
               </p>
@@ -456,7 +456,7 @@ function PlansPage() {
           <div className="container mx-auto px-4 max-w-3xl">
             <div className="text-center mb-16">
               <h2 className="titulo-secao mb-4 text-foreground">Tudo o que você precisa saber</h2>
-              <p className="text-muted-foreground font-medium">
+              <p className="mx-auto max-w-2xl text-muted-foreground">
                 Transparência total sobre cobrança e funcionamento.
               </p>
             </div>
