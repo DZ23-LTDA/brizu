@@ -159,8 +159,8 @@ const BRIZU_SEGMENTS: readonly MarketplaceSegment[] = [
   { id: "podologia", label: "Podologia", match: ["podologia", "podolog", "unha encravada"] },
   {
     id: "academia",
-    label: "Academia e pilates",
-    match: ["pilates", "yoga", "ioga", "musculacao", "personal", "funcional", "crossfit", "treino"],
+    label: "Pilates e personal",
+    match: ["pilates", "yoga", "ioga", "personal", "funcional", "treino"],
     naVitrine: false,
   },
   {

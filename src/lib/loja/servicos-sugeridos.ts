@@ -114,23 +114,21 @@ export const SERVICOS_SUGERIDOS: Record<RamoId, readonly ServicoSugerido[]> = {
     s("Esfoliação corporal", 45, 80),
   ],
   academia: [
-    s("Aula experimental", 60, 0),
-    s("Pilates (aula avulsa)", 60, 80),
+    s("Aula experimental individual", 60, 0),
+    s("Pilates (aula individual)", 60, 80),
     s("Personal trainer (sessão)", 60, 120),
     s("Avaliação física", 45, 80),
   ],
-  aulas: [s("Aula experimental", 60, 0), s("Aula avulsa", 60, 60), s("Aula particular", 60, 120)],
+  // ramo descontinuado (turma): o cadastro não o oferece e não sugere serviço
+  aulas: [],
   holistico: [
     s("Reiki", 60, 120),
     s("Acupuntura", 60, 150),
     s("Terapia integrativa", 60, 150),
     s("Meditação guiada", 45, 60),
   ],
-  cursos: [
-    s("Aula experimental", 60, 0),
-    s("Workshop", 240, 300),
-    s("Mentoria individual", 60, 250),
-  ],
+  // ramo descontinuado (curso e turma): o cadastro não o oferece e não sugere serviço
+  cursos: [],
 };
 
 /**

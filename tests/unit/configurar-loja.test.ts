@@ -41,9 +41,13 @@ describe("assistente: modelos de horário", () => {
 });
 
 describe("assistente: serviços sugeridos", () => {
-  it("todo ramo do Brizu tem sugestões válidas", () => {
+  it("todo ramo oferecido tem sugestões válidas; os descontinuados não sugerem nada", () => {
     for (const ramo of RAMO_IDS) {
       const lista = SERVICOS_SUGERIDOS[ramo];
+      if (ramo === "aulas" || ramo === "cursos") {
+        expect(lista).toEqual([]);
+        continue;
+      }
       expect(lista.length).toBeGreaterThan(0);
       for (const s of lista) {
         expect(s.nome.length).toBeGreaterThanOrEqual(2);
@@ -54,8 +58,9 @@ describe("assistente: serviços sugeridos", () => {
   });
 
   it("junta vários ramos começando pelo principal, sem repetir nome", () => {
-    const lista = sugestoesParaRamos(["academia", "aulas"]);
-    expect(lista[0].nome).toBe("Aula experimental");
+    const lista = sugestoesParaRamos(["academia", "massagem", "aulas"]);
+    expect(lista[0].nome).toBe("Aula experimental individual");
+    expect(lista.map((s) => s.nome)).toContain("Massagem relaxante");
     const nomes = lista.map((s) => s.nome.toLowerCase());
     expect(new Set(nomes).size).toBe(nomes.length);
   });

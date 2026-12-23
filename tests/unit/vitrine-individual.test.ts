@@ -6,11 +6,16 @@ import { FAQ, FAQ_HOME } from "@/lib/conteudo/faq-publico";
 import {
   NOTA_RAMO_FORA_DA_VITRINE,
   RAMOS,
+  capaPadraoDaEmpresa,
+  gruposParaEscolher,
+  nomesDosRamos,
+  ramoOferecido,
   RAMO_IDS,
   type RamoId,
   ramoNaVitrine,
   ramosDaEmpresa,
 } from "@/lib/loja/ramos";
+import { SERVICOS_SUGERIDOS, sugestoesParaRamos } from "@/lib/loja/servicos-sugeridos";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { segmentForCategory, segmentosNaVitrine } from "@/lib/marketplace/verticals";
 
@@ -40,6 +45,9 @@ describe("vitrine só com atendimento individual (catálogo)", () => {
     expect(ids).toEqual(expect.arrayContaining(["cabelo", "tattoo", "terapias", "estetica"]));
     // o rótulo do cartão da loja e a busca por categoria não mudam
     expect(segmentForCategory(CURRENT_VERTICAL, "Aula de pilates")).toBe("academia");
+    // academia de acesso livre não é o que o Brizu atende: musculação e crossfit não viram o segmento
+    expect(segmentForCategory(CURRENT_VERTICAL, "Musculação")).not.toBe("academia");
+    expect(segmentForCategory(CURRENT_VERTICAL, "Crossfit")).not.toBe("academia");
     expect(segmentForCategory(CURRENT_VERTICAL, "Workshop de atendimento")).toBe("cursos");
   });
 
@@ -128,7 +136,7 @@ describe("vitrine só com atendimento individual (home)", () => {
       // tira só a ressalva franca (o que NÃO existe), não a linha inteira
       const linhas = ler(a)
         .replace(
-          /\(aula individual ou personal com hora marcada serve; turmas, matrículas e acesso livre ainda não\)/,
+          /\(pilates e personal com hora marcada servem; academia de acesso livre, turmas, matrículas e cursos não\)/,
           "",
         )
         .split("\n");
@@ -143,8 +151,10 @@ describe("vitrine só com atendimento individual (home)", () => {
   it("o FAQ responde com franqueza: tattoo e aula individual sim; turma, matrícula e acesso livre ainda não", () => {
     const resposta = FAQ.find((f) => f.q.startsWith("O Brizu serve para academia"))?.a ?? "";
     expect(resposta).toContain("Tatuagem e piercing, sim");
-    expect(resposta).toMatch(/personal com hora marcada/);
-    expect(resposta).toContain("Turmas, matrículas e acesso livre ainda não");
+    expect(resposta).toMatch(/Pilates e personal com hora marcada/);
+    expect(resposta).toContain(
+      "Academia de acesso livre, turmas, matrículas e cursos o Brizu não atende",
+    );
     expect(resposta).not.toMatch(/em breve/i);
     const geral = FAQ_HOME.find((f) => f.q === "O Brizu é só para salões?")?.a ?? "";
     expect(geral).not.toMatch(FORA);
@@ -183,6 +193,68 @@ describe("vitrine só com atendimento individual (home)", () => {
     }
     for (const nome of ["pilates", "danca", "cursos", "massagem"]) {
       expect(existsSync(`public/marketing/brizu/${nome}.webp`), nome).toBe(true);
+    }
+  });
+});
+
+describe("ramos descontinuados (Aulas e Cursos): fora do cadastro, legíveis na loja gravada", () => {
+  const DESCONTINUADOS = ["aulas", "cursos"];
+
+  it("só aulas e cursos estão descontinuados; o banco ainda os aceita", () => {
+    expect(
+      RAMOS.filter((r) => !ramoOferecido(r))
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual(DESCONTINUADOS);
+    expect(RAMO_IDS).toEqual(expect.arrayContaining(DESCONTINUADOS));
+    expect(RAMOS).toHaveLength(17);
+  });
+
+  it("o cadastro novo não oferece ramo descontinuado nem grupo vazio, e oferece Pilates e personal", () => {
+    const grupos = gruposParaEscolher();
+    const ids = grupos.flatMap((g) => g.ramos.map((r) => r.id));
+    for (const d of DESCONTINUADOS) expect(ids).not.toContain(d);
+    expect(ids).toHaveLength(15);
+    expect(grupos.map((g) => g.id)).not.toContain("cursos");
+    const academia = RAMOS.find((r) => r.id === "academia")!;
+    expect(academia.nome).toBe("Pilates e personal");
+    expect(academia.descricao).toBe("Pilates, personal e treino individual com hora marcada");
+    expect(ramoNaVitrine(academia)).toBe(false);
+  });
+
+  it("loja que já tem o ramo descontinuado vê o ramo marcado no cadastro, para poder tirá-lo", () => {
+    const ids = gruposParaEscolher(["aulas"]).flatMap((g) => g.ramos.map((r) => r.id));
+    expect(ids).toContain("aulas");
+    expect(ids).not.toContain("cursos");
+  });
+
+  it("loja gravada com ramo descontinuado segue com rótulo e capa", () => {
+    expect(nomesDosRamos(["aulas"])).toBe("Aulas");
+    expect(nomesDosRamos(["cursos", "salao"])).toBe("Cursos · Salão");
+    expect(capaPadraoDaEmpresa(["aulas"])).toBe("/marketing/brizu/danca.webp");
+    expect(capaPadraoDaEmpresa(["cursos"])).toBe("/marketing/brizu/cursos.webp");
+    expect(capaPadraoDaEmpresa(["academia"])).toBe("/marketing/brizu/pilates.webp");
+    // e as fotos existem enquanto o banco aceitar os ramos (saem na fatia do banco)
+    for (const f of ["danca", "cursos", "pilates"])
+      expect(existsSync(`public/marketing/brizu/${f}.webp`), f).toBe(true);
+  });
+
+  it("as sugestões de serviço não trazem turma: descontinuados vazios, academia só individual", () => {
+    for (const d of DESCONTINUADOS) expect(SERVICOS_SUGERIDOS[d as "aulas" | "cursos"]).toEqual([]);
+    expect(sugestoesParaRamos(["aulas", "cursos"])).toEqual([]);
+    const nomes = SERVICOS_SUGERIDOS.academia.map((x) => x.nome);
+    expect(nomes).toContain("Pilates (aula individual)");
+    for (const n of nomes) expect(n, n).not.toMatch(/turma|coletiv|avulsa|workshop|curso/i);
+  });
+
+  it("o cadastro (/comecar e Ajustes) lê os ramos por gruposParaEscolher, não pela lista inteira", () => {
+    for (const a of [
+      "src/routes/_authenticated/comecar.tsx",
+      "src/components/shop/ramos-editor.tsx",
+    ]) {
+      const fonte = ler(a);
+      expect(fonte, a).toContain("gruposParaEscolher(");
+      expect(fonte, a).not.toMatch(/\bRAMOS\.filter|GRUPOS_RAMO\.map/);
     }
   });
 });

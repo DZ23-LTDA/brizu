@@ -1,31 +1,60 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
+const gravar = vi.hoisted(() => ({ update: vi.fn(), eq: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: () => ({
+      update: (v: unknown) => {
+        gravar.update(v);
+        return { eq: (...a: unknown[]) => (gravar.eq(...a), Promise.resolve({ error: null })) };
+      },
+    }),
+  },
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { RamosEditor } from "@/components/shop/ramos-editor";
-import { NOTA_RAMO_FORA_DA_VITRINE } from "@/lib/loja/ramos";
+import { NOTA_RAMO_DESCONTINUADO, NOTA_RAMO_FORA_DA_VITRINE } from "@/lib/loja/ramos";
 
-describe("Ajustes > ramos: nota nos ramos fora da vitrine", () => {
-  it("academia, aulas e cursos trazem a nota e só eles; a caixa segue marcável", () => {
+const caixa = (id: string) =>
+  document.querySelector(`input[name="ramo"][value="${id}"]`) as HTMLInputElement | null;
+
+describe("Ajustes > ramos: ramo fora da vitrine e ramos descontinuados", () => {
+  it("só o Pilates e personal traz a nota; Aulas e Cursos não são oferecidos", () => {
     render(<RamosEditor shopId="loja-1" ramosAtuais={["salao"]} />);
 
-    const notas = screen.getAllByText(NOTA_RAMO_FORA_DA_VITRINE);
-    expect(notas).toHaveLength(3);
+    expect(screen.getAllByText(NOTA_RAMO_FORA_DA_VITRINE)).toHaveLength(1);
+    expect(screen.getByText("Pilates, personal e treino individual com hora marcada")).toBeTruthy();
+    expect(caixa("aulas")).toBeNull();
+    expect(caixa("cursos")).toBeNull();
+    expect(screen.queryByText("Cursos e escolas")).toBeNull();
 
-    for (const id of ["academia", "aulas", "cursos"]) {
-      const caixa = document.querySelector(`input[name="ramo"][value="${id}"]`) as HTMLInputElement;
-      expect(caixa).not.toBeNull();
-      expect(caixa.disabled).toBe(false);
-      expect(caixa.checked).toBe(false);
-      fireEvent.click(caixa);
-      expect(caixa.checked).toBe(true);
-      const nota = document.getElementById(caixa.getAttribute("aria-describedby") ?? "");
-      expect(nota?.textContent).toBe(NOTA_RAMO_FORA_DA_VITRINE);
-    }
+    const academia = caixa("academia")!;
+    expect(academia.checked).toBe(false);
+    fireEvent.click(academia);
+    expect(academia.checked).toBe(true);
+    const nota = document.getElementById(academia.getAttribute("aria-describedby") ?? "");
+    expect(nota?.textContent).toBe(NOTA_RAMO_FORA_DA_VITRINE);
+    expect(caixa("salao")!.getAttribute("aria-describedby")).toBeNull();
+  });
 
-    const salao = document.querySelector('input[name="ramo"][value="salao"]') as HTMLInputElement;
-    expect(salao.getAttribute("aria-describedby")).toBeNull();
+  it("loja que já tem o ramo Aulas o vê marcado, sem a nota da vitrine, e pode desmarcá-lo", async () => {
+    render(<RamosEditor shopId="loja-1" ramosAtuais={["aulas", "salao"]} />);
+
+    const aulas = caixa("aulas")!;
+    expect(aulas.checked).toBe(true);
+    expect(screen.getByText(NOTA_RAMO_DESCONTINUADO)).toBeTruthy();
+    // a nota da vitrine é só do Pilates e personal; a das Aulas é a de descontinuado
+    expect(screen.getAllByText(NOTA_RAMO_FORA_DA_VITRINE)).toHaveLength(1);
+    const nota = document.getElementById(aulas.getAttribute("aria-describedby") ?? "");
+    expect(nota?.textContent).toBe(NOTA_RAMO_DESCONTINUADO);
+    expect(caixa("cursos")).toBeNull();
+    fireEvent.click(aulas);
+    expect(caixa("aulas")).toBeNull();
+    // e a saída é gravada: só o ramo que ficou vai para o banco
+    fireEvent.click(screen.getByRole("button", { name: /Salvar ramos/ }));
+    await waitFor(() => expect(gravar.update).toHaveBeenCalledWith({ ramos: ["salao"] }));
+    expect(gravar.eq).toHaveBeenCalledWith("id", "loja-1");
   });
 });

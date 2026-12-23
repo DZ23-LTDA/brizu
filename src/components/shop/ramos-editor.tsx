@@ -5,13 +5,20 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
-  GRUPOS_RAMO,
+  gruposParaEscolher,
+  NOTA_RAMO_DESCONTINUADO,
   NOTA_RAMO_FORA_DA_VITRINE,
-  RAMOS,
   ramoNaVitrine,
+  ramoOferecido,
   ramosDaEmpresa,
   type RamoId,
 } from "@/lib/loja/ramos";
+
+/** Nota sob o ramo: descontinuado (já marcado) ou fora da vitrine; os demais não têm. */
+function textoDaNota(r: Parameters<typeof ramoOferecido>[0] & Parameters<typeof ramoNaVitrine>[0]) {
+  if (!ramoOferecido(r)) return NOTA_RAMO_DESCONTINUADO;
+  return ramoNaVitrine(r) ? null : NOTA_RAMO_FORA_DA_VITRINE;
+}
 
 /**
  * Troca dos ramos da empresa (Ajustes > Identidade).
@@ -61,11 +68,11 @@ export function RamosEditor({
       <p className="text-xs text-muted-foreground">
         Pode marcar mais de um. O primeiro marcado é o principal (aparece na sua página).
       </p>
-      {GRUPOS_RAMO.map((grupo) => (
+      {gruposParaEscolher(ramos).map((grupo) => (
         <div key={grupo.id} className="space-y-1.5">
           <p className="text-xs font-semibold text-muted-foreground">{grupo.nome}</p>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {RAMOS.filter((r) => r.grupo === grupo.id).map((r) => (
+            {grupo.ramos.map((r) => (
               <div key={r.id} className="min-w-0 space-y-1">
                 <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                   <input
@@ -73,7 +80,7 @@ export function RamosEditor({
                     name="ramo"
                     value={r.id}
                     checked={ramos.includes(r.id)}
-                    aria-describedby={ramoNaVitrine(r) ? undefined : `ajustes-nota-${r.id}`}
+                    aria-describedby={textoDaNota(r) ? `ajustes-nota-${r.id}` : undefined}
                     onChange={(e) =>
                       setRamos((atual) =>
                         e.target.checked ? [...atual, r.id] : atual.filter((id) => id !== r.id),
@@ -88,9 +95,9 @@ export function RamosEditor({
                     </span>
                   )}
                 </label>
-                {!ramoNaVitrine(r) && (
+                {textoDaNota(r) && (
                   <p id={`ajustes-nota-${r.id}`} className="px-1 text-xs text-muted-foreground">
-                    {NOTA_RAMO_FORA_DA_VITRINE}
+                    {textoDaNota(r)}
                   </p>
                 )}
               </div>

@@ -101,7 +101,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "O Brizu serve para academia, pilates, tatuagem e cursos?",
-    a: "Tatuagem e piercing, sim: cada atendimento tem um profissional, um horário e uma duração. Aula individual ou personal com hora marcada também funciona do mesmo jeito. Turmas, matrículas e acesso livre ainda não: o Brizu não controla vagas por aula nem lista de alunos. Além disso, atende salões, barbearias, estética, unhas, cílios, maquiagem, depilação, micropigmentação, clínicas, podologia, massagem e terapias integrativas.",
+    a: "Tatuagem e piercing, sim: cada atendimento tem um profissional, um horário e uma duração. Pilates e personal com hora marcada funcionam do mesmo jeito. Academia de acesso livre, turmas, matrículas e cursos o Brizu não atende: ele não controla vagas por aula nem lista de alunos. Além disso, atende salões, barbearias, estética, unhas, cílios, maquiagem, depilação, micropigmentação, clínicas, podologia, massagem e terapias integrativas.",
   },
   {
     q: "Como funciona a migração de outros sistemas?",

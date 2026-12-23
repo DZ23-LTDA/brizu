@@ -16,9 +16,8 @@ import { slugify } from "@/lib/loja/slug";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import {
-  GRUPOS_RAMO,
+  gruposParaEscolher,
   NOTA_RAMO_FORA_DA_VITRINE,
-  RAMOS,
   ramoNaVitrine,
   type RamoId,
 } from "@/lib/loja/ramos";
@@ -313,11 +312,11 @@ function ComecarPage() {
           <p className="text-xs text-muted-foreground">
             Pode marcar mais de um. O primeiro que você marcar vira o principal.
           </p>
-          {GRUPOS_RAMO.map((grupo) => (
+          {gruposParaEscolher(ramos).map((grupo) => (
             <div key={grupo.id} className="space-y-1.5">
               <p className="text-xs font-semibold text-muted-foreground">{grupo.nome}</p>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                {RAMOS.filter((r) => r.grupo === grupo.id).map((r) => {
+                {grupo.ramos.map((r) => {
                   const marcado = ramos.includes(r.id);
                   const principal = ramos[0] === r.id;
                   return (

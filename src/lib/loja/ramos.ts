@@ -1,5 +1,7 @@
 /**
- * Ramos de atividade do Brizu (beleza, estética, bem-estar, fitness e cursos).
+ * Ramos de atividade do Brizu (beleza, estética e bem-estar com atendimento individual
+ * e hora marcada). "Aulas" e "Cursos" estão descontinuados (`ativo: false`): continuam
+ * aceitos pelo banco e legíveis em loja já gravada, mas o cadastro não os oferece.
  *
  * Fonte única no app. O banco aceita exatamente esta lista em `shops.ramos`
  * (constraint `shops_ramos_validos`, migração 20261124000400_brizu_ramos) e há
@@ -52,11 +54,38 @@ export type Ramo = {
    * vender atendimento individual com hora marcada.
    */
   naVitrine?: boolean;
+  /**
+   * Ramo descontinuado quando `false`: o cadastro não oferece mais, mas o banco ainda o
+   * aceita (constraint shops_ramos_validos), então a entrada fica para a loja já gravada
+   * continuar com rótulo e capa. Sai daqui junto com a migração do banco.
+   */
+  ativo?: boolean;
 };
 
 /** Aviso do cadastro nos ramos que o Brizu não vende na vitrine (sem promessa futura). */
 export const NOTA_RAMO_FORA_DA_VITRINE =
   "Funciona para atendimento individual com hora marcada. Turmas e matrículas ainda não.";
+
+/** Aviso do cadastro numa loja que já tem um ramo descontinuado (ela pode desmarcá-lo). */
+export const NOTA_RAMO_DESCONTINUADO = "Este ramo não é mais oferecido. Você pode desmarcá-lo.";
+
+/** O cadastro ainda oferece o ramo? (ausente = sim) */
+export function ramoOferecido(ramo: Pick<Ramo, "ativo">): boolean {
+  return ramo.ativo !== false;
+}
+
+/**
+ * Grupos e ramos que o cadastro mostra: só os oferecidos, mais os descontinuados que a
+ * empresa já tem marcados (para ela poder desmarcar). Grupo sem ramo some.
+ */
+export function gruposParaEscolher(
+  jaMarcados: readonly string[] = [],
+): { id: GrupoRamo; nome: string; ramos: Ramo[] }[] {
+  return GRUPOS_RAMO.map((g) => ({
+    ...g,
+    ramos: RAMOS.filter((r) => r.grupo === g.id && (ramoOferecido(r) || jaMarcados.includes(r.id))),
+  })).filter((g) => g.ramos.length > 0);
+}
 
 /** O ramo aparece na vitrine pública? (ausente = sim) */
 export function ramoNaVitrine(ramo: Pick<Ramo, "naVitrine">): boolean {
@@ -152,8 +181,8 @@ export const RAMOS: readonly Ramo[] = [
   },
   {
     id: "academia",
-    nome: "Academia e pilates",
-    descricao: "Academia, pilates, yoga e personal",
+    nome: "Pilates e personal",
+    descricao: "Pilates, personal e treino individual com hora marcada",
     grupo: "corpo",
     lugar: "academia",
     naVitrine: false,
@@ -165,6 +194,7 @@ export const RAMOS: readonly Ramo[] = [
     grupo: "corpo",
     lugar: "estúdio",
     naVitrine: false,
+    ativo: false,
   },
   {
     id: "holistico",
@@ -180,6 +210,7 @@ export const RAMOS: readonly Ramo[] = [
     grupo: "cursos",
     lugar: "escola",
     naVitrine: false,
+    ativo: false,
   },
 ];
 
@@ -206,10 +237,10 @@ export function ramoPrincipal(valor: readonly unknown[] | null | undefined): Ram
   return ramosDaEmpresa(valor)[0] ?? null;
 }
 
-/** "Salão, Unhas e Academia e pilates" — para mostrar os ramos numa linha. */
+/** "Salão · Unhas · Pilates e personal" — para mostrar os ramos numa linha. */
 export function nomesDosRamos(valor: readonly unknown[] | null | undefined): string {
   const nomes = ramosDaEmpresa(valor).map((r) => r.nome);
-  // Separador "·": nomes como "Academia e pilates" já têm "e" e ficariam ambíguos.
+  // Separador "·": nomes como "Pilates e personal" já têm "e" e ficariam ambíguos.
   return nomes.join(" · ");
 }
 
