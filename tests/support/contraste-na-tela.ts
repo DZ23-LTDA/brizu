@@ -139,13 +139,14 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   },
   {
     id: "planos-hero",
-    // G6 item 9: fundo de 320 px no celular (srcSet 320/960/original), medido de novo (2026-12-09)
+    // G6 item 9: fundo de 320 px no celular (srcSet 320/960/original).
     camada: "cfc9ce8428",
     // sem "gold-ink|": a segunda frase do título perdeu a cor e os três selos saíram do hero
-    // (hierarquia editorial, 2026-12-22); as medidas abaixo ainda são as de 2026-12-09
+    // (hierarquia editorial, 2026-12-22). Medido de novo na qa/ (run 51223920696, 2026-12-22),
+    // já sem os selos: o contraste subiu porque o pior texto do bloco era o dourado.
     chaves: ["foreground|", "muted-foreground|"],
     modo: "bloco",
-    medidas: m(4.87, 7.43, 4.94, 7.56),
+    medidas: m(5.92, 8.15, 5.83, 8.08),
     pagina: "/planos",
     seletor: '[data-conferido="planos-hero"]',
   },
