@@ -22,8 +22,8 @@ export const DIAS_DA_SEMANA: ReadonlyArray<{ weekday: number; nome: string }> = 
   { weekday: 0, nome: "Domingo" },
 ];
 
-export const ABERTURA_PADRAO = "09:00";
-export const FECHAMENTO_PADRAO = "18:00";
+const ABERTURA_PADRAO = "09:00";
+const FECHAMENTO_PADRAO = "18:00";
 
 export type DiaEditavel = {
   weekday: number;
@@ -114,7 +114,7 @@ export function erroDoDia(d: DiaEditavel): string | null {
   return null;
 }
 
-export function diaMudou(atual: DiaEditavel, lido: DiaEditavel, comIntervalo: boolean): boolean {
+function diaMudou(atual: DiaEditavel, lido: DiaEditavel, comIntervalo: boolean): boolean {
   if (atual.closed !== lido.closed || atual.open !== lido.open || atual.close !== lido.close)
     return true;
   return comIntervalo && (atual.breakStart !== lido.breakStart || atual.breakEnd !== lido.breakEnd);

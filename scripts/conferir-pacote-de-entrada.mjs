@@ -66,7 +66,7 @@ async function lerRotas(pastaDoBuild) {
  * O script de módulo da raiz, lido do próprio manifesto que o servidor usa para
  * montar o HTML: tsrStartManifest().routes.__root__.scripts[].attrs.src.
  */
-export async function acharEntrada(pastaDoBuild) {
+async function acharEntrada(pastaDoBuild) {
   const { manifesto, rotas } = await lerRotas(pastaDoBuild);
   const raiz = rotas.__root__;
   // só o script de módulo: um script clássico na raiz (ex.: medição) não é a entrada
@@ -79,7 +79,7 @@ export async function acharEntrada(pastaDoBuild) {
 }
 
 /** O pedaço de entrada e tudo o que ele importa de forma estática (import() fica de fora). */
-export function fechoEstatico(pastaDosAssets, entrada) {
+function fechoEstatico(pastaDosAssets, entrada) {
   const visto = new Set();
   const fila = [entrada];
   while (fila.length) {
@@ -102,7 +102,7 @@ function textoLegivel(codigo) {
 }
 
 /** Os pedaços que o manifesto pré-carrega para a rota, com o que eles importam de forma estática. */
-export function fechoDaRota(pastaDosAssets, rota) {
+function fechoDaRota(pastaDosAssets, rota) {
   const pedacos = new Set();
   for (const href of rota?.preloads ?? [])
     if (/^\/assets\/[^/]+\.js$/.test(href))

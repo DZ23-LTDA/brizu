@@ -12,7 +12,7 @@ export const AVISOS_INDIVIDUAIS_MAX = 3;
 /** Mudanças em tempo real dentro deste intervalo viram uma leitura só. */
 export const ESPERA_DA_LEITURA_MS = 1_500;
 
-export type AvisoAgrupado<T> =
+type AvisoAgrupado<T> =
   | { tipo: "nenhum" }
   | { tipo: "individuais"; itens: T[] }
   | { tipo: "resumo"; quantos: number; itens: T[] };
@@ -31,9 +31,9 @@ export function agruparAvisos<T>(itens: T[], max = AVISOS_INDIVIDUAIS_MAX): Avis
  */
 export const JANELA_DA_RAJADA_MS = 60_000;
 /** Som e voz do resumo, no máximo uma vez neste intervalo (o toast se atualiza). */
-export const INTERVALO_DO_SOM_DO_RESUMO_MS = 30_000;
+const INTERVALO_DO_SOM_DO_RESUMO_MS = 30_000;
 
-export interface EstadoDaRajada {
+interface EstadoDaRajada {
   /** Quando saiu cada aviso individual da janela. */
   marcas: number[];
   /** Quantos pedidos a rajada já teve (os avisados um a um e os do resumo). */
@@ -51,7 +51,7 @@ export const RAJADA_VAZIA: EstadoDaRajada = {
   somDoResumo: Number.NEGATIVE_INFINITY,
 };
 
-export type PlanoDosAvisos<T> =
+type PlanoDosAvisos<T> =
   | { tipo: "nenhum"; estado: EstadoDaRajada }
   | { tipo: "individuais"; itens: T[]; estado: EstadoDaRajada }
   | { tipo: "resumo"; quantos: number; tocar: boolean; estado: EstadoDaRajada };
@@ -98,7 +98,7 @@ export function planejarAvisos<T>(
 }
 
 /** 0 = 1 min, 1 = 3 min, 2 = 5 min de espera; -1 = ainda não escala. */
-export type NivelDaEspera = -1 | 0 | 1 | 2;
+type NivelDaEspera = -1 | 0 | 1 | 2;
 
 export function nivelDaEspera(minutos: number): NivelDaEspera {
   if (minutos >= 5) return 2;

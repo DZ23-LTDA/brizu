@@ -24,7 +24,7 @@ const MANIFESTO_DA_AREA: Record<AreaDoPwa, string> = {
 };
 
 /** Endereço do manifesto de uma loja (rota src/routes/api/public/manifesto-loja/$slug.ts). */
-export function enderecoDoManifestoDaLoja(slug: string): string {
+function enderecoDoManifestoDaLoja(slug: string): string {
   return `/api/public/manifesto-loja/${slug}`;
 }
 

@@ -71,7 +71,7 @@ const TIPOS_DE_EMPRESA = new Set([
 const FICTICIO = /lorem ipsum|example\.(com|org|net)|fulano|placeholder|\bTODO\b|\bFIXME\b|xxx/i;
 
 /** Foto permanente da empresa: servida pela API, liberada no robots.txt. */
-export const PREFIXO_FOTO_DA_LOJA = "/api/public/loja-imagem/";
+const PREFIXO_FOTO_DA_LOJA = "/api/public/loja-imagem/";
 
 export function tiposDe(no: Objeto): string[] {
   const t = no["@type"];
@@ -446,7 +446,7 @@ export function conferirUnicidade(paginas: PaginaLida[], tituloDaRaiz?: string):
 type Regra = { permitir: boolean; caminho: string };
 
 /** Regras Allow/Disallow (o robots.txt do Brizu tem um grupo só, com todos os robôs). */
-export function regrasDoRobots(robotsTxt: string): Regra[] {
+function regrasDoRobots(robotsTxt: string): Regra[] {
   const regras: Regra[] = [];
   for (const linha of robotsTxt.split(/\r?\n/)) {
     const m = /^(Allow|Disallow):\s*(\S*)/i.exec(linha.trim());

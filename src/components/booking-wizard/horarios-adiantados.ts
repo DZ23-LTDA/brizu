@@ -7,7 +7,7 @@ import { hojeNoFuso } from "@/lib/comum/datetime";
  * profissional, serviço e duração), uma vez e por pouco tempo; fora disso a
  * etapa consulta como sempre. Quem segura o horário continua sendo o servidor.
  */
-export type PedidoDeHorarios = {
+type PedidoDeHorarios = {
   shopId: string;
   dateISO: string;
   professionalId: string;
@@ -21,7 +21,7 @@ export const VALIDADE_DOS_HORARIOS_MS = 30_000;
 const PRAZO_DA_ESPERA_MS = 1_500;
 
 /** Dias adiantados: o primeiro e o seguinte (o primeiro pode estar sem horário). */
-export const DIAS_ADIANTADOS = 2;
+const DIAS_ADIANTADOS = 2;
 
 /** Pedidos por abertura da tela da data: acima disto o dia seguinte não é adiantado. */
 export const MAXIMO_DE_PEDIDOS_ADIANTADOS = 6;

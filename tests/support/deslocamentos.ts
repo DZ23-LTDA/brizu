@@ -6,7 +6,7 @@
  * para o unit provar a soma sem abrir navegador.
  */
 
-export type Retangulo = { x: number; y: number; largura: number; altura: number };
+type Retangulo = { x: number; y: number; largura: number; altura: number };
 
 export type Fonte = {
   /** Seletor curto do nó (tag, id, data-testid, classes), do <body> até ele. */
@@ -26,9 +26,9 @@ export type Deslocamento = {
 };
 
 /** Intervalo máximo entre dois deslocamentos da mesma janela (ms). */
-export const INTERVALO_DA_JANELA_MS = 1_000;
+const INTERVALO_DA_JANELA_MS = 1_000;
 /** Duração máxima de uma janela (ms). */
-export const DURACAO_DA_JANELA_MS = 5_000;
+const DURACAO_DA_JANELA_MS = 5_000;
 
 /** A pior janela: a soma (o CLS) e os deslocamentos que a formam, em ordem. */
 export function piorJanela(deslocamentos: readonly Deslocamento[]): {

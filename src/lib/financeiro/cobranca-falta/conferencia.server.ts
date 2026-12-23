@@ -43,7 +43,7 @@ type StripeDaConferencia = Pick<Stripe, "paymentIntents" | "customers">;
 type CamposDaFalta = Database["public"]["Tables"]["barber_no_show_events"]["Update"];
 
 /** 15 minutos: bem acima do tempo máximo de um pedido à Stripe com repetições. */
-export const CARENCIA_PADRAO_MS = 15 * 60 * 1000;
+const CARENCIA_PADRAO_MS = 15 * 60 * 1000;
 
 /**
  * A falta está parada há pelo menos `ms`, pelo relógio do BANCO (achado do
@@ -70,7 +70,7 @@ export async function faltaParadaHa(admin: Admin, eventoId: string, ms: number):
 /** Status em que o PaymentIntent já não vira cobrança. */
 const RECUSADO_DE_VEZ = new Set(["requires_payment_method", "canceled"]);
 
-export type ResultadoDaConferencia =
+type ResultadoDaConferencia =
   | { eventoId: string; desfecho: "pago"; paymentIntentId: string; financeiroPendente: boolean }
   | { eventoId: string; desfecho: "falhou"; motivo: string }
   | { eventoId: string; desfecho: "em_andamento"; motivo: string; paymentIntentId?: string }
@@ -99,7 +99,7 @@ type PI = Stripe.PaymentIntent;
  * (lancarReceitasPendentes) retoma o lançamento, que é idempotente.
  */
 /** Lançamento com a referência da falta, mas com conteúdo que não confere. */
-export class ReceitaDivergente extends Error {}
+class ReceitaDivergente extends Error {}
 
 export function marcaReceitaALancar(piId: string): string {
   return `receita a lançar no razão (${piId})`;
@@ -112,7 +112,7 @@ export function marcaReceitaALancar(piId: string): string {
  * outbox). Compartilhado com a cobrança (chargeNoShowEvent). Devolve se a
  * receita está no razão.
  */
-export async function lancarReceitaDaFalta(
+async function lancarReceitaDaFalta(
   admin: Admin,
   p: {
     shopId: string;
@@ -224,7 +224,7 @@ export async function lancarReceitaDaFalta(
  * dupla achada enquanto a receita esperava: "<marca> | revisão manual: ...").
  * Devolve o que fica no evento depois de a receita entrar no razão.
  */
-export function restoDepoisDaReceita(stripeError: string | null, piId: string): string | null {
+function restoDepoisDaReceita(stripeError: string | null, piId: string): string | null {
   const marca = marcaReceitaALancar(piId);
   if (stripeError === marca) return null;
   if (stripeError?.startsWith(`${marca} | `)) return stripeError.slice(marca.length + 3);
@@ -436,7 +436,7 @@ export async function tentativasQueContam(
  * conferência e para a reabertura (achados do Codex). Erro da Stripe sobe;
  * customer inexistente (resource_missing) = não provado.
  */
-export async function comVinculoProvado(
+async function comVinculoProvado(
   stripe: StripeDaConferencia,
   pis: PI[],
   alvo: { shop_id: string; client_id: string | null; customerIds: string[] },

@@ -167,7 +167,7 @@ export function envioIncerto(falha: string): boolean {
  * vale para QUALQUER falha (exceção inclusive) numa linha que chegou com a
  * reserva sem dono: só o worker antigo pode devolvê-la à fila.
  */
-export const FALHA_ENVIO_EM_ANDAMENTO = "SOFIA_ENVIO_EM_ANDAMENTO";
+const FALHA_ENVIO_EM_ANDAMENTO = "SOFIA_ENVIO_EM_ANDAMENTO";
 const EM_ANDAMENTO = /(?:^|:)SOFIA_ENVIO_EM_ANDAMENTO(?::|$)/;
 function seguraALinha(row: SofiaDispatchOutboxItem, falha: string): boolean {
   return row.reserva_sem_dono === true || EM_ANDAMENTO.test(falha);

@@ -22,7 +22,7 @@ export const GRADE_DE_HORARIOS =
   "grid gap-2 grid-cols-[repeat(auto-fill,minmax(max(min(4.25rem,calc(50%_-_0.25rem)),calc(25%_-_0.375rem)),1fr))]";
 
 /** Quantos passos o cliente conta até agendar (a confirmação é o fim, não um passo). */
-export const TOTAL_DE_PASSOS = 4;
+const TOTAL_DE_PASSOS = 4;
 
 /**
  * Passo mostrado ao cliente. Data e horário são a mesma tela (a 4 interna não

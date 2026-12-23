@@ -11,7 +11,7 @@ type ToasterProps = React.ComponentProps<typeof Sonner>;
  * linhas no celular). Fora do painel a variável não existe, e o aviso fica no padrão do
  * sonner (16 px + 16 px de respiro = 32 px do topo).
  */
-export const DESLOCAMENTO_ABAIXO_DO_CABECALHO = {
+const DESLOCAMENTO_ABAIXO_DO_CABECALHO = {
   top: "calc(var(--altura-cabecalho, 16px) + 16px)",
   right: 16,
   bottom: 16,

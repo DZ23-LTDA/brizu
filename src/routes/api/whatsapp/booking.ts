@@ -37,7 +37,7 @@ const CORPO_MAX_BYTES = 16 * 1024;
  * fica vivo depois da resposta, nem sob corpo lento/infinito); acima do teto
  * de tamanho, cancela e recusa.
  */
-export async function lerCorpoComPrazo(
+async function lerCorpoComPrazo(
   request: Request,
   ms: number,
 ): Promise<{ valor: unknown } | { invalido: true } | { prazo: true }> {

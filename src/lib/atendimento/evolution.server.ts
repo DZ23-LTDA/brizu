@@ -52,7 +52,7 @@ export function evolutionConfigurada(): boolean {
  * R50 lote 4a: o POST foi feito e certamente não saiu (envioCertamenteNaoSaiu).
  * "send_error" segue sendo o incerto: pode ter saído.
  */
-export const ENVIO_RECUSADO = "envio_recusado";
+const ENVIO_RECUSADO = "envio_recusado";
 
 export const EVOLUTION_NAO_CONFIGURADA = "WhatsApp (Evolution) não configurado neste servidor.";
 
@@ -109,7 +109,7 @@ function codigoDeRede(error: unknown): string | undefined {
  * Prazo estourado, conexão caída no meio (ECONNRESET), 5xx, 408 e qualquer
  * outro erro são incertos: a mensagem pode ter saído.
  */
-export function envioCertamenteNaoSaiu(error: unknown): boolean {
+function envioCertamenteNaoSaiu(error: unknown): boolean {
   if (error instanceof EvolutionApiError) {
     return (
       error.status === 429 || (error.status >= 400 && error.status < 500 && error.status !== 408)
@@ -193,12 +193,12 @@ async function request<T>(
   throw lastErr ?? new Error("Evolution request falhou sem causa identificada");
 }
 
-export interface ConnectionState {
+interface ConnectionState {
   instance?: { instanceName?: string; state?: string };
   state?: string;
 }
 
-export interface QRCodeResponse {
+interface QRCodeResponse {
   base64?: string;
   code?: string;
   pairingCode?: string;

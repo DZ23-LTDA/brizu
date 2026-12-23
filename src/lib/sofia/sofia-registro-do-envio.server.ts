@@ -20,11 +20,11 @@ export function idDaConfirmacao(itemDaFilaId: string): string {
 }
 
 /** O evento que a página de saúde conta (brizu_saude_da_fila_da_sofia). */
-export const EVENTO_ENVIADA_SEM_REGISTRO = "mensagem_enviada_sem_registro";
+const EVENTO_ENVIADA_SEM_REGISTRO = "mensagem_enviada_sem_registro";
 
 type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
 
-export type MensagemDaSofia = {
+type MensagemDaSofia = {
   id?: string;
   conversation_id: string;
   shop_id: string;

@@ -87,7 +87,7 @@ function hostInterno(host: string): boolean {
  * preview é público e não é o canônico. Só um nome interno na URL (o contêiner
  * atrás do proxy) cede a palavra ao X-Forwarded-Host.
  */
-export function pedidoNoHostCanonico(request: Request): boolean {
+function pedidoNoHostCanonico(request: Request): boolean {
   const daUrl = hostnameDe(new URL(request.url).host);
   // todos os itens de uma lista contam (um proxy pode acrescentar o host real)
   const repassado = request.headers.get("x-forwarded-host");

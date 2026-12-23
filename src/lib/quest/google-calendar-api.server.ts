@@ -33,10 +33,10 @@ export const GOOGLE_CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts";
 export const GOOGLE_CALENDAR_SCOPES = `openid email https://www.googleapis.com/auth/calendar.events ${GOOGLE_CONTACTS_SCOPE}`;
 
 /** Quem iniciou o OAuth: profissional logado, convite sem login, ou o assistente /configurar. */
-export type OAuthKind = "pro" | "invite" | "wiz";
+type OAuthKind = "pro" | "invite" | "wiz";
 const STATE_TTL_MS = 10 * 60 * 1000;
 export const OAUTH_STATE_COOKIE = "dz23_gcal_oauth";
-export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type CalendarMode = "DZ23_ONLY" | "GOOGLE_SYNC" | "GOOGLE_PRIMARY_AVAILABILITY";
 
@@ -87,7 +87,7 @@ export async function resumoErroTokenGoogle(
   return { status: res.status, erro, correlacao: randomBytes(8).toString("hex") };
 }
 
-export function verifyOAuthState(state: string): {
+function verifyOAuthState(state: string): {
   ok: boolean;
   kind?: OAuthKind;
   refId?: string;
@@ -851,7 +851,7 @@ export function origemGoogleConfiavel(candidata: string | null | undefined): str
 }
 
 /** redirect_uri do callback principal — o MESMO no authorize e na troca do código. */
-export function redirectUriGoogle(origin: string): string {
+function redirectUriGoogle(origin: string): string {
   return getGoogleEnv().redirectUri || `${origin}/auth/callback/google-calendar`;
 }
 

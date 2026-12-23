@@ -94,7 +94,7 @@ function ensureConfigured(): boolean {
   }
 }
 
-export interface PushPayload {
+interface PushPayload {
   title: string;
   body?: string;
   url?: string;
@@ -106,7 +106,7 @@ export interface PushPayload {
   requireInteraction?: boolean;
 }
 
-export interface PushSubscriptionRow {
+interface PushSubscriptionRow {
   id: string;
   endpoint: string;
   p256dh: string;
@@ -116,7 +116,7 @@ export interface PushSubscriptionRow {
 /**
  * Envia para uma lista de inscrições. Remove inscrições inválidas (404/410).
  */
-export async function sendPushBatch(
+async function sendPushBatch(
   subs: PushSubscriptionRow[],
   payload: PushPayload,
 ): Promise<{ sent: number; failed: number; removed: string[] }> {
@@ -157,7 +157,7 @@ export function isPushConfigured(): boolean {
   return ensureConfigured();
 }
 
-export interface PushDeliveryResult {
+interface PushDeliveryResult {
   /** VAPID configurado. Se false, nada foi nem poderia ser enviado. */
   configured: boolean;
   /** Inscrições encontradas para os destinatários. Zero = ninguém para notificar. */
@@ -213,7 +213,7 @@ export async function sendPushToUser(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type ResultadoEnvioLoja =
+type ResultadoEnvioLoja =
   | { ok: true; sent: number; failed: 0 }
   | {
       ok: false;

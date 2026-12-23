@@ -259,7 +259,7 @@ function prazosParaASaude(
  * Os itens em que o banco não cumpre o que a Política de Privacidade promete
  * (src/lib/lgpd/prazos-da-sofia.ts): desligado, ou com outro prazo.
  */
-export function prazosForaDaPolitica(estado: EstadoDaLimpezaDaSofia | null | undefined): string[] {
+function prazosForaDaPolitica(estado: EstadoDaLimpezaDaSofia | null | undefined): string[] {
   if (!estado) return [];
   const doBanco = new Map(estado.prazos.map((p) => [p.item, p]));
   return PRAZOS_DA_SOFIA.filter((p) => {
