@@ -1,4 +1,5 @@
 import { esquemaDeBusca, paginaOuUm, textoOuVazio } from "@/lib/comum/validar-busca";
+import { diaDaBuscaOuVazio } from "@/lib/loja/tem-horario-pagina";
 
 /*
  * Busca do marketplace. Sem zod (G6 item 9, O4): este módulo entra no bundle
@@ -20,4 +21,6 @@ export const catalogSearchSchema = esquemaDeBusca((b) => ({
   servico: textoOuVazio(b.servico),
   disponibilidade: (b.disponibilidade === "sim" ? "sim" : "") as "" | "sim",
   pagina: paginaOuUm(b.pagina),
+  // R57 F3: dia da busca (AAAA-MM-DD, de hoje até o último dia da etapa de data do /agendar); inválido, vencido ou além = sem filtro
+  data: diaDaBuscaOuVazio(b.data),
 }));

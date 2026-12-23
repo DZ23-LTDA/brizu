@@ -19,6 +19,7 @@ export const Route = createFileRoute("/sou-cliente/")({
         neighborhood: deps.bairro,
         service: deps.servico,
         availability: deps.disponibilidade === "sim" ? true : undefined,
+        data: deps.data || undefined,
         page: deps.pagina - 1,
         pageSize: 20,
       },
@@ -47,6 +48,7 @@ function CatalogPage() {
     servico: routeSearch.servico ?? "",
     disponibilidade: routeSearch.disponibilidade ?? "",
     pagina: routeSearch.pagina ?? 1,
+    data: routeSearch.data ?? "",
   };
   return (
     <div className="flex min-h-screen flex-col bg-background">

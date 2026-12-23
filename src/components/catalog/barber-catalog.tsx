@@ -10,10 +10,22 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { nomesDosRamos } from "@/lib/loja/ramos";
+import { EtiquetaDeHorario } from "@/components/catalog/etiqueta-de-horario";
+import { QuandoFiltro } from "@/components/catalog/quando-filtro";
+import { useTemHorarioDaPagina } from "@/components/catalog/use-tem-horario";
+import {
+  amanhaDaPlataforma,
+  diaDaBuscaOuVazio,
+  hojeDaPlataforma,
+  idDaLoja,
+  nomeDoDia,
+  ordenarPelaPagina,
+  servicoConsultavel,
+} from "@/lib/loja/tem-horario-pagina";
 import type { BarberCatalogResult } from "@/lib/loja/barber-catalog.server";
 import {
   RAIOS_KM,
@@ -56,6 +68,8 @@ export type CatalogSearch = {
   servico: string;
   disponibilidade: "" | "sim";
   pagina: number;
+  /** dia da busca (AAAA-MM-DD), de hoje até o último dia da etapa de data do /agendar; ausente ou "" = qualquer dia */
+  data?: string;
 };
 
 export function BarberCatalog({
@@ -72,6 +86,9 @@ export function BarberCatalog({
   const [neighborhood, setNeighborhood] = useState(search.bairro);
   const [service, setService] = useState(search.servico);
   const [availability, setAvailability] = useState(search.disponibilidade);
+  // R57 F3: o dia aplicado na busca ("" = qualquer dia); no perto de mim vale para a busca por GPS
+  const [dia, setDia] = useState(search.data ?? "");
+  const diaAplicado = useRef(search.data ?? "");
   const [perto, setPerto] = useState<EstadoPerto>({ fase: "desligado" });
   const [raioKm, setRaioKm] = useState<(typeof RAIOS_KM)[number]>(10);
   const [paginaPerto, setPaginaPerto] = useState(0);
@@ -79,7 +96,10 @@ export function BarberCatalog({
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // perto de mim: os filtros da última busca que voltou (o que a lista mostra),
   // não o que está só digitado no painel
-  const [aplicadosPerto, setAplicadosPerto] = useState({ service: "", availability: "" });
+  const [aplicadosPerto, setAplicadosPerto] = useState({
+    service: search.servico,
+    availability: search.disponibilidade as string,
+  });
   // os filtros que o usuário APLICOU no perto de mim (ao ligá-lo ou em "Aplicar
   // filtros"); trocar o raio ou a página reaproveita estes, nunca o rascunho do painel
   // começa com os filtros já aplicados na URL (os que a lista mostra antes do perto de mim)
@@ -139,6 +159,46 @@ export function BarberCatalog({
         ).length;
   const paginaAtual = modoPerto ? paginaPerto + 1 : search.pagina;
 
+  // R57 F3 — "tem horário" da página que está na tela. O serviço é o APLICADO (o da lista).
+  // no perto de mim vale o serviço da última busca por GPS (ou o da URL antes dela)
+  const servicoAplicado = modoPerto ? aplicadosPerto.service : search.servico;
+  const consultaveis = useMemo(
+    () =>
+      exibido.items.filter(
+        (p) => !!p.shop_id && p.booking_enabled && p.claim_state !== "UNCLAIMED",
+      ),
+    [exibido.items],
+  );
+  const idsConsultaveis = useMemo(
+    () => consultaveis.map((p) => p.shop_id as string),
+    [consultaveis],
+  );
+  const diaDaPagina = perto.fase === "buscando" ? "" : dia;
+  const temHorario = useTemHorarioDaPagina({
+    shopIds: idsConsultaveis,
+    servico: servicoAplicado,
+    dia: diaDaPagina,
+  });
+  const ordenados = useMemo(
+    () =>
+      temHorario.ativo && !temHorario.consultando
+        ? ordenarPelaPagina(
+            exibido.items,
+            (p) => (consultaveis.includes(p) ? (p.shop_id as string) : null),
+            temHorario.estados,
+          )
+        : exibido.items,
+    [temHorario.ativo, temHorario.consultando, temHorario.estados, exibido.items, consultaveis],
+  );
+  const comHorario = [...temHorario.estados.values()].filter(
+    (e) => e.fase === "pronto" && e.tem,
+  ).length;
+  const respondeu = temHorario.ativo && !temHorario.consultando && temHorario.estados.size > 0;
+  const todasRespostas =
+    respondeu && [...temHorario.estados.values()].every((e) => e.fase === "pronto");
+  const algumaFalha = respondeu && [...temHorario.estados.values()].some((e) => e.fase === "falha");
+  const diaEhHoje = dia === hojeDaPlataforma();
+
   /**
    * Busca por perto. `aplicar` = true usa o rascunho do painel (ligar o perto de
    * mim, "Aplicar filtros"); false (raio, página) reaproveita os últimos aplicados.
@@ -158,6 +218,7 @@ export function BarberCatalog({
           query: enviados.query,
           service: enviados.service,
           availability: enviados.availability === "sim" ? true : undefined,
+          data: diaAplicado.current || undefined,
           page: pagina,
         },
       });
@@ -302,8 +363,29 @@ export function BarberCatalog({
         servico: service,
         disponibilidade: availability,
         pagina: 1,
+        data: diaAplicado.current,
       },
     });
+  }
+
+  /** Troca o dia da busca: fora do perto de mim vai para a URL; no perto de mim refaz a busca. */
+  function escolherDia(escolhido: string) {
+    // o campo de data deixa digitar fora da janela: só vale de hoje até o último dia da etapa de data (diaDaBuscaOuVazio)
+    const novo = escolhido === "" ? "" : diaDaBuscaOuVazio(escolhido);
+    if (escolhido !== "" && novo === "") return;
+    if (novo === diaAplicado.current) return;
+    diaAplicado.current = novo;
+    setDia(novo);
+    if (modoPerto) {
+      // pronto, buscando ou com erro depois do GPS: refaz com o dia novo (a geração nova descarta
+      // a resposta da busca que ainda estiver em voo, que era do dia velho); localizando: o
+      // GPS, quando chegar, já usa o dia vigente
+      const posicao =
+        perto.fase === "localizando" ? undefined : "posicao" in perto ? perto.posicao : undefined;
+      if (posicao) void buscarPerto(posicao, raioKm, 0, false);
+      return;
+    }
+    navigate({ to: "/sou-cliente", search: { ...search, data: novo, pagina: 1 } });
   }
 
   function abrirOuFecharFiltros() {
@@ -490,6 +572,12 @@ export function BarberCatalog({
         </form>
       </div>
 
+      <QuandoFiltro
+        dia={dia}
+        temServico={servicoConsultavel(servicoAplicado)}
+        onEscolher={escolherDia}
+      />
+
       <div className="flex items-center justify-between py-5 text-sm">
         <p role="status" className="font-semibold">
           {exibido.total.toLocaleString("pt-BR")}{" "}
@@ -497,13 +585,27 @@ export function BarberCatalog({
           {perto.fase === "pronto" ? ` a até ${perto.raio} km` : null}
         </p>
         <span className="text-muted-foreground">
-          {perto.fase === "pronto" ? "Mais perto primeiro" : "Mais relevantes"}
+          {todasRespostas
+            ? "Nesta página: com horário primeiro"
+            : perto.fase === "pronto"
+              ? "Mais perto primeiro"
+              : "Mais relevantes"}
         </span>
       </div>
+      {/* um resumo só, para leitor de tela (nunca um aviso por cartão) */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {temHorario.ativo && temHorario.consultando
+          ? "Conferindo os horários desta página…"
+          : respondeu
+            ? algumaFalha
+              ? "Não deu para conferir os horários de algumas lojas desta página."
+              : `${comHorario} de ${temHorario.estados.size} lojas com agendamento online desta página com horário ${nomeDoDia(dia)}.`
+            : ""}
+      </p>
 
       {exibido.items.length ? (
         <ul className="divide-y divide-border border-y border-border">
-          {exibido.items.map((profile) => {
+          {ordenados.map((profile) => {
             const distancia = formatarDistancia(
               (profile as { distance_km?: number | null }).distance_km,
             );
@@ -567,6 +669,16 @@ export function BarberCatalog({
                         <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {services}
                       </p>
                     ) : null}
+                    {temHorario.ativo && profile.shop_id && consultaveis.includes(profile) ? (
+                      <EtiquetaDeHorario
+                        estado={temHorario.estados.get(idDaLoja(profile.shop_id))}
+                        dia={dia}
+                        hoje={diaEhHoje}
+                        agendarHref={`/agendar/${profile.slug}`}
+                        onTentarDeNovo={temHorario.tentarDeNovo}
+                        onVerAmanha={() => escolherDia(amanhaDaPlataforma())}
+                      />
+                    ) : null}
                   </div>
                   <div className="border-l-0 border-border md:border-l md:pl-6">
                     {unclaimed ? (
@@ -610,12 +722,37 @@ export function BarberCatalog({
         <div className="grid min-h-72 place-items-center border-y border-border py-12 text-center">
           <div>
             <Search className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
-            <h2 className="mt-4 text-xl font-bold">Nenhum estabelecimento encontrado</h2>
+            <h2 className="mt-4 text-xl font-bold">
+              {dia && servicoConsultavel(servicoAplicado)
+                ? `Nenhum lugar${perto.fase === "pronto" ? " perto" : ""} com horário ${nomeDoDia(dia)} para ${servicoAplicado}.`
+                : "Nenhum estabelecimento encontrado"}
+            </h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {perto.fase === "pronto"
                 ? `Nada a até ${perto.raio} km de você. Aumente a distância ou busque pela cidade.`
                 : "Tente ajustar sua busca ou limpar os filtros."}
             </p>
+            {dia ? (
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                {diaEhHoje ? (
+                  <Button type="button" onClick={() => escolherDia(amanhaDaPlataforma())}>
+                    Ver amanhã
+                  </Button>
+                ) : null}
+                {perto.fase === "pronto" && raioKm < RAIOS_KM[RAIOS_KM.length - 1]! ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => trocarRaio(RAIOS_KM[RAIOS_KM.indexOf(raioKm) + 1] ?? raioKm)}
+                  >
+                    Aumentar o raio
+                  </Button>
+                ) : null}
+                <Button type="button" variant="outline" onClick={() => escolherDia("")}>
+                  Qualquer dia
+                </Button>
+              </div>
+            ) : null}
             {perto.fase === "pronto" ? (
               <Button type="button" variant="outline" className="mt-5" onClick={sairDoPerto}>
                 Buscar pela cidade

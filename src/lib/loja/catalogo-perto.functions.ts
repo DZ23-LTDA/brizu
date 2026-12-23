@@ -12,6 +12,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { diaDaBuscaOuVazio } from "@/lib/loja/tem-horario-pagina";
 import type { BarberCatalogProfile, BarberCatalogResult } from "@/lib/loja/barber-catalog.server";
 
 export const RAIOS_KM = [5, 10, 25, 50] as const;
@@ -27,6 +28,13 @@ const entradaSchema = z.object({
   query: z.string().trim().max(120).default(""),
   service: z.string().trim().max(100).default(""),
   availability: z.boolean().optional(),
+  // R57 F3: só lojas com expediente e serviço neste dia (AAAA-MM-DD)
+  data: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    // fora da janela da busca (hoje até o último dia da etapa de data) vira "sem dia", nunca erro
+    .transform((v) => diaDaBuscaOuVazio(v) || undefined)
+    .optional(),
   page: z.number().int().min(0).max(200).default(0),
   pageSize: z.number().int().min(1).max(48).default(24),
 });
@@ -75,6 +83,7 @@ export const buscarCatalogoPerto = createServerFn({ method: "POST" })
         _availability: data.availability ?? null,
         _page: data.page,
         _page_size: data.pageSize,
+        _data: data.data ?? null,
         _latitude: arredondarCoordenada(data.latitude),
         _longitude: arredondarCoordenada(data.longitude),
         _radius_km: data.raioKm,

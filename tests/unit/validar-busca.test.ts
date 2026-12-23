@@ -10,6 +10,7 @@ import {
   buscaDoContato,
 } from "@/lib/comum/buscas-das-rotas";
 import { catalogSearchSchema, marketplaceSearchSchema } from "@/lib/marketplace/search-params";
+import { diaDaBuscaOuVazio } from "@/lib/loja/tem-horario-pagina";
 import { esquemaDeBusca } from "@/lib/comum/validar-busca";
 
 /*
@@ -33,6 +34,12 @@ const ZOD = {
     servico: z.string().catch("").default(""),
     disponibilidade: z.enum(["", "sim"]).catch("").default(""),
     pagina: z.coerce.number().int().min(1).catch(1).default(1),
+    // R57 F3: dia da busca; fora do formato ou da janela de hoje a hoje+30 vira ""
+    data: z
+      .string()
+      .catch("")
+      .default("")
+      .transform((v) => diaDaBuscaOuVazio(v)),
   }),
   blog: z.object({ category: z.string().optional().catch("") }),
   checkout: z.object({
@@ -126,7 +133,7 @@ const HOSTIS: unknown[] = [
 
 const CAMPOS: Record<keyof typeof ZOD, string[]> = {
   marketplace: ["q", "uf", "cidade"],
-  catalogo: ["q", "uf", "cidade", "bairro", "servico", "disponibilidade", "pagina"],
+  catalogo: ["q", "uf", "cidade", "bairro", "servico", "disponibilidade", "pagina", "data"],
   blog: ["category"],
   checkout: ["plan", "cycle", "shop_id"],
   contato: ["assunto", "loja"],

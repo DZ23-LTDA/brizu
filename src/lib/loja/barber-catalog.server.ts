@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { diaDaBuscaOuVazio } from "@/lib/loja/tem-horario-pagina";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
@@ -14,6 +15,13 @@ const filtersSchema = z.object({
   neighborhood: z.string().trim().max(100).default(""),
   service: z.string().trim().max(100).default(""),
   availability: z.boolean().optional(),
+  // R57 F3: filtra as lojas com expediente e serviço NESTE dia (AAAA-MM-DD); a RPC confere a janela
+  data: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    // fora da janela da busca (hoje até o último dia da etapa de data) vira "sem dia", nunca erro
+    .transform((v) => diaDaBuscaOuVazio(v) || undefined)
+    .optional(),
   page: z.number().int().min(0).default(0),
   pageSize: z.number().int().min(1).max(48).default(24),
 });
@@ -155,6 +163,7 @@ export const searchBarberCatalog = createServerFn({ method: "POST" })
         _availability: data.availability ?? null,
         _page: data.page,
         _page_size: data.pageSize,
+        _data: data.data ?? null,
       } as never,
     );
     if (error) throw new Error("catalog_search_failed");
