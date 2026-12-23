@@ -17,3 +17,11 @@ export function criarTentativa() {
     },
   };
 }
+
+/** Rede pendurada não prende o botão: passado este tempo, a pessoa vê o aviso e tenta de novo. */
+export const LIMITE_DO_ENVIO_MS = 30_000;
+
+/** Para onde o aviso "telefone com conta" leva e de onde volta: o rascunho do assistente já guarda as escolhas. */
+export function enderecoDoLogin(slug: string): string {
+  return `/login?redirect=${encodeURIComponent(`/agendar/${slug}`)}`;
+}

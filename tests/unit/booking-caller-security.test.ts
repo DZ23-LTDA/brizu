@@ -14,7 +14,14 @@ describe("booking caller security boundaries", () => {
     expect(wizard).not.toMatch(/\.rpc\("upsert_public_booking_client"/);
     expect(wizard).not.toMatch(/\.rpc\("book_appointment_safe"/);
     expect(wizard).toMatch(/"Idempotency-Key": bookingAttempt\.current\.key/);
-    expect(wizard).toMatch(/keyForBookingAttempt\(bookingAttempt\.current, payload/);
+    // a chave só se reaproveita para o MESMO pedido (resumo/payload), vinda da memória ou da
+    // aba (sessionStorage): a garantia de antes ("keyForBookingAttempt(ref, payload)") agora
+    // tem a tentativa guardada como alternativa ao ref e o resumo SHA-256 no lugar do payload
+    expect(wizard).toMatch(
+      /keyForBookingAttempt\(\s*bookingAttempt\.current \?\?[\s\S]{0,120}resumo \?\? payload/,
+    );
+    // o navegador continua sem escrever fora da rota HTTP com limite de taxa
+    expect(wizard).toMatch(/fetch\("\/api\/public\/booking"/);
     expect(page).not.toMatch(/idempotencyKey={bookingIdempotencyKeyRef\.current}/);
   });
 

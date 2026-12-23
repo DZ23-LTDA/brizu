@@ -20,7 +20,14 @@ import { Label } from "@/components/ui/label";
 import { ID_DO_RESUMO, TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/comum/format";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/comum/validation";
-import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
+import {
+  esquecerTentativa,
+  guardarTentativa,
+  keyForBookingAttempt,
+  lerTentativaGuardada,
+  resumoDoPedido,
+  type BookingAttempt,
+} from "@/lib/booking-idempotency";
 import {
   esquecerDadosLembrados,
   lembrarDados,
@@ -39,9 +46,13 @@ import {
   type RespostaDoPagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
 import { DEFAULT_TZ, formatQuando } from "@/lib/comum/datetime";
-import { criarTentativa } from "./tentativa";
+import { criarTentativa, enderecoDoLogin, LIMITE_DO_ENVIO_MS } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+
+function semRespostaDoServidor(err: unknown): boolean {
+  return err instanceof TypeError || (err as { name?: string } | null)?.name === "AbortError";
+}
 
 export function StepClientInfo({
   shop,
@@ -83,6 +94,17 @@ export function StepClientInfo({
     [envio],
   );
   // "não sou robô": um token por tentativa (o servidor confere e ele só vale uma vez)
+  // avisos que ficam na tela (um toast some e a pessoa não sabe o que fazer)
+  const [telefoneComConta, setTelefoneComConta] = useState(false);
+  const [semResposta, setSemResposta] = useState(false);
+  // o pedido que ficou sem resposta: "Tentar de novo" reenvia ESTE, mesmo se a pessoa editou os
+  // campos depois (outro nome = outra chave, e o servidor diria "horário ocupado" sobre a
+  // própria reserva que talvez já exista)
+  const pedidoSemResposta = useRef<BookingClientInput | null>(null);
+  const avisoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (telefoneComConta || semResposta) avisoRef.current?.focus();
+  }, [telefoneComConta, semResposta]);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaAtivo, setCaptchaAtivo] = useState(false);
   const captchaRef = useRef<TurnstileHandle>(null);
@@ -152,6 +174,14 @@ export function StepClientInfo({
     }
     const naTela = envio.iniciar();
     let controle: EnvioEmCurso | null = null;
+    const abortar = new AbortController();
+    // o relógio de 30 s só começa quando a requisição vai sair (a sessão pode demorar antes)
+    let limite: number | undefined;
+    // só falha DEPOIS de a requisição sair é "sem resposta"; erro de código antes disso não é
+    let requisicaoEnviada = false;
+    pedidoSemResposta.current = null;
+    setTelefoneComConta(false);
+    setSemResposta(false);
     try {
       controle = onEnvio?.() ?? null;
       emCurso.current = controle;
@@ -170,12 +200,20 @@ export function StepClientInfo({
         },
         notes: "Agendado via portal público",
       };
-      bookingAttempt.current = keyForBookingAttempt(bookingAttempt.current, payload, () =>
-        crypto.randomUUID(),
+      // a chave sobrevive à página recarregada (com um resumo do pedido, sem dado pessoal):
+      // se a rede cair depois de o servidor criar a reserva, repetir devolve a mesma reserva
+      const resumo = await resumoDoPedido(payload);
+      bookingAttempt.current = keyForBookingAttempt(
+        bookingAttempt.current ?? (resumo ? lerTentativaGuardada(shop.id) : null),
+        resumo ?? payload,
+        () => crypto.randomUUID(),
       );
+      if (resumo) guardarTentativa(shop.id, bookingAttempt.current);
       // logada: o servidor confere o token e só então usa a ficha com conta do
       // mesmo telefone (sem isso, a ficha com conta não aceita o agendamento)
       const sessao = authedUser ? (await supabase.auth.getSession()).data.session : null;
+      requisicaoEnviada = true;
+      limite = window.setTimeout(() => abortar.abort(), LIMITE_DO_ENVIO_MS);
       const resp = await fetch("/api/public/booking", {
         method: "POST",
         headers: {
@@ -185,14 +223,22 @@ export function StepClientInfo({
           ...(captcha ? { "CF-Turnstile-Response": captcha } : {}),
         },
         body: JSON.stringify(payload),
+        signal: abortar.signal,
       });
-      const booked = (await resp.json().catch(() => null)) as {
+      const booked = (await resp.json().catch((e: unknown) => {
+        // o limite estourou LENDO a resposta: o servidor pode ter criado a reserva, e isso
+        // não pode virar um corpo vazio qualquer (a tela precisa oferecer "Tentar de novo")
+        if (abortar.signal.aborted) throw e;
+        return null;
+      })) as {
         ok?: boolean;
         code?: string;
         appointment_id?: string;
         token?: string | null;
         pagamento?: RespostaDoPagamento | null;
       } | null;
+      // a resposta chegou inteira: erro daqui em diante (ex.: ao lembrar os dados) não é "sem resposta"
+      requisicaoEnviada = false;
       // o token já foi usado: a próxima tentativa precisa de outro
       captchaRef.current?.reset();
       // recusa de um envio que a pessoa já abandonou não interrompe o que ela faz agora
@@ -211,11 +257,11 @@ export function StepClientInfo({
           return;
         }
         if (booked?.code === "PHONE_HAS_ACCOUNT") {
-          toast.error(
-            authedUser
-              ? "Esse telefone está ligado a outra conta, ou sua sessão expirou. Entre de novo na conta dona do telefone."
-              : "Esse telefone já tem cadastro com conta no Brizu. Entre na sua conta para agendar.",
-          );
+          // aviso fixo, com a saída ao lado (entrar e voltar a este passo, ou trocar o número).
+          // Recusa definitiva: nada foi criado, a chave não precisa voltar depois do login.
+          esquecerTentativa(shop.id);
+          bookingAttempt.current = null;
+          setTelefoneComConta(true);
           return;
         }
         if (booked?.code === "TRY_AGAIN") {
@@ -241,6 +287,9 @@ export function StepClientInfo({
       if (!booked.appointment_id) {
         throw new Error("O servidor não confirmou o agendamento.");
       }
+      // a reserva existe: a chave cumpriu o papel (pedido igual depois é outro agendamento)
+      esquecerTentativa(shop.id);
+      bookingAttempt.current = null;
       // agendou: guarda (ou apaga) nome e telefone conforme a escolha do cliente
       // só grava com o opt-in; apagar é sempre ação explícita (desmarcar ou "Esquecer")
       // de um envio abandonado não: desfaria um "esquecer" ou o que veio depois
@@ -295,7 +344,15 @@ export function StepClientInfo({
           duration: 30_000,
           ...(falta && url
             ? { action: { label: "Pagar", onClick: () => window.location.assign(url) } }
-            : {}),
+            : agendado.linkDoHorario
+              ? {
+                  // o único jeito de ver, remarcar ou cancelar: não se perde no sucesso atrasado
+                  action: {
+                    label: "Ver meu horário",
+                    onClick: () => window.location.assign(agendado.linkDoHorario!),
+                  },
+                }
+              : {}),
         });
         return;
       }
@@ -338,8 +395,14 @@ export function StepClientInfo({
       onBooked(agendado);
     } catch (err) {
       captchaRef.current?.reset();
-      if (naTela()) toast.error(mensagemDeErroParaTela(err, "Erro ao agendar", { publico: true }));
+      if (naTela()) {
+        if (requisicaoEnviada && semRespostaDoServidor(err)) {
+          pedidoSemResposta.current = values;
+          setSemResposta(true);
+        } else toast.error(mensagemDeErroParaTela(err, "Erro ao agendar", { publico: true }));
+      }
     } finally {
+      window.clearTimeout(limite);
       controle?.terminar();
     }
   }
@@ -359,6 +422,7 @@ export function StepClientInfo({
             <Input
               id="name"
               {...register("name")}
+              autoComplete="name"
               placeholder="Seu nome"
               aria-invalid={errors.name ? true : undefined}
               aria-describedby={errors.name ? "name-erro" : undefined}
@@ -376,8 +440,13 @@ export function StepClientInfo({
               {...register("phone", {
                 onChange: (e) => {
                   e.target.value = formatPhone(e.target.value);
+                  // outro número: o aviso do número anterior não vale mais
+                  setTelefoneComConta(false);
                 },
               })}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
               placeholder="(11) 99999-0000"
               aria-invalid={errors.phone ? true : undefined}
               aria-describedby={errors.phone ? "phone-erro" : undefined}
@@ -494,6 +563,77 @@ export function StepClientInfo({
             </a>
           </p>
 
+          {telefoneComConta ? (
+            <div
+              ref={avisoRef}
+              role="alert"
+              tabIndex={-1}
+              data-testid="aviso-telefone-com-conta"
+              className="grid gap-3 rounded-md border border-status-aviso/30 bg-status-aviso-bg p-3 text-status-aviso-fg outline-none focus:ring-2 focus:ring-ring"
+            >
+              <p className="text-sm font-medium">
+                {authedUser
+                  ? "Não deu para agendar com este telefone na conta em que você está. Entre na conta certa ou use outro telefone."
+                  : "Para agendar com este telefone, entre na sua conta. Se o número não é seu, use outro."}
+              </p>
+              <p className="text-xs">
+                Seu serviço, profissional, dia e horário ficam guardados: depois de entrar, você
+                volta aqui.
+              </p>
+              {authedUser ? (
+                // quem já está logado cai de volta aqui se for ao /login (ele segue para o
+                // destino): precisa SAIR da conta errada antes
+                <Button
+                  type="button"
+                  className={TOQUE}
+                  onClick={() =>
+                    void supabase.auth
+                      .signOut()
+                      .catch(() => undefined)
+                      .then(() => window.location.assign(enderecoDoLogin(shop.slug)))
+                  }
+                >
+                  Sair e entrar em outra conta
+                </Button>
+              ) : (
+                <Button asChild className={TOQUE}>
+                  <a href={enderecoDoLogin(shop.slug)}>Entrar e continuar</a>
+                </Button>
+              )}
+            </div>
+          ) : null}
+          {semResposta ? (
+            <div
+              ref={avisoRef}
+              role="alert"
+              tabIndex={-1}
+              data-testid="aviso-sem-resposta"
+              className="grid gap-3 rounded-md border border-status-aviso/30 bg-status-aviso-bg p-3 text-status-aviso-fg outline-none focus:ring-2 focus:ring-ring"
+            >
+              <p className="text-sm font-medium">Não recebemos a resposta do servidor.</p>
+              <p className="text-xs">
+                O agendamento pode ter sido feito. Tentar de novo é seguro: reenviamos exatamente o
+                pedido anterior, e se ele já existir você o vê aqui, sem duplicar. Se mudar algum
+                dado, é um pedido novo.
+              </p>
+              <Button
+                type="button"
+                className={TOQUE}
+                onClick={() => {
+                  const antes = pedidoSemResposta.current;
+                  if (antes) {
+                    setValue("name", antes.name);
+                    setValue("phone", antes.phone);
+                    setValue("email", antes.email ?? "");
+                  }
+                  void handleSubmit(onSubmit)();
+                }}
+                disabled={isSubmitting}
+              >
+                Tentar de novo
+              </Button>
+            </div>
+          ) : null}
           <TurnstileWidget
             ref={captchaRef}
             acao="agendar"

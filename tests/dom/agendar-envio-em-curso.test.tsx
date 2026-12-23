@@ -136,6 +136,17 @@ describe("envio do agendamento em curso", () => {
     expect(toast.success.mock.calls[0][0]).toMatch(/^Agendamento confirmado: Corte, /);
   });
 
+  it("sucesso atrasado sem cobrança traz o link para ver, remarcar ou cancelar", async () => {
+    const tela = await enviar();
+    tela.unmount();
+    await responder(201, {
+      ok: true,
+      appointment_id: "ag-1",
+      link_do_horario: "https://brizu.app/horario#t=abc",
+    });
+    expect(toast.success.mock.calls[0][1]).toMatchObject({ action: { label: "Ver meu horário" } });
+  });
+
   it.each([
     ["checkout", { tipo: "checkout", url: "https://checkout.stripe.com/c/x", pagamentoId: "cs_1" }],
     ["pagamento que não abriu", { tipo: "indisponivel", motivo: "tentar_de_novo" }],
