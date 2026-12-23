@@ -9,7 +9,7 @@
  * hidratação, sem pulo de layout (o e2e fontes-reserva confere isso).
  *
  * Como funciona:
- * - o script inline do <head> (SCRIPT_FONTES_ADIADAS) marca <html
+ * - o script inline do <head> (scriptDasFontes) marca <html
  *   data-fontes="adiadas"> antes da primeira pintura, e o CSS troca as pilhas
  *   pelas reservas enquanto a marca estiver lá; o head da raiz tira o preload
  *   das duas fontes nessa rota;
@@ -44,8 +44,6 @@
  * igual. A fatia saiu da cadeia; o preload das duas fontes ficou como estava.
  */
 
-import { arvoreDoDocumento, particionarBlocos } from "./blocos-da-troca";
-
 export const ATRIBUTO_FONTES = "data-fontes";
 export const VALOR_ADIADAS = "adiadas";
 /**
@@ -59,23 +57,6 @@ export const VALOR_ADIADAS = "adiadas";
  */
 export const VALOR_SO_INTER = "adiadas-inter";
 export const VALOR_SO_SORA = "adiadas-sora";
-/**
- * A Inter entra por blocos (E4d): trocá-la de uma vez (tirar a marca do <html>)
- * recalculava estilo e layout de todo elemento que herda a fonte do body, numa
- * tarefa longa de 84 a 128 ms com a CPU 4x (e2e fontes-adiadas, linha
- * [fontes-tarefas-longas], run 51247747789). Agora cada bloco da página
- * (src/lib/blocos-da-troca.ts) recebe este atributo numa tarefa própria, a
- * primeira tela antes, e o CSS dá a Inter a ele; quando a marca sai, só muda o
- * que ficou fora de todo bloco. Depois, o atributo sai de cada bloco, também um
- * por tarefa: a troca termina sem deixar rastro no DOM.
- */
-export const ATRIBUTO_BLOCO_PRONTO = "data-fonte-pronta";
-/**
- * Teto de passos da troca por blocos: numa página que não para de crescer
- * (lista que carrega mais itens), a troca não segue para sempre; o que faltar
- * entra quando a marca sai.
- */
-export const PASSOS_DA_TROCA = 40;
 /** Quando as fontes carregaram neste aparelho (ms desde 1970): estão no cache do navegador. */
 export const CHAVE_FONTES_NO_CACHE = "brizu-fontes-no-cache";
 /** Por quanto tempo a carga anterior vale como "no cache": o Safari limpa o de site pouco usado em 7 dias. */
@@ -130,12 +111,25 @@ export function paginaComFontesAdiadasNoCelular(caminho: string): boolean {
  */
 export const SALVAGUARDA_DAS_FONTES_MS = 30_000;
 
-/** Script inline do <head>: marca o documento antes da primeira pintura. */
-export const SCRIPT_FONTES_ADIADAS = `(function(){try{var p=location.pathname;if(p.length>1)p=p.replace(/\\/+$/,"");var agendar=location.pathname.indexOf(${JSON.stringify(
+/**
+ * Scripts inline do <head>: marcam o documento antes da primeira pintura. A raiz
+ * escolhe um pela rota em que a página abriu (scriptDasFontes), e as outras rotas
+ * não levam script nenhum. O do /agendar é o mesmo de antes da E4a, byte a byte;
+ * o das páginas que adiam só no celular confere o caminho e a tela (um HTML
+ * servido noutro caminho por cache ou proxy não marca a página errada) e tem a
+ * rede de segurança (SALVAGUARDA_DAS_FONTES_MS).
+ */
+export const SCRIPT_FONTES_DO_AGENDAR = `(function(){try{if(location.pathname.indexOf(${JSON.stringify(
   PREFIXO_DA_ROTA,
-)})===0;var celular=${JSON.stringify(PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR)}.indexOf(p)>=0&&!!window.matchMedia&&matchMedia(${JSON.stringify(
-  MEDIA_CELULAR,
-)}).matches;if(!agendar&&!celular)return;var c=navigator.connection,poupa=!!(c&&c.saveData),noCache=false;try{var t=Number(localStorage.getItem(${JSON.stringify(
+)})!==0)return;var c=navigator.connection,poupa=!!(c&&c.saveData),noCache=false;try{var t=Number(localStorage.getItem(${JSON.stringify(
+  CHAVE_FONTES_NO_CACHE,
+)}));var idade=Date.now()-t;noCache=t>0&&idade>=0&&idade<${VALIDADE_DO_CACHE_MS};}catch(e){}if(!poupa&&noCache)return;document.documentElement.setAttribute(${JSON.stringify(
+  ATRIBUTO_FONTES,
+)},${JSON.stringify(VALOR_ADIADAS)});}catch(e){}})();`;
+
+export const SCRIPT_FONTES_DO_CELULAR = `(function(){try{var p=location.pathname;if(p.length>1)p=p.replace(/\\/+$/,"");if(${JSON.stringify(
+  PAGINAS_COM_FONTES_ADIADAS_NO_CELULAR,
+)}.indexOf(p)<0||!(window.matchMedia&&matchMedia(${JSON.stringify(MEDIA_CELULAR)}).matches))return;var c=navigator.connection,poupa=!!(c&&c.saveData),noCache=false;try{var t=Number(localStorage.getItem(${JSON.stringify(
   CHAVE_FONTES_NO_CACHE,
 )}));var idade=Date.now()-t;noCache=t>0&&idade>=0&&idade<${VALIDADE_DO_CACHE_MS};}catch(e){}if(!poupa&&noCache)return;document.documentElement.setAttribute(${JSON.stringify(
   ATRIBUTO_FONTES,
@@ -143,7 +137,18 @@ export const SCRIPT_FONTES_ADIADAS = `(function(){try{var p=location.pathname;if
   ATRIBUTO_FONTES,
 )})||"").indexOf(${JSON.stringify(VALOR_ADIADAS)})===0)r.removeAttribute(${JSON.stringify(ATRIBUTO_FONTES)});},${SALVAGUARDA_DAS_FONTES_MS});});}catch(e){}})();`;
 
-type Familia = "sora" | "inter";
+/**
+ * O script do <head> da rota em que a página abriu; vazio nas rotas que não
+ * adiam. A raiz guarda a escolha do primeiro render (servidor e hidratação com o
+ * mesmo caminho) e não troca ao navegar: o script só roda na carga da página.
+ */
+export function scriptDasFontes(caminho: string): string {
+  if (rotaComFontesAdiadas(caminho)) return SCRIPT_FONTES_DO_AGENDAR;
+  if (paginaComFontesAdiadasNoCelular(caminho)) return SCRIPT_FONTES_DO_CELULAR;
+  return "";
+}
+
+export type Familia = "sora" | "inter";
 /** A face de cada fonte da marca: um arquivo variável por família. */
 const FACE: Record<Familia, string> = { sora: '700 1em "Sora"', inter: '400 1em "Inter"' };
 /**
@@ -153,14 +158,14 @@ const FACE: Record<Familia, string> = { sora: '700 1em "Sora"', inter: '400 1em 
 const ORDEM_DA_TROCA: readonly Familia[] = ["sora", "inter"];
 
 /** Quem está na reserva em cada valor do atributo (vazio: nada adiado). */
-function familiasNaReserva(valor: string | null): Familia[] {
+export function familiasNaReserva(valor: string | null): Familia[] {
   if (valor === VALOR_ADIADAS) return ["sora", "inter"];
   if (valor === VALOR_SO_INTER) return ["inter"];
   if (valor === VALOR_SO_SORA) return ["sora"];
   return [];
 }
 
-function valorDoAtributo(naReserva: readonly Familia[]): string | null {
+export function valorDoAtributo(naReserva: readonly Familia[]): string | null {
   const sora = naReserva.includes("sora");
   const inter = naReserva.includes("inter");
   if (sora && inter) return VALOR_ADIADAS;
@@ -176,17 +181,7 @@ export function fontesNaReserva(raiz: Pick<Element, "getAttribute">): boolean {
 
 export type ResultadoDasFontes = "sem-adiamento" | "economia-de-dados" | "carregou" | "falhou";
 
-/**
- * Teto de cada espera entre trocas: o atraso pedido ao setTimeout que corre ao
- * lado do quadro e do ocioso, porque aba em segundo plano não pinta nem fica
- * ociosa. Não é um limite de tempo de relógio: lá o próprio setTimeout é
- * estrangulado pelo navegador (no Chrome, até um disparo por minuto), então o
- * estado do meio pode durar mais; quando a aba volta, quadro e timers voltam a
- * correr e a troca termina. O layout não sofre: a reserva métrica segue valendo.
- */
-export const TETO_DA_TROCA_MS = 1_000;
-
-interface JanelaDaTroca {
+export interface JanelaDaTroca {
   /** altura da janela: decide quais blocos estão na primeira tela */
   innerHeight?: number;
   requestAnimationFrame: (fn: () => void) => number;
@@ -198,60 +193,13 @@ interface JanelaDaTroca {
   cancelIdleCallback?: (id: number) => void;
 }
 
-interface Ambiente {
+export interface Ambiente {
   documento: Document;
   janela: JanelaDaTroca;
   conexao?: { saveData?: boolean } | undefined;
   /** false: a troca vai de uma vez (o /agendar, trocaEmPartes); ausente, em partes */
   emPartes?: boolean;
   armazenamento?: Pick<Storage, "setItem"> | undefined;
-}
-
-/**
- * Resolve no primeiro que vier: o passo pedido ou o teto. O passo devolve como
- * se cancelar, e quem chegar primeiro cancela o outro.
- */
-function comTeto(
-  janela: JanelaDaTroca,
-  iniciar: (pronto: () => void) => () => void,
-): Promise<void> {
-  return new Promise((resolve) => {
-    let feito = false;
-    const passo: { cancelar?: () => void } = {};
-    const pronto = () => {
-      if (feito) return;
-      feito = true;
-      janela.clearTimeout(teto);
-      passo.cancelar?.();
-      resolve();
-    };
-    const teto = janela.setTimeout(pronto, TETO_DA_TROCA_MS);
-    passo.cancelar = iniciar(pronto);
-  });
-}
-
-/** O navegador ocioso (a troca fora do trabalho da página), com teto. */
-function ocioso(janela: JanelaDaTroca): Promise<void> {
-  return comTeto(janela, (pronto) => {
-    if (janela.requestIdleCallback) {
-      const id = janela.requestIdleCallback(pronto, { timeout: TETO_DA_TROCA_MS });
-      return () => janela.cancelIdleCallback?.(id);
-    }
-    const id = janela.setTimeout(pronto, 0);
-    return () => janela.clearTimeout(id);
-  });
-}
-
-/**
- * O próximo quadro, com teto: o requestAnimationFrame roda antes da pintura
- * dele, e o ocioso que vem depois cai depois dela, então a troca anterior já
- * foi desenhada numa tarefa à parte.
- */
-function proximoQuadro(janela: JanelaDaTroca): Promise<void> {
-  return comTeto(janela, (pronto) => {
-    const id = janela.requestAnimationFrame(pronto);
-    return () => janela.cancelAnimationFrame?.(id);
-  });
 }
 
 function ambienteDoNavegador(): Ambiente {
@@ -317,130 +265,22 @@ async function carregar(ambiente: Ambiente): Promise<ResultadoDasFontes> {
   const faltam = familiasNaReserva(raiz.getAttribute(ATRIBUTO_FONTES));
   if (faltam.length === 0) return "sem-adiamento";
   if (ambiente.conexao?.saveData) return "economia-de-dados";
-  if (ambiente.emPartes === false) return trocarDeUmaVez(ambiente, faltam);
-  // as duas baixam juntas (é rede); só a troca, que custa layout, vai em partes
+  // as que faltam baixam juntas (é rede), na ordem da troca; só a troca, que custa
+  // layout, muda conforme a página
   const cargas = new Map(
     ORDEM_DA_TROCA.filter((f) => faltam.includes(f)).map((f) => [f, baixar(ambiente.documento, f)]),
   );
-  const passo = { trocou: false };
-  // cada passo num ocioso próprio, com um quadro entre um passo e o seguinte
-  const esperarAVez = async () => {
-    if (passo.trocou) await proximoQuadro(ambiente.janela);
-    await ocioso(ambiente.janela);
-    passo.trocou = true;
-  };
-  // os blocos de cada passo, na ordem: a limpeza tira um passo por vez
-  const marcados: Element[][] = [];
+  if (ambiente.emPartes === false) return trocarDeUmaVez(ambiente, cargas);
+  // a troca em partes vem por import() (src/lib/troca-em-partes.ts), pedido junto
+  // com as fontes: fica fora do bundle das rotas que não a usam. Se o módulo não
+  // chegar (rede caindo, deploy novo), as fontes entram de uma vez.
+  let modulo: typeof import("./troca-em-partes");
   try {
-    return await trocar(ambiente, cargas, esperarAVez, marcados);
-  } finally {
-    // a limpeza segue sozinha, sem segurar o resultado (a carga termina quando
-    // a marca sai, e o cache já foi gravado)
-    void limparBlocos(marcados, esperarAVez);
+    modulo = await import("./troca-em-partes");
+  } catch {
+    return trocarDeUmaVez(ambiente, cargas);
   }
-}
-
-/**
- * Tira o atributo dos blocos, um passo da troca por vez (no máximo
- * PASSOS_DA_TROCA), como entraram. Quando chega aqui, a Inter já saiu da
- * reserva (ou a marca saiu por fora): sem a marca a regra do atributo não vale,
- * e tirá-lo não muda a fonte de nada.
- */
-async function limparBlocos(
-  marcados: readonly (readonly Element[])[],
-  esperarAVez: () => Promise<void>,
-) {
-  for (const passo of marcados) {
-    await esperarAVez();
-    for (const bloco of passo) bloco.removeAttribute(ATRIBUTO_BLOCO_PRONTO);
-  }
-}
-
-/** A partição da troca guardada entre passos, com os candidatos de quando foi feita. */
-interface PlanoDaTroca {
-  candidatos: readonly Element[];
-  passos: Element[][];
-}
-
-/**
- * O próximo passo da troca. A partição (contar e medir os blocos) é feita uma
- * vez e reaproveitada; a cada passo só os candidatos são relidos do DOM de
- * agora, e se mudaram (navegação no cliente, o React trocou o nó, conteúdo que
- * chegou depois) ou um bloco do passo saiu do documento, a partição é refeita:
- * quem já foi marcado (e o que está dentro dele) não volta, e o que entrou
- * entra.
- */
-function proximoPassoDaTroca(
-  ambiente: Ambiente,
-  marcados: readonly (readonly Element[])[],
-  plano: { atual: PlanoDaTroca | null },
-): Element[] {
-  const arvore = arvoreDoDocumento(ambiente.documento);
-  if (!arvore) return [];
-  const candidatos = arvore.candidatos();
-  const guardado = plano.atual;
-  const mesmos =
-    guardado !== null &&
-    guardado.candidatos.length === candidatos.length &&
-    guardado.candidatos.every((no, i) => no === candidatos[i]);
-  const seguinte = mesmos ? guardado.passos[0] : undefined;
-  if (seguinte && seguinte.every((bloco) => bloco.isConnected !== false)) {
-    guardado!.passos.shift();
-    return seguinte;
-  }
-  const passos = particionarBlocos(
-    { ...arvore, candidatos: () => candidatos },
-    ambiente.janela.innerHeight ?? 0,
-    marcados.flat(),
-  );
-  plano.atual = { candidatos, passos: passos.slice(1) };
-  return passos[0] ?? [];
-}
-
-async function trocar(
-  ambiente: Ambiente,
-  cargas: Map<Familia, Promise<boolean>>,
-  esperarAVez: () => Promise<void>,
-  marcados: Element[][],
-): Promise<ResultadoDasFontes> {
-  const plano: { atual: PlanoDaTroca | null } = { atual: null };
-  const raiz = ambiente.documento.documentElement;
-  const naReserva = (familia: Familia) =>
-    familiasNaReserva(raiz.getAttribute(ATRIBUTO_FONTES)).includes(familia);
-  let falhou = false;
-  for (const [familia, carga] of cargas) {
-    if (!(await carga)) {
-      falhou = true; // fica na reserva, e a outra entra
-      continue;
-    }
-    // sem acesso ao DOM (documento de teste), nenhum bloco: a Inter troca de uma vez
-    if (familia === "inter" && arvoreDoDocumento(ambiente.documento))
-      for (let passos = 0; passos < PASSOS_DA_TROCA; passos++) {
-        await esperarAVez();
-        // relida a cada passo: se a marca saiu no meio (navegação para uma
-        // página sem adiamento), para
-        if (!naReserva("inter")) break;
-        // lido depois da espera (o quadro já desenhou o passo anterior, o layout
-        // está em dia): a página pode ter mudado nela
-        const passo = proximoPassoDaTroca(ambiente, marcados, plano);
-        if (passo.length === 0) break;
-        for (const bloco of passo) bloco.setAttribute(ATRIBUTO_BLOCO_PRONTO, "");
-        marcados.push(passo);
-      }
-    await esperarAVez();
-    // relido na hora: se a marca saiu no meio (navegação para uma página sem
-    // adiamento), não volta; a troca só tira famílias da reserva
-    const agora = familiasNaReserva(raiz.getAttribute(ATRIBUTO_FONTES));
-    if (agora.length === 0) return "sem-adiamento";
-    const proximo = valorDoAtributo(agora.filter((f) => f !== familia));
-    if (proximo === null) raiz.removeAttribute(ATRIBUTO_FONTES);
-    else raiz.setAttribute(ATRIBUTO_FONTES, proximo);
-  }
-  // falha decidida pela carga, não pelo atributo: se a marca sumiu por fora
-  // (rede de segurança, navegação) enquanto uma família falhava, nada de
-  // "carregou", e o aparelho não lembra fontes que não chegaram
-  if (falhou || fontesNaReserva(raiz)) return "falhou";
-  return lembrarACarga(ambiente);
+  return modulo.trocarEmPartes(ambiente, cargas);
 }
 
 /**
@@ -450,16 +290,16 @@ async function trocar(
  */
 async function trocarDeUmaVez(
   ambiente: Ambiente,
-  faltam: readonly Familia[],
+  cargas: ReadonlyMap<Familia, Promise<boolean>>,
 ): Promise<ResultadoDasFontes> {
-  const cargas = await Promise.all(faltam.map((familia) => baixar(ambiente.documento, familia)));
-  if (cargas.some((carregou) => !carregou)) return "falhou";
+  const chegaram = await Promise.all(cargas.values());
+  if (chegaram.some((carregou) => !carregou)) return "falhou";
   ambiente.documento.documentElement.removeAttribute(ATRIBUTO_FONTES);
   return lembrarACarga(ambiente);
 }
 
 /** O aparelho lembra quando as fontes carregaram (a validade do cache conta daí). */
-function lembrarACarga(ambiente: Ambiente): ResultadoDasFontes {
+export function lembrarACarga(ambiente: Ambiente): ResultadoDasFontes {
   try {
     ambiente.armazenamento?.setItem(CHAVE_FONTES_NO_CACHE, String(Date.now()));
   } catch {

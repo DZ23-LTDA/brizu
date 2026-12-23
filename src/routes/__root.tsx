@@ -1,12 +1,12 @@
 import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/infra/app-nativo";
 import {
-  SCRIPT_FONTES_ADIADAS,
   agendarReservaDasFontes,
   carregarFontesAdiadas,
   fontesNaReserva,
   MEDIA_TELA_LARGA,
   paginaComFontesAdiadasNoCelular,
   rotaComFontesAdiadas,
+  scriptDasFontes,
   soltarFontesForaDaRota,
 } from "@/lib/fontes-adiadas";
 import { lerAmbientePublico } from "@/lib/config/publico";
@@ -21,7 +21,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import "../styles.css";
 import { reportLovableError } from "../lib/infra/lovable-error-reporting";
@@ -215,6 +215,11 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  // o script das fontes adiadas da rota em que a página abriu (vazio nas que não
+  // adiam): o servidor e a hidratação leem o mesmo caminho, e a escolha não muda
+  // ao navegar, porque o script só roda na carga da página (src/lib/fontes-adiadas.ts)
+  const [scriptFontes] = useState(() => scriptDasFontes(router.state.location.pathname));
   return (
     // O script inline abaixo aplica a classe de tema antes da hidratação para
     // evitar flash. Isso altera o <html> renderizado no servidor, então o aviso
@@ -240,8 +245,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
         {/* app nativo: marca <html data-app-nativo> antes da primeira pintura (src/lib/infra/app-nativo.ts) */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARCA_APP_NATIVO }} />
-        {/* /agendar: fontes da marca depois da hidratação, marca <html data-fontes> antes da primeira pintura (src/lib/fontes-adiadas.ts) */}
-        <script dangerouslySetInnerHTML={{ __html: SCRIPT_FONTES_ADIADAS }} />
+        {/* /agendar, home e funcionalidades no celular: fontes da marca depois da hidratação, marca <html data-fontes> antes da primeira pintura (src/lib/fontes-adiadas.ts) */}
+        {scriptFontes ? <script dangerouslySetInnerHTML={{ __html: scriptFontes }} /> : null}
         <script
           dangerouslySetInnerHTML={{
             __html: `

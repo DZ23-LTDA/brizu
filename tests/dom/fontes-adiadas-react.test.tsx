@@ -3,13 +3,8 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ELEMENTOS_POR_BLOCO } from "@/lib/blocos-da-troca";
-import {
-  ATRIBUTO_BLOCO_PRONTO,
-  ATRIBUTO_FONTES,
-  TETO_DA_TROCA_MS,
-  VALOR_ADIADAS,
-  carregarFontesAdiadas,
-} from "@/lib/fontes-adiadas";
+import { ATRIBUTO_FONTES, VALOR_ADIADAS, carregarFontesAdiadas } from "@/lib/fontes-adiadas";
+import { ATRIBUTO_BLOCO_PRONTO, TETO_DA_TROCA_MS } from "@/lib/troca-em-partes";
 
 // A Inter entra por blocos (E4d) com atributos escritos fora do React, depois
 // da hidratação. Aqui, com React de verdade: a hidratação não reclama, uma

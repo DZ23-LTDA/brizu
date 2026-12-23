@@ -3,13 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import { ELEMENTOS_POR_BLOCO } from "../../src/lib/blocos-da-troca";
 import {
   ATRIBUTO_BLOCO_PRONTO,
+  PASSOS_DA_TROCA,
+  TETO_DA_TROCA_MS,
+} from "../../src/lib/troca-em-partes";
+import {
   ATRIBUTO_FONTES,
   CHAVE_FONTES_NO_CACHE,
-  PASSOS_DA_TROCA,
   RESERVA_DAS_FONTES_MS,
   SALVAGUARDA_DAS_FONTES_MS,
-  SCRIPT_FONTES_ADIADAS,
-  TETO_DA_TROCA_MS,
+  SCRIPT_FONTES_DO_AGENDAR,
+  SCRIPT_FONTES_DO_CELULAR,
   VALIDADE_DO_CACHE_MS,
   VALOR_ADIADAS,
   VALOR_SO_INTER,
@@ -19,6 +22,7 @@ import {
   MEDIA_CELULAR,
   paginaComFontesAdiadasNoCelular,
   rotaComFontesAdiadas,
+  scriptDasFontes,
   soltarFontesForaDaRota,
   trocaEmPartes,
 } from "../../src/lib/fontes-adiadas";
@@ -65,7 +69,8 @@ function montarScript(opcoes: {
     "document",
     "window",
     "matchMedia",
-    SCRIPT_FONTES_ADIADAS,
+    // o script que a raiz escolhe para a rota (vazio nas que não adiam)
+    scriptDasFontes(opcoes.caminho),
   );
   const matchMedia =
     opcoes.celular === undefined
@@ -146,7 +151,7 @@ describe("script do <head> das fontes adiadas", () => {
   });
 
   it("rede de segurança: sem o app (JavaScript que não chegou), a marca inteira sai um tempo depois do load", () => {
-    const m = montarScript({ caminho: "/agendar/espaco-aurora" });
+    const m = montarScript({ caminho: "/", celular: true });
     expect(m.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
     expect(m.timers).toEqual([]);
     m.aoCarregar.forEach((fn) => fn());
@@ -155,14 +160,14 @@ describe("script do <head> das fontes adiadas", () => {
     expect(m.raiz.getAttribute(ATRIBUTO_FONTES)).toBeNull();
     // num estado do meio (uma família falhou e ninguém tentou de novo), também sai
     for (const valor of [VALOR_SO_INTER, VALOR_SO_SORA]) {
-      const meio = montarScript({ caminho: "/agendar/espaco-aurora" });
+      const meio = montarScript({ caminho: "/", celular: true });
       meio.aoCarregar.forEach((fn) => fn());
       meio.raiz.setAttribute(ATRIBUTO_FONTES, valor);
       meio.timers[0]!.fn();
       expect(meio.raiz.getAttribute(ATRIBUTO_FONTES), valor).toBeNull();
     }
     // um valor que não é da troca, a rede de segurança não mexe
-    const outro = montarScript({ caminho: "/agendar/espaco-aurora" });
+    const outro = montarScript({ caminho: "/", celular: true });
     outro.aoCarregar.forEach((fn) => fn());
     outro.raiz.setAttribute(ATRIBUTO_FONTES, "outro-estado");
     outro.timers[0]!.fn();
@@ -170,8 +175,12 @@ describe("script do <head> das fontes adiadas", () => {
   });
 
   it("com economia de dados (ou sem marcar), não há rede de segurança: as reservas ficam", () => {
-    const poupa = montarScript({ caminho: "/agendar/espaco-aurora", economia: true });
+    const poupa = montarScript({ caminho: "/", celular: true, economia: true });
     expect(poupa.aoCarregar).toEqual([]);
+    // o /agendar não tem rede de segurança: o script dele é o de antes da E4a
+    const agendar = montarScript({ caminho: "/agendar/espaco-aurora" });
+    expect(agendar.raiz.getAttribute(ATRIBUTO_FONTES)).toBe(VALOR_ADIADAS);
+    expect(agendar.aoCarregar).toEqual([]);
     const semMarca = montarScript({ caminho: "/sobre", celular: true });
     expect(semMarca.aoCarregar).toEqual([]);
   });
@@ -645,14 +654,75 @@ describe("saída do /agendar", () => {
   });
 });
 
+describe("o script do <head> por rota e o módulo da troca fora do bundle da raiz", () => {
+  it("cada rota leva só o script que usa; as que não adiam, nenhum", () => {
+    expect(scriptDasFontes("/agendar/espaco-aurora")).toBe(SCRIPT_FONTES_DO_AGENDAR);
+    for (const caminho of ["/", "/funcionalidades", "/funcionalidades/"])
+      expect(scriptDasFontes(caminho), caminho).toBe(SCRIPT_FONTES_DO_CELULAR);
+    for (const caminho of ["/planos", "/sobre", "/faq", "/espaco-aurora", "/agendar"])
+      expect(scriptDasFontes(caminho), caminho).toBe("");
+  });
+
+  it("o script do celular confere o caminho: servido noutra rota (cache, proxy), não marca", () => {
+    const rodar = (caminho: string) => {
+      const raiz = raizFalsa();
+      const matchMedia = (consulta: string) => ({ matches: consulta === MEDIA_CELULAR });
+      new Function(
+        "location",
+        "navigator",
+        "localStorage",
+        "document",
+        "window",
+        "matchMedia",
+        SCRIPT_FONTES_DO_CELULAR,
+      )(
+        { pathname: caminho },
+        {},
+        { getItem: () => null },
+        { documentElement: raiz },
+        { matchMedia, addEventListener: () => undefined, setTimeout: () => undefined },
+        matchMedia,
+      );
+      return raiz.getAttribute(ATRIBUTO_FONTES);
+    };
+    for (const caminho of ["/", "/funcionalidades", "/funcionalidades/"])
+      expect(rodar(caminho), caminho).toBe(VALOR_ADIADAS);
+    for (const caminho of ["/planos", "/sobre", "/agendar/espaco-aurora"])
+      expect(rodar(caminho), caminho).toBeNull();
+  });
+
+  it("o script do /agendar é o de antes da E4a, byte a byte (o documento do tamanho da base)", () => {
+    expect(SCRIPT_FONTES_DO_AGENDAR).toBe(
+      '(function(){try{if(location.pathname.indexOf("/agendar/")!==0)return;var c=navigator.connection,poupa=!!(c&&c.saveData),noCache=false;try{var t=Number(localStorage.getItem("brizu-fontes-no-cache"));var idade=Date.now()-t;noCache=t>0&&idade>=0&&idade<604800000;}catch(e){}if(!poupa&&noCache)return;document.documentElement.setAttribute("data-fontes","adiadas");}catch(e){}})();',
+    );
+  });
+
+  it("a raiz escolhe o script no primeiro render e não importa a troca em partes", () => {
+    const raiz = readFileSync(new URL("../../src/routes/__root.tsx", import.meta.url), "utf8");
+    const modulo = readFileSync(
+      new URL("../../src/lib/fontes-adiadas.ts", import.meta.url),
+      "utf8",
+    );
+    expect(raiz).toMatch(
+      /useState\(\(\) => scriptDasFontes\(router\.state\.location\.pathname\)\)/,
+    );
+    expect(raiz).toMatch(
+      /\{scriptFontes \? <script dangerouslySetInnerHTML=\{\{ __html: scriptFontes \}\} \/> : null\}/,
+    );
+    // nenhum import estático da troca em partes nem dos blocos: só o import()
+    for (const fonte of [raiz, modulo]) {
+      expect(fonte).not.toMatch(/from ["'](?:\.\/|@\/lib\/)troca-em-partes["']/);
+      expect(fonte).not.toMatch(/from ["'](?:\.\/|@\/lib\/)blocos-da-troca["']/);
+    }
+    expect(modulo.match(/await import\("\.\/troca-em-partes"\)/g)).toHaveLength(1);
+  });
+});
+
 describe("ligação com a raiz e o CSS", () => {
   const raiz = readFileSync(new URL("../../src/routes/__root.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8");
 
   it("o script vai no <head> e o carregador roda depois da hidratação", () => {
-    expect(raiz).toMatch(
-      /<script dangerouslySetInnerHTML=\{\{ __html: SCRIPT_FONTES_ADIADAS \}\} \/>/,
-    );
     // na raiz, só a reserva do /agendar; quem carrega é a página, depois de hidratar
     // nas páginas públicas que adiam no celular, a raiz carrega pela mesma reserva
     // (depois do load, da espera e do ocioso), fora da janela em que a página trabalha

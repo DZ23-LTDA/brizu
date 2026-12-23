@@ -147,6 +147,29 @@ async function abrir(contexto: BrowserContext) {
   return page;
 }
 
+/** O chunk da troca em partes (src/lib/troca-em-partes.ts) foi baixado nesta página? */
+function baixouATroca(page: Page) {
+  return page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .some((e) => /\/troca-em-partes-[^/]*\.js$/.test(new URL(e.name).pathname)),
+  );
+}
+
+/**
+ * Quantos scripts das fontes há no <head>. Pelo DOM, não por locator com hasText:
+ * o Playwright não casa texto dentro de <script> nem de nada no <head>
+ * (shouldSkipForTextMatching), e esse locator contaria sempre 0.
+ */
+function scriptsDasFontes(page: Page) {
+  return page.evaluate(
+    () =>
+      [...document.head.querySelectorAll("script")].filter((s) =>
+        (s.textContent ?? "").includes('"data-fontes"'),
+      ).length,
+  );
+}
+
 /** Quando cada fonte da marca foi pedida (ms desde a navegação). */
 function pedidosDeFonte(page: Page) {
   return page.evaluate(() =>
@@ -355,6 +378,8 @@ test("registro no celular com a CPU 4x mais lenta: a troca em partes e as tarefa
         `${rota}: o carregador não terminou a troca`,
       ).toMatch(/^\d{13}$/);
       const registro = await registrarTarefasDaTroca(page, `${rota} cpu4x`);
+      // o módulo da troca em partes só desce onde ela roda (import() junto com as fontes)
+      expect(await baixouATroca(page), `${rota}: chunk da troca em partes`).toBe(emPartes);
       if (!emPartes) {
         expect(registro.blocos, `${rota}: o /agendar trocou por blocos`).toBe(0);
         continue;
@@ -428,6 +453,49 @@ test("/planos no celular: o preload das duas fontes continua e nenhuma marca", a
     const e = await estado(page);
     expect(e.noInicio).toBeNull();
     expect(e.agora).toBeNull();
+    // nenhum script das fontes no documento, e o chunk da troca não desce
+    expect(await scriptsDasFontes(page)).toBe(0);
+    await page.waitForLoadState("networkidle");
+    expect(await baixouATroca(page)).toBe(false);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("celular: de /planos para a home pela navegação do app, sem aviso de hidratação, as fontes entram pelo caminho seguro", async ({
+  browser,
+}) => {
+  const contexto = await novoContexto(browser);
+  try {
+    const page = await contexto.newPage();
+    const avisos: string[] = [];
+    page.on("console", (m) => {
+      if (/hydrat|did not match|server rendered/i.test(m.text())) avisos.push(m.text());
+    });
+    page.on("pageerror", (erro) => avisos.push(erro.message));
+    // a home aberta direto leva o script dela (um só), e hidrata sem aviso
+    expect((await page.goto("/"))?.status()).toBe(200);
+    expect(await scriptsDasFontes(page)).toBe(1);
+    await page.waitForLoadState("networkidle");
+    // o /planos aberto direto não leva script; dele, a home pela navegação do app
+    expect((await page.goto("/planos"))?.status()).toBe(200);
+    await page.waitForLoadState("networkidle");
+    await page.locator('header a[href="/"]').first().click();
+    await page.waitForURL((url) => url.pathname === "/");
+    // o script só roda na carga: sem marca, a home não adia e as fontes vêm
+    // pelo CSS, como em qualquer navegação interna; e o <head> não troca de script
+    await page.waitForFunction(() =>
+      ["Inter", "Sora"].every((familia) =>
+        [...document.fonts].some(
+          (f) => f.family.replaceAll('"', "") === familia && f.status === "loaded",
+        ),
+      ),
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.getAttribute("data-fontes")),
+    ).toBeNull();
+    expect(await scriptsDasFontes(page)).toBe(0);
+    expect(avisos, "aviso de hidratação ou erro na página").toEqual([]);
   } finally {
     await contexto.close();
   }
