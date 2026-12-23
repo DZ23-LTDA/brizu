@@ -16139,6 +16139,10 @@ export type Database = {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
       }
+      brizu_catalogo_atende_no_dia: {
+        Args: { _data: string; _servico?: string; _shop_id: string }
+        Returns: boolean
+      }
       brizu_checkin_atendimento: {
         Args: { _appointment_id: string }
         Returns: Json
@@ -18167,6 +18171,7 @@ export type Database = {
         Args: {
           _availability?: boolean
           _city?: string
+          _data?: string
           _neighborhood?: string
           _page?: number
           _page_size?: number
@@ -18180,6 +18185,7 @@ export type Database = {
         Args: {
           _availability?: boolean
           _city?: string
+          _data?: string
           _latitude?: number
           _longitude?: number
           _neighborhood?: string

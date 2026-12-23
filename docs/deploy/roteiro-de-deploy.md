@@ -1161,6 +1161,25 @@ junto. A migração trava `public.shops` (lock_timeout de 5 s) e PARA, sem mudar
 - **Voltar atrás:** `docs/deploy/rollback/20261124003095-volta-ramos-aulas-e-cursos.sql` devolve a regra de 17
   ramos e o texto de busca antigo. Não há dado a desfazer.
 
+### 1.32 Busca da vitrine com o dia e busca perto com caixa (migração 003100, R57 F1)
+
+As duas buscas da vitrine (`search_barber_catalog` e `search_barber_catalog_nearby`) ganham o parâmetro
+`_data` (dia local da loja): com ele, só entram lojas com agendamento online na vitrine que, naquele dia,
+abrem no dia da semana, não estão fechadas o dia inteiro e têm um serviço (o pedido) feito por alguém ativo.
+A conferência é `public.brizu_catalogo_atende_no_dia` (SECURITY DEFINER, só devolve verdadeiro ou falso; a
+busca roda como anon). A busca perto ganha uma caixa de latitude/longitude antes do haversine (mesmo
+resultado) e dois índices btree (`idx_shops_lat_lon`, `idx_prb_lat_lon`). A assinatura muda: DROP das antigas e
+CREATE com os mesmos GRANTs (busca: anon, authenticated, service_role; perto: só service_role).
+
+- **Antes do push:** nada a conferir em dados. Os dois `CREATE INDEX` (não concorrentes) seguram gravações em
+  `shops` e `pre_registered_businesses` por instantes (tabelas pequenas). O código que chama as buscas manda os
+  argumentos por nome: sem `_data`, o comportamento é o de antes. Depois, regere a ACL do corte (Etapa 4): as
+  duas assinaturas mudam e entra `brizu_catalogo_atende_no_dia`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003100-desfaz-busca-tem-horario.sql` (antes, o servidor não pode
+  estar mandando `_data`). Depois dele, o roteiro de ACL do corte tem de ser o da versão anterior (ou tire dele
+  as 6 linhas das assinaturas novas e da `brizu_catalogo_atende_no_dia` e devolva as 4 das assinaturas antigas):
+  o desta versão cita rotinas que o rollback apaga e falharia.
+
 ---
 
 ## Etapa 2 — Abrir a janela

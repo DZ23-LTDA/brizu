@@ -154,6 +154,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_desconexao_google(uuid,text) FRO
 GRANT EXECUTE ON ROUTINE public.brizu_cancelar_desconexao_google(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cartao_do_cliente_so_gerencia() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cartao_do_cliente_so_gerencia() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_catalogo_atende_no_dia(uuid,date,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_catalogo_atende_no_dia(uuid,date,text) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_checkin_atendimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_checkin_atendimento(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_checkin_por_token(text) FROM PUBLIC, anon, authenticated, service_role;
@@ -859,10 +861,10 @@ REVOKE EXECUTE ON ROUTINE public.save_idempotency(uuid,text,text,text,jsonb,inte
 GRANT EXECUTE ON ROUTINE public.save_idempotency(uuid,text,text,text,jsonb,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.save_professional_with_services(uuid,uuid,text,text,text,numeric,boolean,uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.save_professional_with_services(uuid,uuid,text,text,text,numeric,boolean,uuid,uuid[]) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer) TO anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.seed_default_business_hours(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.seed_default_business_hours(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.set_appointment_status_authorized(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
