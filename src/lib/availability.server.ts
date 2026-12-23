@@ -86,6 +86,13 @@ export type ComputeOpts = {
    * ida ao banco. Passa pela mesma validação; omitido, o motor lê a loja.
    */
   fusoDaLoja?: string | null;
+  /**
+   * Com um serviço, o motor só considera quem o FAZ (professional_services), a regra de
+   * list_public_booking_professionals e da gravação pública (dz23_validate_public_booking:
+   * professional_service_mismatch). `true` desliga o filtro: só para quem grava sem essa regra, a
+   * equipe no painel (book_appointment_safe) e a remarcação de um atendimento que já existe.
+   */
+  qualquerProfissionalDaLoja?: boolean;
 };
 
 /**
@@ -119,6 +126,8 @@ export function opcoesDaRemarcacao(
     excludeAppointmentId: apt.id,
     ignorarTravasDe: userId,
     somenteNoExpediente: true,
+    // o atendimento já existe com este profissional; a remarcação no banco não exige o vínculo
+    qualquerProfissionalDaLoja: true,
   };
 }
 
@@ -296,6 +305,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     somenteNoExpediente = false,
     fusoDaLoja,
     incluirOcupados = false,
+    qualquerProfissionalDaLoja = false,
   } = opts;
 
   const notes: string[] = [];
@@ -366,7 +376,11 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   // nunca rejeita (semLancar): uma saída antecipada não deixa rejeição solta
   const ocupacaoAdiantada = professionalId ? lerOcupacaoExterna([professionalId]) : null;
 
-  const [hoursR, prosR, svcsR, apptsR, blocksR] = await Promise.all([
+  // Com um serviço, só quem o FAZ (professional_services; sem vínculo nenhum, ninguém), a regra de
+  // list_public_booking_professionals e da gravação pública. Sem isso, a Sofia oferecia horário de quem
+  // não faz o serviço e a reserva era recusada. A leitura corre junto das outras (nenhuma rodada a mais).
+  const filtrarPeloServico = !!serviceId && !qualquerProfissionalDaLoja;
+  const [hoursR, prosR, svcsR, apptsR, blocksR, quemFazR] = await Promise.all([
     supabaseAdmin
       .from("business_hours")
       .select("weekday, opens_at, closes_at, break_start, break_end, closed")
@@ -396,9 +410,23 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
       .eq("shop_id", shopId)
       .gt("ends_at", dayStart)
       .lt("starts_at", dayEnd),
+    filtrarPeloServico
+      ? supabaseAdmin
+          .from("professional_services")
+          .select("professional_id")
+          .eq("shop_id", shopId)
+          .eq("service_id", serviceId)
+      : Promise.resolve({ data: null, error: null } as const),
   ]);
 
-  if (hoursR.error || prosR.error || svcsR.error || apptsR.error || blocksR.error) {
+  if (
+    hoursR.error ||
+    prosR.error ||
+    svcsR.error ||
+    apptsR.error ||
+    blocksR.error ||
+    quemFazR.error
+  ) {
     return { slots: [], notes: ["availability_dependency_error"] };
   }
 
@@ -421,7 +449,14 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     notes.push("no_active_professionals");
     return { slots: [], notes };
   }
-  const pros = professionalId ? proRows.filter((p) => p.id === professionalId) : proRows;
+  const quemFaz = filtrarPeloServico
+    ? new Set(
+        ((quemFazR.data ?? []) as Array<{ professional_id: string }>).map((r) => r.professional_id),
+      )
+    : null;
+  const pros = proRows.filter(
+    (p) => (!professionalId || p.id === professionalId) && (!quemFaz || quemFaz.has(p.id)),
+  );
   if (pros.length === 0) {
     notes.push("professional_not_found");
     return { slots: [], notes };

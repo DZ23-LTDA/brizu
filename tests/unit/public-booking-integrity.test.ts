@@ -196,6 +196,13 @@ describe("Barber public booking integrity", () => {
           },
         ],
         services: [{ id: body.service_id, shop_id: body.shop_id, duration_minutes: 60 }],
+        professional_services: [
+          {
+            shop_id: body.shop_id,
+            professional_id: body.professional_id,
+            service_id: body.service_id,
+          },
+        ],
         appointments: [],
         barber_schedule_blocks: [],
         appointment_holds: [],

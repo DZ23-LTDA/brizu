@@ -209,6 +209,8 @@ export const getHorariosLivresParaAgendar = createServerFn({ method: "POST" })
       serviceId: data.serviceId,
       durationMinutes: duracao,
       somenteNoExpediente: true,
+      // a equipe grava por book_appointment_safe, que não exige o vínculo profissional-serviço
+      qualquerProfissionalDaLoja: true,
     });
     // SÓ os horários ("HH:MM"): nenhum nome, instante, id, horário ocupado ou nota do motor sai daqui
     return { horarios: resposta.slots.map((slot) => slot.label) };

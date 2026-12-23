@@ -113,6 +113,7 @@ beforeEach(() => {
     services: [{ id: "sv1", duration_minutes: 30 }],
     business_hours: [{ weekday: 6, opens_at: "09:00", closes_at: "12:00", closed: false } as Linha],
     professionals: [{ id: "p1", name: "Ana" }],
+    professional_services: [{ professional_id: "p1" }],
   };
 });
 
@@ -131,6 +132,21 @@ describe("motor de horários: idas ao banco", () => {
     expect(out.slots.length).toBeGreaterThan(0);
     expect(alvos()).not.toContain("shops");
     expect(alvos()).toEqual(expect.arrayContaining(["appointment_holds", "calendar_busy_blocks"]));
+    expect(rodadas()).toBe(1);
+  });
+
+  it("com serviço: o vínculo profissional-serviço corre na MESMA rodada (nenhuma a mais)", async () => {
+    const compute = await motor();
+    const out = await compute({
+      shopId: "s1",
+      dateISO: DATE,
+      professionalId: "p1",
+      serviceId: "sv1",
+      fusoDaLoja: "America/Sao_Paulo",
+    });
+    expect(out.slots.length).toBeGreaterThan(0);
+    const vinculo = estado.saidas.find((s) => s.alvo === "professional_services")!;
+    expect(vinculo.respondidasAntes).toBe(0);
     expect(rodadas()).toBe(1);
   });
 

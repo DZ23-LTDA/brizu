@@ -247,6 +247,7 @@ describe("remarcação do cliente: lista e banco com a mesma regra de expediente
       excludeAppointmentId: "a1",
       ignorarTravasDe: "u1",
       somenteNoExpediente: true,
+      qualquerProfissionalDaLoja: true,
     });
     // duração zero ou negativa: nada a listar (o banco recusa com invalid_time)
     expect(opcoesDaRemarcacao({ ...apt, ends_at: apt.starts_at }, "2026-07-11", "u1")).toBeNull();
@@ -273,6 +274,8 @@ describe("remarcação do cliente: lista e banco com a mesma regra de expediente
       serviceId: "sv1",
       durationMinutes: 90,
       somenteNoExpediente: true,
+      // como opcoesDaRemarcacao: o atendimento já existe com este profissional
+      qualquerProfissionalDaLoja: true,
     });
     for (const s of out.slots) {
       expect(new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()).toBe(90 * 60_000);

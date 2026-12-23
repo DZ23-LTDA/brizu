@@ -186,6 +186,7 @@ describe("getHorariosLivresParaAgendar: o que lê e o que devolve", () => {
         serviceId: SERV,
         durationMinutes: 45,
         somenteNoExpediente: true,
+        qualquerProfissionalDaLoja: true,
       },
     ]);
     // ordem: autoriza, cobra o teto, lê, calcula

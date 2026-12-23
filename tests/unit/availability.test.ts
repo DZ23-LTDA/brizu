@@ -7,12 +7,16 @@ import { makeSupabaseMock, type TableFixtures } from "../setup/supabase-mock";
 
 // Mock hoisted: substitui o supabaseAdmin que o módulo carrega dinamicamente.
 let fixtures: TableFixtures = {};
+let opcoesDoMock: Parameters<typeof makeSupabaseMock>[1];
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
-    return makeSupabaseMock({
-      shops: [{ id: "s1", timezone: "America/Sao_Paulo" }],
-      ...fixtures,
-    });
+    return makeSupabaseMock(
+      {
+        shops: [{ id: "s1", timezone: "America/Sao_Paulo" }],
+        ...fixtures,
+      },
+      opcoesDoMock,
+    );
   },
 }));
 
@@ -32,6 +36,7 @@ function loadAvailability() {
 
 beforeEach(() => {
   fixtures = {};
+  opcoesDoMock = undefined;
   // Fixamos o tempo em 2026-07-01 para garantir que 2026-07-04 seja futuro.
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-07-01T00:00:00-03:00"));
@@ -138,6 +143,106 @@ describe("computeShopAvailability", () => {
     const compute = await loadAvailability();
     const out = await compute({ shopId: "s1", dateISO: DATE, professionalId: "ghost" });
     expect(out.notes).toContain("professional_not_found");
+  });
+
+  describe("com um serviço: só quem faz o serviço (professional_services)", () => {
+    // Ana faz o corte; Bruno só a barba e está livre o dia todo. Sem filtro, o motor oferecia os
+    // horários de Bruno para o corte, e a gravação pública recusava (professional_service_mismatch).
+    const equipe = () => ({
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "11:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [
+        { id: "p1", name: "Ana", shop_id: "s1", active: true },
+        { id: "p2", name: "Bruno", shop_id: "s1", active: true },
+      ],
+      services: [
+        { id: "corte", shop_id: "s1", duration_minutes: 30 },
+        { id: "barba", shop_id: "s1", duration_minutes: 30 },
+      ],
+      professional_services: [
+        { shop_id: "s1", professional_id: "p1", service_id: "corte" },
+        { shop_id: "s1", professional_id: "p2", service_id: "barba" },
+        // vínculo de OUTRA loja com o mesmo serviço não conta
+        { shop_id: "s2", professional_id: "p2", service_id: "corte" },
+      ],
+      appointments: [],
+      barber_schedule_blocks: [],
+    });
+    const deQuem = (slots: Array<{ professional_id: string }>) =>
+      new Set(slots.map((s) => s.professional_id));
+
+    it("sem profissional pedido: só os horários de quem tem o vínculo", async () => {
+      fixtures = equipe();
+      const compute = await loadAvailability();
+      const out = await compute({ shopId: "s1", dateISO: DATE, serviceId: "corte" });
+      expect(out.slots.length).toBeGreaterThan(0);
+      expect(deQuem(out.slots)).toEqual(new Set(["p1"]));
+    });
+
+    it("profissional pedido que não faz o serviço: vazio com professional_not_found", async () => {
+      fixtures = equipe();
+      const compute = await loadAvailability();
+      const out = await compute({
+        shopId: "s1",
+        dateISO: DATE,
+        serviceId: "corte",
+        professionalId: "p2",
+      });
+      expect(out.slots).toEqual([]);
+      expect(out.notes).toEqual(["professional_not_found"]);
+    });
+
+    it("profissional pedido que faz o serviço: os horários dele", async () => {
+      fixtures = equipe();
+      const compute = await loadAvailability();
+      const out = await compute({
+        shopId: "s1",
+        dateISO: DATE,
+        serviceId: "corte",
+        professionalId: "p1",
+      });
+      expect(deQuem(out.slots)).toEqual(new Set(["p1"]));
+    });
+
+    it("serviço sem nenhum vínculo (como list_public_booking_professionals): ninguém", async () => {
+      fixtures = { ...equipe(), professional_services: [] };
+      const compute = await loadAvailability();
+      const out = await compute({ shopId: "s1", dateISO: DATE, serviceId: "corte" });
+      expect(out.slots).toEqual([]);
+      expect(out.notes).toEqual(["professional_not_found"]);
+    });
+
+    it("leitura do vínculo com erro: falha fechado (availability_dependency_error)", async () => {
+      fixtures = equipe();
+      opcoesDoMock = { erros: { "professional_services.select": { message: "fora do ar" } } };
+      const compute = await loadAvailability();
+      const out = await compute({ shopId: "s1", dateISO: DATE, serviceId: "corte" });
+      expect(out.slots).toEqual([]);
+      expect(out.notes).toEqual(["availability_dependency_error"]);
+    });
+
+    it("sem serviço: todos os ativos, como antes", async () => {
+      fixtures = equipe();
+      const compute = await loadAvailability();
+      const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+      expect(deQuem(out.slots)).toEqual(new Set(["p1", "p2"]));
+    });
+
+    it("qualquerProfissionalDaLoja (equipe, remarcação): sem filtro e sem ler o vínculo", async () => {
+      fixtures = equipe();
+      // um erro na leitura do vínculo derrubaria a consulta: prova que ela nem acontece
+      opcoesDoMock = { erros: { "professional_services.select": { message: "não deveria ler" } } };
+      const compute = await loadAvailability();
+      const out = await compute({
+        shopId: "s1",
+        dateISO: DATE,
+        serviceId: "corte",
+        professionalId: "p2",
+        qualquerProfissionalDaLoja: true,
+      });
+      expect(deQuem(out.slots)).toEqual(new Set(["p2"]));
+    });
   });
 
   it("gera slots a cada 30 min num expediente de 09:00–19:00", async () => {
