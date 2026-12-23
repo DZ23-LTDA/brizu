@@ -11,7 +11,7 @@
  * - Google ocupado passa ao próximo; check_failed vira falha temporária;
  * - todas as tentativas usam a MESMA chave de idempotência.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const m = vi.hoisted(() => ({
@@ -40,6 +40,11 @@ const m = vi.hoisted(() => ({
   pendurarLista: false,
   pendurarFuso: false,
   gravarDepoisDoCorte: false,
+  /** a RPC pendura e quem grava é o teste (gravarNaMao), na ordem que ele escolher */
+  rpcNaMao: false,
+  gravarNaMao: undefined as undefined | (() => void),
+  /** a ordem entre a gravação e o corte da tentativa, como aconteceu */
+  ordem: [] as string[],
   erroPgNaRpc: false,
   atrasoGravacaoMs: 150,
   rpcIniciadas: 0,
@@ -301,6 +306,15 @@ async function rpcDublê(nome: string, args: Record<string, unknown>): Promise<u
         }, m.atrasoGravacaoMs),
       );
     }
+    if (m.rpcNaMao) {
+      const prof = String(args._professional_id);
+      m.rpcIniciadas++;
+      m.gravarNaMao = () => {
+        gravarReservaDaConversa(prof);
+        m.ordem.push("gravou");
+      };
+      return new Promise(() => {});
+    }
     if (m.gravarEPendurar) {
       // a reserva e o marcador foram gravados, mas a resposta não chega a tempo
       m.gravouEPendurouEm ??= performance.now();
@@ -388,6 +402,9 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
     m.pendurarLista = false;
     m.pendurarFuso = false;
     m.gravarDepoisDoCorte = false;
+    m.rpcNaMao = false;
+    m.gravarNaMao = undefined;
+    m.ordem = [];
     m.erroPgNaRpc = false;
     m.atrasoGravacaoMs = 150;
     m.rpcIniciadas = 0;
@@ -570,6 +587,106 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
       limites.prazoQualquerMs = original;
       relogio.agora = relogioOriginal;
     }
+  });
+
+  describe("corrida entre a gravação e o corte da tentativa (relógio falso, ordem fixa)", () => {
+    const PRAZO_MS = 100;
+    const JANELA_MS = 60;
+    const INTERVALO_MS = 10;
+
+    // se um caso estourar o tempo (a promessa do pedido nunca volta), o finally
+    // dele não roda: o relógio falso não pode vazar para os casos seguintes (o
+    // relógio do pedido, os limites e a RPC na mão o beforeEach de cima repõe)
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /**
+     * Relógio falso (timers e Date) e o relógio do pedido lendo dele: o tempo só
+     * anda quando o teste manda, então a ordem entre gravar e cortar é a que o
+     * caso escolhe, e não a da carga da máquina.
+     */
+    async function ateARpc() {
+      const antes = Date.now();
+      for (let i = 0; i < 500 && !m.gravarNaMao; i++) await vi.advanceTimersByTimeAsync(0);
+      expect(m.gravarNaMao, "a RPC de reserva não foi chamada").toBeDefined();
+      // os passos antes da RPC não gastaram tempo do relógio falso
+      expect(Date.now()).toBe(antes);
+      const sinal = m.sinais.at(-1)!;
+      expect(sinal.aborted).toBe(false);
+      sinal.addEventListener("abort", () => m.ordem.push("corte"), { once: true });
+    }
+
+    async function comRelogioFalso(caso: () => Promise<void>) {
+      const original = { ...limites };
+      const relogioOriginal = relogio.agora;
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      relogio.agora = () => Date.now();
+      Object.assign(limites, {
+        prazoQualquerMs: PRAZO_MS,
+        conferenciaMs: JANELA_MS,
+        intervaloConferenciaMs: INTERVALO_MS,
+      });
+      m.rpcNaMao = true;
+      try {
+        await caso();
+      } finally {
+        vi.useRealTimers();
+        relogio.agora = relogioOriginal;
+        Object.assign(limites, original);
+      }
+    }
+
+    it("grava e depois corta: a checagem durável acha a reserva e confirma", async () => {
+      await comRelogioFalso(async () => {
+        let resposta: unknown;
+        const pedidoEmVoo = executeWhatsAppBooking(pedido(), 30).then((r) => (resposta = r));
+        await ateARpc();
+        m.gravarNaMao!(); // a transação commita no limite...
+        await vi.advanceTimersByTimeAsync(PRAZO_MS - 1);
+        expect(m.ordem).toEqual(["gravou"]); // ...ainda dentro do prazo
+        expect(resposta).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1); // e o corte vem logo depois
+        expect(m.ordem).toEqual(["gravou", "corte"]);
+        await vi.advanceTimersByTimeAsync(JANELA_MS);
+        await pedidoEmVoo;
+        expect(resposta).toMatchObject({ ok: true, appointmentId: "ag-prof-a" });
+        expect(m.rpcIniciadas).toBe(1);
+      });
+    });
+
+    it("corta e depois grava: a conferência, ainda na janela, acha a reserva e confirma", async () => {
+      await comRelogioFalso(async () => {
+        let resposta: unknown;
+        const pedidoEmVoo = executeWhatsAppBooking(pedido(), 30).then((r) => (resposta = r));
+        await ateARpc();
+        await vi.advanceTimersByTimeAsync(PRAZO_MS); // o corte vence a corrida
+        expect(m.ordem).toEqual(["corte"]);
+        // a conferência já olhou e não achou: espera a próxima volta
+        await vi.advanceTimersByTimeAsync(2 * INTERVALO_MS + 5);
+        expect(resposta).toBeUndefined();
+        m.gravarNaMao!(); // a transação cancelada ainda commita, dentro da janela
+        expect(m.ordem).toEqual(["corte", "gravou"]);
+        await vi.advanceTimersByTimeAsync(INTERVALO_MS);
+        await pedidoEmVoo;
+        expect(resposta).toMatchObject({ ok: true, appointmentId: "ag-prof-a" });
+        // e não tentou outro profissional depois do corte
+        expect(m.rpcIniciadas).toBe(1);
+      });
+    });
+
+    it("contraprova: corta e só grava depois da janela de conferência, a resposta é falha temporária", async () => {
+      await comRelogioFalso(async () => {
+        let resposta: unknown;
+        const pedidoEmVoo = executeWhatsAppBooking(pedido(), 30).then((r) => (resposta = r));
+        await ateARpc();
+        await vi.advanceTimersByTimeAsync(PRAZO_MS + JANELA_MS + INTERVALO_MS);
+        await pedidoEmVoo;
+        expect(resposta).toMatchObject({ ok: false, error: "internal_error" });
+        m.gravarNaMao!(); // tarde demais: a resposta já saiu (o reenvio confirma depois)
+        expect(m.ordem).toEqual(["corte", "gravou"]);
+      });
+    });
   });
 
   it("leitura da lista pendurada: o sinal chega à consulta, é abortado e a resposta é temporária", async () => {
