@@ -83,16 +83,19 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   {
     camada: "59a888a866",
     id: "funcionalidades-hero",
-    // "gold-foreground|gold/90": o botão "Testar grátis" entrou no hero.
-    // MEDIÇÃO PENDENTE: as medidas deste bloco e as do botão abaixo são
-    // provisórias (as do bloco são as de antes do botão; as do botão repetem as
-    // do botão dourado do /faq) até a qa/ de medição imprimir as reais.
+    // "gold-foreground|gold/90": o botão "Testar grátis" entrou no hero. No tema
+    // claro o pior texto do bloco passou a ser o do botão: 6,12 medido na qa/
+    // (run 51249136641, 2026-12-23). No escuro o bloco ficou a menos de 0,5 de
+    // 4,95 (o caso passou; o log não imprime o valor de quem passa).
     chaves: ["primary-foreground|", "primary-foreground/80|", "gold-foreground|gold/90"],
     modo: "bloco",
-    medidas: m(10.53, 4.95, 10.53, 4.95),
+    medidas: m(6.12, 4.95, 6.12, 4.95),
     pagina: "/funcionalidades",
     seletor: '[data-conferido="funcionalidades-hero"]',
   },
+  // o botão, com o ponteiro em cima: os quatro valores são os do botão dourado
+  // do /faq, confirmados aqui a menos de 0,5 pelo mesmo run (os quatro casos
+  // passaram, sem valor exato impresso); o menor possível é 4,65, acima de 4,5
   {
     camada: "59a888a866",
     chaves: ["gold-foreground|gold/90"],
