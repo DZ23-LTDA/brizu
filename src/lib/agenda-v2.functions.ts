@@ -1,5 +1,4 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { encerrado } from "@/lib/estados-agendamento";
 import { logger } from "@/lib/infra/logger";
 // Sprint 3 — Agenda V2: blocks, recurrence, check-in, conflict checking.
 import { createServerFn } from "@tanstack/react-start";
@@ -403,9 +402,7 @@ export const desfazerChegada = createServerFn({ method: "POST" })
  * fechava. O token de 256 bits e a credencial, como no check-in.
  */
 export const cancelByToken = createServerFn({ method: "POST" })
-  .validator((d: { token: string; reason?: string }) =>
-    z.object({ token: z.string().min(8).max(64), reason: z.string().max(500).optional() }).parse(d),
-  )
+  .validator((d: { token: string }) => z.object({ token: z.string().min(8).max(64) }).parse(d))
   .handler(async ({ data }) => {
     const { getRequest } = await import("@tanstack/react-start/server");
     const { checkRateLimit, getClientIp } = await import("@/lib/infra/rate-limit.server");
@@ -413,40 +410,45 @@ export const cancelByToken = createServerFn({ method: "POST" })
     const rl = await checkRateLimit(`cancel:token:${ip}`, 20, 300);
     if (!rl.allowed) throw new Error("Muitas tentativas. Aguarde um instante.");
 
+    // A regra é a do link do /horario e fica no banco (20261124003105): horário
+    // já começado, janela de cobrança, pagamento online e loja sem plano voltam
+    // como motivo, sem cancelar. O token é a credencial; a função prende o
+    // horário e reconfere tudo antes de cancelar.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: apt, error } = await supabaseAdmin
+    // os dados do aviso ao n8n antes de cancelar: depois, uma leitura que falhe
+    // perderia o aviso de um cancelamento já feito. Sem eles, não cancela.
+    const { data: apt, error: erroLeitura } = await supabaseAdmin
       .from("appointments")
-      .select("id, status, starts_at")
+      .select("id, starts_at")
       .eq("check_in_token", data.token)
-      .single();
-    if (error || !apt) return { ok: false as const, error: "not_found" };
-
-    // Ja cancelado/concluido: responde ok para a tela nao assustar o cliente.
-    // ATENCAO ao spelling: o enum do banco usa "canceled" (um L), nao
-    // "cancelled" -- errar isso e erro de tipo, nao de runtime.
-    if (apt.status === "canceled") {
-      return { ok: true as const, already: true, status: apt.status };
-    }
-    // concluído ou falta: não há o que cancelar — nunca mostrar "cancelado"
-    if (encerrado(apt.status)) return { ok: false as const, error: "already_closed" };
-
-    // O RPC roda com service role de proposito: a autorizacao por token ja foi
-    // feita acima (o token e a credencial), e assim ele nao depende de claims.
-    const { data: rpc, error: rpcErr } = await supabaseAdmin.rpc("cancel_appointment", {
-      _appointment_id: apt.id,
-      _reason: data.reason ?? "Cancelado pelo cliente pelo link do agendamento",
+      .maybeSingle();
+    if (erroLeitura) throw erroLeitura;
+    const { data: resultado, error } = await supabaseAdmin.rpc("brizu_cancelar_pelo_checkin", {
+      _token: data.token,
     });
-    if (rpcErr) throw rpcErr;
-    const row = (Array.isArray(rpc) ? rpc[0] : rpc) as { ok?: boolean; error?: string } | null;
-    // resultado vazio do RPC não é sucesso
-    if (!row) return { ok: false as const, error: "cancel_failed" };
-    if (row.ok === false) return { ok: false as const, error: row.error ?? "cancel_failed" };
-    if (row?.error === "already_canceled") {
-      return { ok: true as const, already: true, status: "canceled" as const };
+    if (error) throw error;
+    switch (resultado) {
+      case "cancelado":
+        break;
+      // já cancelado: responde ok para a tela não assustar o cliente
+      case "ja_cancelado":
+        return { ok: true as const, already: true, status: "canceled" as const };
+      case "invalido":
+        return { ok: false as const, error: "not_found" };
+      // concluído ou falta: não há o que cancelar, nunca mostrar "cancelado"
+      case "encerrado":
+        return { ok: false as const, error: "already_closed" };
+      case "janela":
+      case "pago_online":
+      case "iniciado":
+      case "loja_indisponivel":
+        return { ok: false as const, error: resultado };
+      default:
+        return { ok: false as const, error: "cancel_failed" };
     }
 
     const n8nUrl = lerAmbiente("N8N_CHECKIN_WEBHOOK_URL");
-    if (n8nUrl) {
+    if (n8nUrl && apt) {
       fetch(n8nUrl, {
         method: "POST",
         headers: {
@@ -457,7 +459,7 @@ export const cancelByToken = createServerFn({ method: "POST" })
           event: "appointment.cancelled_by_client",
           appointment_id: apt.id,
           starts_at: apt.starts_at,
-          reason: data.reason ?? null,
+          reason: null,
         }),
       }).catch((err) => {
         logger.error("[cancel] falha ao notificar n8n:", err);

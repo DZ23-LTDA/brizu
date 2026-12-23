@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProviderContext } from "@/components/theme-context";
+import { PORQUE_NAO_CANCELA } from "@/lib/link-do-horario";
 
 /*
  * G1b: o check-in (QR ou link que a loja manda) é vitrine isolada. Cabeçalho da
@@ -126,4 +127,43 @@ describe("check-in na vitrine isolada", () => {
     expect(screen.getByRole("banner").textContent).toContain("Loja QR");
     for (const h of hrefs()) expect(h).not.toMatch(DIRETORIO);
   }, 180_000);
+
+  it("cancelar dentro da janela de cobrança: mostra o motivo do /horario e não cancela", async () => {
+    fns.checkin.mockResolvedValue(
+      atendimento({ shopName: "Loja QR", shopSlug: "loja-qr", shopPhone: null }),
+    );
+    fns.cancelar.mockResolvedValue({ ok: false, error: "janela" });
+    await montar();
+    fireEvent.click(await screen.findByText("Preciso cancelar este agendamento"));
+    fireEvent.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+    expect(await screen.findByText(PORQUE_NAO_CANCELA.janela)).toBeTruthy();
+    expect(screen.queryByText("Agendamento cancelado")).toBeNull();
+    // o que fazer: cancelar pela conta (com a taxa à vista) ou falar com a loja
+    expect(screen.getByRole("link", { name: "Entrar na minha conta" }).getAttribute("href")).toBe(
+      "/app",
+    );
+    // a loja sem telefone: não aponta para um topo sem contato
+    expect(
+      screen.getByText("Fale com a empresa pelos canais que você já usa com ela."),
+    ).toBeTruthy();
+    // e não volta a oferecer "Sim, cancelar", que daria a mesma recusa
+    expect(screen.queryByRole("button", { name: "Sim, cancelar" })).toBeNull();
+  }, 180_000);
+
+  it.each(["pago_online", "iniciado"] as const)(
+    "recusa por %s: o motivo e falar com a loja, sem o caminho da conta",
+    async (motivo) => {
+      fns.checkin.mockResolvedValue(
+        atendimento({ shopName: "Loja QR", shopSlug: "loja-qr", shopPhone: "61999990000" }),
+      );
+      fns.cancelar.mockResolvedValue({ ok: false, error: motivo });
+      await montar();
+      fireEvent.click(await screen.findByText("Preciso cancelar este agendamento"));
+      fireEvent.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+      expect(await screen.findByText(PORQUE_NAO_CANCELA[motivo])).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Entrar na minha conta" })).toBeNull();
+      expect(screen.getByText("Os contatos da empresa estão no topo da página.")).toBeTruthy();
+    },
+    180_000,
+  );
 });

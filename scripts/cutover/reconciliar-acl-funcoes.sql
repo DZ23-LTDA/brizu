@@ -152,6 +152,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) 
 GRANT EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_desconexao_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cancelar_desconexao_google(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_pelo_checkin(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_cancelar_pelo_checkin(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cartao_do_cliente_so_gerencia() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cartao_do_cliente_so_gerencia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_catalogo_atende_no_dia(uuid,date,text) FROM PUBLIC, anon, authenticated, service_role;

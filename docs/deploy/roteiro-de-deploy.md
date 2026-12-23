@@ -1180,6 +1180,24 @@ CREATE com os mesmos GRANTs (busca: anon, authenticated, service_role; perto: s�
   as 6 linhas das assinaturas novas e da `brizu_catalogo_atende_no_dia` e devolva as 4 das assinaturas antigas):
   o desta versão cita rotinas que o rollback apaga e falharia.
 
+### 1.33 Cancelar pelo QR do check-in segue a regra do link do horário (migração 003105, achado C)
+
+Cria `public.brizu_cancelar_pelo_checkin(text)`, só para o service_role. É a mesma regra de
+`brizu_link_cancelar`, e o QR passa a recusar o horário que já começou, o que está dentro da janela em
+que a loja cobra taxa, o pago pela internet e o da loja sem plano. Ordem: a migração ANTES do app novo
+(`cancelByToken` chama a função; sem ela, todo cancelamento pelo QR falha). Até o app novo subir, o app antigo
+segue cancelando pelo `cancel_appointment` direto, ou seja, a brecha só fecha com a troca do app. Não muda
+tabela nem dado.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): a rotina nova
+  entra em `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Se der diferente:** a migração é uma transação só; um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003105-desfaz-cancelar-pelo-checkin.sql` apaga a função.
+  Volte o app ANTES (o app novo chama a função). Os cancelamentos já feitos ficam, com
+  `cancellation_reason = 'cliente_link'`. Depois, regere a ACL do corte a partir do banco
+  (`gerar-reconciliar-acl-funcoes.sql`) ou volte o commit: o `reconciliar-acl-funcoes.sql` deste commit
+  ainda cita a rotina e falha sem ela.
+
 ---
 
 ## Etapa 2 — Abrir a janela

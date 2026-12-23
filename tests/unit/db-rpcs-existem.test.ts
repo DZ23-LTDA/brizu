@@ -55,6 +55,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_link_para_horarios",
   "brizu_link_remarcar",
   "brizu_link_confirmar_presenca",
+  // Brizu: cancelar pelo QR do check-in com a regra do /horario (20261124003105).
+  "brizu_cancelar_pelo_checkin",
   // Brizu: o cliente confirma que vai (20261124002530).
   "brizu_confirmar_presenca",
   // Brizu: medição de retorno (20261124002520).

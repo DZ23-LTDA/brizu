@@ -3,7 +3,7 @@
  * aqui, só os textos e a chamada à rota pública.
  */
 
-type MotivoParaNaoCancelar = "janela" | "pago_online" | "iniciado" | "loja_indisponivel";
+export type MotivoParaNaoCancelar = "janela" | "pago_online" | "iniciado" | "loja_indisponivel";
 
 export type HorarioDoLink = {
   loja: string;

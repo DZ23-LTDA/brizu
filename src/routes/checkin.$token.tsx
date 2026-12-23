@@ -12,6 +12,7 @@ import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { PORQUE_NAO_CANCELA, type MotivoParaNaoCancelar } from "@/lib/link-do-horario";
 
 export const Route = createFileRoute("/checkin/$token")({
   head: () => privatePageMeta("Check-in — Brizu"),
@@ -69,13 +70,28 @@ function Casca({ result, children }: { result: Result; children: ReactNode }) {
   );
 }
 
+/** O cabeçalho da loja mostra WhatsApp ou telefone (o mesmo cálculo da Casca)? */
+function temContatoNoTopo(result: Result): boolean {
+  if (result.state !== "ok" || !result.appointment.shopName) return false;
+  const c = contatosDaLoja({
+    name: result.appointment.shopName,
+    phone: result.appointment.shopPhone,
+  });
+  return Boolean(c.whatsapp || c.telefone);
+}
+
 function CheckinPage() {
   const { token } = Route.useParams();
   const fn = useServerFn(checkInByToken);
   const cancelFn = useServerFn(cancelByToken);
   const [result, setResult] = useState<Result>({ state: "loading" });
-  const [cancelState, setCancelState] = useState<"idle" | "confirm" | "busy" | "cancelled">("idle");
+  const [cancelState, setCancelState] = useState<
+    "idle" | "confirm" | "busy" | "cancelled" | "recusado"
+  >("idle");
   const [cancelError, setCancelError] = useState<string | null>(null);
+  // a regra do /horario recusou (já começou, janela de taxa, pago online, loja
+  // sem plano): mostra o motivo e o que fazer, não um erro genérico
+  const [recusa, setRecusa] = useState<MotivoParaNaoCancelar | null>(null);
 
   useEffect(() => {
     fn({ data: { token } })
@@ -102,7 +118,11 @@ function CheckinPage() {
     try {
       const r = await cancelFn({ data: { token } });
       if (r.ok) setCancelState("cancelled");
-      else {
+      else if (Object.hasOwn(PORQUE_NAO_CANCELA, r.error)) {
+        // a mesma regra e o mesmo texto da página do link do /horario
+        setRecusa(r.error as MotivoParaNaoCancelar);
+        setCancelState("recusado");
+      } else {
         setCancelError(
           r.error === "not_found"
             ? "Agendamento não encontrado."
@@ -211,6 +231,29 @@ function CheckinPage() {
                       Sim, cancelar
                     </Button>
                   </div>
+                </div>
+              )}
+              {cancelState === "recusado" && recusa && (
+                <div role="status" className="space-y-3">
+                  <p className="text-sm text-foreground">Não dá para cancelar por aqui.</p>
+                  <p className="text-xs text-muted-foreground">{PORQUE_NAO_CANCELA[recusa]}</p>
+                  {recusa === "janela" && (
+                    <p className="text-xs text-muted-foreground">
+                      Se você agendou com uma conta no Brizu, pode cancelar por ela: lá a taxa
+                      aparece antes de você confirmar.{" "}
+                      <a href="/app" className="underline underline-offset-4 text-foreground">
+                        Entrar na minha conta
+                      </a>
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {temContatoNoTopo(result)
+                      ? "Os contatos da empresa estão no topo da página."
+                      : "Fale com a empresa pelos canais que você já usa com ela."}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => setCancelState("idle")}>
+                    Voltar
+                  </Button>
                 </div>
               )}
               {cancelState === "busy" && (

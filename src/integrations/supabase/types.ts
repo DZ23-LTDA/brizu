@@ -16139,6 +16139,10 @@ export type Database = {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
       }
+      brizu_cancelar_pelo_checkin: {
+        Args: { _token: string }
+        Returns: string
+      }
       brizu_catalogo_atende_no_dia: {
         Args: { _data: string; _servico?: string; _shop_id: string }
         Returns: boolean
