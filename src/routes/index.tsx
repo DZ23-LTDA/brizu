@@ -129,8 +129,8 @@ const PASSOS = [
     texto: "Só aparecem horários livres de verdade, com o profissional que você preferir.",
   },
   {
-    titulo: "Pronto, é seu",
-    texto: "Confirmação na hora e lembrete no WhatsApp quando o estabelecimento usa o Brizu.",
+    titulo: "Pedido enviado",
+    texto: "A loja recebe o pedido na hora e você acompanha o horário por um link.",
   },
 ];
 

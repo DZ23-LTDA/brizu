@@ -15,6 +15,7 @@ import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { belongsToVertical } from "@/lib/marketplace/verticals";
+import { origemDoSite } from "@/lib/config/publico";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -318,6 +319,24 @@ export const Route = createFileRoute("/api/public/booking")({
           }
         }
 
+        /*
+         * Link para ver, remarcar ou cancelar sem conta: o mesmo dos lembretes. Sem ele
+         * a tela final só prometia confirmação e não dava como mexer no horário. Falha
+         * aqui (origem mal configurada, banco) não desfaz o agendamento: a tela só não
+         * mostra o link.
+         */
+        let linkDoHorario: string | null = null;
+        if (row.appointment_id) {
+          try {
+            const { criarLinkDoHorario } = await import("@/lib/link-do-horario.server");
+            linkDoHorario = await criarLinkDoHorario(row.appointment_id, origemDoSite());
+          } catch (e) {
+            logger.warn("public_booking_link_do_horario_nao_criado", {
+              erro: e instanceof Error ? e.message : String(e),
+            });
+          }
+        }
+
         logger.info("public_booking_created", { appointment_id: row.appointment_id });
         return new Response(
           JSON.stringify({
@@ -329,6 +348,7 @@ export const Route = createFileRoute("/api/public/booking")({
             // só para a rota de pagamento; nunca vai para URL nem log
             token,
             pagamento,
+            link_do_horario: linkDoHorario,
           }),
           { status: 201, headers: json(new Headers()) },
         );

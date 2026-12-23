@@ -496,8 +496,10 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
   it("agenda pela RPC web, que grava a reserva na mesma transação", async () => {
     montarAgendamento("FULL");
     expect((await agendar()).status).toBe(201);
+    // depois da reserva, o link para ver, remarcar ou cancelar (o mesmo dos lembretes)
     expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
       "book_appointment_guest_com_reserva",
+      "brizu_criar_link_do_horario",
     ]);
     expect(estado.sb!.chamadasRpc[0].args).toMatchObject({
       _shop_id: LOJA,
@@ -531,6 +533,47 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
     ]);
   });
 
+  it("o link do horário só volta na criação (e no replay da mesma chave); recusa nunca o devolve", async () => {
+    for (const erro of ["slot_taken", "idempotency_key_reused", "phone_linked_to_account"]) {
+      estado.sb = makeSupabaseMock(
+        { shops: [{ id: LOJA, business_type: "barbearia" }], tenant_payment_accounts: [] },
+        {
+          rpc: {
+            book_appointment_guest_com_reserva: () => [
+              { ok: false, appointment_id: null, client_id: null, error: erro },
+            ],
+          },
+        },
+      );
+      const r = await agendar();
+      expect(r.status).toBe(409);
+      const texto = await r.text();
+      expect(texto).not.toContain("link_do_horario");
+      expect(texto).not.toContain("/horario#t=");
+      // nenhum link é criado para pedido recusado
+      expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+        "book_appointment_guest_com_reserva",
+      ]);
+    }
+  });
+
+  it("criação bem-sucedida: o link vai só no corpo da resposta, nunca no log", async () => {
+    montarAgendamento("FULL");
+    const { logger } = await import("@/lib/infra/logger");
+    vi.mocked(logger.info).mockClear();
+    vi.mocked(logger.warn).mockClear();
+    const r = await agendar();
+    expect(r.status).toBe(201);
+    // o cabeçalho Location/Referer-Policy não carrega o link; o corpo é JSON
+    expect(r.headers.get("location")).toBeNull();
+    const registros = JSON.stringify([
+      ...vi.mocked(logger.info).mock.calls,
+      ...vi.mocked(logger.warn).mock.calls,
+    ]);
+    expect(registros).not.toContain("/horario#t=");
+    expect(registros).not.toMatch(/token/i);
+  });
+
   it("sem prova de posse (token não emitido): a reserva é solta e o cliente paga no local", async () => {
     montarAgendamento("FULL");
     const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -545,6 +588,7 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
       expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
         "book_appointment_guest_com_reserva",
         "brizu_soltar_reserva_sem_cobranca",
+        "brizu_criar_link_do_horario",
       ]);
     } finally {
       process.env.SUPABASE_SERVICE_ROLE_KEY = chave;

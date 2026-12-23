@@ -236,6 +236,7 @@ export function StepClientInfo({
         appointment_id?: string;
         token?: string | null;
         pagamento?: RespostaDoPagamento | null;
+        link_do_horario?: string | null;
       } | null;
       // a resposta chegou inteira: erro daqui em diante (ex.: ao lembrar os dados) não é "sem resposta"
       requisicaoEnviada = false;
@@ -317,6 +318,7 @@ export function StepClientInfo({
           inicio: slot.start.toISOString(),
           fim: slot.end.toISOString(),
         },
+        linkDoHorario: booked.link_do_horario ?? null,
       };
       // Sucesso atrasado não se descarta (a reserva existe) nem se atribui à
       // escolha nova: avisa qual foi, sem trocar de tela nem apagar o rascunho dela.

@@ -214,7 +214,7 @@ function PagamentoDoAgendamentoPage() {
             <Estado
               icone="ok"
               titulo="Pagamento confirmado"
-              texto="Seu agendamento está garantido. Você recebe a confirmação pelo WhatsApp."
+              texto="Seu agendamento está garantido. Se o estabelecimento usa o WhatsApp, a confirmação chega por lá."
             />
           ) : situacao === "aguardando" ? (
             <Estado

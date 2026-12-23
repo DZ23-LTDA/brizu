@@ -34,6 +34,7 @@ interface ConfirmationScreenProps {
   /** endereço escrito e fuso da loja, para o calendário */
   local: string;
   fuso: string;
+  linkDoHorario?: string | null;
   /** conversa da loja; só para quem chegou pelo WhatsApp */
   voltarAoWhatsApp?: string | null;
 }
@@ -53,6 +54,8 @@ export type BookingConfirmationData = {
   pixData?: { brCode: string; qrCode: string };
   /** id e instantes do que foi reservado */
   agendamento: { id: string; inicio: string; fim: string };
+  /** ver, remarcar ou cancelar sem conta (o mesmo link dos lembretes); null se não deu para criar */
+  linkDoHorario?: string | null;
 };
 
 export function ConfirmationScreen({
@@ -70,6 +73,7 @@ export function ConfirmationScreen({
   local,
   fuso,
   voltarAoWhatsApp,
+  linkDoHorario,
 }: ConfirmationScreenProps) {
   const isPixPending = paymentMethod === "PIX" && paymentStatus === "PENDING";
   const isLocalPending = paymentMethod === "LOCAL" && paymentStatus === "PENDING";
@@ -194,6 +198,11 @@ export function ConfirmationScreen({
         )}
 
         <div className="mt-8 flex flex-col gap-2">
+          {linkDoHorario && !isFailed && (
+            <Button asChild variant="secondary" className="w-full">
+              <a href={linkDoHorario}>Ver, remarcar ou cancelar meu horário</a>
+            </Button>
+          )}
           {voltarAoWhatsApp && (
             <Button asChild className="w-full" variant="secondary">
               <a href={voltarAoWhatsApp}>
