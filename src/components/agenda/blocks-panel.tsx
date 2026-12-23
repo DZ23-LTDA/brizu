@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import {
   Dialog,
   DialogContent,
@@ -50,6 +51,7 @@ export function BlocksPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [paraRemover, setParaRemover] = useState<Block | null>(null);
   const [form, setForm] = useState({
     title: "Bloqueado",
     reason: "",
@@ -89,15 +91,11 @@ export function BlocksPanel({
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Remover bloqueio?")) return;
-    try {
-      await deleteFn({ data: { id } });
-      toast.success("Removido");
-      onChange();
-    } catch (e) {
-      toast.error(mensagemDeErroParaTela(e));
-    }
+  // a confirmação mostra o erro dentro do diálogo: aqui a falha só precisa subir
+  async function removerBloqueio(b: Block) {
+    await deleteFn({ data: { id: b.id } });
+    toast.success("Removido");
+    onChange();
   }
 
   return (
@@ -213,7 +211,7 @@ export function BlocksPanel({
                 size="icon"
                 className="shrink-0"
                 aria-label={`Excluir o bloqueio ${b.title}`}
-                onClick={() => handleDelete(b.id)}
+                onClick={() => setParaRemover(b)}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -221,6 +219,23 @@ export function BlocksPanel({
           ))}
         </div>
       )}
+      <ConfirmarAcao
+        aberto={paraRemover !== null}
+        onFechar={() => setParaRemover(null)}
+        titulo="Remover bloqueio?"
+        descricao={
+          paraRemover && (
+            <>
+              O bloqueio “{paraRemover.title}” de{" "}
+              {new Date(paraRemover.starts_at).toLocaleString("pt-BR")} (
+              {paraRemover.professional?.name ?? "toda a loja"}) deixa de existir e o horário volta
+              a ficar livre para agendar.
+            </>
+          )
+        }
+        rotuloConfirmar="Remover bloqueio"
+        onConfirmar={() => (paraRemover ? removerBloqueio(paraRemover) : undefined)}
+      />
     </Card>
   );
 }

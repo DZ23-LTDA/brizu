@@ -33,17 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import {
   BLOG_ORIGIN_LABEL,
   BLOG_STATUS_LABEL,
@@ -147,7 +137,7 @@ function BlogAdminPage() {
       toast.success("Post removido");
       qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
     },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
+    // sem toast de erro aqui: a confirmação (ConfirmarAcao) mostra a falha dentro do diálogo
   });
 
   const publishMut = useMutation({
@@ -297,7 +287,7 @@ function BlogAdminPage() {
                     post={p}
                     categoryName={categoryNames.get(p.category_id ?? "") ?? null}
                     onEdit={() => openEdit(p)}
-                    onDelete={() => deleteMut.mutate(p.id)}
+                    onDelete={() => deleteMut.mutateAsync(p.id)}
                     onTogglePublish={() =>
                       publishMut.mutate({
                         id: p.id,
@@ -337,12 +327,13 @@ function AdminPostRow({
   post: Post;
   categoryName: string | null;
   onEdit: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<unknown>;
   onTogglePublish: () => void;
   busy: boolean;
 }) {
   const { origin, vertical, status } = postMeta(post);
   const isPublished = status === "published";
+  const [confirmandoApagar, setConfirmandoApagar] = useState(false);
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted/40">
@@ -394,25 +385,22 @@ function AdminPostRow({
         <Pencil className="h-4 w-4" />
       </Button>
 
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Apagar">
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir “{post.title}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação é permanente e remove o artigo do blog público.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={onDelete}>Excluir</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Apagar"
+        onClick={() => setConfirmandoApagar(true)}
+      >
+        <Trash2 className="h-4 w-4 text-destructive" />
+      </Button>
+      <ConfirmarAcao
+        aberto={confirmandoApagar}
+        onFechar={() => setConfirmandoApagar(false)}
+        titulo={`Excluir “${post.title}”?`}
+        descricao="Esta ação é permanente e remove o artigo do blog público."
+        rotuloConfirmar="Excluir"
+        onConfirmar={onDelete}
+      />
     </div>
   );
 }
@@ -645,6 +633,7 @@ function CategoryManager({ categories }: { categories: Category[] }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [paraApagar, setParaApagar] = useState<Category | null>(null);
 
   async function add() {
     const n = name.trim();
@@ -664,10 +653,10 @@ function CategoryManager({ categories }: { categories: Category[] }) {
       setSaving(false);
     }
   }
+  // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
   async function remove(id: string) {
-    if (!confirm("Apagar categoria?")) return;
     const { error } = await supabase.from("blog_categories").delete().eq("id", id);
-    if (error) return toast.error(mensagemDeErroParaTela(error));
+    if (error) throw error;
     qc.invalidateQueries({ queryKey: ["admin-blog-categories"] });
   }
 
@@ -694,7 +683,7 @@ function CategoryManager({ categories }: { categories: Category[] }) {
               key={c.id}
               variant="secondary"
               className="cursor-pointer"
-              onClick={() => remove(c.id)}
+              onClick={() => setParaApagar(c)}
               title="Clique para apagar"
             >
               {c.name} <X className="h-3 w-3 ml-1" />
@@ -702,6 +691,21 @@ function CategoryManager({ categories }: { categories: Category[] }) {
           ))}
         </div>
       )}
+      <ConfirmarAcao
+        aberto={paraApagar !== null}
+        onFechar={() => setParaApagar(null)}
+        titulo="Apagar categoria?"
+        descricao={
+          paraApagar && (
+            <>
+              A categoria “{paraApagar.name}” deixa de existir. Os artigos que a usavam continuam no
+              blog, sem categoria.
+            </>
+          )
+        }
+        rotuloConfirmar="Apagar categoria"
+        onConfirmar={() => (paraApagar ? remove(paraApagar.id) : undefined)}
+      />
     </Card>
   );
 }

@@ -8,6 +8,8 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMoney } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -42,6 +44,11 @@ function ComissoesPage() {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState<string | null>(null);
+  const [pagarTodas, setPagarTodas] = useState<Group | null>(null);
+  // trocar de loja fecha a confirmação: ela era do grupo da loja anterior
+  useEffect(() => {
+    setPagarTodas(null);
+  }, [shop?.id]);
   // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
   // exibido nem clicável, nem no intervalo antes da carga da B (derivado no render)
   const [carga, setCarga] = useState<{ loja: string | null; linhas: Commission[] }>({
@@ -119,19 +126,20 @@ function ComissoesPage() {
     return [...map.values()].sort((a, b) => b.totalPending - a.totalPending);
   }, [rows]);
 
+  // `pagar` avisa por conta própria o que deu certo e o que falhou (toast) e recarrega a lista.
+  // Sem nenhuma comissão paga, o diálogo de confirmação continua aberto com o aviso, para tentar de novo
   async function payAll(g: Group) {
     if (!shop || g.pending.length === 0) return;
-    if (
-      !confirm(
-        `Pagar ${g.pending.length} comissão(ões) de ${g.name} totalizando ${formatMoney(g.totalPending)}?`,
-      )
-    )
-      return;
 
-    await pagar(
+    const pagas = await pagar(
       g.pending.map((c) => c.id),
       g.professionalId ?? "_null",
     );
+    if (pagas === 0) {
+      throw new ErroComMensagemPronta(
+        "Nenhuma comissão foi registrada como paga. Confira a lista e tente de novo.",
+      );
+    }
   }
 
   async function payOne(id: string) {
@@ -222,7 +230,7 @@ function ComissoesPage() {
                     </div>
                     <Button
                       size="sm"
-                      onClick={() => payAll(g)}
+                      onClick={() => setPagarTodas(g)}
                       disabled={g.pending.length === 0 || isPaying}
                     >
                       {isPaying ? (
@@ -290,6 +298,18 @@ function ComissoesPage() {
           })}
         </div>
       )}
+      <ConfirmarAcao
+        aberto={pagarTodas !== null}
+        onFechar={() => setPagarTodas(null)}
+        titulo="Pagar as comissões pendentes?"
+        descricao={
+          pagarTodas &&
+          `${pagarTodas.pending.length === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${pagarTodas.pending.length} comissões`} de ${pagarTodas.name}, no total de ${formatMoney(pagarTodas.totalPending)}.`
+        }
+        rotuloConfirmar="Registrar pagamento"
+        destrutiva={false}
+        onConfirmar={() => (pagarTodas ? payAll(pagarTodas) : undefined)}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { notifyReviewReply } from "@/lib/clientes/review-notifications.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -287,6 +288,7 @@ export function ShopReviews({
   const [comment, setComment] = useState("");
   const [authorName, setAuthorName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -371,14 +373,14 @@ export function ShopReviews({
 
   async function remove() {
     if (!mine) return;
-    if (!confirm("Remover sua avaliação?")) return;
     const { error } = await supabase
       .from("shop_reviews")
       .delete()
       .eq("id", mine.id)
       .eq("shop_id", shopId)
       .eq("user_id", user?.id ?? "");
-    if (error) return toast.error(mensagemDeErroParaTela(error, undefined, { publico: true }));
+    // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
+    if (error) throw error;
     setMine(null);
     setComment("");
     setRating(5);
@@ -413,7 +415,7 @@ export function ShopReviews({
           />
           <div className="flex gap-2 justify-end">
             {mine && (
-              <Button variant="ghost" size="sm" onClick={remove}>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmandoRemocao(true)}>
                 Remover
               </Button>
             )}
@@ -494,6 +496,15 @@ export function ShopReviews({
           </Card>
         ))
       )}
+      <ConfirmarAcao
+        aberto={confirmandoRemocao}
+        onFechar={() => setConfirmandoRemocao(false)}
+        titulo="Remover sua avaliação?"
+        descricao="Sua avaliação e a nota que você deu a esta loja deixam de aparecer. Você pode escrever outra depois."
+        rotuloConfirmar="Remover avaliação"
+        onConfirmar={remove}
+        mensagemDoErro={(e) => mensagemDeErroParaTela(e, undefined, { publico: true })}
+      />
     </div>
   );
 }

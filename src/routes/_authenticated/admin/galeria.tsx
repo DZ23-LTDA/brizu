@@ -34,16 +34,8 @@ import { AddressAutocomplete } from "@/components/shop/address-autocomplete";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import { resolveMany } from "@/lib/loja/shop-photo-url";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 // Geocode an address using the same provider as AddressAutocomplete (Nominatim).
@@ -142,6 +134,7 @@ function GaleriaPage() {
     distanceKm: number;
   } | null>(null);
   const [checkingGps, setCheckingGps] = useState(false);
+  const [fotoParaRemover, setFotoParaRemover] = useState<Photo | null>(null);
 
   // loja dona dos campos de coordenada: troca de loja zera o formulário na hora,
   // para não salvar na B as coordenadas que vieram da A
@@ -266,8 +259,11 @@ function GaleriaPage() {
     }
   }
 
+  // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
   async function remove(p: Photo) {
-    if (!shop || !fotosCarregadas || !confirm("Remover esta foto?")) return;
+    if (!shop || !fotosCarregadas) {
+      throw new ErroComMensagemPronta("A lista mudou de loja. Confira e tente de novo.");
+    }
     // apaga a linha só se ela for da loja em vigor (o id pode ser de uma lista
     // antiga); o arquivo só sai depois, e só se a linha era mesmo desta loja
     const { data: apagadas, error } = await supabase
@@ -276,8 +272,9 @@ function GaleriaPage() {
       .eq("id", p.id)
       .eq("shop_id", shop.id)
       .select("id");
-    if (error) return toast.error(mensagemDeErroParaTela(error));
-    if (!apagadas?.length) return toast.error("A lista mudou de loja. Confira e tente de novo.");
+    if (error) throw error;
+    if (!apagadas?.length)
+      throw new ErroComMensagemPronta("A lista mudou de loja. Confira e tente de novo.");
     if (p.storage_path) {
       const { error: erroArquivo } = await supabase.storage
         .from("shop-assets")
@@ -529,7 +526,7 @@ function GaleriaPage() {
             <SortableContext items={photos.map((p) => p.id)} strategy={rectSortingStrategy}>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                 {photos.map((p) => (
-                  <SortablePhoto key={p.id} photo={p} onRemove={() => remove(p)} />
+                  <SortablePhoto key={p.id} photo={p} onRemove={() => setFotoParaRemover(p)} />
                 ))}
               </div>
             </SortableContext>
@@ -537,29 +534,29 @@ function GaleriaPage() {
         </>
       )}
 
-      <AlertDialog open={confirmGps !== null} onOpenChange={(open) => !open && setConfirmGps(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Você está longe do endereço cadastrado</AlertDialogTitle>
-            <AlertDialogDescription>
-              Essa localização está a {confirmGps?.distanceKm.toFixed(1)} km do endereço cadastrado
-              da empresa. Confirme que você está fisicamente no local antes de salvar, ou cadastre o
-              endereço corretamente pelo campo de busca acima.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setConfirmGps(null)}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (confirmGps) applyGpsCoords(confirmGps.lat, confirmGps.lng);
-                setConfirmGps(null);
-              }}
-            >
-              Usar mesmo assim
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmarAcao
+        aberto={confirmGps !== null}
+        onFechar={() => setConfirmGps(null)}
+        titulo="Você está longe do endereço cadastrado"
+        descricao={`Essa localização está a ${confirmGps ? confirmGps.distanceKm.toFixed(1) : "?"} km do endereço cadastrado da empresa. Confirme que você está fisicamente no local antes de salvar, ou cadastre o endereço corretamente pelo campo de busca acima.`}
+        rotuloConfirmar="Usar mesmo assim"
+        destrutiva={false}
+        onConfirmar={() => {
+          if (confirmGps) applyGpsCoords(confirmGps.lat, confirmGps.lng);
+        }}
+      />
+      <ConfirmarAcao
+        aberto={fotoParaRemover !== null}
+        onFechar={() => setFotoParaRemover(null)}
+        titulo="Remover esta foto?"
+        descricao={
+          fotoParaRemover?.caption
+            ? `A foto “${fotoParaRemover.caption}” sai da galeria pública da loja.`
+            : "A foto sai da galeria pública da loja."
+        }
+        rotuloConfirmar="Remover foto"
+        onConfirmar={() => (fotoParaRemover ? remove(fotoParaRemover) : undefined)}
+      />
     </div>
   );
 }

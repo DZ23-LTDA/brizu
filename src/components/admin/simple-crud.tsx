@@ -24,16 +24,8 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import {
   Dialog,
   DialogContent,
@@ -143,7 +135,6 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   const [editing, setEditing] = useState<Row | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set());
   // campos de dinheiro cujo valor guardado a tela não sabe mostrar (ver comDinheiroEmTexto)
@@ -383,26 +374,18 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
     }
   }
 
+  // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
   async function remove(id: string) {
-    if (!shop || deleting) return;
-    setDeleting(true);
-    try {
-      const { error } = await supabase
-        .from(table as never)
-        .delete()
-        .eq("id", id)
-        .eq("shop_id", shop.id);
-      if (error) toast.error("Não foi possível excluir o registro.");
-      else {
-        toast.success("Excluído");
-        await load();
-      }
-    } catch {
-      toast.error("Não foi possível excluir o registro.");
-    } finally {
-      setDeleting(false);
-      setDeletingId(null);
-    }
+    if (!shop)
+      throw new ErroComMensagemPronta("Nenhuma loja ativa. Atualize a página e tente de novo.");
+    const { error } = await supabase
+      .from(table as never)
+      .delete()
+      .eq("id", id)
+      .eq("shop_id", shop.id);
+    if (error) throw error;
+    toast.success("Excluído");
+    await load();
   }
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -755,27 +738,17 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
       )}
 
       {allowDelete && !readOnly && (
-        <AlertDialog open={!!deletingId} onOpenChange={(o) => !o && setDeletingId(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Excluir item?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Esta ação não pode ser desfeita. O registro será removido permanentemente.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => deletingId && remove(deletingId)}
-                disabled={deleting}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                {deleting && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
-                Excluir
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmarAcao
+          aberto={!!deletingId}
+          onFechar={() => setDeletingId(null)}
+          titulo="Excluir item?"
+          descricao={`O registro selecionado em “${title}” será removido permanentemente. Esta ação não pode ser desfeita.`}
+          rotuloConfirmar="Excluir"
+          onConfirmar={() => (deletingId ? remove(deletingId) : undefined)}
+          mensagemDoErro={(e) =>
+            e instanceof ErroComMensagemPronta ? e.message : "Não foi possível excluir o registro."
+          }
+        />
       )}
     </div>
   );

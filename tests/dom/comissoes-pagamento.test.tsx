@@ -77,7 +77,6 @@ describe("pagamento de comissões", () => {
     mocks.selects = [];
     mocks.porLoja = {};
     mocks.segurar = {};
-    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   it("paga pela RPC autorizada, nunca por UPDATE direto, e avisa sem inventar contagem", async () => {
@@ -85,6 +84,7 @@ describe("pagamento de comissões", () => {
     const Tela = mocks.componente!;
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(1));
     expect(mocks.rpc).toHaveBeenCalledWith("dz23_pay_commissions", {
       _commission_ids: ["c1", "c2"],
@@ -95,6 +95,21 @@ describe("pagamento de comissões", () => {
     await waitFor(() =>
       expect(mocks.toastOk).toHaveBeenCalledWith("Pagamento registrado. A lista foi atualizada."),
     );
+  });
+
+  it("Pagar tudo que falha mantém a confirmação aberta com o aviso, e dá para tentar de novo", async () => {
+    mocks.rpc
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ data: [{ id: "c1", status: "paid" }], error: null });
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nenhuma comissão foi registrada");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
   });
 
   it("recusa da RPC (ex.: comissão cancelada) vira erro, sem aviso de sucesso", async () => {
@@ -125,6 +140,7 @@ describe("pagamento de comissões", () => {
     const Tela = mocks.componente!;
     const { rerender } = render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(1));
 
     // troca para a B com o pagamento da A ainda pendente
@@ -175,6 +191,7 @@ describe("pagamento de comissões", () => {
     const Tela = mocks.componente!;
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
     await waitFor(() =>
       expect(mocks.toastErro).toHaveBeenCalledWith(
         "A lista mudou de loja. Confira e tente de novo.",

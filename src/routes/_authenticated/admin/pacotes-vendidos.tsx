@@ -12,6 +12,7 @@ import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -88,6 +89,7 @@ function PacotesVendidosPage() {
   const [saving, setSaving] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [consumindo, setConsumindo] = useState<string | null>(null);
+  const [paraCancelar, setParaCancelar] = useState<Sold | null>(null);
   const consumindoRef = useRef<string | null>(null);
 
   // troca de loja: fecha a venda em andamento (cliente e pacote eram da anterior)
@@ -187,15 +189,11 @@ function PacotesVendidosPage() {
     }
   }
 
+  // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
   async function handleCancel(id: string) {
-    if (!confirm("Cancelar este pacote?")) return;
-    try {
-      await cancel({ data: { clientPackageId: id } });
-      toast.success("Pacote cancelado");
-      reload();
-    } catch (e) {
-      toast.error(mensagemDeErroParaTela(e));
-    }
+    await cancel({ data: { clientPackageId: id } });
+    toast.success("Pacote cancelado");
+    reload();
   }
 
   return (
@@ -328,7 +326,7 @@ function PacotesVendidosPage() {
                     </Button>
                   )}
                   {active && (
-                    <Button size="sm" variant="ghost" onClick={() => handleCancel(s.id)}>
+                    <Button size="sm" variant="ghost" onClick={() => setParaCancelar(s)}>
                       <XCircle className="h-4 w-4 mr-1" /> Cancelar
                     </Button>
                   )}
@@ -338,6 +336,18 @@ function PacotesVendidosPage() {
           })}
         </div>
       )}
+      <ConfirmarAcao
+        aberto={paraCancelar !== null}
+        onFechar={() => setParaCancelar(null)}
+        titulo="Cancelar este pacote?"
+        descricao={
+          paraCancelar &&
+          `O pacote “${paraCancelar.service_packages?.name ?? "Pacote"}” de ${paraCancelar.clients?.name ?? "um cliente"} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.`
+        }
+        rotuloConfirmar="Cancelar pacote"
+        rotuloCancelar="Voltar"
+        onConfirmar={() => (paraCancelar ? handleCancel(paraCancelar.id) : undefined)}
+      />
     </div>
   );
 }

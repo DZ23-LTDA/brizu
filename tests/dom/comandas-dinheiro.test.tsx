@@ -363,11 +363,11 @@ describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
   });
 
   it("Cancelar cancela pela RPC dz23_cancel_comanda e confirma", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mocks.respostas.dz23_cancel_comanda = { data: [{ ok: true, reason: null }], error: null };
     renderizar();
     await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar comanda" }));
     await waitFor(() =>
       expect(mocks.rpcs).toContainEqual({
         nome: "dz23_cancel_comanda",
@@ -397,15 +397,16 @@ describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
   });
 
   it("Cancelar sem confirmar não chama nada", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     renderizar();
     await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    // o diálogo diz o que será cancelado; "Voltar" desiste
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("sem cobrança");
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(mocks.rpcs.some((c) => c.nome === "dz23_cancel_comanda")).toBe(false);
   });
 
-  it("Cancelar com falha técnica: frase em português", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("Cancelar com falha técnica: frase em português, dentro do diálogo", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.respostas.dz23_cancel_comanda = {
       data: null,
@@ -414,11 +415,12 @@ describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
     renderizar();
     await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
-    await waitFor(() =>
-      expect(mocks.erro).toHaveBeenCalledWith(
-        "Não foi possível cancelar a comanda agora. Verifique a conexão e tente de novo.",
-      ),
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar comanda" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível cancelar a comanda agora. Verifique a conexão e tente de novo.",
     );
+    // a falha não fecha o diálogo e não vira aviso solto
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 });
 

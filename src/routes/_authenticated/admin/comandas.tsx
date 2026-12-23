@@ -16,6 +16,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
@@ -305,6 +307,7 @@ function ComandaDetail({
   const [discount, setDiscount] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [closing, setClosing] = useState(false);
+  const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
 
   useEffect(() => {
     setPayment(comanda?.payment_method ?? "");
@@ -470,8 +473,8 @@ function ComandaDetail({
     onChanged();
   }
 
+  // quem chama é o ConfirmarAcao: a falha sobe (com o texto pronto) e aparece no diálogo
   async function cancelComanda() {
-    if (!confirm("Cancelar esta comanda?")) return;
     // cancela pela RPC: só comanda aberta, e ela grava closed_at com o relógio do
     // banco (authenticated não atualiza comandas direto; PLANO-BRIZU R28)
     const { data, error } = await supabase.rpc("dz23_cancel_comanda", {
@@ -480,11 +483,15 @@ function ComandaDetail({
     });
     if (error) {
       console.error("[comandas] cancelar falhou", { shop_id: shopId, motivo: error.message });
-      return toast.error(mensagemDoErro("cancelar", error));
+      throw new ErroComMensagemPronta(mensagemDoErro("cancelar", error));
     }
     const r = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; reason?: string } | null;
-    if (!r?.ok) toast.error(mensagemDoMotivo("cancelar", r?.reason));
-    else toast.success("Comanda cancelada.");
+    // recusa do banco (ex.: a comanda já não está aberta): os dados recarregam e o diálogo mostra o motivo
+    if (!r?.ok) {
+      qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+      throw new ErroComMensagemPronta(mensagemDoMotivo("cancelar", r?.reason));
+    }
+    toast.success("Comanda cancelada.");
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
   }
@@ -650,7 +657,7 @@ function ComandaDetail({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-            <Button variant="ghost" onClick={cancelComanda}>
+            <Button variant="ghost" onClick={() => setConfirmandoCancelar(true)}>
               <X className="h-4 w-4 mr-1" /> Cancelar
             </Button>
             <Button onClick={closeComanda} disabled={closing}>
@@ -664,6 +671,15 @@ function ComandaDetail({
           </div>
         </>
       )}
+      <ConfirmarAcao
+        aberto={confirmandoCancelar}
+        onFechar={() => setConfirmandoCancelar(false)}
+        titulo="Cancelar esta comanda?"
+        descricao={`A comanda #${comanda.id.slice(0, 8)} (${items.length} ${items.length === 1 ? "item" : "itens"}, ${fmt(valor)}) fica cancelada, sem cobrança e sem lançamento no caixa. Só comanda aberta pode ser cancelada, e isso não se desfaz.`}
+        rotuloConfirmar="Cancelar comanda"
+        rotuloCancelar="Voltar"
+        onConfirmar={cancelComanda}
+      />
     </Card>
   );
 }

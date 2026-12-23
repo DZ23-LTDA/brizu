@@ -7,6 +7,7 @@ import * as XLSX from "xlsx";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import {
   Select,
   SelectContent,
@@ -167,6 +168,14 @@ function ImportsPage() {
   const [geocode, setGeocode] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [generatedLinks, setGeneratedLinks] = useState<Record<string, string>>({});
+  const [paraDesfazer, setParaDesfazer] = useState<{
+    id: string;
+    arquivo: string;
+    linhas: number;
+  } | null>(null);
+  const [conviteParaRevogar, setConviteParaRevogar] = useState<{ id: string; nome: string } | null>(
+    null,
+  );
 
   // AppBarber-specific batch state
   const isAppBarber =
@@ -240,7 +249,7 @@ function ImportsPage() {
       });
       qc.invalidateQueries({ queryKey: ["mp-claimable"] });
     },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
+    // sem toast de erro: a confirmação (ConfirmarAcao) mostra a falha dentro do diálogo
   });
 
   const bulkMut = useMutation({
@@ -450,7 +459,7 @@ function ImportsPage() {
       toast.success(`Rollback: ${d.removed} barbearias removidas`);
       qc.invalidateQueries({ queryKey: ["mp-imports"] });
     },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
+    // sem toast de erro: a confirmação (ConfirmarAcao) mostra a falha dentro do diálogo
   });
 
   const totals = useMemo(() => {
@@ -758,8 +767,7 @@ function ImportsPage() {
                         size="sm"
                         variant="ghost"
                         onClick={() =>
-                          confirm(`Remover ${i.success_rows} barbearias importadas?`) &&
-                          rollbackMut.mutate(i.id)
+                          setParaDesfazer({ id: i.id, arquivo: i.filename, linhas: i.success_rows })
                         }
                         aria-label={
                           i.success_rows === 1
@@ -946,7 +954,7 @@ function ImportsPage() {
                         size="sm"
                         variant="ghost"
                         title="Revogar convite"
-                        onClick={() => confirm("Revogar convite ativo?") && revokeMut.mutate(s.id)}
+                        onClick={() => setConviteParaRevogar({ id: s.id, nome: s.name })}
                         disabled={revokeMut.isPending}
                       >
                         <Ban className="size-4" />
@@ -966,6 +974,30 @@ function ImportsPage() {
           </TableBody>
         </Table>
       </Card>
+      <ConfirmarAcao
+        aberto={paraDesfazer !== null}
+        onFechar={() => setParaDesfazer(null)}
+        titulo="Remover as barbearias desta importação?"
+        descricao={
+          paraDesfazer &&
+          `${paraDesfazer.linhas === 1 ? "A barbearia importada do arquivo" : `As ${paraDesfazer.linhas} barbearias importadas do arquivo`} ${paraDesfazer.arquivo} ${paraDesfazer.linhas === 1 ? "sai" : "saem"} do cadastro da plataforma.`
+        }
+        rotuloConfirmar="Remover barbearias"
+        onConfirmar={() => (paraDesfazer ? rollbackMut.mutateAsync(paraDesfazer.id) : undefined)}
+      />
+      <ConfirmarAcao
+        aberto={conviteParaRevogar !== null}
+        onFechar={() => setConviteParaRevogar(null)}
+        titulo="Revogar o convite ativo?"
+        descricao={
+          conviteParaRevogar &&
+          `O link de convite de ${conviteParaRevogar.nome} deixa de funcionar. Para convidar de novo é preciso gerar outro link.`
+        }
+        rotuloConfirmar="Revogar convite"
+        onConfirmar={() =>
+          conviteParaRevogar ? revokeMut.mutateAsync(conviteParaRevogar.id) : undefined
+        }
+      />
     </div>
   );
 }
