@@ -2010,6 +2010,18 @@ esta trava de novo (R12).
 - **Voltar atrás:** a função do R43 não religa (o rollback da 2440 também não);
   o resto é só leitura.
 
+### 6.9g Bloqueio de IP saiu do app: apagar a chave `blocked_ips` (limpeza, sem migração)
+
+- **Por quê:** a tela "Bloquear IP" da Segurança da plataforma gravava a lista em
+  `platform_settings` (chave `blocked_ips`) e nada a lia: não bloqueava ninguém. A
+  tela e a função saíram do app. Bloqueio de IP é trabalho da borda (CDN ou proxy):
+  configurar lá, se for preciso.
+- **Fazer (só leitura):** `select key, value from public.platform_settings where key = 'blocked_ips';`
+- **Esperado:** nenhuma linha (o Brizu ainda não está em produção).
+- **Se houver linha:** é lixo de uma tela que não protegia. Apagar, uma vez:
+  `delete from public.platform_settings where key = 'blocked_ips';` (tabela genérica; nada
+  lia a chave, então nenhum comportamento muda). Não é migração.
+
 ### 6.10 Fechar
 
 - **Fazer:** registrar no `PLANO-BRIZU.md` a data do deploy, o resultado da

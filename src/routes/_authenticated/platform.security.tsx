@@ -1,40 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
-import {
-  platformSecurityOverview,
-  platformSecurityBlockIp,
-} from "@/lib/plataforma/platform-ops.functions";
-import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { platformSecurityOverview } from "@/lib/plataforma/platform-ops.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/security")({
   component: SecurityPage,
 });
 
 function SecurityPage() {
-  const qc = useQueryClient();
   const fn = useServerFn(platformSecurityOverview);
-  const blockFn = useServerFn(platformSecurityBlockIp);
   const { data, isLoading } = useQuery({ queryKey: ["platform-security"], queryFn: () => fn() });
-
-  const [ip, setIp] = useState("");
-  const [reason, setReason] = useState("");
-  const block = useMutation({
-    mutationFn: () => blockFn({ data: { ip, reason } }),
-    onSuccess: () => {
-      toast.success("IP bloqueado");
-      setIp("");
-      setReason("");
-      qc.invalidateQueries();
-    },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
-  });
 
   if (isLoading || !data) return <div className="text-sm">Carregando...</div>;
 
@@ -61,17 +38,6 @@ function SecurityPage() {
           <div className="text-2xl font-bold text-destructive">{data.totals.banned}</div>
         </Card>
       </div>
-
-      <Card className="p-5 space-y-3">
-        <h3 className="font-semibold">Bloquear IP</h3>
-        <div className="flex gap-2">
-          <Input placeholder="123.45.67.89" value={ip} onChange={(e) => setIp(e.target.value)} />
-          <Input placeholder="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <Button onClick={() => block.mutate()} disabled={!ip || block.isPending}>
-            Bloquear
-          </Button>
-        </div>
-      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-4">

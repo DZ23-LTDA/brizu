@@ -625,36 +625,3 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
       totals: { events: audit.length, banned: banned.length, sensitive: sensitiveEvents.length },
     };
   });
-
-export const platformSecurityBlockIp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) =>
-    z.object({ ip: z.string().min(3), reason: z.string().optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context);
-    // Registra o bloqueio em platform_settings (sem firewall externo).
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: cur } = await supabaseAdmin
-      .from("platform_settings")
-      .select("key,value")
-      .eq("key", "blocked_ips")
-      .maybeSingle();
-    const curValue = (cur?.value ?? null) as { list?: unknown } | null;
-    const list: string[] = Array.isArray(curValue?.list)
-      ? (curValue!.list as unknown[]).filter((x): x is string => typeof x === "string")
-      : [];
-    if (!list.includes(data.ip)) list.push(data.ip);
-    await supabaseAdmin
-      .from("platform_settings")
-      .upsert(
-        { key: "blocked_ips", value: { list, updated_at: new Date().toISOString() } },
-        { onConflict: "key" },
-      );
-    await logPlatformAudit({
-      action: "security.block_ip",
-      actor_id: context.userId,
-      metadata: { ip: data.ip, reason: data.reason ?? null },
-    });
-    return { ok: true, blocked: list };
-  });
