@@ -13,7 +13,9 @@ import { deflateSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  achadosDaPasta,
   enderecosDaMarca,
+  exemplosPublicos,
   formaDoDominio,
   publicosDoCodigo,
 } from "../../scripts/e2e/conferir-capturas-publicas.mjs";
@@ -51,10 +53,39 @@ function pastaCom(conteudos: Record<string, Buffer | string>) {
   return pasta;
 }
 
+/** Exemplos públicos e endereços da marca de uma raiz: lê o src inteiro, então uma vez por raiz. */
+const lidosDaRaiz = new Map<string, { publicos: Set<string>; enderecosDaMarca: string[] }>();
+function lidoDa(raiz: string) {
+  let lido = lidosDaRaiz.get(raiz);
+  if (!lido) {
+    lido = { publicos: exemplosPublicos(raiz), enderecosDaMarca: enderecosDaMarca(raiz) };
+    lidosDaRaiz.set(raiz, lido);
+  }
+  return lido;
+}
+
+/**
+ * O que o roteiro conclui sobre a pasta, no mesmo processo (sem subir um node por caso: eram 20 spawns e
+ * o arquivo passava de 25 s). As opções são as que o roteiro monta no comando (senhas e token do ambiente,
+ * exemplos públicos e endereços da marca lidos da raiz); `status` e `stderr` são os dele. O comando
+ * em si, com os códigos de saída e as mensagens, tem os casos de `pelo comando` no fim do arquivo.
+ */
 function conferir(pasta: string, raiz = RAIZ) {
+  const achados = achadosDaPasta(pasta, { senhas: [SENHA], token: TOKEN, ...lidoDa(raiz) });
+  return {
+    status: achados.length > 0 ? 1 : 0,
+    stderr:
+      achados.length > 0
+        ? "recusado: padrão proibido nas capturas (nada vai subir):\n  " + achados.join("\n  ")
+        : "",
+  };
+}
+
+/** O roteiro como o CI o chama, num node de verdade. */
+function conferirPeloComando(pasta: string, raiz = RAIZ, ambiente: Record<string, string> = {}) {
   return spawnSync(process.execPath, [ROTEIRO, pasta, raiz], {
     encoding: "utf8",
-    env: { ...process.env, CAPTURAS_SENHA_DONA: SENHA, CAPTURAS_TOKEN: TOKEN },
+    env: { ...process.env, CAPTURAS_SENHA_DONA: SENHA, CAPTURAS_TOKEN: TOKEN, ...ambiente },
   });
 }
 
@@ -350,9 +381,33 @@ describe("conferir-capturas-publicas", () => {
     expect(r.stderr).toContain("trace.zip: tipo de arquivo inesperado");
     expect(r.stderr).toContain("sub: não é arquivo");
   });
+});
+
+describe("conferir-capturas-publicas pelo comando", () => {
+  // os únicos casos que sobem node: o que só existe no comando (código de saída, mensagens, uso)
+  it("pasta limpa sai 0 e diz que não achou padrão; pasta com segredo sai 1 e lista o achado", () => {
+    const limpa = conferirPeloComando(captura("Ana Exemplo"));
+    expect(limpa.status).toBe(0);
+    expect(limpa.stdout).toContain("nenhum padrão proibido");
+    const suja = conferirPeloComando(captura(`Ana Exemplo\n${SENHA}`));
+    expect(suja.status).toBe(1);
+    expect(suja.stderr).toContain("recusado: padrão proibido nas capturas (nada vai subir):");
+    // toda variável CAPTURAS_SENHA_* conta, não só a da dona (o comando as junta; o auxiliar em processo
+    // usa uma só)
+    const OUTRA = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6071";
+    const deOutra = conferirPeloComando(captura(`Ana Exemplo\n${OUTRA}`), RAIZ, {
+      CAPTURAS_SENHA_PROFISSIONAL: OUTRA,
+    });
+    expect(deOutra.status).toBe(1);
+    expect(deOutra.stderr).toContain(
+      "recusado: padrão proibido nas capturas (nada vai subir):\n  ",
+    );
+  });
 
   it("sem a pasta ou sem a raiz do repositório, sai 2 (uso errado)", () => {
-    expect(conferir(captura("Ana Exemplo"), join(tmpdir(), "nao-existe-raiz")).status).toBe(2);
-    expect(conferir(join(tmpdir(), "nao-existe-pasta")).status).toBe(2);
+    expect(
+      conferirPeloComando(captura("Ana Exemplo"), join(tmpdir(), "nao-existe-raiz")).status,
+    ).toBe(2);
+    expect(conferirPeloComando(join(tmpdir(), "nao-existe-pasta")).status).toBe(2);
   });
 });
