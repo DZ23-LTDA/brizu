@@ -15,15 +15,9 @@
  * nova, ela entra aqui, no `.env.example` e no roteiro.
  */
 
-export type GrupoDeOpcao =
-  | "contexto"
-  | "persistencia"
-  | "comercial"
-  | "cache"
-  | "diagnostico"
-  | "ponte";
+type GrupoDeOpcao = "contexto" | "persistencia" | "comercial" | "cache" | "diagnostico" | "ponte";
 
-export type OpcaoDaSofia = {
+type OpcaoDaSofia = {
   readonly nome: string;
   /** o que a opção liga, em uma frase */
   readonly liga: string;

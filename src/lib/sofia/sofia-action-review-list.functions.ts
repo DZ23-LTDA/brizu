@@ -36,7 +36,7 @@ export interface RecommendationRow {
   expires_at: string | null;
 }
 
-export interface ListRecommendationsResult {
+interface ListRecommendationsResult {
   ok: boolean;
   rows: RecommendationRow[];
 }

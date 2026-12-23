@@ -12,7 +12,7 @@
 //  - Zero PII. Only resource names, tool names, counts and durations.
 //  - Safe to disable: when `enabled === false` every method is a no-op.
 
-export type CacheEventKind = "hit" | "miss" | "bypass" | "disabled" | "expired" | "invalidated";
+type CacheEventKind = "hit" | "miss" | "bypass" | "disabled" | "expired" | "invalidated";
 
 type ResourceName = string;
 type ToolName = string;
@@ -59,7 +59,7 @@ function estimateSavedMs(resource: ResourceName): number {
   return Math.round(cur.mean);
 }
 
-export type CacheMetricsScope = {
+type CacheMetricsScope = {
   shop_id?: string | null;
   thread_id?: string | null;
   persona?: string | null;

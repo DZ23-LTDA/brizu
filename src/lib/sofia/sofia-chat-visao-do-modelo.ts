@@ -178,7 +178,7 @@ export function visaoDoModelo(ferramenta: string) {
   });
 }
 
-export type DestinoDoEnvio =
+type DestinoDoEnvio =
   | { ok: true; telefone: string; nome: string | null }
   | { ok: false; erro: "client_not_found" | "destino_obrigatorio" };
 

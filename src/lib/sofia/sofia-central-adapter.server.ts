@@ -3,7 +3,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 const centralEvolutionAdapterPath = "/api/internal/sofia/adapter/evolution";
 const centralAdapterTimeoutMs = 8_000;
 
-export type SofiaCentralAdapterDispatchResult =
+type SofiaCentralAdapterDispatchResult =
   | { mode: "disabled" }
   | { mode: "accepted"; statusCode: number }
   | {

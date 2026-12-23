@@ -16,7 +16,7 @@ import type {
   SofiaJourneyStage,
 } from "@/lib/sofia/sofia-intent-classifier.server";
 
-export type SofiaNextStep =
+type SofiaNextStep =
   | "ask_service"
   | "ask_professional"
   | "ask_date"
@@ -28,7 +28,7 @@ export type SofiaNextStep =
   | "wait_for_user"
   | "unknown";
 
-export type SofiaKnownFact =
+type SofiaKnownFact =
   | "client_identified"
   | "service_defined"
   | "professional_defined"
@@ -41,7 +41,7 @@ export type SofiaKnownFact =
   | "confirmation_pending"
   | "booking_created";
 
-export type SofiaMissingFact =
+type SofiaMissingFact =
   | "service_id"
   | "professional_id"
   | "date"

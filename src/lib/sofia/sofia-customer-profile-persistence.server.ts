@@ -58,7 +58,7 @@ function clampConfidence(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-export interface PersistCustomerProfileInput {
+interface PersistCustomerProfileInput {
   shopId: string;
   customerId: string;
   profile: SofiaCustomerProfile;
@@ -66,7 +66,7 @@ export interface PersistCustomerProfileInput {
   source?: string;
 }
 
-export interface PersistCustomerProfileResult {
+interface PersistCustomerProfileResult {
   persisted: boolean;
   reason?: string;
 }

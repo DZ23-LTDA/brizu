@@ -26,7 +26,7 @@ export const PAGAMENTOS_COM_COMANDA_SEM_DATA =
 type Cliente = SupabaseClient<Database>;
 type ErroDoBanco = { code?: string | null; message: string };
 
-export type RespostaNegada = { info: string } | { error: string };
+type RespostaNegada = { info: string } | { error: string };
 
 const DIA_MS = 86_400_000;
 const arredondar = (v: number) => Math.round(v * 100) / 100;
@@ -41,7 +41,7 @@ function negado(ferramenta: string, shopId: string, erro: ErroDoBanco): Resposta
   return { error: FATURAMENTO_INDISPONIVEL };
 }
 
-export type ReceitaAtendimentos = {
+type ReceitaAtendimentos = {
   period_days: number;
   completed: number;
   revenue_brl: number;
@@ -74,7 +74,7 @@ export async function receitaDosAtendimentos(
   };
 }
 
-export type ResumoPagamentos = {
+type ResumoPagamentos = {
   period_days: number;
   comandas_closed: number;
   total_brl: number;

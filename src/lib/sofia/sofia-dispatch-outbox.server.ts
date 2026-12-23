@@ -51,7 +51,7 @@ export type SofiaDispatchOutboxItem = {
   reserva_sem_dono?: boolean;
 };
 
-export type SofiaDispatchFailure = {
+type SofiaDispatchFailure = {
   status: "retry" | "dead";
   nextAttemptAt: string | null;
 };
@@ -91,7 +91,7 @@ const RESULTADOS_DA_RESERVA = new Set<ResultadoDaReserva>([
   "sem_vez",
 ]);
 
-export type SofiaDispatch = (
+type SofiaDispatch = (
   payload: Record<string, unknown>,
   item: SofiaDispatchOutboxItem,
   /** confere o prazo de 15 min no banco; chamar logo antes de agir */

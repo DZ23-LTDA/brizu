@@ -30,7 +30,7 @@ export type RecommendationProfile =
 
 export type LtvBand = "low" | "mid" | "high" | "elite" | "unknown";
 
-export type CustomerPeriod = "morning" | "afternoon" | "evening" | "unknown";
+type CustomerPeriod = "morning" | "afternoon" | "evening" | "unknown";
 
 export interface SofiaCustomerProfile {
   version: "v1";
@@ -61,7 +61,7 @@ export interface CustomerHistoryPoint {
   status?: string | null;
 }
 
-export interface BuildCustomerProfileInput {
+interface BuildCustomerProfileInput {
   history?: ReadonlyArray<CustomerHistoryPoint>;
   loyalty?: { active?: boolean; points?: number | null } | null;
   totalCompleted?: number | null;

@@ -17,11 +17,11 @@ import type { Database } from "@/integrations/supabase/types-helpers";
 import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { temSegundoFator } from "@/lib/plataforma/platform-auth.server";
 
-export type SofiaRecommendationStatus = "recommended" | "completed" | "dismissed" | "expired";
+type SofiaRecommendationStatus = "recommended" | "completed" | "dismissed" | "expired";
 
-export type SofiaRecommendationReviewSource = "dashboard" | "api" | "cron" | "system";
+type SofiaRecommendationReviewSource = "dashboard" | "api" | "cron" | "system";
 
-export type SofiaRecommendationReasonCode =
+type SofiaRecommendationReasonCode =
   | "completed_action_taken"
   | "completed_customer_contacted"
   | "dismissed_not_relevant"
@@ -58,7 +58,7 @@ const VALID_REASONS_BY_STATUS: Record<
   ] as SofiaRecommendationReasonCode[]),
 };
 
-export type ReviewResultCode =
+type ReviewResultCode =
   | "ok"
   | "not_found"
   | "forbidden"
@@ -68,7 +68,7 @@ export type ReviewResultCode =
   | "stale_status"
   | "db_error";
 
-export interface ReviewRecommendationInput {
+interface ReviewRecommendationInput {
   recommendationId: string;
   newStatus: SofiaRecommendationStatus;
   reasonCode?: SofiaRecommendationReasonCode | null;
@@ -81,7 +81,7 @@ export interface ReviewRecommendationInput {
   tracer?: SofiaTracer;
 }
 
-export interface ReviewRecommendationResult {
+interface ReviewRecommendationResult {
   ok: boolean;
   code: ReviewResultCode;
   recommendationId: string;

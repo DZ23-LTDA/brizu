@@ -15,9 +15,9 @@ import {
 } from "@/lib/sofia/sofia-flags-de-lancamento";
 import type { MODULOS_SEMPRE_ATIVOS } from "@/lib/sofia/sofia-concierge-health.server";
 
-export type ReadinessItemStatus = "pass" | "warn" | "fail" | "unknown";
+type ReadinessItemStatus = "pass" | "warn" | "fail" | "unknown";
 
-export type ReadinessItem = {
+type ReadinessItem = {
   key: string;
   label: string;
   status: ReadinessItemStatus;
@@ -86,7 +86,7 @@ function sempreAtivo(key: (typeof MODULOS_SEMPRE_ATIVOS)[number], label: string)
   return { key, label, status: "pass", detail: "sem flag: sempre ativo", sempreAtivo: true };
 }
 
-export type ReadinessProbes = {
+type ReadinessProbes = {
   dashboard_ok?: boolean;
   persistence_ok?: boolean;
   cron_ok?: boolean;

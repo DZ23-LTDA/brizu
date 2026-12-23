@@ -74,7 +74,7 @@ function safeThreadId(v: unknown): string | null {
   return s;
 }
 
-export interface PersistActionRecommendationInput {
+interface PersistActionRecommendationInput {
   shopId: string;
   customerId: string | null;
   threadId?: string | null;
@@ -83,7 +83,7 @@ export interface PersistActionRecommendationInput {
   tracer?: SofiaTracer;
 }
 
-export interface PersistActionRecommendationResult {
+interface PersistActionRecommendationResult {
   persisted: boolean;
   reason?: string;
 }

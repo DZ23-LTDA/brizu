@@ -35,9 +35,9 @@ const WARN_BRIEFING_TOKEN_SIZE = 2500;
 const MIN_SCORE_TO_USE = 70;
 
 // ── Issue model ──────────────────────────────────────────────────────────────
-export type BriefingIssueSeverity = "safety" | "error" | "warning";
+type BriefingIssueSeverity = "safety" | "error" | "warning";
 
-export type BriefingIssueCode =
+type BriefingIssueCode =
   // Safety (any → valid=false, briefing_can_be_used=false)
   | "safety.forbidden_field"
   | "safety.shop_mismatch"
@@ -60,7 +60,7 @@ export type BriefingIssueCode =
   | "completeness.unknown_source"
   | "completeness.high_token_size";
 
-export interface BriefingIssue {
+interface BriefingIssue {
   code: BriefingIssueCode;
   severity: BriefingIssueSeverity;
   section?: string;
@@ -81,7 +81,7 @@ export interface SofiaBriefingValidationResult {
   validation_duration_ms: number;
 }
 
-export interface ValidateInput {
+interface ValidateInput {
   briefing: SofiaBriefingV1;
   expectedShopId?: string | null;
   expectedThreadId?: string | null;

@@ -53,7 +53,7 @@ export type SofiaClassification = {
   recommended_next_tools: string[];
 };
 
-export type ClassifierContext = {
+type ClassifierContext = {
   isFirstTurn: boolean;
   hasIdentifiedClient: boolean;
   hasRecentBooking: boolean;

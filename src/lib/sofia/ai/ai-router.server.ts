@@ -16,8 +16,8 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { conferirIaSimulada, lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 
-export type TaskType = "fast" | "primary" | "reasoning" | "image";
-export type ProviderId = "ollama" | "openai" | "gemini" | "groq" | "deepseek" | "lovable";
+type TaskType = "fast" | "primary" | "reasoning" | "image";
+type ProviderId = "ollama" | "openai" | "gemini" | "groq" | "deepseek" | "lovable";
 
 type ProviderCfg = {
   id: ProviderId;
@@ -163,7 +163,7 @@ function headersFor(p: ProviderCfg): Record<string, string> {
   return { Authorization: `Bearer ${p.apiKey}`, "Content-Type": "application/json" };
 }
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 export type AIChatParams = {
   messages: ChatMessage[];
@@ -179,7 +179,7 @@ export type AIChatParams = {
   conversationId?: string | null;
 };
 
-export type AIChatResult = {
+type AIChatResult = {
   ok: boolean;
   text: string;
   provider: ProviderId | null;

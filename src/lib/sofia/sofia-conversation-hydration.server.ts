@@ -24,9 +24,9 @@ import type { SofiaBriefingV1 } from "@/lib/sofia/sofia-briefing-builder.server"
 import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type { StateEngineContext } from "@/lib/sofia/sofia-conversation-state.server";
 
-export type HydrationSource = "briefing" | "turn_cache" | "resolve_context" | "empty";
+type HydrationSource = "briefing" | "turn_cache" | "resolve_context" | "empty";
 
-export type ResolvedContextSnapshot = {
+type ResolvedContextSnapshot = {
   context: string | null;
   role: string | null;
   shopId: string | null;
@@ -35,7 +35,7 @@ export type ResolvedContextSnapshot = {
   professionalId: string | null;
 };
 
-export type HydratedStateEngineContext = StateEngineContext & {
+type HydratedStateEngineContext = StateEngineContext & {
   // SHOP
   shopId: string | null;
   shopTimezone: string | null;
@@ -57,7 +57,7 @@ export type HydratedStateEngineContext = StateEngineContext & {
   contextReady: boolean;
 };
 
-export type HydrationReport = {
+type HydrationReport = {
   ctx: HydratedStateEngineContext;
   hydratedSections: string[];
   missingContext: string[];
@@ -68,7 +68,7 @@ export type HydrationReport = {
   durationMs: number;
 };
 
-export type HydrateInput = {
+type HydrateInput = {
   briefing: SofiaBriefingV1 | null;
   briefingEnabled: boolean;
   resolved: ResolvedContextSnapshot;

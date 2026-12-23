@@ -21,7 +21,7 @@ export const SOFIA_MANAGER_VERSION = "1.0.0-pr041";
 
 export type SofiaManagerStatus = "excellent" | "healthy" | "attention" | "warning" | "critical";
 
-export type SofiaManagerModuleKey =
+type SofiaManagerModuleKey =
   | "relationship"
   | "sales"
   | "concierge"
@@ -30,7 +30,7 @@ export type SofiaManagerModuleKey =
   | "conversation"
   | "cache";
 
-export interface SofiaManagerModuleHealth {
+interface SofiaManagerModuleHealth {
   key: SofiaManagerModuleKey;
   score: number; // 0..100
   status: SofiaManagerStatus;
@@ -99,7 +99,7 @@ function module(
 /* Aggregator                                                                  */
 /* -------------------------------------------------------------------------- */
 
-export interface ComputeManagerHealthInput {
+interface ComputeManagerHealthInput {
   concierge: SofiaConciergeStatus | null;
   quality: SofiaQualityDashboard | null;
   sales: SofiaSalesDashboard | null;

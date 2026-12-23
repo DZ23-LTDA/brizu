@@ -16,7 +16,7 @@ import {
  * reenviar: a conversa vai para a fila da equipe com o aviso "confirmação não
  * enviada" (brizu_sofia_confirmacao_para_equipe).
  */
-export type ResultadoDoReenvio =
+type ResultadoDoReenvio =
   | { mode: "accepted"; statusCode: number }
   | { mode: "failed"; code: string }
   // a linha não é mais desta tentativa (outro worker) ou já foi para a equipe

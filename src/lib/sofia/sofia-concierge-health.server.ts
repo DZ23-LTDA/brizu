@@ -15,9 +15,9 @@ import {
   type NomeDaOpcao,
 } from "@/lib/sofia/sofia-flags-de-lancamento";
 
-export type HealthStatus = "HEALTHY" | "WARNING" | "CRITICAL";
+type HealthStatus = "HEALTHY" | "WARNING" | "CRITICAL";
 
-export type ConciergeModuleKey =
+type ConciergeModuleKey =
   | "intent_engine"
   | "journey_engine"
   | "conversation_state"
@@ -31,7 +31,7 @@ export type ConciergeModuleKey =
   | "persistence"
   | "retention";
 
-export type ConciergeModuleState = {
+type ConciergeModuleState = {
   key: ConciergeModuleKey;
   enabled: boolean;
   status: HealthStatus;
@@ -126,7 +126,7 @@ export type EstadoDaLimpezaDaSofia = {
   prazos: PrazoLidoDaLimpeza[];
 };
 
-export type PrazoLidoDaLimpeza = {
+type PrazoLidoDaLimpeza = {
   item: string;
   ligado: boolean;
   dias: number;
@@ -245,7 +245,7 @@ export function lerEstadoDaLimpezaDaSofia(bruto: unknown): EstadoDaLimpezaDaSofi
 }
 
 /** Um prazo da limpeza como a página de saúde mostra: o nome, os dias, se está ligado e a última execução. */
-export type PrazoDaLimpezaNaSaude = PrazoLidoDaLimpeza & { nome: string };
+type PrazoDaLimpezaNaSaude = PrazoLidoDaLimpeza & { nome: string };
 
 function prazosParaASaude(
   estado: EstadoDaLimpezaDaSofia | null | undefined,
@@ -457,7 +457,7 @@ function alertasDaFila(estado: EstadoDaLimpezaDaSofia | null | undefined): Conci
   return alertas;
 }
 
-export type HealthEvaluationInput = {
+type HealthEvaluationInput = {
   metrics?: Parameters<typeof evaluateConciergeAlerts>[0];
   /** decisões de lançamento; padrão: a tabela. `{}` = nenhuma decisão (nota de antes) */
   decisoes?: Decisoes;

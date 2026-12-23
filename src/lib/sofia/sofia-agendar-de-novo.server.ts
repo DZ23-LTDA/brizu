@@ -21,7 +21,7 @@ const CONSULTAS = 6;
 
 type Item = { id: string; name: string };
 
-export type SugestaoDeNovo =
+type SugestaoDeNovo =
   | {
       ok: true;
       servico: Item;

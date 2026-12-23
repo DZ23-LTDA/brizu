@@ -36,11 +36,11 @@ const rpcAdmin = (fn: string, args: Record<string, unknown>) =>
 const primeira = <T>(data: unknown): T | null =>
   ((Array.isArray(data) ? data[0] : data) as T | null | undefined) ?? null;
 
-export type ContextoAcao = "owner" | "reception" | "customer";
+type ContextoAcao = "owner" | "reception" | "customer";
 export type AcaoAgenda = "agendar" | "cancelar" | "remarcar";
 export type Escopo = { shopId: string; userId: string; threadId: string };
 
-export type PedidoAgendar = {
+type PedidoAgendar = {
   professional_id: string;
   service_id: string;
   client_id: string;
@@ -49,8 +49,8 @@ export type PedidoAgendar = {
   price: number;
   notes: string | null;
 };
-export type PedidoCancelar = { appointment_id: string; reason: string | null };
-export type PedidoRemarcar = {
+type PedidoCancelar = { appointment_id: string; reason: string | null };
+type PedidoRemarcar = {
   appointment_id: string;
   professional_id: string;
   starts_at: string;

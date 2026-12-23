@@ -18,7 +18,7 @@ import type { CacheMetricsSnapshot } from "@/lib/sofia/sofia-cache-metrics.serve
 
 export type ExperimentGroup = "baseline" | "briefing";
 
-export type EvaluationInput = {
+type EvaluationInput = {
   briefingEnabled: boolean;
   briefingValid: boolean;
   briefingScore: number; // 0..100 (0 when no briefing)
@@ -30,7 +30,7 @@ export type EvaluationInput = {
   cache: CacheMetricsSnapshot;
 };
 
-export type EvaluationSnapshot = {
+type EvaluationSnapshot = {
   experiment_group: ExperimentGroup;
   briefing_enabled: boolean;
   injection_applied: boolean;
@@ -66,7 +66,7 @@ export type EvaluationSnapshot = {
   score_breakdown: ScoreBreakdown;
 };
 
-export type ScoreBreakdown = {
+type ScoreBreakdown = {
   context: number; // 0..20  briefing presence + quality
   efficiency: number; // 0..20  fewer tool calls / errors
   cache_use: number; // 0..20  cache hit rate

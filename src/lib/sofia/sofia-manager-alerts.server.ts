@@ -150,7 +150,7 @@ const emptyAggregate = (): ManagerAlertsAggregate => ({
 /* Engine                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export interface EvaluateManagerAlertsInput {
+interface EvaluateManagerAlertsInput {
   snapshot: SofiaManagerSnapshot | null;
   trend: SofiaManagerTrendAnalysis | null;
   shopId?: string | null;

@@ -19,7 +19,7 @@ import {
 
 export type Conversa = { shopId: string; conversaId: string; telefone: string };
 
-export type RespostaDaAgenda =
+type RespostaDaAgenda =
   | { ok: true; jaEstavaCancelado?: boolean }
   | { ok: false; error: string; message?: string }
   | RespostaLojaSemAgendamento;

@@ -24,7 +24,7 @@ export type SofiaDecisionHints = {
   generated_at: string;
 };
 
-export type DecisionHintInput = {
+type DecisionHintInput = {
   state: SofiaConversationState;
   briefingQuality?: number | null;
   briefingCanBeUsed?: boolean;

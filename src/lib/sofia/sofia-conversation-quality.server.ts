@@ -26,9 +26,9 @@ import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 export type ConversationQualityBand = "excellent" | "very_good" | "good" | "fair" | "poor";
 
-export type ConversationQualityExperimentGroup = "guidance_on" | "guidance_off";
+type ConversationQualityExperimentGroup = "guidance_on" | "guidance_off";
 
-export type ConversationQualityScoreBreakdown = {
+type ConversationQualityScoreBreakdown = {
   repetition_avoidance: number; // 0..20
   unnecessary_questions: number; // 0..15
   guidance_usage: number; // 0..15
@@ -59,7 +59,7 @@ export type SofiaConversationQuality = {
   evaluated_at: string;
 };
 
-export type ConversationQualityInput = {
+type ConversationQualityInput = {
   state: SofiaConversationState | null;
   hints: SofiaDecisionHints | null;
   guidance: SofiaPromptGuidance | null;

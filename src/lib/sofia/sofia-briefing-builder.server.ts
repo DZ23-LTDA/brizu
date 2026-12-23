@@ -26,26 +26,21 @@ import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import type { SofiaCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia/sofia-turn-cache.server";
 
-export type SofiaContextRole =
-  | "customer"
-  | "professional"
-  | "reception"
-  | "owner"
-  | "platform_admin";
+type SofiaContextRole = "customer" | "professional" | "reception" | "owner" | "platform_admin";
 
 export const MAX_PROFESSIONALS = 20;
 export const MAX_SERVICES = 50;
 
 export type BriefingSectionSource = "cache" | "live" | "unavailable" | "disabled";
 
-export interface BriefingProfessional {
+interface BriefingProfessional {
   id: string;
   name: string | null;
   specialty: string | null;
   active: boolean | null;
 }
 
-export interface BriefingService {
+interface BriefingService {
   id: string;
   name: string | null;
   duration_minutes: number | null;
@@ -92,7 +87,7 @@ export interface SofiaBriefingV1 {
   };
 }
 
-export interface BriefingBuildInput {
+interface BriefingBuildInput {
   shopId: string | null;
   threadId: string | null;
   userId: string | null;
@@ -106,7 +101,7 @@ export interface BriefingBuildInput {
   metrics?: SofiaCacheMetrics | null;
 }
 
-export interface BriefingBuildResult {
+interface BriefingBuildResult {
   briefing: SofiaBriefingV1;
   enabled: boolean;
   duration_ms: number;

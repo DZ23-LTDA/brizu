@@ -28,7 +28,7 @@ export function isCustomerProfilePersistenceEnabled(): boolean {
   return lerAmbiente("SOFIA_CUSTOMER_PROFILE_PERSISTENCE_ENABLED") === "true";
 }
 
-export interface RunCustomerProfilePipelineInput {
+interface RunCustomerProfilePipelineInput {
   shopId: string | null;
   customerId: string | null;
   tracer: SofiaTracer;

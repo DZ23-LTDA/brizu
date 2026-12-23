@@ -4,7 +4,7 @@
 // of alerts. No external notification side-effects in this PR.
 // Thresholds live in a single constant so they're tunable without code spread.
 
-export type AlertSeverity = "info" | "warning" | "critical";
+type AlertSeverity = "info" | "warning" | "critical";
 
 export type ConciergeAlert = {
   id: string;
@@ -16,7 +16,7 @@ export type ConciergeAlert = {
   direction: "drop" | "spike";
 };
 
-export type ConciergeAlertThresholds = {
+type ConciergeAlertThresholds = {
   // Drops (alert when value <= threshold)
   conversation_score_min: number;
   guidance_used_rate_min: number; // 0..100
@@ -38,7 +38,7 @@ const DEFAULT_ALERT_THRESHOLDS: ConciergeAlertThresholds = {
   slot_taken_rate_max: 10,
 };
 
-export type ConciergeAlertInputs = {
+type ConciergeAlertInputs = {
   conversation_score?: number | null;
   unknown_intent_rate?: number | null;
   handoff_rate?: number | null;

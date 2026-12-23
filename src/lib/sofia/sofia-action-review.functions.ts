@@ -30,7 +30,7 @@ const ReviewInputSchema = z.object({
 
 export type UpdateRecommendationStatusInput = z.infer<typeof ReviewInputSchema>;
 
-export interface UpdateRecommendationStatusResponse {
+interface UpdateRecommendationStatusResponse {
   ok: boolean;
   code:
     | "ok"

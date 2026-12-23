@@ -1,4 +1,4 @@
-export type CatalogService = {
+type CatalogService = {
   name: string;
   price: number | string | null;
 };

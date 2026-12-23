@@ -33,7 +33,7 @@ const rpc = (fn: string, args: Record<string, unknown>) =>
 const primeira = <T>(data: unknown): T | null =>
   ((Array.isArray(data) ? data[0] : data) as T | null | undefined) ?? null;
 
-export type ContextoEnvio = { shopId: string; userId: string; threadId: string };
+type ContextoEnvio = { shopId: string; userId: string; threadId: string };
 
 /** sha256 de "<destino só dígitos>\n<texto>" em hex (o mesmo do banco). */
 export function hashConteudoEnvio(to: string, text: string): string {
@@ -84,7 +84,7 @@ export async function emitirConfirmacaoEnvio(
   return { nonce: r.nonce, venceEm: r.vence_em, destino: r.destino };
 }
 
-export type ResultadoConfirmacao =
+type ResultadoConfirmacao =
   | { status: "sent"; id?: string }
   | { status: "not_sent"; motivo: string }
   | { status: "retry"; motivo: string; nonce: string; venceEm: string }
