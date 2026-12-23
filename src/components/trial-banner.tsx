@@ -90,7 +90,18 @@ export function TrialBanner({
       <div className="flex min-w-0 items-start gap-3">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <div className="min-w-0">
-          <p className="text-sm font-semibold">{title}</p>
+          {lembrete ? (
+            // lembrete no celular: o título curto cabe ao lado do botão em UMA linha (a frase inteira quebrava em
+            // duas, ~65 px); o leitor de tela e md+ ficam com a frase completa, que é o nome do aviso
+            <p className="text-sm font-semibold">
+              <span className="sr-only md:not-sr-only">{title}</span>
+              <span aria-hidden="true" className="md:hidden">
+                Teste grátis: {daysLeft} dia{daysLeft === 1 ? "" : "s"}
+              </span>
+            </p>
+          ) : (
+            <p className="text-sm font-semibold">{title}</p>
+          )}
           <p className={`text-sm text-muted-foreground ${lembrete ? "hidden md:block" : ""}`}>
             {detail}
           </p>

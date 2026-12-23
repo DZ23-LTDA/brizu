@@ -156,4 +156,33 @@ describe("aviso de teste: lembrete com folga, urgente no fim", () => {
     });
     expect(screen.getByRole("status")).toBeTruthy();
   });
+
+  it("lembrete: título curto abaixo de md ('Teste grátis: 7 dias') e a frase inteira como nome para o leitor de tela e de md para cima", async () => {
+    testeCom(7);
+    render(<TrialBanner shopId="loja-7" podeEscolherPlano />);
+    const caixa = await aviso();
+    const completa = screen.getByText("Seu período de teste termina em 7 dias.");
+    expect(classes(completa)).toEqual(expect.arrayContaining(["sr-only", "md:not-sr-only"]));
+    const curta = screen.getByText("Teste grátis: 7 dias");
+    expect(curta.getAttribute("aria-hidden")).toBe("true");
+    expect(classes(curta)).toContain("md:hidden");
+    // o aviso não repete a promessa duas vezes para o leitor de tela
+    expect(caixa.textContent).toContain("Seu período de teste termina em 7 dias.");
+  });
+
+  it("lembrete com 4 dias: o título curto também vale (mais de 3 dias é lembrete)", async () => {
+    testeCom(4);
+    render(<TrialBanner shopId="loja-4" podeEscolherPlano />);
+    await aviso();
+    expect(screen.getByText("Teste grátis: 4 dias")).toBeTruthy();
+  });
+
+  it("nos últimos 3 dias o aviso volta inteiro, sem título curto", async () => {
+    testeCom(3);
+    render(<TrialBanner shopId="loja-3" podeEscolherPlano />);
+    const caixa = await aviso();
+    expect(caixa).not.toHaveAttribute("data-lembrete");
+    expect(screen.queryByText(/Teste grátis/)).toBeNull();
+    expect(screen.getByText("Seu período de teste termina em 3 dias.")).toBeTruthy();
+  });
 });
