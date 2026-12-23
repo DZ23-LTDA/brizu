@@ -1,5 +1,6 @@
 import { addDays, format } from "date-fns";
 import { hojeNoFuso } from "@/lib/comum/datetime";
+import { DIAS_NA_ETAPA_DE_DATA } from "@/lib/link-de-agendamento";
 
 /**
  * Horários do primeiro dia aberto, pedidos enquanto a pessoa ainda olha a lista
@@ -81,7 +82,7 @@ export type HorariosAdiantados<R> = ReturnType<typeof criarHorariosAdiantados<R>
 export function diasOferecidos(hojeDaLoja: string): Date[] {
   const [ano, mes, dia] = hojeDaLoja.split("-").map(Number);
   const base = new Date(ano!, mes! - 1, dia!, 12);
-  return Array.from({ length: 14 }, (_, i) => addDays(base, i));
+  return Array.from({ length: DIAS_NA_ETAPA_DE_DATA }, (_, i) => addDays(base, i));
 }
 
 /**

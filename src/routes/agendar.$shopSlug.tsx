@@ -56,6 +56,7 @@ import { criarTentativa } from "@/components/booking-wizard/tentativa";
 import { adiantarPassoDeDadosQuandoOcioso } from "@/components/booking-wizard/carregar-passo-de-dados";
 import { PassoDeDadosSobDemanda } from "@/components/booking-wizard/PassoDeDadosSobDemanda";
 import {
+  diasOferecidos,
   criarHorariosAdiantados,
   pedidosAdiantados,
 } from "@/components/booking-wizard/horarios-adiantados";
@@ -93,7 +94,7 @@ import {
   voltarPorHorarioOcupado,
 } from "@/components/booking-wizard/horario-ocupado";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
-import { lerEscolhaDoLink } from "@/lib/link-de-agendamento";
+import { lerDiaDoLink, lerEscolhaDoLink } from "@/lib/link-de-agendamento";
 
 const BOOKING_DRAFT_KEY = "bookingDraft";
 /** Referência estável: evita reexecutar o carregamento a cada render. */
@@ -621,6 +622,43 @@ function BookingWizard() {
     if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
   }, [minuto, fusoDaLoja, date, shopSlug]);
 
+  /*
+   * "Hoje"/"Amanhã"/"Escolher dia" da busca levam o dia em ?data=AAAA-MM-DD. Quando a pessoa
+   * CHEGA à etapa de data sem dia escolhido, o dia da URL já vem marcado (e os horários dele
+   * aparecem logo abaixo, como em qualquer dia tocado). Não pula etapa, não escolhe horário e
+   * vale uma vez por abertura. O rascunho vence: com dia já escolhido (restaurado) nada muda, para
+   * nunca descartar o que a pessoa já fez. Dia inválido, passado, fora da faixa oferecida ou em
+   * que a loja não abre é ignorado em silêncio.
+   */
+  const dataDoLinkUsada = useRef(false);
+  useEffect(() => {
+    if (dataDoLinkUsada.current || step !== 3 || !service || !shop || !fusoDaLoja) return;
+    // a primeira chegada à etapa de data gasta o ?data=, com ou sem dia já escolhido: depois de
+    // "Trocar data" ele não volta a mandar na tela
+    dataDoLinkUsada.current = true;
+    if (date) return;
+    const hojeDaLoja = format(hojeNoFuso(fusoDaLoja), "yyyy-MM-dd");
+    const dia = lerDiaDoLink(window.location.search, hojeDaLoja);
+    if (!dia) return;
+    const d = diasOferecidos(hojeDaLoja).find((x) => format(x, "yyyy-MM-dd") === dia);
+    if (!d || diasFechadosRef.current.includes(d.getDay())) return;
+    setDate(d);
+    setSlot(null);
+    writeBookingDraft({
+      shopId: shop.id,
+      shopSlug,
+      serviceId: service.id,
+      serviceName: service.name,
+      professionalId: professional?.id ?? null,
+      professionalName: professional?.name ?? null,
+      semPreferencia,
+      date: dia,
+      time: null,
+      duration: service.duration_minutes,
+      price: service.price,
+    });
+  }, [step, service, date, shop, fusoDaLoja, professional, semPreferencia, shopSlug]);
+
   // logada ao chegar, ou acabou de entrar: o rascunho pronto vai para a confirmação.
   // Sem o fuso da loja (ainda carregando) não promove: a assinatura é refeita quando
   // ele chega, já com o dia do horário no calendário da loja (TEC-15)
@@ -1109,9 +1147,14 @@ function BookingWizard() {
   // dia escolhido (na lista de dias ou em "Ver o próximo dia com horário")
   const escolherData = (d: Date) => {
     if (!service) return;
+    contarPassoDoAgendamento(shop.id, "date_selected");
+    fixarData(d);
+  };
+  // grava o dia no estado e no rascunho; a contagem do funil é só do toque da pessoa
+  const fixarData = (d: Date) => {
+    if (!service) return;
     setHorarioOcupado(false);
     setDate(d);
-    contarPassoDoAgendamento(shop.id, "date_selected");
     setSlot(null);
     writeBookingDraft({
       shopId: shop.id,

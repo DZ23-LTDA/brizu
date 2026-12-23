@@ -1,6 +1,8 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { hojeDaPlataforma } from "@/lib/loja/tem-horario-pagina";
+import { somarDias } from "@/lib/shop-clock";
 
 /**
  * /agendar aberto pelo link "Agendar de novo" (?servico=&profissional=): só
@@ -194,5 +196,94 @@ describe("/agendar pelo link de agendar de novo", () => {
   it("sem parâmetros e sem rascunho: começa pela lista de serviços", async () => {
     await abrir("?utm_source=whatsapp");
     expect(nomeDaTela()).toBe("Escolha o serviço");
+  });
+});
+
+describe("/agendar com ?data= (o dia que a busca escolheu)", () => {
+  const hoje = hojeDaPlataforma();
+  const em = (n: number) => somarDias(hoje, n);
+  const diasMarcados = () =>
+    screen
+      .queryAllByRole("button")
+      .filter(
+        (b) => b.getAttribute("aria-pressed") === "true" && /min-w-\[64px\]/.test(b.className),
+      );
+
+  beforeEach(() => {
+    dadosDaRota = { diasFechados: [], diasFechadosIncertos: false, catalogo: CATALOGO };
+    window.sessionStorage.clear();
+    rpc.mockClear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("dia válido: chega à etapa de data com o dia marcado, sem horário escolhido", async () => {
+    await abrir(`?servico=s1&profissional=p2&data=${em(2)}`);
+    expect(nomeDaTela()).toBe("Escolha a data");
+    expect(diasMarcados()).toHaveLength(1);
+    expect(rascunho()).toMatchObject({ date: em(2), time: null });
+    // continua na etapa de data: nada de confirmação, nada de horário
+    expect(screen.queryByText(/formulário|Seus dados/)).toBeNull();
+  });
+
+  it("só ?data=: o dia entra quando a pessoa chega à etapa de data", async () => {
+    await abrir(`?data=${em(1)}`);
+    expect(nomeDaTela()).toBe("Escolha o serviço");
+    expect(diasMarcados()).toHaveLength(0);
+    await act(async () => {
+      screen.getByRole("button", { name: /Corte/ }).click();
+      await new Promise((ok) => setTimeout(ok, 0));
+    });
+    await act(async () => {
+      (await screen.findByRole("button", { name: /Bia/ })).click();
+      await new Promise((ok) => setTimeout(ok, 0));
+    });
+    expect(nomeDaTela()).toBe("Escolha a data");
+    expect(diasMarcados()).toHaveLength(1);
+    expect(rascunho()).toMatchObject({ date: em(1) });
+  });
+
+  it.each([
+    ["no passado", () => `?servico=s1&profissional=p2&data=${somarDias(hojeDaPlataforma(), -1)}`],
+    [
+      "além da faixa de 14 dias",
+      () => `?servico=s1&profissional=p2&data=${somarDias(hojeDaPlataforma(), 14)}`,
+    ],
+    ["que não existe", () => "?servico=s1&profissional=p2&data=2030-02-30"],
+    ["em formato errado", () => "?servico=s1&profissional=p2&data=amanha"],
+  ])("dia %s: ignorado em silêncio, abre como sempre", async (_c, busca) => {
+    await abrir(busca());
+    expect(nomeDaTela()).toBe("Escolha a data");
+    expect(diasMarcados()).toHaveLength(0);
+    expect(rascunho()).toMatchObject({ date: null });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("dia em que a loja não abre: ignorado", async () => {
+    const fechado = new Date(`${em(2)}T12:00:00`).getDay();
+    dadosDaRota = { ...dadosDaRota, diasFechados: [fechado] };
+    await abrir(`?servico=s1&profissional=p2&data=${em(2)}`);
+    expect(diasMarcados()).toHaveLength(0);
+    expect(rascunho()).toMatchObject({ date: null });
+  });
+
+  it("depois de 'Trocar data' o ?data= não volta a mandar (vale uma vez por abertura)", async () => {
+    guardar({ serviceId: "s1", professionalId: "p2", date: em(5) });
+    await abrir(`?data=${em(1)}`);
+    await act(async () => {
+      (await screen.findByRole("button", { name: "Trocar data" })).click();
+      await new Promise((ok) => setTimeout(ok, 0));
+    });
+    expect(diasMarcados()).toHaveLength(0);
+    expect(rascunho()).toMatchObject({ date: null });
+  });
+
+  it("o rascunho vence: dia já escolhido pela pessoa não é trocado pelo da URL", async () => {
+    guardar({ serviceId: "s1", professionalId: "p2", date: em(5) });
+    await abrir(`?data=${em(1)}`);
+    expect(nomeDaTela()).toBe("Escolha a data");
+    expect(rascunho()).toMatchObject({ date: em(5) });
   });
 });

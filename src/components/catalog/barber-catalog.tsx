@@ -14,6 +14,7 @@ import { FormEvent, KeyboardEvent, useEffect, useId, useMemo, useRef, useState }
 import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { nomesDosRamos } from "@/lib/loja/ramos";
+import { enderecoDeAgendarComDia } from "@/lib/link-de-agendamento";
 import { EtiquetaDeHorario } from "@/components/catalog/etiqueta-de-horario";
 import { QuandoFiltro } from "@/components/catalog/quando-filtro";
 import { useTemHorarioDaPagina } from "@/components/catalog/use-tem-horario";
@@ -674,7 +675,7 @@ export function BarberCatalog({
                         estado={temHorario.estados.get(idDaLoja(profile.shop_id))}
                         dia={dia}
                         hoje={diaEhHoje}
-                        agendarHref={`/agendar/${profile.slug}`}
+                        agendarHref={enderecoDeAgendarComDia(profile.slug, dia, hojeDaPlataforma())}
                         onTentarDeNovo={temHorario.tentarDeNovo}
                         onVerAmanha={() => escolherDia(amanhaDaPlataforma())}
                       />

@@ -4,7 +4,32 @@
  * rota confere os dois contra o que a loja oferece hoje antes de usar.
  */
 
+import { dataValida, somarDias } from "@/lib/shop-clock";
+
 type EscolhaDoLink = { servico: string; profissional: string };
+
+/** Quantos dias a etapa de data oferece, a partir de hoje (o "hoje" é o dia 1). */
+export const DIAS_NA_ETAPA_DE_DATA = 14;
+
+/**
+ * Lê `?data=AAAA-MM-DD`: o dia que a busca ("Hoje", "Amanhã", "Escolher dia") levou a este
+ * agendamento. Só vale um dia de calendário de verdade entre hoje e o último dia que a etapa de
+ * data oferece; fora disso (formato errado, passado, além da faixa) é ignorado em silêncio e o
+ * agendamento abre como sempre. É só uma sugestão de dia: não escolhe horário nem pula etapa.
+ */
+export function lerDiaDoLink(busca: string, hojeDaLoja: string): string | null {
+  const dia = new URLSearchParams(busca).get("data");
+  if (!dia || !/^\d{4}-\d{2}-\d{2}$/.test(dia) || !dataValida(dia)) return null;
+  const ultimo = somarDias(hojeDaLoja, DIAS_NA_ETAPA_DE_DATA - 1);
+  return dia >= hojeDaLoja && dia <= ultimo ? dia : null;
+}
+
+/** /agendar/<loja>, com `?data=` só quando o dia cabe na etapa de data (senão, sem parâmetro). */
+export function enderecoDeAgendarComDia(slug: string, dia: string, hojeDaLoja: string): string {
+  const base = `/agendar/${encodeURIComponent(slug)}`;
+  const aceito = lerDiaDoLink(`data=${encodeURIComponent(dia)}`, hojeDaLoja);
+  return aceito ? `${base}?data=${aceito}` : base;
+}
 
 /**
  * Lê `?servico=&profissional=`. Null = o endereço não pede nada. Pedido pela

@@ -106,7 +106,8 @@ describe("catálogo: filtro Quando e etiqueta de horário", () => {
     expect(screen.queryByText(/Próximo horário/)).toBeNull();
     expect(screen.queryByText(/Sem horário/)).toBeNull();
     const link = await screen.findByRole("link", { name: "Próximo horário: hoje 15:30" });
-    expect(link).toHaveAttribute("href", "/agendar/loja-2");
+    // leva o dia escolhido ao agendamento (só o dia: serviço por nome e horário o fluxo não aceita)
+    expect(link).toHaveAttribute("href", `/agendar/loja-2?data=${hoje}`);
     expect(mocks.consultar).toHaveBeenCalledTimes(1);
     expect(mocks.consultar.mock.calls[0]![0].data).toEqual({
       shopIds: [ID(1), ID(2), ID(3)],

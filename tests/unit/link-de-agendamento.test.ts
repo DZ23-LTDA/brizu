@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DIAS_NA_ETAPA_DE_DATA,
+  enderecoDeAgendarComDia,
+  lerDiaDoLink,
   lerEscolhaDoLink,
   linhaDeAgendarDeNovo,
   linkDeAgendarDeNovo,
@@ -52,5 +55,44 @@ describe("link de agendar de novo", () => {
     const sem = textoDoLembrete(base).split("\n");
     const com = textoDoLembrete({ ...base, deNovo: "LINHA" }).split("\n");
     expect(com).toEqual([...sem.slice(0, -1), "LINHA", sem.at(-1)]);
+  });
+});
+
+describe("dia da busca no link do agendamento (?data=)", () => {
+  const hoje = "2030-06-10";
+
+  it("lê só um dia de calendário de verdade, de hoje até o último dia da etapa de data", () => {
+    expect(lerDiaDoLink("?data=2030-06-10", hoje)).toBe("2030-06-10");
+    expect(lerDiaDoLink("?data=2030-06-23", hoje)).toBe("2030-06-23"); // 14º dia
+    expect(DIAS_NA_ETAPA_DE_DATA).toBe(14);
+  });
+
+  it("ignora em silêncio o que não serve", () => {
+    for (const busca of [
+      "",
+      "?data=",
+      "?data=amanhã",
+      "?data=2030-06-09", // passado
+      "?data=2030-06-24", // além da faixa oferecida
+      "?data=2030-07-10", // além da faixa (mesmo dentro dos 30 dias da busca)
+      "?data=2030-02-30", // não existe
+      "?data=2030-6-10",
+      "?data=2030-06-10T12:00",
+    ]) {
+      expect(lerDiaDoLink(busca, hoje), busca).toBeNull();
+    }
+  });
+
+  it("não mexe nas outras escolhas do link", () => {
+    // o ?data= sozinho não é pedido de serviço nem de profissional
+    expect(lerEscolhaDoLink("?data=2030-06-10")).toBeNull();
+  });
+
+  it("o endereço leva ?data= só quando o dia cabe na etapa de data", () => {
+    expect(enderecoDeAgendarComDia("dom-pedro", "2030-06-11", hoje)).toBe(
+      "/agendar/dom-pedro?data=2030-06-11",
+    );
+    expect(enderecoDeAgendarComDia("dom-pedro", "2030-07-01", hoje)).toBe("/agendar/dom-pedro");
+    expect(enderecoDeAgendarComDia("dom-pedro", "lixo", hoje)).toBe("/agendar/dom-pedro");
   });
 });
