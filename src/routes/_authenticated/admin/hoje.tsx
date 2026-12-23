@@ -40,7 +40,8 @@ import {
 import { MENSAGEM_SESSAO_EXPIRADA } from "@/lib/agenda-acoes";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
-import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { AVISO_SESSAO_VENCIDA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/hoje")({
   component: TodayOperationalPage,
@@ -72,8 +73,17 @@ function TodayOperationalPage() {
   // agendamentos presos à loja e ao dia que os carregaram (troca de loja ou de dia
   // não mostra nem deixa marcar chegada nos anteriores)
   const chave = shop ? `${shop.id}|${dia}` : null;
-  const { dados: appts, iniciar, emVigor } = useDadosDaLoja<ApptRow[]>(chave, SEM_AGENDAMENTOS);
+  const {
+    dados: appts,
+    carregado,
+    iniciar,
+    emVigor,
+  } = useDadosDaLoja<ApptRow[]>(chave, SEM_AGENDAMENTOS);
   const [loading, setLoading] = useState(true);
+  // a última leitura desta loja e deste dia falhou: nunca vira "agenda livre"
+  // sessaoVencida: tentar de novo não resolve, a pessoa precisa entrar de novo
+  const [falha, setFalha] = useState<{ chave: string; sessaoVencida: boolean } | null>(null);
+  const falhou = falha !== null && falha.chave === chave;
   const statusFn = useServerFn(setAppointmentStatusServer);
   // falta: o mesmo caminho da Agenda (marcarFalta); o banco grava o evento de cobrança
   // junto com o status (migração 20261124001920)
@@ -118,9 +128,16 @@ function TodayOperationalPage() {
       .order("starts_at", { ascending: true });
 
     if (!carga.vale()) return;
-    if (error)
-      toast.error(mensagemDeErroParaTela(error, "Erro ao carregar a agenda. Tente de novo."));
-    else carga.gravar((data ?? []) as ApptRow[]);
+    if (error) {
+      // o aviso fica na tela com "Tentar de novo"; a lista anterior (se havia) continua
+      setFalha({
+        chave,
+        sessaoVencida: mensagemDeErroParaTela(error, "") === AVISO_SESSAO_VENCIDA,
+      });
+    } else {
+      setFalha(null);
+      carga.gravar((data ?? []) as ApptRow[]);
+    }
     setLoading(false);
   }, [shop, chave, dia, iniciar, emVigor]);
 
@@ -216,13 +233,27 @@ function TodayOperationalPage() {
       {/* varredura da LOJA (não só de hoje nem depende da lista ter carregado) */}
       <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={appts} />
 
-      {loading ? (
+      {falhou ? (
+        <AvisoDeErro
+          mensagem={
+            falha?.sessaoVencida
+              ? AVISO_SESSAO_VENCIDA
+              : carregado
+                ? "Não foi possível atualizar os agendamentos de hoje. A lista abaixo pode estar desatualizada."
+                : "Não foi possível carregar os agendamentos de hoje."
+          }
+          onTentar={() => void load()}
+          tentando={loading}
+        />
+      ) : null}
+
+      {loading && !(falhou && carregado) ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-32 w-full rounded-2xl" />
           ))}
         </div>
-      ) : appts.length === 0 ? (
+      ) : !carregado ? null : appts.length === 0 ? (
         <Card className="border-dashed py-12 text-center">
           <CardContent className="space-y-3">
             <CalendarDays className="h-12 w-12 text-muted-foreground mx-auto opacity-20" />

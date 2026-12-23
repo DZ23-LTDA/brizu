@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   filtros: [] as Array<[string, string]>,
   rpcs: [] as Array<[string, unknown]>,
   falharLeitura: false,
+  erroDaLeitura: { message: "caiu" } as { message: string },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -90,7 +91,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         order: () =>
           Promise.resolve(
             mocks.falharLeitura
-              ? { data: null, error: { message: "caiu" } }
+              ? { data: null, error: mocks.erroDaLeitura }
               : {
                   data: [
                     {
@@ -139,6 +140,7 @@ beforeEach(() => {
   mocks.filtros = [];
   mocks.rpcs = [];
   mocks.falharLeitura = false;
+  mocks.erroDaLeitura = { message: "caiu" };
 });
 afterEach(cleanup);
 
@@ -373,7 +375,47 @@ describe("Hoje: o dia é o da loja e vira à meia-noite", () => {
     mocks.falharLeitura = true;
     await passar(10_000);
     expect(screen.queryByRole("heading", { name: "Ana" })).toBeNull();
-    expect(mocks.toastErro).toHaveBeenCalled();
+    // e o dia novo não vira "agenda livre": diz que não carregou, com nova tentativa
+    expect(screen.getByRole("alert").textContent).toMatch(/Não foi possível carregar/);
+    expect(screen.queryByText(/agenda está livre/)).toBeNull();
+  });
+});
+
+describe("Hoje: leitura que falha nunca vira agenda livre", () => {
+  it("falha na primeira leitura: aviso com Tentar de novo, sem 'Sua agenda está livre'; tentar de novo carrega", async () => {
+    mocks.falharLeitura = true;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toMatch(/Não foi possível carregar os agendamentos de hoje/);
+    expect(screen.queryByText(/agenda está livre/)).toBeNull();
+    expect(screen.queryByText(/Nenhum agendamento/)).toBeNull();
+    mocks.falharLeitura = false;
+    await act(async () => {
+      fireEvent.click(within(aviso).getByRole("button", { name: "Tentar de novo" }));
+    });
+    expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
+    expect(screen.queryByText(/Não foi possível carregar/)).toBeNull();
+  });
+
+  it("sessão vencida diz para entrar de novo, não só 'tente de novo'", async () => {
+    mocks.falharLeitura = true;
+    mocks.erroDaLeitura = { message: "JWT expired" };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Entre de novo/);
+  });
+
+  it("releitura que falha mantém a lista e avisa que pode estar desatualizada", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
+    mocks.falharLeitura = true;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Atualizar/ }));
+    });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/pode estar desatualizada/);
+    expect(screen.getByRole("heading", { name: "Ana" })).toBeTruthy();
   });
 });
 
