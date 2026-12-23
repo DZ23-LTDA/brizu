@@ -196,7 +196,8 @@ describe("ensaio da reversão: o roteiro com banco", () => {
       /diferente "\$TMP\/s\$_i\.sql" "\$TMP\/agora\.sql" \\\n\s+"reaplicada depois do rollback/,
     );
     // por trechos: a versão sem rollback fecha o trecho anterior, que é provado antes dela
-    const fecha = semComentario.indexOf('if sem_rollback "$v" > /dev/null; then');
+    // o laço principal é o ÚLTIMO uso (a conferência dos arquivos, antes, chama do mesmo jeito)
+    const fecha = semComentario.lastIndexOf('if sem_rollback "$v" > /dev/null; then');
     expect(fecha).toBeGreaterThan(0);
     expect(semComentario.slice(fecha, fecha + 200)).toMatch(/provar_segmento \$SEGMENTO/);
   });

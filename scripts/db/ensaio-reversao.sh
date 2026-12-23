@@ -70,45 +70,60 @@ migracao_de() {
   printf '%s\n' "$_arq"
 }
 
+# A lista de "sem rollback por desenho", lida UMA vez (antes era relida, com um tr, a cada
+# versão conferida). Sem o \r de um checkout com CRLF (core.autocrlf), que quebraria a
+# comparação.
+SEM_ROLLBACK_EXISTE=0
+SEM_ROLLBACK_LINHAS=""
+if [ -f "$SEM_ROLLBACK" ]; then
+  SEM_ROLLBACK_EXISTE=1
+  SEM_ROLLBACK_LINHAS=$(tr -d '\r' < "$SEM_ROLLBACK")
+fi
+
 # o motivo, se a versão estiver na lista de "sem rollback por desenho". Linhas:
 #   <versão> <motivo>
 #   anteriores-a <versão> <motivo>     (toda versão MENOR que essa)
-# Comentário com #. Sem motivo, a linha não vale.
+# Comentário com #. Sem motivo, a linha não vale. Imprime o motivo e o deixa também em
+# MOTIVO, para quem chama sem subshell (a conferência de muitas versões: cada $(...) é
+# um processo a mais por versão, e era o que deixava o teste do repositório lento).
 sem_rollback() {
-  [ -f "$SEM_ROLLBACK" ] || return 1
-  # sem o \r de um checkout com CRLF (core.autocrlf), que quebraria a comparação
-  _linhas=$(tr -d '\r' < "$SEM_ROLLBACK")
+  MOTIVO=""
+  [ "$SEM_ROLLBACK_EXISTE" -eq 1 ] || return 1
   while read -r _a _b _c; do
     case "$_a" in
       '' | '#'*) continue ;;
       anteriores-a)
         [ -n "$_c" ] || continue
-        [ "$1" -lt "$_b" ] && { printf '%s\n' "$_c"; return 0; }
+        [ "$1" -lt "$_b" ] && { MOTIVO=$_c; printf '%s\n' "$MOTIVO"; return 0; }
         ;;
       *)
-        [ "$_a" = "$1" ] && [ -n "$_b" ] && { printf '%s %s\n' "$_b" "$_c"; return 0; }
+        [ "$_a" = "$1" ] && [ -n "$_b" ] && { MOTIVO="$_b $_c"; printf '%s\n' "$MOTIVO"; return 0; }
         ;;
     esac
   done <<LISTA
-$_linhas
+$SEM_ROLLBACK_LINHAS
 LISTA
   return 1
 }
 
 # os rollbacks da versão, um por linha, na ordem de execução. Um arquivo: ele.
 # Mais de um: a ordem de ordem-dos-rollbacks.txt, que tem de listar todos e só eles.
+# Imprime os caminhos e deixa os nomes, separados por espaço, em NOMES_DOS_ROLLBACKS
+# (para a conferência, sem subshell). O caso de um arquivo, o comum, não abre processo.
 rollbacks_de() {
-  _todos=""
+  NOMES_DOS_ROLLBACKS=""
+  _caminhos=""
   _n=0
   for _f in "$ROLLBACKS/$1"-*.sql; do
     [ -f "$_f" ] || continue
-    _todos="$_todos$(basename "$_f")
+    _caminhos="$_caminhos$_f
 "
     _n=$((_n + 1))
   done
   [ "$_n" -gt 0 ] || return 1
   if [ "$_n" -eq 1 ]; then
-    printf '%s' "$_todos" | sed "s#^#$ROLLBACKS/#"
+    NOMES_DOS_ROLLBACKS=${_f##*/}
+    printf '%s' "$_caminhos"
     return 0
   fi
   [ -f "$ORDEM" ] || return 3
@@ -116,6 +131,9 @@ rollbacks_de() {
   [ "$(printf '%s\n' "$_listados" | grep -c .)" -eq "$_n" ] || return 3
   for _l in $_listados; do
     [ -f "$ROLLBACKS/$_l" ] || return 3
+  done
+  for _l in $_listados; do
+    NOMES_DOS_ROLLBACKS="${NOMES_DOS_ROLLBACKS:+$NOMES_DOS_ROLLBACKS }$_l"
     printf '%s\n' "$ROLLBACKS/$_l"
   done
 }
@@ -129,13 +147,13 @@ conferir() {
       _achados=$((_achados + 1))
       continue
     fi
-    if _motivo=$(sem_rollback "$v"); then
-      echo "sem rollback por desenho: $v ($_motivo)"
+    if sem_rollback "$v" > /dev/null; then
+      echo "sem rollback por desenho: $v ($MOTIVO)"
       continue
     fi
-    _lista=$(rollbacks_de "$v")
+    rollbacks_de "$v" > /dev/null
     case $? in
-      0) echo "rollback de $v: $(printf '%s\n' "$_lista" | sed 's#.*/##' | paste -sd ' ' -)" ;;
+      0) echo "rollback de $v: $NOMES_DOS_ROLLBACKS" ;;
       3)
         echo "ACHADO: $v tem mais de um rollback e a ordem não está (inteira) em docs/deploy/rollback/ordem-dos-rollbacks.txt"
         _achados=$((_achados + 1))
