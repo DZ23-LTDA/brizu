@@ -4,68 +4,151 @@ import { logger } from "@/lib/infra/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  ERRO_DURACAO,
+  ERRO_HORA_FINAL,
+  LIMITE_DO_DETALHE,
+  LIMITE_DO_TITULO,
+  MOTIVOS_DE_BLOQUEIO,
+  ROTULO_DO_MOTIVO,
+  duracaoLonga,
+  erroDoTexto,
+  type MotivoDeBloqueio,
+} from "@/lib/agenda/bloqueio";
 import type { RespostaDesfazerChegada } from "@/lib/agenda-acoes";
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 
 // ---------------- Conflict check ----------------
 
 // ---------------- Schedule blocks ----------------
 
+/**
+ * O PostgREST corta cada resposta em 1.000 linhas: a lista é lida em páginas, do
+ * mais novo para o mais antigo. No teto (20 mil), o que fica de fora é o passado
+ * mais distante, nunca as férias que vêm aí.
+ */
+const PAGINA_DE_BLOQUEIOS = 1000;
+const MAXIMO_DE_PAGINAS = 20;
+
 export const listScheduleBlocks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string; from?: string; to?: string }) =>
-    z
-      .object({
-        shopId: z.string().uuid(),
-        from: z.string().optional(),
-        to: z.string().optional(),
-      })
-      .parse(d),
-  )
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const pagina = (n: number) =>
+      context.supabase
+        .from("barber_schedule_blocks")
+        .select(
+          "id, professional_id, starts_at, ends_at, title, reason, professional:professionals(name)",
+        )
+        .eq("shop_id", data.shopId)
+        .order("starts_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(n * PAGINA_DE_BLOQUEIOS, (n + 1) * PAGINA_DE_BLOQUEIOS - 1);
+    const lidos: NonNullable<Awaited<ReturnType<typeof pagina>>["data"]> = [];
+    for (let n = 0; n < MAXIMO_DE_PAGINAS; n += 1) {
+      const { data: linhas, error } = await pagina(n);
+      if (error) throw error;
+      lidos.push(...(linhas ?? []));
+      if ((linhas ?? []).length < PAGINA_DE_BLOQUEIOS) break;
+    }
+    return lidos.reverse();
+  });
+
+const PERIODO_DO_BLOQUEIO = {
+  shopId: z.string().uuid(),
+  professionalId: z.string().uuid().optional(),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+};
+
+type EntradaDoPeriodo = {
+  shopId: string;
+  professionalId?: string;
+  startsAt: string;
+  endsAt: string;
+};
+
+function exigirPeriodo(data: EntradaDoPeriodo): void {
+  const inicio = new Date(data.startsAt);
+  const fim = new Date(data.endsAt);
+  if (fim <= inicio) throw new Error(ERRO_HORA_FINAL);
+  if (duracaoLonga(inicio, fim)) throw new Error(ERRO_DURACAO);
+}
+
+/** Quantos atendimentos o aviso lista por nome; o total vem à parte. */
+const MARCADOS_NA_LISTA = 50;
+
+/**
+ * Atendimentos em aberto que o período pega. Bloquear não mexe neles: a tela
+ * mostra a lista antes, para a loja remarcar ou cancelar um a um.
+ */
+export const atendimentosNoBloqueio = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: EntradaDoPeriodo) => z.object(PERIODO_DO_BLOQUEIO).parse(d))
+  .handler(async ({ data, context }) => {
+    exigirPeriodo(data);
     let q = context.supabase
-      .from("barber_schedule_blocks")
+      .from("appointments")
       .select(
-        "id, professional_id, starts_at, ends_at, title, reason, professional:professionals(name)",
+        "id, starts_at, client:clients(name), service:services(name), professional:professionals(name)",
+        { count: "exact" },
       )
       .eq("shop_id", data.shopId)
-      .order("starts_at", { ascending: true });
-    if (data.from) q = q.gte("starts_at", data.from);
-    if (data.to) q = q.lte("starts_at", data.to);
-    const { data: rows, error } = await q;
+      .in("status", [...EM_ABERTO])
+      .gt("ends_at", data.startsAt)
+      .lt("starts_at", data.endsAt);
+    if (data.professionalId) q = q.eq("professional_id", data.professionalId);
+    const {
+      data: linhas,
+      count,
+      error,
+    } = await q.order("starts_at", { ascending: true }).limit(MARCADOS_NA_LISTA);
     if (error) throw error;
-    return rows ?? [];
+    const atendimentos = (linhas ?? []).map((a) => ({
+      id: a.id,
+      starts_at: a.starts_at,
+      cliente: a.client?.name ?? "Cliente",
+      servico: a.service?.name ?? null,
+      profissional: a.professional?.name ?? null,
+    }));
+    return { total: count ?? atendimentos.length, atendimentos };
   });
 
 export const createScheduleBlock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
-    (d: {
-      shopId: string;
-      professionalId?: string;
-      startsAt: string;
-      endsAt: string;
-      title: string;
-      reason?: string;
-    }) =>
+    (d: EntradaDoPeriodo & { motivo: MotivoDeBloqueio; qual?: string; detalhe?: string }) =>
       z
         .object({
-          shopId: z.string().uuid(),
-          professionalId: z.string().uuid().optional(),
-          startsAt: z.string(),
-          endsAt: z.string(),
-          title: z.string().min(1).max(100),
-          reason: z.string().max(500).optional(),
+          ...PERIODO_DO_BLOQUEIO,
+          motivo: z.enum(MOTIVOS_DE_BLOQUEIO),
+          qual: z.string().max(LIMITE_DO_TITULO).optional(),
+          detalhe: z.string().max(LIMITE_DO_DETALHE).optional(),
         })
         .parse(d),
   )
   .handler(async ({ data, context }) => {
+    const erro = erroDoTexto(data.motivo, data.qual ?? "", data.detalhe ?? "");
+    if (erro) throw new Error(erro);
+    exigirPeriodo(data);
+    if (data.professionalId) {
+      // a chave estrangeira não confere a loja: profissional de outra loja não entra
+      const { data: prof, error: erroProf } = await context.supabase
+        .from("professionals")
+        .select("id")
+        .eq("id", data.professionalId)
+        .eq("shop_id", data.shopId)
+        .maybeSingle();
+      if (erroProf) throw erroProf;
+      if (!prof) throw new Error("Esse profissional não é desta loja.");
+    }
     const { error } = await context.supabase.from("barber_schedule_blocks").insert({
       shop_id: data.shopId,
       professional_id: data.professionalId ?? null,
       starts_at: data.startsAt,
       ends_at: data.endsAt,
-      title: data.title,
-      reason: data.reason ?? null,
+      title: data.motivo === "outro" ? (data.qual ?? "").trim() : ROTULO_DO_MOTIVO[data.motivo],
+      reason: data.detalhe?.trim() || null,
     });
     if (error) throw error;
     return { ok: true };
@@ -75,11 +158,16 @@ export const deleteScheduleBlock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    const { data: apagados, error } = await context.supabase
       .from("barber_schedule_blocks")
       .delete()
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .select("id");
     if (error) throw error;
+    // a política recusa em silêncio (nenhuma linha): não dizer que removeu
+    if (!apagados || apagados.length === 0) {
+      throw new Error("Este bloqueio já não existe ou você não tem permissão para remover.");
+    }
     return { ok: true };
   });
 

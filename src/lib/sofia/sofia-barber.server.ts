@@ -1,3 +1,4 @@
+import { rotuloDoPeriodo } from "@/lib/agenda/bloqueio";
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { FILTRO_LIBERA_HORARIO, liberaHorario } from "@/lib/estados-agendamento";
@@ -503,7 +504,7 @@ export async function sofiaBarberReply(
       .not("status", "in", FILTRO_LIBERA_HORARIO),
     supabaseAdmin
       .from("barber_schedule_blocks")
-      .select("professional_id, starts_at, ends_at, title")
+      .select("professional_id, starts_at, ends_at")
       .eq("shop_id", shopId)
       .gte("ends_at", now.toISOString())
       .lte("starts_at", horizon.toISOString()),
@@ -535,7 +536,6 @@ export async function sofiaBarberReply(
     professional_id: string | null;
     starts_at: string;
     ends_at: string;
-    title: string;
   }>;
 
   const servicesText = svcs.length
@@ -565,8 +565,10 @@ export async function sofiaBarberReply(
         `OCUPADO ${fmtDateBR(new Date(a.starts_at))}–${new Date(a.ends_at).toLocaleTimeString("pt-BR", { timeZone: DEFAULT_TZ, hour: "2-digit", minute: "2-digit" })} · ${proName(a.professional_id)}`,
     ),
     ...blocks.map(
+      // sem o motivo: "Atestado" é dado de saúde de quem trabalha, e este texto vai
+      // ao provedor de IA que responde aos clientes
       (b) =>
-        `BLOQUEIO ${fmtDateBR(new Date(b.starts_at))}–${new Date(b.ends_at).toLocaleTimeString("pt-BR", { timeZone: DEFAULT_TZ, hour: "2-digit", minute: "2-digit" })} · ${proName(b.professional_id)} · ${b.title}`,
+        `BLOQUEIO ${rotuloDoPeriodo(b.starts_at, b.ends_at)} · ${b.professional_id ? proName(b.professional_id) : "(toda a loja)"}`,
     ),
   ];
   const agendaText = agendaItems.length ? agendaItems.slice(0, 60).join("\n") : "(agenda vazia)";

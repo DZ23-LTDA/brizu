@@ -172,6 +172,29 @@ describe("o que vai ao provedor de IA", () => {
     expect(JSON.stringify({ system, messages })).not.toContain("Aparecida");
   });
 
+  it("bloqueio vai com o período inteiro e sem o motivo (atestado é dado de saúde)", async () => {
+    // a agenda só entra no texto da loja que a pede
+    montar(conversa);
+    estado.sb!.tabelas.shop_secrets = [
+      { shop_id: "loja-1", ai_system_prompt: "{AGENDA_SNAPSHOT}" },
+    ];
+    const dia = 86_400_000;
+    estado.sb!.tabelas.barber_schedule_blocks = [
+      {
+        shop_id: "loja-1",
+        professional_id: null,
+        starts_at: new Date(Date.now() - dia).toISOString(),
+        ends_at: new Date(Date.now() + 5 * dia).toISOString(),
+        title: "Atestado",
+        reason: "cirurgia",
+      },
+    ];
+    await sofiaBarberReply("loja-1", "conv-1");
+    const { system } = estado.pedidos[0]! as { system: string };
+    expect(system).toMatch(/BLOQUEIO .*até .*\(toda a loja\)/);
+    expect(system).not.toMatch(/Atestado|cirurgia/);
+  });
+
   it("histórico: só o horário em aberto, sem preço nem identificador da ficha", async () => {
     montar(conversa);
     await sofiaBarberReply("loja-1", "conv-1");

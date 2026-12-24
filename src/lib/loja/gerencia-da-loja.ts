@@ -14,6 +14,18 @@ export function gerenciaALoja(
   );
 }
 
+const PAPEIS_QUE_BLOQUEIAM = new Set<string>(["owner", "admin"]);
+
+/** Quem lança e remove bloqueio de agenda: a política "owners write blocks" (is_shop_owner). */
+export function bloqueiaAgenda(
+  contextos: ReadonlyArray<{ kind: string; shopId?: string | null; role?: string | null }>,
+  shopId: string | null | undefined,
+): boolean {
+  return contextos.some(
+    (c) => c.kind === "admin" && c.shopId === shopId && PAPEIS_QUE_BLOQUEIAM.has(c.role ?? ""),
+  );
+}
+
 const PAPEIS_DA_EQUIPE = new Set<string>([...PAPEIS_DE_GERENCIA, "reception"]);
 
 /**

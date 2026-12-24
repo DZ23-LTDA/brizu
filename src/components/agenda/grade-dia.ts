@@ -38,6 +38,22 @@ export function posicaoDoAgora(
   return (minutos / SLOT_MIN) * PX_PER_SLOT;
 }
 
+/**
+ * Faixa de um bloqueio no dia mostrado, cortada na grade: férias que começaram
+ * antes ocupam o dia inteiro, não milhares de pixels. `null` = fora do dia.
+ */
+export function faixaDoBloqueio(
+  bloqueio: { starts_at: string; ends_at: string },
+  date: string,
+  startHour: number,
+  alturaDaGrade: number,
+): { top: number; height: number } | null {
+  const top = Math.max(0, slotPosition(bloqueio.starts_at, date, startHour));
+  const fim = Math.min(alturaDaGrade, slotPosition(bloqueio.ends_at, date, startHour));
+  if (!(fim > top)) return null;
+  return { top, height: Math.max(PX_PER_SLOT, fim - top) };
+}
+
 /** Faixa do intervalo (almoço) na grade: posição e altura em px, ou null. */
 export function faixaDoIntervalo(
   intervalo: { inicio: string; fim: string } | null | undefined,

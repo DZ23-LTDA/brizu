@@ -1,5 +1,4 @@
-import { hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus, Trash2, Lock } from "lucide-react";
 import { toast } from "sonner";
@@ -13,20 +12,34 @@ import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
-  DialogFooter,
 } from "@/components/ui/dialog";
+import { useUserContexts } from "@/hooks/use-contexts";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { createScheduleBlock, deleteScheduleBlock } from "@/lib/agenda-v2.functions";
-import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+  atendimentosNoBloqueio,
+  createScheduleBlock,
+  deleteScheduleBlock,
+} from "@/lib/agenda-v2.functions";
+import {
+  type FormularioDoBloqueio,
+  LIMITE_DO_DETALHE,
+  LIMITE_DO_TITULO,
+  MOTIVOS_DE_BLOQUEIO,
+  type MotivoDeBloqueio,
+  ROTULO_DO_MOTIVO,
+  erroDoTexto,
+  periodoDoBloqueio,
+  quandoComeca,
+  rotuloDoPeriodo,
+  textoReservado,
+} from "@/lib/agenda/bloqueio";
+import { useOnline } from "@/lib/comum/conexao";
+import { AVISO_SEM_CONEXAO, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { bloqueiaAgenda } from "@/lib/loja/gerencia-da-loja";
+import { hojeNaLoja } from "@/lib/shop-clock";
 
 type Block = {
   id: string;
@@ -37,6 +50,36 @@ type Block = {
   reason: string | null;
   professional: { name: string } | null;
 };
+
+type Marcados = Awaited<ReturnType<typeof atendimentosNoBloqueio>>;
+
+export const AVISO_BLOQUEIO_SEM_INTERNET =
+  "Sem internet. Nada foi bloqueado: tente de novo quando a conexão voltar.";
+const ERRO_AO_CONFERIR = "Não deu para conferir os atendimentos marcados. Nada foi bloqueado.";
+
+const CLASSE_DO_SELECT =
+  "h-9 any-pointer-coarse:h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+
+function formularioVazio(): FormularioDoBloqueio {
+  const hoje = hojeNaLoja();
+  return {
+    motivo: "ferias",
+    qual: "",
+    detalhe: "",
+    profissionalId: "",
+    quando: "varios_dias",
+    de: hoje,
+    ate: hoje,
+    diaInteiro: true,
+    inicio: "12:00",
+    fim: "13:00",
+  };
+}
+
+/** Bloqueio lançado pela equipe tem detalhe livre; o do sistema guarda a origem (não é texto para ler). */
+function detalheVisivel(reason: string | null): string | null {
+  return reason && !textoReservado(reason) ? reason : null;
+}
 
 export function BlocksPanel({
   shopId,
@@ -49,45 +92,99 @@ export function BlocksPanel({
   professionals: Array<{ id: string; name: string }>;
   onChange: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [paraRemover, setParaRemover] = useState<Block | null>(null);
-  const [form, setForm] = useState({
-    title: "Bloqueado",
-    reason: "",
-    professionalId: "all",
-    date: hojeNaLoja(),
-    startTime: "12:00",
-    endTime: "13:00",
-  });
+  const id = useId();
+  const online = useOnline();
+  const { contexts, loading: lendoPapel, erro: erroNoPapel, recarregar } = useUserContexts();
+  const podeLancar = bloqueiaAgenda(contexts, shopId);
 
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<FormularioDoBloqueio>(formularioVazio);
+  const [passo, setPasso] = useState<"parado" | "conferindo" | "salvando">("parado");
+  const [erro, setErro] = useState<string | null>(null);
+  /** atendimentos que o período pega: a pessoa decide antes de bloquear */
+  const [marcados, setMarcados] = useState<Marcados | null>(null);
+  const [paraRemover, setParaRemover] = useState<Block | null>(null);
+
+  const conferirFn = useServerFn(atendimentosNoBloqueio);
   const createFn = useServerFn(createScheduleBlock);
   const deleteFn = useServerFn(deleteScheduleBlock);
+  const ocupado = passo !== "parado";
 
-  async function handleCreate() {
-    setSaving(true);
+  // férias passadas não ajudam quem abre a lista para saber quem está fora
+  const agora = Date.now();
+  const vigentes = blocks.filter((b) => new Date(b.ends_at).getTime() > agora);
+
+  function abrir(aberto: boolean) {
+    if (ocupado) return;
+    if (aberto) {
+      setForm(formularioVazio());
+      setErro(null);
+      setMarcados(null);
+    }
+    setOpen(aberto);
+  }
+
+  function mudar(parte: Partial<FormularioDoBloqueio>) {
+    setForm((atual) => ({ ...atual, ...parte }));
+    setErro(null);
+  }
+
+  /** `confirmado`: a pessoa já viu os atendimentos marcados e quer bloquear mesmo assim. */
+  async function bloquear(confirmado: boolean) {
+    if (ocupado) return;
+    const texto = erroDoTexto(form.motivo, form.qual, form.detalhe);
+    const periodo = periodoDoBloqueio(form);
+    if (texto || !periodo.ok) {
+      setMarcados(null);
+      setErro(!periodo.ok ? periodo.erro : texto);
+      return;
+    }
+    if (!online) {
+      setErro(AVISO_BLOQUEIO_SEM_INTERNET);
+      return;
+    }
+    const alvo = {
+      shopId,
+      professionalId: form.profissionalId || undefined,
+      startsAt: periodo.startsAt,
+      endsAt: periodo.endsAt,
+    };
+    setErro(null);
+    if (!confirmado) {
+      setPasso("conferindo");
+      try {
+        const achados = await conferirFn({ data: alvo });
+        if (achados.total > 0) {
+          setMarcados(achados);
+          setPasso("parado");
+          return;
+        }
+      } catch {
+        // sem saber quem está marcado, não bloqueia: a pessoa tenta de novo
+        setErro(ERRO_AO_CONFERIR);
+        setPasso("parado");
+        return;
+      }
+    }
+    setPasso("salvando");
     try {
-      // hora escolhida é a do relógio da loja (o navegador pode estar em outro fuso)
-      const startsAt = instanteNaLoja(form.date, form.startTime);
-      const endsAt = instanteNaLoja(form.date, form.endTime);
-      if (endsAt <= startsAt) throw new Error("Hora final deve ser maior que inicial");
       await createFn({
         data: {
-          shopId,
-          professionalId: form.professionalId === "all" ? undefined : form.professionalId,
-          startsAt: startsAt.toISOString(),
-          endsAt: endsAt.toISOString(),
-          title: form.title,
-          reason: form.reason || undefined,
+          ...alvo,
+          motivo: form.motivo,
+          qual: form.motivo === "outro" ? form.qual.trim() : undefined,
+          detalhe: form.detalhe.trim() || undefined,
         },
       });
-      toast.success("Bloqueio criado");
+      toast.success("Bloqueio criado.");
       setOpen(false);
+      setMarcados(null);
       onChange();
     } catch (e) {
-      toast.error(mensagemDeErroParaTela(e));
+      const mensagem = mensagemDeErroParaTela(e);
+      setErro(mensagem === AVISO_SEM_CONEXAO ? AVISO_BLOQUEIO_SEM_INTERNET : mensagem);
     } finally {
-      setSaving(false);
+      setPasso("parado");
     }
   }
 
@@ -98,126 +195,282 @@ export function BlocksPanel({
     onChange();
   }
 
+  const varios = form.quando === "varios_dias";
+
   return (
     <Card className="p-4">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-2">
-          <Lock className="h-4 w-4" />
+          <Lock className="h-4 w-4" aria-hidden="true" />
           <h3 className="font-semibold">Bloqueios de agenda</h3>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <Plus className="h-4 w-4 mr-1" /> Novo
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Bloquear horário</DialogTitle>
-            </DialogHeader>
-            <div className="grid gap-3">
-              <div className="grid gap-1.5">
-                <Label>Título</Label>
-                <Input
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>Profissional</Label>
-                <Select
-                  value={form.professionalId}
-                  onValueChange={(v) => setForm({ ...form, professionalId: v })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Toda a loja</SelectItem>
-                    {professionals.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="grid gap-1.5">
-                  <Label>Data</Label>
-                  <Input
-                    type="date"
-                    value={form.date}
-                    onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>Início</Label>
-                  <Input
-                    type="time"
-                    value={form.startTime}
-                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>Fim</Label>
-                  <Input
-                    type="time"
-                    value={form.endTime}
-                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="grid gap-1.5">
-                <Label>Motivo (opcional)</Label>
-                <Textarea
-                  rows={2}
-                  value={form.reason}
-                  onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button onClick={handleCreate} disabled={saving}>
-                {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                Salvar
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {podeLancar && (
+          <Button size="sm" onClick={() => abrir(true)}>
+            <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> Novo
+          </Button>
+        )}
       </div>
-      {blocks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum bloqueio cadastrado.</p>
+      {!podeLancar && !lendoPapel && erroNoPapel && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          Não deu para conferir a sua permissão.
+          <Button size="sm" variant="outline" onClick={recarregar}>
+            Tentar de novo
+          </Button>
+        </div>
+      )}
+      {!podeLancar && !lendoPapel && !erroNoPapel && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Sem permissão para lançar bloqueios. Peça à dona ou à administração da loja.
+        </p>
+      )}
+
+      <Dialog open={open} onOpenChange={abrir}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Bloquear agenda</DialogTitle>
+            <DialogDescription>
+              Ninguém consegue agendar neste período, nem pelo link da loja.
+            </DialogDescription>
+          </DialogHeader>
+
+          {marcados ? (
+            <div className="space-y-3 text-sm">
+              <p role="alert" className="font-medium">
+                {marcados.total === 1
+                  ? "Há 1 atendimento marcado neste período. Nada será cancelado: ele continua na agenda até você remarcar ou cancelar."
+                  : `Há ${marcados.total} atendimentos marcados neste período. Nada será cancelado: eles continuam na agenda até você remarcar ou cancelar cada um.`}
+              </p>
+              <ul
+                aria-label="Atendimentos marcados no período"
+                className="max-h-60 divide-y divide-border overflow-y-auto rounded-md border border-border px-3"
+              >
+                {marcados.atendimentos.map((a) => (
+                  <li key={a.id} className="py-2">
+                    <div className="font-medium">{a.cliente}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {quandoComeca(a.starts_at)}
+                      {a.servico ? `, ${a.servico}` : ""}
+                      {a.profissional ? `, com ${a.profissional}` : ""}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {marcados.total > marcados.atendimentos.length && (
+                <p className="text-muted-foreground">
+                  E mais {marcados.total - marcados.atendimentos.length}.
+                </p>
+              )}
+            </div>
+          ) : (
+            <form
+              id={`${id}-form`}
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                void bloquear(false);
+              }}
+            >
+              <fieldset disabled={ocupado} className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-motivo`}>Motivo</Label>
+                  <select
+                    id={`${id}-motivo`}
+                    className={CLASSE_DO_SELECT}
+                    value={form.motivo}
+                    onChange={(e) => mudar({ motivo: e.target.value as MotivoDeBloqueio })}
+                  >
+                    {MOTIVOS_DE_BLOQUEIO.map((m) => (
+                      <option key={m} value={m}>
+                        {ROTULO_DO_MOTIVO[m]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {form.motivo === "outro" && (
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={`${id}-qual`}>Qual o motivo?</Label>
+                    <Input
+                      id={`${id}-qual`}
+                      value={form.qual}
+                      maxLength={LIMITE_DO_TITULO}
+                      onChange={(e) => mudar({ qual: e.target.value })}
+                    />
+                  </div>
+                )}
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-quem`}>Para quem</Label>
+                  <select
+                    id={`${id}-quem`}
+                    className={CLASSE_DO_SELECT}
+                    value={form.profissionalId}
+                    onChange={(e) => mudar({ profissionalId: e.target.value })}
+                  >
+                    <option value="">Toda a loja</option>
+                    {professionals.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-quando`}>Quando</Label>
+                  <select
+                    id={`${id}-quando`}
+                    className={CLASSE_DO_SELECT}
+                    value={form.quando}
+                    onChange={(e) =>
+                      mudar({ quando: e.target.value as FormularioDoBloqueio["quando"] })
+                    }
+                  >
+                    <option value="um_dia">Um dia</option>
+                    <option value="varios_dias">Vários dias</option>
+                  </select>
+                </div>
+                <div className={varios ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={`${id}-de`}>{varios ? "De" : "Data"}</Label>
+                    <Input
+                      id={`${id}-de`}
+                      type="date"
+                      value={form.de}
+                      onChange={(e) => mudar({ de: e.target.value })}
+                    />
+                  </div>
+                  {varios && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`${id}-ate`}>Até</Label>
+                      <Input
+                        id={`${id}-ate`}
+                        type="date"
+                        min={form.de}
+                        value={form.ate}
+                        onChange={(e) => mudar({ ate: e.target.value })}
+                      />
+                    </div>
+                  )}
+                </div>
+                {!varios && (
+                  <>
+                    <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5"
+                        checked={form.diaInteiro}
+                        onChange={(e) => mudar({ diaInteiro: e.target.checked })}
+                      />
+                      Dia inteiro
+                    </label>
+                    {!form.diaInteiro && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={`${id}-inicio`}>Início</Label>
+                          <Input
+                            id={`${id}-inicio`}
+                            type="time"
+                            value={form.inicio}
+                            onChange={(e) => mudar({ inicio: e.target.value })}
+                          />
+                        </div>
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={`${id}-fim`}>Fim</Label>
+                          <Input
+                            id={`${id}-fim`}
+                            type="time"
+                            value={form.fim}
+                            onChange={(e) => mudar({ fim: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-detalhe`}>Detalhe (opcional)</Label>
+                  <Textarea
+                    id={`${id}-detalhe`}
+                    rows={2}
+                    maxLength={LIMITE_DO_DETALHE}
+                    value={form.detalhe}
+                    onChange={(e) => mudar({ detalhe: e.target.value })}
+                  />
+                </div>
+              </fieldset>
+            </form>
+          )}
+
+          {passo === "conferindo" && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Conferindo os atendimentos já marcados…
+            </p>
+          )}
+          {erro && (
+            <p role="alert" className="text-sm text-destructive">
+              {erro}
+            </p>
+          )}
+
+          <DialogFooter>
+            {marcados ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={ocupado}
+                  onClick={() => {
+                    setMarcados(null);
+                    setErro(null);
+                  }}
+                >
+                  Voltar
+                </Button>
+                <Button type="button" disabled={ocupado} onClick={() => void bloquear(true)}>
+                  {ocupado && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}
+                  Bloquear mesmo assim
+                </Button>
+              </>
+            ) : (
+              <Button type="submit" form={`${id}-form`} disabled={ocupado}>
+                {ocupado && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}
+                Bloquear
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {vigentes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum bloqueio de hoje em diante.</p>
       ) : (
-        <div className="space-y-2">
-          {blocks.map((b) => (
-            <div
+        <ul className="space-y-2">
+          {vigentes.map((b) => (
+            <li
               key={b.id}
               className="flex items-center justify-between gap-3 rounded-md border border-border p-2"
             >
-              <div>
-                <div className="font-medium text-sm">{b.title}</div>
+              <div className="min-w-0">
+                <div className="font-medium text-sm break-words">{b.title}</div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(b.starts_at).toLocaleString("pt-BR")} até{" "}
-                  {new Date(b.ends_at).toLocaleTimeString("pt-BR", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                  , {b.professional?.name ?? "Toda a loja"}
+                  {rotuloDoPeriodo(b.starts_at, b.ends_at)}, {b.professional?.name ?? "Toda a loja"}
                 </div>
+                {detalheVisivel(b.reason) && (
+                  <div className="text-xs text-muted-foreground break-words">{b.reason}</div>
+                )}
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
-                aria-label={`Excluir o bloqueio ${b.title}`}
-                onClick={() => setParaRemover(b)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
+              {podeLancar && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  aria-label={`Excluir o bloqueio ${b.title}, ${rotuloDoPeriodo(b.starts_at, b.ends_at)}`}
+                  onClick={() => setParaRemover(b)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       <ConfirmarAcao
         aberto={paraRemover !== null}
@@ -227,7 +480,7 @@ export function BlocksPanel({
           paraRemover && (
             <>
               O bloqueio “{paraRemover.title}” de{" "}
-              {new Date(paraRemover.starts_at).toLocaleString("pt-BR")} (
+              {rotuloDoPeriodo(paraRemover.starts_at, paraRemover.ends_at)} (
               {paraRemover.professional?.name ?? "toda a loja"}) deixa de existir e o horário volta
               a ficar livre para agendar.
             </>

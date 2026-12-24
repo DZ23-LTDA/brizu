@@ -2,6 +2,7 @@ import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
 import {
   PX_PER_SLOT,
   SLOT_MIN,
+  faixaDoBloqueio,
   faixaDoIntervalo,
   posicaoDoAgora,
   slotPosition,
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_SHELL, STATUS_TEXT } from "@/components/agenda/estilo-do-status";
 import type { UiAppointmentStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
+import { tituloNaGrade } from "@/lib/agenda/bloqueio";
 import { formatMoney } from "@/lib/comum/format";
 import {
   ROTULO_SELO,
@@ -420,21 +422,17 @@ export function TimelineDay({
 
                   {/* Blocks */}
                   {profBlocks.map((b) => {
-                    const top = slotPosition(b.starts_at, date, startHour);
-                    const height = Math.max(
-                      PX_PER_SLOT,
-                      slotPosition(b.ends_at, date, startHour) - top,
-                    );
-                    if (top + height < 0 || top > colHeight) return null;
+                    const faixa = faixaDoBloqueio(b, date, startHour, colHeight);
+                    if (!faixa) return null;
                     return (
                       <div
                         key={b.id}
                         className="faixa-bloqueio absolute left-1 right-1 overflow-hidden rounded border border-status-neutro/40 px-1.5 py-0.5 text-xs leading-tight pointer-events-none"
-                        style={{ top: Math.max(0, top), height }}
+                        style={faixa}
                       >
                         {/* listrado = bloqueio (v1 1.1); o texto fica num fundo liso para não perder contraste */}
                         <span className="block truncate rounded bg-status-neutro-bg px-1 font-medium text-status-neutro-fg">
-                          Bloqueado: {b.title}
+                          Bloqueado: {tituloNaGrade(b.title)}
                         </span>
                       </div>
                     );
