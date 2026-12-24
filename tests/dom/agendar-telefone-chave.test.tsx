@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  *   repetição com a mesma chave é o que devolve a reserva já criada;
  * - rede pendurada: aviso com "Tentar de novo" em vez de botão preso.
  */
+// relógio REAL, guardado antes de os casos instalarem o relógio falso
+const esperaReal = globalThis.setTimeout.bind(globalThis);
 const toast = { error: vi.fn(), success: vi.fn(), message: vi.fn() };
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(() => Promise.resolve({ data: { session: null } })),
@@ -106,7 +108,8 @@ describe("último passo do agendamento", () => {
     await enviar();
     const aviso = await screen.findByTestId("aviso-telefone-com-conta");
     expect(aviso.getAttribute("role")).toBe("alert");
-    expect(document.activeElement).toBe(aviso);
+    // o foco é posto por um efeito, depois de o aviso entrar no DOM: espera o fato, não o elemento
+    await vi.waitFor(() => expect(document.activeElement).toBe(aviso), { timeout: 10_000 });
     const entrar = screen.getByRole("link", { name: "Entrar e continuar" });
     expect(entrar.getAttribute("href")).toBe("/login?redirect=%2Fagendar%2Floja");
     // aviso fixo: nada de toast passageiro
@@ -396,17 +399,25 @@ describe("último passo do agendamento", () => {
       "fetch",
       vi.fn(
         (_url: string, init: { signal: AbortSignal }) =>
+          // a resposta chega DEPOIS de o limite ser alcançado pelo teste: a leitura do corpo começa
+          // com o signal já abortado (a ordem que derrubava o caso quando o ouvinte era tardio)
           new Promise((ok) => {
-            ok({
-              ok: true,
-              status: 201,
-              json: () =>
-                new Promise((_r, falhou) => {
-                  init.signal.addEventListener("abort", () =>
-                    falhou(Object.assign(new Error("abortado"), { name: "AbortError" })),
-                  );
+            esperaReal(
+              () =>
+                ok({
+                  ok: true,
+                  status: 201,
+                  // como o corpo de um fetch real: se o limite já estourou, a leitura falha na hora
+                  json: () =>
+                    new Promise((_r, falhou) => {
+                      const abortado = () =>
+                        falhou(Object.assign(new Error("abortado"), { name: "AbortError" }));
+                      if (init.signal.aborted) abortado();
+                      else init.signal.addEventListener("abort", abortado);
+                    }),
                 }),
-            });
+              300,
+            );
           }),
       ),
     );
