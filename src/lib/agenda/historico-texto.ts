@@ -1,4 +1,4 @@
-import { diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { FUSO_PLATAFORMA, diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
 
 /** Uma linha do histórico como a função brizu_historico_do_atendimento a devolve (nunca traz o uuid de quem fez). */
 export type LinhaDoHistorico = {
@@ -56,14 +56,18 @@ function oQueAconteceu(l: LinhaDoHistorico): string {
 
 /**
  * "Falta marcada por Ana, 14:32" (e, em outro dia, "Falta marcada por Ana, 21/12 14:32"; com motivo, "… — motivo").
- * Sem pessoa (NULL), "pelo sistema". A hora é a da loja, não a do navegador.
+ * Sem pessoa (NULL), "pelo sistema". A hora é a da loja (`fuso`), não a do navegador.
  */
-export function textoDoHistorico(l: LinhaDoHistorico, hoje: string = hojeNaLoja()): string {
+export function textoDoHistorico(
+  l: LinhaDoHistorico,
+  fuso: string = FUSO_PLATAFORMA,
+  hoje: string = hojeNaLoja(new Date(), fuso),
+): string {
   const quem = l.quem ? ` por ${l.quem}${l.quem_e_cliente ? " (cliente)" : ""}` : " pelo sistema";
-  const dia = diaNaLoja(l.criado_em);
+  const dia = diaNaLoja(l.criado_em, fuso);
   const [, m, d] = dia.split("-");
-  const quando =
-    dia === hoje ? horarioNaLoja(l.criado_em) : `${d}/${m} ${horarioNaLoja(l.criado_em)}`;
+  const hora = horarioNaLoja(l.criado_em, fuso);
+  const quando = dia === hoje ? hora : `${d}/${m} ${hora}`;
   const motivo = l.motivo?.trim() ? ` — ${l.motivo.trim()}` : "";
   return `${oQueAconteceu(l)}${quem}, ${quando}${motivo}`;
 }

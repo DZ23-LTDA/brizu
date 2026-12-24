@@ -10,6 +10,7 @@ import {
 import { useEffect, useId, useMemo, useState, useRef, type KeyboardEvent } from "react";
 import { Cake, Crown, Repeat, StickyNote } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 import { cn } from "@/lib/utils";
 import { STATUS_SHELL, STATUS_TEXT } from "@/components/agenda/estilo-do-status";
 import type { UiAppointmentStatus } from "@/lib/appointment-status";
@@ -91,8 +92,11 @@ export function TimelineDay({
   intervalo,
   clubeLigado = false,
   lojaId = null,
+  fuso = FUSO_PLATAFORMA,
 }: {
   date: string;
+  /** Fuso da loja (shops.timezone): posição dos cartões, dos bloqueios e do "agora". */
+  fuso?: string;
   professionals: Professional[];
   appointments: TimelineAppt[];
   blocks: TimelineBlock[];
@@ -112,8 +116,8 @@ export function TimelineDay({
 }) {
   const agora = useAgora();
   const arrasta = useArrastoNaAgenda();
-  const linhaAgora = posicaoDoAgora(agora, date, startHour, endHour);
-  const faixaIntervalo = faixaDoIntervalo(intervalo, date, startHour, endHour);
+  const linhaAgora = posicaoDoAgora(agora, date, startHour, endHour, fuso);
+  const faixaIntervalo = faixaDoIntervalo(intervalo, date, startHour, endHour, fuso);
   const cols = useMemo<Professional[]>(
     () => (professionals.length > 0 ? professionals : [{ id: "none", name: "Sem profissional" }]),
     [professionals],
@@ -136,8 +140,8 @@ export function TimelineDay({
 
   // onde o cartão cai na grade; `null` = fora do horário desenhado
   const faixaDoCartao = (a: TimelineAppt) => {
-    const top = slotPosition(a.starts_at, date, startHour);
-    const height = Math.max(PX_PER_SLOT, slotPosition(a.ends_at, date, startHour) - top);
+    const top = slotPosition(a.starts_at, date, startHour, fuso);
+    const height = Math.max(PX_PER_SLOT, slotPosition(a.ends_at, date, startHour, fuso) - top);
     return top + height < 0 || top > colHeight ? null : { top, height };
   };
   // o atalho vai aos que estão de pé; cancelado continua alcançável pelo Tab
@@ -182,8 +186,8 @@ export function TimelineDay({
   const ocupacao = (colId: string, i: number): TimelineAppt | null => {
     for (const a of appointments) {
       if ((a.professional_id ?? "none") !== colId || a.status === "canceled") continue;
-      const topo = slotPosition(a.starts_at, date, startHour);
-      const fim = Math.max(topo + PX_PER_SLOT, slotPosition(a.ends_at, date, startHour));
+      const topo = slotPosition(a.starts_at, date, startHour, fuso);
+      const fim = Math.max(topo + PX_PER_SLOT, slotPosition(a.ends_at, date, startHour, fuso));
       // qualquer interseção com o quarto de hora (cartão às 09:07 cobre parte do 09:00)
       if (topo < (i + 1) * PX_PER_SLOT && fim > i * PX_PER_SLOT) return a;
     }
@@ -422,7 +426,7 @@ export function TimelineDay({
 
                   {/* Blocks */}
                   {profBlocks.map((b) => {
-                    const faixa = faixaDoBloqueio(b, date, startHour, colHeight);
+                    const faixa = faixaDoBloqueio(b, date, startHour, colHeight, fuso);
                     if (!faixa) return null;
                     return (
                       <div

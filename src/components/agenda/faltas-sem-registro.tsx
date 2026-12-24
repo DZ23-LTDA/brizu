@@ -52,8 +52,11 @@ export function FaltasSemRegistro({
   shopId,
   atualizacao,
   variante = "faixa",
+  fuso,
 }: {
   shopId: string | null;
+  /** Fuso da loja (shops.timezone) para a data e a hora de cada falta. */
+  fuso?: string;
   atualizacao?: unknown;
   variante?: "faixa" | "chip";
 }) {
@@ -200,7 +203,7 @@ export function FaltasSemRegistro({
       </p>
       <ul className="space-y-1">
         {pendentes.map((f) => {
-          const quem = `${f.cliente || "cliente"} em ${formatDateBR(f.starts_at)} às ${formatTimeBR(f.starts_at)}`;
+          const quem = `${f.cliente || "cliente"} em ${formatDateBR(f.starts_at, fuso)} às ${formatTimeBR(f.starts_at, fuso)}`;
           return (
             <li key={f.id} className="flex items-center justify-between gap-2">
               <span>{quem}</span>

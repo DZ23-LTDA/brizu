@@ -57,4 +57,16 @@ describe("MonthView", () => {
     dia31.click();
     expect(escolher).toHaveBeenCalledWith("2026-12-31");
   });
+
+  it("na loja de Manaus, 23:30 do dia 31 fica no dia 31 (em Brasília já é outro mês)", () => {
+    render(
+      <MonthView
+        mesISO="2026-12-01"
+        appointments={[{ starts_at: "2027-01-01T03:30:00.000Z", status: "confirmed" }]}
+        onSelectDay={() => {}}
+        fuso="America/Manaus"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Dia 31: 1 agendamento" })).toBeTruthy();
+  });
 });

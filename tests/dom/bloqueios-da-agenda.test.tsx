@@ -41,9 +41,10 @@ const bloco = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 const onChange = vi.fn();
-function montar(blocks: ReturnType<typeof bloco>[] = []) {
+function montar(blocks: ReturnType<typeof bloco>[] = [], fuso = "America/Sao_Paulo") {
   render(
     <BlocksPanel
+      fuso={fuso}
       shopId="loja-a"
       blocks={blocks}
       professionals={[{ id: "p1", name: "Bia" }]}
@@ -108,6 +109,24 @@ describe("lançar bloqueio", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(mocks.toast.success).toHaveBeenCalledWith("Bloqueio criado.");
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("loja de Manaus: o dia inteiro vai de meia-noite a meia-noite de lá, e as horas são as de lá", async () => {
+    mocks.conferir.mockResolvedValue({ total: 1, atendimentos: [MARCADO] });
+    montar(
+      [bloco("b1", { starts_at: "2099-02-05T16:00:00Z", ends_at: "2099-02-05T17:00:00Z" })],
+      "America/Manaus",
+    );
+    expect(screen.getByText(/05\/02\/2099, 12:00 às 13:00/)).toBeTruthy();
+    preencherFerias();
+    clicar("Bloquear");
+    expect(await screen.findByText("06/01/2099 às 13:30, Massagem, com Bia")).toBeTruthy();
+    clicar("Bloquear mesmo assim");
+    await waitFor(() => expect(mocks.criar).toHaveBeenCalledTimes(1));
+    expect(mocks.criar.mock.calls[0][0].data).toMatchObject({
+      startsAt: "2099-01-05T04:00:00.000Z",
+      endsAt: "2099-01-20T04:00:00.000Z",
+    });
   });
 
   it("com atendimentos marcados: mostra quem são e só bloqueia depois do sim", async () => {

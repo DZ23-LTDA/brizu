@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { Loader2, Repeat } from "lucide-react";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -95,13 +94,13 @@ type Etapa =
 export function RepetirAtendimento({
   appointmentId,
   descricao,
-  fuso = DEFAULT_TZ,
+  fuso,
   onCriadas,
 }: {
   appointmentId: string;
   /** cliente, horário e serviço, para o título */
   descricao: string;
-  fuso?: string;
+  fuso: string;
   /** a série entrou: a agenda recarrega */
   onCriadas: () => void;
 }) {

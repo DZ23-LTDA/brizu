@@ -1,6 +1,7 @@
 import { encerrado, ocupaHorario } from "@/lib/estados-agendamento";
 import { primeiroHorarioLivre } from "@/lib/agenda/primeiro-horario-livre";
 import {
+  FUSO_PLATAFORMA,
   dataValida,
   diaDaSemana,
   diaNaLoja,
@@ -270,14 +271,25 @@ function AgendaPage() {
     clubeLido.loja === (shop?.id ?? null) ? clubeLido.ids : new Set<string>();
   const blocksFn = useServerFn(listScheduleBlocks);
   // hoje no relógio da loja (UTC já é o dia seguinte depois das 21h em Brasília)
-  const [date, setDate] = useState<string>(() => hojeNaLoja());
+  const fuso = shop?.timezone ?? FUSO_PLATAFORMA;
+  const hoje = hojeNaLoja(new Date(), fuso);
+  const [date, setDate] = useState<string>(hoje);
   // o dia que a visão de Dia mostra, normalizado UMA vez (data inválida = hoje
   // na loja): consulta, grade, bloqueios, arraste e reserva usam o mesmo
-  const diaExibido = dataValida(date) ? date : hojeNaLoja();
-  const week = useWeekStart();
+  const diaExibido = dataValida(date) ? date : hoje;
+  const week = useWeekStart(fuso);
   // o dia que a Semana já acompanhou: ela só vai para a semana do dia escolhido
   // quando o dia mudou (as setas e o "Hoje" da Semana não são desfeitos na volta)
-  const diaDaSemanaSincronizada = useRef(hojeNaLoja());
+  const [diaDaSemanaSincronizada, setDiaDaSemanaSincronizada] = useState<string>(hoje);
+  // o fuso chega com a loja (ou muda com ela): quem estava em "hoje" continua em hoje, agora pelo
+  // relógio da loja; o dia escolhido à mão não se mexe
+  const [fusoLido, setFusoLido] = useState(fuso);
+  if (fuso !== fusoLido) {
+    const hojeAntes = hojeNaLoja(new Date(), fusoLido);
+    setFusoLido(fuso);
+    if (date === hojeAntes) setDate(hoje);
+    if (diaDaSemanaSincronizada === hojeAntes) setDiaDaSemanaSincronizada(hoje);
+  }
   // agendamentos AMARRADOS à loja em que foram lidos: no render da troca de loja
   // (antes de qualquer efeito limpar o estado) a grade já não mostra a anterior
   const [linhasLidas, setLinhasLidas] = useState<{
@@ -409,9 +421,10 @@ function AgendaPage() {
     }
     let minutos = dayHours.startHour * 60;
     let aPartirDeMin = 0;
-    if (diaExibido === hojeNaLoja()) {
+    if (diaExibido === hojeNaLoja(new Date(), fuso)) {
       const agora = new Date();
-      const agoraMin = (agora.getTime() - instanteNaLoja(diaExibido, "00:00").getTime()) / 60_000;
+      const agoraMin =
+        (agora.getTime() - instanteNaLoja(diaExibido, "00:00", fuso).getTime()) / 60_000;
       aPartirDeMin = Math.ceil(agoraMin / 15) * 15;
       minutos = Math.max(minutos, aPartirDeMin);
     }
@@ -419,7 +432,7 @@ function AgendaPage() {
     // atendimentos do profissional. Sem expediente no dia (ou sem horário livre), segue o ponto de
     // partida de antes e o banco decide, com o aviso de sempre.
     if (diaTemExpediente(expedienteDoDia)) {
-      const meiaNoite = instanteNaLoja(diaExibido, "00:00").getTime();
+      const meiaNoite = instanteNaLoja(diaExibido, "00:00", fuso).getTime();
       const livre = primeiroHorarioLivre({
         abre: expedienteDoDia.opens_at,
         fecha: expedienteDoDia.closes_at,
@@ -513,17 +526,21 @@ function AgendaPage() {
       let start: Date, end: Date;
       if (view === "week") {
         // semana inteira na loja (domingo 00:00 até o domingo seguinte), sem o fuso do navegador
-        start = instanteNaLoja(week.weekStartISO, "00:00");
-        end = new Date(instanteNaLoja(somarDias(week.weekStartISO, 7), "00:00").getTime() - 1);
+        start = instanteNaLoja(week.weekStartISO, "00:00", fuso);
+        end = new Date(
+          instanteNaLoja(somarDias(week.weekStartISO, 7), "00:00", fuso).getTime() - 1,
+        );
       } else if (view === "mes") {
         // mês inteiro do campo Data, na loja (antes a aba Mês lia só o dia: o mapa
         // mostrava os agendamentos de um dia — PLANO-BRIZU 2.3a)
-        start = instanteNaLoja(inicioDoMes(diaExibido), "00:00");
-        end = new Date(instanteNaLoja(inicioDoMesSeguinte(diaExibido), "00:00").getTime() - 1);
+        start = instanteNaLoja(inicioDoMes(diaExibido), "00:00", fuso);
+        end = new Date(
+          instanteNaLoja(inicioDoMesSeguinte(diaExibido), "00:00", fuso).getTime() - 1,
+        );
       } else {
         // dia inteiro na loja, independente do fuso do navegador
-        start = instanteNaLoja(diaExibido, "00:00");
-        end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
+        start = instanteNaLoja(diaExibido, "00:00", fuso);
+        end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00", fuso).getTime() - 1);
       }
       const BASE =
         "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
@@ -612,7 +629,7 @@ function AgendaPage() {
       }
       setLoading(false);
     },
-    [shop, diaExibido, view, week.weekStartISO],
+    [shop, diaExibido, view, week.weekStartISO, fuso],
   );
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -805,7 +822,7 @@ function AgendaPage() {
         shopId: lojaDaAcao,
         appointmentId: id,
         descricao: apt
-          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at)}${
+          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at, fuso)}${
               apt.service?.name ? ` (${apt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -818,7 +835,7 @@ function AgendaPage() {
         shopId: lojaDaAcao,
         appointmentId: id,
         descricao: apt
-          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at)}${
+          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at, fuso)}${
               apt.service?.name ? ` (${apt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -1027,6 +1044,7 @@ function AgendaPage() {
   const detalheDoAtendimento = selectedAppointment && (
     <div className="space-y-4">
       <ApptCard
+        fuso={fuso}
         a={selectedAppointment}
         mostrarPagamento
         onUpdate={async (id, status) => {
@@ -1068,7 +1086,7 @@ function AgendaPage() {
           Abrir ficha
         </Button>
       )}
-      <HistoricoDoAtendimento appointmentId={selectedAppointment.id} />
+      <HistoricoDoAtendimento appointmentId={selectedAppointment.id} fuso={fuso} />
     </div>
   );
 
@@ -1117,7 +1135,12 @@ function AgendaPage() {
                 carga da grade. Pendência de trabalho, não erro: um chip de atenção no nível do título, depois
                 dele no DOM (o leitor de tela ouve "Agenda" antes) e sem empurrar a grade (era uma faixa de
                 ~58 px mais o respiro, acima das abas) */}
-            <FaltasSemRegistro variante="chip" shopId={shop?.id ?? null} atualizacao={rows} />
+            <FaltasSemRegistro
+              variante="chip"
+              fuso={fuso}
+              shopId={shop?.id ?? null}
+              atualizacao={rows}
+            />
           </div>
           {/* no celular as abas logo abaixo já dizem isso (e não há arraste): sem a frase, a grade sobe */}
           {celular ? null : (
@@ -1149,8 +1172,8 @@ function AgendaPage() {
             <Button
               variant="outline"
               className="h-11 min-w-11"
-              onClick={() => setDate(hojeNaLoja())}
-              disabled={diaExibido === hojeNaLoja()}
+              onClick={() => setDate(hojeNaLoja(new Date(), fuso))}
+              disabled={diaExibido === hoje}
             >
               <CalendarCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
               Hoje
@@ -1205,8 +1228,8 @@ function AgendaPage() {
         value={view}
         onValueChange={(v) => {
           // a Semana abre na semana do dia escolhido no Dia (o Mês já segue esse dia)
-          if (v === "week" && diaDaSemanaSincronizada.current !== diaExibido) {
-            diaDaSemanaSincronizada.current = diaExibido;
+          if (v === "week" && diaDaSemanaSincronizada !== diaExibido) {
+            setDiaDaSemanaSincronizada(diaExibido);
             week.irPara(diaExibido);
           }
           // qualquer troca de aba (qualquer origem) também conta como escolha da pessoa
@@ -1285,9 +1308,9 @@ function AgendaPage() {
         {celular && (view === "lista" || view === "day") ? (
           <BarraDoDia
             dia={diaExibido}
-            ehHoje={diaExibido === hojeNaLoja()}
+            ehHoje={diaExibido === hoje}
             onDia={setDate}
-            onHoje={() => setDate(hojeNaLoja())}
+            onHoje={() => setDate(hojeNaLoja(new Date(), fuso))}
             diaAnterior={somarDias(diaExibido, -1)}
             diaSeguinte={somarDias(diaExibido, 1)}
           >
@@ -1320,6 +1343,7 @@ function AgendaPage() {
           ) : (
             <div className="space-y-3">
               <ListaDoDia
+                fuso={fuso}
                 atendimentos={rows}
                 profissionalId={profissionalEscolhido}
                 onAbrir={setSelectedAppointmentId}
@@ -1347,6 +1371,7 @@ function AgendaPage() {
               {/* a grade e, logo abaixo dela, a legenda que a explica */}
               <div className="min-w-0 space-y-3">
                 <TimelineDay
+                  fuso={fuso}
                   date={diaExibido}
                   startHour={dayHours.startHour}
                   endHour={dayHours.endHour}
@@ -1373,7 +1398,7 @@ function AgendaPage() {
                       ends_at: string;
                       title: string;
                     }>
-                  ).filter((b) => diaNaLoja(b.starts_at) === diaExibido)}
+                  ).filter((b) => diaNaLoja(b.starts_at, fuso) === diaExibido)}
                   onSlotClick={(profId, time) => {
                     if (profId === "none") {
                       toast.error("Selecione um profissional válido para agendar.");
@@ -1389,7 +1414,7 @@ function AgendaPage() {
                     if (!appt || !lojaDoMovimento) return;
                     // mesmo dia que a grade carregou; a duração é a do atendimento,
                     // decidida no banco
-                    const newStart = instanteNaLoja(diaExibido, time);
+                    const newStart = instanteNaLoja(diaExibido, time, fuso);
                     const targetProf = profId === "none" ? appt.professional_id : profId;
                     if (!targetProf) {
                       toast.error("Selecione um profissional válido para mover.");
@@ -1415,6 +1440,7 @@ function AgendaPage() {
                 <LegendaDaAgenda />
               </div>
               <AgendaSidePanel
+                fuso={fuso}
                 shopId={shop?.id}
                 date={diaExibido}
                 setDate={setDate}
@@ -1438,6 +1464,7 @@ function AgendaPage() {
                 todos
               />
               <SemanaEmLista
+                fuso={fuso}
                 atendimentos={rows}
                 semanaISO={week.weekStartISO}
                 profissionalId={profissionalEscolhido}
@@ -1446,6 +1473,7 @@ function AgendaPage() {
             </div>
           ) : (
             <WeekView
+              fuso={fuso}
               appointments={rows as unknown as WeekAppt[]}
               weekStartISO={week.weekStartISO}
               shopId={shop?.id ?? ""}
@@ -1492,6 +1520,7 @@ function AgendaPage() {
             erroDaGrade
           ) : (
             <MonthView
+              fuso={fuso}
               mesISO={mesExibido}
               appointments={rows.map((r) => ({ starts_at: r.starts_at, status: r.status }))}
               onSelectDay={(iso) => {
@@ -1508,13 +1537,19 @@ function AgendaPage() {
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
-            <KanbanView rows={rows} onUpdate={updateStatus} onChegou={registrarChegada} />
+            <KanbanView
+              fuso={fuso}
+              rows={rows}
+              onUpdate={updateStatus}
+              onChegou={registrarChegada}
+            />
           )}
         </TabsContent>
 
         <TabsContent value="blocks" className="mt-4">
           {shop && (
             <BlocksPanel
+              fuso={fuso}
               shopId={shop.id}
               blocks={blocks}
               professionals={professionals}
@@ -1576,6 +1611,7 @@ function AgendaPage() {
       )}
 
       <QuickBookingDialog
+        fuso={fuso}
         open={bookingOpen}
         onOpenChange={setBookingOpen}
         telefoneInicial={bookingSlot.telefone ?? null}
@@ -1603,7 +1639,9 @@ function KanbanView({
   rows,
   onUpdate,
   onChegou,
+  fuso,
 }: {
+  fuso: string;
   rows: Row[];
   onUpdate: (id: string, s: AppointmentStatus) => void;
   onChegou: (id: string) => void | Promise<void>;
@@ -1624,12 +1662,12 @@ function KanbanView({
                   key={a.id}
                   className="p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   role="group"
-                  aria-label={`${formatTimeBR(a.starts_at)}, ${a.client?.name ?? "Cliente"}, ${col.label}`}
+                  aria-label={`${formatTimeBR(a.starts_at, fuso)}, ${a.client?.name ?? "Cliente"}, ${col.label}`}
                   data-atendimento={a.id}
                   tabIndex={-1}
                 >
                   <div className="font-medium">
-                    {formatTimeBR(a.starts_at)}, {a.client?.name ?? "Cliente"}
+                    {formatTimeBR(a.starts_at, fuso)}, {a.client?.name ?? "Cliente"}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {a.service?.name}, {formatMoney(a.price)}
@@ -1669,8 +1707,10 @@ function ApptCard({
   onIncerto,
   onChegou,
   lojaId,
+  fuso,
 }: {
   a: Row;
+  fuso: string;
   onUpdate: (id: string, s: AppointmentStatus) => void;
   /** Só no detalhe: na lista seria uma consulta por cartão. */
   mostrarPagamento?: boolean;
@@ -1686,7 +1726,7 @@ function ApptCard({
   onChegou?: (id: string) => void | Promise<void>;
   lojaId?: string;
 }) {
-  const descricao = `${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+  const descricao = `${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at, fuso)}${
     a.service?.name ? ` (${a.service.name})` : ""
   }`;
   return (
@@ -1694,7 +1734,8 @@ function ApptCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-medium">
-            {formatTimeBR(a.starts_at)} às {formatTimeBR(a.ends_at)}, {a.service?.name ?? "Serviço"}
+            {formatTimeBR(a.starts_at, fuso)} às {formatTimeBR(a.ends_at, fuso)},{" "}
+            {a.service?.name ?? "Serviço"}
           </div>
           <div className="text-sm text-muted-foreground">
             {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
@@ -1708,8 +1749,14 @@ function ApptCard({
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusBadge status={a.status} />
-          <RemarcadoPeloCliente status={a.status} em={a.rescheduled_at} por={a.rescheduled_by} />
+          <RemarcadoPeloCliente
+            fuso={fuso}
+            status={a.status}
+            em={a.rescheduled_at}
+            por={a.rescheduled_by}
+          />
           <CanceladoPeloCliente
+            fuso={fuso}
             status={a.status}
             motivo={a.cancellation_reason}
             em={a.cancelled_at}
@@ -1741,6 +1788,7 @@ function ApptCard({
                 return onRemarcado ? (
                   <>
                     <RemarcarAtendimento
+                      fuso={fuso}
                       appointmentId={a.id}
                       profissionalId={a.professional_id}
                       lojaId={lojaId}
@@ -1750,6 +1798,7 @@ function ApptCard({
                       onIncerto={onIncerto}
                     />
                     <RemarcarAtendimento
+                      fuso={fuso}
                       trocar
                       appointmentId={a.id}
                       profissionalId={a.professional_id}
@@ -1787,6 +1836,7 @@ function ApptCard({
               appointmentId={a.id}
               descricao={descricao}
               onCriadas={onSerieCriada}
+              fuso={fuso}
             />
           )}
         </div>

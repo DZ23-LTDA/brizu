@@ -17,6 +17,12 @@ describe("linha da hora atual", () => {
     expect(posicaoDoAgora(agora, "2026-12-02", 9, 23)).toBeNull();
   });
 
+  it("na loja de Manaus: 23:30 lá ainda é o dia 1, embora Brasília já esteja no dia 2", () => {
+    const agora = new Date("2026-12-02T03:30:00Z");
+    expect(posicaoDoAgora(agora, "2026-12-01", 9, 24, "America/Manaus")).toBe(14.5 * 96);
+    expect(posicaoDoAgora(agora, "2026-12-02", 0, 24, "America/Manaus")).toBeNull();
+  });
+
   it("outro dia ou fora do horário da grade: sem linha", () => {
     const agora = new Date("2026-12-01T16:30:00Z");
     expect(posicaoDoAgora(agora, "2026-11-30", 9, 19)).toBeNull();
@@ -29,6 +35,14 @@ describe("linha da hora atual", () => {
 describe("faixa do intervalo (almoço)", () => {
   it("12:00 a 13:00 com a grade das 9h: 3h abaixo, 1h de altura", () => {
     expect(faixaDoIntervalo({ inicio: "12:00:00", fim: "13:00:00" }, "2026-12-01", 9, 19)).toEqual({
+      top: 3 * 96,
+      height: 96,
+    });
+  });
+
+  it("na loja de Manaus o almoço fica na mesma altura (hora de lá)", () => {
+    const almoco = { inicio: "12:00:00", fim: "13:00:00" };
+    expect(faixaDoIntervalo(almoco, "2026-12-01", 9, 19, "America/Manaus")).toEqual({
       top: 3 * 96,
       height: 96,
     });

@@ -28,7 +28,7 @@ import {
 } from "@/lib/agenda-acoes";
 import type { SlotOut } from "@/lib/availability.server";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
-import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
+import { FUSO_PLATAFORMA, diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 
 /**
  * Remarcar pelo detalhe do atendimento (A1 da Agenda, G0 de 2026-12-17): dia e
@@ -47,6 +47,7 @@ export function RemarcarAtendimento({
   onRemarcado,
   onIncerto,
   trocar = false,
+  fuso = FUSO_PLATAFORMA,
 }: {
   appointmentId: string;
   profissionalId: string | null;
@@ -65,9 +66,11 @@ export function RemarcarAtendimento({
    * vem do servidor já filtrada (ativos e que atendem o serviço); a recusa final é do banco.
    */
   trocar?: boolean;
+  /** Fuso da loja (shops.timezone): o dia que abre, o horário atual e o primeiro dia da lista. */
+  fuso?: string;
 }) {
   const [aberto, setAberto] = useState(false);
-  const [dia, setDia] = useState(() => diaNaLoja(inicio));
+  const [dia, setDia] = useState(() => diaNaLoja(inicio, fuso));
   const [slots, setSlots] = useState<SlotOut[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [erroDaLista, setErroDaLista] = useState<string | null>(null);
@@ -127,7 +130,7 @@ export function RemarcarAtendimento({
   }, [aberto, carregar]);
 
   function abrir() {
-    setDia(diaNaLoja(inicio));
+    setDia(diaNaLoja(inicio, fuso));
     setRecusa(null);
     setEscolhido(null);
     setProfEscolhido(null);
@@ -204,8 +207,8 @@ export function RemarcarAtendimento({
       }
       toast.success(
         trocar
-          ? `Profissional trocado para ${profEscolhido?.name ?? "o novo profissional"}, ${formatDateBR(escolhido.starts_at)} às ${escolhido.label}`
-          : `Remarcado para ${formatDateBR(escolhido.starts_at)} às ${escolhido.label}`,
+          ? `Profissional trocado para ${profEscolhido?.name ?? "o novo profissional"}, ${formatDateBR(escolhido.starts_at, fuso)} às ${escolhido.label}`
+          : `Remarcado para ${formatDateBR(escolhido.starts_at, fuso)} às ${escolhido.label}`,
       );
       try {
         const { syncAppointmentToGoogle } = await import("@/lib/google/google-calendar.functions");
@@ -245,8 +248,8 @@ export function RemarcarAtendimento({
             <DialogTitle>{trocar ? "Trocar profissional" : "Remarcar atendimento"}</DialogTitle>
             <DialogDescription>
               {trocar
-                ? `Hoje: ${formatDateBR(inicio)} às ${formatTimeBR(inicio)}. Escolha quem passa a atender e um horário livre dele.`
-                : `Hoje: ${formatDateBR(inicio)} às ${formatTimeBR(inicio)}. Escolha o novo dia e horário; o profissional continua o mesmo.`}
+                ? `Hoje: ${formatDateBR(inicio, fuso)} às ${formatTimeBR(inicio, fuso)}. Escolha quem passa a atender e um horário livre dele.`
+                : `Hoje: ${formatDateBR(inicio, fuso)} às ${formatTimeBR(inicio, fuso)}. Escolha o novo dia e horário; o profissional continua o mesmo.`}
             </DialogDescription>
           </DialogHeader>
 
@@ -317,7 +320,7 @@ export function RemarcarAtendimento({
               id="remarcar-painel-dia"
               type="date"
               value={dia}
-              min={hojeNaLoja()}
+              min={hojeNaLoja(new Date(), fuso)}
               disabled={enviando}
               onChange={(e) => {
                 if (e.target.value) setDia(e.target.value);

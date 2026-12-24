@@ -4,7 +4,14 @@
  * qualquer duração: a disponibilidade, o link público e as reservas leem por
  * sobreposição, então férias de 15 dias cabem num lançamento só.
  */
-import { dataValida, diaNaLoja, horarioNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
+import {
+  FUSO_PLATAFORMA,
+  dataValida,
+  diaNaLoja,
+  horarioNaLoja,
+  instanteNaLoja,
+  somarDias,
+} from "@/lib/shop-clock";
 
 export const MOTIVOS_DE_BLOQUEIO = ["ferias", "atestado", "folga", "outro"] as const;
 export type MotivoDeBloqueio = (typeof MOTIVOS_DE_BLOQUEIO)[number];
@@ -56,8 +63,12 @@ export type FormularioDoBloqueio = {
 
 type Periodo = { ok: true; startsAt: string; endsAt: string } | { ok: false; erro: string };
 
-/** Do formulário para os instantes no relógio da loja; dia inteiro vai até a meia-noite seguinte. */
-export function periodoDoBloqueio(form: FormularioDoBloqueio, agora: Date = new Date()): Periodo {
+/** Do formulário para os instantes no relógio da loja (`fuso`); dia inteiro vai até a meia-noite seguinte. */
+export function periodoDoBloqueio(
+  form: FormularioDoBloqueio,
+  fuso: string,
+  agora: Date = new Date(),
+): Periodo {
   const recusa = (erro: string): Periodo => ({ ok: false, erro });
   const varios = form.quando === "varios_dias";
   if (!dataValida(form.de) || (varios && !dataValida(form.ate))) return recusa(ERRO_DATA);
@@ -66,14 +77,14 @@ export function periodoDoBloqueio(form: FormularioDoBloqueio, agora: Date = new 
   if (varios || form.diaInteiro) {
     const ultimo = varios ? form.ate : form.de;
     if (ultimo < form.de) return recusa(ERRO_DATA_FINAL);
-    inicio = instanteNaLoja(form.de, "00:00");
-    fim = instanteNaLoja(somarDias(ultimo, 1), "00:00");
+    inicio = instanteNaLoja(form.de, "00:00", fuso);
+    fim = instanteNaLoja(somarDias(ultimo, 1), "00:00", fuso);
   } else {
     const hora = /^([01]\d|2[0-3]):[0-5]\d$/;
     if (!hora.test(form.inicio) || !hora.test(form.fim)) return recusa(ERRO_HORA);
     if (form.fim <= form.inicio) return recusa(ERRO_HORA_FINAL);
-    inicio = instanteNaLoja(form.de, form.inicio);
-    fim = instanteNaLoja(form.de, form.fim);
+    inicio = instanteNaLoja(form.de, form.inicio, fuso);
+    fim = instanteNaLoja(form.de, form.fim, fuso);
   }
   if (duracaoLonga(inicio, fim)) return recusa(ERRO_DURACAO);
   if (fim <= agora) return recusa(ERRO_PASSADO);
@@ -94,12 +105,17 @@ export function erroDoTexto(motivo: MotivoDeBloqueio, qual: string, detalhe: str
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 /** "05/01/2027 a 19/01/2027, dia inteiro", "05/01/2027, 12:00 às 13:00"… no relógio da loja. */
-export function rotuloDoPeriodo(startsAt: string, endsAt: string): string {
-  const de = diaNaLoja(startsAt);
-  const horaIni = horarioNaLoja(startsAt);
-  const horaFim = horarioNaLoja(endsAt);
+export function rotuloDoPeriodo(
+  startsAt: string,
+  endsAt: string,
+  fuso: string = FUSO_PLATAFORMA,
+): string {
+  const de = diaNaLoja(startsAt, fuso);
+  const horaIni = horarioNaLoja(startsAt, fuso);
+  const horaFim = horarioNaLoja(endsAt, fuso);
+  const fimDia = diaNaLoja(endsAt, fuso);
   const ateMeiaNoite = horaFim === "00:00";
-  const ultimo = ateMeiaNoite ? somarDias(diaNaLoja(endsAt), -1) : diaNaLoja(endsAt);
+  const ultimo = ateMeiaNoite ? somarDias(fimDia, -1) : fimDia;
   if (horaIni === "00:00" && ateMeiaNoite) {
     return `${de === ultimo ? dataBR(de) : `${dataBR(de)} a ${dataBR(ultimo)}`}, dia inteiro`;
   }
@@ -108,8 +124,8 @@ export function rotuloDoPeriodo(startsAt: string, endsAt: string): string {
 }
 
 /** "05/01/2027 às 14:30" no relógio da loja. */
-export function quandoComeca(startsAt: string): string {
-  return `${dataBR(diaNaLoja(startsAt))} às ${horarioNaLoja(startsAt)}`;
+export function quandoComeca(startsAt: string, fuso: string): string {
+  return `${dataBR(diaNaLoja(startsAt, fuso))} às ${horarioNaLoja(startsAt, fuso)}`;
 }
 
 /**

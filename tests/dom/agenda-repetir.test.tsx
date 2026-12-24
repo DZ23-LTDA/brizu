@@ -54,12 +54,13 @@ const PREVIA = [
 
 const onCriadas = vi.fn();
 
-function montar() {
+function montar(fuso = "America/Sao_Paulo") {
   render(
     <RepetirAtendimento
       appointmentId={ATEND}
       descricao="Ana às 10:00 (Corte)"
       onCriadas={onCriadas}
+      fuso={fuso}
     />,
   );
 }
@@ -100,6 +101,13 @@ describe("Agenda: Repetir atendimento", () => {
     });
     // só a livre entra sem confirmação
     expect(screen.getByRole("button", { name: "Criar 1 agendamento" })).toBeEnabled();
+  });
+
+  it("a prévia mostra a hora da loja: 09:00 em Manaus", async () => {
+    montar("America/Manaus");
+    await abrirEVerDatas();
+    const lista = await screen.findByRole("list", { name: "Datas da repetição" });
+    expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent("09/03/2027, 09:00");
   });
 
   it("manda só as confirmações marcadas, cada aviso na sua lista, e mostra o resultado", async () => {

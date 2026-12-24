@@ -1,5 +1,5 @@
 import { CartaoDeAtendimento, type AtendimentoDaLista } from "@/components/agenda/lista-do-dia";
-import { diaNaLoja, hojeNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
+import { FUSO_PLATAFORMA, diaNaLoja, hojeNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
 
 /**
  * A Semana no celular: lista agrupada por dia (domingo a sábado, no relógio da loja),
@@ -10,15 +10,18 @@ export function SemanaEmLista({
   atendimentos,
   semanaISO,
   profissionalId,
+  fuso = FUSO_PLATAFORMA,
   onAbrir,
 }: {
   atendimentos: AtendimentoDaLista[];
   /** o domingo da semana (data pura, relógio da loja) */
   semanaISO: string;
   profissionalId: string | null;
+  /** o fuso da loja (shops.timezone): decide o "hoje" e em que dia cada atendimento cai */
+  fuso?: string;
   onAbrir: (id: string) => void;
 }) {
-  const hoje = hojeNaLoja();
+  const hoje = hojeNaLoja(new Date(), fuso);
   const dias = Array.from({ length: 7 }, (_, i) => somarDias(semanaISO, i));
   const filtrados = atendimentos.filter(
     (a) => !profissionalId || a.professional_id === profissionalId,
@@ -27,7 +30,7 @@ export function SemanaEmLista({
     <div className="space-y-5">
       {dias.map((dia) => {
         const doDia = filtrados
-          .filter((a) => diaNaLoja(a.starts_at) === dia)
+          .filter((a) => diaNaLoja(a.starts_at, fuso) === dia)
           .sort((x, y) => x.starts_at.localeCompare(y.starts_at));
         const titulo = rotuloDia(dia, { weekday: "long", day: "2-digit", month: "short" });
         return (
@@ -52,6 +55,7 @@ export function SemanaEmLista({
                     <CartaoDeAtendimento
                       a={a}
                       mostrarProfissional={!profissionalId}
+                      fuso={fuso}
                       onAbrir={onAbrir}
                     />
                   </li>

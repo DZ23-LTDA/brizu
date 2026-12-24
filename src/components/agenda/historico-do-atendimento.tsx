@@ -14,7 +14,14 @@ import { textoDoHistorico, type LinhaDoHistorico } from "@/lib/agenda/historico-
 /** O banco devolve no máximo isto por atendimento (as mais recentes). */
 const LIMITE_DO_HISTORICO = 50;
 
-export function HistoricoDoAtendimento({ appointmentId }: { appointmentId: string }) {
+export function HistoricoDoAtendimento({
+  appointmentId,
+  fuso,
+}: {
+  appointmentId: string;
+  /** Fuso da loja (shops.timezone) para a hora de cada linha. */
+  fuso?: string;
+}) {
   const [estado, setEstado] = useState<
     | { id: string; tipo: "lendo" }
     | { id: string; tipo: "erro" }
@@ -89,7 +96,7 @@ export function HistoricoDoAtendimento({ appointmentId }: { appointmentId: strin
           )}
           <ol className="space-y-1 text-sm">
             {atual.linhas.map((l, i) => (
-              <li key={`${l.criado_em}-${i}`}>{textoDoHistorico(l)}</li>
+              <li key={`${l.criado_em}-${i}`}>{textoDoHistorico(l, fuso)}</li>
             ))}
           </ol>
         </>

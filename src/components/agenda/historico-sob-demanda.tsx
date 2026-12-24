@@ -10,10 +10,13 @@ import { HistoricoDoAtendimento } from "@/components/agenda/historico-do-atendim
 export function HistoricoSobDemanda({
   appointmentId,
   descricao,
+  fuso,
 }: {
   appointmentId: string;
   /** "Ana às 10:00 (Corte)": para o nome acessível do botão */
   descricao: string;
+  /** Fuso da loja (shops.timezone) para a hora de cada linha. */
+  fuso?: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const idDoPainel = useId();
@@ -31,7 +34,7 @@ export function HistoricoSobDemanda({
         {aberto ? "Ocultar histórico" : "Ver histórico"}
       </button>
       <div id={idDoPainel} hidden={!aberto}>
-        {aberto ? <HistoricoDoAtendimento appointmentId={appointmentId} /> : null}
+        {aberto ? <HistoricoDoAtendimento appointmentId={appointmentId} fuso={fuso} /> : null}
       </div>
     </div>
   );

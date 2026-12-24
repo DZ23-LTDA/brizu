@@ -2,7 +2,13 @@
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
 import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
-import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
+import {
+  FUSO_PLATAFORMA,
+  diaNaLoja,
+  instanteNaLojaMinutos,
+  rotuloDia,
+  somarDias,
+} from "@/lib/shop-clock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
@@ -84,6 +90,7 @@ export function WeekView({
   appointments,
   weekStartISO,
   shopId,
+  fuso = FUSO_PLATAFORMA,
   startHour = DEFAULT_DAY_START_HOUR,
   endHour = DEFAULT_DAY_END_HOUR,
   onReload,
@@ -98,6 +105,8 @@ export function WeekView({
   /** domingo da semana (data pura, relógio da loja) */
   weekStartISO: string;
   shopId: string;
+  /** o fuso da loja (shops.timezone): a grade, o dia de cada cartão e o horário ao soltar */
+  fuso?: string;
   /** Hora de abertura da grade (0–24). Vem de business_hours, união da semana. */
   startHour?: number;
   /** Hora de fechamento (0–24, 24 = meia-noite do dia seguinte). */
@@ -153,7 +162,11 @@ export function WeekView({
     if (!apt || !apt.professional_id) return;
 
     // horário da célula no relógio da loja (o navegador pode estar em outro fuso)
-    const newStart = instanteNaLojaMinutos(days[dayIdx], startHour * 60 + slotIdx * SLOT_MINUTES);
+    const newStart = instanteNaLojaMinutos(
+      days[dayIdx],
+      startHour * 60 + slotIdx * SLOT_MINUTES,
+      fuso,
+    );
     tentativaRef.current += 1;
     await mover({
       aptId,
@@ -286,7 +299,8 @@ export function WeekView({
               dayIdx={dayIdx}
               startHour={startHour}
               slotsPerDay={slotsPerDay}
-              appointments={appointments.filter((a) => diaNaLoja(a.starts_at) === day)}
+              appointments={appointments.filter((a) => diaNaLoja(a.starts_at, fuso) === day)}
+              fuso={fuso}
               onApptClick={cliqueNoCartao}
               onSlotClick={onSlotClick}
             />
@@ -319,6 +333,7 @@ function DayColumn({
   startHour,
   slotsPerDay,
   appointments,
+  fuso,
   onApptClick,
   onSlotClick,
 }: {
@@ -327,6 +342,7 @@ function DayColumn({
   startHour: number;
   slotsPerDay: number;
   appointments: WeekAppt[];
+  fuso: string;
   onApptClick?: (appointmentId: string) => void;
   onSlotClick?: (day: string, time: string) => void;
 }) {
@@ -335,7 +351,7 @@ function DayColumn({
    * qualquer interseção conta (um cartão às 09:07 cobre parte do 09:00). A
    * célula ocupada não abre novo agendamento por cima.
    */
-  const inicioDoDia = instanteNaLojaMinutos(day, startHour * 60).getTime();
+  const inicioDoDia = instanteNaLojaMinutos(day, startHour * 60, fuso).getTime();
   const ocupado = (slotIdx: number) =>
     appointments.some((a) => {
       if (a.status === "canceled") return false;
@@ -364,6 +380,7 @@ function DayColumn({
           appt={a}
           dayStart={day}
           startHour={startHour}
+          fuso={fuso}
           onApptClick={onApptClick}
         />
       ))}
@@ -414,17 +431,19 @@ function ApptBlock({
   appt,
   dayStart,
   startHour,
+  fuso,
   onApptClick,
 }: {
   appt: WeekAppt;
   dayStart: string;
   startHour: number;
+  fuso: string;
   onApptClick?: (appointmentId: string) => void;
 }) {
   const start = new Date(appt.starts_at);
   const end = new Date(appt.ends_at);
   // início da grade do dia no relógio da loja
-  const dayStartMs = instanteNaLojaMinutos(dayStart, startHour * 60);
+  const dayStartMs = instanteNaLojaMinutos(dayStart, startHour * 60, fuso);
 
   const offsetMin = Math.max(0, (start.getTime() - dayStartMs.getTime()) / 60_000);
   const durationMin = Math.max(SLOT_MINUTES, (end.getTime() - start.getTime()) / 60_000);

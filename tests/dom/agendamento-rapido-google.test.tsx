@@ -171,9 +171,10 @@ const { QuickBookingDialog } = await import("@/components/agenda/quick-booking-d
 
 const selects = () => screen.getAllByRole("combobox") as HTMLSelectElement[];
 
-async function preencher(pacote: boolean) {
+async function preencher(pacote: boolean, fuso?: string) {
   render(
     <QuickBookingDialog
+      fuso={fuso}
       open
       onOpenChange={() => {}}
       shopId="shop-a"
@@ -237,6 +238,14 @@ describe("agendamento rápido e a agenda do Google", () => {
     // o MESMO pedido que foi recusado, só com a confirmação
     expect(mocks.semPacote[1]).toEqual({ ...mocks.semPacote[0], confirmar_google: true });
     await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledWith("Agendamento criado"));
+  });
+
+  it("loja de Manaus: 10:00 digitado é 10:00 no relógio de lá", async () => {
+    mocks.respostasSemPacote = [{ ok: true, appointment_id: "apt-1", error: null }];
+    await preencher(false, "America/Manaus");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(mocks.semPacote).toHaveLength(1));
+    expect(mocks.semPacote[0].starts_at).toBe("2031-11-10T14:00:00.000Z");
   });
 
   it("com pacote: avisa sem gastar sessão, e confirmando repete com _confirmar_google", async () => {

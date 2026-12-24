@@ -6,6 +6,7 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Clock, Users } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { formatDateBR } from "@/lib/comum/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_DEPENDENCIA, NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import type { TimelineAppt } from "./timeline-day";
@@ -22,8 +23,11 @@ export function AgendaSidePanel({
   date,
   setDate,
   appointments: _appointments,
+  fuso,
 }: {
   shopId: string | undefined;
+  /** Fuso da loja (shops.timezone): o dia da preferência é o dela, não o do aparelho. */
+  fuso?: string;
   date: string;
   setDate: (d: string) => void;
   appointments: TimelineAppt[];
@@ -178,7 +182,7 @@ export function AgendaSidePanel({
                 <div className="font-medium">{w.client?.name ?? "Cliente"}</div>
                 {w.window_start && (
                   <div className="text-xs text-muted-foreground">
-                    Preferência: {new Date(w.window_start).toLocaleDateString("pt-BR")}
+                    Preferência: {formatDateBR(w.window_start, fuso)}
                   </div>
                 )}
                 {w.notes && <div className="text-xs text-muted-foreground">{w.notes}</div>}

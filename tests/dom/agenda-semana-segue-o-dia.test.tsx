@@ -40,7 +40,7 @@ describe("semana da Agenda segue o dia escolhido", () => {
     const troca = fonte.slice(inicio, fonte.indexOf("<TabsList", inicio));
     // o dia já acompanhado guarda as setas e o "Hoje" da Semana na volta de outra aba
     expect(troca).toMatch(
-      /v === "week" && diaDaSemanaSincronizada\.current !== diaExibido\)\s*\{\s*diaDaSemanaSincronizada\.current = diaExibido;\s*week\.irPara\(diaExibido\);/,
+      /v === "week" && diaDaSemanaSincronizada !== diaExibido\)\s*\{\s*setDiaDaSemanaSincronizada\(diaExibido\);\s*week\.irPara\(diaExibido\);/,
     );
   });
 });

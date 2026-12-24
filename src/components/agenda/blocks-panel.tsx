@@ -60,8 +60,8 @@ const ERRO_AO_CONFERIR = "Não deu para conferir os atendimentos marcados. Nada 
 const CLASSE_DO_SELECT =
   "h-9 any-pointer-coarse:h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
-function formularioVazio(): FormularioDoBloqueio {
-  const hoje = hojeNaLoja();
+function formularioVazio(fuso: string): FormularioDoBloqueio {
+  const hoje = hojeNaLoja(new Date(), fuso);
   return {
     motivo: "ferias",
     qual: "",
@@ -83,11 +83,14 @@ function detalheVisivel(reason: string | null): string | null {
 
 export function BlocksPanel({
   shopId,
+  fuso,
   blocks,
   professionals,
   onChange,
 }: {
   shopId: string;
+  /** Fuso da loja (shops.timezone): o bloqueio vale no relógio dela, não no do aparelho. */
+  fuso: string;
   blocks: Block[];
   professionals: Array<{ id: string; name: string }>;
   onChange: () => void;
@@ -98,7 +101,7 @@ export function BlocksPanel({
   const podeLancar = bloqueiaAgenda(contexts, shopId);
 
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<FormularioDoBloqueio>(formularioVazio);
+  const [form, setForm] = useState<FormularioDoBloqueio>(() => formularioVazio(fuso));
   const [passo, setPasso] = useState<"parado" | "conferindo" | "salvando">("parado");
   const [erro, setErro] = useState<string | null>(null);
   /** atendimentos que o período pega: a pessoa decide antes de bloquear */
@@ -117,7 +120,7 @@ export function BlocksPanel({
   function abrir(aberto: boolean) {
     if (ocupado) return;
     if (aberto) {
-      setForm(formularioVazio());
+      setForm(formularioVazio(fuso));
       setErro(null);
       setMarcados(null);
     }
@@ -133,7 +136,7 @@ export function BlocksPanel({
   async function bloquear(confirmado: boolean) {
     if (ocupado) return;
     const texto = erroDoTexto(form.motivo, form.qual, form.detalhe);
-    const periodo = periodoDoBloqueio(form);
+    const periodo = periodoDoBloqueio(form, fuso);
     if (texto || !periodo.ok) {
       setMarcados(null);
       setErro(!periodo.ok ? periodo.erro : texto);
@@ -248,7 +251,7 @@ export function BlocksPanel({
                   <li key={a.id} className="py-2">
                     <div className="font-medium">{a.cliente}</div>
                     <div className="text-xs text-muted-foreground">
-                      {quandoComeca(a.starts_at)}
+                      {quandoComeca(a.starts_at, fuso)}
                       {a.servico ? `, ${a.servico}` : ""}
                       {a.profissional ? `, com ${a.profissional}` : ""}
                     </div>
@@ -451,7 +454,8 @@ export function BlocksPanel({
               <div className="min-w-0">
                 <div className="font-medium text-sm break-words">{b.title}</div>
                 <div className="text-xs text-muted-foreground">
-                  {rotuloDoPeriodo(b.starts_at, b.ends_at)}, {b.professional?.name ?? "Toda a loja"}
+                  {rotuloDoPeriodo(b.starts_at, b.ends_at, fuso)},{" "}
+                  {b.professional?.name ?? "Toda a loja"}
                 </div>
                 {detalheVisivel(b.reason) && (
                   <div className="text-xs text-muted-foreground break-words">{b.reason}</div>
@@ -462,7 +466,7 @@ export function BlocksPanel({
                   variant="ghost"
                   size="icon"
                   className="shrink-0"
-                  aria-label={`Excluir o bloqueio ${b.title}, ${rotuloDoPeriodo(b.starts_at, b.ends_at)}`}
+                  aria-label={`Excluir o bloqueio ${b.title}, ${rotuloDoPeriodo(b.starts_at, b.ends_at, fuso)}`}
                   onClick={() => setParaRemover(b)}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -480,7 +484,7 @@ export function BlocksPanel({
           paraRemover && (
             <>
               O bloqueio “{paraRemover.title}” de{" "}
-              {rotuloDoPeriodo(paraRemover.starts_at, paraRemover.ends_at)} (
+              {rotuloDoPeriodo(paraRemover.starts_at, paraRemover.ends_at, fuso)} (
               {paraRemover.professional?.name ?? "toda a loja"}) deixa de existir e o horário volta
               a ficar livre para agendar.
             </>

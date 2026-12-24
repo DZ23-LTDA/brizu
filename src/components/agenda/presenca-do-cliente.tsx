@@ -30,16 +30,20 @@ export function CanceladoPeloCliente({
   status,
   motivo,
   em,
+  fuso,
 }: {
   status: string;
   motivo: string | null | undefined;
   em: string | null | undefined;
+  /** Fuso da loja (shops.timezone). */
+  fuso?: string;
 }) {
   const canal = motivo && Object.hasOwn(CANAL, motivo) ? CANAL[motivo] : undefined;
   if (status !== "canceled" || !canal) return null;
   return (
     <span className="text-xs text-muted-foreground">
-      Cancelado pelo cliente ({canal}){em ? `, ${formatDateBR(em)} às ${formatTimeBR(em)}` : ""}
+      Cancelado pelo cliente ({canal})
+      {em ? `, ${formatDateBR(em, fuso)} às ${formatTimeBR(em, fuso)}` : ""}
     </span>
   );
 }
@@ -49,15 +53,18 @@ export function RemarcadoPeloCliente({
   status,
   em,
   por,
+  fuso,
 }: {
   status: string;
   em: string | null | undefined;
   por: string | null | undefined;
+  /** Fuso da loja (shops.timezone). */
+  fuso?: string;
 }) {
   if (status === "canceled" || !em || por) return null;
   return (
     <span className="text-xs text-muted-foreground">
-      Remarcado pelo cliente, {formatDateBR(em)} às {formatTimeBR(em)}
+      Remarcado pelo cliente, {formatDateBR(em, fuso)} às {formatTimeBR(em, fuso)}
     </span>
   );
 }

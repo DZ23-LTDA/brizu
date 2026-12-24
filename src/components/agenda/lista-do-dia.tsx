@@ -4,6 +4,7 @@ import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { Badge } from "@/components/ui/badge";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { formatMoney, formatTimeBR } from "@/lib/comum/format";
+import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 import { cn } from "@/lib/utils";
 
 /** O que a lista precisa de cada atendimento (a linha da Agenda tem mais campos). */
@@ -28,10 +29,13 @@ export type AtendimentoDaLista = {
 export function CartaoDeAtendimento({
   a,
   mostrarProfissional,
+  fuso = FUSO_PLATAFORMA,
   onAbrir,
 }: {
   a: AtendimentoDaLista;
   mostrarProfissional: boolean;
+  /** o fuso da loja (shops.timezone): o horário escrito no cartão */
+  fuso?: string;
   onAbrir: (id: string) => void;
 }) {
   const situacao = getStatusDef(toUiStatus(a.status, a.checked_in_at));
@@ -55,7 +59,7 @@ export function CartaoDeAtendimento({
     >
       <span className="min-w-0">
         <span className="block text-sm font-semibold tabular-nums">
-          {formatTimeBR(a.starts_at)} às {formatTimeBR(a.ends_at)}
+          {formatTimeBR(a.starts_at, fuso)} às {formatTimeBR(a.ends_at, fuso)}
         </span>
         <span className={cn("block truncate font-medium", encerrado && "line-through")}>
           {nome}
@@ -89,10 +93,13 @@ export function CartaoDeAtendimento({
 export function ListaDoDia({
   atendimentos,
   profissionalId,
+  fuso = FUSO_PLATAFORMA,
   onAbrir,
 }: {
   atendimentos: AtendimentoDaLista[];
   profissionalId: string | null;
+  /** o fuso da loja (shops.timezone) */
+  fuso?: string;
   onAbrir: (id: string) => void;
 }) {
   const doDia = atendimentos
@@ -109,7 +116,12 @@ export function ListaDoDia({
     <ul className="space-y-2" aria-label="Atendimentos do dia">
       {doDia.map((a) => (
         <li key={a.id}>
-          <CartaoDeAtendimento a={a} mostrarProfissional={!profissionalId} onAbrir={onAbrir} />
+          <CartaoDeAtendimento
+            a={a}
+            mostrarProfissional={!profissionalId}
+            fuso={fuso}
+            onAbrir={onAbrir}
+          />
         </li>
       ))}
     </ul>

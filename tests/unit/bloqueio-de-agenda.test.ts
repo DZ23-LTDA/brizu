@@ -13,10 +13,12 @@ import {
   type FormularioDoBloqueio,
   erroDoTexto,
   periodoDoBloqueio,
+  quandoComeca,
   rotuloDoPeriodo,
   textoReservado,
   tituloNaGrade,
 } from "@/lib/agenda/bloqueio";
+import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -60,7 +62,7 @@ const FORM: FormularioDoBloqueio = {
 
 describe("período do bloqueio, no relógio da loja", () => {
   it("férias de 15 dias: da meia-noite do primeiro à meia-noite depois do último", () => {
-    expect(periodoDoBloqueio(FORM, AGORA)).toEqual({
+    expect(periodoDoBloqueio(FORM, FUSO_PLATAFORMA, AGORA)).toEqual({
       ok: true,
       startsAt: "2027-01-05T03:00:00.000Z",
       endsAt: "2027-01-20T03:00:00.000Z",
@@ -69,19 +71,34 @@ describe("período do bloqueio, no relógio da loja", () => {
 
   it("um dia inteiro e um dia com hora", () => {
     const umDia = { ...FORM, quando: "um_dia" as const, ate: "" };
-    expect(periodoDoBloqueio(umDia, AGORA)).toMatchObject({
+    expect(periodoDoBloqueio(umDia, FUSO_PLATAFORMA, AGORA)).toMatchObject({
       startsAt: "2027-01-05T03:00:00.000Z",
       endsAt: "2027-01-06T03:00:00.000Z",
     });
-    expect(periodoDoBloqueio({ ...umDia, diaInteiro: false }, AGORA)).toMatchObject({
+    expect(
+      periodoDoBloqueio({ ...umDia, diaInteiro: false }, FUSO_PLATAFORMA, AGORA),
+    ).toMatchObject({
       startsAt: "2027-01-05T15:00:00.000Z",
       endsAt: "2027-01-05T16:00:00.000Z",
     });
   });
 
+  it("na loja de Manaus o dia vai de meia-noite a meia-noite de lá, e a hora é a de lá", () => {
+    expect(periodoDoBloqueio(FORM, "America/Manaus", AGORA)).toEqual({
+      ok: true,
+      startsAt: "2027-01-05T04:00:00.000Z",
+      endsAt: "2027-01-20T04:00:00.000Z",
+    });
+    const almoco = { ...FORM, quando: "um_dia" as const, diaInteiro: false };
+    expect(periodoDoBloqueio(almoco, "America/Manaus", AGORA)).toMatchObject({
+      startsAt: "2027-01-05T16:00:00.000Z",
+      endsAt: "2027-01-05T17:00:00.000Z",
+    });
+  });
+
   it("1 ano cabe; um dia a mais não", () => {
-    expect(periodoDoBloqueio({ ...FORM, ate: "2028-01-05" }, AGORA).ok).toBe(true);
-    expect(periodoDoBloqueio({ ...FORM, ate: "2028-01-07" }, AGORA)).toEqual({
+    expect(periodoDoBloqueio({ ...FORM, ate: "2028-01-05" }, FUSO_PLATAFORMA, AGORA).ok).toBe(true);
+    expect(periodoDoBloqueio({ ...FORM, ate: "2028-01-07" }, FUSO_PLATAFORMA, AGORA)).toEqual({
       ok: false,
       erro: ERRO_DURACAO,
     });
@@ -95,13 +112,17 @@ describe("período do bloqueio, no relógio da loja", () => {
     [{ quando: "um_dia", diaInteiro: false, inicio: "13:00", fim: "13:00" }, ERRO_HORA_FINAL],
     [{ quando: "um_dia", diaInteiro: false, inicio: "" }, ERRO_HORA],
   ])("recusa %o", (parte, erro) => {
-    expect(periodoDoBloqueio({ ...FORM, ...parte }, AGORA)).toEqual({ ok: false, erro });
+    expect(periodoDoBloqueio({ ...FORM, ...parte }, FUSO_PLATAFORMA, AGORA)).toEqual({
+      ok: false,
+      erro,
+    });
   });
 
   it("férias que já começaram ainda podem ser lançadas", () => {
-    expect(periodoDoBloqueio({ ...FORM, de: "2026-12-20", ate: "2026-12-24" }, AGORA).ok).toBe(
-      true,
-    );
+    expect(
+      periodoDoBloqueio({ ...FORM, de: "2026-12-20", ate: "2026-12-24" }, FUSO_PLATAFORMA, AGORA)
+        .ok,
+    ).toBe(true);
   });
 });
 
@@ -129,6 +150,17 @@ describe("textos do bloqueio", () => {
     );
   });
 
+  it("no relógio de Manaus: o mesmo período escrito com o dia e a hora de lá", () => {
+    const manaus = "America/Manaus";
+    expect(rotuloDoPeriodo("2027-01-05T04:00:00Z", "2027-01-20T04:00:00Z", manaus)).toBe(
+      "05/01/2027 a 19/01/2027, dia inteiro",
+    );
+    expect(rotuloDoPeriodo("2027-01-05T16:00:00Z", "2027-01-05T17:00:00Z", manaus)).toBe(
+      "05/01/2027, 12:00 às 13:00",
+    );
+    expect(quandoComeca("2027-01-06T03:30:00Z", manaus)).toBe("05/01/2027 às 23:30");
+  });
+
   it("atestado não aparece escrito na grade, que fica à vista no balcão", () => {
     expect(tituloNaGrade("Atestado")).toBe("Ausente");
     expect(tituloNaGrade("atestado médico")).toBe("Ausente");
@@ -149,6 +181,14 @@ describe("bloqueio na grade do dia", () => {
   it("na véspera e no dia da volta não desenha nada", () => {
     expect(faixaDoBloqueio(ferias, "2027-01-04", 9, ALTURA)).toBeNull();
     expect(faixaDoBloqueio(ferias, "2027-01-20", 9, ALTURA)).toBeNull();
+  });
+
+  it("na loja de Manaus a faixa segue o relógio de lá", () => {
+    const almoco = { starts_at: "2027-01-05T16:00:00Z", ends_at: "2027-01-05T17:00:00Z" };
+    expect(faixaDoBloqueio(almoco, "2027-01-05", 9, ALTURA, "America/Manaus")).toEqual({
+      top: 3 * 96,
+      height: 96,
+    });
   });
 
   it("almoço: a posição de sempre", () => {
