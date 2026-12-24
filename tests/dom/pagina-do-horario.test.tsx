@@ -58,6 +58,27 @@ describe("página do horário", () => {
     expect(conversa.getAttribute("href")).toContain("https://wa.me/5561999990000?text=");
   });
 
+  it("traz Como chegar e Salvar no calendário, com o endereço e o horário da loja", async () => {
+    await abrir();
+    const mapa = screen.getByRole("link", { name: /como chegar/i });
+    expect(mapa.getAttribute("href")).toContain("google.com/maps/dir");
+    expect(decodeURIComponent(mapa.getAttribute("href")!)).toContain("Rua 1, Brasília, DF");
+    const ics = screen.getByRole("link", { name: "Salvar no calendário" });
+    const arquivo = decodeURIComponent(ics.getAttribute("href")!);
+    expect(arquivo).toContain("DTSTART:20990102T160000Z");
+    expect(arquivo).toContain("SUMMARY:Corte com Mateo");
+    expect(arquivo).toContain("LOCATION:Rua 1\\, Brasília\\, DF");
+    expect(screen.getByRole("link", { name: /google agenda/i }).getAttribute("href")).toContain(
+      "calendar.google.com",
+    );
+  });
+
+  it("loja sem endereço: sem Como chegar, mas o calendário continua", async () => {
+    await abrir({ endereco: null, cidade: null, uf: null });
+    expect(screen.queryByRole("link", { name: /como chegar/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "Salvar no calendário" })).toBeTruthy();
+  });
+
   it("toque repetido enquanto o pedido não volta não vira segundo pedido", async () => {
     await abrir();
     chamar.mockReturnValue(new Promise(() => {}));

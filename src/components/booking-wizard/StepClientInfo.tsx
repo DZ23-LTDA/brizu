@@ -36,6 +36,7 @@ import {
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import {
   formatarReais,
+  guardarCompromissoDoPagamento,
   guardarLojaDoPagamento,
   guardarToken,
   mensagemDoMotivo,
@@ -49,6 +50,7 @@ import { DEFAULT_TZ, formatQuando } from "@/lib/comum/datetime";
 import { criarTentativa, enderecoDoLogin, LIMITE_DO_ENVIO_MS } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { enderecoEscrito } from "@/lib/loja/contato-loja";
 import { PoliticaDaLoja } from "@/components/shop/politica-da-loja";
 
 function semRespostaDoServidor(err: unknown): boolean {
@@ -310,6 +312,21 @@ export function StepClientInfo({
       const chave = pag?.tipo === "checkout" ? pag.pagamentoId : novaChaveDePagamento();
       if (pag && pag.tipo !== "sem_cobranca" && booked.token) {
         guardarLojaDoPagamento({ slug: shop.slug, nome: shop.name }, booked.token, chave);
+        // o horário vai junto: depois de pagar, a tela de pagamento confirmado
+        // oferece o calendário
+        guardarCompromissoDoPagamento(
+          {
+            id: booked.appointment_id,
+            titulo: `${service.name} com ${professional.name} — ${shop.name}`,
+            inicio: slot.start.toISOString(),
+            fim: slot.end.toISOString(),
+            local: enderecoEscrito(shop),
+            detalhes: `${service.name} com ${professional.name}, ${formatQuando(slot.start, shop.timezone || DEFAULT_TZ)}. Agendado pelo Brizu.`,
+            fuso: shop.timezone || DEFAULT_TZ,
+          },
+          booked.token,
+          chave,
+        );
       }
       const agendado: BookingConfirmationData = {
         when: formatQuando(slot.start, shop.timezone || DEFAULT_TZ),

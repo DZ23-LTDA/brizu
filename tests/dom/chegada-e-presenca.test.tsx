@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+// Meus agendamentos: endereço, Como chegar, calendário e "Vou comparecer".
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const presenca = vi.hoisted(() => ({ fn: vi.fn() }));
+vi.mock("@/lib/cliente/confirmar-presenca.functions", () => ({
+  confirmarMinhaPresenca: (...a: unknown[]) => presenca.fn(...a),
+}));
+
+const { ChegadaEPresenca } = await import("@/components/app/chegada-e-presenca");
+
+const horario = {
+  id: "11111111-2222-4333-8444-555555555555",
+  starts_at: "2099-01-02T16:00:00Z",
+  ends_at: "2099-01-02T17:00:00Z",
+  client_confirmed_at: null,
+  servico: "Massagem",
+  profissional: "Ana",
+  loja: "Spa Lua",
+};
+const contato = {
+  address: "Rua 1",
+  neighborhood: null,
+  city: "Brasília",
+  state: "DF",
+  latitude: null,
+  longitude: null,
+  phone: null,
+};
+
+beforeEach(() => {
+  presenca.fn.mockReset();
+});
+afterEach(cleanup);
+
+describe("ChegadaEPresenca", () => {
+  it("mostra endereço, Como chegar e calendário com o horário e o local", () => {
+    render(<ChegadaEPresenca horario={horario} contato={contato} />);
+    expect(screen.getByText("Rua 1, Brasília, DF")).toBeTruthy();
+    expect(
+      decodeURIComponent(screen.getByRole("link", { name: /como chegar/i }).getAttribute("href")!),
+    ).toContain("Rua 1, Brasília, DF");
+    const ics = decodeURIComponent(
+      screen.getByRole("link", { name: "Salvar no calendário" }).getAttribute("href")!,
+    );
+    expect(ics).toContain("SUMMARY:Massagem com Ana — Spa Lua");
+    expect(ics).toContain("DTEND:20990102T170000Z");
+    expect(screen.getByRole("link", { name: /google agenda/i })).toBeTruthy();
+  });
+
+  it("loja fora da vitrine (sem endereço): sem Como chegar, calendário e presença seguem", () => {
+    render(<ChegadaEPresenca horario={horario} contato={null} />);
+    expect(screen.queryByRole("link", { name: /como chegar/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "Salvar no calendário" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Vou comparecer" })).toBeTruthy();
+  });
+
+  it("sem o fim do horário não há calendário (nada inventado)", () => {
+    render(<ChegadaEPresenca horario={{ ...horario, ends_at: null }} contato={contato} />);
+    expect(screen.queryByRole("link", { name: "Salvar no calendário" })).toBeNull();
+    expect(screen.getByRole("link", { name: /como chegar/i })).toBeTruthy();
+  });
+
+  it("Vou comparecer confirma e vira texto", async () => {
+    presenca.fn.mockResolvedValue({ ok: true });
+    render(<ChegadaEPresenca horario={horario} contato={contato} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vou comparecer" }));
+    expect(await screen.findByText("Presença confirmada. Até lá!")).toBeTruthy();
+    expect(presenca.fn).toHaveBeenCalledWith({ data: { appointmentId: horario.id } });
+    expect(screen.queryByRole("button", { name: "Vou comparecer" })).toBeNull();
+  });
+
+  it("já confirmada antes: só o texto, sem botão", () => {
+    render(
+      <ChegadaEPresenca
+        horario={{ ...horario, client_confirmed_at: "2099-01-01T10:00:00Z" }}
+        contato={contato}
+      />,
+    );
+    expect(screen.getByText("Presença confirmada. Até lá!")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Vou comparecer" })).toBeNull();
+  });
+
+  it("falha: avisa e deixa tentar de novo", async () => {
+    presenca.fn.mockRejectedValueOnce(new Error("rede")).mockResolvedValueOnce({ ok: true });
+    render(<ChegadaEPresenca horario={horario} contato={contato} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vou comparecer" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Não foi possível confirmar agora. Tente de novo.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Vou comparecer" }));
+    await waitFor(() => expect(screen.getByText("Presença confirmada. Até lá!")).toBeTruthy());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("horário já encerrado: diz isso e não confirma", async () => {
+    presenca.fn.mockResolvedValue({ ok: false, motivo: "encerrado" });
+    render(<ChegadaEPresenca horario={horario} contato={contato} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vou comparecer" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Este horário já passou ou foi encerrado.",
+    );
+    expect(screen.getByRole("button", { name: "Vou comparecer" })).toBeTruthy();
+  });
+
+  it("agendamento que não é da conta: diz que não encontrou, sem culpar o horário", async () => {
+    presenca.fn.mockResolvedValue({ ok: false, motivo: "nao_encontrado" });
+    render(<ChegadaEPresenca horario={horario} contato={contato} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vou comparecer" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Não encontramos este agendamento na sua conta.",
+    );
+  });
+
+  it("a lista recarregou com a presença já confirmada no banco: vira texto", () => {
+    const { rerender } = render(<ChegadaEPresenca horario={horario} contato={contato} />);
+    expect(screen.getByRole("button", { name: "Vou comparecer" })).toBeTruthy();
+    rerender(
+      <ChegadaEPresenca
+        horario={{ ...horario, client_confirmed_at: "2099-01-01T10:00:00Z" }}
+        contato={contato}
+      />,
+    );
+    expect(screen.getByText("Presença confirmada. Até lá!")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Vou comparecer" })).toBeNull();
+  });
+});

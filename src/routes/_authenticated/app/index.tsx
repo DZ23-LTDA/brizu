@@ -15,7 +15,13 @@ import {
   idsDeClienteDoUsuario,
 } from "@/lib/cliente/ids-de-cliente-do-usuario";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
-import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
+import { contatosDasLojas, type ContatoParaChegar } from "@/lib/cliente/contatos-das-lojas";
+import {
+  FalhaAoCarregar,
+  SemEnderecoDaLoja,
+  SemNomeDaLoja,
+} from "@/components/app/avisos-de-leitura";
+import { ChegadaEPresenca } from "@/components/app/chegada-e-presenca";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 
 export const Route = createFileRoute("/_authenticated/app/")({
@@ -25,15 +31,18 @@ export const Route = createFileRoute("/_authenticated/app/")({
 type Row = {
   id: string;
   starts_at: string;
+  ends_at: string | null;
+  client_confirmed_at: string | null;
   price: number;
   status: string;
   service: { name: string } | null;
   professional: { name: string } | null;
   shop_id: string;
   shop: { name: string } | null;
+  contato: ContatoParaChegar | null;
 };
 
-type LinhaDoBanco = Omit<Row, "shop">;
+type LinhaDoBanco = Omit<Row, "shop" | "contato">;
 
 function AppHome() {
   const { user } = useAuth();
@@ -41,6 +50,7 @@ function AppHome() {
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
+  const [semEndereco, setSemEndereco] = useState(false);
   const [tick, setTick] = useState(0);
   // depois de cancelar ou remarcar, a lista recarrega e o botão que abriu o diálogo
   // some: o foco vai ao título, em vez de cair no <body>
@@ -59,6 +69,7 @@ function AppHome() {
       setLoading(true);
       setErro(false);
       setSemNomeDaLoja(false);
+      setSemEndereco(false);
       // Falha de leitura vira aviso, nunca "Você não tem agendamentos futuros":
       // a lista vazia faria o cliente achar que o horário dele sumiu.
       const falhou = () => {
@@ -81,7 +92,7 @@ function AppHome() {
         const { data, error } = await supabase
           .from("appointments")
           .select(
-            "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
+            "id, starts_at, ends_at, client_confirmed_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
           )
           .or(filtroDeAgendamentosDoUsuario(user.id, ids))
           .gte("starts_at", new Date().toISOString())
@@ -95,13 +106,17 @@ function AppHome() {
         const linhas = (data ?? []) as unknown as LinhaDoBanco[];
         // Nome da loja à parte (ver nomesDasLojas, que traz também loja fora da
         // vitrine): erro de leitura vira aviso discreto, a lista aparece assim mesmo.
-        const { nomes, falhou: falhouNomes } = await nomesDasLojas(linhas.map((l) => l.shop_id));
+        const lojas = linhas.map((l) => l.shop_id);
+        const [{ nomes, falhou: falhouNomes }, { contatos, falhou: falhouContatos }] =
+          await Promise.all([nomesDasLojas(lojas), contatosDasLojas(lojas)]);
         if (!cancelled) {
           setSemNomeDaLoja(falhouNomes);
+          setSemEndereco(falhouContatos);
           setRows(
             linhas.map((l) => ({
               ...l,
               shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+              contato: contatos.get(l.shop_id) ?? null,
             })),
           );
           setLoading(false);
@@ -137,6 +152,7 @@ function AppHome() {
       ) : (
         <div className="grid gap-2">
           {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTick((t) => t + 1)} />}
+          {semEndereco && <SemEnderecoDaLoja onTentar={() => setTick((t) => t + 1)} />}
           {rows.map((r) => (
             <Card key={r.id} className="p-4">
               <DadosDoAgendamento
@@ -145,6 +161,18 @@ function AppHome() {
                 profissional={r.professional?.name}
                 estabelecimento={r.shop?.name}
                 valor={r.price}
+              />
+              <ChegadaEPresenca
+                horario={{
+                  id: r.id,
+                  starts_at: r.starts_at,
+                  ends_at: r.ends_at,
+                  client_confirmed_at: r.client_confirmed_at,
+                  servico: r.service?.name ?? null,
+                  profissional: r.professional?.name ?? null,
+                  loja: r.shop?.name ?? null,
+                }}
+                contato={r.contato}
               />
               <AppointmentActions
                 appointment={r}

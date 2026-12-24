@@ -3,11 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
+import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import {
+  guardarCompromissoDoPagamento,
   guardarLojaDoPagamento,
   guardarToken,
+  lerCompromissoDoPagamento,
   lerLojaDoPagamento,
   lerToken,
   mensagemDoMotivo,
@@ -84,6 +88,12 @@ function PagamentoDoAgendamentoPage() {
   const [loja, setLoja] = useState<LojaDoPagamento | null>(null);
   useEffect(() => {
     setLoja(lerLojaDoPagamento({ pagamentoId: p, token }));
+  }, [p, token]);
+  // o horário pago, guardado na hora de agendar, para o calendário
+  const [compromisso, setCompromisso] =
+    useState<ReturnType<typeof lerCompromissoDoPagamento>>(null);
+  useEffect(() => {
+    setCompromisso(lerCompromissoDoPagamento({ pagamentoId: p, token }));
   }, [p, token]);
 
   // token da chave ?p= que a tela mostra AGORA: resposta de uma consulta feita
@@ -177,6 +187,7 @@ function PagamentoDoAgendamentoPage() {
         // a volta da Stripe traz ?p=<este pagamento>: o token tem de estar nessa chave
         guardarToken(token, r.pagamentoId);
         if (loja) guardarLojaDoPagamento(loja, token, r.pagamentoId);
+        if (compromisso) guardarCompromissoDoPagamento(compromisso, token, r.pagamentoId);
         window.location.assign(r.url);
         return;
       }
@@ -247,6 +258,17 @@ function PagamentoDoAgendamentoPage() {
               texto={textoDaReserva(reservadoAte, agora)}
             />
           )}
+
+          {situacao === "pago" && compromisso ? (
+            <ComoChegarECalendario
+              compromisso={{
+                ...compromisso,
+                inicio: new Date(compromisso.inicio),
+                fim: new Date(compromisso.fim),
+              }}
+              rota={compromisso.local ? contatosDaLoja({ address: compromisso.local }).rota : null}
+            />
+          ) : null}
 
           {aviso ? (
             <p role="alert" className="text-sm text-destructive">

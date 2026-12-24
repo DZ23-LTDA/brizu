@@ -158,6 +158,78 @@ describe("tela /agendamento/pagamento", () => {
     expect(api.token).toHaveBeenCalledWith("99999999-9999-4999-8999-999999999999");
   }, 180_000);
 
+  describe("calendário depois de pagar o sinal", () => {
+    const P = "99999999-9999-4999-8999-999999999999";
+    const guardar = async () => {
+      const { guardarCompromissoDoPagamento } =
+        await import("@/lib/financeiro/pagamento-agendamento");
+      guardarCompromissoDoPagamento(
+        {
+          id: "a1",
+          titulo: "Massagem com Ana — Spa Lua",
+          inicio: "2099-01-02T16:00:00.000Z",
+          fim: "2099-01-02T17:00:00.000Z",
+          local: "Rua 1, Brasília, DF",
+          detalhes: "Massagem com Ana. Agendado pelo Brizu.",
+          fuso: "America/Sao_Paulo",
+        },
+        "v1.tok.sig",
+        P,
+      );
+    };
+    beforeEach(() => window.sessionStorage.clear());
+
+    it("pago, com o horário guardado: Salvar no calendário, Google Agenda e Como chegar", async () => {
+      busca.valor = { status: "ok", p: P };
+      api.consultar.mockResolvedValue("pago");
+      await guardar();
+      await montar();
+      const ics = await screen.findByRole("link", { name: "Salvar no calendário" });
+      const arquivo = decodeURIComponent(ics.getAttribute("href")!);
+      expect(arquivo).toContain("SUMMARY:Massagem com Ana — Spa Lua");
+      expect(arquivo).toContain("DTSTART:20990102T160000Z");
+      expect(screen.getByRole("link", { name: /google agenda/i })).toBeTruthy();
+      expect(
+        decodeURIComponent(
+          screen.getByRole("link", { name: /como chegar/i }).getAttribute("href")!,
+        ),
+      ).toContain("Rua 1, Brasília, DF");
+    });
+
+    it("horário adulterado na sessão (quebra de linha no id ou no fuso): descartado, sem calendário", async () => {
+      busca.valor = { status: "ok", p: P };
+      api.consultar.mockResolvedValue("pago");
+      await guardar();
+      const chave = Object.keys(window.sessionStorage).find((k) => k.includes("compromisso:p:"))!;
+      const bruto = JSON.parse(window.sessionStorage.getItem(chave)!);
+      window.sessionStorage.setItem(chave, JSON.stringify({ ...bruto, id: "a1\r\nX-INJETADO:1" }));
+      window.sessionStorage.setItem(
+        chave.replace(`:p:${P}`, ":t:v1.tok.sig"),
+        JSON.stringify({ ...bruto, fuso: "America/Sao_Paulo\r\nX-INJETADO:1" }),
+      );
+      await montar();
+      expect(await screen.findByText("Pagamento confirmado")).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Salvar no calendário" })).toBeNull();
+    });
+
+    it("pago sem o horário guardado (outro navegador): sem calendário, nada inventado", async () => {
+      busca.valor = { status: "ok", p: P };
+      api.consultar.mockResolvedValue("pago");
+      await montar();
+      expect(await screen.findByText("Pagamento confirmado")).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Salvar no calendário" })).toBeNull();
+    });
+
+    it("ainda pendente: nada de calendário, a reserva pode cair", async () => {
+      busca.valor = { status: "pendente", p: P };
+      api.consultar.mockResolvedValue("pendente");
+      await guardar();
+      await montar();
+      await screen.findByText(/pagamento pendente/i);
+      expect(screen.queryByRole("link", { name: "Salvar no calendário" })).toBeNull();
+    });
+  });
+
   it("Pix aguardando: nunca diz pago", async () => {
     busca.valor = { status: "ok" };
     api.consultar.mockResolvedValue("aguardando");

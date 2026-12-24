@@ -20,7 +20,13 @@ import {
 import { Remarcar } from "@/components/horario/remarcar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { enderecoEscrito, telefoneBrasileiro } from "@/lib/loja/contato-loja";
+import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
+import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
+import {
+  compromissoDoHorario,
+  enderecoDoHorario,
+  rotaDoHorario,
+} from "@/lib/horario/compromisso-do-horario";
 import {
   chamarLink,
   PORQUE_NAO_CANCELA,
@@ -242,12 +248,9 @@ function Horario({
   }, [escolhendo]);
   const conversa = falarComALoja(h);
   const telefone = telefoneBrasileiro(h.telefone);
-  const endereco = enderecoEscrito({
-    address: h.endereco,
-    neighborhood: h.bairro,
-    city: h.cidade,
-    state: h.uf,
-  });
+  const endereco = enderecoDoHorario(h);
+  const compromisso = compromissoDoHorario(h, quando(h));
+  const rota = rotaDoHorario(h);
   return (
     <Card className="p-6">
       <p className="text-sm text-muted-foreground">{h.loja}</p>
@@ -316,6 +319,7 @@ function Horario({
           </Button>
         )}
       </div>
+      <ComoChegarECalendario compromisso={compromisso} rota={rota} className="mt-2 grid gap-2" />
       {children}
     </Card>
   );

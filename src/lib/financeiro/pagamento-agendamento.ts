@@ -151,6 +151,85 @@ function lojaValida(s: Storage, chave: string): LojaDoPagamento | null {
   }
 }
 
+/**
+ * O horário que o cliente acabou de pagar, para o calendário da tela de
+ * pagamento confirmado. Fica na sessão do navegador, preso ao pagamento e ao
+ * token como a loja (nunca "o último"); sem ele, a tela só não oferece o
+ * calendário.
+ */
+export type CompromissoDoPagamento = {
+  id: string;
+  titulo: string;
+  inicio: string;
+  fim: string;
+  local: string;
+  detalhes: string;
+  fuso: string;
+};
+
+const COMPROMISSO = `${PREFIXO}compromisso`;
+
+export function guardarCompromissoDoPagamento(
+  compromisso: CompromissoDoPagamento,
+  token: string,
+  pagamentoId?: string,
+): void {
+  const s = armazenamento();
+  if (!s || !token) return;
+  try {
+    const valor = JSON.stringify(compromisso);
+    s.setItem(`${COMPROMISSO}:t:${token}`, valor);
+    if (pagamentoId) s.setItem(`${COMPROMISSO}:p:${pagamentoId}`, valor);
+  } catch {
+    // sem sessão: a tela de pagamento confirmado sai sem o botão de calendário
+  }
+}
+
+function compromissoValido(s: Storage, chave: string): CompromissoDoPagamento | null {
+  try {
+    const bruto = JSON.parse(s.getItem(chave) ?? "null") as Record<string, unknown> | null;
+    if (!bruto || typeof bruto !== "object") return null;
+    const { id, titulo, inicio, fim, local, detalhes, fuso } = bruto;
+    if (![id, titulo, inicio, fim, local, detalhes, fuso].every((v) => typeof v === "string")) {
+      return null;
+    }
+    // id e fuso vão crus em linhas do .ics: só formato conhecido (nada de quebra de linha)
+    if (!/^[0-9A-Za-z_-]{1,80}$/.test(id as string)) return null;
+    if (!/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(fuso as string)) return null;
+    const i = new Date(inicio as string);
+    const f = new Date(fim as string);
+    if (Number.isNaN(i.getTime()) || Number.isNaN(f.getTime()) || f <= i) return null;
+    return {
+      id: String(id).slice(0, 80),
+      titulo: String(titulo).slice(0, 200),
+      inicio: i.toISOString(),
+      fim: f.toISOString(),
+      local: String(local).slice(0, 300),
+      detalhes: String(detalhes).slice(0, 400),
+      fuso: String(fuso).slice(0, 60),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function lerCompromissoDoPagamento(chave: {
+  pagamentoId?: string | null;
+  token?: string | null;
+}): CompromissoDoPagamento | null {
+  const s = armazenamento();
+  if (!s) return null;
+  for (const k of [
+    chave.pagamentoId ? `${COMPROMISSO}:p:${chave.pagamentoId}` : null,
+    chave.token ? `${COMPROMISSO}:t:${chave.token}` : null,
+  ]) {
+    if (!k) continue;
+    const c = compromissoValido(s, k);
+    if (c) return c;
+  }
+  return null;
+}
+
 /** Só segue para a página de pagamento da própria Stripe. */
 export function urlDoCheckoutValida(url: string): boolean {
   try {
