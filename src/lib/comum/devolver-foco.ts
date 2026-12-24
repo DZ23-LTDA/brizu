@@ -12,13 +12,29 @@ import * as React from "react";
  * gancho: todo diálogo do produto herda, sem remendo por tela. Havendo gatilho,
  * quem devolve o foco é o próprio Radix.
  *
+ * AVISO SOBRE AVISO. Um aviso que abre logo depois de outro fechar (a agenda faz
+ * isso: "fora do expediente" e depois o conflito do Google) pode montar ANTES de
+ * o Radix devolver o foco do primeiro ao diálogo de baixo. Aí a origem lida na
+ * primeira renderização é o <body> (ou um botão do aviso que está saindo) e, ao
+ * fechar, o foco ia para o <body>: quem usa teclado ou leitor de tela perdia o
+ * lugar na tela. Quando a origem não serve (body, nó fora da página, nó
+ * desabilitado, nó dentro de um diálogo que está fechando), cai para o ÚLTIMO
+ * elemento focado dentro de um diálogo que JÁ estava aberto quando este montou e
+ * continua aberto: o diálogo de baixo (diálogo sem relação não vale). Sem diálogo aberto por
+ * baixo, nada muda: vale o padrão do Radix, como antes. Quem devolve continua
+ * sendo UMA só: este gancho chama preventDefault e foca; a devolução do Radix só
+ * roda se o evento não foi cancelado, então as duas não disputam.
+ *
  * Uso: renderizar `origem` DENTRO do conteúdo e passar `onCloseAutoFocus` a ele.
  */
 
 export function useDevolverFoco(onCloseAutoFocus?: (evento: Event) => void) {
   const quemAbriu = React.useRef<Element | null>(null);
-  const guardar = React.useCallback((elemento: Element | null) => {
+  // os diálogos que já estavam abertos quando este montou: o "de baixo" (só deles vale o plano B)
+  const debaixo = React.useRef<Element[]>([]);
+  const guardar = React.useCallback((elemento: Element | null, abertosAntes: Element[]) => {
     quemAbriu.current = elemento;
+    debaixo.current = abertosAntes;
   }, []);
 
   return {
@@ -26,12 +42,17 @@ export function useDevolverFoco(onCloseAutoFocus?: (evento: Event) => void) {
     onCloseAutoFocus(evento: Event) {
       // a tela pode ter escolhido outro destino (preventDefault): vale o dela
       onCloseAutoFocus?.(evento);
-      const alvo = quemAbriu.current;
       if (evento.defaultPrevented || temGatilho(evento.target)) return;
-      // sem origem útil (body, nó que saiu da página): fica o comportamento padrão
-      if (!(alvo instanceof HTMLElement) || alvo === document.body || !alvo.isConnected) return;
+      const conteudo = evento.target instanceof Element ? evento.target : null;
+      const alvo = quemAbriu.current;
+      // a origem serve? senão, o diálogo de baixo; sem nenhum dos dois fica o padrão do Radix. Um diálogo que
+      // está por cima trava o foco e devolve ao dele: pedir e deixar para ele é o comportamento certo
+      const destino = serve(alvo, conteudo)
+        ? alvo
+        : focadosNoDialogoDeBaixo(conteudo, debaixo.current)[0];
+      if (!destino) return;
       evento.preventDefault();
-      alvo.focus();
+      destino.focus();
     },
   };
 }
@@ -40,12 +61,99 @@ export function useDevolverFoco(onCloseAutoFocus?: (evento: Event) => void) {
  * Guarda quem tinha o foco na PRIMEIRA renderização do conteúdo: antes de ele
  * entrar na página, portanto antes de um `autoFocus` de dentro levar o foco.
  */
-function GuardaOrigem({ guardar }: { guardar: (elemento: Element | null) => void }) {
-  const [origem] = React.useState(() =>
-    typeof document === "undefined" ? null : document.activeElement,
+function GuardaOrigem({
+  guardar,
+}: {
+  guardar: (elemento: Element | null, abertosAntes: Element[]) => void;
+}) {
+  // na primeira renderização o conteúdo ainda não está na página: o diálogo mais de cima que estiver aberto agora
+  // (o último na página: os portais entram em ordem) é o "de baixo"; um modal esconde e trava os demais
+  const [guardado] = React.useState(() =>
+    typeof document === "undefined"
+      ? { origem: null, abertosAntes: [] as Element[] }
+      : {
+          origem: document.activeElement,
+          abertosAntes: Array.from(document.querySelectorAll(SOBREPOSTOS)).filter(
+            (sobreposto) => sobreposto.getAttribute("data-state") === "open",
+          ),
+        },
   );
-  React.useLayoutEffect(() => guardar(origem), [guardar, origem]);
+  // depois do commit, só os que continuam na página (um que saiu no mesmo commit não é o de baixo): o mais de cima
+  React.useLayoutEffect(
+    () =>
+      guardar(
+        guardado.origem,
+        guardado.abertosAntes
+          .filter(
+            (sobreposto) =>
+              sobreposto.isConnected && sobreposto.getAttribute("data-state") === "open",
+          )
+          .slice(-1),
+      ),
+    [guardar, guardado],
+  );
+  // enquanto houver diálogo montado, lembra os últimos focados (para o aviso sobre aviso)
+  React.useLayoutEffect(acompanharFoco, []);
   return null;
+}
+
+const SOBREPOSTOS = '[role="dialog"], [role="alertdialog"]';
+const TAMANHO_DO_HISTORICO = 16;
+/** Últimos elementos que receberam foco, do mais antigo ao mais novo (só enquanto há diálogo montado). */
+const historico: HTMLElement[] = [];
+let dialogosMontados = 0;
+
+function lembrar(elemento: EventTarget | null) {
+  if (!(elemento instanceof HTMLElement) || elemento === document.body) return;
+  const antes = historico.indexOf(elemento);
+  if (antes >= 0) historico.splice(antes, 1);
+  historico.push(elemento);
+  if (historico.length > TAMANHO_DO_HISTORICO) historico.shift();
+}
+
+function aoFocar(evento: Event) {
+  lembrar(evento.target);
+}
+
+function acompanharFoco(): () => void {
+  if (dialogosMontados++ === 0) {
+    document.addEventListener("focusin", aoFocar, true);
+    lembrar(document.activeElement);
+  }
+  return () => {
+    if (--dialogosMontados === 0) {
+      document.removeEventListener("focusin", aoFocar, true);
+      historico.length = 0;
+    }
+  };
+}
+
+const FECHANDO = '[role="dialog"][data-state="closed"], [role="alertdialog"][data-state="closed"]';
+
+/**
+ * O elemento serve de destino? Na página, fora do conteúdo que fecha, habilitado, visível a quem navega
+ * (sem [hidden] nem [inert] acima) e fora de qualquer diálogo que já esteja fechando.
+ */
+function serve(elemento: Element | null, conteudo: Element | null): elemento is HTMLElement {
+  if (!(elemento instanceof HTMLElement) || elemento === document.body || !elemento.isConnected) {
+    return false;
+  }
+  if (conteudo?.contains(elemento)) return false;
+  if (elemento.matches(":disabled")) return false; // inclui o que está num <fieldset disabled>
+  return elemento.closest(`${FECHANDO}, [inert], [hidden]`) === null;
+}
+
+/**
+ * Os elementos focados dentro do diálogo que estava aberto por baixo e continua aberto, do mais recente ao mais
+ * antigo. Diálogo que não era o mais de cima quando este montou não entra.
+ */
+function focadosNoDialogoDeBaixo(conteudo: Element | null, debaixo: Element[]): HTMLElement[] {
+  const abertos = debaixo.filter(
+    (dialogo) => dialogo.isConnected && dialogo.getAttribute("data-state") === "open",
+  );
+  return historico
+    .filter((candidato) => serve(candidato, conteudo) && abertos.some((d) => d.contains(candidato)))
+    .reverse();
 }
 
 /**

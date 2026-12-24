@@ -2,10 +2,10 @@
 // abriu. O Radix só faz isso com um gatilho (DialogTrigger); quase todo diálogo
 // do produto abre por um botão comum. Vale para os três componentes de base: as
 // telas herdam o comportamento, sem remendo próprio.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   AlertDialog,
@@ -310,7 +310,17 @@ describe("foco devolvido: casos de borda", () => {
 // aviso e, ao fechar, o foco volta para dentro do diálogo de baixo. O travamento
 // do clique no navegador é coberto por tests/e2e/agenda-expediente.spec.ts (o
 // jsdom não reproduz a animação de saída).
+//
+// O segundo aviso só abre DEPOIS de o primeiro terminar de fechar (o foco de volta no diálogo de baixo). Antes ele
+// abria num setTimeout(0) disputado com o setTimeout(0) com que o Radix devolve o foco: se o segundo aviso
+// montasse antes da devolução, guardava o <body> como origem e, ao fechar, o foco ia para o <body> para sempre
+// (falha rara no CI, "expected false to be true"; esperar mais não adianta, a ordem é que mudou).
 describe("foco devolvido: alerta empilhado sobre um diálogo", () => {
+  // o que o botão Confirmar deixa para o teste soltar quando o primeiro aviso tiver acabado de fechar
+  let reabrir: (() => void) | null = null;
+  beforeEach(() => {
+    reabrir = null;
+  });
   function Tela() {
     const [dialogo, setDialogo] = useState(false);
     const [aviso, setAviso] = useState<string | null>(null);
@@ -335,7 +345,7 @@ describe("foco devolvido: alerta empilhado sobre um diálogo", () => {
               <AlertDialogAction
                 onClick={() => {
                   setAviso(null);
-                  setTimeout(() => setAviso("Conflito com o Google"), 0);
+                  reabrir = () => setAviso("Conflito com o Google");
                 }}
               >
                 Confirmar
@@ -354,6 +364,11 @@ describe("foco devolvido: alerta empilhado sobre um diálogo", () => {
     const salvar = await screen.findByRole("button", { name: "Salvar" });
     await usuario.click(salvar);
     await usuario.click(await screen.findByRole("button", { name: "Confirmar" }));
+    // o primeiro aviso acabou de fechar quando o foco voltou ao Salvar (o botão do diálogo de baixo que o abriu)
+    await expect.poll(() => document.activeElement).toBe(salvar);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(reabrir).not.toBeNull();
+    act(() => reabrir?.());
     await screen.findByText("Conflito com o Google");
     // o userEvent recusa o clique se o aviso estiver com pointer-events: none
     await usuario.click(screen.getByRole("button", { name: "Voltar" }));
