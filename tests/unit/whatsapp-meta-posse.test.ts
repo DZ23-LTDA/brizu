@@ -36,6 +36,11 @@ import {
   testMetaConnection,
 } from "@/lib/atendimento/whatsapp.server";
 import {
+  ondeEstaONumeroRepetido,
+  textoDoNumeroRepetido,
+  TEXTO_NUMERO_DE_OUTRA_LOJA,
+  TEXTO_NUMERO_EM_OUTRA_CONEXAO_DA_LOJA,
+  TEXTO_NUMERO_REPETIDO_NAO_CONFERIDO,
   TEXTO_POSSE_DEIXOU_DE_CONFERIR,
   TEXTO_SEM_POSSE,
 } from "@/lib/atendimento/posse-do-numero-meta.server";
@@ -44,6 +49,12 @@ const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const DONA = "dona-1";
 const PN = "123456789012345";
 const WABA = "998877665544";
+
+const ERRO_DO_INDICE_DO_NUMERO = {
+  code: "23505",
+  message:
+    'duplicate key value violates unique constraint "integration_providers_whatsapp_phone_number_id_unico"',
+};
 
 function banco(linhas: Record<string, unknown>[] = []) {
   g.admin = makeSupabaseMock(
@@ -234,6 +245,108 @@ describe("linha antiga do painel (token só em secret_refs)", () => {
         DONA,
       ),
     ).rejects.toThrow("mudou enquanto a conferência rodava");
+  });
+
+  it.each([
+    [
+      "linha da própria loja criada por outra aba (duplo clique)",
+      LOJA,
+      "mudou enquanto a conferência rodava",
+    ],
+    ["número de fato em outra loja", "loja-de-outra-dona", TEXTO_NUMERO_DE_OUTRA_LOJA],
+  ])("23505 do índice do número no primeiro salvar, %s", async (_caso, dona, mensagem) => {
+    g.admin = makeSupabaseMock(
+      { integration_providers: [], whatsapp_audit_logs: [] },
+      { gravar: true, erros: { "integration_providers.insert": ERRO_DO_INDICE_DO_NUMERO } },
+    );
+    g.provar.mockImplementation(async () => {
+      // enquanto a Meta respondia, outra gravação pôs o número numa linha
+      g.admin!.tabelas.integration_providers!.push({
+        id: "ip-da-outra-gravacao",
+        shop_id: dona,
+        provider: "cloud_api",
+        kind: "whatsapp",
+        config: { phone_number_id: PN },
+      });
+      return { ok: true, wabaId: WABA, displayPhoneNumber: null };
+    });
+    const erro = await saveMetaCredentials(
+      LOJA,
+      { phoneNumberId: PN, wabaId: WABA, accessToken: "token-novo-12345" },
+      DONA,
+    ).catch((e: Error) => e);
+    expect((erro as Error).message).toContain(mensagem);
+    expect((erro as Error).message).not.toContain("loja-de-outra-dona");
+  });
+
+  it.each([
+    [
+      "conexão de outro provedor da própria loja",
+      LOJA,
+      "outro-provedor",
+      TEXTO_NUMERO_EM_OUTRA_CONEXAO_DA_LOJA,
+    ],
+    ["linha da Meta de outra loja", "loja-de-outra-dona", "cloud_api", TEXTO_NUMERO_DE_OUTRA_LOJA],
+  ])(
+    "23505 do índice do número ao trocar o número, %s: diz onde está (não pede para tentar de novo)",
+    async (_caso, dona, provider, mensagem) => {
+      g.admin = makeSupabaseMock(
+        {
+          integration_providers: [
+            linhaSalva(),
+            {
+              id: "ip-outra",
+              shop_id: dona,
+              provider,
+              kind: "whatsapp",
+              config: { phone_number_id: "777777777777" },
+            },
+          ],
+          whatsapp_audit_logs: [],
+        },
+        { gravar: true, erros: { "integration_providers.update": ERRO_DO_INDICE_DO_NUMERO } },
+      );
+      g.provar.mockResolvedValue({ ok: true, wabaId: WABA, displayPhoneNumber: null });
+      await expect(
+        saveMetaCredentials(LOJA, { phoneNumberId: "777777777777", wabaId: WABA }, DONA),
+      ).rejects.toThrow(mensagem);
+    },
+  );
+
+  it("23505 do índice do número e a colisão já desfeita: pede para tentar de novo, sem acusar outra empresa", async () => {
+    g.admin = makeSupabaseMock(
+      { integration_providers: [], whatsapp_audit_logs: [] },
+      { gravar: true, erros: { "integration_providers.insert": ERRO_DO_INDICE_DO_NUMERO } },
+    );
+    g.provar.mockResolvedValue({ ok: true, wabaId: WABA, displayPhoneNumber: null });
+    const erro = await saveMetaCredentials(
+      LOJA,
+      { phoneNumberId: PN, wabaId: WABA, accessToken: "token-novo-12345" },
+      DONA,
+    ).catch((e: Error) => e);
+    expect((erro as Error).message).toContain("mudou enquanto a conferência rodava");
+    expect((erro as Error).message).not.toContain("outra empresa");
+  });
+
+  it("23505 do índice do número com a releitura falhando: não afirma onde está e pede para tentar depois", async () => {
+    g.admin = makeSupabaseMock(
+      { integration_providers: [], whatsapp_audit_logs: [] },
+      {
+        gravar: true,
+        erros: {
+          "integration_providers.insert": ERRO_DO_INDICE_DO_NUMERO,
+          "integration_providers.select": { message: "falha de leitura" },
+        },
+      },
+    );
+    g.provar.mockResolvedValue({ ok: true, wabaId: WABA, displayPhoneNumber: null });
+    // getMetaProviderRow também lê a tabela: o erro de leitura derruba o salvar antes do insert, então
+    // o desfecho "não conferido" é provado direto na releitura
+    expect(await ondeEstaONumeroRepetido(g.admin as never, LOJA, PN, null)).toBe("nao_conferido");
+    expect(textoDoNumeroRepetido("nao_conferido", "tente de novo")).toBe(
+      TEXTO_NUMERO_REPETIDO_NAO_CONFERIDO,
+    );
+    expect(TEXTO_NUMERO_REPETIDO_NAO_CONFERIDO).not.toContain("outra empresa");
   });
 
   it("App Secret legado vira cifrado e o verify_token fica em secret_refs", async () => {

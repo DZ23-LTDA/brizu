@@ -17,9 +17,10 @@ import { credentialMetadata, decryptSecret, encryptSecret } from "../infra/secre
 import {
   ehNumeroDeOutraLoja,
   ehLinhaDaLojaJaCriada,
+  ondeEstaONumeroRepetido,
+  textoDoNumeroRepetido,
   PosseDoNumeroNaoProvada,
   provarPosseDoNumeroMeta,
-  TEXTO_NUMERO_DE_OUTRA_LOJA,
   TEXTO_SEM_POSSE,
   TEXTO_POSSE_DEIXOU_DE_CONFERIR,
 } from "@/lib/atendimento/posse-do-numero-meta.server";
@@ -127,7 +128,7 @@ async function upsertMetaProvider(
           : consulta.eq("updated_at", existing.updated_at);
     }
     const { data, error } = await consulta.select("id");
-    if (ehNumeroDeOutraLoja(error)) throw new Error(TEXTO_NUMERO_DE_OUTRA_LOJA);
+    if (ehNumeroDeOutraLoja(error)) await recusarNumeroRepetido(shopId, fields, existing.id);
     if (error) throw new Error(`integration_providers update: ${error.message}`);
     if (lidaAntes !== undefined && (data ?? []).length === 0) throw new Error(TEXTO_MUDOU_NO_MEIO);
   } else {
@@ -140,11 +141,28 @@ async function upsertMetaProvider(
       enabled: fields.enabled ?? true,
       ...posse,
     });
-    if (ehNumeroDeOutraLoja(error)) throw new Error(TEXTO_NUMERO_DE_OUTRA_LOJA);
+    if (ehNumeroDeOutraLoja(error)) await recusarNumeroRepetido(shopId, fields, null);
     // outra aba criou a linha da Meta desta loja enquanto a Meta respondia
     if (ehLinhaDaLojaJaCriada(error)) throw new Error(TEXTO_MUDOU_NO_MEIO);
     if (error) throw new Error(`integration_providers insert: ${error.message}`);
   }
+}
+
+/**
+ * 23505 do índice do número: relê as linhas desta loja e diz à dona onde o número está (duplo
+ * clique, outra conexão desta loja, outra empresa, ou não deu para conferir). Sempre lança.
+ */
+async function recusarNumeroRepetido(
+  shopId: string,
+  fields: { config?: Record<string, unknown> },
+  excetoId: string | null,
+): Promise<never> {
+  const numero = fields.config?.phone_number_id;
+  const onde =
+    typeof numero === "string"
+      ? await ondeEstaONumeroRepetido(supabaseAdmin, shopId, numero, excetoId)
+      : "nao_conferido";
+  throw new Error(textoDoNumeroRepetido(onde, TEXTO_MUDOU_NO_MEIO));
 }
 
 const TEXTO_MUDOU_NO_MEIO =

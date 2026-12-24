@@ -11,6 +11,10 @@
  * motivos de recusa são códigos fixos.
  */
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { logger } from "@/lib/infra/logger";
+
 const GRAPH = "https://graph.facebook.com/v21.0";
 const PRAZO_MS = 10_000;
 /** páginas de 100 números; um WABA com mais de 500 números não é o caso de uma loja */
@@ -78,6 +82,12 @@ export class PosseDoNumeroNaoProvada extends Error {
 /** Texto quando o número já está, com posse, em outra linha (índice único da 003122). */
 export const TEXTO_NUMERO_DE_OUTRA_LOJA =
   "Este número já está ligado a outra empresa no Brizu. Se ele é seu, fale com o suporte para liberar.";
+
+export const TEXTO_NUMERO_EM_OUTRA_CONEXAO_DA_LOJA =
+  "Este número já está em outra conexão de WhatsApp desta empresa no Brizu. Remova essa conexão e salve de novo.";
+
+export const TEXTO_NUMERO_REPETIDO_NAO_CONFERIDO =
+  "Este número já está em uso no Brizu e não deu para conferir agora onde. Nada foi gravado: tente de novo em alguns minutos; se continuar, fale com o suporte.";
 
 // erros passageiros da Graph API, que chegam também em HTTP 400: limites de chamadas (4, 17, 32, 613,
 // 80001 a 80014, 130429) e falha temporária (1, 2). Não dizem nada sobre o número: não derrubam a posse.
@@ -190,6 +200,86 @@ export function ehLinhaDaLojaJaCriada(erro: { code?: string | null; message?: st
     erro?.code === "23505" &&
     /integration_providers_shop_id_kind_provider_key/.test(erro.message ?? "")
   );
+}
+
+/**
+ * Depois do 23505 do índice do número (que vale para qualquer conexão de WhatsApp, de qualquer
+ * provedor), onde o número já está. Só lê linhas desta loja: nada da outra loja chega à tela.
+ * - linha_da_meta_desta_loja: outra aba criou a linha da Meta enquanto a Meta respondia (duplo
+ *   clique no primeiro salvar); tentar de novo resolve.
+ * - outra_conexao_desta_loja: o número está numa conexão de outro provedor desta loja; tentar de
+ *   novo não resolve, a dona precisa remover aquela conexão (desligar mantém o número na linha, e o
+ *   índice vale também para conexões desligadas).
+ * - outra_loja: o número está numa linha de outra loja (a segunda leitura só confere se ela existe;
+ *   nada dela volta).
+ * - colisao_desfeita: nenhuma linha tem mais o número (quem colidiu foi removido ou mudou no meio);
+ *   tentar de novo resolve, e não se acusa outra empresa sem uma linha que sustente.
+ * - nao_conferido: uma das leituras falhou; não dá para afirmar nada, e o erro vai para o log.
+ */
+export type OndeEstaONumero =
+  | "linha_da_meta_desta_loja"
+  | "outra_conexao_desta_loja"
+  | "outra_loja"
+  | "colisao_desfeita"
+  | "nao_conferido";
+
+export async function ondeEstaONumeroRepetido(
+  admin: SupabaseClient<Database>,
+  shopId: string,
+  phoneNumberId: string,
+  excetoId: string | null,
+): Promise<OndeEstaONumero> {
+  let consulta = admin
+    .from("integration_providers")
+    .select("provider")
+    .eq("shop_id", shopId)
+    .eq("kind", "whatsapp")
+    .eq("config->>phone_number_id", phoneNumberId);
+  if (excetoId) consulta = consulta.neq("id", excetoId);
+  const { data, error } = await consulta;
+  if (error) {
+    logger.error("[whatsapp] releitura do número repetido falhou", { shopId, erro: error.message });
+    return "nao_conferido";
+  }
+  const linhas = (data ?? []) as { provider: string | null }[];
+  if (linhas.some((l) => l.provider === "cloud_api")) return "linha_da_meta_desta_loja";
+  if (linhas.length > 0) return "outra_conexao_desta_loja";
+  const fora = await admin
+    .from("integration_providers")
+    .select("id")
+    .eq("kind", "whatsapp")
+    .eq("config->>phone_number_id", phoneNumberId)
+    .neq("shop_id", shopId)
+    .limit(1);
+  if (fora.error) {
+    logger.error("[whatsapp] releitura do número repetido falhou", {
+      shopId,
+      erro: fora.error.message,
+    });
+    return "nao_conferido";
+  }
+  return (fora.data ?? []).length > 0 ? "outra_loja" : "colisao_desfeita";
+}
+
+/** O texto que a dona vê para cada desfecho; o do duplo clique é o "tente de novo" de quem chama. */
+export function textoDoNumeroRepetido(onde: OndeEstaONumero, textoTenteDeNovo: string): string {
+  switch (onde) {
+    case "linha_da_meta_desta_loja":
+    case "colisao_desfeita":
+      return textoTenteDeNovo;
+    case "outra_conexao_desta_loja":
+      return TEXTO_NUMERO_EM_OUTRA_CONEXAO_DA_LOJA;
+    case "outra_loja":
+      return TEXTO_NUMERO_DE_OUTRA_LOJA;
+    case "nao_conferido":
+      return TEXTO_NUMERO_REPETIDO_NAO_CONFERIDO;
+    default: {
+      // desfecho novo sem texto: o tsc acusa aqui; em execução, nunca acusar outra empresa à toa
+      const semTexto: never = onde;
+      void semTexto;
+      return TEXTO_NUMERO_REPETIDO_NAO_CONFERIDO;
+    }
+  }
 }
 
 /** O erro do Postgres/PostgREST é a violação do índice único do número (23505)? */

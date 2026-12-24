@@ -108,6 +108,12 @@ function banco(opcoes: { provedor?: string; gestao?: boolean; dono?: boolean } =
   );
 }
 
+const ERRO_DO_INDICE_DO_NUMERO = {
+  code: "23505",
+  message:
+    'duplicate key value violates unique constraint "integration_providers_whatsapp_phone_number_id_unico"',
+};
+
 beforeEach(() => {
   estado.vivo.mockReset();
   estado.provar
@@ -326,6 +332,37 @@ describe("credenciais da Meta", () => {
     expect(estado.provar).toHaveBeenCalledWith(
       expect.objectContaining({ accessToken: "token-novo-digitado" }),
     );
+  });
+
+  it.each([
+    ["linha da própria loja criada por outra aba (duplo clique)", LOJA, "tente de novo"],
+    ["número de fato em outra loja", "loja-de-outra-dona", "ligado a outra empresa"],
+  ])("23505 do índice do número no primeiro salvar, %s", async (_caso, dona, mensagem) => {
+    const tabelas = banco().tabelas;
+    tabelas.integration_providers = [];
+    estado.admin = makeSupabaseMock(tabelas, {
+      gravar: true,
+      erros: { "integration_providers.insert": ERRO_DO_INDICE_DO_NUMERO },
+    });
+    estado.provar.mockImplementationOnce(async () => {
+      // enquanto a Meta respondia, outra gravação pôs o número numa linha
+      estado.admin!.tabelas.integration_providers!.push({
+        id: "ip-da-outra-gravacao",
+        shop_id: dona,
+        provider: "cloud_api",
+        kind: "whatsapp",
+        config: { phone_number_id: "pn-novo" },
+      });
+      return { ok: true, wabaId: "waba-1", displayPhoneNumber: null };
+    });
+    const erro = await chamar(
+      updateMetaCredentials,
+      { shopId: LOJA, phoneNumberId: "pn-novo", accessToken: "token-novo", verifyToken: "vt-novo" },
+      banco(),
+    ).catch((e: Error) => e);
+    expect((erro as Error).message).toContain(mensagem);
+    // nada da outra loja vai para a tela
+    expect((erro as Error).message).not.toContain("loja-de-outra-dona");
   });
 
   it("B2: removida por outra aba enquanto a Meta respondia, o salvar não a reativa", async () => {

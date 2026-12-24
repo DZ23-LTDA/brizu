@@ -217,7 +217,8 @@ export const updateMetaCredentials = createServerFn({ method: "POST" })
       PosseDoNumeroNaoProvada,
       ehNumeroDeOutraLoja,
       ehLinhaDaLojaJaCriada,
-      TEXTO_NUMERO_DE_OUTRA_LOJA,
+      ondeEstaONumeroRepetido,
+      textoDoNumeroRepetido,
     } = await import("@/lib/atendimento/posse-do-numero-meta.server");
     const prova = await provarPosseDoNumeroMeta({ phoneNumberId, wabaId, accessToken });
     // regra (a): salvar recusado não mexe na linha; o que falhou foi o que a dona digitou agora, e a
@@ -280,13 +281,21 @@ export const updateMetaCredentials = createServerFn({ method: "POST" })
         .insert({ shop_id: data.shopId, provider: "cloud_api", kind: "whatsapp", ...campos }));
     }
 
-    if (ehNumeroDeOutraLoja(error)) throw new Error(TEXTO_NUMERO_DE_OUTRA_LOJA);
-    // outra aba criou a linha da Meta desta loja enquanto a Meta respondia
-    if (ehLinhaDaLojaJaCriada(error)) {
-      throw new Error(
-        "A conexão com a Meta mudou enquanto a conferência rodava. Nada foi gravado: tente de novo.",
+    const tenteDeNovo =
+      "A conexão com a Meta mudou enquanto a conferência rodava. Nada foi gravado: tente de novo.";
+    // número repetido: relê as linhas desta loja e diz onde ele está (duplo clique, outra conexão
+    // desta loja, outra empresa, ou não deu para conferir), sem mostrar nada de outra loja
+    if (ehNumeroDeOutraLoja(error)) {
+      const onde = await ondeEstaONumeroRepetido(
+        supabaseAdmin,
+        data.shopId,
+        phoneNumberId,
+        existing?.id ?? null,
       );
+      throw new Error(textoDoNumeroRepetido(onde, tenteDeNovo));
     }
+    // outra aba criou a linha da Meta desta loja enquanto a Meta respondia
+    if (ehLinhaDaLojaJaCriada(error)) throw new Error(tenteDeNovo);
     if (error) throw error;
 
     return { ok: true };
