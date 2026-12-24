@@ -37,7 +37,10 @@ describe("estado da disponibilidade", () => {
   });
 
   it("toda nota que o motor emite está classificada, em uma lista só", () => {
-    const motor = readFileSync("src/lib/availability.server.ts", "utf8");
+    // as duas etapas do motor: ler e resolver
+    const motor = ["src/lib/availability.server.ts", "src/lib/agenda/motor/resolver-dia.ts"]
+      .map((arquivo) => readFileSync(arquivo, "utf8"))
+      .join("\n");
     const emitidas = new Set<string>();
     for (const m of motor.matchAll(/notes(?:\.push\(|: \[)\s*"([a-z_]+)"/g)) emitidas.add(m[1]!);
     for (const m of motor.matchAll(/"(fully_booked|[a-z_]+_error|[a-z_]+_invalid)"/g))

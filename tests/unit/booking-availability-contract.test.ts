@@ -6,7 +6,10 @@ import { belongsToVertical, VERTICALS, type VerticalDef } from "@/lib/marketplac
 import { funcao } from "../support/schema-brizu";
 
 const sitemap = readFileSync("src/routes/api/public/sitemap.xml.ts", "utf8");
-const availability = readFileSync("src/lib/availability.server.ts", "utf8");
+// as duas etapas do motor: ler e resolver
+const availability = ["src/lib/availability.server.ts", "src/lib/agenda/motor/resolver-dia.ts"]
+  .map((arquivo) => readFileSync(arquivo, "utf8"))
+  .join("\n");
 const publicAvailability = readFileSync("src/lib/availability.functions.ts", "utf8");
 const publicBooking = readFileSync("src/routes/api/public/booking.ts", "utf8");
 const wizard = readFileSync("src/routes/agendar.$shopSlug.tsx", "utf8");
