@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, UsersRound } from "lucide-react";
+import { IdCard, Loader2, UsersRound } from "lucide-react";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
@@ -14,6 +14,7 @@ import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
 import { ClientesQueSumiram } from "@/components/admin/clientes-que-sumiram";
 import { ClientesPossiveisDuplicadas } from "@/components/admin/clientes-possiveis-duplicadas";
 import { CorrigirTelefoneDialog } from "@/components/admin/corrigir-telefone-dialog";
+import { FichaDoClienteDialog } from "@/components/admin/ficha-do-cliente-dialog";
 import { NewClientDialog } from "@/components/admin/new-client-dialog";
 import { telefoneInvalido, useQuantasDuplicadas } from "@/lib/clientes/conciliacao-de-telefones";
 import { dataCurta } from "@/lib/clientes/data-curta";
@@ -176,6 +177,9 @@ function ClientsPage() {
     loja: string;
   } | null>(null);
   if (corrigir && corrigir.loja !== shopId) setCorrigir(null);
+  // a ficha aberta é da loja em que foi aberta: trocar de loja fecha
+  const [fichaAberta, setFichaAberta] = useState<{ id: string; loja: string } | null>(null);
+  if (fichaAberta && fichaAberta.loja !== shopId) setFichaAberta(null);
   // a equipe da loja (gestão e recepção) lê as duplicadas; o profissional não
   const duplicadas = useQuantasDuplicadas(equipe ? shopId : null);
   const [q, setQ] = useState("");
@@ -544,17 +548,28 @@ function ClientsPage() {
                     </td>
                     <td className="py-3 text-right">
                       {l.temCadastro && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={`Grupos de ${l.name}`}
-                          onClick={() =>
-                            shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
-                          }
-                        >
-                          <UsersRound className="h-4 w-4 mr-1" />
-                          Grupos
-                        </Button>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Abrir ficha de ${l.name}`}
+                            onClick={() => shop && setFichaAberta({ id: l.id, loja: shop.id })}
+                          >
+                            <IdCard className="h-4 w-4 mr-1" aria-hidden="true" />
+                            Abrir ficha
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Grupos de ${l.name}`}
+                            onClick={() =>
+                              shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
+                            }
+                          >
+                            <UsersRound className="h-4 w-4 mr-1" />
+                            Grupos
+                          </Button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -629,18 +644,28 @@ function ClientsPage() {
                   </dl>
                 </details>
                 {l.temCadastro && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Grupos de ${l.name}`}
-                    className="mt-3"
-                    onClick={() =>
-                      shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
-                    }
-                  >
-                    <UsersRound className="h-4 w-4 mr-1" />
-                    Grupos
-                  </Button>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Abrir ficha de ${l.name}`}
+                      onClick={() => shop && setFichaAberta({ id: l.id, loja: shop.id })}
+                    >
+                      <IdCard className="h-4 w-4 mr-1" aria-hidden="true" />
+                      Abrir ficha
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Grupos de ${l.name}`}
+                      onClick={() =>
+                        shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
+                      }
+                    >
+                      <UsersRound className="h-4 w-4 mr-1" />
+                      Grupos
+                    </Button>
+                  </div>
                 )}
               </li>
             ))}
@@ -682,6 +707,14 @@ function ClientsPage() {
           shopId={shop.id}
           cliente={corrigir && corrigir.loja === shop.id ? corrigir : null}
           onOpenChange={(aberto) => !aberto && setCorrigir(null)}
+        />
+      )}
+
+      {shop && (
+        <FichaDoClienteDialog
+          shopId={shop.id}
+          fichaId={fichaAberta && fichaAberta.loja === shop.id ? fichaAberta.id : null}
+          onOpenChange={(aberto) => !aberto && setFichaAberta(null)}
         />
       )}
 
