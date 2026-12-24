@@ -1,0 +1,418 @@
+// R58 F0.2b: a tela que pergunta "onde?" em /sou-cliente quando a URL não tem estado e
+// cidade. Não lista estabelecimentos; a pessoa segue por atalho, pelo campo ou pela localização.
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), sugerir: vi.fn() }));
+
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@/lib/marketplace/cidades-do-catalogo.functions", () => ({
+  buscarSugestoesDeCidade: mocks.sugerir,
+}));
+vi.mock("@/components/marketplace/indicar-salao", () => ({
+  IndicarSalao: (p: { cidadeNome: string; uf: string | null }) => (
+    <div data-testid="indicar">
+      {p.cidadeNome}|{p.uf ?? "sem-uf"}
+    </div>
+  ),
+}));
+
+import { EscolhaDeCidade } from "@/components/catalog/escolha-de-cidade";
+import type { DadosDaEscolha } from "@/lib/marketplace/escolha-de-cidade.functions";
+import type { BuscaDaRota } from "@/lib/marketplace/sou-cliente-carga";
+
+const SEM_FILTRO: BuscaDaRota = {
+  q: "",
+  uf: "",
+  cidade: "",
+  bairro: "",
+  servico: "",
+  disponibilidade: "",
+  pagina: 1,
+  data: "",
+};
+const ESCOLHA: DadosDaEscolha = {
+  disponivel: true,
+  atalhos: [
+    { uf: "SP", cidade: "São Paulo" },
+    { uf: "DF", cidade: "Brasília" },
+  ],
+  estados: ["DF", "SP"],
+  doEstado: [],
+  comONome: [],
+};
+
+type Props = Parameters<typeof EscolhaDeCidade>[0];
+function montar(props: Partial<Props> = {}) {
+  const aoUsarLocalizacao = vi.fn();
+  render(
+    <EscolhaDeCidade
+      busca={SEM_FILTRO}
+      motivo="sem-lugar"
+      escolha={ESCOLHA}
+      aoUsarLocalizacao={aoUsarLocalizacao}
+      {...props}
+    />,
+  );
+  return { aoUsarLocalizacao, campo: screen.getByRole("combobox", { name: "Sua cidade" }) };
+}
+
+/** Digita e deixa a espera da digitação (200 ms) passar. */
+async function digitar(campo: HTMLElement, texto: string) {
+  fireEvent.change(campo, { target: { value: texto } });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(200);
+  });
+}
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  Element.prototype.scrollIntoView = () => {};
+});
+beforeEach(() => {
+  vi.useFakeTimers();
+  mocks.navigate.mockReset();
+  mocks.sugerir.mockReset();
+  mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("escolha de cidade: primeira tela, sem lugar", () => {
+  it("um h1, o campo, a localização, os ramos e os atalhos; nenhuma lista de estabelecimentos", () => {
+    montar();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Encontre onde agendar");
+    expect(screen.getByRole("button", { name: "Usar minha localização" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Usamos sua localização só para ordenar por distância; ela não fica salva."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "O que você procura?" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Cidades com mais estabelecimentos" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/estabelecimentos? encontrados?/)).toBeNull();
+    expect(screen.queryByRole("form", { name: "Filtros do catálogo" })).toBeNull();
+    // o foco não é jogado no campo (não abre o teclado sozinho no celular)
+    expect(screen.getByRole("combobox", { name: "Sua cidade" })).not.toHaveFocus();
+  });
+
+  it("os atalhos são links para estado + cidade, sem número", () => {
+    montar();
+    const atalho = screen.getByRole("link", { name: "São Paulo, SP" });
+    expect(atalho).toHaveAttribute("href", "/sou-cliente?uf=SP&cidade=S%C3%A3o+Paulo");
+    expect(screen.getByRole("link", { name: "Brasília, DF" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\d+\s+(estabelecimentos|perfis|lojas)/);
+  });
+
+  it('"Ver por estado" lista os estados com cidade, por nome, cada um levando às cidades dele', () => {
+    montar({ busca: { ...SEM_FILTRO, servico: "Corte" } });
+    const estados = screen.getByText("Ver por estado").closest("details")!;
+    expect(within(estados).getByRole("link", { name: "São Paulo" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?uf=SP&servico=Corte",
+    );
+    expect(within(estados).getByRole("link", { name: "Distrito Federal" })).toBeInTheDocument();
+  });
+
+  it("um ramo marcado segue junto nos atalhos; desmarcar tira", () => {
+    montar();
+    const ramo = screen.getByRole("button", { name: "Barbearia" });
+    expect(ramo).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(ramo);
+    expect(ramo).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Barbearia em qual cidade?",
+    );
+    expect(screen.getByRole("link", { name: "Brasília, DF" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=Barbearia&uf=DF&cidade=Bras%C3%ADlia",
+    );
+    fireEvent.click(ramo);
+    expect(ramo).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("link", { name: "Brasília, DF" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?uf=DF&cidade=Bras%C3%ADlia",
+    );
+  });
+});
+
+describe("escolha de cidade: o campo", () => {
+  it("sugere depois de 2 letras e da pausa na digitação; escolher vai para estado + cidade", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar({ busca: { ...SEM_FILTRO, servico: "Corte", data: "2099-01-01" } });
+    fireEvent.change(campo, { target: { value: "c" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(mocks.sugerir).not.toHaveBeenCalled();
+    fireEvent.change(campo, { target: { value: "ca" } });
+    fireEvent.change(campo, { target: { value: "cam" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(199);
+    });
+    expect(mocks.sugerir).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    // um pedido só, do texto mais recente, sem o campo de estado quando não há estado
+    expect(mocks.sugerir.mock.calls).toEqual([[{ data: { texto: "cam" } }]]);
+    const opcao = screen.getByRole("option", { name: /Campinas, São Paulo/ });
+    fireEvent.click(opcao);
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: "/sou-cliente",
+      search: expect.objectContaining({
+        uf: "SP",
+        cidade: "Campinas",
+        servico: "Corte",
+        data: "2099-01-01",
+        pagina: 1,
+      }),
+    });
+  });
+
+  it('"Nome, UF" com Enter funciona fora das sugestões', async () => {
+    const { campo } = montar();
+    await digitar(campo, "Xis do Norte, mg");
+    expect(mocks.sugerir).toHaveBeenLastCalledWith({ data: { texto: "Xis do Norte", uf: "MG" } });
+    fireEvent.keyDown(campo, { key: "Enter" });
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: "/sou-cliente",
+      search: expect.objectContaining({ uf: "MG", cidade: "Xis do Norte", pagina: 1 }),
+    });
+  });
+
+  it("estado pela metade não some com as sugestões nem diz que a cidade não existe", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    await digitar(campo, "Campinas, S");
+    expect(mocks.sugerir).toHaveBeenLastCalledWith({ data: { texto: "Campinas" } });
+    expect(screen.getByRole("option", { name: /Campinas/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Ainda não há estabelecimentos/)).toBeNull();
+  });
+
+  it("limite de ritmo ou lista indisponível: sem sugestões, e o Enter com estado segue funcionando", async () => {
+    for (const estado of ["limite", "indisponivel"]) {
+      mocks.navigate.mockReset();
+      mocks.sugerir.mockResolvedValue({ estado, cidades: [] });
+      const { campo } = montar();
+      await digitar(campo, "Campinas SP");
+      expect(screen.queryAllByRole("option")).toHaveLength(0);
+      expect(screen.queryByText(/Ainda não há estabelecimentos/)).toBeNull();
+      fireEvent.keyDown(campo, { key: "Enter" });
+      expect(mocks.navigate).toHaveBeenCalledWith({
+        to: "/sou-cliente",
+        search: expect.objectContaining({ uf: "SP", cidade: "Campinas" }),
+      });
+      cleanup();
+    }
+  });
+
+  it("pedido de sugestões que falha não derruba a tela", async () => {
+    mocks.sugerir.mockRejectedValue(new Error("rede"));
+    const { campo } = montar();
+    await digitar(campo, "Campinas");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(campo).toBeInTheDocument();
+  });
+
+  it("só o nome, sem sugestão: avisa, oferece as saídas e o Enter pergunta o estado", async () => {
+    const { campo } = montar();
+    await digitar(campo, "Xis");
+    expect(screen.getByText("Ainda não há estabelecimentos em “Xis”.")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Ver cidades por estado" })).toBeInTheDocument();
+    fireEvent.keyDown(campo, { key: "Enter" });
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    const estado = screen.getByLabelText("Em qual estado fica Xis?");
+    expect(within(estado).getAllByRole("option")).toHaveLength(28);
+    fireEvent.change(estado, { target: { value: "GO" } });
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: "/sou-cliente",
+      search: expect.objectContaining({ uf: "GO", cidade: "Xis" }),
+    });
+  });
+
+  it('sem sugestão: "Indicar um salão" abre o convite com o nome digitado', async () => {
+    const { campo } = montar();
+    await digitar(campo, "Xis");
+    expect(screen.queryByTestId("indicar")).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "Indicar um salão em Xis" }));
+    expect(screen.getByTestId("indicar")).toHaveTextContent("Xis|sem-uf");
+  });
+
+  it("enquanto busca, mostra o esqueleto e avisa o leitor de tela uma vez", async () => {
+    let soltar!: (v: unknown) => void;
+    mocks.sugerir.mockReturnValue(new Promise((r) => (soltar = r)));
+    const { campo } = montar();
+    await digitar(campo, "Camp");
+    expect(screen.getAllByText("Carregando cidades…")).toHaveLength(1);
+    await act(async () => {
+      soltar({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    });
+    expect(screen.queryByText("Carregando cidades…")).toBeNull();
+    expect(screen.getByRole("option", { name: /Campinas/ })).toBeInTheDocument();
+  });
+
+  it("resposta de um texto antigo não troca as sugestões do texto novo", async () => {
+    const soltar: ((v: unknown) => void)[] = [];
+    mocks.sugerir.mockImplementation(() => new Promise((r) => soltar.push(r)));
+    const { campo } = montar();
+    await digitar(campo, "Camp");
+    await digitar(campo, "Sant");
+    await act(async () => {
+      soltar[1]!({ estado: "ok", cidades: [{ uf: "SP", cidade: "Santos" }] });
+      soltar[0]!({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    });
+    expect(screen.getByRole("option", { name: /Santos/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Campinas/ })).toBeNull();
+  });
+});
+
+describe("escolha de cidade: o que veio no link", () => {
+  it("termo sem lugar: o título pergunta a cidade e o termo vira marca removível", () => {
+    montar({ busca: { ...SEM_FILTRO, q: "corte", data: "2099-01-01" } });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Corte em qual cidade?");
+    expect(screen.getByRole("link", { name: "Remover corte da busca" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?data=2099-01-01",
+    );
+    expect(screen.getByRole("link", { name: "Remover o dia da busca" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=corte",
+    );
+    // o termo segue junto para a cidade escolhida
+    expect(screen.getByRole("link", { name: "Brasília, DF" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=corte&uf=DF&cidade=Bras%C3%ADlia&data=2099-01-01",
+    );
+  });
+
+  it("termo longo não vai para o título", () => {
+    montar({ busca: { ...SEM_FILTRO, q: "x".repeat(41) } });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Em qual cidade\?$/);
+  });
+
+  it("só o estado: as cidades dele, sugestões só dele e Trocar estado", async () => {
+    const { campo } = montar({
+      busca: { ...SEM_FILTRO, uf: "sp", q: "corte" },
+      motivo: "estado",
+      escolha: { ...ESCOLHA, doEstado: [{ uf: "SP", cidade: "Americana" }] },
+    });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Em qual cidade de São Paulo?",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Cidades de São Paulo com estabelecimentos" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Americana, SP" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=corte&uf=SP&cidade=Americana",
+    );
+    expect(screen.getByRole("link", { name: "Trocar estado" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=corte",
+    );
+    await digitar(campo, "Amer");
+    expect(mocks.sugerir).toHaveBeenLastCalledWith({ data: { texto: "Amer", uf: "SP" } });
+  });
+
+  it("só a cidade, em mais de um estado: pergunta qual", () => {
+    montar({
+      busca: { ...SEM_FILTRO, cidade: "Campinas" },
+      motivo: "qual-cidade",
+      escolha: {
+        ...ESCOLHA,
+        comONome: [
+          { uf: "GO", cidade: "Campinas" },
+          { uf: "SP", cidade: "Campinas" },
+        ],
+      },
+    });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Qual Campinas?");
+    const opcoes = screen.getByRole("list", { name: "Cidades com o nome Campinas" });
+    expect(within(opcoes).getByRole("link", { name: "Campinas, GO" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?uf=GO&cidade=Campinas",
+    );
+  });
+
+  it("só a cidade, em nenhum estado: diz que ainda não há, com as saídas de sempre", () => {
+    montar({ busca: { ...SEM_FILTRO, cidade: "Xis" }, motivo: "qual-cidade" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Ainda não há estabelecimentos em “Xis”",
+    );
+    expect(screen.getByRole("button", { name: "Usar minha localização" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "São Paulo, SP" })).toBeInTheDocument();
+  });
+
+  it("cidade sem estabelecimento: as cidades do mesmo estado e o convite para indicar", () => {
+    montar({
+      busca: { ...SEM_FILTRO, uf: "sp", cidade: "Xis" },
+      motivo: "cidade-vazia",
+      escolha: { ...ESCOLHA, doEstado: [{ uf: "SP", cidade: "Campinas" }] },
+    });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Ainda não há estabelecimentos em Xis, SP",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Cidades de São Paulo com estabelecimentos" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Campinas, SP" })).toBeInTheDocument();
+    expect(screen.getByTestId("indicar")).toHaveTextContent("Xis|SP");
+  });
+});
+
+describe("escolha de cidade: localização, erro e rede", () => {
+  it("o botão passa a vez para a localização", () => {
+    const { aoUsarLocalizacao } = montar();
+    fireEvent.click(screen.getByRole("button", { name: "Usar minha localização" }));
+    expect(aoUsarLocalizacao).toHaveBeenCalledTimes(1);
+  });
+
+  it("localização que falhou: a mensagem aparece, o foco vai para o campo e dá para tentar de novo", () => {
+    const aviso =
+      "Você não liberou a localização. Libere nas configurações do navegador ou busque pela cidade.";
+    const { campo, aoUsarLocalizacao } = montar({ avisoDaLocalizacao: aviso });
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+    expect(campo).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar a localização de novo" }));
+    expect(aoUsarLocalizacao).toHaveBeenCalledTimes(1);
+    // nunca um beco: campo, atalhos e estados continuam na tela
+    expect(screen.getByRole("link", { name: "São Paulo, SP" })).toBeInTheDocument();
+    expect(screen.getByText("Ver por estado")).toBeInTheDocument();
+  });
+
+  it("sem a lista de cidades: avisa e oferece tentar de novo; o campo e a localização seguem", () => {
+    const { campo } = montar({
+      busca: { ...SEM_FILTRO, q: "corte" },
+      escolha: { disponivel: false, atalhos: [], estados: [], doEstado: [], comONome: [] },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Não deu para carregar as cidades agora.");
+    expect(screen.getByRole("link", { name: "Tentar de novo" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=corte",
+    );
+    expect(campo).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Usar minha localização" })).toBeInTheDocument();
+    expect(screen.queryByText("Ver por estado")).toBeNull();
+  });
+
+  it("sem conexão: avisa; com a rede de volta o aviso some", async () => {
+    let ligada = false;
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => ligada });
+    try {
+      montar();
+      expect(screen.getByText(/^Sem conexão\./)).toBeInTheDocument();
+      ligada = true;
+      await act(async () => void window.dispatchEvent(new Event("online")));
+      expect(screen.queryByText(/^Sem conexão\./)).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, "onLine");
+    }
+  });
+});

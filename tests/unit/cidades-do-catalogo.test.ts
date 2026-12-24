@@ -92,6 +92,21 @@ describe("cidades do catálogo: sugestões", () => {
     ]);
   });
 
+  it("na sugestão, hífen e espaço não contam: com ou sem hífen acha a cidade, na grafia dela", () => {
+    const comHifen = agruparCidades([linha("SP", "Mogi-Guaçu"), linha("SP", "Mogi das Cruzes")]);
+    for (const digitado of ["mogi guaçu", "Mogi-Guacu", "mogiguacu", "MOGI  GUA"]) {
+      expect(sugerirCidades(comHifen, digitado), digitado).toEqual([
+        { uf: "SP", cidade: "Mogi-Guaçu" },
+      ]);
+    }
+    expect(sugerirCidades(comHifen, "mogi").map((c) => c.cidade)).toEqual([
+      "Mogi das Cruzes",
+      "Mogi-Guaçu",
+    ]);
+    // só separador não é texto de busca
+    expect(sugerirCidades(comHifen, " - ")).toEqual([]);
+  });
+
   it("com estado, só as cidades dele", () => {
     expect(sugerirCidades(cidades, "camp", "go")).toEqual([{ uf: "GO", cidade: "Campinas" }]);
   });

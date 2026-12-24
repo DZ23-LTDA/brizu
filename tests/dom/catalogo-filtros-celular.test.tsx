@@ -72,14 +72,14 @@ describe("Catálogo: filtros num painel no celular", () => {
     expect(botao).toHaveAttribute("aria-expanded", "true");
     expect(form).not.toHaveClass("hidden");
     expect(form).toHaveClass("grid");
-    await waitFor(() => expect(screen.getByLabelText("Estado")).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText("Bairro")).toHaveFocus());
   });
 
   it("Esc dentro do painel fecha e devolve o foco ao botão", async () => {
     const { botao, form } = montar();
     fireEvent.click(botao);
-    await waitFor(() => expect(screen.getByLabelText("Estado")).toHaveFocus());
-    fireEvent.keyDown(screen.getByLabelText("Estado"), { key: "Escape" });
+    await waitFor(() => expect(screen.getByLabelText("Bairro")).toHaveFocus());
+    fireEvent.keyDown(screen.getByLabelText("Bairro"), { key: "Escape" });
     expect(botao).toHaveAttribute("aria-expanded", "false");
     expect(form).toHaveClass("hidden");
     expect(botao).toHaveFocus();
@@ -93,13 +93,13 @@ describe("Catálogo: filtros num painel no celular", () => {
     // o foco no 1º campo foi agendado para o próximo quadro: com o painel fechado, não acontece
     await new Promise((resolver) => requestAnimationFrame(() => resolver(null)));
     expect(botao).toHaveFocus();
-    expect(screen.getByLabelText("Estado")).not.toHaveFocus();
+    expect(screen.getByLabelText("Bairro")).not.toHaveFocus();
   });
 
   it("Esc com o foco no próprio botão também fecha o painel", async () => {
     const { botao, form } = montar();
     fireEvent.click(botao);
-    await waitFor(() => expect(screen.getByLabelText("Estado")).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText("Bairro")).toHaveFocus());
     botao.focus();
     fireEvent.keyDown(botao, { key: "Escape" });
     expect(botao).toHaveAttribute("aria-expanded", "false");
@@ -108,7 +108,7 @@ describe("Catálogo: filtros num painel no celular", () => {
   });
 
   it('o texto visível é "Filtros (n)" e o nome acessível começa pelo rótulo visível', () => {
-    const { botao } = montar({ ...semFiltro, uf: "DF", servico: "Corte" });
+    const { botao } = montar({ ...semFiltro, bairro: "Asa Sul", servico: "Corte" });
     // a contagem entre parênteses é só visual; o leitor de tela ouve ", 2 ativos"
     expect(botao).toHaveTextContent("Filtros (2)");
     expect(botao).toHaveAccessibleName("Filtros, 2 ativos");
@@ -132,7 +132,7 @@ describe("Catálogo: filtros num painel no celular", () => {
     expect((await screen.findAllByText(/a até 10 km/)).length).toBeGreaterThan(0);
     // no perto de mim só Serviços e Agendamento online valem; contam só depois de aplicados
     fireEvent.click(botao);
-    expect(screen.queryByLabelText("Estado")).toBeNull();
+    expect(screen.queryByLabelText("Bairro")).toBeNull();
     fireEvent.change(screen.getByLabelText("Serviços"), { target: { value: "Corte" } });
     expect(botao).toHaveAccessibleName("Filtros, nenhum ativo");
     fireEvent.click(screen.getByRole("button", { name: "Aplicar filtros" }));
@@ -212,13 +212,19 @@ describe("Catálogo: filtros num painel no celular", () => {
   });
 
   it("aplicar os filtros busca, fecha o painel e devolve o foco ao botão", async () => {
-    const { botao, form } = montar();
+    const { botao, form } = montar({ ...semFiltro, uf: "DF", cidade: "Brasília" });
     fireEvent.click(botao);
-    fireEvent.change(screen.getByLabelText("Cidade"), { target: { value: "Brasília" } });
+    fireEvent.change(screen.getByLabelText("Bairro"), { target: { value: "Asa Sul" } });
     fireEvent.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    // a cidade da URL segue junto: o painel não a troca
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: "/sou-cliente",
-      search: expect.objectContaining({ cidade: "Brasília", pagina: 1 }),
+      search: expect.objectContaining({
+        uf: "DF",
+        cidade: "Brasília",
+        bairro: "Asa Sul",
+        pagina: 1,
+      }),
     });
     expect(botao).toHaveAttribute("aria-expanded", "false");
     expect(form).toHaveClass("hidden");
@@ -230,13 +236,32 @@ describe("Catálogo: filtros num painel no celular", () => {
       ...semFiltro,
       uf: "DF",
       cidade: "Brasília",
+      servico: "Corte",
       disponibilidade: "sim",
     });
-    expect(botao).toHaveTextContent("Filtros (3)");
-    expect(botao).toHaveAccessibleName("Filtros, 3 ativos");
+    // estado e cidade não são filtros do painel: não entram na contagem
+    expect(botao).toHaveTextContent("Filtros (2)");
+    expect(botao).toHaveAccessibleName("Filtros, 2 ativos");
     fireEvent.click(botao);
     fireEvent.change(screen.getByLabelText("Bairro"), { target: { value: "Asa Sul" } });
-    expect(botao).toHaveAccessibleName("Filtros, 3 ativos");
+    expect(botao).toHaveAccessibleName("Filtros, 2 ativos");
+  });
+
+  it("estado e cidade saíram do painel: a cidade aparece acima da lista, com Trocar cidade", () => {
+    montar({ ...semFiltro, uf: "df", cidade: "Brasília", q: "corte", servico: "Barba" });
+    expect(screen.queryByLabelText("Estado")).toBeNull();
+    expect(screen.queryByLabelText("Cidade")).toBeNull();
+    expect(screen.getByText("Estabelecimentos em Brasília, DF")).toBeInTheDocument();
+    // trocar de cidade leva o que a pessoa procura, sem o lugar
+    expect(screen.getByRole("link", { name: "Trocar cidade" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=corte&servico=Barba",
+    );
+    // limpar os filtros mantém a cidade
+    expect(screen.getByRole("link", { name: "Limpar filtros" })).toHaveAttribute(
+      "href",
+      "/sou-cliente?uf=df&cidade=Bras%C3%ADlia",
+    );
   });
 
   it("um filtro aplicado usa o singular", () => {

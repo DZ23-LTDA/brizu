@@ -1,29 +1,51 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useState } from "react";
 import { catalogSearchSchema } from "@/lib/marketplace/search-params";
-import { BarberCatalog, type CatalogSearch } from "@/components/catalog/barber-catalog";
+import { BarberCatalog } from "@/components/catalog/barber-catalog";
 import { CatalogErro } from "@/components/catalog/catalogo-erro";
+import { EscolhaDeCidade } from "@/components/catalog/escolha-de-cidade";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { searchBarberCatalog } from "@/lib/loja/barber-catalog.server";
+import { carregarEscolhaDeCidade } from "@/lib/marketplace/escolha-de-cidade.functions";
+import { carregarSouCliente, type BuscaDaRota } from "@/lib/marketplace/sou-cliente-carga";
 import { seoMeta } from "@/lib/conteudo/seo";
+
+/** O perto de mim aberto pela tela de escolha não tem lista da URL por baixo. */
+const SEM_RESULTADO = { items: [], total: 0, page: 0, page_size: 20 };
 
 export const Route = createFileRoute("/sou-cliente/")({
   validateSearch: catalogSearchSchema,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) =>
-    searchBarberCatalog({
-      data: {
-        query: deps.q,
-        state: deps.uf,
-        city: deps.cidade,
-        neighborhood: deps.bairro,
-        service: deps.servico,
-        availability: deps.disponibilidade === "sim" ? true : undefined,
-        data: deps.data || undefined,
-        page: deps.pagina - 1,
-        pageSize: 20,
-      },
-    }),
+  loader: async ({ deps }) => {
+    // a lista só é pedida ao catálogo com estado e cidade (regra e teste em sou-cliente-carga)
+    const carga = await carregarSouCliente(deps, {
+      buscar: (busca) =>
+        searchBarberCatalog({
+          data: {
+            query: busca.q,
+            state: busca.uf,
+            city: busca.cidade,
+            neighborhood: busca.bairro,
+            service: busca.servico,
+            availability: busca.disponibilidade === "sim" ? true : undefined,
+            data: busca.data || undefined,
+            page: busca.pagina - 1,
+            pageSize: 20,
+          },
+        }),
+      escolher: (pedido) => carregarEscolhaDeCidade({ data: pedido }),
+    });
+    if (carga.tela === "redirecionar") {
+      // só a cidade na URL, e ela existe em um estado só: o endereço ganha o estado
+      throw redirect({
+        to: "/sou-cliente",
+        search: { ...deps, uf: carga.para.uf, cidade: carga.para.cidade, pagina: 1 },
+        replace: true,
+      });
+    }
+    return carga;
+  },
   head: () =>
     seoMeta({
       title: "Agendar agora — encontre onde agendar perto de você | Brizu",
@@ -38,9 +60,9 @@ export const Route = createFileRoute("/sou-cliente/")({
 });
 
 function CatalogPage() {
-  const result = Route.useLoaderData();
+  const carga = Route.useLoaderData();
   const routeSearch = Route.useSearch();
-  const search: CatalogSearch = {
+  const search: BuscaDaRota = {
     q: routeSearch.q ?? "",
     uf: routeSearch.uf ?? "",
     cidade: routeSearch.cidade ?? "",
@@ -50,14 +72,44 @@ function CatalogPage() {
     pagina: routeSearch.pagina ?? 1,
     data: routeSearch.data ?? "",
   };
+  // Chave = parâmetros: nova busca na URL remonta a tela (campos e "perto de mim" zerados).
+  const chave = JSON.stringify(search);
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <PublicHeader />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-36 sm:pt-40">
-        {/* Chave = parâmetros: nova busca na URL remonta o catálogo (campos e "perto de mim" zerados). */}
-        <BarberCatalog key={JSON.stringify(search)} result={result} search={search} />
+        {carga.tela === "lista" ? (
+          <BarberCatalog key={chave} result={carga.resultado} search={search} />
+        ) : (
+          <Onde key={chave} busca={search} motivo={carga.motivo} escolha={carga.escolha} />
+        )}
       </main>
       <PublicFooter />
     </div>
+  );
+}
+
+/** Sem cidade na URL: a pergunta "onde?" ou, se a pessoa preferir, o perto de mim. */
+function Onde({
+  busca,
+  motivo,
+  escolha,
+}: Pick<Parameters<typeof EscolhaDeCidade>[0], "busca" | "motivo" | "escolha">) {
+  const [perto, setPerto] = useState<{ ligado: boolean; aviso?: string }>({ ligado: false });
+  return perto.ligado ? (
+    <BarberCatalog
+      result={SEM_RESULTADO}
+      search={busca}
+      semLugar
+      aoVoltarParaAEscolha={(aviso) => setPerto({ ligado: false, aviso })}
+    />
+  ) : (
+    <EscolhaDeCidade
+      busca={busca}
+      motivo={motivo}
+      escolha={escolha}
+      avisoDaLocalizacao={perto.aviso}
+      aoUsarLocalizacao={() => setPerto({ ligado: true })}
+    />
   );
 }

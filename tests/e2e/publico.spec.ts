@@ -94,8 +94,14 @@ test("marketplace responde e não mente sobre estar vazio", async ({ page }) => 
   await page.goto("/buscar?q=&uf=&cidade=");
   await expect(page).toHaveURL(/\/sou-cliente/);
   await expect(page.locator("body")).toBeVisible();
-  // Existem lojas publicadas no ambiente; "nenhuma encontrada" aqui seria
-  // exatamente o antipadrão de tratar falha de leitura como lista vazia.
+  // Sem cidade a busca pergunta "onde?" em vez de listar o país (R58 F0.2b): nada de lista,
+  // e nada de "nenhuma encontrada" (o antipadrão de tratar falha de leitura como lista vazia).
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Encontre onde agendar/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Sua cidade" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Usar minha localização" })).toBeVisible();
+  await expect(page.getByText(/estabelecimentos? encontrados?/)).toHaveCount(0);
   const vazio = page.getByText(/nenhum(a)? (barbearia|loja|estabelecimento) encontrad/i);
   await expect(vazio).toHaveCount(0);
 });

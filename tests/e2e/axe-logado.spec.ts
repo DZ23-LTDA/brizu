@@ -20,11 +20,17 @@ const TOKEN = process.env.E2E_BOOK_TOKEN;
 // o nome da loja traz o token desta execução: prova de que o app lê este banco
 const NOME_DA_LOJA = new RegExp(TOKEN ?? "CI Semente Barbearia A");
 
+// a lista da busca: estado + cidade da loja da semente (scripts/ci/semear-banco-descartavel.sql)
+const LISTA_DA_BUSCA = "/sou-cliente?uf=DF&cidade=Bras%C3%ADlia&servico=Corte";
+
 const PUBLICAS = [
   { caminho: `/${LOJA}`, titulo: NOME_DA_LOJA },
   { caminho: `/agendar/${LOJA}`, titulo: /^Escolha o serviço$/ },
-  // a busca do cliente lê o banco: sem ele mostra a tela de erro
+  // a busca do cliente lê o banco: sem ele mostra a tela de erro. Sem cidade na URL é a
+  // tela que pergunta "onde?"; com estado e cidade é a lista (o serviço na URL mantém a
+  // lista na tela mesmo que a cidade da semente não tenha resultado para ele)
   { caminho: "/sou-cliente", titulo: /Encontre onde/ },
+  { caminho: LISTA_DA_BUSCA, titulo: /Encontre onde/ },
 ];
 
 const PAINEL = [
@@ -49,7 +55,7 @@ for (const tela of PUBLICAS)
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
           // P2: na busca, os filtros ficam atrás do botão "Filtros" no celular e sempre à
           // vista no desktop; aberto, o painel também passa no axe, e Esc o fecha
-          if (tela.caminho === "/sou-cliente") {
+          if (tela.caminho === LISTA_DA_BUSCA) {
             const botao = page.getByRole("button", { name: /^Filtros\s*,/ });
             const filtros = page.getByRole("form", { name: "Filtros do catálogo" });
             if (l.celular) {
@@ -57,7 +63,8 @@ for (const tela of PUBLICAS)
               await expect(filtros).toBeHidden();
               await botao.click();
               await expect(filtros).toBeVisible();
-              await expect(page.getByLabel("Estado")).toBeFocused();
+              // estado e cidade não são campos do painel: o primeiro é o bairro
+              await expect(page.getByLabel("Bairro")).toBeFocused();
               await conferirAxe(page, `${tela.caminho} filtros abertos ${l.nome} ${tema}`);
               await page.keyboard.press("Escape");
               await expect(filtros).toBeHidden();
@@ -83,6 +90,7 @@ for (const tela of PUBLICAS)
 // responsividade delas fica aqui (/buscar, /saloes e /esteticas só redirecionam para /sou-cliente)
 const PUBLICAS_COM_BANCO = [
   { caminho: "/sou-cliente", titulo: /Encontre onde agendar/ },
+  { caminho: LISTA_DA_BUSCA, titulo: /Encontre onde agendar/ },
   { caminho: "/ativar/convite-que-nao-existe", titulo: /^Convite indisponível$/ },
 ];
 for (const { caminho, titulo } of PUBLICAS_COM_BANCO)

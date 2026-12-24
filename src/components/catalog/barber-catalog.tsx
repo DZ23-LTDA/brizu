@@ -33,6 +33,7 @@ import {
   buscarCatalogoPerto,
   type CatalogoPertoResult,
 } from "@/lib/loja/catalogo-perto.functions";
+import { enderecoDaBusca } from "@/lib/marketplace/escolha-de-cidade";
 
 type Posicao = { latitude: number; longitude: number };
 type EstadoPerto =
@@ -76,21 +77,31 @@ export type CatalogSearch = {
 export function BarberCatalog({
   result,
   search,
+  semLugar = false,
+  aoVoltarParaAEscolha,
 }: {
   result: BarberCatalogResult;
   search: CatalogSearch;
+  /**
+   * Aberto pela tela de escolha de cidade ("Usar minha localização"), sem cidade na URL: já
+   * começa pedindo a localização e, quando o perto de mim acaba (a pessoa sai, ou a
+   * localização falha), devolve a vez para a tela de escolha em vez de buscar pela URL.
+   */
+  semLugar?: boolean;
+  /** `aviso`: por que a localização não serviu (a tela de escolha mostra e foca o campo) */
+  aoVoltarParaAEscolha?: (aviso?: string) => void;
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState(search.q);
-  const [state, setState] = useState(search.uf);
-  const [city, setCity] = useState(search.cidade);
   const [neighborhood, setNeighborhood] = useState(search.bairro);
   const [service, setService] = useState(search.servico);
   const [availability, setAvailability] = useState(search.disponibilidade);
   // R57 F3: o dia aplicado na busca ("" = qualquer dia); no perto de mim vale para a busca por GPS
   const [dia, setDia] = useState(search.data ?? "");
   const diaAplicado = useRef(search.data ?? "");
-  const [perto, setPerto] = useState<EstadoPerto>({ fase: "desligado" });
+  const [perto, setPerto] = useState<EstadoPerto>(
+    semLugar ? { fase: "localizando" } : { fase: "desligado" },
+  );
   const [raioKm, setRaioKm] = useState<(typeof RAIOS_KM)[number]>(10);
   const [paginaPerto, setPaginaPerto] = useState(0);
   // celular (abaixo de md): os filtros ficam num painel que abre pelo botão "Filtros"
@@ -126,6 +137,19 @@ export function BarberCatalog({
     },
     [],
   );
+  // aberto sem cidade: a localização é pedida uma vez, ao montar (`semLugar` não muda depois)
+  const ligarAoMontar = useRef(ligarPertoDeMim);
+  useEffect(() => {
+    if (semLugar) ligarAoMontar.current();
+  }, [semLugar]);
+
+  /** Sem cidade na URL não há lista para onde voltar: a vez volta para a tela de escolha. */
+  function voltarParaAEscolha(aviso?: string): boolean {
+    if (!semLugar || !aoVoltarParaAEscolha) return false;
+    geracao.current++;
+    aoVoltarParaAEscolha(aviso);
+    return true;
+  }
   // Raio vigente para callbacks que terminam depois (o GPS pode demorar segundos).
   const raioAtual = useRef<number>(10);
   // Filtros vigentes: gravados NA HORA da digitação (não num efeito), para que um
@@ -155,10 +179,11 @@ export function BarberCatalog({
   const filtrosAtivos =
     perto.fase === "pronto"
       ? [aplicadosPerto.service, aplicadosPerto.availability].filter(Boolean).length
-      : [search.uf, search.cidade, search.bairro, search.servico, search.disponibilidade].filter(
-          Boolean,
-        ).length;
+      : [search.bairro, search.servico, search.disponibilidade].filter(Boolean).length;
   const paginaAtual = modoPerto ? paginaPerto + 1 : search.pagina;
+  // aberto sem cidade e ainda sem resultado do perto de mim: não há lista para mostrar
+  const esperandoALocalizacao = semLugar && perto.fase !== "pronto";
+  const proximoRaio = RAIOS_KM[RAIOS_KM.indexOf(raioKm) + 1];
 
   // R57 F3 — "tem horário" da página que está na tela. O serviço é o APLICADO (o da lista).
   // no perto de mim vale o serviço da última busca por GPS (ou o da URL antes dela)
@@ -241,10 +266,9 @@ export function BarberCatalog({
 
   function ativarPertoDeMim() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setPerto({
-        fase: "erro",
-        mensagem: "Este navegador não informa a localização. Busque pela cidade.",
-      });
+      const mensagem = "Este navegador não informa a localização. Busque pela cidade.";
+      if (voltarParaAEscolha(mensagem)) return;
+      setPerto({ fase: "erro", mensagem });
       return;
     }
     const pedido = ++geracao.current;
@@ -260,6 +284,7 @@ export function BarberCatalog({
         ),
       (erro) => {
         if (pedido !== geracao.current) return;
+        if (voltarParaAEscolha(mensagemDeErroDeLocalizacao(erro))) return;
         falhasDeLocalizacao.current++;
         setPerto({
           fase: "erro",
@@ -293,6 +318,7 @@ export function BarberCatalog({
   }
 
   function sairDoPerto() {
+    if (voltarParaAEscolha()) return;
     geracao.current++;
     // a lista volta a ser a da URL: o dia também (o escolhido no perto de mim não vale mais)
     diaAplicado.current = search.data ?? "";
@@ -349,6 +375,7 @@ export function BarberCatalog({
   }
 
   function buscarPelaCidadeSemLocalizacao(aviso: string) {
+    if (voltarParaAEscolha(aviso)) return;
     geracao.current++;
     falhasDeLocalizacao.current = 0;
     setPerto({ fase: "desligado", aviso });
@@ -361,8 +388,9 @@ export function BarberCatalog({
       to: "/sou-cliente",
       search: {
         q: query,
-        uf: state.toUpperCase(),
-        cidade: city,
+        // a cidade vem da URL (o painel não a troca); a sigla sai em maiúsculas, como antes
+        uf: search.uf.toUpperCase(),
+        cidade: search.cidade,
         bairro: neighborhood,
         servico: service,
         disponibilidade: availability,
@@ -549,14 +577,11 @@ export function BarberCatalog({
           id={idDosFiltros}
           onSubmit={aplicarFiltros}
           aria-label="Filtros do catálogo"
-          className={`${filtrosAbertos ? "grid" : "hidden"} gap-3 border-b border-border py-5 sm:grid-cols-2 md:grid lg:grid-cols-6`}
+          className={`${filtrosAbertos ? "grid" : "hidden"} gap-3 border-b border-border py-5 sm:grid-cols-2 md:grid lg:grid-cols-4`}
         >
+          {/* a cidade não é filtro do painel: troca-se num lugar só, em "Trocar cidade" */}
           {modoPerto ? null : (
-            <>
-              <FilterInput label="Estado" value={state} onChange={setState} maxLength={2} />
-              <FilterInput label="Cidade" value={city} onChange={setCity} />
-              <FilterInput label="Bairro" value={neighborhood} onChange={setNeighborhood} />
-            </>
+            <FilterInput label="Bairro" value={neighborhood} onChange={setNeighborhood} />
           )}
           <FilterInput label="Serviços" value={service} onChange={mudarService} />
           <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
@@ -582,220 +607,249 @@ export function BarberCatalog({
         onEscolher={escolherDia}
       />
 
-      <div className="flex items-center justify-between py-5 text-sm">
-        <p role="status" className="font-semibold">
-          {exibido.total.toLocaleString("pt-BR")}{" "}
-          {exibido.total === 1 ? "estabelecimento encontrado" : "estabelecimentos encontrados"}
-          {perto.fase === "pronto" ? ` a até ${perto.raio} km` : null}
-        </p>
-        <span className="text-muted-foreground">
-          {todasRespostas
-            ? "Nesta página: com horário primeiro"
-            : perto.fase === "pronto"
-              ? "Mais perto primeiro"
-              : "Mais relevantes"}
-        </span>
-      </div>
-      {/* um resumo só, para leitor de tela (nunca um aviso por cartão) */}
-      <p role="status" aria-live="polite" className="sr-only">
-        {temHorario.ativo && temHorario.consultando
-          ? "Conferindo os horários desta página…"
-          : respondeu
-            ? algumaFalha
-              ? "Não deu para conferir os horários de algumas lojas desta página."
-              : `${comHorario} de ${temHorario.estados.size} lojas com agendamento online desta página com horário ${nomeDoDia(dia)}.`
-            : ""}
-      </p>
+      {esperandoALocalizacao ? null : (
+        <>
+          {!modoPerto && search.cidade && search.uf ? (
+            <p className="flex flex-wrap items-center gap-x-4 pt-5 text-sm">
+              <span className="font-semibold">
+                Estabelecimentos em {search.cidade}, {search.uf.toUpperCase()}
+              </span>
+              <a
+                href={enderecoDaBusca({ q: search.q, servico: search.servico, data: search.data })}
+                className="inline-flex min-h-11 items-center underline hover:text-gold-ink"
+              >
+                Trocar cidade
+              </a>
+            </p>
+          ) : null}
+          <div className="flex items-center justify-between py-5 text-sm">
+            <p role="status" className="font-semibold">
+              {exibido.total.toLocaleString("pt-BR")}{" "}
+              {exibido.total === 1 ? "estabelecimento encontrado" : "estabelecimentos encontrados"}
+              {perto.fase === "pronto" ? ` a até ${perto.raio} km` : null}
+            </p>
+            <span className="text-muted-foreground">
+              {todasRespostas
+                ? "Nesta página: com horário primeiro"
+                : perto.fase === "pronto"
+                  ? "Mais perto primeiro"
+                  : "Mais relevantes"}
+            </span>
+          </div>
+          {/* um resumo só, para leitor de tela (nunca um aviso por cartão) */}
+          <p role="status" aria-live="polite" className="sr-only">
+            {temHorario.ativo && temHorario.consultando
+              ? "Conferindo os horários desta página…"
+              : respondeu
+                ? algumaFalha
+                  ? "Não deu para conferir os horários de algumas lojas desta página."
+                  : `${comHorario} de ${temHorario.estados.size} lojas com agendamento online desta página com horário ${nomeDoDia(dia)}.`
+                : ""}
+          </p>
 
-      {exibido.items.length ? (
-        <ul className="divide-y divide-border border-y border-border">
-          {ordenados.map((profile) => {
-            const distancia = formatarDistancia(
-              (profile as { distance_km?: number | null }).distance_km,
-            );
-            const unclaimed = profile.claim_state === "UNCLAIMED";
-            const services = (profile.services ?? [])
-              .slice(0, 4)
-              .map((item) => item.nome ?? item.name)
-              .filter(Boolean)
-              .join(", ");
-            return (
-              <li key={profile.profile_id}>
-                <article className="grid items-center gap-5 py-5 md:grid-cols-[150px_minmax(0,1fr)_280px]">
-                  <ResponsiveImage
-                    src={profile.image_url ?? "/brand/brizu-icon.svg"}
-                    alt={profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão Brizu"}
-                    width={300}
-                    height={192}
-                    className={
-                      profile.image_url
-                        ? "h-24 w-full border border-border object-cover"
-                        : "h-24 w-full border border-border bg-muted object-contain p-5"
-                    }
-                  />
-                  <div className="min-w-0">
-                    <h2 className="font-display text-2xl font-black tracking-tight">
-                      {/* o corte do nome fica no link; em tela de toque ele
+          {exibido.items.length ? (
+            <ul className="divide-y divide-border border-y border-border">
+              {ordenados.map((profile) => {
+                const distancia = formatarDistancia(
+                  (profile as { distance_km?: number | null }).distance_km,
+                );
+                const unclaimed = profile.claim_state === "UNCLAIMED";
+                const services = (profile.services ?? [])
+                  .slice(0, 4)
+                  .map((item) => item.nome ?? item.name)
+                  .filter(Boolean)
+                  .join(", ");
+                return (
+                  <li key={profile.profile_id}>
+                    <article className="grid items-center gap-5 py-5 md:grid-cols-[150px_minmax(0,1fr)_280px]">
+                      <ResponsiveImage
+                        src={profile.image_url ?? "/brand/brizu-icon.svg"}
+                        alt={
+                          profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão Brizu"
+                        }
+                        width={300}
+                        height={192}
+                        className={
+                          profile.image_url
+                            ? "h-24 w-full border border-border object-cover"
+                            : "h-24 w-full border border-border bg-muted object-contain p-5"
+                        }
+                      />
+                      <div className="min-w-0">
+                        <h2 className="font-display text-2xl font-black tracking-tight">
+                          {/* o corte do nome fica no link; em tela de toque ele
                           ganha respiro vertical até 44 px (o ::after de
                           ALVO_TOQUE seria cortado pelo truncate) */}
-                      {/* a página /<slug> só existe depois da publicação (o
+                          {/* a página /<slug> só existe depois da publicação (o
                           loader dá 404 com published falso): antes disso, o
                           nome do não reivindicado fica sem link (G4) */}
-                      {unclaimed && profile.published !== true ? (
-                        <span className="block max-w-full truncate">{profile.name}</span>
-                      ) : (
-                        <a
-                          href={`/${profile.slug}`}
-                          className="block w-fit max-w-full truncate hover:text-gold-ink any-pointer-coarse:min-w-11 any-pointer-coarse:py-2"
-                        >
-                          {profile.name}
-                        </a>
-                      )}
-                    </h2>
-                    {nomesDosRamos(profile.ramos) ? (
-                      <p className="mt-1 text-sm font-medium text-gold-ink">
-                        {nomesDosRamos(profile.ramos)}
-                      </p>
-                    ) : null}
-                    {[profile.neighborhood, profile.city, profile.state].filter(Boolean).length ? (
-                      <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                        <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {[profile.neighborhood, profile.city, profile.state]
-                          .filter(Boolean)
-                          .join(" — ")}
-                        {distancia ? (
-                          <span className="font-semibold text-foreground">· {distancia}</span>
+                          {unclaimed && profile.published !== true ? (
+                            <span className="block max-w-full truncate">{profile.name}</span>
+                          ) : (
+                            <a
+                              href={`/${profile.slug}`}
+                              className="block w-fit max-w-full truncate hover:text-gold-ink any-pointer-coarse:min-w-11 any-pointer-coarse:py-2"
+                            >
+                              {profile.name}
+                            </a>
+                          )}
+                        </h2>
+                        {nomesDosRamos(profile.ramos) ? (
+                          <p className="mt-1 text-sm font-medium text-gold-ink">
+                            {nomesDosRamos(profile.ramos)}
+                          </p>
                         ) : null}
-                      </p>
-                    ) : null}
-                    {services ? (
-                      <p className="mt-2 flex items-center gap-2 truncate text-sm text-muted-foreground">
-                        <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {services}
-                      </p>
-                    ) : null}
-                    {temHorario.ativo && profile.shop_id && consultaveis.includes(profile) ? (
-                      <EtiquetaDeHorario
-                        estado={temHorario.estados.get(idDaLoja(profile.shop_id))}
-                        dia={dia}
-                        hoje={diaEhHoje}
-                        agendarHref={enderecoDeAgendarComDia(profile.slug, dia, hojeDaPlataforma())}
-                        onTentarDeNovo={temHorario.tentarDeNovo}
-                        onVerAmanha={() => escolherDia(amanhaDaPlataforma())}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="border-l-0 border-border md:border-l md:pl-6">
-                    {unclaimed ? (
-                      <>
-                        <p className="text-sm font-semibold text-gold-ink">
-                          Perfil ainda não reivindicado
-                        </p>
-                        <Button asChild variant="outline" className="mt-3 w-full">
-                          <a href={`/reivindicar/${profile.slug}`}>
-                            Este negócio é seu? Reivindicar perfil
-                          </a>
-                        </Button>
-                        <a
-                          href={`/remover/${profile.slug}`}
-                          className="mt-2 inline-block text-sm text-muted-foreground underline hover:text-foreground any-pointer-coarse:py-3"
-                        >
-                          Remover este estabelecimento
-                        </a>
-                      </>
-                    ) : profile.booking_enabled ? (
-                      <Button
-                        asChild
-                        className="w-full bg-gold text-gold-foreground hover:bg-gold/90"
-                      >
-                        <a href={`/agendar/${profile.slug}`}>
-                          <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar agora
-                        </a>
+                        {[profile.neighborhood, profile.city, profile.state].filter(Boolean)
+                          .length ? (
+                          <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                            <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {[profile.neighborhood, profile.city, profile.state]
+                              .filter(Boolean)
+                              .join(" — ")}
+                            {distancia ? (
+                              <span className="font-semibold text-foreground">· {distancia}</span>
+                            ) : null}
+                          </p>
+                        ) : null}
+                        {services ? (
+                          <p className="mt-2 flex items-center gap-2 truncate text-sm text-muted-foreground">
+                            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {services}
+                          </p>
+                        ) : null}
+                        {temHorario.ativo && profile.shop_id && consultaveis.includes(profile) ? (
+                          <EtiquetaDeHorario
+                            estado={temHorario.estados.get(idDaLoja(profile.shop_id))}
+                            dia={dia}
+                            hoje={diaEhHoje}
+                            agendarHref={enderecoDeAgendarComDia(
+                              profile.slug,
+                              dia,
+                              hojeDaPlataforma(),
+                            )}
+                            onTentarDeNovo={temHorario.tentarDeNovo}
+                            onVerAmanha={() => escolherDia(amanhaDaPlataforma())}
+                          />
+                        ) : null}
+                      </div>
+                      <div className="border-l-0 border-border md:border-l md:pl-6">
+                        {unclaimed ? (
+                          <>
+                            <p className="text-sm font-semibold text-gold-ink">
+                              Perfil ainda não reivindicado
+                            </p>
+                            <Button asChild variant="outline" className="mt-3 w-full">
+                              <a href={`/reivindicar/${profile.slug}`}>
+                                Este negócio é seu? Reivindicar perfil
+                              </a>
+                            </Button>
+                            <a
+                              href={`/remover/${profile.slug}`}
+                              className="mt-2 inline-block text-sm text-muted-foreground underline hover:text-foreground any-pointer-coarse:py-3"
+                            >
+                              Remover este estabelecimento
+                            </a>
+                          </>
+                        ) : profile.booking_enabled ? (
+                          <Button
+                            asChild
+                            className="w-full bg-gold text-gold-foreground hover:bg-gold/90"
+                          >
+                            <a href={`/agendar/${profile.slug}`}>
+                              <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar
+                              agora
+                            </a>
+                          </Button>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            Perfil reivindicado; agenda ainda não habilitada.
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="grid min-h-72 place-items-center border-y border-border py-12 text-center">
+              <div>
+                <Search className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
+                <h2 className="mt-4 text-xl font-bold">
+                  {dia && servicoConsultavel(servicoAplicado)
+                    ? `Nenhum lugar${perto.fase === "pronto" ? " perto" : ""} com horário ${nomeDoDia(dia)} para ${servicoAplicado}.`
+                    : "Nenhum estabelecimento encontrado"}
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {perto.fase === "pronto"
+                    ? `Nada a até ${perto.raio} km de você. Aumente a distância ou busque pela cidade.`
+                    : "Tente ajustar sua busca ou limpar os filtros."}
+                </p>
+                {dia ? (
+                  <div className="mt-5 flex flex-wrap justify-center gap-3">
+                    {diaEhHoje ? (
+                      <Button type="button" onClick={() => escolherDia(amanhaDaPlataforma())}>
+                        Ver amanhã
                       </Button>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        Perfil reivindicado; agenda ainda não habilitada.
-                      </p>
-                    )}
+                    ) : null}
+                    <Button type="button" variant="outline" onClick={() => escolherDia("")}>
+                      Qualquer dia
+                    </Button>
                   </div>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <div className="grid min-h-72 place-items-center border-y border-border py-12 text-center">
-          <div>
-            <Search className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
-            <h2 className="mt-4 text-xl font-bold">
-              {dia && servicoConsultavel(servicoAplicado)
-                ? `Nenhum lugar${perto.fase === "pronto" ? " perto" : ""} com horário ${nomeDoDia(dia)} para ${servicoAplicado}.`
-                : "Nenhum estabelecimento encontrado"}
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {perto.fase === "pronto"
-                ? `Nada a até ${perto.raio} km de você. Aumente a distância ou busque pela cidade.`
-                : "Tente ajustar sua busca ou limpar os filtros."}
-            </p>
-            {dia ? (
-              <div className="mt-5 flex flex-wrap justify-center gap-3">
-                {diaEhHoje ? (
-                  <Button type="button" onClick={() => escolherDia(amanhaDaPlataforma())}>
-                    Ver amanhã
-                  </Button>
                 ) : null}
-                {perto.fase === "pronto" && raioKm < RAIOS_KM[RAIOS_KM.length - 1]! ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => trocarRaio(RAIOS_KM[RAIOS_KM.indexOf(raioKm) + 1] ?? raioKm)}
-                  >
-                    Aumentar o raio
+                {perto.fase === "pronto" ? (
+                  <div className="mt-5 flex flex-wrap justify-center gap-3">
+                    {proximoRaio ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => trocarRaio(proximoRaio)}
+                      >
+                        Aumentar para {proximoRaio} km
+                      </Button>
+                    ) : null}
+                    <Button type="button" variant="outline" onClick={sairDoPerto}>
+                      Escolher cidade
+                    </Button>
+                  </div>
+                ) : (
+                  <Button asChild variant="outline" className="mt-5">
+                    <a href={enderecoDaBusca({ uf: search.uf, cidade: search.cidade })}>
+                      Limpar filtros
+                    </a>
                   </Button>
-                ) : null}
-                <Button type="button" variant="outline" onClick={() => escolherDia("")}>
-                  Qualquer dia
-                </Button>
+                )}
               </div>
-            ) : null}
-            {perto.fase === "pronto" ? (
-              <Button type="button" variant="outline" className="mt-5" onClick={sairDoPerto}>
-                Buscar pela cidade
-              </Button>
-            ) : (
-              <Button asChild variant="outline" className="mt-5">
-                <a href="/sou-cliente">Limpar filtros</a>
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {pageCount > 1 ? (
-        <nav
-          aria-label="Paginação do catálogo"
-          className="mt-8 flex items-center justify-center gap-3"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            disabled={paginaAtual <= 1}
-            onClick={() => goToPage(paginaAtual - 1)}
-          >
-            <ChevronLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Anterior
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Página {paginaAtual} de {pageCount}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={paginaAtual >= pageCount}
-            onClick={() => goToPage(paginaAtual + 1)}
-          >
-            Próxima <ChevronRight className="ml-2 h-4 w-4" aria-hidden="true" />
-          </Button>
-        </nav>
-      ) : null}
+          {pageCount > 1 ? (
+            <nav
+              aria-label="Paginação do catálogo"
+              className="mt-8 flex items-center justify-center gap-3"
+            >
+              <Button
+                type="button"
+                variant="outline"
+                disabled={paginaAtual <= 1}
+                onClick={() => goToPage(paginaAtual - 1)}
+              >
+                <ChevronLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Anterior
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                Página {paginaAtual} de {pageCount}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={paginaAtual >= pageCount}
+                onClick={() => goToPage(paginaAtual + 1)}
+              >
+                Próxima <ChevronRight className="ml-2 h-4 w-4" aria-hidden="true" />
+              </Button>
+            </nav>
+          ) : null}
+        </>
+      )}
     </>
   );
 }

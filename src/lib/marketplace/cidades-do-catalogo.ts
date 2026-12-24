@@ -103,10 +103,17 @@ export function agruparCidades(linhas: readonly LinhaDeCidade[]): CidadeAgrupada
   );
 }
 
+/** Sem hífen e sem espaço: "mogi guacu" e "mogi-guacu" passam a começar igual. */
+const semSeparador = (chave: string) => chave.replace(/[- ]/g, "");
+
 /**
  * Até MAXIMO_DE_SUGESTOES cidades cujo nome começa com o texto (sem acento, sem diferença de
  * maiúsculas), na ordem da lista (as com mais perfis primeiro). Com `uf`, só as daquele
  * estado. Devolve só sigla e nome: a quantidade nunca sai daqui.
+ *
+ * Só aqui, na sugestão, hífen e espaço não contam: quem digita "Mogi Guaçu" acha
+ * "Mogi-Guaçu". A busca no banco continua comparando o nome como gravado, e é por isso que
+ * a sugestão devolve a grafia da cidade, que é a que vai para a busca.
  */
 export function sugerirCidades(
   cidades: readonly CidadeAgrupada[],
@@ -115,11 +122,13 @@ export function sugerirCidades(
 ): CidadeDoCatalogo[] {
   const comeco = normalizarComoOBanco(texto);
   if (!comeco) return [];
+  const solto = semSeparador(comeco);
+  if (!solto) return [];
   const estado = uf?.trim().toUpperCase() || null;
   const achadas: CidadeDoCatalogo[] = [];
   for (const c of cidades) {
     if (estado && c.uf !== estado) continue;
-    if (!c.chave.startsWith(comeco)) continue;
+    if (!semSeparador(c.chave).startsWith(solto)) continue;
     achadas.push({ uf: c.uf, cidade: c.cidade });
     if (achadas.length === MAXIMO_DE_SUGESTOES) break;
   }
