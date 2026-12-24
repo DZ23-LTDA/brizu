@@ -44,10 +44,16 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
   FROM (VALUES
     ('ver_preco_de_outro_dia', 11, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
     ('ver_preco_de_hoje', 11, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
-    ('ler_comissoes_de_outro_profissional', 15, ARRAY['dona']),
-    ('ler_lancamentos_financeiros', 15, ARRAY['dona']),
+    ('ler_eventos_de_falta', 12, ARRAY['dona']),
+    ('vender_pacote', 13, ARRAY['dona', 'admin', 'gerente']),
+    ('cancelar_pacote_vendido', 13, ARRAY['dona', 'admin', 'gerente']),
+    ('alterar_sessoes_usadas_direto', 13, ARRAY[]::text[]),
+    ('apagar_pacote_vendido', 13, ARRAY[]::text[]),
+    ('editar_catalogo_de_pacotes', 13, ARRAY['dona', 'admin', 'gerente']),
+    ('previa_do_esperado_em_caixa_confere', 14, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
     ('fechar_caixa', 14, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
-    ('editar_catalogo_de_pacotes', 13, ARRAY['dona', 'admin', 'gerente'])
+    ('ler_comissoes_de_outro_profissional', 15, ARRAY['dona']),
+    ('ler_lancamentos_financeiros', 15, ARRAY['dona'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -125,7 +131,7 @@ BEGIN
     ('dona', v_dona), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('sem_papel', v_solto),
     ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
-    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega);
+    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('cliente', v_cli);
   SET LOCAL session_replication_role = origin;
 END $$;
 
@@ -141,11 +147,41 @@ BEGIN
       AND has_table_privilege('authenticated', 'public.cash_register_sessions', 'SELECT')
       AND has_table_privilege('authenticated', 'public.client_packages', 'SELECT')
       AND has_table_privilege('authenticated', 'public.service_packages', 'SELECT')
-      AND has_table_privilege('authenticated', 'public.client_packages', 'UPDATE')
-      AND has_table_privilege('authenticated', 'public.client_packages', 'DELETE')
+      AND has_column_privilege('authenticated', 'public.client_packages', 'status', 'UPDATE')
       AND has_table_privilege('authenticated', 'public.service_packages', 'UPDATE')
-      AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')) THEN
+      AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_previa_do_caixa(uuid)', 'EXECUTE')) THEN
     RAISE EXCEPTION 'FALHOU: authenticated sem GRANT numa tabela ou RPC que a matriz mede';
+  END IF;
+  -- e o que a 20261124003125 tirou de propósito (apagar e gravar o saldo direto
+  -- são negados por GRANT, para todo papel, dona inclusive)
+  -- para authenticated e anon: ninguém apaga venda; UPDATE só da coluna status
+  -- (total_sessions e sessions_used mexem no saldo), e anon nem isso
+  IF EXISTS (
+    SELECT 1 FROM unnest(ARRAY['authenticated', 'anon']) AS r(papel)
+     WHERE has_table_privilege(r.papel, 'public.client_packages', 'DELETE')
+        -- TRUNCATE não passa pela RLS: apagaria todas as vendas de uma vez
+        OR has_table_privilege(r.papel, 'public.client_packages', 'TRUNCATE')
+        OR EXISTS (
+          SELECT 1 FROM pg_attribute a
+           WHERE a.attrelid = 'public.client_packages'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+             AND (a.attname <> 'status' OR r.papel = 'anon')
+             AND has_column_privilege(r.papel, a.attrelid, a.attnum, 'UPDATE'))
+  ) THEN
+    RAISE EXCEPTION 'FALHOU: authenticated ou anon apaga pacote vendido ou grava em client_packages além de status';
+  END IF;
+  -- os eventos de falta só são gravados pelo servidor e por funções SECURITY DEFINER
+  IF EXISTS (
+    SELECT 1 FROM unnest(ARRAY['authenticated', 'anon']) AS r(papel),
+                  unnest(ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p(priv)
+     WHERE has_table_privilege(r.papel, 'public.barber_no_show_events', p.priv)
+  ) THEN
+    RAISE EXCEPTION 'FALHOU: authenticated ou anon grava em barber_no_show_events';
+  END IF;
+  -- a conta do esperado só é chamada pelo fechamento e pela prévia (que conferem o papel)
+  IF has_function_privilege('authenticated', 'private.brizu_esperado_do_caixa(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.brizu_esperado_do_caixa(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FALHOU: authenticated ou anon chama private.brizu_esperado_do_caixa por fora';
   END IF;
 END $$;
 
@@ -153,7 +189,7 @@ END $$;
 -- (anon sem GRANT, RPC que barra o papel) conta como não passou. O desfazer usa
 -- um código próprio (ZM001) para não engolir as asserções FALHOU (P0001)
 CREATE FUNCTION pg_temp.medir(_acao text) RETURNS boolean LANGUAGE plpgsql AS $f$
-DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text;
+DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text; novo uuid;
 BEGIN
   CASE _acao
   -- as leituras usam as colunas que a tela pede e conferem o valor montado
@@ -169,6 +205,13 @@ BEGIN
       FROM (SELECT id, starts_at, status, checked_in_at, price, professional_id FROM public.appointments
              WHERE id = pg_temp.id('hoje')) a
      WHERE a.price = 50;
+  WHEN 'ler_eventos_de_falta' THEN
+    -- /admin/protecao (src/lib/financeiro/revenue-charges.functions.ts:1043)
+    SELECT count(*) INTO n
+      FROM (SELECT id, scheduled_at, charge_amount, charge_status, stripe_payment_intent_id,
+                   stripe_error, charged_at, created_at
+              FROM public.barber_no_show_events WHERE shop_id = pg_temp.id('loja')) e
+     WHERE e.charge_status = 'pending';
   WHEN 'ler_comissoes_de_outro_profissional' THEN
     -- /admin/comissoes lê a linha inteira (src/routes/_authenticated/admin/comissoes.tsx:82)
     SELECT count(*) INTO n
@@ -180,6 +223,85 @@ BEGIN
     SELECT CASE WHEN sum(f.amount_cents) = 1400 THEN 1 ELSE 0 END INTO n
       FROM (SELECT kind, amount_cents, entry_date, category_id FROM public.finance_entries
              WHERE shop_id = pg_temp.id('loja')) f;
+  WHEN 'previa_do_esperado_em_caixa_confere' THEN
+    -- a prévia que a tela pede (brizu_previa_do_caixa, src/routes/_authenticated/admin/caixa.tsx)...
+    v := public.brizu_previa_do_caixa(pg_temp.id('caixa'));
+    -- ...contra o que o fechamento de verdade grava, como a mesma pessoa, e
+    -- desfeito na hora (só conta um fechamento aceito: ok = true). Se o fechamento
+    -- barra a pessoa e a prévia saiu, a prévia vazou para quem não fecha o caixa:
+    -- falha aqui, em vez de virar um "negado" calado pela recusa do fechamento
+    BEGIN
+      SELECT r.ok, r.expected_cents INTO ok_rpc, esperado
+        FROM public.dz23_close_cash_session(pg_temp.id('caixa'), 0, NULL) r;
+      -- o caixa da prova está aberto: quem recebeu a prévia tem de conseguir fechar
+      IF ok_rpc IS NOT TRUE THEN
+        RAISE EXCEPTION 'FALHOU: brizu_previa_do_caixa entregou %, mas o fechamento não aceitou (ok = %)', v, ok_rpc;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION
+      WHEN SQLSTATE 'ZM001' THEN NULL;
+      WHEN insufficient_privilege THEN
+        RAISE EXCEPTION 'FALHOU: brizu_previa_do_caixa entregou % a quem o fechamento barra', v;
+    END;
+    -- 1700 = abertura 1000 + venda em dinheiro 500 + suprimento 200; a venda
+    -- no pix não entra
+    IF esperado IS NOT NULL AND esperado <> 1700 THEN
+      RAISE EXCEPTION 'FALHOU: dz23_close_cash_session esperou % em vez de 1700', esperado;
+    END IF;
+    RETURN coalesce(v = esperado, false);
+  WHEN 'alterar_sessoes_usadas_direto' THEN
+    -- gravar sessions_used direto, por fora de consume_package_session; conferido e desfeito
+    BEGIN
+      UPDATE public.client_packages SET sessions_used = sessions_used + 1
+       WHERE id = pg_temp.id('vendido') RETURNING sessions_used INTO depois;
+      GET DIAGNOSTICS n = ROW_COUNT;
+      IF n > 0 AND depois IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'FALHOU: o pacote vendido ficou com % sessões usadas', depois;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'vender_pacote' THEN
+    -- o Vender da tela (purchaseClientPackage, packages.functions.ts): o mesmo INSERT com
+    -- RETURNING id, conferido relendo e desfeito. A RLS barra com insufficient_privilege
+    BEGIN
+      INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions, price_paid_cents, expires_at)
+      VALUES (pg_temp.id('loja'), pg_temp.id('cliente'), pg_temp.id('pacote'), 5, 0, NULL)
+      RETURNING id INTO novo;
+      SELECT count(*) INTO n FROM public.client_packages WHERE id = novo AND status = 'active';
+      IF novo IS NOT NULL AND n IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'FALHOU: a venda do pacote não ficou gravada como ativa';
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'cancelar_pacote_vendido' THEN
+    -- o Cancelar da tela (cancelClientPackage, packages.functions.ts): o mesmo UPDATE com
+    -- RETURNING id, que a tela confere (a linha só volta se a leitura também a deixa ver);
+    -- conferido relendo e desfeito
+    BEGIN
+      UPDATE public.client_packages SET status = 'canceled' WHERE id = pg_temp.id('vendido')
+      RETURNING id INTO novo;
+      n := CASE WHEN novo IS NOT NULL THEN 1 ELSE 0 END;
+      SELECT count(*) INTO depois FROM public.client_packages
+       WHERE id = pg_temp.id('vendido') AND status = 'canceled';
+      IF n > 0 AND depois IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'FALHOU: o cancelamento do pacote vendido não ficou gravado';
+      END IF;
+      -- quem cancela não reativa: a política só aceita gravar status = 'canceled'
+      IF n > 0 THEN
+        BEGIN
+          UPDATE public.client_packages SET status = 'active' WHERE id = pg_temp.id('vendido');
+          GET DIAGNOSTICS depois = ROW_COUNT;
+          IF depois > 0 THEN
+            RAISE EXCEPTION 'FALHOU: quem cancela conseguiu reativar o pacote vendido';
+          END IF;
+        EXCEPTION WHEN insufficient_privilege THEN NULL;
+        END;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
   WHEN 'fechar_caixa' THEN
     -- a RPC de fechamento aceita a pessoa (devolve o esperado); desfeito na hora.
     -- Quem ela barra cai em insufficient_privilege, contado como não passou
@@ -192,7 +314,20 @@ BEGIN
       IF ok_rpc IS TRUE AND depois IS DISTINCT FROM 1 THEN
         RAISE EXCEPTION 'FALHOU: dz23_close_cash_session devolveu ok sem gravar o fechamento';
       END IF;
+      -- e grava o esperado certo: abertura 1000 + venda em dinheiro 500 + suprimento 200
+      -- (a venda no pix não entra)
+      IF ok_rpc IS TRUE AND esperado IS DISTINCT FROM 1700 THEN
+        RAISE EXCEPTION 'FALHOU: dz23_close_cash_session esperou % em vez de 1700', esperado;
+      END IF;
       n := CASE WHEN ok_rpc IS TRUE AND esperado IS NOT NULL THEN 1 ELSE 0 END;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'apagar_pacote_vendido' THEN
+    -- apaga e desfaz na hora (as outras células precisam do pacote)
+    BEGIN
+      DELETE FROM public.client_packages WHERE id = pg_temp.id('vendido');
+      GET DIAGNOSTICS n = ROW_COUNT;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;

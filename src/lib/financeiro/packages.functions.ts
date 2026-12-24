@@ -214,11 +214,20 @@ export const cancelClientPackage = createServerFn({ method: "POST" })
     z.object({ clientPackageId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    // Só a gestão cancela (política "ClientPkg: gestao cancela", migração 20261124003125). Sem
+    // a política, a RLS não dá erro: o UPDATE só não acha a linha. Por isso a linha gravada
+    // volta e é conferida, para nunca responder "Pacote cancelado" sem ter cancelado.
+    const { data: gravados, error } = await context.supabase
       .from("client_packages")
       .update({ status: "canceled" })
-      .eq("id", data.clientPackageId);
+      .eq("id", data.clientPackageId)
+      .select("id");
     if (error) throw error;
+    if (!gravados || gravados.length === 0) {
+      throw new Error(
+        "Não foi possível cancelar: o pacote não foi encontrado ou só a gestão da loja pode cancelar.",
+      );
+    }
     return { ok: true };
   });
 

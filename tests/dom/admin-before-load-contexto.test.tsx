@@ -145,7 +145,7 @@ describe("beforeLoad de /admin com o contexto ativo", () => {
 // R59 item 15 (decisão do orquestrador, 24/12): Comissões e Relatórios são só da dona, e quem é
 // recusado numa tela da dona lê por quê e a quem pedir, seja qual for o destino da recusa.
 describe("beforeLoad de /admin: aviso de tela só da dona", () => {
-  const AVISO = "Esta tela é só da dona da loja. Se você precisa desses números, peça a ela.";
+  const AVISO = "Esta tela é só da dona da loja. Se você precisa do que está nela, peça a ela.";
 
   it.each([
     ["admin na loja ativa", "admin", "/admin/comissoes"],

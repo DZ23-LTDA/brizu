@@ -44,7 +44,9 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: () => {
+    rpc: (nome: string) => {
+      // a prévia do esperado vem do servidor: 10000 centavos, o mesmo da abertura sem movimento
+      if (nome === "brizu_previa_do_caixa") return Promise.resolve({ data: 10000, error: null });
       const r = mocks.resposta as Resposta;
       return r === "rejeita" ? Promise.reject(new Error("tempo esgotado")) : Promise.resolve(r);
     },

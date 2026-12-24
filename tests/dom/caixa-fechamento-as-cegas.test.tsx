@@ -4,8 +4,20 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Caixa: o fechamento é contagem às cegas (o esperado só aparece depois de digitar) e a
-// aba "Sessão de Caixa" do Financeiro é um atalho para /admin/caixa.
-const mocks = vi.hoisted(() => ({ segurarPrevia: false, derrubarPrevia: false, rpcs: 0 }));
+// aba "Sessão de Caixa" do Financeiro é um atalho para /admin/caixa. A prévia do esperado vem
+// do SERVIDOR (brizu_previa_do_caixa, R59 item 14): a tela não lê lançamentos nem soma nada.
+const mocks = vi.hoisted(() => ({
+  segurarPrevia: false,
+  derrubarPrevia: false,
+  // o que o servidor devolve como esperado (17000 ≠ abertura 10000: prova que a tela mostra o
+  // número do servidor, e não uma conta feita no navegador)
+  previa: 17000 as unknown,
+  erroDaPrevia: null as null | { message: string },
+  pedidosDePrevia: [] as unknown[],
+  // outras RPCs (o fechamento): nenhuma antes de confirmar
+  rpcs: 0,
+  tabelasLidas: [] as string[],
+}));
 
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
@@ -27,7 +39,7 @@ vi.mock("@/components/ui/tabs", () => {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
-      let porSessao = false;
+      mocks.tabelasLidas.push(tabela);
       const resposta = () => ({
         data:
           tabela === "cash_register_sessions"
@@ -45,20 +57,18 @@ vi.mock("@/integrations/supabase/client", () => ({
         error: null,
       });
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "order", "limit", "in", "gte"]) q[m] = () => q;
-      q.eq = (coluna: string) => {
-        if (coluna === "session_id" || coluna === "cash_session_id") porSessao = true;
-        return q;
-      };
+      for (const m of ["select", "order", "limit", "in", "gte", "eq"]) q[m] = () => q;
       q.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-        porSessao && mocks.segurarPrevia
-          ? new Promise(() => {})
-          : porSessao && mocks.derrubarPrevia
-            ? Promise.reject(new Error("rede")).then(ok, falha)
-            : Promise.resolve(resposta()).then(ok, falha);
+        Promise.resolve(resposta()).then(ok, falha);
       return q;
     },
-    rpc: () => {
+    rpc: (nome: string, args: unknown) => {
+      if (nome === "brizu_previa_do_caixa") {
+        mocks.pedidosDePrevia.push(args);
+        if (mocks.segurarPrevia) return new Promise(() => {});
+        if (mocks.derrubarPrevia) return Promise.reject(new Error("rede"));
+        return Promise.resolve({ data: mocks.previa, error: mocks.erroDaPrevia });
+      }
       mocks.rpcs += 1;
       return Promise.resolve({ data: [], error: null });
     },
@@ -71,7 +81,11 @@ const { Route: Financeiro } = await import("@/routes/_authenticated/admin/financ
 beforeEach(() => {
   mocks.segurarPrevia = false;
   mocks.derrubarPrevia = false;
+  mocks.previa = 17000;
+  mocks.erroDaPrevia = null;
+  mocks.pedidosDePrevia = [];
   mocks.rpcs = 0;
+  mocks.tabelasLidas = [];
 });
 afterEach(() => {
   cleanup();
@@ -99,7 +113,7 @@ const contarE = async (campo: HTMLInputElement, valor: string) => {
 };
 const texto = () => screen.getByRole("dialog").textContent!.replace(/\u00a0/g, " ");
 
-/** Sem os lançamentos, nenhum esperado nem diferença: só a ressalva. */
+/** Sem a prévia do servidor, nenhum esperado nem diferença: só a ressalva. */
 function semConta() {
   const texto = screen.getByRole("dialog").textContent!;
   expect(texto).toContain("Não foi possível conferir o esperado agora");
@@ -132,11 +146,28 @@ describe("fechamento do caixa às cegas", () => {
     const campo = await abrirFechamento();
     await contarE(campo, "90,00");
     expect(campo.readOnly).toBe(true);
-    expect(texto()).toContain("Esperado em caixa: R$ 100,00");
-    expect(texto()).toContain("-R$ 10,00");
+    // o esperado é o do servidor (R$ 170,00), não a abertura somada no navegador (R$ 100,00)
+    expect(texto()).toContain("Esperado em caixa: R$ 170,00");
+    expect(texto()).toContain("-R$ 80,00");
     expect(confirmar().disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "Conferir" })).toBeNull();
     expect(mocks.rpcs).toBe(0);
+  });
+
+  it("a prévia é pedida ao servidor pela sessão, e o diálogo não lê lançamentos nem movimentos", async () => {
+    const Tela = Caixa.options.component as ComponentType;
+    render(<Tela />);
+    // a lista do caixa lê as próprias tabelas; o que conta é o que o DIÁLOGO lê
+    const botao = await screen.findByRole("button", { name: /fechar caixa/i });
+    const antes = mocks.tabelasLidas.length;
+    fireEvent.click(botao);
+    const campo = (await screen.findByLabelText("Valor conferido (R$)")) as HTMLInputElement;
+    await act(async () => {});
+    await contarE(campo, "90,00");
+    expect(mocks.pedidosDePrevia).toEqual([{ _session_id: "s1" }]);
+    expect(mocks.tabelasLidas.slice(antes)).toEqual([]);
+    // e os lançamentos financeiros (só da dona) não são lidos pela tela em momento nenhum
+    expect(mocks.tabelasLidas).not.toContain("finance_entries");
   });
 
   it("contar de novo: apaga o valor e esconde tudo", async () => {
@@ -168,7 +199,7 @@ describe("fechamento do caixa às cegas", () => {
   });
 });
 
-describe("leitura dos lançamentos que não responde", () => {
+describe("prévia do servidor que não responde ou recusa", () => {
   it("passado o prazo, avisa que não conferiu, não mostra conta parcial e deixa fechar", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mocks.segurarPrevia = true;
@@ -183,6 +214,19 @@ describe("leitura dos lançamentos que não responde", () => {
 
   it("falha de rede na leitura: o mesmo aviso, sem número inventado", async () => {
     mocks.derrubarPrevia = true;
+    const campo = await abrirFechamento();
+    await contarE(campo, "90,00");
+    semConta();
+    expect(confirmar().disabled).toBe(false);
+  });
+
+  it.each([
+    ["recusa do servidor (sem permissão)", null, { message: "cash_session_preview_forbidden" }],
+    ["sessão que o servidor não achou (null)", null, null],
+    ["resposta que não é número", "170", null],
+  ])("%s: o mesmo aviso, sem número inventado", async (_caso, previa, erro) => {
+    mocks.previa = previa;
+    mocks.erroDaPrevia = erro;
     const campo = await abrirFechamento();
     await contarE(campo, "90,00");
     semConta();

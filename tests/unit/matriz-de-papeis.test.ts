@@ -103,11 +103,17 @@ describe("matriz de papéis", () => {
     expect(Object.keys(PAPEL_DO_PAINEL).sort()).toEqual([...matriz.papeis].sort());
     // piso: nenhuma ação some da matriz sem este teste mudar junto
     expect(matriz.acoes.map((a) => a.acao).sort()).toEqual([
+      "alterar_sessoes_usadas_direto",
+      "apagar_pacote_vendido",
+      "cancelar_pacote_vendido",
       "editar_catalogo_de_pacotes",
       "fechar_caixa",
       "ler_comissoes_de_outro_profissional",
+      "ler_eventos_de_falta",
       "ler_lancamentos_financeiros",
+      "previa_do_esperado_em_caixa_confere",
       "receber_totais_de_periodo",
+      "vender_pacote",
       "ver_preco_de_hoje",
       "ver_preco_de_outro_dia",
     ]);
@@ -164,10 +170,14 @@ describe("matriz de papéis", () => {
     const telas = matriz.acoes.filter((x) => x.rota);
     // piso: tirar a rota de uma ação não pode calar a comparação dela
     expect(telas.map((x) => x.acao).sort()).toEqual([
+      "cancelar_pacote_vendido",
       "editar_catalogo_de_pacotes",
       "fechar_caixa",
       "ler_comissoes_de_outro_profissional",
+      "ler_eventos_de_falta",
       "ler_lancamentos_financeiros",
+      "previa_do_esperado_em_caixa_confere",
+      "vender_pacote",
     ]);
     for (const a of telas) {
       // a rota é uma tela que existe (um erro de digitação não passa calado)

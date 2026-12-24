@@ -1368,6 +1368,37 @@ de administrador no banco passa pelo gatilho: não use para marcar posse sem pro
   salvarem o token de novo, digitando-o. A lista sai de `select shop_id from public.integration_providers
 where kind = 'whatsapp' and not (secret_refs ? 'access_token') and credentials_enc ? 'accessToken'`.
 
+### 1.37 Matriz de papéis: o servidor fecha eventos de falta, pacotes vendidos e a prévia do caixa (migração 003125, R59 itens 12 a 14)
+
+Muda políticas e GRANTs,
+cria três rotinas e troca o corpo de `dz23_close_cash_session` (mesmo resultado). Não muda dado.
+
+- Eventos de falta (`barber_no_show_events`): só a dona lê (`public.brizu_dona_da_loja`, o mesmo
+  predicado da tela /admin/protecao). Saem "members read no_show" e "owners write no_show" (esta só dava
+  leitura ao admin; não há GRANT de escrita).
+- Pacotes vendidos (`client_packages`): vender e cancelar só a gestão (`is_shop_manager`); ninguém
+  apaga (REVOKE DELETE); UPDATE só da coluna `status`, e o saldo (`sessions_used`) só anda por
+  `consume_package_session`.
+- Caixa: a conta do esperado vai para `private.brizu_esperado_do_caixa`, usada pelo fechamento e pela
+  prévia nova `public.brizu_previa_do_caixa` (só a equipe que opera o caixa).
+
+Ordem: a migração ANTES do app novo (a tela do caixa chama `brizu_previa_do_caixa`; sem ela a prévia
+mostra a ressalva "Não foi possível conferir o esperado agora" e o fechamento continua). O app antigo segue
+funcionando com a migração: a recepção perde vender e cancelar pacote, que a tela dela já não oferecia, e a
+prévia antiga continua saindo sem as vendas em dinheiro para quem não é a dona, até a troca do app.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): as duas rotinas
+  públicas novas (`brizu_dona_da_loja` e `brizu_previa_do_caixa`) entram em
+  `scripts/cutover/reconciliar-acl-funcoes.sql`. A `private.brizu_esperado_do_caixa` fica fora por desenho
+  (o gerador cobre só `public`); o EXECUTE dela é tirado de todos na própria migração.
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s nas tabelas); um erro
+  não deixa nada pela metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003125-desfaz-matriz-de-papeis.sql` devolve as políticas,
+  os GRANTs e o `dz23_close_cash_session` de antes e apaga as três rotinas. Volte o app ANTES (a tela do
+  caixa chama a prévia). Depois, regere a ACL do corte a partir do banco
+  (`gerar-reconciliar-acl-funcoes.sql`) ou volte o commit: o `reconciliar-acl-funcoes.sql` deste commit
+  cita as rotinas novas e falha sem elas.
+
 ---
 
 ## Etapa 2 — Abrir a janela

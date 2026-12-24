@@ -7,7 +7,7 @@ import { isOwnerOnlyPath } from "@/lib/plataforma/rbac-matrix";
  */
 export function avisoDeTelaSoDaDona(pathname: string): string | null {
   return isOwnerOnlyPath(pathname)
-    ? "Esta tela é só da dona da loja. Se você precisa desses números, peça a ela."
+    ? "Esta tela é só da dona da loja. Se você precisa do que está nela, peça a ela."
     : null;
 }
 

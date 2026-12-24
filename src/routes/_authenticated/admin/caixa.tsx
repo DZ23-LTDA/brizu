@@ -306,7 +306,6 @@ function CaixaPage() {
         <CloseSessionDialog
           key={closeDialog.id}
           session={closeDialog}
-          shopId={shop.id}
           onClose={() => setCloseDialog(null)}
           onSaved={reload}
         />
@@ -535,26 +534,26 @@ function MovementDialog({
   );
 }
 
-/** Quanto se espera pela leitura dos lançamentos antes de seguir sem ela. */
+/** Quanto se espera pela prévia do servidor antes de seguir sem ela. */
 const PRAZO_DA_PREVIA_MS = 8_000;
 
 function CloseSessionDialog({
   session,
-  shopId,
   onClose,
   onSaved,
 }: {
   session: Session;
-  shopId: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  // O esperado mostrado é uma prévia lida só desta sessão (a lista da tela junta
-  // até 50 sessões e pode vir cortada), no mesmo critério do banco: abertura +
-  // entradas/saídas em dinheiro + suprimentos − sangrias. Quem fecha e grava o
-  // esperado de verdade é a RPC dz23_close_cash_session, numa transação com a
-  // sessão travada: um movimento lançado em outra aba entra no cálculo dela.
-  // só existe depois de lido inteiro: uma conta parcial (sem as vendas em dinheiro) enganaria
+  // O esperado mostrado é a prévia do SERVIDOR (brizu_previa_do_caixa, só para a equipe que
+  // opera o caixa), pela MESMA conta que o fechamento grava (private.brizu_esperado_do_caixa,
+  // migração 20261124003125): abertura + entradas/saídas em dinheiro + suprimentos − sangrias.
+  // Antes a tela somava no navegador e, como os lançamentos financeiros só são lidos pela dona,
+  // para admin, gerente e recepção a prévia saía sem as vendas em dinheiro (R59 item 14). Quem
+  // fecha e grava o esperado de verdade continua sendo dz23_close_cash_session, numa transação
+  // com a sessão travada: um movimento lançado em outra aba entra no cálculo dela.
+  // só existe depois de lido: sem a resposta do servidor não há esperado (nunca uma conta parcial)
   const [esperado, setEsperado] = useState<number | null>(null);
   // contagem às cegas: o campo vem vazio; "Conferir" trava o valor contado e só então
   // o esperado e a diferença aparecem
@@ -580,38 +579,17 @@ function CloseSessionDialog({
       if (!cancelado) setPrevia((atual) => (atual === "lendo" ? "falhou" : atual));
     }, PRAZO_DA_PREVIA_MS);
     const ler = async () => {
-      const [movs, entradas] = await Promise.all([
-        supabase
-          .from("cash_movements")
-          .select("kind, amount_cents")
-          .eq("session_id", session.id)
-          .eq("shop_id", shopId),
-        supabase
-          .from("finance_entries")
-          .select("kind, amount_cents")
-          .eq("cash_session_id", session.id)
-          .eq("shop_id", shopId)
-          .eq("payment_method", "cash"),
-      ]);
+      const { data, error } = await supabase.rpc("brizu_previa_do_caixa", {
+        _session_id: session.id,
+      });
       if (cancelado) return;
-      if (movs.error || entradas.error) {
+      // erro, sessão que o servidor não achou (null) ou resposta fora do esperado: não há
+      // prévia, segue com a ressalva
+      if (error || typeof data !== "number" || !Number.isFinite(data)) {
         setPrevia("falhou");
         return;
       }
-      const valor =
-        session.opening_amount_cents +
-        (entradas.data ?? []).reduce(
-          (s, e) =>
-            s + (e.kind === "income" ? e.amount_cents : e.kind === "expense" ? -e.amount_cents : 0),
-          0,
-        ) +
-        (movs.data ?? []).reduce(
-          (s, m) =>
-            s +
-            (m.kind === "suprimento" ? m.amount_cents : m.kind === "sangria" ? -m.amount_cents : 0),
-          0,
-        );
-      setEsperado(valor);
+      setEsperado(data);
       setPrevia("ok");
     };
     void ler()
@@ -624,7 +602,7 @@ function CloseSessionDialog({
       cancelado = true;
       clearTimeout(prazo);
     };
-  }, [session.id, shopId, session.opening_amount_cents]);
+  }, [session.id]);
 
   async function submit() {
     if (!fechamentoValido) {

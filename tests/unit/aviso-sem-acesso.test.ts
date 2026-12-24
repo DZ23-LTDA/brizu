@@ -8,7 +8,7 @@ describe("aviso de tela só da dona", () => {
     "%s: diz que é da dona e a quem pedir",
     (rota) => {
       expect(avisoDeTelaSoDaDona(rota)).toBe(
-        "Esta tela é só da dona da loja. Se você precisa desses números, peça a ela.",
+        "Esta tela é só da dona da loja. Se você precisa do que está nela, peça a ela.",
       );
     },
   );
