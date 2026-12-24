@@ -1,11 +1,11 @@
 {
   "origem": {
-    "decisao": "R59 item 15, decisão do orquestrador em 24/12/2026 (reversível pela dona): Comissões e Relatórios passam a ser só da dona (OWNER_ONLY_PATHS); admin e gerente voltam para /admin com o aviso de que a tela é da dona e a quem pedir. O banco já só entrega comissões dos outros e finance_entries à dona principal, e a tela aberta mostrava zero. Decisão anterior (I1, F2, 17/12/2026: a recepção deixa de abrir a conversa da Sofia no painel) está no commit 6a28af03; a de 15/12/2026 (LGPD fase 2) no commit 87b2f1d1; a de 02/12/2026 (recepção) no commit a3b3ae7. Mudar só com aval do orquestrador.",
+    "decisao": "R59 item 15, decisão do orquestrador em 24/12/2026 (reversível pela dona): Comissões e Relatórios passam a ser só da dona (OWNER_ONLY_PATHS); admin e gerente voltam para /admin com o aviso de que a tela é da dona e a quem pedir. O banco já só entrega comissões dos outros e finance_entries à dona principal, e a tela aberta mostrava zero. Decisão anterior (I1, F2, 17/12/2026: a recepção deixa de abrir a conversa da Sofia no painel) está no commit 6a28af03; a de 15/12/2026 (LGPD fase 2) no commit 87b2f1d1; a de 02/12/2026 (recepção) no commit a3b3ae7. Mudar só com aval do orquestrador. Hash refeito numa limpeza sem mudança de decisão (aval do orquestrador, 24/12/2026): ADMIN_BASE (export morto) saiu e ADMIN_PRIVILEGED, OWNER_ONLY e isReceptionAllowed deixaram de ser exportados (só a própria trava os usa); a foto é a mesma.",
     "commit_anterior": "6a28af03",
     "foto_anterior": "tests/fixtures/matriz-admin.json",
     "como_ler_a_foto_anterior": "git show <commit_anterior>:<foto_anterior> (o conteúdo do arquivo naquele commit, não o atual); é o que tests/unit/menu-admin-matriz.test.ts faz.",
     "arquivo": "src/lib/plataforma/rbac-matrix.ts",
-    "sha256_sem_podeAbrirRotaAdmin": "6840d6c90312ae1d162abb93f0132bd407e5d38317c34292c1f31a8479f9886c",
+    "sha256_sem_podeAbrirRotaAdmin": "068b28d03b6379927ffb28ee83c92a58150ea4ea2e3fbecaddcdf2d5d7c6c965",
     "mudancas": [
       {
         "rota": "/admin/comissoes",

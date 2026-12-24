@@ -2,9 +2,8 @@
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import type { UserContext } from "@/lib/loja/active-context";
 
-export const ADMIN_BASE: AppRoleStr[] = ["super_admin", "owner", "admin", "manager", "reception"];
-export const ADMIN_PRIVILEGED: AppRoleStr[] = ["super_admin", "owner", "admin", "manager"];
-export const OWNER_ONLY: AppRoleStr[] = ["super_admin", "owner"];
+const ADMIN_PRIVILEGED: AppRoleStr[] = ["super_admin", "owner", "admin", "manager"];
+const OWNER_ONLY: AppRoleStr[] = ["super_admin", "owner"];
 
 /**
  * Shop permissions must follow the selected shop context. `getMyRoles` is an
@@ -79,7 +78,7 @@ export function isOwnerOnlyPath(pathname: string): boolean {
   return OWNER_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
-export function isReceptionAllowed(pathname: string): boolean {
+function isReceptionAllowed(pathname: string): boolean {
   if (RECEPTION_ALLOWED.has(pathname)) return true;
   // permite subrotas das rotas allow-listadas
   for (const p of RECEPTION_ALLOWED) {
