@@ -8787,11 +8787,13 @@ export type Database = {
         Row: {
           address: string | null
           amenities: NonNullable<Json>
+          bairro_busca: string | null
           catalog_classification: string
           catalog_review_notes: string | null
           catalog_reviewed_at: string | null
           catalog_reviewed_by: string | null
           catalog_visible: boolean
+          cidade_busca: string | null
           city: string | null
           claimed_at: string | null
           claimed_by: string | null
@@ -8848,11 +8850,13 @@ export type Database = {
         Insert: {
           address?: string | null
           amenities?: NonNullable<Json>
+          bairro_busca?: never
           catalog_classification?: string
           catalog_review_notes?: string | null
           catalog_reviewed_at?: string | null
           catalog_reviewed_by?: string | null
           catalog_visible?: boolean
+          cidade_busca?: never
           city?: string | null
           claimed_at?: string | null
           claimed_by?: string | null
@@ -8908,11 +8912,13 @@ export type Database = {
         Update: {
           address?: string | null
           amenities?: NonNullable<Json>
+          bairro_busca?: never
           catalog_classification?: string
           catalog_review_notes?: string | null
           catalog_reviewed_at?: string | null
           catalog_reviewed_by?: string | null
           catalog_visible?: boolean
+          cidade_busca?: never
           city?: string | null
           claimed_at?: string | null
           claimed_by?: string | null
@@ -11497,6 +11503,7 @@ export type Database = {
           business_hours: Json | null
           business_type: string
           cashback_pct: number
+          cidade_busca: string | null
           city: string | null
           claim_status: string
           claimed_at: string | null
@@ -11577,6 +11584,7 @@ export type Database = {
           business_hours?: Json | null
           business_type?: string
           cashback_pct?: number
+          cidade_busca?: never
           city?: string | null
           claim_status?: string
           claimed_at?: string | null
@@ -11656,6 +11664,7 @@ export type Database = {
           business_hours?: Json | null
           business_type?: string
           cashback_pct?: number
+          cidade_busca?: never
           city?: string | null
           claim_status?: string
           claimed_at?: string | null
@@ -14825,7 +14834,9 @@ export type Database = {
         Row: {
           address: string | null
           amenities: Json | null
+          bairro_busca: string | null
           booking_enabled: boolean | null
+          cidade_busca: string | null
           city: string | null
           claim_state: string | null
           description: string | null

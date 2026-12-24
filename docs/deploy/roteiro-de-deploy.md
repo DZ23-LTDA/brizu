@@ -1198,6 +1198,31 @@ tabela nem dado.
   (`gerar-reconciliar-acl-funcoes.sql`) ou volte o commit: o `reconciliar-acl-funcoes.sql` deste commit
   ainda cita a rotina e falha sem ela.
 
+### 1.34 Busca da vitrine sem acento nem caixa (migração 003115)
+
+"ceilandia" acha Ceilândia, "SAO PAULO" acha São Paulo, "degrade" acha Degradê: cidade, bairro, texto livre e
+serviço nas duas buscas e na conferência do dia. Entram `private.brizu_normalizar_busca` (IMMUTABLE; anon,
+authenticated e service_role executam, porque as buscas rodam como quem chama), as colunas geradas STORED
+`shops.cidade_busca`, `pre_registered_businesses.cidade_busca` e `bairro_busca`, o índice `idx_shops_cidade_busca` e
+as duas colunas no fim das três views do catálogo (formas normalizadas de `city` e `neighborhood`, que a view já
+mostra; as buscas não as devolvem). Cidade e bairro passam a ser por igualdade, não mais `ILIKE` (um `%` vindo
+do usuário deixa de ser curinga). As assinaturas não mudam.
+
+- **Antes do push:** contar as linhas (`select count(*) from public.shops;` e o mesmo em
+  `pre_registered_businesses`). O `ADD COLUMN ... STORED` **reescreve** as duas tabelas e segura o lock ACCESS
+  EXCLUSIVE durante a reescrita inteira, não só para obtê-lo: rode na janela da Etapa 2, com o app parado e em
+  horário de pouco movimento, para que ninguém espere. Medido em banco descartável, no PC carregado, com 10.000 lojas e 5.000 pré-cadastros: 2,3 s a 3,1 s em
+  `shops`, 1,8 s a 1,9 s em `pre_registered_businesses`, 0,1 s no índice. A migração tem dois prazos:
+  `lock_timeout` de 5 s (só a ESPERA pelo lock) e `statement_timeout` de 60 s (cada comando, a reescrita
+  inclusive). Estourou qualquer um, a transação inteira volta e nada muda. Se falhar por lock, encerre a sessão
+  que segura e rode de novo; se falhar pelo prazo de 60 s (tabela muito maior que a medida), pare e reavalie a
+  janela antes de aumentar o prazo. A ACL do corte não muda (o roteiro cobre só rotinas de `public`; a função
+  nova é de `private`, com o EXECUTE dado na própria migração).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003115-desfaz-busca-sem-acento.sql`, com os mesmos dois prazos.
+  O `DROP COLUMN` não reescreve a tabela (só marca a coluna; medido em cerca de 1 ms cada, nas mesmas 10.000
+  lojas). Ele recria as três views e a política `public read active news` de `shop_news`, que lê a view
+  pública. O roteiro de ACL do corte vale antes e depois dele.
+
 ---
 
 ## Etapa 2 — Abrir a janela

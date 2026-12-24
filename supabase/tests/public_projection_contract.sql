@@ -246,16 +246,20 @@ RESET ROLE;
 -- public.barber_catalog_profiles_scoped. Coluna nova QUEBRA este contrato de
 -- propósito. O que o perfil NÃO reivindicado entrega (só nome, endereço
 -- comercial e ramo; G4, migração 20261124002200) é provado executando a visão
--- em tests/sql/catalogo-comportamento.sql.
+-- em tests/sql/catalogo-comportamento.sql. cidade_busca e bairro_busca
+-- (20261124003115) são só city e neighborhood sem acento nem caixa, para as
+-- buscas (SECURITY INVOKER) filtrarem por igualdade pela security_barrier; as
+-- buscas as tiram da resposta. tests/sql/busca-sem-acento.sql prova a origem.
 DO $catalogo$
 DECLARE
   esperado constant text :=
-    'profile_id,pre_registration_id,shop_id,slug,name,description,address,neighborhood,city,state,phone,services,opening_hours,image_path,claim_state,published,booking_enabled,seo_indexable,source_kind,updated_at,latitude,longitude,professionals,payment_methods,amenities,social_links,instagram_url,facebook_url,tiktok_url,website_url,ramos';
+    'profile_id,pre_registration_id,shop_id,slug,name,description,address,neighborhood,city,state,phone,services,opening_hours,image_path,claim_state,published,booking_enabled,seo_indexable,source_kind,updated_at,latitude,longitude,professionals,payment_methods,amenities,social_links,instagram_url,facebook_url,tiktok_url,website_url,ramos,cidade_busca,bairro_busca';
   v_nome text;
   colunas text;
 BEGIN
   FOREACH v_nome IN ARRAY ARRAY[
     'public.barber_catalog_profiles_scoped',
+    'dz23_public_projection.barber_catalog_profiles_scoped',
     'dz23_public_projection.barber_catalog_profiles'
   ] LOOP
     SELECT string_agg(attname, ',' ORDER BY attnum) INTO colunas
@@ -277,6 +281,26 @@ BEGIN
   END LOOP;
   IF NOT has_table_privilege('anon', 'public.barber_catalog_profiles_scoped', 'SELECT') THEN
     RAISE EXCEPTION 'anon deveria ler public.barber_catalog_profiles_scoped';
+  END IF;
+  -- a projeção scoped do esquema dz23 também é lida pelo anon (a pública a envolve)
+  IF NOT has_table_privilege('anon', 'dz23_public_projection.barber_catalog_profiles_scoped', 'SELECT') THEN
+    RAISE EXCEPTION 'anon deveria ler dz23_public_projection.barber_catalog_profiles_scoped';
+  END IF;
+  -- a fonte oculta lê shops e pré-cadastro sem filtro: nenhum papel da API a lê
+  IF has_table_privilege('anon', 'dz23_public_projection.barber_catalog_profiles', 'SELECT')
+     OR has_table_privilege('authenticated', 'dz23_public_projection.barber_catalog_profiles', 'SELECT')
+     OR has_table_privilege('service_role', 'dz23_public_projection.barber_catalog_profiles', 'SELECT') THEN
+    RAISE EXCEPTION 'a fonte oculta do catálogo ficou legível pela API';
+  END IF;
+  -- a view pública é security_invoker: os papéis da API precisam de USAGE no esquema da projeção scoped
+  IF NOT has_schema_privilege('anon', 'dz23_public_projection', 'USAGE')
+     OR NOT has_schema_privilege('authenticated', 'dz23_public_projection', 'USAGE')
+     OR NOT has_schema_privilege('service_role', 'dz23_public_projection', 'USAGE') THEN
+    RAISE EXCEPTION 'um papel da API perdeu o USAGE em dz23_public_projection';
+  END IF;
+  -- e o USAGE vem de grant explícito aos três, nunca de PUBLIC
+  IF has_schema_privilege('public', 'dz23_public_projection', 'USAGE') THEN
+    RAISE EXCEPTION 'PUBLIC tem USAGE em dz23_public_projection';
   END IF;
 END $catalogo$;
 
