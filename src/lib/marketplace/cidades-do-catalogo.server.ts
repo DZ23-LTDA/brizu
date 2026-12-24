@@ -1,13 +1,10 @@
 /**
  * Leitura e cache das cidades do catálogo público (R58 F0.2a), só no servidor.
  *
- * TRANSIÇÃO: trocar pela função SQL do R58. Hoje `lerCidadesDoCatalogo` lê estado e cidade
- * dos perfis publicados em páginas, pelo cliente anônimo (a mesma permissão da página
- * pública da loja), e conta em memória. Cada página faz o banco montar o catálogo de novo,
- * então o custo cresce com o quadrado: dezenas de milissegundos com 1.000 perfis, 1,2 a
- * 2,4 s com 10.000 (medido em banco descartável, lendo por posição). A função SQL devolverá
- * as MESMAS linhas (LinhaDeCidade: uf, cidade, perfis) de uma vez; a troca é só o corpo de
- * `lerCidadesDoCatalogo`.
+ * A lista vem de `brizu_cidades_do_catalogo` (migração 20261124003150), chamada pelo cliente
+ * anônimo (a mesma permissão da página pública da loja): o banco conta os perfis publicados por
+ * estado e grafia e devolve tudo num valor só. Num valor, e não em linhas, porque a API corta
+ * respostas em 1.000 linhas sem avisar.
  *
  * Cache por processo: a lista vale 1 hora. Vencida, quem chega recebe a lista anterior na
  * hora e uma única renovação roda por trás. Se a renovação falhar, a última lista boa
@@ -40,10 +37,9 @@ export const ESPERA_MAXIMA_MS = 3000;
 export const PAUSA_APOS_FALHA_MS = 30_000;
 /** Leitura em curso há mais tempo que isto é dada como pendurada: a próxima começa outra. */
 export const LEITURA_ABANDONADA_MS = 2 * 60 * 1000;
-/** Teto duro da leitura de transição (30 páginas de 1.000): um perfil a mais e ela é recusada. */
+/** Teto duro da leitura em páginas (30 de 1.000): uma linha a mais e ela é recusada. */
 export const MAXIMO_DE_PERFIS = 30_000;
 
-type PerfilLido = { profile_id: unknown; state: unknown; city: unknown };
 type LojaLida = { id: unknown; state: unknown; city: unknown };
 /** Os links das páginas de cidade são um complemento: a tela não espera por eles mais que isto. */
 export const ESPERA_DAS_PAGINAS_MS = 500;
@@ -55,8 +51,8 @@ function codigoDoErro(erro: unknown): string {
 }
 
 /**
- * A leitura de transição: lê todos os perfis em páginas (leitura-paginada.ts: por cursor,
- * pelo tamanho real de cada página) e devolve as linhas do contrato. Lista cortada nunca
+ * A contagem em páginas, hoje só das LOJAS por cidade: lê todas as linhas (leitura-paginada.ts:
+ * por cursor, pelo tamanho real de cada página) e devolve as linhas do contrato. Lista cortada nunca
  * passa por lista completa: acima do teto a leitura falha (vale a última lista boa) e o
  * aviso registra só números. Exportada para o teste, com a página de mentira.
  */
@@ -88,20 +84,29 @@ export async function contarCidadesPorPaginas<L extends { state: unknown; city: 
   return [...contagem.values()];
 }
 
-/** As linhas (uf, cidade, perfis) dos perfis publicados. TRANSIÇÃO: ver o topo do arquivo. */
-async function lerCidadesDoCatalogo(): Promise<LinhaDeCidade[]> {
+/**
+ * As linhas do contrato, a partir da resposta da função. O erro leva só o código do banco; resposta
+ * que não é uma lista também é falha (vale a última lista boa). Exportada para o teste.
+ */
+export async function lerCidadesDoCatalogo(
+  chamar: () => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<LinhaDeCidade[]> {
+  let resposta: { data: unknown; error: unknown };
+  try {
+    resposta = await chamar();
+  } catch (erro) {
+    throw new Error(`catalog_cities_failed:${codigoDoErro(erro)}`);
+  }
+  if (resposta.error) throw new Error(`catalog_cities_failed:${codigoDoErro(resposta.error)}`);
+  if (!Array.isArray(resposta.data)) throw new Error("catalog_cities_failed:formato");
+  return resposta.data.filter(
+    (linha): linha is LinhaDeCidade => typeof linha === "object" && linha !== null,
+  );
+}
+
+async function chamarFuncaoDasCidades() {
   const { supabase } = await import("@/integrations/supabase/client");
-  return contarCidadesPorPaginas<PerfilLido>((depoisDe, tamanho) => {
-    const consulta = supabase
-      .from("barber_catalog_profiles_scoped")
-      .select("profile_id,state,city")
-      .eq("published", true)
-      .order("profile_id")
-      .limit(tamanho);
-    return typeof depoisDe?.profile_id === "string"
-      ? consulta.gt("profile_id", depoisDe.profile_id)
-      : consulta;
-  });
+  return supabase.rpc("brizu_cidades_do_catalogo");
 }
 
 /**
@@ -216,7 +221,7 @@ export function criarCacheDeCidades({
 }
 
 const cache = criarCacheDeCidades({
-  ler: async () => agruparCidades(await lerCidadesDoCatalogo()),
+  ler: async () => agruparCidades(await lerCidadesDoCatalogo(chamarFuncaoDasCidades)),
   agora: Date.now,
   avisarFalha: (erro) => logger.error("[cidades-do-catalogo] a leitura das cidades falhou", erro),
 });

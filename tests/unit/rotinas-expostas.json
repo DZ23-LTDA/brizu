@@ -109,8 +109,8 @@
   "brizu_cidades_do_catalogo": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
-      "tipo": "teste-de-paridade",
-      "arquivo": "tests/sql/prontidao-gravada.sql"
+      "tipo": "app",
+      "arquivo": "src/lib/marketplace/cidades-do-catalogo.server.ts"
     }
   },
   "brizu_clientes_com_clube": {

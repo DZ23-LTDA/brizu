@@ -59,7 +59,7 @@ export type CidadeAgrupada = CidadeDoCatalogo & { chave: string; perfis: number 
 /**
  * O contrato da leitura das cidades, qualquer que seja a fonte: uma linha por estado (em
  * maiúsculas) e cidade COMO GRAVADA, com quantos perfis publicados têm exatamente essa
- * grafia. É o que a leitura em páginas devolve hoje e o que a função SQL do R58 devolverá.
+ * grafia (a leitura das páginas de cidade põe em `perfis` a quantidade de lojas).
  * Os campos chegam como `unknown` porque vêm de fora (banco): linha fora do contrato é pulada.
  */
 export type LinhaDeCidade = { uf: unknown; cidade: unknown; perfis: unknown };

@@ -13,6 +13,7 @@ import {
   PAUSA_APOS_FALHA_MS,
   contarCidadesPorPaginas,
   criarCacheDeCidades,
+  lerCidadesDoCatalogo,
 } from "@/lib/marketplace/cidades-do-catalogo.server";
 
 const linha = (uf: unknown, cidade: unknown, perfis: unknown = 1) => ({ uf, cidade, perfis });
@@ -394,7 +395,51 @@ describe("cidades do catálogo: o contrato da leitura (vale para as páginas e p
   });
 });
 
-describe("cidades do catálogo: leitura de transição, em páginas", () => {
+describe("cidades do catálogo: a leitura pela função do banco", () => {
+  it("uma chamada só, e as linhas seguem como vieram, mesmo acima de 1.000", async () => {
+    const linhas = Array.from({ length: 1500 }, (_, n) => linha("SP", `Cidade ${n}`, 2));
+    const chamar = vi.fn().mockResolvedValue({ data: linhas, error: null });
+    const lidas = await lerCidadesDoCatalogo(chamar);
+    expect(lidas).toEqual(linhas);
+    expect(agruparCidades(lidas)).toHaveLength(1500);
+    expect(chamar).toHaveBeenCalledTimes(1);
+  });
+
+  it("catálogo vazio é lista vazia, não falha", async () => {
+    expect(await lerCidadesDoCatalogo(async () => ({ data: [], error: null }))).toEqual([]);
+  });
+
+  it("erro derruba a leitura, com o código do banco e nada mais", async () => {
+    await expect(
+      lerCidadesDoCatalogo(async () => ({
+        data: null,
+        error: { code: "42501", message: "zzsegredo" },
+      })),
+    ).rejects.toThrow(/^catalog_cities_failed:42501$/);
+    await expect(
+      lerCidadesDoCatalogo(async () => ({ data: null, error: { code: "x y;" } })),
+    ).rejects.toThrow(/^catalog_cities_failed:sem_codigo$/);
+    await expect(
+      lerCidadesDoCatalogo(() => Promise.reject(new Error("rede caiu"))),
+    ).rejects.toThrow(/^catalog_cities_failed:sem_codigo$/);
+  });
+
+  it("resposta que não é lista é falha; item que não é objeto é pulado", async () => {
+    for (const data of [null, "texto", { uf: "SP" }]) {
+      await expect(lerCidadesDoCatalogo(async () => ({ data, error: null }))).rejects.toThrow(
+        /^catalog_cities_failed:formato$/,
+      );
+    }
+    expect(
+      await lerCidadesDoCatalogo(async () => ({
+        data: [null, 3, linha("RJ", "Niterói")],
+        error: null,
+      })),
+    ).toEqual([linha("RJ", "Niterói")]);
+  });
+});
+
+describe("cidades do catálogo: contagem em páginas (lojas por cidade)", () => {
   const perfil = (n: number, state: unknown, city: unknown) => ({
     profile_id: `id-${String(n).padStart(6, "0")}`,
     state,
