@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 // `as never` nos `search` de /sou-cliente: o schema da vitrine transforma valores
 // (catalogSearchSchema) e o tipo de entrada do router não aceita o objeto parcial.
-// Os nomes conferem: q e cidade (src/lib/marketplace/search-params.ts).
+// Os nomes conferem: q, uf e cidade (src/lib/marketplace/search-params.ts).
 import { CalendarDays, CreditCard, MessageCircle, Search, Users, Wallet } from "lucide-react";
 
 import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
@@ -18,6 +18,7 @@ import {
 import { MARCA } from "@/lib/infra/marca";
 import { FAQ_HOME } from "@/lib/conteudo/faq-publico";
 import type { RamoId } from "@/lib/loja/ramos";
+import { buscaDaHome } from "@/lib/marketplace/escolha-de-cidade";
 import { listarNovidades } from "@/lib/conteudo/novidades.functions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -256,13 +257,7 @@ function Hero() {
 
   function buscar(e: FormEvent) {
     e.preventDefault();
-    navigate({
-      to: "/sou-cliente",
-      search: {
-        ...(busca.trim() ? { q: busca.trim() } : {}),
-        ...(cidade.trim() ? { cidade: cidade.trim() } : {}),
-      },
-    });
+    navigate({ to: "/sou-cliente", search: buscaDaHome(busca, cidade) });
   }
 
   return (

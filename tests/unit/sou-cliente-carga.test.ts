@@ -18,6 +18,7 @@ const ESCOLHA: DadosDaEscolha = {
   estados: ["GO", "SP"],
   doEstado: [],
   comONome: [],
+  paginas: [],
 };
 const lista = (total: number) => ({ items: [], total, page: 0, page_size: 20 });
 

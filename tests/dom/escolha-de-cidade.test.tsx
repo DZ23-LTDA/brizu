@@ -40,6 +40,7 @@ const ESCOLHA: DadosDaEscolha = {
   estados: ["DF", "SP"],
   doEstado: [],
   comONome: [],
+  paginas: [],
 };
 
 type Props = Parameters<typeof EscolhaDeCidade>[0];
@@ -448,7 +449,14 @@ describe("escolha de cidade: localização, erro e rede", () => {
   it("sem a lista de cidades: avisa e oferece tentar de novo; o campo e a localização seguem", () => {
     const { campo } = montar({
       busca: { ...SEM_FILTRO, q: "corte" },
-      escolha: { disponivel: false, atalhos: [], estados: [], doEstado: [], comONome: [] },
+      escolha: {
+        disponivel: false,
+        atalhos: [],
+        estados: [],
+        doEstado: [],
+        comONome: [],
+        paginas: [],
+      },
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Não deu para carregar as cidades agora.");
     expect(screen.getByRole("link", { name: "Tentar de novo" })).toHaveAttribute(
@@ -698,5 +706,30 @@ describe("escolha de cidade: a cidade lembrada neste aparelho", () => {
     window.localStorage.clear();
     new Function(script)();
     expect(bloco()).not.toHaveAttribute("data-lembrada");
+  });
+});
+
+describe("escolha de cidade: páginas das cidades", () => {
+  const PAGINAS = [{ uf: "DF", cidade: "Brasília", caminho: "/buscar/df/brasilia" }];
+
+  it("sem lugar: links comuns para as páginas, com nome e estado", () => {
+    montar({ escolha: { ...ESCOLHA, paginas: PAGINAS } });
+    const nav = screen.getByRole("navigation", { name: "Estabelecimentos por cidade" });
+    expect(within(nav).getByRole("link", { name: "Brasília, DF" })).toHaveAttribute(
+      "href",
+      "/buscar/df/brasilia",
+    );
+  });
+
+  it("sem página a mostrar, ou com estado escolhido, o bloco não aparece", () => {
+    montar();
+    expect(screen.queryByRole("heading", { name: "Estabelecimentos por cidade" })).toBeNull();
+    cleanup();
+    montar({
+      motivo: "estado",
+      busca: { ...SEM_FILTRO, uf: "DF" },
+      escolha: { ...ESCOLHA, paginas: PAGINAS },
+    });
+    expect(screen.queryByRole("heading", { name: "Estabelecimentos por cidade" })).toBeNull();
   });
 });

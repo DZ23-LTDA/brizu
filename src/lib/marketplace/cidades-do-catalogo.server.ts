@@ -30,6 +30,7 @@ import {
   type CidadeAgrupada,
   type LinhaDeCidade,
 } from "@/lib/marketplace/cidades-do-catalogo";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 const VALIDADE_MS = 60 * 60 * 1000;
 const ULTIMA_BOA_VALE_MS = 24 * 60 * 60 * 1000;
@@ -43,6 +44,9 @@ export const LEITURA_ABANDONADA_MS = 2 * 60 * 1000;
 export const MAXIMO_DE_PERFIS = 30_000;
 
 type PerfilLido = { profile_id: unknown; state: unknown; city: unknown };
+type LojaLida = { id: unknown; state: unknown; city: unknown };
+/** Os links das páginas de cidade são um complemento: a tela não espera por eles mais que isto. */
+export const ESPERA_DAS_PAGINAS_MS = 500;
 
 /** O código do erro do banco (ex.: 42501), que não tem texto de ninguém; sem ele, "sem_codigo". */
 function codigoDoErro(erro: unknown): string {
@@ -56,11 +60,8 @@ function codigoDoErro(erro: unknown): string {
  * passa por lista completa: acima do teto a leitura falha (vale a última lista boa) e o
  * aviso registra só números. Exportada para o teste, com a página de mentira.
  */
-export async function contarCidadesPorPaginas(
-  pedirPagina: (
-    depoisDe: PerfilLido | null,
-    tamanho: number,
-  ) => PromiseLike<RespostaDaPagina<PerfilLido>>,
+export async function contarCidadesPorPaginas<L extends { state: unknown; city: unknown }>(
+  pedirPagina: (depoisDe: L | null, tamanho: number) => PromiseLike<RespostaDaPagina<L>>,
 ): Promise<LinhaDeCidade[]> {
   const leitura = await lerTodasAsPaginas(pedirPagina, { maxLinhas: MAXIMO_DE_PERFIS });
   if (leitura.tipo !== "ok") {
@@ -90,7 +91,7 @@ export async function contarCidadesPorPaginas(
 /** As linhas (uf, cidade, perfis) dos perfis publicados. TRANSIÇÃO: ver o topo do arquivo. */
 async function lerCidadesDoCatalogo(): Promise<LinhaDeCidade[]> {
   const { supabase } = await import("@/integrations/supabase/client");
-  return contarCidadesPorPaginas((depoisDe, tamanho) => {
+  return contarCidadesPorPaginas<PerfilLido>((depoisDe, tamanho) => {
     const consulta = supabase
       .from("barber_catalog_profiles_scoped")
       .select("profile_id,state,city")
@@ -103,7 +104,27 @@ async function lerCidadesDoCatalogo(): Promise<LinhaDeCidade[]> {
   });
 }
 
-/** A leitura não terminou dentro de ESPERA_MAXIMA_MS; ela segue por trás. */
+/**
+ * As linhas (uf, cidade, lojas) das lojas que as páginas /buscar/<uf>/<cidade> listam: a mesma
+ * fonte e o mesmo filtro delas (listMarketplaceShops). O estado só vale com duas letras exatas,
+ * como no sitemap: a página compara sem cortar espaços.
+ */
+async function lerLojasPorCidade(): Promise<LinhaDeCidade[]> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const linhas = await contarCidadesPorPaginas<LojaLida>((depoisDe, tamanho) => {
+    const consulta = supabase
+      .from("marketplace_shops")
+      .select("id,state,city")
+      .in("business_type", [...CURRENT_VERTICAL.businessTypes])
+      .not("slug", "is", null)
+      .order("id")
+      .limit(tamanho);
+    return typeof depoisDe?.id === "string" ? consulta.gt("id", depoisDe.id) : consulta;
+  });
+  return linhas.filter(({ uf }) => typeof uf === "string" && /^[A-Z]{2}$/.test(uf));
+}
+
+/** A leitura não terminou dentro da espera (ESPERA_MAXIMA_MS por padrão); ela segue por trás. */
 export class LeituraDeCidadesLenta extends Error {
   constructor() {
     super("catalog_cities_slow");
@@ -116,10 +137,17 @@ type Dependencias = {
   agora: () => number;
   /** recebe a causa de cada leitura que falha, uma vez por leitura (nunca texto de quem busca) */
   avisarFalha: (erro: unknown) => void;
+  /** quanto quem pede espera por uma leitura (padrão ESPERA_MAXIMA_MS) */
+  esperaMs?: number;
 };
 
 /** O cache descrito no topo do arquivo. Exportado para o teste, com relógio e leitura de mentira. */
-export function criarCacheDeCidades({ ler, agora, avisarFalha }: Dependencias) {
+export function criarCacheDeCidades({
+  ler,
+  agora,
+  avisarFalha,
+  esperaMs = ESPERA_MAXIMA_MS,
+}: Dependencias) {
   let boa: { cidades: CidadeAgrupada[]; lidaEm: number; pedidaEm: number } | null = null;
   let falha: { erro: unknown; em: number } | null = null;
   let emCurso: { leitura: Promise<CidadeAgrupada[]>; desde: number } | null = null;
@@ -155,7 +183,7 @@ export function criarCacheDeCidades({ ler, agora, avisarFalha }: Dependencias) {
   /** Espera a leitura até o prazo; estourou, quem espera recebe a falha "lenta" e ela segue. */
   function comPrazo(leitura: Promise<CidadeAgrupada[]>): Promise<CidadeAgrupada[]> {
     return new Promise((resolver, rejeitar) => {
-      const relogio = setTimeout(() => rejeitar(new LeituraDeCidadesLenta()), ESPERA_MAXIMA_MS);
+      const relogio = setTimeout(() => rejeitar(new LeituraDeCidadesLenta()), esperaMs);
       leitura.then(
         (cidades) => {
           clearTimeout(relogio);
@@ -196,4 +224,17 @@ const cache = criarCacheDeCidades({
 /** As cidades com perfil publicado, já agrupadas e ordenadas (do cache deste processo). */
 export function cidadesDoCatalogo(): Promise<CidadeAgrupada[]> {
   return cache.obter();
+}
+
+const cacheDasPaginas = criarCacheDeCidades({
+  ler: async () => agruparCidades(await lerLojasPorCidade()),
+  agora: Date.now,
+  avisarFalha: (erro) =>
+    logger.error("[cidades-do-catalogo] a leitura das lojas por cidade falhou", erro),
+  esperaMs: ESPERA_DAS_PAGINAS_MS,
+});
+
+/** As cidades com loja no marketplace, com a contagem de LOJAS (do cache deste processo). */
+export function lojasPorCidade(): Promise<CidadeAgrupada[]> {
+  return cacheDasPaginas.obter();
 }

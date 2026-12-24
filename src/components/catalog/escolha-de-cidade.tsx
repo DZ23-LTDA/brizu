@@ -548,6 +548,27 @@ export function EscolhaDeCidade({
           </ul>
         </details>
       ) : null}
+
+      {/* as páginas de cidade (as do buscador), com link comum no HTML do servidor */}
+      {motivo === "sem-lugar" && escolha.paginas.length > 0 ? (
+        <nav aria-labelledby={`${idBase}-paginas`} className="border-t border-border py-6">
+          <h2 id={`${idBase}-paginas`} className="text-base font-bold">
+            Estabelecimentos por cidade
+          </h2>
+          <ul className="mt-1 flex flex-wrap gap-x-6">
+            {escolha.paginas.map((p) => (
+              <li key={p.caminho}>
+                <a
+                  href={p.caminho}
+                  className="inline-flex min-h-11 items-center text-sm underline hover:text-gold-ink"
+                >
+                  {p.cidade}, {p.uf}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
     </>
   );
 }

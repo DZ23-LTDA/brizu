@@ -9,7 +9,9 @@ import {
   type CidadeAgrupada,
   type CidadeDoCatalogo,
 } from "@/lib/marketplace/cidades-do-catalogo";
+import { cidadeIndexavel } from "@/lib/marketplace/indice-de-cidades";
 import { ufName } from "@/lib/marketplace/uf";
+import { citySlug } from "@/lib/marketplace/verticals";
 
 /** Quantos atalhos de cidade a tela mostra. */
 export const MAXIMO_DE_ATALHOS = 8;
@@ -55,6 +57,51 @@ export function lerCidadeDigitada(texto: string): { cidade: string; uf: string |
   // estado pela metade ("Campinas," ou "Campinas, S"): enquanto a pessoa digita, vale o nome
   const semEstadoPelaMetade = limpo.replace(/\s*[,/]\s*[A-Za-z]?$/, "").trim();
   return semEstadoPelaMetade ? { cidade: semEstadoPelaMetade, uf: null } : null;
+}
+
+/**
+ * O que o formulário da home manda para /sou-cliente: o termo e o lugar já separado em estado
+ * e cidade ("Campinas, SP"). Só o nome segue sem estado, e a tela seguinte resolve; só a sigla
+ * ("SP") vale como estado. Campo vazio não vai no endereço.
+ */
+export function buscaDaHome(
+  termo: string,
+  onde: string,
+): { q?: string; uf?: string; cidade?: string } {
+  const q = termo.trim();
+  const sigla = onde.trim().toUpperCase();
+  const lido = ehSiglaDeEstado(sigla) ? { uf: sigla, cidade: "" } : lerCidadeDigitada(onde);
+  return {
+    ...(q ? { q } : {}),
+    ...(lido?.uf ? { uf: lido.uf } : {}),
+    ...(lido?.cidade ? { cidade: lido.cidade } : {}),
+  };
+}
+
+/** Uma cidade com página própria (/buscar/<uf>/<cidade>). */
+export type PaginaDeCidade = CidadeDoCatalogo & { caminho: string };
+
+/**
+ * As páginas de cidade que valem um link: as que a própria página põe no índice do buscador
+ * (LOJAS_MINIMAS_PARA_INDICE lojas ativas), as com mais lojas primeiro. Recebe a contagem de
+ * LOJAS (marketplace_shops), não a de perfis do catálogo: pré-cadastro não aparece naquela
+ * página. Grafias que dão o mesmo endereço ("Mogi-Guaçu" e "Mogi Guaçu") contam juntas.
+ */
+export function paginasDeCidade(lojas: readonly CidadeAgrupada[]): PaginaDeCidade[] {
+  const paginas = new Map<string, { pagina: PaginaDeCidade; lojas: number }>();
+  for (const { uf, cidade, perfis } of lojas) {
+    const slug = citySlug(cidade);
+    if (!slug) continue;
+    const caminho = `/buscar/${uf.toLowerCase()}/${slug}`;
+    const ja = paginas.get(caminho);
+    if (ja) ja.lojas += perfis;
+    else paginas.set(caminho, { pagina: { uf, cidade, caminho }, lojas: perfis });
+  }
+  return [...paginas.values()]
+    .filter((p) => cidadeIndexavel(p.lojas))
+    .sort((a, b) => b.lojas - a.lojas)
+    .slice(0, MAXIMO_DE_ATALHOS)
+    .map((p) => p.pagina);
 }
 
 /** Os estados que têm ao menos uma cidade com perfil publicado, em ordem alfabética da sigla. */

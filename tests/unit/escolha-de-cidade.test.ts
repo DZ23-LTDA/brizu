@@ -3,12 +3,14 @@ import { agruparCidades } from "@/lib/marketplace/cidades-do-catalogo";
 import {
   MAXIMO_DE_ATALHOS,
   atalhosDeCidade,
+  buscaDaHome,
   cidadesComONome,
   cidadesDoEstado,
   ehSiglaDeEstado,
   estadosComCidade,
   lerCidadeDigitada,
   modoDaBusca,
+  paginasDeCidade,
 } from "@/lib/marketplace/escolha-de-cidade";
 
 const linha = (uf: string, cidade: string, perfis = 1) => ({ uf, cidade, perfis });
@@ -136,5 +138,52 @@ describe("escolha de cidade: atalhos, estados e nomes repetidos", () => {
     expect(cidadesComONome(CIDADES, "  ")).toEqual([]);
     // só o nome inteiro casa (igual ao banco): começo do nome não basta
     expect(cidadesComONome(CIDADES, "Camp")).toEqual([]);
+  });
+});
+
+describe("formulário da home: termo e lugar separados", () => {
+  it.each([
+    ["corte", "Campinas, SP", { q: "corte", uf: "SP", cidade: "Campinas" }],
+    ["", " campinas - sp ", { uf: "SP", cidade: "campinas" }],
+    ["", "Campinas", { cidade: "Campinas" }],
+    ["", "Rio de Janeiro", { cidade: "Rio de Janeiro" }],
+    ["", "sp", { uf: "SP" }],
+    ["", "Campinas, ZZ", { cidade: "Campinas, ZZ" }],
+    [" corte ", "", { q: "corte" }],
+    ["", "  ", {}],
+  ])("%j em %j", (termo, onde, esperado) => {
+    expect(buscaDaHome(termo, onde)).toEqual(esperado);
+  });
+});
+
+describe("páginas de cidade que valem um link", () => {
+  it("só cidade com o mínimo de lojas do índice, as maiores primeiro, sem número", () => {
+    const lojas = agruparCidades([
+      linha("SP", "Campinas", 3),
+      linha("DF", "Brasília", 7),
+      linha("GO", "Campinas", 2),
+    ]);
+    expect(paginasDeCidade(lojas)).toEqual([
+      { uf: "DF", cidade: "Brasília", caminho: "/buscar/df/brasilia" },
+      { uf: "SP", cidade: "Campinas", caminho: "/buscar/sp/campinas" },
+    ]);
+  });
+
+  it("grafias com o mesmo endereço contam juntas e viram um link só", () => {
+    const lojas = agruparCidades([
+      linha("SP", "Mogi-Guaçu", 2),
+      linha("SP", "Mogi Guaçu", 1),
+      linha("SP", "---", 9),
+    ]);
+    expect(paginasDeCidade(lojas)).toEqual([
+      { uf: "SP", cidade: "Mogi-Guaçu", caminho: "/buscar/sp/mogi-guacu" },
+    ]);
+  });
+
+  it("no máximo MAXIMO_DE_ATALHOS links", () => {
+    const muitas = agruparCidades(
+      Array.from({ length: 20 }, (_, i) => linha("SP", `Cidade ${String(i)}`, 3)),
+    );
+    expect(paginasDeCidade(muitas)).toHaveLength(MAXIMO_DE_ATALHOS);
   });
 });

@@ -15,6 +15,8 @@ import {
   cidadesDoEstado,
   ehSiglaDeEstado,
   estadosComCidade,
+  paginasDeCidade,
+  type PaginaDeCidade,
 } from "@/lib/marketplace/escolha-de-cidade";
 
 export type DadosDaEscolha = {
@@ -28,6 +30,8 @@ export type DadosDaEscolha = {
   doEstado: CidadeDoCatalogo[];
   /** com cidade no pedido (sem estado): as cidades com esse nome, uma por estado */
   comONome: CidadeDoCatalogo[];
+  /** sem lugar no pedido: as cidades com página própria (vazia se a contagem ainda não chegou) */
+  paginas: PaginaDeCidade[];
 };
 
 const SEM_LISTA: DadosDaEscolha = {
@@ -36,6 +40,7 @@ const SEM_LISTA: DadosDaEscolha = {
   estados: [],
   doEstado: [],
   comONome: [],
+  paginas: [],
 };
 
 const entradaSchema = z.object({
@@ -46,13 +51,18 @@ const entradaSchema = z.object({
 export const carregarEscolhaDeCidade = createServerFn({ method: "POST" })
   .validator((value: unknown) => entradaSchema.parse(value))
   .handler(async ({ data }): Promise<DadosDaEscolha> => {
-    const { cidadesDoCatalogo } = await import("@/lib/marketplace/cidades-do-catalogo.server");
+    const { cidadesDoCatalogo, lojasPorCidade } =
+      await import("@/lib/marketplace/cidades-do-catalogo.server");
+    // as páginas só aparecem na tela sem lugar; falha ou demora tira só os links (o cache já
+    // registrou a causa)
+    const semLugar = !data.uf && !data.cidade;
+    const lojas = semLugar ? lojasPorCidade().catch(() => []) : Promise.resolve([]);
     let cidades;
     try {
       cidades = await cidadesDoCatalogo();
     } catch {
       // o cache já registrou a causa
-      return SEM_LISTA;
+      return { ...SEM_LISTA, paginas: paginasDeCidade(await lojas) };
     }
     return {
       disponivel: true,
@@ -60,5 +70,6 @@ export const carregarEscolhaDeCidade = createServerFn({ method: "POST" })
       estados: estadosComCidade(cidades),
       doEstado: data.uf && ehSiglaDeEstado(data.uf) ? cidadesDoEstado(cidades, data.uf) : [],
       comONome: data.cidade ? cidadesComONome(cidades, data.cidade) : [],
+      paginas: paginasDeCidade(await lojas),
     };
   });

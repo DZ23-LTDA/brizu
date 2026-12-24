@@ -118,9 +118,12 @@ describe("sugestões de cidade: o texto digitado não vai para log nem para a UR
   it("o registro da leitura das cidades (no cache) recebe só a causa, nunca o pedido", () => {
     const fonte = readFileSync("src/lib/marketplace/cidades-do-catalogo.server.ts", "utf8");
     const registros = fonte.match(/logger\.\w+\(/g) ?? [];
-    expect(registros).toEqual(["logger.error(", "logger.error("]);
+    expect(registros).toEqual(["logger.error(", "logger.error(", "logger.error("]);
     expect(fonte).toContain(
       'logger.error("[cidades-do-catalogo] a leitura das cidades falhou", erro)',
+    );
+    expect(fonte).toContain(
+      'logger.error("[cidades-do-catalogo] a leitura das lojas por cidade falhou", erro)',
     );
     expect(fonte).toContain("teto: MAXIMO_DE_PERFIS,");
   });
