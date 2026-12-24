@@ -131,8 +131,33 @@ function acompanharFoco(): () => void {
 const FECHANDO = '[role="dialog"][data-state="closed"], [role="alertdialog"][data-state="closed"]';
 
 /**
+ * O elemento aparece na tela (nem ele nem um ancestral com display: none, nem ele com visibility: hidden)? Esconder
+ * só por CSS não deixa rastro em atributo, e focar o que não aparece é um no-op que, depois do preventDefault, deixa
+ * o foco no <body>. Roda só ao fechar um diálogo, sobre poucos candidatos: usa o checkVisibility nativo (do navegador)
+ * quando existe e, sem ele, sobe pelos ancestrais com getComputedStyle (é o caminho do jsdom).
+ * Elemento com display: contents NÃO tem caixa e o navegador não o deixa receber foco (medido no Chrome 156: focus()
+ * não pega e checkVisibility dá false): rejeitar é o certo; um filho de um ancestral display: contents aparece.
+ */
+function aparece(elemento: HTMLElement): boolean {
+  if (typeof elemento.checkVisibility === "function") {
+    // as duas chaves: `checkVisibilityCSS` é o nome do primeiro lançamento, que ignora a outra (chave que o navegador
+    // não conhece é ignorada); sem uma delas, visibility: hidden passaria como visível
+    return elemento.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true });
+  }
+  for (let no: Element | null = elemento; no; no = no.parentElement) {
+    const estilo = getComputedStyle(no);
+    if (estilo.display === "none" || estilo.contentVisibility === "hidden") return false;
+    // visibility herda: basta o próprio elemento
+    if (no === elemento && (estilo.visibility === "hidden" || estilo.visibility === "collapse")) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * O elemento serve de destino? Na página, fora do conteúdo que fecha, habilitado, visível a quem navega
- * (sem [hidden] nem [inert] acima) e fora de qualquer diálogo que já esteja fechando.
+ * (sem [hidden] nem [inert] acima, nem escondido por CSS) e fora de qualquer diálogo que já esteja fechando.
  */
 function serve(elemento: Element | null, conteudo: Element | null): elemento is HTMLElement {
   if (!(elemento instanceof HTMLElement) || elemento === document.body || !elemento.isConnected) {
@@ -140,7 +165,8 @@ function serve(elemento: Element | null, conteudo: Element | null): elemento is 
   }
   if (conteudo?.contains(elemento)) return false;
   if (elemento.matches(":disabled")) return false; // inclui o que está num <fieldset disabled>
-  return elemento.closest(`${FECHANDO}, [inert], [hidden]`) === null;
+  if (elemento.closest(`${FECHANDO}, [inert], [hidden]`) !== null) return false;
+  return aparece(elemento);
 }
 
 /**

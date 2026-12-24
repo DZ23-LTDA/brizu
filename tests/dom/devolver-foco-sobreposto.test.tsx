@@ -49,6 +49,7 @@ beforeEach(() => {
   };
   ctrl.aviso = naoRenderizada;
   ctrl.salvarVisivel = naoRenderizada;
+  ctrl.salvar = naoRenderizada;
 });
 afterEach(() => {
   cleanup();
@@ -59,14 +60,20 @@ afterEach(() => {
 const ctrl: {
   aviso: (texto: string | null) => void;
   salvarVisivel: (visivel: boolean) => void;
-} = { aviso: () => {}, salvarVisivel: () => {} };
+  /** trava o "Salvar" (fieldset desabilitado) ou o esconde só por CSS, sem tirá-lo da página */
+  salvar: (como: ComoFica) => void;
+} = { aviso: () => {}, salvarVisivel: () => {}, salvar: () => {} };
+
+type ComoFica = "normal" | "fieldset" | "display" | "visibility" | "classe" | "ancestral";
 
 function Tela() {
   const [dialogo, setDialogo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvar, setSalvar] = useState(true);
+  const [como, setComo] = useState<ComoFica>("normal");
   ctrl.aviso = setAviso;
   ctrl.salvarVisivel = setSalvar;
+  ctrl.salvar = setComo;
   return (
     <>
       <button type="button" onClick={() => setDialogo(true)}>
@@ -78,9 +85,25 @@ function Tela() {
           <DialogDescription>Texto</DialogDescription>
           <button type="button">Cancelar tudo</button>
           {salvar ? (
-            <button type="button" onClick={() => setAviso("Fora do expediente")}>
-              Salvar
-            </button>
+            <fieldset
+              disabled={como === "fieldset"}
+              style={como === "ancestral" ? { display: "none" } : undefined}
+            >
+              <button
+                type="button"
+                className={como === "classe" ? "escondido" : undefined}
+                style={
+                  como === "display"
+                    ? { display: "none" }
+                    : como === "visibility"
+                      ? { visibility: "hidden" }
+                      : undefined
+                }
+                onClick={() => setAviso("Fora do expediente")}
+              >
+                Salvar
+              </button>
+            </fieldset>
           ) : null}
         </DialogContent>
         <AlertDialog open={aviso !== null} onOpenChange={(aberto) => !aberto && setAviso(null)}>
@@ -210,5 +233,61 @@ describe("aviso sobre aviso: o foco termina no diálogo de baixo, nas duas orden
     voltar();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  // o "Salvar" (origem do aviso) deixa de poder receber foco com o aviso aberto, SEM sair da página: o foco tem de
+  // ir ao último foco do diálogo de baixo ("Cancelar tudo"), não ficar no <body> por um focus() que não pega
+  it.each<[string, ComoFica]>([
+    ["dentro de um <fieldset disabled>", "fieldset"],
+    ["com display: none", "display"],
+    ["com visibility: hidden", "visibility"],
+    ["escondido por classe de uma folha de estilo", "classe"],
+    ["com um ancestral display: none", "ancestral"],
+  ])(
+    "origem %s com o aviso aberto: o foco vai ao último foco do diálogo de baixo",
+    (_nome, como) => {
+      const estilo = document.createElement("style");
+      estilo.textContent = ".escondido { display: none; }";
+      document.head.appendChild(estilo);
+      try {
+        const salvar = abrirDialogoDeBaixo();
+        const outro = botao("Cancelar tudo");
+        act(() => outro.focus());
+        act(() => salvar.focus());
+        tocar(salvar);
+        act(() => ctrl.salvar(como));
+        expect(salvar.isConnected).toBe(true);
+        voltar();
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(document.activeElement).toBe(outro);
+      } finally {
+        estilo.remove();
+      }
+    },
+  );
+
+  // o caminho NATIVO (o jsdom não tem checkVisibility): uma função injetada diz que o "Salvar" não aparece e o teste
+  // confere as opções passadas (as duas chaves: a nova e a do primeiro lançamento) e o desvio para o último foco
+  it("com checkVisibility nativo dizendo que a origem não aparece: o foco vai ao último foco do diálogo de baixo", () => {
+    const espia = vi.fn(function (this: HTMLElement) {
+      return this.textContent !== "Salvar";
+    });
+    Object.defineProperty(HTMLElement.prototype, "checkVisibility", {
+      value: espia,
+      configurable: true,
+    });
+    try {
+      const salvar = abrirDialogoDeBaixo();
+      const outro = botao("Cancelar tudo");
+      act(() => outro.focus());
+      act(() => salvar.focus());
+      tocar(salvar);
+      voltar();
+      expect(espia).toHaveBeenCalledWith({ visibilityProperty: true, checkVisibilityCSS: true });
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(document.activeElement).toBe(outro);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility");
+    }
   });
 });
