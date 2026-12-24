@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { TRIAL_DAYS, TRIAL_LABEL, trialEndsAt } from "./trial";
+import { TRIAL_DAYS, TRIAL_LABEL, trialEndsAt } from "@/lib/financeiro/billing/trial";
 
 describe("TRIAL_DAYS (single source of truth Barber×Beleza)", () => {
   it("é 7 (decisão do dono, 2026-11-25)", () => {
