@@ -580,6 +580,9 @@ const FUNCOES_NO_BANCO = new Set([
   // Brizu: fila da troca de telefone na saúde da plataforma (F23, 20261124002950).
   "saude_da_troca_de_telefone",
   "saude_dos_hooks_de_cron",
+  // Brizu: revogar o acesso do profissional numa transação (20261124003120).
+  "ligar_conta_ao_profissional",
+  "revogar_acesso_do_profissional",
   "salvar_expediente_cas",
   "save_idempotency",
   "search_barber_catalog",

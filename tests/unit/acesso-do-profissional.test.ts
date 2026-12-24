@@ -4,7 +4,6 @@ import {
   estadoDoAcesso,
   LIMITE_DE_REENVIO_MS,
   normalizarEmailDoConvite,
-  revogarRemoveMembro,
   segundosParaReenviar,
 } from "@/lib/loja/acesso-do-profissional";
 
@@ -44,20 +43,6 @@ describe("limite de reenvio", () => {
     expect(segundosParaReenviar(undefined, 1_000)).toBe(0);
     expect(segundosParaReenviar(1_000, 1_000 + 10_000)).toBe(50);
     expect(segundosParaReenviar(1_000, 1_000 + LIMITE_DE_REENVIO_MS)).toBe(0);
-  });
-});
-
-describe("revogarRemoveMembro", () => {
-  it("só remove quem era apenas profissional e sem outra ficha usando a conta", () => {
-    expect(revogarRemoveMembro({ papel: "professional", outrosProfissionaisDaConta: 0 })).toBe(
-      true,
-    );
-    expect(revogarRemoveMembro({ papel: "professional", outrosProfissionaisDaConta: 1 })).toBe(
-      false,
-    );
-    expect(revogarRemoveMembro({ papel: "admin", outrosProfissionaisDaConta: 0 })).toBe(false);
-    expect(revogarRemoveMembro({ papel: "reception", outrosProfissionaisDaConta: 0 })).toBe(false);
-    expect(revogarRemoveMembro({ papel: null, outrosProfissionaisDaConta: 0 })).toBe(false);
   });
 });
 

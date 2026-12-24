@@ -18129,6 +18129,24 @@ export type Database = {
           starts_at: string
         }[]
       }
+      ligar_conta_ao_profissional: {
+        Args: {
+          _ator: string
+          _professional_id: string
+          _shop_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      revogar_acesso_do_profissional: {
+        Args: {
+          _ator: string
+          _conta_esperada: string
+          _professional_id: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
       salvar_expediente_cas: {
         Args: { _dias: Json; _shop_id: string }
         Returns: undefined

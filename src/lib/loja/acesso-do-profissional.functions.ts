@@ -17,7 +17,6 @@ import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 import {
   estadoDoAcesso,
   normalizarEmailDoConvite,
-  revogarRemoveMembro,
   segundosParaReenviar,
   type EstadoDoAcesso,
 } from "@/lib/loja/acesso-do-profissional";
@@ -71,58 +70,6 @@ async function acharContaPorEmail(email: string) {
     if (data.users.length < 1000) return null;
   }
   return null;
-}
-
-const MSG_INCONSISTENTE =
-  "Não foi possível concluir com segurança. Confira o acesso deste profissional e avise o suporte.";
-
-/**
- * Desfaz uma ligação conta↔ficha (e o membro que a chamada criou, se mais ninguém da loja usa a conta). Falha
- * fechada: se o desfazer não puder ser provado, o erro é registrado e a pessoa é mandada conferir; nunca se
- * devolve só o erro original com a ligação possivelmente ainda de pé.
- */
-async function desfazerLigacao(a: {
-  shopId: string;
-  professionalId: string;
-  userId: string;
-  removerMembro: boolean;
-}) {
-  const db = await admin();
-  const { error } = await db
-    .from("professionals")
-    .update({ user_id: null })
-    .eq("id", a.professionalId)
-    .eq("shop_id", a.shopId)
-    .eq("user_id", a.userId);
-  if (error) {
-    console.error(
-      "[acesso-profissional] desfazer a ligação falhou",
-      a.professionalId,
-      error.message,
-    );
-    throw new Error(MSG_INCONSISTENTE);
-  }
-  if (!a.removerMembro) return;
-  const { data: restantes, error: erroRestantes } = await db
-    .from("professionals")
-    .select("id")
-    .eq("shop_id", a.shopId)
-    .eq("user_id", a.userId);
-  if (erroRestantes || (restantes ?? []).length > 0) return; // outra ficha usa a conta: o membro fica
-  const { error: erroMembro } = await db
-    .from("shop_members")
-    .delete()
-    .eq("shop_id", a.shopId)
-    .eq("user_id", a.userId)
-    .eq("role", "professional");
-  if (erroMembro) {
-    console.error(
-      "[acesso-profissional] remover o membro falhou",
-      a.professionalId,
-      erroMembro.message,
-    );
-    throw new Error(MSG_INCONSISTENTE);
-  }
 }
 
 /** Último envio por profissional (por instância do servidor: freio contra repetição, não garantia global). */
@@ -209,73 +156,31 @@ export const convidarProfissional = createServerFn({ method: "POST" })
       criouConta = true;
     }
 
-    const { data: jaLigada } = await db
-      .from("professionals")
-      .select("id")
-      .eq("shop_id", data.shopId)
-      .eq("user_id", conta.id)
-      .limit(1);
-    if ((jaLigada ?? []).length > 0) {
-      throw new Error("Esta conta já está ligada a outro profissional desta empresa.");
-    }
-
-    // membro da loja: se já é, o papel que tem fica como está (convidar nunca rebaixa nem troca papel)
-    const { data: membro } = await db
-      .from("shop_members")
-      .select("id")
-      .eq("shop_id", data.shopId)
-      .eq("user_id", conta.id)
-      .maybeSingle();
-    let membroCriado = false;
-    if (!membro) {
-      const { error } = await db
-        .from("shop_members")
-        .insert({ shop_id: data.shopId, user_id: conta.id, role: "professional" });
-      if (error) throw new Error("Não foi possível dar acesso à empresa.");
-      membroCriado = true;
-    }
-
-    const { data: ligado, error: erroLigar } = await db
-      .from("professionals")
-      .update({ user_id: conta.id })
-      .eq("id", prof.id)
-      .eq("shop_id", data.shopId)
-      .is("user_id", null)
-      .select("id");
-    if (erroLigar || (ligado ?? []).length === 0) {
-      // desfaz só o que ESTE convite criou
-      if (membroCriado) {
-        const { error: erroMembro } = await db
-          .from("shop_members")
-          .delete()
-          .eq("shop_id", data.shopId)
-          .eq("user_id", conta.id)
-          .eq("role", "professional");
-        if (erroMembro) throw new Error(MSG_INCONSISTENTE);
-      }
-      if (criouConta) console.error("[acesso-profissional] convite criado sem vínculo", prof.id);
-      throw new Error("Não foi possível ligar a conta ao profissional.");
-    }
-    // Sem restrição única no banco, duas chamadas simultâneas poderiam ligar a MESMA conta a duas fichas: depois
-    // de gravar, confere de novo e, se houver mais de uma, desfaz a própria ligação (falha fechada).
-    const { data: ligadas, error: erroLigadas } = await db
-      .from("professionals")
-      .select("id")
-      .eq("shop_id", data.shopId)
-      .eq("user_id", conta.id);
-    // não conseguir conferir também é falha: sem a prova de unicidade a ligação não fica
-    if (erroLigadas || (ligadas ?? []).length > 1) {
-      await desfazerLigacao({
-        shopId: data.shopId,
-        professionalId: prof.id,
-        userId: conta.id,
-        removerMembro: membroCriado,
-      });
-      throw new Error(
-        erroLigadas
-          ? "Não foi possível ligar a conta ao profissional."
-          : "Esta conta já está ligada a outro profissional desta empresa.",
+    // convite numa transação só no banco: membro (sem trocar o papel de quem já é) + ligação, ou nada.
+    // a função recusa a conta que outra ficha da loja já tem (23505) e a transação toda volta.
+    const { error: erroLigar } = await db.rpc("ligar_conta_ao_profissional", {
+      _shop_id: data.shopId,
+      _professional_id: prof.id,
+      _user_id: conta.id,
+      _ator: context.userId,
+    });
+    if (erroLigar) {
+      // A conta nova (se esta chamada a criou) FICA: sem membro e sem ficha ela não dá acesso a nada, e apagá-la
+      // poderia derrubar a conta que um convite simultâneo de outra loja acabou de usar (a conta é global).
+      if (criouConta) console.error("[acesso-profissional] conta nova sem vínculo", prof.id);
+      console.error(
+        "[acesso-profissional] ligar falhou",
+        prof.id,
+        erroLigar.code,
+        erroLigar.message,
       );
+      if (erroLigar.code === "23505") {
+        throw new Error("Esta conta já está ligada a outro profissional desta empresa.");
+      }
+      if (erroLigar.code === "55000") {
+        throw new Error("Este profissional já tem um acesso. Revogue antes de trocar.");
+      }
+      throw new Error("Não foi possível ligar a conta ao profissional.");
     }
     registrarEnvio(prof.id);
     // mesma resposta para e-mail novo e para e-mail que já tinha conta
@@ -313,53 +218,24 @@ export const revogarAcessoDoProfissional = createServerFn({ method: "POST" })
     const prof = await profissionalDaLoja(data.shopId, data.professionalId);
     if (!prof.user_id) return { ok: true as const, removeuDaEmpresa: false };
     const db = await admin();
-    // lê ANTES de gravar: se qualquer leitura falhar nada foi solto nem removido
-    const [{ data: membro, error: erroMembroLido }, { data: outros, error: erroOutros }] =
-      await Promise.all([
-        db
-          .from("shop_members")
-          .select("id, role")
-          .eq("shop_id", data.shopId)
-          .eq("user_id", prof.user_id)
-          .maybeSingle(),
-        db
-          .from("professionals")
-          .select("id")
-          .eq("shop_id", data.shopId)
-          .eq("user_id", prof.user_id)
-          .neq("id", prof.id),
-      ]);
-    if (erroMembroLido || erroOutros) throw new Error("Não foi possível revogar o acesso.");
-    const { data: soltou, error } = await db
-      .from("professionals")
-      .update({ user_id: null })
-      .eq("id", prof.id)
-      .eq("shop_id", data.shopId)
-      .eq("user_id", prof.user_id)
-      .select("id");
-    if (error || (soltou ?? []).length === 0) throw new Error("Não foi possível revogar o acesso.");
-    let removeuDaEmpresa = false;
-    if (
-      membro &&
-      revogarRemoveMembro({ papel: membro.role, outrosProfissionaisDaConta: (outros ?? []).length })
-    ) {
-      const { error: erroMembro } = await db.from("shop_members").delete().eq("id", membro.id);
-      if (erroMembro) {
-        // não deixa a ficha solta com o membro ainda na empresa (a repetição acharia "nada a revogar")
-        const { error: erroRestaurar } = await db
-          .from("professionals")
-          .update({ user_id: prof.user_id })
-          .eq("id", prof.id)
-          .eq("shop_id", data.shopId)
-          .is("user_id", null);
-        if (erroRestaurar) {
-          console.error("[acesso-profissional] restaurar após revogar falhou", prof.id);
-          throw new Error(MSG_INCONSISTENTE);
-        }
-        throw new Error("Não foi possível revogar o acesso.");
-      }
-      removeuDaEmpresa = true;
+    // numa transação só no banco (travas nas linhas): solta a conta e remove o membro apenas-professional
+    const { data: resultado, error } = await db.rpc("revogar_acesso_do_profissional", {
+      _shop_id: data.shopId,
+      _professional_id: prof.id,
+      _conta_esperada: prof.user_id,
+      _ator: context.userId,
+    });
+    if (error) {
+      console.error("[acesso-profissional] revogar falhou", prof.id, error.code, error.message);
+      // 40001: a ficha trocou de conta depois da leitura (a função desfez tudo)
+      throw new Error(
+        error.code === "40001"
+          ? "O acesso desta ficha mudou enquanto você revogava. Atualize e confira."
+          : "Não foi possível revogar o acesso.",
+      );
     }
+    const removeuDaEmpresa =
+      (resultado as { removeu_membro?: boolean } | null)?.removeu_membro === true;
     ultimoEnvio.delete(prof.id);
     return { ok: true as const, removeuDaEmpresa };
   });

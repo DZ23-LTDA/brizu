@@ -748,6 +748,8 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_recusar_pedido(uuid,uuid,text) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.lgpd_recusar_pedido(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.ligar_conta_ao_profissional(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.ligar_conta_ao_profissional(uuid,uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_newly_verified_auth_user() FROM PUBLIC, anon, authenticated, service_role;
@@ -853,6 +855,8 @@ REVOKE EXECUTE ON ROUTINE public.reserve_pre_registration_slug(uuid) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.reserve_pre_registration_slug(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.resolve_public_booking_window(uuid,uuid,date,time without time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.resolve_public_booking_window(uuid,uuid,date,time without time zone) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.revogar_acesso_do_profissional(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.revogar_acesso_do_profissional(uuid,uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.salvar_expediente_cas(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.salvar_expediente_cas(uuid,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.saude_da_troca_de_telefone() FROM PUBLIC, anon, authenticated, service_role;

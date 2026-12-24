@@ -1223,6 +1223,35 @@ do usuário deixa de ser curinga). As assinaturas não mudam.
   lojas). Ele recria as três views e a política `public read active news` de `shop_news`, que lê a view
   pública. O roteiro de ACL do corte vale antes e depois dele.
 
+### 1.35 Convidar e revogar o acesso do profissional numa transação (migração 003120)
+
+O convite do profissional liga uma conta a `professionals.user_id`. A migração cria duas funções só para o
+`service_role`: `public.ligar_conta_ao_profissional(uuid, uuid, uuid, uuid)` (o convite numa transação: membro e
+ligação juntos, ou nada; trava por loja e conta e recusa, com 23505, a conta que já está em outra ficha da loja,
+mesmo com dois convites ao mesmo tempo) e `public.revogar_acesso_do_profissional(uuid, uuid, uuid, uuid)` (pega a
+mesma trava, solta a conta e remove o membro que era apenas `professional` e que nenhuma outra ficha usa). Não há
+índice único: a conta do DONO primário (`shops.owner_id`) pode estar em mais de uma ficha da loja (Google
+Contatos), e essa é a única exceção da função.
+
+- **Diagnóstico (informativo, não bloqueia):** quantas contas estão em mais de uma ficha da mesma loja. Esperado:
+  só a conta do dono. Outra conta aparecendo é herança de escrita direta e não impede a migração.
+
+  ```sql
+  SELECT p.shop_id, p.user_id, count(*) AS fichas, (p.user_id = s.owner_id) AS e_o_dono
+    FROM public.professionals p JOIN public.shops s ON s.id = p.shop_id
+   WHERE p.user_id IS NOT NULL
+   GROUP BY p.shop_id, p.user_id, s.owner_id HAVING count(*) > 1
+   ORDER BY e_o_dono, fichas DESC;
+  ```
+
+- **Ordem:** a migração ANTES do app (o app novo chama as duas funções; sem elas o convite e a revogação do
+  acesso falham). Depois, regere a ACL do corte (Etapa 4): entram as duas funções.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003120-desfaz-profissional-conta-unica.sql` (antes, o servidor
+  precisa voltar: ele chama as funções). O roteiro de ACL do corte tem de ser o da versão anterior (ou sem as
+  linhas das duas funções).
+- **Limite aceito:** dono e administrador ainda gravam `professionals.user_id` direto pela API (política
+  "Pro: owner write"); a regra "uma conta, uma ficha" vale só pelas funções.
+
 ---
 
 ## Etapa 2 — Abrir a janela

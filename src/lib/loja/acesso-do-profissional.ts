@@ -9,7 +9,7 @@
  * em acesso-do-profissional.functions.ts está nesta lista.
  */
 export const MENSAGENS_DO_ACESSO: readonly string[] = [
-  "Não foi possível concluir com segurança. Confira o acesso deste profissional e avise o suporte.",
+  "O acesso desta ficha mudou enquanto você revogava. Atualize e confira.",
   "Não foi possível ler o acesso do profissional.",
   "Não foi possível conferir a permissão.",
   "Não foi possível ler o profissional.",
@@ -58,17 +58,6 @@ export function segundosParaReenviar(ultimoEnvioEm: number | undefined, agora: n
   if (ultimoEnvioEm === undefined) return 0;
   const falta = LIMITE_DE_REENVIO_MS - (agora - ultimoEnvioEm);
   return falta > 0 ? Math.ceil(falta / 1000) : 0;
-}
-
-/**
- * Revogar: solta o vínculo sempre; o membro só sai da loja se o papel dele era APENAS professional e nenhum outro
- * profissional da loja usa essa conta (quem também é admin ou recepção continua com o acesso que tem).
- */
-export function revogarRemoveMembro(a: {
-  papel: string | null;
-  outrosProfissionaisDaConta: number;
-}): boolean {
-  return a.papel === "professional" && a.outrosProfissionaisDaConta === 0;
 }
 
 /** E-mail do convite: minúsculo, sem espaços; null se não parece e-mail. */

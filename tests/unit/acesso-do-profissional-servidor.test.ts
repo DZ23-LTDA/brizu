@@ -12,16 +12,16 @@ const banco = vi.hoisted(() => ({
   escritas: [] as string[],
   contas: [] as Array<{ id: string; email: string; last_sign_in_at: string | null }>,
   convites: [] as string[],
+  apagadas: [] as string[],
   dono: true,
   gere: false,
   donoPrimario: true,
   proximoId: 1,
-  depoisDoUpdate: null as null | (() => void),
-  /** a N-ésima leitura (select) da tabela falha: "tabela:N" */
-  falhaNaLeitura: null as null | string,
-  leituras: {} as Record<string, number>,
-  /** o N-ésimo update da tabela falha: "tabela:N" */
-  falhaNoUpdate: null as null | string,
+  rpcs: [] as Array<{ nome: string; args: unknown }>,
+  rpcDados: { soltou: true, removeu_membro: true } as unknown,
+  rpcErro: false,
+  ligarErro: null as null | { code: string; message: string },
+  rpcCodigo: "",
   updates: {} as Record<string, number>,
 }));
 
@@ -47,8 +47,6 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 function tabela(nome: string) {
   type Filtro = [string, unknown];
   const filtros: Filtro[] = [];
-  let operacao: "select" | "insert" | "update" | "delete" = "select";
-  let dado: Linha = {};
   const casa = (l: Linha) =>
     filtros.every(([c, v]) =>
       typeof v === "string" && v.startsWith("!")
@@ -56,58 +54,47 @@ function tabela(nome: string) {
         : (l[c] ?? null) === v,
     );
   const linhas = () => (banco.tabelas[nome] ??= []);
-  const falhou = () => {
-    if (operacao === "update") {
-      banco.updates[nome] = (banco.updates[nome] ?? 0) + 1;
-      return banco.falhaNoUpdate === `${nome}:${banco.updates[nome]}`;
-    }
-    if (operacao !== "select") return false;
-    banco.leituras[nome] = (banco.leituras[nome] ?? 0) + 1;
-    return banco.falhaNaLeitura === `${nome}:${banco.leituras[nome]}`;
-  };
-  const executar = () => {
-    if (operacao === "insert") {
-      banco.escritas.push(`insert:${nome}`);
-      linhas().push({ id: `id-${banco.proximoId++}`, created_at: "2026-12-20T10:00:00Z", ...dado });
-      return [dado];
-    }
-    const alvo = linhas().filter(casa);
-    if (operacao === "select") return alvo.map((l) => ({ ...l })); // cópia, como o banco devolve
-    if (operacao === "update") {
-      banco.escritas.push(`update:${nome}`);
-      alvo.forEach((l) => Object.assign(l, dado));
-      banco.depoisDoUpdate?.();
-    }
-    if (operacao === "delete") {
-      banco.escritas.push(`delete:${nome}`);
-      banco.tabelas[nome] = linhas().filter((l) => !casa(l));
-    }
-    return alvo;
-  };
+  // as funções do servidor só LEEM por aqui; convidar e revogar passam pelas funções do banco (rpc)
+  const executar = () =>
+    linhas()
+      .filter(casa)
+      .map((l) => ({ ...l })); // cópia, como o banco devolve
   const b: Record<string, unknown> = {};
   b.select = () => b;
   b.eq = (c: string, v: unknown) => (filtros.push([c, v]), b);
   b.is = (c: string, v: unknown) => (filtros.push([c, v]), b);
   b.neq = (c: string, v: unknown) => (filtros.push([c, `!${String(v)}`]), b);
   b.limit = () => b;
-  b.insert = (d: Linha) => ((operacao = "insert"), (dado = d), b);
-  b.update = (d: Linha) => ((operacao = "update"), (dado = d), b);
-  b.delete = () => ((operacao = "delete"), b);
-  b.maybeSingle = () =>
-    falhou()
-      ? Promise.resolve({ data: null, error: { message: "boom" } })
-      : Promise.resolve({ data: executar()[0] ?? null, error: null });
+  // o inviteShopMember grava o membro direto (insert): só ele escreve por aqui
+  b.insert = (d: Linha) => {
+    banco.escritas.push(`insert:${nome}`);
+    linhas().push({ id: `id-${banco.proximoId++}`, created_at: "2026-12-20T10:00:00Z", ...d });
+    return Promise.resolve({ data: null, error: null });
+  };
+  b.maybeSingle = () => Promise.resolve({ data: executar()[0] ?? null, error: null });
   b.then = (ok: (r: unknown) => unknown, ko?: (e: unknown) => unknown) =>
-    (falhou()
-      ? Promise.resolve({ data: null, error: { message: "boom" } })
-      : Promise.resolve({ data: executar(), error: null })
-    ).then(ok, ko);
+    Promise.resolve({ data: executar(), error: null }).then(ok, ko);
   return b;
 }
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: (nome: string) => tabela(nome),
+    rpc: (nome: string, args: unknown) => {
+      banco.rpcs.push({ nome, args });
+      if (nome === "ligar_conta_ao_profissional") {
+        return Promise.resolve(
+          banco.ligarErro
+            ? { data: null, error: banco.ligarErro }
+            : { data: { membro_criado: true }, error: null },
+        );
+      }
+      return Promise.resolve(
+        banco.rpcErro
+          ? { data: null, error: { message: "boom", code: banco.rpcCodigo } }
+          : { data: banco.rpcDados, error: null },
+      );
+    },
     auth: {
       admin: {
         listUsers: () => Promise.resolve({ data: { users: banco.contas }, error: null }),
@@ -116,6 +103,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
             data: { user: banco.contas.find((c) => c.id === id) ?? null },
             error: null,
           }),
+        deleteUser: (id: string) => {
+          banco.apagadas.push(id);
+          banco.contas = banco.contas.filter((c) => c.id !== id);
+          return Promise.resolve({ data: null, error: null });
+        },
         inviteUserByEmail: (email: string) => {
           banco.convites.push(email);
           const conta = { id: `conta-${banco.convites.length}`, email, last_sign_in_at: null };
@@ -171,46 +163,51 @@ beforeEach(() => {
   banco.escritas = [];
   banco.contas = [];
   banco.convites = [];
+  banco.apagadas = [];
   banco.dono = true;
   banco.gere = false;
   banco.donoPrimario = true;
+  banco.rpcs = [];
   banco.proximoId = 1;
-  banco.depoisDoUpdate = null;
-  banco.falhaNaLeitura = null;
-  banco.leituras = {};
-  banco.falhaNoUpdate = null;
-  banco.updates = {};
+  banco.rpcDados = { soltou: true, removeu_membro: true };
+  banco.rpcErro = false;
+  banco.ligarErro = null;
+  banco.rpcCodigo = "";
 });
 
 describe("convidarProfissional", () => {
-  it("quem não é dono nem administrador recebe recusa e nada é gravado", async () => {
+  const convidar = (email = "ana@x.com", professionalId = PRO, shopId = LOJA) =>
+    chamar<{ ok: boolean; estado: string }>(convidarProfissional, {
+      shopId,
+      professionalId,
+      email,
+    });
+  const ligacoes = () => banco.rpcs.filter((r) => r.nome === "ligar_conta_ao_profissional");
+
+  it("quem não é dono nem administrador recebe recusa: nada é convidado nem ligado", async () => {
     banco.dono = false;
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "ana@x.com" }),
-    ).rejects.toThrow(/forbidden/);
-    expect(banco.escritas).toEqual([]);
+    await expect(convidar()).rejects.toThrow(/forbidden/);
     expect(banco.convites).toEqual([]);
+    expect(ligacoes()).toEqual([]);
   });
 
   it("gerente também não convida (só lê o estado)", async () => {
     banco.dono = false;
     banco.gere = true;
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "ana@x.com" }),
-    ).rejects.toThrow(/forbidden/);
-    expect(banco.escritas).toEqual([]);
+    await expect(convidar()).rejects.toThrow(/forbidden/);
+    expect(ligacoes()).toEqual([]);
   });
 
-  it("e-mail novo: convida, vira membro 'professional' e liga a conta à ficha", async () => {
-    const r = await chamar<{ ok: boolean; estado: string }>(convidarProfissional, {
-      shopId: LOJA,
-      professionalId: PRO,
-      email: "Ana@X.com",
-    });
+  it("e-mail novo: convida a conta e liga pela função transacional do banco, com o ator", async () => {
+    const r = await convidar("Ana@X.com");
     expect(r).toEqual({ ok: true, estado: "convite-enviado" });
     expect(banco.convites).toEqual(["ana@x.com"]);
-    expect(banco.tabelas.shop_members).toMatchObject([{ shop_id: LOJA, role: "professional" }]);
-    expect(banco.tabelas.professionals![0]!.user_id).toBe("conta-1");
+    expect(ligacoes()).toEqual([
+      {
+        nome: "ligar_conta_ao_profissional",
+        args: { _shop_id: LOJA, _professional_id: PRO, _user_id: "conta-1", _ator: EU },
+      },
+    ]);
   });
 
   it("e-mail que já tem conta: mesma resposta, sem novo convite e sem revelar nada", async () => {
@@ -219,153 +216,126 @@ describe("convidarProfissional", () => {
       email: "ana@x.com",
       last_sign_in_at: "2026-11-01T00:00:00Z",
     });
-    const r = await chamar<{ ok: boolean; estado: string }>(convidarProfissional, {
-      shopId: LOJA,
-      professionalId: PRO,
-      email: "ana@x.com",
-    });
+    const r = await convidar();
     expect(r).toEqual({ ok: true, estado: "convite-enviado" });
     expect(banco.convites).toEqual([]);
-    expect(banco.tabelas.professionals![0]!.user_id).toBe("conta-x");
+    expect(ligacoes()[0]!.args).toMatchObject({ _user_id: "conta-x" });
   });
 
-  it("quem já é membro com outro papel (admin) mantém o papel: convidar nunca rebaixa", async () => {
-    banco.contas.push({ id: "conta-adm", email: "adm@x.com", last_sign_in_at: null });
-    banco.tabelas.shop_members = [{ id: "m1", shop_id: LOJA, user_id: "conta-adm", role: "admin" }];
-    await chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "adm@x.com" });
-    expect(banco.tabelas.shop_members).toEqual([
-      { id: "m1", shop_id: LOJA, user_id: "conta-adm", role: "admin" },
-    ]);
-    expect(banco.escritas).not.toContain("insert:shop_members");
-    expect(banco.tabelas.professionals![0]!.user_id).toBe("conta-adm");
-  });
-
-  it("ninguém liga a própria conta a um profissional", async () => {
+  it("ninguém liga a própria conta a um profissional (o banco também recusa)", async () => {
     banco.contas.push({ id: EU, email: "eu@x.com", last_sign_in_at: null });
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "eu@x.com" }),
-    ).rejects.toThrow(/própria conta/);
-    expect(banco.escritas).toEqual([]);
-  });
-
-  it("conta já ligada a outro profissional da loja: recusa, sem criar membro", async () => {
-    banco.contas.push({ id: "conta-1", email: "a@x.com", last_sign_in_at: null });
-    banco.tabelas.professionals![1]!.user_id = "conta-1";
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "a@x.com" }),
-    ).rejects.toThrow(/outro profissional/);
-    expect(banco.escritas).toEqual([]);
+    await expect(convidar("eu@x.com")).rejects.toThrow(/própria conta/);
+    expect(ligacoes()).toEqual([]);
   });
 
   it("profissional de OUTRA loja nunca é ligado", async () => {
-    await expect(
-      chamar(convidarProfissional, { shopId: OUTRA_LOJA, professionalId: PRO, email: "a@x.com" }),
-    ).rejects.toThrow(/não encontrado/);
-    expect(banco.escritas).toEqual([]);
+    await expect(convidar("a@x.com", PRO, OUTRA_LOJA)).rejects.toThrow(/não encontrado/);
     expect(banco.convites).toEqual([]);
+    expect(ligacoes()).toEqual([]);
   });
 
-  it("corrida: outra chamada liga a mesma conta a outra ficha no meio do caminho: desfaz a própria ligação", async () => {
-    banco.contas.push({ id: "conta-x", email: "ana@x.com", last_sign_in_at: null });
-    // depois da gravação desta chamada, uma chamada concorrente grava a mesma conta na outra ficha
-    banco.depoisDoUpdate = () => {
-      banco.depoisDoUpdate = null;
-      banco.tabelas.professionals![1]!.user_id = "conta-x";
-    };
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "ana@x.com" }),
-    ).rejects.toThrow(/outro profissional/);
-    expect(banco.tabelas.professionals![0]!.user_id).toBeNull();
-  });
-
-  it("não conseguiu conferir a unicidade depois de gravar: falha fechada, desfaz a ligação e o membro criado", async () => {
-    banco.contas.push({ id: "conta-x", email: "ana@x.com", last_sign_in_at: null });
-    // professionals: 1ª leitura = ficha (profissionalDaLoja), 2ª = "já ligada?", 3ª = conferência final
-    banco.falhaNaLeitura = "professionals:3";
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "ana@x.com" }),
-    ).rejects.toThrow(/Não foi possível ligar/);
-    expect(banco.tabelas.professionals![0]!.user_id).toBeNull();
-    expect(banco.tabelas.shop_members).toEqual([]);
-  });
-
-  it("corrida e o desfazer também falha: erro de inconsistência (falha fechada), nunca só o erro original", async () => {
-    banco.contas.push({ id: "conta-x", email: "ana@x.com", last_sign_in_at: null });
-    banco.depoisDoUpdate = () => {
-      banco.depoisDoUpdate = null;
-      banco.tabelas.professionals![1]!.user_id = "conta-x";
-    };
-    banco.falhaNoUpdate = "professionals:2"; // o 1º update liga; o 2º é o desfazer
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "ana@x.com" }),
-    ).rejects.toThrow(/com segurança/);
-  });
-
-  it("ficha que já tem acesso: pede revogar antes", async () => {
+  it("ficha que já tem acesso: pede revogar antes, sem convidar", async () => {
     banco.tabelas.professionals![0]!.user_id = "alguem";
-    await expect(
-      chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "a@x.com" }),
-    ).rejects.toThrow(/já tem um acesso/);
+    await expect(convidar("a@x.com")).rejects.toThrow(/já tem um acesso/);
     expect(banco.convites).toEqual([]);
+    expect(ligacoes()).toEqual([]);
+  });
+
+  it("o banco recusa (23505): a conta já está em outra ficha, mensagem da tela", async () => {
+    banco.contas.push({ id: "conta-x", email: "ana@x.com", last_sign_in_at: null });
+    banco.ligarErro = { code: "23505", message: "conta_ja_ligada" };
+    await expect(convidar()).rejects.toThrow(/outro profissional/);
+  });
+
+  it("a ligação falha: a conta nova FICA (não se apaga conta global que outra loja pode ter usado)", async () => {
+    banco.ligarErro = { code: "23505", message: "conta_ja_ligada" };
+    await expect(convidar("nova@x.com")).rejects.toThrow(/outro profissional/);
+    expect(banco.apagadas).toEqual([]);
+    expect(banco.contas.map((c) => c.email)).toContain("nova@x.com");
+  });
+
+  it("a ficha ganhou uma conta no meio (55000): pede revogar antes", async () => {
+    banco.contas.push({ id: "conta-x", email: "ana@x.com", last_sign_in_at: null });
+    banco.ligarErro = { code: "55000", message: "ficha_ja_tem_conta" };
+    await expect(convidar()).rejects.toThrow(/já tem um acesso/);
+  });
+
+  it("qualquer outro erro do banco vira a frase genérica, sem vazar o texto técnico", async () => {
+    banco.contas.push({ id: "conta-x", email: "ana@x.com", last_sign_in_at: null });
+    banco.ligarErro = { code: "XX000", message: "detalhe interno do banco" };
+    await expect(convidar()).rejects.toThrow("Não foi possível ligar a conta ao profissional.");
   });
 });
 
 describe("revogarAcessoDoProfissional", () => {
-  const ligar = (papel: string) => {
+  it("quem não é dono nem administrador recebe recusa e o banco nem é chamado", async () => {
     banco.tabelas.professionals![0]!.user_id = "conta-1";
-    banco.tabelas.shop_members = [{ id: "m1", shop_id: LOJA, user_id: "conta-1", role: papel }];
-  };
-
-  it("quem não é dono nem administrador recebe recusa", async () => {
-    ligar("professional");
     banco.dono = false;
     await expect(
       chamar(revogarAcessoDoProfissional, { shopId: LOJA, professionalId: PRO }),
     ).rejects.toThrow(/forbidden/);
-    expect(banco.tabelas.professionals![0]!.user_id).toBe("conta-1");
+    expect(banco.rpcs).toEqual([]);
   });
 
-  it("leitura que falha antes de revogar: nada é solto nem removido", async () => {
-    ligar("professional");
-    banco.falhaNaLeitura = "shop_members:1";
+  it("gerente também não revoga", async () => {
+    banco.tabelas.professionals![0]!.user_id = "conta-1";
+    banco.dono = false;
+    banco.gere = true;
+    await expect(
+      chamar(revogarAcessoDoProfissional, { shopId: LOJA, professionalId: PRO }),
+    ).rejects.toThrow(/forbidden/);
+    expect(banco.rpcs).toEqual([]);
+  });
+
+  it("revoga pela função transacional do banco, com a loja e a ficha pedidas", async () => {
+    banco.tabelas.professionals![0]!.user_id = "conta-1";
+    const r = await chamar<{ removeuDaEmpresa: boolean }>(revogarAcessoDoProfissional, {
+      shopId: LOJA,
+      professionalId: PRO,
+    });
+    expect(banco.rpcs).toEqual([
+      {
+        nome: "revogar_acesso_do_profissional",
+        args: { _shop_id: LOJA, _professional_id: PRO, _conta_esperada: "conta-1", _ator: EU },
+      },
+    ]);
+    expect(r.removeuDaEmpresa).toBe(true);
+  });
+
+  it("quem também é admin: o banco só solta e a tela fica sabendo", async () => {
+    banco.tabelas.professionals![0]!.user_id = "conta-1";
+    banco.rpcDados = { soltou: true, removeu_membro: false };
+    const r = await chamar<{ removeuDaEmpresa: boolean }>(revogarAcessoDoProfissional, {
+      shopId: LOJA,
+      professionalId: PRO,
+    });
+    expect(r.removeuDaEmpresa).toBe(false);
+  });
+
+  it("a ficha trocou de conta no meio (40001): a tela é avisada para atualizar", async () => {
+    banco.tabelas.professionals![0]!.user_id = "conta-1";
+    banco.rpcErro = true;
+    banco.rpcCodigo = "40001";
+    await expect(
+      chamar(revogarAcessoDoProfissional, { shopId: LOJA, professionalId: PRO }),
+    ).rejects.toThrow(/mudou enquanto você revogava/);
+  });
+
+  it("erro do banco: falha com a frase da tela, sem inventar sucesso", async () => {
+    banco.tabelas.professionals![0]!.user_id = "conta-1";
+    banco.rpcErro = true;
     await expect(
       chamar(revogarAcessoDoProfissional, { shopId: LOJA, professionalId: PRO }),
     ).rejects.toThrow(/Não foi possível revogar/);
-    expect(banco.tabelas.professionals![0]!.user_id).toBe("conta-1");
-    expect(banco.tabelas.shop_members).toHaveLength(1);
   });
 
-  it("papel só 'professional': solta o vínculo e remove o membro", async () => {
-    ligar("professional");
-    const r = await chamar<{ removeuDaEmpresa: boolean }>(revogarAcessoDoProfissional, {
-      shopId: LOJA,
-      professionalId: PRO,
-    });
-    expect(r.removeuDaEmpresa).toBe(true);
-    expect(banco.tabelas.professionals![0]!.user_id).toBeNull();
-    expect(banco.tabelas.shop_members).toEqual([]);
-  });
-
-  it("também é admin: só solta o vínculo, o membro continua", async () => {
-    ligar("admin");
+  it("ficha sem conta: nada a revogar e o banco nem é chamado", async () => {
     const r = await chamar<{ removeuDaEmpresa: boolean }>(revogarAcessoDoProfissional, {
       shopId: LOJA,
       professionalId: PRO,
     });
     expect(r.removeuDaEmpresa).toBe(false);
-    expect(banco.tabelas.professionals![0]!.user_id).toBeNull();
-    expect(banco.tabelas.shop_members).toHaveLength(1);
-  });
-
-  it("a mesma conta em outra ficha da loja: o membro continua", async () => {
-    ligar("professional");
-    banco.tabelas.professionals![1]!.user_id = "conta-1";
-    const r = await chamar<{ removeuDaEmpresa: boolean }>(revogarAcessoDoProfissional, {
-      shopId: LOJA,
-      professionalId: PRO,
-    });
-    expect(r.removeuDaEmpresa).toBe(false);
-    expect(banco.tabelas.shop_members).toHaveLength(1);
+    expect(banco.rpcs).toEqual([]);
   });
 });
 
