@@ -9,6 +9,10 @@
 --   4) texto livre e serviço sem acento, nas duas buscas e na conferência do dia;
 --   5) as colunas de busca não saem na resposta; na view, só formas de city e neighborhood.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste.
+-- AVISO: cidade_busca e bairro_busca são colunas geradas STORED, gravadas com o corpo de
+-- private.brizu_normalizar_busca vigente na escrita. Mudar o corpo dessa função exige recriar as colunas
+-- geradas e o índice idx_shops_cidade_busca na mesma migração (roteiro de deploy, item 1.34); senão as linhas
+-- antigas ficam com a forma velha e somem da busca sem erro.
 BEGIN;
 
 DO $$

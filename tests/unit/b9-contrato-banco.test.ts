@@ -7,6 +7,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { soComandos, valorDoLiteral } from "../support/sql-sem-comentarios";
+
 const PASTA = join(process.cwd(), "supabase", "migrations");
 const SQL = readdirSync(PASTA)
   .filter((f) => f.endsWith(".sql"))
@@ -130,10 +132,21 @@ describe("contrato do banco usado pelo B9", () => {
   });
 
   it("o índice da checagem durável tem espera de lock limitada (e restaurada)", () => {
-    const i = SQL.indexOf("CREATE INDEX IF NOT EXISTS domain_events_whatsapp_origem_conversa_idx");
+    // só comandos de verdade (comentário e miolo de string viram espaço, nas mesmas posições): o SET é o
+    // comando logo antes do índice e o RESET vem depois dele; o valor é o literal do próprio SET
+    const original = readFileSync(
+      join(PASTA, "20261124001450_brizu_reserva_whatsapp_atomica.sql"),
+      "utf8",
+    );
+    const codigo = soComandos(original);
+    const i = codigo.indexOf(
+      "CREATE INDEX IF NOT EXISTS domain_events_whatsapp_origem_conversa_idx",
+    );
     expect(i).toBeGreaterThan(0);
-    expect(SQL.slice(Math.max(0, i - 160), i)).toContain("SET lock_timeout = '5s';");
-    expect(SQL.slice(i)).toContain("RESET lock_timeout;");
+    const set = /SET\s+lock_timeout\s*=\s*'\s*'\s*;\s*$/i.exec(codigo.slice(0, i));
+    expect(set).not.toBeNull();
+    expect(valorDoLiteral(original, codigo, "lock_timeout", set?.index ?? 0, i)).toBe("5s");
+    expect(codigo.slice(i)).toMatch(/^[^;]*;\s*RESET\s+lock_timeout\s*;/i);
   });
 
   it("os nomes que o núcleo envia existem na assinatura de book_appointment_whatsapp", () => {

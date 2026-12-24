@@ -302,6 +302,25 @@ BEGIN
   IF has_schema_privilege('public', 'dz23_public_projection', 'USAGE') THEN
     RAISE EXCEPTION 'PUBLIC tem USAGE em dz23_public_projection';
   END IF;
+  -- as buscas do catálogo são SECURITY INVOKER e chamam private.brizu_normalizar_busca (20261124003115):
+  -- quem chama precisa de USAGE em private, além do EXECUTE na função
+  IF NOT has_schema_privilege('anon', 'private', 'USAGE')
+     OR NOT has_schema_privilege('authenticated', 'private', 'USAGE')
+     OR NOT has_schema_privilege('service_role', 'private', 'USAGE') THEN
+    RAISE EXCEPTION 'um papel da API perdeu o USAGE em private, de que a busca do catálogo precisa';
+  END IF;
+  IF NOT has_function_privilege('anon', 'private.brizu_normalizar_busca(text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.brizu_normalizar_busca(text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'private.brizu_normalizar_busca(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'um papel da API perdeu o EXECUTE em private.brizu_normalizar_busca';
+  END IF;
+  -- e os dois vêm de grant explícito aos papéis, nunca de PUBLIC
+  IF has_schema_privilege('public', 'private', 'USAGE') THEN
+    RAISE EXCEPTION 'PUBLIC tem USAGE em private';
+  END IF;
+  IF has_function_privilege('public', 'private.brizu_normalizar_busca(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'PUBLIC tem EXECUTE em private.brizu_normalizar_busca';
+  END IF;
 END $catalogo$;
 
 ROLLBACK;

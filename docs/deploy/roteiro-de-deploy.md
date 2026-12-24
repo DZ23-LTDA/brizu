@@ -1221,7 +1221,24 @@ do usuário deixa de ser curinga). As assinaturas não mudam.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003115-desfaz-busca-sem-acento.sql`, com os mesmos dois prazos.
   O `DROP COLUMN` não reescreve a tabela (só marca a coluna; medido em cerca de 1 ms cada, nas mesmas 10.000
   lojas). Ele recria as três views e a política `public read active news` de `shop_news`, que lê a view
-  pública. O roteiro de ACL do corte vale antes e depois dele.
+  pública. O roteiro de ACL do corte vale antes e depois dele. **Só rode o rollback logo depois da 3115**, antes
+  de qualquer migração posterior que toque essas três views, a política de `shop_news` ou os grants delas: ele
+  recria as views com a lista de colunas de antes da 3115 e desfaria a migração mais nova sem dar erro. Se uma
+  dessas já tiver rodado, o rollback precisa ser reescrito sobre o estado dela. A tabela
+  `supabase_migrations.schema_migrations` guarda versões, não a ordem em que foram aplicadas, então ela não
+  prova isso sozinha. Rode o rollback na mesma janela da 3115, com a saída do `supabase db push` dessa janela
+  mostrando a 3115 como última. Fora disso, levante pelo histórico de deploy tudo o que foi aplicado depois
+  dela, inclusive versões menores aplicadas fora de ordem. Procure nessas migrações `barber_catalog_profiles`,
+  `shop_news` e os grants delas, e não rode o rollback sem essa conferência.
+- **Mudar o normalizador depois:** `cidade_busca` e `bairro_busca` são STORED, gravadas com o corpo de
+  `private.brizu_normalizar_busca` vigente na escrita, e o índice `idx_shops_cidade_busca` vem delas. Alterar o
+  corpo da função (outra tabela de acentos, outro tratamento de espaço) exige, na mesma migração, recriar as
+  colunas geradas (DROP e ADD COLUMN, com a mesma reescrita e o mesmo lock) e o índice. As três views do
+  catálogo leem essas colunas e a política `public read active news` de `shop_news` lê a view pública: o DROP
+  COLUMN falha enquanto elas existirem, então a mesma migração as derruba e recria, com os grants, como a 3115
+  fez. Sem isso, as linhas
+  antigas ficam com a forma velha, e a busca, que normaliza o texto digitado com a forma nova, deixa de achá-las
+  sem erro algum.
 
 ### 1.35 Convidar e revogar o acesso do profissional numa transação (migração 003120)
 

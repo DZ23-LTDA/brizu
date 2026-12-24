@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { funcao, migracao } from "../support/schema-brizu";
+import { problemasDeTransacaoUnica, soComandos } from "../support/sql-sem-comentarios";
 
 // 20261124003115: a busca da vitrine sem acento nem caixa. Confere o texto VIGENTE das funções (uma
 // migração futura que volte ao ILIKE na cidade, ou esqueça o normalizador, faz o teste falhar).
@@ -94,29 +95,18 @@ describe("busca da vitrine sem acento nem caixa (3115)", () => {
     );
     expect(sql).toContain("NULL::text AS neighborhood,");
     expect(sql).toContain("    s.cidade_busca,\n    NULL::text AS bairro_busca\n");
-    // lock forte da reescrita: dentro de transação, com prazo para obter o lock e prazo por comando
-    // (a reescrita segura o ACCESS EXCLUSIVE inteira; lock_timeout só limita a espera)
-    expect(sql).toMatch(
-      /^BEGIN;\n(?:--.*\n)*SET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '60s';$/m,
-    );
-    // A migração INTEIRA é uma transação só, com os prazos logo no começo; as reescritas são exatamente as
-    // previstas. Só contam comandos de verdade: comentários e strings ficam de fora.
+    // lock forte da reescrita (o ACCESS EXCLUSIVE dura a reescrita inteira): a migração é UMA transação,
+    // com lock_timeout e statement_timeout logo depois do BEGIN, e só as reescritas previstas
+    expect(
+      problemasDeTransacaoUnica(sql, {
+        lockTimeout: "5s",
+        statementTimeout: "60s",
+        alterTable: 2,
+        addColumn: 3,
+      }),
+    ).toEqual([]);
+    // cada coluna gerada na tabela certa (só comandos de verdade, sem comentários nem strings)
     const codigo = soComandos(sql);
-    // os primeiros comandos de verdade são BEGIN e os dois prazos; os valores são lidos no texto original,
-    // na mesma posição (soComandos preserva posições e esvazia o miolo das strings)
-    const inicio =
-      /^\s*BEGIN\s*;\s*SET\s+LOCAL\s+lock_timeout\s*=\s*'\s*'\s*;\s*SET\s+LOCAL\s+statement_timeout\s*=\s*'\s*'\s*;/i.exec(
-        codigo,
-      );
-    expect(inicio).not.toBeNull();
-    expect(sql.slice(0, inicio?.[0].length)).toMatch(
-      /lock_timeout\s*=\s*'5s'\s*;\s*SET\s+LOCAL\s+statement_timeout\s*=\s*'60s'\s*;$/i,
-    );
-    expect(codigo.trimEnd()).toMatch(/COMMIT\s*;$/i);
-    expect([...codigo.matchAll(/^\s*BEGIN\s*;/gim)]).toHaveLength(1);
-    expect([...codigo.matchAll(/^\s*COMMIT\s*;/gim)]).toHaveLength(1);
-    expect([...codigo.matchAll(/\balter\s+table\b/gi)]).toHaveLength(2);
-    expect([...codigo.matchAll(/\badd\s+column\b/gi)]).toHaveLength(3);
     const gerada = (coluna: string, origem: string) =>
       `add\\s+column\\s+${coluna}\\s+text\\s+generated\\s+always\\s+as\\s*\\(\\s*private\\.brizu_normalizar_busca\\s*\\(\\s*${origem}\\s*\\)\\s*\\)\\s+stored`;
     expect(codigo).toMatch(
@@ -128,72 +118,5 @@ describe("busca da vitrine sem acento nem caixa (3115)", () => {
         "i",
       ),
     );
-    expect(sql.trimEnd().endsWith("COMMIT;")).toBe(true);
   });
 });
-
-// Deixa visíveis só os comandos, seguindo as regras léxicas do PostgreSQL. Viram espaços (quebras de linha e
-// posições ficam, para comparar com o texto original):
-// - comentários: -- até o fim da linha, e /* */ ANINHÁVEIS (contados até a profundidade zerar);
-// - o miolo das strings: '...' ('' é aspa), E'...' (barra invertida escapa) e dollar-quoted $tag$...$tag$,
-//   inclusive corpos de função.
-// Identificadores entre aspas duplas ("a--b") passam inteiros: não abrem comentário nem string.
-function soComandos(texto: string): string {
-  const branco = (trecho: string) => trecho.replace(/[^\n]/g, " ");
-  let saida = "";
-  let i = 0;
-  while (i < texto.length) {
-    const c = texto[i];
-    const dolar = c === "$" ? /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(texto.slice(i)) : null;
-    const escape =
-      (c === "E" || c === "e") && texto[i + 1] === "'" && !/[A-Za-z0-9_]/.test(texto[i - 1] ?? "");
-    if (dolar) {
-      const fim = texto.indexOf(dolar[0], i + dolar[0].length);
-      const ate = fim === -1 ? texto.length : fim + dolar[0].length;
-      saida += branco(texto.slice(i, ate));
-      i = ate;
-    } else if (c === "'" || escape) {
-      const abre = escape ? i + 1 : i;
-      let fim = abre + 1;
-      while (fim < texto.length) {
-        if (escape && texto[fim] === "\\") fim += 2;
-        else if (texto[fim] === "'" && texto[fim + 1] === "'") fim += 2;
-        else if (texto[fim] === "'") break;
-        else fim += 1;
-      }
-      saida +=
-        texto.slice(i, abre + 1) +
-        branco(texto.slice(abre + 1, fim)) +
-        (fim < texto.length ? "'" : "");
-      i = fim + 1;
-    } else if (c === '"') {
-      const fim = texto.indexOf('"', i + 1);
-      const ate = fim === -1 ? texto.length : fim + 1;
-      saida += texto.slice(i, ate);
-      i = ate;
-    } else if (c === "-" && texto[i + 1] === "-") {
-      const fim = texto.indexOf("\n", i);
-      const ate = fim === -1 ? texto.length : fim;
-      saida += branco(texto.slice(i, ate));
-      i = ate;
-    } else if (c === "/" && texto[i + 1] === "*") {
-      let fim = i + 2;
-      let profundidade = 1;
-      while (fim < texto.length && profundidade > 0) {
-        if (texto[fim] === "/" && texto[fim + 1] === "*") {
-          profundidade += 1;
-          fim += 2;
-        } else if (texto[fim] === "*" && texto[fim + 1] === "/") {
-          profundidade -= 1;
-          fim += 2;
-        } else fim += 1;
-      }
-      saida += branco(texto.slice(i, fim));
-      i = fim;
-    } else {
-      saida += c;
-      i += 1;
-    }
-  }
-  return saida;
-}
