@@ -6,6 +6,8 @@
  * - Ninguém liga a PRÓPRIA conta a um profissional por aqui, e uma conta já ligada a um profissional da loja
  *   não é ligada a outro. Aceitar nunca troca o papel de quem já é membro da loja.
  * - A resposta é a mesma para e-mail que já tem conta e para e-mail novo (não revela quem tem conta no Brizu).
+ * Pela API, o cliente não liga nem solta `user_id`: o gatilho da migração 20261124003145 recusa (exceção: o dono
+ * primário criando ficha ligada à própria conta, o "eu atendo" do onboarding). Só este servidor, pelas funções.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";

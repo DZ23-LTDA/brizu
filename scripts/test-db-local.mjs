@@ -161,6 +161,9 @@ const USUARIO = new Map([
   ["tests/sql/checkin-janela-e-desfazer-chegada.sql", "supabase_admin"],
   // escopo-do-ator-na-agenda: o wrapper do servidor para a regra da escrita (20261124002985)
   ["tests/sql/escopo-do-ator-na-agenda.sql", "supabase_admin"],
+  // conta-do-profissional-so-pelo-servidor: a dona logada (authenticator) não liga nem solta a conta da ficha;
+  // o papel authenticated não troca de papel (SET SESSION AUTHORIZATION) (20261124003145)
+  ["tests/sql/conta-do-profissional-so-pelo-servidor.sql", "supabase_admin"],
   // profissional-marca-falta: o profissional marca falta só no próprio atendimento
   // (20261124002980), por papel e loja, via authenticator
   ["tests/sql/profissional-marca-falta.sql", "supabase_admin"],

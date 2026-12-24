@@ -965,7 +965,6 @@ GRANT EXECUTE ON ROUTINE public.saude_dos_hooks_de_cron(integer) TO service_role
 REVOKE EXECUTE ON ROUTINE public.save_idempotency(uuid,text,text,text,jsonb,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.save_idempotency(uuid,text,text,text,jsonb,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.save_professional_with_services(uuid,uuid,text,text,text,numeric,boolean,uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.save_professional_with_services(uuid,uuid,text,text,text,numeric,boolean,uuid,uuid[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date,text) FROM PUBLIC, anon, authenticated, service_role;

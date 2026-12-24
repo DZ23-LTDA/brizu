@@ -836,13 +836,6 @@
       "arquivo": "src/routes/_authenticated/admin/configuracoes.tsx"
     }
   },
-  "save_professional_with_services": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "pendente",
-      "motivo": "sem chamador; o REVOKE vem no lote do gatilho de professionals.user_id (outra sessão)"
-    }
-  },
   "search_barber_catalog": {
     "papeis": ["anon", "authenticated"],
     "chamador": {

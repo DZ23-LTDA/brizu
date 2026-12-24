@@ -1269,7 +1269,8 @@ Contatos), e essa é a única exceção da função.
   precisa voltar: ele chama as funções). O roteiro de ACL do corte tem de ser o da versão anterior (ou sem as
   linhas das duas funções).
 - **Limite aceito:** dono e administrador ainda gravam `professionals.user_id` direto pela API (política
-  "Pro: owner write"); a regra "uma conta, uma ficha" vale só pelas funções.
+  "Pro: owner write"); a regra "uma conta, uma ficha" vale só pelas funções. Fechado pela migração 003145
+  (item 1.82).
 
 ### 1.36 Posse do número do WhatsApp da Meta (migração 003122, B2)
 
@@ -2104,6 +2105,34 @@ trava por estabelecimento, e a tela explica o limite e leva aos planos.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003370-desfaz-equipe-so-com-aceite.sql`.
   **Reabre as brechas** e apaga os convites pendentes. Os papéis retirados não voltam: quem estiver na equipe recebe o
   seu de novo quando o vínculo for regravado, e o papel sozinho não abre nada.
+
+### 1.82 A conta do profissional só é ligada ou solta pelo servidor (migração 003145)
+
+Fecha o limite aceito da 003120 (item 1.35). O gatilho `zz_professionals_conta_so_pelo_servidor` (o último BEFORE de linha da tabela, em todo UPDATE) recusa, com
+42501 e a mensagem "O vínculo da conta com o profissional é feito pelo convite: use Convidar ou Revogar acesso.",
+mudar `professionals.user_id` quando quem grava é o cliente (`current_user` `authenticated` ou `anon`): INSERT com
+conta, UPDATE que troca a conta e UPDATE que leva para outra loja uma ficha com conta (revogue o acesso, mude a
+ficha e convide de novo). UPDATE que repete a mesma conta passa. A exceção é a da 003120: o dono primário
+pode inserir uma ficha ligada à própria conta (`public.is_shop_primary_owner`), que é o "eu atendo" do onboarding
+(`public.brizu_assistente_equipe`, SECURITY INVOKER). Passam também o servidor (`service_role`: convite e
+revogação), as funções SECURITY DEFINER (os gatilhos de desligar a conta) e a FK `ON DELETE SET NULL`. A decisão é
+pelo `current_user`, que o cliente do PostgREST não controla. A migração também tira de `authenticated` o EXECUTE de
+`public.save_professional_with_services`, que gravava a conta sem passar pelo convite e não tem chamador. A política
+"Pro: owner write" fica: dono e administrador seguem gravando nome, foto, ativo e comissão.
+
+- **Ordem:** a migração pode ir antes ou depois do app: nenhuma tela grava `user_id` (o formulário de profissionais
+  não manda o campo). Depois, regere a ACL do corte (Etapa 4): `save_professional_with_services` perde
+  `authenticated`.
+- **Fora de ordem:** a 003145 tem número menor que várias migrações que entraram antes no repositório (da 003146 em diante). Num banco que já tenha uma delas, o pré-voo, passo 0b, mostra a 003145 como BLOQUEADOR (faltando
+  abaixo da maior aplicada): aplicar com `supabase db push --include-all`, como diz o 1.2. A 003145 não depende
+  dessas migrações nem elas dela.
+- **Critério de aceite:** com a dona logada, `update public.professionals set user_id = null where id = <ficha com
+conta>` pela API devolve 42501 com a mensagem do convite; convidar e revogar pelo painel seguem funcionando; o
+  onboarding com "eu atendo" cria a ficha da dona ligada à conta.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003145-desfaz-conta-do-profissional-so-pelo-servidor.sql` (o app
+  não depende do gatilho). O roteiro de ACL do corte e o pré-voo (`docs/deploy/pre-voo-migracoes.sql`, que espera a 003145) têm de ser os da versão anterior.
+- **Limite:** função SECURITY DEFINER nova que grave `user_id` passa sem a checagem. A lista fechada das rotinas que
+  gravam a conta está em `tests/unit/conta-do-profissional-so-pelo-servidor.test.ts`: uma nova não entra calada.
 
 ---
 

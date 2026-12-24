@@ -32,7 +32,7 @@ export type Chamador =
 export type Registro = Record<string, { papeis: Papel[]; chamador: Chamador }>;
 
 /** Quantas rotinas expostas podem ficar "pendente" ao mesmo tempo. */
-export const TETO_DE_PENDENTES = 1;
+export const TETO_DE_PENDENTES = 0;
 
 const PAPEIS: readonly string[] = ["anon", "authenticated", "PUBLIC"];
 

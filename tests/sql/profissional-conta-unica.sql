@@ -1,7 +1,8 @@
 -- 20261124003120: o convite (ligar_conta_ao_profissional) e a revogação (revogar_acesso_do_profissional) do acesso do
 -- profissional são uma transação só; no convite, uma conta só entra em UMA ficha da loja (exceção: a conta do
 -- dono primário, que pode estar em mais de uma).
---   1) escrita direta da mesma conta em duas fichas continua possível (o dono e o Google dependem disso);
+--   1) escrita direta da mesma conta em duas fichas continua possível como postgres (o dono e o Google dependem
+--      disso); pelo cliente (authenticated) a 20261124003145 recusa: tests/sql/conta-do-profissional-so-pelo-servidor.sql;
 --   3) revogar: membro só 'professional' -> solta e remove o membro; membro admin -> só solta;
 --      ficha sem conta -> nada a fazer; ficha de outra loja -> não encontrada;
 --   3b) conta esperada diferente da que a ficha tem: recusa 40001 e nada muda;
