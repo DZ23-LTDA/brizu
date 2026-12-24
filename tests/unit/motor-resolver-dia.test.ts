@@ -274,6 +274,26 @@ describe("resolverDia: o fuso é o da loja", () => {
     expect(primeiro("America/Manaus")).toBe("2018-12-01T13:00:00.000Z");
   });
 
+  // LIMITE CONHECIDO (G0 do fuso), não é o comportamento desejado. Hoje o Brasil não tem horário
+  // de verão. Quando tinha, ele começava à meia-noite: o 00:00 de 04/11/2018 não existiu em São
+  // Paulo. A véspera falha aqui, porque o dia termina numa hora que não existe; o próprio dia sai
+  // certo daqui, mas a etapa LER o barra antes, porque ele começa nessa hora. Se o horário de
+  // verão voltar, corrija as duas etapas e troque este teste.
+  it.each([
+    ["2018-11-03", ["shop_timezone_invalid"]],
+    ["2018-11-04", []],
+    ["2018-11-05", []],
+  ])("limite: horário de verão que começa à meia-noite, %s", (dateISO, notes) => {
+    const todoDia = Array.from({ length: 7 }, (_, weekday) => ({ ...expediente[0]!, weekday }));
+    const out = resolverDia(
+      dia({ expediente: todoDia }),
+      pedido({ dateISO }),
+      Date.UTC(2018, 10, 1),
+    );
+    expect(out.notes).toEqual(notes);
+    expect(out.slots.length > 0).toBe(notes.length === 0);
+  });
+
   it.each(["", "Terra/Media"])("fuso vazio ou inválido (%j): nunca cai em Brasília", (timeZone) => {
     expect(resolverDia(dia({ timeZone }), pedido(), AGORA)).toEqual({
       slots: [],
