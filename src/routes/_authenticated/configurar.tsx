@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
+import { FusoDaLoja } from "@/components/admin/fuso-da-loja";
 import { EvolutionConnector } from "@/components/admin/EvolutionConnector";
 import {
   MODELOS_EXPEDIENTE,
@@ -95,6 +96,10 @@ type LojaDoAssistente = {
   address: string | null;
   city: string | null;
   state: string | null;
+  codigo_ibge: number | null;
+  timezone: string;
+  fuso_escolhido: string | null;
+  fuso_confirmado_em: string | null;
   logo_url: string | null;
   cover_url: string | null;
   whatsapp_instance_name: string | null;
@@ -145,7 +150,7 @@ function ConfigurarPage() {
       const { data } = await supabase
         .from("shops")
         .select(
-          "id, name, slug, ramos, phone, address, city, state, logo_url, cover_url, whatsapp_instance_name, whatsapp_status",
+          "id, name, slug, ramos, phone, address, city, state, codigo_ibge, timezone, fuso_escolhido, fuso_confirmado_em, logo_url, cover_url, whatsapp_instance_name, whatsapp_status",
         )
         .eq("id", lojaId)
         .eq("owner_id", user.id)
@@ -225,7 +230,31 @@ function ConfigurarPage() {
         {/* key = loja: trocar de loja com a tela aberta recria todos os passos do
             zero (nada da loja anterior vaza para a nova). */}
         <Card key={shop.id} className="p-5 sm:p-6">
-          {atual.id === "horario" && <PassoHorario shopId={shop.id} onPronto={avancar} />}
+          {atual.id === "horario" && (
+            <div className="space-y-6">
+              <FusoDaLoja
+                shopId={shop.id}
+                codigoIbge={shop.codigo_ibge}
+                emUso={shop.timezone}
+                resposta={{
+                  escolhido: shop.fuso_escolhido,
+                  confirmadoEm: shop.fuso_confirmado_em,
+                }}
+                onResposta={(r) =>
+                  setShop((atual) =>
+                    atual?.id === shop.id
+                      ? {
+                          ...atual,
+                          fuso_escolhido: r.escolhido,
+                          fuso_confirmado_em: r.confirmadoEm,
+                        }
+                      : atual,
+                  )
+                }
+              />
+              <PassoHorario shopId={shop.id} onPronto={avancar} />
+            </div>
+          )}
           {atual.id === "servicos" && (
             <PassoServicos shopId={shop.id} ramos={shop.ramos ?? []} onPronto={avancar} />
           )}

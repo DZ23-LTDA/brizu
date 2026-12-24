@@ -31,6 +31,7 @@ import type { NoShowRule } from "@/integrations/supabase/types-helpers";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { RamosEditor } from "@/components/shop/ramos-editor";
+import { FusoDaLoja, type RespostaDoFuso } from "@/components/admin/fuso-da-loja";
 import { MunicipioDaLoja } from "@/components/admin/municipio-da-loja";
 import { AMENITY_DEFS } from "@/components/shop/amenity-defs";
 import {
@@ -204,6 +205,13 @@ function ConfiguracoesGerais() {
   const [stateUf, setStateUf] = useState("");
   // município na lista do IBGE (feriados da cidade e do estado); nulo = a escolher
   const [codigoIbge, setCodigoIbge] = useState<number | null>(null);
+  // o que a loja respondeu em "Agora são 14:32 aí na loja?" (gravado na hora, fora do Salvar tudo)
+  const [respostaDoFuso, setRespostaDoFuso] = useState<RespostaDoFuso>({
+    escolhido: null,
+    confirmadoEm: null,
+  });
+  // respostas gravadas nesta tela: a releitura do Salvar tudo sabe se ficou velha no caminho
+  const respostasDoFusoRef = useRef(0);
   // o endereço atual (para a releitura depois de salvar não pisar no que a dona digitou)
   const enderecoRef = useRef("");
   enderecoRef.current = `${city}|${stateUf}|${codigoIbge ?? ""}`;
@@ -398,6 +406,10 @@ function ConfiguracoesGerais() {
     setCity((s.city as string) ?? "");
     setStateUf(((s.state as string) ?? "").trim().toUpperCase());
     setCodigoIbge((s.codigo_ibge as number | null) ?? null);
+    setRespostaDoFuso({
+      escolhido: shop.fuso_escolhido,
+      confirmadoEm: shop.fuso_confirmado_em,
+    });
     setZip((s.zip as string) ?? "");
     setCnpj("");
     setLegalName("");
@@ -713,11 +725,20 @@ function ConfiguracoesGerais() {
       // e põe cidade e UF oficiais: a tela mostra o que ficou gravado. Só
       // reescreve se a dona não mexeu nesses campos enquanto salvava.
       const loja = shop.id;
-      const { data: gravado, error: erroReleitura } = await supabase
-        .from("shops")
-        .select("codigo_ibge, city, state")
-        .eq("id", loja)
-        .maybeSingle();
+      const reler = () =>
+        supabase
+          .from("shops")
+          .select("codigo_ibge, city, state, fuso_escolhido, fuso_confirmado_em")
+          .eq("id", loja)
+          .maybeSingle();
+      let respostas = respostasDoFusoRef.current;
+      let releitura = await reler();
+      // o relógio foi respondido enquanto a leitura vinha: ela pode ser de antes da resposta
+      while (respostas !== respostasDoFusoRef.current) {
+        respostas = respostasDoFusoRef.current;
+        releitura = await reler();
+      }
+      const { data: gravado, error: erroReleitura } = releitura;
       if (lojaAtualRef.current === loja) {
         if (erroReleitura || !gravado) {
           toast.warning(
@@ -725,6 +746,11 @@ function ConfiguracoesGerais() {
           );
           return;
         }
+        // mudar para um município de outro fuso desfaz a resposta: a tela pergunta de novo
+        setRespostaDoFuso({
+          escolhido: gravado.fuso_escolhido,
+          confirmadoEm: gravado.fuso_confirmado_em,
+        });
         if (enderecoRef.current === enderecoEnviado) {
           setCodigoIbge(gravado.codigo_ibge ?? null);
           setCity(gravado.city ?? "");
@@ -1079,6 +1105,20 @@ function ConfiguracoesGerais() {
               }}
               onTrocar={() => setCodigoIbge(null)}
             />
+            {shop && formularioDaLoja && (
+              <FusoDaLoja
+                key={shop.id}
+                shopId={shop.id}
+                codigoIbge={codigoIbge}
+                emUso={shop.timezone}
+                resposta={respostaDoFuso}
+                onResposta={(resposta) => {
+                  if (lojaAtualRef.current !== shop.id) return;
+                  respostasDoFusoRef.current += 1;
+                  setRespostaDoFuso(resposta);
+                }}
+              />
+            )}
 
             <div className="space-y-4 pt-4 border-t">
               <div className="flex items-center justify-between">

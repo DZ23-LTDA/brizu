@@ -518,6 +518,7 @@
 ],
 "brizu_municipios": [
 "codigo_ibge",
+"fuso",
 "nome",
 "nome_normalizado",
 "uf"
@@ -2083,6 +2084,8 @@
 "description",
 "email",
 "facebook_url",
+"fuso_confirmado_em",
+"fuso_escolhido",
 "has_real_photos",
 "id",
 "import_id",

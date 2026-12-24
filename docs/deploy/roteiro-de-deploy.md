@@ -1492,6 +1492,21 @@ link de lembrete é criado muito antes e não entra.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003151-desfaz-confirmar-presenca-do-cliente.sql` remove as duas
   funções (volte o app antes). O descarte não se desfaz.
 
+### 1.43 Fuso sugerido pelo município e confirmado pela loja (migração 003260)
+
+Só acrescenta: o fuso de cada município, as colunas `fuso_escolhido` e `fuso_confirmado_em` em `shops`, um
+gatilho e a função `brizu_confirmar_fuso_da_loja`. Não muda `shops.timezone` nem bloqueia agendamento.
+
+- **Ordem:** a migração ANTES do app novo (o painel passa a ler as duas colunas; sem elas a loja não carrega).
+- **Lojas que já existem:** as que têm município definido com o mesmo relógio de Brasília saem confirmadas. As
+  outras respondem à pergunta em Configurações.
+- **Depois da migração:** quantas lojas ainda vão responder:
+  `select count(*) from public.shops where fuso_confirmado_em is null;`
+- **ACL do corte:** entra `brizu_confirmar_fuso_da_loja` (só `authenticated`) em
+  `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003260-desfaz-fuso-sugerido-e-confirmado.sql`. Perde as respostas das lojas.
+
 ---
 
 ## Etapa 2 — Abrir a janela

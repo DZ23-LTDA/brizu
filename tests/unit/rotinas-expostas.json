@@ -125,6 +125,13 @@
       "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
     }
   },
+  "brizu_confirmar_fuso_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/fuso-da-loja.tsx"
+    }
+  },
   "brizu_confirmar_presenca_do_cliente": {
     "papeis": ["authenticated"],
     "chamador": {

@@ -2341,6 +2341,7 @@ export type Database = {
       brizu_municipios: {
         Row: {
           codigo_ibge: number
+          fuso: string
           nome: string
           nome_normalizado: string | null
           uf: string
@@ -2348,12 +2349,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           codigo_ibge: number
+          fuso: string
           nome: string
           nome_normalizado?: never
           uf: string
         }
         Update: {
           codigo_ibge?: number
+          fuso?: string
           nome?: string
           nome_normalizado?: never
           uf?: string
@@ -11612,6 +11615,8 @@ export type Database = {
           description: string | null
           email: string | null
           facebook_url: string | null
+          fuso_confirmado_em: string | null
+          fuso_escolhido: string | null
           has_real_photos: boolean
           id: string
           import_id: string | null
@@ -11693,6 +11698,8 @@ export type Database = {
           description?: string | null
           email?: string | null
           facebook_url?: string | null
+          fuso_confirmado_em?: string | null
+          fuso_escolhido?: string | null
           has_real_photos?: boolean
           id?: string
           import_id?: string | null
@@ -11773,6 +11780,8 @@ export type Database = {
           description?: string | null
           email?: string | null
           facebook_url?: string | null
+          fuso_confirmado_em?: string | null
+          fuso_escolhido?: string | null
           has_real_photos?: boolean
           id?: string
           import_id?: string | null
@@ -16358,6 +16367,10 @@ export type Database = {
           total_sessoes: number
           vence_em: string | null
         }[]
+      }
+      brizu_confirmar_fuso_da_loja: {
+        Args: { _fuso: string; _shop_id: string }
+        Returns: string
       }
       brizu_confirmar_presenca: {
         Args: { _shop_id: string; _telefone: string }

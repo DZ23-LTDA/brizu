@@ -174,6 +174,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_conciliacao_da_loja(uuid) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_conciliacao_da_loja(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_fuso_da_loja(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_confirmar_fuso_da_loja(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_presenca_do_cliente(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_presenca_do_cliente(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_presenca(uuid,text) FROM PUBLIC, anon, authenticated, service_role;

@@ -17,6 +17,9 @@ const m = vi.hoisted(() => ({
   shop: null as null | Loja,
   regras: [] as Array<Promise<Resposta>>,
   updates: [] as unknown[],
+  // leituras da loja depois do Salvar tudo, na ordem; vazia: resposta nula
+  releituras: [] as Array<Promise<Resposta>>,
+  leiturasDaLoja: 0,
   info: vi.fn(),
   erro: vi.fn(),
 }));
@@ -58,7 +61,11 @@ vi.mock("@/lib/media/storage-image-delivery", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     storage: {},
-    rpc: () => Promise.resolve({ data: [], error: null }),
+    rpc: (nome: string) =>
+      Promise.resolve({
+        data: nome === "brizu_confirmar_fuso_da_loja" ? "2026-12-24T17:32:00Z" : [],
+        error: null,
+      }),
     from: (tabela: string) => {
       const q = {
         select: () => q,
@@ -69,10 +76,12 @@ vi.mock("@/integrations/supabase/client", () => ({
           m.updates.push({ tabela, v });
           return q;
         },
-        maybeSingle: () =>
-          tabela === "no_show_rules"
-            ? (m.regras.shift() ?? Promise.resolve({ data: null, error: null }))
-            : Promise.resolve({ data: null, error: null }),
+        maybeSingle: () => {
+          const fila =
+            tabela === "no_show_rules" ? m.regras : tabela === "shops" ? m.releituras : [];
+          if (tabela === "shops") m.leiturasDaLoja += 1;
+          return fila.shift() ?? Promise.resolve({ data: null, error: null });
+        },
         then: (ok: (v: Resposta) => unknown) =>
           Promise.resolve({ data: null, error: null }).then(ok),
       };
@@ -96,6 +105,8 @@ const salvar = () => screen.getByRole("button", { name: /salvar tudo/i }) as HTM
 beforeEach(() => {
   m.regras = [];
   m.updates = [];
+  m.releituras = [];
+  m.leiturasDaLoja = 0;
   m.info.mockReset();
   m.erro.mockReset();
 });
@@ -166,5 +177,41 @@ describe("Configurações: Salvar tudo só com o formulário desta loja", () => 
     });
     expect(m.erro).toHaveBeenCalledWith(expect.stringMatching(/^Segunda: Horário inválido/));
     expect(m.updates).toHaveLength(0);
+  }, 60_000);
+
+  it("relógio respondido enquanto a releitura vem: a leitura de antes da resposta não apaga a resposta", async () => {
+    const linha = { codigo_ibge: null, city: "", state: "" };
+    let soltarVelha!: (r: Resposta) => void;
+    m.releituras.push(
+      new Promise<Resposta>((ok) => (soltarVelha = ok)),
+      Promise.resolve({
+        data: {
+          ...linha,
+          fuso_escolhido: "America/Sao_Paulo",
+          fuso_confirmado_em: "2026-12-24T17:32:00Z",
+        },
+        error: null,
+      }),
+    );
+    m.shop = { ...loja("a"), timezone: "America/Sao_Paulo" };
+    render(<Pagina />);
+    await waitFor(() => expect(salvar().disabled).toBe(false));
+    await act(async () => {
+      fireEvent.click(salvar());
+    });
+    await waitFor(() => expect(m.leiturasDaLoja).toBe(1));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /contato/i }), { button: 0 });
+    fireEvent.click(await screen.findByRole("button", { name: "Sim, é essa hora" }));
+    expect(await screen.findByTestId("fuso-respondido")).toBeTruthy();
+    // a leitura feita antes da resposta chega só agora
+    await act(async () =>
+      soltarVelha({
+        data: { ...linha, fuso_escolhido: null, fuso_confirmado_em: null },
+        error: null,
+      }),
+    );
+    await waitFor(() => expect(m.leiturasDaLoja).toBe(2));
+    expect(screen.getByTestId("fuso-respondido")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sim, é essa hora" })).toBeNull();
   }, 60_000);
 });
