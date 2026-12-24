@@ -549,7 +549,7 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "app",
-      "arquivo": "src/lib/barber-notifications.functions.ts"
+      "arquivo": "src/lib/conta/auth-api.server.ts"
     }
   },
   "is_shop_owner": {
