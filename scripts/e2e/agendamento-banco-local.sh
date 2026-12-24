@@ -454,6 +454,13 @@ no_grupo 2 && $PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=deskto
 # shellcheck disable=SC2086
 no_grupo 2 && $PW test tests/e2e/seo-head.spec.ts --project=desktop-chromium --retries=0
 
+# R58 F0.2: a busca que pergunta a cidade (/sou-cliente): escolher e ver a lista, voltar e ver
+# "Continuar em X" sem salto de layout, a lista de sugestões em janela baixa e a localização
+# recusada. O spec abre as próprias larguras (celular e computador). Só lê: usa a cidade da
+# semente. Custo em segundos: NOT_VERIFIED (e2e não roda no PC); sai do relatório da primeira qa/.
+# shellcheck disable=SC2086
+no_grupo 2 && $PW test tests/e2e/busca-por-cidade.spec.ts --project=desktop-chromium --retries=0
+
 # GRUPO 3, acessibilidade (dimensão 6, fatia 2): os estados abertos que o axe de página não vê
 # (cadastro, exclusão e menu do celular), abertos pelo teclado, percorridos com Tab, com foco
 # visível medido (3:1 e 2 px) e varridos pelo axe, nos dois temas. A dona de teste e a semente.
