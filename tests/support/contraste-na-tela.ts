@@ -46,6 +46,33 @@ const m = (dc: number, de: number, cc: number, ce: number) => ({
   celular: { claro: cc, escuro: ce },
 });
 
+/**
+ * Medidas SÓ PARA REGISTRAR: o e2e mede e IMPRIME o pior valor de cada seletor, sem comparar com nada
+ * (o caso passa mesmo abaixo do mínimo, e a linha ganha "ABAIXO DO MÍNIMO: …"; um seletor que não casa nada, ou um elemento
+ * que não pôde ser medido, ainda reprova). Serve para um
+ * elemento que ainda não tem registro: com os quatro valores do log (desktop e celular, claro e escuro),
+ * a entrada sai daqui e vira uma de CONFERIDOS_NA_TELA com `medidas`. Linha do log:
+ * "A_REGISTRAR <página> <seletor> <tamanho> <tema>: pior N,NN (mínimo M)".
+ */
+export type ARegistrar = Pick<Conferido, "pagina" | "seletor" | "minimo"> & {
+  modo: "elemento";
+  motivo: string;
+};
+
+export const A_REGISTRAR: ARegistrar[] = [
+  {
+    // o rodapé público está em toda página pública; o link "Falar com Consultor" dele mediu 5,79 no
+    // desktop escuro (qa/, 23/12) e nunca teve registro. Todos os links do rodapé têm a mesma cor sobre o
+    // mesmo fundo: o pior deles é a medida honesta do bloco. Fora o link do logotipo (sem texto
+    // próprio: o e2e exige texto em cada elemento medido) e o botão de cookies (não é link)
+    modo: "elemento",
+    minimo: 4.5,
+    pagina: "/faq",
+    seletor: "footer ul a, footer a[href^='mailto:'], footer a[href^='https://wa.me/']",
+    motivo: "links do rodapé público (sem registro até aqui)",
+  },
+];
+
 export const CONFERIDOS_NA_TELA: Conferido[] = [
   // FAQ, bloco final: bg-primary com textura carbon-fibre a 10%
   {

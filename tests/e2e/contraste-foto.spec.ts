@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
-import { CONFERIDOS_NA_TELA, type Conferido } from "../support/contraste-na-tela";
+import { A_REGISTRAR, CONFERIDOS_NA_TELA, type Conferido } from "../support/contraste-na-tela";
 
 /**
  * Contraste de texto sobre foto, degradê ou textura, com pixels reais.
@@ -172,6 +172,214 @@ function unidadesDe(escopo: Locator, modo: Conferido["modo"], minimo?: number) {
   ) as Promise<Unidade[]>;
 }
 
+/** O que a inspeção viu de uma unidade, na janela atual (o mesmo para medir e para diagnosticar). */
+type Detalhe = {
+  /** nenhuma caixa de texto (ou de ícone): não há onde medir */
+  semCaixa: boolean;
+  /** todas as caixas cabem inteiras na janela */
+  cabe: boolean;
+  /** seletor de quem cobre um pixel da caixa do texto, ou null */
+  coberta: string | null;
+  /** quem está no ponto coberto, de cima para baixo (com pointer-events forçado) */
+  pilha: string[];
+  /** primeira caixa e tamanho da janela, para ler "não cabe" sem adivinhar */
+  caixa: string;
+  /** pixels que só estavam cobertos na folga de 2 px (saem da conta sem reprovar) */
+  foraN: number;
+  /** pixels lidos para a razão; 0 com caixa que cabe e sem cobertura = nada dentro do recorte */
+  amostras: number;
+};
+
+/**
+ * A ÚNICA conferência de "cabe na janela" e de cobertura, e a leitura dos pixels. Roda dentro da
+ * página, com o elemento do escopo e as unidades de `unidadesDe`. Com `b64` (a captura feita com o
+ * texto invisível) devolve também a pior razão de cada unidade; sem ele (diagnóstico) só devolve o
+ * que viu, pelo mesmo caminho: medir e diagnosticar não têm como discordar.
+ */
+async function inspecionar({
+  b64,
+  unidades,
+  el,
+}: {
+  b64: string | null;
+  unidades: Unidade[];
+  el: Element;
+}) {
+  let ctx: CanvasRenderingContext2D | null = null;
+  if (b64) {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+  }
+  const luz = ([r, g, b]: number[]) => {
+    const f = (x: number) => {
+      const v = x / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  // com captura, a janela é a da imagem (o que se lê dela); sem captura (diagnóstico), a da página
+  const largura = ctx ? ctx.canvas.width : innerWidth;
+  const altura = ctx ? ctx.canvas.height : innerHeight;
+  const naJanela = (u: (typeof unidades)[number]) =>
+    u.rects.every(
+      (q) => q.x >= 0 && q.y >= 0 && q.x + q.width <= largura && q.y + q.height <= altura,
+    );
+  const nomeDe = (e: Element) => {
+    const rotulo = e.getAttribute("aria-label");
+    if (rotulo) return `${e.tagName.toLowerCase()}[aria-label='${rotulo}']`;
+    if (e.id) return `${e.tagName.toLowerCase()}#${e.id}`;
+    const classes = [...e.classList].slice(0, 3).join(".");
+    return e.tagName.toLowerCase() + (classes ? `.${classes}` : "");
+  };
+  // Texto coberto por algo de fora do bloco (aviso de cookies, cabeçalho
+  // fixo) não é medido nesta posição: o pixel seria o da cobertura, não o
+  // fundo do texto (o aviso de cookies deu 1,4:1 nas buscas do hero no CI).
+  // A cobertura é conferida em CADA pixel que entra na conta, o mesmo da
+  // leitura do print; o laço de conferir rola e tenta de novo, e coberto no
+  // meio da janela reprova com o seletor de quem cobre. Camada que pinta com
+  // pointer-events:none (inclusive ::before/::after, que o hit-test atribui
+  // ao dono) some do hit-test: durante a consulta, tudo entra nele.
+  const tudo = document.createElement("style");
+  tudo.textContent = "*,*::before,*::after{pointer-events:auto!important}";
+  document.head.appendChild(tudo);
+  const detalhes: Detalhe[] = [];
+  try {
+    const razoes = unidades.map((u) => {
+      const q0 = u.rects[0];
+      const detalhe: Detalhe = {
+        semCaixa: u.rects.length === 0,
+        cabe: u.rects.length > 0 && naJanela(u),
+        coberta: null,
+        pilha: [],
+        caixa:
+          (q0
+            ? `${Math.round(q0.x)},${Math.round(q0.y)} ${Math.round(q0.width)}x${Math.round(q0.height)}`
+            : "sem caixa") +
+          (u.recorte
+            ? `; elemento ${Math.round(u.recorte.x)},${Math.round(u.recorte.y)} ${Math.round(u.recorte.width)}x${Math.round(u.recorte.height)}`
+            : "") +
+          ` na janela ${largura}x${altura}`,
+        foraN: 0,
+        amostras: 0,
+      };
+      detalhes.push(detalhe);
+      if (!detalhe.cabe) return null;
+      const dentro = (x: number, y: number) => {
+        const k = u.recorte;
+        if (!k) return true;
+        const margem = k.borda + 1;
+        if (
+          x < k.x + margem ||
+          y < k.y + margem ||
+          x > k.x + k.width - margem ||
+          y > k.y + k.height - margem
+        )
+          return false;
+        const r = Math.min(k.raio, k.width / 2, k.height / 2);
+        const cx = Math.min(Math.max(x, k.x + r), k.x + k.width - r);
+        const cy = Math.min(Math.max(y, k.y + r), k.y + k.height - r);
+        return Math.hypot(x - cx, y - cy) <= Math.max(0, r - k.borda - 1.5);
+      };
+      // Só a cobertura de FORA do bloco é conferida: o que um elemento de
+      // dentro do bloco pinta sobre o texto (camada, degradê, filho, pseudo)
+      // já está no pixel da captura, que é o fundo real que a medida usa.
+      // De fora (aviso de cookies, cabeçalho fixo, qualquer camada de fora,
+      // mesmo transparente: conservador) reprova com o seletor.
+      // Um ancestral só deixa de contar na BORDA do elemento (até 1 px de dentro): ali o ponto do
+      // hit-test cai no meio pixel entre a caixa e o contêiner, e o pixel da captura é o fundo real.
+      // No miolo, o ancestral que responde é uma camada dele por cima (::before/::after com z-index
+      // alto, por exemplo): isso cobre o texto e reprova com o seletor.
+      const caixa = el.getBoundingClientRect();
+      const naBorda = (x: number, y: number) =>
+        x < caixa.x + 1 || y < caixa.y + 1 || x > caixa.right - 1 || y > caixa.bottom - 1;
+      const descoberto = (topo: Element, x: number, y: number) =>
+        topo === el || el.contains(topo) || (topo.contains(el) && naBorda(x, y));
+      // Cobertura em TODO pixel inteiro da caixa de cada linha (passo de
+      // 1 px, não a grade de 2 px da medição): uma faixa de 1 px também
+      // aparece. A folga de 2 px que caixaDe põe em volta da linha fica fora
+      // da caixa do texto por definição (é a margem do antisserrilhado): ali,
+      // pixel coberto sai da conta sem reprovar (o título de /planos encosta
+      // no cabeçalho fixo). Dentro da caixa do texto, coberto reprova.
+      // conferência de UM pixel inteiro (memorizada): "ok" (descoberto),
+      // "fora" (coberto só na folga: sai da conta) ou o seletor de quem cobre.
+      // A mesma função vale para a varredura de 1 px e para cada pixel que a
+      // medição lê: nenhum pixel medido escapa do hit-test.
+      const visto = new Map<string, string>();
+      const conferirPixel = (px: number, py: number, q: (typeof u.rects)[number]) => {
+        const chave = `${px},${py}`;
+        const ja = visto.get(chave);
+        if (ja) return ja;
+        const topo = document.elementFromPoint(px + 0.5, py + 0.5);
+        let r = "ok";
+        if (!topo || !descoberto(topo, px + 0.5, py + 0.5)) {
+          const naFolga =
+            px < q.x + 2 || py < q.y + 2 || px >= q.x + q.width - 2 || py >= q.y + q.height - 2;
+          if (topo && naFolga) r = "fora";
+          else {
+            // de fora do bloco: o ancestral mais alto da cobertura que ainda
+            // não contém o bloco; de dentro: o próprio elemento por cima
+            let raiz: Element | null = topo;
+            if (topo && !el.contains(topo))
+              while (raiz?.parentElement && !raiz.parentElement.contains(el))
+                raiz = raiz.parentElement;
+            r = raiz ? `coberto:${nomeDe(raiz)}` : "coberto:nada (fora da janela)";
+            detalhe.pilha = document
+              .elementsFromPoint(px + 0.5, py + 0.5)
+              .slice(0, 5)
+              .map(nomeDe);
+          }
+        }
+        visto.set(chave, r);
+        return r;
+      };
+      const cobriu = (r: string) => {
+        if (!r.startsWith("coberto:")) return false;
+        detalhe.coberta = r.slice(8);
+        return true;
+      };
+      for (const q of u.rects)
+        for (let py = Math.floor(q.y); py <= Math.ceil(q.y + q.height); py++)
+          for (let px = Math.floor(q.x); px <= Math.ceil(q.x + q.width); px++) {
+            if (!dentro(px, py) && !dentro(px + 0.5, py + 0.5)) continue;
+            if (cobriu(conferirPixel(px, py, q))) return null;
+          }
+      let pior = Infinity;
+      let amostras = 0;
+      const [tr, tg, tb, ta] = u.cor;
+      for (const q of u.rects)
+        for (let y = q.y; y < q.y + q.height; y += 2)
+          for (let x = q.x; x < q.x + q.width; x += 2) {
+            if (!dentro(x, y)) continue;
+            const [px, py] = [Math.round(x), Math.round(y)];
+            const r = conferirPixel(px, py, q);
+            if (cobriu(r)) return null;
+            if (r === "fora") {
+              detalhe.foraN++;
+              continue;
+            }
+            amostras++;
+            if (!ctx) continue;
+            const d = ctx.getImageData(px, py, 1, 1).data;
+            const fundo = [d[0], d[1], d[2]];
+            const texto = [tr, tg, tb].map((v, k) => (ta / 255) * v + (1 - ta / 255) * fundo[k]);
+            const [a, b] = [luz(texto), luz(fundo)].sort((p, s) => s - p);
+            pior = Math.min(pior, (a + 0.05) / (b + 0.05));
+          }
+      detalhe.amostras = amostras;
+      return amostras ? pior : null;
+    });
+    return { razoes, detalhes };
+  } finally {
+    tudo.remove();
+  }
+}
+
 /**
  * Captura a janela com o texto de `escopo` invisível e devolve, para cada
  * unidade inteiramente dentro da janela, a pior razão contra o fundo atrás das
@@ -191,147 +399,23 @@ async function medirNaJanela(page: Page, escopo: Locator, unidades: Unidade[]) {
   await estilo.evaluate((s) => (s as Element).remove());
   await escopo.evaluate((el) => el.removeAttribute("data-medindo-contraste"));
   const alvo = await escopo.elementHandle();
-  return page.evaluate(
-    async ({ b64, unidades, el }) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${b64}`;
-      await img.decode();
-      const c = document.createElement("canvas");
-      c.width = img.width;
-      c.height = img.height;
-      const ctx = c.getContext("2d")!;
-      ctx.drawImage(img, 0, 0);
-      const luz = ([r, g, b]: number[]) => {
-        const f = (x: number) => {
-          const v = x / 255;
-          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-        };
-        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-      };
-      const naJanela = (u: (typeof unidades)[number]) =>
-        u.rects.every(
-          (q) => q.x >= 0 && q.y >= 0 && q.x + q.width <= c.width && q.y + q.height <= c.height,
-        );
-      const nomeDe = (e: Element) => {
-        const rotulo = e.getAttribute("aria-label");
-        if (rotulo) return `${e.tagName.toLowerCase()}[aria-label='${rotulo}']`;
-        if (e.id) return `${e.tagName.toLowerCase()}#${e.id}`;
-        const classes = [...e.classList].slice(0, 3).join(".");
-        return e.tagName.toLowerCase() + (classes ? `.${classes}` : "");
-      };
-      // Texto coberto por algo de fora do bloco (aviso de cookies, cabeçalho
-      // fixo) não é medido nesta posição: o pixel seria o da cobertura, não o
-      // fundo do texto (o aviso de cookies deu 1,4:1 nas buscas do hero no CI).
-      // A cobertura é conferida em CADA pixel que entra na conta, o mesmo da
-      // leitura do print; o laço de conferir rola e tenta de novo, e coberto no
-      // meio da janela reprova com o seletor de quem cobre. Camada que pinta com
-      // pointer-events:none (inclusive ::before/::after, que o hit-test atribui
-      // ao dono) some do hit-test: durante a consulta, tudo entra nele.
-      const tudo = document.createElement("style");
-      tudo.textContent = "*,*::before,*::after{pointer-events:auto!important}";
-      document.head.appendChild(tudo);
-      const cobertas: Array<string | null> = unidades.map(() => null);
-      try {
-        const razoes = unidades.map((u, i) => {
-          if (!naJanela(u) || u.rects.length === 0) return null;
-          const dentro = (x: number, y: number) => {
-            const k = u.recorte;
-            if (!k) return true;
-            const margem = k.borda + 1;
-            if (
-              x < k.x + margem ||
-              y < k.y + margem ||
-              x > k.x + k.width - margem ||
-              y > k.y + k.height - margem
-            )
-              return false;
-            const r = Math.min(k.raio, k.width / 2, k.height / 2);
-            const cx = Math.min(Math.max(x, k.x + r), k.x + k.width - r);
-            const cy = Math.min(Math.max(y, k.y + r), k.y + k.height - r);
-            return Math.hypot(x - cx, y - cy) <= Math.max(0, r - k.borda - 1.5);
-          };
-          // Só a cobertura de FORA do bloco é conferida: o que um elemento de
-          // dentro do bloco pinta sobre o texto (camada, degradê, filho, pseudo)
-          // já está no pixel da captura, que é o fundo real que a medida usa.
-          // De fora (aviso de cookies, cabeçalho fixo, qualquer camada de fora,
-          // mesmo transparente: conservador) reprova com o seletor.
-          const descoberto = (topo: Element) => topo === el || el.contains(topo);
-          // Cobertura em TODO pixel inteiro da caixa de cada linha (passo de
-          // 1 px, não a grade de 2 px da medição): uma faixa de 1 px também
-          // aparece. A folga de 2 px que caixaDe põe em volta da linha fica fora
-          // da caixa do texto por definição (é a margem do antisserrilhado): ali,
-          // pixel coberto sai da conta sem reprovar (o título de /planos encosta
-          // no cabeçalho fixo). Dentro da caixa do texto, coberto reprova.
-          // conferência de UM pixel inteiro (memorizada): "ok" (descoberto),
-          // "fora" (coberto só na folga: sai da conta) ou o seletor de quem cobre.
-          // A mesma função vale para a varredura de 1 px e para cada pixel que a
-          // medição lê: nenhum pixel medido escapa do hit-test.
-          const visto = new Map<string, string>();
-          const conferirPixel = (px: number, py: number, q: (typeof u.rects)[number]) => {
-            const chave = `${px},${py}`;
-            const ja = visto.get(chave);
-            if (ja) return ja;
-            const topo = document.elementFromPoint(px + 0.5, py + 0.5);
-            let r = "ok";
-            if (!topo || !descoberto(topo)) {
-              const naFolga =
-                px < q.x + 2 || py < q.y + 2 || px >= q.x + q.width - 2 || py >= q.y + q.height - 2;
-              if (topo && naFolga) r = "fora";
-              else {
-                // de fora do bloco: o ancestral mais alto da cobertura que ainda
-                // não contém o bloco; de dentro: o próprio elemento por cima
-                let raiz: Element | null = topo;
-                if (topo && !el.contains(topo))
-                  while (raiz?.parentElement && !raiz.parentElement.contains(el))
-                    raiz = raiz.parentElement;
-                r = raiz ? `coberto:${nomeDe(raiz)}` : "coberto:nada (fora da janela)";
-              }
-            }
-            visto.set(chave, r);
-            return r;
-          };
-          for (const q of u.rects)
-            for (let py = Math.floor(q.y); py <= Math.ceil(q.y + q.height); py++)
-              for (let px = Math.floor(q.x); px <= Math.ceil(q.x + q.width); px++) {
-                if (!dentro(px, py) && !dentro(px + 0.5, py + 0.5)) continue;
-                const r = conferirPixel(px, py, q);
-                if (r.startsWith("coberto:")) {
-                  cobertas[i] = r.slice(8);
-                  return null;
-                }
-              }
-          let pior = Infinity;
-          let amostras = 0;
-          const [tr, tg, tb, ta] = u.cor;
-          for (const q of u.rects)
-            for (let y = q.y; y < q.y + q.height; y += 2)
-              for (let x = q.x; x < q.x + q.width; x += 2) {
-                if (!dentro(x, y)) continue;
-                const [px, py] = [Math.round(x), Math.round(y)];
-                const r = conferirPixel(px, py, q);
-                if (r.startsWith("coberto:")) {
-                  cobertas[i] = r.slice(8);
-                  return null;
-                }
-                if (r === "fora") continue;
-                const d = ctx.getImageData(px, py, 1, 1).data;
-                const fundo = [d[0], d[1], d[2]];
-                const texto = [tr, tg, tb].map(
-                  (v, k) => (ta / 255) * v + (1 - ta / 255) * fundo[k],
-                );
-                const [a, b] = [luz(texto), luz(fundo)].sort((p, s) => s - p);
-                pior = Math.min(pior, (a + 0.05) / (b + 0.05));
-                amostras++;
-              }
-          return amostras ? pior : null;
-        });
-        return { razoes, cobertas };
-      } finally {
-        tudo.remove();
-      }
-    },
-    { b64: png, unidades, el: alvo! },
-  );
+  return page.evaluate(inspecionar, { b64: png, unidades, el: alvo! });
+}
+
+/** O mesmo que medirNaJanela vê (cabe, cobertura), sem captura e sem medir: para o diagnóstico. */
+async function inspecionarNaJanela(page: Page, escopo: Locator, unidades: Unidade[]) {
+  const alvo = await escopo.elementHandle();
+  return page.evaluate(inspecionar, { b64: null, unidades, el: alvo! });
+}
+
+/** Por que uma unidade ficou sem medida, com tudo o que a inspeção viu (uma frase por unidade). */
+function motivoSemMedida(nome: string, d: Detalhe | undefined) {
+  if (!d) return `"${nome}" sem inspeção (a lista de unidades mudou entre a leitura e a captura)`;
+  if (d.coberta)
+    return `"${nome}" coberto por ${d.coberta} (pilha no ponto: ${d.pilha.join(" > ") || "?"})`;
+  if (d.semCaixa) return `"${nome}" sem caixa de texto para medir`;
+  if (!d.cabe) return `"${nome}" não cabe na janela para medir (${d.caixa})`;
+  return `"${nome}" sem pixel para ler (${d.amostras} amostras, ${d.foraN} só na folga; ${d.caixa})`;
 }
 
 /** O que conferir mede: seletor, modo e mínimo (do registro ou do aviso de cookies). */
@@ -347,6 +431,8 @@ async function conferir(page: Page, c: Alvo, { camada = true } = {}) {
   expect(n, `nada casou com ${c.seletor}`).toBeGreaterThan(0);
   let pior = Infinity;
   const falhas: string[] = [];
+  /** as falhas que são "sem medida" (coberto, sem caixa, fora da janela), frases inteiras */
+  const semMedida: string[] = [];
   for (let i = 0; i < n; i++) {
     const escopo = escopos.nth(i);
     // no modo bloco, o seletor é o próprio elemento da camada de foto/textura
@@ -393,7 +479,7 @@ async function conferir(page: Page, c: Alvo, { camada = true } = {}) {
       }
       await imagensCarregadas(page);
       const agora = await unidadesDe(escopo, c.modo, c.minimo);
-      const { razoes, cobertas } = await medirNaJanela(page, escopo, agora);
+      const { razoes, detalhes } = await medirNaJanela(page, escopo, agora);
       // a página não pode ter rolado entre a leitura das posições e a captura
       // (o roteador rola sozinho às vezes): se rolou, mede de novo
       const depois = await unidadesDe(escopo, c.modo, c.minimo);
@@ -418,18 +504,16 @@ async function conferir(page: Page, c: Alvo, { camada = true } = {}) {
       if (!medidos.has(pendente) && (tentativas[pendente] = (tentativas[pendente] ?? 0) + 1) < 3)
         continue;
       if (!medidos.has(pendente)) {
-        falhas.push(
-          cobertas[pendente]
-            ? `"${agora[pendente]?.nome}" coberto por ${cobertas[pendente]}`
-            : `"${agora[pendente]?.nome}" não cabe na janela para medir`,
-        );
+        const motivo = motivoSemMedida(agora[pendente]?.nome ?? "?", detalhes[pendente]);
+        falhas.push(motivo);
+        semMedida.push(motivo);
         medidos.add(pendente);
       }
     }
     expect(medidos.size, `${c.seletor} #${i}: ${medidos.size} de ${total} medidos`).toBe(total);
     expect(total, `${c.seletor} #${i}: nenhum texto`).toBeGreaterThan(0);
   }
-  return { pior, falhas };
+  return { pior, falhas, semMedida };
 }
 
 // desktop e celular: o srcSet do hero escolhe outra foto (e outro recorte) em
@@ -456,6 +540,12 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
       (c) => c.seletor,
     ),
   ).toEqual([]);
+  // as medidas só para registrar não viram contrato por valor, mas a lista não some calada
+  expect(A_REGISTRAR.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`).sort()).toEqual(
+    [
+      "elemento /faq footer ul a, footer a[href^='mailto:'], footer a[href^='https://wa.me/']",
+    ].sort(),
+  );
   // e as conferências registradas: tirar uma (a contagem do CI cairia junto)
   // reprova aqui; pôr uma nova pede atualizar esta lista
   expect(CONFERIDOS_NA_TELA.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`).sort()).toEqual(
@@ -567,6 +657,109 @@ for (const t of TAMANHOS)
             Math.abs(pior - registrada),
             `medido ${pior.toFixed(2)}, registrado ${registrada}`,
           ).toBeLessThan(0.5);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
+
+// Medidas a registrar (A_REGISTRAR): só medem e imprimem o pior valor, sem asserção sobre ele. O
+// log tem uma linha por caso ("A_REGISTRAR <página> <seletor> <tamanho> <tema>: pior N,NN") e o
+// mesmo texto vai como anotação "medida" do teste (relatório). Sem registro, nada reprova por valor:
+// é um estado de passagem, até a entrada ganhar os quatro valores e ir para CONFERIDOS_NA_TELA.
+/**
+ * O cartão da Sofia convida sozinho 5 s depois do carregamento, em tela com espaço (≥ 640 px), e
+ * cobre a coluna da direita do rodapé. Espera passar o convite, fecha pelo botão que a pessoa usa
+ * (o que também marca que ela decidiu: não reabre) e afirma que fechou, nos dois tamanhos.
+ */
+async function fecharCartaoDaSofia(page: Page) {
+  const cartao = page.locator("#cartao-da-sofia");
+  if ((page.viewportSize()?.width ?? 0) >= 640) {
+    // espera ele abrir (não adivinha o tempo): só então fecha
+    await cartao.waitFor({ state: "visible", timeout: 15_000 });
+    await page.getByRole("button", { name: "Fechar aviso de suporte" }).click();
+  } else {
+    // em tela estreita o convite nunca abre: dá o tempo dele passar e afirma que não abriu
+    await page.waitForTimeout(6_000);
+  }
+  await expect(cartao, "o cartão da Sofia fechou").toHaveCount(0);
+}
+
+/**
+ * O que a inspeção vê de cada elemento do seletor, um a um, do jeito que `conferir` o põe na
+ * janela (rolado para o meio, com o ponteiro em cima) e pela MESMA função (`inspecionar`): se está
+ * sem caixa de texto, fora da janela ou coberto (e por quem, com a pilha no ponto). Vai no log e na
+ * mensagem de erro de uma medida a registrar, para a causa aparecer na própria rodada em que falha.
+ */
+async function diagnosticar(page: Page, c: Alvo) {
+  const escopos = page.locator(c.seletor);
+  const n = await escopos.count();
+  const linhas: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const escopo = escopos.nth(i);
+    await escopo.evaluate((el) =>
+      el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }),
+    );
+    const hover = await escopo.hover({ timeout: 5_000 }).then(
+      () => "",
+      (e: Error) => ` [hover falhou: ${e.message.split("\n")[0]}]`,
+    );
+    await imagensCarregadas(page);
+    const unidades = await unidadesDe(escopo, c.modo, c.minimo);
+    const { detalhes } = await inspecionarNaJanela(page, escopo, unidades);
+    const vistas = detalhes.map((d, k) =>
+      d.coberta || d.semCaixa || !d.cabe || d.amostras === 0
+        ? motivoSemMedida(unidades[k].nome, d)
+        : `"${unidades[k].nome}" ok (${d.caixa}, ${d.foraN} na folga)`,
+    );
+    linhas.push(`#${i} ${vistas.join("; ")}${hover}`);
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  return `casou ${n}: ${linhas.join(" | ")}`;
+}
+
+for (const t of TAMANHOS)
+  for (const tema of TEMAS)
+    for (const c of A_REGISTRAR) {
+      test(`${t.nome}, ${tema}: a registrar ${c.seletor} em ${c.pagina}`, async ({ browser }) => {
+        test.setTimeout(180_000);
+        const ctx = await abrir(browser, t, tema, { escolheuCookies: true });
+        const page = await ctx.newPage();
+        try {
+          await carregar(page, c.pagina, c.seletor, tema);
+          await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+          await page.waitForTimeout(300);
+          await expect(page.locator(AVISO_DE_COOKIES), "o aviso de cookies abriu").toHaveCount(0);
+          await fecharCartaoDaSofia(page);
+          // o rodapé é o fim da página: sem folga embaixo ele nunca chega ao meio da janela, e os
+          // botões fixos do pé (WhatsApp, Sofia) cobrem os links de baixo. A folga só existe nesta
+          // medida, depois do carregamento. O registro definitivo tem de medir com a mesma folga:
+          // o valor vale para essa conta, e a rodada de registro a repete igual.
+          await page.addStyleTag({ content: "body{padding-bottom:70vh!important}" });
+          const diagnostico = await diagnosticar(page, c);
+          console.log(`A_REGISTRAR_DIAGNOSTICO ${c.pagina} ${t.nome} ${tema}: ${diagnostico}`);
+          let medida: Awaited<ReturnType<typeof conferir>>;
+          try {
+            medida = await conferir(page, c);
+          } catch (e) {
+            throw new Error(`${(e as Error).message}\nDiagnóstico: ${diagnostico}`, { cause: e });
+          }
+          const { pior, falhas, semMedida } = medida;
+          // abaixo do mínimo é o que se quer ver no log; medida impossível (coberto, fora da janela)
+          // não é medida: reprova, para a linha impressa valer como número de verdade
+          for (const f of semMedida)
+            console.log(`A_REGISTRAR_NAO_MEDIDO ${c.pagina} ${t.nome} ${tema}: ${f}`);
+          expect(
+            semMedida.length,
+            `${c.seletor}: ${semMedida.length} elemento(s) sem medida:\n${semMedida.join("\n")}\nDiagnóstico: ${diagnostico}`,
+          ).toBe(0);
+          expect(Number.isFinite(pior), `${c.seletor}: nenhuma medida. ${diagnostico}`).toBe(true);
+          const linha =
+            `A_REGISTRAR ${c.pagina} ${c.seletor} ${t.nome} ${tema === "light" ? "claro" : "escuro"}: ` +
+            `pior ${pior.toFixed(2)} (mínimo ${c.minimo})` +
+            (falhas.length ? ` ABAIXO DO MÍNIMO: ${falhas.join("; ")}` : "");
+          console.log(linha);
+          test.info().annotations.push({ type: "medida", description: linha });
         } finally {
           await ctx.close();
         }
