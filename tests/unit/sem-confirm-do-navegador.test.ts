@@ -6,14 +6,10 @@ import { describe, expect, it } from "vitest";
  * Nenhuma tela usa o `confirm()` do navegador: ele não tem o visual do app, não diz o que vai acontecer
  * nem de quem, e não mostra o erro da ação. A confirmação é o ConfirmarAcao (src/components/ui).
  *
- * EXCEÇÕES: três telas que outra sessão ainda vai trocar. Cada uma sai desta lista quando trocar; a lista
- * não pode crescer, e o teste falha se um arquivo da lista já não tiver o confirm (para ela encolher).
+ * EXCEÇÕES: nenhuma. As três telas antigas (Acessos, Profissionais e Serviços) já usam o ConfirmarAcao;
+ * a lista fica para uma exceção temporária futura e o teste falha se um arquivo dela deixar de usar confirm.
  */
-const EXCECOES = [
-  "src/routes/_authenticated/admin/acessos.tsx",
-  "src/routes/_authenticated/admin/profissionais.tsx",
-  "src/routes/_authenticated/admin/servicos.tsx",
-];
+const EXCECOES: string[] = [];
 
 const raiz = path.resolve(__dirname, "../..");
 

@@ -15,6 +15,7 @@ import { chaveDeVinculos, useServicosSemProfissional } from "@/hooks/use-servico
 import { Card } from "@/components/ui/card";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -65,6 +66,8 @@ function ServicesPage() {
   const [vinculando, setVinculando] = useState<Service | null>(null);
   const [open, setOpen] = useState(false);
   // serviços ativos e visíveis que nenhum profissional ativo atende (somem do agendamento e da Sofia)
+  // o serviço cuja desativação está perguntando (ConfirmarAcao, no lugar do confirm() do navegador)
+  const [aDesativar, setADesativar] = useState<Service | null>(null);
   const clienteDaPagina = useQueryClient();
   // serviço criado, editado ou desativado muda quem está "sem ninguém": o aviso se refaz na hora
   const refazerAvisos = () => {
@@ -114,19 +117,17 @@ function ServicesPage() {
     void load();
   }, [load]);
 
-  async function remove(id: string) {
-    if (!shop || !confirm("Desativar este serviço? O histórico será preservado.")) return;
+  async function desativar(servico: Service) {
+    if (!shop) return;
     const { error } = await supabase
       .from("services")
       .update({ active: false })
-      .eq("id", id)
+      .eq("id", servico.id)
       .eq("shop_id", shop.id);
-    if (error) toast.error(mensagemDeErroParaTela(error));
-    else {
-      toast.success("Serviço desativado");
-      refazerAvisos();
-      load();
-    }
+    if (error) throw error;
+    toast.success("Serviço desativado");
+    refazerAvisos();
+    load();
   }
 
   return (
@@ -249,7 +250,7 @@ function ServicesPage() {
                           variant="ghost"
                           aria-label={`Desativar ${s.name}`}
                           disabled={!s.active}
-                          onClick={() => remove(s.id)}
+                          onClick={() => setADesativar(s)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -331,15 +332,23 @@ function ServicesPage() {
           )}
         </DialogContent>
       </Dialog>
+      <ConfirmarAcao
+        aberto={aDesativar !== null}
+        onFechar={() => setADesativar(null)}
+        titulo={`Desativar ${aDesativar?.name ?? "o serviço"}?`}
+        descricao="O serviço deixa de aparecer no agendamento. O histórico será preservado."
+        rotuloConfirmar="Desativar serviço"
+        onConfirmar={() => desativar(aDesativar!)}
+      />
     </div>
   );
 }
 
 /**
  * Liga o serviço a profissionais ativos, pela mesma server function da tela de Profissionais
- * (syncProfessionalServices: a permissão é conferida no servidor). Ela troca o conjunto de serviços de UM
- * profissional por vez, então o conjunto atual é relido na hora de salvar: um retrato velho apagaria vínculos
- * feitos depois dele.
+ * (syncProfessionalServices: a permissão é conferida no servidor), em modo de inclusão (`onlyAdd`): só inclui
+ * este serviço em cada profissional marcado, sem trocar o conjunto dele, então o que outra sessão vinculou no
+ * meio do caminho fica.
  */
 function VincularProfissionais({
   shopId,

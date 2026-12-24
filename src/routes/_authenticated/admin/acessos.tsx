@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -7,6 +7,14 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
 import { inviteShopMember } from "@/lib/loja/shop-access.functions";
+import { contatosDosMembros } from "@/lib/loja/membros-da-loja.functions";
+import {
+  apresentarMembro,
+  pessoaIdentificavel,
+  type MotivoSemLeitura,
+  type PessoaDoAcesso,
+} from "@/lib/loja/membros-de-acesso";
+import { ROLE_LABEL } from "@/hooks/use-contexts";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
@@ -21,6 +29,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/acessos")({
@@ -32,18 +42,14 @@ type Member = {
   user_id: string;
   role: string;
   created_at: string;
-  profile?: { full_name: string | null } | null;
+  /** null: o servidor não deixou ler (sem permissão) ou falhou */
+  pessoa?: PessoaDoAcesso | null;
+  motivoSemLeitura?: MotivoSemLeitura;
 };
 
 const SEM_MEMBROS: Member[] = [];
 
-const ROLES = [
-  { value: "owner", label: "Proprietário" },
-  { value: "admin", label: "Administrador" },
-  { value: "manager", label: "Gerente" },
-  { value: "reception", label: "Recepção" },
-  { value: "professional", label: "Profissional" },
-] as const;
+const ROLES = ["owner", "admin", "manager", "reception", "professional"] as const;
 
 function AcessosPage() {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
@@ -58,7 +64,13 @@ function AcessosPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("professional");
   const [busy, setBusy] = useState(false);
+  // a pessoa cuja remoção está perguntando (ConfirmarAcao, no lugar do confirm() do navegador)
+  const [aRemover, setARemover] = useState<Member | null>(null);
 
+  // numa ref: a função da lista não entra nas dependências do carregamento (não recarrega a cada render)
+  const fnContatos = useServerFn(contatosDosMembros);
+  const lerContatos = useRef(fnContatos);
+  lerContatos.current = fnContatos;
   const load = useCallback(async () => {
     if (!shop) {
       setLoading(false);
@@ -68,9 +80,6 @@ function AcessosPage() {
     if (!emVigor(shop.id)) return;
     const carga = iniciar(shop.id);
     setLoading(true);
-    // shop_members.user_id e profiles.id apontam ambos para auth.users, mas NÃO
-    // há FK direto entre as duas tabelas — o embed PostgREST dava PGRST200 (400).
-    // Busca os membros e resolve os nomes em profiles num segundo passo.
     const { data: mem, error } = await supabase
       .from("shop_members")
       .select("id, user_id, role, created_at")
@@ -83,17 +92,28 @@ function AcessosPage() {
       setLoading(false);
       return;
     }
-    const rows = (mem ?? []) as Array<Omit<Member, "profile">>;
-    const ids = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
-    const profById = new Map<string, { full_name: string | null }>();
-    if (ids.length) {
-      const { data: profs } = await supabase.from("profiles").select("id, full_name").in("id", ids);
-      for (const p of (profs ?? []) as Array<{ id: string; full_name: string | null }>) {
-        profById.set(p.id, { full_name: p.full_name });
-      }
+    const rows = (mem ?? []) as Array<Omit<Member, "pessoa" | "motivoSemLeitura">>;
+    // nome e contato dos outros membros só o servidor lê (profiles é leitura própria); falhou = sem nome,
+    // dito na tela, nunca um nome inventado
+    let pessoas: Record<string, PessoaDoAcesso> = {};
+    // sem permissão (resposta do servidor) é uma coisa; rede, 5xx, sessão vencida ou pessoa que o servidor não
+    // conseguiu ler é outra: a tela não confunde as duas
+    let motivo: MotivoSemLeitura = "falhou";
+    try {
+      const r = await lerContatos.current({ data: { shopId: shop.id } });
+      pessoas = r?.pessoas ?? {};
+      if (r?.permitido === false) motivo = "sem-permissao";
+    } catch {
+      pessoas = {};
     }
     if (!carga.vale()) return;
-    carga.gravar(rows.map((r) => ({ ...r, profile: profById.get(r.user_id) ?? null })) as Member[]);
+    carga.gravar(
+      rows.map((r) => ({
+        ...r,
+        pessoa: pessoas[r.user_id] ?? null,
+        motivoSemLeitura: motivo,
+      })) as Member[],
+    );
     setLoading(false);
   }, [shop, iniciar, emVigor]);
   useEffect(() => {
@@ -139,19 +159,40 @@ function AcessosPage() {
     }
   }
 
-  async function removeMember(id: string) {
-    if (!shop || !confirm("Remover este acesso?")) return;
+  /** O texto da pergunta de remover: QUEM e o papel; sem nome lido, diz que não dá para identificar. */
+  function perguntaDeRemover(m: Member): { titulo: string; descricao: string } {
+    const apresentado = apresentarMembro(m.pessoa, m.motivoSemLeitura);
+    const papel = ROLE_LABEL[m.role] ?? m.role;
+    return pessoaIdentificavel(m.pessoa)
+      ? {
+          titulo: `Remover o acesso de ${apresentado.titulo}?`,
+          descricao: `${apresentado.titulo} (${papel}) deixa de entrar no painel da empresa.`,
+        }
+      : {
+          titulo: "Remover o acesso desta pessoa?",
+          descricao: `Não foi possível identificar esta pessoa (${papel}, adicionada em ${new Date(m.created_at).toLocaleDateString("pt-BR")}). Ela deixa de entrar no painel da empresa.`,
+        };
+  }
+
+  async function removerMembro(m: Member) {
+    if (!shop) return;
     // só na loja em que a pessoa está agora (o id pode ser de uma lista antiga)
-    const { error } = await supabase
+    const { data: apagados, error } = await supabase
       .from("shop_members")
       .delete()
-      .eq("id", id)
-      .eq("shop_id", shop.id);
-    if (error) toast.error(mensagemDeErroParaTela(error));
-    else {
-      toast.success("Acesso removido.");
+      .eq("id", m.id)
+      .eq("shop_id", shop.id)
+      .select("id");
+    if (error) throw error;
+    if ((apagados ?? []).length === 0) {
+      // o banco só deixa o dono da empresa apagar (ou a pessoa já saiu): zero linhas não é sucesso
       await load();
+      throw new ErroComMensagemPronta(
+        "Nada foi removido. Só o dono da empresa remove acessos, ou a pessoa já tinha sido removida.",
+      );
     }
+    toast.success("Acesso removido.");
+    await load();
   }
 
   return (
@@ -182,9 +223,9 @@ function AcessosPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ROLES.filter((r) => r.value !== "owner").map((r) => (
-                  <SelectItem key={r.value} value={r.value}>
-                    {r.label}
+                {ROLES.filter((r) => r !== "owner").map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {ROLE_LABEL[r] ?? r}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -215,35 +256,46 @@ function AcessosPage() {
           </div>
         ) : (
           <ul className="divide-y divide-border">
-            {members.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 p-4">
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                  {(m.profile?.full_name ?? "?").slice(0, 2).toUpperCase()}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {m.profile?.full_name ?? "(sem nome)"}
+            {members.map((m) => {
+              const quem = apresentarMembro(m.pessoa, m.motivoSemLeitura);
+              return (
+                <li key={m.id} className="flex items-center gap-3 p-4">
+                  <div
+                    aria-hidden="true"
+                    className="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+                  >
+                    {quem.iniciais}
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    Adicionado em {new Date(m.created_at).toLocaleDateString("pt-BR")}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{quem.titulo}</div>
+                    <div className="truncate text-xs text-muted-foreground">{quem.contato}</div>
+                    <div className="text-xs text-muted-foreground">
+                      Adicionado em {new Date(m.created_at).toLocaleDateString("pt-BR")}
+                    </div>
                   </div>
-                </div>
-                <Badge variant="secondary" className="capitalize">
-                  {m.role}
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Remover acesso"
-                  onClick={() => removeMember(m.id)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </li>
-            ))}
+                  <Badge variant="secondary">{ROLE_LABEL[m.role] ?? m.role}</Badge>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remover o acesso de ${quem.titulo}`}
+                    onClick={() => setARemover(m)}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>
+      <ConfirmarAcao
+        aberto={aRemover !== null}
+        onFechar={() => setARemover(null)}
+        titulo={aRemover ? perguntaDeRemover(aRemover).titulo : "Remover o acesso?"}
+        descricao={aRemover ? perguntaDeRemover(aRemover).descricao : ""}
+        rotuloConfirmar="Remover acesso"
+        onConfirmar={() => removerMembro(aRemover!)}
+      />
     </div>
   );
 }

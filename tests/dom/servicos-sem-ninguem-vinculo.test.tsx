@@ -174,21 +174,22 @@ describe("Serviços: serviço sem ninguém para atender", () => {
   });
 
   it("desativar um serviço refaz o aviso na hora (sem esperar o ciclo de 1 minuto)", async () => {
-    vi.stubGlobal(
-      "confirm",
-      vi.fn(() => true),
-    );
     const cliente = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const invalidar = vi.spyOn(cliente, "invalidateQueries");
     abrir(cliente);
     fireEvent.click(await screen.findByRole("button", { name: "Desativar Corte" }));
+    // a pergunta do ConfirmarAcao (no lugar do confirm() do navegador)
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Desativar serviço",
+      }),
+    );
     await waitFor(() => {
       const chaves = invalidar.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
       expect(chaves).toContain(JSON.stringify(["servicos-sem-profissional", "loja-a"]));
     });
-    vi.unstubAllGlobals();
   });
 
   it("o diálogo diz que os ativos já vêm marcados", async () => {

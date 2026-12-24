@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -133,25 +133,27 @@ async function abrirEdicaoEDesmarcar(cliente?: QueryClient) {
   fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 }
 
+/** a pergunta do ConfirmarAcao (no lugar do confirm() do navegador) */
+const dialogo = () => screen.findByRole("alertdialog");
+async function confirmarNoDialogo(rotulo: string) {
+  fireEvent.click(within(await dialogo()).getByRole("button", { name: rotulo }));
+}
+
 describe("Profissionais: tirar o último vínculo", () => {
   it("avisa que o serviço some do agendamento e, se a pessoa recusa, não grava nada", async () => {
-    const confirmar = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirmar);
     await abrirEdicaoEDesmarcar();
-    await waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1));
-    const texto = (confirmar.mock.calls[0] as unknown as [string])[0];
-    expect(texto).toContain("Corte fica sem ninguém para atender");
-    expect(texto).toContain("agendamento online e da Sofia");
+    const d = await dialogo();
+    expect(d).toHaveTextContent("Corte fica sem ninguém para atender");
+    expect(d).toHaveTextContent("agendamento online e da Sofia");
+    fireEvent.click(within(d).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.atualizacoes).toHaveLength(0);
     expect(mocks.sync).not.toHaveBeenCalled();
   });
 
   it("confirmando, grava (profissional e vínculos)", async () => {
-    vi.stubGlobal(
-      "confirm",
-      vi.fn(() => true),
-    );
     await abrirEdicaoEDesmarcar();
+    await confirmarNoDialogo("Salvar mesmo assim");
     await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
     expect(mocks.atualizacoes).toHaveLength(1);
     // só a diferença: nada a incluir, e remove só o Corte que a pessoa desmarcou (não troca o conjunto)
@@ -163,15 +165,12 @@ describe("Profissionais: tirar o último vínculo", () => {
   });
 
   it("gravou: refaz o aviso de serviço sem ninguém (vínculos e prontidão)", async () => {
-    vi.stubGlobal(
-      "confirm",
-      vi.fn(() => true),
-    );
     const cliente = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const invalidar = vi.spyOn(cliente, "invalidateQueries");
     await abrirEdicaoEDesmarcar(cliente);
+    await confirmarNoDialogo("Salvar mesmo assim");
     await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
     await waitFor(() => {
       const chaves = invalidar.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
@@ -183,14 +182,11 @@ describe("Profissionais: tirar o último vínculo", () => {
   });
 
   it("gravou o profissional mas os vínculos falharam: os avisos se refazem mesmo assim", async () => {
-    vi.stubGlobal(
-      "confirm",
-      vi.fn(() => true),
-    );
     mocks.sync.mockRejectedValue(new Error("rede"));
     const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidar = vi.spyOn(cliente, "invalidateQueries");
     await abrirEdicaoEDesmarcar(cliente);
+    await confirmarNoDialogo("Salvar mesmo assim");
     await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
     await waitFor(() => {
       const chaves = invalidar.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
@@ -200,11 +196,8 @@ describe("Profissionais: tirar o último vínculo", () => {
 
   it("não deu para conferir: pergunta genérica, sem afirmar nada, e não grava calada", async () => {
     mocks.falhaLeitura = true;
-    const confirmar = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirmar);
     await abrirEdicaoEDesmarcar();
-    await waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1));
-    expect((confirmar.mock.calls[0] as unknown as [string])[0]).toContain(
+    expect(await dialogo()).toHaveTextContent(
       "Não foi possível conferir se algum serviço vai ficar sem ninguém",
     );
     expect(mocks.atualizacoes).toHaveLength(0);
@@ -222,22 +215,19 @@ describe("Profissionais: tirar o último vínculo", () => {
         { service_id: "a", professional_id: "p2" },
       ],
     };
-    const confirmar = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirmar);
     await abrirEdicaoEDesmarcar();
     await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
-    expect(confirmar).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("desativar quem atende sozinho: a confirmação do Desativar traz o aviso", async () => {
-    const confirmar = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirmar);
     abrir();
     fireEvent.click(await screen.findByRole("button", { name: "Desativar Ana" }));
-    await waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1));
-    const texto = (confirmar.mock.calls[0] as unknown as [string])[0];
-    expect(texto).toContain("Desativar este profissional?");
-    expect(texto).toContain("Corte fica sem ninguém para atender");
+    const d = await dialogo();
+    expect(d).toHaveTextContent("Desativar Ana?");
+    expect(d).toHaveTextContent("Corte fica sem ninguém para atender");
+    fireEvent.click(within(d).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.atualizacoes).toHaveLength(0);
   });
 });

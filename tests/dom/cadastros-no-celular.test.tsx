@@ -14,6 +14,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
 }));
 vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({ contexts: [], active: null, loading: true }),
+  ROLE_LABEL: { owner: "Dono" },
 }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: null, loading: true }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));

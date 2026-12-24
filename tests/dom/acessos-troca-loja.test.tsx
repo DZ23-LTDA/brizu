@@ -18,6 +18,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("@/lib/loja/shop-access.functions", () => ({ inviteShopMember: vi.fn() }));
+vi.mock("@/lib/loja/membros-da-loja.functions", () => ({ contatosDosMembros: vi.fn() }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -41,9 +42,10 @@ vi.mock("@/integrations/supabase/client", () => ({
               filtros[coluna] = valor;
               return exclusao;
             },
+            select: () => exclusao,
             then: (ok: (v: unknown) => unknown) => {
               mocks.exclusoes.push({ tabela, ...filtros });
-              return Promise.resolve({ error: null }).then(ok);
+              return Promise.resolve({ data: [{ id: filtros.id }], error: null }).then(ok);
             },
           };
           return exclusao;
@@ -70,7 +72,6 @@ describe("Acessos na troca de loja", () => {
     mocks.porLoja = { "shop-a": [membro("m-a", "shop-a")], "shop-b": [] };
     mocks.segurar = {};
     mocks.exclusoes = [];
-    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   it("os acessos da A somem assim que a loja muda, antes de a B responder", async () => {
@@ -87,6 +88,8 @@ describe("Acessos na troca de loja", () => {
     const Tela = mocks.componente!;
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /remover/i }));
+    // a pergunta do ConfirmarAcao (no lugar do confirm() do navegador)
+    fireEvent.click(await screen.findByRole("button", { name: "Remover acesso" }));
     await waitFor(() => expect(mocks.exclusoes).toHaveLength(1));
     expect(mocks.exclusoes[0]).toMatchObject({
       tabela: "shop_members",

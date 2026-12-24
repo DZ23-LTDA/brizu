@@ -15,6 +15,7 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AcessoDoProfissional } from "@/components/admin/acesso-do-profissional";
 import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
@@ -101,6 +102,11 @@ function ProfessionalsPage() {
     iniciar,
     emVigor,
   } = useDadosDaLoja<Professional[]>(shop?.id ?? null, SEM_PROFISSIONAIS);
+  // quem está com a desativação perguntando (ConfirmarAcao, no lugar do confirm() do navegador)
+  const [aDesativar, setADesativar] = useState<{
+    profissional: Professional;
+    aviso: string;
+  } | null>(null);
   const cliente = useQueryClient();
   // gravou profissional ou vínculo: o aviso de "serviço sem ninguém" do painel e do Início se refaz
   const refazerAvisos = useCallback(() => {
@@ -179,29 +185,26 @@ function ProfessionalsPage() {
     void load();
   }, [load]);
 
-  async function remove(id: string) {
+  /** Abre a pergunta de desativar; antes lê se algum serviço ficaria sem ninguém e põe o aviso na pergunta. */
+  async function pedirDesativar(p: Professional) {
     if (!shop) return;
-    // desativar quem é o único a atender um serviço o tira do agendamento: avisa antes
-    const aviso = await confirmacaoDeServicosQueSomem(shop.id, id, false, (sit) =>
-      sit.vinculos.filter((v) => v.professional_id === id).map((v) => v.service_id),
+    const aviso = await confirmacaoDeServicosQueSomem(shop.id, p.id, false, (sit) =>
+      sit.vinculos.filter((v) => v.professional_id === p.id).map((v) => v.service_id),
     );
-    if (
-      !confirm(
-        `Desativar este profissional? O histórico será preservado.${aviso ? ` ${aviso}` : ""}`,
-      )
-    )
-      return;
+    setADesativar({ profissional: p, aviso });
+  }
+
+  async function desativar(p: Professional) {
+    if (!shop) return;
     const { error } = await supabase
       .from("professionals")
       .update({ active: false })
-      .eq("id", id)
+      .eq("id", p.id)
       .eq("shop_id", shop.id);
-    if (error) toast.error(mensagemDeErroParaTela(error));
-    else {
-      toast.success("Profissional desativado");
-      refazerAvisos();
-      load();
-    }
+    if (error) throw error;
+    toast.success("Profissional desativado");
+    refazerAvisos();
+    load();
   }
 
   return (
@@ -306,7 +309,7 @@ function ProfessionalsPage() {
                     size="icon"
                     variant="ghost"
                     aria-label={`Desativar ${p.name}`}
-                    onClick={() => remove(p.id)}
+                    onClick={() => void pedirDesativar(p)}
                     disabled={!p.active}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -317,6 +320,14 @@ function ProfessionalsPage() {
           ))}
         </div>
       )}
+      <ConfirmarAcao
+        aberto={aDesativar !== null}
+        onFechar={() => setADesativar(null)}
+        titulo={`Desativar ${aDesativar?.profissional.name ?? "o profissional"}?`}
+        descricao={`O histórico será preservado.${aDesativar?.aviso ? ` ${aDesativar.aviso}` : ""}`}
+        rotuloConfirmar="Desativar profissional"
+        onConfirmar={() => desativar(aDesativar!.profissional)}
+      />
     </div>
   );
 }
@@ -406,20 +417,15 @@ function ProfessionalForm({
   const [temConta, setTemConta] = useState(Boolean(initial?.user_id));
   const hasSystemAccess = temConta;
 
+  // a pergunta "Salvar mesmo?" quando tirar um serviço ou desativar deixaria serviço sem ninguém
+  const [pendente, setPendente] = useState<{ values: ProfessionalInput; aviso: string } | null>(
+    null,
+  );
+
   async function onSubmit(values: ProfessionalInput) {
     if (!shopId || servicesLoading || servicesError) return;
-    // O acesso ao painel (conta ligada) NÃO passa por este formulário: ele não lê nem grava user_id, para não
-    // soltar um convite feito na seção "Acesso" com um valor antigo.
-    const payload = {
-      shop_id: shopId,
-      name: values.name,
-      specialty: values.specialty || null,
-      photo_url: values.photo_url || null,
-      commission_pct: values.commission_pct,
-      active: values.active,
-    };
     // tirar um serviço ou desativar quem atende pode deixar serviço sem ninguém (some do agendamento e da Sofia):
-    // confirma antes de gravar qualquer coisa
+    // pergunta antes de gravar qualquer coisa
     if (initial) {
       const retirou =
         (initial.active && !values.active) ||
@@ -431,9 +437,27 @@ function ProfessionalForm({
           values.active,
           () => selectedServiceIds,
         );
-        if (aviso && !confirm(`${aviso} Salvar mesmo?`)) return;
+        if (aviso) {
+          setPendente({ values, aviso });
+          return;
+        }
       }
     }
+    await gravar(values);
+  }
+
+  async function gravar(values: ProfessionalInput) {
+    if (!shopId) return;
+    // O acesso ao painel (conta ligada) NÃO passa por este formulário: ele não lê nem grava user_id, para não
+    // soltar um convite feito na seção "Acesso" com um valor antigo.
+    const payload = {
+      shop_id: shopId,
+      name: values.name,
+      specialty: values.specialty || null,
+      photo_url: values.photo_url || null,
+      commission_pct: values.commission_pct,
+      active: values.active,
+    };
     const existingId = savedProfessionalId ?? initial?.id;
     const { data: professional, error } = existingId
       ? await supabase
@@ -611,6 +635,14 @@ function ProfessionalForm({
         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
         Salvar
       </Button>
+      <ConfirmarAcao
+        aberto={pendente !== null}
+        onFechar={() => setPendente(null)}
+        titulo="Salvar mesmo assim?"
+        descricao={pendente?.aviso ?? ""}
+        rotuloConfirmar="Salvar mesmo assim"
+        onConfirmar={() => gravar(pendente!.values)}
+      />
     </form>
   );
 }

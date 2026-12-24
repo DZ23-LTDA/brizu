@@ -12,7 +12,8 @@ import {
 
 const ADMIN_ROLES: AdminRole[] = ["owner", "admin", "manager", "reception"];
 
-const ROLE_LABEL: Record<string, string> = {
+/** Rótulo em português de cada papel (a única lista do projeto: telas de equipe e contextos usam esta). */
+export const ROLE_LABEL: Record<string, string> = {
   super_admin: "Super Admin",
   owner: "Dono",
   admin: "Administrador",
