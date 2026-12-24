@@ -56,11 +56,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/**
+ * A tela é carregada UMA vez, aqui no topo (depois dos vi.mock, que o vitest sobe para antes dos imports). O
+ * primeiro import da rota é frio (ícones, date-fns e a locale ptBR): leva ~5 s sozinho e, com a suíte inteira em
+ * paralelo, passava dos 15 s do teste. Dentro do primeiro `it` ele comia o prazo de quem só quer ver o vencimento.
+ * Aqui fora é preparação do arquivo (o vitest não aplica o prazo de teste a ela: medido, 51 s sob carga sem estourar),
+ * e cada `it` cobra só o que a tela faz.
+ */
+const { Route } = (await import("@/routes/_authenticated/admin/assinaturas")) as unknown as {
+  Route: { options: { component: () => ReactNode } };
+};
+const Pagina = Route.options.component;
+
 async function abrir() {
-  const m = (await import("@/routes/_authenticated/admin/assinaturas")) as unknown as {
-    Route: { options: { component: () => ReactNode } };
-  };
-  const Pagina = m.Route.options.component;
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={cliente}>
