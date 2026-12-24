@@ -106,10 +106,13 @@ BEGIN
   INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
   VALUES (v_loja, v_prof, v_serv, v_cli, ((v_dia + 2) + time '15:00') AT TIME ZONE v_tz,
           ((v_dia + 2) + time '16:00') AT TIME ZONE v_tz, 'confirmed', 80) RETURNING id INTO v_reval;
-  -- mensal a partir de 31 de janeiro do ano que vem, às 10:00
+  -- mensal a partir de 31 de janeiro do ano que vem, às 13:00. A hora é só dele:
+  -- as datas acima andam com o dia de hoje (10:00, 15:00 e 21:00) e, em 24/12 e
+  -- 31/12, a 5ª e a 4ª semanas da série principal caem em 31/01; na mesma hora,
+  -- este atendimento tomaria a data da folga ou dobraria o da 4ª semana
   INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
-  VALUES (v_loja, v_prof, v_serv, v_cli, (make_date(v_ano, 1, 31) + time '10:00') AT TIME ZONE v_tz,
-          (make_date(v_ano, 1, 31) + time '11:00') AT TIME ZONE v_tz, 'confirmed', 80) RETURNING id INTO v_mensal;
+  VALUES (v_loja, v_prof, v_serv, v_cli, (make_date(v_ano, 1, 31) + time '13:00') AT TIME ZONE v_tz,
+          (make_date(v_ano, 1, 31) + time '14:00') AT TIME ZONE v_tz, 'confirmed', 80) RETURNING id INTO v_mensal;
   SET LOCAL session_replication_role = origin;
 
   -- 1) permissões: outra loja e sem vínculo recebem NAO_ENCONTRADO na prévia e na criação
@@ -297,8 +300,8 @@ BEGIN
     RAISE EXCEPTION 'datas do mensal erradas: %', v_r -> 'datas';
   END IF;
   IF (SELECT count(*) FROM jsonb_array_elements(v_r -> 'datas') d
-       WHERE ((d ->> 'starts_at')::timestamptz AT TIME ZONE v_tz)::time <> time '10:00') <> 0 THEN
-    RAISE EXCEPTION 'o mensal deveria manter as 10:00 no fuso da loja';
+       WHERE ((d ->> 'starts_at')::timestamptz AT TIME ZONE v_tz)::time <> time '13:00') <> 0 THEN
+    RAISE EXCEPTION 'o mensal deveria manter as 13:00 no fuso da loja';
   END IF;
 
   RAISE NOTICE 'tela Repetir (prévia e criação por data) OK';
