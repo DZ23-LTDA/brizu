@@ -62,7 +62,9 @@ describe("Início: seletor de período e saúde das integrações (F14a, F27)", 
   });
 
   it("o período usa a leitura por cursor fechada em agora (testada em inicio-periodo.test.ts)", () => {
-    expect(fonte).toContain("lerAtendimentosDoPeriodo(shop.id, periodStart, now)");
+    // e com as opções da pessoa: o preço do período só para a gestão (R59 item 11)
+    expect(fonte).toContain("lerAtendimentosDoPeriodo(shop.id, periodStart, now, undefined, {");
+    expect(fonte).toContain("comValores: veFaturamento,");
     expect(fonte).toContain("janelaDoPeriodo(period, now)");
     expect(fonte).not.toContain('a.starts_at.split("T")');
   });

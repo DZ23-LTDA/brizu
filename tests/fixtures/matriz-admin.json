@@ -1,21 +1,33 @@
 {
   "origem": {
-    "decisao": "I1 (Sofia no WhatsApp), F2, aprovada pelo orquestrador em 17/12/2026: a recepção deixa de abrir a conversa da Sofia no painel (/admin/sofia/$threadId e a rota-prefixo /admin/sofia) e volta para /admin; dona, administrador e gerente seguem entrando, e as duas telas mostram \"Em breve\" até o I1 fechar. Só saiu \"/admin/sofia\" da lista da recepção. Decisão anterior (LGPD fase 2, F2, 15/12/2026: rota /admin/pedidos-lgpd com a política padrão) está no commit 87b2f1d1; a de 02/12/2026 (recepção) no commit a3b3ae7. Mudar só com aval do orquestrador.",
-    "commit_anterior": "4610b5b2",
+    "decisao": "R59 item 15, decisão do orquestrador em 24/12/2026 (reversível pela dona): Comissões e Relatórios passam a ser só da dona (OWNER_ONLY_PATHS); admin e gerente voltam para /admin com o aviso de que a tela é da dona e a quem pedir. O banco já só entrega comissões dos outros e finance_entries à dona principal, e a tela aberta mostrava zero. Decisão anterior (I1, F2, 17/12/2026: a recepção deixa de abrir a conversa da Sofia no painel) está no commit 6a28af03; a de 15/12/2026 (LGPD fase 2) no commit 87b2f1d1; a de 02/12/2026 (recepção) no commit a3b3ae7. Mudar só com aval do orquestrador.",
+    "commit_anterior": "6a28af03",
     "foto_anterior": "tests/fixtures/matriz-admin.json",
     "como_ler_a_foto_anterior": "git show <commit_anterior>:<foto_anterior> (o conteúdo do arquivo naquele commit, não o atual); é o que tests/unit/menu-admin-matriz.test.ts faz.",
     "arquivo": "src/lib/plataforma/rbac-matrix.ts",
-    "sha256_sem_podeAbrirRotaAdmin": "f57a7c9494ee87ed257fe6c3ef4b4add36e21c7c9219528808dba4d9f08cfda8",
+    "sha256_sem_podeAbrirRotaAdmin": "6840d6c90312ae1d162abb93f0132bd407e5d38317c34292c1f31a8479f9886c",
     "mudancas": [
       {
-        "rota": "/admin/sofia",
-        "papel": "reception",
+        "rota": "/admin/comissoes",
+        "papel": "admin",
         "antes": "ok",
         "depois": "->/admin"
       },
       {
-        "rota": "/admin/sofia/exemplo-threadId",
-        "papel": "reception",
+        "rota": "/admin/comissoes",
+        "papel": "manager",
+        "antes": "ok",
+        "depois": "->/admin"
+      },
+      {
+        "rota": "/admin/relatorios",
+        "papel": "admin",
+        "antes": "ok",
+        "depois": "->/admin"
+      },
+      {
+        "rota": "/admin/relatorios",
+        "papel": "manager",
         "antes": "ok",
         "depois": "->/admin"
       }
@@ -193,8 +205,8 @@
     "/admin/comissoes": {
       "sem_papel": "->/login",
       "owner": "ok",
-      "admin": "ok",
-      "manager": "ok",
+      "admin": "->/admin",
+      "manager": "->/admin",
       "reception": "->/admin",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
@@ -585,8 +597,8 @@
     "/admin/relatorios": {
       "sem_papel": "->/login",
       "owner": "ok",
-      "admin": "ok",
-      "manager": "ok",
+      "admin": "->/admin",
+      "manager": "->/admin",
       "reception": "->/admin",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",

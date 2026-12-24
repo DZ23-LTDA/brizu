@@ -128,16 +128,18 @@ describe("matriz de acesso das rotas do admin", () => {
     }
   });
 
-  // A decisão anterior (LGPD fase 2, 15/12/2026: rota /admin/pedidos-lgpd) está no commit
-  // 87b2f1d1; a de 02/12/2026 (recepção ganhou /admin/hoje e outras) no commit a3b3ae7.
-  it("I1 F2 (17/12/2026): só a recepção perde a conversa da Sofia no painel", () => {
+  // Decisões anteriores: I1 F2 (17/12/2026, a recepção perde a conversa da Sofia no painel) no
+  // commit 6a28af03; LGPD fase 2 (15/12/2026) no 87b2f1d1; recepção (02/12/2026) no a3b3ae7.
+  it("R59 item 15 (24/12/2026): só admin e gerente perdem Comissões e Relatórios", () => {
     const resumo = ARQUIVO.origem.mudancas
       .map((m) => `${m.papel} ${m.rota} ${m.antes} => ${m.depois}`)
       .sort();
     expect(resumo).toEqual(
       [
-        "reception /admin/sofia ok => ->/admin",
-        "reception /admin/sofia/exemplo-threadId ok => ->/admin",
+        "admin /admin/comissoes ok => ->/admin",
+        "manager /admin/comissoes ok => ->/admin",
+        "admin /admin/relatorios ok => ->/admin",
+        "manager /admin/relatorios ok => ->/admin",
       ].sort(),
     );
   });

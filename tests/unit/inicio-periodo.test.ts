@@ -136,3 +136,51 @@ describe("período do Início: termina em agora (defeito 3)", () => {
     expect(taxaDeFaltas([])).toBe(0);
   });
 });
+
+describe("período do Início: o preço só sai para a gestão (R24, R59 item 11)", () => {
+  // o cliente falso guarda as colunas pedidas e devolve a linha COM preço, como se o
+  // servidor mandasse: a função não pode deixar o valor passar sem `comValores`
+  function clienteQueAnota(colunas: string[]) {
+    const linha = { id: "a1", starts_at: desde.toISOString(), price: 80, status: "completed" };
+    let paginas = 0;
+    const q = {
+      select(c: string) {
+        colunas.push(c);
+        return q;
+      },
+      eq: () => q,
+      gte: () => q,
+      lte: () => q,
+      or: () => q,
+      order: () => q,
+      // a linha na 1ª página e a vazia depois: a leitura paginada só termina na vazia
+      limit: () => Promise.resolve({ data: paginas++ === 0 ? [linha] : [], error: null }),
+    };
+    return { from: () => q } as never;
+  }
+
+  it("sem opção (padrão), não pede o preço nem o devolve", async () => {
+    const colunas: string[] = [];
+    const lidas = await lerAtendimentosDoPeriodo("loja", desde, agora, clienteQueAnota(colunas));
+    expect([...new Set(colunas)]).toEqual(["id, starts_at, status"]);
+    expect(lidas.map((l) => l.price)).toEqual([null]);
+  });
+
+  it("comValores: false (recepção) não pede o preço nem o devolve", async () => {
+    const colunas: string[] = [];
+    const lidas = await lerAtendimentosDoPeriodo("loja", desde, agora, clienteQueAnota(colunas), {
+      comValores: false,
+    });
+    expect([...new Set(colunas)]).toEqual(["id, starts_at, status"]);
+    expect(lidas.map((l) => l.price)).toEqual([null]);
+  });
+
+  it("comValores: true (gestão) pede e devolve o preço", async () => {
+    const colunas: string[] = [];
+    const lidas = await lerAtendimentosDoPeriodo("loja", desde, agora, clienteQueAnota(colunas), {
+      comValores: true,
+    });
+    expect([...new Set(colunas)]).toEqual(["id, starts_at, price, status"]);
+    expect(lidas.map((l) => l.price)).toEqual([80]);
+  });
+});

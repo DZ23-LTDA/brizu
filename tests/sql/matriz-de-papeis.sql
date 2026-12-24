@@ -1,0 +1,260 @@
+-- Matriz de permissão por papel na loja, pela API de verdade (PLANO-BRIZU R59
+-- itens 11 a 15, R24). A fonte do esperado é tests/fixtures/matriz-de-papeis.json:
+-- a tabela "matriz" abaixo é a cópia das ações de camada 'api' (as de camada
+-- 'tela' são provadas no unit), e tests/unit/matriz-de-papeis.test.ts reprova se
+-- as duas divergirem. Cada célula (ação x papel) roda numa sessão
+-- authenticator com o papel e o JWT da pessoa (por isso roda como supabase_admin;
+-- ver scripts/test-db-local.mjs) e anota se a ação passou. No fim, TODAS as
+-- células que divergem do esperado saem numa mensagem só.
+-- Papéis: dona (shops.owner_id), admin, gerente (manager), recepção (reception),
+-- profissional da loja, profissional de OUTRA loja, conta sem papel nenhum e anon.
+-- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
+--   npm run test:db-local
+BEGIN;
+
+CREATE FUNCTION pg_temp.como(_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  -- sem a pessoa (nome trocado em ids), a célula viraria "negou" para tudo
+  IF _uid IS NULL THEN
+    RAISE EXCEPTION 'FALHOU: pessoa sem id na montagem';
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', _uid, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+END $f$;
+CREATE FUNCTION pg_temp.anonimo() RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"role":"anon"}', true);
+  EXECUTE 'SET LOCAL ROLE anon';
+END $f$;
+CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid) ON COMMIT DROP;
+GRANT SELECT ON ids TO PUBLIC;
+CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$
+  SELECT id FROM ids WHERE nome = _n
+$f$;
+CREATE TEMP TABLE resultado (acao text, papel text, passou boolean, PRIMARY KEY (acao, papel)) ON COMMIT DROP;
+GRANT SELECT, INSERT ON resultado TO PUBLIC;
+
+-- a matriz: cópia de tests/fixtures/matriz-de-papeis.json (o unit confere
+-- o trecho entre "início da matriz" e "fim da matriz")
+CREATE TEMP TABLE matriz (acao text, item int, papel text, permitido boolean) ON COMMIT DROP;
+INSERT INTO matriz (acao, item, papel, permitido)
+SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
+  -- início da matriz
+  FROM (VALUES
+    ('ver_preco_de_outro_dia', 11, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
+    ('ver_preco_de_hoje', 11, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
+    ('ler_comissoes_de_outro_profissional', 15, ARRAY['dona']),
+    ('ler_lancamentos_financeiros', 15, ARRAY['dona']),
+    ('fechar_caixa', 14, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
+    ('editar_catalogo_de_pacotes', 13, ARRAY['dona', 'admin', 'gerente'])
+  ) AS a(acao, item, permitido)
+ CROSS JOIN (VALUES ('dona'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
+                    ('profissional_outra_loja'), ('sem_papel'), ('anonimo')) AS p(papel);
+  -- fim da matriz
+GRANT SELECT ON matriz TO PUBLIC;
+
+-- montagem: loja A com dona, admin, gerente, recepção, o profissional e um colega
+-- (dono dos atendimentos e da comissão); loja B com o seu profissional
+DO $$
+DECLARE
+  v_dona uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
+  v_gerente uuid := gen_random_uuid(); v_recep uuid := gen_random_uuid();
+  v_prof uuid := gen_random_uuid(); v_colega uuid := gen_random_uuid();
+  v_dona_b uuid := gen_random_uuid(); v_prof_b uuid := gen_random_uuid();
+  v_solto uuid := gen_random_uuid();
+  v_loja uuid; v_loja_b uuid; v_srv uuid; v_cli uuid; v_ficha_prof uuid; v_ficha_colega uuid;
+  v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_ini timestamptz;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email)
+  SELECT u, 'prova-matriz-' || u || '@teste.invalid'
+    FROM unnest(ARRAY[v_dona, v_admin, v_gerente, v_recep, v_prof, v_colega, v_dona_b, v_prof_b, v_solto]) AS u;
+  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (v_dona, 'Prova Matriz A', 'prova-matriz-a-' || replace(v_dona::text, '-', ''),
+          now() + interval '10 days', 'America/Sao_Paulo')
+  RETURNING id INTO v_loja;
+  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (v_dona_b, 'Prova Matriz B', 'prova-matriz-b-' || replace(v_dona_b::text, '-', ''),
+          now() + interval '10 days', 'America/Sao_Paulo')
+  RETURNING id INTO v_loja_b;
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
+    (v_loja, v_dona, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
+    (v_loja, v_recep, 'reception'), (v_loja, v_prof, 'professional'), (v_loja, v_colega, 'professional'),
+    (v_loja_b, v_dona_b, 'owner'), (v_loja_b, v_prof_b, 'professional')
+  ON CONFLICT DO NOTHING;
+  INSERT INTO public.professionals (shop_id, name, user_id) VALUES (v_loja, 'Profissional Prova', v_prof)
+    RETURNING id INTO v_ficha_prof;
+  INSERT INTO public.professionals (shop_id, name, user_id) VALUES (v_loja, 'Colega Prova', v_colega)
+    RETURNING id INTO v_ficha_colega;
+  INSERT INTO public.professionals (shop_id, name, user_id) VALUES (v_loja_b, 'Profissional B', v_prof_b);
+  INSERT INTO public.services (shop_id, name) VALUES (v_loja, 'Corte Prova') RETURNING id INTO v_srv;
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Prova', '+5511900000001')
+    RETURNING id INTO v_cli;
+
+  -- atendimentos do colega: um de 3 dias atrás e um de hoje, os dois com preço
+  v_ini := date_trunc('day', statement_timestamp() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo';
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  VALUES (v_loja, v_ficha_colega, v_srv, v_cli, v_ini - interval '3 days' + interval '10 hours',
+          v_ini - interval '3 days' + interval '11 hours', 'completed', 100)
+  RETURNING id INTO v_ontem;
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  VALUES (v_loja, v_ficha_colega, v_srv, v_cli, v_ini + interval '10 hours', v_ini + interval '11 hours',
+          'completed', 50)
+  RETURNING id INTO v_hoje;
+  -- comissão do colega; falta registrada no atendimento antigo
+  INSERT INTO public.commissions (shop_id, professional_id, appointment_id, amount, status)
+  VALUES (v_loja, v_ficha_colega, v_ontem, 30, 'pending');
+  INSERT INTO public.barber_no_show_events (shop_id, appointment_id, scheduled_at, client_id, professional_id, charge_status)
+  VALUES (v_loja, v_ontem, v_ini - interval '3 days' + interval '10 hours', v_cli, v_ficha_colega, 'pending');
+  -- catálogo e pacote vendido
+  INSERT INTO public.service_packages (shop_id, name) VALUES (v_loja, 'Pacote Prova') RETURNING id INTO v_pacote;
+  INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions)
+  VALUES (v_loja, v_cli, v_pacote, 5) RETURNING id INTO v_vendido;
+  -- caixa aberto: abertura 1000, venda em dinheiro 500, suprimento 200 = esperado
+  -- 1700 (a venda no pix, 900, fica fora dos dois cálculos)
+  INSERT INTO public.cash_register_sessions (shop_id, opened_by, opening_amount_cents, status)
+  VALUES (v_loja, v_recep, 1000, 'open') RETURNING id INTO v_caixa;
+  INSERT INTO public.finance_entries (shop_id, kind, amount_cents, payment_method, cash_session_id, entry_date)
+  VALUES (v_loja, 'income', 500, 'cash', v_caixa, (v_ini AT TIME ZONE 'America/Sao_Paulo')::date),
+         (v_loja, 'income', 900, 'pix', v_caixa, (v_ini AT TIME ZONE 'America/Sao_Paulo')::date);
+  INSERT INTO public.cash_movements (shop_id, session_id, kind, amount_cents)
+  VALUES (v_loja, v_caixa, 'suprimento', 200);
+
+  INSERT INTO ids VALUES
+    ('dona', v_dona), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
+    ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('sem_papel', v_solto),
+    ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
+    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega);
+  SET LOCAL session_replication_role = origin;
+END $$;
+
+-- authenticated tem os GRANTs de tudo o que a matriz mede: assim, para quem
+-- tem papel, um "negou" vem da RLS ou da checagem da RPC, nunca de GRANT faltando
+DO $$
+BEGIN
+  IF NOT (has_table_privilege('authenticated', 'public.appointments', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.barber_no_show_events', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.commissions', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.finance_entries', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.cash_movements', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.cash_register_sessions', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.client_packages', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.service_packages', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.client_packages', 'UPDATE')
+      AND has_table_privilege('authenticated', 'public.client_packages', 'DELETE')
+      AND has_table_privilege('authenticated', 'public.service_packages', 'UPDATE')
+      AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')) THEN
+    RAISE EXCEPTION 'FALHOU: authenticated sem GRANT numa tabela ou RPC que a matriz mede';
+  END IF;
+END $$;
+
+-- uma ação, como o papel da sessão atual; true se passou. Recusa de privilégio
+-- (anon sem GRANT, RPC que barra o papel) conta como não passou. O desfazer usa
+-- um código próprio (ZM001) para não engolir as asserções FALHOU (P0001)
+CREATE FUNCTION pg_temp.medir(_acao text) RETURNS boolean LANGUAGE plpgsql AS $f$
+DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text;
+BEGIN
+  CASE _acao
+  -- as leituras usam as colunas que a tela pede e conferem o valor montado
+  WHEN 'ver_preco_de_outro_dia' THEN
+    -- Início, faturamento do período (src/lib/loja/inicio-periodo.ts:41)
+    SELECT count(*) INTO n
+      FROM (SELECT id, starts_at, price, status FROM public.appointments
+             WHERE id = pg_temp.id('ontem')) a
+     WHERE a.price = 100 AND a.status = 'completed';
+  WHEN 'ver_preco_de_hoje' THEN
+    -- Início, caixa do dia (src/lib/loja/inicio-hoje.ts:35)
+    SELECT count(*) INTO n
+      FROM (SELECT id, starts_at, status, checked_in_at, price, professional_id FROM public.appointments
+             WHERE id = pg_temp.id('hoje')) a
+     WHERE a.price = 50;
+  WHEN 'ler_comissoes_de_outro_profissional' THEN
+    -- /admin/comissoes lê a linha inteira (src/routes/_authenticated/admin/comissoes.tsx:82)
+    SELECT count(*) INTO n
+      FROM (SELECT * FROM public.commissions WHERE professional_id = pg_temp.id('ficha_colega')) c
+     WHERE c.amount = 30 AND c.status = 'pending';
+  WHEN 'ler_lancamentos_financeiros' THEN
+    -- /admin/relatorios (src/routes/_authenticated/admin/relatorios.tsx:70): a soma
+    -- das duas vendas (dinheiro 500 + pix 900) tem de chegar inteira
+    SELECT CASE WHEN sum(f.amount_cents) = 1400 THEN 1 ELSE 0 END INTO n
+      FROM (SELECT kind, amount_cents, entry_date, category_id FROM public.finance_entries
+             WHERE shop_id = pg_temp.id('loja')) f;
+  WHEN 'fechar_caixa' THEN
+    -- a RPC de fechamento aceita a pessoa (devolve o esperado); desfeito na hora.
+    -- Quem ela barra cai em insufficient_privilege, contado como não passou
+    BEGIN
+      SELECT r.ok, r.expected_cents INTO ok_rpc, esperado
+        FROM public.dz23_close_cash_session(pg_temp.id('caixa'), 0, NULL) r;
+      -- aceito de verdade: ok e a sessão gravada como fechada (relida)
+      SELECT count(*) INTO depois FROM public.cash_register_sessions
+       WHERE id = pg_temp.id('caixa') AND status = 'closed';
+      IF ok_rpc IS TRUE AND depois IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'FALHOU: dz23_close_cash_session devolveu ok sem gravar o fechamento';
+      END IF;
+      n := CASE WHEN ok_rpc IS TRUE AND esperado IS NOT NULL THEN 1 ELSE 0 END;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'editar_catalogo_de_pacotes' THEN
+    -- uma alteração de verdade (o nome), conferida e desfeita
+    BEGIN
+      UPDATE public.service_packages SET name = 'Pacote Prova Renomeado'
+       WHERE id = pg_temp.id('pacote');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      -- relê a linha (o RETURNING só devolveria o próprio valor escrito)
+      SELECT name INTO nome_depois FROM public.service_packages WHERE id = pg_temp.id('pacote');
+      IF n > 0 AND nome_depois IS DISTINCT FROM 'Pacote Prova Renomeado' THEN
+        RAISE EXCEPTION 'FALHOU: o catálogo ficou com o nome %', nome_depois;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  ELSE
+    RAISE EXCEPTION 'FALHOU: ação sem medida: %', _acao;
+  END CASE;
+  RETURN n > 0;
+EXCEPTION WHEN insufficient_privilege THEN
+  RETURN false;
+END $f$;
+GRANT EXECUTE ON FUNCTION pg_temp.como(uuid), pg_temp.anonimo(), pg_temp.id(text), pg_temp.medir(text) TO PUBLIC;
+
+SET LOCAL SESSION AUTHORIZATION authenticator;
+
+DO $$
+DECLARE c record;
+BEGIN
+  FOR c IN SELECT DISTINCT acao, papel FROM matriz ORDER BY acao, papel LOOP
+    IF c.papel = 'anonimo' THEN
+      PERFORM pg_temp.anonimo();
+    ELSE
+      PERFORM pg_temp.como(pg_temp.id(c.papel));
+    END IF;
+    INSERT INTO resultado VALUES (c.acao, c.papel, pg_temp.medir(c.acao));
+    RESET ROLE;
+  END LOOP;
+END $$;
+
+RESET SESSION AUTHORIZATION;
+
+-- todas as divergências de uma vez, com o item do relatório
+DO $$
+DECLARE v_falta int; v_lista text;
+BEGIN
+  SELECT count(*) INTO v_falta FROM matriz m LEFT JOIN resultado r USING (acao, papel) WHERE r.passou IS NULL;
+  IF v_falta > 0 THEN
+    RAISE EXCEPTION 'FALHOU: % células da matriz sem medida', v_falta;
+  END IF;
+  SELECT string_agg(format('item %s, %s, %s: esperado %s, a API %s', m.item, m.acao, m.papel,
+                           CASE WHEN m.permitido THEN 'permitido' ELSE 'negado' END,
+                           CASE WHEN r.passou THEN 'deixou' ELSE 'negou' END),
+                    E'\n' ORDER BY m.item, m.acao, m.papel)
+    INTO v_lista
+    FROM matriz m JOIN resultado r USING (acao, papel)
+   WHERE m.permitido IS DISTINCT FROM r.passou;
+  IF v_lista IS NOT NULL THEN
+    RAISE EXCEPTION E'FALHOU: a API diverge da matriz de papéis em:\n%', v_lista;
+  END IF;
+END $$;
+
+ROLLBACK;

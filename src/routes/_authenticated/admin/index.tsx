@@ -39,7 +39,12 @@ import { FaturamentoDoPeriodo } from "@/components/admin/faturamento-do-periodo"
 import { faturamentoPorDia } from "@/lib/financeiro/faturamento-diario";
 import { receitaConcluida } from "@/lib/loja/inicio-hoje";
 import { primeiroNome, saudacao } from "@/lib/conta/saudacao";
-import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/loja/inicio-periodo";
+import {
+  janelaDoPeriodo,
+  lerAtendimentosDoPeriodo,
+  opcoesDoPeriodoPara,
+  taxaDeFaltas,
+} from "@/lib/loja/inicio-periodo";
 import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
 import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
@@ -86,12 +91,15 @@ function AdminDashboard() {
     periodo: number;
     clientsCount: number;
     noShowRate: number;
-    dailyRevenue: Array<{ date: string; amount: number }>;
+    /** null para quem não gerencia a loja: a recepção não recebe o faturamento do período */
+    dailyRevenue: Array<{ date: string; amount: number }> | null;
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<Periodo>(30);
-  const { contexts } = useUserContexts();
+  const { contexts, loading: carregandoContextos } = useUserContexts();
+  // faturamento do período só para a gestão (R24: a recepção vê o valor do dia, no Caixa do dia)
+  const veFaturamento = opcoesDoPeriodoPara(contexts, shop?.id).comValores;
   // números presos à loja E ao período que os carregaram: na troca de um ou de
   // outro, os anteriores somem na hora (nunca a taxa de 30 dias sob "7 dias")
   const stats =
@@ -123,7 +131,7 @@ function AdminDashboard() {
   const aguardaHoje = blocoDeHoje.carregando && !hojeDemorou;
 
   useEffect(() => {
-    if (loadingShop) return;
+    if (loadingShop || carregandoContextos) return;
     if (!shop) {
       setLoading(false);
       return;
@@ -140,7 +148,9 @@ function AdminDashboard() {
 
         const [periodList, clients] = await Promise.all([
           // por cursor e fechado em agora (src/lib/loja/inicio-periodo.ts)
-          lerAtendimentosDoPeriodo(shop.id, periodStart, now),
+          lerAtendimentosDoPeriodo(shop.id, periodStart, now, undefined, {
+            comValores: veFaturamento,
+          }),
           supabase
             .from("clients")
             .select("id", { count: "exact", head: true })
@@ -154,7 +164,9 @@ function AdminDashboard() {
         const noShowRate = taxaDeFaltas(periodList);
 
         // por dia DA LOJA, com todos os dias do período (o dia vazio aparece)
-        const dailyRevenue = faturamentoPorDia(periodList, primeiroDia, hoje);
+        const dailyRevenue = veFaturamento
+          ? faturamentoPorDia(periodList, primeiroDia, hoje)
+          : null;
 
         // trocou de loja enquanto lia: a resposta é da anterior, descarta
         if (cancelled) return;
@@ -181,7 +193,7 @@ function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [shop, loadingShop, period, tentativa]);
+  }, [shop, loadingShop, carregandoContextos, veFaturamento, period, tentativa]);
 
   if (!loadingShop && !shop) {
     return (
@@ -324,15 +336,17 @@ function AdminDashboard() {
               <SeletorDePeriodo valor={period} onMudar={setPeriod} />
             </div>
 
-            <FaturamentoDoPeriodo
-              // `stats` só existe com o período atual: trocou e a leitura nova
-              // ainda não chegou, é esqueleto, nunca os dias do período anterior
-              dias={stats?.dailyRevenue ?? null}
-              periodo={period}
-              carregando={lendo}
-              erro={error}
-              onTentar={() => setTentativa((t) => t + 1)}
-            />
+            {veFaturamento ? (
+              <FaturamentoDoPeriodo
+                // `stats` só existe com o período atual: trocou e a leitura nova
+                // ainda não chegou, é esqueleto, nunca os dias do período anterior
+                dias={stats?.dailyRevenue ?? null}
+                periodo={period}
+                carregando={lendo}
+                erro={error}
+                onTentar={() => setTentativa((t) => t + 1)}
+              />
+            ) : null}
 
             {/* KPIs de Retenção e Inteligência */}
             <Card className="border-gold/5 overflow-hidden">

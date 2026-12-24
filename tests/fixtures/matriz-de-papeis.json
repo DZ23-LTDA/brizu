@@ -1,0 +1,62 @@
+{
+  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'regra' diz de onde vem o esperado e quem decidiu.",
+  "papeis": [
+    "dona",
+    "admin",
+    "gerente",
+    "recepcao",
+    "profissional",
+    "profissional_outra_loja",
+    "sem_papel",
+    "anonimo"
+  ],
+  "acoes": [
+    {
+      "acao": "ver_preco_de_outro_dia",
+      "item": 11,
+      "regra": "Decisão do orquestrador (24/12, R59 item 11): a recepção lê o preço do atendimento de qualquer dia, porque cobra e remarca; a RLS de appointments fica como está. Por isso o fechamento do item 11 é recorte de apresentação, não de autorização: quem vê cada preço pode somar; tirar o preço histórico da agenda da recepção seria fatia própria, não pedida.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_preco_de_hoje",
+      "item": 11,
+      "regra": "R24, decisão de 2026-12-09: a recepção vê o valor do dia (card Caixa do dia, src/routes/_authenticated/admin/index.tsx, lido por src/lib/loja/inicio-hoje.ts:35)",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "receber_totais_de_periodo",
+      "item": 11,
+      "prova": "tela",
+      "regra": "R24 (09/12: a recepção vê o valor do dia) e decisão do orquestrador (24/12): o painel de faturamento de 7, 30 e 90 dias do Início não é oferecido à recepção, nem na tela (o gráfico não aparece) nem na função que o alimenta (opcoesDoPeriodoPara, src/lib/loja/inicio-periodo.ts, não pede o preço). É recorte de apresentação, não de autorização: a recepção lê appointments.price pela RLS (ver_preco_de_outro_dia).",
+      "permitido": ["dona", "admin", "gerente"]
+    },
+    {
+      "acao": "ler_comissoes_de_outro_profissional",
+      "item": 15,
+      "rota": "/admin/comissoes",
+      "regra": "Decisão do orquestrador (24/12, R59 item 15; reversível pela dona): Comissões é só da dona (OWNER_ONLY_PATHS); o banco já só entrega as comissões dos outros à dona principal (schema inicial :26422 e :27301). Tela que abre e mostra zero fazia achar que não houve venda.",
+      "permitido": ["dona"]
+    },
+    {
+      "acao": "ler_lancamentos_financeiros",
+      "item": 15,
+      "rota": "/admin/relatorios",
+      "regra": "Decisão do orquestrador (24/12, R59 item 15; reversível pela dona): Relatórios é só da dona (OWNER_ONLY_PATHS); finance_entries só é lido pela dona principal (schema inicial :27841) e o R24 (09/12) decidiu que o gerente não vê o faturamento pela Sofia; Relatórios segue a mesma linha.",
+      "permitido": ["dona"]
+    },
+    {
+      "acao": "fechar_caixa",
+      "item": 14,
+      "rota": "/admin/caixa",
+      "regra": "o fechamento do caixa é de quem opera o caixa (RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts:47; botão Fechar em src/routes/_authenticated/admin/caixa.tsx); dz23_close_cash_session exige is_shop_staff",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "editar_catalogo_de_pacotes",
+      "item": 13,
+      "rota": "/admin/pacotes",
+      "regra": "o catálogo de pacotes é tela da gestão (fora de RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts:41-57)",
+      "permitido": ["dona", "admin", "gerente"]
+    }
+  ]
+}

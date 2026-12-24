@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+// avisos sob demanda: o beforeLoad fica no pacote de entrada, e o sonner não pode ir junto
+import { toast } from "@/lib/aviso";
 import {
   LogOut,
   Menu,
@@ -56,6 +57,7 @@ import { redirect } from "@tanstack/react-router";
 import { getMyRoles } from "@/lib/plataforma/rbac.functions";
 import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
 import { rotaSoDaPlataforma } from "@/lib/plataforma/rota-so-da-plataforma";
+import { avisoDeTelaSoDaDona, ID_DO_AVISO_SEM_ACESSO } from "@/lib/plataforma/aviso-sem-acesso";
 import { getActiveContextKey, setActiveContextKey } from "@/lib/loja/active-context";
 import {
   consultaDeContextoSupabase,
@@ -97,7 +99,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
       });
       if (contexto.tipo === "papeis") {
         const check = assertAdminAccess(contexto.papeis, location.pathname);
-        if (!check.ok) throw redirect({ to: check.redirect });
+        if (!check.ok) {
+          avisarSeForTelaDaDona(location.pathname);
+          throw redirect({ to: check.redirect });
+        }
         return;
       }
       // Sem contexto de admin conferido (sem chave, chave inválida ou erro ao ler o banco):
@@ -110,7 +115,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
       );
       if (semContexto.ok) return;
       const daConta = assertAdminAccess(roles, location.pathname);
-      if (!daConta.ok) throw redirect({ to: daConta.redirect });
+      if (!daConta.ok) {
+        avisarSeForTelaDaDona(location.pathname);
+        throw redirect({ to: daConta.redirect });
+      }
       throw redirect({ to: "/escolher-contexto" });
     } catch (e) {
       if (e instanceof Error && e.message.includes("Unauthorized")) {
@@ -127,6 +135,19 @@ export const Route = createFileRoute("/_authenticated/admin")({
   },
   component: AdminLayout,
 });
+
+/**
+ * Avisa (uma vez só, mesmo id) quem tentou abrir uma tela só da dona, em toda recusa (Início,
+ * login ou /app). Quem só vai escolher o contexto não é recusado e não recebe o aviso.
+ * Só no navegador, e é lá que a recusa acontece nos dois caminhos: a rota é ssr: false, então
+ * no F5 ou no link direto o beforeLoad também roda no navegador (no servidor ele sai sem decidir).
+ * Antes de o <Toaster> montar, o @/lib/aviso guarda o aviso e o mostra quando ele montar.
+ */
+function avisarSeForTelaDaDona(pathname: string) {
+  if (typeof window === "undefined") return;
+  const aviso = avisoDeTelaSoDaDona(pathname);
+  if (aviso) toast.info(aviso, { id: ID_DO_AVISO_SEM_ACESSO });
+}
 
 function AdminLayout() {
   const cabecalhoRef = useAlturaDoCabecalho();
@@ -159,8 +180,9 @@ function AdminLayout() {
 
   useEffect(() => {
     if (!rbacCheck || rbacCheck.ok) return;
+    avisarSeForTelaDaDona(pathname);
     void navigate({ to: rbacCheck.redirect, replace: true });
-  }, [rbacCheck, navigate]);
+  }, [rbacCheck, navigate, pathname]);
 
   // as telas de loja só montam com a loja resolvida; as da plataforma (/admin/blog, só super_admin) não
   // leem a loja: montam sempre que a trava deixou abrir, mesmo numa conta de plataforma sem loja

@@ -64,6 +64,10 @@ const OWNER_ONLY_PATHS = [
   "/admin/acessos",
   "/admin/protecao",
   "/admin/whatsapp-templates",
+  // comissões e relatórios: o banco só entrega os números à dona principal (commissions e
+  // finance_entries); aberta para admin e gerente, a tela mostrava zero (R59 item 15)
+  "/admin/comissoes",
+  "/admin/relatorios",
 ];
 
 // Recursos institucionais sem shop_id pertencem a plataforma. Um papel

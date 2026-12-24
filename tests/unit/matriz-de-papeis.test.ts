@@ -1,0 +1,185 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import type { UserContext } from "@/lib/loja/active-context";
+import { lerAtendimentosDoPeriodo, opcoesDoPeriodoPara } from "@/lib/loja/inicio-periodo";
+import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
+import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
+
+/**
+ * A matriz de permissão por papel (PLANO-BRIZU R59 itens 11 a 15, R24) é uma só:
+ * tests/fixtures/matriz-de-papeis.json. As ações de camada 'api' são provadas pela API em
+ * tests/sql/matriz-de-papeis.sql, que carrega uma cópia delas; aqui se confere que a cópia
+ * é igual ao arquivo, que as de camada 'tela' valem chamando a função que a tela usa, e que
+ * a régua de rotas (src/lib/plataforma/rbac-matrix.ts) diz o mesmo nas ações que são uma
+ * tela inteira.
+ */
+type Acao = {
+  acao: string;
+  item: number;
+  rota?: string;
+  prova?: "api" | "tela";
+  regra: string;
+  permitido: string[];
+};
+const matriz = JSON.parse(readFileSync("tests/fixtures/matriz-de-papeis.json", "utf8")) as {
+  papeis: string[];
+  acoes: Acao[];
+};
+
+// cada pessoa como o painel a vê: os papéis da conta e o contexto ativo, e o
+// papel do painel derivado como a aplicação deriva (getContextualAdminRoles).
+// O profissional de outra loja aqui é o caso mais duro para o painel: papéis
+// owner/admin na conta e contexto de profissional da loja B (no .sql ele é só
+// profissional da loja B; o banco decide pela loja da linha, não pela conta).
+// A conta sem papel e o anônimo não têm contexto.
+const contexto = (
+  kind: UserContext["kind"],
+  role: UserContext["role"],
+  shopId: string,
+): UserContext => ({ key: `${kind}:${shopId}:${role}`, kind, role, shopId, label: "", path: "" });
+const PESSOA: Record<string, { conta: AppRoleStr[]; ativo: UserContext | null }> = {
+  dona: { conta: [], ativo: contexto("admin", "owner", "loja-a") },
+  admin: { conta: [], ativo: contexto("admin", "admin", "loja-a") },
+  gerente: { conta: [], ativo: contexto("admin", "manager", "loja-a") },
+  recepcao: { conta: [], ativo: contexto("admin", "reception", "loja-a") },
+  profissional: { conta: [], ativo: contexto("professional", "professional", "loja-a") },
+  profissional_outra_loja: {
+    conta: ["owner", "admin"],
+    ativo: contexto("professional", "professional", "loja-b"),
+  },
+  sem_papel: { conta: [], ativo: null },
+  anonimo: { conta: [], ativo: null },
+};
+const PAPEL_DO_PAINEL: Record<string, AppRoleStr[]> = Object.fromEntries(
+  Object.entries(PESSOA).map(([nome, p]) => [nome, getContextualAdminRoles(p.conta, p.ativo)]),
+);
+const contextosDa = (papel: string) => (PESSOA[papel]!.ativo ? [PESSOA[papel]!.ativo!] : []);
+
+const camada = (a: Acao) => a.prova ?? "api";
+
+/**
+ * As ações de camada 'tela', cada uma provada pela função que a tela chama. true = a pessoa
+ * recebe o que a ação diz.
+ */
+const PROVAS_DE_TELA: Record<string, (papel: string) => Promise<boolean>> = {
+  // o Início lê o período com as opções da pessoa; o servidor (falso) devolve a linha COM
+  // preço, e só quem tem comValores fica com ele
+  async receber_totais_de_periodo(papel) {
+    const linha = {
+      id: "a1",
+      starts_at: "2026-12-20T13:00:00.000Z",
+      price: 80,
+      status: "completed",
+    };
+    let paginas = 0;
+    const q = {
+      select: () => q,
+      eq: () => q,
+      gte: () => q,
+      lte: () => q,
+      or: () => q,
+      order: () => q,
+      // a linha na 1ª página e a vazia depois: a leitura paginada só termina na vazia
+      limit: () => Promise.resolve({ data: paginas++ === 0 ? [linha] : [], error: null }),
+    };
+    const lidas = await lerAtendimentosDoPeriodo(
+      "loja-a",
+      new Date("2026-11-21T03:00:00.000Z"),
+      new Date("2026-12-20T15:00:00.000Z"),
+      { from: () => q } as never,
+      opcoesDoPeriodoPara(contextosDa(papel), "loja-a"),
+    );
+    return lidas.length === 1 && Number(lidas[0]!.price) === 80;
+  },
+};
+
+describe("matriz de papéis", () => {
+  it("cada ação nomeia só papéis conhecidos e diz de onde vem a regra", () => {
+    for (const a of matriz.acoes) {
+      expect(a.regra.length, a.acao).toBeGreaterThan(10);
+      for (const p of a.permitido) expect(matriz.papeis, `${a.acao}: ${p}`).toContain(p);
+    }
+    expect(Object.keys(PAPEL_DO_PAINEL).sort()).toEqual([...matriz.papeis].sort());
+    // piso: nenhuma ação some da matriz sem este teste mudar junto
+    expect(matriz.acoes.map((a) => a.acao).sort()).toEqual([
+      "editar_catalogo_de_pacotes",
+      "fechar_caixa",
+      "ler_comissoes_de_outro_profissional",
+      "ler_lancamentos_financeiros",
+      "receber_totais_de_periodo",
+      "ver_preco_de_hoje",
+      "ver_preco_de_outro_dia",
+    ]);
+    // e nenhuma muda de camada calada
+    expect(matriz.acoes.filter((a) => camada(a) === "tela").map((a) => a.acao)).toEqual([
+      "receber_totais_de_periodo",
+    ]);
+  });
+
+  it("a prova SQL carrega a mesma matriz do arquivo", () => {
+    const arquivo = readFileSync("tests/sql/matriz-de-papeis.sql", "utf8");
+    const ini = arquivo.indexOf("-- início da matriz");
+    const fim = arquivo.indexOf("-- fim da matriz");
+    expect(ini, "marcas da matriz no .sql").toBeGreaterThan(0);
+    expect(fim).toBeGreaterThan(ini);
+    const sql = arquivo.slice(ini, fim);
+    const linhas = [
+      ...sql.matchAll(/\('([a-z_]+)', (\d+), ARRAY\[([^\]]*)\](?:::text\[\])?\)/g),
+    ].map((m) => ({
+      acao: m[1],
+      item: Number(m[2]),
+      permitido: [...m[3]!.matchAll(/'([a-z_]+)'/g)].map((p) => p[1]),
+    }));
+    // toda linha de dados do trecho entra na comparação (nenhuma fora do formato)
+    expect(sql.split("\n").filter((l) => l.startsWith("    ('")).length).toBe(linhas.length);
+    expect(linhas).toEqual(
+      matriz.acoes
+        .filter((a) => camada(a) === "api")
+        .map((a) => ({ acao: a.acao, item: a.item, permitido: a.permitido })),
+    );
+    // e exatamente os mesmos papéis
+    const cruzamento = sql.slice(sql.indexOf("CROSS JOIN"));
+    expect([...cruzamento.matchAll(/\('([a-z_]+)'\)/g)].map((m) => m[1])).toEqual(matriz.papeis);
+  });
+
+  it("as ações de camada 'tela' valem pela função que a tela usa, papel a papel", async () => {
+    const telas = matriz.acoes.filter((a) => camada(a) === "tela");
+    expect(Object.keys(PROVAS_DE_TELA).sort()).toEqual(telas.map((a) => a.acao).sort());
+    const divergencias: string[] = [];
+    for (const a of telas) {
+      for (const papel of matriz.papeis) {
+        const recebe = await PROVAS_DE_TELA[a.acao]!(papel);
+        if (recebe !== a.permitido.includes(papel))
+          divergencias.push(
+            `item ${a.item}, ${a.acao}, ${papel}: esperado ${a.permitido.includes(papel) ? "permitido" : "negado"}, a função ${recebe ? "entregou" : "negou"}`,
+          );
+      }
+    }
+    expect(divergencias).toEqual([]);
+  });
+
+  it("a régua de rotas das telas diz o mesmo que a matriz nas ações que são uma tela", () => {
+    const divergencias: string[] = [];
+    const telas = matriz.acoes.filter((x) => x.rota);
+    // piso: tirar a rota de uma ação não pode calar a comparação dela
+    expect(telas.map((x) => x.acao).sort()).toEqual([
+      "editar_catalogo_de_pacotes",
+      "fechar_caixa",
+      "ler_comissoes_de_outro_profissional",
+      "ler_lancamentos_financeiros",
+    ]);
+    for (const a of telas) {
+      // a rota é uma tela que existe (um erro de digitação não passa calado)
+      expect(existsSync(`src/routes/_authenticated${a.rota}.tsx`), a.rota).toBe(true);
+      for (const papel of matriz.papeis) {
+        const abre = assertAdminAccess(PAPEL_DO_PAINEL[papel]!, a.rota!).ok;
+        if (abre !== a.permitido.includes(papel))
+          divergencias.push(
+            `item ${a.item}, ${a.rota}, ${papel}: a matriz ${a.permitido.includes(papel) ? "permite" : "nega"}, a tela ${abre ? "abre" : "não abre"}`,
+          );
+      }
+    }
+    expect(divergencias).toEqual([]);
+  });
+});
