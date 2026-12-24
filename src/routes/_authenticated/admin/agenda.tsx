@@ -119,6 +119,7 @@ import {
   diaTemExpediente,
 } from "@/lib/agenda/expediente/business-hours";
 
+import { FichaDoClienteDialog } from "@/components/admin/ficha-do-cliente-dialog";
 import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
 import { LegendaDaAgenda } from "@/components/agenda/legenda-da-agenda";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
@@ -186,6 +187,8 @@ type Row = {
     id?: string;
     name: string;
     phone: string;
+    /** observação da equipe na ficha: sinal no cartão, texto só no detalhe */
+    notes?: string | null;
     birthday?: string | null;
     total_completed?: number | null;
     ultima_visita?: Array<{
@@ -549,7 +552,11 @@ function AgendaPage() {
             (depoisDe, tamanho) => {
               // consultar() já ordena por starts_at; com o id, a ordem é (starts_at, id),
               // a mesma do cursor
-              let q = consultar("name, phone").order("id", { ascending: true });
+              // o Mês é um mapa de contagem: não paga a observação
+              let q = consultar(view === "week" ? "id, name, phone, notes" : "name, phone").order(
+                "id",
+                { ascending: true },
+              );
               if (depoisDe) {
                 // cursor (horário, id): a página começa depois da última linha lida
                 q = q
@@ -572,7 +579,7 @@ function AgendaPage() {
           else data = lida.linhas;
         } else {
           const r = await consultar(
-            "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
+            "id, name, phone, notes, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
           )
             .eq("client.ultima_visita.status", "completed")
             .eq("client.ultima_visita.shop_id", shop.id)
@@ -581,7 +588,7 @@ function AgendaPage() {
           ({ data, error } = r);
           if (error) {
             logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
-            ({ data, error } = await consultar("name, phone"));
+            ({ data, error } = await consultar("id, name, phone, notes"));
           }
         }
       } catch (e) {
@@ -1011,6 +1018,11 @@ function AgendaPage() {
     if (!celular) setView((v) => (v === "lista" ? "day" : v));
   }, [celular]);
 
+  // a ficha aberta pelo detalhe, da loja em que foi aberta (trocar de loja fecha)
+  const [fichaAberta, setFichaAberta] = useState<{ id: string; loja: string } | null>(null);
+  if (fichaAberta && fichaAberta.loja !== shop?.id) setFichaAberta(null);
+  const idDaFicha = selectedAppointment?.client?.id;
+
   // o conteúdo do detalhe é o mesmo na folha (celular) e na caixa (desktop)
   const detalheDoAtendimento = selectedAppointment && (
     <div className="space-y-4">
@@ -1038,6 +1050,22 @@ function AgendaPage() {
         onChegou={registrarChegada}
         lojaId={shop?.id}
       />
+      {selectedAppointment.client?.notes?.trim() && (
+        <div className="rounded-lg border border-border p-3 text-sm">
+          <div className="font-medium">Observação da ficha</div>
+          <p className="whitespace-pre-wrap break-words">{selectedAppointment.client.notes}</p>
+        </div>
+      )}
+      {idDaFicha && shop && (
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={`Abrir ficha de ${selectedAppointment.client?.name ?? "Cliente"}`}
+          onClick={() => setFichaAberta({ id: idDaFicha, loja: shop.id })}
+        >
+          Abrir ficha
+        </Button>
+      )}
       <HistoricoDoAtendimento appointmentId={selectedAppointment.id} />
     </div>
   );
@@ -1534,6 +1562,15 @@ function AgendaPage() {
             {detalheDoAtendimento}
           </DialogContent>
         </Dialog>
+      )}
+
+      {fichaAberta && fichaAberta.loja === shop?.id && (
+        <FichaDoClienteDialog
+          shopId={fichaAberta.loja}
+          fichaId={fichaAberta.id}
+          onOpenChange={(aberto) => !aberto && setFichaAberta(null)}
+          onSalva={() => void loadRef.current()}
+        />
       )}
 
       <QuickBookingDialog

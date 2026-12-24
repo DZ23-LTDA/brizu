@@ -1,3 +1,6 @@
+import { StickyNote } from "lucide-react";
+
+import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { Badge } from "@/components/ui/badge";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { formatMoney, formatTimeBR } from "@/lib/comum/format";
@@ -14,7 +17,7 @@ export type AtendimentoDaLista = {
   professional_id: string | null;
   professional?: { name: string } | null;
   service?: { name: string } | null;
-  client?: { name: string; phone?: string | null } | null;
+  client?: { name: string; phone?: string | null; notes?: string | null } | null;
 };
 
 /**
@@ -67,6 +70,12 @@ export function CartaoDeAtendimento({
           {situacao.label}
         </Badge>
         <span className="text-sm tabular-nums">{formatMoney(a.price)}</span>
+        {a.client?.notes?.trim() && (
+          <span title={ROTULO_SELO.observacao} data-selo="observacao">
+            <StickyNote className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">{ROTULO_SELO.observacao}</span>
+          </span>
+        )}
       </span>
     </button>
   );

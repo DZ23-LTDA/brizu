@@ -7,7 +7,7 @@ import {
   slotPosition,
 } from "@/components/agenda/grade-dia";
 import { useEffect, useId, useMemo, useState, useRef, type KeyboardEvent } from "react";
-import { Cake, Crown, Repeat } from "lucide-react";
+import { Cake, Crown, Repeat, StickyNote } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { STATUS_SHELL, STATUS_TEXT } from "@/components/agenda/estilo-do-status";
@@ -59,6 +59,7 @@ const ROTULO_STATUS: Record<UiAppointmentStatus, string> = {
 };
 
 const ICONE_SELO: Record<Selo, typeof Cake> = {
+  observacao: StickyNote,
   aniversario_hoje: Cake,
   aniversario_semana: Cake,
   frequente: Repeat,

@@ -9,7 +9,7 @@ import { instanteNaLoja } from "@/lib/shop-clock";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 afterEach(cleanup);
 
-const desenhar = (minutos: number) => {
+const desenhar = (minutos: number, notes: string | null = null) => {
   const inicio = instanteNaLoja("2026-12-07", "09:00");
   render(
     <WeekView
@@ -23,7 +23,7 @@ const desenhar = (minutos: number) => {
           price: 50,
           professional_id: "p1",
           service: { name: "Corte longo" },
-          client: { name: "Ana" },
+          client: { name: "Ana", notes },
         },
       ]}
       weekStartISO="2026-12-06"
@@ -63,4 +63,13 @@ describe("cartão da semana conforme a altura", () => {
     for (const parte of ["Corte longo", "50,00"]) expect(botao.textContent).toContain(parte);
     if (minutos < 75) expect(botao.textContent).toMatch(/Corte longo$/);
   });
+});
+
+it("sinal de observação na ficha: aparece até no cartão baixo, sem o texto dela", () => {
+  const botao = desenhar(15, "Alergia a esmalte");
+  expect(botao.querySelector('[data-selo="observacao"]')).not.toBeNull();
+  expect(botao.textContent).toContain("Tem observação na ficha");
+  expect(botao.textContent).not.toContain("Alergia");
+  cleanup();
+  expect(desenhar(15).querySelector('[data-selo="observacao"]')).toBeNull();
 });

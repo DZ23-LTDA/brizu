@@ -7,7 +7,7 @@ import { TimelineDay } from "@/components/agenda/timeline-day";
 // ficava cortado era a situação e o valor.
 afterEach(cleanup);
 
-const desenhar = (minutos: number) => {
+const desenhar = (minutos: number, notes: string | null = null) => {
   const inicio = new Date("2031-11-10T12:00:00.000Z");
   render(
     <TimelineDay
@@ -23,7 +23,7 @@ const desenhar = (minutos: number) => {
           professional_id: "prof-1",
           professional: { name: "Bia" },
           service: { name: "Corte longo" },
-          client: { name: "Ana", phone: "11999999999" },
+          client: { name: "Ana", phone: "11999999999", notes },
         },
       ]}
       blocks={[]}
@@ -56,4 +56,11 @@ describe("cartão do atendimento conforme a altura", () => {
     expect(tela.nome.textContent).toContain("Corte longo");
     expect(tela.nome.textContent).toContain("Confirmado");
   });
+});
+
+it("sinal de observação na ficha no cartão do dia, sem o texto dela", () => {
+  const { nome } = desenhar(15, "Alergia a esmalte");
+  expect(nome.querySelector('[data-selo="observacao"]')).not.toBeNull();
+  expect(nome.textContent).toContain("Tem observação na ficha");
+  expect(nome.textContent).not.toContain("Alergia");
 });

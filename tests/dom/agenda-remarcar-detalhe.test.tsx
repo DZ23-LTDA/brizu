@@ -32,7 +32,7 @@ const AGENDAMENTO = {
   check_in_token: null,
   professional: { name: "Bia" },
   service: { name: "Corte" },
-  client: { id: "cli-1", name: "Ana", phone: "11999999999" },
+  client: { id: "cli-1", name: "Ana", phone: "11999999999", notes: null as string | null },
 };
 
 vi.mock("@tanstack/react-router", () => ({
@@ -104,6 +104,28 @@ vi.mock("@/components/agenda/timeline-day", () => ({
           </button>
         </span>
       ))}
+    </div>
+  ),
+}));
+// a ficha em si é provada em tests/dom/ficha-do-cliente.test.tsx; aqui, a ligação
+vi.mock("@/components/admin/ficha-do-cliente-dialog", () => ({
+  FichaDoClienteDialog: (p: {
+    shopId: string;
+    fichaId: string | null;
+    onOpenChange: (aberto: boolean) => void;
+    onSalva?: () => void;
+  }) => (
+    <div role="dialog" aria-label="Ficha do cliente">
+      {p.shopId}/{p.fichaId}
+      <button
+        type="button"
+        onClick={() => {
+          p.onSalva?.();
+          p.onOpenChange(false);
+        }}
+      >
+        gravar ficha
+      </button>
     </div>
   ),
 }));
@@ -245,5 +267,36 @@ describe("Agenda: Remarcar no detalhe", () => {
       ),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+describe("Agenda: observação e ficha no detalhe", () => {
+  beforeEach(() => {
+    AGENDAMENTO.status = "confirmed";
+    AGENDAMENTO.client.notes = null;
+  });
+
+  it("mostra a observação da ficha antes de atender", async () => {
+    AGENDAMENTO.client.notes = "Alergia a esmalte comum";
+    const detalhe = await abrirDetalhe();
+    expect(within(detalhe).getByText("Observação da ficha")).toBeTruthy();
+    expect(within(detalhe).getByText("Alergia a esmalte comum")).toBeTruthy();
+  });
+
+  it("sem observação não mostra o bloco, mas a ficha abre do mesmo jeito", async () => {
+    const detalhe = await abrirDetalhe();
+    expect(within(detalhe).queryByText("Observação da ficha")).toBeNull();
+    expect(within(detalhe).getByRole("button", { name: "Abrir ficha de Ana" })).toBeTruthy();
+  });
+
+  it("abre a ficha do cliente do atendimento, da loja ativa, e gravar relê a grade", async () => {
+    const detalhe = await abrirDetalhe();
+    fireEvent.click(within(detalhe).getByRole("button", { name: "Abrir ficha de Ana" }));
+    const ficha = await screen.findByRole("dialog", { name: "Ficha do cliente", hidden: true });
+    expect(ficha.textContent).toContain("loja-a/cli-1");
+    AGENDAMENTO.client.notes = "Prefere silêncio";
+    fireEvent.click(within(ficha).getByText("gravar ficha"));
+    expect(await screen.findByText("Prefere silêncio")).toBeTruthy();
+    expect(screen.queryByText("gravar ficha")).toBeNull();
   });
 });

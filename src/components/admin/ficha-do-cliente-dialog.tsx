@@ -81,11 +81,14 @@ export function FichaDoClienteDialog({
   shopId,
   fichaId,
   onOpenChange,
+  onSalva,
 }: {
   shopId: string;
   /** a ficha aberta; `null` fecha */
   fichaId: string | null;
   onOpenChange: (aberto: boolean) => void;
+  /** a ficha foi gravada (a agenda relê a grade) */
+  onSalva?: () => void;
 }) {
   const qc = useQueryClient();
   const id = useId();
@@ -164,6 +167,7 @@ export function FichaDoClienteDialog({
       void qc.invalidateQueries({ queryKey: ["clientes", shopId] });
       setCarregada(null);
       setForm(FORMULARIO_VAZIO);
+      onSalva?.();
       onOpenChange(false);
     } catch (e) {
       const texto = mensagemDeErroParaTela(e, "Não deu para salvar a ficha. Tente de novo.");

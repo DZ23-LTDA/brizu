@@ -14,6 +14,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
+import { StickyNote } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/comum/format";
@@ -29,6 +30,7 @@ import {
   ConfirmarConflitoGoogle,
   type MotivoDoAviso,
 } from "@/components/agenda/confirmar-conflito-google";
+import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +59,7 @@ export type WeekAppt = {
   price: number;
   professional_id: string | null;
   service: { name: string } | null;
-  client: { name: string } | null;
+  client: { name: string; notes?: string | null } | null;
 };
 
 function horaDoSlot(startHour: number, slotIdx: number): string {
@@ -493,6 +495,12 @@ function ApptBlock({
             <span aria-hidden="true"> · </span>
             <span className="sr-only">,</span> {formatMoney(appt.price)}
           </span>
+          {appt.client?.notes?.trim() && (
+            <span title={ROTULO_SELO.observacao} data-selo="observacao">
+              <StickyNote className="ml-1 inline h-3 w-3" aria-hidden="true" />
+              <span className="sr-only">, {ROTULO_SELO.observacao}</span>
+            </span>
+          )}
         </span>
         {/* escondido vai para o fim: o nome começa pelo que se vê (comando de voz) */}
         {height < ALTURA_DE_TRES_LINHAS && (

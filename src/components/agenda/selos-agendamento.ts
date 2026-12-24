@@ -1,5 +1,7 @@
 /**
  * Selos do cartão da agenda, só com dado real do cliente (nada inventado):
+ *  - observação: a ficha tem observação da equipe (o texto fica só no detalhe,
+ *    porque pode ser dado de saúde e a grade fica à vista no balcão);
  *  - aniversário no dia do atendimento, ou até 6 dias antes/depois ("semana");
  *  - cliente frequente: o MESMO critério do segmento "frequente" da view
  *    client_intelligence: 5+ atendimentos concluídos E o último concluído há até
@@ -13,6 +15,8 @@ export const VISITAS_FREQUENTE = 5;
 const DIAS_FREQUENTE = 45;
 
 export type ClienteDoCartao = {
+  /** observação da equipe na ficha (clients.notes) */
+  notes?: string | null;
   birthday?: string | null;
   total_completed?: number | null;
   /** clube ativo nesta loja (brizu_clientes_com_clube) */
@@ -25,9 +29,10 @@ export type ClienteDoCartao = {
   }> | null;
 } | null;
 
-export type Selo = "aniversario_hoje" | "aniversario_semana" | "frequente" | "clube";
+export type Selo = "observacao" | "aniversario_hoje" | "aniversario_semana" | "frequente" | "clube";
 
 export const ROTULO_SELO: Record<Selo, string> = {
+  observacao: "Tem observação na ficha",
   aniversario_hoje: "Aniversário hoje",
   aniversario_semana: "Aniversário nesta semana",
   frequente: `Cliente frequente (${VISITAS_FREQUENTE}+ visitas)`,
@@ -70,6 +75,7 @@ export function selosDoCliente(
   const daLoja = (s: { shop_id?: string | null }) => lojaId === null || s.shop_id === lojaId;
   if (!cliente) return [];
   const selos: Selo[] = [];
+  if (cliente.notes?.trim()) selos.push("observacao");
   if (cliente.birthday) {
     const dist = distanciaAniversario(cliente.birthday, dia);
     if (dist === 0) selos.push("aniversario_hoje");
