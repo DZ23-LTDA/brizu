@@ -1417,6 +1417,26 @@ e `brizu_definir_feriados_fechados` (invoker; os testes de paridade a executam c
 - **Voltar atrás:** `docs/deploy/rollback/20261124003140-desfaz-revoga-rotinas-sem-chamador.sql` devolve o
   GRANT a `authenticated`. Depois, regere a ACL do corte ou volte o commit.
 
+### 1.39 Migrações 002410 e 002850: a 002410 ganhou rollback, a 002850 fica sem, por desenho
+
+Levantamento M10 (24/12), lendo as duas migrações que a D9 deixou sem rollback:
+
+- **002410, fila de mídia do WhatsApp:** só CRIA objetos (a tabela `whatsapp_media_pedidos`, cinco funções e a
+  rotina `brizu-expirar-pedidos-de-midia`). A volta é simples e está em
+  `docs/deploy/rollback/20261124002410-desfaz-fila-de-midia-whatsapp.sql`: desagenda a rotina, apaga as cinco
+  funções e a tabela. Volte o app ANTES (o envio de mídia chama as funções). Perde só o registro dos pedidos
+  (aberto some; o anexo sobra no bucket e sai pela retenção); as mensagens já enfileiradas seguem. Depois, regere a
+  ACL do corte. A versão saiu de `sem-rollback-por-desenho.txt` e o ensaio de volta passa a cobri-la.
+- **002850, rotinas agendadas do app (R45):** NÃO tem rollback simples, e por isso continua em
+  `sem-rollback-por-desenho.txt`. A parte de esquema volta (apagar as oito funções e desagendar as nove rotinas
+  `brizu-lembretes`, `brizu-pedidos-de-avaliacao`, `brizu-sofia-insights`, `brizu-sofia-conteudo`,
+  `brizu-sofia-alertas-retorno`, `brizu-sofia-backtest-retorno`, `brizu-fila-da-sofia`, `brizu-blog` e
+  `brizu-limpeza-plataforma`), mas a migração também (1) desagenda do `cron.job` as rotinas do legado que chamam a
+  MESMA rota com outro nome (o comando delas não está no repositório e não dá para recriar) e (2) expira as
+  respostas antigas da Sofia que estavam na fila (`brizu_expirar_fila_da_sofia_antiga`: é dado, não esquema).
+  Voltar a "nada agendado" deixaria o app sem lembretes, pedidos de avaliação, respostas da Sofia e faxina. A volta
+  é o backup do passo 3.2.
+
 ---
 
 ## Etapa 2 — Abrir a janela

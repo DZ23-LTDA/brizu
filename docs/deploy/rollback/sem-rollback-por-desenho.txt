@@ -6,5 +6,4 @@
 #   anteriores-a <versão> <motivo>     (toda versão MENOR que essa)
 # Entrar nesta lista é decisão do orquestrador, registrada no commit.
 anteriores-a 20261124002390 anteriores ao roteiro de rollback por migração (o backup do passo 3.2 do roteiro de deploy cobre a volta)
-20261124002410 fila de mídia do WhatsApp: sem rollback escrito (levantamento da D9, 21/12); a volta é pelo backup do passo 3.2
-20261124002850 R45, rotinas agendadas: sem rollback escrito (levantamento da D9, 21/12); a volta é pelo backup do passo 3.2
+20261124002850 R45, rotinas agendadas: sem rollback por desenho (levantamento M10, 24/12): desagenda rotinas do legado de outro nome e expira respostas antigas da Sofia, o que não volta; ver roteiro 1.38. A volta é pelo backup do passo 3.2
