@@ -198,38 +198,9 @@ CREATE TRIGGER prova_contatos_fora_$TOKEN BEFORE INSERT ON public.outbox_events
   EXECUTE FUNCTION provas_concorrencia.contatos_fora_$TOKEN();
 SQL
 
-# espera a conexão de fundo desta execução estar em pg_sleep (já com a trava)
-esperar_trava() {
-  for _ in $(seq 1 60); do
-    [ "$($DB -c "select count(*) from pg_stat_activity
-        where application_name = '$RUN' and wait_event = 'PgSleep' and pid <> pg_backend_pid()")" = "1" ] && return 0
-    sleep 0.5
-  done
-  echo "FALHOU: a conexão de fundo não pegou a trava em 30 s"
-  sed 's/^/  A: /' "$TMP/a" 2>/dev/null | head -5
-  exit 1
-}
-ms() { date +%s%3N; }
-
-# A: abre transação, roda o SELECT $1 (resultado marcado com "A:" em $TMP/a),
-# segura por 8 s e confirma
-segurar() {
-  printf "BEGIN;\nSELECT 'A:' || (%s)::text;\nSELECT pg_sleep(8);\nCOMMIT;\n" "${1%;}" \
-    | reg_db -q >"$TMP/a" 2>&1 &
-  PA=$!
-  esperar_trava
-}
-# B: com A segurando, roda $1 até 30 s; precisa ESPERAR (>= 2 s) e terminar
-# sem erro (impasse viraria erro 40P01). Resultado em $R, espera em $ESPEROU ms.
-no_meio() {
-  T0=$(ms)
-  R=$(printf "SET statement_timeout = '30s';\n%s\n" "$1" | $DB | tail -1) \
-    || { echo "FALHOU ($2): a segunda conexão deu erro (impasse ou tempo esgotado)"; exit 1; }
-  ESPEROU=$(( $(ms) - T0 ))
-  wait "$PA" || { echo "FALHOU ($2): a primeira conexão deu erro"; exit 1; }
-  RA=$(sed -n 's/^A://p' "$TMP/a" | tail -1)
-  [ "$ESPEROU" -ge 2000 ] || { echo "FALHOU ($2): a segunda conexão não esperou a primeira (${ESPEROU} ms)"; exit 1; }
-}
+# a segunda conexão tem de terminar sem erro (impasse viraria erro 40P01)
+NO_MEIO_EXIGE_SUCESSO=1
+. "$(dirname "$0")/lib/concorrencia-provada.inc"
 pendentes() {
   $DB -c "select count(*) from public.outbox_events
            where channel = 'google_contacts' and aggregate_id = '$1' and status = 'PENDING'"
@@ -241,8 +212,8 @@ zerar_fila() {
 RESERVAR="SELECT public.brizu_reservar_contato_google('$C1', '$LOJA', '$PROF', 'dona@gmail.com');"
 
 # ── 1. reserva x reserva ─────────────────────────────────────────────────────
-segurar "$RESERVAR"
-no_meio "$RESERVAR" "reserva x reserva"
+segurar "" "$RESERVAR"
+no_meio "" "$RESERVAR" "reserva x reserva"
 case "$RA" in criar:*) ;; *) echo "FALHOU (reserva x reserva): a primeira devia criar, veio '$RA'"; exit 1;; esac
 [ "$R" = "ocupado" ] || { echo "FALHOU (reserva x reserva): a segunda devia ver 'ocupado', veio '$R'"; exit 1; }
 N=$($DB -c "select count(*) from public.client_google_contacts where client_id = '$C1'")
@@ -252,8 +223,8 @@ echo "  ok: reserva x reserva (uma linha, a segunda esperou ${ESPEROU} ms e viu 
 # ── 2. renovação e reserva, nas duas ordens ──────────────────────────────────
 SENHA=$($DB -c "update public.client_google_contacts set reservado_em = clock_timestamp() - interval '2 minutes'
                  where client_id = '$C1' returning reserva" | head -1)
-segurar "SELECT public.brizu_renovar_reserva_contato('$C1', '$SENHA');"
-no_meio "$RESERVAR" "renova e depois reserva"
+segurar "" "SELECT public.brizu_renovar_reserva_contato('$C1', '$SENHA');"
+no_meio "" "$RESERVAR" "renova e depois reserva"
 [ "$RA" = "true" ] || { echo "FALHOU (renova e depois reserva): a renovação devia valer, veio '$RA'"; exit 1; }
 [ "$R" = "ocupado" ] || { echo "FALHOU (renova e depois reserva): a reserva devia ver 'ocupado', veio '$R'"; exit 1; }
 [ "$($DB -c "select reserva from public.client_google_contacts where client_id = '$C1'")" = "$SENHA" ] \
@@ -262,8 +233,8 @@ echo "  ok: renova e depois reserva (esperou ${ESPEROU} ms; ocupado, senha manti
 
 $DB -c "update public.client_google_contacts set reservado_em = clock_timestamp() - interval '2 minutes'
          where client_id = '$C1'" >/dev/null
-segurar "$RESERVAR"
-no_meio "SELECT public.brizu_renovar_reserva_contato('$C1', '$SENHA');" "reserva e depois renova"
+segurar "" "$RESERVAR"
+no_meio "" "SELECT public.brizu_renovar_reserva_contato('$C1', '$SENHA');" "reserva e depois renova"
 case "$RA" in reconciliar:*) ;; *) echo "FALHOU (reserva e depois renova): a reserva devia reconciliar, veio '$RA'"; exit 1;; esac
 [ "$R" = "f" ] || { echo "FALHOU (reserva e depois renova): a senha antiga não pode renovar, veio '$R'"; exit 1; }
 [ "$($DB -c "select reserva::text from public.client_google_contacts where client_id = '$C1'")" = "${RA#reconciliar:}" ] \
@@ -277,9 +248,9 @@ GATILHO="SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C2', '$PROF',
 for ORDEM in recuperacao-primeiro gatilho-primeiro; do
   zerar_fila
   if [ "$ORDEM" = recuperacao-primeiro ]; then
-    segurar "$RECUPERA"; no_meio "$GATILHO" "fila ($ORDEM)"
+    segurar "" "$RECUPERA"; no_meio "" "$GATILHO" "fila ($ORDEM)"
   else
-    segurar "$GATILHO"; no_meio "$RECUPERA" "fila ($ORDEM)"
+    segurar "" "$GATILHO"; no_meio "" "$RECUPERA" "fila ($ORDEM)"
   fi
   [ "$RA" = "true" ] && [ "$R" = "f" ] \
     || { echo "FALHOU (fila $ORDEM): esperado true e f, veio '$RA' e '$R'"; exit 1; }
@@ -300,13 +271,13 @@ for ORDEM in importacao-primeiro fila-primeiro; do
   if [ "$ORDEM" = importacao-primeiro ]; then
     # a fila chega no meio: o pendente que a importação criou fica (mesmo
     # pedido), com o profissional de quem gravou por último (a fila)
-    segurar "$IMPORTAR"; no_meio "$FILA3" "importação x fila ($ORDEM)"
+    segurar "" "$IMPORTAR"; no_meio "" "$FILA3" "importação x fila ($ORDEM)"
     [ "$R" = "f" ] || { echo "FALHOU (importação x fila, $ORDEM): a fila por cliente devia ver o pedido e devolver f, veio '$R'"; exit 1; }
     ESPERADO=$NOVO
   else
     # a importação chega no meio: o pendente que a fila criou fica, com o
     # profissional de quem gravou por último (a importação, o atual da loja)
-    segurar "$FILA3"; no_meio "$IMPORTAR" "importação x fila ($ORDEM)"
+    segurar "" "$FILA3"; no_meio "" "$IMPORTAR" "importação x fila ($ORDEM)"
     [ "$RA" = "true" ] || { echo "FALHOU (importação x fila, $ORDEM): a fila por cliente devia inserir, veio '$RA'"; exit 1; }
     ESPERADO=$PROF
   fi
@@ -338,8 +309,8 @@ SQL
 )
 ANTIGO=$(echo "$ANTIGO" | grep -E '^[0-9a-f-]{36}$' | tail -1)
 [ -n "$ANTIGO" ] || { echo "FALHOU: não montei o pedido em processamento"; exit 1; }
-segurar "SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C4', '$PROF', false);"
-no_meio "WITH u AS (UPDATE public.outbox_events SET status = 'PENDING', attempt_count = attempt_count + 1
+segurar "" "SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C4', '$PROF', false);"
+no_meio "" "WITH u AS (UPDATE public.outbox_events SET status = 'PENDING', attempt_count = attempt_count + 1
           WHERE id = '$ANTIGO' RETURNING status::text || '|' || coalesce(last_error, '') AS r) SELECT r FROM u;" "nova tentativa x gatilho"
 [ "$RA" = "true" ] || { echo "FALHOU (nova tentativa x gatilho): o gatilho devia inserir, veio '$RA'"; exit 1; }
 [ "$R" = "DEAD_LETTER|substituido_por_pedido_novo" ] \
@@ -352,30 +323,19 @@ echo "  ok: nova tentativa x gatilho do cliente (esperou ${ESPEROU} ms; substitu
 # grava nada com o antigo (o pendente que a fila criou com o novo fica) ───────
 zerar_fila
 $DB -c "update public.professional_calendar_tokens set contatos_importados_em = NULL where professional_id = '$PROF'" >/dev/null
-# C segura a trava da loja
-segurar "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('brizu-contatos:$LOJA', 0))) AS t;"
-# a importação do profissional ANTIGO começa e fica esperando a trava
-printf "SELECT 'I:' || public.brizu_enfileirar_contatos_da_loja('%s', 1000)::text;\n" "$PROF" \
-  | reg_db -q >"$TMP/i" 2>&1 &
-PI=$!
-for _ in $(seq 1 60); do
-  [ "$($DB -c "select count(*) from pg_stat_activity
-      where application_name = '$RUN' and wait_event_type = 'Lock' and query like '%brizu_enfileirar_contatos_da_loja%'")" = "1" ] && break
-  sleep 0.5
-done
-# o dono passa os Contatos para o segundo profissional; a fila grava com ele
-$DB >/dev/null <<SQL
-UPDATE public.professional_calendar_tokens SET state = 'TOKEN_EXPIRED' WHERE professional_id = '$PROF';
+# C segura a trava da loja; a importação do profissional ANTIGO começa e fica
+# esperando a trava; enquanto ela espera, o dono passa os Contatos para o
+# segundo profissional e a fila grava com ele (DURANTE)
+segurar "" "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('brizu-contatos:$LOJA', 0))) AS t;"
+DURANTE="UPDATE public.professional_calendar_tokens SET state = 'TOKEN_EXPIRED' WHERE professional_id = '$PROF';
 INSERT INTO public.professional_calendar_tokens
   (professional_id, provider, state, scope, email, refresh_token_enc, contatos_importados_em)
 VALUES ('$P2', 'google', 'CONNECTED',
         'openid https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/calendar.events',
         'dona2@gmail.com', 'enc-sintetico-2', now());
-SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C2', '$P2', true);
-SQL
-wait "$PA" || { echo "FALHOU (troca de profissional): a conexão da trava deu erro"; exit 1; }
-wait "$PI" || { echo "FALHOU (troca de profissional): a importação deu erro"; exit 1; }
-RI=$(sed -n 's/^I://p' "$TMP/i" | tail -1)
+SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C2', '$P2', true) \\g /dev/null"
+no_meio "" "SELECT public.brizu_enfileirar_contatos_da_loja('$PROF', 1000);" "troca de profissional"
+RI=$R
 [ "$RI" = "0" ] || { echo "FALHOU (troca de profissional): a importação do antigo devia sair sem gravar, veio '$RI'"; exit 1; }
 P=$($DB -c "select payload->>'professional_id' from public.outbox_events
              where channel = 'google_contacts' and aggregate_id = '$C2' and status = 'PENDING'")

@@ -135,43 +135,10 @@ equipe_entra() {
   $DB -q -c "insert into public.shop_members (shop_id, user_id, role) values ('$LOJA', '$PROF', 'reception') on conflict do nothing" >/dev/null
 }
 
-esperar_trava() {
-  for _ in $(seq 1 60); do
-    [ "$($DB -c "select count(*) from pg_stat_activity
-        where application_name = '$RUN' and wait_event = 'PgSleep' and pid <> pg_backend_pid()")" = "1" ] && return 0
-    sleep 0.5
-  done
-  echo "FALHOU: a conexão de fundo não pegou a trava em 30 s"
-  sed 's/^/  A: /' "$TMP/a" 2>/dev/null | head -5
-  exit 1
-}
-ms() { date +%s%3N; }
-# $1 = preparo da sessão (papel), $2 = comando que segura a trava (uma instrução)
-segurar() {
-  printf "%s\nBEGIN;\n%s;\nSELECT 'A:ok';\nSELECT pg_sleep(8);\nCOMMIT;\n" "$1" "${2%;}" \
-    | reg_db -q >"$TMP/a" 2>&1 &
-  PA=$!
-  esperar_trava
-}
-# $1 = preparo, $2 = comando da segunda conexão, $3 = nome do cenário, $4 = "espera" ou "na-hora"
-no_meio() {
-  T1=$(ms)
-  TUDO=$(printf "%s\nSET statement_timeout = '30s';\n%s\n" "$1" "$2" | $DB -q 2>&1) || true
-  R=$(printf '%s\n' "$TUDO" | grep -v '^CONTEXT:' | tail -1)
-  ESPEROU=$(( $(ms) - T1 ))
-  wait "$PA" || { echo "FALHOU ($3): a primeira conexão deu erro"; sed 's/^/  A: /' "$TMP/a" | head -5; exit 1; }
-  grep -q '^A:ok$' "$TMP/a" || { echo "FALHOU ($3): a primeira conexão não terminou"; sed 's/^/  A: /' "$TMP/a" | head -5; exit 1; }
-  # a primeira segura 8 s: esperar a trava passa de 5 s; a recusa sem trava fica
-  # bem abaixo, mesmo com a demora de abrir a conexão (docker exec) sob carga
-  if [ "${4:-espera}" = "espera" ]; then
-    [ "$ESPEROU" -ge 2000 ] || { echo "FALHOU ($3): a segunda conexão não esperou a primeira (${ESPEROU} ms, veio '$R')"; exit 1; }
-  else
-    [ "$ESPEROU" -lt 5000 ] || { echo "FALHOU ($3): a segunda conexão esperou (${ESPEROU} ms), devia ser recusada na hora"; exit 1; }
-  fi
-}
+. "$(dirname "$0")/lib/concorrencia-provada.inc"
 
 # ── 1. registro segura; logout no meio: vale o logout ───────────────────────
-segurar "$COMO_SERVIDOR" "$(registrar "$DONA")"
+segurar "$COMO_SERVIDOR" "$(registrar "$DONA")" instrucao
 no_meio "$COMO_SERVIDOR" "$(desligar "$DONA");" "registro -> logout"
 [ "$R" = "1" ] && [ "$(ativas)" = "0" ] \
   || { echo "FALHOU (registro -> logout): o logout devia desativar a linha recém-gravada (B='$R', $(ativas) ativas)"; exit 1; }
@@ -179,7 +146,7 @@ echo "  ok: registro -> logout (o logout esperou ${ESPEROU} ms; nenhuma ativa)"
 
 # ── 2. logout segura; registro no meio: vale o registro ─────────────────────
 $DB -q -c "SET ROLE service_role; $(registrar "$DONA")" >/dev/null
-segurar "$COMO_SERVIDOR" "$(desligar "$DONA")"
+segurar "$COMO_SERVIDOR" "$(desligar "$DONA")" instrucao
 no_meio "$COMO_SERVIDOR" "$(registrar "$DONA");" "logout -> registro"
 [ "$R" = "t" ] && [ "$(ativas)" = "1" ] \
   || { echo "FALHOU (logout -> registro): o registro devia ficar ativo (B='$R', $(ativas) ativas)"; exit 1; }
@@ -188,7 +155,7 @@ echo "  ok: logout -> registro (o registro esperou ${ESPEROU} ms; uma ativa)"
 # ── 3. a equipe sai da loja e segura; registro dela no meio: recusa ─────────
 $DB -q -c "SET ROLE service_role; $(desligar "$DONA")" >/dev/null
 equipe_entra
-segurar "" "DELETE FROM public.shop_members WHERE shop_id = '$LOJA' AND user_id = '$PROF'"
+segurar "" "DELETE FROM public.shop_members WHERE shop_id = '$LOJA' AND user_id = '$PROF'" instrucao
 no_meio "$COMO_SERVIDOR" "$(registrar "$PROF");" "saída da equipe -> registro"
 printf '%s\n' "$TUDO" | grep -q 'forbidden_shop' && [ "$(ativas)" = "0" ] \
   || { echo "FALHOU (saída -> registro): o registro devia ser recusado (B='$R', $(ativas) ativas)"; exit 1; }
@@ -196,7 +163,7 @@ echo "  ok: saída da equipe -> registro (o registro esperou ${ESPEROU} ms; forb
 
 # ── 4. registro da equipe segura; saída da equipe no meio: desativa ─────────
 equipe_entra
-segurar "$COMO_SERVIDOR" "$(registrar "$PROF")"
+segurar "$COMO_SERVIDOR" "$(registrar "$PROF")" instrucao
 no_meio "" "DELETE FROM public.shop_members WHERE shop_id = '$LOJA' AND user_id = '$PROF';" "registro -> saída da equipe"
 [ "$(ativas)" = "0" ] \
   || { echo "FALHOU (registro -> saída): o gatilho devia desativar a linha recém-gravada ($(ativas) ativas)"; exit 1; }
@@ -204,12 +171,12 @@ echo "  ok: registro -> saída da equipe (a saída esperou ${ESPEROU} ms; nenhum
 
 # ── 5. registro segura; escrita direta do app no meio: recusada na hora ─────
 equipe_entra
-segurar "$COMO_SERVIDOR" "$(registrar "$PROF")"
+segurar "$COMO_SERVIDOR" "$(registrar "$PROF")" instrucao
 no_meio "$COMO_APP" "UPDATE public.device_tokens SET is_active = false WHERE token = '$APARELHO';" "registro -> escrita direta" "na-hora"
 printf '%s\n' "$TUDO" | grep -q 'permission denied' \
   || { echo "FALHOU (escrita direta): o UPDATE do app devia ser recusado por falta de privilégio (veio '$R')"; exit 1; }
 [ "$(ativas)" = "1" ] \
   || { echo "FALHOU (escrita direta): o registro devia terminar ativo ($(ativas) ativas)"; exit 1; }
-echo "  ok: registro -> escrita direta (recusada em ${ESPEROU} ms; o registro ficou ativo)"
+echo "  ok: registro -> escrita direta (recusada sem esperar a trava; o registro ficou ativo)"
 
 OK=1

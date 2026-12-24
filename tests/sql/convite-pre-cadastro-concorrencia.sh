@@ -134,32 +134,7 @@ emitir() { # $1 = semente do token, $2 = o status que a plataforma viu (20261124
 ativo() { $DB -c "select id from public.pre_registration_claim_invites where pre_registration_id = '$CAD' and status = 'ACTIVE'"; }
 situacao() { $DB -c "select status from public.pre_registered_businesses where id = '$CAD'"; }
 
-esperar_trava() {
-  for _ in $(seq 1 60); do
-    [ "$($DB -c "select count(*) from pg_stat_activity
-        where application_name = '$RUN' and wait_event = 'PgSleep' and pid <> pg_backend_pid()")" = "1" ] && return 0
-    sleep 0.5
-  done
-  echo "FALHOU: a conexão de fundo não pegou a trava em 30 s"
-  sed 's/^/  A: /' "$TMP/a" 2>/dev/null | head -5
-  exit 1
-}
-ms() { date +%s%3N; }
-segurar() {
-  printf "%s\nBEGIN;\nSELECT 'A:' || (%s)::text;\nSELECT pg_sleep(8);\nCOMMIT;\n" "$1" "${2%;}" \
-    | reg_db -q >"$TMP/a" 2>&1 &
-  PA=$!
-  esperar_trava
-}
-no_meio() {
-  T1=$(ms)
-  TUDO=$(printf "%s\nSET statement_timeout = '30s';\n%s\n" "$1" "$2" | $DB -q 2>&1) || true
-  R=$(printf '%s\n' "$TUDO" | grep -v '^CONTEXT:' | tail -1)
-  ESPEROU=$(( $(ms) - T1 ))
-  wait "$PA" || { echo "FALHOU ($3): a primeira conexão deu erro"; sed 's/^/  A: /' "$TMP/a" | head -5; exit 1; }
-  RA=$(sed -n 's/^A://p' "$TMP/a" | tail -1)
-  [ "$ESPEROU" -ge 2000 ] || { echo "FALHOU ($3): a segunda conexão não esperou a primeira (${ESPEROU} ms, veio '$R')"; exit 1; }
-}
+. "$(dirname "$0")/lib/concorrencia-provada.inc"
 
 # primeiro convite (sem concorrência): cadastro INVITED
 V1=$(printf "%s\n%s;\n" "$COMO_SERVIDOR" "$(emitir conc-convite-1 READY_FOR_INVITE)" | $DB -q | tail -1)

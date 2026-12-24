@@ -160,34 +160,9 @@ SQL
 COMO_DONA="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"sub\":\"$DONO\",\"role\":\"authenticated\"}',false) \\g /dev/null"
 COMO_CLI="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"sub\":\"$CLI\",\"role\":\"authenticated\"}',false) \\g /dev/null"
 
-esperar_trava() {
-  for _ in $(seq 1 60); do
-    [ "$($DB -c "select count(*) from pg_stat_activity
-        where application_name = '$RUN' and wait_event = 'PgSleep' and pid <> pg_backend_pid()")" = "1" ] && return 0
-    sleep 0.5
-  done
-  echo "FALHOU: a conexão de fundo não pegou a trava em 30 s"
-  sed 's/^/  A: /' "$TMP/a" 2>/dev/null | head -5
-  exit 1
-}
-ms() { date +%s%3N; }
-# A: como $1, abre transação, roda o SELECT $2, segura 8 s e confirma
-segurar() {
-  printf "%s\nBEGIN;\nSELECT 'A:' || (%s)::text;\nSELECT pg_sleep(8);\nCOMMIT;\n" "$1" "${2%;}" \
-    | reg_db -q >"$TMP/a" 2>&1 &
-  PA=$!
-  esperar_trava
-}
-# B: como $1, com A segurando, roda $2 até 30 s; precisa ESPERAR e terminar sem erro
-no_meio() {
-  T1=$(ms)
-  R=$(printf "%s\nSET statement_timeout = '30s';\n%s\n" "$1" "$2" | $DB -q | tail -1) \
-    || { echo "FALHOU ($3): a segunda conexão deu erro (impasse ou tempo esgotado)"; exit 1; }
-  ESPEROU=$(( $(ms) - T1 ))
-  wait "$PA" || { echo "FALHOU ($3): a primeira conexão deu erro"; exit 1; }
-  RA=$(sed -n 's/^A://p' "$TMP/a" | tail -1)
-  [ "$ESPEROU" -ge 2000 ] || { echo "FALHOU ($3): a segunda conexão não esperou a primeira (${ESPEROU} ms)"; exit 1; }
-}
+# a segunda conexão tem de terminar sem erro (impasse viraria erro 40P01)
+NO_MEIO_EXIGE_SUCESSO=1
+. "$(dirname "$0")/lib/concorrencia-provada.inc"
 
 # ── 1. a gerência move B para X primeiro; o cliente tenta A em X ─────────────
 montar_atendimentos

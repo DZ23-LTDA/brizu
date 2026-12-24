@@ -130,32 +130,7 @@ registrar() {
 ativas() { $DB -c "select count(*) from public.device_tokens where token = '$APARELHO' and is_active"; }
 dono_ativo() { $DB -c "select user_id from public.device_tokens where token = '$APARELHO' and is_active"; }
 
-esperar_trava() {
-  for _ in $(seq 1 60); do
-    [ "$($DB -c "select count(*) from pg_stat_activity
-        where application_name = '$RUN' and wait_event = 'PgSleep' and pid <> pg_backend_pid()")" = "1" ] && return 0
-    sleep 0.5
-  done
-  echo "FALHOU: a conexão de fundo não pegou a trava em 30 s"
-  sed 's/^/  A: /' "$TMP/a" 2>/dev/null | head -5
-  exit 1
-}
-ms() { date +%s%3N; }
-segurar() {
-  printf "%s\nBEGIN;\nSELECT 'A:' || (%s)::text;\nSELECT pg_sleep(8);\nCOMMIT;\n" "$1" "${2%;}" \
-    | reg_db -q >"$TMP/a" 2>&1 &
-  PA=$!
-  esperar_trava
-}
-no_meio() {
-  T1=$(ms)
-  TUDO=$(printf "%s\nSET statement_timeout = '30s';\n%s\n" "$1" "$2" | $DB -q 2>&1) || true
-  R=$(printf '%s\n' "$TUDO" | grep -v '^CONTEXT:' | tail -1)
-  ESPEROU=$(( $(ms) - T1 ))
-  wait "$PA" || { echo "FALHOU ($3): a primeira conexão deu erro"; sed 's/^/  A: /' "$TMP/a" | head -5; exit 1; }
-  RA=$(sed -n 's/^A://p' "$TMP/a" | tail -1)
-  [ "$ESPEROU" -ge 2000 ] || { echo "FALHOU ($3): a segunda conexão não esperou a primeira (${ESPEROU} ms, veio '$R')"; exit 1; }
-}
+. "$(dirname "$0")/lib/concorrencia-provada.inc"
 
 # ── 1. a dona registra e segura; a cliente registra o mesmo aparelho no meio ──
 segurar "$COMO_SERVIDOR" "$(registrar "$DONA")"

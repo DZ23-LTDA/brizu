@@ -57,13 +57,14 @@ fi
 
 OK=0
 DA_VEZ=0
+TMP=$(mktemp -d)
 limpar() {
   ST=$?
   # o fim é desta execução: a vida para de vigiar (senão derrubar as
   # sessões dela abaixo, inclusive a vida, viraria "vida caiu" e TERM no trap)
   vida_soltar
   set +e
-  # as conexões de fundo (pg_sleep de 4 s) terminam sozinhas; espera os jobs,
+  # encerra os jobs de fundo,
   # menos o trinco (que segura a exclusão mútua até a limpeza terminar) e a vida
   for J in $(jobs -p); do
     [ "$J" = "${PT:-}" ] || [ "$J" = "${PVIDA:-}" ] || kill "$J" 2>/dev/null
@@ -81,6 +82,7 @@ limpar() {
   execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
   for J in $(jobs -p); do kill "$J" 2>/dev/null; done
   wait 2>/dev/null
+  rm -rf "$TMP"
   # o "ok" só sai depois da limpeza conferida
   if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: feriados concorrência"; fi
   [ "$ST" = "0" ] || exit "$ST"
@@ -128,22 +130,9 @@ SQL
 )
 
 
-# espera uma conexão de fundo desta execução estar em pg_sleep (já com a trava)
-esperar_trava() {
-  for _ in $(seq 1 60); do
-    [ "$($DB -c "select count(*) from pg_stat_activity
-        where application_name = '$RUN' and wait_event = 'PgSleep' and pid <> pg_backend_pid()")" = "1" ] && return 0
-    sleep 0.5
-  done
-  echo "FALHOU: a conexão de fundo não pegou a trava em 30 s"; exit 1
-}
-
-# A: segura a trava do profissional por 8 s, com a chave ÚNICA que toda
-# reserva usa desde a 20261124002300 (private.trava_profissional:
-# 'booking-professional:' || profissional)
-printf "BEGIN;\nSELECT pg_advisory_xact_lock(hashtextextended('booking-professional:%s', 0));\nSELECT pg_sleep(8);\nCOMMIT;\n" "$PROF" | reg_db >/dev/null 2>&1 &
-PA=$!
-esperar_trava
+# a segunda conexão tem de terminar sem erro (impasse viraria erro 40P01)
+NO_MEIO_EXIGE_SUCESSO=1
+. "$(dirname "$0")/lib/concorrencia-provada.inc"
 
 FECHAR="SET ROLE authenticated;
 SELECT set_config('request.jwt.claims','{\"sub\":\"$DONO\",\"role\":\"authenticated\"}',false);
@@ -154,32 +143,16 @@ SELECT public.brizu_definir_feriados_fechados('$LOJA', true, jsonb_build_array(j
   'starts_at',(:'dia'::date)::timestamp AT TIME ZONE 'America/Sao_Paulo',
   'ends_at',(:'dia'::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')));"
 
-# B: com A segurando a trava, o fechamento não pode passar em 1,5 s
-if echo "$FECHAR" | sed 's/LIMITE/1500ms/' | $DB >/dev/null 2>&1; then
-  echo "FALHOU: fechamento não esperou a trava da reserva"; exit 1
-fi
-# espera só A (o trinco também é um job de fundo e fica até o fim)
-wait "$PA" || true
-# Depois que A solta, o fechamento passa
-N=$(echo "$FECHAR" | sed 's/LIMITE/20s/' | $DB | tail -1)
-[ "$N" = "1" ] || { echo "FALHOU: fechamento após soltar a trava devolveu '$N'"; exit 1; }
-# Profissional novo durante um fechamento em andamento: tem de esperar (C segura a
-# trava da loja como o fechamento faz; o INSERT não pode passar em 1,5 s).
-printf "BEGIN;
-SELECT pg_advisory_xact_lock(hashtextextended('brizu_feriados:%s', 0));
-SELECT pg_sleep(8);
-COMMIT;
-" "$LOJA" | reg_db >/dev/null 2>&1 &
-PC=$!
-esperar_trava
-if printf "SET statement_timeout = '1500ms';
-INSERT INTO public.professionals (shop_id, name) VALUES ('%s', 'Nova');
-" "$LOJA" | $DB >/dev/null 2>&1; then
-  echo "FALHOU: profissional novo não esperou o fechamento do feriado"; exit 1
-fi
-wait "$PC" || true
-printf "INSERT INTO public.professionals (shop_id, name) VALUES ('%s', 'Nova');
-" "$LOJA" | $DB >/dev/null
+# A: segura a trava do profissional, com a chave ÚNICA que toda reserva usa
+# desde a 20261124002300 (private.trava_profissional: 'booking-professional:' ||
+# profissional). B: o fechamento ESPERA a trava e, solta, passa.
+segurar "" "SELECT pg_advisory_xact_lock(hashtextextended('booking-professional:$PROF', 0))" instrucao
+no_meio "" "$(printf '%s\n' "$FECHAR" | sed 's/LIMITE/30s/')" "fechamento x reserva"
+[ "$R" = "1" ] || { echo "FALHOU: fechamento após soltar a trava devolveu '$R'"; exit 1; }
+# Profissional novo durante um fechamento em andamento: A segura a trava da loja
+# como o fechamento faz; o INSERT ESPERA e, solta a trava, entra.
+segurar "" "SELECT pg_advisory_xact_lock(hashtextextended('brizu_feriados:$LOJA', 0))" instrucao
+no_meio "" "INSERT INTO public.professionals (shop_id, name) VALUES ('$LOJA', 'Nova');" "profissional novo x fechamento"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1
