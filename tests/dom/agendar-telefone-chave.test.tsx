@@ -70,6 +70,19 @@ function chaveDaChamada(n: number): string {
   return init.headers["Idempotency-Key"]!;
 }
 
+/**
+ * O relógio de 30 s do envio só começa quando a requisição sai, e antes disso o envio espera o
+ * resumo SHA-256 do pedido (assíncrono de verdade, fora do relógio falso). Avançar o relógio
+ * antes de o fetch ser chamado deixa o limite para depois do avanço: sob carga o aviso nunca vem.
+ */
+async function passarDoLimiteDoEnvio() {
+  // espera um fato (o fetch saiu), não um prazo: o limite é folgado para não virar outra corrida
+  await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(1), { timeout: 10_000 });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+  });
+}
+
 const resposta = (status: number, corpo: unknown) =>
   Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(corpo) });
 
@@ -372,9 +385,7 @@ describe("último passo do agendamento", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     tela();
     await enviar();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(31_000);
-    });
+    await passarDoLimiteDoEnvio();
     const aviso = await screen.findByTestId("aviso-sem-resposta", {}, { timeout: 5000 });
     expect(aviso.textContent).toMatch(/pode ter sido feito/);
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
@@ -402,9 +413,7 @@ describe("último passo do agendamento", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     tela();
     await enviar();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(31_000);
-    });
+    await passarDoLimiteDoEnvio();
     await screen.findByTestId("aviso-sem-resposta", {}, { timeout: 5000 });
     expect(toast.error).not.toHaveBeenCalled();
   }, 20_000);
