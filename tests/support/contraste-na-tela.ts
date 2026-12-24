@@ -13,7 +13,8 @@
  *   comum, 3:1 para texto grande); no modo "elemento", cada elemento do
  *   seletor com hover (botões, atalhos), com o mínimo da entrada. Toda camada
  *   precisa de uma entrada "bloco": o elemento da camada leva data-conferido="id"
- *   e o e2e mede todo texto dele (inclusive um texto novo sobre a foto).
+ *   e o e2e mede todo texto dele (inclusive um texto novo sobre a foto). Um elemento
+ *   fora de qualquer bloco com foto (o rodapé) pode ser "elemento" sem camada nem cores.
  *
  * Rodar a conferência (dev server de pé):
  *   E2E_BASE_URL=http://localhost:3100 npx playwright test tests/e2e/contraste-foto.spec.ts --project=desktop-chromium
@@ -21,10 +22,14 @@
 export type Conferido = {
   /** modo bloco: o data-conferido do elemento da camada (seletor `[data-conferido="id"]`) */
   id?: string;
-  /** assinatura da camada de foto/textura do bloco (sha1, 10 hex) */
-  camada: string;
-  /** cores de texto ("texto|") e pares ("texto|fundo/NN") conferidos neste bloco */
-  chaves: string[];
+  /**
+   * assinatura da camada de foto/textura do bloco (sha1, 10 hex). Só falta em elemento fora de
+   * qualquer bloco com foto (o rodapé: fundo marinho sólido): sem camada no código não há
+   * assinatura a prender, e o que vale é a medida do e2e a cada rodada.
+   */
+  camada?: string;
+  /** cores de texto ("texto|") e pares ("texto|fundo/NN") conferidos neste bloco (vazio sem camada) */
+  chaves?: string[];
   /** "bloco": todo texto do seletor; "elemento": cada elemento, com hover */
   modo: "bloco" | "elemento";
   /** mínimo no modo elemento (4,5 texto, 3 ícone); no bloco vem do tamanho da fonte */
@@ -39,6 +44,13 @@ export type Conferido = {
    * a uma com rolagem até cada foto carregar.
    */
   prazoMs?: number;
+  /**
+   * O elemento fica no fim da página (o rodapé): o e2e fecha o cartão da Sofia pelo botão (ele
+   * convida sozinho e cobre a coluna da direita) e dá folga embaixo (body{padding-bottom:70vh}),
+   * senão o rodapé nunca chega ao meio da janela e os botões fixos do pé cobrem os links de baixo.
+   * A medida registrada vale para essa conta: o registro e a conferência de toda rodada a repetem igual.
+   */
+  fimDaPagina?: boolean;
 };
 
 const m = (dc: number, de: number, cc: number, ce: number) => ({
@@ -47,31 +59,26 @@ const m = (dc: number, de: number, cc: number, ce: number) => ({
 });
 
 /**
- * Medidas SÓ PARA REGISTRAR: o e2e mede e IMPRIME o pior valor de cada seletor, sem comparar com nada
- * (o caso passa mesmo abaixo do mínimo, e a linha ganha "ABAIXO DO MÍNIMO: …"; um seletor que não casa nada, ou um elemento
- * que não pôde ser medido, ainda reprova). Serve para um
- * elemento que ainda não tem registro: com os quatro valores do log (desktop e celular, claro e escuro),
- * a entrada sai daqui e vira uma de CONFERIDOS_NA_TELA com `medidas`. Linha do log:
+ * Ferramenta para um elemento que ainda não tem registro: o e2e mede e IMPRIME o pior valor de cada
+ * seletor, sem comparar com nada (o caso passa mesmo abaixo do mínimo, e a linha ganha "ABAIXO DO
+ * MÍNIMO: …"; um seletor que não casa nada, ou um elemento que não pôde ser medido, ainda
+ * reprova). Com os quatro valores do log (desktop e celular, claro e escuro), a entrada sai daqui e vira
+ * uma de CONFERIDOS_NA_TELA com `medidas`. Linha do log:
  * "A_REGISTRAR <página> <seletor> <tamanho> <tema>: pior N,NN (mínimo M)".
+ * Elemento no fim da página (o rodapé): `fimDaPagina: true`, senão mede com o cartão da Sofia
+ * aberto e sem folga, e o valor impresso sai errado (o spec reprova um seletor de rodapé sem ele).
+ * Fica VAZIA entre um registro e outro: uma entrada que sobra aqui depois de registrada mediria
+ * por nada a cada rodada do CI (o spec reprova uma entrada que já tem registro).
  */
-export type ARegistrar = Pick<Conferido, "pagina" | "seletor" | "minimo"> & {
+export type ARegistrar = Pick<Conferido, "pagina" | "seletor" | "minimo" | "fimDaPagina"> & {
   modo: "elemento";
   motivo: string;
 };
 
-export const A_REGISTRAR: ARegistrar[] = [
-  {
-    // o rodapé público está em toda página pública; o link "Falar com Consultor" dele mediu 5,79 no
-    // desktop escuro (qa/, 23/12) e nunca teve registro. Todos os links do rodapé têm a mesma cor sobre o
-    // mesmo fundo: o pior deles é a medida honesta do bloco. Fora o link do logotipo (sem texto
-    // próprio: o e2e exige texto em cada elemento medido) e o botão de cookies (não é link)
-    modo: "elemento",
-    minimo: 4.5,
-    pagina: "/faq",
-    seletor: "footer ul a, footer a[href^='mailto:'], footer a[href^='https://wa.me/']",
-    motivo: "links do rodapé público (sem registro até aqui)",
-  },
-];
+export const A_REGISTRAR: ARegistrar[] = [];
+
+/** O seletor é do rodapé (tem `footer` como elemento, em qualquer posição: `footer a`, `body footer a`). */
+export const ehDoRodape = (seletor: string) => /(^|[\s,>+~])footer(?![\w-])/.test(seletor);
 
 export const CONFERIDOS_NA_TELA: Conferido[] = [
   // FAQ, bloco final: bg-primary com textura carbon-fibre a 10%
@@ -209,5 +216,25 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
     medidas: m(5.09, 7.73, 5.09, 7.8),
     pagina: "/sobre",
     seletor: '[data-conferido="sobre-hero"]',
+  },
+  // rodapé público (toda página pública): fundo bg-marinho sólido (#141b2d) com ruído a 5%, igual nos
+  // dois temas, sem foto: não tem camada nem cores a cruzar com o src. Os 13 links (os das quatro
+  // colunas e os dois da barra de baixo; sem o do logotipo, que não tem texto, e sem o botão de
+  // cookies, que não é link). Medido na qa/ (runs 51527440522 e 51527440540, pilha b01667ac,
+  // 2026-12-24), cartão da Sofia fechado e com folga embaixo (fimDaPagina), em 11,5 a 12,9 s por caso.
+  // Por que desktop e celular diferem: o pior valor é de um elemento diferente em cada um.
+  // - desktop, 5,79: o e2e passa o ponteiro em cada link, e no desktop o hover vale (hover:text-gold,
+  //   dentro de @media (hover: hover)): os 13 são medidos em dourado (oklch 0.708 0.184 30.1 = #ff6b57)
+  //   sobre o marinho, 6,11 pelas cores; a leitura nos pixels do texto miúdo dá 5,79.
+  // - celular, 6,69: o contexto é de toque (hover: none), o hover não vale, e cada link é medido na cor
+  //   de repouso. O pior é o de text-white/60 (e-mail e WhatsApp da barra de baixo), 6,86 pelas cores;
+  //   os das colunas são white/70 (8,89).
+  {
+    modo: "elemento",
+    minimo: 4.5,
+    fimDaPagina: true,
+    medidas: m(5.79, 5.79, 6.69, 6.69),
+    pagina: "/faq",
+    seletor: "footer ul a, footer a[href^='mailto:'], footer a[href^='https://wa.me/']",
   },
 ];

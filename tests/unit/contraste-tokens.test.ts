@@ -7,7 +7,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { getPictureSources } from "@/lib/conteudo/picture-sources";
-import { CONFERIDOS_NA_TELA } from "../support/contraste-na-tela";
+import { CONFERIDOS_NA_TELA, ehDoRodape } from "../support/contraste-na-tela";
 
 /*
  * CONTRASTE AA DOS TOKENS DE COR (fase 3.2 do plano).
@@ -1176,9 +1176,11 @@ function falhasDe(o: Ocorrencia): string[] {
     if (!id) return [`sobre foto/textura sem data-conferido no elemento da camada ${camada}`];
     const c = CONFERIDOS_NA_TELA.find((x) => x.modo === "bloco" && x.id === id);
     if (!c) return [`sobre foto/textura sem conferência na tela: bloco "${id}" (camada ${camada})`];
+    if (c.camada === undefined)
+      return [`bloco "${id}" registrado sem camada; no código, ${camada}`];
     if (c.camada !== camada)
       return [`bloco "${id}" conferido com a camada ${c.camada}; no código, ${camada}`];
-    if (!c.chaves.includes(par)) return [`${par} não conferido no bloco "${id}"`];
+    if (!c.chaves?.includes(par)) return [`${par} não conferido no bloco "${id}"`];
     return [];
   }
   const temas = soEscuro
@@ -1246,10 +1248,34 @@ describe("contraste AA dos tokens de cor", () => {
     ).toEqual([]);
   }, 60_000); // ler o src pelo volume montado do contêiner leva ~10 s
 
+  it("o seletor do rodapé é reconhecido onde quer que o footer esteja no seletor", () => {
+    for (const s of [
+      "footer a",
+      "body footer a",
+      "div > footer a",
+      "footer ul a, footer a[href^='mailto:']",
+      "a, footer a",
+    ])
+      expect(ehDoRodape(s), s).toBe(true);
+    for (const s of [".footer a", "#footer a", "footer-x a", "a[href*='footer']", "section a"])
+      expect(ehDoRodape(s), s).toBe(false);
+  });
+
   it("cada conferência na tela tem medida válida e existe de fato no lugar dito", () => {
     for (const c of CONFERIDOS_NA_TELA) {
-      expect(c.camada, "assinatura da camada").toMatch(/^[0-9a-f]{10}$/);
-      expect(c.chaves.length, `${c.seletor}: cores conferidas`).toBeGreaterThan(0);
+      if (c.camada === undefined) {
+        // só o rodapé fica fora de qualquer bloco com foto: nada de assinatura nem de cores a cruzar
+        // com o src. Um elemento sobre foto, ou um bloco, sem camada deixaria a foto sem prender
+        expect(c.modo, `${c.seletor}: sem camada só no modo elemento`).toBe("elemento");
+        expect(
+          [c.fimDaPagina, ehDoRodape(c.seletor)],
+          `${c.seletor}: sem camada só o rodapé (fimDaPagina e seletor do footer)`,
+        ).toEqual([true, true]);
+        expect(c.chaves ?? [], `${c.seletor}: sem camada não há cores a cruzar`).toEqual([]);
+      } else {
+        expect(c.camada, "assinatura da camada").toMatch(/^[0-9a-f]{10}$/);
+        expect(c.chaves?.length ?? 0, `${c.seletor}: cores conferidas`).toBeGreaterThan(0);
+      }
       // bloco: seletor é o data-conferido do elemento da camada; a pior razão
       // pode ser de texto grande (3:1), e o e2e aplica 4,5 a cada texto comum.
       // elemento: o mínimo da entrada vale para a pior razão registrada
@@ -1266,7 +1292,7 @@ describe("contraste AA dos tokens de cor", () => {
     }
     // toda cor registrada aparece de fato sobre a camada dita
     const sem = CONFERIDOS_NA_TELA.flatMap((c) =>
-      c.chaves
+      (c.chaves ?? [])
         .filter(
           (k) =>
             !ocorrencias().some(
@@ -1492,6 +1518,10 @@ describe("contraste AA dos tokens de cor", () => {
       // bloco com outra camada (o seletor aponta para outra foto) reprova
       CONFERIDOS_NA_TELA.push({ ...entrada, camada: "0000000000" });
       expect(falhasDe(secaoId)[0]).toMatch(/conferido com a camada 0000000000/);
+      CONFERIDOS_NA_TELA.length = registrados;
+      // bloco sem camada (só o elemento do rodapé pode não ter) não prende foto nenhuma
+      CONFERIDOS_NA_TELA.push({ ...entrada, camada: undefined });
+      expect(falhasDe(secaoId)[0]).toMatch(/registrado sem camada/);
       CONFERIDOS_NA_TELA.length = registrados;
       // cor não conferida no bloco reprova; conferida, passa
       CONFERIDOS_NA_TELA.push(entrada);

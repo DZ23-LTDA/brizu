@@ -1,6 +1,11 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
-import { A_REGISTRAR, CONFERIDOS_NA_TELA, type Conferido } from "../support/contraste-na-tela";
+import {
+  A_REGISTRAR,
+  CONFERIDOS_NA_TELA,
+  ehDoRodape,
+  type Conferido,
+} from "../support/contraste-na-tela";
 
 /**
  * Contraste de texto sobre foto, degradê ou textura, com pixels reais.
@@ -540,12 +545,16 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
       (c) => c.seletor,
     ),
   ).toEqual([]);
-  // as medidas só para registrar não viram contrato por valor, mas a lista não some calada
-  expect(A_REGISTRAR.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`).sort()).toEqual(
-    [
-      "elemento /faq footer ul a, footer a[href^='mailto:'], footer a[href^='https://wa.me/']",
-    ].sort(),
-  );
+  // a ferramenta de registro (A_REGISTRAR, com o modo de usar em contraste-na-tela.ts) fica vazia
+  // entre um registro e outro: uma entrada que já tem registro é caso morto, mede por nada a cada
+  // rodada do CI. Usá-la não exige mexer aqui; esquecer dela depois de registrar reprova
+  const registrados = new Set(CONFERIDOS_NA_TELA.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`));
+  expect(
+    A_REGISTRAR.filter((c) => registrados.has(`${c.modo} ${c.pagina} ${c.seletor}`)).map(
+      (c) => c.seletor,
+    ),
+    "já registrado em CONFERIDOS_NA_TELA: tire de A_REGISTRAR",
+  ).toEqual([]);
   // e as conferências registradas: tirar uma (a contagem do CI cairia junto)
   // reprova aqui; pôr uma nova pede atualizar esta lista
   expect(CONFERIDOS_NA_TELA.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`).sort()).toEqual(
@@ -560,9 +569,19 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
       "elemento / ul[aria-label='Buscas populares'] a",
       "elemento /faq [data-conferido='faq-final'] a:has-text('Falar com Consultor')",
       "elemento /faq div.bg-primary-foreground\\/10",
+      "elemento /faq footer ul a, footer a[href^='mailto:'], footer a[href^='https://wa.me/']",
       "elemento /funcionalidades [data-conferido='funcionalidades-hero'] a:has-text('Testar grátis')",
     ].sort(),
   );
+  // o rodapé é medido com o cartão da Sofia fechado e com folga embaixo, no registro e na conferência:
+  // sem isso o valor não vale (o cartão cobre a coluna da direita, e o rodapé não chega ao meio da
+  // janela). Vale para a entrada a registrar também: medir sem o preparo gravaria um "pior" errado
+  const doRodape = [...A_REGISTRAR, ...CONFERIDOS_NA_TELA].filter((c) => ehDoRodape(c.seletor));
+  expect(doRodape.length, "a conferência do rodapé existe").toBeGreaterThan(0);
+  expect(
+    doRodape.filter((c) => c.fimDaPagina !== true).map((c) => c.seletor),
+    "rodapé sem fimDaPagina: true",
+  ).toEqual([]);
   // e o aviso de cookies: texto (bloco) e botões (elemento, com hover)
   expect(AVISO.map((a) => `${a.modo} ${a.seletor}`)).toEqual([
     "bloco section[aria-label='Aviso de cookies']",
@@ -646,6 +665,7 @@ for (const t of TAMANHOS)
           await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
           await page.waitForTimeout(300);
           await expect(page.locator(AVISO_DE_COOKIES), "o aviso de cookies abriu").toHaveCount(0);
+          if (c.fimDaPagina) await prepararFimDaPagina(page);
           const { pior, falhas } = await conferir(page, c);
           const registrada = c.medidas[t.nome][tema === "light" ? "claro" : "escuro"];
           // a foto que o navegador escolheu entra na mensagem
@@ -663,10 +683,6 @@ for (const t of TAMANHOS)
       });
     }
 
-// Medidas a registrar (A_REGISTRAR): só medem e imprimem o pior valor, sem asserção sobre ele. O
-// log tem uma linha por caso ("A_REGISTRAR <página> <seletor> <tamanho> <tema>: pior N,NN") e o
-// mesmo texto vai como anotação "medida" do teste (relatório). Sem registro, nada reprova por valor:
-// é um estado de passagem, até a entrada ganhar os quatro valores e ir para CONFERIDOS_NA_TELA.
 /**
  * O cartão da Sofia convida sozinho 5 s depois do carregamento, em tela com espaço (≥ 640 px), e
  * cobre a coluna da direita do rodapé. Espera passar o convite, fecha pelo botão que a pessoa usa
@@ -684,6 +700,24 @@ async function fecharCartaoDaSofia(page: Page) {
   }
   await expect(cartao, "o cartão da Sofia fechou").toHaveCount(0);
 }
+
+/**
+ * Elemento no fim da página (`fimDaPagina`, o rodapé): fecha o cartão da Sofia e dá folga embaixo. O
+ * rodapé é o fim da página: sem folga ele nunca chega ao meio da janela, e os botões fixos do pé
+ * (WhatsApp, Sofia) cobrem os links de baixo. A folga só existe na medida, depois do carregamento, e
+ * o registro e a conferência de toda rodada a usam igual: o valor registrado vale para essa conta.
+ * Cada caso abre contexto e página novos (`abrir`): a folga não se acumula de um caso para outro.
+ */
+async function prepararFimDaPagina(page: Page) {
+  await fecharCartaoDaSofia(page);
+  await page.addStyleTag({ content: "body{padding-bottom:70vh!important}" });
+}
+
+// Medidas a registrar (A_REGISTRAR): só medem e imprimem o pior valor, sem asserção sobre ele. O
+// log tem uma linha por caso ("A_REGISTRAR <página> <seletor> <tamanho> <tema>: pior N,NN") e o
+// mesmo texto vai como anotação "medida" do teste (relatório). Sem registro, nada reprova por valor:
+// é um estado de passagem, até a entrada ganhar os quatro valores e ir para CONFERIDOS_NA_TELA.
+// A lista fica vazia entre um registro e outro (nenhum caso morto no CI).
 
 /**
  * O que a inspeção vê de cada elemento do seletor, um a um, do jeito que `conferir` o põe na
@@ -730,12 +764,7 @@ for (const t of TAMANHOS)
           await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
           await page.waitForTimeout(300);
           await expect(page.locator(AVISO_DE_COOKIES), "o aviso de cookies abriu").toHaveCount(0);
-          await fecharCartaoDaSofia(page);
-          // o rodapé é o fim da página: sem folga embaixo ele nunca chega ao meio da janela, e os
-          // botões fixos do pé (WhatsApp, Sofia) cobrem os links de baixo. A folga só existe nesta
-          // medida, depois do carregamento. O registro definitivo tem de medir com a mesma folga:
-          // o valor vale para essa conta, e a rodada de registro a repete igual.
-          await page.addStyleTag({ content: "body{padding-bottom:70vh!important}" });
+          if (c.fimDaPagina) await prepararFimDaPagina(page);
           const diagnostico = await diagnosticar(page, c);
           console.log(`A_REGISTRAR_DIAGNOSTICO ${c.pagina} ${t.nome} ${tema}: ${diagnostico}`);
           let medida: Awaited<ReturnType<typeof conferir>>;
