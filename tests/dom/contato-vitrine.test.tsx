@@ -43,8 +43,11 @@ type Opcoes = {
   loaderDeps: (ctx: { search: Record<string, unknown> }) => { loja?: string };
 };
 
+// A tela é carregada UMA vez, aqui no topo (depois dos vi.mock): o import frio da rota é lento e, dentro do
+// primeiro `it`, comia o prazo de 15 s do teste com a suíte inteira em paralelo. Aqui é preparação do arquivo.
+const mod = await import("@/routes/contato");
+
 async function opcoes(): Promise<Opcoes> {
-  const mod = await import("@/routes/contato");
   return (mod.Route as unknown as { options: Opcoes }).options;
 }
 

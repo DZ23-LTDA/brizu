@@ -32,12 +32,15 @@ vi.mock("@tanstack/react-start", () => ({
 
 afterEach(cleanup);
 
+// A tela é carregada UMA vez, aqui no topo (depois dos vi.mock): o import frio da rota é lento e, dentro do
+// primeiro `it`, comia o prazo de 15 s do teste com a suíte inteira em paralelo. Aqui é preparação do arquivo.
+const m = (await import("@/routes/_authenticated/admin/configuracoes/integracoes")) as {
+  Route: { options: { component: ComponentType } };
+};
+const Pagina = m.Route.options.component;
+
 describe("Central de Integrações: cartão da Sofia", () => {
   it("mostra 'Em breve', sem status de conectada e sem link para a tela fechada", async () => {
-    const m = (await import("@/routes/_authenticated/admin/configuracoes/integracoes")) as {
-      Route: { options: { component: ComponentType } };
-    };
-    const Pagina = m.Route.options.component;
     const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={cliente}>

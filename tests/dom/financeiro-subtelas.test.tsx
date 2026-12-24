@@ -29,6 +29,10 @@ vi.mock("@/hooks/use-active-shop", () => ({
   }),
 }));
 
+// A tela é carregada UMA vez, aqui no topo (depois dos vi.mock): o import frio da rota é lento e, dentro do
+// primeiro `it`, comia o prazo de 15 s do teste com a suíte inteira em paralelo. Aqui é preparação do arquivo.
+const { Route } = await import("@/routes/_authenticated/admin/financeiro");
+
 describe("Financeiro: subtelas aparecem", () => {
   beforeEach(() => {
     estado.filhas = [];
@@ -36,22 +40,20 @@ describe("Financeiro: subtelas aparecem", () => {
 
   it("com uma subtela ativa, mostra a subtela (Outlet)", async () => {
     estado.filhas = [{ routeId: "/_authenticated/admin/financeiro/recebimentos" }];
-    const { Route } = await import("@/routes/_authenticated/admin/financeiro");
     const Pagina = Route.options.component as ComponentType;
     render(<Pagina />);
     expect(screen.getByTestId("subtela")).toBeTruthy();
     // e um caminho de volta para o Financeiro
     expect(screen.getByText("← Financeiro").getAttribute("href")).toBe("/admin/financeiro");
-  }, 180_000); // a rota inteira é importada: o primeiro carregamento é lento na suíte completa
+  });
 
   it("sem subtela ativa, devolve o Financeiro geral (e não o Outlet)", async () => {
     estado.filhas = [];
-    const { Route } = await import("@/routes/_authenticated/admin/financeiro");
     // a página só decide qual tela mostrar: basta ver o elemento que ela devolve
     // (desenhar o Financeiro geral exigiria o roteador inteiro)
     const Pagina = Route.options.component as unknown as () => {
       type: { name?: string };
     };
     expect(Pagina().type.name).toBe("FinanceiroGeral");
-  }, 180_000);
+  });
 });

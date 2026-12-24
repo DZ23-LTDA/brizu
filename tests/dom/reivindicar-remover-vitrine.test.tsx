@@ -38,11 +38,15 @@ vi.mock("@/lib/marketplace/remocao.functions", () => ({
 
 type Opcoes = { component: ComponentType; notFoundComponent: ComponentType };
 
+// A tela é carregada UMA vez, aqui no topo (depois dos vi.mock): o import frio da rota é lento e, dentro do
+// primeiro `it`, comia o prazo de 15 s do teste com a suíte inteira em paralelo. Aqui é preparação do arquivo.
+const rotas = {
+  reivindicar: await import("@/routes/reivindicar.$slug"),
+  remover: await import("@/routes/remover.$slug"),
+};
+
 async function opcoesDe(rota: "reivindicar" | "remover"): Promise<Opcoes> {
-  const mod =
-    rota === "reivindicar"
-      ? await import("@/routes/reivindicar.$slug")
-      : await import("@/routes/remover.$slug");
+  const mod = rotas[rota];
   return (mod.Route as unknown as { options: Opcoes }).options;
 }
 

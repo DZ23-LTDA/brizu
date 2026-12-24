@@ -45,10 +45,13 @@ const assign = vi.fn();
 const CHAVE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CHAVE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
+// A tela é carregada UMA vez, aqui no topo (depois dos vi.mock): o import frio da rota é lento e, dentro do
+// primeiro `it`, comia o prazo de 15 s do teste com a suíte inteira em paralelo. Aqui é preparação do arquivo.
+const mod = await import("@/routes/agendamento.pagamento");
+const Pagina = (mod.Route as unknown as { options: { component: ComponentType } }).options
+  .component;
+
 async function montar() {
-  const mod = await import("@/routes/agendamento.pagamento");
-  const Pagina = (mod.Route as unknown as { options: { component: ComponentType } }).options
-    .component;
   render(
     <ThemeProviderContext.Provider
       value={{ theme: "light", resolvedTheme: "light", setTheme: () => {} }}

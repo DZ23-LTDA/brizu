@@ -29,10 +29,13 @@ vi.mock("@/lib/agenda-v2.functions", () => ({
   cancelByToken: (a: unknown) => fns.cancelar(a),
 }));
 
+// A tela é carregada UMA vez, aqui no topo (depois dos vi.mock): o import frio da rota é lento e, dentro do
+// primeiro `it`, comia o prazo de 15 s do teste com a suíte inteira em paralelo. Aqui é preparação do arquivo.
+const mod = await import("@/routes/checkin.$token");
+const Pagina = (mod.Route as unknown as { options: { component: ComponentType } }).options
+  .component;
+
 async function montar() {
-  const mod = await import("@/routes/checkin.$token");
-  const Pagina = (mod.Route as unknown as { options: { component: ComponentType } }).options
-    .component;
   return render(
     <ThemeProviderContext.Provider
       value={{ theme: "light", resolvedTheme: "light", setTheme: () => {} }}

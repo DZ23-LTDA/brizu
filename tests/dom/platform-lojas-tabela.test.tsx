@@ -51,11 +51,14 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 afterEach(cleanup);
 
+// A tela é carregada UMA vez, aqui no topo (depois dos vi.mock): o import frio da rota é lento e, dentro do
+// primeiro `it`, comia o prazo de 15 s do teste com a suíte inteira em paralelo. Aqui é preparação do arquivo.
+const m = (await import("@/routes/_authenticated/platform.barbershops")) as unknown as {
+  Route: { options: { component: () => ReactNode } };
+};
+const Pagina = m.Route.options.component;
+
 async function abrir() {
-  const m = (await import("@/routes/_authenticated/platform.barbershops")) as unknown as {
-    Route: { options: { component: () => ReactNode } };
-  };
-  const Pagina = m.Route.options.component;
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={cliente}>
