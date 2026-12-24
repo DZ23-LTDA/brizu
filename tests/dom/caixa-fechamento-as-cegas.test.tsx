@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   // o que o servidor devolve como esperado (17000 ≠ abertura 10000: prova que a tela mostra o
   // número do servidor, e não uma conta feita no navegador)
   previa: 17000 as unknown,
-  erroDaPrevia: null as null | { message: string },
+  erroDaPrevia: null as null | { message: string; code?: string },
+  // o erro da promessa rejeitada (falha de rede)
+  erroDeRede: new Error("rede") as Error,
   pedidosDePrevia: [] as unknown[],
   // outras RPCs (o fechamento): nenhuma antes de confirmar
   rpcs: 0,
@@ -66,7 +68,10 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (nome === "brizu_previa_do_caixa") {
         mocks.pedidosDePrevia.push(args);
         if (mocks.segurarPrevia) return new Promise(() => {});
-        if (mocks.derrubarPrevia) return Promise.reject(new Error("rede"));
+        if (mocks.derrubarPrevia) return Promise.reject(mocks.erroDeRede);
+        // uma promessa em "previa" faz a resposta chegar quando o teste mandar
+        if (mocks.previa instanceof Promise)
+          return mocks.previa.then((v) => ({ data: v, error: null }));
         return Promise.resolve({ data: mocks.previa, error: mocks.erroDaPrevia });
       }
       mocks.rpcs += 1;
@@ -83,6 +88,7 @@ beforeEach(() => {
   mocks.derrubarPrevia = false;
   mocks.previa = 17000;
   mocks.erroDaPrevia = null;
+  mocks.erroDeRede = new Error("rede");
   mocks.pedidosDePrevia = [];
   mocks.rpcs = 0;
   mocks.tabelasLidas = [];
@@ -221,7 +227,6 @@ describe("prévia do servidor que não responde ou recusa", () => {
   });
 
   it.each([
-    ["recusa do servidor (sem permissão)", null, { message: "cash_session_preview_forbidden" }],
     ["sessão que o servidor não achou (null)", null, null],
     ["resposta que não é número", "170", null],
   ])("%s: o mesmo aviso, sem número inventado", async (_caso, previa, erro) => {
@@ -248,5 +253,214 @@ describe("Financeiro: aba Sessão de Caixa", () => {
     );
     expect(screen.queryByLabelText("Valor abertura (R$)")).toBeNull();
     expect(screen.queryByRole("button", { name: /fechar caixa/i })).toBeNull();
+  });
+});
+
+// A prévia envelhece se entrar movimento depois: a tela diz de quando é a conta (relógio da loja)
+// e deixa buscar de novo, sem perder o foco nem mostrar o número antigo como se fosse novo.
+describe("prévia com a hora da conta e Atualizar", () => {
+  // 17:05 UTC = 14:05 no relógio da loja (America/Sao_Paulo), qualquer que seja o fuso do processo
+  const AS_14_05 = new Date("2026-12-24T17:05:00Z");
+  const atualizar = () => screen.getByRole("button", { name: /atualizar o esperado em caixa/i });
+  const regiao = () => screen.getByRole("dialog").querySelector('[aria-live="polite"]')!;
+
+  async function conferidoAs1405() {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(AS_14_05);
+    const campo = await abrirFechamento();
+    await contarE(campo, "90,00");
+    return campo;
+  }
+  async function aposDezMinutosClicarAtualizar() {
+    vi.setSystemTime(new Date(AS_14_05.getTime() + 10 * 60_000));
+    atualizar().focus();
+    await act(async () => {
+      fireEvent.click(atualizar());
+    });
+  }
+
+  it("o valor sai junto da hora da conta, na região que o leitor de tela anuncia", async () => {
+    await conferidoAs1405();
+    expect(regiao().getAttribute("aria-atomic")).toBe("true");
+    expect(regiao().textContent!.replace(/\u00a0/g, " ")).toBe(
+      "Esperado em caixa: R$ 170,00, consultado às 14:05",
+    );
+    // botão com nome claro e alvo de 44 px
+    expect(atualizar().className).toContain("min-h-11");
+    expect(atualizar().className).toContain("min-w-11");
+    // desabilitado por aria-disabled também parece desabilitado
+    expect(atualizar().className).toContain("aria-disabled:opacity-60");
+  });
+
+  it("na contagem às cegas a região existe, vazia, e não há Atualizar", async () => {
+    const campo = await abrirFechamento();
+    digitar(campo, "90,00");
+    expect(regiao().textContent).toBe("");
+    expect(screen.queryByRole("button", { name: /atualizar o esperado em caixa/i })).toBeNull();
+  });
+
+  it("Atualizar busca de novo; se mudou, mostra a hora nova e o que era antes, e refaz a diferença", async () => {
+    await conferidoAs1405();
+    mocks.previa = 18000;
+    await aposDezMinutosClicarAtualizar();
+    expect(mocks.pedidosDePrevia).toHaveLength(2);
+    expect(texto()).toContain("Esperado em caixa: R$ 180,00, consultado às 14:15");
+    expect(texto()).toContain(
+      "O esperado mudou: era R$ 170,00 às 14:05. Confira a diferença de novo.",
+    );
+    expect(texto()).toContain("-R$ 90,00");
+    // o foco fica no botão (nada de roubar o foco para anunciar)
+    expect(document.activeElement).toBe(atualizar());
+  });
+
+  it("Atualizar com o mesmo valor: só a hora muda, sem aviso de mudança", async () => {
+    await conferidoAs1405();
+    await aposDezMinutosClicarAtualizar();
+    expect(texto()).toContain("Esperado em caixa: R$ 170,00, consultado às 14:15");
+    expect(texto()).not.toContain("O esperado mudou");
+  });
+
+  it("enquanto atualiza, o número antigo fica com a hora antiga e marcado, e o botão não repete o pedido", async () => {
+    await conferidoAs1405();
+    mocks.segurarPrevia = true;
+    await aposDezMinutosClicarAtualizar();
+    expect(texto()).toContain("Esperado em caixa: R$ 170,00, consultado às 14:05 (atualizando…)");
+    expect(atualizar().getAttribute("aria-disabled")).toBe("true");
+    // aria-disabled em vez de disabled: o botão continua focável
+    expect((atualizar() as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(atualizar());
+    expect(mocks.pedidosDePrevia).toHaveLength(2);
+  });
+
+  it("erro ao atualizar: fica o último valor com a hora dele, diz que não atualizou e deixa tentar de novo", async () => {
+    await conferidoAs1405();
+    mocks.erroDaPrevia = { message: "boom" };
+    await aposDezMinutosClicarAtualizar();
+    expect(texto()).toContain("Esperado em caixa: R$ 170,00, consultado às 14:05");
+    expect(texto()).toContain("Não foi possível atualizar o esperado agora");
+    expect(atualizar().textContent).toContain("Tentar de novo");
+    // o nome acessível contém o texto visível
+    expect(atualizar().getAttribute("aria-label")).toContain("Tentar de novo");
+    mocks.erroDaPrevia = null;
+    mocks.previa = 18000;
+    await act(async () => {
+      fireEvent.click(atualizar());
+    });
+    expect(texto()).toContain("Esperado em caixa: R$ 180,00, consultado às 14:15");
+  });
+
+  it("sem conexão ao atualizar: mostra o último valor com a hora e diz que não atualizou", async () => {
+    await conferidoAs1405();
+    mocks.derrubarPrevia = true;
+    mocks.erroDeRede = new TypeError("Failed to fetch");
+    await aposDezMinutosClicarAtualizar();
+    expect(texto()).toContain("Esperado em caixa: R$ 170,00, consultado às 14:05");
+    expect(texto()).toContain("Sem conexão: o esperado acima não foi atualizado.");
+    expect(confirmar().disabled).toBe(false);
+  });
+
+  it("sem conexão já na primeira conta: sem número, com a ressalva e com Tentar de novo", async () => {
+    mocks.derrubarPrevia = true;
+    mocks.erroDeRede = new TypeError("Failed to fetch");
+    const campo = await abrirFechamento();
+    await contarE(campo, "90,00");
+    expect(texto()).not.toContain("Esperado em caixa");
+    expect(texto()).toContain("Sem conexão: não foi possível conferir o esperado agora");
+    expect(atualizar().textContent).toContain("Tentar de novo");
+    // Tentar de novo sem valor ainda: a região diz que está conferindo (não fica vazia)
+    mocks.segurarPrevia = true;
+    await act(async () => {
+      fireEvent.click(atualizar());
+    });
+    expect(texto()).toContain("Conferindo o esperado…");
+    expect(texto()).not.toContain("Sem conexão");
+    // o rótulo não troca para "Atualizar" no meio da nova tentativa sem valor
+    expect(atualizar().textContent).toContain("Tentar de novo");
+  });
+
+  it("o aviso de que o número mudou fica mesmo se a atualização seguinte falha", async () => {
+    await conferidoAs1405();
+    mocks.previa = 18000;
+    await aposDezMinutosClicarAtualizar();
+    mocks.derrubarPrevia = true;
+    mocks.erroDeRede = new TypeError("Failed to fetch");
+    await act(async () => {
+      fireEvent.click(atualizar());
+    });
+    expect(texto()).toContain("Esperado em caixa: R$ 180,00, consultado às 14:15");
+    expect(texto()).toContain("O esperado mudou: era R$ 170,00 às 14:05");
+    expect(texto()).toContain("Sem conexão: o esperado acima não foi atualizado.");
+  });
+
+  it("a hora é a do pedido: uma resposta que demora não parece mais nova do que é", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(AS_14_05);
+    let responder: (v: unknown) => void = () => {};
+    mocks.segurarPrevia = false;
+    const original = mocks.previa;
+    mocks.previa = new Promise((r) => (responder = r));
+    const campo = await abrirFechamento();
+    digitar(campo, "90,00");
+    // a resposta chega 3 minutos depois do pedido
+    vi.setSystemTime(new Date(AS_14_05.getTime() + 3 * 60_000));
+    await act(async () => {
+      responder(original);
+    });
+    await contarE(campo, "90,00");
+    expect(texto()).toContain("consultado às 14:05");
+  });
+
+  it("resposta que chega depois do prazo ainda vale e preenche o esperado", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(AS_14_05);
+    let responder: (v: unknown) => void = () => {};
+    mocks.previa = new Promise((r) => (responder = r));
+    const campo = await abrirFechamento();
+    digitar(campo, "90,00");
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    await contarE(campo, "90,00");
+    expect(texto()).toContain("Não foi possível conferir o esperado agora");
+    await act(async () => {
+      responder(17000);
+    });
+    expect(texto()).toContain("Esperado em caixa: R$ 170,00, consultado às 14:05");
+    expect(texto()).not.toContain("Não foi possível conferir");
+  });
+
+  it("atualizar de novo com o mesmo valor não apaga o aviso de que ele mudou", async () => {
+    await conferidoAs1405();
+    mocks.previa = 18000;
+    await aposDezMinutosClicarAtualizar();
+    await act(async () => {
+      fireEvent.click(atualizar());
+    });
+    expect(mocks.pedidosDePrevia).toHaveLength(3);
+    expect(texto()).toContain("O esperado mudou: era R$ 170,00 às 14:05");
+  });
+
+  it("sem permissão depois de já ter um valor: diz que o valor é o da hora indicada", async () => {
+    await conferidoAs1405();
+    mocks.erroDaPrevia = { message: "cash_session_preview_forbidden", code: "42501" };
+    await aposDezMinutosClicarAtualizar();
+    expect(texto()).toContain("Esperado em caixa: R$ 170,00, consultado às 14:05");
+    expect(texto()).toContain(
+      "Você não tem permissão para atualizar o esperado deste caixa; o valor acima é o da hora indicada.",
+    );
+    // o botão em foco fica (aria-disabled), e o foco não cai para fora
+    expect(document.activeElement).toBe(atualizar());
+    expect(atualizar().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(atualizar());
+    expect(mocks.pedidosDePrevia).toHaveLength(2);
+  });
+
+  it("sem permissão: diz isso, sem número e sem botão de atualizar (tentar de novo não adianta)", async () => {
+    mocks.erroDaPrevia = { message: "cash_session_preview_forbidden", code: "42501" };
+    const campo = await abrirFechamento();
+    await contarE(campo, "90,00");
+    expect(texto()).toContain("Você não tem permissão para ver o esperado deste caixa");
+    expect(texto()).not.toContain("Esperado em caixa");
+    expect(texto()).toContain("Diferença: —");
+    expect(screen.queryByRole("button", { name: /atualizar o esperado em caixa/i })).toBeNull();
+    expect(confirmar().disabled).toBe(false);
   });
 });

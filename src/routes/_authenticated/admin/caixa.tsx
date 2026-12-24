@@ -1,6 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { Loader2, Plus, ArrowUpCircle, ArrowDownCircle, Lock, Unlock } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Loader2,
+  Plus,
+  ArrowUpCircle,
+  ArrowDownCircle,
+  Lock,
+  Unlock,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -37,6 +45,12 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import {
+  avisoDeMudancaDaPrevia,
+  rotuloDaPrevia,
+  tipoDaFalhaDaPrevia,
+  type FalhaDaPrevia,
+} from "@/lib/financeiro/previa-do-caixa";
 
 export const Route = createFileRoute("/_authenticated/admin/caixa")({
   component: CaixaPage,
@@ -537,6 +551,9 @@ function MovementDialog({
 /** Quanto se espera pela prévia do servidor antes de seguir sem ela. */
 const PRAZO_DA_PREVIA_MS = 8_000;
 
+/** Uma conta da prévia, com a hora em que foi pedida (para dizer de quando é). */
+type ContaDaPrevia = { centavos: number; consultadoEm: Date };
+
 function CloseSessionDialog({
   session,
   onClose,
@@ -553,15 +570,28 @@ function CloseSessionDialog({
   // para admin, gerente e recepção a prévia saía sem as vendas em dinheiro (R59 item 14). Quem
   // fecha e grava o esperado de verdade continua sendo dz23_close_cash_session, numa transação
   // com a sessão travada: um movimento lançado em outra aba entra no cálculo dela.
-  // só existe depois de lido: sem a resposta do servidor não há esperado (nunca uma conta parcial)
-  const [esperado, setEsperado] = useState<number | null>(null);
+  // só existe depois de lido: sem a resposta do servidor não há esperado (nunca uma conta parcial).
+  // A conta envelhece se entrar movimento depois: a tela diz de quando ela é ("consultado às
+  // HH:MM", no fuso da loja), deixa buscar de novo ("Atualizar") e avisa quando o número mudou.
+  // "anterior" só existe quando a conta nova deu outro número (aviso "o esperado mudou")
+  const [contas, setContas] = useState<{
+    atual: ContaDaPrevia | null;
+    anterior: ContaDaPrevia | null;
+  }>({ atual: null, anterior: null });
+  const conta = contas.atual;
+  const contaAnterior = contas.anterior;
+  const esperado = conta?.centavos ?? null;
   // contagem às cegas: o campo vem vazio; "Conferir" trava o valor contado e só então
   // o esperado e a diferença aparecem
   const [closingAmount, setClosingAmount] = useState("");
   const [conferido, setConferido] = useState(false);
   const [notes, setNotes] = useState(session.notes ?? "");
   const [saving, setSaving] = useState(false);
-  const [previa, setPrevia] = useState<"lendo" | "ok" | "falhou">("lendo");
+  // "lendo": a primeira conta ainda não chegou (Conferir espera); "atualizando": há uma conta na
+  // tela e uma nova foi pedida (a antiga fica, com a hora dela, marcada como atualizando)
+  const [previa, setPrevia] = useState<"lendo" | "atualizando" | "ok" | FalhaDaPrevia>("lendo");
+  // só a resposta do último pedido vale (um "Atualizar" lento não sobrescreve um mais novo)
+  const pedidoAtual = useRef(0);
 
   const closingCents = centavosDoCampo(closingAmount);
   const fechamentoValido =
@@ -571,38 +601,56 @@ function CloseSessionDialog({
   const difference =
     conferido && fechamentoValido && esperado !== null ? closingCents - esperado : null;
 
-  useEffect(() => {
-    let cancelado = false;
-    // leitura que trava não pode prender o fechamento: passado o prazo, segue sem o
-    // esperado e com a ressalva (quem calcula o valor gravado é o banco)
+  const lerPrevia = useCallback(async () => {
+    const pedido = ++pedidoAtual.current;
+    const vale = () => pedido === pedidoAtual.current;
+    // a hora do pedido: a conta do servidor é feita depois dela, então nunca parece mais nova
+    const consultadoEm = new Date();
+    setPrevia((atual) => (atual === "lendo" ? "lendo" : "atualizando"));
+    // leitura que trava não pode prender o fechamento: passado o prazo, segue sem a conta nova
+    // (a anterior, se houver, fica com a hora dela) e com a ressalva
+    // (se a resposta deste pedido chegar depois do prazo, ela ainda vale e preenche a conta)
     const prazo = setTimeout(() => {
-      if (!cancelado) setPrevia((atual) => (atual === "lendo" ? "falhou" : atual));
+      if (vale())
+        setPrevia((atual) => (atual === "lendo" || atual === "atualizando" ? "falhou" : atual));
     }, PRAZO_DA_PREVIA_MS);
-    const ler = async () => {
+    try {
       const { data, error } = await supabase.rpc("brizu_previa_do_caixa", {
         _session_id: session.id,
       });
-      if (cancelado) return;
-      // erro, sessão que o servidor não achou (null) ou resposta fora do esperado: não há
-      // prévia, segue com a ressalva
-      if (error || typeof data !== "number" || !Number.isFinite(data)) {
+      if (!vale()) return;
+      if (error) {
+        setPrevia(tipoDaFalhaDaPrevia(error));
+        return;
+      }
+      // sessão que o servidor não achou (null) ou resposta fora do esperado: não há conta
+      if (typeof data !== "number" || !Number.isFinite(data)) {
         setPrevia("falhou");
         return;
       }
-      setEsperado(data);
+      const nova: ContaDaPrevia = { centavos: data, consultadoEm };
+      // "anterior" é a última conta com OUTRO número: atualizar de novo e receber o mesmo valor
+      // não apaga o aviso de que ele mudou
+      setContas(({ atual, anterior }) => ({
+        atual: nova,
+        anterior: atual && atual.centavos !== nova.centavos ? atual : anterior,
+      }));
       setPrevia("ok");
-    };
-    void ler()
-      // falha de rede (promessa rejeitada) é o mesmo "não deu para conferir"
-      .catch(() => {
-        if (!cancelado) setPrevia("falhou");
-      })
-      .finally(() => clearTimeout(prazo));
-    return () => {
-      cancelado = true;
+    } catch (e) {
+      // falha de rede (promessa rejeitada): sem conexão ou "não deu para conferir"
+      if (vale()) setPrevia(tipoDaFalhaDaPrevia(e));
+    } finally {
       clearTimeout(prazo);
-    };
+    }
   }, [session.id]);
+
+  useEffect(() => {
+    void lerPrevia();
+    return () => {
+      // fechar o diálogo descarta a resposta que ainda vier
+      pedidoAtual.current += 1;
+    };
+  }, [lerPrevia]);
 
   async function submit() {
     if (!fechamentoValido) {
@@ -673,12 +721,83 @@ function CloseSessionDialog({
               ? fechamentoValido && previa === "lendo"
                 ? "Conferindo os lançamentos…"
                 : "Conte o dinheiro do caixa, digite o valor e toque em Conferir."
-              : esperado !== null
-                ? `Esperado em caixa: ${formatMoney(esperado / 100)}`
-                : "Não foi possível conferir o esperado agora. O banco calcula no fechamento e mostra a diferença em seguida."}
+              : "Valor contado travado. Confira o esperado e a diferença antes de fechar."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
+          {/* A região existe desde o início (vazia na contagem às cegas) para o leitor de tela
+              anunciar a troca do valor sem tirar o foco de onde a pessoa está. */}
+          <div aria-live="polite" aria-atomic="true" className="space-y-1 text-sm">
+            {conferido && (
+              <>
+                {conta ? (
+                  <p className="font-medium">
+                    {rotuloDaPrevia(conta.centavos, conta.consultadoEm)}
+                    {previa === "atualizando" ? " (atualizando…)" : ""}
+                  </p>
+                ) : null}
+                {!conta && previa === "atualizando" ? <p>Conferindo o esperado…</p> : null}
+                {/* fica enquanto houver conta anterior: uma atualização que falha depois não
+                    apaga o registro de que o número mudou desde a contagem */}
+                {conta && contaAnterior ? (
+                  <p className="text-status-aviso-fg">
+                    {avisoDeMudancaDaPrevia(contaAnterior.centavos, contaAnterior.consultadoEm)}
+                  </p>
+                ) : null}
+                {previa === "sem_permissao" ? (
+                  <p>
+                    {conta
+                      ? "Você não tem permissão para atualizar o esperado deste caixa; o valor acima é o da hora indicada. O banco calcula no fechamento e mostra a diferença em seguida."
+                      : "Você não tem permissão para ver o esperado deste caixa. O banco calcula no fechamento e mostra a diferença em seguida."}
+                  </p>
+                ) : null}
+                {previa === "offline" ? (
+                  <p>
+                    {conta
+                      ? "Sem conexão: o esperado acima não foi atualizado."
+                      : "Sem conexão: não foi possível conferir o esperado agora. O banco calcula no fechamento e mostra a diferença em seguida."}
+                  </p>
+                ) : null}
+                {previa === "falhou" ? (
+                  <p>
+                    {conta
+                      ? "Não foi possível atualizar o esperado agora; o valor acima é o da hora indicada."
+                      : "Não foi possível conferir o esperado agora. O banco calcula no fechamento e mostra a diferença em seguida."}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
+          {/* sem permissão e sem valor: não há o que atualizar. Com valor, o botão fica (como
+              aria-disabled), para o foco não cair para fora se ele estava nele */}
+          {conferido && previa !== "lendo" && !(previa === "sem_permissao" && !conta) ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 min-w-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+              // o nome acessível contém o texto visível (WCAG 2.5.3), para comando de voz
+              aria-label={
+                conta && (previa === "ok" || previa === "atualizando" || previa === "sem_permissao")
+                  ? "Atualizar o esperado em caixa"
+                  : "Tentar de novo: atualizar o esperado em caixa"
+              }
+              // aria-disabled, e não disabled: desabilitar o botão em foco joga o foco para fora
+              aria-disabled={previa === "atualizando" || previa === "sem_permissao" || saving}
+              onClick={() => {
+                if (previa !== "atualizando" && previa !== "sem_permissao" && !saving)
+                  void lerPrevia();
+              }}
+            >
+              <RefreshCw
+                className={previa === "atualizando" ? "h-4 w-4 animate-spin" : "h-4 w-4"}
+                aria-hidden="true"
+              />
+              {conta && (previa === "ok" || previa === "atualizando" || previa === "sem_permissao")
+                ? "Atualizar"
+                : "Tentar de novo"}
+            </Button>
+          ) : null}
           <div>
             <Label htmlFor="caixa-fechamento-valor">Valor conferido (R$)</Label>
             <CampoDeReais
