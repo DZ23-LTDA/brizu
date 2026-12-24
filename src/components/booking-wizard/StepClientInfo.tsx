@@ -49,6 +49,7 @@ import {
 import { DEFAULT_TZ, formatQuando } from "@/lib/comum/datetime";
 import { criarTentativa, enderecoDoLogin, LIMITE_DO_ENVIO_MS } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
+import { logger } from "@/lib/infra/logger";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { enderecoEscrito } from "@/lib/loja/contato-loja";
 import { PoliticaDaLoja } from "@/components/shop/politica-da-loja";
@@ -132,6 +133,7 @@ export function StepClientInfo({
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<BookingClientInput>({
     resolver: zodResolver(bookingClientSchema),
@@ -142,6 +144,72 @@ export function StepClientInfo({
       paymentMethod: "LOCAL",
     },
   });
+  // Quem entrou na conta não digita de novo o que a conta já sabe: nome e telefone
+  // vêm da ficha dela. São os dados DA PRÓPRIA conta logada (a sessão prova quem
+  // é), nunca os de outra pessoa; em aparelho compartilhado, quem não está
+  // logado continua só com o "Usar meus dados salvos". Só preenche o que está
+  // vazio, nunca por cima do que a pessoa digitou ou restaurou. Falha de leitura
+  // = formulário em branco, como sempre.
+  const [preenchidoPelaConta, setPreenchidoPelaConta] = useState(false);
+  // o que a conta pôs nos campos: se a conta muda ou sai, isso é desfeito (nunca fica
+  // nome e telefone de uma pessoa num agendamento de outra)
+  const veioDaConta = useRef<{ name?: string; phone?: string } | null>(null);
+  const contaId = authedUser?.id ?? null;
+  useEffect(() => {
+    if (!contaId) return;
+    let vivo = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("clients")
+          .select("name, phone, shop_id")
+          .eq("auth_user_id", contaId)
+          .is("anonimizada_em", null)
+          .order("created_at", { ascending: false })
+          .limit(10);
+        // a ficha desta loja primeiro; sem ela, a mais recente da conta
+        const fichas = (data ?? []) as Array<{
+          name: string | null;
+          phone: string | null;
+          shop_id: string;
+        }>;
+        const ficha = fichas.find((x) => x.shop_id === shop.id) ?? fichas[0];
+        if (error || !ficha || !vivo) return;
+        const atual = getValues();
+        const nome = (ficha.name ?? "").trim().slice(0, 80);
+        const telefone = ficha.phone ?? "";
+        const posto: { name?: string; phone?: string } = {};
+        if (!atual.name?.trim() && nome.length >= 2) {
+          setValue("name", nome, { shouldValidate: true });
+          posto.name = nome;
+        }
+        if (!atual.phone?.trim() && normalizePhone(telefone).length >= 10) {
+          const formatado = formatPhone(telefone);
+          setValue("phone", formatado, { shouldValidate: true });
+          posto.phone = formatado;
+        }
+        if (posto.name || posto.phone) {
+          veioDaConta.current = posto;
+          setPreenchidoPelaConta(true);
+        }
+      } catch (e) {
+        logger.warn("[agendar] dados da conta não lidos; formulário em branco", e);
+      }
+    })();
+    return () => {
+      vivo = false;
+      // conta trocada ou saída com o passo aberto: desfaz só o que a conta antiga
+      // pôs e a pessoa não mexeu
+      const posto = veioDaConta.current;
+      veioDaConta.current = null;
+      if (posto) {
+        const atual = getValues();
+        if (posto.name !== undefined && atual.name === posto.name) setValue("name", "");
+        if (posto.phone !== undefined && atual.phone === posto.phone) setValue("phone", "");
+        setPreenchidoPelaConta(false);
+      }
+    };
+  }, [contaId, shop.id, getValues, setValue]);
   // G6, Parte C (a): nome e telefone lembrados NESTE aparelho, só com o opt-in
   // ("Lembrar meus dados neste aparelho"). Nada aparece sozinho: em aparelho
   // compartilhado, quem chega só vê o botão "Usar meus dados salvos", nunca o
@@ -480,6 +548,11 @@ export function StepClientInfo({
                 {errors.phone.message}
               </p>
             )}
+            {preenchidoPelaConta ? (
+              <p className="text-xs text-muted-foreground" data-testid="dados-da-conta">
+                Preenchemos com os dados da sua conta. Pode corrigir.
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
