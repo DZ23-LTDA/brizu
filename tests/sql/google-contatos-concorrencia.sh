@@ -125,8 +125,9 @@ limpar() {
     sleep 0.5
   done
   execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
-  for J in $(jobs -p); do kill "$J" 2>/dev/null; done
-  wait 2>/dev/null
+  JOBS=$(jobs -p)
+  for J in $JOBS; do kill "$J" 2>/dev/null; done
+  for J in $JOBS; do wait "$J" 2>/dev/null; done
   rm -rf "$TMP"
   if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: contatos concorrência"; fi
   [ "$ST" = "0" ] || exit "$ST"
@@ -334,6 +335,7 @@ VALUES ('$P2', 'google', 'CONNECTED',
         'openid https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/calendar.events',
         'dona2@gmail.com', 'enc-sintetico-2', now());
 SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C2', '$P2', true) \\g /dev/null"
+NO_MEIO_TRAVA=$(trava_advisory "brizu-contatos:$LOJA")
 no_meio "" "SELECT public.brizu_enfileirar_contatos_da_loja('$PROF', 1000);" "troca de profissional"
 RI=$R
 [ "$RI" = "0" ] || { echo "FALHOU (troca de profissional): a importação do antigo devia sair sem gravar, veio '$RI'"; exit 1; }

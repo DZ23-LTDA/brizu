@@ -76,8 +76,9 @@ limpar() {
     sleep 0.5
   done
   execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
-  for J in $(jobs -p); do kill "$J" 2>/dev/null; done
-  wait 2>/dev/null
+  JOBS=$(jobs -p)
+  for J in $JOBS; do kill "$J" 2>/dev/null; done
+  for J in $JOBS; do wait "$J" 2>/dev/null; done
   rm -rf "$TMP"
   if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: remarca concorrência"; fi
   [ "$ST" = "0" ] || exit "$ST"

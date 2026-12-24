@@ -80,8 +80,9 @@ limpar() {
     sleep 0.5
   done
   execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
-  for J in $(jobs -p); do kill "$J" 2>/dev/null; done
-  wait 2>/dev/null
+  JOBS=$(jobs -p)
+  for J in $JOBS; do kill "$J" 2>/dev/null; done
+  for J in $JOBS; do wait "$J" 2>/dev/null; done
   rm -rf "$TMP"
   # o "ok" só sai depois da limpeza conferida
   if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: feriados concorrência"; fi
@@ -147,11 +148,13 @@ SELECT public.brizu_definir_feriados_fechados('$LOJA', true, jsonb_build_array(j
 # desde a 20261124002300 (private.trava_profissional: 'booking-professional:' ||
 # profissional). B: o fechamento ESPERA a trava e, solta, passa.
 segurar "" "SELECT pg_advisory_xact_lock(hashtextextended('booking-professional:$PROF', 0))" instrucao
+NO_MEIO_TRAVA=$(trava_advisory "booking-professional:$PROF")
 no_meio "" "$(printf '%s\n' "$FECHAR" | sed 's/LIMITE/30s/')" "fechamento x reserva"
 [ "$R" = "1" ] || { echo "FALHOU: fechamento após soltar a trava devolveu '$R'"; exit 1; }
 # Profissional novo durante um fechamento em andamento: A segura a trava da loja
 # como o fechamento faz; o INSERT ESPERA e, solta a trava, entra.
 segurar "" "SELECT pg_advisory_xact_lock(hashtextextended('brizu_feriados:$LOJA', 0))" instrucao
+NO_MEIO_TRAVA=$(trava_advisory "brizu_feriados:$LOJA")
 no_meio "" "INSERT INTO public.professionals (shop_id, name) VALUES ('$LOJA', 'Nova');" "profissional novo x fechamento"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
