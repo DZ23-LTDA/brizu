@@ -7,6 +7,9 @@
 -- tests/unit/cidades-do-catalogo-espelho.test.ts lê ESTE arquivo e prova a mesma tabela
 -- contra o servidor. Formato fixo, uma linha por caso: ('nome', 'esperado'), ou
 -- ('nome', NULL), com aspas simples dobradas dentro do texto. Só leitura; nada é gravado.
+-- Roda numa transação desfeita (ROLLBACK), como o scripts/test-db-local.mjs exige de todo .sql.
+BEGIN;
+
 DO $teste$
 DECLARE
   c record;
@@ -69,3 +72,5 @@ BEGIN
   RAISE NOTICE 'normalização de cidade: banco confere com a tabela do espelho (% casos)', n;
 END;
 $teste$;
+
+ROLLBACK;
