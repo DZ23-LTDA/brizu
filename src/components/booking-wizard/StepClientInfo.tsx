@@ -49,6 +49,7 @@ import { DEFAULT_TZ, formatQuando } from "@/lib/comum/datetime";
 import { criarTentativa, enderecoDoLogin, LIMITE_DO_ENVIO_MS } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { PoliticaDaLoja } from "@/components/shop/politica-da-loja";
 
 function semRespostaDoServidor(err: unknown): boolean {
   return err instanceof TypeError || (err as { name?: string } | null)?.name === "AbortError";
@@ -554,6 +555,9 @@ export function StepClientInfo({
               <span className="font-medium text-foreground">{authedUser.email ?? "cliente"}</span>
             </div>
           )}
+
+          {/* a regra de cancelamento e de faltas, à vista ANTES de confirmar */}
+          <PoliticaDaLoja slug={shop.slug} variante="etapa" />
 
           {/* PH-20: para que servem os dados, junto do botão que os envia */}
           <p className="text-xs text-muted-foreground" data-testid="finalidade-dos-dados">

@@ -13,6 +13,7 @@ import {
   Star,
 } from "lucide-react";
 import { contatosDaLoja } from "@/lib/loja/contato-loja";
+import { PoliticaDaLoja } from "@/components/shop/politica-da-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -404,6 +405,7 @@ function BarberCatalogProfilePage() {
               </ul>
             </div>
           )}
+          {podeAgendar ? <PoliticaDaLoja slug={profile.slug} variante="secao" /> : null}
           <ComodidadesDaLoja comodidades={profile.amenities} />
           <ContatoDaLoja telefone={telefone} redes={redes} />
         </section>

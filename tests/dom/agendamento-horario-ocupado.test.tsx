@@ -28,6 +28,10 @@ vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
   previsaoDaCobranca: vi.fn(async () => ({ cobraOnline: false, valorCentavos: 0, meios: [] })),
 }));
 
+vi.mock("@/lib/loja/politica-publica.functions", () => ({
+  lerPoliticaPublica: () => Promise.resolve({ politica: null }),
+}));
+
 const { StepTime } = await import("@/components/booking-wizard/BookingWizardSteps");
 const { StepClientInfo } = await import("@/components/booking-wizard/StepClientInfo");
 

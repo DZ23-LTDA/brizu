@@ -13,6 +13,10 @@ vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
   previsaoDaCobranca: () => Promise.resolve({ cobraOnline: false }),
 }));
 
+vi.mock("@/lib/loja/politica-publica.functions", () => ({
+  lerPoliticaPublica: () => Promise.resolve({ politica: null }),
+}));
+
 const { StepClientInfo } = await import("@/components/booking-wizard/StepClientInfo");
 
 let responder: (status: number, corpo: unknown) => Promise<void>;
