@@ -130,7 +130,8 @@ BEGIN
   -- anon/authenticated que grava em public.clients, direto ou chamando (pelo
   -- nome, em qualquer profundidade) outra que grava. Lista do que é permitido,
   -- cada uma revisada à mão:
-  --   - dz23_set_client_archived: arquivar (dona principal);
+  --   (dz23_set_client_archived saiu da lista: sem chamador, perdeu o EXECUTE de authenticated na
+  --   20261124003140; se um dia voltar a ser exposta, este teste a reprova até ser revisada)
   --   - brizu_ficha_corrigir_telefone (20261124002840, R40): só a gestão da
   --     loja (is_shop_manager), só com a loja aceitando escrita, recusa ficha
   --     com conta do cliente (telefone_de_ficha_com_conta_exige_codigo, regra
@@ -158,8 +159,7 @@ BEGIN
         WHERE c.prosrc ~* ('\y' || w.nome || '\s*\(')
      )
      SELECT coalesce(array_agg(DISTINCT f.oid::regprocedure::text ORDER BY f.oid::regprocedure::text)
-                       FILTER (WHERE f.oid NOT IN ('public.dz23_set_client_archived(uuid,uuid,boolean)'::regprocedure,
-                                                   'public.brizu_ficha_corrigir_telefone(uuid,text)'::regprocedure,
+                       FILTER (WHERE f.oid NOT IN ('public.brizu_ficha_corrigir_telefone(uuid,text)'::regprocedure,
                                                    'public.brizu_conciliacao_da_loja(uuid)'::regprocedure)), '{}')
        FROM w JOIN f ON f.oid = w.oid
       WHERE f.prosecdef

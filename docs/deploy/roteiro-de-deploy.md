@@ -1399,6 +1399,24 @@ prévia antiga continua saindo sem as vendas em dinheiro para quem não é a don
   (`gerar-reconciliar-acl-funcoes.sql`) ou volte o commit: o `reconciliar-acl-funcoes.sql` deste commit
   cita as rotinas novas e falha sem elas.
 
+### 1.38 Dezoito rotinas sem chamador perdem o EXECUTE do navegador (migração 003140, limpeza)
+
+Dezoito funções de `public` (clube, fichas técnicas de beleza, o onboarding e o atendimento antigos do
+WhatsApp, `dz23_record_cash_entry`, `dz23_replace_professional_schedule`, `dz23_set_client_archived`,
+`check_slot_conflict`, `request_refund`, `create_shop_with_owner` e outras; a lista está no cabeçalho da migração) tinham EXECUTE para `authenticated` e nenhum chamador:
+nem o app, nem outra função, política ou gatilho. A migração só faz REVOKE de `PUBLIC`, `anon` e
+`authenticated`; **não apaga nada** (apagar é decisão da dona depois da homologação) e o `service_role`
+mantém o que tinha. Ficam de fora `save_professional_with_services` (sai no gatilho de `professionals.user_id`)
+e `brizu_definir_feriados_fechados` (invoker; os testes de paridade a executam como `authenticated`).
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): as dezoito deixam
+  de ter `authenticated` em `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Depois da migração:** o passo 4 do `pos-voo-migracoes.sql` dá ERRO se alguma ainda for executável.
+- **Quando uma tela voltar a usar uma delas:** migração própria com o GRANT, e o chamador (arquivo) entra em
+  `tests/unit/rotinas-expostas.json`; sem isso o teste `rotinas-expostas` reprova.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003140-desfaz-revoga-rotinas-sem-chamador.sql` devolve o
+  GRANT a `authenticated`. Depois, regere a ACL do corte ou volte o commit.
+
 ---
 
 ## Etapa 2 — Abrir a janela

@@ -266,3 +266,33 @@ select case
                        from to_regprocedure('public.brizu_passkey_conta_por_email(text)') as f
                       where f is not null), false) as busca
   ) passo3;
+
+-- 4) TRAVA: rotinas sem chamador sem EXECUTE para o navegador (20261124003140). Dá ERRO se qualquer
+--    uma das 18 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
+--    Tudo certo = uma linha "ok".
+select case
+         when total = 18 and expostas = 0
+           then 'ok: 18 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
+         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 18), expostas=' || expostas)::int::text
+       end as resultado
+  from (
+    select count(*) as total,
+           count(*) filter (
+             where has_function_privilege('anon', p.oid, 'EXECUTE')
+                or has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                or exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                            where a.grantee = 0 and a.privilege_type = 'EXECUTE')
+           ) as expostas
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname in ('beauty_onboarding_readiness', 'complete_beauty_onboarding',
+             'dz23_beauty_record_eye_service', 'dz23_beauty_record_nail_extension',
+             'dz23_beauty_record_nail_service', 'dz23_beauty_record_procedure',
+             'dz23_queue_whatsapp_message', 'dz23_reconcile_whatsapp_campaign_delivery',
+             'dz23_record_cash_entry', 'dz23_replace_professional_schedule',
+             'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
+             'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
+             'dz23_whatsapp_conversation_action',
+             'check_slot_conflict', 'request_refund', 'create_shop_with_owner')
+  ) passo4;

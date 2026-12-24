@@ -29,7 +29,9 @@ BEGIN
   IF has_function_privilege(
        'anon', 'public.create_shop_with_owner(text,text,text)', 'EXECUTE'
      )
-     OR NOT has_function_privilege(
+     -- desde a 20261124003140 o navegador não executa a casca (sem chamador: a loja nasce por
+     -- brizu_criar_empresa, que chama private.create_shop_with_owner); só o servidor
+     OR has_function_privilege(
        'authenticated', 'public.create_shop_with_owner(text,text,text)', 'EXECUTE'
      )
      OR NOT has_function_privilege(

@@ -7,6 +7,10 @@
 -- tabelas (uma leitura, uma alteração e uma inclusão em cada tabela) e as 4
 -- funções (salvar_expediente_cas, dz23_start_club_subscription,
 -- dz23_set_club_subscription_status e redeem_reward_safe, esta pelo servidor).
+-- Desde a 20261124003140 o navegador não executa mais as duas do clube (REVOKE de
+-- authenticated, sem chamador): o corpo delas é provado como o servidor (service_role, com a
+-- pessoa no token) e a matriz confere que as 18 rotinas sem chamador não têm EXECUTE para
+-- authenticated nem anon (papel "catalogo").
 --
 -- Prova (matriz fechada: qualquer célula diferente do esperado derruba):
 --   * super_admin da plataforma sem vínculo com a loja: recusado em tudo;
@@ -52,7 +56,18 @@ BEGIN
   END LOOP;
 END $f$;
 
+-- roda q como o servidor (service_role) com a pessoa no token, para provar o CORPO de uma função
+-- que o navegador não executa mais (REVOKE de authenticated na 20261124003140)
+CREATE FUNCTION pg_temp.como_servidor(_sub uuid, q text) RETURNS text LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+    CASE WHEN _sub IS NULL THEN '{"role":"service_role"}'
+         ELSE json_build_object('role', 'service_role', 'sub', _sub)::text END, true);
+  RETURN pg_temp.tentar(q);
+END $f$;
+
 GRANT EXECUTE ON FUNCTION pg_temp.tentar(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.como_servidor(uuid, text) TO service_role;
 GRANT EXECUTE ON FUNCTION pg_temp.rodar(text) TO authenticated, service_role;
 GRANT SELECT ON superficie, pessoa TO authenticated, service_role;
 GRANT INSERT ON resultado TO authenticated, service_role;
@@ -185,9 +200,7 @@ INSERT INTO superficie (ordem, nome, q) VALUES
   (150, 'is_shop_manager(A, dona) pela API', $q$SELECT 1 WHERE public.is_shop_manager('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-000000173001')$q$),
   (151, 'is_shop_manager(A, gerente) pela API', $q$SELECT 1 WHERE public.is_shop_manager('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-000000173004')$q$),
   -- funções
-  (200, 'fn salvar_expediente_cas',   $q$SELECT public.salvar_expediente_cas('00000000-0000-4000-8000-0000001730a1', '[]'::jsonb)$q$),
-  (201, 'fn dz23_start_club_subscription', $q$SELECT public.dz23_start_club_subscription('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-0000001730c1', '00000000-0000-4000-8000-0000001730c2')$q$),
-  (202, 'fn dz23_set_club_subscription_status', $q$SELECT public.dz23_set_club_subscription_status('00000000-0000-4000-8000-0000001730c3', 'paused')$q$);
+  (200, 'fn salvar_expediente_cas',   $q$SELECT public.salvar_expediente_cas('00000000-0000-4000-8000-0000001730a1', '[]'::jsonb)$q$);
 
 -- a regra em si (sessão do servidor, que pode perguntar por qualquer pessoa)
 INSERT INTO resultado
@@ -233,6 +246,42 @@ SELECT p.papel, 'fn redeem_reward_safe', pg_temp.tentar(format(
   $q$SELECT * FROM public.redeem_reward_safe('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-0000001730c1',
      '00000000-0000-4000-8000-0000001730ff', NULL, NULL, %L)$q$, p.id))
   FROM pessoa p;
+
+
+-- As duas funções do clube: o navegador (authenticated) não as executa mais, então o CORPO é provado
+-- como o servidor, com a pessoa no token (a guarda is_shop_manager do corpo vale para quando uma tela
+-- voltar a usá-las e o GRANT voltar). Mesmas células de antes.
+INSERT INTO resultado
+SELECT p.papel, f.nome, pg_temp.como_servidor(p.id, f.q)
+  FROM pessoa p
+  CROSS JOIN (VALUES
+    ('fn dz23_start_club_subscription', $q$SELECT public.dz23_start_club_subscription('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-0000001730c1', '00000000-0000-4000-8000-0000001730c2')$q$),
+    ('fn dz23_set_club_subscription_status', $q$SELECT public.dz23_set_club_subscription_status('00000000-0000-4000-8000-0000001730c3', 'paused')$q$)
+  ) AS f(nome, q);
+INSERT INTO resultado
+SELECT 'sem_usuario', f.nome, pg_temp.como_servidor(NULL, f.q)
+  FROM (VALUES
+    ('fn dz23_start_club_subscription', $q$SELECT public.dz23_start_club_subscription('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-0000001730c1', '00000000-0000-4000-8000-0000001730c2')$q$),
+    ('fn dz23_set_club_subscription_status', $q$SELECT public.dz23_set_club_subscription_status('00000000-0000-4000-8000-0000001730c3', 'paused')$q$)
+  ) AS f(nome, q);
+
+-- as 18 rotinas sem chamador (20261124003140): o navegador não executa nenhuma
+INSERT INTO resultado
+SELECT 'catalogo', 'authenticated sem EXECUTE ' || p.proname,
+       (NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE'))::text
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname = 'public'
+   AND p.proname IN ('beauty_onboarding_readiness', 'complete_beauty_onboarding',
+         'dz23_beauty_record_eye_service', 'dz23_beauty_record_nail_extension',
+         'dz23_beauty_record_nail_service', 'dz23_beauty_record_procedure',
+         'dz23_queue_whatsapp_message', 'dz23_reconcile_whatsapp_campaign_delivery',
+         'dz23_record_cash_entry', 'dz23_replace_professional_schedule',
+         'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
+         'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
+         'dz23_whatsapp_conversation_action',
+         'check_slot_conflict', 'request_refund', 'create_shop_with_owner');
 
 RESET ROLE;
 RESET SESSION AUTHORIZATION;
@@ -841,7 +890,25 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('recepcao', 'suppliers ler', 'ok:0'),
   ('sem_usuario', 'suppliers ler', 'ok:0'),
   ('super_admin', 'suppliers ler', 'ok:0'),
-  ('super_recepcao', 'suppliers ler', 'ok:0');
+  ('super_recepcao', 'suppliers ler', 'ok:0'),
+  ('catalogo', 'authenticated sem EXECUTE beauty_onboarding_readiness', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE complete_beauty_onboarding', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_beauty_record_eye_service', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_beauty_record_nail_extension', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_beauty_record_nail_service', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_beauty_record_procedure', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_queue_whatsapp_message', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_reconcile_whatsapp_campaign_delivery', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_record_cash_entry', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_replace_professional_schedule', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_save_beauty_professional_profile', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_set_client_archived', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_set_club_subscription_status', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_start_club_subscription', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE dz23_whatsapp_conversation_action', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE check_slot_conflict', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE request_refund', 'true'),
+  ('catalogo', 'authenticated sem EXECUTE create_shop_with_owner', 'true');
 
 DO $confere$
 DECLARE
@@ -849,8 +916,8 @@ DECLARE
   total int;
 BEGIN
   SELECT count(*) INTO total FROM resultado;
-  IF total <> 598 THEN
-    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 598', total;
+  IF total <> 616 THEN
+    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 616', total;
   END IF;
   SELECT string_agg(format('%s / %s: obtido %s, esperado %s',
                           coalesce(r.papel, e.papel), coalesce(r.nome, e.nome),

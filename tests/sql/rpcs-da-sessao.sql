@@ -7,8 +7,7 @@
 --     o servidor (service_role) segue podendo.
 --   seed_default_business_hours: dona cria os dias que faltam; recepção e loja em
 --     modo leitura não (42501).
---   check_slot_conflict: membro consulta; outra loja e profissional de outra loja
---     não (42501).
+--   check_slot_conflict: desde a 20261124003140 só o servidor executa (authenticated: 42501).
 --   hold_slot, release_hold e as de visitante não existem mais (20261124002810).
 --   anon não executa nenhuma delas.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
@@ -186,29 +185,32 @@ BEGIN
 END $$;
 
 -- ===== conflito de horário (só leitura)
+-- Desde a 20261124003140 o navegador não executa mais check_slot_conflict (sem chamador desde que as
+-- reservas temporárias saíram, 20261124002810): authenticated recebe 42501 em qualquer caso, e o
+-- servidor continua consultando. A guarda de membro do corpo só vale para quem passa o EXECUTE.
 DO $$
 DECLARE c boolean;
 BEGIN
   PERFORM pg_temp.como(pg_temp.id('recep'));
-  c := public.check_slot_conflict(pg_temp.id('loja'), pg_temp.id('prof_a'), now() + interval '1 day', now() + interval '1 day 1 hour', NULL);
-  RESET ROLE;
-  PERFORM pg_temp.confere(c IS FALSE, 'a recepção deveria consultar (horário livre)');
+  BEGIN
+    PERFORM public.check_slot_conflict(pg_temp.id('loja'), pg_temp.id('prof_a'), now() + interval '1 day', now() + interval '1 day 1 hour', NULL);
+    RESET ROLE;
+    RAISE EXCEPTION 'FALHOU: a recepção executou check_slot_conflict (EXECUTE revogado)';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RESET ROLE;
+  END;
   PERFORM pg_temp.como(pg_temp.id('dona_b'));
   BEGIN
     PERFORM public.check_slot_conflict(pg_temp.id('loja'), pg_temp.id('prof_a'), now() + interval '1 day', now() + interval '1 day 1 hour', NULL);
     RESET ROLE;
-    RAISE EXCEPTION 'FALHOU: outra loja consultou a agenda';
+    RAISE EXCEPTION 'FALHOU: a dona de outra loja executou check_slot_conflict (EXECUTE revogado)';
   EXCEPTION WHEN insufficient_privilege THEN
     RESET ROLE;
   END;
-  PERFORM pg_temp.como(pg_temp.id('recep'));
-  BEGIN
-    PERFORM public.check_slot_conflict(pg_temp.id('loja'), pg_temp.id('prof_b'), now() + interval '1 day', now() + interval '1 day 1 hour', NULL);
-    RESET ROLE;
-    RAISE EXCEPTION 'FALHOU: a recepção sondou o profissional de outra loja';
-  EXCEPTION WHEN insufficient_privilege THEN
-    RESET ROLE;
-  END;
+  PERFORM pg_temp.servidor();
+  c := public.check_slot_conflict(pg_temp.id('loja'), pg_temp.id('prof_a'), now() + interval '1 day', now() + interval '1 day 1 hour', NULL);
+  RESET ROLE;
+  PERFORM pg_temp.confere(c IS FALSE, 'o servidor deveria consultar (horário livre)');
 END $$;
 
 -- ===== a trava temporária de horário saiu (20261124002810): nenhuma conta segura horário
@@ -284,12 +286,15 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.consume_package_session(uuid)',
-    'public.seed_default_business_hours(uuid)',
-    'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)'] LOOP
+    'public.seed_default_business_hours(uuid)'] LOOP
     PERFORM pg_temp.confere(NOT has_function_privilege('anon', f, 'EXECUTE'), 'anon não pode executar ' || f);
     PERFORM pg_temp.confere(has_function_privilege('authenticated', f, 'EXECUTE')
       AND has_function_privilege('service_role', f, 'EXECUTE'), 'authenticated e service_role executam ' || f);
   END LOOP;
+  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)', 'EXECUTE')
+    AND has_function_privilege('service_role', 'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)', 'EXECUTE'),
+    'check_slot_conflict: só o servidor executa (20261124003140)');
   RAISE NOTICE 'OK: RPCs da sessão (pacote, horário, conflito)';
 END $$;
 
