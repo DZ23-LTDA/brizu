@@ -20,6 +20,7 @@ import {
 import { Remarcar } from "@/components/horario/remarcar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { AvisarAtraso } from "@/components/horario/avisar-atraso";
 import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
 import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
 import {
@@ -300,6 +301,7 @@ function Horario({
             </a>
           </Button>
         )}
+        <AvisarAtraso telefone={h.telefone} inicio={h.inicio} fuso={h.fuso} />
         {!h.nao_remarca && !children && (
           <Button
             ref={botaoRemarcar}

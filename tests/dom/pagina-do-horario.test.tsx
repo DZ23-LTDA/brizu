@@ -79,6 +79,37 @@ describe("página do horário", () => {
     expect(screen.getByRole("link", { name: "Salvar no calendário" })).toBeTruthy();
   });
 
+  describe("avisar atraso", () => {
+    afterEach(() => vi.useRealTimers());
+    const hoje = async (extra: object = {}) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-01-02T12:00:00Z"));
+      await abrir(extra);
+    };
+
+    it("no dia do horário e com WhatsApp da loja: abre a conversa com a mensagem pronta", async () => {
+      await hoje();
+      const link = screen.getByRole("link", { name: /avisar que vou atrasar/i });
+      const href = link.getAttribute("href")!;
+      expect(href).toContain("https://wa.me/5561999990000?text=");
+      expect(decodeURIComponent(href)).toContain("meu horário das 13:00");
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+      // só a loja e o horário: nada do cliente na mensagem
+      expect(decodeURIComponent(href)).not.toMatch(/@|\d{8,}\s*$/);
+    });
+
+    it("em outro dia: sem o botão", async () => {
+      await abrir();
+      expect(screen.queryByRole("link", { name: /avisar que vou atrasar/i })).toBeNull();
+    });
+
+    it("loja sem WhatsApp (só fixo): sem o botão", async () => {
+      await hoje({ telefone: "6133334444" });
+      expect(screen.queryByRole("link", { name: /avisar que vou atrasar/i })).toBeNull();
+    });
+  });
+
   it("toque repetido enquanto o pedido não volta não vira segundo pedido", async () => {
     await abrir();
     chamar.mockReturnValue(new Promise(() => {}));

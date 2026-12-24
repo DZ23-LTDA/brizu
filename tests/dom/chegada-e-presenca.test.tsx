@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Meus agendamentos: endereço, Como chegar, calendário e "Vou comparecer".
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const presenca = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -124,5 +124,44 @@ describe("ChegadaEPresenca", () => {
     );
     expect(screen.getByText("Presença confirmada. Até lá!")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Vou comparecer" })).toBeNull();
+  });
+
+  describe("avisar atraso", () => {
+    afterEach(() => vi.useRealTimers());
+    const comWhats = { ...contato, phone: "61999990000" };
+
+    it("no dia do horário, com WhatsApp da loja: botão com a mensagem pronta", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-01-02T12:00:00Z"));
+      render(<ChegadaEPresenca horario={horario} contato={comWhats} />);
+      const href = screen
+        .getByRole("link", { name: /avisar que vou atrasar/i })
+        .getAttribute("href")!;
+      expect(decodeURIComponent(href)).toContain(
+        "Vou me atrasar uns minutos para o meu horário das 13:00",
+      );
+    });
+
+    it("em outro dia ou sem WhatsApp: sem o botão", () => {
+      render(<ChegadaEPresenca horario={horario} contato={comWhats} />);
+      expect(screen.queryByRole("link", { name: /avisar que vou atrasar/i })).toBeNull();
+      cleanup();
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-01-02T12:00:00Z"));
+      render(<ChegadaEPresenca horario={horario} contato={contato} />);
+      expect(screen.queryByRole("link", { name: /avisar que vou atrasar/i })).toBeNull();
+    });
+
+    it("tela aberta na virada do dia: o botão aparece quando o relógio entra no dia do horário", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2099-01-02T02:50:00Z")); // 23:50 do dia 1 em Brasília
+      render(<ChegadaEPresenca horario={horario} contato={comWhats} />);
+      expect(screen.queryByRole("link", { name: /avisar que vou atrasar/i })).toBeNull();
+      act(() => {
+        vi.setSystemTime(new Date("2099-01-02T03:10:00Z")); // 00:10 do dia 2
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(screen.getByRole("link", { name: /avisar que vou atrasar/i })).toBeTruthy();
+    });
   });
 });
