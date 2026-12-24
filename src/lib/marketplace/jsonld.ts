@@ -17,7 +17,7 @@ import type { MarketplaceShop } from "./marketplace.functions";
  * Só entram campos públicos; nada de cliente final é exposto.
  */
 
-export type JsonLd = Record<string, unknown>;
+type JsonLd = Record<string, unknown>;
 
 export function shopListJsonLd(opts: {
   name: string;

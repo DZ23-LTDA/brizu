@@ -7,18 +7,18 @@
  * Funções puras (sem rede): as telas leem, estas decidem.
  */
 
-export type ServicoParaVinculo = {
+type ServicoParaVinculo = {
   id: string;
   name: string;
   active: boolean;
   public_visible: boolean;
 };
-export type ProfissionalParaVinculo = {
+type ProfissionalParaVinculo = {
   id: string;
   name: string;
   active: boolean;
 };
-export type VinculoDeServico = { service_id: string; professional_id: string };
+type VinculoDeServico = { service_id: string; professional_id: string };
 
 /** O retrato da loja: tudo o que a conta precisa. */
 export type SituacaoDeVinculos = {
@@ -28,9 +28,7 @@ export type SituacaoDeVinculos = {
 };
 
 /** O serviço entra no agendamento online (ativo e visível no link público). */
-export function servicoAgendavel(
-  s: Pick<ServicoParaVinculo, "active" | "public_visible">,
-): boolean {
+function servicoAgendavel(s: Pick<ServicoParaVinculo, "active" | "public_visible">): boolean {
   return s.active && s.public_visible;
 }
 

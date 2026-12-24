@@ -33,7 +33,7 @@ import {
 
 export const VALIDADE_DO_CACHE_MS = 60_000;
 export const MAXIMO_NO_CACHE = 5_000;
-export const SERVICOS_POR_LOJA = 3;
+const SERVICOS_POR_LOJA = 3;
 const LOJAS_AO_MESMO_TEMPO = 6;
 export const FICHAS_POR_SEGUNDO = 20;
 export const FOLGA_DE_FICHAS = 240;

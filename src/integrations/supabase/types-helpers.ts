@@ -2,7 +2,7 @@ export type { Database, Json } from "./types";
 import type { Database, Json } from "./types";
 
 /** JSON que pode ir para coluna jsonb NOT NULL (o banco recusa null). */
-export type JsonNaoNulo = NonNullable<Json>;
+type JsonNaoNulo = NonNullable<Json>;
 
 /**
  * Valor JSON para coluna NOT NULL: `null` (JSON válido, que a validação de

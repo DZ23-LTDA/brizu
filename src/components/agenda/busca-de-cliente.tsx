@@ -8,7 +8,7 @@ import { mascararTelefone } from "@/lib/comum/phone";
 import { cn } from "@/lib/utils";
 
 /** O que a lista precisa saber da busca, venha ela de onde vier. */
-export type EstadoDaBusca<T> = {
+type EstadoDaBusca<T> = {
   termo: string;
   setTermo: (termo: string) => void;
   clientes: T[];

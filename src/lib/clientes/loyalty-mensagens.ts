@@ -15,7 +15,7 @@ const NOME_DO_NIVEL: Record<Nivel, string> = {
   vip: "VIP",
 };
 
-export function ehNivel(valor: unknown): valor is Nivel {
+function ehNivel(valor: unknown): valor is Nivel {
   return typeof valor === "string" && (NIVEIS as readonly string[]).includes(valor);
 }
 

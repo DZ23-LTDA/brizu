@@ -20,7 +20,7 @@ import {
 } from "@/lib/loja/tem-horario";
 import type { RateLimitResult } from "@/lib/infra/rate-limit.server";
 
-export const JANELA_DO_LIMITE_S = 300;
+const JANELA_DO_LIMITE_S = 300;
 export const TETO_POR_REDE = 120;
 export const TETO_SEM_IP = 1_200;
 export const TETO_GLOBAL = 3_000;

@@ -15,7 +15,7 @@ import type { Database } from "@/integrations/supabase/types";
  * escondido). Com o client do usuário, a leitura passa pela RLS; no retorno do
  * Google, com o do servidor. Erro de banco = negado (falha fechada).
  */
-export type DecisaoConectarGoogle =
+type DecisaoConectarGoogle =
   | { ok: true; profissional: { id: string; shop_id: string; user_id: string | null } }
   | { ok: false; motivo: "nao_encontrado" | "proibido" }
   | { ok: false; motivo: "erro"; codigo: string };

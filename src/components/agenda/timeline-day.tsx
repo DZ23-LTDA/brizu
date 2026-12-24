@@ -34,7 +34,7 @@ export type TimelineAppt = {
   client: ({ name: string; phone: string } & NonNullable<ClienteDoCartao>) | null;
 };
 
-export type TimelineBlock = {
+type TimelineBlock = {
   id: string;
   professional_id: string | null;
   starts_at: string;

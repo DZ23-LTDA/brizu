@@ -22,16 +22,16 @@ import { logger } from "@/lib/infra/logger";
 import { decryptSecret } from "@/lib/infra/secrets.server";
 import { provarPosseDoNumeroMeta, type MotivoSemPosse } from "./posse-do-numero-meta.server";
 
-export type MotivoDaLinhaAConfirmar =
+type MotivoDaLinhaAConfirmar =
   | MotivoSemPosse
   /** há envelope cifrado, mas ele não decifra (chave de segredos trocada ou perdida) */
   | "token_ilegivel"
   /** a linha mudou (ou foi provada por outro caminho) enquanto a Meta respondia: nada foi gravado */
   | "mudou_durante";
 
-export type LinhaAConfirmar = { shopId: string; numero: string; motivo: MotivoDaLinhaAConfirmar };
+type LinhaAConfirmar = { shopId: string; numero: string; motivo: MotivoDaLinhaAConfirmar };
 
-export type RelatorioDaProvaEmLote = {
+type RelatorioDaProvaEmLote = {
   /** linhas lidas neste lote */
   conferidas: number;
   provadas: number;
@@ -68,17 +68,17 @@ type LinhaLida = {
 };
 
 export const LIMITE_PADRAO = 25;
-export const LIMITE_MAXIMO = 25;
+const LIMITE_MAXIMO = 25;
 /**
  * Tempo de uma chamada: passou disso, nenhuma consulta nova à Meta começa (só a que já estava no ar
  * termina, em até 10 s) e o lote devolve o cursor; a requisição fica perto de 50 s, sem estourar o
  * tempo do proxy.
  */
-export const ORCAMENTO_PADRAO_MS = 40_000;
+const ORCAMENTO_PADRAO_MS = 40_000;
 
 /** Consulta à Meta recusada antes de sair porque o orçamento da chamada acabou. */
 class OrcamentoEsgotado extends Error {}
-export const PAUSA_PADRAO_MS = 500;
+const PAUSA_PADRAO_MS = 500;
 /** respostas seguidas sem conclusão da Meta que param o lote */
 const SEGUIDAS_SEM_RESPOSTA = 3;
 
@@ -89,7 +89,7 @@ const texto = (valor: unknown, chave: string): string | null => {
 };
 
 /** só os 4 últimos dígitos: dá para a equipe achar a linha sem expor o número no relatório */
-export const numeroMascarado = (id: string | null) => (id ? `…${id.slice(-4)}` : "…");
+const numeroMascarado = (id: string | null) => (id ? `…${id.slice(-4)}` : "…");
 
 /** O token da própria loja: o cifrado (credentials_enc) ou, na linha antiga, o de secret_refs. */
 async function tokenDaLoja(

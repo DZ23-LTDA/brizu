@@ -84,7 +84,7 @@ function registrarEnvio(professionalId: string) {
   ultimoEnvio.set(professionalId, agora);
 }
 
-export type SituacaoDoAcesso = {
+type SituacaoDoAcesso = {
   estado: EstadoDoAcesso;
   /** e-mail da conta ligada; só quem pode agir o vê (o gerente vê o estado sem o endereço) */
   email: string | null;

@@ -39,7 +39,7 @@ type ConversationQualityScoreBreakdown = {
 };
 
 /** Public score type — value is 0..100, mirrors the band. */
-export type ConversationQualityScore = {
+type ConversationQualityScore = {
   value: number; // 0..100
   band: ConversationQualityBand;
   breakdown: ConversationQualityScoreBreakdown;

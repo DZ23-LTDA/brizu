@@ -93,7 +93,7 @@ export function caminhoProtegido(path: string): boolean {
 
 export { resultadoDoErroDeSessao, type ResultadoDaSessao };
 
-export type NativeBridgeOptions = {
+type NativeBridgeOptions = {
   /** Hosts que podem originar um deep link para dentro do app. */
   allowedHosts: string[];
   /** Navegação interna da aplicação. */

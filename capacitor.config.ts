@@ -15,8 +15,9 @@ import type { CapacitorConfig } from "@capacitor/cli";
  *
  * ATENÇÃO DE PUBLICAÇÃO: lojas rejeitam app que seja só um site embrulhado. O que
  * justifica a publicação aqui são as capacidades nativas (push, biometria,
- * câmera para foto do cliente, agenda offline). Isso está documentado em
- * docs/MOBILE_FINAL.md e precisa continuar verdadeiro antes de submeter.
+ * câmera para foto do cliente, agenda offline). A auditoria das lojas
+ * (docs/lojas/auditoria-lojas-2026-11-26.md, item 5) diz o que ainda não está
+ * instalado e precisa estar resolvido antes de submeter.
  */
 
 const PRODUCTION_ORIGIN = "https://brizu.com.br";

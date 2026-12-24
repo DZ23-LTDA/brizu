@@ -31,7 +31,8 @@
               /.well-known/assetlinks.json no domínio: sem essa verificação qualquer
               app poderia registrar o mesmo host e sequestrar o callback de login.
               O arquivo assetlinks.json precisa ser publicado com o SHA-256 do
-              certificado de assinatura — ver docs/MOBILE_FINAL.md.
+              certificado de assinatura (passo ainda não documentado: o docs/MOBILE_FINAL.md que
+              este comentário citava nunca existiu).
             -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

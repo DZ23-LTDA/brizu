@@ -34,7 +34,7 @@ const EH_CSS = /\.css(?:[?#].*)?$/;
 const ESPERADO =
   'esperado: uma lista `m.f||(m.f=["arquivo", ...])` e chamadas `__vite__mapDeps([0,1,...])` só com números';
 
-export type SemCss = { codigo: string; tirados: number };
+type SemCss = { codigo: string; tirados: number };
 
 const erro = (nome: string, problema: string) =>
   new Error(

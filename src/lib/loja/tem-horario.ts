@@ -5,7 +5,7 @@
 import { dataValida, FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 
 export const MAX_LOJAS_POR_PEDIDO = 24;
-export const JANELA_DE_DIAS = 30;
+const JANELA_DE_DIAS = 30;
 
 /**
  * Por loja: `tem` e o `primeiro` horário. `incerto: true` (só presente quando verdadeiro, sempre com

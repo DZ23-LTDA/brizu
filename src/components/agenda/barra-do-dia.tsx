@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 /** Altura da barra fixa, lida pelo `scroll-padding-top` da raiz. */
-export const VARIAVEL_ALTURA_BARRA_DO_DIA = "--altura-barra-do-dia";
+const VARIAVEL_ALTURA_BARRA_DO_DIA = "--altura-barra-do-dia";
 
 /**
  * Barra fixa da Agenda no celular (Lista e Dia): fica logo abaixo do cabeçalho do painel

@@ -26,7 +26,7 @@ const ROTULO: Partial<Record<AcaoDoAtendimento, string>> = {
   cancelar: "Cancelar",
 };
 
-export type AtendimentoParaAcoes = {
+type AtendimentoParaAcoes = {
   status: string;
   checked_in_at?: string | null;
   starts_at: string;

@@ -5,7 +5,7 @@ export type PessoaDoAcesso = {
   telefone: string | null;
 };
 
-export type MembroApresentado = {
+type MembroApresentado = {
   /** a linha de cima: o nome, ou o e-mail mascarado quando a pessoa não tem nome */
   titulo: string;
   /** a linha de baixo: o contato de verdade, ou o motivo de não haver nome */

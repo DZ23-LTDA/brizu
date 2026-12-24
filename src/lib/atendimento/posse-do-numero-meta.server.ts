@@ -36,7 +36,7 @@ export type MotivoSemPosse =
   /** a Meta não respondeu a tempo ou respondeu com erro dela: nada se conclui */
   | "indisponivel";
 
-export type ResultadoDaPosse =
+type ResultadoDaPosse =
   | { ok: true; wabaId: string; displayPhoneNumber: string | null }
   | { ok: false; motivo: MotivoSemPosse };
 
@@ -216,7 +216,7 @@ export function ehLinhaDaLojaJaCriada(erro: { code?: string | null; message?: st
  *   tentar de novo resolve, e não se acusa outra empresa sem uma linha que sustente.
  * - nao_conferido: uma das leituras falhou; não dá para afirmar nada, e o erro vai para o log.
  */
-export type OndeEstaONumero =
+type OndeEstaONumero =
   | "linha_da_meta_desta_loja"
   | "outra_conexao_desta_loja"
   | "outra_loja"

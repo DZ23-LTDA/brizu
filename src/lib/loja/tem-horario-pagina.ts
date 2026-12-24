@@ -12,8 +12,8 @@ import { FUSO_PLATAFORMA, dataValida, hojeNaLoja, rotuloDia, somarDias } from "@
 import { MAX_LOJAS_POR_PEDIDO, normalizarServico } from "@/lib/loja/tem-horario";
 import { DIAS_NA_ETAPA_DE_DATA } from "@/lib/link-de-agendamento";
 
-export type PedidoTemHorario = { shopIds: string[]; servico: string; dia: string };
-export type RespostaDeLoja = {
+type PedidoTemHorario = { shopIds: string[]; servico: string; dia: string };
+type RespostaDeLoja = {
   tem: boolean;
   primeiro: string | null;
   /**
@@ -100,7 +100,7 @@ export function criarCacheDoTemHorario(): Cache {
 }
 
 /** Lojas da página que ainda precisam ser consultadas (fora do cache válido). */
-export function lojasSemCache(
+function lojasSemCache(
   cache: Cache,
   shopIds: string[],
   servico: string,

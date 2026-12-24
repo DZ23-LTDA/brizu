@@ -525,7 +525,7 @@ pronto_para_retirada + prazo de retirada vencido → cancelado (reembolso integr
   - reconciliação diária;
   - comissões;
   - vendedores suspensos.
-- Todas as telas seguem `docs/design/especificacao-visual-brizu.md` e funcionam a 390 px.
+- Todas as telas seguem a especificação visual do Brizu (documento do dono, fora do repositório) e funcionam a 390 px.
 
 ## 7. Regras de conformidade
 
