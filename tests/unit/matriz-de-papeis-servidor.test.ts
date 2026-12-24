@@ -1,0 +1,508 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Matriz de papéis, camada 'servidor' (tests/fixtures/matriz-de-papeis.json): cada ação é
+ * provada chamando a função do servidor DIRETO, sem a tela, com o banco falso de cada
+ * papel. O banco falso responde às funções de papel (brizu_operador_da_agenda,
+ * brizu_profissional_do_atendimento, is_shop_manager, brizu_dona_da_loja) pela mesma régua
+ * delas no banco; o que se prova aqui é que o servidor pergunta a régua certa e para ANTES
+ * de qualquer efeito com a chave de serviço (concluir, enviar WhatsApp, gerar áudio).
+ */
+
+const LOJA = "11111111-1111-4111-8111-111111111111";
+const AP_PROPRIO = "22222222-2222-4222-8222-222222222222";
+const AP_COLEGA = "33333333-3333-4333-8333-333333333333";
+const USUARIO: Record<string, string | null> = {
+  dona: "aaaaaaaa-0000-4000-8000-000000000001",
+  admin: "aaaaaaaa-0000-4000-8000-000000000002",
+  gerente: "aaaaaaaa-0000-4000-8000-000000000003",
+  recepcao: "aaaaaaaa-0000-4000-8000-000000000004",
+  profissional: "aaaaaaaa-0000-4000-8000-000000000005",
+  profissional_outra_loja: "aaaaaaaa-0000-4000-8000-000000000006",
+  // a conta sem papel na loja é o cliente do agendamento: lê o atendimento, nunca o conclui
+  sem_papel: "aaaaaaaa-0000-4000-8000-000000000007",
+  anonimo: null,
+};
+const papelDe = (uid: unknown) =>
+  Object.entries(USUARIO).find(([, id]) => id !== null && id === uid)?.[0] ?? null;
+const OPERADOR = new Set(["dona", "admin", "gerente", "recepcao"]);
+const GERENCIA = new Set(["dona", "admin", "gerente"]);
+
+const estado = vi.hoisted(() => ({
+  efeitos: [] as string[],
+  podeEscrever: true,
+  surveySentAt: null as string | null,
+  statusDoAtendimento: "completed",
+  limitePermite: true,
+  respostaDoEnvio: { sent: true } as { sent: boolean; skipped?: string },
+  envioLanca: false,
+  devolucaoFalha: false,
+  logErro: vi.fn(),
+  // roda um outro pedido inteiro entre a leitura e a marca do primeiro (a corrida)
+  entreLeituraEMarca: null as null | (() => Promise<unknown>),
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let validar: (d: unknown) => unknown = (d) => d;
+    const b = {
+      middleware: () => b,
+      validator: (v: (d: unknown) => unknown) => {
+        validar = v;
+        return b;
+      },
+      handler:
+        (h: (a: { data: unknown; context: unknown }) => unknown) =>
+        async (a: { data: unknown; context: unknown }) =>
+          h({ data: validar(a.data), context: a.context }),
+    };
+    return b;
+  },
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/infra/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: estado.logErro, debug: vi.fn() },
+}));
+vi.mock("@/lib/infra/rate-limit.server", () => ({
+  checkRateLimit: async () => ({
+    allowed: estado.limitePermite,
+    count: 0,
+    retryAfter: estado.limitePermite ? 0 : 60,
+  }),
+}));
+vi.mock("@/lib/atendimento/evolution.server", () => ({
+  sendTextForShop: async () => {
+    if (estado.envioLanca) throw new Error("instância indisponível");
+    estado.efeitos.push("enviou_whatsapp");
+    return estado.respostaDoEnvio;
+  },
+}));
+vi.mock("@/lib/atendimento/tts.server", () => ({
+  generateSpeechBase64: async () => {
+    estado.efeitos.push("gerou_audio");
+    return { base64: "AAAA", mimetype: "audio/mpeg" };
+  },
+}));
+vi.mock("@/lib/sofia/sofia-barber.server", () => ({
+  sofiaBarberReply: async () => {
+    estado.efeitos.push("sofia_respondeu");
+    return { ok: true };
+  },
+}));
+
+// a chave de serviço: as funções de papel do banco e as gravações
+function construtor(tabela: string) {
+  const q: Record<string, unknown> = {};
+  let gravando: string | null = null;
+  let novaMarca: unknown = undefined;
+  let id: unknown = null;
+  // a condição da marca no UPDATE: só grava se survey_sent_at ainda é a que foi lida
+  let marcaEsperada: { valor: unknown } | null = null;
+  for (const m of ["order", "limit", "in"]) q[m] = () => q;
+  q.eq = (col: string, val: unknown) => {
+    if (col === "id") id = val;
+    if (col === "survey_sent_at") marcaEsperada = { valor: val };
+    return q;
+  };
+  q.is = (col: string, val: unknown) => {
+    if (col === "survey_sent_at") marcaEsperada = { valor: val };
+    return q;
+  };
+  q.select = () => q;
+  q.update = (payload: Record<string, unknown>) => {
+    gravando = `update:${tabela}:${Object.keys(payload).join(",")}`;
+    if ("survey_sent_at" in payload) novaMarca = payload.survey_sent_at;
+    return q;
+  };
+  q.upsert = () => {
+    estado.efeitos.push(`upsert:${tabela}`);
+    return q;
+  };
+  q.insert = async () => {
+    estado.efeitos.push(`insert:${tabela}`);
+    return { error: null };
+  };
+  q.single = async () => {
+    if (tabela === "whatsapp_conversations")
+      return { data: { id: "conv-teste", shop_id: LOJA }, error: null };
+    return {
+      data: {
+        id,
+        shop_id: LOJA,
+        starts_at: "2031-01-01T10:00:00Z",
+        status: estado.statusDoAtendimento,
+        survey_sent_at: estado.surveySentAt,
+        client_id: "cli-1",
+        clients: { name: "Cliente Teste", phone: "11999990000" },
+        shops: { name: "Loja Teste" },
+      },
+      error: null,
+    };
+  };
+  // gravação aguardada direto (sem .select()) ou com .select("id")
+  q.then = (ok: (r: unknown) => unknown) =>
+    (async () => {
+      if (!gravando) return { data: [], error: null };
+      if (novaMarca !== undefined && estado.entreLeituraEMarca) {
+        const outro = estado.entreLeituraEMarca;
+        estado.entreLeituraEMarca = null;
+        await outro();
+      }
+      if (estado.devolucaoFalha && novaMarca === null)
+        return { data: null, error: { message: "fora do ar", code: "57P01" } };
+      // a troca condicional da marca, como o Postgres faz numa linha só
+      if (novaMarca !== undefined && marcaEsperada) {
+        if (marcaEsperada.valor !== estado.surveySentAt) return { data: [], error: null };
+        estado.surveySentAt = novaMarca as string | null;
+      }
+      estado.efeitos.push(gravando);
+      return { data: [{ id }], error: null };
+    })().then(ok);
+  return q;
+}
+const admin = {
+  rpc: async (nome: string, args: Record<string, unknown>) => {
+    const papel = papelDe(args._user_id);
+    switch (nome) {
+      case "brizu_operador_da_agenda":
+        return { data: args._shop_id === LOJA && !!papel && OPERADOR.has(papel), error: null };
+      case "brizu_profissional_do_atendimento":
+        return {
+          data: papel === "profissional" && args._appointment_id === AP_PROPRIO,
+          error: null,
+        };
+      case "is_shop_manager":
+        return { data: args._shop_id === LOJA && !!papel && GERENCIA.has(papel), error: null };
+      case "complete_appointment_with_consumption":
+        estado.efeitos.push("concluiu");
+        return {
+          data: [
+            {
+              appointment_id: args._appointment_id,
+              consumptions_created: 0,
+              stock_movements_created: 0,
+              idempotent_hit: false,
+            },
+          ],
+          error: null,
+        };
+      default:
+        throw new Error(`rpc inesperada pela chave de serviço: ${nome}`);
+    }
+  },
+  from: construtor,
+};
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin }));
+
+// a sessão de quem pede: lê o atendimento pela RLS e pergunta o plano e a dona
+function sessao(papel: string) {
+  const uid = USUARIO[papel];
+  return {
+    rpc: async (nome: string, args: Record<string, unknown>) => {
+      if (nome === "dz23_can_write") return { data: estado.podeEscrever, error: null };
+      if (nome === "brizu_dona_da_loja")
+        return {
+          data: args._shop_id === LOJA && args._user_id === USUARIO.dona && uid === USUARIO.dona,
+          error: null,
+        };
+      throw new Error(`rpc inesperada pela sessão: ${nome}`);
+    },
+    from: (tabela: string) => {
+      const filtros: Record<string, unknown> = {};
+      const q: Record<string, unknown> = {};
+      q.select = () => q;
+      q.eq = (col: string, val: unknown) => {
+        filtros[col] = val;
+        return q;
+      };
+      q.maybeSingle = async () => {
+        if (tabela !== "appointments") throw new Error(`leitura inesperada: ${tabela}`);
+        const ap = filtros.id;
+        const le =
+          OPERADOR.has(papel) ||
+          (papel === "profissional" && ap === AP_PROPRIO) ||
+          papel === "sem_papel";
+        return { data: le ? { id: ap, shop_id: LOJA } : null, error: null };
+      };
+      return q;
+    },
+  };
+}
+const contexto = (papel: string) => ({ supabase: sessao(papel), userId: USUARIO[papel] });
+
+import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
+import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
+import { previewVoice } from "@/lib/loja/voice-preview.functions";
+import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia/sofia-barber.functions";
+
+type Chamada = (a: { data: unknown; context: unknown }) => Promise<unknown>;
+const chamar = (fn: unknown, data: unknown, papel: string) =>
+  (fn as Chamada)({ data, context: contexto(papel) });
+
+/** true = a ação aconteceu (o efeito com a chave de serviço foi feito) */
+const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = {
+  async concluir_atendimento_proprio(papel) {
+    const r = (await chamar(
+      setAppointmentStatusServer,
+      { shopId: LOJA, appointmentId: AP_PROPRIO, status: "completed" },
+      papel,
+    )) as { ok: boolean };
+    return r.ok && estado.efeitos.includes("concluiu");
+  },
+  async concluir_atendimento_de_colega(papel) {
+    const r = (await chamar(
+      setAppointmentStatusServer,
+      { shopId: LOJA, appointmentId: AP_COLEGA, status: "completed" },
+      papel,
+    )) as { ok: boolean };
+    return r.ok && estado.efeitos.includes("concluiu");
+  },
+  async pedir_avaliacao_do_proprio(papel) {
+    await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, papel);
+    return estado.efeitos.includes("enviou_whatsapp");
+  },
+  async pedir_avaliacao_de_colega(papel) {
+    await chamar(sendPostServiceSurvey, { appointmentId: AP_COLEGA }, papel);
+    return estado.efeitos.includes("enviou_whatsapp");
+  },
+  async reenviar_avaliacao(papel) {
+    estado.surveySentAt = "2031-01-01T12:00:00Z";
+    await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO, reenviar: true }, papel);
+    return estado.efeitos.includes("enviou_whatsapp");
+  },
+  async teste_de_voz_por_whatsapp(papel) {
+    await chamar(sendSofiaWhatsAppVoiceTest, { shop_id: LOJA, phone: "11999990000" }, papel);
+    return estado.efeitos.includes("sofia_respondeu");
+  },
+  async previa_de_voz(papel) {
+    await chamar(previewVoice, { shopId: LOJA, profile: "premium" }, papel);
+    return estado.efeitos.includes("gerou_audio");
+  },
+};
+
+type Acao = { acao: string; item: number; prova?: string; permitido: string[] };
+const matriz = JSON.parse(readFileSync("tests/fixtures/matriz-de-papeis.json", "utf8")) as {
+  papeis: string[];
+  acoes: Acao[];
+};
+
+// carrega os módulos falsos uma vez, um de cada vez, antes de qualquer pedido: dois pedidos
+// simultâneos importando o mesmo módulo ao mesmo tempo (o loadDeps das funções) podiam
+// receber o módulo de verdade no lugar do falso
+beforeAll(async () => {
+  for (const m of [
+    "@/integrations/supabase/client.server",
+    "@/lib/atendimento/evolution.server",
+    "@/lib/infra/rate-limit.server",
+    "@/lib/atendimento/tts.server",
+    "@/lib/sofia/sofia-barber.server",
+    "@/lib/agenda/quem-mexe-no-atendimento.server",
+    "@/lib/loja/dona-da-loja.server",
+  ])
+    await import(/* @vite-ignore */ m);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  expect(supabaseAdmin).toBe(admin);
+});
+
+beforeEach(() => {
+  estado.efeitos = [];
+  estado.podeEscrever = true;
+  estado.surveySentAt = null;
+  estado.statusDoAtendimento = "completed";
+  estado.limitePermite = true;
+  estado.respostaDoEnvio = { sent: true };
+  estado.envioLanca = false;
+  estado.devolucaoFalha = false;
+  estado.logErro.mockReset();
+  estado.entreLeituraEMarca = null;
+});
+
+describe("matriz de papéis: camada 'servidor'", () => {
+  it("cada ação da camada tem a sua prova aqui, e só elas", () => {
+    const doServidor = matriz.acoes.filter((a) => a.prova === "servidor").map((a) => a.acao);
+    expect(Object.keys(PROVAS_DE_SERVIDOR).sort()).toEqual([...doServidor].sort());
+    expect(Object.keys(USUARIO).sort()).toEqual([...matriz.papeis].sort());
+  });
+
+  it("papel a papel, a função do servidor chamada direto faz só o que a matriz permite", async () => {
+    const divergencias: string[] = [];
+    for (const a of matriz.acoes.filter((x) => x.prova === "servidor")) {
+      for (const papel of matriz.papeis) {
+        estado.efeitos = [];
+        estado.surveySentAt = null;
+        let aconteceu = false;
+        try {
+          aconteceu = await PROVAS_DE_SERVIDOR[a.acao]!(papel);
+        } catch {
+          aconteceu = false;
+        }
+        const esperado = a.permitido.includes(papel);
+        if (aconteceu !== esperado)
+          divergencias.push(
+            `caso ${a.item}, ${a.acao}, ${papel}: esperado ${esperado ? "permitido" : "negado"}, o servidor ${aconteceu ? "fez" : "negou"}`,
+          );
+        // recusado não deixa rastro: nada concluído, enviado, gravado ou gerado
+        if (!esperado && estado.efeitos.length > 0)
+          divergencias.push(`${a.acao}, ${papel}: recusado com efeito ${estado.efeitos.join(",")}`);
+      }
+    }
+    expect(divergencias).toEqual([]);
+  });
+});
+
+/**
+ * O banco falso responde às funções de papel por conjuntos escritos aqui; este teste lê a
+ * definição mais nova de cada uma nas migrações e reprova se os papéis divergirem (uma
+ * régua mudada no banco não deixa o falso dando verde com a régua antiga).
+ */
+describe("o banco falso segue a régua das migrações", () => {
+  const PAPEL_DO_BANCO: Record<string, string> = {
+    owner: "dona",
+    admin: "admin",
+    manager: "gerente",
+    reception: "recepcao",
+    professional: "profissional",
+  };
+  const migracoes = readdirSync("supabase/migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"));
+  const definicao = (nome: string) => {
+    let corpo = "";
+    for (const sql of migracoes) {
+      const re = new RegExp(`CREATE (?:OR REPLACE )?FUNCTION public\\.${nome}\\(`, "g");
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(sql))) {
+        const fim = sql.indexOf("$$;", m.index);
+        const fimFn = sql.indexOf("$function$;", m.index);
+        const ate = [fim, fimFn].filter((i) => i > 0).sort((a, b) => a - b)[0]!;
+        corpo = sql.slice(m.index, ate);
+      }
+    }
+    expect(corpo, `definição de ${nome}`).not.toBe("");
+    return corpo;
+  };
+  const papeis = (corpo: string) => {
+    const achados = new Set<string>();
+    for (const m of corpo.matchAll(/role\s*(?:IN\s*\(([^)]*)\)|=\s*'([a-z_]+)')/g)) {
+      for (const p of (m[1] ?? `'${m[2]}'`).matchAll(/'([a-z_]+)'/g))
+        achados.add(PAPEL_DO_BANCO[p[1]!]!);
+    }
+    // a dona principal (shops.owner_id) conta como dona
+    if (/owner_id\s*=\s*_user_id/.test(corpo)) achados.add("dona");
+    return [...achados].sort();
+  };
+
+  it("brizu_operador_da_agenda = OPERADOR", () => {
+    expect(papeis(definicao("brizu_operador_da_agenda"))).toEqual([...OPERADOR].sort());
+  });
+  it("is_shop_manager = GERENCIA", () => {
+    expect(papeis(definicao("is_shop_manager"))).toEqual([...GERENCIA].sort());
+  });
+  it("brizu_dona_da_loja = só a dona", () => {
+    expect(papeis(definicao("brizu_dona_da_loja"))).toEqual(["dona"]);
+  });
+  it("brizu_profissional_do_atendimento = só o profissional, ligado ao atendimento", () => {
+    const corpo = definicao("brizu_profissional_do_atendimento");
+    expect(papeis(corpo)).toEqual(["profissional"]);
+    expect(corpo).toMatch(/p\.id = a\.professional_id/);
+    expect(corpo).toMatch(/p\.user_id = _user_id/);
+  });
+});
+
+describe("concluir atendimento: além do papel", () => {
+  it("loja em modo leitura (plano vencido) não conclui, nem quem pode", async () => {
+    estado.podeEscrever = false;
+    const r = await chamar(
+      setAppointmentStatusServer,
+      { shopId: LOJA, appointmentId: AP_PROPRIO, status: "completed" },
+      "dona",
+    );
+    expect(r).toEqual({ ok: false, code: "READ_ONLY" });
+    expect(estado.efeitos).toEqual([]);
+  });
+});
+
+describe("pedido de avaliação: uma vez, só concluído", () => {
+  it("atendimento ainda não concluído não pede avaliação", async () => {
+    estado.statusDoAtendimento = "confirmed";
+    const r = await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "dona");
+    expect(r).toEqual({ skipped: "not_completed" });
+    expect(estado.efeitos).toEqual([]);
+  });
+
+  it("quem já recebeu não recebe de novo sem o reenvio da gerência", async () => {
+    estado.surveySentAt = "2031-01-01T12:00:00Z";
+    const r = await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "recepcao");
+    expect(r).toEqual({ skipped: "already_sent" });
+    expect(estado.efeitos).toEqual([]);
+  });
+
+  it("a marca é tomada ANTES do envio", async () => {
+    await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "recepcao");
+    expect(estado.efeitos).toEqual(["update:appointments:survey_sent_at", "enviou_whatsapp"]);
+  });
+});
+
+describe("pedido de avaliação: corrida e envio incerto", () => {
+  // o segundo pedido roda inteiro DEPOIS de o primeiro ler o atendimento e ANTES de ele
+  // gravar a marca: o primeiro leu a marca antiga e a troca condicional tem de recusá-lo
+  it("dois pedidos ao mesmo tempo enviam uma vez só", async () => {
+    estado.entreLeituraEMarca = () =>
+      chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "dona");
+    const primeiro = await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "recepcao");
+    expect(primeiro).toEqual({ skipped: "already_sent" });
+    expect(estado.efeitos.filter((e) => e === "enviou_whatsapp")).toHaveLength(1);
+  });
+
+  it("dois reenvios da gerência ao mesmo tempo enviam uma vez só", async () => {
+    estado.surveySentAt = "2031-01-01T12:00:00Z";
+    estado.entreLeituraEMarca = () =>
+      chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO, reenviar: true }, "dona");
+    const primeiro = await chamar(
+      sendPostServiceSurvey,
+      { appointmentId: AP_PROPRIO, reenviar: true },
+      "gerente",
+    );
+    expect(primeiro).toEqual({ skipped: "already_sent" });
+    expect(estado.efeitos.filter((e) => e === "enviou_whatsapp")).toHaveLength(1);
+  });
+
+  it("envio incerto (send_error) fica marcado: não manda de novo sozinho", async () => {
+    estado.respostaDoEnvio = { sent: false, skipped: "send_error" };
+    await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "recepcao");
+    expect(estado.surveySentAt).not.toBeNull();
+  });
+
+  it("envio que lança antes de sair (portão, instância) devolve a marca", async () => {
+    estado.envioLanca = true;
+    await expect(
+      chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "recepcao"),
+    ).rejects.toThrow("instância indisponível");
+    expect(estado.surveySentAt).toBeNull();
+  });
+
+  it("devolução da marca que falha não some calada: vai para o log, sem dado do cliente", async () => {
+    estado.respostaDoEnvio = { sent: false, skipped: "no_instance" };
+    estado.devolucaoFalha = true;
+    await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "recepcao");
+    expect(estado.logErro).toHaveBeenCalledTimes(1);
+    expect(estado.logErro.mock.calls[0]![1]).toEqual({ appointmentId: AP_PROPRIO, code: "57P01" });
+  });
+
+  it("envio que certamente não saiu (sem instância) devolve a marca", async () => {
+    estado.respostaDoEnvio = { sent: false, skipped: "no_instance" };
+    await chamar(sendPostServiceSurvey, { appointmentId: AP_PROPRIO }, "recepcao");
+    expect(estado.surveySentAt).toBeNull();
+  });
+});
+
+describe("prévia de voz: teto por loja", () => {
+  it("passado o teto da hora, nem a dona gera áudio", async () => {
+    estado.limitePermite = false;
+    const r = await chamar(previewVoice, { shopId: LOJA, profile: "premium" }, "dona");
+    expect(r).toEqual({ ok: false, error: "Limite de prévias por hora" });
+    expect(estado.efeitos).toEqual([]);
+  });
+});

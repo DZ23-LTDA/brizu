@@ -755,7 +755,8 @@ function ConfiguracoesGerais() {
   async function playPreview() {
     setPreviewing(true);
     try {
-      const res = await previewVoice({ data: { profile: voiceProfile } });
+      if (!shop) return;
+      const res = await previewVoice({ data: { shopId: shop.id, profile: voiceProfile } });
       if (!res.ok) {
         toast.error(mensagemDeErroParaTela(res.error, "Falha no preview"));
         return;

@@ -12,6 +12,8 @@ function ClubesPage() {
       title="Clubes de Assinatura"
       description="Planos recorrentes com benefícios para clientes."
       table="subscription_plans"
+      // ninguém apaga pela sessão (`authenticated` não tem DELETE em subscription_plans): desative em vez de apagar
+      allowDelete={false}
       fields={[
         { name: "name", label: "Nome", type: "text", required: true },
         { name: "description", label: "Descrição", type: "textarea" },

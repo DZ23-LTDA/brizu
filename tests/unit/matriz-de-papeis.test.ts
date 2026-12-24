@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { UserContext } from "@/lib/loja/active-context";
+import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { lerAtendimentosDoPeriodo, opcoesDoPeriodoPara } from "@/lib/loja/inicio-periodo";
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
@@ -12,13 +13,15 @@ import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rba
  * tests/sql/matriz-de-papeis.sql, que carrega uma cópia delas; aqui se confere que a cópia
  * é igual ao arquivo, que as de camada 'tela' valem chamando a função que a tela usa, e que
  * a régua de rotas (src/lib/plataforma/rbac-matrix.ts) diz o mesmo nas ações que são uma
- * tela inteira.
+ * tela inteira. As de camada 'servidor' são provadas em tests/unit/matriz-de-papeis-servidor.test.ts
+ * (a função do servidor chamada direto); as 'declaradas' dizem onde a regra já é provada.
  */
 type Acao = {
   acao: string;
   item: number;
   rota?: string;
-  prova?: "api" | "tela";
+  prova?: "api" | "tela" | "servidor" | "declarada";
+  provado_em?: string[];
   regra: string;
   permitido: string[];
 };
@@ -92,6 +95,14 @@ const PROVAS_DE_TELA: Record<string, (papel: string) => Promise<boolean>> = {
     );
     return lidas.length === 1 && Number(lidas[0]!.price) === 80;
   },
+  // a Agenda passa o desfazer ao cartão só com gerenciaALoja (useGerenciaDaLoja), a régua de
+  // brizu_gerencia_da_loja que brizu_desfazer_chegada e brizu_desfazer_falta conferem
+  async desfazer_chegada(papel) {
+    return gerenciaALoja(contextosDa(papel), "loja-a");
+  },
+  async desfazer_falta(papel) {
+    return gerenciaALoja(contextosDa(papel), "loja-a");
+  },
 };
 
 describe("matriz de papéis", () => {
@@ -106,21 +117,64 @@ describe("matriz de papéis", () => {
       "alterar_sessoes_usadas_direto",
       "apagar_pacote_vendido",
       "cancelar_pacote_vendido",
+      "concluir_atendimento_de_colega",
+      "concluir_atendimento_proprio",
+      "confirmar_atendimento_de_colega",
+      "confirmar_atendimento_proprio",
+      "desfazer_chegada",
+      "desfazer_falta",
       "editar_catalogo_de_pacotes",
       "fechar_caixa",
       "ler_comissoes_de_outro_profissional",
       "ler_eventos_de_falta",
       "ler_lancamentos_financeiros",
+      "marcar_falta_de_colega",
+      "marcar_falta_do_proprio",
+      "pedir_avaliacao_de_colega",
+      "pedir_avaliacao_do_proprio",
+      "previa_de_voz",
       "previa_do_esperado_em_caixa_confere",
       "receber_totais_de_periodo",
+      "reenviar_avaliacao",
+      "teste_de_voz_por_whatsapp",
       "vender_pacote",
       "ver_preco_de_hoje",
       "ver_preco_de_outro_dia",
+      "voltar_atendimento_a_pendente",
     ]);
     // e nenhuma muda de camada calada
     expect(matriz.acoes.filter((a) => camada(a) === "tela").map((a) => a.acao)).toEqual([
       "receber_totais_de_periodo",
+      "desfazer_chegada",
+      "desfazer_falta",
     ]);
+    expect(matriz.acoes.filter((a) => camada(a) === "servidor").map((a) => a.acao)).toEqual([
+      "concluir_atendimento_proprio",
+      "concluir_atendimento_de_colega",
+      "pedir_avaliacao_do_proprio",
+      "pedir_avaliacao_de_colega",
+      "reenviar_avaliacao",
+      "teste_de_voz_por_whatsapp",
+      "previa_de_voz",
+    ]);
+    expect(matriz.acoes.filter((a) => camada(a) === "declarada").map((a) => a.acao)).toEqual([
+      "confirmar_atendimento_proprio",
+      "confirmar_atendimento_de_colega",
+      "voltar_atendimento_a_pendente",
+      "marcar_falta_do_proprio",
+      "marcar_falta_de_colega",
+    ]);
+  });
+
+  it("a ação declarada diz onde a regra já é provada, e o arquivo existe", () => {
+    for (const a of matriz.acoes) {
+      if (camada(a) !== "declarada") {
+        expect(a.provado_em, `${a.acao}: provado_em só na declarada`).toBeUndefined();
+        continue;
+      }
+      expect(Array.isArray(a.provado_em), a.acao).toBe(true);
+      for (const arquivo of a.provado_em!) expect(existsSync(arquivo), arquivo).toBe(true);
+    }
   });
 
   it("a prova SQL carrega a mesma matriz do arquivo", () => {

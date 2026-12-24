@@ -1,5 +1,5 @@
 {
-  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'regra' diz de onde vem o esperado e quem decidiu.",
+  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa; 'servidor' é provada em tests/unit/matriz-de-papeis-servidor.test.ts, chamando a função do servidor direto, sem a tela, com o banco falso de cada papel; 'declarada' registra a regra vigente sem prova própria nesta matriz e diz em 'provado_em' onde ela já é provada. As ações com 'rodada': 2 vêm do levantamento de 24/12 e o 'item' delas é o número do caso nele. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'regra' diz de onde vem o esperado e quem decidiu.",
   "papeis": [
     "dona",
     "admin",
@@ -97,6 +97,123 @@
       "rota": "/admin/relatorios",
       "regra": "Decisão do orquestrador (24/12, R59 item 15; reversível pela dona): Relatórios é só da dona (OWNER_ONLY_PATHS); finance_entries só é lido pela dona principal (schema inicial :27841) e o R24 (09/12) decidiu que o gerente não vê o faturamento pela Sofia; Relatórios segue a mesma linha.",
       "permitido": ["dona"]
+    },
+    {
+      "acao": "concluir_atendimento_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): concluem a gestão, a recepção e o profissional SÓ no próprio atendimento; o cliente do agendamento nunca. setAppointmentStatusServer confere o papel (src/lib/agenda/quem-mexe-no-atendimento.server.ts, a régua de brizu_mudar_status_atendimento) e o plano antes de complete_appointment_with_consumption, que roda com a chave de serviço.",
+      "permitido": ["dona", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "concluir_atendimento_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): o atendimento de outro profissional da loja; o profissional não conclui o do colega.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "confirmar_atendimento_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": [],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento (20261124001920, 20261124002980), declarada aqui sem mudança: o operador da agenda e o profissional no próprio atendimento confirmam. A prova por papel no banco entra no lote 2 (tests/sql/matriz-de-papeis.sql).",
+      "permitido": ["dona", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "confirmar_atendimento_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": [],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento, declarada sem mudança: só o operador da agenda confirma o atendimento de outro profissional. A prova por papel no banco entra no lote 2.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "voltar_atendimento_a_pendente",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/profissional-marca-falta.sql"],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento, declarada sem mudança: só o operador da agenda volta a pendente (o profissional é recusado, tests/sql/profissional-marca-falta.sql). A prova dos outros papéis no banco entra no lote 2.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "marcar_falta_do_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/profissional-marca-falta.sql"],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento (20261124002980), declarada sem mudança: o operador da agenda marca a falta; o profissional, no próprio atendimento, 15 min depois do início (tests/sql/profissional-marca-falta.sql).",
+      "permitido": ["dona", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "marcar_falta_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/profissional-marca-falta.sql"],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento, declarada sem mudança: só o operador da agenda marca a falta do atendimento de outro profissional (o profissional é recusado, tests/sql/profissional-marca-falta.sql).",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "pedir_avaliacao_do_proprio",
+      "item": 2,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): pedem a avaliação pós-atendimento por WhatsApp a gestão, a recepção e o profissional só no próprio atendimento; só com o atendimento concluído e uma vez (survey_sent_at, tomada antes do envio).",
+      "permitido": ["dona", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "pedir_avaliacao_de_colega",
+      "item": 2,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): o pedido de avaliação do atendimento de outro profissional; o profissional não pede pelo colega.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "reenviar_avaliacao",
+      "item": 2,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): pedir de novo a quem já recebeu é só da gerência (is_shop_manager), com a marca survey_sent_at atualizada.",
+      "permitido": ["dona", "admin", "gerente"]
+    },
+    {
+      "acao": "teste_de_voz_por_whatsapp",
+      "item": 6,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): o teste da Sofia por WhatsApp (grava com a chave de serviço, número livre) é só da dona, como a tela (Configurações é OWNER_ONLY): brizu_dona_da_loja antes de qualquer efeito.",
+      "permitido": ["dona"]
+    },
+    {
+      "acao": "previa_de_voz",
+      "item": 9,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): a prévia de voz (áudio pago, texto livre) é só da dona, como a tela, e tem teto de 20 por loja e por hora (checkRateLimit, src/lib/infra/rate-limit.server.ts).",
+      "permitido": ["dona"]
+    },
+    {
+      "acao": "desfazer_chegada",
+      "item": 1,
+      "rodada": 2,
+      "prova": "tela",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona) (grupo B): a Agenda só oferece desfazer chegada a quem o banco aceita, a gerência (brizu_desfazer_chegada confere brizu_gerencia_da_loja); a recepção não vê o botão.",
+      "permitido": ["dona", "admin", "gerente"]
+    },
+    {
+      "acao": "desfazer_falta",
+      "item": 1,
+      "rodada": 2,
+      "prova": "tela",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona) (grupo B): a Agenda só oferece desfazer falta à gerência, como brizu_desfazer_falta (20261124001880).",
+      "permitido": ["dona", "admin", "gerente"]
     }
   ]
 }

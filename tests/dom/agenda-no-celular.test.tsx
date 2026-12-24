@@ -58,6 +58,8 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja.id, loading: false }),
 }));
+// a dona/gerência: os desfazer da Agenda aparecem (a recepção não os vê)
+vi.mock("@/hooks/use-gerencia-da-loja", () => ({ useGerenciaDaLoja: () => true }));
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
 vi.mock("sonner", () => ({
   toast: {

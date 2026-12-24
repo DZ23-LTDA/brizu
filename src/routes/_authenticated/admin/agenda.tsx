@@ -61,6 +61,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useGerenciaDaLoja } from "@/hooks/use-gerencia-da-loja";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -220,6 +221,9 @@ const KANBAN_COLUMNS: { status: UiAppointmentStatus; label: string }[] = (
 
 function AgendaPage() {
   const { shop } = useActiveShop({ kind: "admin" });
+  // desfazer falta e desfazer chegada: só a gerência (brizu_desfazer_falta e
+  // brizu_desfazer_chegada conferem brizu_gerencia_da_loja); a recepção não vê os botões
+  const gerencia = useGerenciaDaLoja(shop?.id);
   const [view, setView] = useState<"lista" | "day" | "week" | "kanban" | "mes" | "blocks">("day");
   // celular: a Agenda abre na Lista do dia (a grade de colunas pede rolagem lateral);
   // o seletor de profissional vale para a Lista, a Semana em lista e o Dia
@@ -1017,10 +1021,14 @@ function AgendaPage() {
           await updateStatus(id, status);
           if (mountedRef.current) setSelectedAppointmentId(null);
         }}
-        onFaltaDesfeita={() => {
-          setSelectedAppointmentId(null);
-          void loadRef.current();
-        }}
+        onFaltaDesfeita={
+          gerencia
+            ? () => {
+                setSelectedAppointmentId(null);
+                void loadRef.current();
+              }
+            : undefined
+        }
         onSerieCriada={() => void loadRef.current()}
         onRemarcado={() => {
           setSelectedAppointmentId(null);

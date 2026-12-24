@@ -278,26 +278,38 @@ beforeEach(() => {
   }));
 });
 
-describe("Teste de voz da Sofia: só a equipe operacional da loja", () => {
+describe("Teste de voz da Sofia: só a dona da loja (matriz rodada 2, caso 6)", () => {
   const PEDIDO_VOZ = { shop_id: LOJA_A, phone: "11 99999-0000", simulate_audio: true };
+  // a equipe da loja A inteira passa em is_shop_staff; a dona é outra régua (brizu_dona_da_loja)
+  const comDona = (dona: boolean | "erro") =>
+    makeSupabaseMock(
+      { shops: [{ id: LOJA_A, name: "Loja A" }] },
+      {
+        rpc: {
+          is_shop_staff: () => ({ data: true, error: null }),
+          brizu_dona_da_loja: () =>
+            dona === "erro"
+              ? { data: null, error: { message: "falhou" } }
+              : { data: dona, error: null },
+        },
+      },
+    );
 
   it.each([
-    ["membro sem papel operacional (profissional) ou de fora", [LOJA_B], RECUSA_SEM_EQUIPE],
-    ["falha ao conferir a equipe", "erro" as const, RECUSA_CONFERENCIA],
-  ] as const)("%s: recusa antes de gravar ou enviar", async (_n, equipe, recusa) => {
-    const sb = banco(equipe as string[] | "erro");
+    ["equipe da loja que não é a dona (admin, gerente, recepção)", false, "only the shop owner"],
+    ["falha ao conferir a dona", "erro" as const, "owner check failed"],
+  ] as const)("%s: recusa antes de gravar ou enviar", async (_n, dona, recusa) => {
+    const sb = comDona(dona);
     await expect(chamar(sendSofiaWhatsAppVoiceTest, PEDIDO_VOZ, sb)).rejects.toThrow(recusa);
-    expect(sb.chamadasRpc.map((c) => c.nome)).toEqual(["is_shop_staff"]);
+    expect(sb.chamadasRpc.map((c) => c.nome)).toEqual(["brizu_dona_da_loja"]);
     expect(sb.chamadasRpc[0].args).toEqual({ _shop_id: LOJA_A, _user_id: USUARIO });
     // nada pela chave de serviço: nem conversa, nem mensagem, nem a Sofia
     expect(estado.adminFrom).not.toHaveBeenCalled();
     expect(estado.aiChat).not.toHaveBeenCalled();
-    // a conferência não passa mais por shop_members (que aceitava qualquer papel)
-    expect(sb.chamadas.filter((c) => c.tabela === "shop_members")).toEqual([]);
   });
 
   it("sem a loja no pedido: recusa antes do banco", async () => {
-    const sb = banco([LOJA_A]);
+    const sb = comDona(true);
     const { shop_id: _s, ...semLoja } = PEDIDO_VOZ;
     await expect(chamar(sendSofiaWhatsAppVoiceTest, semLoja, sb)).rejects.toThrow();
     expect(sb.chamadasRpc).toEqual([]);
@@ -805,5 +817,59 @@ describe("IA do atendimento: o provedor não recebe nome completo nem telefone",
       await chamar(fn, pedido, comConversa(contato));
       expect(JSON.stringify(estado.aiChat.mock.calls[0]![0])).not.toContain("Aparecida");
     }
+  });
+});
+
+describe("análise do contato pela IA: grava antes de gastar", () => {
+  const conversa = (erros?: Record<string, { message: string; code?: string }>) =>
+    makeSupabaseMock(
+      {
+        whatsapp_conversations: [
+          {
+            id: CONVERSA_A,
+            shop_id: LOJA_A,
+            phone: "5511900000001",
+            contact_name: "A",
+            client_id: null,
+            ai_memory_summary: null,
+            ai_last_analyzed_at: null,
+          },
+        ],
+        shops: [{ id: LOJA_A, name: "Loja A" }],
+        whatsapp_messages: [
+          {
+            conversation_id: CONVERSA_A,
+            shop_id: LOJA_A,
+            direction: "inbound",
+            body: "quero marcar",
+            media_type: null,
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ],
+      },
+      { rpc: { is_shop_staff: () => ({ data: true, error: null }) }, erros },
+    );
+  const pedido = { conversation_id: CONVERSA_A, shop_id: LOJA_A, force: true };
+
+  it("a sessão não grava na conversa (só SELECT hoje): a IA não é chamada", async () => {
+    const sb = conversa({
+      "whatsapp_conversations.update": { message: "permission denied", code: "42501" },
+    });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
+      ok: false,
+      skipped: "sem_gravacao",
+    });
+    expect(estado.aiChat).not.toHaveBeenCalled();
+  });
+
+  it("com a gravação aceita, a marca vai antes da IA", async () => {
+    estado.aiChat.mockResolvedValue({ ok: false, error: "parada_no_teste" });
+    const sb = conversa();
+    await chamar(analyzeContactAI, pedido, sb);
+    const marca = sb.chamadas.findIndex(
+      (c) => c.tabela === "whatsapp_conversations" && c.operacao === "update",
+    );
+    expect(marca).toBeGreaterThanOrEqual(0);
+    expect(estado.aiChat).toHaveBeenCalledTimes(1);
   });
 });

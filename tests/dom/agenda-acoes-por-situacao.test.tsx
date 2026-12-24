@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   toastAviso: vi.fn(),
   rpc: vi.fn(),
   updates: 0,
+  // false = recepção: a Agenda não oferece desfazer chegada nem falta
+  gerencia: true,
 }));
 
 const inicio = new Date();
@@ -48,6 +50,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja.id, loading: false }),
 }));
+vi.mock("@/hooks/use-gerencia-da-loja", () => ({ useGerenciaDaLoja: () => mocks.gerencia }));
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
 vi.mock("sonner", () => ({
   toast: {
@@ -302,6 +305,44 @@ describe("Agenda: a tabela única das ações por situação", () => {
     expect(botoes).toHaveLength(1);
     expect(botoes[0].textContent).toBe(rotulo);
   });
+
+  it.each([
+    [true, "a gerência vê"],
+    [false, "a recepção não vê"],
+  ])(
+    "Chegou no detalhe: Desfazer chegada (%s: %s), como o banco (brizu_desfazer_chegada)",
+    async (gerencia) => {
+      AGENDAMENTO.status = "confirmed";
+      (AGENDAMENTO as { checked_in_at?: string | null }).checked_in_at = new Date().toISOString();
+      mocks.gerencia = gerencia;
+      try {
+        const detalhe = await abrirDetalhe();
+        const botao = within(detalhe).queryByRole("button", { name: "Desfazer chegada" });
+        expect(botao !== null).toBe(gerencia);
+      } finally {
+        mocks.gerencia = true;
+        (AGENDAMENTO as { checked_in_at?: string | null }).checked_in_at = null;
+      }
+    },
+  );
+
+  it.each([
+    [true, "a gerência vê"],
+    [false, "a recepção não vê"],
+  ])(
+    "Faltou no detalhe: Desfazer falta (%s: %s), como o banco (brizu_desfazer_falta)",
+    async (gerencia) => {
+      AGENDAMENTO.status = "no_show";
+      mocks.gerencia = gerencia;
+      try {
+        const detalhe = await abrirDetalhe();
+        const botao = within(detalhe).queryByRole("button", { name: "Desfazer falta" });
+        expect(botao !== null).toBe(gerencia);
+      } finally {
+        mocks.gerencia = true;
+      }
+    },
+  );
 
   it("Chegou (check-in feito, ainda confirmado): o cartão fica em Chegou e tem Concluir", async () => {
     AGENDAMENTO.status = "confirmed";

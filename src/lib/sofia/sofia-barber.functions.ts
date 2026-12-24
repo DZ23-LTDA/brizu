@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
-import { conversaDaLoja, exigirEquipeDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
+import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const ToggleInput = z.object({
   shop_id: z.string().uuid(),
@@ -124,9 +124,10 @@ export const sendSofiaWhatsAppVoiceTest = createServerFn({ method: "POST" })
   .validator((d: unknown) => VoiceTestInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // só a equipe operacional da loja (is_shop_staff), antes de qualquer efeito:
-    // o teste grava com a chave de serviço e envia pelo WhatsApp
-    await exigirEquipeDaLoja(supabase, userId, data.shop_id);
+    // só a dona, como a tela (Configurações é OWNER_ONLY), antes de qualquer efeito: o
+    // teste grava com a chave de serviço e a Sofia responde pelo WhatsApp a um número livre
+    const { exigirDonaDaLoja } = await import("@/lib/loja/dona-da-loja.server");
+    await exigirDonaDaLoja(supabase, userId, data.shop_id);
 
     const phone = data.phone.replace(/\D/g, "");
     if (phone.length < 10) throw new Error("Número de WhatsApp inválido");

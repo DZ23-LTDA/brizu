@@ -43,6 +43,8 @@ const LOJA = vi.hoisted(() => ({ id: "loja-a", name: "Loja A" }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: LOJA, shopId: LOJA.id, loading: false }),
 }));
+// a dona/gerência: os desfazer da Agenda aparecem (a recepção não os vê)
+vi.mock("@/hooks/use-gerencia-da-loja", () => ({ useGerenciaDaLoja: () => true }));
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
 vi.mock("sonner", () => ({
   toast: { error: mocks.toastErro, success: vi.fn(), info: vi.fn(), warning: vi.fn() },

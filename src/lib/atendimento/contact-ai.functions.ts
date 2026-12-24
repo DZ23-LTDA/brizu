@@ -175,7 +175,17 @@ Critérios:
 - temperatura: hot = quer agendar/comprar agora; warm = interessado mas indeciso; cold = curiosidade ou desengajado
 - tier: bronze (novo/casual), silver (recorrente), gold (fiel, gasto alto), black (VIP, defensor da marca)`;
 
-    // 7. Call Lovable AI
+    // 7. Grava a marca da análise ANTES de gastar a IA: se a sessão não consegue gravar na
+    // conversa (hoje `authenticated` só tem SELECT em whatsapp_conversations), a IA não é
+    // chamada. A marca também segura o limite de 10 min para quem chamar logo em seguida.
+    const { error: erroDaMarca } = await supabase
+      .from("whatsapp_conversations")
+      .update({ ai_last_analyzed_at: new Date().toISOString() })
+      .eq("id", conv.id)
+      .eq("shop_id", conv.shop_id);
+    if (erroDaMarca) return { ok: false, skipped: "sem_gravacao" as const };
+
+    // 8. Call Lovable AI
     try {
       const result = await aiChat({
         messages: [{ role: "user", content: prompt }],
@@ -193,7 +203,7 @@ Critérios:
         return { ok: false, skipped: "parse_failed" as const, raw: text.slice(0, 300) };
       }
 
-      // 8. Persist
+      // 9. Persist
       const { error: updErr } = await supabase
         .from("whatsapp_conversations")
         .update({

@@ -16386,6 +16386,14 @@ export type Database = {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean
       }
+      brizu_operador_da_agenda: {
+        Args: { _shop_id: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_profissional_do_atendimento: {
+        Args: { _appointment_id: string; _user_id: string }
+        Returns: boolean
+      }
       brizu_abrir_convite_pre_cadastro: {
         Args: { _invite_id: string }
         Returns: Json

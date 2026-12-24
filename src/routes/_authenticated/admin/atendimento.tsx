@@ -8,11 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import {
-  sendWhatsAppReply,
-  markConversationRead,
-} from "@/lib/atendimento/whatsapp-inbox.functions";
-import { analyzeContactAI } from "@/lib/atendimento/contact-ai.functions";
+import { sendWhatsAppReply } from "@/lib/atendimento/whatsapp-inbox.functions";
 import {
   assumeConversation,
   releaseConversation,
@@ -73,15 +69,6 @@ function AtendimentoPage() {
   const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
   const send = useServerFn(sendWhatsAppReply);
-  const markRead = useServerFn(markConversationRead);
-  const analyze = useServerFn(analyzeContactAI);
-  const analyzeMut = useMutation({
-    mutationFn: (cid: string) =>
-      shop?.id
-        ? analyze({ data: { conversation_id: cid, shop_id: shop.id, force: true } })
-        : Promise.reject(new Error("A loja ainda não carregou. Tente de novo.")),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["atend-convs"] }),
-  });
 
   const assume = useServerFn(assumeConversation);
   const release = useServerFn(releaseConversation);
@@ -218,15 +205,12 @@ function AtendimentoPage() {
     };
   }, [shop?.id, selectedId, qc]);
 
-  // só marca como lida conversa que está na fila da loja em vigor: uma conversa de
-  // outra loja (link antigo, troca de loja) não tem o estado de leitura mexido
-  useEffect(() => {
-    if (!selectedId || !conversaConfirmada) return;
-    if (!shop?.id) return;
-    void markRead({ data: { conversationId: selectedId, shopId: shop.id } })
-      .then(() => qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] }))
-      .catch(() => toast.error("Não foi possível marcar a conversa como lida."));
-  }, [selectedId, conversaConfirmada, messages.data?.length, markRead, qc, shop?.id]);
+  /*
+   * "Marcar como lida" e "Atualizar a análise da Sofia" ficam fora da tela por enquanto: as
+   * duas gravam em whatsapp_conversations pela sessão, e `authenticated` só tem SELECT nessa
+   * tabela, então toda tentativa falhava (a leitura dava aviso de erro a cada mensagem). Voltam
+   * com o GRANT da migração do lote 2 da matriz de papéis.
+   */
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -512,12 +496,7 @@ function AtendimentoPage() {
               colunas.ficha,
             )}
           >
-            <Customer360
-              conv={selected}
-              shopId={shop.id}
-              onAnalyze={() => analyzeMut.mutate(selected.id)}
-              analyzing={analyzeMut.isPending}
-            />
+            <Customer360 conv={selected} shopId={shop.id} />
           </Card>
         )}
       </div>

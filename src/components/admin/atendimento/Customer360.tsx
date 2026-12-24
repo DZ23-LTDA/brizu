@@ -8,8 +8,9 @@ import { Conv } from "./types";
 interface Customer360Props {
   conv: Conv;
   shopId: string;
-  onAnalyze: () => void;
-  analyzing: boolean;
+  /** sem ele, a tela não oferece atualizar a análise (ver a tela de Atendimento) */
+  onAnalyze?: () => void;
+  analyzing?: boolean;
 }
 
 const TIER_COLORS: Record<string, string> = {
@@ -79,16 +80,18 @@ export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360P
         </h3>
         <div className="flex items-center justify-between">
           <span className="text-2xl font-bold">{conv.ai_score ?? "--"}</span>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-gold-ink hover:bg-gold/10"
-            onClick={onAnalyze}
-            disabled={analyzing}
-            aria-label="Atualizar a análise da Sofia"
-          >
-            <RefreshCw className={cn("h-4 w-4", analyzing && "animate-spin")} />
-          </Button>
+          {onAnalyze && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 text-gold-ink hover:bg-gold/10"
+              onClick={onAnalyze}
+              disabled={analyzing}
+              aria-label="Atualizar a análise da Sofia"
+            >
+              <RefreshCw className={cn("h-4 w-4", analyzing && "animate-spin")} />
+            </Button>
+          )}
         </div>
       </div>
 

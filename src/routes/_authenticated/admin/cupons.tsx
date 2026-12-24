@@ -15,6 +15,8 @@ function CuponsPage() {
       title="Cupons de Desconto"
       description="Códigos promocionais aplicáveis em comandas e no agendamento online."
       table="coupons"
+      // ninguém apaga pela sessão (`authenticated` não tem DELETE em coupons): desative em vez de apagar
+      allowDelete={false}
       fields={[
         { name: "code", label: "Código", type: "text", required: true, placeholder: "BRIZU10" },
         {
