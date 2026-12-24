@@ -139,7 +139,7 @@ describe("página do horário", () => {
 
   it.each([
     ["janela", /cobra taxa/],
-    ["pago_online", /pago pela internet/],
+    ["pago_online", /tem um valor pago online/],
     ["iniciado", /já começou/],
     ["loja_indisponivel", /^Para cancelar este horário, fale com a empresa/],
   ])("%s: explica o motivo, sem botão de cancelar", async (motivo, texto) => {

@@ -40,6 +40,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
+import { pagoDoMeuAgendamento } from "@/lib/financeiro/pago-no-cancelamento.functions";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -163,6 +165,8 @@ function CancelDialog({
   // a política não carregou (erro ou resposta vazia): não deixa cancelar sem o
   // cliente ter visto se há cobrança
   const [semPolitica, setSemPolitica] = useState(false);
+  // quanto foi pago online; null = não deu para conferir (não deixa cancelar sem saber)
+  const [pagoCentavos, setPagoCentavos] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -170,8 +174,12 @@ function CancelDialog({
     setCarregando(true);
     setPolitica(null);
     setSemPolitica(false);
+    setPagoCentavos(null);
     (async () => {
       let row: Politica | undefined;
+      const lendoPago = pagoDoMeuAgendamento({ data: { appointmentId: appointment.id } })
+        .then((r) => (r.ok ? r.saldoCentavos : null))
+        .catch(() => null);
       try {
         const { data, error } = await supabase.rpc("politica_de_cancelamento_do_agendamento", {
           _appointment_id: appointment.id,
@@ -182,7 +190,9 @@ function CancelDialog({
       } catch {
         row = undefined;
       }
+      const pago = await lendoPago;
       if (!cancelado) {
+        setPagoCentavos(pago);
         setPolitica(row ?? null);
         setSemPolitica(!row);
         setCarregando(false);
@@ -242,9 +252,21 @@ function CancelDialog({
             {politica.janela_gratuita_horas} horas de antecedência. Faltam{" "}
             {politica.horas_ate_o_horario} horas para o seu horário.
           </p>
-        ) : (
+        ) : pagoCentavos === 0 ? (
+          // com valor pago online, "sem cobrança" enganaria: quem fala é o aviso abaixo
           <p className="text-sm text-muted-foreground" data-testid="aviso-sem-taxa">
             Cancelamento sem cobrança.
+          </p>
+        ) : null}
+
+        {!carregando && pagoCentavos === null && (
+          <p className="text-sm text-destructive" data-testid="erro-pago-online">
+            {TEXTOS_DO_PAGO.clienteIndisponivel}
+          </p>
+        )}
+        {!carregando && !!pagoCentavos && (
+          <p className="rounded-md bg-muted px-3 py-2 text-sm" data-testid="aviso-pago-online">
+            {TEXTOS_DO_PAGO.cliente(pagoCentavos)}
           </p>
         )}
 
@@ -255,7 +277,7 @@ function CancelDialog({
           <Button
             variant="destructive"
             onClick={confirmar}
-            disabled={enviando || carregando || semPolitica || !politica}
+            disabled={enviando || carregando || semPolitica || !politica || pagoCentavos === null}
             data-testid="btn-confirmar-cancelamento"
           >
             {enviando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

@@ -32,7 +32,7 @@ export const PORQUE_NAO_CANCELA: Record<MotivoParaNaoCancelar, string> = {
   janela:
     "Falta pouco para o horário, e a empresa cobra taxa para cancelar agora. Fale com ela antes de decidir.",
   pago_online:
-    "Este horário foi pago pela internet. O cancelamento e a devolução são tratados pela empresa.",
+    "Este horário tem um valor pago online. Para cancelar e saber sobre o valor pago, fale com a empresa.",
   iniciado: "O horário já começou. Fale com a empresa.",
   loja_indisponivel: "Para cancelar este horário, fale com a empresa.",
 };

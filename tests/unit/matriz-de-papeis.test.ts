@@ -123,6 +123,7 @@ describe("matriz de papéis", () => {
       "confirmar_atendimento_proprio",
       "desfazer_chegada",
       "desfazer_falta",
+      "devolver_valor_pago_online",
       "editar_catalogo_de_pacotes",
       "fechar_caixa",
       "ler_comissoes_de_outro_profissional",
@@ -142,6 +143,8 @@ describe("matriz de papéis", () => {
       "vender_pacote",
       "ver_preco_de_hoje",
       "ver_preco_de_outro_dia",
+      "ver_valor_pago_online_de_colega",
+      "ver_valor_pago_online_do_proprio",
       "voltar_atendimento_a_pendente",
     ]);
     // e nenhuma muda de camada calada
@@ -158,6 +161,8 @@ describe("matriz de papéis", () => {
       "reenviar_avaliacao",
       "teste_de_voz_por_whatsapp",
       "previa_de_voz",
+      "ver_valor_pago_online_do_proprio",
+      "ver_valor_pago_online_de_colega",
     ]);
     expect(matriz.acoes.filter((a) => camada(a) === "declarada").map((a) => a.acao)).toEqual([
       "confirmar_atendimento_proprio",
@@ -165,6 +170,7 @@ describe("matriz de papéis", () => {
       "voltar_atendimento_a_pendente",
       "marcar_falta_do_proprio",
       "marcar_falta_de_colega",
+      "devolver_valor_pago_online",
     ]);
   });
 

@@ -7,6 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const previa = vi.hoisted(() => vi.fn());
 
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoAtendimento: () => Promise.resolve({ ok: true, pago: null }),
+}));
 vi.mock("@tanstack/react-start", () => ({
   // identidade NOVA a cada chamada, de propósito
   useServerFn: (fn: (a: unknown) => unknown) => (a: unknown) => fn(a),

@@ -24,6 +24,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { pagoComSaldo } from "@/lib/financeiro/pago-no-cancelamento.server";
 import { logger } from "@/lib/infra/logger";
 
 type RpcSolto = (
@@ -189,6 +190,18 @@ export async function prepararCancelar(
   clienteDaConta: string | null,
 ): Promise<{ pedido: PedidoCancelar; resumo: Record<string, unknown> }> {
   const a = await atendimentoDaLoja(escopo, contexto, entrada.appointment_id, clienteDaConta);
+  // só a equipe cancela pela Sofia (o cliente cancela na área dele): o cartão da prévia diz
+  // o valor pago online. A visão do modelo não leva estes campos (sofia-chat-visao-do-modelo)
+  let pago: { pago_centavos?: number; pago_indisponivel?: true } = {};
+  if (contexto !== "customer") {
+    try {
+      const comSaldo = await pagoComSaldo(supabaseAdmin, escopo.shopId, a.id);
+      if (comSaldo) pago = { pago_centavos: comSaldo.saldoCentavos };
+    } catch (e) {
+      logger.error("[sofia] não conferiu o pagamento online antes de cancelar", e);
+      pago = { pago_indisponivel: true };
+    }
+  }
   return {
     pedido: {
       appointment_id: a.id,
@@ -200,6 +213,7 @@ export async function prepararCancelar(
       cliente: a.clients?.name ?? null,
       inicio: a.starts_at,
       situacao: a.status,
+      ...pago,
     },
   };
 }

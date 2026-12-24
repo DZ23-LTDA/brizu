@@ -21,6 +21,9 @@ vi.mock("@tanstack/react-router", () => ({
     return opcoes;
   },
 }));
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoAtendimento: () => Promise.resolve({ ok: true, pago: null }),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const logs = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn() }));

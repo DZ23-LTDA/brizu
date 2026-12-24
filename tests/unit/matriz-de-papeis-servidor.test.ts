@@ -38,6 +38,9 @@ const estado = vi.hoisted(() => ({
   respostaDoEnvio: { sent: true } as { sent: boolean; skipped?: string },
   envioLanca: false,
   devolucaoFalha: false,
+  pagamentos: [] as Array<Record<string, unknown>>,
+  estornos: [] as Array<{ payment_id: string; status: string; amount_cents: number }>,
+  erroDosPagamentos: null as null | { message: string },
   logErro: vi.fn(),
   // roda um outro pedido inteiro entre a leitura e a marca do primeiro (a corrida)
   entreLeituraEMarca: null as null | (() => Promise<unknown>),
@@ -99,9 +102,16 @@ function construtor(tabela: string) {
   let id: unknown = null;
   // a condição da marca no UPDATE: só grava se survey_sent_at ainda é a que foi lida
   let marcaEsperada: { valor: unknown } | null = null;
-  for (const m of ["order", "limit", "in"]) q[m] = () => q;
+  for (const m of ["order", "limit"]) q[m] = () => q;
+  let pagamento: unknown = null;
+  let situacoes: unknown[] = [];
+  q.in = (col: string, vals: unknown[]) => {
+    if (col === "status") situacoes = vals;
+    return q;
+  };
   q.eq = (col: string, val: unknown) => {
     if (col === "id") id = val;
+    if (col === "payment_id") pagamento = val;
     if (col === "survey_sent_at") marcaEsperada = { valor: val };
     return q;
   };
@@ -143,6 +153,17 @@ function construtor(tabela: string) {
   // gravação aguardada direto (sem .select()) ou com .select("id")
   q.then = (ok: (r: unknown) => unknown) =>
     (async () => {
+      if (tabela === "customer_payment_refunds")
+        return {
+          data: estado.estornos.filter(
+            (e) => e.payment_id === pagamento && situacoes.includes(e.status),
+          ),
+          error: null,
+        };
+      if (tabela === "customer_payments")
+        return estado.erroDosPagamentos
+          ? { data: null, error: estado.erroDosPagamentos }
+          : { data: estado.pagamentos, error: null };
       if (!gravando) return { data: [], error: null };
       if (novaMarca !== undefined && estado.entreLeituraEMarca) {
         const outro = estado.entreLeituraEMarca;
@@ -206,6 +227,11 @@ function sessao(papel: string) {
           data: args._shop_id === LOJA && args._user_id === USUARIO.dona && uid === USUARIO.dona,
           error: null,
         };
+      if (nome === "is_shop_primary_owner")
+        return { data: args._shop_id === LOJA && args._user_id === USUARIO.dona, error: null };
+      // o cliente do agendamento é a conta sem papel na loja
+      if (nome === "eh_agendamento_do_usuario")
+        return { data: args._client_id === "cli-1" && papel === "sem_papel", error: null };
       throw new Error(`rpc inesperada pela sessão: ${nome}`);
     },
     from: (tabela: string) => {
@@ -223,7 +249,10 @@ function sessao(papel: string) {
           OPERADOR.has(papel) ||
           (papel === "profissional" && ap === AP_PROPRIO) ||
           papel === "sem_papel";
-        return { data: le ? { id: ap, shop_id: LOJA } : null, error: null };
+        return {
+          data: le ? { id: ap, shop_id: LOJA, client_id: "cli-1", agendado_por: null } : null,
+          error: null,
+        };
       };
       return q;
     },
@@ -233,12 +262,37 @@ const contexto = (papel: string) => ({ supabase: sessao(papel), userId: USUARIO[
 
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
+import {
+  pagoDoAtendimento,
+  pagoDoMeuAgendamento,
+} from "@/lib/financeiro/pago-no-cancelamento.functions";
 import { previewVoice } from "@/lib/loja/voice-preview.functions";
 import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia/sofia-barber.functions";
 
 type Chamada = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const chamar = (fn: unknown, data: unknown, papel: string) =>
   (fn as Chamada)({ data, context: contexto(papel) });
+
+const PAGO = {
+  id: "pag-1",
+  status: "PAID",
+  amount_cents: 1500,
+  refunded_cents: 0,
+  method: "PIX",
+  created_at: "2031-01-01T09:00:00Z",
+};
+type RespostaDoPago =
+  | { ok: true; pago: { saldoCentavos: number; pagamentoId: string | null } | null }
+  | { ok: false };
+const verPago = async (appointmentId: string, papel: string) => {
+  estado.pagamentos = [PAGO];
+  const r = (await chamar(
+    pagoDoAtendimento,
+    { shopId: LOJA, appointmentId },
+    papel,
+  )) as RespostaDoPago;
+  return r.ok && r.pago?.saldoCentavos === 1500;
+};
 
 /** true = a ação aconteceu (o efeito com a chave de serviço foi feito) */
 const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = {
@@ -279,6 +333,8 @@ const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = 
     await chamar(previewVoice, { shopId: LOJA, profile: "premium" }, papel);
     return estado.efeitos.includes("gerou_audio");
   },
+  ver_valor_pago_online_do_proprio: (papel) => verPago(AP_PROPRIO, papel),
+  ver_valor_pago_online_de_colega: (papel) => verPago(AP_COLEGA, papel),
 };
 
 type Acao = { acao: string; item: number; prova?: string; permitido: string[] };
@@ -314,6 +370,9 @@ beforeEach(() => {
   estado.respostaDoEnvio = { sent: true };
   estado.envioLanca = false;
   estado.devolucaoFalha = false;
+  estado.pagamentos = [];
+  estado.estornos = [];
+  estado.erroDosPagamentos = null;
   estado.logErro.mockReset();
   estado.entreLeituraEMarca = null;
 });
@@ -504,5 +563,80 @@ describe("prévia de voz: teto por loja", () => {
     const r = await chamar(previewVoice, { shopId: LOJA, profile: "premium" }, "dona");
     expect(r).toEqual({ ok: false, error: "Limite de prévias por hora" });
     expect(estado.efeitos).toEqual([]);
+  });
+});
+
+describe("valor pago online antes de cancelar", () => {
+  const pedido = { shopId: LOJA, appointmentId: AP_PROPRIO };
+
+  it("o id do pagamento, que serve para estornar, vai só para a dona principal", async () => {
+    estado.pagamentos = [PAGO];
+    for (const papel of ["admin", "gerente", "recepcao", "profissional"]) {
+      expect(await chamar(pagoDoAtendimento, pedido, papel), papel).toEqual({
+        ok: true,
+        pago: { saldoCentavos: 1500, pagamentoId: null },
+      });
+    }
+    expect(await chamar(pagoDoAtendimento, pedido, "dona")).toEqual({
+      ok: true,
+      pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+    });
+  });
+
+  it("o valor é o saldo ainda não devolvido; sem saldo não há pergunta", async () => {
+    estado.pagamentos = [{ ...PAGO, status: "PARTIALLY_REFUNDED", refunded_cents: 400 }];
+    expect(await chamar(pagoDoAtendimento, pedido, "dona")).toMatchObject({
+      pago: { saldoCentavos: 1100 },
+    });
+    for (const linha of [
+      { ...PAGO, status: "REFUNDED", refunded_cents: 1500 },
+      { ...PAGO, status: "PROCESSING" },
+      { ...PAGO, status: "CHARGEBACK" },
+    ]) {
+      estado.pagamentos = [linha];
+      expect(await chamar(pagoDoAtendimento, pedido, "dona"), linha.status).toEqual({
+        ok: true,
+        pago: null,
+      });
+    }
+  });
+
+  it("estorno já pedido e ainda aberto sai do valor: é o que a reserva do banco aceita", async () => {
+    estado.pagamentos = [PAGO];
+    estado.estornos = [
+      { payment_id: "pag-1", status: "RESERVED", amount_cents: 300 },
+      { payment_id: "pag-1", status: "PENDING", amount_cents: 200 },
+      // terminados: o que saiu já está em refunded_cents, o que falhou não saiu
+      { payment_id: "pag-1", status: "SUCCEEDED", amount_cents: 700 },
+      { payment_id: "pag-1", status: "FAILED", amount_cents: 700 },
+      { payment_id: "outro", status: "PENDING", amount_cents: 700 },
+    ];
+    expect(await chamar(pagoDoAtendimento, pedido, "dona")).toMatchObject({
+      pago: { saldoCentavos: 1000 },
+    });
+    estado.estornos = [{ payment_id: "pag-1", status: "PENDING", amount_cents: 1500 }];
+    expect(await chamar(pagoDoAtendimento, pedido, "dona")).toEqual({ ok: true, pago: null });
+  });
+
+  it("leitura que falha não vira 'não há pagamento'", async () => {
+    estado.erroDosPagamentos = { message: "fora do ar" };
+    await expect(chamar(pagoDoAtendimento, pedido, "dona")).rejects.toThrow("fora do ar");
+    await expect(
+      chamar(pagoDoMeuAgendamento, { appointmentId: AP_PROPRIO }, "sem_papel"),
+    ).rejects.toThrow("fora do ar");
+  });
+
+  it("o cliente lê só o valor do próprio agendamento; a equipe não passa por essa porta", async () => {
+    estado.pagamentos = [PAGO];
+    expect(await chamar(pagoDoMeuAgendamento, { appointmentId: AP_PROPRIO }, "sem_papel")).toEqual({
+      ok: true,
+      saldoCentavos: 1500,
+    });
+    for (const papel of ["recepcao", "profissional", "profissional_outra_loja"]) {
+      expect(
+        await chamar(pagoDoMeuAgendamento, { appointmentId: AP_PROPRIO }, papel),
+        papel,
+      ).toEqual({ ok: false });
+    }
   });
 });

@@ -14,11 +14,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   horarios: vi.fn(),
+  pago: vi.fn(),
   erro: vi.fn(),
   sucesso: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc } }));
 vi.mock("@/lib/availability.functions", () => ({ getRescheduleAvailability: m.horarios }));
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoMeuAgendamento: m.pago,
+}));
 vi.mock("sonner", () => ({ toast: { error: m.erro, success: m.sucesso } }));
 
 import { AppointmentActions } from "@/components/app/appointment-actions";
@@ -37,6 +41,7 @@ const SLOT = {
 beforeEach(() => {
   m.rpc.mockReset();
   m.horarios.mockReset().mockResolvedValue({ slots: [SLOT] });
+  m.pago.mockReset().mockResolvedValue({ ok: true, saldoCentavos: 0 });
   m.erro.mockReset();
   m.sucesso.mockReset();
 });
@@ -196,5 +201,46 @@ describe("cancelar pelo app", () => {
     expect(m.rpc).toHaveBeenCalledWith("politica_de_cancelamento_do_agendamento", {
       _appointment_id: AG.id,
     });
+  });
+});
+
+describe("cancelar pelo app com valor pago online", () => {
+  const semTaxa = {
+    data: [
+      {
+        cobra: false,
+        percentual: 0,
+        valor: 0,
+        horas_ate_o_horario: 90,
+        janela_gratuita_horas: null,
+      },
+    ],
+    error: null,
+  };
+  const abrir = () => {
+    m.rpc.mockResolvedValue(semTaxa);
+    render(<AppointmentActions appointment={AG} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("btn-cancelar"));
+  };
+  const botao = () => screen.getByTestId("btn-confirmar-cancelamento") as HTMLButtonElement;
+
+  it("diz o valor e que não volta sozinho, no lugar de 'sem cobrança'", async () => {
+    m.pago.mockResolvedValue({ ok: true, saldoCentavos: 1500 });
+    abrir();
+    const aviso = await screen.findByTestId("aviso-pago-online");
+    expect(aviso.textContent).toMatch(/R\$\s15,00 online\. Cancelar não devolve esse valor/);
+    expect(screen.queryByTestId("aviso-sem-taxa")).toBeNull();
+    expect(botao().disabled).toBe(false);
+  });
+
+  it.each([
+    ["recusa", () => Promise.resolve({ ok: false })],
+    ["falha de rede", () => Promise.reject(new Error("rede"))],
+  ])("sem conseguir conferir (%s): avisa e não deixa cancelar", async (_n, resposta) => {
+    m.pago.mockImplementation(resposta);
+    abrir();
+    await screen.findByTestId("erro-pago-online");
+    expect(screen.queryByTestId("aviso-sem-taxa")).toBeNull();
+    expect(botao().disabled).toBe(true);
   });
 });

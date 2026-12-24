@@ -48,6 +48,9 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
   useNavigate: () => vi.fn(),
 }));
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoAtendimento: () => Promise.resolve({ ok: true, pago: null }),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja.id, loading: false }),

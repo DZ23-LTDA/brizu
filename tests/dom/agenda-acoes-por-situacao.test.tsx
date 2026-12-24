@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   checkin: vi.fn(),
   registrar: vi.fn(),
   previa: vi.fn(),
+  pago: vi.fn(),
+  estorno: vi.fn(),
   toastErro: vi.fn(),
   toastOk: vi.fn(),
   toastAviso: vi.fn(),
@@ -72,6 +74,12 @@ vi.mock("@/lib/agenda-v2.functions", () => ({
 }));
 vi.mock("@/lib/barber-notifications.functions", () => ({
   sendPostServiceSurvey: () => Promise.resolve({}),
+}));
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoAtendimento: (a: unknown) => mocks.pago(a),
+}));
+vi.mock("@/lib/financeiro/payments-api", () => ({
+  paymentsClient: { requestRefund: (...a: unknown[]) => mocks.estorno(...a) },
 }));
 vi.mock("@/lib/financeiro/consumption.functions", () => ({
   setAppointmentStatusServer: (a: unknown) => mocks.status(a),
@@ -186,7 +194,19 @@ vi.mock("@/lib/google/google-calendar.functions", () => ({
 
 await import("@/routes/_authenticated/admin/agenda");
 
+/** o botão de cancelar só abre depois da conferência do valor pago online */
+const liberado = (caixa: HTMLElement) =>
+  waitFor(() =>
+    expect(
+      (within(caixa).getByRole("button", { name: "Cancelar atendimento" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  );
+
 beforeEach(() => {
+  // sem valor pago online, salvo quando o teste disser
+  mocks.pago.mockReset().mockResolvedValue({ ok: true, pago: null });
+  mocks.estorno.mockReset().mockResolvedValue({ status: "REFUNDED" });
   mocks.checkin.mockReset().mockResolvedValue({ ok: true, ja_feito: false });
   mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.updates = 0;
@@ -428,6 +448,7 @@ describe("Agenda: a tabela única das ações por situação", () => {
 
   it("Cancelar: confirmar grava o cancelamento", async () => {
     const caixa = await pedirCancelamento();
+    await liberado(caixa);
     await act(async () => {
       fireEvent.click(within(caixa).getByRole("button", { name: "Cancelar atendimento" }));
     });
@@ -443,5 +464,62 @@ describe("Agenda: a tabela única das ações por situação", () => {
     fireEvent.click(within(caixa).getByRole("button", { name: "Voltar" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.status).not.toHaveBeenCalled();
+  });
+
+  it("valor pago online: a dona escolhe devolver; cancela primeiro e devolve o valor que leu", async () => {
+    mocks.pago.mockResolvedValue({
+      ok: true,
+      pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+    });
+    const ordem: string[] = [];
+    mocks.status.mockImplementation(async () => {
+      ordem.push("cancelou");
+      return { ok: true, idempotentHit: false };
+    });
+    mocks.estorno.mockImplementation(async () => {
+      ordem.push("devolveu");
+      return { status: "REFUNDED" };
+    });
+    const caixa = await pedirCancelamento();
+    fireEvent.click(await within(caixa).findByRole("button", { name: "Cancelar e devolver" }));
+    await waitFor(() => expect(ordem).toEqual(["cancelou", "devolveu"]));
+    expect(mocks.estorno).toHaveBeenCalledWith(
+      "pag-1",
+      1500,
+      expect.stringMatching(/^estorno-[0-9a-f-]{36}$/),
+    );
+  });
+
+  it("valor pago online: manter cancela e não devolve nada", async () => {
+    mocks.pago.mockResolvedValue({
+      ok: true,
+      pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+    });
+    const caixa = await pedirCancelamento();
+    fireEvent.click(
+      await within(caixa).findByRole("button", { name: "Cancelar e manter o valor" }),
+    );
+    await waitFor(() => expect(mocks.status).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(mocks.estorno).not.toHaveBeenCalled();
+  });
+
+  it("cancelamento recusado ou já feito por outra pessoa: nada é devolvido", async () => {
+    for (const resposta of [
+      { ok: false, code: "INVALID_STATE" },
+      { ok: true, idempotentHit: true },
+    ]) {
+      mocks.pago.mockResolvedValue({
+        ok: true,
+        pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+      });
+      mocks.status.mockReset().mockResolvedValue(resposta);
+      const caixa = await pedirCancelamento();
+      fireEvent.click(await within(caixa).findByRole("button", { name: "Cancelar e devolver" }));
+      await waitFor(() => expect(mocks.status).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+      expect(mocks.estorno).not.toHaveBeenCalled();
+      cleanup();
+    }
   });
 });

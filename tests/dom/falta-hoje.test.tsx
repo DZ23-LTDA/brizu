@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   checkin: vi.fn(),
   registrar: vi.fn(),
   previa: vi.fn(),
+  pago: vi.fn(),
+  estorno: vi.fn(),
   toastErro: vi.fn(),
   toastOk: vi.fn(),
   toastAviso: vi.fn(),
@@ -43,6 +45,12 @@ vi.mock("sonner", () => ({
   },
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoAtendimento: (a: unknown) => mocks.pago(a),
+}));
+vi.mock("@/lib/financeiro/payments-api", () => ({
+  paymentsClient: { requestRefund: (...a: unknown[]) => mocks.estorno(...a) },
+}));
 vi.mock("@/lib/financeiro/consumption.functions", () => ({
   setAppointmentStatusServer: (a: unknown) => mocks.status(a),
 }));
@@ -118,7 +126,19 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 await import("@/routes/_authenticated/admin/hoje");
 
+/** o botão de cancelar só abre depois da conferência do valor pago online */
+const liberado = (caixa: HTMLElement) =>
+  waitFor(() =>
+    expect(
+      (within(caixa).getByRole("button", { name: "Cancelar atendimento" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  );
+
 beforeEach(() => {
+  // sem valor pago online, salvo quando o teste disser
+  mocks.pago.mockReset().mockResolvedValue({ ok: true, pago: null });
+  mocks.estorno.mockReset().mockResolvedValue({ status: "REFUNDED" });
   // o banco grava o evento junto com a falta e o servidor devolve o valor gravado
   mocks.status.mockReset().mockResolvedValue({
     ok: true,
@@ -449,6 +469,7 @@ describe("Hoje: cancelar pede confirmação", () => {
     expect(mocks.status).not.toHaveBeenCalled();
     cleanup();
     const caixa2 = await pedir();
+    await liberado(caixa2);
     await act(async () => {
       fireEvent.click(within(caixa2).getByRole("button", { name: "Cancelar atendimento" }));
     });
@@ -457,5 +478,62 @@ describe("Hoje: cancelar pede confirmação", () => {
         data: { shopId: "loja-a", appointmentId: "ag-1", status: "canceled" },
       }),
     );
+  });
+
+  it("valor pago online: a dona escolhe devolver; cancela primeiro e devolve o valor que leu", async () => {
+    mocks.pago.mockResolvedValue({
+      ok: true,
+      pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+    });
+    const ordem: string[] = [];
+    mocks.status.mockImplementation(async () => {
+      ordem.push("cancelou");
+      return { ok: true, idempotentHit: false };
+    });
+    mocks.estorno.mockImplementation(async () => {
+      ordem.push("devolveu");
+      return { status: "REFUNDED" };
+    });
+    const caixa = await pedir();
+    fireEvent.click(await within(caixa).findByRole("button", { name: "Cancelar e devolver" }));
+    await waitFor(() => expect(ordem).toEqual(["cancelou", "devolveu"]));
+    expect(mocks.estorno).toHaveBeenCalledWith(
+      "pag-1",
+      1500,
+      expect.stringMatching(/^estorno-[0-9a-f-]{36}$/),
+    );
+  });
+
+  it("valor pago online: manter cancela e não devolve nada", async () => {
+    mocks.pago.mockResolvedValue({
+      ok: true,
+      pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+    });
+    const caixa = await pedir();
+    fireEvent.click(
+      await within(caixa).findByRole("button", { name: "Cancelar e manter o valor" }),
+    );
+    await waitFor(() => expect(mocks.status).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(mocks.estorno).not.toHaveBeenCalled();
+  });
+
+  it("cancelamento recusado ou já feito por outra pessoa: nada é devolvido", async () => {
+    for (const resposta of [
+      { ok: false, code: "INVALID_STATE" },
+      { ok: true, idempotentHit: true },
+    ]) {
+      mocks.pago.mockResolvedValue({
+        ok: true,
+        pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+      });
+      mocks.status.mockReset().mockResolvedValue(resposta);
+      const caixa = await pedir();
+      fireEvent.click(await within(caixa).findByRole("button", { name: "Cancelar e devolver" }));
+      await waitFor(() => expect(mocks.status).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+      expect(mocks.estorno).not.toHaveBeenCalled();
+      cleanup();
+    }
   });
 });

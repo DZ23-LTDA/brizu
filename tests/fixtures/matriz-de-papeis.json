@@ -228,6 +228,31 @@
       "rota": "/admin/clientes",
       "regra": "Decisão do orquestrador (24/12, R62): a equipe edita nome, aniversário, e-mail e observação pela ficha (src/lib/clientes/ficha-do-cliente.ts, salvarFicha). No banco: public.brizu_salvar_ficha, SECURITY INVOKER, sob as políticas de clients e de brizu_observacoes_da_ficha (is_shop_staff).",
       "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_valor_pago_online_do_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Quem cancela precisa saber se há valor pago online: a gestão, a recepção e o profissional no próprio atendimento leem só o saldo (pagoDoAtendimento, src/lib/financeiro/pago-no-cancelamento.functions.ts). O id do pagamento vai só para a dona principal.",
+      "permitido": ["dona", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "ver_valor_pago_online_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "O valor pago online do atendimento de outro profissional: só quem opera a agenda (pagoDoAtendimento).",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "devolver_valor_pago_online",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/unit/payments-authz.test.ts"],
+      "regra": "Regra vigente da rota de estorno (assertShopOwner, is_shop_primary_owner), declarada sem mudança: só a dona principal devolve. A caixa de cancelar só oferece 'Cancelar e devolver' a ela.",
+      "permitido": ["dona"]
     }
   ]
 }

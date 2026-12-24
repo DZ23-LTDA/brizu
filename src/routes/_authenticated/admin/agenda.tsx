@@ -83,6 +83,11 @@ import { formatMoney, formatTimeBR } from "@/lib/comum/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { getStatusDef, toUiStatus, type UiAppointmentStatus } from "@/lib/appointment-status";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
+import {
+  cancelarComDevolucao,
+  type DesfechoDoCancelamento,
+  type Devolucao,
+} from "@/lib/financeiro/devolver-no-cancelamento";
 import { applyCancellationPolicy } from "@/lib/financeiro/revenue-protection.functions";
 import {
   MENSAGEM_FALTA_SEM_CONFIRMACAO,
@@ -845,16 +850,19 @@ function AgendaPage() {
     return gravarStatus(id, status);
   }
 
-  async function confirmarCancelamento(alvo: AlvoDaFalta) {
+  async function confirmarCancelamento(alvo: AlvoDaFalta, devolucao: Devolucao | null) {
     setCancelarPara(null);
     // a confirmação é da loja em que foi aberta: se a loja mudou no meio, não grava
     if (alvo.shopId !== shop?.id) return;
-    await gravarStatus(alvo.appointmentId, "canceled");
+    await cancelarComDevolucao(() => gravarStatus(alvo.appointmentId, "canceled"), devolucao);
   }
 
   /** Grava o status (concluir, confirmar, cancelar já confirmado) e relê a grade. */
-  async function gravarStatus(id: string, status: AppointmentStatus) {
-    if (!shop) return;
+  async function gravarStatus(
+    id: string,
+    status: AppointmentStatus,
+  ): Promise<DesfechoDoCancelamento> {
+    if (!shop) return "recusado";
     const lojaDaAcao = shop.id;
     const apt = rows.find((r) => r.id === id);
     if (status === "canceled" && apt) {
@@ -869,7 +877,9 @@ function AgendaPage() {
     const result = await statusFn({
       data: { shopId: lojaDaAcao, appointmentId: id, status },
     });
-    if (!mountedRef.current) return;
+    // o desfecho vale mesmo com a tela já fechada: a devolução escolhida não pode se perder
+    const desfecho = !result.ok ? "recusado" : result.idempotentHit ? "repetido" : "feito";
+    if (!mountedRef.current) return desfecho;
     if (!result.ok) {
       const message =
         result.code === "INSUFFICIENT_STOCK"
@@ -890,7 +900,7 @@ function AgendaPage() {
       toast.error(message);
       focoAposAcaoRef.current = id;
       void load({ silencioso: true });
-      return;
+      return desfecho;
     }
     toast.success(
       status === "completed"
@@ -914,6 +924,7 @@ function AgendaPage() {
     // marcado só agora: a próxima leitura que chegar já é posterior à gravação
     focoAposAcaoRef.current = id;
     void load({ silencioso: true });
+    return desfecho;
   }
 
   // trocou de dia, loja ou aba antes da releitura: o pedido de foco não vale mais
@@ -1120,7 +1131,7 @@ function AgendaPage() {
         acao="cancelamento"
         alvo={cancelarVisivel}
         onCancelar={() => setCancelarPara(null)}
-        onConfirmar={(alvo) => void confirmarCancelamento(alvo)}
+        onConfirmar={(alvo, devolucao) => void confirmarCancelamento(alvo, devolucao)}
       />
       <ConfirmarFalta
         alvo={faltaVisivel}

@@ -9,6 +9,7 @@ import { CalendarCheck, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cancelarAcaoSofiaFn, confirmarAcaoSofia } from "@/lib/sofia/sofia-acao-agenda.functions";
+import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import type { AcaoAgenda, PreviaAcao } from "./previa-acao-dados";
 
 const TITULO: Record<AcaoAgenda, string> = {
@@ -86,6 +87,12 @@ function linhas(p: PreviaAcao): string[] {
     if (quando(r.para)) saida.push(`Para: ${quando(r.para)}`);
   } else if (quando(r.inicio)) {
     saida.push(`Quando: ${quando(r.inicio)}`);
+  }
+  if (p.acao === "cancelar" && typeof r.pago_centavos === "number") {
+    saida.push(TEXTOS_DO_PAGO.sofia(r.pago_centavos));
+  }
+  if (p.acao === "cancelar" && r.pago_indisponivel === true) {
+    saida.push(TEXTOS_DO_PAGO.indisponivel);
   }
   if (p.acao === "agendar" && typeof r.preco === "number") {
     saida.push(`Preço: ${r.preco.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`);

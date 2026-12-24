@@ -38,6 +38,11 @@ import {
   MENSAGEM_LOJA_SOMENTE_LEITURA,
 } from "@/lib/loja/loja-somente-leitura";
 import { MENSAGEM_SESSAO_EXPIRADA } from "@/lib/agenda-acoes";
+import {
+  cancelarComDevolucao,
+  type DesfechoDoCancelamento,
+  type Devolucao,
+} from "@/lib/financeiro/devolver-no-cancelamento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
@@ -178,20 +183,23 @@ function TodayOperationalPage() {
     return gravarStatus(id, status);
   }
 
-  async function confirmarCancelamento(alvo: AlvoDaFalta) {
+  async function confirmarCancelamento(alvo: AlvoDaFalta, devolucao: Devolucao | null) {
     setCancelarPara(null);
     // a confirmação é da loja em que foi aberta: se a loja mudou no meio, não grava
     if (alvo.shopId !== shop?.id) return;
-    await gravarStatus(alvo.appointmentId, "canceled");
+    await cancelarComDevolucao(() => gravarStatus(alvo.appointmentId, "canceled"), devolucao);
   }
 
-  async function gravarStatus(id: string, status: AppointmentStatus) {
-    if (!shop) return;
+  async function gravarStatus(
+    id: string,
+    status: AppointmentStatus,
+  ): Promise<DesfechoDoCancelamento> {
+    if (!shop) return "recusado";
     const result = await statusFn({ data: { shopId: shop.id, appointmentId: id, status } });
     if (!result.ok) {
       toast.error(mensagemDoStatus(result.code));
       void load();
-      return;
+      return "recusado";
     }
     toast.success(
       status === "completed"
@@ -201,6 +209,7 @@ function TodayOperationalPage() {
         : "Status atualizado",
     );
     void load();
+    return result.idempotentHit ? "repetido" : "feito";
   }
 
   /**
@@ -334,7 +343,7 @@ function TodayOperationalPage() {
         acao="cancelamento"
         alvo={cancelarVisivel}
         onCancelar={() => setCancelarPara(null)}
-        onConfirmar={(alvo) => void confirmarCancelamento(alvo)}
+        onConfirmar={(alvo, devolucao) => void confirmarCancelamento(alvo, devolucao)}
       />
       <ConfirmarFalta
         alvo={faltaVisivel}
