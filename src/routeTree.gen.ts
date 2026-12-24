@@ -167,6 +167,7 @@ import { Route as ApiAdminBlogIdRouteImport } from './routes/api/admin/blog/$id'
 import { Route as ApiGoogleCalendarInvitesInviteIdRouteImport } from './routes/api/google-calendar/invites/$inviteId'
 import { Route as ApiInternalPlatformInventoryRouteImport } from './routes/api/internal/platform/inventory'
 import { Route as ApiInternalSofiaReplyRouteImport } from './routes/api/internal/sofia/reply'
+import { Route as ApiInternalWhatsappProvaDePosseRouteImport } from './routes/api/internal/whatsapp/prova-de-posse'
 import { Route as ApiPaymentsPaymentIdRefundRouteImport } from './routes/api/payments/$paymentId/refund'
 import { Route as ApiPublicBlogIndexRouteImport } from './routes/api/public/blog/index'
 import { Route as ApiPublicBlogSlugRouteImport } from './routes/api/public/blog/$slug'
@@ -1103,6 +1104,12 @@ const ApiInternalSofiaReplyRoute = ApiInternalSofiaReplyRouteImport.update({
   path: '/api/internal/sofia/reply',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalWhatsappProvaDePosseRoute =
+  ApiInternalWhatsappProvaDePosseRouteImport.update({
+    id: '/api/internal/whatsapp/prova-de-posse',
+    path: '/api/internal/whatsapp/prova-de-posse',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPaymentsPaymentIdRefundRoute =
   ApiPaymentsPaymentIdRefundRouteImport.update({
     id: '/refund',
@@ -1640,6 +1647,7 @@ export interface FileRoutesByFullPath {
   '/api/google-calendar/invites/$inviteId': typeof ApiGoogleCalendarInvitesInviteIdRoute
   '/api/internal/platform/inventory': typeof ApiInternalPlatformInventoryRoute
   '/api/internal/sofia/reply': typeof ApiInternalSofiaReplyRoute
+  '/api/internal/whatsapp/prova-de-posse': typeof ApiInternalWhatsappProvaDePosseRoute
   '/api/payments/$paymentId/refund': typeof ApiPaymentsPaymentIdRefundRoute
   '/api/public/blog/$slug': typeof ApiPublicBlogSlugRoute
   '/api/public/diag/billing': typeof ApiPublicDiagBillingRoute
@@ -1858,6 +1866,7 @@ export interface FileRoutesByTo {
   '/api/google-calendar/invites/$inviteId': typeof ApiGoogleCalendarInvitesInviteIdRoute
   '/api/internal/platform/inventory': typeof ApiInternalPlatformInventoryRoute
   '/api/internal/sofia/reply': typeof ApiInternalSofiaReplyRoute
+  '/api/internal/whatsapp/prova-de-posse': typeof ApiInternalWhatsappProvaDePosseRoute
   '/api/payments/$paymentId/refund': typeof ApiPaymentsPaymentIdRefundRoute
   '/api/public/blog/$slug': typeof ApiPublicBlogSlugRoute
   '/api/public/diag/billing': typeof ApiPublicDiagBillingRoute
@@ -2084,6 +2093,7 @@ export interface FileRoutesById {
   '/api/google-calendar/invites/$inviteId': typeof ApiGoogleCalendarInvitesInviteIdRoute
   '/api/internal/platform/inventory': typeof ApiInternalPlatformInventoryRoute
   '/api/internal/sofia/reply': typeof ApiInternalSofiaReplyRoute
+  '/api/internal/whatsapp/prova-de-posse': typeof ApiInternalWhatsappProvaDePosseRoute
   '/api/payments/$paymentId/refund': typeof ApiPaymentsPaymentIdRefundRoute
   '/api/public/blog/$slug': typeof ApiPublicBlogSlugRoute
   '/api/public/diag/billing': typeof ApiPublicDiagBillingRoute
@@ -2310,6 +2320,7 @@ export interface FileRouteTypes {
     | '/api/google-calendar/invites/$inviteId'
     | '/api/internal/platform/inventory'
     | '/api/internal/sofia/reply'
+    | '/api/internal/whatsapp/prova-de-posse'
     | '/api/payments/$paymentId/refund'
     | '/api/public/blog/$slug'
     | '/api/public/diag/billing'
@@ -2528,6 +2539,7 @@ export interface FileRouteTypes {
     | '/api/google-calendar/invites/$inviteId'
     | '/api/internal/platform/inventory'
     | '/api/internal/sofia/reply'
+    | '/api/internal/whatsapp/prova-de-posse'
     | '/api/payments/$paymentId/refund'
     | '/api/public/blog/$slug'
     | '/api/public/diag/billing'
@@ -2753,6 +2765,7 @@ export interface FileRouteTypes {
     | '/api/google-calendar/invites/$inviteId'
     | '/api/internal/platform/inventory'
     | '/api/internal/sofia/reply'
+    | '/api/internal/whatsapp/prova-de-posse'
     | '/api/payments/$paymentId/refund'
     | '/api/public/blog/$slug'
     | '/api/public/diag/billing'
@@ -2881,6 +2894,7 @@ export interface RootRouteChildren {
   ApiGoogleCalendarInvitesInviteIdRoute: typeof ApiGoogleCalendarInvitesInviteIdRoute
   ApiInternalPlatformInventoryRoute: typeof ApiInternalPlatformInventoryRoute
   ApiInternalSofiaReplyRoute: typeof ApiInternalSofiaReplyRoute
+  ApiInternalWhatsappProvaDePosseRoute: typeof ApiInternalWhatsappProvaDePosseRoute
   ApiPublicBlogSlugRoute: typeof ApiPublicBlogSlugRoute
   ApiPublicDiagBillingRoute: typeof ApiPublicDiagBillingRoute
   ApiPublicDiagEvolutionWebhookRoute: typeof ApiPublicDiagEvolutionWebhookRoute
@@ -4054,6 +4068,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInternalSofiaReplyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/whatsapp/prova-de-posse': {
+      id: '/api/internal/whatsapp/prova-de-posse'
+      path: '/api/internal/whatsapp/prova-de-posse'
+      fullPath: '/api/internal/whatsapp/prova-de-posse'
+      preLoaderRoute: typeof ApiInternalWhatsappProvaDePosseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/payments/$paymentId/refund': {
       id: '/api/payments/$paymentId/refund'
       path: '/refund'
@@ -4930,6 +4951,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGoogleCalendarInvitesInviteIdRoute: ApiGoogleCalendarInvitesInviteIdRoute,
   ApiInternalPlatformInventoryRoute: ApiInternalPlatformInventoryRoute,
   ApiInternalSofiaReplyRoute: ApiInternalSofiaReplyRoute,
+  ApiInternalWhatsappProvaDePosseRoute: ApiInternalWhatsappProvaDePosseRoute,
   ApiPublicBlogSlugRoute: ApiPublicBlogSlugRoute,
   ApiPublicDiagBillingRoute: ApiPublicDiagBillingRoute,
   ApiPublicDiagEvolutionWebhookRoute: ApiPublicDiagEvolutionWebhookRoute,

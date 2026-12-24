@@ -141,6 +141,8 @@ const USUARIO = new Map([
   ["supabase/verificacoes/vitrine-publica-da-loja.sql", "supabase_admin"],
   // cartao-do-cliente-gerencia: prova por papel (recepção x gerente x dona), via authenticator
   ["supabase/verificacoes/cartao-do-cliente-gerencia.sql", "supabase_admin"],
+  // posse-do-numero-whatsapp: a dona logada (authenticator) não grava o número nem a posse (20261124003122)
+  ["supabase/verificacoes/posse-do-numero-whatsapp.sql", "supabase_admin"],
   // referencia-externa-so-servidor: a dona logada (authenticator) não forja external_ref
   ["supabase/verificacoes/referencia-externa-so-servidor.sql", "supabase_admin"],
   // gerencia-sem-super-admin: matriz por papel das 23 superfícies de is_shop_manager, via authenticator

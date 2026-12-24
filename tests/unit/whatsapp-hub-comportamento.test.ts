@@ -9,6 +9,7 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const estado = vi.hoisted(() => ({
   vivo: vi.fn(),
+  provar: vi.fn(),
   admin: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
 }));
 
@@ -47,6 +48,18 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.admin;
   },
 }));
+vi.mock("@/lib/infra/secrets.server", async (original) => ({
+  ...(await original<typeof import("@/lib/infra/secrets.server")>()),
+  // envelope sintético "enc:<segredo>"
+  encryptSecret: async (v: string) => `enc:${v}`,
+  decryptSecret: async (v: string | null | undefined) =>
+    v?.startsWith("enc:") ? v.slice(4) : null,
+}));
+// B2: a prova de posse na Graph API é simulada (o módulo dela tem teste próprio)
+vi.mock("@/lib/atendimento/posse-do-numero-meta.server", async (original) => ({
+  ...(await original<typeof import("@/lib/atendimento/posse-do-numero-meta.server")>()),
+  provarPosseDoNumeroMeta: (...a: unknown[]) => estado.provar(...a),
+}));
 
 import {
   getWhatsAppStatus,
@@ -74,6 +87,8 @@ function banco(opcoes: { provedor?: string; gestao?: boolean; dono?: boolean } =
       ],
       integration_providers: [
         {
+          id: "ip-1",
+          updated_at: "2026-12-01T00:00:00Z",
           shop_id: LOJA,
           provider: "cloud_api",
           kind: "whatsapp",
@@ -95,6 +110,9 @@ function banco(opcoes: { provedor?: string; gestao?: boolean; dono?: boolean } =
 
 beforeEach(() => {
   estado.vivo.mockReset();
+  estado.provar
+    .mockReset()
+    .mockResolvedValue({ ok: true, wabaId: "waba-1", displayPhoneNumber: null });
   estado.admin = null;
 });
 
@@ -108,6 +126,8 @@ describe("status do WhatsApp", () => {
         kind: "whatsapp",
         enabled: true,
         config: { phone_number_id: "pn-1", waba_id: "waba-1" },
+        // linha de antes do B2: número sem posse provada (a tela mostra "a confirmar")
+        posseProvadaEm: null,
       },
     ]);
     expect(JSON.stringify(r)).not.toContain("legado");
@@ -183,13 +203,172 @@ describe("credenciais da Meta", () => {
       string,
       Record<string, unknown>
     >;
-    expect(linha.secret_refs).toMatchObject({
-      access_token: "segredo-meta",
-      verify_token: "legado",
-    });
+    // segredos da Meta só cifrados; o texto puro legado sai de secret_refs (fica o verify_token)
+    expect(linha.secret_refs).toEqual({ verify_token: "legado" });
+    expect(linha.credentials_enc).toEqual({ accessToken: "enc:segredo-meta" });
     expect(linha.config).toEqual({ phone_number_id: "pn-novo", waba_id: "waba-1" });
+    // B2: provou com o token legado de secret_refs e gravou a posse junto
+    expect(estado.provar).toHaveBeenCalledWith({
+      phoneNumberId: "pn-novo",
+      wabaId: "waba-1",
+      accessToken: "segredo-meta",
+    });
+    expect(linha).toMatchObject({
+      phone_ownership_waba_id: "waba-1",
+      phone_ownership_verified_by: USUARIO,
+    });
+    expect(linha.phone_ownership_verified_at).toEqual(expect.any(String));
     // o que volta ao navegador não carrega nenhum segredo
     expect(r).toEqual({ ok: true });
+  });
+
+  it("B2: sem a Meta confirmar a posse, recusa com o texto para a dona e não grava", async () => {
+    const { TEXTO_SEM_POSSE } = await import("@/lib/atendimento/posse-do-numero-meta.server");
+    const tabelas = banco().tabelas;
+    // regra (a): a linha já tem posse provada; o salvar recusado não a derruba
+    Object.assign(tabelas.integration_providers![0] as Record<string, unknown>, {
+      phone_ownership_verified_at: "2026-12-01T00:00:00Z",
+      phone_ownership_waba_id: "waba-1",
+    });
+    estado.admin = makeSupabaseMock(tabelas, { gravar: true });
+    estado.provar.mockResolvedValue({ ok: false, motivo: "nao_pertence" });
+    await expect(
+      chamar(updateMetaCredentials, { shopId: LOJA, phoneNumberId: "pn-de-outra" }, banco()),
+    ).rejects.toThrow(TEXTO_SEM_POSSE.nao_pertence);
+    expect(estado.admin.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+    expect(estado.admin.tabelas.integration_providers![0]).toMatchObject({
+      config: expect.objectContaining({ phone_number_id: "pn-1" }),
+      phone_ownership_verified_at: "2026-12-01T00:00:00Z",
+      phone_ownership_waba_id: "waba-1",
+    });
+  });
+
+  it("B2: ids sem espaço e o App Secret cifrado", async () => {
+    estado.admin = makeSupabaseMock(banco().tabelas, { gravar: true });
+    await chamar(
+      updateMetaCredentials,
+      {
+        shopId: LOJA,
+        phoneNumberId: "  pn-novo  ",
+        wabaId: " waba-1 ",
+        appSecret: "segredo-do-app",
+      },
+      banco(),
+    );
+    expect(estado.provar).toHaveBeenCalledWith(
+      expect.objectContaining({ phoneNumberId: "pn-novo", wabaId: "waba-1" }),
+    );
+    const linha = estado.admin.tabelas.integration_providers![0] as Record<string, unknown>;
+    expect(linha.config).toEqual({ phone_number_id: "pn-novo", waba_id: "waba-1" });
+    expect(linha.credentials_enc).toEqual({
+      accessToken: "enc:segredo-meta",
+      appSecret: "enc:segredo-do-app",
+    });
+    expect(JSON.stringify(linha.secret_refs)).not.toContain("segredo");
+  });
+
+  it("B2: o número de exibição da Meta fica no config (o webhook o usa)", async () => {
+    estado.admin = makeSupabaseMock(banco().tabelas, { gravar: true });
+    estado.provar.mockResolvedValueOnce({
+      ok: true,
+      wabaId: "waba-1",
+      displayPhoneNumber: "+55 61 9999-0000",
+    });
+    await chamar(updateMetaCredentials, { shopId: LOJA, phoneNumberId: "pn-001" }, banco());
+    const linha = estado.admin.tabelas.integration_providers![0] as Record<string, unknown>;
+    expect(linha.config).toEqual({
+      phone_number_id: "pn-001",
+      waba_id: "waba-1",
+      display_phone_number: "+55 61 9999-0000",
+    });
+  });
+
+  it("B2: token salvo cifrado serve para provar sem digitar de novo", async () => {
+    const tabelas = banco().tabelas;
+    (tabelas.integration_providers![0] as Record<string, unknown>).secret_refs = {
+      verify_token: "vt",
+    };
+    (tabelas.integration_providers![0] as Record<string, unknown>).credentials_enc = {
+      accessToken: "enc:token-cifrado",
+    };
+    estado.admin = makeSupabaseMock(tabelas, { gravar: true });
+    await chamar(updateMetaCredentials, { shopId: LOJA, phoneNumberId: "pn-001" }, banco());
+    expect(estado.provar).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: "token-cifrado" }),
+    );
+  });
+
+  it("B2: as outras chaves de secret_refs ficam; saem só os segredos da Meta", async () => {
+    const tabelas = banco().tabelas;
+    (tabelas.integration_providers![0] as Record<string, unknown>).secret_refs = {
+      verify_token: "vt",
+      access_token: "token-legado",
+      app_secret: "segredo-do-app-legado",
+      outra_chave: "fica",
+    };
+    estado.admin = makeSupabaseMock(tabelas, { gravar: true });
+    await chamar(updateMetaCredentials, { shopId: LOJA, phoneNumberId: "pn-001" }, banco());
+    const linha = estado.admin.tabelas.integration_providers![0] as Record<string, unknown>;
+    expect(linha.secret_refs).toEqual({ verify_token: "vt", outra_chave: "fica" });
+    expect(linha.credentials_enc).toEqual({
+      accessToken: "enc:token-legado",
+      appSecret: "enc:segredo-do-app-legado",
+    });
+  });
+
+  it("B2: token novo digitado é o que prova (não o salvo)", async () => {
+    estado.admin = makeSupabaseMock(banco().tabelas, { gravar: true });
+    await chamar(
+      updateMetaCredentials,
+      { shopId: LOJA, phoneNumberId: "pn-novo", accessToken: "token-novo-digitado" },
+      banco(),
+    );
+    expect(estado.provar).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: "token-novo-digitado" }),
+    );
+  });
+
+  it("B2: removida por outra aba enquanto a Meta respondia, o salvar não a reativa", async () => {
+    estado.admin = makeSupabaseMock(banco().tabelas, { gravar: true });
+    const linha = estado.admin.tabelas.integration_providers![0] as Record<string, unknown>;
+    estado.provar.mockImplementationOnce(async () => {
+      // removeMeta no meio (o gatilho renova updated_at)
+      Object.assign(linha, {
+        enabled: false,
+        config: { state: "NOT_CONFIGURED" },
+        updated_at: "2026-12-01T00:00:05Z",
+      });
+      return { ok: true, wabaId: "waba-1", displayPhoneNumber: null };
+    });
+    await expect(
+      chamar(updateMetaCredentials, { shopId: LOJA, phoneNumberId: "pn-001" }, banco()),
+    ).rejects.toThrow("Nada foi gravado");
+    expect(linha).toMatchObject({ enabled: false, config: { state: "NOT_CONFIGURED" } });
+    expect(linha.phone_ownership_verified_at).toBeUndefined();
+  });
+
+  it("B2: App Secret salvo que não decifra para o salvar, em vez de apagá-lo calado", async () => {
+    const tabelas = banco().tabelas;
+    (tabelas.integration_providers![0] as Record<string, unknown>).credentials_enc = {
+      appSecret: "envelope-que-nao-decifra",
+    };
+    estado.admin = makeSupabaseMock(tabelas, { gravar: true });
+    await expect(
+      chamar(updateMetaCredentials, { shopId: LOJA, phoneNumberId: "pn-001" }, banco()),
+    ).rejects.toThrow("Não foi possível ler as credenciais da Meta já salvas");
+    expect(estado.admin.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+  });
+
+  it("B2: falha ao ler a conexão salva não vira primeira configuração", async () => {
+    estado.admin = makeSupabaseMock(banco().tabelas, {
+      gravar: true,
+      erros: { "integration_providers.select": { message: "rede caiu" } },
+    });
+    await expect(
+      chamar(updateMetaCredentials, { shopId: LOJA, phoneNumberId: "pn-001" }, banco()),
+    ).rejects.toThrow("Não foi possível ler a conexão da Meta agora");
+    expect(estado.provar).not.toHaveBeenCalled();
+    expect(estado.admin.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
   });
 
   it("quem não é dono não grava credenciais", async () => {

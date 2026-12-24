@@ -103,6 +103,8 @@ interface MetaTenantRow {
   config: Record<string, unknown> | null;
   credentials_enc: Record<string, string> | null;
   enabled: boolean;
+  /** B2 (20261124003122): quando a Meta confirmou que o número é desta loja; nulo = a confirmar */
+  phone_ownership_verified_at: string | null;
 }
 
 /** A loja de um phone_number_id e todas as linhas habilitadas dela com esse id. */
@@ -205,7 +207,7 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
           for (const id of phoneNumberIds) {
             const { data, error } = await supabaseAdmin
               .from("integration_providers")
-              .select("shop_id, config, credentials_enc, enabled")
+              .select("shop_id, config, credentials_enc, enabled, phone_ownership_verified_at")
               .eq("kind", "whatsapp")
               .filter("config->>phone_number_id", "eq", id);
             if (error) {
@@ -229,7 +231,15 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
                 lojas: lojas.size,
               });
             }
-            const linhas = todas.filter((r) => r?.enabled);
+            // B2: só recebe (e só autentica com o appSecret dela) a linha ligada cuja posse do
+            // número a Meta confirmou. A linha "a confirmar" não recebe até a dona salvar de novo.
+            const ligadas = todas.filter((r) => r?.enabled);
+            const linhas = ligadas.filter((r) => Boolean(r.phone_ownership_verified_at));
+            if (lojas.size === 1 && ligadas.length > 0 && linhas.length === 0) {
+              logger.warn("[meta-webhook] phone_number_id com posse a confirmar: não entrega", {
+                phoneNumberId: id,
+              });
+            }
             destinos.set(
               id,
               lojas.size === 1 && linhas.length > 0 ? { shopId: linhas[0]!.shop_id, linhas } : null,

@@ -105,6 +105,8 @@ function linha(loja: typeof LOJA_A, pn = loja.pn) {
     config: { phone_number_id: pn, display_phone_number: loja.numero },
     credentials_enc: { appSecret: `enc:${loja.segredo}` },
     enabled: true,
+    // B2: a Meta confirmou a posse do número (a linha de antes do B2 fica nula)
+    phone_ownership_verified_at: "2026-12-23T00:00:00Z" as string | null,
   };
 }
 
@@ -253,6 +255,13 @@ describe("webhook da Meta entre lojas (app da própria loja)", () => {
     expect(r.status).toBe(401);
   });
 
+  it("B2: linha com posse a confirmar não recebe e o appSecret dela não autentica", async () => {
+    g.linhas = [{ ...linha(LOJA_A), phone_ownership_verified_at: null }, linha(LOJA_B)];
+    const r = await assinado(corpo(LOJA_A.pn), LOJA_A.segredo);
+    expect(r.status).toBe(401);
+    expect(g.processar).not.toHaveBeenCalled();
+  });
+
   it("segredo de loja desligada não autentica", async () => {
     g.linhas = [{ ...linha(LOJA_A), enabled: false }, linha(LOJA_B)];
     const r = await assinado(corpo(LOJA_A.pn), LOJA_A.segredo);
@@ -272,6 +281,15 @@ describe("webhook da Meta entre lojas (app da plataforma)", () => {
     expect(g.processar.mock.calls.map((c) => (c[0] as { shop_id: string }).shop_id)).toEqual([
       "loja-a",
       "loja-b",
+    ]);
+  });
+
+  it("B2: assinado pela plataforma, o número com posse a confirmar não entra; o provado entra", async () => {
+    g.linhas = [linha(LOJA_A), { ...linha(LOJA_B), phone_ownership_verified_at: null }];
+    const r = await assinado(corpo(LOJA_A.pn, LOJA_B.pn), INSTITUCIONAL);
+    expect(r.status).toBe(200);
+    expect(g.processar.mock.calls.map((c) => (c[0] as { shop_id: string }).shop_id)).toEqual([
+      "loja-a",
     ]);
   });
 

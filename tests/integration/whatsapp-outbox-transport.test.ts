@@ -15,6 +15,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/atendimento/evolution.server", () => ({ sendTextForShop: state.evolution }));
 vi.mock("@/lib/atendimento/meta-whatsapp.server", () => ({ sendMetaText: state.meta }));
+vi.mock("@/lib/infra/secrets.server", async (original) => ({
+  ...(await original<typeof import("@/lib/infra/secrets.server")>()),
+  // envelope sintético "enc:<segredo>"
+  decryptSecret: async (v: string | null | undefined) =>
+    v?.startsWith("enc:") ? v.slice(4) : null,
+}));
 const usarProvedor = (provider: string) => {
   state.sb!.tabelas.shops!.find((l) => l.id === "shop-a")!.active_whatsapp_provider = provider;
 };
@@ -115,6 +121,29 @@ describe("WhatsApp outbox transport acknowledgements", () => {
       text: "fixture",
     });
     expect(state.evolution).not.toHaveBeenCalled();
+  });
+  it("Meta: usa o token cifrado (credentials_enc), não o texto puro legado", async () => {
+    usarProvedor("meta");
+    const linha = state.sb!.tabelas.integration_providers!.find((l) => l.shop_id === "shop-a")!;
+    linha.credentials_enc = { accessToken: "enc:token-cifrado-test-only" };
+    await sendText(input);
+    expect(state.meta).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: "token-cifrado-test-only" }),
+    );
+  });
+  it("Meta com envelope que não decifra: recusa sem cair no texto puro legado", async () => {
+    usarProvedor("meta");
+    const linha = state.sb!.tabelas.integration_providers!.find((l) => l.shop_id === "shop-a")!;
+    linha.credentials_enc = { accessToken: "quebrado" };
+    await expect(sendText(input)).rejects.toThrow("O token da Meta salvo não pôde ser lido");
+    expect(state.meta).not.toHaveBeenCalled();
+  });
+  it("Meta sem token nenhum: recusa sem enviar", async () => {
+    usarProvedor("meta");
+    const linha = state.sb!.tabelas.integration_providers!.find((l) => l.shop_id === "shop-a")!;
+    linha.secret_refs = {};
+    await expect(sendText(input)).rejects.toThrow("Meta Cloud API não configurada");
+    expect(state.meta).not.toHaveBeenCalled();
   });
   it("Meta desativada na loja: recusa sem enviar", async () => {
     usarProvedor("meta");

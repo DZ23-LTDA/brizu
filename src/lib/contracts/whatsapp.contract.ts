@@ -51,6 +51,16 @@ export interface MetaWhatsAppStatus {
   appSecret: CredentialMetadata;
   lastValidatedAt: string | null;
   errorMessage: string | null;
+  /**
+   * B2 (20261124003122): a posse do número. PROVADA: a Meta confirmou, com o token da loja, que o
+   * número está no WABA (o webhook entrega). A_CONFIRMAR: há número, mas sem prova (o webhook não
+   * entrega até salvar ou testar de novo). SEM_NUMERO: nada salvo.
+   */
+  phoneOwnership: {
+    state: "PROVADA" | "A_CONFIRMAR" | "SEM_NUMERO";
+    verifiedAt: string | null;
+    wabaId: string | null;
+  };
 }
 
 /** Entrada do formulário Meta. Campos secretos só são enviados, nunca lidos. */

@@ -45,7 +45,7 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
     // Busca configurações dos provedores no integration_hub
     const { data: providers, error: provErr } = await supabase
       .from("integration_providers")
-      .select("provider, kind, enabled, config")
+      .select("provider, kind, enabled, config, phone_ownership_verified_at")
       .eq("shop_id", data.shopId)
       .eq("kind", "whatsapp");
 
@@ -82,6 +82,10 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
           phone_number_id: jsonString(provider.config, "phone_number_id"),
           waba_id: jsonString(provider.config, "waba_id"),
         },
+        // B2: quando a Meta confirmou que o número é desta loja; nulo com número = a confirmar
+        posseProvadaEm: provider.phone_ownership_verified_at ?? null,
+        // o último aviso do testar (texto fixo do servidor, sem segredo): diz por que a posse caiu
+        avisoDaConexao: jsonString(provider.config, "error_message"),
       })),
     };
   });
@@ -159,14 +163,42 @@ export const updateMetaCredentials = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // 1. Busca configuração atual para não sobrescrever segredos se vierem vazios
-    const { data: existing } = await supabaseAdmin
+    const { data: existing, error: erroDaLeitura } = await supabaseAdmin
       .from("integration_providers")
-      .select("config, secret_refs")
+      .select("id, updated_at, config, secret_refs, credentials_enc")
       .eq("shop_id", data.shopId)
       .eq("provider", "cloud_api")
+      .eq("kind", "whatsapp")
       .maybeSingle();
+    // falha de leitura não é "primeira configuração": não decide nada sem saber o que já está salvo
+    if (erroDaLeitura) {
+      throw new Error("Não foi possível ler a conexão da Meta agora. Tente de novo.");
+    }
 
-    const accessToken = data.accessToken || jsonString(existing?.secret_refs, "access_token");
+    const { decryptSecret, encryptSecret } = await import("@/lib/infra/secrets.server");
+    // envelope salvo que não decifra (chave de segredos trocada ou perdida): para aqui, em vez de
+    // regravar a linha sem aquele segredo e deixar a loja sem ele em silêncio
+    const lerCifrado = async (chave: string) => {
+      const envelope = jsonString(existing?.credentials_enc, chave);
+      if (!envelope) return null;
+      const valor = await decryptSecret(envelope).catch(() => null);
+      if (!valor) {
+        throw new Error(
+          "Não foi possível ler as credenciais da Meta já salvas. Digite o Access Token e o App Secret de novo.",
+        );
+      }
+      return valor;
+    };
+    // o token: o digitado, ou o salvo cifrado, ou o legado em texto puro de secret_refs (linha
+    // anterior a este lote), que daqui em diante passa a ser gravado cifrado
+    const accessToken =
+      data.accessToken ||
+      (await lerCifrado("accessToken")) ||
+      jsonString(existing?.secret_refs, "access_token");
+    const appSecret =
+      data.appSecret ||
+      (await lerCifrado("appSecret")) ||
+      jsonString(existing?.secret_refs, "app_secret");
     const verifyToken =
       data.verifyToken ||
       jsonString(existing?.secret_refs, "verify_token") ||
@@ -175,29 +207,86 @@ export const updateMetaCredentials = createServerFn({ method: "POST" })
       throw new Error("Access Token e Verify Token são obrigatórios na primeira configuração.");
     }
 
+    // ids sem espaço: o índice único e o webhook comparam o texto exato
+    const phoneNumberId = data.phoneNumberId.trim();
+    const wabaId = (data.wabaId?.trim() || jsonString(existing?.config, "waba_id") || "").trim();
+
+    // B2: o número só é gravado depois de a Meta confirmar, com o token desta loja, que ele está no WABA
+    const {
+      provarPosseDoNumeroMeta,
+      PosseDoNumeroNaoProvada,
+      ehNumeroDeOutraLoja,
+      ehLinhaDaLojaJaCriada,
+      TEXTO_NUMERO_DE_OUTRA_LOJA,
+    } = await import("@/lib/atendimento/posse-do-numero-meta.server");
+    const prova = await provarPosseDoNumeroMeta({ phoneNumberId, wabaId, accessToken });
+    // regra (a): salvar recusado não mexe na linha; o que falhou foi o que a dona digitou agora, e a
+    // prova do trio que está salvo continua de pé (regras em posse-do-numero-meta.server.ts)
+    if (!prova.ok) throw new PosseDoNumeroNaoProvada(prova.motivo);
+
+    // o número de exibição (o webhook o usa como número da loja): o que a Meta devolveu agora; sem
+    // ele, o anterior só se o número é o mesmo
+    const displayAnterior = jsonString(existing?.config, "display_phone_number");
+    const display =
+      prova.displayPhoneNumber ??
+      (jsonString(existing?.config, "phone_number_id") === phoneNumberId ? displayAnterior : null);
     const config = {
-      phone_number_id: data.phoneNumberId,
-      waba_id: data.wabaId || jsonString(existing?.config, "waba_id"),
+      phone_number_id: phoneNumberId,
+      waba_id: prova.wabaId,
+      ...(display ? { display_phone_number: display } : {}),
+    };
+    // segredos da Meta só cifrados (como o caminho REST); em secret_refs fica só o verify_token,
+    // que não é credencial da conta da Meta (o webhook o compara no GET de verificação)
+    const credentialsEnc: Record<string, string> = {
+      accessToken: await encryptSecret(accessToken),
+      ...(appSecret ? { appSecret: await encryptSecret(appSecret) } : {}),
     };
 
-    const secretRefs = {
-      access_token: accessToken,
-      verify_token: verifyToken,
-      app_secret: data.appSecret || jsonString(existing?.secret_refs, "app_secret"),
+    // as outras chaves de secret_refs ficam; saem só os segredos da Meta, que agora vão cifrados
+    const refsAntigos = { ...((existing?.secret_refs ?? {}) as Record<string, unknown>) };
+    delete refsAntigos.access_token;
+    delete refsAntigos.app_secret;
+    const campos = {
+      config,
+      secret_refs: { ...refsAntigos, verify_token: verifyToken },
+      credentials_enc: credentialsEnc,
+      enabled: true,
+      phone_ownership_verified_at: new Date().toISOString(),
+      phone_ownership_waba_id: prova.wabaId,
+      phone_ownership_verified_by: context.userId,
     };
+    // a gravação só vale se a linha não mudou enquanto a Meta respondia (updated_at, renovado pelo
+    // gatilho trg_integ_prov_updated): um salvar lento não desfaz uma remoção nem cobre outra aba
+    let error: { code?: string; message: string } | null;
+    if (existing) {
+      const filtro = supabaseAdmin
+        .from("integration_providers")
+        .update(campos)
+        .eq("id", existing.id);
+      const resposta = await (
+        existing.updated_at === null
+          ? filtro.is("updated_at", null)
+          : filtro.eq("updated_at", existing.updated_at)
+      ).select("id");
+      error = resposta.error;
+      if (!error && (resposta.data ?? []).length === 0) {
+        throw new Error(
+          "A conexão com a Meta mudou enquanto a conferência rodava. Nada foi gravado: tente de novo.",
+        );
+      }
+    } else {
+      ({ error } = await supabaseAdmin
+        .from("integration_providers")
+        .insert({ shop_id: data.shopId, provider: "cloud_api", kind: "whatsapp", ...campos }));
+    }
 
-    const { error } = await supabaseAdmin.from("integration_providers").upsert(
-      {
-        shop_id: data.shopId,
-        provider: "cloud_api",
-        kind: "whatsapp",
-        config,
-        secret_refs: secretRefs,
-        enabled: true,
-      },
-      { onConflict: "shop_id,provider,kind" },
-    );
-
+    if (ehNumeroDeOutraLoja(error)) throw new Error(TEXTO_NUMERO_DE_OUTRA_LOJA);
+    // outra aba criou a linha da Meta desta loja enquanto a Meta respondia
+    if (ehLinhaDaLojaJaCriada(error)) {
+      throw new Error(
+        "A conexão com a Meta mudou enquanto a conferência rodava. Nada foi gravado: tente de novo.",
+      );
+    }
     if (error) throw error;
 
     return { ok: true };

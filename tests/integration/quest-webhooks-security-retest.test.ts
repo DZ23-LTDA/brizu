@@ -218,6 +218,7 @@ describe("Security retest — Meta webhook", () => {
           config: { phone_number_id: "PN-1", display_phone_number: "5511REAL" },
           credentials_enc: {},
           enabled: true,
+          phone_ownership_verified_at: "2026-12-23T00:00:00Z",
         },
       ],
       error: null,

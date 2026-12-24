@@ -2,6 +2,7 @@
 // Routes messages to Meta Cloud API or Evolution API based on shop configuration.
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import type { FinalidadeDoEnvio } from "./finalidade-do-envio";
+import { logger } from "@/lib/infra/logger";
 
 interface SendTextInput {
   to: string; // E.164
@@ -243,7 +244,23 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
     if (!config || !config.enabled) throw new Error("Meta Cloud API não configurada ou desativada");
 
     const metaConfig = config.config as { phone_number_id: string };
-    const metaSecrets = config.secret_refs as { access_token: string };
+    // o token cifrado (credentials_enc, como os dois caminhos de salvar gravam desde o B2); o texto
+    // puro de secret_refs só vale para a linha antiga, sem envelope, até a dona salvar de novo.
+    // Envelope que não decifra não cai no legado (a mesma regra do salvar e da prova em lote).
+    const { decryptSecret } = await import("@/lib/infra/secrets.server");
+    const envelope = (config.credentials_enc as { accessToken?: unknown } | null)?.accessToken;
+    const accessToken =
+      typeof envelope === "string"
+        ? await decryptSecret(envelope).catch(() => null)
+        : (config.secret_refs as { access_token?: string } | null)?.access_token;
+    if (!accessToken && typeof envelope === "string") {
+      // há token salvo, mas a chave de segredos não o abre (rotação ou perda): não é "sem configuração"
+      logger.error("[whatsapp-meta] token salvo não decifra", { shopId: shop.id });
+      throw new Error(
+        "O token da Meta salvo não pôde ser lido. A dona precisa salvar as credenciais da Meta de novo.",
+      );
+    }
+    if (!accessToken) throw new Error("Meta Cloud API não configurada ou desativada");
 
     // reserva a chave logo antes do POST (replay ou "em andamento" param aqui)
     const ja = await aplicarReserva(shop.id, chave, input.deliveryRetries);
@@ -252,7 +269,7 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
     const { sendMetaText } = await import("./meta-whatsapp.server");
     const r = await sendMetaText({
       phoneNumberId: metaConfig.phone_number_id,
-      accessToken: metaSecrets.access_token,
+      accessToken,
       to: input.to,
       text: input.text,
     });

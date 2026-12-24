@@ -6403,6 +6403,9 @@ export type Database = {
           last_checked_at: string | null
           last_error: string | null
           last_status: string | null
+          phone_ownership_verified_at: string | null
+          phone_ownership_verified_by: string | null
+          phone_ownership_waba_id: string | null
           provider: string
           secret_refs: NonNullable<Json>
           shop_id: string
@@ -6421,6 +6424,9 @@ export type Database = {
           last_checked_at?: string | null
           last_error?: string | null
           last_status?: string | null
+          phone_ownership_verified_at?: string | null
+          phone_ownership_verified_by?: string | null
+          phone_ownership_waba_id?: string | null
           provider: string
           secret_refs?: NonNullable<Json>
           shop_id: string
@@ -6438,6 +6444,9 @@ export type Database = {
           last_checked_at?: string | null
           last_error?: string | null
           last_status?: string | null
+          phone_ownership_verified_at?: string | null
+          phone_ownership_verified_by?: string | null
+          phone_ownership_waba_id?: string | null
           provider?: string
           secret_refs?: NonNullable<Json>
           shop_id?: string

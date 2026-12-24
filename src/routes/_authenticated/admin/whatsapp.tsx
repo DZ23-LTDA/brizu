@@ -151,8 +151,13 @@ function WhatsAppDashboard() {
   const cloudProviders = (data?.providers ?? []) as Array<{
     provider: string;
     config?: { phone_number_id?: string; waba_id?: string } | null;
+    posseProvadaEm?: string | null;
+    avisoDaConexao?: string | null;
   }>;
-  const cloudConfig = cloudProviders.find((p) => p.provider === "cloud_api")?.config ?? {};
+  const cloudProvider = cloudProviders.find((p) => p.provider === "cloud_api");
+  const cloudConfig = cloudProvider?.config ?? {};
+  // B2: número salvo sem a Meta ter confirmado que é desta empresa: as mensagens não chegam
+  const posseAConfirmar = Boolean(cloudConfig.phone_number_id) && !cloudProvider?.posseProvadaEm;
   const hasCloudProvider = cloudProviders.some((p) => p.provider === "cloud_api");
 
   const isConnected = data?.status === "connected";
@@ -374,6 +379,25 @@ function WhatsAppDashboard() {
               </div>
             </CardHeader>
             <CardContent className="pt-6">
+              {posseAConfirmar && (
+                <div
+                  role="alert"
+                  className="mb-6 max-w-2xl rounded-lg border border-status-aviso/30 bg-status-aviso-bg p-4 text-sm text-status-aviso-fg"
+                >
+                  <p className="font-medium">Confirme que este número é da sua empresa</p>
+                  {cloudProvider?.avisoDaConexao && (
+                    <p className="mt-1">{cloudProvider.avisoDaConexao}</p>
+                  )}
+                  <p className="mt-1">
+                    Por segurança, o Brizu agora confere na Meta se o número pertence à sua conta
+                    comercial. Até essa confirmação, as mensagens que chegam por este número não
+                    entram no atendimento.{" "}
+                    {canManage
+                      ? "Confira o ID da conta comercial (WABA) e clique em “Salvar Credenciais” de novo: o token já salvo é usado, não precisa digitá-lo outra vez."
+                      : "Peça à dona da empresa para salvar as credenciais da Meta de novo nesta tela."}
+                  </p>
+                </div>
+              )}
               <form
                 // o que foi digitado para uma loja não vai para a outra
                 key={shopId}

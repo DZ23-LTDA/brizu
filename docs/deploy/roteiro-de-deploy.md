@@ -1252,6 +1252,105 @@ Contatos), e essa é a única exceção da função.
 - **Limite aceito:** dono e administrador ainda gravam `professionals.user_id` direto pela API (política
   "Pro: owner write"); a regra "uma conta, uma ficha" vale só pelas funções.
 
+### 1.36 Posse do número do WhatsApp da Meta (migração 003122, B2)
+
+Um `phone_number_id` não-vazio passa a caber em uma linha só de WhatsApp (índice único) e a linha ganha
+a posse provada: quando, por qual WABA e por qual usuário. Quem prova é o servidor, ao salvar as
+credenciais e ao testar a conexão, perguntando à Graph API, com o token da loja, se o número está no WABA.
+O webhook da Meta só entrega mensagem para linha com posse provada. As linhas que já existem ficam
+**a confirmar**: a migração não as marca como provadas. A **prova em lote** (passo 3 abaixo) prova de uma
+vez, com o token já salvo de cada loja, as que a Meta confirmar. Trocar o número, o WABA ou o token da
+linha sem prova nova na mesma gravação apaga a posse (o gatilho faz isso para qualquer um). Sessão direta
+de administrador no banco passa pelo gatilho: não use para marcar posse sem prova.
+
+- **Antes do push:** pré-voo, passo 36: `ids_repetidos = 0`. Se der mais, confirme com as lojas de quem é
+  o número e limpe o id da linha errada; a migração para sem mudar nada enquanto houver repetido.
+- **Ordem exata, em horário de pouco movimento:**
+  1. Aplicar a migração 003122. Entre ela e o app novo nada muda para a loja: o app antigo não olha a
+     posse.
+  2. Subir o app novo. **A partir daqui, mensagem para número "a confirmar" não é entregue** (pelo app da
+     plataforma a Meta recebe 200 e não reenvia): é a janela, e ela dura até o passo 3 terminar. Se o
+     deploy permitir subir o app novo antes de virar o tráfego, rode o passo 3 contra ele antes da
+     virada: a janela some.
+  3. Logo em seguida, a prova em lote, até o cursor voltar vazio. Quem chama: o serviço, com a chave
+     service_role lida do ambiente (nunca colada no terminal), ou a dona da plataforma logada com o
+     segundo fator. É reexecutável: rodar de novo só reconfere as que ficaram a confirmar.
+
+     ```sh
+     set -eu
+     cursor=null
+     esperas=0
+     passada=1
+     voltar=false
+     while :; do
+       # -f: erro de HTTP (401/403/5xx, tempo esgotado) para o laço em vez de recomeçar do começo
+       r=$(curl -fsS -X POST "$BRIZU_URL/api/internal/whatsapp/prova-de-posse" \
+         -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
+         -d "$(jq -cn --argjson c "$cursor" '{depois: $c}')")
+       [ "$(echo "$r" | jq -r '.ok')" = true ] || { echo "falhou: $r"; exit 1; }
+       echo "$r" | jq '.data | {conferidas, provadas, aConfirmar, interrompidaPelaMeta, voltarDoComeco, comTokenEmTextoPuro}'
+       parou=$(echo "$r" | jq -r '.data.interrompidaPelaMeta')
+       [ "$(echo "$r" | jq -r '.data.voltarDoComeco')" = true ] && voltar=true
+       cursor=$(echo "$r" | jq -c '.data.proximo')
+       if [ "$parou" = true ]; then
+         # a Meta segue fora por 30 min: pare, registre e rode de novo mais tarde (é reexecutável)
+         esperas=$((esperas + 1)); [ "$esperas" -le 6 ] || { echo "Meta fora do ar"; exit 1; }
+         sleep 300; continue
+       fi
+       esperas=0
+       [ "$cursor" = null ] || continue
+       # fim da varredura: houve falha passageira nela? nova passada do começo, até 3 passadas
+       [ "$voltar" = true ] || break
+       passada=$((passada + 1)); [ "$passada" -le 3 ] || { echo "falha passageira em 3 passadas"; break; }
+       voltar=false; sleep 60
+     done
+     ```
+
+     Cada chamada prova até 25 lojas, uma por vez, com meio segundo entre elas, e para perto de 50 s devolvendo o
+     cursor (o laço segue dele). `interrompidaPelaMeta`
+     quer dizer que a Meta parou de responder (fora do ar ou limite estourado): o laço espera 5 minutos e
+     retoma do mesmo ponto. `voltarDoComeco` quer dizer que alguma loja da chamada ficou a confirmar por
+     falha passageira (`indisponivel` ou `mudou_durante`); como o cursor segue adiante, o laço faz uma nova
+     passada do começo ao fim da varredura (até 3), para essas lojas terem nova tentativa. O relatório lista as que ficaram a confirmar com a loja, o motivo e só os 4
+     últimos dígitos do número.
+
+  4. Conferir quantas ficaram a confirmar:
+
+     ```sql
+     select shop_id from public.integration_providers
+      where kind = 'whatsapp' and enabled
+        and coalesce(config->>'phone_number_id', '') <> ''
+        and phone_ownership_verified_at is null;
+     ```
+
+  5. Anotar a pendência dos tokens em texto puro: o relatório traz `comTokenEmTextoPuro` (quantas linhas
+     de WhatsApp da Meta ainda guardam o token em `secret_refs`, só a contagem). A prova não move
+     credencial de lugar; essas lojas seguem funcionando (o envio lê o texto puro como linha antiga) e o
+     token vai para o cifrado quando a dona salvar as credenciais de novo. A mesma contagem no banco:
+
+     ```sql
+     select count(*) from public.integration_providers
+      where kind = 'whatsapp' and provider = 'cloud_api'
+        and coalesce(secret_refs->>'access_token', '') <> '';
+     ```
+
+     Não bloqueia o deploy. Saída: a dona salva de novo, ou uma fatia futura de migração de credenciais.
+
+- **Critério de aceite:** a consulta do passo 4 devolve zero linhas, ou cada loja que sobrou está no
+  relatório com um motivo explicado: `token_invalido`, `token_ilegivel`, `nao_pertence` ou
+  `dados_incompletos` (inclusive id antigo com espaço em volta) são da loja (avise a dona para salvar as
+  credenciais da Meta de novo; até lá ela não recebe, e o painel mostra o aviso "a confirmar");
+  `sem_permissao` também é da loja, mas salvar com o mesmo token não basta: ela gera um token do System
+  User com a permissão `whatsapp_business_management` e salva de novo; `indisponivel` e `mudou_durante` pedem rodar o passo 3
+  de novo. Sobrou loja sem motivo explicado: pare e investigue antes de liberar.
+- **Se der diferente:** a migração é uma transação só; um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003122-desfaz-posse-do-numero-whatsapp.sql` apaga o
+  gatilho, o índice e as colunas. Volte o app ANTES. A função do gatilho fica no esquema private, fora da
+  ACL do corte. **O app antigo lê o token da Meta só de `secret_refs`**, e o app novo o grava só cifrado em
+  `credentials_enc`: depois de voltar o app, as lojas que salvaram a Meta no app novo ficam sem envio até
+  salvarem o token de novo, digitando-o. A lista sai de `select shop_id from public.integration_providers
+where kind = 'whatsapp' and not (secret_refs ? 'access_token') and credentials_enc ? 'accessToken'`.
+
 ---
 
 ## Etapa 2 — Abrir a janela

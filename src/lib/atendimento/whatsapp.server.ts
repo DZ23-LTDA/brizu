@@ -15,6 +15,15 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { credentialMetadata, decryptSecret, encryptSecret } from "../infra/secrets.server";
 import {
+  ehNumeroDeOutraLoja,
+  ehLinhaDaLojaJaCriada,
+  PosseDoNumeroNaoProvada,
+  provarPosseDoNumeroMeta,
+  TEXTO_NUMERO_DE_OUTRA_LOJA,
+  TEXTO_SEM_POSSE,
+  TEXTO_POSSE_DEIXOU_DE_CONFERIR,
+} from "@/lib/atendimento/posse-do-numero-meta.server";
+import {
   applyEvolutionStatusSnapshot,
   captureEvolutionStatusSnapshot,
   type PersistedEvolutionStatus,
@@ -45,12 +54,27 @@ interface MetaProviderRow {
   credentials_enc: Record<string, string> | null;
   enabled: boolean;
   updated_at: string | null;
+  phone_ownership_verified_at: string | null;
+  phone_ownership_waba_id: string | null;
+}
+
+/** A posse provada a gravar (null: apagar a que houver). */
+type PosseGravada = { verifiedAt: string; wabaId: string; verifiedBy: string } | null;
+
+function colunasDaPosse(posse: PosseGravada) {
+  return {
+    phone_ownership_verified_at: posse?.verifiedAt ?? null,
+    phone_ownership_waba_id: posse?.wabaId ?? null,
+    phone_ownership_verified_by: posse?.verifiedBy ?? null,
+  };
 }
 
 async function getMetaProviderRow(shopId: string): Promise<MetaProviderRow | null> {
   const { data, error } = await supabaseAdmin
     .from("integration_providers")
-    .select("id, shop_id, config, secret_refs, credentials_enc, enabled, updated_at")
+    .select(
+      "id, shop_id, config, secret_refs, credentials_enc, enabled, updated_at, phone_ownership_verified_at, phone_ownership_waba_id",
+    )
     .eq("shop_id", shopId)
     .eq("provider", META_PROVIDER)
     .eq("kind", "whatsapp")
@@ -67,22 +91,45 @@ async function upsertMetaProvider(
   fields: {
     config?: Record<string, unknown>;
     credentialsEnc?: Record<string, string>;
+    /** substitui secret_refs inteiro (B2: tira o texto puro que já foi cifrado) */
+    secretRefs?: Record<string, unknown>;
     enabled?: boolean;
+    /** ausente: não mexe na posse; null: apaga; objeto: grava a prova nova */
+    posse?: PosseGravada;
   },
+  /**
+   * B2: a linha como foi lida ANTES de falar com a Meta. Com ela, a gravação só vale se a linha não
+   * mudou nesse meio tempo (updated_at, que o gatilho trg_integ_prov_updated renova a cada UPDATE):
+   * um teste lento não ressuscita um número removido nem cobre o que outra tela salvou.
+   */
+  lidaAntes?: MetaProviderRow | null,
 ): Promise<void> {
-  const existing = await getMetaProviderRow(shopId);
+  const posse = fields.posse !== undefined ? colunasDaPosse(fields.posse) : {};
+  const existing = lidaAntes !== undefined ? lidaAntes : await getMetaProviderRow(shopId);
   if (existing) {
-    const { error } = await supabaseAdmin
+    let consulta = supabaseAdmin
       .from("integration_providers")
       .update({
         config: jsonOu((fields.config ?? existing.config) as Json, {}),
         ...(fields.credentialsEnc
           ? { credentials_enc: { ...(existing.credentials_enc ?? {}), ...fields.credentialsEnc } }
           : {}),
+        // NOT NULL no banco: jsonOu nunca devolve null
+        ...(fields.secretRefs ? { secret_refs: jsonOu(fields.secretRefs as Json, {}) } : {}),
         ...(fields.enabled !== undefined ? { enabled: fields.enabled } : {}),
+        ...posse,
       })
       .eq("id", existing.id);
+    if (lidaAntes !== undefined) {
+      consulta =
+        existing.updated_at === null
+          ? consulta.is("updated_at", null)
+          : consulta.eq("updated_at", existing.updated_at);
+    }
+    const { data, error } = await consulta.select("id");
+    if (ehNumeroDeOutraLoja(error)) throw new Error(TEXTO_NUMERO_DE_OUTRA_LOJA);
     if (error) throw new Error(`integration_providers update: ${error.message}`);
+    if (lidaAntes !== undefined && (data ?? []).length === 0) throw new Error(TEXTO_MUDOU_NO_MEIO);
   } else {
     const { error } = await supabaseAdmin.from("integration_providers").insert({
       shop_id: shopId,
@@ -91,12 +138,36 @@ async function upsertMetaProvider(
       config: jsonOu(fields.config as Json | undefined, {}),
       credentials_enc: (fields.credentialsEnc ?? {}) as Json,
       enabled: fields.enabled ?? true,
+      ...posse,
     });
+    if (ehNumeroDeOutraLoja(error)) throw new Error(TEXTO_NUMERO_DE_OUTRA_LOJA);
+    // outra aba criou a linha da Meta desta loja enquanto a Meta respondia
+    if (ehLinhaDaLojaJaCriada(error)) throw new Error(TEXTO_MUDOU_NO_MEIO);
     if (error) throw new Error(`integration_providers insert: ${error.message}`);
   }
 }
 
+const TEXTO_MUDOU_NO_MEIO =
+  "A conexão com a Meta mudou enquanto a conferência rodava. Nada foi gravado: tente de novo.";
+
 /** Lê um secret BYOC: prefere credentials_enc (criptografado); nunca secret_refs. */
+/**
+ * B2: o token para provar a posse. O cifrado; sem envelope, o de secret_refs da linha antiga gravada
+ * pelo painel (como o hub, o envio e a prova em lote fazem), para a dona não ter de redigitar um token
+ * já salvo. Envelope que não decifra não cai no legado.
+ */
+async function tokenParaProvarPosse(
+  row: MetaProviderRow,
+): Promise<{ token: string | null; legado: boolean }> {
+  if (row.credentials_enc?.accessToken) {
+    return { token: await readMetaSecret(row, "accessToken"), legado: false };
+  }
+  const legado = row.secret_refs?.access_token;
+  return typeof legado === "string" && legado
+    ? { token: legado, legado: true }
+    : { token: null, legado: false };
+}
+
 async function readMetaSecret(
   row: MetaProviderRow,
   key: "accessToken" | "appSecret",
@@ -157,6 +228,7 @@ async function getMetaStatus(shopId: string): Promise<MetaWhatsAppStatus> {
       appSecret: { configured: false, last4: null, updatedAt: null },
       lastValidatedAt: null,
       errorMessage: null,
+      phoneOwnership: { state: "SEM_NUMERO", verifiedAt: null, wabaId: null },
     };
   }
 
@@ -175,6 +247,15 @@ async function getMetaStatus(shopId: string): Promise<MetaWhatsAppStatus> {
     appSecret: credentialMetadata(appSecret, row.updated_at),
     lastValidatedAt: config.last_validated_at ?? null,
     errorMessage: config.error_message ?? null,
+    phoneOwnership: {
+      state: !config.phone_number_id
+        ? "SEM_NUMERO"
+        : row.phone_ownership_verified_at
+          ? "PROVADA"
+          : "A_CONFIRMAR",
+      verifiedAt: row.phone_ownership_verified_at ?? null,
+      wabaId: row.phone_ownership_waba_id ?? null,
+    },
   };
 }
 
@@ -196,25 +277,82 @@ export async function saveMetaCredentials(
   const existing = await getMetaProviderRow(shopId);
   const prevConfig = (existing?.config ?? {}) as Record<string, unknown>;
 
+  // B2: só grava o número depois de a Meta confirmar, com o token desta loja, que ele está no WABA
+  const salvo =
+    !input.accessToken && existing
+      ? await tokenParaProvarPosse(existing)
+      : { token: null, legado: false };
+  const tokenParaProva = input.accessToken || salvo.token;
+  // ids sem espaço (o zod já apara; aqui de novo, porque o índice e o webhook comparam o texto exato)
+  const phoneNumberId = input.phoneNumberId.trim();
+  const prova = await provarPosseDoNumeroMeta({
+    phoneNumberId,
+    wabaId: input.wabaId,
+    accessToken: tokenParaProva,
+  });
+  if (!prova.ok) {
+    // regra (a): salvar recusado não mexe na linha; o que falhou foi o que a dona digitou agora, e a
+    // prova do trio que está salvo continua de pé (regras em posse-do-numero-meta.server.ts)
+    await auditWhatsApp(shopId, "meta", "ownership_not_proven", userId, { motivo: prova.motivo });
+    throw new PosseDoNumeroNaoProvada(prova.motivo);
+  }
+  const agora = new Date().toISOString();
+
   const credentialsEnc: Record<string, string> = {};
   if (input.accessToken) credentialsEnc.accessToken = await encryptSecret(input.accessToken);
+  // o token legado que provou passa a ficar cifrado também
+  else if (salvo.legado && salvo.token) {
+    credentialsEnc.accessToken = await encryptSecret(salvo.token);
+  }
   if (input.appSecret) credentialsEnc.appSecret = await encryptSecret(input.appSecret);
+  // B2: segredo da Meta só cifrado. O App Secret legado em texto puro passa a cifrado (se ainda não há
+  // um), e os dois saem de secret_refs na mesma gravação (o token cifrado é garantido: provou com ele)
+  const refsAntigos = (existing?.secret_refs ?? {}) as Record<string, unknown>;
+  const appSecretLegado = refsAntigos.app_secret;
+  if (
+    !credentialsEnc.appSecret &&
+    !existing?.credentials_enc?.appSecret &&
+    typeof appSecretLegado === "string" &&
+    appSecretLegado
+  ) {
+    credentialsEnc.appSecret = await encryptSecret(appSecretLegado);
+  }
+  const secretRefs =
+    "access_token" in refsAntigos || "app_secret" in refsAntigos
+      ? Object.fromEntries(
+          Object.entries(refsAntigos).filter(([k]) => k !== "access_token" && k !== "app_secret"),
+        )
+      : undefined;
 
-  await upsertMetaProvider(shopId, {
-    config: {
-      ...prevConfig,
-      phone_number_id: input.phoneNumberId,
-      waba_id: input.wabaId,
-      state: "VALIDATING",
-      error_message: null,
+  await upsertMetaProvider(
+    shopId,
+    {
+      config: {
+        ...prevConfig,
+        phone_number_id: phoneNumberId,
+        waba_id: prova.wabaId,
+        state: "CONNECTED",
+        error_message: null,
+        last_validated_at: agora,
+        // o número de exibição é o que a Meta devolveu agora; sem ele, fica o anterior só se o número é
+        // o mesmo (o webhook o usa como destino), nunca o de um número trocado
+        display_phone_number:
+          prova.displayPhoneNumber ??
+          (prevConfig.phone_number_id === phoneNumberId
+            ? prevConfig.display_phone_number
+            : undefined),
+      },
+      credentialsEnc: Object.keys(credentialsEnc).length > 0 ? credentialsEnc : undefined,
+      secretRefs,
+      enabled: true,
+      posse: { verifiedAt: agora, wabaId: prova.wabaId, verifiedBy: userId },
     },
-    credentialsEnc: Object.keys(credentialsEnc).length > 0 ? credentialsEnc : undefined,
-    enabled: true,
-  });
+    existing ?? null,
+  );
 
   await auditWhatsApp(shopId, "meta", "credentials_saved", userId, {
-    phone_number_id: input.phoneNumberId,
-    waba_id: input.wabaId,
+    phone_number_id: phoneNumberId,
+    waba_id: prova.wabaId,
     tokenUpdated: Boolean(input.accessToken),
     secretUpdated: Boolean(input.appSecret),
   });
@@ -230,43 +368,53 @@ export async function testMetaConnection(
   const row = await getMetaProviderRow(shopId);
   if (!row) throw new Error("META_NOT_CONFIGURED");
   const config = (row.config ?? {}) as Record<string, unknown>;
-  const accessToken = await readMetaSecret(row, "accessToken");
+  const { token: accessToken } = await tokenParaProvarPosse(row);
   if (!accessToken || !config.phone_number_id) throw new Error("META_NOT_CONFIGURED");
 
   let state: MetaState = "ERROR";
   let errorMessage: string | null = null;
   let displayPhoneNumber: string | null = (config.display_phone_number as string) ?? null;
+  // B2: testar é também provar a posse de novo, com o trio salvo na linha. Prova ok renova a posse.
+  // Regra (b): nao_pertence sobre o trio salvo derruba: a Meta disse que ele deixou de conferir, e manter
+  // a posse seria autenticar com prova sabidamente falsa. Regra (c): token vencido, sem permissão, dados
+  // faltando ou Meta fora do ar mantêm: não são evidência contra a propriedade (regras completas em
+  // posse-do-numero-meta.server.ts). Fora daqui, a posse cai com o número trocado (gatilho da 003122)
+  // ou pelo suporte.
+  let posse: PosseGravada | null | undefined;
+  const tinhaPosse = Boolean(row.phone_ownership_verified_at);
 
-  try {
-    const res = await fetch(
-      `https://graph.facebook.com/v21.0/${encodeURIComponent(String(config.phone_number_id))}`,
-      { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) },
-    );
-    const data = (await res.json()) as {
-      display_phone_number?: string;
-      error?: { message?: string; code?: number };
-    };
-    if (res.ok) {
-      state = row.enabled ? "CONNECTED" : "DISABLED";
-      displayPhoneNumber = data.display_phone_number ?? displayPhoneNumber;
-    } else {
-      const code = data.error?.code;
-      state = code === 190 || code === 463 || code === 467 ? "TOKEN_EXPIRED" : "ERROR";
-      errorMessage = data.error?.message?.slice(0, 300) ?? `HTTP ${res.status}`;
+  const prova = await provarPosseDoNumeroMeta({
+    phoneNumberId: String(config.phone_number_id),
+    wabaId: typeof config.waba_id === "string" ? config.waba_id : null,
+    accessToken,
+  });
+  if (prova.ok) {
+    state = row.enabled ? "CONNECTED" : "DISABLED";
+    displayPhoneNumber = prova.displayPhoneNumber ?? displayPhoneNumber;
+    posse = { verifiedAt: new Date().toISOString(), wabaId: prova.wabaId, verifiedBy: userId };
+  } else {
+    state = prova.motivo === "token_invalido" ? "TOKEN_EXPIRED" : "ERROR";
+    errorMessage = TEXTO_SEM_POSSE[prova.motivo];
+    if (prova.motivo === "nao_pertence") {
+      posse = null;
+      if (tinhaPosse) errorMessage = TEXTO_POSSE_DEIXOU_DE_CONFERIR;
     }
-  } catch (e) {
-    errorMessage = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);
   }
 
-  await upsertMetaProvider(shopId, {
-    config: {
-      ...config,
-      state,
-      error_message: errorMessage,
-      last_validated_at: new Date().toISOString(),
-      ...(displayPhoneNumber ? { display_phone_number: displayPhoneNumber } : {}),
+  await upsertMetaProvider(
+    shopId,
+    {
+      config: {
+        ...config,
+        state,
+        error_message: errorMessage,
+        last_validated_at: new Date().toISOString(),
+        ...(displayPhoneNumber ? { display_phone_number: displayPhoneNumber } : {}),
+      },
+      posse,
     },
-  });
+    row,
+  );
   await auditWhatsApp(shopId, "meta", "connection_tested", userId, { state, errorMessage });
   return getMetaStatus(shopId);
 }
@@ -294,6 +442,8 @@ export async function removeMeta(shopId: string, userId: string): Promise<{ stat
         secret_refs: {},
         config: { state: "NOT_CONFIGURED" },
         enabled: false,
+        // o número fica livre para outra loja provar; a posse antiga não vale mais
+        ...colunasDaPosse(null),
       })
       .eq("id", row.id);
     // sem confirmar a limpeza, não diz que desconectou (as credenciais ficariam)
