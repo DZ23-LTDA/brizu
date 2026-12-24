@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2, RotateCcw } from "lucide-react";
+import { Loader2, RotateCcw, Star } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,6 +10,7 @@ import {
   idsDeClienteDoUsuario,
 } from "@/lib/cliente/ids-de-cliente-do-usuario";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
+import { lojasJaAvaliadas } from "@/lib/cliente/lojas-avaliadas";
 import { slugsParaAgendar } from "@/lib/cliente/slugs-para-agendar";
 import { linkDeAgendarDeNovo } from "@/lib/link-de-agendamento";
 import type { StatusAgendamento } from "@/lib/estados-agendamento";
@@ -42,8 +43,10 @@ type Row = {
   shop: { name: string } | null;
   /** link "Agendar de novo"; null quando a loja não está recebendo pela vitrine */
   deNovo: string | null;
+  /** formulário de avaliação da loja (`/<loja>#avaliar`); só concluído e ainda sem avaliação */
+  avaliar: string | null;
 };
-type LinhaDoBanco = Omit<Row, "shop" | "deNovo">;
+type LinhaDoBanco = Omit<Row, "shop" | "deNovo" | "avaliar">;
 
 /** "Agendar de novo: Corte com Mateo". */
 function rotuloDeNovo(r: Row): string {
@@ -96,13 +99,17 @@ function History() {
         // nome da loja à parte (nomesDasLojas: view client_booked_shops, também
         // loja fora da vitrine); falha só no nome vira aviso discreto
         const lojas = linhas.map((l) => l.shop_id);
-        const [{ nomes, falhou: falhouNomes }, slugs] = await Promise.all([
-          nomesDasLojas(lojas),
-          // só lê o endereço das lojas que podem ganhar o botão
-          slugsParaAgendar(
-            linhas.filter((l) => l.service_id && l.professional_id).map((l) => l.shop_id),
-          ),
-        ]);
+        const concluidas = linhas.filter((l) => l.status === "completed").map((l) => l.shop_id);
+        const [{ nomes, falhou: falhouNomes }, slugs, { avaliadas, falhou: falhouAvaliadas }] =
+          await Promise.all([
+            nomesDasLojas(lojas),
+            // só lê o endereço das lojas que podem ganhar um botão
+            slugsParaAgendar([
+              ...linhas.filter((l) => l.service_id && l.professional_id).map((l) => l.shop_id),
+              ...concluidas,
+            ]),
+            lojasJaAvaliadas(user.id, concluidas),
+          ]);
         if (!cancelled) {
           setSemNomeDaLoja(falhouNomes);
           setRows(
@@ -115,6 +122,14 @@ function History() {
                 servicoId: l.service_id,
                 profissionalId: l.professional_id,
               }),
+              // sem saber se já avaliou (leitura falhou), não convida
+              avaliar:
+                l.status === "completed" &&
+                !falhouAvaliadas &&
+                !avaliadas.has(l.shop_id) &&
+                slugs.get(l.shop_id)
+                  ? `/${slugs.get(l.shop_id)}#avaliar`
+                  : null,
             })),
           );
           setLoading(false);
@@ -153,6 +168,17 @@ function History() {
                 valor={r.price}
                 situacao={ROTULO_STATUS[r.status as StatusAgendamento] ?? r.status}
               />
+              {r.avaliar && (
+                // <a>: a página da loja abre do zero, direto no formulário que já existe
+                <a
+                  href={r.avaliar}
+                  className="mt-2 mr-2 inline-flex max-w-full items-center gap-1 rounded-md border border-border px-3 py-1.5 any-pointer-coarse:min-h-11 text-sm font-medium hover:bg-muted"
+                >
+                  <Star className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words">Avaliar</span>
+                  {r.shop?.name ? <span className="sr-only"> {r.shop.name}</span> : null}
+                </a>
+              )}
               {r.deNovo && (
                 // <a>, e não Link: o /agendar abre do zero, como no link das mensagens
                 <a
