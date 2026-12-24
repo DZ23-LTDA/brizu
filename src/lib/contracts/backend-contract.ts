@@ -31,15 +31,6 @@ export type BackendError = {
 
 export type BackendResult<T> = BackendOk<T> | BackendError;
 
-/** Resultado padrão enquanto o endpoint não existe no servidor do Quest. */
-export function backendNotImplemented(endpoint: string): BackendError {
-  return {
-    ok: false,
-    code: "BACKEND_NOT_IMPLEMENTED",
-    message: `Recurso indisponível: o endpoint "${endpoint}" ainda não foi disponibilizado pelo servidor.`,
-  };
-}
-
 /**
  * Descritor de endpoint exigido do backend. Usado para gerar a lista
  * BACKEND_ENDPOINTS_REQUIRED entregue ao Quest.

@@ -5,11 +5,7 @@
  * mestre. Apenas metadata segura (`credentialConfigured`, `credentialLast4`)
  * devolvida pelo backend — a máscara NÃO é derivada no browser.
  */
-import {
-  backendNotImplemented,
-  type BackendEndpointSpec,
-  type BackendResult,
-} from "./backend-contract";
+import type { BackendEndpointSpec } from "./backend-contract";
 
 export type WhatsAppProvider = "META" | "EVOLUTION";
 
@@ -93,67 +89,6 @@ export interface WhatsAppHubStatus {
 
 export const PROVIDER_SWITCH_NOTICE =
   "Trocar a forma de conexão não apagará seu histórico de conversas, clientes ou CRM.";
-
-/* --------------------------- API client stubs --------------------------- */
-
-export const whatsappApi = {
-  getHubStatus(shopId: string): Promise<BackendResult<WhatsAppHubStatus>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("GET /api/shops/:shopId/whatsapp"));
-  },
-  switchProvider(
-    shopId: string,
-    provider: WhatsAppProvider,
-  ): Promise<BackendResult<{ activeProvider: WhatsAppProvider }>> {
-    void shopId;
-    void provider;
-    return Promise.resolve(backendNotImplemented("PATCH /api/shops/:shopId/whatsapp/provider"));
-  },
-  saveMetaCredentials(
-    shopId: string,
-    input: MetaCredentialsInput,
-  ): Promise<BackendResult<MetaWhatsAppStatus>> {
-    void shopId;
-    void input;
-    return Promise.resolve(backendNotImplemented("PUT /api/shops/:shopId/whatsapp/meta"));
-  },
-  testMetaConnection(shopId: string): Promise<BackendResult<MetaWhatsAppStatus>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("POST /api/shops/:shopId/whatsapp/meta/test"));
-  },
-  disableMeta(shopId: string): Promise<BackendResult<{ state: MetaState }>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("POST /api/shops/:shopId/whatsapp/meta/disable"));
-  },
-  removeMeta(shopId: string): Promise<BackendResult<{ state: MetaState }>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("DELETE /api/shops/:shopId/whatsapp/meta"));
-  },
-  createEvolutionInstance(shopId: string): Promise<BackendResult<EvolutionInstanceStatus>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("POST /api/shops/:shopId/whatsapp/evolution"));
-  },
-  refreshEvolutionQr(shopId: string): Promise<BackendResult<EvolutionInstanceStatus>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("POST /api/shops/:shopId/whatsapp/evolution/qr"));
-  },
-  reconnectEvolution(shopId: string): Promise<BackendResult<EvolutionInstanceStatus>> {
-    void shopId;
-    return Promise.resolve(
-      backendNotImplemented("POST /api/shops/:shopId/whatsapp/evolution/reconnect"),
-    );
-  },
-  disconnectEvolution(shopId: string): Promise<BackendResult<EvolutionInstanceStatus>> {
-    void shopId;
-    return Promise.resolve(
-      backendNotImplemented("POST /api/shops/:shopId/whatsapp/evolution/disconnect"),
-    );
-  },
-  deleteEvolutionInstance(shopId: string): Promise<BackendResult<{ state: EvolutionState }>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("DELETE /api/shops/:shopId/whatsapp/evolution"));
-  },
-};
 
 export const META_ENDPOINTS: BackendEndpointSpec[] = [
   {

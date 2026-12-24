@@ -4,8 +4,6 @@ import {
   META_STATES,
   EVOLUTION_STATES,
   googleCalendarApi,
-  whatsappApi,
-  billingApi,
 } from "@/lib/contracts";
 
 describe("contratos de backend (Lovable → Quest)", () => {
@@ -37,21 +35,6 @@ describe("contratos de backend (Lovable → Quest)", () => {
     expect(META_STATES).toContain("NOT_CONFIGURED");
     expect(EVOLUTION_STATES).toContain("QR_PENDING");
     expect(EVOLUTION_STATES).toContain("DISCONNECTED");
-  });
-
-  // O Google Calendar saiu desta lista: o cliente passou a chamar as rotas reais
-  // (/api/professionals/:id/google-calendar/*), que já existiam e estavam
-  // implementadas. Um teste que EXIGE BACKEND_NOT_IMPLEMENTED trava a
-  // implementação: quem ligasse o backend de verdade quebraria a suíte.
-  it("clients ainda sem servidor respondem BACKEND_NOT_IMPLEMENTED", async () => {
-    const results = await Promise.all([
-      whatsappApi.getHubStatus("shop-1"),
-      billingApi.getSubscription("shop-1"),
-    ]);
-    for (const result of results) {
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe("BACKEND_NOT_IMPLEMENTED");
-    }
   });
 
   it("googleCalendarApi NÃO devolve BACKEND_NOT_IMPLEMENTED — está ligado nas rotas reais", async () => {

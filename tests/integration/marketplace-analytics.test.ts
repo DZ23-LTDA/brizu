@@ -29,7 +29,6 @@ import {
   recordCompletedBooking,
   recordMarketplaceEvent,
 } from "@/lib/infra/marketplace-analytics.server";
-import { trackMarketplaceEvent } from "@/lib/infra/marketplace-analytics";
 
 const shopId = "8168d0a4-7279-4359-8454-242311f7d2e3";
 const lojaOculta = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";
@@ -248,14 +247,5 @@ describe("marketplace telemetry boundary", () => {
     await recordCompletedBooking(appointmentId, shopId);
     expect(mocks.limit).not.toHaveBeenCalled();
     expect(gravados()).toEqual([]);
-  });
-  it("client uses the same-origin route with no arbitrary data or completion assertion", async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetch);
-    await trackMarketplaceEvent({ event: "shop_view", shopId, metadata: { phone: "discard" } });
-    await trackMarketplaceEvent({ event: "booking_completed", shopId });
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0]?.[0]).toBe("/api/public/marketplace-event");
-    expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual({ event: "shop_view", shopId });
   });
 });

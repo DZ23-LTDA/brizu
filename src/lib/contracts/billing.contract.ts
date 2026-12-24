@@ -7,11 +7,7 @@
  * Nenhum price_id, product_id, API key ou secret é hardcoded no frontend:
  * os planos e seus identificadores vêm do backend.
  */
-import {
-  backendNotImplemented,
-  type BackendEndpointSpec,
-  type BackendResult,
-} from "./backend-contract";
+import type { BackendEndpointSpec } from "./backend-contract";
 
 export const PAYMENT_STATUSES = [
   "pending",
@@ -45,30 +41,6 @@ export interface BillingSubscriptionSummary {
   /** Gateway responsável, apenas informativo. */
   gateway: "STRIPE" | "WOOVI" | null;
 }
-
-export const billingApi = {
-  listPlans(): Promise<BackendResult<BillingPlanOption[]>> {
-    return Promise.resolve(backendNotImplemented("GET /api/billing/plans"));
-  },
-  getSubscription(shopId: string): Promise<BackendResult<BillingSubscriptionSummary>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("GET /api/shops/:shopId/billing/subscription"));
-  },
-  createStripeCheckout(
-    shopId: string,
-    planCode: string,
-  ): Promise<BackendResult<{ checkoutUrl: string }>> {
-    void shopId;
-    void planCode;
-    return Promise.resolve(
-      backendNotImplemented("POST /api/shops/:shopId/billing/stripe/checkout"),
-    );
-  },
-  openStripePortal(shopId: string): Promise<BackendResult<{ portalUrl: string }>> {
-    void shopId;
-    return Promise.resolve(backendNotImplemented("POST /api/shops/:shopId/billing/stripe/portal"));
-  },
-};
 
 export const STRIPE_ENDPOINTS: BackendEndpointSpec[] = [
   {
