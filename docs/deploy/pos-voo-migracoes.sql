@@ -296,3 +296,96 @@ select case
              'dz23_whatsapp_conversation_action',
              'check_slot_conflict', 'request_refund', 'create_shop_with_owner')
   ) passo4;
+
+
+-- 5) TRAVA: fichas de saúde fechadas para o navegador (20261124003142). Dá ERRO se anon ou authenticated
+--    tiver qualquer privilégio em uma das 19 tabelas, se o service_role perder o acesso, se faltar tabela ou
+--    se uma das quatro políticas do bucket before-after ainda abrir acesso. Tudo certo = uma linha "ok".
+select case
+         when encontradas = 19 and abertas = 0 and servidor_sem_acesso = 0 and politicas_abertas = 0 and politicas = 4 and politicas_outras = 0 and not bucket_publico
+           then 'ok: 19 tabelas de ficha fechadas ao navegador e bucket before-after fechado'
+         else ('BLOQUEADOR fichas de saúde: encontradas=' || encontradas || ' (esperadas 19), abertas=' || abertas
+               || ', service_role_sem_acesso=' || servidor_sem_acesso || ', politicas_do_bucket=' || politicas
+               || ', politicas_abertas=' || politicas_abertas || ', outras_politicas_do_bucket=' || politicas_outras || ', bucket_publico=' || bucket_publico)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_class c
+             where c.relnamespace = 'public'::regnamespace
+               and c.relname in ('aesthetic_anamnesis',
+             'before_after_photos',
+             'brow_mappings',
+             'brow_profiles',
+             'brow_service_records',
+             'chemical_history',
+             'client_photos',
+             'color_formulas',
+             'hair_profiles',
+             'lash_mappings',
+             'lash_profiles',
+             'lash_service_records',
+             'nail_extension_records',
+             'nail_profiles',
+             'nail_service_records',
+             'procedure_records',
+             'protocol_executions',
+             'protocol_templates',
+             'recommended_returns')) as encontradas,
+           (select count(*) from pg_class c
+             where c.relnamespace = 'public'::regnamespace
+               and c.relname in ('aesthetic_anamnesis',
+             'before_after_photos',
+             'brow_mappings',
+             'brow_profiles',
+             'brow_service_records',
+             'chemical_history',
+             'client_photos',
+             'color_formulas',
+             'hair_profiles',
+             'lash_mappings',
+             'lash_profiles',
+             'lash_service_records',
+             'nail_extension_records',
+             'nail_profiles',
+             'nail_service_records',
+             'procedure_records',
+             'protocol_executions',
+             'protocol_templates',
+             'recommended_returns')
+               and (has_any_column_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                    or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                    or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                    or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER'))) as abertas,
+           (select count(*) from pg_class c
+             where c.relnamespace = 'public'::regnamespace
+               and c.relname in ('aesthetic_anamnesis',
+             'before_after_photos',
+             'brow_mappings',
+             'brow_profiles',
+             'brow_service_records',
+             'chemical_history',
+             'client_photos',
+             'color_formulas',
+             'hair_profiles',
+             'lash_mappings',
+             'lash_profiles',
+             'lash_service_records',
+             'nail_extension_records',
+             'nail_profiles',
+             'nail_service_records',
+             'procedure_records',
+             'protocol_executions',
+             'protocol_templates',
+             'recommended_returns')
+               and not (has_table_privilege('service_role', c.oid, 'SELECT') AND has_table_privilege('service_role', c.oid, 'INSERT') AND has_table_privilege('service_role', c.oid, 'UPDATE') AND has_table_privilege('service_role', c.oid, 'DELETE'))) as servidor_sem_acesso,
+           (select count(*) from pg_policy p
+             where p.polrelid = 'storage.objects'::regclass and p.polname like 'DZ23 before-after member %') as politicas,
+           (select count(*) from pg_policy p
+             where p.polrelid = 'storage.objects'::regclass and p.polname like 'DZ23 before-after member %'
+               and (coalesce(pg_get_expr(p.polqual, p.polrelid), 'false') <> 'false'
+                    or coalesce(pg_get_expr(p.polwithcheck, p.polrelid), 'false') <> 'false')) as politicas_abertas,
+           (select count(*) from pg_policy p
+             where p.polrelid = 'storage.objects'::regclass and p.polname not like 'DZ23 before-after member %'
+               and (coalesce(pg_get_expr(p.polqual, p.polrelid), '') like '%before-after%'
+                    or coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') like '%before-after%')) as politicas_outras,
+           exists (select 1 from storage.buckets b where b.id = 'before-after' and b.public) as bucket_publico
+  ) passo5;

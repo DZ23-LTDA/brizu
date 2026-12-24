@@ -1437,6 +1437,26 @@ Levantamento M10 (24/12), lendo as duas migrações que a D9 deixou sem rollback
   Voltar a "nada agendado" deixaria o app sem lembretes, pedidos de avaliação, respostas da Sofia e faxina. A volta
   é o backup do passo 3.2.
 
+### 1.40 Fichas de saúde fechadas para o navegador (migração 003142, ALTO, LGPD art. 11)
+
+Dezenove tabelas de ficha e de saúde do protótipo (anamnese, alergias, histórico químico, fotos antes e depois,
+mapas de cílios e sobrancelhas, unhas, fórmulas de cor, protocolos; a lista está no cabeçalho da migração)
+tinham SELECT, INSERT, UPDATE e DELETE para `authenticated` e RLS por `is_shop_member`, que inclui o
+profissional e a recepção: pela API direta qualquer membro lia e gravava a ficha de saúde de todos os clientes
+da loja. O bucket privado `before-after` tinha a mesma regra. A migração faz REVOKE ALL das 19 tabelas de
+`PUBLIC`, `anon` e `authenticated` e fecha as quatro políticas do bucket (`USING`/`WITH CHECK (false)`, sem DROP).
+O `service_role` e o dono ficam: a exportação, a anonimização e o descarte da LGPD seguem. `client_consents`
+fica fora. Nenhuma tela usa as tabelas; as telas de ficha virão por RPC, com regra de papel própria.
+
+- **Antes do push:** nada a conferir em dados. Não muda dado. A migração PARA (sem mudar nada) se existir, em
+  `storage.objects`, outra política fora das quatro `DZ23 before-after member` que cite o bucket `before-after`
+  (criada pelo painel, por exemplo): revise-a e feche-a antes de aplicar de novo. Também PARA se o bucket `before-after` estiver público
+  (`storage.buckets.public`), o que serviria os arquivos sem passar por política.
+- **Depois da migração:** o passo 5 do `pos-voo-migracoes.sql` dá ERRO se alguma tabela ainda for acessível ao
+  navegador ou se uma política do bucket ainda abrir acesso.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003142-desfaz-fecha-fichas-de-saude.sql` devolve o GRANT e as
+  políticas. ATENÇÃO: isso REABRE as fichas a qualquer membro da loja pela API; só se uma tela depender disso.
+
 ---
 
 ## Etapa 2 — Abrir a janela
