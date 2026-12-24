@@ -77,8 +77,9 @@ limpar() {
     sleep 0.5
   done
   execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
-  for J in $(jobs -p); do kill "$J" 2>/dev/null; done
-  wait 2>/dev/null
+  JOBS=$(jobs -p)
+  for J in $JOBS; do kill "$J" 2>/dev/null; done
+  for J in $JOBS; do wait "$J" 2>/dev/null; done
   rm -rf "$TMP"
   if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: conta do profissional concorrência"; fi
   [ "$ST" = "0" ] || exit "$ST"
@@ -137,7 +138,9 @@ zerar() {
 . "$(dirname "$0")/lib/concorrencia-provada.inc"
 
 # ── 1. dois convites da MESMA conta (conta comum) para fichas diferentes ──────
+# o segundo tem de esperar exatamente a trava da conta (migração 3120), não outra qualquer
 segurar "$COMO_SERVIDOR" "$(ligar $F1 $PROF)"
+NO_MEIO_TRAVA=$(trava_advisory "brizu-ligar-conta:$LOJA:$PROF")
 no_meio "$COMO_SERVIDOR" "$(ligar $F2 $PROF);" "dois convites da mesma conta"
 case "$TUDO" in *"ERROR:  conta_ja_ligada"*) ;; *) echo "FALHOU (dois convites): o segundo devia ver conta_ja_ligada, veio '$R'"; exit 1 ;; esac
 [ "$(fichas_da $PROF)" = "1" ] && [ "$(conta_da $F1)" = "$PROF" ] && [ "$(conta_da $F2)" = "nenhuma" ] && [ "$(membros_da $PROF)" = "1" ] \
@@ -146,6 +149,7 @@ echo "  ok: dois convites da mesma conta (o segundo esperou ${ESPEROU} ms e foi 
 
 # ── 2. a revogação segura; o convite da mesma conta para outra ficha espera ───
 segurar "$COMO_SERVIDOR" "$(revogar $F1 $PROF)"
+NO_MEIO_TRAVA=$(trava_advisory "brizu-ligar-conta:$LOJA:$PROF")
 NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_SERVIDOR" "$(ligar $F2 $PROF);" "revogar e convidar"
 [ "$(conta_da $F1)" = "nenhuma" ] && [ "$(conta_da $F2)" = "$PROF" ] && [ "$(fichas_da $PROF)" = "1" ] && [ "$(membros_da $PROF)" = "1" ] \
   || { echo "FALHOU (revogar e convidar): a conta devia sair da ficha 1 e ficar só na ficha 2, com um membro"; exit 1; }
@@ -154,6 +158,7 @@ zerar
 
 # ── 3. a EXCEÇÃO: a conta do dono primário em duas fichas ─────────────────────
 segurar "$COMO_SERVIDOR" "$(ligar $F1 $DONA)"
+NO_MEIO_TRAVA=$(trava_advisory "brizu-ligar-conta:$LOJA:$DONA")
 NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_SERVIDOR" "$(ligar $F2 $DONA);" "dois convites da conta do dono"
 [ "$(fichas_da $DONA)" = "2" ] && [ "$(membros_da $DONA)" = "1" ] \
   || { echo "FALHOU (conta do dono): a conta do dono devia ficar nas duas fichas, com um membro (o dono)"; exit 1; }
