@@ -143,6 +143,18 @@ describe("escolha de cidade: primeira tela, sem lugar", () => {
 });
 
 describe("escolha de cidade: o campo", () => {
+  it("o indicador de foco é o anel da caixa; o campo não guarda o halo da regra de base", () => {
+    const { campo } = montar();
+    // a regra de base de :focus-visible põe um halo de 2 px na cor da página; num campo sem
+    // contorno próprio ele não aparece e passava por indicador (1,00:1 medido na qa/)
+    expect(campo).toHaveClass("focus-visible:shadow-none");
+    expect(campo).toHaveClass("outline-none");
+    const caixa = campo.closest("[cmdk-root]");
+    expect(caixa).toHaveClass("focus-within:ring-2", "focus-within:ring-ring");
+    // e o campo tem nome para o leitor de tela (o rótulo do Command)
+    expect(campo).toHaveAccessibleName("Sua cidade");
+  });
+
   it("sugere depois de 2 letras e da pausa na digitação; escolher vai para estado + cidade", async () => {
     mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
     const { campo } = montar({ busca: { ...SEM_FILTRO, servico: "Corte", data: "2099-01-01" } });

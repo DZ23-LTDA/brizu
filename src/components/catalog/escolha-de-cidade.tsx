@@ -259,7 +259,11 @@ export function EscolhaDeCidade({
                 onKeyDown={aoTeclarNoCampo}
                 placeholder="Ex.: Campinas"
                 maxLength={100}
-                className="h-12 text-base"
+                // O indicador de foco deste campo é o anel da caixa (focus-within, acima). A regra
+                // de base de :focus-visible ainda punha no próprio campo um halo de 2 px na cor
+                // da página, que aqui não aparece e passava por indicador (1,00:1 medido na qa/):
+                // sem ele, o campo não tem desenho próprio e o que vale é o anel da caixa.
+                className="h-12 text-base focus-visible:shadow-none"
               />
               {/* dentro da lista só entram opções: o aviso e o esqueleto ficam fora dela */}
               <CommandList label="Cidades sugeridas" className="max-h-72">

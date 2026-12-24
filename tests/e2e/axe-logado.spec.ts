@@ -70,9 +70,13 @@ for (const tela of PUBLICAS)
               await expect(filtros).toBeHidden();
               await expect(botao).toBeFocused();
             } else {
-              // renderizado, mas escondido pelo CSS (md:hidden): includeHidden prova que existe
+              // renderizado, mas escondido pelo CSS (md:hidden): includeHidden prova que existe.
+              // Com includeHidden o nome calculado inclui também o "(1)" que é só visual
+              // (aria-hidden), e esta busca tem um filtro ativo (o serviço; a cidade não conta
+              // mais): o nome aqui é "Filtros (1), 1 ativo", e para o leitor de tela continua
+              // "Filtros, 1 ativo" (provado em tests/dom/catalogo-filtros-celular.test.tsx)
               const botaoNoDom = page.getByRole("button", {
-                name: /^Filtros\s*,/,
+                name: /^Filtros(\s*\(\d+\))?\s*,/,
                 includeHidden: true,
               });
               await expect(botaoNoDom).toHaveCount(1);
