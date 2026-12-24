@@ -447,3 +447,37 @@ select case
              'referrals',
              'subscriptions')
   ) passo7;
+
+-- 8) TRAVA: prontidão gravada (20261124003150, roteiro item 1.49). Dá ERRO se a
+--    tabela private.brizu_prontidao_loja tiver qualquer privilégio de anon,
+--    authenticated ou service_role, se faltar um dos 26 gatilhos (ou estiver
+--    desligado), se sobrar loja sem linha (acima de 2.000 lojas: rode antes o
+--    laço do item 1.49) ou se alguma linha válida diferir da função. Tudo certo
+--    = uma linha "ok". A conferência da paridade chama a função por loja: com
+--    10 mil lojas leva cerca de 1 minuto.
+select case
+         when not api and gatilhos = 26 and sem_linha = 0 and diferentes = 0
+           then 'ok: prontidão gravada fechada, com os 26 gatilhos, completa e igual à função'
+         else ('BLOQUEADOR prontidão gravada: privilegio_de_api=' || api
+               || ', gatilhos_ligados=' || gatilhos || ' (esperado 26)'
+               || ', lojas_sem_linha=' || sem_linha
+               || ', linhas_diferentes_da_funcao=' || diferentes)::int::text
+       end as resultado
+  from (
+    select exists (
+             select 1
+               from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+               cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) as v(priv)
+              where has_table_privilege(r.papel, 'private.brizu_prontidao_loja', v.priv)
+           ) as api,
+           (select count(*) from pg_trigger
+             where not tgisinternal and tgname like 'zz\_prontidao\_%' and tgenabled <> 'D'
+               and tgrelid in ('public.shops'::regclass, 'public.services'::regclass, 'public.professionals'::regclass,
+                               'public.professional_services'::regclass, 'public.business_hours'::regclass,
+                               'public.subscription_overrides'::regclass, 'public.plan_entitlements'::regclass)) as gatilhos,
+           (select count(*) from public.shops s
+             where not exists (select 1 from private.brizu_prontidao_loja pr where pr.shop_id = s.id)) as sem_linha,
+           (select count(*) from private.brizu_prontidao_loja pr
+             where pr.reavaliar_em > now()
+               and pr.pronta is distinct from public.dz23_shop_ready_for_booking(pr.shop_id)) as diferentes
+  ) passo8;

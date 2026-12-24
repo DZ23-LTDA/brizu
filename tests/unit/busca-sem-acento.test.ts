@@ -70,7 +70,8 @@ describe("busca da vitrine sem acento nem caixa (3115)", () => {
       );
       expect(b).toMatch(/coalesce\(private\.brizu_normalizar_busca\(\s*coalesce\(profile\.name/);
       // as colunas de busca não saem na resposta
-      expect(b).toContain("to_jsonb(paged) - 'cidade_busca' - 'bairro_busca'");
+      // (a 3150 tira as duas numa lista, com a chave do cursor)
+      expect(b).toMatch(/to_jsonb\(paged\)\s*-\s*ARRAY\['cidade_busca', 'bairro_busca'/);
     }
   });
 

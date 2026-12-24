@@ -1553,6 +1553,46 @@ livro, e usa o fuso da loja no dia do lançamento. Não corrige o passado.
   `docs/deploy/rollback/20261124003148-desfaz-uma-receita-por-atendimento.sql`. Volta a receita em dobro; os
   lançamentos já gravados ficam como estão, e a tabela do histórico só sai se estiver vazia.
 
+### 1.49 Prontidão gravada, cursor nas buscas e cidades da vitrine (migração 003150, R58 F1)
+
+Cria `private.brizu_prontidao_loja` (a prontidão de cada loja e o instante em que ela pode virar sozinha),
+os gatilhos que a recalculam nas sete tabelas que a regra lê, a rotina `brizu-reavaliar-prontidao` (a cada
+15 min) e troca a leitura da view do catálogo, de `marketplace_shops` e de `brizu_catalogo_atende_no_dia`:
+a linha vale até o prazo; depois, ou sem linha, a função (o valor exato). As buscas ganham `_cursor`,
+`tem_mais` e `proximo_cursor` (o `_page` continua aceito); entra `brizu_cidades_do_catalogo`.
+
+- **Antes do push:** contar as lojas: `select count(*) from public.shops;`. Até 2.000, a própria migração
+  preenche (cerca de 10 ms por loja, dentro do prazo de 180 s por comando). Acima disso ela só avisa
+  (NOTICE) e não preenche: a leitura fica exata pela função, com o custo de antes, até o passo abaixo.
+- **Depois da migração, acima de 2.000 lojas:** rodar em laço, cada chamada uma transação, até devolver 0:
+  `select public.brizu_reavaliar_prontidao(2000);` (cada chamada trava no máximo 2.000 linhas por alguns
+  segundos; quem mexer numa dessas lojas no mesmo instante espera esse tempo). Conferir:
+  `select count(*) from public.shops s where not exists (select 1 from private.brizu_prontidao_loja pr where pr.shop_id = s.id);`
+  tem de dar 0.
+- **Rotina:** `select public.brizu_agendar_reavaliacao_prontidao();` tem de devolver true (sem pg_cron ela só
+  avisa; a verificação `supabase/verificacoes/deploy-rotinas-agendadas.sql` cobra a rotina). Depois, regere
+  a ACL do corte (Etapa 4): as rotinas públicas novas (`brizu_reavaliar_prontidao`,
+  `brizu_agendar_reavaliacao_prontidao`, `brizu_cidades_do_catalogo`) e as duas buscas com assinatura nova
+  entram em `scripts/cutover/reconciliar-acl-funcoes.sql`. As `private.*` ficam fora por desenho (o gerador
+  cobre só `public`); o EXECUTE delas é tirado de todos na própria migração.
+- **Paridade (pós-voo):** `select count(*) from private.brizu_prontidao_loja pr where pr.reavaliar_em > now()
+and pr.pronta is distinct from public.dz23_shop_ready_for_booking(pr.shop_id);` tem de dar 0.
+- **Ordem com o app:** a migração vem antes ou junto do app; o app atual chama as buscas por nome de
+  argumento e continua funcionando (o `_cursor` tem padrão nulo).
+- **Se der diferente:** uma transação só (`lock_timeout` de 5 s para os gatilhos e as views): um erro não
+  deixa nada pela metade. Se a trava estourar, veja quem segura (uma rotina do pg_cron ou uma sessão com
+  transação aberta) e rode de novo quando ela terminar:
+  `select pid, application_name, state, now() - xact_start as ha, left(query, 80) from pg_stat_activity where xact_start < now() - interval '5 seconds' order by xact_start;`.
+- **Mudar a regra da prontidão depois:** toda migração que recriar `dz23_shop_ready_for_booking`,
+  `shop_ready_for_bookings`, `brizu_plano_acesso`, `brizu_recurso_liberado`, `get_effective_plan` ou
+  `dz23_vertical_for_business_type` chama `private.brizu_invalidar_prontidao()` na mesma migração
+  (`tests/unit/prontidao-gravada.test.ts` cobra).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003150-desfaz-prontidao-gravada-e-cursor.sql` volta as
+  leituras à função, as buscas à assinatura sem `_cursor` (mesmos GRANT), tira as cidades, a rotina, os
+  gatilhos e a tabela. Volte o app ANTES se ele já chamar `_cursor` ou as cidades. Depois, volte o commit
+  antes de rodar qualquer checagem: a ACL do corte, o passo 8 do pós-voo, a versão no pré-voo e a rotina em
+  `pre-checagens.sql` e `deploy-rotinas-agendadas.sql` só valem com a 3150 aplicada e reprovariam sem ela.
+
 ---
 
 ## Etapa 2 — Abrir a janela

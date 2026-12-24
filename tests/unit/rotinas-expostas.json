@@ -106,6 +106,13 @@
       "arquivo": "src/lib/agenda-v2.functions.ts"
     }
   },
+  "brizu_cidades_do_catalogo": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/prontidao-gravada.sql"
+    }
+  },
   "brizu_clientes_com_clube": {
     "papeis": ["authenticated"],
     "chamador": {

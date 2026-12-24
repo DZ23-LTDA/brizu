@@ -215,16 +215,18 @@ RESET ROLE;
 -- ===== permissões =====
 DO $$
 BEGIN
-  IF NOT has_function_privilege('anon', 'public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date)', 'EXECUTE')
+  IF NOT has_function_privilege('anon', 'public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date,text)', 'EXECUTE')
      OR NOT has_function_privilege('anon', 'public.brizu_catalogo_atende_no_dia(uuid,date,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'o anônimo deveria poder buscar e conferir o dia';
   END IF;
-  IF has_function_privilege('anon', 'public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'a busca perto é só de service_role';
   END IF;
   -- as assinaturas antigas saíram (nada de sobrecarga ambígua)
   IF to_regprocedure('public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer)') IS NOT NULL
+     OR to_regprocedure('public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date)') IS NOT NULL
+     OR to_regprocedure('public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer,date)') IS NOT NULL
      OR to_regprocedure('public.search_barber_catalog_nearby(text,text,text,text,text,boolean,integer,integer,double precision,double precision,integer)') IS NOT NULL THEN
     RAISE EXCEPTION 'a assinatura antiga da busca continua existindo';
   END IF;

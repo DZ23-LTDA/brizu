@@ -13,6 +13,7 @@
 --   select private.brizu_agendar_retencao_telefone_antes();   -- tem de devolver true
 --   select private.lgpd_agendar_descarte();   -- tem de devolver true
 --   select public.brizu_agendar_limpeza_baldes_de_horarios(); -- tem de devolver true
+--   select public.brizu_agendar_reavaliacao_prontidao(); -- tem de devolver true
 --   select public.brizu_agendar_limpeza_sofia();   -- tem de devolver true
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
@@ -188,6 +189,19 @@ BEGIN
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-baldes-de-horarios ativa e correta (chame brizu_agendar_limpeza_baldes_de_horarios())');
   END IF;
+  -- Prontidão gravada (migração 20261124003150): sem a rotina, a linha de uma loja
+  -- que vence (fim de teste, de plano, de carência) não é regravada e a vitrine
+  -- cai na função a cada leitura (o valor é exato, o custo volta ao de antes).
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-reavaliar-prontidao'
+         AND active
+         AND schedule = '*/15 * * * *'
+         AND command = 'SELECT public.brizu_reavaliar_prontidao();'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-reavaliar-prontidao ativa e correta (chame brizu_agendar_reavaliacao_prontidao())');
+  END IF;
   -- Limpeza diária da Sofia (migração 20261124002960, R50): sem ela, a cópia
   -- das mensagens dos clientes fica na fila sem prazo.
   IF to_regclass('cron.job') IS NULL
@@ -320,6 +334,8 @@ BEGIN
       -- ligação conta-cliente que falhou no cadastro/confirmação (20261124002020)
       ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
       ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
+      -- prontidão gravada vencida (20261124003150)
+      ('brizu-reavaliar-prontidao', '*/15 * * * *', '6a332f4bd6f0e9d82bc0c4003e2277d2'),
       ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
       -- retenção das indicações de salão (20261124002190)
       ('brizu-retencao-indicacoes', '17 4 * * *', '36adc04c5240a5c3804f776e55623fab'),

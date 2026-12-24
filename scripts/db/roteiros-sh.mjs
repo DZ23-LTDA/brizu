@@ -84,6 +84,11 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/remocao-do-catalogo-concorrencia.sh", "ok: remoção do catálogo concorrência"],
   ["tests/sql/agenda-caminhos-concorrencia.sh", "ok: caminhos da agenda concorrência"],
   ["tests/sql/trava-do-banco.sh", "ok: trava do banco"],
+  // duas sessões na mesma loja: a prontidão gravada final é a da função (20261124003150)
+  [
+    "tests/sql/prontidao-gravada-concorrencia.sh",
+    "ok: duas sessões na mesma loja, a prontidão final é a da função",
+  ],
   // a trava do remover das capturas: só a loja desta execução (slug e source_url)
   [
     "tests/sql/remover-homologacao-capturas.sh",

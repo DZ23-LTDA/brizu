@@ -16266,6 +16266,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_reavaliacao_prontidao: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_reconciliar_evolution: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -16371,6 +16375,7 @@ export type Database = {
         Args: { _appointment_id: string }
         Returns: Json
       }
+      brizu_cidades_do_catalogo: { Args: Record<PropertyKey, never>; Returns: Json }
       brizu_checkin_por_token: { Args: { _token: string }; Returns: Json }
       brizu_clientes_com_clube: {
         Args: { _client_ids: string[]; _shop_id: string }
@@ -16884,6 +16889,10 @@ export type Database = {
       brizu_prever_recorrencia: {
         Args: { _count: number; _freq: string; _parent_id: string }
         Returns: Json
+      }
+      brizu_reavaliar_prontidao: {
+        Args: { _limite?: number }
+        Returns: number
       }
       brizu_recurso_liberado: {
         Args: { _feature: string; _shop_id: string }
@@ -18452,6 +18461,7 @@ export type Database = {
         Args: {
           _availability?: boolean
           _city?: string
+          _cursor?: string
           _data?: string
           _neighborhood?: string
           _page?: number
@@ -18466,6 +18476,7 @@ export type Database = {
         Args: {
           _availability?: boolean
           _city?: string
+          _cursor?: string
           _data?: string
           _latitude?: number
           _longitude?: number

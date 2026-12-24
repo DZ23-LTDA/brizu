@@ -278,6 +278,7 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-limpeza-sofia', '30 3 * * *', 'b1c1cadce2ba2200085e9cce89e20cea'),
     ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
     ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
+    ('brizu-reavaliar-prontidao', '*/15 * * * *', '6a332f4bd6f0e9d82bc0c4003e2277d2'),
     ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
     ('brizu-retencao-indicacoes', '17 4 * * *', '36adc04c5240a5c3804f776e55623fab'),
     ('brizu-retencao-remocoes', '27 4 * * *', '43475d3a98ae3674a69a53f72aec705e'),

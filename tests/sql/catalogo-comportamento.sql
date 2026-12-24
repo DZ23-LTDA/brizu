@@ -149,7 +149,7 @@ END $$;
 -- ===== a busca, como visitante (anon) =====
 DO $$
 BEGIN
-  IF NOT has_function_privilege('anon', 'public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date)', 'EXECUTE') THEN
+  IF NOT has_function_privilege('anon', 'public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer,date,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'o visitante (anon) deveria poder buscar no catálogo';
   END IF;
 END $$;
