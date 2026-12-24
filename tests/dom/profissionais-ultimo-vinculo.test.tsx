@@ -58,6 +58,13 @@ vi.mock("@/components/admin/professional-google-calendar", () => ({
 vi.mock("@/lib/loja/professionals-core.functions", () => ({
   syncProfessionalServices: (...a: unknown[]) => mocks.sync(...a),
 }));
+vi.mock("@/lib/loja/acesso-do-profissional.functions", () => ({
+  situacaoDoAcessoDoProfissional: () =>
+    Promise.resolve({ estado: "sem-acesso", email: null, podeAgir: true }),
+  convidarProfissional: vi.fn(),
+  reenviarConviteDoProfissional: vi.fn(),
+  revogarAcessoDoProfissional: vi.fn(),
+}));
 vi.mock("@/lib/loja/ler-vinculos-de-servicos", () => ({
   lerSituacaoDeVinculos: () =>
     mocks.falhaLeitura ? Promise.reject(new Error("rede")) : Promise.resolve(mocks.situacao),

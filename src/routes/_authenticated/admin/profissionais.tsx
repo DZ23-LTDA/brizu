@@ -16,6 +16,7 @@ import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { AcessoDoProfissional } from "@/components/admin/acesso-do-profissional";
 import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
 
 import { Button } from "@/components/ui/button";
@@ -388,7 +389,6 @@ function ProfessionalForm({
   const {
     register,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<ProfessionalInput>({
     resolver: zodResolver(professionalSchema),
@@ -402,13 +402,14 @@ function ProfessionalForm({
     },
   });
 
-  const userId = watch("user_id");
-  const hasSystemAccess = Boolean(userId && userId.trim());
+  // há conta ligada à ficha? (a agenda do Google só vale para quem entra no sistema)
+  const [temConta, setTemConta] = useState(Boolean(initial?.user_id));
+  const hasSystemAccess = temConta;
 
   async function onSubmit(values: ProfessionalInput) {
     if (!shopId || servicesLoading || servicesError) return;
-    // Acesso ao sistema é opcional: string vazia grava null e NÃO cria usuário
-    // nem membership automaticamente.
+    // O acesso ao painel (conta ligada) NÃO passa por este formulário: ele não lê nem grava user_id, para não
+    // soltar um convite feito na seção "Acesso" com um valor antigo.
     const payload = {
       shop_id: shopId,
       name: values.name,
@@ -416,7 +417,6 @@ function ProfessionalForm({
       photo_url: values.photo_url || null,
       commission_pct: values.commission_pct,
       active: values.active,
-      user_id: values.user_id ? values.user_id : null,
     };
     // tirar um serviço ou desativar quem atende pode deixar serviço sem ninguém (some do agendamento e da Sofia):
     // confirma antes de gravar qualquer coisa
@@ -580,39 +580,17 @@ function ProfessionalForm({
       </fieldset>
 
       <fieldset className="grid gap-3 rounded-lg border p-4">
-        <legend className="px-1 text-sm font-semibold">Acesso ao sistema</legend>
+        <legend className="px-1 text-sm font-semibold">Acesso ao painel</legend>
         <p className="text-xs text-muted-foreground">
-          Opcional. Um profissional pode atender e ter agenda sem nunca entrar no Brizu. Salvar este
-          formulário não cria conta de usuário.
+          Opcional. Um profissional pode atender e ter agenda sem nunca entrar no Brizu.
         </p>
-        <Badge
-          variant="outline"
-          className={
-            hasSystemAccess
-              ? "w-fit border-status-sucesso/30 bg-status-sucesso-bg text-status-sucesso-fg"
-              : "w-fit text-muted-foreground"
-          }
-        >
-          {hasSystemAccess ? "Com acesso ao sistema" : "Sem acesso ao sistema"}
-        </Badge>
-        <div className="grid gap-1.5">
-          <Label htmlFor="prof-user-id">ID do usuário Brizu (deixe vazio para sem acesso)</Label>
-          <Input
-            id="prof-user-id"
-            {...register("user_id")}
-            placeholder="00000000-0000-0000-0000-000000000000"
-            aria-describedby="prof-user-id-help"
-          />
-          <p id="prof-user-id-help" className="text-xs text-muted-foreground">
-            Vincula um login já existente. Remover o valor apenas desvincula o acesso; o
-            profissional e o histórico continuam intactos.
-          </p>
-          {errors.user_id && (
-            <p role="alert" className="text-xs text-destructive">
-              {errors.user_id.message}
-            </p>
-          )}
-        </div>
+        <AcessoDoProfissional
+          shopId={shopId}
+          professionalId={savedProfessionalId}
+          professionalName={initial?.name ?? "o profissional"}
+          onMudou={onPersisted}
+          onTemConta={setTemConta}
+        />
       </fieldset>
 
       {podeConectarGoogle === null ? null : podeConectarGoogle ? (

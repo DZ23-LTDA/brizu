@@ -117,11 +117,15 @@ function AcessosPage() {
           role: role as "admin" | "manager" | "reception" | "professional",
         },
       });
-      toast.success(
-        r.status === "invited"
-          ? "Convite enviado por e-mail. A pessoa define a senha e já entra com o acesso."
-          : "Acesso concedido. A pessoa já pode entrar com a conta dela.",
-      );
+      if (r.status === "already_member") {
+        toast.info("Esta pessoa já tem acesso à empresa. O papel dela não foi alterado.");
+      } else {
+        toast.success(
+          r.status === "invited"
+            ? "Convite enviado por e-mail. A pessoa define a senha e já entra com o acesso."
+            : "Acesso concedido. A pessoa já pode entrar com a conta dela.",
+        );
+      }
       setEmail("");
       await load();
     } catch (e) {

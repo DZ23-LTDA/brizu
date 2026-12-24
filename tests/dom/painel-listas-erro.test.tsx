@@ -56,6 +56,16 @@ vi.mock("@/components/admin/professional-google-calendar", () => ({
 vi.mock("@/lib/loja/professionals-core.functions", () => ({
   syncProfessionalServices: vi.fn(),
 }));
+vi.mock("@/lib/loja/acesso-do-profissional.functions", () => ({
+  situacaoDoAcessoDoProfissional: vi.fn(async () => ({
+    estado: "sem-acesso",
+    email: null,
+    podeAgir: true,
+  })),
+  convidarProfissional: vi.fn(),
+  reenviarConviteDoProfissional: vi.fn(),
+  revogarAcessoDoProfissional: vi.fn(),
+}));
 vi.mock("@/lib/loja/inventory-core.functions", () => ({
   listInventoryItems: vi.fn(),
 }));

@@ -10,6 +10,9 @@
  * (convite por e-mail se nova; reaproveita se ja existe) e criamos a membership.
  * Autorizacao: apenas o DONO da loja (is_shop_owner). O papel de `owner` nunca
  * pode ser concedido por aqui (evita escalonamento).
+ *
+ * Convidar NUNCA troca o papel de quem já é membro da loja: a função diz que a pessoa já tem acesso (e com que
+ * papel) e não mexe em nada (antes, convidar de novo um administrador como "profissional" o rebaixava).
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -63,19 +66,34 @@ export const inviteShopMember = createServerFn({ method: "POST" })
 
     if (!userId) throw new Error("Falha ao resolver a conta do convidado.");
 
+    const { data: existente, error: erroExistente } = await supabaseAdmin
+      .from("shop_members")
+      .select("role")
+      .eq("shop_id", data.shopId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (erroExistente) throw new Error("Não foi possível conferir o acesso atual.");
+    if (existente) {
+      return { status: "already_member" as const, role: existente.role };
+    }
+
     if (data.fullName) {
       await supabaseAdmin
         .from("profiles")
         .upsert({ id: userId, full_name: data.fullName }, { onConflict: "id" });
     }
 
-    const { error: memErr } = await supabaseAdmin.from("shop_members").upsert(
-      { shop_id: data.shopId, user_id: userId, role: data.role },
-      {
-        onConflict: "shop_id,user_id",
-      },
-    );
-    if (memErr) throw new Error(memErr.message);
+    // só INSERE: se alguém entrou entre a conferência e aqui, o insert falha em vez de trocar o papel dela
+    const { error: memErr } = await supabaseAdmin
+      .from("shop_members")
+      .insert({ shop_id: data.shopId, user_id: userId, role: data.role });
+    if (memErr) {
+      // entrou entre a conferência e o insert (convite duplo): vale o que já estava, nada é trocado
+      if ((memErr as { code?: string }).code === "23505") {
+        return { status: "already_member" as const, role: null as string | null };
+      }
+      throw new Error("Não foi possível dar acesso à empresa.");
+    }
 
     return { status: invited ? ("invited" as const) : ("added" as const) };
   });
