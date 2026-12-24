@@ -13,6 +13,7 @@ import {
   type KeyboardEvent,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -22,6 +23,12 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { RAMOS, ramoNaVitrine } from "@/lib/loja/ramos";
 import { nomeDoDia } from "@/lib/loja/tem-horario-pagina";
+import {
+  esquecerCidade,
+  lembrarCidade,
+  lerCidadeLembrada,
+  scriptDaCidadeLembrada,
+} from "@/lib/marketplace/cidade-lembrada";
 import type { CidadeDoCatalogo } from "@/lib/marketplace/cidades-do-catalogo";
 import { buscarSugestoesDeCidade } from "@/lib/marketplace/cidades-do-catalogo.functions";
 import {
@@ -32,6 +39,7 @@ import {
 import type { DadosDaEscolha } from "@/lib/marketplace/escolha-de-cidade.functions";
 import type { BuscaDaRota, CargaDeSouCliente } from "@/lib/marketplace/sou-cliente-carga";
 import { ufName } from "@/lib/marketplace/uf";
+import { cn } from "@/lib/utils";
 import { citySlug } from "@/lib/marketplace/verticals";
 
 type Motivo = Extract<CargaDeSouCliente, { tela: "escolha" }>["motivo"];
@@ -49,6 +57,12 @@ const RAMOS_DA_VITRINE = RAMOS.filter(ramoNaVitrine).map((r) => r.nome);
 
 const ATALHO =
   "inline-flex min-h-11 items-center rounded-md border border-input bg-background px-4 text-sm font-semibold text-foreground hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** A resposta da tela (as cidades de "Qual Campinas?"): a ação principal, em destaque. */
+const RESPOSTA =
+  "inline-flex min-h-11 items-center rounded-md bg-gold px-4 text-sm font-semibold text-gold-foreground hover:bg-gold/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** O bloco do campo: o script da cidade lembrada o acha por este id. */
+const ID_DO_BLOCO = "onde-a-cidade";
 
 const assinarRede = (avisar: () => void) => {
   window.addEventListener("online", avisar);
@@ -80,12 +94,33 @@ export function EscolhaDeCidade({
   const idPergunta = useId();
   const campo = useRef<HTMLInputElement>(null);
   const estados = useRef<HTMLDetailsElement>(null);
+  const painel = useRef<HTMLDivElement>(null);
   const [texto, setTexto] = useState("");
   const [sugestoes, setSugestoes] = useState<Sugestoes>({ fase: "parado" });
   // null = a pessoa não mexeu nos ramos (vale o termo da URL); "" = desmarcou
   const [ramo, setRamo] = useState<string | null>(null);
   const [perguntaEstado, setPerguntaEstado] = useState<string | null>(null);
   const [indicar, setIndicar] = useState<string | null>(null);
+  // a lista de sugestões flutua sobre a página: só com o foco no campo e até o Esc
+  const [comFoco, setComFoco] = useState(false);
+  const [recolhida, setRecolhida] = useState(false);
+  // o esqueleto tem a altura da última resposta (uma linha antes da primeira): assim a lista
+  // não encolhe quando a resposta chega, só cresce
+  const [linhasDoEsqueleto, setLinhasDoEsqueleto] = useState(1);
+  // a cidade lembrada neste aparelho (lida antes da pintura; no HTML do servidor quem a
+  // mostra é o script de cidade-lembrada.ts, e o React refaz o mesmo aqui)
+  const [lembrada, setLembrada] = useState<CidadeDoCatalogo | null>(null);
+  // O script da primeira pintura não entra em duas telas: na cidade sem estabelecimento (ele
+  // ofereceria a que acabou de falhar; ali o React esquece essa e, se houver OUTRA lembrada,
+  // a oferece depois de acordar) e em "Qual Campinas?", onde as respostas já são a ação
+  // principal e um terceiro botão em destaque disputaria com elas (ali nem o React oferece)
+  const ofereceContinuar =
+    motivo !== "cidade-vazia" && !(motivo === "qual-cidade" && escolha.comONome.length > 1);
+  useLayoutEffect(() => {
+    // a lista desta cidade voltou sem nenhum estabelecimento: não é mais oferecida
+    if (motivo === "cidade-vazia") esquecerCidade({ uf: busca.uf, cidade: busca.cidade });
+    setLembrada(ofereceContinuar || motivo === "cidade-vazia" ? lerCidadeLembrada() : null);
+  }, [motivo, busca.uf, busca.cidade, ofereceContinuar]);
   const online = useSyncExternalStore(
     assinarRede,
     () => navigator.onLine,
@@ -121,6 +156,7 @@ export function EscolhaDeCidade({
       }).then(
         (r) => {
           if (!vigente) return;
+          if (r.estado === "ok") setLinhasDoEsqueleto(Math.max(1, r.cidades.length));
           setSugestoes(
             r.estado === "ok" ? { fase: "pronto", cidades: r.cidades } : { fase: "fora" },
           );
@@ -135,6 +171,7 @@ export function EscolhaDeCidade({
   }, [cidadeDoPedido, ufDoPedido]);
 
   function ir(cidade: CidadeDoCatalogo) {
+    lembrarCidade(cidade);
     navigate({
       to: "/sou-cliente",
       search: { ...base, uf: cidade.uf, cidade: cidade.cidade, pagina: 1 },
@@ -142,9 +179,13 @@ export function EscolhaDeCidade({
   }
 
   function aoTeclarNoCampo(evento: KeyboardEvent<HTMLInputElement>) {
+    if (evento.key === "Escape") setRecolhida(true);
+    // as setas reabrem a lista recolhida (senão mudariam a opção destacada às escuras)
+    if (evento.key === "ArrowDown" || evento.key === "ArrowUp") setRecolhida(false);
     if (evento.key !== "Enter") return;
-    // com sugestões na lista, o Enter escolhe a destacada (o primitivo cuida)
-    if (sugestoes.fase === "pronto" && sugestoes.cidades.length > 0) return;
+    // com a lista ABERTA e sugestões nela, o Enter escolhe a destacada (o primitivo cuida);
+    // recolhida pelo Esc, vale o que está escrito, nunca uma opção que não está à vista
+    if (listaAberta && sugestoes.fase === "pronto" && sugestoes.cidades.length > 0) return;
     evento.preventDefault();
     if (!pedido) return;
     // "Nome, UF" funciona mesmo fora das sugestões; só o nome: a tela pergunta o estado
@@ -158,6 +199,12 @@ export function EscolhaDeCidade({
   }
 
   const semSugestao = sugestoes.fase === "pronto" && sugestoes.cidades.length === 0;
+  const listaAberta =
+    comFoco && !recolhida && (sugestoes.fase === "carregando" || sugestoes.fase === "pronto");
+  // tela baixa: se a lista passa do fim da janela, a página rola só o que falta para ela caber
+  useEffect(() => {
+    if (listaAberta) painel.current?.scrollIntoView({ block: "nearest" });
+  }, [listaAberta, sugestoes]);
   const grupo =
     motivo === "estado" || motivo === "cidade-vazia"
       ? {
@@ -202,6 +249,25 @@ export function EscolhaDeCidade({
               termo={busca.servico || termo}
             />
           </h1>
+          {/* a pergunta "Qual Campinas?" tem as respostas logo abaixo dela */}
+          {motivo === "qual-cidade" && escolha.comONome.length > 1 ? (
+            <ul
+              aria-label={`Cidades com o nome ${busca.cidade}`}
+              className="mt-4 flex flex-wrap gap-2"
+            >
+              {escolha.comONome.map((c) => (
+                <li key={c.uf}>
+                  <a
+                    href={enderecoDaBusca({ ...base, ...c })}
+                    onClick={() => lembrarCidade(c)}
+                    className={RESPOSTA}
+                  >
+                    {c.cidade}, {c.uf}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <p className="mt-3 text-lg text-muted-foreground">
             Diga a cidade ou use sua localização para ver quem atende perto de você.
           </p>
@@ -212,7 +278,7 @@ export function EscolhaDeCidade({
                   <a
                     href={enderecoDaBusca(marca.sem)}
                     aria-label={marca.remover}
-                    className={ATALHO}
+                    className={cn(ATALHO, "font-normal text-muted-foreground")}
                   >
                     {marca.texto}
                     <X className="ml-2 h-4 w-4" aria-hidden="true" />
@@ -221,33 +287,46 @@ export function EscolhaDeCidade({
               ))}
             </ul>
           ) : null}
-          {motivo === "qual-cidade" && escolha.comONome.length > 1 ? (
-            <ul
-              aria-label={`Cidades com o nome ${busca.cidade}`}
-              className="mt-4 flex flex-wrap gap-2"
-            >
-              {escolha.comONome.map((c) => (
-                <li key={c.uf}>
-                  <a href={enderecoDaBusca({ ...base, ...c })} className={ATALHO}>
-                    {c.cidade}, {c.uf}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
 
-        <div className="grid gap-3">
+        {/* data-lembrada (posto pelo script antes da pintura e pelo React depois) mostra o
+            "Continuar em X" e troca o rótulo do campo, sem nada se mexer */}
+        <div
+          id={ID_DO_BLOCO}
+          data-lembrada={lembrada ? "" : undefined}
+          suppressHydrationWarning
+          className="group grid gap-3"
+        >
+          <a
+            // a busca já validada pela rota, para o script da primeira pintura montar o endereço
+            data-continuar={enderecoDaBusca(base).split("?")[1] ?? ""}
+            suppressHydrationWarning
+            href={lembrada ? enderecoDaBusca({ ...base, ...lembrada }) : undefined}
+            className={cn(RESPOSTA, "hidden h-12 justify-center group-data-[lembrada]:inline-flex")}
+          >
+            Continuar em{" "}
+            <span data-cidade-lembrada suppressHydrationWarning className="ml-1">
+              {lembrada ? `${lembrada.cidade}, ${lembrada.uf}` : ""}
+            </span>
+          </a>
           <div>
             {/* o nome acessível do campo vem do `label` do Command (rótulo só para leitor de tela) */}
             <p aria-hidden="true" className="mb-1 text-sm font-semibold">
-              Sua cidade
+              <span className="group-data-[lembrada]:hidden">Sua cidade</span>
+              <span className="hidden group-data-[lembrada]:inline">Outra cidade</span>
             </p>
             <Command
-              label="Sua cidade"
+              label={lembrada ? "Outra cidade" : "Sua cidade"}
               shouldFilter={false}
-              // o campo não tem contorno próprio: o anel de foco é o da caixa (focus-within)
-              className="h-auto rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring [&_[cmdk-input-wrapper]]:border-b-0"
+              onFocus={() => {
+                setComFoco(true);
+                // o Esc vale para a vez em que foi apertado: voltar ao campo mostra de novo
+                setRecolhida(false);
+              }}
+              onBlur={() => setComFoco(false)}
+              // o campo não tem contorno próprio: o anel de foco é o da caixa (focus-within);
+              // a lista de sugestões flutua presa a esta caixa (por isso relative e sem corte)
+              className="relative h-auto overflow-visible rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring [&_[cmdk-input-wrapper]]:border-b-0"
             >
               <CommandInput
                 ref={campo}
@@ -255,6 +334,7 @@ export function EscolhaDeCidade({
                 onValueChange={(valor) => {
                   setTexto(valor);
                   setPerguntaEstado(null);
+                  setRecolhida(false);
                 }}
                 onKeyDown={aoTeclarNoCampo}
                 placeholder="Ex.: Campinas"
@@ -265,53 +345,70 @@ export function EscolhaDeCidade({
                 // sem ele, o campo não tem desenho próprio e o que vale é o anel da caixa.
                 className="h-12 text-base focus-visible:shadow-none"
               />
-              {/* dentro da lista só entram opções: o aviso e o esqueleto ficam fora dela */}
-              <CommandList label="Cidades sugeridas" className="max-h-72">
-                {sugestoes.fase === "pronto"
-                  ? sugestoes.cidades.map((c) => (
-                      <CommandItem
-                        key={`${c.uf}-${c.cidade}`}
-                        value={`${c.cidade}, ${c.uf}`}
-                        onSelect={() => ir(c)}
-                        className="min-h-11"
-                      >
-                        <span aria-hidden="true">
-                          {c.cidade}, {c.uf}
-                        </span>
-                        <span className="sr-only">
-                          {c.cidade}, {ufName(c.uf)}
-                        </span>
-                      </CommandItem>
-                    ))
-                  : null}
-                {semSugestao && escolha.estados.length > 0 ? (
-                  <CommandItem value="ver-por-estado" onSelect={verPorEstado} className="min-h-11">
-                    Ver cidades por estado
-                  </CommandItem>
+              {/* Flutua sobre a página (nada abaixo se mexe quando abre). O mousedown não tira o
+                  foco do campo, senão a lista fecharia antes do clique na opção.
+                  Dentro da lista só entram opções: o aviso e o esqueleto ficam fora dela. */}
+              <div
+                ref={painel}
+                onMouseDown={(evento) => evento.preventDefault()}
+                className={cn(
+                  "absolute inset-x-0 top-full z-20 mt-1 scroll-mb-2 overflow-hidden rounded-md border border-input bg-background shadow-lg",
+                  listaAberta ? "" : "hidden",
+                )}
+              >
+                <CommandList label="Cidades sugeridas" className="max-h-72">
+                  {sugestoes.fase === "pronto"
+                    ? sugestoes.cidades.map((c) => (
+                        <CommandItem
+                          key={`${c.uf}-${c.cidade}`}
+                          value={`${c.cidade}, ${c.uf}`}
+                          onSelect={() => ir(c)}
+                          className="min-h-11"
+                        >
+                          <span aria-hidden="true">
+                            {c.cidade}, {c.uf}
+                          </span>
+                          <span className="sr-only">
+                            {c.cidade}, {ufName(c.uf)}
+                          </span>
+                        </CommandItem>
+                      ))
+                    : null}
+                  {semSugestao && escolha.estados.length > 0 ? (
+                    <CommandItem
+                      value="ver-por-estado"
+                      onSelect={verPorEstado}
+                      className="min-h-11"
+                    >
+                      Ver cidades por estado
+                    </CommandItem>
+                  ) : null}
+                  {semSugestao && citySlug(cidadeDoPedido) ? (
+                    <CommandItem
+                      value="indicar-um-salao"
+                      onSelect={() => setIndicar(cidadeDoPedido)}
+                      className="min-h-11"
+                    >
+                      Indicar um salão em {cidadeDoPedido}
+                    </CommandItem>
+                  ) : null}
+                </CommandList>
+                {sugestoes.fase === "carregando" ? (
+                  <div role="status" className="max-h-72 overflow-hidden">
+                    <span className="sr-only">Carregando cidades…</span>
+                    {Array.from({ length: linhasDoEsqueleto }, (_, n) => (
+                      <div key={n} aria-hidden="true" className="h-11 p-1">
+                        <div className="h-full rounded-sm bg-muted" />
+                      </div>
+                    ))}
+                  </div>
                 ) : null}
-                {semSugestao && citySlug(cidadeDoPedido) ? (
-                  <CommandItem
-                    value="indicar-um-salao"
-                    onSelect={() => setIndicar(cidadeDoPedido)}
-                    className="min-h-11"
-                  >
-                    Indicar um salão em {cidadeDoPedido}
-                  </CommandItem>
+                {semSugestao ? (
+                  <p role="status" className="border-t border-border px-3 py-3 text-sm">
+                    Ainda não há estabelecimentos em “{cidadeDoPedido}”.
+                  </p>
                 ) : null}
-              </CommandList>
-              {sugestoes.fase === "carregando" ? (
-                <div role="status" className="grid gap-1 p-1">
-                  <span className="sr-only">Carregando cidades…</span>
-                  {[0, 1, 2].map((n) => (
-                    <div key={n} aria-hidden="true" className="h-11 rounded-sm bg-muted" />
-                  ))}
-                </div>
-              ) : null}
-              {semSugestao ? (
-                <p role="status" className="border-t border-border px-3 py-3 text-sm">
-                  Ainda não há estabelecimentos em “{cidadeDoPedido}”.
-                </p>
-              ) : null}
+              </div>
             </Command>
             <p className="mt-1 text-xs text-muted-foreground">
               Não achou na lista? Digite a cidade e o estado, como “Campinas, SP”, e aperte Enter.
@@ -355,6 +452,10 @@ export function EscolhaDeCidade({
             </p>
           )}
         </div>
+        {/* só no HTML do servidor este script roda (antes da primeira pintura) */}
+        {ofereceContinuar ? (
+          <script dangerouslySetInnerHTML={{ __html: scriptDaCidadeLembrada(ID_DO_BLOCO) }} />
+        ) : null}
       </header>
 
       {cidadeParaIndicar && citySlug(cidadeParaIndicar) ? (
@@ -398,7 +499,11 @@ export function EscolhaDeCidade({
             <ul className="mt-3 flex flex-wrap gap-2">
               {grupo.cidades.map((c) => (
                 <li key={`${c.uf}-${c.cidade}`}>
-                  <a href={enderecoDaBusca({ ...base, ...c })} className={ATALHO}>
+                  <a
+                    href={enderecoDaBusca({ ...base, ...c })}
+                    onClick={() => lembrarCidade(c)}
+                    className={ATALHO}
+                  >
                     {c.cidade}, {c.uf}
                   </a>
                 </li>

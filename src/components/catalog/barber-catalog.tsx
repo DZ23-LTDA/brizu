@@ -477,7 +477,7 @@ export function BarberCatalog({
             Encontre onde <span className="text-gold-ink">agendar</span>
           </h1>
           <p className="mt-3 text-lg text-muted-foreground">
-            Busque por nome, serviço, cidade ou bairro, ou veja o que fica perto de você.
+            Busque por nome, serviço ou bairro, ou veja o que fica perto de você.
           </p>
         </div>
         <form onSubmit={submit} className="relative">
@@ -489,7 +489,7 @@ export function BarberCatalog({
             value={query}
             onChange={(event) => mudarQuery(event.target.value)}
             maxLength={120}
-            placeholder="Nome, serviço, cidade ou bairro"
+            placeholder="Nome, serviço ou bairro"
             aria-label="Pesquisar estabelecimentos"
             className="h-14 w-full rounded-md border border-input bg-background pl-12 pr-28 text-sm outline-none focus:ring-2 focus:ring-ring"
           />

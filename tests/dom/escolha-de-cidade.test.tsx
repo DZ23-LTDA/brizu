@@ -54,11 +54,17 @@ function montar(props: Partial<Props> = {}) {
       {...props}
     />,
   );
-  return { aoUsarLocalizacao, campo: screen.getByRole("combobox", { name: "Sua cidade" }) };
+  // o campo se chama "Outra cidade" quando há cidade lembrada neste aparelho
+  return {
+    aoUsarLocalizacao,
+    campo: screen.getByRole("combobox", { name: /^(Sua|Outra) cidade$/ }),
+  };
 }
 
 /** Digita e deixa a espera da digitação (200 ms) passar. */
 async function digitar(campo: HTMLElement, texto: string) {
+  // a lista de sugestões só abre com o foco no campo
+  fireEvent.focus(campo);
   fireEvent.change(campo, { target: { value: texto } });
   await act(async () => {
     await vi.advanceTimersByTimeAsync(200);
@@ -74,6 +80,7 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
 });
 beforeEach(() => {
+  window.localStorage.clear();
   vi.useFakeTimers();
   mocks.navigate.mockReset();
   mocks.sugerir.mockReset();
@@ -81,6 +88,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("escolha de cidade: primeira tela, sem lugar", () => {
@@ -158,6 +166,7 @@ describe("escolha de cidade: o campo", () => {
   it("sugere depois de 2 letras e da pausa na digitação; escolher vai para estado + cidade", async () => {
     mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
     const { campo } = montar({ busca: { ...SEM_FILTRO, servico: "Corte", data: "2099-01-01" } });
+    fireEvent.focus(campo);
     fireEvent.change(campo, { target: { value: "c" } });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
@@ -222,6 +231,8 @@ describe("escolha de cidade: o campo", () => {
         search: expect.objectContaining({ uf: "SP", cidade: "Campinas" }),
       });
       cleanup();
+      // o Enter escolheu a cidade, e ela ficou lembrada: a próxima volta começa do zero
+      window.localStorage.clear();
     }
   });
 
@@ -268,6 +279,41 @@ describe("escolha de cidade: o campo", () => {
     });
     expect(screen.queryByText("Carregando cidades…")).toBeNull();
     expect(screen.getByRole("option", { name: /Campinas/ })).toBeInTheDocument();
+  });
+
+  it("o esqueleto tem a altura da última resposta: a lista não encolhe quando ela chega", async () => {
+    const linhas = () =>
+      screen
+        .getByText("Carregando cidades…")
+        .parentElement!.querySelectorAll('[aria-hidden="true"]');
+    let soltar!: (v: unknown) => void;
+    mocks.sugerir.mockImplementation(() => new Promise((r) => (soltar = r)));
+    const { campo } = montar();
+    await digitar(campo, "Ca");
+    // antes da primeira resposta: uma linha, da altura de uma opção
+    expect(linhas()).toHaveLength(1);
+    expect(linhas()[0]).toHaveClass("h-11");
+    await act(async () => {
+      soltar({
+        estado: "ok",
+        cidades: ["Cajamar", "Campinas", "Capivari"].map((cidade) => ({ uf: "SP", cidade })),
+      });
+    });
+    await digitar(campo, "Cam");
+    expect(linhas()).toHaveLength(3);
+  });
+
+  it("aberta ou com resposta nova, a lista é trazida para dentro da janela, sem rolar além", async () => {
+    const rolar = vi.spyOn(Element.prototype, "scrollIntoView");
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    const painel = screen.getByRole("listbox", { name: "Cidades sugeridas" }).parentElement!;
+    const doPainel = () => rolar.mock.contexts.filter((c) => c === painel).length;
+    expect(doPainel()).toBe(0);
+    await digitar(campo, "Camp");
+    expect(doPainel()).toBeGreaterThan(0);
+    expect(rolar.mock.calls[rolar.mock.contexts.indexOf(painel)]).toEqual([{ block: "nearest" }]);
+    rolar.mockRestore();
   });
 
   it("resposta de um texto antigo não troca as sugestões do texto novo", async () => {
@@ -426,5 +472,231 @@ describe("escolha de cidade: localização, erro e rede", () => {
     } finally {
       Reflect.deleteProperty(navigator, "onLine");
     }
+  });
+});
+
+describe("escolha de cidade: a lista de sugestões flutua e fecha", () => {
+  const painel = () => screen.getByRole("listbox", { name: "Cidades sugeridas" }).parentElement!;
+
+  it("abre presa ao campo, por cima da página, só com o foco nele", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    expect(painel()).toHaveClass("hidden");
+    await digitar(campo, "Camp");
+    expect(painel()).not.toHaveClass("hidden");
+    // flutua: fora do fluxo, logo abaixo da caixa do campo (nada abaixo se mexe)
+    expect(painel()).toHaveClass("absolute", "top-full", "z-20");
+    expect(painel().parentElement).toHaveClass("relative", "overflow-visible");
+    fireEvent.blur(campo);
+    expect(painel()).toHaveClass("hidden");
+    fireEvent.focus(campo);
+    expect(painel()).not.toHaveClass("hidden");
+  });
+
+  it("o clique numa opção não tira o foco do campo antes de valer", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    await digitar(campo, "Camp");
+    const apertar = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    screen.getByRole("option", { name: /Campinas/ }).dispatchEvent(apertar);
+    expect(apertar.defaultPrevented).toBe(true);
+  });
+
+  it("Esc recolhe a lista; digitar de novo abre", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    await digitar(campo, "Camp");
+    fireEvent.keyDown(campo, { key: "Escape" });
+    expect(painel()).toHaveClass("hidden");
+    // sem novo foco: só a digitação reabre
+    fireEvent.change(campo, { target: { value: "Campi" } });
+    expect(painel()).not.toHaveClass("hidden");
+  });
+
+  it("recolhida pelo Esc, o Enter vale pelo texto, nunca por uma opção escondida", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    await digitar(campo, "Camp");
+    fireEvent.keyDown(campo, { key: "Escape" });
+    fireEvent.keyDown(campo, { key: "Enter" });
+    // "Camp" não tem estado: a tela pergunta, em vez de ir para a Campinas que estava escondida
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Em qual estado fica Camp?")).toBeInTheDocument();
+  });
+
+  it("recolhida pelo Esc, a seta ou a volta ao campo mostram a lista de novo", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    await digitar(campo, "Camp");
+    fireEvent.keyDown(campo, { key: "Escape" });
+    fireEvent.keyDown(campo, { key: "ArrowDown" });
+    expect(painel()).not.toHaveClass("hidden");
+    fireEvent.keyDown(campo, { key: "Escape" });
+    fireEvent.blur(campo);
+    fireEvent.focus(campo);
+    expect(painel()).not.toHaveClass("hidden");
+  });
+});
+
+describe("escolha de cidade: a cidade lembrada neste aparelho", () => {
+  const CHAVE = "brizu:cidade-da-busca";
+  const bloco = () => document.getElementById("onde-a-cidade")!;
+  const continuar = () => bloco().querySelector<HTMLAnchorElement>("[data-continuar]")!;
+
+  it("primeira visita: nada de Continuar, e o campo se chama Sua cidade", () => {
+    montar();
+    expect(bloco()).not.toHaveAttribute("data-lembrada");
+    expect(continuar()).toHaveClass("hidden");
+    expect(continuar()).not.toHaveAttribute("href");
+    expect(screen.getByRole("combobox", { name: "Sua cidade" })).toBeInTheDocument();
+  });
+
+  it("quem volta: Continuar em X como ação principal, levando o que a URL traz", () => {
+    window.localStorage.setItem(CHAVE, JSON.stringify({ uf: "SP", cidade: "Campinas" }));
+    render(
+      <EscolhaDeCidade
+        busca={{ ...SEM_FILTRO, q: "corte", data: "2099-01-01" }}
+        motivo="sem-lugar"
+        escolha={ESCOLHA}
+        aoUsarLocalizacao={vi.fn()}
+      />,
+    );
+    expect(bloco()).toHaveAttribute("data-lembrada");
+    expect(continuar()).toHaveTextContent("Continuar em Campinas, SP");
+    expect(continuar()).toHaveAttribute(
+      "href",
+      "/sou-cliente?q=corte&uf=SP&cidade=Campinas&data=2099-01-01",
+    );
+    // o link aparece pela marca do bloco, e o campo passa a se chamar Outra cidade
+    expect(continuar()).toHaveClass("group-data-[lembrada]:inline-flex");
+    expect(screen.getByRole("combobox", { name: "Outra cidade" })).toBeInTheDocument();
+  });
+
+  it("escolher uma cidade (atalho, sugestão ou resposta) grava só estado e nome", async () => {
+    mocks.sugerir.mockResolvedValue({ estado: "ok", cidades: [{ uf: "SP", cidade: "Campinas" }] });
+    const { campo } = montar();
+    expect(window.localStorage.getItem(CHAVE)).toBeNull();
+    // o jsdom não navega: o clique vale (o React grava), a troca de página é barrada aqui
+    document.addEventListener("click", (e) => e.preventDefault(), { once: true });
+    fireEvent.click(screen.getByRole("link", { name: "Brasília, DF" }));
+    expect(JSON.parse(window.localStorage.getItem(CHAVE)!)).toEqual({
+      uf: "DF",
+      cidade: "Brasília",
+    });
+    await digitar(campo, "Camp");
+    fireEvent.click(screen.getByRole("option", { name: /Campinas/ }));
+    expect(JSON.parse(window.localStorage.getItem(CHAVE)!)).toEqual({
+      uf: "SP",
+      cidade: "Campinas",
+    });
+    expect(window.localStorage.length).toBe(1);
+  });
+
+  it("usar a localização não grava nada", () => {
+    montar();
+    fireEvent.click(screen.getByRole("button", { name: "Usar minha localização" }));
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("cidade que voltou sem nenhum estabelecimento deixa de ser lembrada", () => {
+    window.localStorage.setItem(CHAVE, JSON.stringify({ uf: "SP", cidade: "Xis" }));
+    montar({ busca: { ...SEM_FILTRO, uf: "sp", cidade: "xis" }, motivo: "cidade-vazia" });
+    expect(window.localStorage.getItem(CHAVE)).toBeNull();
+    expect(bloco()).not.toHaveAttribute("data-lembrada");
+    // e o script da primeira pintura nem entra nessa tela
+    expect(document.querySelector("header script")).toBeNull();
+  });
+
+  it("em Qual Campinas? as respostas são a ação principal: sem Continuar disputando", () => {
+    window.localStorage.setItem(CHAVE, JSON.stringify({ uf: "SP", cidade: "Santos" }));
+    montar({
+      busca: { ...SEM_FILTRO, cidade: "Campinas" },
+      motivo: "qual-cidade",
+      escolha: {
+        ...ESCOLHA,
+        comONome: [
+          { uf: "GO", cidade: "Campinas" },
+          { uf: "SP", cidade: "Campinas" },
+        ],
+      },
+    });
+    expect(bloco()).not.toHaveAttribute("data-lembrada");
+    expect(document.querySelector("header script")).toBeNull();
+    // a cidade lembrada continua guardada; só não é oferecida nesta tela
+    expect(JSON.parse(window.localStorage.getItem(CHAVE)!)).toEqual({ uf: "SP", cidade: "Santos" });
+    // escolher uma resposta passa a lembrar dela
+    document.addEventListener("click", (e) => e.preventDefault(), { once: true });
+    fireEvent.click(screen.getByRole("link", { name: "Campinas, GO" }));
+    expect(JSON.parse(window.localStorage.getItem(CHAVE)!)).toEqual({
+      uf: "GO",
+      cidade: "Campinas",
+    });
+  });
+
+  it("dado estranho no armazenamento é ignorado", () => {
+    for (const ruim of ["{", '{"uf":"ZZ","cidade":"Xis"}', '{"uf":"SP","cidade":"  "}', '"SP"']) {
+      window.localStorage.setItem(CHAVE, ruim);
+      montar();
+      expect(bloco()).not.toHaveAttribute("data-lembrada");
+      cleanup();
+    }
+  });
+
+  it("o script da primeira pintura mostra o mesmo que o React, antes de ele acordar", () => {
+    // HTML como o servidor entrega: sem cidade (o servidor não conhece o aparelho)
+    montar({ busca: { ...SEM_FILTRO, servico: "Barba" } });
+    const script = document.querySelector("header script")!.textContent!;
+    expect(bloco()).not.toHaveAttribute("data-lembrada");
+    window.localStorage.setItem(CHAVE, JSON.stringify({ uf: "sp", cidade: " Campinas " }));
+    // a URL crua não entra no endereço: vale a busca que o servidor validou e escreveu no link
+    window.history.replaceState(null, "", "/sou-cliente?servico=Outro&q=cru&data=ontem");
+    new Function(script)();
+    expect(bloco()).toHaveAttribute("data-lembrada");
+    expect(continuar()).toHaveTextContent("Continuar em Campinas, SP");
+    const doScript = continuar().getAttribute("href");
+    expect(doScript).toBe("/sou-cliente?uf=SP&cidade=Campinas&servico=Barba");
+    // o React, com a mesma cidade e a mesma busca, monta exatamente o mesmo endereço
+    cleanup();
+    montar({ busca: { ...SEM_FILTRO, servico: "Barba" } });
+    expect(continuar().getAttribute("href")).toBe(doScript);
+  });
+
+  it("nome com espaços nas pontas: o script e o React aceitam o mesmo (apara antes de medir)", () => {
+    const cemLetras = "x".repeat(100);
+    window.localStorage.setItem(CHAVE, JSON.stringify({ uf: "SP", cidade: `   ${cemLetras}   ` }));
+    montar();
+    // o React aceita (100 letras depois de aparar)...
+    expect(continuar()).toHaveTextContent(`Continuar em ${cemLetras}, SP`);
+    const doReact = continuar().getAttribute("href");
+    cleanup();
+    // ...e o script também, com o mesmo endereço
+    window.localStorage.removeItem(CHAVE);
+    montar();
+    const script = document.querySelector("header script")!.textContent!;
+    window.localStorage.setItem(CHAVE, JSON.stringify({ uf: "SP", cidade: `   ${cemLetras}   ` }));
+    new Function(script)();
+    expect(bloco()).toHaveAttribute("data-lembrada");
+    expect(continuar().getAttribute("href")).toBe(doReact);
+  });
+
+  it("o script não faz nada com dado estranho nem sem armazenamento", () => {
+    montar();
+    const script = document.querySelector("header script")!.textContent!;
+    // inclui o nome que só fica longo demais DEPOIS de aparado igual ao React: 101 letras
+    const longo = JSON.stringify({ uf: "SP", cidade: ` ${"x".repeat(101)} ` });
+    for (const ruim of [
+      "{",
+      '{"uf":"ZZ","cidade":"Xis"}',
+      '{"uf":"SP","cidade":""}',
+      "null",
+      longo,
+    ]) {
+      window.localStorage.setItem(CHAVE, ruim);
+      new Function(script)();
+      expect(bloco()).not.toHaveAttribute("data-lembrada");
+    }
+    window.localStorage.clear();
+    new Function(script)();
+    expect(bloco()).not.toHaveAttribute("data-lembrada");
   });
 });

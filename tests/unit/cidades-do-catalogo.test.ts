@@ -105,6 +105,28 @@ describe("cidades do catálogo: sugestões", () => {
     ]);
     // só separador não é texto de busca
     expect(sugerirCidades(comHifen, " - ")).toEqual([]);
+    expect(sugerirCidades(comHifen, " '. ")).toEqual([]);
+  });
+
+  it("na sugestão, apóstrofo e ponto também não contam", () => {
+    const cidades = agruparCidades([
+      linha("SP", "Santa Bárbara d'Oeste"),
+      linha("SP", "S. José dos Campos"),
+    ]);
+    for (const digitado of [
+      "santa barbara doeste",
+      "Santa Bárbara d’Oeste",
+      "santa barbara d oeste",
+    ]) {
+      expect(sugerirCidades(cidades, digitado), digitado).toEqual([
+        { uf: "SP", cidade: "Santa Bárbara d'Oeste" },
+      ]);
+    }
+    for (const digitado of ["s jose", "S. José", "sjose dos"]) {
+      expect(sugerirCidades(cidades, digitado), digitado).toEqual([
+        { uf: "SP", cidade: "S. José dos Campos" },
+      ]);
+    }
   });
 
   it("com estado, só as cidades dele", () => {
