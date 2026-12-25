@@ -35,6 +35,12 @@ BEGIN
   END IF;
 END $guarda$;
 
+-- O Storage tem um gatilho (storage.protect_delete) que recusa DELETE direto em storage.objects com 42501 para qualquer papel,
+-- ANTES de a política decidir; sem soltá-lo, a célula "bucket before-after apagar" daria erro:42501 mesmo com a política de
+-- DELETE aberta e não provaria nada. O ajuste vale só nesta transação (SET LOCAL) e é o que o próprio Storage usa quando apaga
+-- pela API, com a política do usuário valendo.
+SET LOCAL storage.allow_delete_query = 'true';
+
 -- executa q e devolve 'ok:<linhas>' ou 'erro:<SQLSTATE>', sempre desfazendo o efeito
 CREATE FUNCTION pg_temp.tentar(q text) RETURNS text LANGUAGE plpgsql AS $f$
 DECLARE n bigint;
@@ -281,7 +287,9 @@ INSERT INTO superficie (ordem, nome, q) VALUES
   (372, 'registro whatsapp_audit_logs ler', $q$SELECT 1 FROM public.whatsapp_audit_logs WHERE shop_id = '00000000-0000-4000-8000-0000001730a1' AND action = 'prova-3159'$q$),
   (373, 'registro whatsapp_audit_logs incluir', $q$INSERT INTO public.whatsapp_audit_logs DEFAULT VALUES$q$),
   (374, 'registro whatsapp_audit_logs alterar', $q$UPDATE public.whatsapp_audit_logs SET action = action WHERE shop_id = '00000000-0000-4000-8000-0000001730a1' AND action = 'prova-3159'$q$),
-  (375, 'registro whatsapp_audit_logs apagar', $q$DELETE FROM public.whatsapp_audit_logs WHERE shop_id = '00000000-0000-4000-8000-0000001730a1' AND action = 'prova-3159'$q$);
+  (375, 'registro whatsapp_audit_logs apagar', $q$DELETE FROM public.whatsapp_audit_logs WHERE shop_id = '00000000-0000-4000-8000-0000001730a1' AND action = 'prova-3159'$q$),
+  (400, 'bucket before-after alterar', $q$UPDATE storage.objects SET updated_at = now()$q$),
+  (401, 'bucket before-after apagar', $q$DELETE FROM storage.objects$q$);
 
 -- a regra em si (sessão do servidor, que pode perguntar por qualquer pessoa)
 INSERT INTO resultado
@@ -293,6 +301,20 @@ SELECT p.papel, 'is_shop_manager(A)', public.is_shop_manager('00000000-0000-4000
 INSERT INTO storage.objects (bucket_id, name)
 SELECT 'before-after', '00000000-0000-4000-8000-0000001730a1/prova.png'
  WHERE EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'before-after');
+
+-- as células "bucket before-after alterar/apagar" não têm WHERE (com WHERE em coluna o Postgres também aplica a política de LEITURA,
+-- fechada, e uma política de UPDATE ou DELETE aberta passaria despercebida) e atingem storage.objects inteiro: com arquivo de OUTRO
+-- bucket no banco (ex.: shop-assets) a prova falharia à toa e mexeria (dentro do ROLLBACK) em arquivo real. Então para antes de
+-- qualquer tentativa se houver qualquer objeto além do semeado.
+DO $so_o_semeado$
+DECLARE _outros bigint;
+BEGIN
+  SELECT count(*) INTO _outros FROM storage.objects
+   WHERE NOT (bucket_id = 'before-after' AND name = '00000000-0000-4000-8000-0000001730a1/prova.png');
+  IF _outros > 0 THEN
+    RAISE EXCEPTION 'storage.objects tem % arquivo(s) além do semeado pela prova: rode a matriz num banco descartável sem arquivos', _outros;
+  END IF;
+END $so_o_semeado$;
 
 -- uma linha de cada registro interno (20261124003159) na loja A, mais uma de IA e uma de erro SEM loja: sem linha de verdade, ler
 -- devolveria zero mesmo com a tabela aberta e a célula não provaria nada (aberta, daria ok:1)
@@ -1670,6 +1692,30 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('catalogo', 'registro fechado error_logs', 'true'),
   ('catalogo', 'registro fechado whatsapp_message_logs', 'true'),
   ('catalogo', 'registro fechado whatsapp_audit_logs', 'true'),
+  ('admin', 'bucket before-after alterar', 'ok:0'),
+  ('cliente', 'bucket before-after alterar', 'ok:0'),
+  ('dona', 'bucket before-after alterar', 'ok:0'),
+  ('dona_outra', 'bucket before-after alterar', 'ok:0'),
+  ('gerente', 'bucket before-after alterar', 'ok:0'),
+  ('gerente_outra', 'bucket before-after alterar', 'ok:0'),
+  ('membro_owner', 'bucket before-after alterar', 'ok:0'),
+  ('profissional', 'bucket before-after alterar', 'ok:0'),
+  ('recepcao', 'bucket before-after alterar', 'ok:0'),
+  ('sem_usuario', 'bucket before-after alterar', 'ok:0'),
+  ('super_admin', 'bucket before-after alterar', 'ok:0'),
+  ('super_recepcao', 'bucket before-after alterar', 'ok:0'),
+  ('admin', 'bucket before-after apagar', 'ok:0'),
+  ('cliente', 'bucket before-after apagar', 'ok:0'),
+  ('dona', 'bucket before-after apagar', 'ok:0'),
+  ('dona_outra', 'bucket before-after apagar', 'ok:0'),
+  ('gerente', 'bucket before-after apagar', 'ok:0'),
+  ('gerente_outra', 'bucket before-after apagar', 'ok:0'),
+  ('membro_owner', 'bucket before-after apagar', 'ok:0'),
+  ('profissional', 'bucket before-after apagar', 'ok:0'),
+  ('recepcao', 'bucket before-after apagar', 'ok:0'),
+  ('sem_usuario', 'bucket before-after apagar', 'ok:0'),
+  ('super_admin', 'bucket before-after apagar', 'ok:0'),
+  ('super_recepcao', 'bucket before-after apagar', 'ok:0'),
   ('admin', 'registro ai_usage_logs ler com loja', 'erro:42501'),
   ('cliente', 'registro ai_usage_logs ler com loja', 'erro:42501'),
   ('dona', 'registro ai_usage_logs ler com loja', 'erro:42501'),
@@ -1989,8 +2035,8 @@ DECLARE
   total int;
 BEGIN
   SELECT count(*) INTO total FROM resultado;
-  IF total <> 1560 THEN
-    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1560', total;
+  IF total <> 1584 THEN
+    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1584', total;
   END IF;
   SELECT string_agg(format('%s / %s: obtido %s, esperado %s',
                           coalesce(r.papel, e.papel), coalesce(r.nome, e.nome),
