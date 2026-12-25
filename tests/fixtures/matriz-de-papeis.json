@@ -134,6 +134,13 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "ler_relatorio",
+      "item": 15,
+      "rota": "/admin/relatorios",
+      "regra": "Pedido do orquestrador (25/12, R63): as contas de Relatórios feitas no banco (brizu_relatorio_da_loja) só para a dona, principal ou sócia, migração 20261124003154.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
       "acao": "concluir_atendimento_proprio",
       "item": 1,
       "rodada": 2,

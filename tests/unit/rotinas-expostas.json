@@ -438,6 +438,13 @@
       "arquivo": "src/lib/clientes/ficha-do-cliente.ts"
     }
   },
+  "brizu_relatorio_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/relatorio.ts"
+    }
+  },
   "brizu_sessao_viva": {
     "papeis": ["anon", "authenticated"],
     "chamador": {

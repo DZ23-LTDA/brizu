@@ -17105,6 +17105,10 @@ export type Database = {
         Args: { p_nonce: string; p_professional: string }
         Returns: undefined
       }
+      brizu_relatorio_da_loja: {
+        Args: { _ate: string; _de: string; _shop_id: string }
+        Returns: Json
+      }
       brizu_remover_bloqueios_google: {
         Args: {
           _ids: string[]

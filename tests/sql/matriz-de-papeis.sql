@@ -59,6 +59,7 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('ler_recebimentos', 15, ARRAY['dona', 'dona_socia']),
     ('ler_receita_pela_sofia', 15, ARRAY['dona', 'dona_socia']),
     ('ler_financeiro_do_mes', 15, ARRAY['dona', 'dona_socia']),
+    ('ler_relatorio', 15, ARRAY['dona', 'dona_socia']),
     ('ler_observacao_da_ficha', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('lancar_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
@@ -320,7 +321,7 @@ BEGIN
                 n := 0;
     END;
   WHEN 'ler_lancamentos_financeiros' THEN
-    -- /admin/relatorios (src/routes/_authenticated/admin/relatorios.tsx:70): a soma
+    -- a leitura direta do livro, que as rotinas do Financeiro e de Relatórios somam: a soma
     -- das duas vendas (dinheiro 500 + pix 900) tem de chegar inteira
     SELECT CASE WHEN sum(f.amount_cents) = 1400 THEN 1 ELSE 0 END INTO n
       FROM (SELECT kind, amount_cents, entry_date, category_id FROM public.finance_entries
@@ -416,6 +417,9 @@ BEGIN
     n := pg_temp.aceitas(ARRAY[
       format('SELECT public.brizu_financeiro_do_mes(%L)', pg_temp.id('loja')),
       format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja'))]);
+  WHEN 'ler_relatorio' THEN
+    n := pg_temp.aceitas(ARRAY[
+      format('SELECT public.brizu_relatorio_da_loja(%L, current_date - 30, current_date)', pg_temp.id('loja'))]);
   WHEN 'previa_do_esperado_em_caixa_confere' THEN
     -- a prévia que a tela pede (brizu_previa_do_caixa, src/routes/_authenticated/admin/caixa.tsx)...
     v := public.brizu_previa_do_caixa(pg_temp.id('caixa'));

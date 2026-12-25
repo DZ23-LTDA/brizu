@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -10,7 +10,6 @@ import {
   Calendar,
   Loader2,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,6 +17,14 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { formatDateBR } from "@/lib/comum/format";
+import { lerRelatorio } from "@/lib/financeiro/relatorio";
+import {
+  dataValida,
+  hojeNaLoja,
+  inicioDoMes,
+  inicioDoMesSeguinte,
+  somarDias,
+} from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/relatorios")({
   head: () => ({ meta: [{ title: "Relatórios — Brizu" }] }),
@@ -28,172 +35,37 @@ function brl(cents: number) {
   return `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** Instante de uma data do campo (AAAA-MM-DD) com a hora dada; vazio ou inválido vira null. */
-function instanteOuNulo(dia: string, hora: string): string | null {
-  if (!dia) return null;
-  const instante = new Date(dia + hora);
-  return Number.isNaN(instante.getTime()) ? null : instante.toISOString();
+/** Parte de um total em porcentagem inteira; sem total, 0. */
+function porcento(parte: number, total: number) {
+  return total > 0 ? Math.round((parte / total) * 100) : 0;
 }
 
 function RelatoriosPage() {
   const { shop } = useActiveShop({ kind: "admin" });
 
-  const today = new Date();
-  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
-  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0, 10);
-
   const idDe = useId();
   const idAte = useId();
-  const [from, setFrom] = useState(firstDay);
-  const [to, setTo] = useState(lastDay);
+  // enquanto ninguém escolhe as datas, o mês corrente no relógio da loja (que carrega depois da tela)
+  const [escolhido, setEscolhido] = useState<{ from: string; to: string } | null>(null);
+  const hoje = hojeNaLoja(new Date(), shop?.timezone);
+  const { from, to } = escolhido ?? {
+    from: inicioDoMes(hoje),
+    to: somarDias(inicioDoMesSeguinte(hoje), -1),
+  };
+  // campo de data apagado (o input devolve "") ou fim antes do começo: sem período, sem consulta
+  const periodoValido = dataValida(from) && dataValida(to) && from <= to;
 
-  // campo de data apagado (o input devolve ""): sem período, sem consulta; nunca um
-  // Invalid Date que derruba a tela no render
-  const fromISO = useMemo(() => instanteOuNulo(from, "T00:00:00"), [from]);
-  const toISO = useMemo(() => instanteOuNulo(to, "T23:59:59"), [to]);
-  const periodoValido = fromISO !== null && toISO !== null;
-
+  // as contas são feitas no banco: a API corta qualquer lista em 1.000 linhas
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     enabled: !!shop?.id && periodoValido,
     queryKey: ["reports", shop?.id, from, to],
-    queryFn: async () => {
-      if (!shop?.id || !fromISO || !toISO) return null;
-
-      const [appts, finance, clients, services, professionals] = await Promise.all([
-        supabase
-          .from("appointments")
-          .select("id,status,price,starts_at,professional_id,service_id,client_id")
-          .eq("shop_id", shop.id)
-          .gte("starts_at", fromISO)
-          .lte("starts_at", toISO),
-        supabase
-          .from("finance_entries")
-          .select("kind,amount_cents,entry_date,category_id")
-          .eq("shop_id", shop.id)
-          .gte("entry_date", from)
-          .lte("entry_date", to),
-        supabase.from("clients").select("id,name,created_at").eq("shop_id", shop.id),
-        supabase.from("services").select("id,name").eq("shop_id", shop.id),
-        supabase.from("professionals").select("id,name").eq("shop_id", shop.id),
-      ]);
-
-      // Para LTV/retenção, busca histórico completo (não apenas o período)
-      const allAppts = await supabase
-        .from("appointments")
-        .select("id,status,price,starts_at,client_id,professional_id")
-        .eq("shop_id", shop.id)
-        .eq("status", "completed");
-
-      // qualquer leitura que falha derruba o relatório inteiro: um zero no lugar de "não carregou"
-      // faria a dona ler R$ 0,00 de receita ou 0 clientes como se fosse verdade
-      const falha = [appts, finance, clients, services, professionals, allAppts].find(
-        (r) => r.error,
-      );
-      if (falha?.error) throw falha.error;
-
-      const a = appts.data ?? [];
-      const f = finance.data ?? [];
-      const sMap = new Map((services.data ?? []).map((s) => [s.id, s.name]));
-      const pMap = new Map((professionals.data ?? []).map((p) => [p.id, p.name]));
-
-      const completed = a.filter((x) => x.status === "completed");
-      const canceled = a.filter((x) => x.status === "canceled");
-      const noShow = a.filter((x) => x.status === "no_show");
-      const revenueAppt = completed.reduce(
-        (sum, x) => sum + Math.round((Number(x.price) || 0) * 100),
-        0,
-      );
-      const income = f
-        .filter((x) => x.kind === "income")
-        .reduce((s, x) => s + (x.amount_cents || 0), 0);
-      const expense = f
-        .filter((x) => x.kind === "expense")
-        .reduce((s, x) => s + (x.amount_cents || 0), 0);
-      const avgTicket = completed.length > 0 ? Math.round(revenueAppt / completed.length) : 0;
-
-      const perService = new Map<string, { name: string; count: number; revenue: number }>();
-      for (const c of completed) {
-        const key = c.service_id ?? "—";
-        const cur = perService.get(key) ?? { name: sMap.get(key) ?? "—", count: 0, revenue: 0 };
-        cur.count += 1;
-        cur.revenue += Math.round((Number(c.price) || 0) * 100);
-        perService.set(key, cur);
-      }
-      const topServices = [...perService.values()]
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 5);
-
-      const perPro = new Map<string, { name: string; count: number; revenue: number }>();
-      for (const c of completed) {
-        if (!c.professional_id) continue;
-        const cur = perPro.get(c.professional_id) ?? {
-          name: pMap.get(c.professional_id) ?? "—",
-          count: 0,
-          revenue: 0,
-        };
-        cur.count += 1;
-        cur.revenue += Math.round((Number(c.price) || 0) * 100);
-        perPro.set(c.professional_id, cur);
-      }
-      const topPros = [...perPro.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10);
-
-      const newClients = (clients.data ?? []).filter(
-        (c) => c.created_at >= fromISO && c.created_at <= toISO,
-      ).length;
-
-      // LTV (média de receita histórica por cliente que já consumiu)
-      const histByClient = new Map<string, { spent: number; visits: number; last: string }>();
-      for (const c of allAppts.data ?? []) {
-        if (!c.client_id) continue;
-        const cur = histByClient.get(c.client_id) ?? { spent: 0, visits: 0, last: "" };
-        cur.spent += Math.round((Number(c.price) || 0) * 100);
-        cur.visits += 1;
-        if (c.starts_at > cur.last) cur.last = c.starts_at;
-        histByClient.set(c.client_id, cur);
-      }
-      const ltvValues = [...histByClient.values()].map((v) => v.spent);
-      const ltv =
-        ltvValues.length > 0
-          ? Math.round(ltvValues.reduce((s, v) => s + v, 0) / ltvValues.length)
-          : 0;
-
-      // Retenção: clientes que retornaram (2+ visitas) / clientes que vieram alguma vez
-      const returning = [...histByClient.values()].filter((v) => v.visits >= 2).length;
-      const retentionPct =
-        histByClient.size > 0 ? Math.round((returning / histByClient.size) * 100) : 0;
-
-      // Churn: clientes sem visita há mais de 90 dias
-      const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-      const churned = [...histByClient.values()].filter(
-        (v) => new Date(v.last).getTime() < cutoff,
-      ).length;
-      const churnPct = histByClient.size > 0 ? Math.round((churned / histByClient.size) * 100) : 0;
-
-      // Taxa de no-show
-      const noShowPct = a.length > 0 ? Math.round((noShow.length / a.length) * 100) : 0;
-
-      return {
-        totals: {
-          appts: a.length,
-          completed: completed.length,
-          canceled: canceled.length,
-          noShow: noShow.length,
-          noShowPct,
-        },
-        finance: { income, expense, net: income - expense, revenueAppt, avgTicket },
-        topServices,
-        topPros,
-        clients: {
-          newClients,
-          totalClients: clients.data?.length ?? 0,
-          ltv,
-          retentionPct,
-          churnPct,
-          active: histByClient.size,
-        },
-      };
-    },
+    queryFn: () => lerRelatorio(shop!.id, from, to),
   });
+
+  const resultado = data ? data.livro.receitas_centavos - data.livro.despesas_centavos : 0;
+  const ticketMedio = data?.atendimentos.concluidos
+    ? Math.round(data.atendimentos.concluidos_centavos / data.atendimentos.concluidos)
+    : 0;
 
   if (!shop)
     return <div className="p-6 text-sm text-muted-foreground">Cadastre uma empresa primeiro.</div>;
@@ -215,13 +87,23 @@ function RelatoriosPage() {
             <Label className="text-xs" htmlFor={idDe}>
               De
             </Label>
-            <Input id={idDe} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input
+              id={idDe}
+              type="date"
+              value={from}
+              onChange={(e) => setEscolhido({ from: e.target.value, to })}
+            />
           </div>
           <div>
             <Label className="text-xs" htmlFor={idAte}>
               Até
             </Label>
-            <Input id={idAte} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Input
+              id={idAte}
+              type="date"
+              value={to}
+              onChange={(e) => setEscolhido({ from, to: e.target.value })}
+            />
           </div>
         </div>
       </div>
@@ -265,26 +147,26 @@ function RelatoriosPage() {
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
                     <Calendar className="h-3 w-3" /> Agendamentos
                   </div>
-                  <div className="text-2xl font-semibold mt-1">{data.totals.appts}</div>
+                  <div className="text-2xl font-semibold mt-1">{data.atendimentos.total}</div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Concluídos</div>
                   <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
-                    {data.totals.completed}
+                    {data.atendimentos.concluidos}
                   </div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Cancelados</div>
                   <div className="text-2xl font-semibold mt-1 text-status-aviso-fg">
-                    {data.totals.canceled}
+                    {data.atendimentos.cancelados}
                   </div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">
-                    No-show ({data.totals.noShowPct}%)
+                    No-show ({porcento(data.atendimentos.faltas, data.atendimentos.total)}%)
                   </div>
                   <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
-                    {data.totals.noShow}
+                    {data.atendimentos.faltas}
                   </div>
                 </Card>
                 <Card className="p-4">
@@ -292,23 +174,25 @@ function RelatoriosPage() {
                     <TrendingUp className="h-3 w-3" /> Receita serviços
                   </div>
                   <div className="text-lg font-semibold mt-1 text-status-sucesso-fg">
-                    {brl(data.finance.revenueAppt)}
+                    {brl(data.atendimentos.concluidos_centavos)}
                   </div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Ticket médio</div>
-                  <div className="text-lg font-semibold mt-1">{brl(data.finance.avgTicket)}</div>
+                  <div className="text-lg font-semibold mt-1">{brl(ticketMedio)}</div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Gasto médio por cliente</div>
-                  <div className="text-lg font-semibold mt-1">{brl(data.clients.ltv)}</div>
+                  <div className="text-lg font-semibold mt-1">
+                    {brl(data.clientes.gasto_medio_centavos)}
+                  </div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Resultado líquido</div>
                   <div
-                    className={`text-lg font-semibold mt-1 ${data.finance.net >= 0 ? "text-status-sucesso-fg " : "text-status-erro-fg "}`}
+                    className={`text-lg font-semibold mt-1 ${resultado >= 0 ? "text-status-sucesso-fg " : "text-status-erro-fg "}`}
                   >
-                    {brl(data.finance.net)}
+                    {brl(resultado)}
                   </div>
                 </Card>
               </div>
@@ -320,26 +204,28 @@ function RelatoriosPage() {
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
                     <Users className="h-3 w-3" /> Total clientes
                   </div>
-                  <div className="text-2xl font-semibold mt-1">{data.clients.totalClients}</div>
+                  <div className="text-2xl font-semibold mt-1">{data.clientes.total}</div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Novos no período</div>
                   <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
-                    {data.clients.newClients}
+                    {data.clientes.novos}
                   </div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Ativos (com histórico)</div>
-                  <div className="text-2xl font-semibold mt-1">{data.clients.active}</div>
+                  <div className="text-2xl font-semibold mt-1">{data.clientes.com_historico}</div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Gasto médio por cliente</div>
-                  <div className="text-2xl font-semibold mt-1">{brl(data.clients.ltv)}</div>
+                  <div className="text-2xl font-semibold mt-1">
+                    {brl(data.clientes.gasto_medio_centavos)}
+                  </div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Retenção (≥2 visitas)</div>
                   <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
-                    {data.clients.retentionPct}%
+                    {porcento(data.clientes.voltaram, data.clientes.com_historico)}%
                   </div>
                 </Card>
                 <Card className="p-4">
@@ -347,7 +233,7 @@ function RelatoriosPage() {
                     Clientes perdidos (90 dias sem visita)
                   </div>
                   <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
-                    {data.clients.churnPct}%
+                    {porcento(data.clientes.perdidos, data.clientes.com_historico)}%
                   </div>
                 </Card>
               </div>
@@ -358,24 +244,24 @@ function RelatoriosPage() {
                 <h3 className="font-medium mb-3 flex items-center gap-2">
                   <Scissors className="h-4 w-4" /> Top 5 serviços
                 </h3>
-                {data.topServices.length === 0 ? (
+                {data.servicos.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     Nenhum atendimento concluído no período.
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {data.topServices.map((s, i) => (
+                    {data.servicos.map((s, i) => (
                       <div
                         key={i}
                         className="flex items-center justify-between border-b pb-2 last:border-0"
                       >
                         <div>
-                          <div className="font-medium">{s.name}</div>
+                          <div className="font-medium">{s.nome ?? "—"}</div>
                           <div className="text-xs text-muted-foreground">
-                            {s.count} atendimentos
+                            {s.quantidade} atendimentos
                           </div>
                         </div>
-                        <div className="font-semibold">{brl(s.revenue)}</div>
+                        <div className="font-semibold">{brl(s.centavos)}</div>
                       </div>
                     ))}
                   </div>
@@ -388,11 +274,11 @@ function RelatoriosPage() {
                 <h3 className="font-medium mb-3 flex items-center gap-2">
                   <Users className="h-4 w-4" /> Ranking de profissionais
                 </h3>
-                {data.topPros.length === 0 ? (
+                {data.profissionais.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Sem atendimentos no período.</p>
                 ) : (
                   <div className="space-y-2">
-                    {data.topPros.map((p, i) => (
+                    {data.profissionais.map((p, i) => (
                       <div
                         key={i}
                         className="flex items-center justify-between border-b pb-2 last:border-0"
@@ -402,13 +288,13 @@ function RelatoriosPage() {
                             #{i + 1}
                           </div>
                           <div>
-                            <div className="font-medium">{p.name}</div>
+                            <div className="font-medium">{p.nome ?? "—"}</div>
                             <div className="text-xs text-muted-foreground">
-                              {p.count} atendimentos
+                              {p.quantidade} atendimentos
                             </div>
                           </div>
                         </div>
-                        <div className="font-semibold">{brl(p.revenue)}</div>
+                        <div className="font-semibold">{brl(p.centavos)}</div>
                       </div>
                     ))}
                   </div>
@@ -423,7 +309,7 @@ function RelatoriosPage() {
                     <TrendingUp className="h-3 w-3 text-status-sucesso-fg" /> Receitas
                   </div>
                   <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
-                    {brl(data.finance.income)}
+                    {brl(data.livro.receitas_centavos)}
                   </div>
                 </Card>
                 <Card className="p-4">
@@ -431,22 +317,23 @@ function RelatoriosPage() {
                     <TrendingDown className="h-3 w-3 text-status-erro-fg" /> Despesas
                   </div>
                   <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
-                    {brl(data.finance.expense)}
+                    {brl(data.livro.despesas_centavos)}
                   </div>
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">Resultado (DRE)</div>
                   <div
-                    className={`text-2xl font-semibold mt-1 ${data.finance.net >= 0 ? "text-status-sucesso-fg " : "text-status-erro-fg "}`}
+                    className={`text-2xl font-semibold mt-1 ${resultado >= 0 ? "text-status-sucesso-fg " : "text-status-erro-fg "}`}
                   >
-                    {brl(data.finance.net)}
+                    {brl(resultado)}
                   </div>
                 </Card>
               </div>
               <Card className="p-4 text-xs text-muted-foreground">
                 DRE (Demonstração do Resultado) simplificado: Receitas − Despesas no período
-                selecionado. A receita de serviços ({brl(data.finance.revenueAppt)}) é registrada
-                automaticamente quando o atendimento é marcado como concluído.
+                selecionado. A receita de serviços ({brl(data.atendimentos.concluidos_centavos)}) é
+                a soma dos preços dos atendimentos concluídos no período. Ela pode ser diferente de
+                Receitas, que segue o que foi cobrado, no dia em que entrou no Financeiro.
               </Card>
             </TabsContent>
           </Tabs>

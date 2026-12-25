@@ -1744,6 +1744,19 @@ Ordem: a migração ANTES do app novo (`/admin/financeiro` só lê por estas rot
 - **Voltar atrás:** `docs/deploy/rollback/20261124003153-desfaz-financeiro-somado-no-banco.sql`. Volte o app ANTES.
   Depois, regere a ACL do corte ou volte o commit.
 
+### 1.58 As contas de Relatórios no banco (migração 003154, R63)
+
+Cria a rotina `brizu_relatorio_da_loja` de `public`, só da dona (`brizu_dona_da_loja`). Não muda tabela, índice nem dado.
+
+Ordem: a migração ANTES do app novo (`/admin/relatorios` só lê por esta rotina). O app antigo segue funcionando.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4).
+- **O que a dona vai notar:** loja com mais de 1.000 atendimentos, lançamentos ou clientes passa a ver números MAIORES.
+  São os certos: a tela antiga fazia a conta só com as 1.000 primeiras linhas.
+- **Se der diferente:** a migração é uma transação só; um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003154-desfaz-relatorios-somados-no-banco.sql`. Volte o app ANTES.
+  Depois, regere a ACL do corte ou volte o commit.
+
 ### 1.59 O fuso da loja nas telas do cliente (migração 003261)
 
 Acrescenta `timezone` à view `client_booked_shops` e `loja_fuso` ao retorno de `brizu_meus_pacotes()`, que é

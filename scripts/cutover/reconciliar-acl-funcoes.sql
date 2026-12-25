@@ -395,6 +395,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_registrar_tentativa_google(uuid,text) FRO
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_tentativa_google(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reivindicacao_supera_remocao() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reivindicacao_supera_remocao() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_relatorio_da_loja(uuid,date,date) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_relatorio_da_loja(uuid,date,date) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_remover_bloqueios_google(uuid,uuid,uuid,uuid[],timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_remover_bloqueios_google(uuid,uuid,uuid,uuid[],timestamp with time zone,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_renovar_ativacao_pix(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
