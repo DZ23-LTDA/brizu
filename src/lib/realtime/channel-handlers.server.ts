@@ -16,6 +16,7 @@ import { registerChannelHandler } from "./outbox-consumer.server";
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
+import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
@@ -193,20 +194,18 @@ async function saveGoogleSyncReceipt(appointmentId: string, shopId: string): Pro
  * mensagem é escolhida por ele: mandar "seu agendamento foi cancelado" para
  * quem acabou de ser marcado como "chegou" seria pior que não mandar nada.
  */
-const WHATSAPP_MESSAGES: Record<string, (startsAt?: string, status?: string) => string | null> = {
+const WHATSAPP_MESSAGES: Record<string, (quando: string, status?: string) => string | null> = {
   APPOINTMENT_CANCELLED: () =>
     "Seu agendamento foi cancelado. Para marcar outro horário, responda esta mensagem.",
-  APPOINTMENT_RESCHEDULED: (startsAt) =>
-    startsAt
-      ? `Seu agendamento foi remarcado para ${formatDateTimeLocal(startsAt)}.`
-      : "Seu agendamento foi remarcado.",
-  APPOINTMENT_STATUS_CHANGED: (startsAt, status) => {
+  APPOINTMENT_RESCHEDULED: (quando) =>
+    quando ? `Seu agendamento foi remarcado para ${quando}.` : "Seu agendamento foi remarcado.",
+  APPOINTMENT_STATUS_CHANGED: (quando, status) => {
     if (status === "canceled" || status === "cancelled") {
       return "Seu agendamento foi cancelado. Para marcar outro horário, responda esta mensagem.";
     }
     if (status === "no_show") return null; // não se avisa alguém de que ele faltou
-    if (status === "confirmed" && startsAt) {
-      return `Seu agendamento está confirmado para ${formatDateTimeLocal(startsAt)}.`;
+    if (status === "confirmed" && quando) {
+      return `Seu agendamento está confirmado para ${quando}.`;
     }
     return null;
   },
@@ -619,18 +618,24 @@ registerChannelHandler("whatsapp", async (event) => {
     return;
   }
 
+  // a hora da mensagem é a da loja. Nada foi enviado ainda: sem o fuso, a fila tenta de novo
+  const { data: loja, error: erroLoja } = await supabaseAdmin
+    .from("shops")
+    .select("name, timezone")
+    .eq("id", event.tenant_id)
+    .maybeSingle();
+  if (erroLoja || !loja?.timezone) throw new Error("whatsapp_shop_read_failed");
+  const quando = payload.starts_at
+    ? formatDateTimeLocal(payload.starts_at, loja.timezone) +
+      avisoDoFuso(payload.starts_at, loja.timezone)
+    : "";
+
   // mudança de status pela equipe (enfileirada pelo gatilho, migração 001510):
   // texto completo com o nome do cliente e da loja; os demais eventos usam o modelo curto
-  let text = WHATSAPP_MESSAGES[event.event_type]?.(payload.starts_at, payload.status);
+  let text = WHATSAPP_MESSAGES[event.event_type]?.(quando, payload.status);
   if (event.event_type === "APPOINTMENT_STATUS_CHANGED") {
-    const { data: loja } = await supabaseAdmin
-      .from("shops")
-      .select("name")
-      .eq("id", event.tenant_id)
-      .maybeSingle();
-    const nomeLoja = (loja as { name?: string } | null)?.name ?? "empresa";
+    const nomeLoja = loja.name ?? "empresa";
     const nome = (client as { name?: string | null } | null)?.name ?? "";
-    const quando = payload.starts_at ? formatDateTimeLocal(payload.starts_at) : "";
     if (payload.status === "confirmed") {
       const deNovo = await linhaDeNovoDoAgendamento(event.tenant_id, payload.appointment_id);
       text = confirmacaoDeHorario({ nome, loja: nomeLoja, quando, deNovo });

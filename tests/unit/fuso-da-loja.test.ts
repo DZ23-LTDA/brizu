@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { mesmoRelogio, nomeDoFuso, relogiosParaEscolher } from "@/lib/loja/fuso-da-loja";
+import {
+  avisoDoFuso,
+  mesmoRelogio,
+  nomeDoFuso,
+  relogiosParaEscolher,
+} from "@/lib/loja/fuso-da-loja";
 
 const AGORA = new Date("2026-12-24T17:32:00Z");
 
@@ -19,6 +24,14 @@ describe("fuso da loja em palavras", () => {
 
   it("fuso desconhecido aparece com o próprio nome, nunca como Brasília", () => {
     expect(nomeDoFuso("America/Lima")).toBe("horário de America/Lima");
+  });
+
+  it("a mensagem só diz o fuso quando a loja não está no relógio de Brasília", () => {
+    expect(avisoDoFuso(AGORA, "America/Sao_Paulo")).toBe("");
+    expect(avisoDoFuso(AGORA, "America/Bahia")).toBe("");
+    expect(avisoDoFuso("2026-12-01T13:00:00Z", "America/Manaus")).toBe(" (horário de Manaus)");
+    // vale o relógio do dia do atendimento: no verão de 2018 a Bahia estava uma hora atrás
+    expect(avisoDoFuso("2018-12-24T17:32:00Z", "America/Bahia")).toBe(" (horário de Brasília)");
   });
 
   it("compara data e hora, não o nome", () => {

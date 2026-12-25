@@ -1,4 +1,4 @@
-import { diaNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { diaNaLoja, FUSO_PLATAFORMA, horarioNaLoja } from "@/lib/shop-clock";
 
 /**
  * Fuso da loja em palavras de gente: a dona responde "que horas são aí?", nunca escolhe um nome
@@ -43,6 +43,14 @@ export function mesmoRelogio(a: string, b: string, agora: Date): boolean {
     diaNaLoja(agora, a) === diaNaLoja(agora, b) &&
     horarioNaLoja(agora, a) === horarioNaLoja(agora, b)
   );
+}
+
+/**
+ * " (horário de Manaus)" para pôr depois da hora em mensagem ao cliente, que pode estar em outro
+ * lugar. Loja no relógio de Brasília não ganha nada: o texto fica como sempre foi.
+ */
+export function avisoDoFuso(instante: string | Date, fuso: string): string {
+  return mesmoRelogio(fuso, FUSO_PLATAFORMA, new Date(instante)) ? "" : ` (${nomeDoFuso(fuso)})`;
 }
 
 /**

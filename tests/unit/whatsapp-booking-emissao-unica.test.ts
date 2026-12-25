@@ -1068,7 +1068,7 @@ describe("respostas e validação", () => {
     expect(
       instanteDoPedido({ date: "2026-12-01", time: "10:00" }, "America/Manaus").toISOString(),
     ).toBe("2026-12-01T14:00:00.000Z");
-    expect((ok as { message: string }).message).toMatch(/10:00/);
+    expect((ok as { message: string }).message).toMatch(/10:00 \(horário de Manaus\)\.$/);
 
     // o mesmo horário de novo, com outro profissional ocupado: sugere no fuso da loja
     const em = (h: string) =>
@@ -1078,7 +1078,9 @@ describe("respostas e validação", () => {
     // a guarda deixa passar 10:00 (só a RPC recusa)
     const conflito = await executeWhatsAppBooking(pedido("prof-b"), 30);
     expect(conflito).toMatchObject({ ok: false, error: "booking_conflict" });
-    expect((conflito as { message: string }).message).toMatch(/11:30, 12:00, 12:30/);
+    expect((conflito as { message: string }).message).toMatch(
+      /11:30, 12:00, 12:30 \(horário de Manaus\)$/,
+    );
   });
 
   it.each([null, "", "Fuso/Inexistente"])(
@@ -1092,11 +1094,11 @@ describe("respostas e validação", () => {
   );
 
   it("instanteDoPedido: hora de parede de São Paulo, qualquer que seja o fuso do processo", () => {
-    expect(instanteDoPedido({ date: "2026-12-01", time: "10:00" }).toISOString()).toBe(
+    expect(instanteDoPedido({ date: "2026-12-01", time: "10:00" }, SP).toISOString()).toBe(
       "2026-12-01T13:00:00.000Z",
     );
     // perto da meia-noite: 23:30 do dia 1 em São Paulo já é dia 2 em UTC
-    expect(instanteDoPedido({ date: "2026-12-01", time: "23:30" }).toISOString()).toBe(
+    expect(instanteDoPedido({ date: "2026-12-01", time: "23:30" }, SP).toISOString()).toBe(
       "2026-12-02T02:30:00.000Z",
     );
     for (const errado of [
@@ -1104,6 +1106,6 @@ describe("respostas e validação", () => {
       { date: "2026-12-01", time: "25:70" },
       { date: "2026-12-01", time: "10h" },
     ])
-      expect(Number.isNaN(instanteDoPedido(errado).getTime())).toBe(true);
+      expect(Number.isNaN(instanteDoPedido(errado, SP).getTime())).toBe(true);
   });
 });

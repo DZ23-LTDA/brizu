@@ -131,8 +131,8 @@ function montar(
       { id: "pro-b", shop_id: "shop-b", user_id: "user-y" },
     ],
     shops: [
-      { id: "shop-a", name: "Loja A" },
-      { id: "shop-b", name: "Loja B" },
+      { id: "shop-a", name: "Loja A", timezone: "America/Sao_Paulo" },
+      { id: "shop-b", name: "Loja B", timezone: "America/Sao_Paulo" },
     ],
     marketplace_shops: [{ id: "shop-a", slug: "loja-a" }],
   };
@@ -177,6 +177,46 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(texto.split("\n")[1]).toBe(
       "Para marcar o mesmo de novo depois: https://brizu.example.com/agendar/loja-a?servico=serv-a&profissional=pro-a&via=whatsapp",
     );
+  });
+
+  it.each([
+    ["APPOINTMENT_STATUS_CHANGED", "confirmed", "está confirmado para"],
+    ["APPOINTMENT_STATUS_CHANGED", "canceled", "seu agendamento na Loja A para"],
+    ["APPOINTMENT_RESCHEDULED", undefined, "foi remarcado para"],
+  ])(
+    "%s %s: a hora é a da loja, com o fuso escrito só fora do de Brasília",
+    async (tipo, status, frase) => {
+      const texto = async (fuso: string) => {
+        montar({}, (t) => {
+          t.shops![0]!.timezone = fuso;
+        });
+        state.sendText.mockClear();
+        await deliver("whatsapp", {
+          ...event,
+          event_type: tipo,
+          payload: { ...event.payload, status, starts_at: "2099-01-10T12:00:00Z" },
+        });
+        return String(state.sendText.mock.calls[0]?.[0]?.text);
+      };
+      expect(await texto("America/Manaus")).toContain(
+        `${frase} 10/01/2099, 08:00 (horário de Manaus)`,
+      );
+      const brasilia = await texto("America/Sao_Paulo");
+      expect(brasilia).toContain(`${frase} 10/01/2099, 09:00`);
+      expect(brasilia).not.toContain("(horário");
+    },
+  );
+
+  it("sem ler o fuso da loja: nada é enviado e a fila tenta de novo", async () => {
+    montar({ erros: { "shops.select": { message: "unavailable" } } });
+    await expect(
+      deliver("whatsapp", {
+        ...event,
+        event_type: "APPOINTMENT_RESCHEDULED",
+        payload: { ...event.payload, starts_at: "2099-01-10T12:00:00Z" },
+      }),
+    ).rejects.toThrow("whatsapp_shop_read_failed");
+    expect(state.sendText).not.toHaveBeenCalled();
   });
 
   it("loja fora da vitrine: confirmação sai sem o link", async () => {

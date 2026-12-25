@@ -1,8 +1,8 @@
-import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { logger } from "@/lib/infra/logger";
 import { ofertaDeVaga } from "@/lib/atendimento/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
+import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
 
 /**
  * Oferta de uma vaga aberta para a lista de espera da loja — o único lugar
@@ -41,6 +41,16 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
   const { data: candidatos, error } = await q;
   if (error) throw new Error(`lista_espera_leitura: ${error.message}`);
   if (!candidatos || candidatos.length === 0) return { offered: 0, falhas: 0 };
+
+  // antes de reservar qualquer candidato: sem o fuso da loja a fila tenta de novo, nunca oferece
+  // a vaga na hora errada
+  const { data: loja, error: erroLoja } = await admin
+    .from("shops")
+    .select("timezone")
+    .eq("id", vaga.shopId)
+    .maybeSingle();
+  if (erroLoja || !loja) throw new Error(`lista_espera_loja: ${erroLoja?.message ?? "sem linha"}`);
+  const quando = dataHora(vaga.slotStart, loja.timezone);
 
   const { sendText } = await import("./atendimento/whatsapp-hub.server");
   let offered = 0;
@@ -89,7 +99,7 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
     const texto = ofertaDeVaga({
       nome: linha.clients?.name,
       servico: linha.services?.name,
-      quando: dataHora(vaga.slotStart),
+      quando,
     });
     try {
       // chave por OFERTA (candidato + vaga): outra vaga no futuro é outra mensagem
@@ -113,12 +123,13 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
   return { offered, falhas };
 }
 
-function dataHora(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    timeZone: DEFAULT_TZ,
+function dataHora(iso: string, fuso: string): string {
+  const texto = new Date(iso).toLocaleString("pt-BR", {
+    timeZone: fuso,
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   });
+  return texto + avisoDoFuso(iso, fuso);
 }

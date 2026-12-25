@@ -21,7 +21,8 @@ import {
 } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { createRequestContext, setRequestContext } from "./correlation.server";
 import { logEvent, metricCounter, METRICS } from "./observability.server";
-import { DEFAULT_TZ, formatTimeLocal, formatDateTimeLocal } from "@/lib/comum/datetime";
+import { formatTimeLocal, formatDateTimeLocal } from "@/lib/comum/datetime";
+import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
 import { zonedLocalEpoch } from "@/lib/availability.server";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -73,7 +74,7 @@ type WhatsAppBookingResult =
  */
 export function instanteDoPedido(
   input: Pick<WhatsAppBookingIntent, "date" | "time">,
-  fuso: string = DEFAULT_TZ,
+  fuso: string,
 ): Date {
   const valido =
     /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") && /^\d{2}:\d{2}$/.test(input.time ?? "");
@@ -83,7 +84,7 @@ export function instanteDoPedido(
 
 function parseBookingIntent(
   input: WhatsAppBookingIntent,
-  fuso: string = DEFAULT_TZ,
+  fuso: string,
 ): {
   valid: boolean;
   error?: string;
@@ -478,7 +479,7 @@ async function executarPedido(
           ? `Próximos horários disponíveis: ${nextSlots
               .slice(0, 3)
               .map((s) => formatTimeLocal(s, fuso))
-              .join(", ")}`
+              .join(", ")}${avisoDoFuso(nextSlots[0]!, fuso)}`
           : "Não há horários disponíveis nas próximas 3 faixas.";
 
       return {
@@ -547,7 +548,7 @@ async function executarPedido(
   return {
     ok: true,
     appointmentId: result.appointmentId,
-    message: `Agendamento confirmado para ${formatDateTimeLocal(startsAt, fuso)}.`,
+    message: `Agendamento confirmado para ${formatDateTimeLocal(startsAt, fuso)}${avisoDoFuso(startsAt, fuso)}.`,
   };
 }
 

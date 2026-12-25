@@ -9,15 +9,18 @@ const m = {
   }>,
   status: new Map<string, string>(),
   enviados: [] as string[],
+  textos: [] as string[],
+  fuso: "America/Sao_Paulo" as string | null,
   falharEnvioPara: null as string | null,
 };
 
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
-  sendText: async (a: { externalId: string }) => {
+  sendText: async (a: { externalId: string; text: string }) => {
     if (m.falharEnvioPara && a.externalId.startsWith(`waitlist:${m.falharEnvioPara}:`)) {
       throw new Error("evolution down");
     }
+    m.textos.push(a.text);
     m.enviados.push(a.externalId.split(":").slice(0, 2).join(":"));
     return { status: "sent", id: "x" };
   },
@@ -58,7 +61,16 @@ vi.mock("@/integrations/supabase/client.server", () => {
     };
     return q;
   };
-  return { supabaseAdmin: { from: tabela } };
+  const loja = () => {
+    const q: Record<string, unknown> = {};
+    for (const k of ["select", "eq"]) q[k] = () => q;
+    q.maybeSingle = async () =>
+      m.fuso
+        ? { data: { timezone: m.fuso }, error: null }
+        : { data: null, error: { message: "banco fora" } };
+    return q;
+  };
+  return { supabaseAdmin: { from: (nome: string) => (nome === "shops" ? loja() : tabela()) } };
 });
 
 import { oferecerVagaParaListaDeEspera } from "@/lib/lista-espera.server";
@@ -80,6 +92,8 @@ describe("oferta da vaga para a lista de espera", () => {
       ["w2", "waiting"],
     ]);
     m.enviados = [];
+    m.textos = [];
+    m.fuso = "America/Sao_Paulo";
     m.falharEnvioPara = null;
   });
 
@@ -88,6 +102,23 @@ describe("oferta da vaga para a lista de espera", () => {
     expect(r).toEqual({ offered: 2, falhas: 0 });
     expect(m.enviados).toEqual(["waitlist:w1", "waitlist:w2"]);
     expect(m.status.get("w1")).toBe("offered");
+  });
+
+  it("a hora da vaga é a da loja, e só fora do relógio de Brasília a mensagem diz o fuso", async () => {
+    await oferecerVagaParaListaDeEspera(VAGA);
+    expect(m.textos[0]).toContain("em 01/12, 10:00. Responda");
+    m.status = new Map([["w1", "waiting"]]);
+    m.textos = [];
+    m.fuso = "America/Manaus";
+    await oferecerVagaParaListaDeEspera(VAGA);
+    expect(m.textos[0]).toContain("em 01/12, 09:00 (horário de Manaus). Responda");
+  });
+
+  it("sem o fuso da loja: ninguém é reservado nem avisado, e a fila tenta de novo", async () => {
+    m.fuso = null;
+    await expect(oferecerVagaParaListaDeEspera(VAGA)).rejects.toThrow("lista_espera_loja");
+    expect(m.status.get("w1")).toBe("waiting");
+    expect(m.enviados).toEqual([]);
   });
 
   it("repetir (nova tentativa da fila) não reenvia a quem já recebeu", async () => {

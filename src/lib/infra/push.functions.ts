@@ -140,11 +140,20 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
     if (!porPessoa.allowed)
       return { ok: false as const, error: "limite", sent: 0, failed: 0, repetivel: true };
 
+    // a equipe lê a hora da loja; quem dispara pode ser o cliente, que não lê shops
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: loja, error: erroLoja } = await supabaseAdmin
+      .from("shops")
+      .select("timezone")
+      .eq("id", data.shopId)
+      .maybeSingle();
+    if (erroLoja || !loja) return { ok: false as const, error: "read_failed", repetivel: true };
+
     const { sendPushToShop } = await import("./push.server");
     const corpo = corpoDoPush([
       client?.name,
       service?.name,
-      startsAt ? formatDateTimeLocal(startsAt) : null,
+      startsAt ? formatDateTimeLocal(startsAt, loja.timezone) : null,
     ]);
 
     const envio = await sendPushToShop(data.shopId, {
