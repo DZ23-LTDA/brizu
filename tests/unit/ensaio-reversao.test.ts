@@ -238,6 +238,110 @@ describe("ensaio da reversão: o roteiro com banco", () => {
   });
 });
 
+describe("ensaio da reversão: leitura cortada do banco não vira resultado", () => {
+  const VERSAO = "20270101000010";
+  const FIM_DO_DUMP =
+    "\n--\n-- PostgreSQL database dump complete\n--\n\n\\unrestrict chaveDeExemplo\n\n";
+  const ESQUEMA = "CREATE TABLE public.a (id int);\nGRANT SELECT ON TABLE public.a TO anon;\n";
+  const ROTINAS = "cron.job: rotina-a | * * * * * | SELECT 1;\ncron.job: fim, 1 rotina(s)\n";
+
+  /** O roteiro com banco contra um docker falso, que devolve o dump e as rotinas pedidos. */
+  function ensaiar(respostas: { dump?: string; temCron?: string; rotinas?: string }) {
+    const r = raizDeExemplo({
+      migracoes: [`${VERSAO}_a.sql`],
+      rollbacks: [`${VERSAO}-desfaz-a.sql`],
+    });
+    writeFileSync(join(r, "dump.txt"), respostas.dump ?? ESQUEMA + FIM_DO_DUMP);
+    writeFileSync(join(r, "tem-cron.txt"), respostas.temCron ?? "t\n");
+    writeFileSync(join(r, "rotinas.txt"), respostas.rotinas ?? ROTINAS);
+    // sempre código 0: é assim que o docker exec devolve uma saída cortada
+    writeFileSync(
+      join(r, "docker"),
+      `#!/bin/sh
+case "$*" in
+  *brizu.ensaio*) echo 0123456789abcdef01234567 ;;
+  *pg_dump*) cat "${r}/dump.txt" ;;
+  *to_regclass*) cat "${r}/tem-cron.txt" ;;
+  *"-U supabase_admin"*) cat > /dev/null; cat "${r}/rotinas.txt" ;;
+  *"-U postgres"*) cat > /dev/null; echo aplicado >> "${r}/aplicados.txt" ;;
+esac
+exit 0
+`,
+      { mode: 0o755 },
+    );
+    const res = spawnSync("sh", [ROTEIRO, "brizu-ensaio-0123456789ab", VERSAO], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${r}:${process.env.PATH}`,
+        ENSAIO_REVERSAO_RAIZ: r,
+        GITHUB_ACTIONS: "",
+        BRIZU_ENSAIO_TOKEN: "",
+      },
+    });
+    const aplicou = spawnSync("test", ["-e", join(r, "aplicados.txt")]).status === 0;
+    return { codigo: res.status, saida: `${res.stdout}${res.stderr}`, aplicou };
+  }
+
+  it("leituras inteiras: aplica, desfaz, reaplica e aprova", () => {
+    const { codigo, saida, aplicou } = ensaiar({});
+    expect(codigo, saida).toBe(0);
+    expect(saida).toContain(`ok: reversão conferida em: ${VERSAO}`);
+    expect(aplicou).toBe(true);
+  });
+
+  it("leituras inteiras com CRLF não são tomadas por corte", () => {
+    const crlf = (texto: string) => texto.replace(/\n/g, "\r\n");
+    const { codigo, saida } = ensaiar({
+      dump: crlf(ESQUEMA + FIM_DO_DUMP),
+      temCron: "t\r\n",
+      rotinas: crlf(ROTINAS),
+    });
+    expect(codigo, saida).toBe(0);
+  });
+
+  it("banco sem pg_cron: não há rotina a comparar, e aprova", () => {
+    const { codigo, saida } = ensaiar({ temCron: "f\n", rotinas: "" });
+    expect(codigo, saida).toBe(0);
+  });
+
+  it("pg_cron instalado e nenhuma rotina agendada: aprova", () => {
+    const { codigo, saida } = ensaiar({ rotinas: "cron.job: fim, 0 rotina(s)\n" });
+    expect(codigo, saida).toBe(0);
+  });
+
+  it.each([
+    ["no meio do esquema", ESQUEMA],
+    ["no meio da própria marca", `${ESQUEMA}\n--\n-- PostgreSQL database dump comp`],
+  ])("dump cortado %s: código 2, diz que foi corte, e nada é aplicado", (_caso, dump) => {
+    const { codigo, saida, aplicou } = ensaiar({ dump });
+    expect(codigo, saida).toBe(2);
+    expect(saida).toContain("FALHA: leitura cortada: o dump do esquema");
+    expect(saida).toContain("falha do ambiente, não da migração");
+    expect(saida).not.toContain("ACHADO");
+    expect(aplicou).toBe(false);
+  });
+
+  it("dump vazio: código 2, com a mensagem própria", () => {
+    const { codigo, saida } = ensaiar({ dump: "" });
+    expect(codigo, saida).toBe(2);
+    expect(saida).toContain("FALHA: o dump do esquema saiu vazio");
+  });
+
+  it("lista de rotinas do pg_cron cortada, ou a consulta sem resposta: código 2", () => {
+    const cortada = ensaiar({ rotinas: "cron.job: rotina-a | * * * * * | SELECT 1;\n" });
+    expect(cortada.codigo, cortada.saida).toBe(2);
+    expect(cortada.saida).toContain("FALHA: leitura cortada: a lista de rotinas do pg_cron");
+    // o fim chegou, mas falta uma rotina: a contagem do banco não bate com o que veio
+    const faltando = ensaiar({ rotinas: ROTINAS.replace("fim, 1 ", "fim, 2 ") });
+    expect(faltando.codigo, faltando.saida).toBe(2);
+    expect(faltando.saida).toContain("FALHA: leitura cortada: a lista de rotinas do pg_cron");
+    const muda = ensaiar({ temCron: "" });
+    expect(muda.codigo, muda.saida).toBe(2);
+    expect(muda.saida).toContain("FALHA: a consulta do pg_cron voltou sem resposta");
+  });
+});
+
 describe("ensaio descartável e ação do CI: só até uma versão (ENSAIO_ATE / ate)", () => {
   const ensaio = readFileSync(join(raiz, "scripts/db/ensaio-descartavel.sh"), "utf8");
   const acao = readFileSync(

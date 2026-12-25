@@ -220,7 +220,15 @@ mostrar_erro() { grep -m3 -E "ERROR|FATAL" "$TMP/saida.txt" | cut -c1-300; }
 
 # o esquema do banco inteiro, normalizado: sem cabeçalho, comentários, SET, \restrict e
 # linhas vazias (o pg_dump do próprio contêiner, mesma versão do servidor; superusuário
-# para ler tudo), mais as rotinas agendadas do pg_cron, que são linhas e não esquema
+# para ler tudo), mais as rotinas agendadas do pg_cron, que são linhas e não esquema.
+# O docker exec pode devolver a saída cortada com código 0 (Docker caindo, PC sem fôlego): o
+# diff acusaria uma diferença de esquema que não existe, ou dois cortes iguais passariam.
+# Por isso cada leitura tem de trazer o fim dela: a última linha de comentário do pg_dump e,
+# nas rotinas, uma linha de fim com a contagem. Cortada, sai com código 2 (ambiente).
+cortado() { # $1 o que veio cortado, $2 arquivo
+  echo "FALHA: leitura cortada: $1 ($(wc -l < "$2" | tr -d ' ') linhas, sem a marca do fim); esta etapa não foi comparada. É falha do ambiente, não da migração: confira o Docker e a carga da máquina e rode de novo num banco descartável novo"
+  exit 2
+}
 despejar() {
   docker exec "$CONTEINER" pg_dump -U supabase_admin -d postgres --schema-only \
     > "$TMP/bruto.sql" 2> "$TMP/dump-erro.txt" || {
@@ -228,19 +236,33 @@ despejar() {
     head -3 "$TMP/dump-erro.txt" | cut -c1-300
     exit 2
   }
+  [ -s "$TMP/bruto.sql" ] || { echo "FALHA: o dump do esquema saiu vazio"; exit 2; }
+  # depois da marca só vêm linhas vazias, "--" e o \unrestrict
+  tail -n 10 "$TMP/bruto.sql" | tr -d '\r' | grep -qx -e '-- PostgreSQL database dump complete' \
+    || cortado "o dump do esquema" "$TMP/bruto.sql"
   normalizar < "$TMP/bruto.sql" > "$1"
   [ -s "$1" ] || { echo "FALHA: o dump do esquema saiu vazio"; exit 2; }
   # sem pg_cron no banco, não há rotina a comparar
   _cron=$(docker exec "$CONTEINER" psql -X -U supabase_admin -d postgres -qAt \
     -c "SELECT to_regclass('cron.job') IS NOT NULL") || { echo "FALHA: não consultei o pg_cron"; exit 2; }
-  [ "$_cron" = "t" ] || return 0
+  case "$(printf '%s' "$_cron" | tr -d '\r')" in
+    t) ;;
+    f) return 0 ;;
+    *) echo "FALHA: a consulta do pg_cron voltou sem resposta (veio '$_cron')"; exit 2 ;;
+  esac
   docker exec -i "$CONTEINER" psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -qAt \
-    >> "$1" 2> "$TMP/cron-erro.txt" <<'SQL' || { echo "FALHA: não li as rotinas do pg_cron"; head -3 "$TMP/cron-erro.txt"; exit 2; }
+    > "$TMP/cron.txt" 2> "$TMP/cron-erro.txt" <<'SQL' || { echo "FALHA: não li as rotinas do pg_cron"; head -3 "$TMP/cron-erro.txt"; exit 2; }
 SELECT 'cron.job: ' || coalesce(jobname, '(sem nome)') || ' | ' || schedule || ' | ' || command
        || ' | ' || database || ' | ' || username || ' | ' || active
   FROM cron.job
  ORDER BY jobname, schedule, command;
+SELECT 'cron.job: fim, ' || count(*) || ' rotina(s)' FROM cron.job;
 SQL
+  # a contagem do banco tem de bater com as rotinas que chegaram (o comando de uma rotina tem várias linhas)
+  _n=$(grep '^cron\.job: ' "$TMP/cron.txt" | grep -vc '^cron\.job: fim, ')
+  [ "$(tail -n 1 "$TMP/cron.txt" | tr -d '\r')" = "cron.job: fim, $_n rotina(s)" ] \
+    || cortado "a lista de rotinas do pg_cron" "$TMP/cron.txt"
+  cat "$TMP/cron.txt" >> "$1"
 }
 
 # Um TRECHO: versões seguidas com rollback, a partir do estado atual do banco. Um
