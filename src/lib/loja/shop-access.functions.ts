@@ -49,10 +49,10 @@ export const inviteShopMember = createServerFn({ method: "POST" })
     // Reaproveita conta existente; senao, convida por e-mail (SMTP do GoTrue).
     let userId: string | null = null;
     let invited = false;
-    const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const found = list?.users?.find((u) => (u.email ?? "").toLowerCase() === email);
+    const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
+    const found = await contaPorEmail(supabaseAdmin, email);
     if (found) {
-      userId = found.id;
+      userId = found;
     } else {
       const { data: inv, error: invErr } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
         data: data.fullName ? { full_name: data.fullName } : {},

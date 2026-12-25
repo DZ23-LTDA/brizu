@@ -205,11 +205,12 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: existing } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    let owner = existing?.users?.find(
-      (u) => (u.email ?? "").toLowerCase() === data.email.toLowerCase(),
-    );
-    if (!owner) {
+    const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
+    const contaId = await contaPorEmail(supabaseAdmin, data.email);
+    let owner: { id: string };
+    if (contaId) {
+      owner = { id: contaId };
+    } else {
       const { data: inv, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(data.email, {
         data: { full_name: data.name },
       });

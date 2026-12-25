@@ -60,16 +60,11 @@ async function profissionalDaLoja(shopId: string, professionalId: string) {
   return data;
 }
 
-async function acharContaPorEmail(email: string) {
+async function acharContaPorEmail(email: string): Promise<{ id: string } | null> {
   const db = await admin();
-  for (let pagina = 1; pagina <= 20; pagina++) {
-    const { data, error } = await db.auth.admin.listUsers({ page: pagina, perPage: 1000 });
-    if (error) throw new Error("Não foi possível conferir a conta.");
-    const achou = data.users.find((u) => (u.email ?? "").toLowerCase() === email);
-    if (achou) return achou;
-    if (data.users.length < 1000) return null;
-  }
-  return null;
+  const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
+  const id = await contaPorEmail(db, email);
+  return id ? { id } : null;
 }
 
 /** Último envio por profissional (por instância do servidor: freio contra repetição, não garantia global). */

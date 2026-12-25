@@ -61,8 +61,15 @@ export const redeemShopClaimInvite = createServerFn({ method: "POST" })
     // The original flow called `auth.admin.updateUserById(..., { password })`
     // for any pre-existing email — a critical takeover primitive. Now we
     // require the user to authenticate themselves before claiming.
-    const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
-    const existing = list?.users.find((u) => u.email?.toLowerCase() === data.email.toLowerCase());
+    // Quem tem o convite escolhe o e-mail (sent_to é texto livre, não amarra identidade): a pergunta
+    // "esse e-mail já tem conta?" abaixo é, na prática, uma sondagem. A consulta agora é completa
+    // (não só as primeiras contas), então ela é limitada por CONVITE: tentar e-mails em série com um
+    // convite vazado não é viável. Fecha em erro (sem resposta do limite, nada é perguntado).
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
+    const limite = await checkRateLimit(`resgate-de-loja:${hash}`, 10, 3600);
+    if (!limite.allowed) throw new Error("rate_limit_exceeded");
+    const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
+    const existing = await contaPorEmail(supabaseAdmin, data.email);
 
     let userId: string;
     let createdNow = false;

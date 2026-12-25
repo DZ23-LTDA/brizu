@@ -16443,6 +16443,10 @@ export type Database = {
         Args: { _hash: string }
         Returns: boolean
       }
+      brizu_conta_por_email: {
+        Args: { _email: string }
+        Returns: string
+      }
       brizu_confirmar_presenca_do_cliente: {
         Args: { _appointment_id: string }
         Returns: string

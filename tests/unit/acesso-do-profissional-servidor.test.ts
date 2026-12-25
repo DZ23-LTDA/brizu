@@ -82,6 +82,13 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: (nome: string) => tabela(nome),
     rpc: (nome: string, args: unknown) => {
       banco.rpcs.push({ nome, args });
+      if (nome === "brizu_conta_por_email") {
+        const e = String((args as { _email: string })._email)
+          .trim()
+          .toLowerCase();
+        const c = banco.contas.find((x) => (x.email ?? "").toLowerCase() === e);
+        return Promise.resolve({ data: c?.id ?? null, error: null });
+      }
       if (nome === "ligar_conta_ao_profissional") {
         return Promise.resolve(
           banco.ligarErro

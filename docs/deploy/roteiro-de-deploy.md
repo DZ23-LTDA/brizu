@@ -1524,6 +1524,17 @@ esse objeto for apagado numa migração posterior.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003144-desfaz-revoga-rotinas-e-tabelas-sem-chamador.sql` devolve os
   privilégios. ATENÇÃO: reabre dado de cliente à API direta; só se uma tela depender disso.
 
+### 1.45 Conta por e-mail numa leitura (migração 003152, R63 lote 2)
+
+Quatro caminhos do servidor perguntavam "esse e-mail já tem conta?" varrendo o Auth com `listUsers`: três liam só a
+primeira página (200 a 1.000 contas) e o acesso do profissional parava em 20 páginas, e todos tratavam erro de leitura
+como "não existe". Passam a chamar `public.brizu_conta_por_email` (só `service_role`): e-mail normalizado dos dois
+lados, conta apagada não conta, e-mail com conta comum e SSO devolve a comum. Erro de leitura agora PARA a operação.
+
+- **Ordem:** aplique a migração ANTES de subir o app novo (o app novo chama a função).
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003152-desfaz-conta-por-email.sql` remove a função (volte o app antes).
+
 ---
 
 ## Etapa 2 — Abrir a janela
