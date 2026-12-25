@@ -66,3 +66,42 @@ describe("painel: pagamento do agendamento", () => {
     expect(screen.queryByText(/pago|aguardando|estornado/i)).toBeNull();
   }, 180_000);
 });
+
+describe("painel: número do comprovante", () => {
+  const paga = (id: string, status: string, criado: string) => ({
+    id,
+    status,
+    amount_cents: 3000,
+    refunded_cents: 0,
+    method: "PIX",
+    created_at: criado,
+  });
+
+  it("mostra o mesmo número do comprovante do cliente, só de pagamentos recebidos", async () => {
+    banco.linhas = [
+      paga("c0ffee12-3456-4789-8abc-def012345678", "PAID", "2026-11-28T10:00:00Z"),
+      paga("deadbeef-0000-4000-8000-000000000000", "PENDING", "2026-11-28T11:00:00Z"),
+    ];
+    await montar();
+    expect(await screen.findByText("Comprovante C0FFEE12")).toBeTruthy();
+    expect(screen.queryByText(/DEADBEEF/)).toBeNull();
+  });
+
+  it("dois pagamentos recebidos: os dois números, o mais novo primeiro", async () => {
+    banco.linhas = [
+      paga("aaaaaaaa-0000-4000-8000-000000000000", "PAID", "2026-11-28T10:00:00Z"),
+      paga("bbbbbbbb-0000-4000-8000-000000000000", "REFUNDED", "2026-11-28T11:00:00Z"),
+    ];
+    await montar();
+    expect(await screen.findByText("Comprovantes BBBBBBBB, AAAAAAAA")).toBeTruthy();
+  });
+
+  it("aguardando pagamento: nenhum número", async () => {
+    banco.linhas = [
+      paga("c0ffee12-3456-4789-8abc-def012345678", "PENDING", "2026-11-28T10:00:00Z"),
+    ];
+    await montar();
+    await screen.findByText("Aguardando pagamento online");
+    expect(screen.queryByText(/Comprovante/)).toBeNull();
+  });
+});

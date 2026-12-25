@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/comum/format";
+import { numeroDoComprovante } from "@/lib/comum/numero-do-comprovante";
 import {
   escolherPagamento,
   saldoEstornavel,
@@ -32,6 +33,9 @@ import { paymentsClient } from "@/lib/financeiro/payments-api";
  * abrir a confirmação e reusada em repetições do mesmo pedido.
  */
 type Linha = LinhaDePagamento & { id: string; refunded_cents: number | null };
+
+/** Status de pagamento que gera comprovante para o cliente. */
+const COM_COMPROVANTE = new Set(["PAID", "PARTIALLY_REFUNDED", "REFUNDED", "CHARGEBACK"]);
 
 const ROTULO: Record<string, { texto: string; tom: "ok" | "espera" | "alerta" | "neutro" }> = {
   PAID: { texto: "Pago online", tom: "ok" },
@@ -60,6 +64,8 @@ const MENSAGEM_DO_ERRO: Record<string, string> = {
 
 export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: string }) {
   const [linha, setLinha] = useState<Linha | null>(null);
+  // o cliente vê todos os pagamentos recebidos: a loja também tem os números de todos
+  const [numeros, setNumeros] = useState<string[]>([]);
   const [rodada, setRodada] = useState(0);
   const [confirmando, setConfirmando] = useState(false);
   const [chave, setChave] = useState<string | null>(null);
@@ -74,6 +80,7 @@ export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: strin
   // pendência, diálogo) — sem isso o botão estornaria o pagamento antigo
   useEffect(() => {
     setLinha(null);
+    setNumeros([]);
     setChave(null);
     setPedidoPendente(false);
     setConfirmando(false);
@@ -110,8 +117,15 @@ export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: strin
       .eq("provider", "STRIPE")
       .then(({ data, error }) => {
         if (!vivo || error) return;
-        const nova = escolherPagamento((data ?? []) as Linha[]);
+        const linhas = (data ?? []) as Linha[];
+        const nova = escolherPagamento(linhas);
         setLinha(nova);
+        setNumeros(
+          linhas
+            .filter((l) => Boolean(l.id) && COM_COMPROVANTE.has(l.status))
+            .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+            .map((l) => numeroDoComprovante(l.id)),
+        );
         // a confirmação da Stripe chegou: estorno concluído, chave nova da próxima vez
         if (nova && saldoEstornavel(nova) === 0) {
           setPedidoPendente(false);
@@ -173,6 +187,11 @@ export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: strin
           ? ` · estornado ${formatMoney((linha.refunded_cents ?? 0) / 100)}`
           : ""}
       </span>
+      {numeros.length > 0 && (
+        <span className="text-muted-foreground tabular-nums">
+          {numeros.length === 1 ? "Comprovante" : "Comprovantes"} {numeros.join(", ")}
+        </span>
+      )}
       {pedidoPendente && saldo > 0 && (
         <span className="text-muted-foreground">Estorno em processamento</span>
       )}
