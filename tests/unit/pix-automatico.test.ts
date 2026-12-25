@@ -102,7 +102,7 @@ describe("criação da sessão (cartão + Pix, intenção persistida, recuo)", (
           }
           return { ...linha };
         },
-        clienteDaLoja: async () => null,
+        clienteDaPessoa: async () => null,
         reservarMeio: async () => reservaLivre,
         tomarCriacao: async () => criacaoLivre,
         avancarSemSessao: async (_id: string, r: number) => {
@@ -569,7 +569,7 @@ describe("sessão concluída devolvida pela chave", () => {
         return { id: "int-1", rodada, session_id: null, session_url: null };
       },
       gravarSessao: async () => true,
-      clienteDaLoja: async () => null,
+      clienteDaPessoa: async () => null,
       reservarMeio: async () => true,
       liberarMeio: async () => {},
       tomarCriacao: async () => true,

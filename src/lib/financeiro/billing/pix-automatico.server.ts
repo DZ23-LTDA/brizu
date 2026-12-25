@@ -39,8 +39,12 @@ type RepositorioIntencoes = {
   novaRodada(id: string, rodadaAtual: number): Promise<LinhaIntencao>;
   /** true = gravou (1 linha); false = não confirmou (a sessão segue recuperável pela chave). */
   gravarSessao(id: string, rodada: number, sessionId: string, url: string): Promise<boolean>;
-  /** Cliente Stripe que a loja já tem neste ambiente (reaproveitado no checkout). */
-  clienteDaLoja(loja: string, ambiente: string): Promise<string | null>;
+  /** Cliente Stripe que ESTA pessoa já tem nesta loja e ambiente, só dela (reaproveitado no checkout). */
+  clienteDaPessoa(
+    loja: string,
+    usuario: string,
+    ambiente: Intencao["ambiente"],
+  ): Promise<string | null>;
   /** Reserva atômica do meio (Stripe) antes de criar a sessão; false = Pix pendente. */
   reservarMeio(loja: string, dono: string, ateMs?: number): Promise<boolean>;
   /** Toma a criação desta rodada (uma requisição por vez); false = outra está criando. */
@@ -196,17 +200,13 @@ function repositorioNoBanco(): RepositorioIntencoes {
         .is("session_id", null);
       if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
     },
-    async clienteDaLoja(loja, ambiente) {
-      const { data, error } = await (await admin())
-        .from("stripe_subscriptions")
-        .select("stripe_customer_id")
-        .eq("shop_id", loja)
-        .eq("environment", ambiente)
-        .neq("stripe_customer_id", "")
-        .order("updated_at", { ascending: false })
-        .limit(1);
-      if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
-      return (data?.[0] as { stripe_customer_id?: string } | undefined)?.stripe_customer_id ?? null;
+    async clienteDaPessoa(loja, usuario, ambiente) {
+      const { clienteDaPessoa } = await import("@/lib/financeiro/billing/cartao-e-faturas.server");
+      try {
+        return await clienteDaPessoa(loja, usuario, ambiente);
+      } catch (e) {
+        throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL", { cause: e });
+      }
     },
   };
 }
@@ -328,6 +328,17 @@ export async function criarSessaoCartaoEPix(
   repo: RepositorioIntencoes = repositorioNoBanco(),
 ): Promise<ResultadoCheckout> {
   let linha = await repo.reservar(intencao);
+  // o cadastro da própria pessoa; sem um, a Stripe cria (nunca o de quem contratou antes)
+  const cliente = await repo.clienteDaPessoa(intencao.loja, intencao.usuario, intencao.ambiente);
+  /** Sessão aberta que serve a este pedido: mesmo preço, mesma pessoa e nenhum cadastro alheio. */
+  const serve = (s: Stripe.Checkout.Session) => {
+    const doCadastro = typeof s.customer === "string" ? s.customer : (s.customer?.id ?? null);
+    return (
+      s.metadata?.price_id === intencao.preco &&
+      s.metadata?.userId === intencao.usuario &&
+      (doCadastro === null || doCadastro === cliente)
+    );
+  };
 
   // 1) a loja já tem sessão nesta intenção
   if (linha.session_id) {
@@ -335,10 +346,7 @@ export async function criarSessaoCartaoEPix(
     try {
       const atual = await stripe.checkout.sessions.retrieve(anterior);
       if (atual.status === "open") {
-        const mesma =
-          atual.metadata?.price_id === intencao.preco &&
-          atual.metadata?.userId === intencao.usuario;
-        if (mesma) {
+        if (serve(atual)) {
           if (!atual.url) return { tipo: "ambigua" };
           // a reserva do meio passa a cobrir até a sessão vencer (com folga)
           const vence = atual.expires_at
@@ -349,7 +357,7 @@ export async function criarSessaoCartaoEPix(
           }
           return { tipo: "ok", url: atual.url, id: atual.id };
         }
-        // outro plano/usuário: expira a aberta (só uma por loja) e segue
+        // outro plano, pessoa ou cadastro: expira a aberta (só uma por loja) e segue
         try {
           await stripe.checkout.sessions.expire(atual.id);
         } catch (e) {
@@ -424,12 +432,7 @@ export async function criarSessaoCartaoEPix(
       // MESMO plano e usuário
       try {
         const outra = await stripe.checkout.sessions.retrieve(linha.session_id);
-        if (
-          outra.status === "open" &&
-          outra.url &&
-          outra.metadata?.price_id === intencao.preco &&
-          outra.metadata?.userId === intencao.usuario
-        ) {
+        if (outra.status === "open" && outra.url && serve(outra)) {
           return { tipo: "ok", url: outra.url, id: outra.id };
         }
       } catch (e) {
@@ -441,8 +444,7 @@ export async function criarSessaoCartaoEPix(
     }
   }
 
-  // 2) cria — reaproveitando o cliente Stripe da loja, se já existir
-  const cliente = await repo.clienteDaLoja(intencao.loja, intencao.ambiente);
+  // 2) cria
   const chave = `brizu-checkout:${linha.id}:${linha.rodada}`;
   // só o preço vai na metadata (o caminho fica no banco): tela e API mandam os
   // MESMOS dados, exigência da chave de idempotência compartilhada

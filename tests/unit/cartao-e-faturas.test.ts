@@ -29,6 +29,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           filtros[coluna] = valor;
           return q;
         },
+        in: () => q,
+        neq: () => Promise.resolve({ data: [], error: null }),
         order: () =>
           Promise.resolve(
             m.erroDaLeitura
@@ -194,6 +196,13 @@ describe("texto e botão de cada estado", () => {
     ["vencida e sem cartão", sem("manual"), "RESTRICTED", /não está em dia/, false],
     ["estado não lido", sem("manual"), null, /Não há cartão cadastrado/, false],
     ["de outra pessoa", { situacao: "de_outra_pessoa" } as const, "FULL", /outra pessoa/, false],
+    [
+      "cadastro misturado",
+      { situacao: "cadastro_misturado", assinatura: "active", cancelaNoFim: false } as const,
+      "FULL",
+      /outra pessoa.*suporte/,
+      false,
+    ],
     ["não é a dona", { situacao: "nao_e_dona" } as const, "FULL", /Só a dona/, false],
   ])("%s", (_nome, cobranca, acesso, texto, abre) => {
     const conteudo = conteudoDeCartaoEFaturas(cobranca, acesso);
@@ -209,6 +218,10 @@ describe("texto e botão de cada estado", () => {
     expect(renovacaoNoCartao(cadastro("paused"))).toBe("pausada");
     expect(renovacaoNoCartao(cadastro("canceled"))).toBe("nao");
     expect(renovacaoNoCartao({ situacao: "de_outra_pessoa" })).toBe("de_outra_pessoa");
+    // o cadastro não abre, mas a cobrança dela continua: a tela não pode dizer que não há renovação
+    expect(renovacaoNoCartao({ ...cadastro("active"), situacao: "cadastro_misturado" })).toBe(
+      "renova",
+    );
     expect(renovacaoNoCartao(undefined)).toBe("nao");
   });
 });

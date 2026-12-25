@@ -221,6 +221,7 @@ export async function openStripePortal(
   const { cadastroNaStripe } = await import("@/lib/financeiro/billing/cartao-e-faturas.server");
   const cadastro = await cadastroNaStripe(shopId, userId, env);
   if (cadastro.tipo === "de_outra_pessoa") throw new Error("FORBIDDEN");
+  if (cadastro.tipo === "misturado") throw new Error("CADASTRO_MISTURADO");
   if (cadastro.tipo === "sem_cadastro") throw new Error("SEM_CADASTRO_NO_PROVEDOR");
 
   const siteOrigin = origemDoCheckout();

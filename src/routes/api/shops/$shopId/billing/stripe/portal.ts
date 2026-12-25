@@ -32,6 +32,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/portal")
           if (message === "STRIPE_NOT_CONFIGURED") throw notConfigured("stripe_env_missing");
           if (message === "FORBIDDEN") throw forbidden();
           if (message === "SEM_CADASTRO_NO_PROVEDOR") throw new ApiError(409, "NO_BILLING_ACCOUNT");
+          if (message === "CADASTRO_MISTURADO") throw new ApiError(409, "SHARED_BILLING_ACCOUNT");
           logger.error("[billing] portal do provedor não abriu", e, { loja: params.shopId });
           throw e;
         }

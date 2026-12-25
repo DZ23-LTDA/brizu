@@ -124,7 +124,9 @@ function AssinaturasPage() {
               ? "Só quem contratou a assinatura pode abrir o cartão e as faturas."
               : code === "NO_BILLING_ACCOUNT"
                 ? "Não há cartão cadastrado nesta empresa."
-                : "Não foi possível abrir o cartão e as faturas agora. Tente de novo em instantes.",
+                : code === "SHARED_BILLING_ACCOUNT"
+                  ? "Este cadastro também tem dados de outra pessoa. Fale com o suporte do Brizu."
+                  : "Não foi possível abrir o cartão e as faturas agora. Tente de novo em instantes.",
         );
       }
       return json.data.portalUrl;

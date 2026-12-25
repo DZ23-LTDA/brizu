@@ -9,7 +9,12 @@ export type CobrancaDaLoja =
   | { situacao: "de_outra_pessoa" }
   /** não há cliente no provedor: teste grátis, Pix ou plano liberado pela equipe */
   | { situacao: "sem_cadastro"; origem: string | null }
-  | { situacao: "com_cadastro"; assinatura: string; cancelaNoFim: boolean };
+  /** misturado: o cadastro no provedor também tem dados de outra pessoa, e não abre para nenhuma das duas */
+  | {
+      situacao: "com_cadastro" | "cadastro_misturado";
+      assinatura: string;
+      cancelaNoFim: boolean;
+    };
 
 export type RenovacaoNoCartao =
   | "renova"
@@ -25,7 +30,9 @@ export type RenovacaoNoCartao =
  */
 export function renovacaoNoCartao(cobranca: CobrancaDaLoja | undefined): RenovacaoNoCartao {
   if (cobranca?.situacao === "de_outra_pessoa") return "de_outra_pessoa";
-  if (cobranca?.situacao !== "com_cadastro") return "nao";
+  if (cobranca?.situacao !== "com_cadastro" && cobranca?.situacao !== "cadastro_misturado") {
+    return "nao";
+  }
   switch (cobranca.assinatura) {
     case "active":
     case "trialing":
@@ -72,6 +79,12 @@ export function conteudoDeCartaoEFaturas(
   switch (cobranca.situacao) {
     case "com_cadastro":
       return { texto: comCadastro(cobranca.assinatura, cobranca.cancelaNoFim), abre: true };
+    case "cadastro_misturado":
+      return {
+        texto:
+          "O cadastro do cartão desta empresa ficou junto com o de outra pessoa que já contratou o plano. Para proteger as duas, ele não abre por aqui. Fale com o suporte do Brizu para trocar o cartão, receber suas faturas ou cancelar.",
+        abre: false,
+      };
     case "nao_e_dona":
       return { texto: "Só a dona da empresa pode ver o cartão e as faturas.", abre: false };
     case "de_outra_pessoa":

@@ -1253,3 +1253,19 @@ select l.id,
         and not (l.contato ~ '^[0-9+(). -]+$'
                  and length(regexp_replace(l.contato, '[^0-9]', '', 'g')) between 10 and 15))
  order by motivo, l.id;
+
+-- 99) R64: cliente da Stripe ligado a mais de uma pessoa. SOMENTE LEITURA, não bloqueia. Até a R64, o checkout
+--     reaproveitava o último cliente da LOJA: depois de uma troca de dona, a nova contratava dentro do cadastro da
+--     anterior e abria o cartão, o e-mail e as faturas dela. O app novo não abre esses cadastros para ninguém.
+--     Esperado: nenhuma linha. Se vier linha, as pessoas listadas estão no mesmo cadastro: na Stripe, a assinatura
+--     de cada uma precisa ir para um cliente próprio (cancelar no fim do período e contratar de novo), e avalie com
+--     a dona da plataforma se houve acesso indevido a dado pessoal (LGPD). Só ids e situação.
+select a.stripe_customer_id, a.environment,
+       count(distinct a.user_id) as pessoas,
+       string_agg(distinct a.user_id::text, ', ') as contas,
+       string_agg(distinct coalesce(a.shop_id::text, 'sem loja'), ', ') as lojas,
+       count(*) filter (where a.status in ('active', 'trialing', 'past_due', 'unpaid', 'paused')) as ainda_cobram
+  from public.stripe_subscriptions a
+ where a.stripe_customer_id <> ''
+ group by a.stripe_customer_id, a.environment
+having count(distinct a.user_id) > 1;
