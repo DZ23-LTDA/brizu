@@ -127,6 +127,22 @@ export async function situacaoDoPagamento(posse: PosseDoAgendamento): Promise<Si
 }
 
 /**
+ * Comprovante do pagamento para quem pagou como CONVIDADO: a loja e a ficha saem do token de posse
+ * (nunca do corpo do pedido) e a função do banco (só service_role) confere que o agendamento é de
+ * ambas antes de montar o comprovante: o mesmo da conta, sem id do provedor. null: não há comprovante
+ * (sem pagamento que recebeu dinheiro, ou agendamento que já não é desta loja e ficha).
+ */
+export async function comprovanteDoConvidado(posse: PosseDoAgendamento): Promise<unknown | null> {
+  const { data, error } = await supabaseAdmin.rpc("brizu_comprovante_do_convidado", {
+    _appointment_id: posse.agendamentoId,
+    _shop_id: posse.lojaId,
+    _client_id: posse.clienteId,
+  });
+  if (error) throw new Error("COMPROVANTE_LEITURA_FALHOU");
+  return data ?? null;
+}
+
+/**
  * Até quando o horário DESTE agendamento fica reservado esperando o pagamento
  * (G6, item 8): o payment_hold_until real, gravado com o agendamento. O
  * agendamento é o do token de posse (que a tela escolhe pela chave ?p= da URL),

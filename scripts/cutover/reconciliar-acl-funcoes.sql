@@ -186,6 +186,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_comissoes_pagar_todas(uuid,uuid,timestamp
 GRANT EXECUTE ON ROUTINE public.brizu_comissoes_pagar_todas(uuid,uuid,timestamp with time zone,bigint,bigint) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_comissoes_resumo(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_comissoes_resumo(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_comprovante_do_convidado(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_comprovante_do_convidado(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_comprovante_do_sinal(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_comprovante_do_sinal(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_conciliacao_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;

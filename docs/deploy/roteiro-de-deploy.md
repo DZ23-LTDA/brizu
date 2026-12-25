@@ -1663,6 +1663,16 @@ MEI antiga perde o CPF do fim do nome no banco); a frase "não é nota fiscal" m
 - **Antes do push:** nada a conferir em dados. Não muda dado.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003270-desfaz-comprovante-do-sinal.sql` remove as funções (volte o app antes).
 
+### 1.55 Comprovante do sinal para quem pagou sem conta (migração 003271)
+
+`brizu_comprovante_do_convidado(agendamento, loja, ficha)`, só `service_role`: a tela do pagamento prova a posse pelo
+token que já existe (2 horas, só na sessão do navegador de quem agendou) e o servidor passa a loja e a ficha que
+saíram do token. Devolve o MESMO comprovante da conta (`private.brizu_montar_comprovante`, migração 003270).
+
+- **Ordem:** a migração ANTES do app novo. Depende da 003270.
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003271-desfaz-comprovante-do-convidado.sql` remove a função (volte o app antes).
+
 ---
 
 ## Etapa 2 — Abrir a janela

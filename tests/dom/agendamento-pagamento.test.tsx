@@ -156,6 +156,16 @@ describe("tela /agendamento/pagamento", () => {
     await montar();
     expect(await screen.findByText("Pagamento confirmado")).toBeTruthy();
     expect(api.token).toHaveBeenCalledWith("99999999-9999-4999-8999-999999999999");
+    // quem pagou sem conta tem o comprovante na própria tela
+    expect(screen.getByRole("button", { name: "Comprovante do pagamento" })).toBeTruthy();
+  }, 180_000);
+
+  it("pendente: nada de comprovante (ainda não há dinheiro recebido)", async () => {
+    busca.valor = { status: "cancelado", p: "99999999-9999-4999-8999-999999999999" };
+    api.consultar.mockResolvedValue("pendente");
+    await montar();
+    await screen.findByText("Pagamento não concluído");
+    expect(screen.queryByRole("button", { name: "Comprovante do pagamento" })).toBeNull();
   }, 180_000);
 
   describe("calendário depois de pagar o sinal", () => {

@@ -258,6 +258,73 @@ describe("B11.4 — pagar com o token", () => {
   });
 });
 
+describe("comprovante do convidado (acao: comprovante)", () => {
+  const COMPROVANTE = { numero: "A1B2C3D4", estado: "pago" };
+  function comRpc(retorno: { data: unknown; error: unknown }) {
+    const rpc = vi.fn().mockResolvedValue(retorno);
+    estado.sb = makeSupabaseMock(
+      { appointments: [{ id: AG, shop_id: LOJA, client_id: CLIENTE }], customer_payments: [] },
+      { gravar: true, rpc: { brizu_comprovante_do_convidado: rpc } },
+    );
+    return rpc;
+  }
+
+  it("loja e ficha saem do TOKEN; o corpo não decide nada", async () => {
+    const rpc = comRpc({ data: COMPROVANTE, error: null });
+    const r = await post({
+      token: await token(),
+      acao: "comprovante",
+      agendamentoId: OUTRO_AG,
+      lojaId: OUTRA_LOJA,
+      clienteId: "00000000-0000-4000-8000-000000000000",
+    });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, data: { comprovante: COMPROVANTE } });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls[0]![0]).toEqual({
+      _appointment_id: AG,
+      _shop_id: LOJA,
+      _client_id: CLIENTE,
+    });
+  });
+
+  it("sem comprovante (o banco devolve nulo): { comprovante: null }", async () => {
+    comRpc({ data: null, error: null });
+    const r = await post({ token: await token(), acao: "comprovante" });
+    expect(await r.json()).toEqual({ ok: true, data: { comprovante: null } });
+  });
+
+  it.each([
+    ["vencido", async () => token(undefined, Date.now() - 3 * 60 * 60 * 1000)],
+    ["lixo", async () => "v1.lixo.assinatura-falsa"],
+  ])("token %s: 401 e o banco nem é chamado", async (_nome, fazer) => {
+    const rpc = comRpc({ data: COMPROVANTE, error: null });
+    const r = await post({ token: await fazer(), acao: "comprovante" });
+    expect(r.status).toBe(401);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("erro do banco: 503 (tentar de novo), nunca 'sem comprovante'", async () => {
+    comRpc({ data: null, error: { message: "boom" } });
+    const r = await post({ token: await token(), acao: "comprovante" });
+    expect(r.status).toBe(503);
+  });
+
+  it("tem contador próprio (por IP), nem o das consultas nem o de abrir o Checkout", async () => {
+    comRpc({ data: COMPROVANTE, error: null });
+    await post({ token: await token(), acao: "comprovante" });
+    expect(estado.limite.mock.calls[0]![0]).toMatch(/^agendamento_pagamento_comprovante:/);
+  });
+
+  it("limite estourado: 429 sem chamar o banco", async () => {
+    const rpc = comRpc({ data: COMPROVANTE, error: null });
+    estado.limite.mockResolvedValue({ allowed: false, retryAfter: 30 });
+    const r = await post({ token: await token(), acao: "comprovante" });
+    expect(r.status).toBe(429);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe("B11.4 — consultar a situação", () => {
   it.each([
     [["PAID"], "pago"],

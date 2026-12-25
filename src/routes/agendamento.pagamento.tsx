@@ -7,6 +7,7 @@ import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calend
 import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
+import { ComprovanteDoConvidado } from "@/components/app/comprovante-do-convidado";
 import {
   guardarCompromissoDoPagamento,
   guardarLojaDoPagamento,
@@ -258,6 +259,12 @@ function PagamentoDoAgendamentoPage() {
               texto={textoDaReserva(reservadoAte, agora)}
             />
           )}
+
+          {token &&
+          tela.fase === "situacao" &&
+          (situacao === "pago" || situacao === "estornado" || situacao === "contestado") ? (
+            <ComprovanteDoConvidado token={token} />
+          ) : null}
 
           {situacao === "pago" && compromisso ? (
             <ComoChegarECalendario

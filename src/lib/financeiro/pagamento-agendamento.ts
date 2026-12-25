@@ -240,7 +240,10 @@ export function urlDoCheckoutValida(url: string): boolean {
   }
 }
 
-async function pedir<T>(corpo: { token: string; acao: "pagar" | "consultar" }): Promise<T> {
+async function pedir<T>(corpo: {
+  token: string;
+  acao: "pagar" | "consultar" | "comprovante";
+}): Promise<T> {
   const resp = await fetch("/api/public/agendamento-pagamento", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -263,6 +266,12 @@ export function pedirPagamento(token: string): Promise<RespostaDoPagamento> {
 
 export async function consultarPagamento(token: string): Promise<SituacaoDoPagamento> {
   return (await pedir<{ situacao: SituacaoDoPagamento }>({ token, acao: "consultar" })).situacao;
+}
+
+/** O comprovante (cru, como o banco devolve) de quem pagou sem conta; null: não há. Falha lança. */
+export async function pedirComprovanteDoConvidado(token: string): Promise<unknown | null> {
+  const r = await pedir<{ comprovante: unknown | null }>({ token, acao: "comprovante" });
+  return r.comprovante ?? null;
 }
 
 /** null = não deu para saber (falha): a tela não promete pagamento no local. */

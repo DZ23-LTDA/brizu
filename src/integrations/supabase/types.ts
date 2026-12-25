@@ -16596,6 +16596,8 @@ export type Database = {
         Args: { _email: string }
         Returns: string
       }
+      brizu_comprovante_do_convidado: {
+        Args: { _appointment_id: string; _client_id: string; _shop_id: string }
         Returns: Json
       }
       brizu_comprovante_do_sinal: {

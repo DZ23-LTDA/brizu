@@ -4,10 +4,11 @@
  *   GET  /api/public/agendamento-pagamento?loja=<uuid>&servico=<uuid>
  *        Previsão pública: se a loja cobra online por este serviço, quanto e por
  *        quais meios (o assistente avisa antes que o pagamento é na Stripe).
- *   POST /api/public/agendamento-pagamento   { token, acao: "pagar" | "consultar" }
+ *   POST /api/public/agendamento-pagamento   { token, acao: "pagar" | "consultar" | "comprovante" }
  *        Só com o token de posse emitido pela rota de agendamento: loja e cliente
  *        saem dele, nunca do corpo. "pagar" abre ou reaproveita o Checkout;
- *        "consultar" diz pago / aguardando (Pix) / pendente / estornado.
+ *        "consultar" diz pago / aguardando (Pix) / pendente / estornado;
+ *        "comprovante" devolve o comprovante do pagamento (o mesmo da conta, sem id do provedor).
  *
  * Segurança: rate limit por IP; token inválido, vencido ou de outro agendamento
  * responde o mesmo 401 (sem dizer qual); nada de PII em URL ou log.
@@ -20,7 +21,7 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-l
 const UUID = z.string().uuid();
 const Corpo = z.object({
   token: z.string().min(10).max(1024),
-  acao: z.enum(["pagar", "consultar"]),
+  acao: z.enum(["pagar", "consultar", "comprovante"]),
 });
 
 const json = (corpo: unknown, status: number) =>
@@ -61,7 +62,10 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
         const rl =
           corpo.data.acao === "consultar"
             ? await checkRateLimit(`agendamento_pagamento_consulta:${ip}`, 600, 3600)
-            : await checkRateLimit(`agendamento_pagamento:${ip}`, 30, 3600);
+            : corpo.data.acao === "comprovante"
+              ? // um toque por vez, não polling: contador próprio, para o Pix aguardando não esgotá-lo
+                await checkRateLimit(`agendamento_pagamento_comprovante:${ip}`, 120, 3600)
+              : await checkRateLimit(`agendamento_pagamento:${ip}`, 30, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         const { lerTokenDoAgendamento } = await import("@/lib/quest/token-agendamento.server");
@@ -84,6 +88,13 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
                   })
                 : null;
             return json({ ok: true, data: { situacao, reservadoAte } }, 200);
+          }
+          if (corpo.data.acao === "comprovante") {
+            // a loja e a ficha saem do TOKEN; a função do banco confere o agendamento contra as duas
+            return json(
+              { ok: true, data: { comprovante: await servico.comprovanteDoConvidado(posse) } },
+              200,
+            );
           }
           const { clienteStripeDaPlataforma } = await import("@/lib/financeiro/payments.server");
           const resposta = await servico.pagarAgendamento(posse, clienteStripeDaPlataforma);
