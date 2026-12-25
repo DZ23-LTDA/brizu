@@ -6,7 +6,7 @@ import { hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 /** O que aconteceu ao pedir a comanda de um atendimento. */
 export type ComandaDoAtendimento =
   | { ok: true; comandaId: string; situacao: "nova" | "ja_aberta" | "ja_fechada" }
-  | { ok: false; mensagem: string };
+  | { ok: false; mensagem: string; faltaValorFinal?: true };
 
 /**
  * Abre a comanda DO atendimento (cliente, profissional e serviço pelo preço combinado) ou devolve a que
@@ -27,7 +27,11 @@ export async function abrirComandaDoAtendimento(
   }
   const r = data?.[0];
   if (!r?.ok || !r.comanda_id) {
-    return { ok: false, mensagem: mensagemDoMotivo("abrir", r?.reason) };
+    return {
+      ok: false,
+      mensagem: mensagemDoMotivo("abrir", r?.reason),
+      ...(r?.reason === "preco_a_confirmar" ? { faltaValorFinal: true } : {}),
+    };
   }
   return {
     ok: true,

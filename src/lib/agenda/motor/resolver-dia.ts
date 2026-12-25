@@ -78,6 +78,8 @@ export type DiaDaLoja = {
    * Quem lê entrega as janelas já no dia certo (o expediente da loja pode passar da meia-noite).
    */
   jornadas?: Readonly<Record<string, readonly Faixa[]>>;
+  /** duração própria de cada profissional no serviço pedido, em minutos; sem chave: a do pedido */
+  duracoes?: Readonly<Record<string, number>>;
 };
 
 export type PedidoDoDia = {
@@ -226,7 +228,6 @@ export function resolverDia(dia: DiaDaLoja, pedido: PedidoDoDia, agora: number):
   }
 
   const stepMs = pedido.stepMinutes * 60_000;
-  const durationMs = pedido.duracaoMin * 60_000;
   const out: SlotOut[] = [];
   const ocupados: OcupadoOut[] = [];
   const ausentes: string[] = [];
@@ -239,6 +240,7 @@ export function resolverDia(dia: DiaDaLoja, pedido: PedidoDoDia, agora: number):
   const rotulo = (instante: Date) => formatoDoRotulo.format(instante);
 
   for (const p of dia.profissionais) {
+    const durationMs = (dia.duracoes?.[p.id] ?? pedido.duracaoMin) * 60_000;
     const bloqueiosDele = dia.bloqueios.filter(
       (b) => !b.professional_id || b.professional_id === p.id,
     );

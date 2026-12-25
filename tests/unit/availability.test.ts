@@ -180,6 +180,50 @@ describe("computeShopAvailability", () => {
       expect(deQuem(out.slots)).toEqual(new Set(["p1"]));
     });
 
+    const duracoes = (
+      slots: Array<{ professional_id: string; starts_at: string; ends_at: string }>,
+    ) =>
+      Object.fromEntries(
+        slots.map((s) => [
+          s.professional_id,
+          (Date.parse(s.ends_at) - Date.parse(s.starts_at)) / 60_000,
+        ]),
+      );
+    const comDuracaoPropria = () => ({
+      ...equipe(),
+      professional_services: [
+        { shop_id: "s1", professional_id: "p1", service_id: "corte", duration_minutes: 45 },
+        { shop_id: "s1", professional_id: "p2", service_id: "corte", duration_minutes: null },
+      ],
+    });
+
+    it("cada profissional com a própria duração; sem ela, a do serviço", async () => {
+      fixtures = comDuracaoPropria();
+      const compute = await loadAvailability();
+      const out = await compute({ shopId: "s1", dateISO: DATE, serviceId: "corte" });
+      expect(duracoes(out.slots)).toEqual({ p1: 45, p2: 30 });
+      // a equipe no painel (sem exigir o vínculo) também vê a duração de cada um
+      const painel = await compute({
+        shopId: "s1",
+        dateISO: DATE,
+        serviceId: "corte",
+        qualquerProfissionalDaLoja: true,
+      });
+      expect(duracoes(painel.slots)).toEqual({ p1: 45, p2: 30 });
+    });
+
+    it("duração pedida (remarcação) vale para todos, acima da própria", async () => {
+      fixtures = comDuracaoPropria();
+      const compute = await loadAvailability();
+      const out = await compute({
+        shopId: "s1",
+        dateISO: DATE,
+        serviceId: "corte",
+        durationMinutes: 60,
+      });
+      expect(duracoes(out.slots)).toEqual({ p1: 60, p2: 60 });
+    });
+
     it("profissional pedido que não faz o serviço: vazio com professional_not_found", async () => {
       fixtures = equipe();
       const compute = await loadAvailability();
@@ -229,7 +273,7 @@ describe("computeShopAvailability", () => {
       expect(deQuem(out.slots)).toEqual(new Set(["p1", "p2"]));
     });
 
-    it("qualquerProfissionalDaLoja (equipe, remarcação): sem filtro e sem ler o vínculo", async () => {
+    it("remarcação (duração gravada, qualquerProfissionalDaLoja): sem filtro e sem ler o vínculo", async () => {
       fixtures = equipe();
       // um erro na leitura do vínculo derrubaria a consulta: prova que ela nem acontece
       opcoesDoMock = { erros: { "professional_services.select": { message: "não deveria ler" } } };
@@ -239,6 +283,7 @@ describe("computeShopAvailability", () => {
         dateISO: DATE,
         serviceId: "corte",
         professionalId: "p2",
+        durationMinutes: 30,
         qualquerProfissionalDaLoja: true,
       });
       expect(deQuem(out.slots)).toEqual(new Set(["p2"]));

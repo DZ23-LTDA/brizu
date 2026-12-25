@@ -50,26 +50,28 @@ export const bookAppointmentAdmin = createServerFn({ method: "POST" })
     // (auditoria, rodada 6): com o corpo, a recepção criaria atendimento de R$ 0 para
     // um serviço de R$ 90 sem gastar sessão de pacote; o fim tem de ser início +
     // duração, como no agendamento com pacote
-    const { data: svc, error: svcErr } = await supabaseAdmin
-      .from("services")
-      .select("price, duration_minutes")
-      .eq("id", data.service_id)
-      .eq("shop_id", data.shop_id)
-      .maybeSingle();
-    if (svcErr) return { ok: false as const, appointment_id: null, error: "internal_error" };
+    // (o do profissional escolhido, quando ele tem valor próprio)
+    const { lerValorDoServico } = await import("@/lib/agenda/valor-do-servico.server");
+    const lido = await lerValorDoServico({
+      shopId: data.shop_id,
+      serviceId: data.service_id,
+      professionalId: data.professional_id,
+    });
+    if (!lido.ok) return { ok: false as const, appointment_id: null, error: "internal_error" };
+    const svc = lido.valor;
     const inicio = new Date(data.starts_at).getTime();
     const fim = new Date(data.ends_at).getTime();
     if (
       !svc ||
       !Number.isFinite(inicio) ||
       !Number.isFinite(fim) ||
-      fim - inicio !== Number(svc.duration_minutes) * 60000
+      fim - inicio !== svc.duration_minutes * 60000
     ) {
       return { ok: false as const, appointment_id: null, error: "DURACAO_INVALIDA" };
     }
     // a tela mostrou um preço; se o cadastro mudou no meio, recusa em vez de gravar
     // outro valor calado (auditoria, rodada 7)
-    if (data.price !== undefined && Number(data.price) !== Number(svc.price)) {
+    if (data.price !== undefined && Number(data.price) !== svc.price) {
       return { ok: false as const, appointment_id: null, error: "PRECO_DIVERGENTE" };
     }
     const { data: rpcData, error } = await supabaseAdmin.rpc("book_appointment_admin_authorized", {
@@ -81,7 +83,7 @@ export const bookAppointmentAdmin = createServerFn({ method: "POST" })
       _client_id: data.client_id,
       _starts_at: data.starts_at,
       _ends_at: data.ends_at,
-      _price: Number(svc.price),
+      _price: svc.price,
       _notes: data.notes ?? undefined,
       _confirmar_google: data.confirmar_google === true,
       _confirmar_expediente: data.confirmar_expediente === true,

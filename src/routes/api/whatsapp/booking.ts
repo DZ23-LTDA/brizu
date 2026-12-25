@@ -127,7 +127,7 @@ export const Route = createFileRoute("/api/whatsapp/booking")({
           });
         }
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { lerValorDoServico } = await import("@/lib/agenda/valor-do-servico.server");
         const { executeWhatsAppBooking, limites } =
           await import("@/lib/realtime/whatsapp-booking.server");
         const { erroTransitorio } = await import("@/lib/booking-rpc-result");
@@ -156,26 +156,28 @@ export const Route = createFileRoute("/api/whatsapp/booking")({
         const restanteNaLeitura = limites.totalMs - (performance.now() - inicio);
         if (restanteNaLeitura <= 0) return temporario();
         const sinalServico = AbortSignal.timeout(Math.min(5_000, restanteNaLeitura));
-        const { data: service, error: serviceErr } = await supabaseAdmin
-          .from("services")
-          .select("duration_minutes")
-          .eq("id", body.service_id)
-          .eq("shop_id", body.shop_id)
-          .abortSignal(sinalServico)
-          .maybeSingle();
+        const valor = await lerValorDoServico(
+          {
+            shopId: body.shop_id,
+            serviceId: body.service_id,
+            // "qualquer": a reserva usa a duração de cada candidato
+            professionalId: body.professional_id === "any" ? null : body.professional_id,
+          },
+          sinalServico,
+        );
 
         // erro do banco (tempo esgotado, rede, 5xx) não é "serviço inexistente":
         // falha temporária; só a ausência da linha é SERVICE_NOT_FOUND
-        if (serviceErr) {
+        if (!valor.ok) {
           // tempo esgotado/rede/concorrência = temporário; dado ou permissão = recusa
-          if (erroTransitorio(serviceErr.code)) return temporario();
+          if (erroTransitorio(valor.code)) return temporario();
           return new Response(JSON.stringify({ ok: false, error: "SERVICE_LOOKUP_REFUSED" }), {
             status: 400,
             headers: json(),
           });
         }
 
-        if (!service) {
+        if (!valor.valor) {
           return new Response(JSON.stringify({ ok: false, error: "SERVICE_NOT_FOUND" }), {
             status: 404,
             headers: json(),
@@ -198,7 +200,7 @@ export const Route = createFileRoute("/api/whatsapp/booking")({
             guestEmail: body.guest.email,
             conversationId: body.conversation_id,
           },
-          service.duration_minutes ?? 30,
+          valor.valor.duration_minutes || 30,
           { inicio },
         );
 

@@ -27,6 +27,8 @@ const MOTIVOS: Record<string, string> = {
   atendimento_nao_encontrado: "Este atendimento não foi encontrado. Atualize a tela.",
   atendimento_sem_cobranca:
     "Este atendimento foi cancelado ou marcado como falta, e não abre comanda.",
+  preco_a_confirmar:
+    "Este atendimento ainda não tem o valor final. Na agenda, toque em Abrir comanda no atendimento para fixar o valor.",
   item_nao_encontrado: "Este item já não estava na comanda. A lista foi atualizada.",
 };
 

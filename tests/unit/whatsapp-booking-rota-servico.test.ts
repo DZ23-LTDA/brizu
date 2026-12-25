@@ -42,8 +42,8 @@ const SERVICO = "22222222-2222-4222-8222-222222222222";
 
 function montar(
   servicos: Array<Record<string, unknown>> = [
-    { id: SERVICO, shop_id: LOJA, duration_minutes: 45 },
-    { id: SERVICO, shop_id: OUTRA_LOJA, duration_minutes: 90 },
+    { id: SERVICO, shop_id: LOJA, duration_minutes: 45, professional_services: [] },
+    { id: SERVICO, shop_id: OUTRA_LOJA, duration_minutes: 90, professional_services: [] },
   ],
   erro?: { message: string; code?: string },
 ): void {
@@ -160,7 +160,7 @@ describe("rota do agendamento pelo WhatsApp — duração do serviço", () => {
   });
 
   it("serviço que só existe em OUTRA loja: 404, sem reservar", async () => {
-    montar([{ id: SERVICO, shop_id: OUTRA_LOJA, duration_minutes: 90 }]);
+    montar([{ id: SERVICO, shop_id: OUTRA_LOJA, duration_minutes: 90, professional_services: [] }]);
     const r = await post({ request: pedido() });
     expect(r.status).toBe(404);
     expect(estado.executar).not.toHaveBeenCalled();

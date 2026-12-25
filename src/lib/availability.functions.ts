@@ -129,7 +129,6 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
       dateISO: data.dateISO,
       professionalId: data.professionalId ?? null,
       serviceId: data.serviceId ?? null,
-      durationMinutes: service?.duration_minutes,
       // o mesmo shops.timezone da leitura acima: o motor não lê a loja de novo
       fusoDaLoja: (shop as { timezone?: string | null } | null)?.timezone ?? null,
       incluirOcupados: true,
@@ -141,7 +140,7 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
  * Horários livres para AGENDAR (painel interno), usados quando o horário pedido está ocupado: a
  * recepção vê os mais próximos e troca o horário sem recomeçar (A5). Autenticada e só para quem é da
  * loja com o mesmo direito de criar agendamento (o profissional só na própria agenda); a duração é a do serviço CADASTRADO na loja,
- * nunca a do corpo; o motor é o mesmo da agenda pública e da remarcação, só dentro do expediente. Nada
+ * com a própria do profissional, nunca a do corpo; o motor é o mesmo da agenda pública e da remarcação, só dentro do expediente. Nada
  * é gravado: a gravação continua decidida pelo banco, que confere o horário de novo.
  */
 export const getHorariosLivresParaAgendar = createServerFn({ method: "POST" })
@@ -207,7 +206,6 @@ export const getHorariosLivresParaAgendar = createServerFn({ method: "POST" })
       dateISO: data.dateISO,
       professionalId: data.professionalId,
       serviceId: data.serviceId,
-      durationMinutes: duracao,
       somenteNoExpediente: true,
       // a equipe grava por book_appointment_safe, que não exige o vínculo profissional-serviço
       qualquerProfissionalDaLoja: true,

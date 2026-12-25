@@ -25,6 +25,7 @@ type CompletionRpcRow = {
 const APPOINTMENT_STATUSES = ["pending", "confirmed", "completed", "canceled", "no_show"] as const;
 
 function knownConsumptionError(message: string) {
+  if (message.includes("preco_a_confirmar")) return "PRICE_TO_CONFIRM" as const;
   if (message.includes("insufficient_stock")) return "INSUFFICIENT_STOCK" as const;
   if (message.includes("legacy_completed_without_consumption")) return "LEGACY_COMPLETED" as const;
   if (message.includes("invalid_appointment_state")) return "INVALID_STATE" as const;
@@ -138,6 +139,37 @@ export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
       throw error;
     }
     return { ok: true as const, code: "TEMPLATES_REPLACED" as const, count: Number(count ?? 0) };
+  });
+
+/**
+ * Fixa o valor final de um serviço "a partir de" ou "a combinar", para o atendimento poder ser
+ * concluído. O banco decide com a sessão de quem pede: a equipe da agenda ou o profissional do
+ * próprio atendimento, nunca abaixo do anunciado (brizu_confirmar_preco_do_atendimento).
+ */
+export const confirmarPrecoDoAtendimento = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string; appointmentId: string; preco: number }) =>
+    z.object({ shopId: uuid, appointmentId: uuid, preco: z.number().min(0) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    // o atendimento é da loja aberta na tela (a RLS de quem pede decide se ele o vê)
+    const { data: atendimento, error: erroDaLeitura } = await context.supabase
+      .from("appointments")
+      .select("id")
+      .eq("id", data.appointmentId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (erroDaLeitura) throw erroDaLeitura;
+    if (!atendimento) return { ok: false as const, code: "NAO_ENCONTRADO", preco: null };
+    const { data: bruto, error } = await context.supabase.rpc(
+      "brizu_confirmar_preco_do_atendimento",
+      { _appointment_id: data.appointmentId, _preco: data.preco },
+    );
+    if (error) throw error;
+    const r = bruto as { ok: boolean; code?: string; preco?: number };
+    return r.ok
+      ? { ok: true as const }
+      : { ok: false as const, code: r.code ?? "", preco: r.preco ?? null };
   });
 
 /** Único contrato de mudança de status usado pela Agenda e Operação de Hoje. */

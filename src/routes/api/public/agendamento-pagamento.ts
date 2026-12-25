@@ -40,13 +40,17 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
         const url = new URL(request.url);
         const loja = UUID.safeParse(url.searchParams.get("loja"));
         const servico = UUID.safeParse(url.searchParams.get("servico"));
-        if (!loja.success || !servico.success) {
+        const quem = url.searchParams.get("profissional");
+        // ausente: uma página aberta antes desta versão; a previsão sai pelo preço do serviço
+        const profissional = UUID.nullable().safeParse(quem);
+        if (!loja.success || !servico.success || !profissional.success) {
           return json({ ok: false, code: "VALIDATION_ERROR" }, 400);
         }
         try {
           const { previsaoDaCobranca } =
             await import("@/lib/financeiro/pagamento-agendamento.server");
-          return json({ ok: true, data: await previsaoDaCobranca(loja.data, servico.data) }, 200);
+          const data = await previsaoDaCobranca(loja.data, servico.data, profissional.data);
+          return json({ ok: true, data }, 200);
         } catch (e) {
           logger.error("[agendamento-pagamento] previsão falhou", e);
           return json({ ok: false, code: "RETRY" }, 503);

@@ -135,6 +135,7 @@ describe("validation schemas (Zod)", () => {
       serviceSchema.safeParse({
         name: "Corte",
         price: 50,
+        preco_tipo: "fixo",
         duration_minutes: 30,
         active: true,
         public_visible: true,
@@ -144,6 +145,7 @@ describe("validation schemas (Zod)", () => {
       serviceSchema.safeParse({
         name: "Corte",
         price: 50,
+        preco_tipo: "fixo",
         duration_minutes: 4,
         active: true,
         public_visible: true,
@@ -153,6 +155,7 @@ describe("validation schemas (Zod)", () => {
       serviceSchema.safeParse({
         name: "Corte",
         price: 50,
+        preco_tipo: "fixo",
         duration_minutes: 600,
         active: true,
         public_visible: true,

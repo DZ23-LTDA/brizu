@@ -176,7 +176,7 @@ describe("getHorariosLivresParaAgendar: quem pode pedir", () => {
 });
 
 describe("getHorariosLivresParaAgendar: o que lê e o que devolve", () => {
-  it("a duração é a do serviço CADASTRADO e o motor só dentro do expediente", async () => {
+  it("a duração do corpo é ignorada (o motor lê a cadastrada) e só dentro do expediente", async () => {
     await chamar({ ...pedido, durationMinutes: 5 });
     expect(estado.motor).toEqual([
       {
@@ -184,7 +184,6 @@ describe("getHorariosLivresParaAgendar: o que lê e o que devolve", () => {
         dateISO: "2031-11-10",
         professionalId: PROF,
         serviceId: SERV,
-        durationMinutes: 45,
         somenteNoExpediente: true,
         qualquerProfissionalDaLoja: true,
       },

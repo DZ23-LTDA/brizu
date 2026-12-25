@@ -107,6 +107,7 @@ const vinculo = (professional_id: string, extra: Linha = {}) => ({
   shop_id: LOJA,
   service_id: "serv-1",
   professional_id,
+  duration_minutes: null,
   professionals: { active: true },
   ...extra,
 });
@@ -363,7 +364,13 @@ function montarBanco() {
     gravar: true,
     colunas: {
       shops: ["id", "timezone"],
-      professional_services: ["shop_id", "service_id", "professional_id", "professionals"],
+      professional_services: [
+        "shop_id",
+        "service_id",
+        "professional_id",
+        "duration_minutes",
+        "professionals",
+      ],
       appointments: [
         "id",
         "shop_id",

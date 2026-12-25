@@ -71,7 +71,6 @@ export type Dependencias = {
   primeiroHorario(o: {
     shopId: string;
     serviceId: string;
-    durationMinutes: number | undefined;
     dateISO: string;
     fuso: string | null;
   }): Promise<string | null>;
@@ -246,7 +245,6 @@ export function criarConsultaTemHorario(deps: Dependencias) {
                 const h = await deps.primeiroHorario({
                   shopId: loja.id,
                   serviceId: s.id,
-                  durationMinutes: s.duration_minutes ?? undefined,
                   dateISO: pedido.dia,
                   fuso: loja.timezone,
                 });
@@ -328,13 +326,12 @@ export function dependenciasReais(): Dependencias {
       if (error) throw new Error("tem_horario_servicos_falhou");
       return (data ?? []) as ServicoLido[];
     },
-    async primeiroHorario({ shopId, serviceId, durationMinutes, dateISO, fuso }) {
+    async primeiroHorario({ shopId, serviceId, dateISO, fuso }) {
       const { computeShopAvailability } = await import("@/lib/availability.server");
       const { slots, notes } = await computeShopAvailability({
         shopId,
         dateISO,
         serviceId,
-        durationMinutes,
         fusoDaLoja: fuso,
         // o primeiro de cada profissional basta: o cursor anda em ordem de hora
         maxPerProfessional: 1,

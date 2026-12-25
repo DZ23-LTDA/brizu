@@ -50,6 +50,16 @@ beforeEach(() => {
 });
 
 describe("abrirComandaDoAtendimento", () => {
+  it("sem o valor final (F1, 20261124003200): avisa a tela para pedi-lo, sem erro técnico", async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [{ ok: false, comanda_id: null, situacao: null, reason: "preco_a_confirmar" }],
+      error: null,
+    });
+    const r = await abrirComandaDoAtendimento("loja", "ag");
+    expect(r).toMatchObject({ ok: false, faltaValorFinal: true });
+    expect(r).toHaveProperty("mensagem", expect.stringContaining("ainda não tem o valor final"));
+  });
+
   it.each(["nova", "ja_aberta", "ja_fechada"])("%s: devolve a comanda", async (situacao) => {
     mocks.rpc.mockResolvedValue({
       data: [{ ok: true, comanda_id: "com-1", situacao, reason: null }],

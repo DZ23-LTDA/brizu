@@ -1,6 +1,9 @@
 type CatalogService = {
   name: string;
   price: number | string | null;
+  preco_tipo?: string;
+  /** o preço de cada profissional que faz o serviço */
+  precos?: number[];
 };
 
 export function looksLikeServiceCatalogIntent(text: string): boolean {
@@ -13,14 +16,18 @@ export function looksLikeServiceCatalogIntent(text: string): boolean {
   ].some((pattern) => pattern.test(normalized));
 }
 
-function formatPrice(value: CatalogService["price"]): string {
-  const number = Number(value);
+function formatPrice({ price, preco_tipo, precos = [] }: CatalogService): string {
+  if (preco_tipo === "a_combinar") return "valor a combinar";
+  // como a vitrine: anuncia o menor preço de quem faz
+  const number = precos.length ? Math.min(...precos) : Number(price);
   if (!Number.isFinite(number)) return "preço sob consulta";
-  return number.toLocaleString("pt-BR", {
+  const valor = number.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
     minimumFractionDigits: Number.isInteger(number) ? 0 : 2,
   });
+  if (precos.some((p) => p !== number)) return `a partir de ${valor}, conforme o profissional`;
+  return preco_tipo === "a_partir_de" ? `a partir de ${valor}` : valor;
 }
 
 export function buildGroundedServiceCatalogReply(services: CatalogService[]): string {
@@ -28,8 +35,6 @@ export function buildGroundedServiceCatalogReply(services: CatalogService[]): st
     return "Ainda não tenho o catálogo de serviços cadastrado aqui. Quer que eu chame um atendente?";
   }
 
-  const list = services
-    .map((service) => `${service.name} (${formatPrice(service.price)})`)
-    .join(", ");
+  const list = services.map((service) => `${service.name} (${formatPrice(service)})`).join(", ");
   return `Temos ${list}.\n\nQual deles você quer agendar e pra qual dia?`;
 }

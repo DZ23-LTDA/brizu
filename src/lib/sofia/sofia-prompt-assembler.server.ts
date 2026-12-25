@@ -134,7 +134,13 @@ function buildCompactBlock(b: SofiaBriefingV1): {
     lines.push(`SERVICES (${items.length}/${b.services.total}):`);
     for (const s of items) {
       const dur = s.duration_minutes != null ? `${s.duration_minutes}min` : "?";
-      const price = s.price != null ? `R$${s.price}` : "?";
+      const valor = s.price != null ? `R$${s.price}` : "?";
+      const price =
+        s.preco_tipo === "a_combinar"
+          ? "a combinar"
+          : s.preco_tipo === "a_partir_de"
+            ? `a partir de ${valor}`
+            : valor;
       lines.push(`  - ${s.id} ${s.name ?? "?"} (${dur}, ${price})`);
     }
     if (b.services.truncated) truncated = true;

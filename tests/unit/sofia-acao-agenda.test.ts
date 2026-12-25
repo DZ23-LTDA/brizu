@@ -99,6 +99,31 @@ describe("prévia (normalizada no servidor)", () => {
     });
   });
 
+  it("agendar: o preço e a duração próprios do profissional valem no lugar dos do serviço", async () => {
+    st.tabelas = {
+      services: {
+        name: "Corte",
+        price: 90,
+        duration_minutes: 45,
+        professional_services: [{ price: 120, duration_minutes: 60 }],
+      },
+      professionals: { name: "Ana" },
+      clients: { name: "Bia" },
+    };
+    const r = await prepararAgendar(
+      escopo,
+      "owner",
+      {
+        professional_id: "p1",
+        service_id: "s1",
+        starts_at: "2026-12-10T15:00:00-03:00",
+        client_id: "c1",
+      },
+      null,
+    );
+    expect(r.pedido).toMatchObject({ price: 120, ends_at: "2026-12-10T19:00:00.000Z" });
+  });
+
   it("agendar como cliente: sempre a própria conta, nunca o client_id do modelo", async () => {
     st.tabelas = {
       services: { name: "Corte", price: 90, duration_minutes: 30 },

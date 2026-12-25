@@ -25,6 +25,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { pagoComSaldo } from "@/lib/financeiro/pago-no-cancelamento.server";
+import { lerValorDoServico } from "@/lib/agenda/valor-do-servico.server";
 import { logger } from "@/lib/infra/logger";
 
 type RpcSolto = (
@@ -79,19 +80,14 @@ function instante(iso: string): string | null {
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 }
 
-async function servicoDaLoja(shopId: string, serviceId: string) {
-  const { data, error } = await supabaseAdmin
-    .from("services")
-    .select("name, price, duration_minutes")
-    .eq("id", serviceId)
-    .eq("shop_id", shopId)
-    .maybeSingle();
-  if (error) throw new PreviaRecusada("internal_error");
-  if (!data || !Number(data.duration_minutes)) throw new PreviaRecusada("service_not_found");
-  return data as { name: string | null; price: number | null; duration_minutes: number };
+async function servicoDaLoja(shopId: string, serviceId: string, professionalId: string) {
+  const lido = await lerValorDoServico({ shopId, serviceId, professionalId });
+  if (!lido.ok) throw new PreviaRecusada("internal_error");
+  if (!lido.valor?.duration_minutes) throw new PreviaRecusada("service_not_found");
+  return lido.valor;
 }
 
-/** Agendar: preço e duração do serviço cadastrado; fim = início + duração. */
+/** Agendar: preço e duração cadastrados (os do profissional, quando ele tem os próprios); fim = início + duração. */
 export async function prepararAgendar(
   escopo: Escopo,
   contexto: ContextoAcao,
@@ -109,8 +105,8 @@ export async function prepararAgendar(
   // cliente: na equipe, o escolhido; para o cliente, sempre a própria conta
   const clientId = contexto === "customer" ? clienteDaConta : (entrada.client_id ?? null);
   if (!clientId) throw new PreviaRecusada("client_not_found");
-  const svc = await servicoDaLoja(escopo.shopId, entrada.service_id);
-  const fim = new Date(Date.parse(inicio) + Number(svc.duration_minutes) * 60000).toISOString();
+  const svc = await servicoDaLoja(escopo.shopId, entrada.service_id, entrada.professional_id);
+  const fim = new Date(Date.parse(inicio) + svc.duration_minutes * 60000).toISOString();
   const [{ data: prof }, { data: cli }] = await Promise.all([
     supabaseAdmin
       .from("professionals")
@@ -133,7 +129,7 @@ export async function prepararAgendar(
     client_id: clientId,
     starts_at: inicio,
     ends_at: fim,
-    price: Number(svc.price ?? 0),
+    price: svc.price,
     notes: entrada.notes?.trim() ? entrada.notes.trim().slice(0, 500) : null,
   };
   return {
@@ -484,17 +480,16 @@ export async function executarAcaoSofia(
   // agendar: o preço e a duração da prévia ainda são os do serviço cadastrado?
   // Se a loja mudou o serviço depois da prévia, nada é feito (prepare de novo)
   if (acao === "agendar") {
-    const { data: svc, error: erroSvc } = await supabaseAdmin
-      .from("services")
-      .select("price, duration_minutes")
-      .eq("id", String(p.service_id))
-      .eq("shop_id", escopo.shopId)
-      .maybeSingle();
+    const lido = await lerValorDoServico({
+      shopId: escopo.shopId,
+      serviceId: String(p.service_id),
+      professionalId: String(p.professional_id),
+    });
     // o nonce já foi consumido: falha aqui encerra a prévia (não é retentável)
-    if (erroSvc) return terminar({ ok: false, error: "conferencia_indisponivel" });
-    const s = svc as { price: number | null; duration_minutes: number | null } | null;
+    if (!lido.ok) return terminar({ ok: false, error: "conferencia_indisponivel" });
+    const s = lido.valor;
     const duracao = (Date.parse(String(p.ends_at)) - Date.parse(String(p.starts_at))) / 60000;
-    if (!s || Number(s.price ?? 0) !== Number(p.price) || Number(s.duration_minutes) !== duracao) {
+    if (!s || s.price !== Number(p.price) || s.duration_minutes !== duracao) {
       return terminar({ ok: false, error: "servico_mudou" });
     }
   }

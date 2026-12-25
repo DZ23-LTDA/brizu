@@ -195,8 +195,10 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
     expect(pagina).toMatch(/const decisao = decidirPedidoDeConfirmacao\(\{/);
     expect(pagina).toMatch(/if \(decisao === "atender"\) setStep\(6\);/);
     expect(pagina).toMatch(/duracaoDoServicoMin: service\?\.duration_minutes \?\? null/);
-    // a duração restaurada tem de ser a do serviço hoje (o servidor recusa outro fim)
-    expect(pagina).toMatch(/duracao === draftService\?\.duration_minutes/);
+    // a duração restaurada tem de ser a do serviço com o profissional hoje (o servidor recusa outro fim)
+    expect(pagina).toMatch(
+      /duracao ===\s*servicoComValor\(draftService, precosDaLoja, draft\.professionalId\)\.duration_minutes/,
+    );
     expect(pagina).toMatch(/instante && duracao && duracaoConfere && draft\.time/);
     // o horário restaurado passa pela validação estrita; nada de new Date(draft.time)
     expect(pagina).toMatch(/instanteDoRascunho\(draft\.time\)/);

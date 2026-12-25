@@ -161,6 +161,7 @@ function montar(
   mensagens: Array<{ body: string; direction?: string; media_type?: string }>,
   loja: Record<string, unknown> = {},
   falhas: Pick<OpcoesSupabaseMock, "erros" | "vazios"> = {},
+  valores: { servico?: Record<string, unknown>; proprios?: Record<string, unknown>[] } = {},
 ) {
   estado.sb = makeSupabaseMock(
     {
@@ -231,6 +232,9 @@ function montar(
           duration_minutes: 30,
           active: true,
           category: null,
+          preco_tipo: "fixo",
+          ...valores.servico,
+          professional_services: valores.proprios ?? [],
         },
       ],
       professionals: [
@@ -349,6 +353,7 @@ const ITEM_MARCAR: Item = {
   qualquer: false,
   inicio: AS_14_30,
   preco: 50,
+  preco_tipo: "fixo",
   minutos: 30,
   pessoa: 1,
 };
@@ -423,7 +428,7 @@ describe("ATAQUE: o modelo chama a ferramenta sem o 'sim'", () => {
     expect(estado.enviados).toHaveLength(1);
     const texto = estado.enviados[0]!;
     expect(texto).not.toContain("marquei");
-    expect(texto).toContain("Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$ 50,00");
+    expect(texto).toContain("Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$\u00a050,00");
     expect(texto).toContain("Responda *sim*");
     expect(texto).not.toContain("sinal");
     // gravada só com identificadores, e marcada com a mensagem que saiu
@@ -614,7 +619,7 @@ describe("depois do 'sim'", () => {
       }),
     ]);
     expect(estado.enviados).toEqual([
-      "Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$ 50,00.",
+      "Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$\u00a050,00.",
     ]);
   });
 
@@ -638,7 +643,7 @@ describe("depois do 'sim'", () => {
         expect((await responder()).ok).toBe(true);
         expect(estado.reservas).toHaveLength(1);
         expect(estado.enviados).toEqual([
-          "Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$ 50,00.",
+          "Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$\u00a050,00.",
         ]);
         expect(aviso).toHaveBeenCalledWith("[sofia] profissional preferido não gravado", {
           codigo,
@@ -719,6 +724,99 @@ describe("depois do 'sim'", () => {
   });
 });
 
+describe("o valor é o do profissional escolhido", () => {
+  const DA_BIA = { professional_id: "pro-2", price: 80, duration_minutes: 45 };
+  const comValores = (body: string, valores: Parameters<typeof montar>[3]) =>
+    montar([{ body }], {}, {}, valores);
+
+  it("a proposta mostra e guarda o preço e a duração dele", async () => {
+    comValores("sexta 14:30 com a Bia", { proprios: [DA_BIA] });
+    estado.ferramentas = [marcar({ professional_id: "pro-2" })];
+    await responder();
+    expect(estado.enviados[0]).toContain("Corte com Bia");
+    expect(estado.enviados[0]).toContain("às 14:30, R$\u00a080,00");
+    expect(estado.proposta!.itens).toEqual([
+      { ...ITEM_MARCAR, profissional: "pro-2", preco: 80, minutos: 45 },
+    ]);
+  });
+
+  it("'a partir de' e 'a combinar' vão assim no resumo e na confirmação", async () => {
+    for (const [servico, texto] of [
+      [{ preco_tipo: "a_partir_de" }, "a partir de R$\u00a050,00"],
+      [{ preco_tipo: "a_combinar", price: 0 }, "valor a combinar"],
+    ] as const) {
+      estado.enviados = [];
+      estado.reservas = [];
+      comValores("sexta 14:30", { servico });
+      estado.ferramentas = [marcar()];
+      await responder();
+      expect(estado.enviados[0]).toContain(`às 14:30, ${texto}\n`);
+      const { itens } = estado.proposta!;
+      estado.enviados = [];
+      comValores("sim", { servico });
+      comProposta(...itens);
+      await responder();
+      expect(estado.enviados[0]).toBe(
+        `Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, ${texto}.`,
+      );
+    }
+  });
+
+  it("qualquer profissional: cada pedido leva o valor de quem vai atender", async () => {
+    comValores("eu e meu filho Pedro, sexta 14:30", { proprios: [DA_BIA] });
+    estado.ferramentas = [
+      marcar({ professional_id: null }),
+      marcar({ professional_id: null, outra_pessoa: "Pedro" }),
+    ];
+    await responder();
+    expect(estado.proposta!.itens).toEqual([
+      { ...ITEM_MARCAR, qualquer: true },
+      { ...ITEM_MARCAR, qualquer: true, profissional: "pro-2", preco: 80, minutos: 45, pessoa: 2 },
+    ]);
+  });
+
+  it("qualquer profissional: se o escolhido ocupou, propõe o outro com o valor do outro", async () => {
+    comValores("sim", { proprios: [DA_BIA] });
+    comProposta({ ...ITEM_MARCAR, qualquer: true });
+    estado.livres = [{ inicio: AS_14_30, pro: "pro-2" }];
+    await responder();
+    nadaFeito();
+    expect(estado.enviados[0]).toContain("Corte com Bia");
+    expect(estado.enviados[0]).toContain("R$\u00a080,00");
+  });
+
+  it("o preço ou a duração dele mudou depois da proposta: não marca, diz o novo e pergunta outra vez", async () => {
+    for (const antes of [{ preco: 70 }, { minutos: 30 }]) {
+      estado.enviados = [];
+      comValores("sim", { proprios: [DA_BIA] });
+      comProposta({ ...ITEM_MARCAR, profissional: "pro-2", preco: 80, minutos: 45, ...antes });
+      await responder();
+      nadaFeito();
+      expect(estado.enviados[0]).toContain("Mudou algo desde que eu te mostrei");
+      expect(estado.enviados[0]).toContain("R$\u00a080,00");
+      expect(estado.proposta!.itens).toMatchObject([{ preco: 80, minutos: 45 }]);
+    }
+  });
+
+  it("mudou entre a conferência e a reserva: o banco recusa e ela pergunta se confere de novo", async () => {
+    comValores("sim", {});
+    comProposta(ITEM_MARCAR);
+    estado.naHora = "mudou";
+    await responder();
+    nadaFeito();
+    expect(estado.enviados[0]).toContain("mudou algo desde que eu te mostrei");
+    expect(estado.enviados[0]).not.toContain("Pronto");
+  });
+
+  it("o preço fixo virou 'a partir de' com o mesmo valor: também pergunta outra vez", async () => {
+    comValores("sim", { servico: { preco_tipo: "a_partir_de" } });
+    comProposta(ITEM_MARCAR);
+    await responder();
+    nadaFeito();
+    expect(estado.enviados[0]).toContain("a partir de R$\u00a050,00");
+  });
+});
+
 describe("tudo é conferido de novo na hora de executar", () => {
   it("preço mudou: não marca e propõe com o preço novo", async () => {
     montar([{ body: "sim" }]);
@@ -726,7 +824,7 @@ describe("tudo é conferido de novo na hora de executar", () => {
     await responder();
     nadaFeito();
     expect(estado.enviados[0]).toContain("Mudou algo desde que eu te mostrei");
-    expect(estado.enviados[0]).toContain("R$ 50,00");
+    expect(estado.enviados[0]).toContain("R$\u00a050,00");
     expect(estado.proposta).toMatchObject({ itens: [ITEM_MARCAR], externos: ["texto-1"] });
   });
 

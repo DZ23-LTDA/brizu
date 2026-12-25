@@ -128,14 +128,45 @@ function tabelas(): Tabelas {
         shop_id: LOJA,
         service_id: "serv-1",
         professional_id: "prof-0",
+        duration_minutes: null,
         professionals: { active: false },
       },
-      { shop_id: LOJA, service_id: "serv-1", professional_id: "prof-c", professionals: ativo },
-      { shop_id: LOJA, service_id: "serv-1", professional_id: "prof-b", professionals: ativo },
-      { shop_id: LOJA, service_id: "serv-1", professional_id: "prof-a", professionals: ativo },
+      {
+        shop_id: LOJA,
+        service_id: "serv-1",
+        professional_id: "prof-c",
+        duration_minutes: null,
+        professionals: ativo,
+      },
+      {
+        shop_id: LOJA,
+        service_id: "serv-1",
+        professional_id: "prof-b",
+        duration_minutes: null,
+        professionals: ativo,
+      },
+      {
+        shop_id: LOJA,
+        service_id: "serv-1",
+        professional_id: "prof-a",
+        duration_minutes: null,
+        professionals: ativo,
+      },
       // outro serviço e outra loja, entre prof-a e prof-b na ordem
-      { shop_id: LOJA, service_id: "serv-2", professional_id: "prof-aa", professionals: ativo },
-      { shop_id: "loja-2", service_id: "serv-1", professional_id: "prof-ab", professionals: ativo },
+      {
+        shop_id: LOJA,
+        service_id: "serv-2",
+        professional_id: "prof-aa",
+        duration_minutes: null,
+        professionals: ativo,
+      },
+      {
+        shop_id: "loja-2",
+        service_id: "serv-1",
+        professional_id: "prof-ab",
+        duration_minutes: null,
+        professionals: ativo,
+      },
     ],
     // reservas ativas no MESMO horário que só valem se um filtro faltar
     appointments: [
@@ -211,7 +242,13 @@ function montarBanco() {
     gravar: true,
     colunas: {
       shops: ["id", "timezone"],
-      professional_services: ["shop_id", "service_id", "professional_id", "professionals"],
+      professional_services: [
+        "shop_id",
+        "service_id",
+        "professional_id",
+        "duration_minutes",
+        "professionals",
+      ],
       appointments: [
         "id",
         "shop_id",
@@ -866,6 +903,7 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
         shop_id: LOJA,
         service_id: "serv-1",
         professional_id: p,
+        duration_minutes: null,
         professionals: ativo,
       })),
     );

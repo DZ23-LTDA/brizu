@@ -17,12 +17,13 @@ import {
   respostaLojaSemAgendamento,
 } from "./sofia-loja-somente-leitura.server";
 import {
-  emReais,
   estaAberto,
   lerHorarioDaFicha,
   mesmoInstante,
   oQueE,
+  precoNaFrase,
   quandoPorExtenso,
+  valorDaProposta,
   type ContextoDaProposta,
   type ItemDaProposta,
 } from "./sofia-proposta.server";
@@ -133,13 +134,16 @@ async function conferir(ctx: ContextoDaExecucao, item: ItemDaProposta): Promise<
           motivo: `${oQue}, ${quandoPorExtenso(item.inicio, ctx.fuso)}, não está mais disponível. ${await outrosHorarios(ctx, item.servico, item.inicio)}`,
         };
     }
+    const profissional = mesmo ? item.profissional : livres[0]!.professional_id;
     const atual: Agendar = {
       ...item,
-      profissional: mesmo ? item.profissional : livres[0]!.professional_id,
-      preco: Number(servico.price),
-      minutos: servico.duration_minutes,
+      profissional,
+      ...valorDaProposta(ctx, servico, profissional),
     };
-    return mesmo && atual.preco === item.preco && atual.minutos === item.minutos
+    return mesmo &&
+      atual.preco === item.preco &&
+      atual.preco_tipo === item.preco_tipo &&
+      atual.minutos === item.minutos
       ? { estado: "igual" }
       : { estado: "mudou", item: atual };
   }
@@ -276,7 +280,7 @@ async function marcar(
     const { consumido, sessoesRestantes, erro } = reserva.pacote;
     const preco = consumido
       ? `incluso no pacote${sessoesRestantes === null ? "" : ` (${sessoesRestantes} sessões restantes)`}`
-      : emReais(item.preco);
+      : precoNaFrase(item);
     const texto = `marcado: ${oQue}, ${preco}${avisoDoPacote(erro)}`;
     if (reserva.situacao === "nova") {
       if (!item.qualquer && item.pessoa === 1 && ctx.conversa.client_id) {
@@ -307,7 +311,7 @@ async function marcar(
   }
   if (reserva.situacao === "falhou") {
     const motivo = reserva.outcome.rawError;
-    if (motivo === "mensagem_superada" || motivo === "com_a_equipe")
+    if (motivo === "mensagem_superada" || motivo === "com_a_equipe" || motivo === "mudou")
       return recusaDaAgenda({ ok: false, error: motivo }, `marcar ${oQue}`);
     if (motivo === CODIGO_SHOP_READ_ONLY) {
       await respostaLojaSemAgendamento(ctx.shopId, ctx.conversaId);

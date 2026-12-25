@@ -37,7 +37,7 @@ describe("booking caller security boundaries", () => {
     expect(availability).toContain("!belongsToVertical(CURRENT_VERTICAL, businessType)");
     expect(availability).toMatch(/dz23_shop_ready_for_booking/);
     expect(availability).toMatch(/list_public_booking_professionals/);
-    expect(availability).toMatch(/durationMinutes: service\?\.duration_minutes/);
+    // sem duração pedida, o motor lê a do serviço e a própria de cada profissional
     expect(availability).not.toMatch(/durationMinutes: data\.durationMinutes/);
   });
 

@@ -22,6 +22,7 @@ export type PerfilParaSeo = {
     nome?: string;
     name?: string;
     valor_centavos?: number;
+    preco_tipo?: string;
     duracao_min?: number;
   }>;
   opening_hours: Record<string, unknown>;
@@ -196,6 +197,7 @@ export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): 
       nome: (s.nome ?? s.name ?? "").trim(),
       centavos:
         typeof s.valor_centavos === "number" && s.valor_centavos > 0 ? s.valor_centavos : null,
+      minimo: s.preco_tipo === "a_partir_de",
     }))
     .filter((s) => s.nome);
   const precos = servicos.map((s) => s.centavos).filter((c): c is number => c !== null);
@@ -250,9 +252,7 @@ export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): 
             itemListElement: servicos.slice(0, 30).map((s) => ({
               "@type": "Offer",
               itemOffered: { "@type": "Service", name: s.nome },
-              ...(s.centavos !== null
-                ? { price: (s.centavos / 100).toFixed(2), priceCurrency: "BRL" }
-                : {}),
+              ...precoDaOferta(s.centavos, s.minimo),
             })),
           },
         }
@@ -278,4 +278,14 @@ export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): 
   // Sem BreadcrumbList: a página da loja é uma vitrine isolada (G1), sem trilha
   // para o diretório de estabelecimentos nem na tela nem nos dados estruturados.
   return [empresa];
+}
+
+/** "A partir de" vai como preço mínimo: o buscador não pode anunciá-lo como o preço do serviço. */
+function precoDaOferta(centavos: number | null, minimo: boolean): Objeto {
+  if (centavos === null) return {};
+  const valor = (centavos / 100).toFixed(2);
+  if (!minimo) return { price: valor, priceCurrency: "BRL" };
+  return {
+    priceSpecification: { "@type": "PriceSpecification", minPrice: valor, priceCurrency: "BRL" },
+  };
 }

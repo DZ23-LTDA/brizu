@@ -89,6 +89,50 @@ export const syncProfessionalServices = createServerFn({ method: "POST" })
     return { ok: true as const, added: toAdd.length, removed: toRemove.length };
   });
 
+/**
+ * Preço e duração próprios do profissional nos serviços que ele faz (nulo = o do serviço). A RLS de
+ * professional_services decide quem grava; os limites são também do banco.
+ */
+export const salvarValoresProprios = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (d: {
+      professionalId: string;
+      shopId: string;
+      valores: Array<{ serviceId: string; price: number | null; duration_minutes: number | null }>;
+    }) =>
+      z
+        .object({
+          professionalId: uuid,
+          shopId: uuid,
+          valores: z
+            .array(
+              z.object({
+                serviceId: uuid,
+                price: z.number().min(0).nullable(),
+                duration_minutes: z.number().int().min(5).max(480).nullable(),
+              }),
+            )
+            .min(1)
+            .max(200),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("professional_services").upsert(
+      data.valores.map((v) => ({
+        professional_id: data.professionalId,
+        service_id: v.serviceId,
+        shop_id: data.shopId,
+        price: v.price,
+        duration_minutes: v.duration_minutes,
+      })),
+      { onConflict: "professional_id,service_id" },
+    );
+    if (error) throw error;
+    return { ok: true as const };
+  });
+
 // ---------------- Regular schedule ----------------
 
 // ---------------- Schedule exceptions ----------------

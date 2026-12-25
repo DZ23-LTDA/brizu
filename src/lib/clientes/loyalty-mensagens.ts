@@ -48,6 +48,9 @@ export function mensagemDeResgate(bruta: string | null | undefined): string {
   const msg = (bruta ?? "").trim();
   if (!msg) return "Não foi possível fazer o resgate agora. Tente de novo.";
 
+  if (msg === "preco_a_confirmar") {
+    return "O valor final deste atendimento ainda não foi definido. Na agenda, toque em Concluir, escolha “Só gravar o valor” e volte aqui.";
+  }
   const nivel = msg.match(/n[ií]vel insuficiente:\s*([^,]+),\s*necess[aá]rio\s+(\S+)/i);
   if (nivel) {
     const atual = nivel[1].trim();

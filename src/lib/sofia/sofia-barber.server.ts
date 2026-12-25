@@ -1,5 +1,6 @@
 import { rotuloDoPeriodo } from "@/lib/agenda/bloqueio";
 import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
+import { textoDoPreco, valorEfetivo, type ValorDoServico } from "@/lib/agenda/valor-do-servico";
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
@@ -380,7 +381,9 @@ export async function sofiaBarberReply(
   const [svcsR, prosR, hoursR, apptsR, blocksR] = await Promise.all([
     supabaseAdmin
       .from("services")
-      .select("id, name, price, duration_minutes, category")
+      .select(
+        "id, name, price, duration_minutes, category, preco_tipo, professional_services(professional_id, price, duration_minutes)",
+      )
       .eq("shop_id", shopId)
       .eq("active", true)
       .limit(50),
@@ -408,14 +411,10 @@ export async function sofiaBarberReply(
       .gte("ends_at", now.toISOString())
       .lte("starts_at", horizon.toISOString()),
   ]);
+  // sem os serviços e os valores próprios a Sofia informaria o preço errado: a fila tenta de novo
+  if (svcsR.error) throw new Error(`servicos_da_loja: ${svcsR.error.message}`);
 
-  const svcs = (svcsR.data ?? []) as Array<{
-    id: string;
-    name: string;
-    price: number;
-    duration_minutes: number;
-    category: string | null;
-  }>;
+  const svcs = (svcsR.data ?? []).map(({ professional_services: _, ...sv }) => sv);
   const pros = (prosR.data ?? []) as Array<{ id: string; name: string; specialty: string | null }>;
   const hours = (hoursR.data ?? []) as Array<{
     weekday: number;
@@ -437,12 +436,40 @@ export async function sofiaBarberReply(
     ends_at: string;
   }>;
 
+  type Servico = (typeof svcs)[number];
+  const vinculos = (svcsR.data ?? []).flatMap((sv) =>
+    (sv.professional_services ?? []).map((v) => ({ ...v, service_id: sv.id })),
+  );
+  /** O serviço com o preço e a duração de quem vai atender. */
+  const servicoCom = <S extends ValorDoServico & { id: string }>(
+    sv: S,
+    professionalId: string,
+  ): S => ({
+    ...sv,
+    ...valorEfetivo(
+      sv,
+      vinculos.find((v) => v.service_id === sv.id && v.professional_id === professionalId),
+    ),
+  });
+  const valorEmTexto = (sv: Servico) =>
+    `${textoDoPreco(sv.price, sv.preco_tipo)} · ${sv.duration_minutes}min`;
+
   const servicesText = svcs.length
     ? svcs
-        .map(
-          (sv) =>
-            `- ${sv.id} · ${sv.name}${sv.category ? ` (${sv.category})` : ""} · R$ ${Number(sv.price).toFixed(2)} · ${sv.duration_minutes}min`,
-        )
+        .map((sv) => {
+          const doServico = vinculos.filter(
+            (v) => v.service_id === sv.id && pros.some((p) => p.id === v.professional_id),
+          );
+          const comValor = doServico.filter((v) => v.price !== null || v.duration_minutes !== null);
+          const valores = comValor.map(
+            (v) =>
+              `com ${pros.find((p) => p.id === v.professional_id)?.name}: ${valorEmTexto(servicoCom(sv, v.professional_id))}`,
+          );
+          // se todos têm valor próprio, o do serviço não é cobrado por ninguém: não aparece
+          if (!comValor.length || comValor.length < doServico.length)
+            valores.unshift(valorEmTexto(sv));
+          return `- ${sv.id} · ${sv.name}${sv.category ? ` (${sv.category})` : ""} · ${valores.join("; ")}`;
+        })
         .join("\n")
     : "(nenhum serviço cadastrado)";
 
@@ -620,6 +647,7 @@ export async function sofiaBarberReply(
     telefone: c.phone,
     fuso,
     servicos: svcs,
+    servicoCom,
     profissionais: pros,
     livres: computeAvailability,
     conversa: c,
@@ -904,9 +932,22 @@ export async function sofiaBarberReply(
     return responderSemModelo(respostaSeERobo(s.name), "sofia:apresentacao", {});
   }
   if (latestInboundText && !latestWasAudio && looksLikeServiceCatalogIntent(latestInboundText)) {
-    return responderSemModelo(buildGroundedServiceCatalogReply(svcs), "sofia:grounded_catalog", {
-      service_count: svcs.length,
-    });
+    return responderSemModelo(
+      buildGroundedServiceCatalogReply(
+        svcs.map((sv) => ({
+          ...sv,
+          precos: pros
+            .filter((p) =>
+              vinculos.some((v) => v.service_id === sv.id && v.professional_id === p.id),
+            )
+            .map((p) => servicoCom(sv, p.id).price),
+        })),
+      ),
+      "sofia:grounded_catalog",
+      {
+        service_count: svcs.length,
+      },
+    );
   }
 
   // o "sim" de uma proposta: quem executa é o servidor, sem o modelo

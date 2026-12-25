@@ -14,12 +14,15 @@
  */
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
+import { lerPrecosPublicos, type PrecoPublico } from "@/lib/agenda/precos-publicos";
 import { logger } from "@/lib/infra/logger";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 type CatalogoParaAgendar = {
   shop: Shop;
   services: Service[];
+  /** preço e duração de cada profissional por serviço */
+  precos: PrecoPublico[];
   /** Por serviço. Sem a entrada, a tela consulta no toque. */
   profissionais: Record<string, Professional[]>;
 };
@@ -57,7 +60,7 @@ export async function lerCatalogoParaAgendar(
     if (!loja.data) return null;
     const shop = loja.data as unknown as Shop;
 
-    const [pronta, servicos] = await Promise.all([
+    const [pronta, servicos, precos] = await Promise.all([
       supabase
         .rpc("dz23_shop_ready_for_booking" as never, { _shop_id: shop.id } as never)
         .abortSignal(abortar.signal),
@@ -68,6 +71,7 @@ export async function lerCatalogoParaAgendar(
         .eq("active", true)
         .order("name")
         .abortSignal(abortar.signal),
+      lerPrecosPublicos(supabase, shop.id, abortar.signal),
     ]);
     if (pronta.error) throw pronta.error;
     if (servicos.error) throw servicos.error;
@@ -92,7 +96,7 @@ export async function lerCatalogoParaAgendar(
         }),
       );
     }
-    return { shop, services, profissionais };
+    return { shop, services, precos, profissionais };
   } catch (e) {
     logger.warn("[agendar] catálogo não lido no servidor; a tela carrega no navegador", e);
     return null;

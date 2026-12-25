@@ -65,7 +65,16 @@ function montar(extra: Record<string, Array<Record<string, unknown>>> = {}) {
       ],
       customer_payments: [],
       tenant_payment_accounts: [],
-      services: [{ id: SERVICO, shop_id: LOJA, price: 80, active: true, public_visible: true }],
+      services: [
+        {
+          id: SERVICO,
+          shop_id: LOJA,
+          price: 80,
+          active: true,
+          public_visible: true,
+          professional_services: [],
+        },
+      ],
       ...extra,
     },
     { gravar: true, rpc: { brizu_soltar_reserva_sem_cobranca: soltarNoBanco } },
@@ -723,8 +732,22 @@ describe("B11.4 — limites e vitrine", () => {
       deposit_value: null,
     };
     for (const servico of [
-      { id: SERVICO, shop_id: LOJA, price: 80, active: false, public_visible: true },
-      { id: SERVICO, shop_id: LOJA, price: 80, active: true, public_visible: false },
+      {
+        id: SERVICO,
+        shop_id: LOJA,
+        price: 80,
+        active: false,
+        public_visible: true,
+        professional_services: [],
+      },
+      {
+        id: SERVICO,
+        shop_id: LOJA,
+        price: 80,
+        active: true,
+        public_visible: false,
+        professional_services: [],
+      },
     ]) {
       montar({ tenant_payment_accounts: [conta], services: [servico] });
       const j = await (await get(`loja=${LOJA}&servico=${SERVICO}`)).json();
@@ -732,13 +755,54 @@ describe("B11.4 — limites e vitrine", () => {
     }
     montar({
       tenant_payment_accounts: [conta],
-      services: [{ id: SERVICO, shop_id: LOJA, price: 80, active: true, public_visible: true }],
+      services: [
+        {
+          id: SERVICO,
+          shop_id: LOJA,
+          price: 80,
+          active: true,
+          public_visible: true,
+          professional_services: [],
+        },
+      ],
     });
     expect((await (await get(`loja=${LOJA}&servico=${SERVICO}`)).json()).data).toEqual({
       cobraOnline: true,
       valorCentavos: 8000,
       meios: ["card"],
     });
+  });
+
+  it("previsão usa o preço próprio do profissional escolhido, o mesmo que a reserva grava", async () => {
+    const PROFISSIONAL = "99999999-9999-4999-8999-999999999999";
+    montar({
+      tenant_payment_accounts: [LOJA, OUTRA_LOJA].map((shop_id) => ({
+        shop_id,
+        stripe_status: "ACTIVE",
+        card_enabled: true,
+        pix_enabled: false,
+        policy_type: "FULL",
+        deposit_type: null,
+        deposit_value: null,
+      })),
+      services: [
+        {
+          id: SERVICO,
+          shop_id: LOJA,
+          price: 80,
+          active: true,
+          public_visible: true,
+          professional_services: [{ shop_id: LOJA, professional_id: PROFISSIONAL, price: 120 }],
+        },
+      ],
+    });
+    const valor = async (busca: string) =>
+      (await (await get(`loja=${LOJA}&servico=${SERVICO}${busca}`)).json()).data.valorCentavos;
+    expect(await valor(`&profissional=${PROFISSIONAL}`)).toBe(12000);
+    expect(await valor("")).toBe(8000);
+    // o serviço é procurado NA loja do pedido
+    const deOutra = await (await get(`loja=${OUTRA_LOJA}&servico=${SERVICO}`)).json();
+    expect(deOutra.data.cobraOnline).toBe(false);
   });
 });
 

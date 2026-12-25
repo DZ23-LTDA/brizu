@@ -278,9 +278,14 @@ export async function pedirComprovanteDoConvidado(token: string): Promise<unknow
 export async function previsaoDaCobranca(
   lojaId: string,
   servicoId: string,
+  profissionalId: string,
 ): Promise<PrevisaoDaCobranca | null> {
   try {
-    const q = new URLSearchParams({ loja: lojaId, servico: servicoId });
+    const q = new URLSearchParams({
+      loja: lojaId,
+      servico: servicoId,
+      profissional: profissionalId,
+    });
     // prazo: rede pendurada não pode deixar o botão de agendar travado
     const resp = await fetch(`/api/public/agendamento-pagamento?${q.toString()}`, {
       signal: AbortSignal.timeout(8000),

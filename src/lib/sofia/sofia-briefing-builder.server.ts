@@ -45,6 +45,7 @@ interface BriefingService {
   name: string | null;
   duration_minutes: number | null;
   price: number | null;
+  preco_tipo?: string;
   active: boolean | null;
 }
 
@@ -260,7 +261,7 @@ export async function buildSofiaBriefing(input: BriefingBuildInput): Promise<Bri
           loader: async () => {
             const { data } = await supabase
               .from("services")
-              .select("id, name, duration_minutes, price, active")
+              .select("id, name, duration_minutes, price, preco_tipo, active")
               .eq("shop_id", input.shopId!)
               .eq("active", true)
               .order("name");

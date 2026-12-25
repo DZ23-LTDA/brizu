@@ -35,7 +35,10 @@ type ComputeOpts = {
   shopId: string;
   /** YYYY-MM-DD */
   dateISO: string;
-  /** Duração em minutos. Se omitido, usa serviço; se nenhum, default 30. */
+  /**
+   * Duração em minutos, igual para todos os profissionais (remarcação: a gravada no atendimento).
+   * Omitida, vale a de cada profissional no serviço e, sem ela, a do serviço; sem serviço, 30.
+   */
   durationMinutes?: number;
   /** Filtra por profissional. Omita para considerar todos os ativos. */
   professionalId?: string | null;
@@ -209,7 +212,9 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
   // Com um serviço, só quem o FAZ (professional_services; sem vínculo nenhum, ninguém), a regra de
   // list_public_booking_professionals e da gravação pública. Sem isso, a Sofia oferecia horário de quem
   // não faz o serviço e a reserva era recusada. A leitura corre junto das outras (nenhuma rodada a mais).
+  // Do mesmo vínculo sai a duração própria de cada um (20261124003200), quando ninguém a fixou.
   const filtrarPeloServico = !!serviceId && !qualquerProfissionalDaLoja;
+  const duracaoPorProfissional = !!serviceId && durationMinutes === undefined;
   const [hoursR, prosR, svcsR, apptsR, blocksR, quemFazR] = await Promise.all([
     supabaseAdmin
       .from("business_hours")
@@ -240,10 +245,10 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
       .eq("shop_id", shopId)
       .gt("ends_at", dayStart)
       .lt("starts_at", dayEnd),
-    filtrarPeloServico
+    filtrarPeloServico || duracaoPorProfissional
       ? supabaseAdmin
           .from("professional_services")
-          .select("professional_id")
+          .select("professional_id, duration_minutes")
           .eq("shop_id", shopId)
           .eq("service_id", serviceId)
       : Promise.resolve({ data: null, error: null } as const),
@@ -262,17 +267,15 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
 
   const expediente = (hoursR.data ?? []) as LinhaExpediente[];
   const bloqueios = (blocksR.data ?? []) as BloqueioDoDia[];
+  const vinculos = (quemFazR.data ?? []) as Array<{
+    professional_id: string;
+    duration_minutes: number | null;
+  }>;
   const triagem = triagemDoDia(
     {
       expediente,
       profissionais: (prosR.data ?? []) as Array<{ id: string; name: string }>,
-      quemFaz: filtrarPeloServico
-        ? new Set(
-            ((quemFazR.data ?? []) as Array<{ professional_id: string }>).map(
-              (r) => r.professional_id,
-            ),
-          )
-        : null,
+      quemFaz: filtrarPeloServico ? new Set(vinculos.map((v) => v.professional_id)) : null,
       bloqueios,
     },
     { dateISO, professionalId, dayStartEpoch, dayEndEpoch },
@@ -310,6 +313,13 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
         start_time: string;
         end_time: string;
       }>,
+      duracoes: duracaoPorProfissional
+        ? Object.fromEntries(
+            vinculos.flatMap((v) =>
+              v.duration_minutes ? [[v.professional_id, v.duration_minutes]] : [],
+            ),
+          )
+        : undefined,
     },
     {
       dateISO,

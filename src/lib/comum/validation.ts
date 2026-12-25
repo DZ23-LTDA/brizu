@@ -116,15 +116,21 @@ export const professionalSchema = z.object({
 });
 export type ProfessionalInput = z.infer<typeof professionalSchema>;
 
-export const serviceSchema = z.object({
-  name: z.string().trim().min(2).max(80),
-  category: z.string().trim().max(60).optional().or(z.literal("")),
-  price: z
-    .number("Informe o preço (use 0 se o serviço for gratuito).")
-    .min(0, "O preço não pode ser negativo."),
-  duration_minutes: z.number().int().min(5).max(480),
-  commission_pct: z.number().min(0).max(100).optional(),
-  active: z.boolean(),
-  public_visible: z.boolean(),
-});
+export const serviceSchema = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    category: z.string().trim().max(60).optional().or(z.literal("")),
+    price: z
+      .number("Informe o preço (use 0 se o serviço for gratuito).")
+      .min(0, "O preço não pode ser negativo."),
+    preco_tipo: z.enum(["fixo", "a_partir_de", "a_combinar"]),
+    duration_minutes: z.number().int().min(5).max(480),
+    commission_pct: z.number().min(0).max(100).optional(),
+    active: z.boolean(),
+    public_visible: z.boolean(),
+  })
+  .refine((s) => s.preco_tipo !== "a_partir_de" || s.price > 0, {
+    path: ["price"],
+    message: "Informe o menor preço, ou escolha “A combinar”.",
+  });
 export type ServiceInput = z.infer<typeof serviceSchema>;

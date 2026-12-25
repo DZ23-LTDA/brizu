@@ -53,6 +53,7 @@ export type BarberCatalogProfile = {
     category?: string;
     valor_exibicao?: string;
     valor_centavos?: number;
+    preco_tipo?: string;
     duracao_min?: number;
   }>;
   opening_hours: Record<string, JsonValue>;

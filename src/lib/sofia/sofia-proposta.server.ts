@@ -6,6 +6,7 @@
  * servidor, e o pedido gravado só é executado depois do "sim"
  * (sofia-proposta-executar.server.ts).
  */
+import { textoDoPreco, type ValorDoServico } from "@/lib/agenda/valor-do-servico";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
 import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { formatDateLocal, formatTimeLocal } from "@/lib/comum/datetime";
@@ -31,6 +32,8 @@ export type ItemDaProposta =
       qualquer: boolean;
       inicio: string;
       preco: number;
+      /** services.preco_tipo: "a partir de" que vira preço fixo também pede outro "sim" */
+      preco_tipo: string;
       minutos: number;
       /** 1 = quem conversa; 2 a 4 = outra pessoa no mesmo pedido ("eu e meu filho") */
       pessoa: number;
@@ -58,13 +61,17 @@ export type Livre = {
   professional_name: string;
 };
 
+type ServicoDaLoja = ValorDoServico & { id: string; name: string; preco_tipo: string };
+
 export type ContextoDaProposta = {
   sb: SupabaseAdmin;
   shopId: string;
   conversaId: string;
   telefone: string;
   fuso: string;
-  servicos: Array<{ id: string; name: string; price: number; duration_minutes: number }>;
+  servicos: ServicoDaLoja[];
+  /** o serviço com o preço e a duração de quem vai atender */
+  servicoCom: (servico: ServicoDaLoja, profissional: string) => ServicoDaLoja;
   profissionais: Array<{ id: string; name: string }>;
   /** horários livres de verdade; `sem` = o agendamento que está sendo remarcado */
   livres: (
@@ -92,7 +99,19 @@ export function quandoPorExtenso(instante: string, fuso: string): string {
   return `${dia}, ${formatDateLocal(instante, fuso)} às ${formatTimeLocal(instante, fuso)}${avisoDoFuso(instante, fuso)}`;
 }
 
-export const emReais = (valor: number) => `R$ ${valor.toFixed(2).replace(".", ",")}`;
+/** O preço, a duração e o tipo de preço do serviço com este profissional, como vão para a proposta. */
+export function valorDaProposta(
+  ctx: Pick<ContextoDaProposta, "servicoCom">,
+  servico: ServicoDaLoja,
+  profissional: string,
+) {
+  const s = ctx.servicoCom(servico, profissional);
+  return { preco: Number(s.price), preco_tipo: s.preco_tipo, minutos: s.duration_minutes };
+}
+
+/** "R$ 80,00", "a partir de R$ 80,00" ou "valor a combinar" */
+export const precoNaFrase = (item: { preco: number; preco_tipo: string }) =>
+  item.preco_tipo === "a_combinar" ? "valor a combinar" : textoDoPreco(item.preco, item.preco_tipo);
 
 /** "Corte com Carlos" */
 export function oQueE(
@@ -111,7 +130,7 @@ function linhaDoResumo(ctx: ContextoDaProposta, item: ItemDaProposta): string {
   if (item.acao === "remarcar")
     return `*Remarcar:* ${oQue}, de ${quandoPorExtenso(item.de, ctx.fuso)} para ${quandoPorExtenso(item.inicio, ctx.fuso)}`;
   const paraQuem = item.pessoa > 1 ? " (para a outra pessoa)" : "";
-  return `*Marcar:* ${oQue}${paraQuem}, ${quandoPorExtenso(item.inicio, ctx.fuso)}, ${emReais(item.preco)}`;
+  return `*Marcar:* ${oQue}${paraQuem}, ${quandoPorExtenso(item.inicio, ctx.fuso)}, ${precoNaFrase(item)}`;
 }
 
 async function fraseDoSinal(ctx: ContextoDaProposta, itens: ItemDaProposta[]): Promise<string> {
@@ -353,8 +372,7 @@ export function juntarPropostas(ctx: ContextoDaProposta) {
         profissional: livre.professional_id,
         qualquer: !p.profissional,
         inicio,
-        preco: Number(servico.price),
-        minutos: servico.duration_minutes,
+        ...valorDaProposta(ctx, servico, livre.professional_id),
         pessoa: quem ? doPedido.filter((x) => x.quem).length + 2 : 1,
       };
       itens = [...itens, item];

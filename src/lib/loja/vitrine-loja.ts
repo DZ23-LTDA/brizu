@@ -13,6 +13,8 @@ type ServicoBruto = {
   category?: string | null;
   valor_exibicao?: string;
   valor_centavos?: number | null;
+  /** "a_partir_de" ou "a_combinar"; ausente = preço fixo */
+  preco_tipo?: string;
   duracao_min?: number | null;
 };
 
@@ -62,7 +64,14 @@ export function servicosDaLoja(lista: unknown): ServicoDaLoja[] {
         nome,
         categoria: texto(s.categoria) ?? texto(s.category),
         centavos,
-        preco: centavos !== null ? formatarReais(centavos) : texto(s.valor_exibicao),
+        preco:
+          s.preco_tipo === "a_combinar"
+            ? "a combinar"
+            : centavos === null
+              ? texto(s.valor_exibicao)
+              : s.preco_tipo === "a_partir_de"
+                ? `a partir de ${formatarReais(centavos)}`
+                : formatarReais(centavos),
         minutos: inteiroPositivo(s.duracao_min),
       },
     ];

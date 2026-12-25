@@ -44,6 +44,8 @@ function oQueAconteceu(l: LinhaDoHistorico): string {
       return "Sessão do pacote usada";
     case "pacote_estorno":
       return "Sessão do pacote devolvida";
+    case "preco":
+      return "Valor final definido";
     case "recorrencia":
       return "Repetição criada";
     case "status":

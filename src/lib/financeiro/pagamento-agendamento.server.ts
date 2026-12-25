@@ -7,6 +7,7 @@
  */
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { NENHUM_PROFISSIONAL } from "@/lib/agenda/valor-do-servico.server";
 import { logger } from "@/lib/infra/logger";
 import {
   cobrancaDoAgendamento,
@@ -48,6 +49,7 @@ type FabricaStripe = () => Pick<Stripe, "checkout">;
 export async function previsaoDaCobranca(
   lojaId: string,
   servicoId: string,
+  profissionalId: string | null,
 ): Promise<{ cobraOnline: boolean; valorCentavos: number; meios: Array<"card" | "pix"> }> {
   const nada = { cobraOnline: false, valorCentavos: 0, meios: [] as Array<"card" | "pix"> };
   const [{ data: conta, error: erroConta }, { data: servico, error: erroServico }] =
@@ -59,17 +61,21 @@ export async function previsaoDaCobranca(
         )
         .eq("shop_id", lojaId)
         .maybeSingle(),
-      // só serviço que a vitrine mostra: o preço de serviço interno não vaza
+      // só serviço que a vitrine mostra: o preço de serviço interno não vaza. O valor é o que a reserva grava
+      // (o próprio do profissional, quando existe), lido na mesma consulta
       supabaseAdmin
         .from("services")
-        .select("price, shop_id")
+        .select("price, professional_services(price)")
         .eq("id", servicoId)
+        .eq("shop_id", lojaId)
         .eq("active", true)
         .eq("public_visible", true)
+        .eq("professional_services.shop_id", lojaId)
+        .eq("professional_services.professional_id", profissionalId ?? NENHUM_PROFISSIONAL)
         .maybeSingle(),
     ]);
   if (erroConta || erroServico) throw new Error("PREVISAO_LEITURA_FALHOU");
-  if (!conta || !servico || (servico as { shop_id?: string }).shop_id !== lojaId) return nada;
+  if (!conta || !servico) return nada;
   const c = conta as {
     stripe_status: string;
     card_enabled: boolean;
@@ -83,7 +89,9 @@ export async function previsaoDaCobranca(
   if (c.card_enabled) meios.push("card");
   if (c.pix_enabled) meios.push("pix");
   if (meios.length === 0) return nada;
-  const preco = Math.round(Number((servico as { price?: number | null }).price ?? 0) * 100);
+  const preco = Math.round(
+    Number(servico.professional_services[0]?.price ?? servico.price ?? 0) * 100,
+  );
   const valor = valorACobrar(preco, politicaDaLoja(c));
   // a mesma recusa da cobrança: com a taxa da plataforma inválida, não promete online
   if (valor > 0 && taxaDaPlataforma(valor) === null) return nada;

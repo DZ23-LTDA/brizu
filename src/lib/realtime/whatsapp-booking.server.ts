@@ -325,9 +325,8 @@ async function executarPedido(
   }
 
   const startsAt = parsed.startsAt;
-  const endsAt = new Date(
-    new Date(startsAt).getTime() + serviceDurationMinutes * 60_000,
-  ).toISOString();
+  const fimCom = (duracaoMin: number) =>
+    new Date(new Date(startsAt).getTime() + duracaoMin * 60_000).toISOString();
 
   // "Qualquer profissional": tenta os profissionais do serviço um por vez, na
   // ordem, e para no primeiro que reservar. createBooking já roda a guarda do
@@ -351,7 +350,8 @@ async function executarPedido(
   let depoisDe: string | null = null;
   const jaTentados = new Set<string>();
   paginas: for (let pagina = 0; ; pagina += 1) {
-    let lote: string[];
+    // duração própria do profissional no serviço; nula: a recebida (a do serviço ou a de quem foi pedido)
+    let lote: Array<{ id: string; duracaoMin: number | null }>;
     if (qualquer) {
       // prazo também antes de ler a próxima página
       if (algumTentado && restante(inicioDasTentativas) <= 0) {
@@ -369,14 +369,14 @@ async function executarPedido(
         break;
       }
       if (doServico === "erro") return falhaAoConferir();
-      depoisDe = doServico.length > 0 ? doServico[doServico.length - 1]! : depoisDe;
-      lote = doServico.filter((p) => !jaTentados.has(p));
+      depoisDe = doServico.length > 0 ? doServico[doServico.length - 1]!.id : depoisDe;
+      lote = doServico.filter((p) => !jaTentados.has(p.id));
       if (doServico.length === 0) break;
     } else {
-      lote = pagina === 0 ? [intent.professionalId] : [];
+      lote = pagina === 0 ? [{ id: intent.professionalId, duracaoMin: null }] : [];
     }
     if (lote.length === 0) break;
-    for (const candidato of lote) {
+    for (const { id: candidato, duracaoMin } of lote) {
       // orçamento de tempo do pedido: não é "ninguém livre", é tentar de novo
       if (qualquer && algumTentado && restante(inicioDasTentativas) <= 0) {
         prazoEsgotado = true;
@@ -394,7 +394,7 @@ async function executarPedido(
             professionalId: candidato,
             serviceId: intent.serviceId,
             startsAt,
-            endsAt,
+            endsAt: fimCom(duracaoMin ?? serviceDurationMinutes),
             source: "whatsapp",
             guest: {
               name: intent.guestName,
@@ -701,12 +701,12 @@ async function profissionaisDoServico(
   serviceId: string,
   depoisDe: string | null,
   signal?: AbortSignal,
-): Promise<string[] | "erro"> {
+): Promise<Array<{ id: string; duracaoMin: number | null }> | "erro"> {
   let consulta = supabaseAdmin
     .from("professional_services")
     // só profissionais ATIVOS: vínculo de serviço de profissional desativado
     // continua na tabela e faria a reserva falhar sem tentar os demais
-    .select("professional_id, professionals!inner(active)")
+    .select("professional_id, duration_minutes, professionals!inner(active)")
     // só profissionais desta loja (a tabela guarda shop_id)
     .eq("shop_id", shopId)
     .eq("service_id", serviceId)
@@ -725,9 +725,10 @@ async function profissionaisDoServico(
     logEvent("whatsapp_booking_professionals_read_failed", { error: erroProfissionais.message });
     return "erro";
   }
-  return ((professionals ?? []) as Array<{ professional_id: string }>).map(
-    (p) => p.professional_id,
-  );
+  return (professionals ?? []).map((p) => ({
+    id: p.professional_id,
+    duracaoMin: p.duration_minutes,
+  }));
 }
 
 /** Teto de profissionais tentados num pedido com "qualquer profissional". */
