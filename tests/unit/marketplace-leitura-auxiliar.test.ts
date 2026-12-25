@@ -3,7 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // R22: a lista de lojas sai (200) mesmo sem avaliações ou serviços, mas a falha
 // tem de aparecer no log, senão ninguém fica sabendo.
 
-const estado = vi.hoisted(() => ({ falhar: new Set<string>() }));
+type Servico = { id: string; shop_id: string; category: string };
+const LOJA = { id: "1", slug: "zeta", name: "Zeta", business_type: "barbearia" };
+/** Onde a API corta cada resposta, sem avisar (PGRST_DB_MAX_ROWS). */
+const TETO_DA_API = 1000;
+const estado = vi.hoisted(() => ({
+  falhar: new Set<string>(),
+  /** falha só a partir desta leitura de serviços (0 = nenhuma) */
+  falharNaPagina: 0,
+  paginasDeServicos: 0,
+  lojas: [] as unknown[],
+  servicos: [] as unknown[],
+}));
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -21,16 +32,31 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/client", () => {
-  const loja = { id: "1", slug: "zeta", name: "Zeta", business_type: "barbearia" };
   const consulta = (tabela: string) => {
-    const resposta = () =>
-      estado.falhar.has(tabela)
-        ? { data: null, error: { code: "57014" } }
-        : { data: tabela === "marketplace_shops" ? [loja] : [], error: null };
+    let depoisDe = "";
+    let pedido = Infinity;
+    const linhas = () => {
+      if (tabela === "marketplace_shops") return estado.lojas;
+      if (tabela !== "public_services") return [];
+      return (estado.servicos as Servico[]).filter((s) => s.id > depoisDe);
+    };
+    const resposta = () => {
+      const servicos = tabela === "public_services";
+      if (servicos) estado.paginasDeServicos++;
+      if (
+        estado.falhar.has(tabela) ||
+        (servicos && estado.paginasDeServicos === estado.falharNaPagina)
+      ) {
+        return { data: null, error: { code: "57014" } };
+      }
+      return { data: linhas().slice(0, Math.min(pedido, TETO_DA_API)), error: null };
+    };
     const q: Record<string, unknown> = {
       then: (ok: (r: unknown) => unknown) => Promise.resolve(resposta()).then(ok),
     };
-    for (const m of ["select", "in", "not", "ilike", "eq", "order", "limit"]) q[m] = () => q;
+    for (const m of ["select", "in", "not", "ilike", "eq", "order"]) q[m] = () => q;
+    q["limit"] = (n: number) => ((pedido = n), q);
+    q["gt"] = (_coluna: string, id: string) => ((depoisDe = id), q);
     q["maybeSingle"] = () => {
       const r = resposta();
       return Promise.resolve({ ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data });
@@ -47,6 +73,10 @@ describe("leitura auxiliar do marketplace", () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   beforeEach(() => {
     estado.falhar.clear();
+    estado.falharNaPagina = 0;
+    estado.paginasDeServicos = 0;
+    estado.lojas = [LOJA];
+    estado.servicos = [];
     log.mockClear();
   });
 
@@ -78,6 +108,59 @@ describe("leitura auxiliar do marketplace", () => {
     expect(log).toHaveBeenCalledWith("[marketplace] leitura auxiliar falhou", {
       o_que,
       code: "57014",
+    });
+  });
+
+  describe("mais serviços do que a API devolve de uma vez (200 lojas, 7 serviços cada)", () => {
+    beforeEach(() => {
+      const numero = (n: number) => String(n).padStart(4, "0");
+      estado.lojas = Array.from({ length: 200 }, (_, n) => ({
+        ...LOJA,
+        id: `loja-${numero(n)}`,
+        slug: `loja-${n}`,
+        name: `Loja ${numero(n)}`,
+      }));
+      // em ordem de id, os serviços das últimas lojas ficam todos depois da milésima linha
+      estado.servicos = Array.from({ length: 1400 }, (_, n) => ({
+        id: `serv-${numero(n)}`,
+        shop_id: `loja-${numero(Math.floor(n / 7))}`,
+        category: "Manicure",
+      }));
+    });
+
+    it("toda loja aparece com os serviços dela", async () => {
+      const r = (await listMarketplaceShops({ data: {} })) as {
+        shops: { slug: string; segments: string[] }[];
+      };
+      expect(r.shops).toHaveLength(200);
+      expect(r.shops.filter((s) => s.segments.length === 0).map((s) => s.slug)).toEqual([]);
+      const filtrada = (await listMarketplaceShops({
+        data: { segmento: r.shops[0]!.segments[0]! },
+      })) as { shops: unknown[] };
+      expect(filtrada.shops).toHaveLength(200);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("falha no meio: a lista sai sem segmentos e o log diz o quê", async () => {
+      estado.falharNaPagina = 2;
+      const r = (await listMarketplaceShops({ data: {} })) as {
+        shops: { segments: string[] }[];
+      };
+      expect(r.shops).toHaveLength(200);
+      expect(r.shops.every((s) => s.segments.length === 0)).toBe(true);
+      expect(log).toHaveBeenCalledWith("[marketplace] leitura auxiliar falhou", {
+        o_que: "serviços da lista",
+        code: "57014",
+      });
+    });
+
+    it("falha no meio com filtro por segmento é falha, não 'nenhuma loja'", async () => {
+      estado.falharNaPagina = 2;
+      await expect(listMarketplaceShops({ data: { segmento: "unhas" } })).resolves.toEqual({
+        ok: false,
+        error: "load_failed",
+        shops: [],
+      });
     });
   });
 });

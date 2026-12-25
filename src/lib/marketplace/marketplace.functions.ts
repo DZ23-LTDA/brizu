@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { lerTodasAsPaginas } from "@/lib/comum/leitura-paginada";
 import { CURRENT_VERTICAL } from "./current-vertical";
 import { citySlug, prettyFromSlug, segmentForCategory, normalizeTerm } from "./verticals";
 
@@ -44,8 +45,6 @@ export type MarketplaceShop = {
   /** Ids de segmento derivados das categorias dos serviços públicos da loja. */
   segments: string[];
 };
-
-type MarketplaceCity = { slug: string; name: string; state: string | null; count: number };
 
 type ShopRow = {
   id: string | null;
@@ -159,21 +158,38 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
           .from("marketplace_shop_stats")
           .select("shop_id,avg_rating,reviews_count")
           .in("shop_id", ids),
-        supabase
-          .from("public_services")
-          .select("shop_id,category")
-          .in("shop_id", ids)
-          .eq("active", true),
+        // em páginas: 200 lojas com 6 serviços já passam das 1.000 linhas em que a API corta sem avisar
+        lerTodasAsPaginas<{ id: string | null; shop_id: string | null; category: string | null }>(
+          (depoisDe, tamanho) => {
+            const consulta = supabase
+              .from("public_services")
+              .select("id,shop_id,category")
+              .in("shop_id", ids)
+              .eq("active", true)
+              .not("id", "is", null)
+              .order("id")
+              .limit(tamanho);
+            return depoisDe?.id ? consulta.gt("id", depoisDe.id) : consulta;
+          },
+        ),
       ]);
       // a página sai sem avaliações ou segmentos (200): sem o log ninguém saberia
       avisarLeituraAuxiliar("avaliações da lista", statsRes.error);
-      avisarLeituraAuxiliar("serviços da lista", servicesRes.error);
+      avisarLeituraAuxiliar(
+        "serviços da lista",
+        servicesRes.tipo === "erro" ? (servicesRes.erro as { code?: string }) : null,
+      );
+
+      // com filtro por segmento, sem os serviços a lista sairia vazia como se ninguém atendesse: é falha
+      if (data.segmento && servicesRes.tipo !== "ok") {
+        return { ok: false as const, error: "load_failed", shops: [] as MarketplaceShop[] };
+      }
 
       for (const r of statsRes.data ?? []) {
         if (!r.shop_id) continue;
         stats.set(r.shop_id, { avg: Number(r.avg_rating ?? 0), n: Number(r.reviews_count ?? 0) });
       }
-      for (const r of servicesRes.data ?? []) {
+      for (const r of servicesRes.tipo === "ok" ? servicesRes.linhas : []) {
         if (!r.shop_id) continue;
         const seg = segmentForCategory(vertical, r.category);
         if (!seg) continue;
@@ -239,38 +255,6 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
       cityName,
       state: list[0]?.state ?? null,
     };
-  });
-
-export const listMarketplaceCities = createServerFn({ method: "GET" })
-  .validator((data: unknown) => z.object({ uf: z.string().max(2).optional() }).parse(data ?? {}))
-  .handler(async ({ data }) => {
-    const vertical = CURRENT_VERTICAL;
-    const { supabase } = await import("@/integrations/supabase/client");
-
-    let query = supabase
-      .from("marketplace_shops")
-      .select("city,state")
-      .in("business_type", [...vertical.businessTypes])
-      .not("city", "is", null);
-
-    if (data.uf) query = query.ilike("state", data.uf);
-
-    const { data: rows, error } = await query.limit(2000);
-    if (error) return { ok: false as const, cities: [] as MarketplaceCity[] };
-
-    const counts = new Map<string, MarketplaceCity>();
-    for (const r of (rows ?? []) as { city: string | null; state: string | null }[]) {
-      const slug = citySlug(r.city);
-      if (!slug) continue;
-      const cur = counts.get(slug) ?? { slug, name: r.city!, state: r.state, count: 0 };
-      cur.count += 1;
-      counts.set(slug, cur);
-    }
-
-    const cities = Array.from(counts.values()).sort(
-      (a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"),
-    );
-    return { ok: true as const, cities };
   });
 
 type MarketplaceService = {

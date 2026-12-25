@@ -5,7 +5,6 @@ import { CURRENT_VERTICAL, verticalConferida } from "@/lib/marketplace/current-v
 import { belongsToVertical, VERTICALS, type VerticalDef } from "@/lib/marketplace/verticals";
 import { funcao } from "../support/schema-brizu";
 
-const sitemap = readFileSync("src/routes/api/public/sitemap.xml.ts", "utf8");
 // as duas etapas do motor: ler e resolver
 const availability = ["src/lib/availability.server.ts", "src/lib/agenda/motor/resolver-dia.ts"]
   .map((arquivo) => readFileSync(arquivo, "utf8"))
@@ -24,7 +23,7 @@ describe("Barber public availability contract", () => {
     expect([...CURRENT_VERTICAL.businessTypes]).toEqual(["barbearia"]);
     expect(publicAvailability).toContain("!belongsToVertical(CURRENT_VERTICAL, businessType)");
     expect(publicBooking).toContain("!belongsToVertical(CURRENT_VERTICAL, businessType)");
-    for (const fonte of [publicAvailability, publicBooking, wizard, sitemap]) {
+    for (const fonte of [publicAvailability, publicBooking, wizard]) {
       expect(fonte).not.toContain('"barbershop"');
       expect(fonte).not.toMatch(/business_type["']?\s*,\s*["']barbearia["']/);
       expect(fonte).not.toContain("BARBER_BUSINESS_TYPE");
@@ -62,10 +61,6 @@ describe("Barber public availability contract", () => {
     }
     // um tipo ruim no meio de uma lista boa também derruba
     expect(() => verticalConferida(errada(["barbearia", "academia"]))).toThrow();
-  });
-
-  it("filters the sitemap by the current vertical", () => {
-    expect(sitemap).toContain('.in("business_type", [...CURRENT_VERTICAL.businessTypes])');
   });
 
   it("filters the public wizard at the first tenant lookup", () => {

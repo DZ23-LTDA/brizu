@@ -8,6 +8,7 @@
  * Só empresas publicadas e marcadas como indexáveis (as mesmas do sitemap).
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { lerTodasAsPaginas } from "@/lib/comum/leitura-paginada";
 import { FAQ } from "@/lib/conteudo/faq-publico";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
@@ -46,56 +47,57 @@ function limpar(v: string | null | undefined): string {
     .slice(0, 120);
 }
 
-const LOTE = 1000;
 /** Teto de segurança (100 mil empresas); passou disso, erro em vez de lista cortada. */
-const MAXIMO_DE_LOTES = 100;
+const MAXIMO_DE_EMPRESAS = 100_000;
 
 /** Só valores simples entram no filtro do cursor (uuid e nome da origem). */
 const VALOR_DE_CURSOR = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
- * Em lotes por CHAVE ÚNICA e imutável — origem (loja ou pré-cadastro) + id —,
- * não por posição: empresa publicada ou retirada no meio da leitura não faz
- * outra ser pulada nem aparecer duas vezes. A ordem por estado/cidade é feita
- * depois, em memória.
+ * Em páginas (leitura-paginada.ts: pelo tamanho real de cada uma, até a vazia) por CHAVE ÚNICA e
+ * imutável — origem (loja ou pré-cadastro) + id —, não por posição: empresa publicada ou retirada no
+ * meio da leitura não faz outra ser pulada nem aparecer duas vezes. A ordem por estado/cidade é feita
+ * depois, em memória. Exportada para o teste.
  */
-async function empresasPublicadas(): Promise<Empresa[]> {
+export async function empresasPublicadas(): Promise<Empresa[]> {
   const { supabase } = await import("@/integrations/supabase/client");
-  const todas: Empresa[] = [];
-  let depoisDe: { origem: string; id: string } | null = null;
-  for (let lote = 0; lote < MAXIMO_DE_LOTES; lote++) {
-    let consulta = supabase
-      .from("barber_catalog_profiles_scoped")
-      .select("source_kind,profile_id,slug,name,neighborhood,city,state,ramos")
-      .eq("published", true)
-      .eq("seo_indexable", true)
-      .not("slug", "is", null)
-      .not("source_kind", "is", null)
-      .not("profile_id", "is", null)
-      .order("source_kind")
-      .order("profile_id")
-      .limit(LOTE);
-    if (depoisDe) {
-      const { origem, id } = depoisDe;
-      consulta = consulta.or(
-        `source_kind.gt.${origem},and(source_kind.eq.${origem},profile_id.gt.${id})`,
-      );
-    }
-    const { data, error } = await consulta;
-    // Erro sobe: melhor 503 sem cache do que publicar lista vazia ou pela metade.
-    if (error || !data) throw new Error("llms_full_consulta_falhou");
-    const recebidas = data as unknown as Empresa[];
-    todas.push(...recebidas);
-    if (recebidas.length < LOTE) return organizar(todas);
-    const ultima = recebidas[recebidas.length - 1];
-    const origem = ultima?.source_kind ?? "";
-    const id = ultima?.profile_id ?? "";
-    if (!VALOR_DE_CURSOR.test(origem) || !VALOR_DE_CURSOR.test(id)) {
-      throw new Error("llms_full_sem_chave");
-    }
-    depoisDe = { origem, id };
-  }
-  throw new Error("llms_full_lista_grande_demais");
+  const leitura = await lerTodasAsPaginas<Empresa>(
+    async (depoisDe, tamanho) => {
+      let consulta = supabase
+        .from("barber_catalog_profiles_scoped")
+        .select("source_kind,profile_id,slug,name,neighborhood,city,state,ramos")
+        .eq("published", true)
+        .eq("seo_indexable", true)
+        .not("slug", "is", null)
+        .not("source_kind", "is", null)
+        .not("profile_id", "is", null)
+        .order("source_kind")
+        .order("profile_id")
+        .limit(tamanho);
+      if (depoisDe) {
+        const origem = depoisDe.source_kind ?? "";
+        const id = depoisDe.profile_id ?? "";
+        if (!VALOR_DE_CURSOR.test(origem) || !VALOR_DE_CURSOR.test(id)) {
+          return { data: null, error: new Error("llms_full_sem_chave") };
+        }
+        consulta = consulta.or(
+          `source_kind.gt.${origem},and(source_kind.eq.${origem},profile_id.gt.${id})`,
+        );
+      }
+      const { data, error } = await consulta;
+      // resposta sem lista também é falha: para o leitor, nulo seria o fim
+      return {
+        data: data as unknown as Empresa[] | null,
+        error: error || !data ? new Error("llms_full_consulta_falhou") : null,
+      };
+    },
+    { maxLinhas: MAXIMO_DE_EMPRESAS },
+  );
+  if (leitura.tipo === "ok") return organizar(leitura.linhas);
+  // Erro sobe: melhor 503 sem cache do que publicar lista vazia ou pela metade.
+  throw leitura.tipo === "erro" && leitura.erro instanceof Error
+    ? leitura.erro
+    : new Error("llms_full_consulta_falhou");
 }
 
 /** Ordena por estado, cidade e nome; um link (slug) aparece uma vez só. */

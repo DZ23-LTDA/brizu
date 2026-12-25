@@ -35,7 +35,7 @@ describe("listMarketplaceShops filtra a cidade antes do limite", () => {
   const fonte = readFileSync("src/lib/marketplace/marketplace.functions.ts", "utf8");
   const corpo = fonte.slice(
     fonte.indexOf("export const listMarketplaceShops"),
-    fonte.indexOf("export const listMarketplaceCities"),
+    fonte.indexOf("type MarketplaceService = {"),
   );
 
   it("o city_slug entra na consulta antes de .limit(), com desempate estável", () => {
