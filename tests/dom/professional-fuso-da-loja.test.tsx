@@ -60,6 +60,9 @@ vi.mock("@/lib/google/google-calendar.functions", () => ({
 }));
 vi.mock("@/lib/agenda-v2.functions", () => ({ checkInPelaEquipe: vi.fn() }));
 vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({ previaDaFalta: vi.fn() }));
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoAtendimento: () => Promise.resolve(null),
+}));
 
 vi.mock("@/integrations/supabase/client", () => {
   const LINHAS: Record<string, unknown[]> = {
