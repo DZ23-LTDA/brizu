@@ -72,14 +72,6 @@ BEGIN
     RAISE EXCEPTION 'troca de ramos não gravou: %', r;
   END IF;
 
-  -- inserção direta no motor Beleza é recusada
-  BEGIN
-    INSERT INTO public.shops (owner_id, name, slug, business_type)
-    VALUES ('00000000-0000-4000-8000-0000000000a1', 'Direto', 'direto-salao', 'salao');
-    RAISE EXCEPTION 'aceitou loja nova no motor Beleza';
-  EXCEPTION WHEN check_violation THEN NULL;
-  END;
-
   -- criar pelo motor Beleza não é mais permitido ao navegador
   BEGIN
     PERFORM public.create_beauty_shop_with_owner('Beleza', 'beleza-teste');
@@ -103,6 +95,16 @@ END;
 $teste$;
 
 RESET ROLE;
+
+-- o motor Beleza é recusado até para o servidor (a API não insere: estabelecimento-so-pelo-servidor.sql)
+DO $teste$
+BEGIN
+  INSERT INTO public.shops (owner_id, name, slug, business_type)
+  VALUES ('00000000-0000-4000-8000-0000000000a1', 'Direto', 'direto-salao', 'salao');
+  RAISE EXCEPTION 'aceitou loja nova no motor Beleza';
+EXCEPTION WHEN check_violation THEN NULL;
+END;
+$teste$;
 
 -- visitante lê os ramos na vitrine pública
 DO $teste$

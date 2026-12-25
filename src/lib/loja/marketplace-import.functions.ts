@@ -369,6 +369,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
+    const supabaseAdmin = await loadAdmin();
 
     const { data: imp, error: impErr } = await context.supabase
       .from("marketplace_imports")
@@ -524,7 +525,8 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         const ratingNum = toNum(r.rating ?? null);
         const rating = ratingNum === null ? null : Math.max(0, Math.min(5, ratingNum));
 
-        const { data: createdRow, error: insErr } = await context.supabase
+        // estabelecimento só nasce pelo servidor: a API recusa o INSERT até do administrador
+        const { data: createdRow, error: insErr } = await supabaseAdmin
           .from("shops")
           .insert({
             owner_id: context.userId,
@@ -643,7 +645,8 @@ export const rollbackMarketplaceImport = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     // Only remove unclaimed imported shops to avoid wiping any claimed accounts.
-    const { error: delErr, count } = await context.supabase
+    const supabaseAdmin = await loadAdmin();
+    const { error: delErr, count } = await supabaseAdmin
       .from("shops")
       .delete({ count: "exact" })
       .eq("import_id", data.import_id)

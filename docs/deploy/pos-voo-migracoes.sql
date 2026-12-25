@@ -550,3 +550,26 @@ select case
              'whatsapp_message_logs',
              'whatsapp_audit_logs')
   ) passo10;
+
+-- 11) TRAVA: estabelecimento só pelo servidor (20261124003330). Dá ERRO se a API ainda insere ou apaga em
+--     public.shops, se sobrou política de INSERT ou DELETE, se o gatilho está desligado ou se o servidor perdeu o
+--     acesso. Tudo certo = uma linha "ok".
+select case
+         when not api and politicas = 0 and gatilho = 1 and servidor
+           then 'ok: a API não cria nem apaga estabelecimento'
+         else ('BLOQUEADOR estabelecimento: api_grava=' || api || ' politicas=' || politicas
+               || ' gatilho=' || gatilho || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select (has_any_column_privilege('authenticated', 'public.shops', 'INSERT')
+             or has_any_column_privilege('anon', 'public.shops', 'INSERT')
+             or has_table_privilege('authenticated', 'public.shops', 'DELETE, TRUNCATE')
+             or has_table_privilege('anon', 'public.shops', 'DELETE, TRUNCATE')) as api,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'shops' and cmd in ('INSERT', 'DELETE', 'ALL')) as politicas,
+           (select count(*) from pg_trigger
+             where tgrelid = 'public.shops'::regclass
+               and tgname = 'shops_00_so_pelo_servidor' and tgenabled in ('O', 'A')) as gatilho,
+           (has_table_privilege('service_role', 'public.shops', 'INSERT')
+             and has_table_privilege('service_role', 'public.shops', 'DELETE')) as servidor
+  ) passo11;

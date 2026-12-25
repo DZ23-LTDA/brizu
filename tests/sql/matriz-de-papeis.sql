@@ -1,5 +1,5 @@
 -- Matriz de permissão por papel na loja, pela API de verdade (PLANO-BRIZU R59
--- itens 11 a 15, R24; R62 como item 62). A fonte do esperado é tests/fixtures/matriz-de-papeis.json:
+-- itens 11 a 15, R24; R62 como item 62 e R64 como item 64). A fonte do esperado é tests/fixtures/matriz-de-papeis.json:
 -- a tabela "matriz" abaixo é a cópia das ações de camada 'api' (as de camada
 -- 'tela' são provadas no unit), e tests/unit/matriz-de-papeis.test.ts reprova se
 -- as duas divergirem. Cada célula (ação x papel) roda numa sessão
@@ -64,7 +64,9 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('lancar_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('remover_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('lancar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
-    ('encerrar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente'])
+    ('encerrar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('criar_estabelecimento_direto', 64, ARRAY[]::text[]),
+    ('apagar_estabelecimento_direto', 64, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -196,6 +198,14 @@ BEGIN
              AND has_column_privilege(r.papel, a.attrelid, a.attnum, 'UPDATE'))
   ) THEN
     RAISE EXCEPTION 'FALHOU: authenticated ou anon apaga pacote vendido ou grava em client_packages além de status';
+  END IF;
+  -- estabelecimento só nasce e só some pelo servidor (20261124003330): negado por GRANT a todo papel
+  IF EXISTS (
+    SELECT 1 FROM unnest(ARRAY['authenticated', 'anon']) AS r(papel)
+     WHERE has_any_column_privilege(r.papel, 'public.shops', 'INSERT')
+        OR has_table_privilege(r.papel, 'public.shops', 'DELETE, TRUNCATE')
+  ) THEN
+    RAISE EXCEPTION 'FALHOU: authenticated ou anon insere ou apaga em public.shops';
   END IF;
   -- os eventos de falta só são gravados pelo servidor e por funções SECURITY DEFINER
   IF EXISTS (
@@ -359,6 +369,21 @@ BEGIN
     BEGIN
       ok_rpc := (public.brizu_encerrar_bloqueio_semanal(pg_temp.id('serie')) ->> 'ok')::boolean;
       n := ok_rpc::integer;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'criar_estabelecimento_direto' THEN
+    BEGIN
+      INSERT INTO public.shops (owner_id, name, slug, plan)
+      VALUES (auth.uid(), 'Prova Direta', 'prova-direta-3330', 'enterprise');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'apagar_estabelecimento_direto' THEN
+    BEGIN
+      DELETE FROM public.shops WHERE id = pg_temp.id('loja');
+      GET DIAGNOSTICS n = ROW_COUNT;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;

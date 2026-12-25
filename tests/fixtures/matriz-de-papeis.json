@@ -1,5 +1,5 @@
 {
-  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24, e R62 como item 62): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa; 'servidor' é provada em tests/unit/matriz-de-papeis-servidor.test.ts, chamando a função do servidor direto, sem a tela, com o banco falso de cada papel; 'declarada' registra a regra vigente sem prova própria nesta matriz e diz em 'provado_em' onde ela já é provada. As ações com 'rodada': 2 vêm do levantamento de 24/12 e o 'item' delas é o número do caso nele. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'dona' é a dona principal (shops.owner_id) e 'dona_socia' é quem tem o papel owner em shop_members. 'ex_dona' é quem foi a dona principal até a plataforma trocar a dona da loja (sai da equipe pelo gatilho da 20261124003158); guarda o papel global owner. 'regra' diz de onde vem o esperado e quem decidiu.",
+  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24, R62 como item 62 e R64 como item 64): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa; 'servidor' é provada em tests/unit/matriz-de-papeis-servidor.test.ts, chamando a função do servidor direto, sem a tela, com o banco falso de cada papel; 'declarada' registra a regra vigente sem prova própria nesta matriz e diz em 'provado_em' onde ela já é provada. As ações com 'rodada': 2 vêm do levantamento de 24/12 e o 'item' delas é o número do caso nele. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'dona' é a dona principal (shops.owner_id) e 'dona_socia' é quem tem o papel owner em shop_members. 'ex_dona' é quem foi a dona principal até a plataforma trocar a dona da loja (sai da equipe pelo gatilho da 20261124003158); guarda o papel global owner. 'regra' diz de onde vem o esperado e quem decidiu.",
   "papeis": [
     "dona",
     "dona_socia",
@@ -336,6 +336,18 @@
       "item": 62,
       "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.brizu_encerrar_bloqueio_semanal (is_shop_manager).",
       "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "criar_estabelecimento_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): estabelecimento só nasce pelo cadastro (public.brizu_criar_empresa) ou pelo servidor; pela API direta ninguém cria, senão nasceria com plano pago. Migração 20261124003330.",
+      "permitido": []
+    },
+    {
+      "acao": "apagar_estabelecimento_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): pela API direta ninguém apaga estabelecimento, nem a dona (apagar e recriar renovava o teste); a exclusão passa pela plataforma. Migração 20261124003330.",
+      "permitido": []
     }
   ]
 }

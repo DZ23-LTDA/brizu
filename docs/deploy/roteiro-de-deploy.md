@@ -1755,6 +1755,25 @@ recriada na mesma transação com a mesma permissão. Quem vê o quê não muda.
 - **Voltar atrás:** primeiro o app, depois
   `docs/deploy/rollback/20261124003261-desfaz-fuso-da-loja-para-o-cliente.sql`. Nada gravado se perde.
 
+### 1.60 A API não cria nem apaga estabelecimento direto (migração 003330, R64)
+
+Falha crítica fechada: uma conta logada podia gravar em `/rest/v1/shops` um estabelecimento já com plano pago ou com
+teste sem fim. Saem o INSERT e o DELETE de `authenticated` e as duas políticas; um gatilho recusa os dois comandos vindos da
+API mesmo que o acesso seja devolvido por engano. O cadastro (`brizu_criar_empresa`), a reivindicação e a plataforma
+seguem iguais. A importação do marketplace e o desfazer dela passam a gravar com a chave de serviço.
+
+- **Ordem:** o app antes ou junto. O app antigo com o banco novo só perde a importação do marketplace e o desfazer
+  dela, em `/platform/imports`; cadastro e painel não mudam.
+- **Antes do push:** passo 40 do `pre-voo-migracoes.sql` lista quem tem plano pago ou teste longo sem assinatura, Pix,
+  concessão nem ato da plataforma. Esperado: nenhuma linha. Não bloqueia; confirme cada linha com a dona da plataforma e corrija
+  por `/platform`. A migração fecha a porta, mas não mexe em quem já entrou por ela.
+- **Depois da migração:** o passo 11 do `pos-voo-migracoes.sql` responde "ok".
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003330-desfaz-estabelecimento-so-pelo-servidor.sql` REABRE a falha. Voltar
+  o app não exige rodá-lo.
+
+---
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

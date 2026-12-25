@@ -120,6 +120,7 @@ describe("matriz de papéis", () => {
     expect(matriz.acoes.map((a) => a.acao).sort()).toEqual([
       "alterar_sessoes_usadas_direto",
       "analisar_conversa_pela_ia",
+      "apagar_estabelecimento_direto",
       "apagar_pacote_vendido",
       "apagar_profissional_com_historico",
       "cancelar_e_devolver",
@@ -128,6 +129,7 @@ describe("matriz de papéis", () => {
       "concluir_atendimento_proprio",
       "confirmar_atendimento_de_colega",
       "confirmar_atendimento_proprio",
+      "criar_estabelecimento_direto",
       "desfazer_chegada",
       "desfazer_falta",
       "devolver_valor_pago_online",
