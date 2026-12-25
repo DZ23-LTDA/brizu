@@ -172,15 +172,25 @@ if [ -n "$ATE" ]; then
 fi
 TOTAL=$(wc -l < "$TMP/migracoes.txt")
 [ "$TOTAL" -gt 0 ] || { echo "FALHA: nenhuma migração em supabase/migrations"; exit 2; }
-N=0
-while IFS= read -r f; do
-  psql_pg < "$f" >"$TMP/saida.txt" 2>&1 || {
-    echo "FALHA: a migração $(basename "$f") não aplicou"
-    grep -m3 -E "ERROR|FATAL" "$TMP/saida.txt"
-    exit 2
-  }
-  N=$((N + 1))
-done < "$TMP/migracoes.txt"
+# um docker exec só para todas: com o PC cheio, abrir cada um leva de 9 a 19 s, e são mais
+# de 200 arquivos. Dentro do contêiner cada arquivo segue com o SEU psql (sessão limpa).
+tar -cf - -T "$TMP/migracoes.txt" | docker exec -i "$NOME" sh -c '
+  d=$(mktemp -d) && tar -xf - -C "$d" && cd "$d/supabase/migrations" || exit 2
+  n=0
+  ls | LC_ALL=C sort > "$d/lista"
+  while IFS= read -r f; do
+    psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < "$f" > "$d/saida" 2>&1 || {
+      echo "FALHA: a migração $f não aplicou"
+      grep -m3 -E "ERROR|FATAL" "$d/saida"
+      exit 2
+    }
+    n=$((n + 1))
+  done < "$d/lista"
+  rm -rf "$d"
+  echo "aplicadas=$n"' > "$TMP/saida.txt" 2>&1 || { cat "$TMP/saida.txt"; exit 2; }
+# a contagem vem de dentro: envio ou saída cortados (Docker caindo) não passam por sucesso
+N=$(sed -n 's/^aplicadas=\([0-9][0-9]*\)$/\1/p' "$TMP/saida.txt")
+N=${N:-0}
 echo "migrações aplicadas: $N de $TOTAL"
 [ "$N" -eq "$TOTAL" ] || exit 2
 

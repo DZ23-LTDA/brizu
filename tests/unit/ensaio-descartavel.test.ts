@@ -86,6 +86,21 @@ describe("ensaio no banco descartável", () => {
     expect(semComentario).toMatch(/\[ "\$N" -eq "\$TOTAL" \]/);
   });
 
+  it("aplica as migrações num docker exec só, com um psql por arquivo e a contagem vinda de dentro", () => {
+    const i = semComentario.indexOf('tar -cf - -T "$TMP/migracoes.txt" | docker exec -i "$NOME"');
+    expect(i).toBeGreaterThan(0);
+    const bloco = semComentario.slice(i, semComentario.indexOf('[ "$N" -eq "$TOTAL" ]'));
+    expect(bloco.match(/docker exec/g)).toHaveLength(1);
+    expect(bloco).toMatch(
+      /while IFS= read -r f; do\n\s+psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < "\$f"/,
+    );
+    expect(bloco).toMatch(/LC_ALL=C sort/);
+    // a falha de um arquivo encerra com o nome dele; a contagem não é presumida no host
+    expect(bloco).toMatch(/FALHA: a migração \$f não aplicou"[\s\S]*?exit 2/);
+    expect(bloco).toContain('echo "aplicadas=$n"');
+    expect(bloco).toMatch(/N=\$\(sed -n [^\n]*aplicadas=[^\n]*"\$TMP\/saida\.txt"\)\nN=\$\{N:-0\}/);
+  });
+
   it("reaproveita o test-db-local: aponta para o contêiner e não copia lista nem usuário", () => {
     expect(semComentario).toMatch(
       /BRIZU_DB_CONTAINER="\$NOME" BRIZU_ALVO_DESCARTAVEL=1 BRIZU_ENSAIO_TOKEN="\$TOKEN" BRIZU_SEM_SH="\$SEM_SH" node scripts\/test-db-local\.mjs/,
