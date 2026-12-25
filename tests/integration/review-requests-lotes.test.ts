@@ -22,6 +22,8 @@ const state = vi.hoisted(() => ({
   warn: vi.fn(),
   portao: vi.fn(),
   pausa: 0,
+  linhasPorLeitura: 200,
+  leituras: 10,
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
@@ -43,6 +45,12 @@ vi.mock("@/lib/atendimento/pedidos-de-avaliacao", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/atendimento/pedidos-de-avaliacao")>()),
   get PAUSA_ENTRE_ENVIOS_DA_LOJA_MS() {
     return state.pausa;
+  },
+  get LINHAS_POR_LEITURA() {
+    return state.linhasPorLeitura;
+  },
+  get LEITURAS_POR_EXECUCAO() {
+    return state.leituras;
   },
 }));
 import { Route as Reviews } from "@/routes/api/public/hooks/review-requests";
@@ -102,6 +110,8 @@ beforeEach(() => {
   state.error.mockReset();
   state.warn.mockReset();
   state.pausa = 0;
+  state.linhasPorLeitura = 200;
+  state.leituras = 10;
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -481,18 +491,23 @@ describe("orçamento: o envio só começa dentro do prazo", () => {
   });
 
   it("a leitura que bate no teto avisa (leituraNoTeto) em vez de calar", async () => {
-    // 120 lojas com 21 pedidos entrelaçados no tempo: 2.520 linhas, mais que as 10 leituras de 200
+    // teto pequeno só neste caso (3 leituras de 20 linhas): 10 lojas com 7 pedidos entrelaçados
+    // no tempo são 70 linhas, mais do que cabe, e nenhuma loja chega a 20 pedidos
+    state.linhasPorLeitura = 20;
+    state.leituras = 3;
     const muitas: Row[] = [];
-    for (let i = 0; i < 21; i++) {
-      for (let loja = 0; loja < 120; loja++) {
-        muitas.push(atendimento(`l${loja}-${i}`, `loja-${loja}`, 5 + (i * 120 + loja) / 10000));
+    for (let i = 0; i < 7; i++) {
+      for (let loja = 0; loja < 10; loja++) {
+        muitas.push(atendimento(`l${loja}-${i}`, `loja-${loja}`, 5 + (i * 10 + loja) / 10000));
       }
     }
     montar(muitas);
     const { corpo } = await rodarUma();
     expect(corpo.leituraNoTeto).toBe(true);
-    expect(corpo.sent).toBeGreaterThan(0);
-  }, 30_000);
+    expect(corpo.sent).toBe(60);
+    // o que ficou depois do teto sai na execução seguinte
+    expect((await rodarUma()).corpo.sent).toBe(10);
+  });
 });
 
 describe("orçamento de tempo da execução", () => {
