@@ -705,7 +705,7 @@ monitoramento, criar um alerta para cada começo de mensagem (texto fixo):
 | ----------------------------------- | ---------------------------------------------------- | --------------------------------------- |
 | `[vitrine-da-loja]`                 | a vitrine da loja não carregou                       | página sem fidelidade, clubes e pacotes |
 | `[marketplace]`                     | avaliações, serviços ou profissionais não carregaram | lista ou loja sem esses dados           |
-| `[sitemap]`                         | o sitemap saiu incompleto ou com aviso de teto       | nada (afeta a busca)                    |
+| `[sitemap]`                         | o sitemap saiu incompleto, demorou ou não carregou   | nada (afeta a busca)                    |
 | `[sessao] conferência indisponível` | o app não conseguiu conferir a sessão (R18)          | "indisponível" nas telas logadas        |
 
 - **Esperado:** nenhuma ocorrência em operação normal.

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LEITURA_ABANDONADA_MS, PAUSA_APOS_FALHA_MS } from "@/lib/comum/cache-de-leitura";
 import {
   MAXIMO_DE_SUGESTOES,
   agruparCidades,
@@ -7,10 +8,8 @@ import {
 } from "@/lib/marketplace/cidades-do-catalogo";
 import {
   ESPERA_MAXIMA_MS,
-  LEITURA_ABANDONADA_MS,
   LeituraDeCidadesLenta,
   MAXIMO_DE_PERFIS,
-  PAUSA_APOS_FALHA_MS,
   contarCidadesPorPaginas,
   criarCacheDeCidades,
   lerCidadesDoCatalogo,

@@ -261,14 +261,17 @@ describe("a chave de serviço não vai para o cliente", () => {
     expect(servidor).toMatch(/from "@\/integrations\/supabase\/client\.server"/);
     const rota = readFileSync("src/routes/sitemap[.]xml.ts", "utf8");
     // nada de import estático do módulo do servidor no topo da rota
-    expect(rota).not.toMatch(/^import[^;]*sitemap\.server/m);
+    expect(rota).not.toMatch(/^import[^;]*\.server"/m);
     const get = rota.indexOf("GET: async");
-    expect(rota.indexOf('await import("@/lib/marketplace/sitemap.server")')).toBeGreaterThan(get);
+    expect(get).toBeGreaterThan(0);
+    expect(rota.indexOf('await import("@/lib/conteudo/sitemap-do-site.server")')).toBeGreaterThan(
+      get,
+    );
   });
 });
 
-describe("rota do sitemap", () => {
-  const rota = readFileSync("src/routes/sitemap[.]xml.ts", "utf8");
+describe("montagem do sitemap", () => {
+  const montagem = readFileSync("src/lib/conteudo/sitemap-do-site.server.ts", "utf8");
 
   it("acima de LIMITE_DE_URLS corta o arquivo e avisa (nunca 503 por volume)", async () => {
     const { cortarNoLimiteDeUrls, LIMITE_DE_URLS } = await import("@/lib/marketplace/sitemap");
@@ -278,31 +281,33 @@ describe("rota do sitemap", () => {
     expect(entradas[0]?.path).toBe("/x-0");
     expect(avisos).toEqual([{ parte: "arquivo", motivo: "acima_do_teto", descartados: 3 }]);
     expect(cortarNoLimiteDeUrls(muitas.slice(0, 10)).avisos).toEqual([]);
-    // a rota corta antes de montar o XML, registra o aviso e não responde 503 por isso
-    const corte = rota.indexOf("cortarNoLimiteDeUrls(");
+    // a montagem corta antes de montar o XML, registra o aviso e não responde 503 por isso
+    const corte = montagem.indexOf("cortarNoLimiteDeUrls(");
     expect(corte).toBeGreaterThan(0);
-    expect(corte).toBeLessThan(rota.indexOf("renderSitemapXml(siteOrigin(), cortado.entradas)"));
-    expect(rota).not.toMatch(/LIMITE_DE_URLS/);
+    expect(corte).toBeLessThan(
+      montagem.indexOf("renderSitemapXml(siteOrigin(), cortado.entradas)"),
+    );
+    expect(montagem).not.toMatch(/LIMITE_DE_URLS/);
   });
 
-  it("degradado: log de erro estruturado com os avisos e cache curto", () => {
-    expect(rota).toMatch(/console\.error\("\[sitemap\] degradado: itens fora do arquivo", \{/);
-    expect(rota).toMatch(/avisos,\s*publicadas: cortado\.entradas\.length/);
-    expect(rota).toMatch(/avisos\.length > 0 \? "public, max-age=300" : "public, max-age=3600"/);
+  it("degradado: log de erro estruturado com os avisos (o cache curto está em sitemap-em-cache)", () => {
+    expect(montagem).toMatch(/console\.error\("\[sitemap\] degradado: itens fora do arquivo", \{/);
+    expect(montagem).toMatch(/avisos,\s*publicadas: cortado\.entradas\.length/);
+    expect(montagem).toMatch(/degradado: avisos\.length > 0/);
   });
 
   it("falha do banco no blog derruba o sitemap como lojas e cidades (o único 503)", () => {
-    expect(rota).toMatch(
+    expect(montagem).toMatch(
       /if \(error \|\| data == null\) throw new FalhaAoMontarSitemap\("os posts do blog"\);/,
     );
     // só post com página entra na consulta (o teto conta só esses)
-    expect(rota).toMatch(/\.not\("slug", "is", null\)\s*\.neq\("slug", ""\)/);
-    expect(rota).toMatch(/Promise\.all\(\[marketplaceSitemapEntries\(\), blogEntries\(\)\]\)/);
-    expect(rota).not.toMatch(/blogEntries\(\)\.catch/);
-    expect(rota).toMatch(/return lerPostsDoBlog\(data\);/);
+    expect(montagem).toMatch(/\.not\("slug", "is", null\)\s*\.neq\("slug", ""\)/);
+    expect(montagem).toMatch(/Promise\.all\(\[marketplaceSitemapEntries\(\), blogEntries\(\)\]\)/);
+    expect(montagem).not.toMatch(/blogEntries\(\)\.catch/);
+    expect(montagem).toMatch(/return lerPostsDoBlog\(data\);/);
     // o blog lê exatamente as colunas do contrato, e um a mais que o teto
-    expect(rota).toMatch(/\.select\("slug, published_at, updated_at"\)/);
-    expect(rota).toMatch(/\.limit\(MAXIMO_DE_POSTS \+ 1\)/);
+    expect(montagem).toMatch(/\.select\("slug, published_at, updated_at"\)/);
+    expect(montagem).toMatch(/\.limit\(MAXIMO_DE_POSTS \+ 1\)/);
   });
 
   it("posts do blog: o post ruim fica de fora, o resto é publicado", async () => {

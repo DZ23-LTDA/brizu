@@ -1,7 +1,7 @@
 import type { SitemapEntry } from "@/lib/marketplace/sitemap";
 
 /**
- * Páginas fixas do site que entram no sitemap (src/routes/sitemap[.]xml.ts).
+ * Páginas fixas do site que entram no sitemap (sitemap-do-site.server.ts).
  * Fica fora do arquivo da rota para o teste de metadados das páginas públicas
  * (tests/unit/seo-paginas-publicas.test.ts) conferir a coerência entre o
  * sitemap, o robots.txt e o `robots` de cada página.

@@ -140,8 +140,8 @@ describe("tela de falha das páginas de lugar", () => {
 });
 
 describe("sitemap e falhas", () => {
-  it("a rota responde 503 sem cache quando lojas e cidades não carregam", () => {
-    const rota = readFileSync("src/routes/sitemap[.]xml.ts", "utf8");
+  it("o sitemap responde 503 sem cache quando lojas e cidades não carregam", () => {
+    const rota = readFileSync("src/lib/conteudo/sitemap-do-site.server.ts", "utf8");
     expect(rota).not.toMatch(/marketplaceSitemapEntries\(\)\.catch/);
     expect(rota).toMatch(/status: 503/);
     expect(rota).toMatch(/"Retry-After": "300"/);

@@ -6,8 +6,8 @@
  * estado e grafia e devolve tudo num valor só. Num valor, e não em linhas, porque a API corta
  * respostas em 1.000 linhas sem avisar.
  *
- * Cache por processo: a lista vale 1 hora. Vencida, quem chega recebe a lista anterior na
- * hora e uma única renovação roda por trás. Se a renovação falhar, a última lista boa
+ * Cache por processo (src/lib/comum/cache-de-leitura.ts): a lista vale 1 hora. Vencida, quem
+ * chega recebe a lista anterior na hora e uma única renovação roda por trás. Se a renovação falhar, a última lista boa
  * continua valendo até 24 horas depois de lida. Sem lista que sirva (processo que acabou de
  * subir, ou última boa com mais de 24 horas), quem chega espera a leitura por no máximo 3 s:
  * passou disso, recebe a falha "lenta" (a tela segue sem sugestões) e a leitura continua
@@ -16,6 +16,7 @@
  * cidade nova leva até 1 hora para aparecer nas sugestões (antes disso já é alcançável
  * digitando "Nome, UF").
  */
+import { criarCacheDeLeitura } from "@/lib/comum/cache-de-leitura";
 import {
   LeituraGrandeDemais,
   lerTodasAsPaginas,
@@ -29,14 +30,8 @@ import {
 } from "@/lib/marketplace/cidades-do-catalogo";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
-const VALIDADE_MS = 60 * 60 * 1000;
-const ULTIMA_BOA_VALE_MS = 24 * 60 * 60 * 1000;
 /** Quanto um pedido espera por uma leitura quando não há lista que sirva. */
 export const ESPERA_MAXIMA_MS = 3000;
-/** Depois de uma leitura que falha, quanto tempo sem começar outra. */
-export const PAUSA_APOS_FALHA_MS = 30_000;
-/** Leitura em curso há mais tempo que isto é dada como pendurada: a próxima começa outra. */
-export const LEITURA_ABANDONADA_MS = 2 * 60 * 1000;
 /** Teto duro da leitura em páginas (30 de 1.000): uma linha a mais e ela é recusada. */
 export const MAXIMO_DE_PERFIS = 30_000;
 
@@ -153,71 +148,15 @@ export function criarCacheDeCidades({
   avisarFalha,
   esperaMs = ESPERA_MAXIMA_MS,
 }: Dependencias) {
-  let boa: { cidades: CidadeAgrupada[]; lidaEm: number; pedidaEm: number } | null = null;
-  let falha: { erro: unknown; em: number } | null = null;
-  let emCurso: { leitura: Promise<CidadeAgrupada[]>; desde: number } | null = null;
-
-  function renovar(): Promise<CidadeAgrupada[]> {
-    // leitura pendurada (conexão que nunca responde) não segura as seguintes para sempre
-    if (emCurso && agora() - emCurso.desde >= LEITURA_ABANDONADA_MS) emCurso = null;
-    if (emCurso) return emCurso.leitura;
-    const desde = agora();
-    const leitura: Promise<CidadeAgrupada[]> = ler()
-      .then(
-        (cidades) => {
-          // uma leitura abandonada que termina depois da nova não põe dado mais velho no lugar
-          if (!boa || desde >= boa.pedidaEm) boa = { cidades, lidaEm: agora(), pedidaEm: desde };
-          falha = null;
-          return cidades;
-        },
-        (erro: unknown) => {
-          falha = { erro, em: agora() };
-          // um registro por leitura, não um por pedido que esperava por ela
-          avisarFalha(erro);
-          throw erro;
-        },
-      )
-      .finally(() => {
-        // só a leitura vigente se retira (uma abandonada que termina depois não apaga a nova)
-        if (emCurso?.leitura === leitura) emCurso = null;
-      });
-    emCurso = { leitura, desde };
-    return leitura;
-  }
-
-  /** Espera a leitura até o prazo; estourou, quem espera recebe a falha "lenta" e ela segue. */
-  function comPrazo(leitura: Promise<CidadeAgrupada[]>): Promise<CidadeAgrupada[]> {
-    return new Promise((resolver, rejeitar) => {
-      const relogio = setTimeout(() => rejeitar(new LeituraDeCidadesLenta()), esperaMs);
-      leitura.then(
-        (cidades) => {
-          clearTimeout(relogio);
-          resolver(cidades);
-        },
-        (erro) => {
-          clearTimeout(relogio);
-          // depois do prazo ninguém mais espera: rejeitar de novo não faz nada
-          rejeitar(erro);
-        },
-      );
-    });
-  }
-
-  return {
-    async obter(): Promise<CidadeAgrupada[]> {
-      const idade = boa ? agora() - boa.lidaEm : Infinity;
-      if (boa && idade < VALIDADE_MS) return boa.cidades;
-      const emPausa = falha !== null && agora() - falha.em < PAUSA_APOS_FALHA_MS;
-      if (boa && idade < ULTIMA_BOA_VALE_MS) {
-        // vencida, mas ainda serve: responde já e renova por trás (uma renovação só)
-        if (!emPausa) void renovar().catch(() => undefined);
-        return boa.cidades;
-      }
-      // nenhuma lista que sirva: em pausa, a mesma falha; senão espera a leitura, com prazo
-      if (emPausa && !emCurso) throw falha!.erro;
-      return comPrazo(renovar());
-    },
-  };
+  const cache = criarCacheDeLeitura<CidadeAgrupada[]>({
+    ler,
+    agora,
+    avisarFalha,
+    aoVencer: "responder",
+    esperaMs,
+    erroDeDemora: () => new LeituraDeCidadesLenta(),
+  });
+  return { obter: async (): Promise<CidadeAgrupada[]> => (await cache.obter()).valor };
 }
 
 const cache = criarCacheDeCidades({
