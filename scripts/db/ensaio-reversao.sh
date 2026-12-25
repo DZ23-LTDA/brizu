@@ -230,16 +230,22 @@ cortado() { # $1 o que veio cortado, $2 arquivo
   exit 2
 }
 despejar() {
-  docker exec "$CONTEINER" pg_dump -U supabase_admin -d postgres --schema-only \
-    > "$TMP/bruto.sql" 2> "$TMP/dump-erro.txt" || {
-    echo "FALHA: pg_dump não rodou"
-    head -3 "$TMP/dump-erro.txt" | cut -c1-300
-    exit 2
-  }
-  [ -s "$TMP/bruto.sql" ] || { echo "FALHA: o dump do esquema saiu vazio"; exit 2; }
-  # depois da marca só vêm linhas vazias, "--" e o \unrestrict
-  tail -n 10 "$TMP/bruto.sql" | tr -d '\r' | grep -qx -e '-- PostgreSQL database dump complete' \
-    || cortado "o dump do esquema" "$TMP/bruto.sql"
+  # ler não muda o banco: o dump cortado é lido de novo, até 4 vezes, antes de reprovar
+  _leitura=1
+  while :; do
+    docker exec "$CONTEINER" pg_dump -U supabase_admin -d postgres --schema-only \
+      > "$TMP/bruto.sql" 2> "$TMP/dump-erro.txt" || {
+      echo "FALHA: pg_dump não rodou"
+      head -3 "$TMP/dump-erro.txt" | cut -c1-300
+      exit 2
+    }
+    [ -s "$TMP/bruto.sql" ] || { echo "FALHA: o dump do esquema saiu vazio"; exit 2; }
+    # depois da marca só vêm linhas vazias, "--" e o \unrestrict
+    tail -n 10 "$TMP/bruto.sql" | tr -d '\r' | grep -qx -e '-- PostgreSQL database dump complete' && break
+    [ "$_leitura" -lt 4 ] || cortado "o dump do esquema" "$TMP/bruto.sql"
+    echo "aviso: dump do esquema cortado na leitura $_leitura de 4; lendo de novo"
+    _leitura=$((_leitura + 1))
+  done
   normalizar < "$TMP/bruto.sql" > "$1"
   [ -s "$1" ] || { echo "FALHA: o dump do esquema saiu vazio"; exit 2; }
   # sem pg_cron no banco, não há rotina a comparar

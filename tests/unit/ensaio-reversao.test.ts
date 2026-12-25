@@ -246,7 +246,13 @@ describe("ensaio da reversão: leitura cortada do banco não vira resultado", ()
   const ROTINAS = "cron.job: rotina-a | * * * * * | SELECT 1;\ncron.job: fim, 1 rotina(s)\n";
 
   /** O roteiro com banco contra um docker falso, que devolve o dump e as rotinas pedidos. */
-  function ensaiar(respostas: { dump?: string; temCron?: string; rotinas?: string }) {
+  function ensaiar(respostas: {
+    dump?: string;
+    temCron?: string;
+    rotinas?: string;
+    /** quantas leituras do dump chegam cortadas antes da primeira inteira */
+    cortesAntes?: number;
+  }) {
     const r = raizDeExemplo({
       migracoes: [`${VERSAO}_a.sql`],
       rollbacks: [`${VERSAO}-desfaz-a.sql`],
@@ -260,7 +266,10 @@ describe("ensaio da reversão: leitura cortada do banco não vira resultado", ()
       `#!/bin/sh
 case "$*" in
   *brizu.ensaio*) echo 0123456789abcdef01234567 ;;
-  *pg_dump*) cat "${r}/dump.txt" ;;
+  *pg_dump*)
+    echo x >> "${r}/leituras.txt"
+    if [ "$(wc -l < "${r}/leituras.txt")" -le ${respostas.cortesAntes ?? 0} ]; then echo "CREATE TAB"
+    else cat "${r}/dump.txt"; fi ;;
   *to_regclass*) cat "${r}/tem-cron.txt" ;;
   *"-U supabase_admin"*) cat > /dev/null; cat "${r}/rotinas.txt" ;;
   *"-U postgres"*) cat > /dev/null; echo aplicado >> "${r}/aplicados.txt" ;;
@@ -320,6 +329,16 @@ exit 0
     expect(saida).toContain("falha do ambiente, não da migração");
     expect(saida).not.toContain("ACHADO");
     expect(aplicou).toBe(false);
+  });
+
+  it("dump cortado e depois inteiro: lê de novo, avisa e aprova; quatro cortes seguidos reprovam", () => {
+    const tres = ensaiar({ cortesAntes: 3 });
+    expect(tres.codigo, tres.saida).toBe(0);
+    expect(tres.saida.match(/aviso: dump do esquema cortado na leitura/g)).toHaveLength(3);
+    const quatro = ensaiar({ cortesAntes: 4 });
+    expect(quatro.codigo, quatro.saida).toBe(2);
+    expect(quatro.saida).toContain("FALHA: leitura cortada: o dump do esquema");
+    expect(quatro.aplicou).toBe(false);
   });
 
   it("dump vazio: código 2, com a mensagem própria", () => {
