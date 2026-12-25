@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useId, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +21,7 @@ import {
   disconnectMyCalendar,
   getGoogleAuthUrl,
 } from "@/lib/google/google-calendar.functions";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/professional/perfil")({
@@ -133,6 +135,7 @@ function ProPerfil() {
 }
 
 function GoogleCalendarCard() {
+  const { shop } = useActiveShop({ kind: "professional" });
   const qc = useQueryClient();
   const fetchStatus = useServerFn(getMyCalendarStatus);
   const disconnectMutFn = useServerFn(disconnectMyCalendar);
@@ -201,7 +204,7 @@ function GoogleCalendarCard() {
               <dt className="font-medium text-foreground">Última sincronização</dt>
               <dd>
                 {statusQ.data?.lastSyncedAt
-                  ? new Date(statusQ.data.lastSyncedAt).toLocaleString("pt-BR")
+                  ? formatDateTimeLocal(statusQ.data.lastSyncedAt, shop?.timezone)
                   : "Aguardando primeira sincronização"}
               </dd>
             </div>

@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import type { BackendResult } from "@/lib/contracts/backend-contract";
 import {
   CALENDAR_MODES,
@@ -52,16 +53,13 @@ const STATE_TONE: Record<GoogleCalendarState, string> = {
 
 const NEUTRAL_TONE = "bg-muted text-muted-foreground border-border";
 
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-}
-
 interface ProfessionalGoogleCalendarProps {
   professionalId: string | null;
   professionalName: string;
   /** true quando o profissional NÃO possui login DZ23 (fluxo de convite). */
   hasSystemAccess: boolean;
+  /** shops.timezone: as horas do cartão são as da loja, não as do aparelho. */
+  fuso: string;
   /**
    * Status pré-carregado (ex.: em testes). Quando a prop é omitida, o
    * componente busca o status real no servidor.
@@ -80,6 +78,7 @@ export function ProfessionalGoogleCalendar({
   professionalId,
   professionalName,
   hasSystemAccess,
+  fuso,
   status: statusOverride,
 }: ProfessionalGoogleCalendarProps) {
   const queryClient = useQueryClient();
@@ -248,7 +247,7 @@ export function ProfessionalGoogleCalendar({
               : statusError
                 ? "—"
                 : status?.lastSyncedAt
-                  ? formatDateTime(status.lastSyncedAt)
+                  ? formatDateTimeLocal(status.lastSyncedAt, fuso)
                   : "Nunca sincronizado"}
           </dd>
         </div>
@@ -473,7 +472,7 @@ export function ProfessionalGoogleCalendar({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Expira em {formatDateTime(invite.expiresAt)}, situação: {invite.status}
+                Expira em {formatDateTimeLocal(invite.expiresAt, fuso)}, situação: {invite.status}
               </p>
             </div>
           ) : (

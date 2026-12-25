@@ -22,10 +22,15 @@ import {
   marcarFalta,
   mensagemDaFaltaRegistrada,
 } from "@/lib/marcar-falta";
-import { formatTimeBR } from "@/lib/comum/format";
 import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja/loja-somente-leitura";
-import { format } from "date-fns";
-import { rotuloDia } from "@/lib/shop-clock";
+import {
+  diaNaLoja,
+  hojeNaLoja,
+  horarioNaLoja,
+  instanteNaLoja,
+  rotuloDia,
+  somarDias,
+} from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/agenda")({
   component: ProAgenda,
@@ -135,6 +140,7 @@ function ProAgenda() {
   useEffect(() => {
     if (!shop?.id) return;
     const loja = shop.id;
+    const fuso = shop.timezone;
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -154,17 +160,17 @@ function ProAgenda() {
           return;
         }
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const end = new Date(today);
-        end.setDate(end.getDate() + 14);
+        // 14 dias do calendário da loja, da meia-noite de lá
+        const hoje = hojeNaLoja(new Date(), fuso);
+        const inicio = instanteNaLoja(hoje, "00:00", fuso);
+        const fim = instanteNaLoja(somarDias(hoje, 14), "00:00", fuso);
 
         const { data, error: erroAgenda } = await supabase
           .from("appointments")
           .select("id,starts_at,ends_at,status,checked_in_at,price,notes,client_id,service_id")
           .eq("professional_id", pid)
-          .gte("starts_at", today.toISOString())
-          .lt("starts_at", end.toISOString())
+          .gte("starts_at", inicio.toISOString())
+          .lt("starts_at", fim.toISOString())
           .order("starts_at", { ascending: true });
         if (erroAgenda) throw erroAgenda;
 
@@ -246,7 +252,7 @@ function ProAgenda() {
     return () => {
       cancelled = true;
     };
-  }, [shop?.id, tick]);
+  }, [shop?.id, shop?.timezone, tick]);
 
   useAppointmentsRealtime({ shopId: shop?.id ?? null, professionalId: profId }, () =>
     setTick((t) => t + 1),
@@ -316,7 +322,7 @@ function ProAgenda() {
       setFaltaPara({
         shopId: shop.id,
         appointmentId: a.id,
-        descricao: `${nomeDoCliente(a)} às ${formatTimeBR(a.starts_at)}${
+        descricao: `${nomeDoCliente(a)} às ${horarioNaLoja(a.starts_at, shop.timezone)}${
           a.service_id && names[`s:${a.service_id}`] ? ` (${names[`s:${a.service_id}`]})` : ""
         }`,
       });
@@ -326,9 +332,11 @@ function ProAgenda() {
     return a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : "Cliente";
   }
 
+  // o dia e a hora são os da loja, em qualquer fuso do aparelho
+  const horario = (iso: string) => horarioNaLoja(iso, shop?.timezone);
   const grouped: Record<string, Appt[]> = {};
   for (const a of appts) {
-    const k = format(new Date(a.starts_at), "yyyy-MM-dd");
+    const k = diaNaLoja(a.starts_at, shop?.timezone);
     (grouped[k] ??= []).push(a);
   }
 
@@ -384,8 +392,7 @@ function ProAgenda() {
                     <div className="flex items-center justify-between">
                       <div className="text-sm">
                         <div className="font-medium">
-                          {format(new Date(a.starts_at), "HH:mm")} às{" "}
-                          {format(new Date(a.ends_at), "HH:mm")}
+                          {horario(a.starts_at)} às {horario(a.ends_at)}
                         </div>
                         <div className="text-muted-foreground">
                           {a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : "—"}
@@ -423,7 +430,8 @@ function ProAgenda() {
                     </div>
                     <HistoricoSobDemanda
                       appointmentId={a.id}
-                      descricao={`${nomeDoCliente(a)} às ${format(new Date(a.starts_at), "HH:mm")}`}
+                      descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
+                      fuso={shop?.timezone}
                     />
                   </li>
                 ))}

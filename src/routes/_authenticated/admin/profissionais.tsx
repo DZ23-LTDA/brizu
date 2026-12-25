@@ -232,6 +232,7 @@ function ProfessionalsPage() {
             </DialogHeader>
             <ProfessionalForm
               shopId={shop?.id ?? null}
+              fuso={shop?.timezone ?? null}
               initial={editing}
               fotoPropria={editing ? (fotosProprias[editing.id] ?? null) : null}
               onPersisted={refazerAvisos}
@@ -334,6 +335,7 @@ function ProfessionalsPage() {
 
 function ProfessionalForm({
   shopId,
+  fuso,
   initial,
   fotoPropria,
   podeConectarGoogle,
@@ -341,6 +343,8 @@ function ProfessionalForm({
   onPersisted,
 }: {
   shopId: string | null;
+  /** shops.timezone da mesma loja */
+  fuso: string | null;
   initial: Professional | null;
   /** URL da foto que o próprio profissional pôs; com ela, a da gerência fica travada */
   fotoPropria: string | null;
@@ -617,11 +621,12 @@ function ProfessionalForm({
         />
       </fieldset>
 
-      {podeConectarGoogle === null ? null : podeConectarGoogle ? (
+      {podeConectarGoogle === null || !fuso ? null : podeConectarGoogle ? (
         <ProfessionalGoogleCalendar
           professionalId={initial?.id ?? null}
           professionalName={initial?.name ?? "Este profissional"}
           hasSystemAccess={hasSystemAccess}
+          fuso={fuso}
         />
       ) : (
         <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">

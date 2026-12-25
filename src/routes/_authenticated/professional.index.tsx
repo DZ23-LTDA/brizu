@@ -8,8 +8,7 @@ import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { hojeNaLoja, inicioDoMes, instanteNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/")({
   component: ProDashboard,
@@ -61,6 +60,7 @@ function ProDashboard() {
   useEffect(() => {
     if (!shop?.id) return;
     const loja = shop.id;
+    const fuso = shop.timezone;
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -81,13 +81,12 @@ function ProDashboard() {
         }
 
         const now = new Date();
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-        const todayEnd = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() + 1,
-        ).toISOString();
+        // "hoje" e "este mês" são os do calendário da loja
+        const hoje = hojeNaLoja(now, fuso);
+        const meiaNoite = (dia: string) => instanteNaLoja(dia, "00:00", fuso).toISOString();
+        const monthStart = meiaNoite(inicioDoMes(hoje));
+        const todayStart = meiaNoite(hoje);
+        const todayEnd = meiaNoite(somarDias(hoje, 1));
 
         const [proximos, deHoje, comissoes] = await Promise.all([
           supabase
@@ -136,7 +135,7 @@ function ProDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [shop?.id, tentativa]);
+  }, [shop?.id, shop?.timezone, tentativa]);
 
   // valor de um card: "—" na falha, "…" enquanto carrega, o número quando é da loja em vigor
   const valor = (pronto: () => string) => (falhou ? "—" : loading || !carregado ? "…" : pronto());
@@ -149,7 +148,12 @@ function ProDashboard() {
         stats.commissionMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
       ),
     },
-    { label: "Data", value: format(new Date(), "dd 'de' MMM", { locale: ptBR }) },
+    {
+      label: "Data",
+      value: shop
+        ? rotuloDia(hojeNaLoja(new Date(), shop.timezone), { day: "2-digit", month: "short" })
+        : "…",
+    },
   ];
 
   return (
