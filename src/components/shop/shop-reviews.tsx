@@ -1,3 +1,5 @@
+import { formatDateLocal, formatDateTimeLocal } from "@/lib/comum/datetime";
+import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Star, Loader2, MessageCircleReply } from "lucide-react";
@@ -261,7 +263,9 @@ function NotificationsHistory({ reviewId }: { reviewId: string }) {
                 </span>
                 {l.reason && <span>· {l.reason}</span>}
                 {l.recipient && <span>· {l.recipient}</span>}
-                <span className="ml-auto">{new Date(l.created_at).toLocaleString("pt-BR")}</span>
+                <span className="ml-auto">
+                  {formatDateTimeLocal(l.created_at, FUSO_PLATAFORMA)}
+                </span>
               </div>
             ))
           )}
@@ -287,6 +291,7 @@ export function AvisoParaEntrarEAvaliar({ volta }: { volta?: string }) {
   );
 }
 
+/** As datas são as de publicação no site: o dia de Brasília, igual para quem lê em qualquer lugar. */
 export function ShopReviews({
   shopId,
   onAggregateChange,
@@ -470,7 +475,7 @@ export function ShopReviews({
             </div>
             {r.comment && <p className="text-sm text-muted-foreground">{r.comment}</p>}
             <p className="text-xs text-muted-foreground/70 mt-1">
-              {new Date(r.created_at).toLocaleDateString("pt-BR")}
+              {formatDateLocal(r.created_at, FUSO_PLATAFORMA)}
             </p>
 
             {r.owner_reply && (
@@ -480,7 +485,7 @@ export function ShopReviews({
                   Resposta do estabelecimento
                   {r.owner_replied_at && (
                     <span className="text-muted-foreground/70 font-normal">
-                      • {new Date(r.owner_replied_at).toLocaleDateString("pt-BR")}
+                      • {formatDateLocal(r.owner_replied_at, FUSO_PLATAFORMA)}
                     </span>
                   )}
                 </div>
@@ -495,7 +500,7 @@ export function ShopReviews({
                   {r.customer_replied_at && (
                     <span className="text-muted-foreground/70 font-normal">
                       {" "}
-                      • {new Date(r.customer_replied_at).toLocaleDateString("pt-BR")}
+                      • {formatDateLocal(r.customer_replied_at, FUSO_PLATAFORMA)}
                     </span>
                   )}
                 </div>

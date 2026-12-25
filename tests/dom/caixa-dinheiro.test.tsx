@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   inserts: [] as Array<{ tabela: string; linha: Record<string, unknown> }>,
   rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   erro: vi.fn(),
-  loja: { id: "shop-a" },
+  loja: { id: "shop-a" } as { id: string; timezone?: string },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -78,6 +78,7 @@ const ABERTA = {
 const fechamentos = () => mocks.rpcs.filter((r) => r.nome === "dz23_close_cash_session");
 
 beforeEach(() => {
+  mocks.loja = { id: "shop-a" };
   mocks.sessoes = [];
   mocks.inserts = [];
   mocks.rpcs = [];
@@ -205,5 +206,21 @@ describe("Caixa: dinheiro digitado", () => {
     // de digitar, e o valor ilegível não pede outra leitura
     expect(fechamentos()).toHaveLength(0);
     expect(mocks.rpcs.map((r) => r.nome)).toEqual(["brizu_previa_do_caixa"]);
+  });
+});
+
+describe("Caixa: abertura e fechamento no relógio da loja", () => {
+  it("loja de Manaus: aberto às 23:30 de lá (00:30 em Brasília) fica no dia de lá", async () => {
+    mocks.loja = { id: "loja-m", timezone: "America/Manaus" };
+    mocks.sessoes = [
+      {
+        ...ABERTA,
+        status: "closed",
+        opened_at: "2026-12-03T03:30:00Z",
+        closed_at: "2026-12-03T05:15:00Z",
+      },
+    ];
+    render(<Tela />);
+    expect(await screen.findByText("02/12/2026, 23:30 até 03/12/2026, 01:15")).toBeTruthy();
   });
 });

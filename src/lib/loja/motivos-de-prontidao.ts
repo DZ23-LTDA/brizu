@@ -102,12 +102,15 @@ const TEXTO_DA_CARENCIA_SEM_DATA =
  * (plan_expires_at) mais os dias de carência, a MESMA conta dos lembretes de cobrança
  * (lembretes-cobranca.server.ts: vencimento + CARENCIA_DIAS). Sem data válida, null (a frase sem data).
  */
-export function fimDaCarencia(planExpiresAt: string | null | undefined): string | null {
+export function fimDaCarencia(
+  planExpiresAt: string | null | undefined,
+  fuso: string | undefined,
+): string | null {
   if (!planExpiresAt) return null;
   const vencimento = new Date(planExpiresAt);
   if (Number.isNaN(vencimento.getTime())) return null;
   const corte = new Date(vencimento.getTime() + CARENCIA_DIAS * 86_400_000);
-  const [, mes, dia] = diaNaLoja(corte).split("-");
+  const [, mes, dia] = diaNaLoja(corte, fuso).split("-");
   return mes && dia ? `${dia}/${mes}` : null;
 }
 
@@ -132,6 +135,8 @@ type ItemDeProntidao = MotivoDeProntidao & {
 export function itensDeProntidao(
   faltas: readonly string[],
   estado: EstadoDoPlano | null | undefined,
+  /** shops.timezone, para o dia do fim da carência */
+  fuso: string | undefined,
   /** o vencimento do plano (shops.plan_expires_at), para dizer até quando vai a carência */
   planExpiresAt?: string | null,
 ): ItemDeProntidao[] {
@@ -140,7 +145,7 @@ export function itensDeProntidao(
     .toUpperCase();
   const textoDoEstado =
     acesso === "GRACE"
-      ? textoDaCarencia(fimDaCarencia(planExpiresAt))
+      ? textoDaCarencia(fimDaCarencia(planExpiresAt, fuso))
       : acesso === "RESTRICTED"
         ? TEXTO_DO_MODO_DE_LEITURA
         : null;

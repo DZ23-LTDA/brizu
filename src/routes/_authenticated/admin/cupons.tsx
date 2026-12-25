@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SimpleCrud } from "@/components/admin/simple-crud";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatMoney } from "@/lib/comum/format";
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/_authenticated/admin/cupons")({
 });
 
 function CuponsPage() {
+  const { shop } = useActiveShop({ kind: "admin" });
   return (
     <SimpleCrud
       title="Cupons de Desconto"
@@ -60,7 +62,7 @@ function CuponsPage() {
         {
           key: "expires_at",
           label: "Expira",
-          // data e hora no fuso da plataforma, não no de quem abre a tela; cupom sem data não
+          // data e hora no relógio da loja, não no de quem abre a tela; cupom sem data não
           // vence, e o vencido se vê sem comparar datas de cabeça
           render: (v) => {
             if (v === null || v === undefined || v === "") return "Sem validade";
@@ -68,7 +70,7 @@ function CuponsPage() {
             if (Number.isNaN(quando.getTime())) return "Data inválida";
             return (
               <span className="inline-flex flex-wrap items-center gap-2">
-                {formatDateTimeLocal(quando)}
+                {formatDateTimeLocal(quando, shop?.timezone)}
                 {quando.getTime() < Date.now() && <Badge variant="outline">Vencido</Badge>}
               </span>
             );

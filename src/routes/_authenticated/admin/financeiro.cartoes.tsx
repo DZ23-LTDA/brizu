@@ -34,9 +34,13 @@ function PaymentsPage() {
   // mês corrente NO RELÓGIO DA LOJA (antes: toISOString do navegador, que depois
   // das 21h em Brasília já é o dia seguinte em UTC)
   // um "hoje" só para as duas datas: na virada do mês o período não abrange dois meses
-  const [hojeNaAbertura] = useState(() => hojeNaLoja());
-  const [from, setFrom] = useState(() => inicioDoMes(hojeNaAbertura));
-  const [to, setTo] = useState(() => somarDias(inicioDoMesSeguinte(hojeNaAbertura), -1));
+  const [abertura] = useState(() => new Date());
+  const hojeNaAbertura = hojeNaLoja(abertura, shop?.timezone);
+  // nulo: a dona não mexeu, e vale o mês da loja (que chega depois da tela)
+  const [fromEscolhido, setFrom] = useState<string | null>(null);
+  const [toEscolhido, setTo] = useState<string | null>(null);
+  const from = fromEscolhido ?? inicioDoMes(hojeNaAbertura);
+  const to = toEscolhido ?? somarDias(inicioDoMesSeguinte(hojeNaAbertura), -1);
   const datasPreenchidas = dataValida(from) && dataValida(to);
   // até 1 ano (de 00:00 do De a 00:00 do dia seguinte ao Até: no máximo 366
   // dias); o banco recusa mais que isso (brizu_financeiro_pagamentos, 22023)
@@ -45,7 +49,7 @@ function PaymentsPage() {
 
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     enabled: !!shop?.id && periodoValido,
-    queryKey: ["payments-by-method", shop?.id, from, to],
+    queryKey: ["payments-by-method", shop?.id, shop?.timezone, from, to],
     // erro não se repete sozinho: a tela mostra o aviso com Tentar de novo
     // (e "só a dona" não melhora tentando de novo)
     retry: false,
@@ -54,8 +58,8 @@ function PaymentsPage() {
       // Período em instantes da loja: de 00:00 do "De" até antes de 00:00 do dia
       // seguinte ao "Até" (antes, "T00:00:00" sem fuso era lido em UTC e
       // deslocava ~3 h; PLANO-BRIZU 2.3d).
-      const inicio = instanteNaLoja(from, "00:00").toISOString();
-      const fim = instanteNaLoja(somarDias(to, 1), "00:00").toISOString();
+      const inicio = instanteNaLoja(from, "00:00", shop.timezone).toISOString();
+      const fim = instanteNaLoja(somarDias(to, 1), "00:00", shop.timezone).toISOString();
       // Somado NO BANCO pela RPC brizu_financeiro_pagamentos (migrações
       // 20261124002160 e 20261124002180): ela confere que quem pede é a DONA da loja e soma numa
       // instrução só, por método, o valor recebido (total_cents, que já é o

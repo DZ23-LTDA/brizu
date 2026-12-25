@@ -62,15 +62,15 @@ const atendimento = (hora: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-function Bloco({ loja, pessoa }: { loja: string; pessoa: string }) {
-  return <HojeNoInicio {...useAtendimentosDeHoje(loja, pessoa)} />;
+function Bloco({ loja, pessoa, fuso }: { loja: string; pessoa: string; fuso: string }) {
+  return <HojeNoInicio {...useAtendimentosDeHoje(loja, pessoa, fuso)} />;
 }
 
-function montar(loja = "loja-a") {
+function montar(loja = "loja-a", fuso = "America/Sao_Paulo") {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tela = (l: string, pessoa = "dona") => (
     <QueryClientProvider client={cliente}>
-      <Bloco loja={l} pessoa={pessoa} />
+      <Bloco loja={l} pessoa={pessoa} fuso={fuso} />
     </QueryClientProvider>
   );
   const r = render(tela(loja));
@@ -158,6 +158,22 @@ describe("Início: bloco Hoje", () => {
 
     expect(banco.filtros).toContainEqual(["gte", "starts_at", "2026-12-13T03:00:00.000Z"]);
     expect(banco.filtros).toContainEqual(["lt", "starts_at", "2026-12-14T03:00:00.000Z"]);
+  });
+
+  it("loja de Manaus: o dia, as horas e a marca do agora são os de lá", async () => {
+    // 23:30 de 13/12 em Manaus; em Brasília já é 00:30 de 14/12
+    vi.setSystemTime(new Date("2026-12-14T03:30:00Z"));
+    banco.responder = () =>
+      Promise.resolve({
+        data: [{ ...atendimento("00:00"), starts_at: "2026-12-14T00:00:00.000Z" }],
+        error: null,
+      });
+    montar("loja-a", "America/Manaus");
+    await passar(0);
+
+    expect(banco.filtros).toContainEqual(["gte", "starts_at", "2026-12-13T04:00:00.000Z"]);
+    expect(banco.filtros).toContainEqual(["lt", "starts_at", "2026-12-14T04:00:00.000Z"]);
+    expect(itens("Ana")).toEqual([expect.stringMatching(/^20:00/), "Agora, 23:30"]);
   });
 
   it("dia vazio: diz que não há atendimento e leva à Agenda", async () => {

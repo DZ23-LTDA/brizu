@@ -11,6 +11,7 @@ import type { ComponentType, ReactNode } from "react";
 const mocks = vi.hoisted(() => ({
   resposta: null as unknown,
   falha: false,
+  provedores: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -18,9 +19,15 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: { id: "loja-1" }, loading: false, error: null }),
+  useActiveShop: () => ({
+    shop: { id: "loja-1", timezone: "America/Manaus" },
+    loading: false,
+    error: null,
+  }),
 }));
-vi.mock("@/lib/plataforma/integration-hub.functions", () => ({ listProviders: async () => [] }));
+vi.mock("@/lib/plataforma/integration-hub.functions", () => ({
+  listProviders: async () => mocks.provedores,
+}));
 vi.mock("@/lib/clientes/google-contatos-situacao.functions", () => ({
   lerSituacaoDosContatos: async () => {
     if (mocks.falha) throw new Error("rede");
@@ -32,6 +39,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: <T,>(fn: T) => fn }));
 beforeEach(() => {
   mocks.falha = false;
   mocks.resposta = null;
+  mocks.provedores = [];
 });
 afterEach(cleanup);
 
@@ -107,5 +115,21 @@ describe("Central de Integrações: cartão Google Contatos", () => {
     mocks.falha = true;
     const cartao = await abrir();
     expect(within(cartao).getByText("Não verificado")).toBeInTheDocument();
+  });
+});
+
+describe("Central de Integrações: última verificação", () => {
+  it("sai na hora da loja (Manaus), não na do aparelho nem na de Brasília", async () => {
+    mocks.provedores = [
+      {
+        kind: "payments",
+        provider: "stripe",
+        enabled: true,
+        last_status: "ok",
+        last_checked_at: "2026-12-01T03:20:00.000Z",
+      },
+    ];
+    await abrir();
+    expect(await screen.findByText(/última verificação: 30\/11\/2026, 23:20/)).toBeInTheDocument();
   });
 });

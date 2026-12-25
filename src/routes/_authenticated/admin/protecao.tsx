@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatMoney } from "@/lib/comum/format";
 import {
   getCancellationPolicy,
@@ -295,8 +296,8 @@ function ProtectionPage() {
                     {w.client?.name ?? "Cliente"}, {w.service?.name ?? "Qualquer serviço"}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    Janela: {new Date(w.window_start).toLocaleString("pt-BR")} até{" "}
-                    {new Date(w.window_end).toLocaleString("pt-BR")}
+                    Janela: {formatDateTimeLocal(w.window_start, shop?.timezone)} até{" "}
+                    {formatDateTimeLocal(w.window_end, shop?.timezone)}
                   </div>
                 </div>
                 <Badge variant="outline">{rotulo(LISTA_DE_ESPERA, w.status)}</Badge>
@@ -306,12 +307,12 @@ function ProtectionPage() {
         )}
       </Card>
 
-      {shop && <NoShowEventsCard shopId={shop.id} />}
+      {shop && <NoShowEventsCard shopId={shop.id} fuso={shop.timezone} />}
     </div>
   );
 }
 
-function NoShowEventsCard({ shopId }: { shopId: string }) {
+function NoShowEventsCard({ shopId, fuso }: { shopId: string; fuso: string }) {
   const listFn = useServerFn(listNoShowEvents);
   const conferirFn = useServerFn(conferirFaltaNaStripe);
   const queryClient = useQueryClient();
@@ -345,13 +346,11 @@ function NoShowEventsCard({ shopId }: { shopId: string }) {
           >
             <div className="min-w-0">
               <div className="font-medium">
-                {e.client?.name ?? "Cliente"}, {new Date(e.scheduled_at).toLocaleString("pt-BR")}
+                {e.client?.name ?? "Cliente"}, {formatDateTimeLocal(e.scheduled_at, fuso)}
               </div>
               <div className="text-xs text-muted-foreground">
                 Valor: {formatMoney(Number(e.charge_amount ?? 0))}
-                {e.charged_at
-                  ? `, cobrado em ${new Date(e.charged_at).toLocaleString("pt-BR")}`
-                  : ""}
+                {e.charged_at ? `, cobrado em ${formatDateTimeLocal(e.charged_at, fuso)}` : ""}
               </div>
               {e.stripe_error ? (
                 <div className="text-xs text-destructive break-words mt-0.5">{e.stripe_error}</div>

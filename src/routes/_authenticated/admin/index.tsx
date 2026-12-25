@@ -115,7 +115,7 @@ function AdminDashboard() {
     lendo ? "..." : error || !stats ? "—" : valor(stats);
 
   // hoje tem leitura própria: trocar o período não recarrega o bloco Hoje
-  const blocoDeHoje = useAtendimentosDeHoje(shop?.id, user?.id);
+  const blocoDeHoje = useAtendimentosDeHoje(shop?.id, user?.id, shop?.timezone);
   const caixaDeHoje = blocoDeHoje.linhas ? receitaConcluida(blocoDeHoje.linhas) : null;
   // o resto da página espera o bloco Hoje (CLS), mas não para sempre: uma leitura pendurada
   // não pode esconder o Acesso rápido, a Saúde do sistema e os indicadores
@@ -144,7 +144,11 @@ function AdminDashboard() {
         const now = new Date();
         // período fechado em "agora", no relógio da loja: os últimos N dias
         // contando hoje (o futuro não entra nas faltas nem no faturamento)
-        const { hoje, primeiroDia, desde: periodStart } = janelaDoPeriodo(period, now);
+        const {
+          hoje,
+          primeiroDia,
+          desde: periodStart,
+        } = janelaDoPeriodo(period, shop.timezone, now);
 
         const [periodList, clients] = await Promise.all([
           // por cursor e fechado em agora (src/lib/loja/inicio-periodo.ts)
@@ -165,7 +169,7 @@ function AdminDashboard() {
 
         // por dia DA LOJA, com todos os dias do período (o dia vazio aparece)
         const dailyRevenue = veFaturamento
-          ? faturamentoPorDia(periodList, primeiroDia, hoje)
+          ? faturamentoPorDia(periodList, primeiroDia, hoje, shop.timezone)
           : null;
 
         // trocou de loja enquanto lia: a resposta é da anterior, descarta
@@ -214,7 +218,7 @@ function AdminDashboard() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4">
       {/* Header Orientado a Resolução */}
-      <AvisoDeProntidao shopId={shop?.id} />
+      <AvisoDeProntidao shopId={shop?.id} fuso={shop?.timezone} />
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -381,7 +385,7 @@ function AdminDashboard() {
 
             {/* Sinal via Pix recebido e faltas (só a dona principal: RLS dos recebimentos) */}
             {shop?.id && user?.id ? (
-              <SinalEFaltas shopId={shop.id} userId={user.id} dias={period} />
+              <SinalEFaltas shopId={shop.id} fuso={shop.timezone} userId={user.id} dias={period} />
             ) : null}
           </div>
 

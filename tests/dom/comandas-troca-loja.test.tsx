@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 type Consulta = { tabela: string; filtros: Record<string, unknown> };
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  shop: { id: "shop-a" } as { id: string } | null,
+  shop: { id: "shop-a" } as { id: string; timezone?: string } | null,
   consultas: [] as Consulta[],
 }));
 
@@ -105,6 +105,8 @@ function renderizar() {
 
 const detalhes = () => mocks.consultas.filter((c) => c.tabela === "comandas" && "id" in c.filtros);
 
+afterEach(cleanup);
+
 describe("Comandas na troca de loja", () => {
   it("a comanda selecionada na A não vira o detalhe da B", async () => {
     mocks.shop = { id: "shop-a" };
@@ -128,5 +130,14 @@ describe("Comandas na troca de loja", () => {
     for (const c of mocks.consultas.filter((x) => x.tabela === "comanda_items")) {
       expect(c.filtros.shop_id).toBe("shop-b");
     }
+  });
+});
+
+describe("Comandas no relógio da loja", () => {
+  // 12:00 UTC = 09:00 em Brasília e 08:00 em Manaus
+  it("loja de Manaus: a hora de abertura na lista é a de lá", async () => {
+    mocks.shop = { id: "shop-m", timezone: "America/Manaus" };
+    renderizar();
+    expect(await screen.findByText("01/12/2026, 08:00")).toBeTruthy();
   });
 });

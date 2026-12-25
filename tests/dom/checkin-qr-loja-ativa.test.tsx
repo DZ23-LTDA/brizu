@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  loja: { id: "loja-b" } as { id: string } | null,
+  loja: { id: "loja-b" } as { id: string; timezone?: string } | null,
   // agendamentos que o RLS deixaria ler (a pessoa é membro das duas lojas)
   agendamentos: [
     {
@@ -103,5 +103,14 @@ describe("QR de check-in restrito à loja ativa", () => {
     const Tela = mocks.componente!;
     render(<Tela />);
     expect(mocks.filtros).toEqual([]);
+  });
+
+  it("a hora no cartão é a da loja: 12:00 em Manaus", async () => {
+    mocks.idDaRota = "ag-b";
+    mocks.loja = { id: "loja-b", timezone: "America/Manaus" };
+    const Tela = mocks.componente!;
+    const { container } = render(<Tela />);
+    await screen.findByText("Cliente da B");
+    expect(container.textContent).toContain("02/12/2026, 12:00");
   });
 });

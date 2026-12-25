@@ -106,6 +106,8 @@ beforeEach(() => {
   estado.lidasReservas = 0;
 });
 
+const FUSO = "America/Sao_Paulo";
+
 describe("createRecurringAppointments (recorrência)", () => {
   const recorrer = (extra: Record<string, unknown> = {}) =>
     (createRecurringAppointments as unknown as Fn)({
@@ -390,7 +392,7 @@ describe("mensagens do agendamento rápido (com e sem pacote)", () => {
     ["PRECO_DIVERGENTE", /preço do serviço mudou/],
     ["SERVICO_INVALIDO", /duração do serviço mudou/],
   ])("%s", (code, texto) => {
-    expect(mensagemDoAgendarComPacote(code)).toMatch(texto);
+    expect(mensagemDoAgendarComPacote(code, FUSO)).toMatch(texto);
   });
 });
 describe("desfazerChegada (20261124001950)", () => {
@@ -447,19 +449,22 @@ describe("mensagens do mover", () => {
     ["LOJA_SOMENTE_LEITURA", /modo de leitura — escolha um plano/],
     ["SEM_SESSAO", /sessão expirou/],
   ])("%s", (code, texto) => {
-    expect(mensagemDoMover(code)).toMatch(texto);
+    expect(mensagemDoMover(code, FUSO)).toMatch(texto);
   });
 
   it("reserva de pagamento viva: diz até que horas, no relógio da loja", () => {
     // 13:20 UTC = 10:20 em São Paulo
-    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", "2031-01-01T13:20:00Z")).toBe(
+    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", FUSO, "2031-01-01T13:20:00Z")).toBe(
       "Horário reservado para pagamento online até 10:20.",
     );
     // sem a validade (ou ilegível): a mesma recusa, sem o horário
-    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO")).toBe(
+    expect(
+      mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", "America/Manaus", "2031-01-01T13:20:00Z"),
+    ).toBe("Horário reservado para pagamento online até 09:20.");
+    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", FUSO)).toBe(
       "Horário reservado para pagamento online.",
     );
-    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", "lixo")).toBe(
+    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", FUSO, "lixo")).toBe(
       "Horário reservado para pagamento online.",
     );
   });
@@ -467,19 +472,19 @@ describe("mensagens do mover", () => {
 
 describe("reserva de pagamento e impasse no agendamento rápido", () => {
   it("horario_reservado_pagamento com a validade", () => {
-    expect(mensagemDoAgendarComPacote("horario_reservado_pagamento", "2031-01-01T13:20:00Z")).toBe(
-      "Horário reservado para pagamento online até 10:20.",
-    );
+    expect(
+      mensagemDoAgendarComPacote("horario_reservado_pagamento", FUSO, "2031-01-01T13:20:00Z"),
+    ).toBe("Horário reservado para pagamento online até 10:20.");
   });
 
   it("try_again pede para tentar de novo", () => {
-    expect(mensagemDoAgendarComPacote("try_again")).toBe(MENSAGEM_TENTE_DE_NOVO);
+    expect(mensagemDoAgendarComPacote("try_again", FUSO)).toBe(MENSAGEM_TENTE_DE_NOVO);
     expect(MENSAGEM_TENTE_DE_NOVO).toBe("Não deu para concluir agora. Tente de novo.");
   });
 
   it("conflito com o Google: o aviso nos dois caminhos e o reconhecimento do código", () => {
-    expect(mensagemDoAgendarComPacote("conflito_google")).toBe(MENSAGEM_CONFLITO_GOOGLE);
-    expect(mensagemDoMover("CONFLITO_GOOGLE")).toBe(MENSAGEM_CONFLITO_GOOGLE);
+    expect(mensagemDoAgendarComPacote("conflito_google", FUSO)).toBe(MENSAGEM_CONFLITO_GOOGLE);
+    expect(mensagemDoMover("CONFLITO_GOOGLE", FUSO)).toBe(MENSAGEM_CONFLITO_GOOGLE);
     expect(ehConflitoGoogle("conflito_google")).toBe(true);
     expect(ehConflitoGoogle("CONFLITO_GOOGLE")).toBe(true);
     expect(ehConflitoGoogle("slot_taken")).toBe(false);
@@ -487,8 +492,10 @@ describe("reserva de pagamento e impasse no agendamento rápido", () => {
   });
 
   it("fora do expediente: o aviso nos dois caminhos e o reconhecimento do código", () => {
-    expect(mensagemDoAgendarComPacote("fora_do_expediente")).toBe(MENSAGEM_FORA_DO_EXPEDIENTE);
-    expect(mensagemDoMover("FORA_DO_EXPEDIENTE")).toBe(MENSAGEM_FORA_DO_EXPEDIENTE);
+    expect(mensagemDoAgendarComPacote("fora_do_expediente", FUSO)).toBe(
+      MENSAGEM_FORA_DO_EXPEDIENTE,
+    );
+    expect(mensagemDoMover("FORA_DO_EXPEDIENTE", FUSO)).toBe(MENSAGEM_FORA_DO_EXPEDIENTE);
     expect(ehForaDoExpediente("fora_do_expediente")).toBe(true);
     expect(ehForaDoExpediente("FORA_DO_EXPEDIENTE")).toBe(true);
     expect(ehForaDoExpediente("conflito_google")).toBe(false);

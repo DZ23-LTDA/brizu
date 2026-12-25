@@ -25,6 +25,7 @@ export function HojeNoInicio({
   erro,
   tentando,
   tentar,
+  fuso,
 }: AtendimentosDeHoje) {
   const idDoBloco = useId();
   return (
@@ -95,11 +96,13 @@ export function HojeNoInicio({
                   <ul>
                     {grupo.atendimentos.map((a, i) => (
                       <Fragment key={a.id}>
-                        {i === corte ? <MarcaDeAgora agora={agora} /> : null}
-                        <Linha atendimento={a} />
+                        {i === corte ? <MarcaDeAgora agora={agora} fuso={fuso} /> : null}
+                        <Linha atendimento={a} fuso={fuso} />
                       </Fragment>
                     ))}
-                    {corte === grupo.atendimentos.length ? <MarcaDeAgora agora={agora} /> : null}
+                    {corte === grupo.atendimentos.length ? (
+                      <MarcaDeAgora agora={agora} fuso={fuso} />
+                    ) : null}
                   </ul>
                 </section>
               );
@@ -111,22 +114,28 @@ export function HojeNoInicio({
   );
 }
 
-function MarcaDeAgora({ agora }: { agora: Date }) {
+function MarcaDeAgora({ agora, fuso }: { agora: Date; fuso: string | undefined }) {
   return (
     <li className="flex items-center gap-2 px-4 py-1 text-xs font-bold text-gold-ink">
       <span className="h-px flex-1 bg-gold/60" aria-hidden="true" />
-      Agora, {horarioNaLoja(agora)}
+      Agora, {horarioNaLoja(agora, fuso)}
       <span className="h-px flex-1 bg-gold/60" aria-hidden="true" />
     </li>
   );
 }
 
-function Linha({ atendimento: a }: { atendimento: AtendimentoDeHoje }) {
+function Linha({
+  atendimento: a,
+  fuso,
+}: {
+  atendimento: AtendimentoDeHoje;
+  fuso: string | undefined;
+}) {
   const def = getStatusDef(toUiStatus(a.status, a.checked_in_at));
   const Icone = def.icon;
   return (
     <li className="flex items-start gap-3 px-4 py-3">
-      <span className="shrink-0 font-bold tabular-nums">{horarioNaLoja(a.starts_at)}</span>
+      <span className="shrink-0 font-bold tabular-nums">{horarioNaLoja(a.starts_at, fuso)}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
           <p className="font-semibold break-words">{a.client?.name ?? "Cliente"}</p>

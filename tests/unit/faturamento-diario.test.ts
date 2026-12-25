@@ -16,9 +16,23 @@ describe("faturamento por dia (F14b)", () => {
       [{ starts_at: em("2026-12-08", "22:30"), price: 80, status: "completed" }],
       "2026-12-07",
       "2026-12-09",
+      "America/Sao_Paulo",
     );
     expect(r).toEqual([
       { date: "2026-12-07", amount: 0 },
+      { date: "2026-12-08", amount: 80 },
+      { date: "2026-12-09", amount: 0 },
+    ]);
+  });
+
+  it("loja de Manaus: 23:30 de lá é do mesmo dia (em Brasília já é o seguinte)", () => {
+    const r = faturamentoPorDia(
+      [{ starts_at: "2026-12-09T03:30:00.000Z", price: 80, status: "completed" }],
+      "2026-12-08",
+      "2026-12-09",
+      "America/Manaus",
+    );
+    expect(r).toEqual([
       { date: "2026-12-08", amount: 80 },
       { date: "2026-12-09", amount: 0 },
     ]);
@@ -35,12 +49,13 @@ describe("faturamento por dia (F14b)", () => {
       ],
       "2026-12-08",
       "2026-12-08",
+      "America/Sao_Paulo",
     );
     expect(r).toEqual([{ date: "2026-12-08", amount: 50 }]);
   });
 
   it("devolve todos os dias do período, inclusive na virada do mês", () => {
-    const r = faturamentoPorDia([], "2026-11-29", "2026-12-02");
+    const r = faturamentoPorDia([], "2026-11-29", "2026-12-02", "America/Sao_Paulo");
     expect(r.map((d) => d.date)).toEqual(["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"]);
   });
 });
@@ -65,7 +80,7 @@ describe("Início: seletor de período e saúde das integrações (F14a, F27)", 
     // e com as opções da pessoa: o preço do período só para a gestão (R59 item 11)
     expect(fonte).toContain("lerAtendimentosDoPeriodo(shop.id, periodStart, now, undefined, {");
     expect(fonte).toContain("comValores: veFaturamento,");
-    expect(fonte).toContain("janelaDoPeriodo(period, now)");
+    expect(fonte).toMatch(/janelaDoPeriodo\(\s*period,\s*shop\.timezone,\s*now,?\s*\)/);
     expect(fonte).not.toContain('a.starts_at.split("T")');
   });
 

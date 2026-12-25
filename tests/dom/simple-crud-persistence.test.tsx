@@ -15,6 +15,7 @@ function makeRows(from: number, count: number) {
     shop_id: "shop-a",
     name: `Registro ${from + index + 1}`,
     price_cents: mocks.precoDasLinhas,
+    expires_at: "2026-12-25T03:30:00+00:00",
   }));
 }
 
@@ -86,7 +87,11 @@ vi.mock("@/hooks/use-contexts", () => {
   return { useUserContexts: () => ({ contexts: [admin], active: admin, loading: false }) };
 });
 vi.mock("@/hooks/use-current-shop", () => ({
-  useCurrentShop: () => ({ shop: { id: "shop-a", name: "Barber A" }, loading: false, error: null }),
+  useCurrentShop: () => ({
+    shop: { id: "shop-a", name: "Barber A", timezone: "America/Manaus" },
+    loading: false,
+    error: null,
+  }),
 }));
 const avisos = vi.hoisted(() => ({ erro: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: avisos.erro } }));
@@ -199,6 +204,35 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
     const insert = mocks.calls.find(([name]) => name === "insert");
     expect(insert?.[1]).toEqual({ shop_id: "shop-a", name: "Novo registro" });
   });
+  it("data e hora no relógio da loja: a tabela, o campo e o que vai para o banco", async () => {
+    render(
+      <SimpleCrud
+        title="Cadastros"
+        table="fixture_records"
+        fields={[
+          { name: "name", label: "Nome", type: "text", required: true },
+          { name: "expires_at", label: "Expira em", type: "datetime" },
+        ]}
+        columns={[
+          { key: "name", label: "Nome" },
+          { key: "expires_at", label: "Expira" },
+        ]}
+      />,
+    );
+    // 03:30 UTC de 25/12 = 23:30 de 24/12 em Manaus
+    expect((await screen.findAllByText("24/12/2026, 23:30")).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Editar/ })[0]!);
+    const campo = await screen.findByLabelText("Expira em");
+    expect(campo).toHaveValue("2026-12-24T23:30");
+    // salvar sem mexer não desloca a data (antes o UTC do banco voltava como hora do aparelho)
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(mocks.calls.some(([n]) => n === "update")).toBe(true));
+    expect(mocks.calls.find(([n]) => n === "update")?.[1]).toMatchObject({
+      expires_at: "2026-12-25T03:30:00.000Z",
+    });
+  });
+
   describe("campo de dinheiro (money_cents)", () => {
     const comPreco = [
       { name: "name", label: "Nome", type: "text" as const, required: true },

@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { rotulo, TIPO_DE_ITEM } from "@/lib/comum/rotulos";
 import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 
@@ -269,7 +270,7 @@ function ComandasPage() {
                     </Badge>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
-                    {new Date(c.opened_at).toLocaleString("pt-BR")}
+                    {formatDateTimeLocal(c.opened_at, fuso)}
                   </div>
                 </button>
               ))}

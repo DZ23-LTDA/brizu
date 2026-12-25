@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   vencimento: "2026-12-25T18:00:00Z" as string | null,
   vencimentoErro: false,
   cobranca: { situacao: "sem_cadastro", origem: "manual" } as CobrancaDaLoja,
+  fuso: "America/Sao_Paulo",
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -22,7 +23,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
     // o que o hook real entrega: SEM plan_expires_at
-    shop: { id: "loja-1", plan: "pro", plan_status: "active" },
+    shop: { id: "loja-1", plan: "pro", plan_status: "active", timezone: mocks.fuso },
     shopId: "loja-1",
     loading: false,
     error: null,
@@ -63,6 +64,7 @@ beforeEach(() => {
   mocks.vencimento = "2026-12-25T18:00:00Z";
   mocks.vencimentoErro = false;
   mocks.cobranca = { situacao: "sem_cadastro", origem: "manual" };
+  mocks.fuso = "America/Sao_Paulo";
 });
 afterEach(cleanup);
 
@@ -112,6 +114,12 @@ describe("Minha Assinatura: próxima cobrança", () => {
   it("leitura do vencimento falhando: N/A, e a tela abre", async () => {
     mocks.vencimentoErro = true;
     expect(await abrir()).toContain("N/A");
+  });
+
+  it("loja de Manaus: 23:30 de 24/12 lá (00:30 de 25/12 em Brasília) vence dia 24", async () => {
+    mocks.vencimento = "2026-12-25T03:30:00Z";
+    mocks.fuso = "America/Manaus";
+    expect(await abrir()).toContain("24 de dezembro, 2026");
   });
 });
 

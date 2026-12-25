@@ -123,8 +123,11 @@ export function SinalEFaltas({
   shopId,
   userId,
   dias,
+  fuso,
 }: {
   shopId: string;
+  /** shops.timezone: o período começa à meia-noite da loja */
+  fuso: string;
   userId: string;
   dias: number;
 }) {
@@ -150,14 +153,14 @@ export function SinalEFaltas({
   const consulta = useQuery({
     // a chave inclui o momento da conferência atual: cada reconferência que
     // passa pede uma leitura nova, e número lido antes dela nunca reaparece
-    queryKey: ["painel-sinal-e-faltas", shopId, dias, dono.dataUpdatedAt],
+    queryKey: ["painel-sinal-e-faltas", shopId, dias, fuso, dono.dataUpdatedAt],
     // só lê com o dono confirmado AGORA: numa reconferência que falhou, nem
     // busca de novo os números
     enabled: confirmado,
     queryFn: () => {
       // um só "agora" para as duas leituras, e a MESMA janela do seletor do
       // Início: últimos `dias` dias no relógio da loja, contando hoje
-      const { desde, ate } = janelaDoPeriodo(dias);
+      const { desde, ate } = janelaDoPeriodo(dias, fuso);
       return lerResumoSinal(shopId, desde, ate);
     },
   });

@@ -35,6 +35,7 @@ type AtendimentoParaAcoes = {
 
 export function AcoesDoAtendimento({
   atendimento,
+  fuso,
   onAcao,
   secundaria,
   semMenu = false,
@@ -42,6 +43,8 @@ export function AcoesDoAtendimento({
   className,
 }: {
   atendimento: AtendimentoParaAcoes;
+  /** Fuso da loja (shops.timezone) para a hora no nome acessível dos botões. */
+  fuso: string | undefined;
   /** confirmar, chegou, concluir, faltou e cancelar; a tela decide o que gravar */
   onAcao: (acao: AcaoDoAtendimento) => void;
   /** desenha uma ação secundária (Remarcar, QR, Desfazer...); `null` a oculta */
@@ -61,7 +64,7 @@ export function AcoesDoAtendimento({
     menu: todas.menu.filter(vale),
   };
   const cliente = atendimento.clientName ?? "Cliente";
-  const hora = formatTimeBR(atendimento.starts_at);
+  const hora = formatTimeBR(atendimento.starts_at, fuso);
   // o nome acessível começa pelo texto visível (WCAG 2.5.3) e diz de quem é o atendimento
   const nome = (acao: AcaoDoAtendimento): string | undefined => {
     switch (acao) {

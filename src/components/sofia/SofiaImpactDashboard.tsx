@@ -14,6 +14,7 @@ import { Bot, Clock, MoonStar, CalendarCheck2, Loader2 } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/comum/format";
+import { rotuloDia } from "@/lib/shop-clock";
 import { getSofiaImpactMetrics } from "@/lib/sofia/sofia-impact.functions";
 
 type Props = {
@@ -34,10 +35,7 @@ export function SofiaImpactDashboard({ shopId, days = 30 }: Props) {
     () =>
       (data?.serieDiaria ?? []).map((d) => ({
         ...d,
-        label: new Date(d.date + "T12:00:00").toLocaleDateString("pt-BR", {
-          day: "2-digit",
-          month: "2-digit",
-        }),
+        label: rotuloDia(d.date, { day: "2-digit", month: "2-digit" }),
       })),
     [data?.serieDiaria],
   );

@@ -19,8 +19,8 @@
  *    pode ter 24 lojas); este conta TRABALHO, e segura a carga no banco e no motor (que /agendar
  *    também usa) qualquer que seja o número de IPs. A página só mostra o rótulo quando `tem`.
  *  - aceito: a prontidão (dz23_shop_ready_for_booking) do que está no cache não é reconferida por
- *    até 60 s; o resto da elegibilidade é relido a cada pedido. O fuso é um só em todas as lojas
- *    (shops_timezone_unico_chk, 20261124001480), por isso a janela de dias é a da plataforma.
+ *    até 60 s; o resto da elegibilidade é relido a cada pedido. A janela de dias é a da
+ *    plataforma (tem-horario.ts); o horário de cada loja é calculado no fuso dela (shops.timezone).
  */
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { belongsToVertical } from "@/lib/marketplace/verticals";

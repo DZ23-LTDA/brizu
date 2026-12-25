@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   avisosDoTeto: 0,
   falhar: false,
   loja: "s1",
+  faixas: [] as Array<[string, string]>,
   falharSino: false,
 }));
 
@@ -26,7 +27,7 @@ vi.mock("@/hooks/use-contexts", () => ({
 }));
 // o sino e a central humana usam a loja ativa (useActiveShop)
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: { id: m.loja }, loading: false }),
+  useActiveShop: () => ({ shop: { id: m.loja, timezone: "America/Manaus" }, loading: false }),
 }));
 vi.mock("@/lib/atendimento/conversation-handoff.functions", () => ({
   assumeConversation: vi.fn(),
@@ -40,8 +41,14 @@ vi.mock("@/integrations/supabase/client", () => {
     const registro = { tabela, filtros: [] as string[], excluidos: [] as string[] };
     m.consultas.push(registro);
     const consulta: Record<string, unknown> = {};
-    for (const k of ["select", "neq", "gte", "lte", "limit", "update"]) {
+    for (const k of ["select", "neq", "limit", "update"]) {
       consulta[k] = () => consulta;
+    }
+    for (const k of ["gte", "lt"]) {
+      consulta[k] = (coluna: string, valor: string) => {
+        if (tabela === "appointments") m.faixas.push([`${coluna} ${k}`, valor]);
+        return consulta;
+      };
     }
     consulta.eq = (coluna: string) => {
       registro.filtros.push(coluna);
@@ -377,5 +384,19 @@ describe("central única de atendimento humano", () => {
     expect(
       screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
     ).toContain("1");
+  });
+
+  it("os atendimentos de hoje do sino são os do dia da loja (Manaus)", async () => {
+    // 23:30 de 24/12 em Manaus; em Brasília já é 25/12
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T03:30:00Z") });
+    try {
+      m.faixas = [];
+      montarPainel();
+      await waitFor(() => expect(m.faixas.length).toBeGreaterThan(1));
+      expect(m.faixas).toContainEqual(["starts_at gte", "2026-12-24T04:00:00.000Z"]);
+      expect(m.faixas).toContainEqual(["starts_at lt", "2026-12-25T04:00:00.000Z"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

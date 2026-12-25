@@ -71,15 +71,18 @@ const SEM_AGENDAMENTOS: ApptRow[] = [];
 
 function TodayOperationalPage() {
   const { shop } = useActiveShop({ kind: "admin" });
-  // o dia é o da loja (não o do navegador) e vira sozinho à meia-noite
-  const [dia, setDia] = useState(() => hojeNaLoja());
+  const fuso = shop?.timezone;
+  // o dia é o da loja (não o do navegador nem o de Brasília) e vira sozinho à meia-noite dela:
+  // o relógio só redesenha a tela quando o dia muda
+  const dia = hojeNaLoja(new Date(), fuso);
+  const [, anotarDia] = useState(dia);
   useEffect(() => {
-    const relogio = setInterval(() => setDia(hojeNaLoja()), 10_000);
+    const relogio = setInterval(() => anotarDia(hojeNaLoja(new Date(), fuso)), 10_000);
     return () => clearInterval(relogio);
-  }, []);
+  }, [fuso]);
   // agendamentos presos à loja e ao dia que os carregaram (troca de loja ou de dia
   // não mostra nem deixa marcar chegada nos anteriores)
-  const chave = shop ? `${shop.id}|${dia}` : null;
+  const chave = shop ? `${shop.id}|${dia}|${shop.timezone}` : null;
   const {
     dados: appts,
     carregado,
@@ -130,8 +133,8 @@ function TodayOperationalPage() {
         "id, starts_at, ends_at, status, checked_in_at, price, client:clients(name, phone), professional:professionals(name), service:services(name)",
       )
       .eq("shop_id", shop.id)
-      .gte("starts_at", instanteNaLoja(dia, "00:00").toISOString())
-      .lt("starts_at", instanteNaLoja(somarDias(dia, 1), "00:00").toISOString())
+      .gte("starts_at", instanteNaLoja(dia, "00:00", shop.timezone).toISOString())
+      .lt("starts_at", instanteNaLoja(somarDias(dia, 1), "00:00", shop.timezone).toISOString())
       .order("starts_at", { ascending: true });
 
     if (!carga.vale()) return;
@@ -162,7 +165,7 @@ function TodayOperationalPage() {
         shopId: shop.id,
         appointmentId: id,
         descricao: appt
-          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at)}${
+          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at, fuso)}${
               appt.service?.name ? ` (${appt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -175,7 +178,7 @@ function TodayOperationalPage() {
         shopId: shop.id,
         appointmentId: id,
         descricao: appt
-          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at)}${
+          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at, fuso)}${
               appt.service?.name ? ` (${appt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -254,7 +257,7 @@ function TodayOperationalPage() {
       </div>
 
       {/* varredura da LOJA (não só de hoje nem depende da lista ter carregado) */}
-      <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={appts} />
+      <FaltasSemRegistro shopId={shop?.id ?? null} fuso={fuso} atualizacao={appts} />
 
       {falhou ? (
         <AvisoDeErro
@@ -301,6 +304,7 @@ function TodayOperationalPage() {
                   key={appt.id}
                   appt={appt}
                   shopId={shop?.id}
+                  fuso={fuso}
                   onUpdate={updateStatus}
                   onCheckIn={checkIn}
                 />
@@ -324,6 +328,7 @@ function TodayOperationalPage() {
                     key={appt.id}
                     appt={appt}
                     shopId={shop?.id}
+                    fuso={fuso}
                     onUpdate={updateStatus}
                     onCheckIn={checkIn}
                   />
@@ -391,11 +396,14 @@ function mensagemDoStatus(code: string): string {
 function ApptOperationalCard({
   appt,
   shopId,
+  fuso,
   onUpdate,
   onCheckIn,
 }: {
   appt: ApptRow;
   shopId: string | undefined;
+  /** Fuso da loja (shops.timezone) para toda hora do cartão. */
+  fuso: string | undefined;
   onUpdate: (id: string, s: AppointmentStatus) => void;
   onCheckIn: (id: string) => void;
 }) {
@@ -410,7 +418,7 @@ function ApptOperationalCard({
           {/* Time & Professional Sidebar */}
           <div className="bg-muted/30 p-4 sm:w-32 flex sm:flex-col items-center justify-between sm:justify-center gap-2 border-b sm:border-b-0 sm:border-r border-border/50">
             <span className="text-lg font-black tracking-tighter">
-              {formatTimeBR(appt.starts_at)}
+              {formatTimeBR(appt.starts_at, fuso)}
             </span>
             <div className="flex flex-col items-center">
               <Badge
@@ -449,6 +457,7 @@ function ApptOperationalCard({
           {/* ações: a tabela única por situação (src/lib/agenda/acoes-da-situacao.ts) */}
           <div className="p-4 flex items-center gap-2 border-t sm:border-t-0 sm:border-l border-border/50 bg-muted/10">
             <AcoesDoAtendimento
+              fuso={fuso}
               atendimento={{
                 status: appt.status,
                 checked_in_at: appt.checked_in_at,
@@ -467,7 +476,7 @@ function ApptOperationalCard({
                   <AbrirComanda
                     shopId={shopId}
                     appointmentId={appt.id}
-                    descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
+                    descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at, fuso)}`}
                   />
                 ) : null
               }
@@ -477,7 +486,8 @@ function ApptOperationalCard({
         <div className="border-t border-border/50 px-4 pb-2">
           <HistoricoSobDemanda
             appointmentId={appt.id}
-            descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
+            fuso={fuso}
+            descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at, fuso)}`}
           />
         </div>
       </CardContent>

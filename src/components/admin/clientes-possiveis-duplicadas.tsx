@@ -28,9 +28,12 @@ type Alvo = { id: string; name: string; phone: string };
  */
 export function ClientesPossiveisDuplicadas({
   shopId,
+  fuso,
   podeCorrigir,
 }: {
   shopId: string;
+  /** shops.timezone: o dia da última visita é o da loja */
+  fuso: string;
   podeCorrigir: boolean;
 }) {
   const grupos = useQuery({
@@ -108,7 +111,7 @@ export function ClientesPossiveisDuplicadas({
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {f.atendimentos} {f.atendimentos === 1 ? "atendimento" : "atendimentos"}
-                    {" · "}última visita: {dataCurta(f.ultimaVisita)}
+                    {" · "}última visita: {dataCurta(f.ultimaVisita, fuso)}
                   </div>
                   {podeCorrigir && (
                     <Button

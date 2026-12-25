@@ -63,6 +63,25 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Painel lateral da agenda", () => {
+  it("o dia tocado no calendário é o que vai para a agenda, mesmo num aparelho a leste de Londres", () => {
+    const antes = process.env.TZ;
+    process.env.TZ = "Asia/Tokyo";
+    try {
+      const setDate = vi.fn();
+      const { container } = render(
+        <AgendaSidePanel shopId="loja-a" date="2026-12-08" setDate={setDate} appointments={[]} />,
+      );
+      const dia = [...container.querySelectorAll("button")].find(
+        (b) => b.textContent?.trim() === "15",
+      );
+      fireEvent.click(dia!);
+      expect(setDate).toHaveBeenCalledWith("2026-12-15");
+    } finally {
+      if (antes === undefined) delete process.env.TZ;
+      else process.env.TZ = antes;
+    }
+  });
+
   it("lista de espera que falha: aviso com Tentar de novo, não 'Lista vazia.'", async () => {
     mocks.falharEspera = true;
     renderizar();

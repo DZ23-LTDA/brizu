@@ -1,3 +1,4 @@
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatCents } from "@/lib/comum/format";
 import { reaisParaCentavos } from "@/lib/financeiro/dinheiro";
 import { createFileRoute } from "@tanstack/react-router";
@@ -287,6 +288,7 @@ function LoyaltyPage() {
               // na troca de loja o painel recomeça (cliente, recompensa e chave da anterior somem)
               key={shop.id}
               shopId={shop.id}
+              fuso={shop.timezone}
               rewards={(rewards.data ?? []).filter((r) => r.active)}
             />
           )}
@@ -575,10 +577,13 @@ type AgendamentoDoCliente = {
 };
 
 function RedeemPanel({
+  fuso,
   shopId,
   rewards,
 }: {
   shopId: string;
+  /** shops.timezone: as datas são as da loja */
+  fuso: string;
   rewards: Array<
     Pick<
       Recompensa,
@@ -764,7 +769,7 @@ function RedeemPanel({
                 <SelectContent>
                   {opcoes.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
-                      {new Date(a.starts_at).toLocaleString("pt-BR")}
+                      {formatDateTimeLocal(a.starts_at, fuso)}
                       {a.services?.name ? `, ${a.services.name}` : ""}
                     </SelectItem>
                   ))}
@@ -782,7 +787,7 @@ function RedeemPanel({
               <div>
                 <div className="font-medium">{r.reward?.name ?? "—"}</div>
                 <div className="text-xs text-muted-foreground">
-                  {r.client?.name ?? "—"}, {new Date(r.created_at).toLocaleString("pt-BR")}
+                  {r.client?.name ?? "—"}, {formatDateTimeLocal(r.created_at, fuso)}
                 </div>
               </div>
               <Badge variant="outline">{r.points_spent} pts</Badge>

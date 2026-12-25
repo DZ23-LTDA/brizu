@@ -18,17 +18,18 @@ export type AtendimentoDeHoje = {
 };
 
 /**
- * Atendimentos da loja no dia `dia` (relógio da loja), de qualquer estado.
+ * Atendimentos da loja no dia `dia` (relógio da loja, `fuso`), de qualquer estado.
  * Quem pode ver o quê é decidido pela RLS. Lê por cursor (starts_at, id): o
  * PostgREST corta em 1000 linhas; página que falhe vira erro, nunca lista cortada.
  */
 export async function lerAtendimentosDoDia(
   shopId: string,
   dia: string,
+  fuso: string | undefined,
   cliente: typeof supabase = supabase,
 ): Promise<AtendimentoDeHoje[]> {
-  const desde = instanteNaLoja(dia, "00:00").toISOString();
-  const antesDe = instanteNaLoja(somarDias(dia, 1), "00:00").toISOString();
+  const desde = instanteNaLoja(dia, "00:00", fuso).toISOString();
+  const antesDe = instanteNaLoja(somarDias(dia, 1), "00:00", fuso).toISOString();
   const lido = await lerTodasAsPaginas<AtendimentoDeHoje>((depoisDe, tamanho) => {
     let q = cliente
       .from("appointments")

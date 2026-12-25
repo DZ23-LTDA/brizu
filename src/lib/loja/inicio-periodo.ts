@@ -4,14 +4,14 @@ import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
 /**
- * Janela dos últimos `dias` dias NO RELÓGIO DA LOJA, contando hoje: de 00:00
+ * Janela dos últimos `dias` dias NO RELÓGIO DA LOJA (`fuso`), contando hoje: de 00:00
  * do primeiro dia até `agora`. É a mesma para o gráfico, a taxa de faltas e o
  * card "Sinal e faltas" (7 dias = 7 datas, nunca 8).
  */
-export function janelaDoPeriodo(dias: number, agora: Date = new Date()) {
-  const hoje = hojeNaLoja(agora);
+export function janelaDoPeriodo(dias: number, fuso: string, agora: Date = new Date()) {
+  const hoje = hojeNaLoja(agora, fuso);
   const primeiroDia = somarDias(hoje, -(dias - 1));
-  return { hoje, primeiroDia, desde: instanteNaLoja(primeiroDia, "00:00"), ate: agora };
+  return { hoje, primeiroDia, desde: instanteNaLoja(primeiroDia, "00:00", fuso), ate: agora };
 }
 
 // price: numeric do PostgREST pode chegar como texto; quem soma usa Number(). Sem

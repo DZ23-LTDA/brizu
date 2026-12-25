@@ -14,7 +14,10 @@ const JANELA_DE_DIAS = 30;
  */
 export type TemHorario = { shopId: string; tem: boolean; primeiro: string | null; incerto?: true };
 
-/** O dia pedido está entre hoje e hoje+30 (fuso da plataforma, o único das lojas)? */
+/**
+ * O dia pedido está entre hoje e hoje+30? O calendário da BUSCA é o da plataforma (Brasília), um só para
+ * lojas de vários fusos na mesma página; cada loja responde por esse dia no relógio dela.
+ */
 export function diaNaJanela(dia: string, agora: number): boolean {
   if (!dataValida(dia)) return false;
   const hoje = hojeNaLoja(new Date(agora), FUSO_PLATAFORMA);

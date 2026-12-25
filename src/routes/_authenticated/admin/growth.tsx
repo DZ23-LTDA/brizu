@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { diaDaSemana, diaNaLoja, hojeNaLoja, horaNaLoja, somarDias } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/growth")({
   head: () => ({
@@ -202,9 +203,9 @@ function GrowthAdvisorPage() {
     const activePros = Math.max(1, pros.filter((p) => p.active).length);
     const usingFallbackHours = hours.length === 0;
     let openMinutes30 = 0;
+    const hoje = hojeNaLoja(new Date(now), shop?.timezone);
     for (let i = 0; i < WINDOW_KPI_DAYS; i++) {
-      const d = new Date(now - i * 86400000);
-      const wd = d.getDay();
+      const wd = diaDaSemana(somarDias(hoje, -i));
       openMinutes30 += usingFallbackHours
         ? FALLBACK_OPEN_HOURS.weekdays.includes(wd)
           ? (FALLBACK_OPEN_HOURS.endHour - FALLBACK_OPEN_HOURS.startHour) * 60
@@ -225,8 +226,8 @@ function GrowthAdvisorPage() {
     // Horário mais ocioso (dow+hour com menos agendamentos)
     const slotCount: Record<string, number> = {};
     for (const x of last30) {
-      const d = new Date(x.starts_at);
-      const k = `${d.getDay()}-${d.getHours()}`;
+      const dia = diaDaSemana(diaNaLoja(x.starts_at, shop?.timezone));
+      const k = `${dia}-${horaNaLoja(x.starts_at, shop?.timezone)}`;
       slotCount[k] = (slotCount[k] ?? 0) + 1;
     }
     const businessSlots: string[] = [];
@@ -333,7 +334,7 @@ function GrowthAdvisorPage() {
       growthScore,
       completed30: completed30.length,
     };
-  }, [appts, services, pros, reviews, eventos, hours]);
+  }, [appts, services, pros, reviews, eventos, hours, shop?.timezone]);
 
   const insights: Insight[] = useMemo(() => {
     const out: Insight[] = [];

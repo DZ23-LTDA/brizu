@@ -1,4 +1,5 @@
 // Pacotes — compra e consumo de sessões
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { hojeNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -99,6 +100,13 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
     if (!pkg || !pkg.active) throw new Error("Pacote indisponível");
     if (pkg.shop_id !== data.shopId) throw new Error("Pacote de outra empresa");
 
+    // lido ANTES de criar a venda: o lançamento entra no dia da loja, e sem o relógio dela nada é vendido
+    const fuso = await lerFusoDaLoja(context.supabase, data.shopId).catch((e: unknown) => {
+      logger.error("[packages] relógio da loja não lido; venda não criada", e, {
+        shopId: data.shopId,
+      });
+      throw new Error("Não foi possível concluir a venda agora. Tente de novo.");
+    });
     const price = data.pricePaidCents ?? pkg.price_cents;
     const expires_at = pkg.validity_days
       ? new Date(Date.now() + pkg.validity_days * 24 * 60 * 60 * 1000).toISOString()
@@ -142,7 +150,7 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
           kind: "income",
           amount_cents: price,
           description: `Venda de pacote: ${pkg.name}`,
-          entry_date: hojeNaLoja(),
+          entry_date: hojeNaLoja(new Date(), fuso),
         });
         // Não bloqueia a venda de propósito — mas receita vendida e não lançada
         // é caixa que não bate, e isso não pode desaparecer sem registro.

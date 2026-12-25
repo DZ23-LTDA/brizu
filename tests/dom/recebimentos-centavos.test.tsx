@@ -14,7 +14,7 @@ vi.mock("@/hooks/use-current-shop", () => ({
 // as telas migradas resolvem a loja pelo useActiveShop
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
-    shop: { id: "shop-1", name: "Studio" },
+    shop: { id: "shop-1", name: "Studio", timezone: "America/Manaus" },
     shopId: "shop-1",
     loading: false,
     error: null,
@@ -51,7 +51,10 @@ const { Route } = await import("@/routes/_authenticated/admin/financeiro.recebim
  */
 const PRIMEIRA_TELA = { timeout: 20_000 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("Recebimentos: valores em centavos exibidos em reais", () => {
   it("R$ 123,45 (não R$ 12.345,00) na lista e nos indicadores", async () => {
@@ -72,14 +75,21 @@ describe("Recebimentos: valores em centavos exibidos em reais", () => {
     expect(screen.getByText(texto("R$ 500,00"))).toBeTruthy();
     expect(screen.getByText(texto("R$ 2.500,00"))).toBeTruthy();
     expect(screen.queryByText(texto("R$ 12.345,00"))).toBeNull();
+    // a hora do recebimento é a da loja (10:00 UTC = 06:00 em Manaus)
+    expect(screen.getByText(/25\/11\/2026, 06:00/)).toBeTruthy();
 
     // R64: o nome do cliente é uma fórmula, e o arquivo exportado a leva como texto
     const arquivos: Blob[] = [];
     // o jsdom não traz estas duas
     URL.createObjectURL = (b) => (arquivos.push(b as Blob), "blob:x");
     URL.revokeObjectURL = () => {};
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    // 23:30 de 24/12 em Manaus; em Brasília já é dia 25: o nome do arquivo leva o dia da loja
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T03:30:00Z") });
     fireEvent.click(screen.getByRole("button", { name: "Exportar" }));
+    expect((clique.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+      "recebimentos-2026-12-24.csv",
+    );
     const linhas = (await arquivos[0]!.text()).trimEnd().split("\r\n");
     expect(linhas[1]).toMatch(/^2026-11-25T10:00:00.000Z;"'=1\+1;Ana";[^;]+;12345;PAID$/);
   }, 180_000); // a rota inteira é importada: o primeiro carregamento é lento na suíte completa

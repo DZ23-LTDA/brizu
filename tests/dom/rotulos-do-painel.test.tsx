@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const banco = vi.hoisted(() => ({ linhas: [] as Record<string, unknown>[] }));
-const loja = vi.hoisted(() => ({ id: "loja-a" }));
+const loja = vi.hoisted(() => ({ id: "loja-a", timezone: "America/Sao_Paulo" }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: Record<string, unknown>) => ({ options: opcoes }),
@@ -78,6 +78,21 @@ describe("cupons", () => {
     expect(screen.getByText("UM").closest("tr")).not.toHaveTextContent("Sem limite");
     // só a coluna do máximo diz "Sem limite": as outras colunas vazias seguem como estavam
     expect(screen.getAllByText("Sem limite")).toHaveLength(1);
+  });
+
+  it("loja de Manaus: a validade é a hora de lá", async () => {
+    banco.linhas = [
+      { id: "1", code: "FUTURO", kind: "percent", value: 5, expires_at: "2099-01-10T15:30:00Z" },
+    ];
+    loja.timezone = "America/Manaus";
+    try {
+      const Pagina = pagina(cupons);
+      render(<Pagina />);
+      const futuro = (await screen.findByText("FUTURO")).closest("tr")!;
+      expect(futuro).toHaveTextContent("10/01/2099, 11:30");
+    } finally {
+      loja.timezone = "America/Sao_Paulo";
+    }
   });
 
   it("a validade sai em data e hora de Brasília; sem data não vence; vencido é marcado", async () => {

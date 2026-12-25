@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   toastErro: vi.fn(),
   toastOk: vi.fn(),
+  resgates: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -20,7 +21,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toastOk, error: mocks.toastErro } }));
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: { id: "shop-a" }, loading: false }),
+  useActiveShop: () => ({ shop: { id: "shop-a", timezone: "America/Manaus" }, loading: false }),
 }));
 vi.mock("@/lib/clientes/loyalty.functions", () => ({
   redeemReward: "redeemReward",
@@ -37,7 +38,7 @@ vi.mock("@tanstack/react-start", () => ({
         : nome === "createLoyaltyReward"
           ? mocks.create
           : nome === "listRedemptions"
-            ? () => Promise.resolve([])
+            ? () => Promise.resolve(mocks.resgates)
             : vi.fn(),
 }));
 
@@ -208,6 +209,7 @@ beforeEach(() => {
     disconnect() {}
   };
   Element.prototype.scrollIntoView = () => {};
+  mocks.resgates = [];
   mocks.redeem.mockReset();
   mocks.setTier.mockReset();
   mocks.create.mockReset();
@@ -308,6 +310,28 @@ describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
       rewardId: "rw-desc",
       appointmentId: "ag-1",
     });
+  });
+
+  it("loja de Manaus: o horário e o resgate saem na hora de lá", async () => {
+    mocks.resgates = [
+      {
+        id: "r9",
+        created_at: "2026-12-01T03:30:00Z",
+        points_spent: 50,
+        reward: { name: "Pomada" },
+        client: { name: "Ana" },
+      },
+    ];
+    montar();
+    abrirAba(/resgates/i);
+    // 23:30 de 30/11 em Manaus; em Brasília já é 01/12
+    expect(await screen.findByText("Ana, 30/11/2026, 23:30")).toBeTruthy();
+    await escolherCliente();
+    await escolher("Recompensa", "rw-desc");
+    await escolher("Agendamento", "ag-1");
+    expect(
+      within(screen.getByLabelText("Agendamento")).getByText("10/12/2026, 09:00, Corte"),
+    ).toBeTruthy();
   });
 
   it("produto não pede agendamento e não manda appointmentId", async () => {

@@ -46,10 +46,10 @@ export function ehConflitoDeGravacaoNaAgenda(erro: unknown): boolean {
  * Horário segurado por uma reserva viva do pagamento online (decisão E1): a
  * equipe não marca nem move por cima. Com a validade, diz até que horas.
  */
-function mensagemDeReservaDePagamento(ate?: string | null): string {
+function mensagemDeReservaDePagamento(fuso: string, ate?: string | null): string {
   if (ate) {
     try {
-      return `Horário reservado para pagamento online até ${horarioNaLoja(ate)}.`;
+      return `Horário reservado para pagamento online até ${horarioNaLoja(ate, fuso)}.`;
     } catch {
       // validade ilegível: a mensagem sem o horário
     }
@@ -82,10 +82,10 @@ export function ehForaDoExpediente(code: string | null | undefined): boolean {
 }
 
 /** Texto para cada recusa de brizu_mover_atendimento. */
-export function mensagemDoMover(code: string, ate?: string | null): string {
+export function mensagemDoMover(code: string, fuso: string, ate?: string | null): string {
   switch (code) {
     case "HORARIO_RESERVADO_PAGAMENTO":
-      return mensagemDeReservaDePagamento(ate);
+      return mensagemDeReservaDePagamento(fuso, ate);
     case "CONFLITO_GOOGLE":
       return MENSAGEM_CONFLITO_GOOGLE;
     case "FORA_DO_EXPEDIENTE":
@@ -123,10 +123,14 @@ export type RespostaAgendarComPacote =
  * Texto para cada recusa do agendamento rápido: brizu_agendar_com_pacote (com pacote)
  * e book_appointment_admin_authorized (sem pacote, códigos em inglês do banco).
  */
-export function mensagemDoAgendarComPacote(code: string, ate?: string | null): string {
+export function mensagemDoAgendarComPacote(
+  code: string,
+  fuso: string,
+  ate?: string | null,
+): string {
   switch (code) {
     case "horario_reservado_pagamento":
-      return mensagemDeReservaDePagamento(ate);
+      return mensagemDeReservaDePagamento(fuso, ate);
     case "conflito_google":
       return MENSAGEM_CONFLITO_GOOGLE;
     case "fora_do_expediente":

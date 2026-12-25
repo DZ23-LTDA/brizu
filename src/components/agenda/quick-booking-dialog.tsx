@@ -421,7 +421,7 @@ export function QuickBookingDialog({
         setSaving(false);
         if (pedeConfirmacao(r.code)) return;
         if (ehConflitoDeHorario(r.code)) void sugerir(p, time);
-        toast.error(mensagemDoAgendarComPacote(r.code));
+        toast.error(mensagemDoAgendarComPacote(r.code, fuso));
         return;
       }
       createdId = r.appointment_id;
@@ -458,7 +458,11 @@ export function QuickBookingDialog({
         if (!error && pedeConfirmacao(row?.error)) return;
         if (!error && ehConflitoDeHorario(row?.error)) void sugerir(p, time);
         toast.error(
-          mensagemDoAgendarComPacote(row?.error ?? error?.message ?? "internal_error", row?.ate),
+          mensagemDoAgendarComPacote(
+            row?.error ?? error?.message ?? "internal_error",
+            fuso,
+            row?.ate,
+          ),
         );
         return;
       }

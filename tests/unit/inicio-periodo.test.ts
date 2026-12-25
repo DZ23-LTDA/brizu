@@ -117,11 +117,15 @@ describe("período do Início: termina em agora (defeito 3)", () => {
   it("a janela de 7 dias tem 7 datas da loja e fecha em agora (Sinal e faltas usa a mesma)", () => {
     // 01:30 UTC de 10/12 ainda é 09/12 em Brasília
     const agoraNaVirada = new Date("2026-12-10T01:30:00.000Z");
-    const j = janelaDoPeriodo(7, agoraNaVirada);
+    const j = janelaDoPeriodo(7, "America/Sao_Paulo", agoraNaVirada);
     expect(j.hoje).toBe("2026-12-09");
     expect(j.primeiroDia).toBe("2026-12-03");
     expect(j.desde.toISOString()).toBe(instanteNaLoja("2026-12-03", "00:00").toISOString());
     expect(j.ate).toBe(agoraNaVirada);
+    // 03:30 UTC de 10/12: em Manaus ainda é 09/12, e o dia de lá começa às 04:00 UTC
+    const manaus = janelaDoPeriodo(7, "America/Manaus", new Date("2026-12-10T03:30:00.000Z"));
+    expect(manaus.hoje).toBe("2026-12-09");
+    expect(manaus.desde.toISOString()).toBe("2026-12-03T04:00:00.000Z");
   });
 
   it("falta é sobre quem devia ter vindo: cancelado, pendente e confirmado não diluem", () => {

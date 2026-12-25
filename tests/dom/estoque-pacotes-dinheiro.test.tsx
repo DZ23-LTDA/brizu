@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   purchase: vi.fn(),
   consume: vi.fn(),
   erro: vi.fn(),
-  loja: { id: "shop-a" },
+  loja: { id: "shop-a", timezone: "America/Sao_Paulo" },
   vendidos: [] as unknown[],
 }));
 
@@ -316,5 +316,28 @@ describe("Pacotes vendidos: baixa manual (20261124001970)", () => {
     await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(true));
     await act(async () => soltar({ ok: true, sessionsLeft: 4 }));
     await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("a compra e o vencimento são os dias da loja (Manaus)", async () => {
+    mocks.loja = { id: "shop-a", timezone: "America/Manaus" };
+    mocks.vendidos = [
+      {
+        id: "v1",
+        total_sessions: 10,
+        sessions_used: 0,
+        status: "active",
+        purchased_at: "2026-12-02T03:30:00Z",
+        expires_at: "2027-01-01T03:30:00Z",
+        clients: { name: "Ana" },
+        service_packages: { name: "10 cortes" },
+      },
+    ];
+    try {
+      render(<PacotesVendidos />);
+      expect(await screen.findByText(/Comprado em 01\/12\/2026, Vence 31\/12\/2026/)).toBeTruthy();
+    } finally {
+      mocks.loja = { id: "shop-a", timezone: "America/Sao_Paulo" };
+      mocks.vendidos = [];
+    }
   });
 });

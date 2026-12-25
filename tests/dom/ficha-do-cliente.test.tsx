@@ -35,13 +35,18 @@ const FICHA = {
   versao: "2026-12-24T12:00:00.123456+00:00",
 };
 
-function montar(fichaId: string | null = "f1") {
+function montar(fichaId: string | null = "f1", fuso = "America/Sao_Paulo") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidar = vi.spyOn(qc, "invalidateQueries");
   const onOpenChange = vi.fn();
   const r = render(
     <QueryClientProvider client={qc}>
-      <FichaDoClienteDialog shopId="loja-a" fichaId={fichaId} onOpenChange={onOpenChange} />
+      <FichaDoClienteDialog
+        fuso={fuso}
+        shopId="loja-a"
+        fichaId={fichaId}
+        onOpenChange={onOpenChange}
+      />
     </QueryClientProvider>,
   );
   return { ...r, qc, onOpenChange, invalidar };
@@ -257,8 +262,8 @@ describe("ficha do cliente (equipe)", () => {
 });
 
 describe("histórico na ficha", () => {
-  async function abrirHistorico() {
-    montar();
+  async function abrirHistorico(fuso?: string) {
+    montar("f1", fuso);
     await screen.findByLabelText("Nome");
     await userEvent.click(screen.getByRole("tab", { name: "Histórico" }));
   }
@@ -283,6 +288,12 @@ describe("histórico na ficha", () => {
     expect(screen.getByText("Finalizado")).toBeTruthy();
     expect(screen.getByText("10/03/2026 às 14:30, com Bia")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ver mais" })).toBeNull();
+  });
+
+  it("loja de Manaus: a hora do atendimento é a de lá", async () => {
+    mocks.lerHistorico.mockResolvedValue({ atendimentos: [atendimento("a1")], proximo: null });
+    await abrirHistorico("America/Manaus");
+    expect(await screen.findByText("10/03/2026 às 13:30, com Bia")).toBeTruthy();
   });
 
   it("'Ver mais' pede a página seguinte pela posição", async () => {

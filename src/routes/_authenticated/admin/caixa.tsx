@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatMoney } from "@/lib/comum/format";
 import {
   AVISO_FECHADO_SEM_VALORES,
@@ -219,8 +220,10 @@ function CaixaPage() {
                       {s.status === "open" ? "Aberta" : "Fechada"}
                     </Badge>
                     <span className="text-sm text-muted-foreground">
-                      {new Date(s.opened_at).toLocaleString("pt-BR")}
-                      {s.closed_at ? ` até ${new Date(s.closed_at).toLocaleString("pt-BR")}` : ""}
+                      {formatDateTimeLocal(s.opened_at, shop?.timezone)}
+                      {s.closed_at
+                        ? ` até ${formatDateTimeLocal(s.closed_at, shop?.timezone)}`
+                        : ""}
                     </span>
                   </div>
                   {s.status === "open" && (
@@ -320,6 +323,7 @@ function CaixaPage() {
         <CloseSessionDialog
           key={closeDialog.id}
           session={closeDialog}
+          fuso={shop.timezone}
           onClose={() => setCloseDialog(null)}
           onSaved={reload}
         />
@@ -556,10 +560,12 @@ type ContaDaPrevia = { centavos: number; consultadoEm: Date };
 
 function CloseSessionDialog({
   session,
+  fuso,
   onClose,
   onSaved,
 }: {
   session: Session;
+  fuso: string | undefined;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -732,7 +738,7 @@ function CloseSessionDialog({
               <>
                 {conta ? (
                   <p className="font-medium">
-                    {rotuloDaPrevia(conta.centavos, conta.consultadoEm)}
+                    {rotuloDaPrevia(conta.centavos, conta.consultadoEm, fuso)}
                     {previa === "atualizando" ? " (atualizando…)" : ""}
                   </p>
                 ) : null}
@@ -741,7 +747,11 @@ function CloseSessionDialog({
                     apaga o registro de que o número mudou desde a contagem */}
                 {conta && contaAnterior ? (
                   <p className="text-status-aviso-fg">
-                    {avisoDeMudancaDaPrevia(contaAnterior.centavos, contaAnterior.consultadoEm)}
+                    {avisoDeMudancaDaPrevia(
+                      contaAnterior.centavos,
+                      contaAnterior.consultadoEm,
+                      fuso,
+                    )}
                   </p>
                 ) : null}
                 {previa === "sem_permissao" ? (

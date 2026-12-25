@@ -7,9 +7,11 @@ import { MOTIVOS, fimDaCarencia, itensDeProntidao } from "@/lib/loja/motivos-de-
 const estado = (access: string) => ({ tier: "pro", access });
 const PLANO = ["plan_not_active", "plan_no_online_booking"];
 
+const FUSO = "America/Sao_Paulo";
+
 describe("itensDeProntidao: motivos de plano pelo estado de acesso", () => {
   it("na carência os dois motivos de plano viram UMA linha, com o texto da carência", () => {
-    const itens = itensDeProntidao(PLANO, estado("GRACE"));
+    const itens = itensDeProntidao(PLANO, estado("GRACE"), FUSO);
     expect(itens).toHaveLength(1);
     expect(itens[0]!.texto).toContain("Pagamento pendente");
     expect(itens[0]!.texto).toContain("agendamento online está pausado");
@@ -20,12 +22,12 @@ describe("itensDeProntidao: motivos de plano pelo estado de acesso", () => {
   });
 
   it("só o motivo do agendamento online (carência 'ainda active') também vira a linha da carência", () => {
-    const itens = itensDeProntidao(["plan_no_online_booking"], estado("GRACE"));
+    const itens = itensDeProntidao(["plan_no_online_booking"], estado("GRACE"), FUSO);
     expect(itens.map((i) => i.texto)).toEqual([expect.stringContaining("Pagamento pendente")]);
   });
 
   it("no modo de leitura a linha diz 'Modo de leitura' e perfil Vitrine, sem prometer data ou valor", () => {
-    const itens = itensDeProntidao(PLANO, estado("RESTRICTED"));
+    const itens = itensDeProntidao(PLANO, estado("RESTRICTED"), FUSO);
     expect(itens).toHaveLength(1);
     expect(itens[0]!.texto).toBe("Modo de leitura: a conta está em perfil Vitrine (sem agenda).");
     expect(itens[0]!.texto).not.toMatch(/\d|R\$|reembols|cancel/i);
@@ -33,7 +35,7 @@ describe("itensDeProntidao: motivos de plano pelo estado de acesso", () => {
 
   it("teste, plano em dia, estado desconhecido ou sem leitura: cada motivo mantém o texto, sem palpite", () => {
     for (const e of [estado("TRIAL"), estado("FULL"), estado("OUTRO"), null, undefined]) {
-      const itens = itensDeProntidao(PLANO, e);
+      const itens = itensDeProntidao(PLANO, e, FUSO);
       expect(itens.map((i) => i.texto)).toEqual([
         "O plano da conta não está ativo",
         "O plano da conta não libera o agendamento online",
@@ -43,7 +45,7 @@ describe("itensDeProntidao: motivos de plano pelo estado de acesso", () => {
 
   it("o motivo plan_no_online_booking nunca aparece como código cru", () => {
     for (const e of [estado("TRIAL"), estado("GRACE"), estado("RESTRICTED"), null]) {
-      const textos = itensDeProntidao(["plan_no_online_booking"], e).map((i) => i.texto);
+      const textos = itensDeProntidao(["plan_no_online_booking"], e, FUSO).map((i) => i.texto);
       expect(textos.join(" ")).not.toContain("plan_no_online_booking");
     }
     expect(MOTIVOS.plan_no_online_booking?.texto).toBe(
@@ -55,6 +57,7 @@ describe("itensDeProntidao: motivos de plano pelo estado de acesso", () => {
     const itens = itensDeProntidao(
       ["no_location", "plan_not_active", "bookings_disabled"],
       estado("GRACE"),
+      FUSO,
     );
     expect(itens.map((i) => [i.ehDePlano, i.para])).toEqual([
       [false, "/admin/configuracoes"],
@@ -68,12 +71,13 @@ describe("itensDeProntidao: motivos de plano pelo estado de acesso", () => {
     const itens = itensDeProntidao(
       ["no_location", "plan_not_active", "bookings_disabled", "plan_no_online_booking"],
       estado("RESTRICTED"),
+      FUSO,
     );
     expect(itens.map((i) => i.ehDePlano)).toEqual([false, true, false]);
   });
 
   it("motivo desconhecido aparece com o próprio código, nunca some", () => {
-    const itens = itensDeProntidao(["motivo_novo"], estado("FULL"));
+    const itens = itensDeProntidao(["motivo_novo"], estado("FULL"), FUSO);
     expect(itens).toEqual([
       { texto: "motivo_novo", para: "/admin", acao: "Abrir", ehDePlano: false },
     ]);
@@ -83,25 +87,28 @@ describe("itensDeProntidao: motivos de plano pelo estado de acesso", () => {
 describe("fimDaCarencia e a carência com data", () => {
   it("é o vencimento mais 3 dias, no dia da LOJA (a mesma conta dos lembretes de cobrança)", () => {
     // venceu em 22/12 às 15:00 em São Paulo (18:00 UTC): a carência acaba em 25/12
-    expect(fimDaCarencia("2026-12-22T18:00:00Z")).toBe("25/12");
+    expect(fimDaCarencia("2026-12-22T18:00:00Z", FUSO)).toBe("25/12");
     // 22:30 em São Paulo de 22/12 já é 23/12 em UTC: o dia continua o da loja (25/12, não 26/12)
-    expect(fimDaCarencia("2026-12-23T01:30:00Z")).toBe("25/12");
+    expect(fimDaCarencia("2026-12-23T01:30:00Z", FUSO)).toBe("25/12");
     // virada de mês e de ano
-    expect(fimDaCarencia("2026-12-30T15:00:00Z")).toBe("02/01");
+    expect(fimDaCarencia("2026-12-30T15:00:00Z", FUSO)).toBe("02/01");
+    // 03:30 UTC: em Manaus ainda é a véspera
+    expect(fimDaCarencia("2026-12-23T03:30:00Z", "America/Manaus")).toBe("25/12");
+    expect(fimDaCarencia("2026-12-23T03:30:00Z", FUSO)).toBe("26/12");
   });
 
   it("sem data ou com data inválida, null", () => {
-    for (const v of [null, undefined, "", "não é data"]) expect(fimDaCarencia(v)).toBeNull();
+    for (const v of [null, undefined, "", "não é data"]) expect(fimDaCarencia(v, FUSO)).toBeNull();
   });
 
   it("a linha da carência diz o dia quando o painel sabe a data, e a frase sem data quando não sabe", () => {
-    const com = itensDeProntidao(PLANO, estado("GRACE"), "2026-12-22T18:00:00Z");
+    const com = itensDeProntidao(PLANO, estado("GRACE"), FUSO, "2026-12-22T18:00:00Z");
     expect(com).toHaveLength(1);
     expect(com[0]!.texto).toBe(
       "Pagamento pendente: o agendamento online está pausado; a agenda no painel continua. Se o pagamento não for regularizado, em 25/12 a conta passa a perfil Vitrine (sem agenda).",
     );
     for (const v of [null, undefined, "x"]) {
-      const sem = itensDeProntidao(PLANO, estado("GRACE"), v);
+      const sem = itensDeProntidao(PLANO, estado("GRACE"), FUSO, v);
       expect(sem[0]!.texto).toContain(
         "passada a carência a conta passa a perfil Vitrine (sem agenda)",
       );
@@ -110,9 +117,9 @@ describe("fimDaCarencia e a carência com data", () => {
   });
 
   it("a data só entra na carência (o modo de leitura e o teste não a mostram)", () => {
-    const leitura = itensDeProntidao(PLANO, estado("RESTRICTED"), "2026-12-22T18:00:00Z");
+    const leitura = itensDeProntidao(PLANO, estado("RESTRICTED"), FUSO, "2026-12-22T18:00:00Z");
     expect(leitura[0]!.texto).not.toMatch(/\d\d\/\d\d/);
-    const teste = itensDeProntidao(PLANO, estado("TRIAL"), "2026-12-22T18:00:00Z");
+    const teste = itensDeProntidao(PLANO, estado("TRIAL"), FUSO, "2026-12-22T18:00:00Z");
     expect(teste.map((i) => i.texto).join(" ")).not.toMatch(/\d\d\/\d\d/);
   });
 });

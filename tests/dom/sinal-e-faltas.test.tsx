@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   QueryClient,
@@ -136,11 +136,11 @@ function clienteDoApp() {
     },
   });
 }
-function renderizar(qc = clienteDoApp()) {
+function renderizar(qc = clienteDoApp(), fuso = "America/Sao_Paulo") {
   qcAtual = qc;
   return render(
     <QueryClientProvider client={qc}>
-      <SinalEFaltas shopId="shop-1" userId="dona-1" dias={30} />
+      <SinalEFaltas fuso={fuso} shopId="shop-1" userId="dona-1" dias={30} />
     </QueryClientProvider>,
   );
 }
@@ -179,6 +179,32 @@ describe("SinalEFaltas", () => {
     expect(estado.filtros).toContainEqual(["in", ["status", ["PAID", "PARTIALLY_REFUNDED"]]]);
     expect(estado.filtros).toContainEqual(["eq", ["provider", "STRIPE"]]);
     expect(estado.filtros).toContainEqual(["eq", ["status", "no_show"]]);
+  });
+
+  it("loja de Manaus: o período começa à meia-noite de lá", async () => {
+    // 23:30 de 24/12 em Manaus; em Brasília já é 25/12
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T03:30:00Z") });
+    try {
+      renderizar(clienteDoApp(), "America/Manaus");
+      await waitFor(() =>
+        expect(estado.filtros).toContainEqual(["gte", ["paid_at", "2026-11-25T04:00:00.000Z"]]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("o fuso da loja mudou com o card aberto: lê de novo, sem reaproveitar o período antigo", async () => {
+    const qc = clienteDoApp();
+    const { rerender } = renderizar(qc);
+    await screen.findByText("Sinal e faltas");
+    await waitFor(() => expect(estado.paginasLidas).toBe(1));
+    rerender(
+      <QueryClientProvider client={qc}>
+        <SinalEFaltas fuso="America/Manaus" shopId="shop-1" userId="dona-1" dias={30} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(estado.paginasLidas).toBe(2));
   });
 
   it("vazio: diz que não houve sinal e leva a configurar", async () => {

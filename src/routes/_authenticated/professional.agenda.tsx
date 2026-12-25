@@ -409,6 +409,7 @@ function ProAgenda() {
                           </span>
                         )}
                         <AcoesDoAtendimento
+                          fuso={shop?.timezone}
                           atendimento={{
                             status: a.status,
                             checked_in_at: a.checked_in_at,

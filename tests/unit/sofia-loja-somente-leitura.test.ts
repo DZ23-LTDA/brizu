@@ -113,8 +113,12 @@ describe("painel: agendamento rápido numa loja somente leitura", () => {
   it("o código do banco (plano que caiu no meio) tem a mesma mensagem da função autorizada", async () => {
     const { mensagemDoAgendarComPacote } = await import("@/lib/agenda-acoes");
     const { MENSAGEM_LOJA_SOMENTE_LEITURA } = await import("@/lib/loja/loja-somente-leitura");
-    expect(mensagemDoAgendarComPacote("shop_read_only")).toBe(MENSAGEM_LOJA_SOMENTE_LEITURA);
-    expect(mensagemDoAgendarComPacote("LOJA_SOMENTE_LEITURA")).toBe(MENSAGEM_LOJA_SOMENTE_LEITURA);
+    expect(mensagemDoAgendarComPacote("shop_read_only", "America/Sao_Paulo")).toBe(
+      MENSAGEM_LOJA_SOMENTE_LEITURA,
+    );
+    expect(mensagemDoAgendarComPacote("LOJA_SOMENTE_LEITURA", "America/Sao_Paulo")).toBe(
+      MENSAGEM_LOJA_SOMENTE_LEITURA,
+    );
   });
 });
 

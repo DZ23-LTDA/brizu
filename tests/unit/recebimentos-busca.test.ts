@@ -76,6 +76,8 @@ type Opcoes = {
   indicadoresVazios?: boolean;
   /** a RPC da lista falha: queda técnica ou 42501 (deixou de ser a dona) */
   listaFalha?: "tecnica" | "dona";
+  /** shops.timezone (padrão: Brasília); null = o relógio da loja não foi lido */
+  fuso?: string | null;
 };
 type ArgsKpis = { _shop_id: string; _hoje: string; _semana: string; _mes: string; _ate: string };
 type ArgsLista = {
@@ -166,8 +168,18 @@ function contexto(linhas: Linha[], leituras: Leituras, opcoes: Opcoes = {}) {
         }
         throw new Error(`rpc inesperada: ${nome}`);
       },
-      // nenhuma tabela é lida direto: a lista e os indicadores vêm de RPCs
+      // só o relógio da loja é lido direto: a lista e os indicadores vêm de RPCs
       from: (tabela: string) => {
+        if (tabela === "shops") {
+          const fuso = opcoes.fuso === undefined ? "America/Sao_Paulo" : opcoes.fuso;
+          const q = {
+            select: () => q,
+            eq: () => q,
+            maybeSingle: () =>
+              Promise.resolve({ data: fuso ? { timezone: fuso } : null, error: null }),
+          };
+          return q;
+        }
         throw new Error(`leitura direta de ${tabela}`);
       },
     },
@@ -435,6 +447,25 @@ describe("indicadores de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
       },
     });
     expect(r.kpis).toEqual({ todayCents: 100, weekCents: 700, monthCents: 300 });
+  });
+
+  it("loja de Manaus: os períodos começam à meia-noite de lá", async () => {
+    // 03:30 UTC de 03/12: 23:30 de 02/12 em Manaus, 00:30 de 03/12 em Brasília
+    vi.setSystemTime(new Date("2026-12-03T03:30:00Z"));
+    const r = await listar(undefined, [], { fuso: "America/Manaus" });
+    expect(
+      r.leituras.rpcs.find((c) => c.nome === "brizu_financeiro_recebimentos_kpis")?.args,
+    ).toEqual({
+      _shop_id: LOJA,
+      _hoje: "2026-12-02T04:00:00.000Z",
+      _semana: "2026-11-26T04:00:00.000Z",
+      _mes: "2026-12-01T04:00:00.000Z",
+      _ate: "2026-12-03T04:00:00.000Z",
+    });
+  });
+
+  it("sem ler o relógio da loja, não adivinha o dia: pede para tentar de novo", async () => {
+    await expect(listar(undefined, [], { fuso: null })).rejects.toThrow("Tente de novo.");
   });
 
   it("valores grandes chegam como número", async () => {

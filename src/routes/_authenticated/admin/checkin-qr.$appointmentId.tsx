@@ -1,3 +1,4 @@
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -92,10 +93,7 @@ function CheckinQrPage() {
   }
 
   const url = `${PUBLIC_APP_URL}/checkin/${apt.check_in_token}`;
-  const when = new Date(apt.starts_at).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const when = formatDateTimeLocal(apt.starts_at, shop?.timezone);
 
   return (
     <>

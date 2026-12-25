@@ -25,13 +25,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatMoney } from "@/lib/comum/format";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { baixarCsv, gerarCsv } from "@/lib/comum/csv";
 import { listCustomerReceipts, type CustomerReceipt } from "@/lib/financeiro/receivables.functions";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/recebimentos")({
   head: () => ({ meta: [{ title: "Financeiro — Recebimentos" }] }),
@@ -68,7 +67,7 @@ function AdminRecebimentosPage() {
 
   const query = useQuery({
     // Query key sempre tenant-scoped: nunca reaproveitar cache entre lojas.
-    queryKey: ["receivables", shop?.id, search],
+    queryKey: ["receivables", shop?.id, shop?.timezone, search],
     enabled: !!shop?.id,
     queryFn: () => fetchReceipts({ data: { shopId: shop!.id, search: search || undefined } }),
   });
@@ -80,7 +79,10 @@ function AdminRecebimentosPage() {
   );
 
   function exportCsv() {
-    baixarCsv(`recebimentos-${hojeNaLoja()}.csv`, csvDosRecebimentos(visible));
+    baixarCsv(
+      `recebimentos-${hojeNaLoja(new Date(), shop?.timezone)}.csv`,
+      csvDosRecebimentos(visible),
+    );
   }
 
   const kpis = query.data?.kpis;
@@ -224,7 +226,7 @@ function AdminRecebimentosPage() {
                       {p.customer ?? "Cliente não identificado"}
                     </div>
                     <div className="text-xs text-muted-foreground truncate">
-                      {format(new Date(p.date), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                      {formatDateTimeLocal(p.date, shop?.timezone)}
                       {p.paymentMethod ? ` • ${rotuloMetodoPagamento(p.paymentMethod)}` : ""}
                     </div>
                   </div>

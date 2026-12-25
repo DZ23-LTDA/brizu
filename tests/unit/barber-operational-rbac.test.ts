@@ -60,7 +60,7 @@ describe("Barber operational integrity", () => {
     const dashboard = read("src/routes/_authenticated/admin/index.tsx");
     const leitura = read("src/lib/loja/inicio-hoje.ts");
 
-    expect(dashboard).toContain("useAtendimentosDeHoje(shop?.id, user?.id)");
+    expect(dashboard).toContain("useAtendimentosDeHoje(shop?.id, user?.id, shop?.timezone)");
     expect(dashboard).toContain("<HojeNoInicio {...blocoDeHoje} />");
     expect(leitura).toContain("client:clients(name)");
     expect(leitura).toContain('.eq("shop_id", shopId)');

@@ -46,7 +46,7 @@ describe("atendimentos de hoje", () => {
     const cheia = Array.from({ length: 1000 }, (_, i) => linha({ id: `a${i}` }));
     const { cliente, cursores } = clienteComPaginas([cheia, [linha({ id: "resto" })]]);
 
-    const lidas = await lerAtendimentosDoDia("loja", "2026-12-14", cliente);
+    const lidas = await lerAtendimentosDoDia("loja", "2026-12-14", "America/Sao_Paulo", cliente);
 
     expect(lidas).toHaveLength(1001);
     // uma por página seguinte: a do resto e a vazia, que confirma o fim
@@ -68,7 +68,9 @@ describe("atendimentos de hoje", () => {
       return q;
     };
 
-    await expect(lerAtendimentosDoDia("loja", "2026-12-14", { from } as never)).rejects.toThrow();
+    await expect(
+      lerAtendimentosDoDia("loja", "2026-12-14", "America/Sao_Paulo", { from } as never),
+    ).rejects.toThrow();
   });
 
   it("dois profissionais com o mesmo nome não se misturam; sem profissional vai por último", () => {

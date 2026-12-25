@@ -299,6 +299,7 @@ beforeEach(() => {
     barber_no_show_events: [eventoPendente()],
     clients: [{ id: CLIENTE, shop_id: LOJA, name: "Ana", stripe_customer_id: "cus_1" }],
     finance_categories: [],
+    shops: [{ id: LOJA, timezone: "America/Sao_Paulo" }],
     finance_entries: [],
   };
 });
@@ -799,6 +800,21 @@ describe("cobrança que chega à Stripe depois de a conferência liberar a falta
       charge_status: "pending",
       stripe_payment_intent_id: "pi_tardio",
     });
+  });
+
+  it("loja de Manaus: a receita entra no dia de lá; sem ler o relógio da loja, não lança", async () => {
+    // 03:30 UTC de 10/11: 23:30 de 09/11 em Manaus, 00:30 de 10/11 em Brasília
+    const created = Math.floor(Date.parse("2026-11-10T03:30:00Z") / 1000);
+    banco.shops = [];
+    await conferir(criarStripe([pi("pi_ok", "succeeded", { created })]).stripe);
+    expect(banco.finance_entries).toHaveLength(0);
+    // a marca da receita fica: a próxima passada lança
+    expect(String(evento().stripe_error)).toContain("receita a lançar");
+
+    banco.shops = [{ id: LOJA, timezone: "America/Manaus" }];
+    evento().charge_status = "pending";
+    await conferir(criarStripe([pi("pi_ok", "succeeded", { created })]).stripe);
+    expect(banco.finance_entries).toEqual([expect.objectContaining({ entry_date: "2026-11-09" })]);
   });
 
   it("processing que virou succeeded dias depois: a receita entra no dia do Charge", async () => {

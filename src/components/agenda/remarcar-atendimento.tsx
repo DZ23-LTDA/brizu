@@ -200,7 +200,7 @@ export function RemarcarAtendimento({
         return;
       }
       if (!r.ok) {
-        setRecusa(mensagemDoMover(r.code, r.ate));
+        setRecusa(mensagemDoMover(r.code, fuso, r.ate));
         setEscolhido(null);
         void carregar();
         return;

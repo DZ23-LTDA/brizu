@@ -1,4 +1,4 @@
-import { formatCents } from "@/lib/comum/format";
+import { formatCents, formatDateBR } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -309,9 +309,8 @@ function PacotesVendidosPage() {
                   <div className="font-medium">{s.service_packages?.name ?? "Pacote"}</div>
                   <div className="text-sm text-muted-foreground">
                     Cliente: {s.clients?.name ?? "-"}, Comprado em{" "}
-                    {new Date(s.purchased_at).toLocaleDateString("pt-BR")}
-                    {s.expires_at &&
-                      `, Vence ${new Date(s.expires_at).toLocaleDateString("pt-BR")}`}
+                    {formatDateBR(s.purchased_at, shop?.timezone)}
+                    {s.expires_at && `, Vence ${formatDateBR(s.expires_at, shop?.timezone)}`}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

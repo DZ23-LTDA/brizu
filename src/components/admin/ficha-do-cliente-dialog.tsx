@@ -66,10 +66,10 @@ const FORMULARIO_VAZIO: FormularioDaFicha = {
   observacoes: "",
 };
 
-/** "dd/mm/aaaa às hh:mm" no relógio da loja (um fuso só na plataforma) */
-function quando(instante: string): string {
-  const [ano, mes, dia] = diaNaLoja(instante).split("-");
-  return `${dia}/${mes}/${ano} às ${horarioNaLoja(instante)}`;
+/** "dd/mm/aaaa às hh:mm" no relógio da loja (`fuso`) */
+function quando(instante: string, fuso: string): string {
+  const [ano, mes, dia] = diaNaLoja(instante, fuso).split("-");
+  return `${dia}/${mes}/${ano} às ${horarioNaLoja(instante, fuso)}`;
 }
 
 /**
@@ -79,11 +79,14 @@ function quando(instante: string): string {
  */
 export function FichaDoClienteDialog({
   shopId,
+  fuso,
   fichaId,
   onOpenChange,
   onSalva,
 }: {
   shopId: string;
+  /** shops.timezone: o histórico fala o relógio da loja */
+  fuso: string;
   /** a ficha aberta; `null` fecha */
   fichaId: string | null;
   onOpenChange: (aberto: boolean) => void;
@@ -146,7 +149,7 @@ export function FichaDoClienteDialog({
 
   async function salvar() {
     if (!carregada || salvando) return;
-    const anoAtual = Number(hojeNaLoja().slice(0, 4));
+    const anoAtual = Number(hojeNaLoja(new Date(), fuso).slice(0, 4));
     const conferido = validarFicha(form, anoAtual, carregada.temConta);
     if (!conferido.ok) {
       setErros(conferido.erros);
@@ -433,7 +436,7 @@ export function FichaDoClienteDialog({
                           </span>
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          {quando(a.starts_at)}
+                          {quando(a.starts_at, fuso)}
                           {a.profissional ? `, com ${a.profissional}` : ""}
                         </div>
                       </li>

@@ -19,7 +19,7 @@ type Linha = { metodo: string | null; quantidade: number; liquido_cents: number 
 const mocks = vi.hoisted(() => ({
   // erro devolvido pela RPC (null = sucesso)
   erro: null as null | { code?: string; message: string },
-  loja: { id: "shop-a" } as null | { id: string },
+  loja: { id: "shop-a" } as null | { id: string; timezone?: string },
   carregandoLoja: false,
   linhas: [] as Array<{ metodo: string | null; quantidade: number; liquido_cents: number }>,
   // quantas comandas fechadas; null = uma por linha contada
@@ -272,5 +272,32 @@ describe("Pagamentos por método", () => {
       ),
     );
     expect(screen.queryByText("Escolha um período de até 1 ano.")).toBeNull();
+  });
+
+  it("loja de Manaus: o mês e a meia-noite do período são os de lá, mesmo com a loja chegando depois", async () => {
+    // 23:30 de 30/11 em Manaus; em Brasília já é 01/12
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T03:30:00Z") });
+    mocks.loja = null;
+    mocks.carregandoLoja = true;
+    try {
+      const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const tela = () => (
+        <QueryClientProvider client={cliente}>
+          <Pagina />
+        </QueryClientProvider>
+      );
+      const { rerender } = render(tela());
+      mocks.loja = { id: "shop-m", timezone: "America/Manaus" };
+      mocks.carregandoLoja = false;
+      rerender(tela());
+      await waitFor(() => expect(mocks.chamadas).toHaveLength(1));
+      expect(mocks.chamadas[0]!.args).toEqual({
+        _shop_id: "shop-m",
+        _inicio: "2026-11-01T04:00:00.000Z",
+        _fim: "2026-12-01T04:00:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

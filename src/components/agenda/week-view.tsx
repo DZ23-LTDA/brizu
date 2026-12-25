@@ -231,7 +231,7 @@ export function WeekView({
       return;
     }
     if (!r.ok) {
-      toast.error(mensagemDoMover(r.code, r.ate));
+      toast.error(mensagemDoMover(r.code, fuso, r.ate));
       recarregar();
       return;
     }

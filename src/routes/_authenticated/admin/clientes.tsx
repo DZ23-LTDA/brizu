@@ -316,7 +316,12 @@ function ClientsPage() {
     return (
       <div className="space-y-6">
         {topo}
-        <ClientesPossiveisDuplicadas key={shop.id} shopId={shop.id} podeCorrigir={gerencia} />
+        <ClientesPossiveisDuplicadas
+          key={shop.id}
+          fuso={shop.timezone}
+          shopId={shop.id}
+          podeCorrigir={gerencia}
+        />
       </div>
     );
   }
@@ -521,7 +526,11 @@ function ClientsPage() {
                     <td className="py-3 pr-4 text-right tabular-nums">{l.score ?? <SemDado />}</td>
                     <td className="py-3 pr-4 text-right tabular-nums">{l.visits ?? <SemDado />}</td>
                     <td className="py-3 pr-4">
-                      {l.segment === null && l.ltv === null ? <SemDado /> : dataCurta(l.lastVisit)}
+                      {l.segment === null && l.ltv === null ? (
+                        <SemDado />
+                      ) : (
+                        dataCurta(l.lastVisit, shop?.timezone)
+                      )}
                     </td>
                     <td className="py-3 pr-4 text-right tabular-nums">
                       {l.ltv === null ? <SemDado /> : formatMoney(l.ltv)}
@@ -639,7 +648,11 @@ function ClientsPage() {
                     </dd>
                     <dt className="text-muted-foreground">Última visita</dt>
                     <dd className="text-right">
-                      {l.segment === null && l.ltv === null ? <SemDado /> : dataCurta(l.lastVisit)}
+                      {l.segment === null && l.ltv === null ? (
+                        <SemDado />
+                      ) : (
+                        dataCurta(l.lastVisit, shop?.timezone)
+                      )}
                     </dd>
                   </dl>
                 </details>
@@ -712,6 +725,7 @@ function ClientsPage() {
 
       {shop && (
         <FichaDoClienteDialog
+          fuso={shop.timezone}
           shopId={shop.id}
           fichaId={fichaAberta && fichaAberta.loja === shop.id ? fichaAberta.id : null}
           onOpenChange={(aberto) => !aberto && setFichaAberta(null)}

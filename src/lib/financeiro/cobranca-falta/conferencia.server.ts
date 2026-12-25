@@ -35,7 +35,8 @@
 import type Stripe from "stripe";
 import type { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
-import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
+import { diaNaLoja } from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
 
 type Admin = typeof supabaseAdmin;
@@ -152,6 +153,15 @@ async function lancarReceitaDaFalta(
   }
   if (antes) return true;
 
+  // o lançamento entra no dia da loja: sem o relógio dela, não lança agora (a próxima conferência tenta)
+  let fuso: string;
+  try {
+    fuso = await lerFusoDaLoja(admin, p.shopId);
+  } catch {
+    logger.error("[cobranca-falta] não deu para ler o relógio da loja", { eventId: p.eventoId });
+    return false;
+  }
+
   // categoria determinística: a mais antiga "Multa..." da loja (mais de uma não
   // pode virar "nenhuma" e criar outra a cada lançamento)
   const { data: cats, error: catErr } = await admin
@@ -191,7 +201,7 @@ async function lancarReceitaDaFalta(
       kind: "income",
       amount_cents: p.amountCents,
       description: `${p.descricao} (${p.piId})`,
-      entry_date: p.cobradoEm ? diaNaLoja(p.cobradoEm) : hojeNaLoja(),
+      entry_date: diaNaLoja(p.cobradoEm ?? new Date(), fuso),
       external_ref: externalRef,
     },
     { onConflict: "shop_id,external_ref", ignoreDuplicates: true },

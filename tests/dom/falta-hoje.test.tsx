@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  loja: { id: "loja-a" },
+  loja: { id: "loja-a" } as { id: string; timezone?: string } | null,
+  faltas: [] as unknown[],
+  atendimentoEm: null as string | null,
   status: vi.fn(),
   checkin: vi.fn(),
   registrar: vi.fn(),
@@ -37,7 +39,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja.id, loading: false }),
+  useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja?.id, loading: false }),
 }));
 vi.mock("sonner", () => ({
   toast: {
@@ -60,7 +62,7 @@ vi.mock("@/lib/agenda-v2.functions", () => ({
 vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   recordNoShow: (a: unknown) => mocks.registrar(a),
   previaDaFalta: (a: unknown) => mocks.previa(a),
-  faltasSemRegistro: () => Promise.resolve({ ok: true, faltas: [], truncado: false }),
+  faltasSemRegistro: () => Promise.resolve({ ok: true, faltas: mocks.faltas, truncado: false }),
   JANELA_FALTAS_SEM_REGISTRO_DIAS: 60,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -106,7 +108,7 @@ vi.mock("@/integrations/supabase/client", () => ({
                   data: [
                     {
                       id: "ag-1",
-                      starts_at: new Date().toISOString(),
+                      starts_at: mocks.atendimentoEm ?? new Date().toISOString(),
                       ends_at: new Date().toISOString(),
                       status: "confirmed",
                       checked_in_at: null,
@@ -160,6 +162,8 @@ beforeEach(() => {
   mocks.toastOk.mockReset();
   mocks.filtros = [];
   mocks.rpcs = [];
+  mocks.faltas = [];
+  mocks.atendimentoEm = null;
   mocks.falharLeitura = false;
   mocks.erroDaLeitura = { message: "caiu" };
 });
@@ -556,5 +560,87 @@ describe("Hoje: abrir a comanda do atendimento", () => {
     expect(mocks.toastErro).toHaveBeenCalledWith(
       "Você não tem permissão para abrir a comanda nesta loja.",
     );
+  });
+});
+
+describe("Hoje no fuso da loja", () => {
+  const lojaDosOutros = mocks.loja;
+  beforeEach(() => {
+    // 23:30 de 30/11 em Manaus; em Brasília já é 00:30 de 1º/12
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-01T03:30:00.000Z") });
+    mocks.loja = { id: "loja-a", timezone: "America/Manaus" };
+    mocks.atendimentoEm = "2026-12-01T03:45:00.000Z";
+  });
+  afterEach(() => {
+    cleanup();
+    mocks.loja = lojaDosOutros;
+    vi.useRealTimers();
+  });
+
+  it("o dia, a hora do cartão e a hora dos botões são os de Manaus", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByText("23:45")).toBeInTheDocument();
+    expect(screen.getByText(/segunda-feira, 30 de novembro/i)).toBeInTheDocument();
+    expect(mocks.filtros).toEqual([
+      ["gte", "2026-11-30T04:00:00.000Z"],
+      ["lt", "2026-12-01T04:00:00.000Z"],
+    ]);
+    expect(screen.getByRole("button", { name: "Mais ações de Ana às 23:45" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /comanda de Ana às 23:45/ })).toBeInTheDocument();
+    const historico = screen.getByRole("button", { name: "Ver histórico de Ana às 23:45" });
+    fireEvent.click(historico);
+    expect(await screen.findByText(/23:3\d/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["falta", /marcar falta de ana às 23:45/i],
+    ["cancelamento", /cancelar o atendimento de ana às 23:45/i],
+  ])("a confirmação de %s diz a hora de Manaus", async (_acao, item) => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
+      key: "Enter",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+    expect(
+      within(await screen.findByRole("alertdialog")).getByText(/Ana às 23:45 \(Corte\)/),
+    ).toBeInTheDocument();
+  });
+
+  it("a falta sem registro mostra o dia e a hora de Manaus", async () => {
+    mocks.faltas = [{ id: "f-1", starts_at: "2026-12-01T03:15:00.000Z", cliente: "Caio" }];
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /ver falta/i }));
+    expect(screen.getAllByText(/Caio em 30\/11\/2026 às 23:15/).length).toBeGreaterThan(0);
+  });
+
+  it("vira o dia à meia-noite de Manaus, não à de Brasília", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByText("23:45");
+    mocks.filtros = [];
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
+    });
+    expect(screen.getByText(/segunda-feira, 30 de novembro/i)).toBeInTheDocument();
+    expect(mocks.filtros).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11 * 60_000);
+    });
+    expect(screen.getByText(/terça-feira, 1 de dezembro/i)).toBeInTheDocument();
+    expect(mocks.filtros[0]).toEqual(["gte", "2026-12-01T04:00:00.000Z"]);
+  });
+
+  it("a loja que chega depois da tela traz o próprio dia, e nada é lido antes dela", async () => {
+    mocks.loja = null;
+    const Tela = mocks.componente!;
+    const tela = render(<Tela />);
+    expect(mocks.filtros).toEqual([]);
+    mocks.loja = { id: "loja-a", timezone: "America/Manaus" };
+    tela.rerender(<Tela />);
+    expect(await screen.findByText("23:45")).toBeInTheDocument();
+    expect(mocks.filtros[0]).toEqual(["gte", "2026-11-30T04:00:00.000Z"]);
   });
 });

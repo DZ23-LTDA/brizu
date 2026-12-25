@@ -10,11 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   ler: vi.fn(),
+  criadoEm: "2026-12-01T12:00:00Z",
   exclusoes: [] as Array<Record<string, unknown>>,
   linhasApagadas: [{ id: "m1" }] as unknown[],
   toast: { success: vi.fn(), error: vi.fn() },
   // a mesma loja em todo render (objeto novo a cada render refaria o carregamento sem parar)
-  shop: { id: "shop-a" },
+  shop: { id: "shop-a", timezone: "America/Sao_Paulo" },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -39,7 +40,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       consulta.order = () =>
         Promise.resolve({
           data: [
-            { id: "m1", user_id: "u1", role: "reception", created_at: "2026-12-01T12:00:00Z" },
+            { id: "m1", user_id: "u1", role: "reception", created_at: mocks.criadoEm },
             { id: "m2", user_id: "u2", role: "professional", created_at: "2026-12-02T12:00:00Z" },
           ],
           error: null,
@@ -184,5 +185,19 @@ describe("Acessos: nome, contato e papel", () => {
     await waitFor(() => expect(mocks.exclusoes).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.toast.success).toHaveBeenCalled();
+  });
+
+  it("o dia em que a pessoa entrou é o da loja", async () => {
+    // 03:30 UTC de 02/12 ainda é 01/12 em Manaus
+    mocks.criadoEm = "2026-12-02T03:30:00Z";
+    mocks.shop = { id: "shop-a", timezone: "America/Manaus" };
+    try {
+      const Tela = mocks.componente!;
+      render(<Tela />);
+      expect(await screen.findByText("Adicionado em 01/12/2026")).toBeInTheDocument();
+    } finally {
+      mocks.criadoEm = "2026-12-01T12:00:00Z";
+      mocks.shop = { id: "shop-a", timezone: "America/Sao_Paulo" };
+    }
   });
 });

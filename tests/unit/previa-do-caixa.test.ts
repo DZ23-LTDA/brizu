@@ -11,12 +11,12 @@ const semNbsp = (t: string) => t.replace(/\u00a0/g, " ");
 
 describe("prévia do caixa: hora da conta", () => {
   it("valor e hora numa frase só, no relógio da loja", () => {
-    expect(semNbsp(rotuloDaPrevia(17000, AS_14_05))).toBe(
+    expect(semNbsp(rotuloDaPrevia(17000, AS_14_05, "America/Sao_Paulo"))).toBe(
       "Esperado em caixa: R$ 170,00, consultado às 14:05",
     );
   });
   it("aviso de mudança diz o valor e a hora de antes", () => {
-    expect(semNbsp(avisoDeMudancaDaPrevia(17000, AS_14_05))).toBe(
+    expect(semNbsp(avisoDeMudancaDaPrevia(17000, AS_14_05, "America/Sao_Paulo"))).toBe(
       "O esperado mudou: era R$ 170,00 às 14:05. Confira a diferença de novo.",
     );
   });

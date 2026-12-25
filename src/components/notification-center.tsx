@@ -1,4 +1,5 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Bell, Bot, MessageCircle, CalendarDays, Star } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -66,20 +67,19 @@ export function NotificationCenter() {
   });
 
   const todayAppts = useQuery({
-    queryKey: ["notif-appts", shop?.id],
+    queryKey: ["notif-appts", shop?.id, shop?.timezone],
     enabled: !!shop?.id && prefs.notifyAppointment,
     refetchInterval: 60_000,
     queryFn: async () => {
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const end = new Date();
-      end.setHours(23, 59, 59, 999);
+      // o dia de hoje no relógio da loja, em qualquer fuso do aparelho
+      const { timezone: fuso } = shop!;
+      const hoje = hojeNaLoja(new Date(), fuso);
       const { count, error } = await supabase
         .from("appointments")
         .select("id", { count: "exact", head: true })
         .eq("shop_id", shop!.id)
-        .gte("starts_at", start.toISOString())
-        .lte("starts_at", end.toISOString())
+        .gte("starts_at", instanteNaLoja(hoje, "00:00", fuso).toISOString())
+        .lt("starts_at", instanteNaLoja(somarDias(hoje, 1), "00:00", fuso).toISOString())
         .in("status", [...EM_ABERTO]);
       if (error) throw error;
       return count ?? 0;

@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
+import { campoParaInstante, instanteParaCampo } from "@/lib/loja/data-e-hora-do-campo";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -120,6 +122,8 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   versao,
 }: SimpleCrudProps<T>) {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
+  // o campo de data e hora e as colunas falam o relógio da loja, não o do aparelho
+  const fuso = shop?.timezone;
   // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
   // exibido nem clicável, nem no intervalo antes da carga da B (derivado no render)
   const [carga, setCarga] = useState<{ loja: string | null; linhas: Row[]; total: number }>({
@@ -286,7 +290,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
     const f: Record<string, unknown> = {};
     for (const fd of fields) {
       const v = row[fd.name];
-      if (fd.type === "datetime" && typeof v === "string") f[fd.name] = v.slice(0, 16);
+      if (fd.type === "datetime" && typeof v === "string") f[fd.name] = instanteParaCampo(v, fuso);
       else if (fd.type === "multiselect") f[fd.name] = Array.isArray(v) ? v : [];
       else f[fd.name] = v ?? (fd.type === "boolean" ? true : "");
     }
@@ -343,7 +347,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
         if (c === null || Number.isNaN(c)) continue;
         v = c;
       }
-      if (fd.type === "datetime") v = v ? new Date(v as string).toISOString() : null;
+      if (fd.type === "datetime") v = v ? campoParaInstante(v as string, fuso) : null;
       if ((fd.type === "text" || fd.type === "textarea" || fd.type === "url") && v === "") v = null;
       payload[fd.name] = v;
     }
@@ -671,6 +675,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                         ? c.render(row[c.key], row)
                         : renderDefault(
                             row[c.key],
+                            fuso,
                             fields.find((f) => f.name === c.key),
                           )}
                     </td>
@@ -754,7 +759,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   );
 }
 
-function renderDefault(v: unknown, campo?: FieldDef): React.ReactNode {
+function renderDefault(v: unknown, fuso: string | undefined, campo?: FieldDef): React.ReactNode {
   if (v === null || v === undefined || v === "")
     return <span className="text-muted-foreground">Não informado</span>;
   if (typeof v === "boolean")
@@ -762,6 +767,6 @@ function renderDefault(v: unknown, campo?: FieldDef): React.ReactNode {
   if (typeof v === "object") return <span className="text-xs">{JSON.stringify(v)}</span>;
   const s = String(v);
   if (campo?.type === "select") return campo.options.find((o) => o.value === s)?.label ?? s;
-  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return new Date(s).toLocaleString("pt-BR");
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return formatDateTimeLocal(s, fuso);
   return s;
 }

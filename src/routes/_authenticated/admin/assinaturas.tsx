@@ -1,4 +1,4 @@
-import { formatCents } from "@/lib/comum/format";
+import { formatCents, formatDateBR } from "@/lib/comum/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useActiveShop } from "@/hooks/use-active-shop";
@@ -44,10 +44,10 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
  * O dia do vencimento no fuso da LOJA (não no do navegador): um vencimento às 22:00 de São Paulo é 01:00 do
  * dia seguinte em UTC, e o navegador de quem viaja diria outro dia. "N/A" se a data não for válida.
  */
-function diaDoVencimento(instante: string): string {
+function diaDoVencimento(instante: string, fuso: string | undefined): string {
   const quando = new Date(instante);
   if (Number.isNaN(quando.getTime())) return "N/A";
-  const [ano, mes, dia] = diaNaLoja(quando).split("-").map(Number);
+  const [ano, mes, dia] = diaNaLoja(quando, fuso).split("-").map(Number);
   if (!ano || !mes || !dia) return "N/A";
   return format(new Date(ano, mes - 1, dia, 12), "dd 'de' MMMM, yyyy", { locale: ptBR });
 }
@@ -218,7 +218,7 @@ function AssinaturasPage() {
                     {carregandoVencimento ? (
                       <Skeleton className="h-7 w-40" />
                     ) : expiresAt ? (
-                      diaDoVencimento(expiresAt)
+                      diaDoVencimento(expiresAt, shop?.timezone)
                     ) : (
                       "N/A"
                     )}
@@ -314,7 +314,7 @@ function AssinaturasPage() {
                       <div className="flex flex-col">
                         <span className="font-medium">PIX {tx.plan_code}</span>
                         <span className="text-xs text-muted-foreground">
-                          {format(new Date(tx.created_at), "dd/MM/yy")}
+                          {formatDateBR(tx.created_at, shop?.timezone)}
                         </span>
                       </div>
                       <div className="flex flex-col items-end">

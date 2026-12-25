@@ -20,7 +20,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: Record<string, unknown>) => ({ options: opcoes }),
 }));
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: { id: "loja-a" }, loading: false }),
+  useActiveShop: () => ({ shop: { id: "loja-a", timezone: "America/Manaus" }, loading: false }),
 }));
 vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: [] }) }));
 vi.mock("@/lib/loja/gerencia-da-loja", () => ({
@@ -399,5 +399,21 @@ describe("Corrigir telefone", () => {
     expect(fonte).not.toMatch(/staleTime/);
     // o impasse usa o detector que a agenda já usa (src/lib/agenda-acoes.ts)
     expect(fonte).toMatch(/import \{ erroDeImpasse \} from "@\/lib\/agenda-acoes"/);
+  });
+
+  it("a última visita é o dia da loja: 23:30 de 30/11 em Manaus", async () => {
+    // em Brasília já seria 01/12
+    mocks.grupos = [
+      grupo("g1", [
+        ficha("a", "Ana Titular", "11987654321", {
+          titular: true,
+          ultima_visita: "2026-12-01T03:30:00Z",
+        }),
+        ficha("b", "Ana Irmã", "11987654321", { ultima_visita: null }),
+      ]),
+    ];
+    montar();
+    await abrirAba();
+    expect(await screen.findByText(/última visita: 30\/11\/2026/)).toBeTruthy();
   });
 });

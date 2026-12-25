@@ -31,7 +31,14 @@ const CAUSAS_DE_SERVICO_DA_RPC = [
   "no_bookable_service_assignment",
 ];
 
-export function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
+export function AvisoDeProntidao({
+  shopId,
+  fuso,
+}: {
+  shopId: string | undefined;
+  /** shops.timezone: o dia em que a carência acaba é o da loja */
+  fuso: string | undefined;
+}) {
   const estadoDoPlano = useEstadoDoPlano(shopId);
   // o vencimento (shops.plan_expires_at) só é lido na CARÊNCIA, para dizer até quando ela vai: o hook da loja
   // não o traz (use-vencimento-do-plano.ts, a mesma leitura de Minha Assinatura)
@@ -88,7 +95,7 @@ export function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
   const dados = prontidao.data;
   const itensDaRpc: ItemDeProntidao[] =
     !prontidao.isError && dados && !dados.ready
-      ? itensDeProntidao(dados.missing ?? [], estadoDoPlano, planExpiresAt)
+      ? itensDeProntidao(dados.missing ?? [], estadoDoPlano, fuso, planExpiresAt)
       : [];
   // a RPC já diz "serviço sem profissional" quando NENHUM serviço tem vínculo: não repete a causa na mesma lista
   const rpcJaDizOsServicos = (dados?.missing ?? []).some((m) =>

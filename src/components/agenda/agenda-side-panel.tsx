@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { format } from "date-fns";
 import { Clock, Users } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -124,7 +125,8 @@ export function AgendaSidePanel({
           mode="single"
           selected={selected}
           onSelect={(d) => {
-            if (d) setDate(d.toISOString().slice(0, 10));
+            // dia do calendário escolhido: em UTC, um aparelho a leste de Londres mudaria o dia
+            if (d) setDate(format(d, "yyyy-MM-dd"));
           }}
           className="pointer-events-auto"
         />

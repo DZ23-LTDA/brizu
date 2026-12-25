@@ -73,7 +73,7 @@ function abrir() {
   });
   return render(
     <QueryClientProvider client={cliente}>
-      <AvisoDeProntidao shopId="loja-1" />
+      <AvisoDeProntidao shopId="loja-1" fuso="America/Sao_Paulo" />
     </QueryClientProvider>,
   );
 }

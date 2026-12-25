@@ -1014,7 +1014,7 @@ function AgendaPage() {
       return;
     }
     if (r.ok) toast.success("Agendamento movido");
-    else toast.error(mensagemDoMover(r.code, r.ate));
+    else toast.error(mensagemDoMover(r.code, fuso, r.ate));
     load();
   }
 
@@ -1630,6 +1630,7 @@ function AgendaPage() {
 
       {fichaAberta && fichaAberta.loja === shop?.id && (
         <FichaDoClienteDialog
+          fuso={fuso}
           shopId={fichaAberta.loja}
           fichaId={fichaAberta.id}
           onOpenChange={(aberto) => !aberto && setFichaAberta(null)}
@@ -1700,6 +1701,7 @@ function KanbanView({
                     {a.service?.name}, {formatMoney(a.price)}
                   </div>
                   <AcoesDoAtendimento
+                    fuso={fuso}
                     className="mt-2"
                     semMenu
                     atendimento={{
@@ -1813,6 +1815,7 @@ function ApptCard({
           />
           {/* a tabela única por situação: UMA ação principal, as secundárias e o "⋯" */}
           <AcoesDoAtendimento
+            fuso={fuso}
             className="justify-end"
             atendimento={{
               status: a.status,

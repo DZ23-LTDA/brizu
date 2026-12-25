@@ -29,7 +29,7 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "dona" } }) }));
-const LOJA = vi.hoisted(() => ({ id: "shop-a" }));
+const LOJA = vi.hoisted(() => ({ id: "shop-a", timezone: "America/Sao_Paulo" }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: LOJA, shopId: LOJA.id, loading: false }),
 }));
@@ -94,6 +94,7 @@ beforeEach(() => {
   mocks.tabelasLidas = [];
 });
 afterEach(() => {
+  LOJA.timezone = "America/Sao_Paulo";
   cleanup();
   vi.useRealTimers();
 });
@@ -311,6 +312,15 @@ describe("prévia com a hora da conta e Atualizar", () => {
     expect(texto()).toContain("-R$ 90,00");
     // o foco fica no botão (nada de roubar o foco para anunciar)
     expect(document.activeElement).toBe(atualizar());
+  });
+
+  it("loja de Manaus: a hora da conta e a de antes saem no relógio de lá", async () => {
+    LOJA.timezone = "America/Manaus";
+    await conferidoAs1405();
+    mocks.previa = 18000;
+    await aposDezMinutosClicarAtualizar();
+    expect(texto()).toContain("Esperado em caixa: R$ 180,00, consultado às 13:15");
+    expect(texto()).toContain("O esperado mudou: era R$ 170,00 às 13:05.");
   });
 
   it("Atualizar com o mesmo valor: só a hora muda, sem aviso de mudança", async () => {

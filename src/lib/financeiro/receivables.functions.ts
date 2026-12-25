@@ -14,6 +14,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { hojeNaLoja, inicioDoMes, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
 type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";
@@ -52,8 +53,9 @@ function comandaStatusToReceipt(status: string): ReceiptStatus {
   return "PENDING";
 }
 
-/** 00:00 do dia `dataISO` no relógio da loja, como instante ISO. */
-const inicioDoDia = (dataISO: string) => instanteNaLoja(dataISO, "00:00").toISOString();
+/** 00:00 do dia `dataISO` no relógio da loja (`fuso`), como instante ISO. */
+const inicioDoDia = (dataISO: string, fuso: string) =>
+  instanteNaLoja(dataISO, "00:00", fuso).toISOString();
 
 export const listCustomerReceipts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -92,8 +94,12 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     const limit = data.limit ?? 100;
     // períodos no RELÓGIO DA LOJA (antes: o relógio do servidor, que em UTC
     // vira o dia às 21h de Brasília)
-    const hoje = hojeNaLoja();
-    const janela = inicioDoDia(somarDias(hoje, -90));
+    const fuso = await lerFusoDaLoja(context.supabase, data.shopId).catch(() => {
+      console.error("[recebimentos] relógio da loja não lido", { shop_id: data.shopId });
+      throw new Error("Não foi possível carregar os recebimentos agora. Tente de novo.");
+    });
+    const hoje = hojeNaLoja(new Date(), fuso);
+    const janela = inicioDoDia(somarDias(hoje, -90), fuso);
     type Linha = {
       id: string;
       status: string;
@@ -209,10 +215,10 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     let kpis: CustomerReceiptsResult["kpis"] = null;
     const soma = await context.supabase.rpc("brizu_financeiro_recebimentos_kpis", {
       _shop_id: data.shopId,
-      _hoje: inicioDoDia(hoje),
-      _semana: inicioDoDia(somarDias(hoje, -6)),
-      _mes: inicioDoDia(inicioDoMes(hoje)),
-      _ate: inicioDoDia(somarDias(hoje, 1)),
+      _hoje: inicioDoDia(hoje, fuso),
+      _semana: inicioDoDia(somarDias(hoje, -6), fuso),
+      _mes: inicioDoDia(inicioDoMes(hoje), fuso),
+      _ate: inicioDoDia(somarDias(hoje, 1), fuso),
     });
     const linha = soma.data?.[0];
     let motivo: string | null = null;

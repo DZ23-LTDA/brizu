@@ -27,8 +27,7 @@ function SatisfacaoPage() {
     if (!shop) return;
     let cancelado = false;
     (async () => {
-      const since = new Date();
-      since.setDate(since.getDate() - 90);
+      const since = new Date(Date.now() - 90 * 86_400_000);
       const { data } = await supabase
         .from("nps_responses")
         .select("score, created_at")

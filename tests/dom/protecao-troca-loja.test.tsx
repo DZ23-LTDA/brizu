@@ -7,7 +7,9 @@ type Chamada = { fn: string; data: Record<string, unknown> };
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  shop: { id: "shop-a" } as { id: string } | null,
+  shop: { id: "shop-a" } as { id: string; timezone?: string } | null,
+  espera: [] as unknown[],
+  faltas: [] as unknown[],
   chamadas: [] as Chamada[],
   // políticas que cada loja devolve; a da B fica pendente até o teste soltar
   pendentes: [] as Array<() => void>,
@@ -82,7 +84,7 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
           { code: "42501" },
         ),
       );
-    return [];
+    return mocks.espera;
   }),
   revenueProtectionMetrics: registrar("metrics", () => ({
     showRate: 90,
@@ -92,7 +94,7 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   })),
 }));
 vi.mock("@/lib/financeiro/revenue-charges.functions", () => ({
-  listNoShowEvents: () => Promise.resolve([]),
+  listNoShowEvents: () => Promise.resolve(mocks.faltas),
   conferirFaltaNaStripe: () => Promise.resolve({ ok: true, mensagem: "" }),
 }));
 
@@ -189,5 +191,42 @@ describe("Proteção de receita na troca de loja", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "Sua conta está em modo de leitura — escolha um plano para alterar",
     );
+  });
+
+  it("loja de Manaus: a janela da espera, a falta e a cobrança estão na hora de lá", async () => {
+    mocks.segurarB = false;
+    mocks.shop = { id: "shop-m", timezone: "America/Manaus" };
+    mocks.espera = [
+      {
+        id: "e1",
+        status: "waiting",
+        window_start: "2026-12-25T03:30:00Z",
+        window_end: "2026-12-25T15:00:00Z",
+        client: { name: "Ana" },
+        service: null,
+      },
+    ];
+    mocks.faltas = [
+      {
+        id: "f1",
+        scheduled_at: "2026-12-25T02:00:00Z",
+        charged_at: "2026-12-25T03:45:00Z",
+        charge_status: "paid",
+        charge_amount: 50,
+        client: { name: "Caio" },
+        stripe_error: null,
+      },
+    ];
+    try {
+      renderizar();
+      expect(
+        await screen.findByText("Janela: 24/12/2026, 23:30 até 25/12/2026, 11:00"),
+      ).toBeTruthy();
+      expect(await screen.findByText("Caio, 24/12/2026, 22:00")).toBeTruthy();
+      expect(screen.getByText(/cobrado em 24\/12\/2026, 23:45/)).toBeTruthy();
+    } finally {
+      mocks.espera = [];
+      mocks.faltas = [];
+    }
   });
 });

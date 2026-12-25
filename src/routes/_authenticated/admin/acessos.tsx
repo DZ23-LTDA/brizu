@@ -1,3 +1,4 @@
+import { formatDateBR } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Trash2, UserPlus } from "lucide-react";
@@ -170,7 +171,7 @@ function AcessosPage() {
         }
       : {
           titulo: "Remover o acesso desta pessoa?",
-          descricao: `Não foi possível identificar esta pessoa (${papel}, adicionada em ${new Date(m.created_at).toLocaleDateString("pt-BR")}). Ela deixa de entrar no painel da empresa.`,
+          descricao: `Não foi possível identificar esta pessoa (${papel}, adicionada em ${formatDateBR(m.created_at, shop?.timezone)}). Ela deixa de entrar no painel da empresa.`,
         };
   }
 
@@ -270,7 +271,7 @@ function AcessosPage() {
                     <div className="truncate text-sm font-medium">{quem.titulo}</div>
                     <div className="truncate text-xs text-muted-foreground">{quem.contato}</div>
                     <div className="text-xs text-muted-foreground">
-                      Adicionado em {new Date(m.created_at).toLocaleDateString("pt-BR")}
+                      Adicionado em {formatDateBR(m.created_at, shop?.timezone)}
                     </div>
                   </div>
                   <Badge variant="secondary">{ROLE_LABEL[m.role] ?? m.role}</Badge>
