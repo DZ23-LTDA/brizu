@@ -125,6 +125,18 @@ async function ehDonaDaLoja(shopId: string, userId: string): Promise<"sim" | "na
   return data === true ? "sim" : "nao";
 }
 
+const HORA_MS = 60 * 60 * 1000;
+
+/**
+ * Quando a Stripe cobra a nova dona pela primeira vez (em segundos): no fim do período já pago. A Stripe exige 48 h de
+ * antecedência; faltando menos, vai para 49 h à frente, e a diferença é cortesia. Em hora cheia, para o pedido
+ * repetido em seguida ser igual ao primeiro.
+ */
+export function primeiraCobranca(pagoAte: Date, agora = Date.now()): number {
+  const quando = Math.max(pagoAte.getTime(), agora + 49 * HORA_MS);
+  return (Math.ceil(quando / HORA_MS) * HORA_MS) / 1000;
+}
+
 export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<ResultadoDoCheckout> {
   // 1. posse
   const dona = await ehDonaDaLoja(p.shopId, p.userId);
@@ -151,7 +163,7 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
 
   // 4. Pix e assinatura em vigor: erro de leitura nunca libera a cobrança
   const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
-  const { pixEmDiaAte, assinaturaStripeEmVigor } =
+  const { pixEmDiaAte, assinaturaStripeEmVigor, pagoPorQuemSaiuAte } =
     await import("@/lib/financeiro/billing/subscription-state.server");
   try {
     if (await lojaTemPixPagavel(p.shopId)) return { tipo: "aguardando_pagamento" };
@@ -162,8 +174,10 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
     });
     return { tipo: "tentar_de_novo" };
   }
+  let pagoAte: Date | null;
   try {
     if (await assinaturaStripeEmVigor(p.shopId, stripeEnv)) return { tipo: "ja_assinado" };
+    pagoAte = await pagoPorQuemSaiuAte(p.shopId, stripeEnv, p.tier);
   } catch (e) {
     logger.error("[checkout] não conferiu a assinatura em vigor", {
       shopId: p.shopId,
@@ -263,11 +277,15 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
         success_url: `${siteOrigin}/app/pagamento/sucesso?loja=${encodeURIComponent(p.shopId)}&sessao={CHECKOUT_SESSION_ID}`,
         cancel_url: `${siteOrigin}/app/pagamento/falha`,
         client_reference_id: p.userId,
-        subscription_data: { metadata },
+        subscription_data: {
+          metadata,
+          ...(pagoAte && { trial_end: primeiraCobranca(pagoAte) }),
+        },
         metadata,
       },
-      // cartão e Pix Automático (teto = valor do plano, ciclo do plano)
-      opcoesCartaoEPix(ciclo, esperado.amountCents, nomeDoPlano(p.tier)),
+      // cartão e Pix Automático (teto = valor do plano, ciclo do plano). Com a primeira cobrança marcada para depois,
+      // só cartão: o Pix Automático nesse caso não foi provado na Stripe
+      pagoAte ? null : opcoesCartaoEPix(ciclo, esperado.amountCents, nomeDoPlano(p.tier)),
       {
         caminho: p.caminho,
         loja: p.shopId,

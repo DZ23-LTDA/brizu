@@ -106,6 +106,7 @@ vi.mock("@/lib/financeiro/billing.server", async (importOriginal) => {
 
 import { createStripeCheckoutForPlan } from "@/lib/financeiro/stripe-checkout.functions";
 import { createStripeCheckout } from "@/lib/financeiro/billing.server";
+import { primeiraCobranca } from "@/lib/financeiro/billing/checkout-do-plano.server";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const DONO = "dono-1";
@@ -180,9 +181,44 @@ const PIX_EM_DIA: Fixtures = {
     plan_origem: "woovi",
   },
 };
+const EM_40_DIAS = new Date(Date.now() + 40 * 86_400_000).toISOString();
+/** Loja que mudou de dona com o Pro pago pela anterior até daqui a 40 dias. */
+const TROCOU_DE_DONA = (loja = {}, assinatura = {}): Fixtures => ({
+  loja: {
+    plan: "pro",
+    plan_status: "active",
+    plan_expires_at: EM_40_DIAS,
+    plan_origem: "stripe",
+    ...loja,
+  },
+  assinaturas: [
+    {
+      id: "s1",
+      shop_id: LOJA,
+      environment: "sandbox",
+      status: "active",
+      user_id: "anterior",
+      cancel_at_period_end: true,
+      price_id: PRECO.priceId,
+      current_period_end: EM_40_DIAS,
+      ...assinatura,
+    },
+  ],
+});
 const JA_ASSINA: Fixtures = {
   assinaturas: [{ id: "s1", shop_id: LOJA, environment: "sandbox", status: "active" }],
 };
+
+describe("primeira cobrança da nova dona", () => {
+  const agora = Date.parse("2026-12-25T10:20:00Z");
+  const em = (iso: string) =>
+    new Date(primeiraCobranca(new Date(iso), agora) * 1000).toISOString().slice(0, 16);
+  it("no fim do período pago; faltando menos de 48 h, o mínimo que a Stripe aceita", () => {
+    expect(em("2027-01-20T15:00:00Z")).toBe("2027-01-20T15:00");
+    expect(em("2027-01-20T15:00:01Z")).toBe("2027-01-20T16:00");
+    expect(em("2026-12-25T12:00:00Z")).toBe("2026-12-27T12:00");
+  });
+});
 
 describe.each([
   ["tela (server function)", "tela"],
@@ -251,6 +287,57 @@ describe.each([
       await expect(api()).rejects.toThrow("PIX_EM_DIA");
     }
     expect(estado.retrieve).not.toHaveBeenCalled();
+    expect(estado.criarSessao).not.toHaveBeenCalled();
+  });
+
+  it("nova dona, mesmo plano: assina com a primeira cobrança no fim do período já pago, só no cartão", async () => {
+    montar(TROCOU_DE_DONA());
+    await chamar();
+    const [, sessao, pix] = estado.criarSessao.mock.calls[0]!;
+    const { trial_end: fim } = (sessao as { subscription_data: { trial_end: number } })
+      .subscription_data;
+    const folga = fim * 1000 - Date.parse(EM_40_DIAS);
+    expect(folga).toBeGreaterThanOrEqual(0);
+    expect(folga).toBeLessThan(3_600_000);
+    expect(pix).toBeNull();
+  });
+
+  it("ataque: plano mais caro não sai de graça pelo período que a anterior pagou no mais barato", async () => {
+    // mesmo que a loja esteja no Pro por uma concessão
+    montar(TROCOU_DE_DONA({}, { price_id: "starter_monthly" }));
+    await chamar();
+    const [, sessao, pix] = estado.criarSessao.mock.calls[0]!;
+    expect((sessao as { subscription_data: object }).subscription_data).not.toHaveProperty(
+      "trial_end",
+    );
+    expect(pix).not.toBeNull();
+  });
+
+  it("loja com concessão longa: a primeira cobrança é no fim do período pago, não no fim da concessão", async () => {
+    montar(TROCOU_DE_DONA({ plan_origem: "manual", plan_expires_at: "2099-01-01T00:00:00Z" }));
+    await chamar();
+    const [, sessao] = estado.criarSessao.mock.calls[0]!;
+    const { trial_end: fim } = (sessao as { subscription_data: { trial_end: number } })
+      .subscription_data;
+    expect(fim * 1000 - Date.parse(EM_40_DIAS)).toBeLessThan(3_600_000);
+  });
+
+  it("período da anterior já vencido no espelho: cobra na hora, sem adiar", async () => {
+    montar(TROCOU_DE_DONA({}, { current_period_end: "2020-01-01T00:00:00Z" }));
+    await chamar();
+    const [, sessao] = estado.criarSessao.mock.calls[0]!;
+    expect((sessao as { subscription_data: object }).subscription_data).not.toHaveProperty(
+      "trial_end",
+    );
+  });
+
+  it.each([
+    ["ainda vai renovar", { cancel_at_period_end: false }],
+    ["está em atraso", { status: "past_due" }],
+    ["é da própria dona", { user_id: DONO }],
+  ])("a assinatura %s: não abre outra", async (_n, assinatura) => {
+    montar(TROCOU_DE_DONA({}, assinatura));
+    await chamar().catch(() => undefined);
     expect(estado.criarSessao).not.toHaveBeenCalled();
   });
 

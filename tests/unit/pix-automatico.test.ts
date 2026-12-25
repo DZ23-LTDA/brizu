@@ -157,6 +157,38 @@ describe("criação da sessão (cartão + Pix, intenção persistida, recuo)", (
     };
   }
 
+  it("sem opções de Pix: uma sessão só, no cartão", async () => {
+    const f = stripeFalso([]);
+    const r = await criarSessaoCartaoEPix(
+      f.cliente,
+      base as never,
+      null,
+      intencao,
+      repoFalso().repo,
+    );
+    expect(r).toMatchObject({ tipo: "ok" });
+    expect(f.chamadas).toHaveLength(1);
+    expect(f.chamadas[0]?.params).toMatchObject({ payment_method_types: ["card"] });
+    expect(f.chamadas[0]?.params).not.toHaveProperty("payment_method_options");
+  });
+
+  it.each([
+    ["já não renova: abre a da dona de agora", true, "ok"],
+    ["encerramento ainda em andamento: espera", false, "tentar_de_novo"],
+  ])("checkout pago por quem deixou de ser a dona, %s", async (_n, acaba, tipo) => {
+    const paga = { id: "cs_velho", status: "complete", subscription: "sub_1", created: 1 };
+    const f = stripeFalso(
+      [],
+      { ...paga, metadata: { userId: "anterior", price_id: "price_1" } },
+      { status: "active", cancel_at_period_end: acaba },
+    );
+    const r0 = repoFalso();
+    r0.linha.session_id = "cs_velho";
+    const r = await criarSessaoCartaoEPix(f.cliente, base as never, pix, intencao, r0.repo);
+    expect(r.tipo).toBe(tipo);
+    expect(f.chamadas).toHaveLength(acaba ? 1 : 0);
+  });
+
   it("cria com Pix, versão da API do Pix, chave da intenção e grava a sessão", async () => {
     const f = stripeFalso([]);
     const r0 = repoFalso();

@@ -323,7 +323,8 @@ async function resultadoDaSessao(
 export async function criarSessaoCartaoEPix(
   stripe: Stripe,
   base: Stripe.Checkout.SessionCreateParams,
-  pix: ReturnType<typeof opcoesCartaoEPix>,
+  /** null = só cartão */
+  pix: ReturnType<typeof opcoesCartaoEPix> | null,
   intencao: Intencao,
   repo: RepositorioIntencoes = repositorioNoBanco(),
 ): Promise<ResultadoCheckout> {
@@ -390,7 +391,16 @@ export async function criarSessaoCartaoEPix(
         }
         if (sub) {
           const ass = await stripe.subscriptions.retrieve(sub);
-          if (ASSINATURA_EM_VIGOR.includes(ass.status)) return { tipo: "ja_assinado" };
+          // paga por quem deixou de ser a dona: não impede a de agora, desde que já não vá renovar
+          const deQuemSaiu = !!atual.metadata?.userId && atual.metadata.userId !== intencao.usuario;
+          const acabaSozinha =
+            deQuemSaiu &&
+            ass.cancel_at_period_end &&
+            (ass.status === "active" || ass.status === "trialing");
+          if (ASSINATURA_EM_VIGOR.includes(ass.status) && !acabaSozinha) {
+            // o encerramento da cobrança de quem saiu ainda está em andamento
+            return { tipo: deQuemSaiu ? "tentar_de_novo" : "ja_assinado" };
+          }
           if (ass.status === "incomplete") {
             // Pix aguardando autorização no banco: o cliente pode autorizar a
             // qualquer momento — nunca cancela nem abre outra. A Stripe expira
@@ -398,7 +408,7 @@ export async function criarSessaoCartaoEPix(
             return { tipo: "aguardando_pagamento" };
           }
           // encerrada: só abre outra quando a Stripe confirma o fim
-          if (!assinaturaTerminou(ass)) {
+          if (!acabaSozinha && !assinaturaTerminou(ass)) {
             const { logger } = await import("@/lib/infra/logger");
             logger.error("[checkout] assinatura sem término confirmado — conferir", {
               ambiente: intencao.ambiente,
@@ -450,12 +460,14 @@ export async function criarSessaoCartaoEPix(
   // MESMOS dados, exigência da chave de idempotência compartilhada
   const metadata = { ...(base.metadata ?? {}), price_id: intencao.preco };
   const comCliente = cliente ? { customer: cliente } : {};
-  const comPix = {
-    ...base,
-    ...comCliente,
-    ...pix,
-    metadata,
-  } as unknown as Stripe.Checkout.SessionCreateParams;
+  const comPix =
+    pix &&
+    ({
+      ...base,
+      ...comCliente,
+      ...pix,
+      metadata,
+    } as unknown as Stripe.Checkout.SessionCreateParams);
   // um meio por loja: reserva ANTES de criar (barreira atômica no banco contra
   // um Pix Woovi pagável). Dono = esta requisição; liberar nunca apaga a
   // reserva de uma sessão já gravada por outra requisição (regra no banco).
@@ -485,7 +497,7 @@ export async function criarSessaoCartaoEPix(
 async function criarComTrava(
   stripe: Stripe,
   base: Stripe.Checkout.SessionCreateParams,
-  comPix: Stripe.Checkout.SessionCreateParams,
+  comPix: Stripe.Checkout.SessionCreateParams | null,
   comCliente: { customer?: string },
   metadata: Record<string, string>,
   chave: string,
@@ -499,11 +511,13 @@ async function criarComTrava(
     return { tipo: "aguardando_pagamento" };
   }
   try {
-    const s = await stripe.checkout.sessions.create(comPix, {
-      apiVersion: STRIPE_API_VERSION_PIX,
-      idempotencyKey: `${chave}:pix`,
-    });
-    return resultadoDaSessao(stripe, s, repo, linha);
+    if (comPix) {
+      const s = await stripe.checkout.sessions.create(comPix, {
+        apiVersion: STRIPE_API_VERSION_PIX,
+        idempotencyKey: `${chave}:pix`,
+      });
+      return resultadoDaSessao(stripe, s, repo, linha);
+    }
   } catch (e) {
     const tipo = (e as { type?: string })?.type;
     const recusouPix = tipo === "StripeInvalidRequestError" && recusaDoPix(e);

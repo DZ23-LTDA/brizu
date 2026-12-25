@@ -241,6 +241,20 @@ describe("barreiras de checkout", () => {
     expect(await assinaturaStripeEmVigor(LOJA, "live")).toBe(false);
   });
 
+  it("assinatura de quem deixou de ser a dona só para de impedir com o fim confirmado", async () => {
+    const barreiras = async (o: Record<string, unknown>) => {
+      montar({
+        shops: [{ id: LOJA, owner_id: "bia" }],
+        stripe_subscriptions: [sub({ user_id: "ana", cancel_at_period_end: true, ...o })],
+      });
+      return [await assinaturaStripeEmVigor(LOJA, "live"), await stripePodeCobrar(LOJA, "live")];
+    };
+    expect(await barreiras({})).toEqual([false, false]);
+    expect(await barreiras({ cancel_at_period_end: false })).toEqual([true, true]);
+    expect(await barreiras({ status: "past_due" })).toEqual([true, true]);
+    expect(await barreiras({ user_id: "bia" })).toEqual([true, true]);
+  });
+
   it("Stripe pode cobrar: o live sempre conta (mesmo em sandbox); incomplete só nas últimas 24 h", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));

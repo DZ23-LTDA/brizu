@@ -1,5 +1,6 @@
 import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { resolveStripePrice } from "@/lib/financeiro/billing/catalog";
 
 /** Erro quando a loja gravou mas a auditoria não (a auditoria vem depois). */
 export const ERRO_AUDITORIA = "SUBSCRIPTION_AUDIT_PERSIST_FAILED";
@@ -71,21 +72,73 @@ interface SubscriptionUpdate {
  */
 export const STATUS_STRIPE_QUE_COBRA = ["active", "trialing", "past_due", "unpaid", "paused"];
 
+type LinhaDoEspelho = {
+  user_id: string;
+  status: string;
+  cancel_at_period_end: boolean | null;
+};
+
+/** De quem deixou de ser a dona e já não renova (confirmado na Stripe): vale até o fim do período pago, sem cobrar. */
+const acabaSozinha = (l: LinhaDoEspelho, dona: string) =>
+  l.user_id !== dona &&
+  l.cancel_at_period_end === true &&
+  (l.status === "active" || l.status === "trialing");
+
+/** Alguma destas assinaturas impede uma compra nova? A de quem saiu, com o fim confirmado, não impede. */
+async function algumaImpede(shopId: string, linhas: LinhaDoEspelho[]): Promise<boolean> {
+  if (!linhas.some((l) => l.cancel_at_period_end)) return linhas.length > 0;
+  const { data, error } = await supabaseAdmin
+    .from("shops")
+    .select("owner_id")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (error || !data) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
+  return linhas.some((l) => !acabaSozinha(l, data.owner_id));
+}
+
+/**
+ * Até quando este plano está pago pela assinatura de quem deixou de ser a dona, ou null. A dona de agora assina com a
+ * primeira cobrança nessa data: nem buraco, nem o mesmo período pago duas vezes. Só para o MESMO plano: em outro, o
+ * período barato que já foi pago daria o plano caro de graça. Plano e data são os da assinatura, não os da loja: numa
+ * concessão da plataforma, os da loja são os da concessão, e a cobrança da nova dona iria parar no fim dela.
+ */
+export async function pagoPorQuemSaiuAte(
+  shopId: string,
+  ambiente: "live" | "sandbox",
+  plano: string,
+): Promise<Date | null> {
+  const [loja, espelho] = await Promise.all([
+    supabaseAdmin.from("shops").select("owner_id").eq("id", shopId).maybeSingle(),
+    supabaseAdmin
+      .from("stripe_subscriptions")
+      .select("user_id, status, cancel_at_period_end, price_id, current_period_end")
+      .eq("shop_id", shopId)
+      .eq("environment", ambiente)
+      .in("status", ["active", "trialing"]),
+  ]);
+  if (loja.error || !loja.data || espelho.error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
+  const dona = loja.data.owner_id;
+  const fins = (espelho.data ?? [])
+    .filter((l) => acabaSozinha(l, dona) && resolveStripePrice(l.price_id)?.tier === plano)
+    .map((l) => Date.parse(l.current_period_end ?? ""))
+    .filter((fim) => fim > Date.now());
+  return fins.length ? new Date(Math.max(...fins)) : null;
+}
+
 export async function assinaturaStripeEmVigor(
   shopId: string,
   ambiente: "live" | "sandbox",
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("stripe_subscriptions")
-    .select("id")
+    .select("user_id, status, cancel_at_period_end")
     .eq("shop_id", shopId)
     // só o ambiente deste checkout (teste não bloqueia produção e vice-versa)
     .eq("environment", ambiente)
     // unpaid = assinatura ainda existe (faturas em aberto): também bloqueia
-    .in("status", STATUS_STRIPE_QUE_COBRA)
-    .limit(1);
+    .in("status", STATUS_STRIPE_QUE_COBRA);
   if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
-  return (data ?? []).length > 0;
+  return algumaImpede(shopId, data ?? []);
 }
 
 /**
@@ -99,17 +152,16 @@ export async function stripePodeCobrar(
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("stripe_subscriptions")
-    .select("id")
+    .select("user_id, status, cancel_at_period_end")
     .eq("shop_id", shopId)
     // o ambiente configurado e SEMPRE o live (dinheiro real): trocar STRIPE_ENV
     // junto com a troca de meio não pode esconder uma assinatura real que cobra
     .in("environment", ambiente === "live" ? ["live"] : ["live", ambiente])
     .or(
       `status.in.(${STATUS_STRIPE_QUE_COBRA.join(",")}),and(status.eq.incomplete,created_at.gt.${new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()})`,
-    )
-    .limit(1);
+    );
   if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
-  return (data ?? []).length > 0;
+  return algumaImpede(shopId, data ?? []);
 }
 
 /**
