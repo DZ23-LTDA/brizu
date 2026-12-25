@@ -39,3 +39,12 @@ sobram os itens abaixo. Os falsos positivos estão no fim, com o motivo.
 Conta demo com produção no ar · rótulos de privacidade iguais ao comportamento real · capturas do app em uso
 (não do login) · ficha sem promessa além do que o app faz · questionário de idade 2026 · regra dos 12 testadores
 · exclusão de conta testada em aparelho real.
+
+## Plugins nativos sem uso (25/12)
+
+`@capacitor/browser` e `@capacitor/network` saíram do `package.json`, do `package-lock.json` e dos três arquivos que o
+`cap sync` gera (`android/app/capacitor.build.gradle`, `android/capacitor.settings.gradle`, `ios/App/Podfile`): nenhum
+código do app os chamava (a conexão vem de `navigator.onLine`, em `src/lib/comum/conexao.ts`). **Não provado em build
+nativo:** a remoção foi feita por leitura, igual ao que o `cap sync` produziria. Antes de submeter às lojas, rode `npm ci`
+e `npx cap sync` e confira que `git diff android ios` fica vazio, depois compile o Android (`./gradlew assembleDebug`) e o
+iOS (`pod install` e build no Xcode); se um build reclamar de um desses plugins, é resto deste lote.
