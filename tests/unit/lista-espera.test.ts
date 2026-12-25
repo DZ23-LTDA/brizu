@@ -106,12 +106,12 @@ describe("oferta da vaga para a lista de espera", () => {
 
   it("a hora da vaga é a da loja, e só fora do relógio de Brasília a mensagem diz o fuso", async () => {
     await oferecerVagaParaListaDeEspera(VAGA);
-    expect(m.textos[0]).toContain("em 01/12, 10:00. Responda");
+    expect(m.textos[0]).toContain("em 01/12, 10:00. Se ainda tiver interesse");
     m.status = new Map([["w1", "waiting"]]);
     m.textos = [];
     m.fuso = "America/Manaus";
     await oferecerVagaParaListaDeEspera(VAGA);
-    expect(m.textos[0]).toContain("em 01/12, 09:00 (horário de Manaus). Responda");
+    expect(m.textos[0]).toContain("em 01/12, 09:00 (horário de Manaus). Se ainda tiver interesse");
   });
 
   it("sem o fuso da loja: ninguém é reservado nem avisado, e a fila tenta de novo", async () => {
