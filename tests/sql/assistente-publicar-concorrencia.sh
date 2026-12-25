@@ -212,7 +212,7 @@ PARADA="wait_event_type='Lock' and wait_event='advisory'"
 # transação concorrente fica aberta o quanto a prova precisar.
 GATE="hashtextextended('$RUN', 0)"
 porteiro_fecha() {
-  printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$GATE" | fundo porteiro >/dev/null 2>&1 &
+  printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(3600);\n' "$GATE" | fundo porteiro >/dev/null 2>&1 &
   PP=$!
   esperar_sessao porteiro "wait_event='PgSleep'"
 }
@@ -225,6 +225,10 @@ porteiro_abre() {
   wait $PP 2>/dev/null || true
 }
 ESPERA_PORTEIRO="SELECT pg_advisory_xact_lock_shared($GATE);"
+# prazo da publicação que TEM de terminar: só evita ficar presa para sempre. Dentro
+# dele cabem várias chamadas de docker exec, e cada uma já levou 36 s num PC
+# carregado (24/12/2026); com 30 s a prova falhava sem defeito nenhum na função
+PRAZO=20min
 # publica como a dona; $1 = statement_timeout; grava a saída em $2; $3 = nome
 # da sessão (opcional, para esperar por ela)
 publicar() {
@@ -253,7 +257,7 @@ corrida_escrita() {
     || { echo "FALHOU 1a ($1): erro que não é tempo esgotado: $(cat "$TMP/pub-$1")"; exit 1; }
   # nova publicação começa com a escrita ainda aberta, fica parada no lock e só
   # termina depois que a escrita confirma: tem de recusar
-  publicar 30s "$TMP/pub2-$1" "pub-$1" &
+  publicar $PRAZO "$TMP/pub2-$1" "pub-$1" &
   PB=$!
   esperar_sessao "pub-$1" "$PARADA"
   porteiro_abre
@@ -290,9 +294,9 @@ printf 'BEGIN;\n%s\n%s\nCOMMIT;\n' "UPDATE public.services SET name=name WHERE i
   | fundo barreira > "$TMP/fundo-barreira" 2>&1 &
 PF=$!
 esperar_sessao barreira "$PARADA"
-publicar 60s "$TMP/a" pubA &
+publicar $PRAZO "$TMP/a" pubA &
 PA=$!
-publicar 60s "$TMP/b" pubB &
+publicar $PRAZO "$TMP/b" pubB &
 PB=$!
 esperar_sessao pubA "$PARADA"
 esperar_sessao pubB "$PARADA"

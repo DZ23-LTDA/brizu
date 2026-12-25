@@ -8,11 +8,13 @@
 # dias e para no porteiro com a transação aberta; o QR espera a linha e, solto o
 # porteiro, tem de ver o horário NOVO: FORA_DO_HORARIO, sem chegada.
 #
-# Cenário "fim": um atendimento em andamento termina em 15 s. A segura a linha no
-# porteiro; o QR começa DENTRO da janela e espera. A prova aguarda o relógio
-# passar do fim e só então solta o porteiro: o QR tem de decidir com o horário de
-# AGORA (clock_timestamp depois da trava), não com o do início da transação:
-# FORA_DO_HORARIO, sem chegada.
+# Cenário "fim": o fim do atendimento chega enquanto o QR espera. A segura a linha
+# no porteiro; o QR começa DENTRO da janela e espera. Solto o porteiro, A põe o fim
+# no relógio daquele instante, deixa passar 1 s e confirma: o QR tem de decidir com
+# o horário de AGORA (clock_timestamp depois da trava), não com o do início da
+# transação: FORA_DO_HORARIO, sem chegada. O fim vem do banco, e não de uma janela
+# curta no relógio: cada docker exec já levou 36 s num PC carregado (24/12/2026), e
+# a janela antiga, de 15 s, fechava antes de o QR começar.
 #
 # Roda em `npm run test:db-local` (lista SH_PERMITIDOS). Sozinha:
 #         sh tests/sql/checkin-janela-concorrencia.sh   (apaga os dados no fim)
@@ -186,7 +188,7 @@ SERVIDOR="SELECT set_config('request.jwt.claims', '{\"role\":\"service_role\"}',
 
 # ── cenário "mover" ─────────────────────────────────────────────────────────────
 GATE="hashtextextended('$RUN-mover', 0)"
-printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$GATE" | fundo porteiro-mover >/dev/null 2>&1 &
+printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(3600);\n' "$GATE" | fundo porteiro-mover >/dev/null 2>&1 &
 esperar_sessao porteiro-mover "wait_event='PgSleep'"
 # A: a dona move para daqui a 2 dias (pela sessão dela) e para no porteiro; a
 # loja de teste não tem expediente, então ela confirma o aviso do expediente
@@ -207,41 +209,36 @@ R=$($DB -c "select (checked_in_at is null)::text from public.appointments where 
   || { echo "FALHOU: mover: o QR não viu o horário novo (A: $(cat "$TMP/mover-A"); B: $(cat "$TMP/mover-B"); sem chegada=$R)"; exit 1; }
 
 # ── cenário "fim" ───────────────────────────────────────────────────────────────
-# o atendimento é criado AGORA: em andamento, termina em 15 s
+# o atendimento é criado em andamento, com o fim longe (quem o traz para agora é A)
 $DB >/dev/null <<SQL
 SET session_replication_role = replica;
 INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, check_in_token)
 VALUES ('$APF', '$LOJA', '$PROF2', '$SERV', '$CLI', clock_timestamp() - interval '40 minutes',
-        clock_timestamp() + interval '15 seconds', 'confirmed', 50, '$TOKF');
+        clock_timestamp() + interval '6 hours', 'confirmed', 50, '$TOKF');
 SET session_replication_role = origin;
 SQL
 GATE2="hashtextextended('$RUN-fim', 0)"
-printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$GATE2" | fundo porteiro-fim >/dev/null 2>&1 &
+printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(3600);\n' "$GATE2" | fundo porteiro-fim >/dev/null 2>&1 &
 esperar_sessao porteiro-fim "wait_event='PgSleep'"
-# A: segura a linha do atendimento e para no porteiro
-printf "BEGIN;\nSELECT id FROM public.appointments WHERE id = '%s' FOR UPDATE \\\\g /dev/null\nSELECT pg_advisory_xact_lock_shared(%s) \\\\g /dev/null\nCOMMIT;\n" \
-  "$APF" "$GATE2" | fundo fim-A > "$TMP/fim-A" 2>&1 &
+# A: segura a linha do atendimento e para no porteiro; solta, encerra o atendimento
+# agora e só confirma 1 s depois (como na semente, sem os gatilhos)
+printf "BEGIN;\nSET LOCAL session_replication_role = replica;\nSELECT id FROM public.appointments WHERE id = '%s' FOR UPDATE \\\\g /dev/null\nSELECT pg_advisory_xact_lock_shared(%s) \\\\g /dev/null\nUPDATE public.appointments SET ends_at = clock_timestamp() WHERE id = '%s';\nSELECT pg_sleep(1) \\\\g /dev/null\nCOMMIT;\n" \
+  "$APF" "$GATE2" "$APF" | fundo fim-A > "$TMP/fim-A" 2>&1 &
 PA=$!
 esperar_sessao fim-A "wait_event_type='Lock' and wait_event='advisory'"
 # B: o QR começa DENTRO da janela (o atendimento ainda não terminou)
-DENTRO=$($DB -c "select (clock_timestamp() < ends_at - interval '3 seconds')::text from public.appointments where id='$APF'")
-[ "$DENTRO" = "true" ] || { echo "FALHOU: fim: a prova demorou e o QR não começaria dentro da janela"; exit 1; }
 printf "%s\nSELECT public.brizu_checkin_por_token('%s') ->> 'code';\n" "$SERVIDOR" "$TOKF" | fundo fim-B > "$TMP/fim-B" 2>&1 &
 PB=$!
 esperar_sessao fim-B "wait_event_type='Lock' and wait_event in ('transactionid','tuple')"
-# B parada na trava; espera o relógio passar do fim do atendimento
-COMECOU_DENTRO=$($DB -c "select (min(xact_start) < (select ends_at from public.appointments where id='$APF'))::text
-  from pg_stat_activity where application_name='$RUN-fim-B' and $(registrada_desta)")
-[ "$COMECOU_DENTRO" = "true" ] || { echo "FALHOU: fim: a transação do QR não começou dentro da janela"; exit 1; }
-for _ in $(seq 1 60); do
-  P=$($DB -c "select (clock_timestamp() > ends_at + interval '1 second')::text from public.appointments where id='$APF'")
-  [ "$P" = "true" ] && break
-  sleep 1
-done
-[ "$P" = "true" ] || { echo "FALHOU: fim: o relógio não passou do fim do atendimento"; exit 1; }
+# B parada na trava: guarda quando a transação dela começou, para conferir no fim
+INICIO_B=$($DB -c "select min(xact_start) from pg_stat_activity where application_name='$RUN-fim-B' and $(registrada_desta)")
+[ -n "$INICIO_B" ] || { echo "FALHOU: fim: a conexão do QR não estava parada na trava"; exit 1; }
 soltar_porteiro porteiro-fim
 wait $PA || { echo "FALHOU: fim, conexão A: $(cat "$TMP/fim-A")"; exit 1; }
 wait $PB || { echo "FALHOU: fim, conexão B: $(cat "$TMP/fim-B")"; exit 1; }
+# o que a prova exige: o QR começou antes do fim e respondeu depois dele
+COMECOU_DENTRO=$($DB -c "select ('$INICIO_B'::timestamptz < ends_at and ends_at < clock_timestamp())::text from public.appointments where id='$APF'")
+[ "$COMECOU_DENTRO" = "true" ] || { echo "FALHOU: fim: a transação do QR não começou dentro da janela"; exit 1; }
 R=$($DB -c "select (checked_in_at is null)::text from public.appointments where id='$APF'")
 [ "$(cat "$TMP/fim-B")" = "FORA_DO_HORARIO" ] && [ "$R" = "true" ] \
   || { echo "FALHOU: fim: o QR que esperou a trava decidiu com o horário velho (B: $(cat "$TMP/fim-B"); sem chegada=$R)"; exit 1; }

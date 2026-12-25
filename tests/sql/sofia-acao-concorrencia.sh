@@ -17,7 +17,8 @@
 #      nunca sobram duas confirmações capazes de executar.
 # Um gatilho de TESTE (provas_concorrencia.conc_sofia_acao_atraso_<token>, só
 # para a loja desta prova) segura ATRASO segundos o INSERT da emissão e o UPDATE
-# do consumo: a prova exige ver as N conexões DENTRO da RPC ao mesmo tempo.
+# do consumo: a prova exige ver as N conexões DENTRO da RPC ao mesmo tempo. Em máquina
+# carregada (docker exec de 10 s ou mais), rode com ATRASO=90.
 #
 # Roda em `npm run test:db-local` (lista SH_PERMITIDOS de scripts/test-db-local.mjs,
 # que também chama o --limpar antes e depois). Sozinho:
@@ -223,7 +224,9 @@ disparar() {
     sleep 0.25
   done
   [ "$C" = "$N" ] || { echo "FALHOU: só $C de $N chamadas do cenário $CEN chegaram ao portão"; exit 1; }
-  $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name='$RUN-portao-$CEN' and $(registrada_desta)" >/dev/null
+  # cada -c é uma transação: AO_SOLTAR fica gravado, sem o gatilho de atraso, antes de o portão abrir
+  $DB -c "set session_replication_role = replica" -c "${AO_SOLTAR:-select 1}" -c "set session_replication_role = origin" \
+    -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name='$RUN-portao-$CEN' and $(registrada_desta)" >/dev/null
   # sobreposição: as N dentro da RPC ao mesmo tempo (a 1ª segura a transação
   # aberta no gatilho de atraso; as outras esperam a trava da linha)
   DENTRO=0
@@ -280,7 +283,10 @@ while [ "$R" -lt "$RODADAS" ]; do
     ????????-????-????-????-????????????) ;;
     *) echo "FALHOU: rodada $R, não consegui emitir a prévia cruzada ('$N3')"; exit 1 ;;
   esac
-  $DB -c "update private.sofia_confirmacoes_acao set vence_em = now() + interval '40 seconds' where nonce = '$N3'" >/dev/null
+  # os 40 s contam a partir da abertura do portão: marcados antes, a prévia já chegava vencida quando o
+  # ATRASO (que também segura este UPDATE) ou a chegada das chamadas ao portão passava disso, e o consumo
+  # saía na hora, sem sobreposição
+  AO_SOLTAR="update private.sofia_confirmacoes_acao set vence_em = now() + interval '40 seconds' where nonce = '$N3'"
   cruzado() {
     if [ "$1" = "1" ]; then
       printf "SELECT 'consumo|' || ok || '|' || coalesce(motivo, '') FROM public.brizu_sofia_consumir_confirmacao_acao('%s', '%s', '%s', '%s');\n" \
@@ -293,6 +299,7 @@ while [ "$R" -lt "$RODADAS" ]; do
   N_ANTES=$N
   N=2
   disparar "r$R-cruzado" cruzado brizu_sofia_
+  AO_SOLTAR=""
   N=$N_ANTES
   CONS=$(cat "$TMP/r$R-cruzado-1")
   EMIS=$(cat "$TMP/r$R-cruzado-2")
