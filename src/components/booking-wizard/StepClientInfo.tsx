@@ -421,6 +421,12 @@ export function StepClientInfo({
           toast.error("Não foi possível concluir agora. Tente de novo em instantes.");
           return;
         }
+        if (booked?.code === "OFFER_CHANGED") {
+          toast.error(
+            "Este serviço ou profissional mudou enquanto você agendava. Atualize a página e escolha de novo.",
+          );
+          return;
+        }
         // Conflito de horário volta à etapa de horário: BOOKING_CONFLICT e qualquer
         // outro 409, inclusive sem corpo legível ou com código novo. Só fica de
         // fora o 409 que sabidamente NÃO é horário (telefone com conta e tentar de

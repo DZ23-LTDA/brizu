@@ -140,6 +140,19 @@ describe("F16: horário ocupado ao confirmar o agendamento público", () => {
     expect(onBooked).not.toHaveBeenCalled();
   });
 
+  it("a loja mudou o serviço ou o profissional: manda atualizar, porque repetir não resolve (F1)", async () => {
+    respostaDoServidor(400, { ok: false, code: "OFFER_CHANGED" });
+    const { onHorarioOcupado, onBooked } = montarDados();
+    await preencherEEnviar();
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        expect.stringMatching(/mudou enquanto você agendava\. Atualize a página/),
+      ),
+    );
+    expect(onHorarioOcupado).not.toHaveBeenCalled();
+    expect(onBooked).not.toHaveBeenCalled();
+  });
+
   it("ao voltar para os dados, o que foi digitado reaparece preenchido", () => {
     montarDados({ dadosIniciais: { name: "Ana Teste", phone: "(11) 98888-7777" } });
     expect(screen.getByLabelText("Nome")).toHaveValue("Ana Teste");

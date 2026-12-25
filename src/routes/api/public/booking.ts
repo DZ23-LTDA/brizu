@@ -52,16 +52,18 @@ function mapError(error: string): { status: number; code: string } {
     case "service_not_found":
       return { status: 404, code: "NOT_FOUND" };
     case "invalid_window":
-    case "duration_mismatch":
     case "booking_too_far_ahead":
     case "guest_name_invalid":
     case "guest_phone_invalid":
     case "atendido_nome_invalid":
     case "professional_required":
-    case "professional_service_mismatch":
     case "outside_business_hours":
     case "shop_timezone_invalid":
       return { status: 400, code: "VALIDATION_ERROR" };
+    // a loja mudou a duração ou quem faz o serviço com a página do cliente aberta: repetir não resolve
+    case "duration_mismatch":
+    case "professional_service_mismatch":
+      return { status: 400, code: "OFFER_CHANGED" };
     case "idempotency_key_reused":
       return { status: 409, code: "IDEMPOTENCY_CONFLICT" };
     // o telefone é de uma ficha com conta e quem agenda não está logado nela

@@ -179,6 +179,19 @@ describe("Barber public booking integrity", () => {
     expect(await response.json()).toEqual({ ok: false, code: "BOOKING_CONFLICT" });
   });
 
+  it.each(["professional_service_mismatch", "duration_mismatch"])(
+    "%s: a oferta mudou com a página aberta, e o código diz isso (F1)",
+    async (recusa) => {
+      mocks.rpc.mockResolvedValue({
+        data: [{ ok: false, appointment_id: null, client_id: null, error: recusa }],
+        error: null,
+      });
+      const response = await mocks.post({ request: request() });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ ok: false, code: "OFFER_CHANGED" });
+    },
+  );
+
   it("takes a slot from a ready synthetic shop through the public booking route", async () => {
     vi.useFakeTimers();
     try {
