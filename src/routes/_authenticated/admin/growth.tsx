@@ -13,7 +13,13 @@ import {
   Activity,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  contarEventos,
+  lerAtendimentosDoCrescimento,
+  lerNotasDoPeriodo,
+} from "@/lib/loja/leituras-do-crescimento";
 import { Card } from "@/components/ui/card";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
 
@@ -107,12 +113,13 @@ function GrowthAdvisorPage() {
   const [services, setServices] = useState<{ id: string; name: string }[]>([]);
   const [pros, setPros] = useState<{ id: string; name: string; active: boolean }[]>([]);
   const [reviews, setReviews] = useState<{ rating: number }[]>([]);
-  const [analytics, setAnalytics] = useState<{ event_type: string }[]>([]);
+  const [eventos, setEventos] = useState({ views: 0, bookings: 0, waClicks: 0 });
   const [hours, setHours] = useState<BusinessHourRow[]>([]);
   // loja de onde vieram os números: na troca, os da anterior não aparecem na nova
   const [lojaDosDados, setLojaDosDados] = useState<string | null>(null);
   // alguma leitura falhou: os números abaixo podem estar incompletos (não é "loja sem dados")
   const [leituraIncompleta, setLeituraIncompleta] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (!shop?.id) return;
@@ -134,34 +141,24 @@ function GrowthAdvisorPage() {
             falhas++;
             return vazio as unknown as T;
           });
-      const [a, s, p, r, an, bh] = await Promise.all([
-        ler(
-          supabase
-            .from("appointments")
-            .select("id,status,price,starts_at,ends_at,professional_id,service_id,client_id")
-            .eq("shop_id", shop.id)
-            .gte("starts_at", sinceHistory)
-            .limit(5000),
-        ),
+      // leitura que falha (inclusive uma página no meio) conta como incompleta: nunca soma cortada
+      const completa = async <T,>(leitura: () => Promise<T>, vazioDe: T): Promise<T> => {
+        try {
+          return await leitura();
+        } catch {
+          falhas++;
+          return vazioDe;
+        }
+      };
+      const [a, s, p, r, views, bookings, waClicks, bh] = await Promise.all([
+        completa(() => lerAtendimentosDoCrescimento(shop.id, sinceHistory), [] as Appt[]),
         ler(supabase.from("services").select("id,name").eq("shop_id", shop.id)),
         ler(supabase.from("professionals").select("id,name,active").eq("shop_id", shop.id)),
-        ler(
-          supabase
-            .from("shop_reviews")
-            .select("rating")
-            .eq("shop_id", shop.id)
-            .gte("created_at", sinceHistory),
-        ),
-        // `event_type`, não `event` — ver marketplace.tsx. O `as never` escondia
-        // o erro de coluna inexistente e o painel mostrava zero.
-        ler(
-          supabase
-            .from("marketplace_analytics")
-            .select("event_type")
-            .eq("shop_id", shop.id)
-            .gte("created_at", sinceKpi)
-            .limit(5000),
-        ),
+        completa(() => lerNotasDoPeriodo(shop.id, sinceHistory), [] as { rating: number }[]),
+        // contagens no banco (event_type, não event: ver marketplace.tsx), nunca o tamanho de uma lista cortada
+        completa(() => contarEventos(shop.id, sinceKpi, "shop_view"), 0),
+        completa(() => contarEventos(shop.id, sinceKpi, "booking_completed"), 0),
+        completa(() => contarEventos(shop.id, sinceKpi, "whatsapp_click"), 0),
         // Horário de funcionamento real: base da capacidade (nada de "10h/dia" fixo).
         ler(
           supabase
@@ -171,11 +168,11 @@ function GrowthAdvisorPage() {
         ),
       ]);
       if (cancelado) return;
-      setAppts((a.data as Appt[]) ?? []);
+      setAppts(a);
       setServices((s.data as { id: string; name: string }[]) ?? []);
       setPros((p.data as { id: string; name: string; active: boolean }[]) ?? []);
-      setReviews((r.data as { rating: number }[]) ?? []);
-      setAnalytics((an.data as { event_type: string }[] | null) ?? []);
+      setReviews(r);
+      setEventos({ views, bookings, waClicks });
       setHours((bh.data as BusinessHourRow[]) ?? []);
       setLeituraIncompleta(falhas > 0);
       setLojaDosDados(shop.id);
@@ -184,7 +181,7 @@ function GrowthAdvisorPage() {
     return () => {
       cancelado = true;
     };
-  }, [shop?.id]);
+  }, [shop?.id, tentativa]);
 
   const kpis = useMemo(() => {
     const now = Date.now();
@@ -285,9 +282,7 @@ function GrowthAdvisorPage() {
       : 0;
 
     // Conversão Marketplace
-    const views = analytics.filter((e) => e.event_type === "shop_view").length;
-    const bookings = analytics.filter((e) => e.event_type === "booking_completed").length;
-    const waClicks = analytics.filter((e) => e.event_type === "whatsapp_click").length;
+    const { views, bookings, waClicks } = eventos;
     const mpConv = views > 0 ? (bookings / views) * 100 : 0;
     const waConv = waClicks > 0 ? (bookings / waClicks) * 100 : 0;
 
@@ -338,7 +333,7 @@ function GrowthAdvisorPage() {
       growthScore,
       completed30: completed30.length,
     };
-  }, [appts, services, pros, reviews, analytics, hours]);
+  }, [appts, services, pros, reviews, eventos, hours]);
 
   const insights: Insight[] = useMemo(() => {
     const out: Insight[] = [];
@@ -385,19 +380,26 @@ function GrowthAdvisorPage() {
     );
   }
 
+  // Leitura que falhou (qualquer página): os números NÃO aparecem. Somar o que veio e mostrar como
+  // total daria receita, ocupação e conversão menores que o real, com cara de resultado de verdade.
+  if (leituraIncompleta) {
+    return (
+      <div className="space-y-6 p-4 md:p-6">
+        <AvisoDeErro
+          mensagem="Alguns dados não carregaram. Tente de novo."
+          onTentar={() => {
+            setLoading(true);
+            setTentativa((n) => n + 1);
+          }}
+        />
+      </div>
+    );
+  }
+
   const cls = classify(kpis.growthScore);
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      {leituraIncompleta && (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
-        >
-          Não foi possível ler todos os dados da loja agora. Os números e as recomendações abaixo
-          podem estar incompletos; recarregue a página para tentar de novo.
-        </div>
-      )}
       <header className="flex items-start justify-between flex-wrap gap-3">
         <div className="max-w-2xl">
           <h1 className="text-2xl font-bold flex items-center gap-2">

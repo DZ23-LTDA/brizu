@@ -63,7 +63,11 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q = {
         select: () => q,
         eq: () => q,
-        order: () => Promise.resolve({ data: [{ id: "cli-1", name: "Ana" }], error: null }),
+        filter: () => q,
+        order: () => q,
+        // a busca de cliente (consultarClientes) termina em .limit()
+        limit: () =>
+          Promise.resolve({ data: [{ id: "cli-1", name: "Ana", phone: null }], error: null }),
       };
       return q;
     },
@@ -127,6 +131,13 @@ function comQuery(Tela: () => ReactNode) {
 }
 
 beforeEach(() => {
+  // a busca de cliente (cmdk) precisa destes dois no jsdom
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
   mocks.upsert.mockReset().mockResolvedValue({ ok: true });
   mocks.purchase.mockReset().mockResolvedValue({ ok: true });
   mocks.consume.mockReset().mockResolvedValue({ ok: true, sessionsLeft: 4 });
@@ -239,10 +250,12 @@ describe("Pacotes vendidos: preço pago", () => {
     render(<PacotesVendidos />);
     fireEvent.click(await screen.findByRole("button", { name: /vender pacote/i }));
     const dialogo = await screen.findByRole("dialog");
-    const [cliente, pacote] = within(dialogo).getAllByRole("combobox") as HTMLSelectElement[];
-    await waitFor(() => expect(cliente!.options.length).toBeGreaterThan(1));
-    fireEvent.change(cliente!, { target: { value: "cli-1" } });
-    fireEvent.change(pacote!, { target: { value: "pkg-1" } });
+    // o cliente se ESCOLHE numa busca no servidor (a lista inteira não cabe numa leitura)
+    fireEvent.click(await within(dialogo).findByText("Ana"));
+    const pacote = within(dialogo)
+      .getAllByRole("combobox")
+      .find((c) => c.tagName === "SELECT") as HTMLSelectElement;
+    fireEvent.change(pacote, { target: { value: "pkg-1" } });
     fireEvent.change(within(dialogo).getByLabelText(/preço pago/i), {
       target: { value: precoDigitado },
     });

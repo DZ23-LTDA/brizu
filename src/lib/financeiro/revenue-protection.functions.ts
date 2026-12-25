@@ -536,38 +536,7 @@ export const revenueProtectionMetrics = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const days = data.days ?? 30;
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
-
-    const [{ data: appts }, { data: events }] = await Promise.all([
-      context.supabase
-        .from("appointments")
-        .select("status")
-        .eq("shop_id", data.shopId)
-        .gte("starts_at", since),
-      context.supabase
-        .from("barber_no_show_events")
-        .select("charge_amount, charge_status")
-        .eq("shop_id", data.shopId)
-        .gte("created_at", since),
-    ]);
-
-    const total = appts?.length ?? 0;
-    const noShows = appts?.filter((a) => a.status === "no_show").length ?? 0;
-    const completed = appts?.filter((a) => a.status === "completed").length ?? 0;
-    const noShowRate = total > 0 ? (noShows / total) * 100 : 0;
-    const showRate = total > 0 ? (completed / total) * 100 : 0;
-    const protectedRevenue = events?.reduce((s, e) => s + Number(e.charge_amount ?? 0), 0) ?? 0;
-    const recoveredRevenue =
-      events
-        ?.filter((e) => e.charge_status === "paid")
-        .reduce((s, e) => s + Number(e.charge_amount ?? 0), 0) ?? 0;
-
-    return {
-      total,
-      noShows,
-      completed,
-      noShowRate: Number(noShowRate.toFixed(1)),
-      showRate: Number(showRate.toFixed(1)),
-      protectedRevenue,
-      recoveredRevenue,
-    };
+    // contagens e somas sem o corte de 1.000 linhas; leitura que falha lança (nunca zero calado)
+    const { lerMetricasDeProtecao } = await import("@/lib/financeiro/protecao-leituras");
+    return lerMetricasDeProtecao(context.supabase, data.shopId, since);
   });

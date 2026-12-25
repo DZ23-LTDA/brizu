@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
+import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
@@ -50,7 +52,6 @@ type Pkg = {
   validity_days: number | null;
   total_sessions: number;
 };
-type Client = { id: string; name: string };
 type Sold = {
   id: string;
   client_id: string;
@@ -66,8 +67,8 @@ type Sold = {
 
 const money = (c: number) => formatCents(c);
 
-type DadosDosPacotes = { sold: Sold[]; packages: Pkg[]; clients: Client[] };
-const SEM_PACOTES: DadosDosPacotes = { sold: [], packages: [], clients: [] };
+type DadosDosPacotes = { sold: Sold[]; packages: Pkg[] };
+const SEM_PACOTES: DadosDosPacotes = { sold: [], packages: [] };
 
 function PacotesVendidosPage() {
   const { shop } = useActiveShop({ kind: "admin" });
@@ -79,13 +80,20 @@ function PacotesVendidosPage() {
 
   // vendidos, pacotes e clientes presos à loja que os carregou
   const {
-    dados: { sold, packages, clients },
+    dados: { sold, packages },
     carregado,
     iniciar,
     emVigor,
   } = useDadosDaLoja<DadosDosPacotes>(shop?.id ?? null, SEM_PACOTES);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ clientId: "", packageId: "", priceReais: "" });
+  // a escolha do cliente é uma BUSCA no servidor (nome ou telefone): a lista inteira não cabe numa
+  // leitura, que o servidor corta em 1.000 linhas e esconderia quem está no fim do alfabeto
+  const [clienteEscolhido, setClienteEscolhido] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  const [releitura, setReleitura] = useState(0);
+  const busca = useBuscaDeClientes(open, shop?.id, releitura);
   const [saving, setSaving] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [consumindo, setConsumindo] = useState<string | null>(null);
@@ -99,6 +107,7 @@ function PacotesVendidosPage() {
     if (lojaDoForm) {
       setOpen(false);
       setForm({ clientId: "", packageId: "", priceReais: "" });
+      setClienteEscolhido(null);
     }
     setLojaDoForm(shop.id);
   }
@@ -109,17 +118,11 @@ function PacotesVendidosPage() {
     const carga = iniciar(shop.id);
     setFalhou(false);
     try {
-      const [s, p, c] = await Promise.all([
+      const [s, p] = await Promise.all([
         list({ data: { shopId: shop.id } }),
         listPkgs({ data: { shopId: shop.id } }),
-        supabase.from("clients").select("id,name").eq("shop_id", shop.id).order("name"),
       ]);
-      if (c.error) throw c.error;
-      carga.gravar({
-        sold: s as Sold[],
-        packages: p as Pkg[],
-        clients: (c.data ?? []) as Client[],
-      });
+      carga.gravar({ sold: s as Sold[], packages: p as Pkg[] });
     } catch (e) {
       if (!carga.vale()) return;
       setFalhou(true);
@@ -162,6 +165,7 @@ function PacotesVendidosPage() {
       if (emVigor(lojaDaVenda)) {
         setOpen(false);
         setForm({ clientId: "", packageId: "", priceReais: "" });
+        setClienteEscolhido(null);
         void reload();
       }
     } catch (e) {
@@ -221,21 +225,21 @@ function PacotesVendidosPage() {
             <div className="space-y-4">
               <div>
                 <Label>Cliente</Label>
-                <Select
-                  value={form.clientId}
-                  onValueChange={(v) => setForm((f) => ({ ...f, clientId: v }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {busca.erro ? (
+                  <AvisoDeErro
+                    mensagem="Não foi possível buscar os clientes."
+                    onTentar={() => setReleitura((n) => n + 1)}
+                    tentando={busca.lendo}
+                  />
+                ) : null}
+                <BuscaDeCliente
+                  busca={busca}
+                  escolhido={clienteEscolhido}
+                  onEscolher={(c) => {
+                    setClienteEscolhido({ id: c.id, name: c.name });
+                    setForm((f) => ({ ...f, clientId: c.id }));
+                  }}
+                />
               </div>
               <div>
                 <Label>Pacote</Label>
