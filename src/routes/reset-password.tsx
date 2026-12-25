@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { PasswordInput } from "@/components/auth/password-input";
+import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { conteudoDoToken, loginRecente } from "@/lib/conta/login-recente";
+import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
@@ -24,8 +27,21 @@ function ResetPasswordPage() {
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  // aberta com a sessão antiga (aparelho esquecido, sessão roubada): entrar de novo antes de trocar.
+  const [entrarDeNovo, setEntrarDeNovo] = useState(false);
+  // a sessão que o link do e-mail abriu (o link é a prova). Só ela dispensa o login recente: se outra
+  // conta entrar em outra aba, a dispensa não vale para ela.
+  const sessaoDoLink = useRef<unknown>(undefined);
+  const [outrosAparelhos, setOutrosAparelhos] = useState<"sairam" | "falhou">("sairam");
   // link vencido, já usado ou aberto sem o e-mail: sem isto a tela girava para sempre
   const [semLink, setSemLink] = useState(false);
+
+  function podeTrocar(accessToken: string) {
+    const claims = conteudoDoToken(accessToken);
+    return (
+      loginRecente(claims) || (!!claims.session_id && claims.session_id === sessaoDoLink.current)
+    );
+  }
 
   useEffect(() => {
     let vivo = true;
@@ -36,14 +52,20 @@ function ResetPasswordPage() {
     try {
       // Supabase parses the recovery token from the URL hash automatically; the event may
       // arrive async, so listen before reading the session (and even if reading it fails).
-      const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          sessaoDoLink.current = conteudoDoToken(session?.access_token ?? "").session_id;
+          setEntrarDeNovo(false);
+        }
         if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
       });
       parar = () => sub.subscription.unsubscribe();
       supabase.auth
         .getSession()
         .then(({ data }) => {
-          if (vivo && data.session) setReady(true);
+          if (!vivo || !data.session) return;
+          setEntrarDeNovo(!podeTrocar(data.session.access_token));
+          setReady(true);
         })
         // sem conseguir ler a sessão, vale o que o evento disser; senão, o aviso do prazo
         .catch(() => {});
@@ -64,20 +86,66 @@ function ResetPasswordPage() {
     if (pw1.length < 8) return toast.error("Use pelo menos 8 caracteres.");
     if (pw1 !== pw2) return toast.error("As senhas não coincidem.");
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password: pw1 });
-    setBusy(false);
-    if (error)
-      return toast.error(
-        mensagemDeErroParaTela(error, "Não foi possível trocar a senha. Tente de novo."),
-      );
-    setDone(true);
-    toast.success("Senha atualizada!");
-    setTimeout(() => navigate({ to: "/login" }), 1500);
+    try {
+      // a tela pode ter ficado aberta: o login recente é conferido de novo na hora de trocar
+      const { data } = await supabase.auth.getSession();
+      if (!podeTrocar(data.session?.access_token ?? "")) {
+        setEntrarDeNovo(true);
+        return;
+      }
+      if (await senhaVazada(pw1)) {
+        toast.error(MENSAGEM_SENHA_VAZADA);
+        return;
+      }
+      const { error } = await supabase.auth.updateUser({ password: pw1 });
+      if (error?.code === "reauthentication_needed") {
+        setEntrarDeNovo(true);
+        return;
+      }
+      if (error) {
+        toast.error(
+          mensagemDeErroParaTela(error, "Não foi possível trocar a senha. Tente de novo."),
+        );
+        return;
+      }
+      setDone(true);
+      toast.success("Senha atualizada!");
+      // o Auth já encerra as outras sessões ao trocar a senha; aqui é a garantia, e o aviso se falhar.
+      // Sem esperar: numa rede ruim, a tela não pode esconder que a senha já mudou
+      void sairDosOutrosAparelhos();
+    } catch (erro) {
+      toast.error(mensagemDeErroParaTela(erro, "Não foi possível trocar a senha. Tente de novo."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sairDosOutrosAparelhos() {
+    const saida = await supabase.auth
+      .signOut({ scope: "others" })
+      .catch(() => ({ error: true as const }));
+    setOutrosAparelhos(saida.error ? "falhou" : "sairam");
+  }
+
+  async function sairEEntrar() {
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      await navigate({
+        to: "/login",
+        search: { redirect: "/reset-password", cadastro: undefined, motivo: undefined },
+      });
+    } catch (erro) {
+      toast.error(mensagemDeErroParaTela(erro, "Não foi possível sair agora. Tente de novo."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <div className="min-h-screen bg-muted/30 flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-md space-y-4">
         <Card className="p-8">
           <h1 className="text-2xl font-bold tracking-tight">Redefinir senha</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -88,7 +156,33 @@ function ResetPasswordPage() {
             <div className="mt-8 flex flex-col items-center gap-3 text-center">
               <CheckCircle2 className="h-12 w-12 text-status-sucesso-fg" />
               <p className="font-medium">Senha alterada com sucesso!</p>
-              <p className="text-sm text-muted-foreground">Redirecionando para o login…</p>
+              <p role="status" className="text-sm text-muted-foreground">
+                {outrosAparelhos === "sairam"
+                  ? "Sua conta saiu dos outros aparelhos. Confira abaixo as passkeys que ainda entram sem senha e remova as que você não reconhece."
+                  : "Não conseguimos sair dos outros aparelhos agora. Tente de novo e confira abaixo as passkeys que ainda entram sem senha."}
+              </p>
+              {outrosAparelhos === "falhou" && (
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full"
+                  onClick={() => void sairDosOutrosAparelhos()}
+                >
+                  Tentar de novo
+                </Button>
+              )}
+              <Button className="min-h-11 w-full" onClick={() => navigate({ to: "/login" })}>
+                Continuar
+              </Button>
+            </div>
+          ) : ready && entrarDeNovo ? (
+            <div role="alert" className="mt-8 flex flex-col items-center gap-4 text-center">
+              <p className="text-sm">
+                Para trocar a senha, entre de novo na sua conta. Se não lembra a senha atual, na
+                próxima tela use “Esqueci minha senha”.
+              </p>
+              <Button className="min-h-11" disabled={busy} onClick={() => void sairEEntrar()}>
+                Entrar de novo
+              </Button>
             </div>
           ) : !ready && semLink ? (
             <div role="alert" className="mt-8 flex flex-col items-center gap-4 text-center">
@@ -133,6 +227,7 @@ function ResetPasswordPage() {
             </form>
           )}
         </Card>
+        {done && <CartaoPasskeys />}
       </div>
     </div>
   );

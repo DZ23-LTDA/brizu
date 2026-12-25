@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentType, ReactNode } from "react";
 
 /**
@@ -9,6 +9,7 @@ import type { ComponentType, ReactNode } from "react";
  */
 const auth = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
+  signUp: vi.fn(async () => ({ data: { session: null }, error: null })),
   resetPasswordForEmail: vi.fn(async () => ({ error: null })),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -38,8 +39,14 @@ vi.mock("@/hooks/use-passkey", () => ({
   usePasskey: () => ({ signIn: vi.fn() }),
   usePasskeySupport: () => ({ supported: false, platform: false }),
 }));
+const vazada = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("@/lib/conta/senha-vazada", () => ({
+  MENSAGEM_SENHA_VAZADA: "vazada",
+  senhaVazada: vazada,
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
+const { toast } = await import("sonner");
 const { Route } = await import("@/routes/login");
 const Pagina = (Route as unknown as { options: { component: ComponentType } }).options.component;
 
@@ -69,7 +76,6 @@ async function tentarEntrar(code: string) {
 describe("login: senha recusada", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(cleanup);
-  afterAll(() => vi.unstubAllGlobals());
 
   it("mostra o aviso numa região anunciada e o botão pede a recuperação", async () => {
     const pessoa = await tentarEntrar("invalid_credentials");
@@ -132,5 +138,32 @@ describe("login: senha recusada", () => {
   it("outro erro de login não mostra o aviso", async () => {
     await tentarEntrar("over_request_rate_limit");
     expect(screen.queryByText(AVISO)).toBeNull();
+  });
+});
+
+describe("cadastro: senha que já vazou (R64-A)", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
+
+  async function cadastrar() {
+    const pessoa = userEvent.setup();
+    render(<Pagina />);
+    await pessoa.click(screen.getByRole("button", { name: "Cadastre sua empresa" }));
+    await pessoa.type(screen.getByLabelText("E-mail"), "ana@exemplo.test");
+    await pessoa.type(screen.getByLabelText("Senha"), "password1");
+    const formulario = screen.getByLabelText("Senha").closest("form")!;
+    await act(async () => formulario.requestSubmit());
+  }
+
+  it("recusa sem criar a conta", async () => {
+    vazada.mockResolvedValueOnce(true);
+    await cadastrar();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("vazada"));
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it("senha que não vazou segue para o cadastro", async () => {
+    await cadastrar();
+    await waitFor(() => expect(auth.signUp).toHaveBeenCalledTimes(1));
   });
 });

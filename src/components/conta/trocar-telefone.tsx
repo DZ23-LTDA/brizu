@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { soDigitos } from "@/lib/comum/phone";
@@ -210,6 +211,21 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     await concluir(destino);
   }
 
+  /** O telefone também entra na conta: quem estava dentro em outro aparelho sai. */
+  async function sairDosOutrosAparelhos() {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "others" });
+      if (!error) return;
+    } catch {
+      /* rede caiu: o mesmo aviso */
+    }
+    toast.warning("O telefone foi confirmado, mas não conseguimos sair dos outros aparelhos.", {
+      id: "sair-dos-outros-aparelhos",
+      duration: Infinity,
+      action: { label: "Tentar de novo", onClick: () => void sairDosOutrosAparelhos() },
+    });
+  }
+
   async function concluir(alvo: Destino) {
     setAberto(false);
     setEtapa("numero");
@@ -217,6 +233,8 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     setCodigo("");
     setDestino(null);
     setErro(null);
+    // sem esperar: o telefone já mudou, e uma rede ruim não pode segurar o número novo na tela
+    void sairDosOutrosAparelhos();
     await onTrocado(alvo.nacional);
   }
 

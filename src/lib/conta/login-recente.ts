@@ -15,6 +15,19 @@ export function ultimoLogin(claims: Record<string, unknown>): number | null {
   return tempos.length ? Math.max(...tempos) : null;
 }
 
+/**
+ * O conteúdo do access token guardado neste aparelho, só para a TELA decidir o que oferecer. Não confere
+ * assinatura: quem decide de verdade é o servidor.
+ */
+export function conteudoDoToken(accessToken: string): Record<string, unknown> {
+  try {
+    const corpo = accessToken.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/");
+    return JSON.parse(atob(corpo)) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
 /** O token traz um login feito nos últimos LOGIN_RECENTE_SEGUNDOS? */
 export function loginRecente(claims: Record<string, unknown>, agoraMs = Date.now()): boolean {
   const login = ultimoLogin(claims);

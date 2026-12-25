@@ -7,7 +7,10 @@ const MENSAGENS: Record<string, string> = {
   email_not_confirmed: "Confirme seu e-mail antes de entrar. Veja sua caixa de entrada.",
   user_already_exists: "Já existe uma conta com este e-mail. Entre em vez de cadastrar.",
   email_exists: "Já existe uma conta com este e-mail. Entre em vez de cadastrar.",
-  weak_password: "Senha fraca. Use uma senha maior, com letras e números.",
+  weak_password:
+    "Senha fraca ou já vazada em outros sites. Use outra, maior, com letras e números.",
+  same_password: "A senha nova precisa ser diferente da atual.",
+  reauthentication_needed: "Por segurança, entre de novo para trocar a senha.",
   over_request_rate_limit: "Muitas tentativas. Espere um pouco e tente de novo.",
   over_email_send_rate_limit: "Já enviamos um e-mail há pouco. Espere um pouco e tente de novo.",
   signup_disabled: "O cadastro por e-mail está desativado no momento.",

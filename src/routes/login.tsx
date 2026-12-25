@@ -27,6 +27,7 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/comum/phone";
 import { mensagemDeErroDeAuth } from "@/lib/conta/erro-de-autenticacao";
+import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 import { PRAZO_DA_CONFIRMACAO_MS, resultadoDoErroDeSessao } from "@/lib/conta/erro-de-sessao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -314,6 +315,10 @@ function LoginPage() {
     const estaTentativa = tentativa.current;
     try {
       if (isSignup) {
+        if (await senhaVazada(values.password)) {
+          toast.error(MENSAGEM_SENHA_VAZADA);
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: values.email,
           password: values.password,

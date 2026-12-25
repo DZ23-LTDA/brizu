@@ -11,9 +11,12 @@ type Resposta = { data: { user: Record<string, unknown> | null }; error: unknown
 const auth = vi.hoisted(() => ({
   updateUser: vi.fn<(attrs: { phone: string }) => Promise<Resposta>>(),
   verifyOtp: vi.fn<(params: { phone: string; token: string; type: string }) => Promise<Resposta>>(),
+  signOut: vi.fn<(o: { scope: string }) => Promise<{ error: unknown }>>(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
+const aviso = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { warning: aviso } }));
 
 import { TrocarTelefone } from "@/components/conta/trocar-telefone";
 import {
@@ -58,6 +61,8 @@ function digitarNumero(valor: string) {
 beforeEach(() => {
   auth.updateUser.mockReset();
   auth.verifyOtp.mockReset();
+  auth.signOut.mockReset().mockResolvedValue({ error: null });
+  aviso.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -153,8 +158,26 @@ describe("Trocar telefone: código", () => {
       token: "123456",
       type: "phone_change",
     });
+    // quem estava dentro em outro aparelho sai (R64-A)
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "others" });
+    expect(aviso).not.toHaveBeenCalled();
     // o diálogo fecha
     await waitFor(() => expect(screen.queryByLabelText("Código do SMS")).toBeNull());
+  });
+
+  it("não conseguiu sair dos outros aparelhos: a troca vale, e a pessoa é avisada", async () => {
+    const campo = await chegarAoCodigo();
+    auth.verifyOtp.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    auth.signOut.mockRejectedValue(new Error("sem rede"));
+    fireEvent.change(campo, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(onTrocado).toHaveBeenCalledWith("61987654321"));
+    expect(aviso.mock.calls[0]![0]).toMatch(/não conseguimos sair dos outros aparelhos/);
+    // o aviso fica na tela e deixa tentar de novo
+    auth.signOut.mockResolvedValue({ error: null });
+    aviso.mock.calls[0]![1].action.onClick();
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(2));
+    expect(aviso).toHaveBeenCalledTimes(1);
   });
 
   it("código errado: mensagem, campo limpo e nada muda", async () => {
@@ -168,6 +191,7 @@ describe("Trocar telefone: código", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_CODIGO_INVALIDO);
     expect(campo.value).toBe("");
     expect(onTrocado).not.toHaveBeenCalled();
+    expect(auth.signOut).not.toHaveBeenCalled();
   });
 
   it("código com menos ou mais de 6 números: pede os 6 sem chamar o Auth", async () => {

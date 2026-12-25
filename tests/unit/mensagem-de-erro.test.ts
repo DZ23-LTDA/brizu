@@ -89,13 +89,19 @@ describe("mensagemDeErroParaTela", () => {
   it("erro do Supabase Auth com código conhecido usa a frase de autenticação", () => {
     expect(
       mensagemDeErroParaTela({ code: "weak_password", message: "Password should be at least 6" }),
-    ).toBe("Senha fraca. Use uma senha maior, com letras e números.");
+    ).toBe("Senha fraca ou já vazada em outros sites. Use outra, maior, com letras e números.");
     expect(
       mensagemDeErroParaTela(
         {
           code: "same_password",
           message: "New password should be different from the old password.",
         },
+        "Não foi possível trocar a senha.",
+      ),
+    ).toBe("A senha nova precisa ser diferente da atual.");
+    expect(
+      mensagemDeErroParaTela(
+        { code: "codigo_desconhecido", message: "Something went wrong with the password." },
         "Não foi possível trocar a senha.",
       ),
     ).toBe("Não foi possível trocar a senha.");

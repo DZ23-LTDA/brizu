@@ -336,6 +336,22 @@ descartável do ensaio.
 - **Voltar atrás:** não se aplica ao comando, que só lê. A configuração do
   Auth volta pelo mesmo painel.
 
+### 0.6a Supabase Auth: senha (R64-A)
+
+- **Fazer (a dona, no painel de produção, Authentication):**
+  1. **"Secure password change" LIGADO** (`security_update_password_require_reauthentication`). O app já pede login de
+     até 15 minutos para trocar a senha, mas só o Auth recusa quem chama a API direto com uma sessão de mais de 24 h.
+  2. **"Require current password" DESLIGADO** (`security_update_password_require_current_password`). O Brizu usa o
+     link de recuperação no fluxo implícito, e nele o Auth não reconhece a sessão como de recuperação: ligado, quem
+     esqueceu a senha não conseguiria criar outra.
+  3. **"Leaked password protection" LIGADO, se o plano for Pro ou maior** (o plano gratuito não tem). O app confere
+     por conta própria no cadastro e na troca; no Auth, vale também para quem chama a API direto.
+- **Comando:** nenhum. O `/auth/v1/settings` público não mostra estes três campos: **NÃO PROVADO por script**,
+  conferir no painel e guardar a captura.
+- **Esperado:** os três como acima. Depois, trocar a senha de uma conta de teste pelo link "Esqueci minha senha".
+- **Se der diferente:** link de recuperação que pede a senha atual = o item 2 está ligado; desligar.
+- **Voltar atrás:** pelo mesmo painel.
+
 ### 0.6b SMS do Auth: Send SMS Hook com a SMS Dev (F23 passo 2)
 
 - **Fazer (a dona):** criar a chave na SMS Dev e pôr em `SMSDEV_API_KEY` no
