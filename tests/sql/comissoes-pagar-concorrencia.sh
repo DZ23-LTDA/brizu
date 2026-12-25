@@ -35,9 +35,9 @@ apagar_sobras() {
   apagar_e_conferir "SET session_replication_role = replica;
     delete from public.commissions where shop_id='$LOJA' and exists (select 1 from public.shops s where s.id='$LOJA' and s.slug='$SLUG');
     delete from public.professionals where shop_id='$LOJA' and exists (select 1 from public.shops s where s.id='$LOJA' and s.slug='$SLUG');
+    SET session_replication_role = origin;
     delete from public.shops where id='$LOJA' and slug='$SLUG';
-    delete from auth.users where id in ('$DONA') and email in ($EMAILS);
-    SET session_replication_role = origin;" \
+    delete from auth.users where id in ('$DONA') and email in ($EMAILS);" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity
        where $SESSOES_DA_PROVA and not $(registrada_desta) and pid <> pg_backend_pid())"
 }
