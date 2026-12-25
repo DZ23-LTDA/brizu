@@ -1673,6 +1673,19 @@ saíram do token. Devolve o MESMO comprovante da conta (`private.brizu_montar_co
 - **Antes do push:** nada a conferir em dados. Não muda dado.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003271-desfaz-comprovante-do-convidado.sql` remove a função (volte o app antes).
 
+### 1.52 As funções do plano em PL/pgSQL (migração 003160, R58)
+
+`get_effective_plan`, `brizu_plano_acesso` e `brizu_recurso_liberado` (a de `private`) passam de `sql` para
+`plpgsql`, com as mesmas consultas: o Postgres guarda o plano na sessão em vez de refazê-lo a cada chamada. A
+resposta não muda (`tests/sql/plano-em-plpgsql.sql` compara as duas versões). Permissões e assinaturas ficam.
+
+- **Depois da migração:** ela invalida a prontidão gravada (regra do item 1.49). Até a rotina passar, a leitura
+  usa a função, com o valor exato. Com mais de 2.000 lojas, rode o laço do item 1.49.
+- **Escritas paradas:** a invalidação trava a tabela da prontidão até a migração terminar; quem mexer em
+  serviço, equipe, horário, plano ou dados de uma loja nesse instante espera. Medido com 10 mil lojas: menos de 1 s. Aplique fora do pico.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 5 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003160-desfaz-plano-em-plpgsql.sql`; o app não muda.
+
 ---
 
 ## Etapa 2 — Abrir a janela
