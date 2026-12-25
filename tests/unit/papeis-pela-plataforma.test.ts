@@ -155,7 +155,11 @@ describe("bloquear quem administra a plataforma", () => {
           user_roles: papeis.map((role) => ({ user_id: CONTA, role })),
           platform_audit_log: [],
         },
-        { gravar: true, erros },
+        {
+          gravar: true,
+          erros,
+          rpc: { brizu_encerrar_sessoes: () => ({ data: true, error: null }) },
+        },
       ),
       {
         auth: {

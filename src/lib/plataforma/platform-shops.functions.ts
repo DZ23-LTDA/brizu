@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
+import { comAuditoriaAntes, logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { TIERS } from "@/lib/financeiro/billing/catalog";
 import { conceder } from "@/lib/plataforma/concessao.server";
@@ -88,21 +88,26 @@ export const platformImpersonateShopOwner = createServerFn({ method: "POST" })
 
     const { data: u, error: uErr } = await supabaseAdmin.auth.admin.getUserById(shop.owner_id);
     if (uErr || !u.user?.email) throw new Error(uErr?.message ?? "Owner sem email");
+    const { email } = u.user;
 
-    const { data: link, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
-      type: "magiclink",
-      email: u.user.email,
-    });
-    if (linkErr) throw new Error(linkErr.message);
-
-    await logPlatformAudit({
-      action: "shop.impersonate_owner",
-      actor_id: context.userId,
-      target_user_id: shop.owner_id,
-      target_shop_id: shop.id,
-      reason: data.reason,
-      metadata: { owner_email: u.user.email, shop_name: shop.name },
-    });
+    const link = await comAuditoriaAntes(
+      {
+        action: "shop.impersonate_owner",
+        actor_id: context.userId,
+        target_user_id: shop.owner_id,
+        target_shop_id: shop.id,
+        reason: data.reason,
+        metadata: { owner_email: u.user.email, shop_name: shop.name },
+      },
+      async () => {
+        const { data: gerado, error } = await supabaseAdmin.auth.admin.generateLink({
+          type: "magiclink",
+          email,
+        });
+        if (error) throw new Error(error.message);
+        return gerado;
+      },
+    );
 
     return { action_link: link.properties?.action_link ?? null, email: u.user.email };
   });

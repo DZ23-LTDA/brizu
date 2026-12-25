@@ -16756,6 +16756,7 @@ export type Database = {
         Args: { _estorno_id: string }
         Returns: boolean
       }
+      brizu_encerrar_sessoes: { Args: { _user_id: string }; Returns: boolean }
       brizu_ficha_corrigir_telefone: {
         Args: { _ficha: string; _telefone: string }
         Returns: undefined

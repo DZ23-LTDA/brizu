@@ -74,6 +74,8 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/sessao-revogada-realtime-trava.sh",
     "ok: sessão revogada no Realtime, trava e rollback",
   ],
+  // o portão do deploy que reprova super_admin sem segundo fator (R64-A)
+  ["tests/sql/super-admin-sem-fator.sh", "ok: super admin sem segundo fator reprova o deploy"],
   ["tests/sql/sofia-acao-concorrencia.sh", "ok: ações da Sofia concorrência"],
   // dois "sim" do cliente ao mesmo tempo (20261124003350)
   [

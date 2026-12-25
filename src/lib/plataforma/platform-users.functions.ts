@@ -140,27 +140,27 @@ export const platformResetPassword = createServerFn({ method: "POST" })
 
     const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
     if (getErr || !u.user?.email) throw new Error(getErr?.message ?? "Usuário sem email");
+    const { email } = u.user;
 
-    const { data: link, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
-      type: "recovery",
-      email: u.user.email,
-    });
-    if (linkErr) throw new Error(linkErr.message);
-
-    const { logPlatformAudit } = await import("./platform-audit.server");
-    const registrado = await logPlatformAudit({
-      action: "user.password_reset",
-      actor_id: userId,
-      actor_email: (claims as { email?: string } | null)?.email ?? null,
-      target_user_id: data.user_id,
-      reason: data.reason ?? null,
-    });
-    // o link abre a conta de outra pessoa: sem registro, ele não é entregue
-    if (!registrado) {
-      throw new Error(
-        "O link de nova senha NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
-      );
-    }
+    const { comAuditoriaAntes } = await import("./platform-audit.server");
+    const link = await comAuditoriaAntes(
+      {
+        action: "user.password_reset",
+        actor_id: userId,
+        actor_email: (claims as { email?: string } | null)?.email ?? null,
+        target_user_id: data.user_id,
+        reason: data.reason ?? null,
+      },
+      async () => {
+        const { data: gerado, error } = await supabaseAdmin.auth.admin.generateLink({
+          type: "recovery",
+          email,
+        });
+        if (error) throw new Error(error.message);
+        return gerado;
+      },
+      "O link de nova senha NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
+    );
     return { ok: true as const, action_link: link.properties?.action_link ?? null };
   });
 
@@ -229,15 +229,27 @@ export const platformBanUser = createServerFn({ method: "POST" })
       );
     }
 
-    const { logPlatformAudit } = await import("./platform-audit.server");
-    const registrado = await logPlatformAudit({
-      action: "user.banned",
+    const evento = {
       actor_id: userId,
       actor_email: (claims as { email?: string } | null)?.email ?? null,
       target_user_id: data.user_id,
       reason: data.reason ?? null,
       metadata: { duration },
-    });
+    };
+    // sem registro a conta fica bloqueada mesmo assim (contém um dano em curso), e a tela avisa
+    const { logPlatformAudit } = await import("./platform-audit.server");
+    const registrado = await logPlatformAudit({ ...evento, action: "user.banned" });
+    // o banimento do Auth só impede renovar: sem isto, quem já estava dentro seguia até o token vencer
+    const { data: saiuTudo, error: erroSessoes } = await supabaseAdmin.rpc(
+      "brizu_encerrar_sessoes",
+      { _user_id: data.user_id },
+    );
+    if (erroSessoes || saiuTudo !== true) {
+      await logPlatformAudit({ ...evento, action: "user.banned_sessions_left" });
+      throw new Error(
+        "A conta foi bloqueada, mas não foi possível encerrar as sessões abertas. Bloqueie de novo para tentar outra vez.",
+      );
+    }
     return { ok: true as const, registrado };
   });
 
@@ -308,28 +320,28 @@ export const platformImpersonate = createServerFn({ method: "POST" })
 
     const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
     if (getErr || !u.user?.email) throw new Error(getErr?.message ?? "Usuário sem email");
+    const { email } = u.user;
 
-    const { data: link, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
-      type: "magiclink",
-      email: u.user.email,
-    });
-    if (linkErr) throw new Error(linkErr.message);
-
-    const { logPlatformAudit } = await import("./platform-audit.server");
-    const registrado = await logPlatformAudit({
-      action: "user.impersonated",
-      actor_id: userId,
-      actor_email: (claims as { email?: string } | null)?.email ?? null,
-      target_user_id: data.user_id,
-      reason: data.reason,
-      metadata: { target_email: u.user.email },
-    });
-    // o link abre a conta de outra pessoa: sem registro, ele não é entregue
-    if (!registrado) {
-      throw new Error(
-        "O link de acesso NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
-      );
-    }
+    const { comAuditoriaAntes } = await import("./platform-audit.server");
+    const link = await comAuditoriaAntes(
+      {
+        action: "user.impersonated",
+        actor_id: userId,
+        actor_email: (claims as { email?: string } | null)?.email ?? null,
+        target_user_id: data.user_id,
+        reason: data.reason,
+        metadata: { target_email: u.user.email },
+      },
+      async () => {
+        const { data: gerado, error } = await supabaseAdmin.auth.admin.generateLink({
+          type: "magiclink",
+          email,
+        });
+        if (error) throw new Error(error.message);
+        return gerado;
+      },
+      "O link de acesso NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
+    );
 
     return {
       ok: true as const,

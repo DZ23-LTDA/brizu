@@ -6,9 +6,15 @@
  */
 export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: boolean }> = {
   "user.banned": { rotulo: "Conta bloqueada", sensivel: true },
+  "user.banned_sessions_left": {
+    rotulo: "Conta bloqueada, mas com sessão ainda aberta",
+    sensivel: true,
+  },
   "user.unbanned": { rotulo: "Conta reativada", sensivel: true },
   "user.impersonated": { rotulo: "Entrou na conta de outra pessoa", sensivel: true },
+  "user.impersonated_failed": { rotulo: "Entrada na conta não concluída", sensivel: true },
   "user.password_reset": { rotulo: "Link de nova senha gerado", sensivel: true },
+  "user.password_reset_failed": { rotulo: "Link de nova senha não gerado", sensivel: true },
   "user.role_granted": { rotulo: "Função concedida", sensivel: true },
   "user.role_revoked": { rotulo: "Função retirada", sensivel: true },
   "recovery.recreate_owner": { rotulo: "Dono recuperado", sensivel: true },
@@ -16,6 +22,10 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "recovery.reset_flags": { rotulo: "Opções restauradas ao padrão", sensivel: true },
   "shop.change_owner": { rotulo: "Dono do estabelecimento trocado", sensivel: true },
   "shop.impersonate_owner": { rotulo: "Entrou como dono do estabelecimento", sensivel: true },
+  "shop.impersonate_owner_failed": {
+    rotulo: "Entrada como dono não concluída",
+    sensivel: true,
+  },
   "shop.delete": { rotulo: "Exclusão de estabelecimento", sensivel: true },
   "shop.delete_failed": { rotulo: "Exclusão de estabelecimento não concluída", sensivel: true },
   "shop.suspend": { rotulo: "Estabelecimento suspenso", sensivel: true },

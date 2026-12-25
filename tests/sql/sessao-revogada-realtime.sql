@@ -77,6 +77,52 @@ BEGIN
     RAISE EXCEPTION 'FALHOU: com a tabela mínima, o logout deixou a inscrição';
   END IF;
 
+  -- 2b) banir (R64-A, 20261124003320): tira as inscrições da conta, inclusive a que não tem sessão, e
+  --     só as dela. ATAQUE: o Realtime recusa a remoção; a resposta tem de ser "ficou", nunca "saiu tudo",
+  --     e chamar de novo termina o serviço
+  INSERT INTO realtime.subscription (subscription_id, claims)
+  VALUES (gen_random_uuid(), jsonb_build_object('role', 'authenticated', 'sub', _u)),
+         (gen_random_uuid(), jsonb_build_object('role', 'authenticated', 'sub', _s4));
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at) VALUES (_s3, _u, now(), now());
+  CREATE FUNCTION pg_temp.recusa() RETURNS trigger LANGUAGE plpgsql AS
+    $r$ BEGIN RAISE EXCEPTION 'tabela do Realtime ocupada'; END $r$;
+  CREATE TRIGGER prova_recusa BEFORE DELETE ON realtime.subscription
+    FOR EACH ROW EXECUTE FUNCTION pg_temp.recusa();
+  EXECUTE format('GRANT SELECT ON realtime.subscription TO %I', (SELECT proowner::regrole::text FROM pg_proc
+    WHERE oid = 'public.brizu_encerrar_sessoes(uuid)'::regprocedure));
+  IF public.brizu_encerrar_sessoes(_u) IS NOT FALSE THEN
+    RAISE EXCEPTION 'FALHOU: a inscrição ficou e a rotina disse que saiu tudo';
+  END IF;
+  IF EXISTS (SELECT 1 FROM auth.sessions s WHERE s.user_id = _u) THEN
+    RAISE EXCEPTION 'FALHOU: a falha do Realtime segurou a sessão de quem foi banido';
+  END IF;
+  DROP TRIGGER prova_recusa ON realtime.subscription;
+  IF public.brizu_encerrar_sessoes(_u) IS NOT TRUE THEN
+    RAISE EXCEPTION 'FALHOU: a segunda chamada deveria responder que saiu tudo';
+  END IF;
+  -- em comando separado: no mesmo comando, a leitura não veria o que a rotina acabou de apagar
+  IF EXISTS (SELECT 1 FROM realtime.subscription i WHERE i.claims ->> 'sub' = _u::text) THEN
+    RAISE EXCEPTION 'FALHOU: a segunda chamada deveria tirar a inscrição que ficou';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM realtime.subscription i WHERE i.claims ->> 'sub' = _s4::text) THEN
+    RAISE EXCEPTION 'FALHOU: tirou a inscrição de outra pessoa';
+  END IF;
+  -- e o contrário: a sessão que não sai não impede a inscrição de sair, e a resposta é "ficou"
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at) VALUES (_s3, _u, now(), now());
+  INSERT INTO realtime.subscription (subscription_id, claims)
+  VALUES (gen_random_uuid(), jsonb_build_object('role', 'authenticated', 'sub', _u, 'session_id', _s3));
+  CREATE TRIGGER prova_recusa BEFORE DELETE ON auth.sessions
+    FOR EACH ROW EXECUTE FUNCTION pg_temp.recusa();
+  IF public.brizu_encerrar_sessoes(_u) IS NOT FALSE THEN
+    RAISE EXCEPTION 'FALHOU: a sessão ficou e a rotina disse que saiu tudo';
+  END IF;
+  IF EXISTS (SELECT 1 FROM realtime.subscription i WHERE i.claims ->> 'sub' = _u::text) THEN
+    RAISE EXCEPTION 'FALHOU: a sessão que não saiu segurou a inscrição do Realtime';
+  END IF;
+  DROP TRIGGER prova_recusa ON auth.sessions;
+  DELETE FROM auth.sessions WHERE id = _s3;
+  DELETE FROM realtime.subscription;
+
   -- 3) as guardas de SELECT e de RLS, com um dono de teste fora de
   --    pg_read_all_data (o postgres é membro dele no Supabase, então REVOKE não
   --    tira o SELECT). Cada passo muda uma só coisa, para cada guarda ser vista:

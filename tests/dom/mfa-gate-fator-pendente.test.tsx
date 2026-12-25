@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -97,6 +97,25 @@ describe("MfaGate — fator pendente de super_admin", () => {
      */
     expect(await screen.findByText(/Proteja o painel com o segundo fator/i)).toBeInTheDocument();
     expect(screen.queryByText("Código de verificação")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("conteudo-protegido")).not.toBeInTheDocument();
+  });
+
+  it("a dona sem fator nenhum não fica trancada: a tela diz como ativar, e o toque abre o cadastro", async () => {
+    mocks.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
+    mocks.enroll.mockResolvedValue({
+      data: { id: "fator-novo", totp: { qr_code: "data:image/svg+xml,<svg/>", secret: "SEGREDO" } },
+      error: null,
+    });
+    render(
+      <MfaGate>
+        <div data-testid="conteudo-protegido">control plane</div>
+      </MfaGate>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar o segundo fator" }));
+    expect(await screen.findByRole("heading", { name: "Ative o segundo fator" })).toBeVisible();
     expect(screen.queryByTestId("conteudo-protegido")).not.toBeInTheDocument();
   });
 

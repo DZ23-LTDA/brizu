@@ -109,6 +109,7 @@ import { Route as AuthenticatedAppPacotesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAppPerfilRouteImport } from './routes/_authenticated/app/perfil'
 import { Route as AuthenticatedAppPontosRouteImport } from './routes/_authenticated/app/pontos'
 import { Route as AuthenticatedContaExcluirRouteImport } from './routes/_authenticated/conta.excluir'
+import { Route as AuthenticatedContaSegundoFatorRouteImport } from './routes/_authenticated/conta.segundo-fator'
 import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
 import { Route as AuthenticatedPlatformActivationsRouteImport } from './routes/_authenticated/platform.activations'
 import { Route as AuthenticatedPlatformAnalyticsRouteImport } from './routes/_authenticated/platform.analytics'
@@ -774,6 +775,12 @@ const AuthenticatedContaExcluirRoute =
   AuthenticatedContaExcluirRouteImport.update({
     id: '/conta/excluir',
     path: '/conta/excluir',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedContaSegundoFatorRoute =
+  AuthenticatedContaSegundoFatorRouteImport.update({
+    id: '/conta/segundo-fator',
+    path: '/conta/segundo-fator',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedPlatformIndexRoute =
@@ -1600,6 +1607,7 @@ export interface FileRoutesByFullPath {
   '/app/perfil': typeof AuthenticatedAppPerfilRoute
   '/app/pontos': typeof AuthenticatedAppPontosRoute
   '/conta/excluir': typeof AuthenticatedContaExcluirRoute
+  '/conta/segundo-fator': typeof AuthenticatedContaSegundoFatorRoute
   '/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
@@ -1821,6 +1829,7 @@ export interface FileRoutesByTo {
   '/app/perfil': typeof AuthenticatedAppPerfilRoute
   '/app/pontos': typeof AuthenticatedAppPontosRoute
   '/conta/excluir': typeof AuthenticatedContaExcluirRoute
+  '/conta/segundo-fator': typeof AuthenticatedContaSegundoFatorRoute
   '/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
@@ -2050,6 +2059,7 @@ export interface FileRoutesById {
   '/_authenticated/app/perfil': typeof AuthenticatedAppPerfilRoute
   '/_authenticated/app/pontos': typeof AuthenticatedAppPontosRoute
   '/_authenticated/conta/excluir': typeof AuthenticatedContaExcluirRoute
+  '/_authenticated/conta/segundo-fator': typeof AuthenticatedContaSegundoFatorRoute
   '/_authenticated/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/_authenticated/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/_authenticated/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
@@ -2279,6 +2289,7 @@ export interface FileRouteTypes {
     | '/app/perfil'
     | '/app/pontos'
     | '/conta/excluir'
+    | '/conta/segundo-fator'
     | '/platform/activations'
     | '/platform/analytics'
     | '/platform/barbershops'
@@ -2500,6 +2511,7 @@ export interface FileRouteTypes {
     | '/app/perfil'
     | '/app/pontos'
     | '/conta/excluir'
+    | '/conta/segundo-fator'
     | '/platform/activations'
     | '/platform/analytics'
     | '/platform/barbershops'
@@ -2728,6 +2740,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/perfil'
     | '/_authenticated/app/pontos'
     | '/_authenticated/conta/excluir'
+    | '/_authenticated/conta/segundo-fator'
     | '/_authenticated/platform/activations'
     | '/_authenticated/platform/analytics'
     | '/_authenticated/platform/barbershops'
@@ -3686,6 +3699,13 @@ declare module '@tanstack/react-router' {
       path: '/conta/excluir'
       fullPath: '/conta/excluir'
       preLoaderRoute: typeof AuthenticatedContaExcluirRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/conta/segundo-fator': {
+      id: '/_authenticated/conta/segundo-fator'
+      path: '/conta/segundo-fator'
+      fullPath: '/conta/segundo-fator'
+      preLoaderRoute: typeof AuthenticatedContaSegundoFatorRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/platform/': {
@@ -4849,6 +4869,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedPlatformRoute: typeof AuthenticatedPlatformRouteWithChildren
   AuthenticatedProfessionalRoute: typeof AuthenticatedProfessionalRouteWithChildren
   AuthenticatedContaExcluirRoute: typeof AuthenticatedContaExcluirRoute
+  AuthenticatedContaSegundoFatorRoute: typeof AuthenticatedContaSegundoFatorRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -4859,6 +4880,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedPlatformRoute: AuthenticatedPlatformRouteWithChildren,
   AuthenticatedProfessionalRoute: AuthenticatedProfessionalRouteWithChildren,
   AuthenticatedContaExcluirRoute: AuthenticatedContaExcluirRoute,
+  AuthenticatedContaSegundoFatorRoute: AuthenticatedContaSegundoFatorRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -5087,7 +5109,6 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
 
 import type { getRouter } from './router.tsx'
 import type { startInstance } from './start.ts'

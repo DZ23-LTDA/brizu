@@ -42,3 +42,21 @@ export async function logPlatformAudit(ev: AuditEvent): Promise<boolean> {
   }
   return false;
 }
+
+/**
+ * Para o que abre a conta de outra pessoa (entrar como ela, link de recuperação): o registro vem ANTES, e sem
+ * registro a ação não acontece. Se ela falhar depois, outro evento ("<ação>_failed") diz que não aconteceu.
+ */
+export async function comAuditoriaAntes<T>(
+  ev: AuditEvent,
+  agir: () => Promise<T>,
+  semRegistro = "Não foi possível registrar esta ação na auditoria, então ela não foi feita. Tente de novo.",
+): Promise<T> {
+  if (!(await logPlatformAudit(ev))) throw new Error(semRegistro);
+  try {
+    return await agir();
+  } catch (erro) {
+    await logPlatformAudit({ ...ev, action: `${ev.action}_failed` });
+    throw erro;
+  }
+}

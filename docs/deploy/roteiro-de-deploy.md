@@ -187,8 +187,18 @@ credenciais do WhatsApp oficial; sem ela, conectar qualquer um dos dois falha):
 - **Fazer:** quem tem o papel super_admin cadastra o TOTP (aplicativo
   autenticador) **antes** do deploy. Depois da 002100, o super_admin só age
   como tal com o segundo fator completado.
-- **Comando:** passo 5 de `scripts/deploy/pre-checagens.sql`.
-- **Esperado:** nenhuma linha.
+- **Comando:** passo 5 de `scripts/deploy/pre-checagens.sql`, que lista, e o portão, que reprova:
+  `psql -X -v ON_ERROR_STOP=1 -f scripts/deploy/conferir-super-admin.sql`. Rode o portão antes do deploy, depois dele
+  e sempre que alguém receber o papel.
+- **Esperado:** nenhuma linha no passo 5 e `ok: N super_admin, todos com segundo fator verificado` no portão.
+- **BLOQUEADOR:** `REPROVADO`. A conta com o papel e sem fator cadastra o próprio TOTP só com a senha: quem tiver a
+  senha dela vira super_admin. O que fazer depende de quem é:
+  - **a dona da plataforma, ou a única conta com o papel: NÃO retire o papel** (ninguém conseguiria devolvê-lo pela tela).
+    Ela entra em `/platform`, toca em "Ativar o segundo fator", lê o QR com o aplicativo autenticador e digita o código.
+    A plataforma abre em seguida. Faça isso antes de abrir ao público, com uma senha que só ela saiba;
+  - **outra pessoa:** retire o papel, ela ativa o fator em `/conta/segundo-fator` (com a conta comum), e só então o papel
+    volta. Conta nova segue a mesma ordem: fator primeiro, papel depois.
+    Rode o portão de novo depois.
 - **Se der diferente:** cada linha é uma pessoa que perde o acesso à
   `/platform` até cadastrar o TOTP. Cadastrar antes da janela.
 - **Voltar atrás:** não se aplica, porque nada é alterado.
@@ -2082,8 +2092,8 @@ funções do servidor. Bloqueio vencido ou retirado volta a valer sozinho, sem n
 - **Depois:** pós-voo, passo 81.
 - **Prova no ar:** entre com uma conta de teste, bloqueie essa conta em `/platform/users` por outra janela e abra outra tela
   na primeira: **esperado** o login. Reative e entre de novo: **esperado** entrar.
-- **Limite:** a conexão do Realtime aberta ANTES do bloqueio não é cortada. Ela segue recebendo até o token expirar, no
-  máximo os 600 s da etapa 0.6 (com o JWT no padrão de 3600 s, até uma hora). Reconectar já é recusado.
+- **Limite:** sozinha, não corta a conexão do Realtime aberta ANTES do bloqueio (até 600 s, etapa 0.6). Quem corta é
+  a 003320 (item 1.98), quando o bloqueio é feito em `/platform/users`; bloqueio direto no painel do Auth não corta.
 - **Se toda chamada logada passar a responder erro:** rode o rollback. Nenhum dado muda.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003381-desfaz-sessao-de-conta-bloqueada.sql` REABRE a falha. O app não
   precisa voltar.
@@ -2287,6 +2297,16 @@ Emitir e revogar passam a duas rotinas do servidor que recusam loja com dona. N�
 - **ACL do corte:** `reconciliar-acl-funcoes.sql` traz as duas rotinas novas (só `service_role`).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003321-desfaz-convite-de-posse-exige-prova.sql`.
   **Reabre a brecha:** use só junto com a volta do app, e por pouco tempo.
+
+### 1.98 A conta banida sai na hora (migração 003320, R64-A)
+
+Nasce `brizu_encerrar_sessoes`, que só o servidor chama: bloquear uma conta apaga as sessões dela e corta a conexão do
+Realtime já aberta, que a 003381 deixava recebendo até o token vencer. O token em si é a 003381 que recusa.
+
+- **Ordem:** a migração ANTES do app novo. Sem ela, bloquear uma conta bloqueia, mas avisa que as sessões não caíram.
+- **O que sobra:** token já emitido em serviço que não confere sessão (o próprio Auth) vale até vencer.
+- **ACL do corte:** muda (uma rotina nova). Regere na Etapa 4.
+- **Voltar atrás:** o app ANTES, depois `docs/deploy/rollback/20261124003320-desfaz-conta-banida-sai-na-hora.sql`.
 
 ---
 

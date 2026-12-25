@@ -67,6 +67,27 @@ BEGIN
   PERFORM pg_temp.confere('servidor', 'service_role',
     jsonb_build_object('role', 'service_role'), 'passou');
 
+  -- banir (R64-A, 20261124003320): o encerramento apaga só as sessões da conta, pelo servidor. O token da
+  -- conta bloqueada está em sessao-de-conta-bloqueada.sql
+  BEGIN
+    INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+    VALUES (gen_random_uuid(), pg_temp.id('outra'), now(), now());
+    SET LOCAL ROLE service_role;
+    IF public.brizu_encerrar_sessoes(p) IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: deveria responder que saiu tudo'; END IF;
+    RESET ROLE;
+    IF EXISTS (SELECT 1 FROM auth.sessions s WHERE s.user_id = p) THEN RAISE EXCEPTION 'FALHOU: ficou sessão da conta'; END IF;
+    PERFORM pg_temp.confere('depois de encerrar', 'authenticated', pg_temp.claims(viva, p), 'barrado');
+    IF NOT EXISTS (SELECT 1 FROM auth.sessions s WHERE s.user_id = pg_temp.id('outra')) THEN
+      RAISE EXCEPTION 'FALHOU: encerrou a sessão de outra pessoa';
+    END IF;
+    RAISE EXCEPTION USING ERRCODE = 'ZM001';
+  EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL; -- desfaz só este bloco
+  END;
+  IF has_function_privilege('anon', 'public.brizu_encerrar_sessoes(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.brizu_encerrar_sessoes(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FALHOU: o navegador não pode encerrar sessão dos outros';
+  END IF;
+
   -- apagou a sessão (sair ou desarme): o mesmo token deixa de passar
   DELETE FROM auth.sessions WHERE id = viva::uuid;
   PERFORM pg_temp.confere('depois de apagar a sessão', 'authenticated',

@@ -71,7 +71,11 @@ function banco(opcoes: OpcoesSupabaseMock = {}) {
       feature_flags: [],
       user_roles: [],
     },
-    { gravar: true, ...opcoes },
+    {
+      gravar: true,
+      rpc: { brizu_encerrar_sessoes: () => ({ data: true, error: null }) },
+      ...opcoes,
+    },
   );
   estado.admin = Object.assign(sb, {
     auth: {

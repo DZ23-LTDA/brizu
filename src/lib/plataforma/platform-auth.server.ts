@@ -72,3 +72,23 @@ export async function isSuperAdmin(ctx: ContextoDaPlataforma): Promise<boolean> 
   if (!temSegundoFator(ctx.claims)) return false;
   return temPapelSuperAdmin(ctx.supabase, ctx.userId);
 }
+
+/**
+ * O papel super_admin só vai para conta que JÁ tem o segundo fator verificado (R64-A). Sem isso, a
+ * conta promovida cadastraria o próprio TOTP só com a senha: quem tivesse a senha dela viraria
+ * super_admin. A pessoa ativa o fator antes, em /conta/segundo-fator.
+ */
+export async function exigirFatorParaSuperAdmin(
+  admin: SupabaseClient<Database>,
+  userId: string,
+): Promise<void> {
+  const { data, error } = await admin.auth.admin.mfa.listFactors({ userId });
+  if (error || !data) {
+    throw new Error("Não foi possível conferir o segundo fator desta conta. Tente de novo.");
+  }
+  if (!data.factors.some((f) => f.factor_type === "totp" && f.status === "verified")) {
+    throw new Error(
+      "Esta conta ainda não tem o segundo fator. Peça para a pessoa ativar em /conta/segundo-fator e tente de novo.",
+    );
+  }
+}

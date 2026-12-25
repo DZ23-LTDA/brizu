@@ -287,6 +287,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_emitir_convite_pre_cadastro(uuid,text,tim
 GRANT EXECUTE ON ROUTINE public.brizu_emitir_convite_pre_cadastro(uuid,text,timestamp with time zone,uuid,text,integer,boolean,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_encerrar_bloqueio_semanal(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_encerrar_bloqueio_semanal(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_encerrar_sessoes(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_encerrar_sessoes(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_enfileirar_contatos_da_loja(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_enfileirar_contatos_da_loja(uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_envios_google_em_voo(uuid) FROM PUBLIC, anon, authenticated, service_role;

@@ -46,6 +46,10 @@ function gravadas(): Set<string> {
     for (const c of [...chamadas(texto, "logPlatformAudit"), ...chamadas(texto, "auditar")]) {
       nomes(c).forEach((n) => achadas.add(n));
     }
+    // comAuditoriaAntes grava a ação antes de agir e, se ela não acontecer, "<ação>_failed"
+    for (const c of chamadas(texto, "comAuditoriaAntes")) {
+      nomes(c).forEach((n) => achadas.add(n).add(`${n}_failed`));
+    }
   }
   for (const f of arquivos("supabase/migrations", /\.sql$/)) {
     const sql = readFileSync(f, "utf8");

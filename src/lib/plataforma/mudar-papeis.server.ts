@@ -3,6 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
 import { origemDoPedido } from "@/lib/plataforma/origem-do-pedido.server";
 import type { Papel } from "@/lib/plataforma/papeis";
+import { exigirFatorParaSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 /**
  * Muda os papéis de uma conta pela função do banco (20261124003380): uma transação só, com a auditoria
@@ -21,6 +22,9 @@ export async function mudarPapeis(
     motivo?: string | null;
   },
 ): Promise<{ antes: string[]; depois: string[] }> {
+  if (pedido.modo !== "retirar" && pedido.papeis.includes("super_admin")) {
+    await exigirFatorParaSuperAdmin(admin, pedido.conta);
+  }
   const { ip, navegador } = origemDoPedido();
   const { data, error } = await admin.rpc("brizu_plataforma_mudar_papeis", {
     _ator: pedido.ator,
