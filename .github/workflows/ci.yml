@@ -1094,16 +1094,30 @@ jobs:
             exit 0
           fi
           echo "migrações novas: ${novas[*]}"
-          # a última migração ANTIGA: as novas têm de vir depois dela (produção
-          # aplica por ordem de versão; nova no meio das antigas não entra)
+          # a última migração ANTIGA. Com produção no ar (marco), as novas têm de vir
+          # depois dela: produção aplica por ordem de versão, e nova no meio das antigas
+          # não entra. Antes do primeiro deploy, produção vai aplicar tudo de uma vez, na
+          # ordem das versões: nova no meio é ensaiada nessa ordem, dela até a última,
+          # com as antigas que vêm depois (cada uma volta e reaplica por cima da nova).
           ultima_antiga="$(ls supabase/migrations/*.sql | sed -nE 's#^supabase/migrations/([0-9]{14})_.*#\1#p' \
             | LC_ALL=C sort | grep -vxF -f <(printf '%s\n' "${novas[@]}") | tail -1)"
           [[ "$ultima_antiga" =~ ^[0-9]{14}$ ]] || { echo "::error::sem migração antiga"; exit 1; }
-          [[ "${novas[0]}" > "$ultima_antiga" ]] || {
-            echo "::error::migração nova ${novas[0]} fora de ordem: a última antiga é $ultima_antiga"
-            exit 1
-          }
-          echo "ate=$ultima_antiga" >> "$GITHUB_OUTPUT"
+          ate="$ultima_antiga"
+          if [[ ! "${novas[0]}" > "$ultima_antiga" ]]; then
+            [ -z "$marco" ] || {
+              echo "::error::migração nova ${novas[0]} fora de ordem: a última antiga é $ultima_antiga"
+              exit 1
+            }
+            primeira="${novas[0]}"
+            ate=""
+            novas=()
+            while read -r v; do
+              if [[ "$v" < "$primeira" ]]; then ate="$v"; else novas+=("$v"); fi
+            done < <(ls supabase/migrations/*.sql | sed -nE 's#^supabase/migrations/([0-9]{14})_.*#\1#p' | LC_ALL=C sort)
+            [ -n "$ate" ] || { echo "::error::migração nova $primeira fora de ordem: vem antes da primeira"; exit 1; }
+            echo "sem produção ainda: ensaio de $primeira até a última, na ordem das versões: ${novas[*]}"
+          fi
+          echo "ate=$ate" >> "$GITHUB_OUTPUT"
           echo "versoes=${novas[*]}" >> "$GITHUB_OUTPUT"
       # sem banco: falta de rollback reprova antes dos 8 min do banco
       - name: Every new migration has its rollback (files only)

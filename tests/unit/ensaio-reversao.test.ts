@@ -524,10 +524,35 @@ describe.skipIf(!temGit)(
       expect(sub.saida).toContain("fora do formato");
     });
 
-    it("migração nova com versão anterior à última antiga reprova", () => {
-      const r = detectar((d) => mig(d, "20270101000005_atrasada.sql"));
+    it("com produção no ar, nova com versão anterior à última antiga reprova", () => {
+      const r = detectar(
+        (d) => mig(d, "20270101000015_atrasada.sql"),
+        duas,
+        "ultima 20270101000010\n",
+      );
       expect(r.codigo).toBe(1);
       expect(r.saida).toContain("fora de ordem");
+      expect(r.out).toBe("");
+    });
+
+    it("antes do primeiro deploy, nova no meio: ensaia dela até a última, na ordem das versões", () => {
+      const r = detectar(
+        (d) => {
+          mig(d, "20270101000015_atrasada.sql");
+          mig(d, "20270101000030_nova.sql");
+        },
+        [...duas, "20270101000025_terceira.sql"],
+      );
+      expect(r.codigo, r.saida).toBe(0);
+      expect(r.out).toBe(
+        "ate=20270101000010\nversoes=20270101000015 20270101000020 20270101000025 20270101000030\n",
+      );
+    });
+
+    it("nova antes de todas as migrações reprova: não há banco de partida", () => {
+      const r = detectar((d) => mig(d, "20270101000005_atrasada.sql"));
+      expect(r.codigo).toBe(1);
+      expect(r.saida).toContain("fora de ordem: vem antes da primeira");
     });
 
     it("migração antiga renomeada para versão nova conta como nova (--no-renames)", () => {
