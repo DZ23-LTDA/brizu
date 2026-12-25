@@ -70,14 +70,21 @@ else {
 if (!has("ios")) fail("projeto iOS ausente");
 else {
   const plist = read("ios/App/App/Info.plist");
+  // NSFaceIDUsageDescription NÃO é exigida aqui: o app não chama LocalAuthentication nem guarda item no Keychain com
+  // biometria (nenhum plugin nem código nativo faz isso). A entrada por biometria é a passkey (WebAuthn) do site, que o
+  // iOS pede pela tela do próprio sistema e só exige o domínio associado webcredentials (conferido abaixo, no
+  // App.entitlements e no apple-app-site-association). Se um dia entrar plugin de biometria nativa, a chave volta para esta lista.
   for (const [key, label] of [
     ["NSCameraUsageDescription", "descrição de uso da câmera"],
     ["NSPhotoLibraryUsageDescription", "descrição de uso da galeria"],
-    ["NSFaceIDUsageDescription", "descrição de uso do Face ID"],
     ["CFBundleURLSchemes", "esquema de URL para callback de login"],
     ["remote-notification", "background mode de push"],
   ])
     plist.includes(key) ? ok(`iOS: ${label}`) : fail(`iOS: falta ${label}`);
+
+  read("ios/App/App/App.entitlements").includes("webcredentials:brizu.com.br")
+    ? ok("iOS: domínio associado webcredentials (passkey/biometria do site dentro do app)")
+    : fail("iOS: falta o domínio associado webcredentials:brizu.com.br (passkey)");
 
   plist.includes("NSAllowsArbitraryLoads") && /NSAllowsArbitraryLoads<\/key>\s*<true\/>/.test(plist)
     ? fail("iOS: ATS desativado (NSAllowsArbitraryLoads=true)")

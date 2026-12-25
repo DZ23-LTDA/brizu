@@ -48,3 +48,21 @@ código do app os chamava (a conexão vem de `navigator.onLine`, em `src/lib/com
 nativo:** a remoção foi feita por leitura, igual ao que o `cap sync` produziria. Antes de submeter às lojas, rode `npm ci`
 e `npx cap sync` e confira que `git diff android ios` fica vazio, depois compile o Android (`./gradlew assembleDebug`) e o
 iOS (`pod install` e build no Xcode); se um build reclamar de um desses plugins, é resto deste lote.
+
+## Entrada por biometria dentro do aplicativo (passkey) — 25/12
+
+A "entrada por biometria" que o site promete (`app-promo-section.tsx`) é a passkey (WebAuthn, `@simplewebauthn/browser`) da
+página `https://brizu.com.br` carregada no WebView do Capacitor (`server.url`). **Não provado em aparelho nem em build nativo.**
+
+- **iOS: deve funcionar (iOS 16.4 ou mais novo), sem `NSFaceIDUsageDescription`.** O WKWebView usa a passkey quando o
+  domínio da página está associado ao app como `webcredentials`, e isso existe dos dois lados (`ios/App/App/App.entitlements` com
+  `webcredentials:brizu.com.br` e `webcredentials.apps` no `public/.well-known/apple-app-site-association`). A tela de
+  confirmação é a do sistema; a chave do Face ID só vale para código que chama `LocalAuthentication` ou o Keychain com
+  biometria, e o app não tem nenhum (por isso o `scripts/mobile-check.mjs` deixou de exigi-la e passou a conferir o
+  `webcredentials`). Falta provar no aparelho: criar a passkey no app, sair, entrar com ela.
+- **Android: pelo código, não deve funcionar do jeito que está (inferido, não testado).** O WebView só aceita passkey se o app chamar
+  `WebSettingsCompat.setWebAuthenticationSupport(..., WEB_AUTHENTICATION_SUPPORT_FOR_APP)` (androidx.webkit 1.12 ou mais novo; o
+  projeto já tem a 1.12.1 em `android/variables.gradle`, mas `MainActivity.java` não chama) **e** se o
+  `public/.well-known/assetlinks.json` tiver, além do `handle_all_urls`, a relação `delegate_permission/common.get_login_creds`
+  para o app (`br.com.brizu.app` + a impressão digital do certificado) e para o site. Hoje só há `handle_all_urls`. Até isso
+  entrar e ser provado num aparelho Android, o botão de biometria dentro do app Android não deve ser prometido.
