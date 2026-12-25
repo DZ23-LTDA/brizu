@@ -176,6 +176,14 @@ REVOKE EXECUTE ON ROUTINE public.brizu_cobra_so_falta_em_aberto() FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.brizu_cobra_so_falta_em_aberto() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cobranca_pendencias(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cobranca_pendencias(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_comissoes_lista(uuid,uuid,text,timestamp with time zone,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_comissoes_lista(uuid,uuid,text,timestamp with time zone,uuid,integer) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_comissoes_minhas(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_comissoes_minhas(uuid,integer) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_comissoes_pagar_todas(uuid,uuid,timestamp with time zone,bigint,bigint) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_comissoes_pagar_todas(uuid,uuid,timestamp with time zone,bigint,bigint) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_comissoes_resumo(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_comissoes_resumo(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_conciliacao_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_conciliacao_da_loja(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) FROM PUBLIC, anon, authenticated, service_role;

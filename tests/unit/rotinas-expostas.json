@@ -204,6 +204,34 @@
       "arquivo": "src/lib/financeiro/revenue-protection.functions.ts"
     }
   },
+  "brizu_comissoes_lista": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
+  "brizu_comissoes_minhas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
+  "brizu_comissoes_pagar_todas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
+  "brizu_comissoes_resumo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
   "brizu_dona_da_loja": {
     "papeis": ["authenticated"],
     "chamador": {

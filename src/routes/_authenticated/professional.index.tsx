@@ -4,11 +4,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { formatCents } from "@/lib/comum/format";
+import { lerMinhasComissoes } from "@/lib/financeiro/comissoes";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
-import { hojeNaLoja, inicioDoMes, instanteNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
+import { hojeNaLoja, instanteNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/")({
   component: ProDashboard,
@@ -16,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/professional/")({
 
 type Stats = {
   upcoming: number;
-  commissionMonth: number;
+  comissaoDoMesCentavos: number;
   rating: number | null;
   todayCount: number;
 };
@@ -38,7 +40,7 @@ function ProDashboard() {
   const carregado = !!shop?.id && lojaDosDados === shop.id;
   const [stats, setStats] = useState<Stats>({
     upcoming: 0,
-    commissionMonth: 0,
+    comissaoDoMesCentavos: 0,
     rating: null,
     todayCount: 0,
   });
@@ -73,7 +75,7 @@ function ProDashboard() {
         const profId = (prof as { id?: string } | null)?.id;
         if (!profId) {
           if (!cancelled) {
-            setStats({ upcoming: 0, commissionMonth: 0, rating: null, todayCount: 0 });
+            setStats({ upcoming: 0, comissaoDoMesCentavos: 0, rating: null, todayCount: 0 });
             setLojaDosDados(loja);
             setLoading(false);
           }
@@ -81,10 +83,9 @@ function ProDashboard() {
         }
 
         const now = new Date();
-        // "hoje" e "este mês" são os do calendário da loja
+        // "hoje" é o do calendário da loja
         const hoje = hojeNaLoja(now, fuso);
         const meiaNoite = (dia: string) => instanteNaLoja(dia, "00:00", fuso).toISOString();
-        const monthStart = meiaNoite(inicioDoMes(hoje));
         const todayStart = meiaNoite(hoje);
         const todayEnd = meiaNoite(somarDias(hoje, 1));
 
@@ -101,25 +102,17 @@ function ProDashboard() {
             .eq("professional_id", profId)
             .gte("starts_at", todayStart)
             .lt("starts_at", todayEnd),
-          supabase
-            .from("commissions")
-            .select("amount,status")
-            .eq("professional_id", profId)
-            .gte("created_at", monthStart),
+          // o mesmo número da tela Minhas comissões e da Sofia (lança se a leitura falhar)
+          lerMinhasComissoes(loja),
         ]);
         // consulta recusada não vira "0": é falha, e o número na tela seria mentira
-        const erro = proximos.error ?? deHoje.error ?? comissoes.error;
+        const erro = proximos.error ?? deHoje.error;
         if (erro) throw erro;
-
-        const commissionMonth = ((comissoes.data ?? []) as Array<{ amount: number }>).reduce(
-          (s, c) => s + Number(c.amount ?? 0),
-          0,
-        );
 
         if (cancelled) return;
         setStats({
           upcoming: proximos.count ?? 0,
-          commissionMonth,
+          comissaoDoMesCentavos: comissoes.mes_centavos,
           rating: null,
           todayCount: deHoje.count ?? 0,
         });
@@ -144,9 +137,7 @@ function ProDashboard() {
     { label: "Próximos atendimentos", value: valor(() => String(stats.upcoming)) },
     {
       label: "Comissão do mês",
-      value: valor(() =>
-        stats.commissionMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
-      ),
+      value: valor(() => formatCents(stats.comissaoDoMesCentavos)),
     },
     {
       label: "Data",

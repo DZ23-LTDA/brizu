@@ -38,7 +38,15 @@ vi.mock("@/components/context-switcher", () => ({
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: () => {
+    rpc: (nome: string, args?: { _shop_id: string }) => {
+      if (nome === "brizu_comissoes_minhas") {
+        const resposta: Resposta = mocks.comissoesComErro
+          ? { data: null, error: { message: "permission denied" } }
+          : { data: { mes_centavos: args!._shop_id === "shop-a" ? 10000 : 20000 }, error: null };
+        return mocks.segurarB && args!._shop_id === "shop-b"
+          ? new Promise((solta) => mocks.pendentesB.push(() => solta(resposta)))
+          : Promise.resolve(resposta);
+      }
       mocks.chamadasRpc += 1;
       if (mocks.rpcRejeita > 0) {
         mocks.rpcRejeita -= 1;
@@ -52,16 +60,11 @@ vi.mock("@/integrations/supabase/client", () => ({
         error: null,
       });
     },
-    from: (tabela: string) => {
+    from: () => {
       let pro = "";
       let futuros = false;
       const resposta = (): Resposta => {
         const n = pro === "pro-a" ? 1 : 2;
-        if (tabela === "commissions") {
-          if (mocks.comissoesComErro)
-            return { data: null, error: { message: "permission denied" } };
-          return { data: [{ amount: n * 100, status: "pending" }], error: null };
-        }
         // "próximos" filtra por status em aberto; "hoje" filtra pelo fim do dia
         return { count: futuros ? n * 7 : n * 3, error: null };
       };

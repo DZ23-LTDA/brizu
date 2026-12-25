@@ -1593,6 +1593,29 @@ and pr.pronta is distinct from public.dz23_shop_ready_for_booking(pr.shop_id);` 
   antes de rodar qualquer checagem: a ACL do corte, o passo 8 do pós-voo, a versão no pré-voo e a rotina em
   `pre-checagens.sql` e `deploy-rotinas-agendadas.sql` só valem com a 3150 aplicada e reprovariam sem ela.
 
+### 1.50 Comissões somadas e pagas no banco (migração 003146, R63 itens 5 e 6)
+
+Cria quatro rotinas de `public` (`brizu_comissoes_resumo`, `brizu_comissoes_minhas`, `brizu_comissoes_lista` e
+`brizu_comissoes_pagar_todas`) e muda três regras. Não muda índice nem dado:
+
+- **régua da dona:** leitura de `commissions`, leitura e inclusão em `finance_entries` e `finance_categories`, e
+  `dz23_pay_commissions` passam de `is_shop_primary_owner` para `brizu_dona_da_loja` (a dona principal ou o
+  membro com papel `owner`), a mesma das telas. Antes, o sócio abria a tela e não via nada;
+- **excluir profissional:** o gatilho `professionals_05_historico_nao_se_apaga` recusa o DELETE de quem tem
+  atendimento ou comissão (antes, a comissão pendente sumia por cascata). Excluir a loja inteira continua passando.
+
+Ordem: a migração ANTES do app novo (as duas telas de comissões só leem por estas rotinas). O app antigo segue
+funcionando com a migração.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): as quatro rotinas entram
+  em `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **O que a dona vai notar:** quem tinha mais de 500 comissões passa a ver um total pendente MAIOR do que antes.
+  É o valor certo: a tela antiga somava só as 500 mais recentes, e as pendências antigas ficavam de fora.
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s nas tabelas); um erro não deixa
+  nada pela metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003146-desfaz-comissoes-somadas-no-banco.sql` apaga as quatro
+  rotinas e o gatilho e devolve as políticas e o pagamento só à dona principal. Volte o app ANTES. Depois, regere a ACL do corte ou volte o commit.
+
 ---
 
 ## Etapa 2 — Abrir a janela

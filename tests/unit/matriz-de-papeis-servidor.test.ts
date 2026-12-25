@@ -15,6 +15,7 @@ const AP_PROPRIO = "22222222-2222-4222-8222-222222222222";
 const AP_COLEGA = "33333333-3333-4333-8333-333333333333";
 const USUARIO: Record<string, string | null> = {
   dona: "aaaaaaaa-0000-4000-8000-000000000001",
+  dona_socia: "aaaaaaaa-0000-4000-8000-000000000008",
   admin: "aaaaaaaa-0000-4000-8000-000000000002",
   gerente: "aaaaaaaa-0000-4000-8000-000000000003",
   recepcao: "aaaaaaaa-0000-4000-8000-000000000004",
@@ -26,9 +27,10 @@ const USUARIO: Record<string, string | null> = {
 };
 const papelDe = (uid: unknown) =>
   Object.entries(USUARIO).find(([, id]) => id !== null && id === uid)?.[0] ?? null;
-const OPERADOR = new Set(["dona", "admin", "gerente", "recepcao"]);
-const GERENCIA = new Set(["dona", "admin", "gerente"]);
-const EQUIPE = new Set(["dona", "admin", "gerente", "recepcao"]);
+const DONA = new Set(["dona", "dona_socia"]);
+const OPERADOR = new Set(["dona", "dona_socia", "admin", "gerente", "recepcao"]);
+const GERENCIA = new Set(["dona", "dona_socia", "admin", "gerente"]);
+const EQUIPE = new Set(["dona", "dona_socia", "admin", "gerente", "recepcao"]);
 const CONVERSA = "44444444-4444-4444-8444-444444444444";
 const MENSAGEM = "55555555-5555-4555-8555-555555555555";
 
@@ -255,7 +257,7 @@ function sessao(papel: string) {
       if (nome === "dz23_can_write") return { data: estado.podeEscrever, error: null };
       if (nome === "brizu_dona_da_loja")
         return {
-          data: args._shop_id === LOJA && args._user_id === USUARIO.dona && uid === USUARIO.dona,
+          data: args._shop_id === LOJA && args._user_id === uid && DONA.has(papel),
           error: null,
         };
       if (nome === "is_shop_staff")
@@ -523,7 +525,7 @@ describe("matriz de papéis: camada 'servidor'", () => {
  */
 describe("o banco falso segue a régua das migrações", () => {
   const PAPEL_DO_BANCO: Record<string, string> = {
-    owner: "dona",
+    owner: "dona_socia",
     admin: "admin",
     manager: "gerente",
     reception: "recepcao",
@@ -568,8 +570,8 @@ describe("o banco falso segue a régua das migrações", () => {
   it("is_shop_staff = EQUIPE", () => {
     expect(papeis(definicao("is_shop_staff"))).toEqual([...EQUIPE].sort());
   });
-  it("brizu_dona_da_loja = só a dona", () => {
-    expect(papeis(definicao("brizu_dona_da_loja"))).toEqual(["dona"]);
+  it("brizu_dona_da_loja = DONA, principal ou sócia", () => {
+    expect(papeis(definicao("brizu_dona_da_loja"))).toEqual([...DONA].sort());
   });
   it("brizu_profissional_do_atendimento = só o profissional, ligado ao atendimento", () => {
     const corpo = definicao("brizu_profissional_do_atendimento");

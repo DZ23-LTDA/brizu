@@ -16504,6 +16504,35 @@ export type Database = {
         Args: { _client_id: string; _shop_id: string }
         Returns: boolean
       }
+      brizu_comissoes_lista: {
+        Args: {
+          _antes_de?: string
+          _antes_id?: string
+          _limite?: number
+          _professional_id?: string
+          _shop_id: string
+          _situacao?: string
+        }
+        Returns: Json
+      }
+      brizu_comissoes_minhas: {
+        Args: { _dias?: number; _shop_id: string }
+        Returns: Json
+      }
+      brizu_comissoes_pagar_todas: {
+        Args: {
+          _ate: string
+          _professional_id: string
+          _quantidade: number
+          _shop_id: string
+          _total_centavos: number
+        }
+        Returns: Json
+      }
+      brizu_comissoes_resumo: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
       brizu_previa_do_caixa: {
         Args: { _session_id: string }
         Returns: number

@@ -1,196 +1,136 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, CheckCheck, Percent } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { FimDaLista } from "@/components/comissoes/fim-da-lista";
+import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatMoney } from "@/lib/comum/format";
+import { formatCents } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import {
+  ComissoesMudaram,
+  lerResumoDasComissoes,
+  pagarTodasAsComissoes,
+  type ResumoDasComissoes,
+} from "@/lib/financeiro/comissoes";
+import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/comissoes")({
   component: ComissoesPage,
 });
 
-type Commission = {
-  id: string;
-  shop_id: string;
-  professional_id: string | null;
-  amount: number;
-  status: string;
-  paid_at: string | null;
-  created_at: string;
-  professionals?: { name: string } | null;
-};
-
-type Group = {
-  professionalId: string | null;
-  name: string;
-  pending: Commission[];
-  paid: Commission[];
-  totalPending: number;
-  totalPaid: number;
-};
-
-const SEM_COMISSOES: Commission[] = [];
+type Carga = { loja: string; versao: number; resumo: ResumoDasComissoes | null };
 
 function ComissoesPage() {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
-  const [loading, setLoading] = useState(true);
-  const [paying, setPaying] = useState<string | null>(null);
-  const [pagarTodas, setPagarTodas] = useState<Group | null>(null);
-  // trocar de loja fecha a confirmação: ela era do grupo da loja anterior
-  useEffect(() => {
-    setPagarTodas(null);
-  }, [shop?.id]);
-  // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
-  // exibido nem clicável, nem no intervalo antes da carga da B (derivado no render)
-  const [carga, setCarga] = useState<{ loja: string | null; linhas: Commission[] }>({
-    loja: null,
-    linhas: [],
-  });
-  const lojaEmVigor = shop?.id ?? null;
-  const rows = useMemo(
-    () => (carga.loja !== null && carga.loja === lojaEmVigor ? carga.linhas : SEM_COMISSOES),
-    [carga, lojaEmVigor],
-  );
+  const loja = shop?.id ?? null;
+  // o resumo fica junto da loja que o carregou: na troca A→B nada da A é exibido nem
+  // clicável, nem no intervalo antes da carga da B (derivado no render)
+  const [carga, setCarga] = useState<Carga | null>(null);
+  // muda quando a lista de pendentes aberta deixa de valer (pagou tudo, ou uma foi recusada)
+  const [recomeco, setRecomeco] = useState(0);
+  const [pagando, setPagando] = useState<string | null>(null);
+  const [confirmar, setConfirmar] = useState<{ loja: string; profissional: string } | null>(null);
+  const atual = carga?.loja === loja ? carga : null;
+  const resumo = atual?.resumo ?? null;
 
-  // só a carga mais recente grava: na troca A→B as linhas da A somem na hora e
-  // uma resposta atrasada da A não volta a aparecer (nem fica clicável na B)
-  const geracaoRef = useRef(0);
-  // loja em vigor AGORA: um reload() antigo (ex.: chamado ao fim de um pagamento
-  // que terminou depois da troca) carrega a loja anterior e sai sem tocar em nada
-  const lojaAtualRef = useRef<string | null>(null);
-  lojaAtualRef.current = shop?.id ?? null;
-  const reload = useCallback(async () => {
-    if ((shop?.id ?? null) !== lojaAtualRef.current) return;
-    const geracao = ++geracaoRef.current;
-    if (!shop) {
-      setCarga({ loja: null, linhas: [] });
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+  // só a leitura mais recente grava, e só na loja em vigor AGORA: uma releitura pedida ao fim
+  // de um pagamento que terminou depois da troca não traz a loja anterior de volta
+  const geracao = useRef(0);
+  const lojaAgora = useRef(loja);
+  lojaAgora.current = loja;
+  const reler = useCallback(async (): Promise<ResumoDasComissoes | null> => {
+    if (!loja || loja !== lojaAgora.current) return null;
+    const versao = ++geracao.current;
+    let lido: ResumoDasComissoes | null = null;
     try {
-      const { data, error } = await supabase
-        .from("commissions")
-        .select("*, professionals(name)")
-        .eq("shop_id", shop.id)
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (geracao !== geracaoRef.current || shop.id !== lojaAtualRef.current) return;
-      if (error) toast.error(mensagemDeErroParaTela(error));
-      setCarga({ loja: shop.id, linhas: (data ?? []) as unknown as Commission[] });
-    } catch {
-      if (geracao !== geracaoRef.current) return;
-      toast.error("Não foi possível carregar as comissões.");
-    } finally {
-      if (geracao === geracaoRef.current) setLoading(false);
+      lido = await lerResumoDasComissoes(loja);
+    } catch (e) {
+      logger.error("Comissões: falha ao ler o resumo", resumoDoErro(e));
     }
-  }, [shop]);
+    if (versao !== geracao.current || loja !== lojaAgora.current) return null;
+    setCarga({ loja, versao, resumo: lido });
+    return lido;
+  }, [loja]);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    // confirmação aberta era da loja anterior: voltar a ela não pode reabrir o diálogo sozinho
+    setConfirmar(null);
+    void reler();
+  }, [reler]);
 
-  const groups = useMemo<Group[]>(() => {
-    const map = new Map<string, Group>();
-    for (const c of rows) {
-      const key = c.professional_id ?? "_null";
-      let g = map.get(key);
-      if (!g) {
-        g = {
-          professionalId: c.professional_id,
-          name: c.professionals?.name ?? "Sem profissional",
-          pending: [],
-          paid: [],
-          totalPending: 0,
-          totalPaid: 0,
-        };
-        map.set(key, g);
+  // trocar de loja fecha a confirmação: ela era do profissional da loja anterior
+  const aPagar =
+    confirmar && confirmar.loja === loja
+      ? (resumo?.profissionais.find((p) => p.id === confirmar.profissional) ?? null)
+      : null;
+
+  /** Paga a conta mostrada na confirmação, inteira. O diálogo fica aberto com o aviso se falhar. */
+  async function pagarTudo() {
+    if (!loja || !resumo || !aPagar) return;
+    setPagando(aPagar.id);
+    try {
+      await pagarTodasAsComissoes(loja, resumo.ate, aPagar);
+      toast.success("Pagamento registrado. A lista foi atualizada.");
+    } catch (e) {
+      // o pedido pode ter sido gravado sem a resposta chegar: quem diz o que houve é a releitura
+      const novo = await reler();
+      setRecomeco((n) => n + 1);
+      if (novo && !novo.profissionais.find((p) => p.id === aPagar.id)?.pendentes) {
+        toast.info("Estas comissões já estão pagas. A lista foi atualizada.");
+        return;
       }
-      if (c.status === "pending") {
-        g.pending.push(c);
-        g.totalPending += Number(c.amount);
-      } else if (c.status === "paid") {
-        g.paid.push(c);
-        g.totalPaid += Number(c.amount);
+      if (e instanceof ComissoesMudaram) {
+        throw new ErroComMensagemPronta(
+          "A conta mudou e nada foi pago. Confira o novo total e confirme de novo.",
+        );
       }
-    }
-    return [...map.values()].sort((a, b) => b.totalPending - a.totalPending);
-  }, [rows]);
-
-  // `pagar` avisa por conta própria o que deu certo e o que falhou (toast) e recarrega a lista.
-  // Sem nenhuma comissão paga, o diálogo de confirmação continua aberto com o aviso, para tentar de novo
-  async function payAll(g: Group) {
-    if (!shop || g.pending.length === 0) return;
-
-    const pagas = await pagar(
-      g.pending.map((c) => c.id),
-      g.professionalId ?? "_null",
-    );
-    if (pagas === 0) {
       throw new ErroComMensagemPronta(
-        "Nenhuma comissão foi registrada como paga. Confira a lista e tente de novo.",
+        mensagemDeErroParaTela(e, "Não foi possível pagar as comissões. Tente de novo."),
       );
+    } finally {
+      setPagando(null);
     }
-  }
-
-  async function payOne(id: string) {
-    await pagar([id], id);
+    setRecomeco((n) => n + 1);
+    await reler();
   }
 
   /**
-   * Paga pela RPC `dz23_pay_commissions`, o único caminho autorizado: o papel
-   * `authenticated` não tem UPDATE em `commissions` (só SELECT), então o UPDATE
-   * direto que a tela fazia antes sempre falhava. A RPC trava as linhas, confere
-   * o dono da loja, recusa comissão cancelada e preserva o `paid_at` de quem já
-   * estava pago. A tela só manda ids das linhas da loja atual.
-   *
-   * Pendência no banco (registrada): a RPC também aceita o super_admin global em
-   * qualquer loja. Isso já vale para quem a chamar direto; corrigir é migração.
+   * Paga uma comissão e diz se deu certo. A rotina confere a dona e a loja, e preserva a data de
+   * quem já estava pago.
    */
-  async function pagar(ids: string[], chave: string): Promise<number> {
-    if (!shop || ids.length === 0) return 0;
-    const daLojaAtual = new Set(rows.filter((r) => r.shop_id === shop.id).map((r) => r.id));
-    if (!ids.every((id) => daLojaAtual.has(id))) {
-      toast.error("A lista mudou de loja. Confira e tente de novo.");
-      void reload();
-      return 0;
-    }
-    setPaying(chave);
-    let resposta: { data: unknown[] | null; error: { message: string } | null };
+  async function pagarUma(id: string): Promise<boolean> {
+    setPagando(id);
+    let paga = false;
     try {
-      resposta = await supabase.rpc("dz23_pay_commissions", { _commission_ids: ids });
+      const { error } = await supabase.rpc("dz23_pay_commissions", { _commission_ids: [id] });
+      if (error) {
+        toast.error(
+          mensagemDeErroParaTela(error, "Não foi possível pagar as comissões. Tente de novo."),
+        );
+      } else {
+        paga = true;
+        toast.success("Pagamento registrado. A lista foi atualizada.");
+      }
     } catch {
-      // rede caiu: o botão volta e a lista recarrega para mostrar o estado real
       toast.error("Não foi possível falar com o servidor. Confira a lista e tente de novo.");
-      return 0;
     } finally {
-      setPaying(null);
-      void reload();
+      setPagando(null);
     }
-    const { data, error } = resposta;
-    if (error) {
-      toast.error(
-        mensagemDeErroParaTela(error, "Não foi possível pagar as comissões. Tente de novo."),
-      );
-      return 0;
-    }
-    // a RPC devolve as selecionadas, inclusive as que outra sessão já tinha pago;
-    // por isso o aviso não conta — a lista recarregada mostra o estado real
-    const pagas = data?.length ?? 0;
-    if (pagas > 0) toast.success("Pagamento registrado. A lista foi atualizada.");
-    return pagas;
+    if (!paga) setRecomeco((n) => n + 1);
+    await reler();
+    return paga;
   }
-
-  const totalPendingAll = groups.reduce((a, g) => a + g.totalPending, 0);
 
   return (
     <div className="space-y-6">
@@ -198,118 +138,146 @@ function ComissoesPage() {
         <h1 className="text-2xl md:text-3xl font-bold">Comissões</h1>
         <p className="text-sm text-muted-foreground">
           Comissões agrupadas por profissional. Total pendente:{" "}
-          <span className="font-medium text-foreground">{formatMoney(totalPendingAll)}</span>
+          <span className="font-medium text-foreground">
+            {resumo ? formatCents(resumo.pendente_centavos) : "—"}
+          </span>
         </p>
       </div>
 
-      {loading || lendoLoja ? (
+      {lendoLoja || (loja && !atual) ? (
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
-      ) : groups.length === 0 ? (
+      ) : atual && !resumo ? (
+        <AvisoDeErro
+          mensagem="Não foi possível carregar as comissões."
+          onTentar={() => {
+            setCarga(null);
+            void reler();
+          }}
+        />
+      ) : !resumo || resumo.profissionais.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
           Nenhuma comissão registrada ainda.
         </Card>
       ) : (
         <div className="space-y-4">
-          {groups.map((g) => {
-            const key = g.professionalId ?? "_null";
-            const isPaying = paying === key;
-            return (
-              <Card key={key} className="p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Percent className="h-4 w-4 text-primary" />
-                    <span className="font-semibold">{g.name}</span>
-                    <Badge variant="secondary">{g.pending.length} pendente(s)</Badge>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="text-sm text-right">
-                      <div className="text-muted-foreground text-xs">Pendente</div>
-                      <div className="font-semibold">{formatMoney(g.totalPending)}</div>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() => setPagarTodas(g)}
-                      disabled={g.pending.length === 0 || isPaying}
-                    >
-                      {isPaying ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                      ) : (
-                        <CheckCheck className="h-4 w-4 mr-1" />
-                      )}
-                      Pagar tudo
-                    </Button>
-                  </div>
+          {resumo.profissionais.map((p) => (
+            <Card key={p.id} className="p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Percent className="h-4 w-4 text-primary" />
+                  <span className="font-semibold">{p.nome}</span>
+                  <Badge variant="secondary">{p.pendentes} pendente(s)</Badge>
                 </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-sm text-right">
+                    <div className="text-muted-foreground text-xs">Pendente</div>
+                    <div className="font-semibold">{formatCents(p.pendente_centavos)}</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => setConfirmar({ loja: atual!.loja, profissional: p.id })}
+                    disabled={p.pendentes === 0 || pagando === p.id}
+                  >
+                    {pagando === p.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                    ) : (
+                      <CheckCheck className="h-4 w-4 mr-1" />
+                    )}
+                    Pagar tudo
+                  </Button>
+                </div>
+              </div>
 
-                <Tabs defaultValue="pending">
-                  <TabsList>
-                    <TabsTrigger value="pending">Pendentes ({g.pending.length})</TabsTrigger>
-                    <TabsTrigger value="paid">Pagas ({g.paid.length})</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="pending" className="space-y-1">
-                    {g.pending.length === 0 ? (
-                      <p className="text-sm text-muted-foreground py-2">Sem pendências.</p>
+              <Tabs defaultValue="pending">
+                <TabsList>
+                  <TabsTrigger value="pending">Pendentes ({p.pendentes})</TabsTrigger>
+                  <TabsTrigger value="paid">Pagas ({p.pagas})</TabsTrigger>
+                </TabsList>
+                {(["pending", "paid"] as const).map((situacao) => (
+                  <TabsContent key={situacao} value={situacao} className="space-y-1">
+                    {(situacao === "pending" ? p.pendentes : p.pagas) === 0 ? (
+                      <p className="text-sm text-muted-foreground py-2">
+                        {situacao === "pending" ? "Sem pendências." : "Nenhuma paga."}
+                      </p>
                     ) : (
-                      g.pending.map((c) => (
-                        <div
-                          key={c.id}
-                          className="flex items-center justify-between text-sm py-1 border-b border-border last:border-0"
-                        >
-                          <span className="text-muted-foreground">
-                            {new Date(c.created_at).toLocaleDateString("pt-BR")}
-                          </span>
-                          <div className="flex items-center gap-3">
-                            <span className="font-medium">{formatMoney(Number(c.amount))}</span>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => payOne(c.id)}
-                              disabled={paying === c.id}
-                            >
-                              Pagar
-                            </Button>
-                          </div>
-                        </div>
-                      ))
+                      <ListaDoProfissional
+                        // as pagas mudam a cada pagamento; as pendentes só recomeçam quando preciso
+                        key={situacao === "paid" ? `v${atual!.versao}` : `r${recomeco}`}
+                        loja={atual!.loja}
+                        profissional={p.id}
+                        situacao={situacao}
+                        pagando={pagando}
+                        onPagar={pagarUma}
+                      />
                     )}
                   </TabsContent>
-                  <TabsContent value="paid" className="space-y-1">
-                    {g.paid.length === 0 ? (
-                      <p className="text-sm text-muted-foreground py-2">Nenhuma paga.</p>
-                    ) : (
-                      g.paid.slice(0, 20).map((c) => (
-                        <div
-                          key={c.id}
-                          className="flex items-center justify-between text-sm py-1 border-b border-border last:border-0"
-                        >
-                          <span className="text-muted-foreground">
-                            {c.paid_at ? new Date(c.paid_at).toLocaleDateString("pt-BR") : "—"}
-                          </span>
-                          <span className="font-medium">{formatMoney(Number(c.amount))}</span>
-                        </div>
-                      ))
-                    )}
-                  </TabsContent>
-                </Tabs>
-              </Card>
-            );
-          })}
+                ))}
+              </Tabs>
+            </Card>
+          ))}
         </div>
       )}
       <ConfirmarAcao
-        aberto={pagarTodas !== null}
-        onFechar={() => setPagarTodas(null)}
+        aberto={aPagar !== null}
+        onFechar={() => setConfirmar(null)}
         titulo="Pagar as comissões pendentes?"
         descricao={
-          pagarTodas &&
-          `${pagarTodas.pending.length === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${pagarTodas.pending.length} comissões`} de ${pagarTodas.name}, no total de ${formatMoney(pagarTodas.totalPending)}.`
+          aPagar &&
+          `${aPagar.pendentes === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${aPagar.pendentes} comissões`} de ${aPagar.nome}, no total de ${formatCents(aPagar.pendente_centavos)}.`
         }
         rotuloConfirmar="Registrar pagamento"
         destrutiva={false}
-        onConfirmar={() => (pagarTodas ? payAll(pagarTodas) : undefined)}
+        onConfirmar={pagarTudo}
       />
     </div>
+  );
+}
+
+function ListaDoProfissional({
+  loja,
+  profissional,
+  situacao,
+  pagando,
+  onPagar,
+}: {
+  loja: string;
+  profissional: string;
+  situacao: "pending" | "paid";
+  pagando: string | null;
+  onPagar: (id: string) => Promise<boolean>;
+}) {
+  const lista = usePaginasDeComissoes({ loja, profissional, situacao });
+  return (
+    <>
+      {lista.itens.map((c) => (
+        <div
+          key={c.id}
+          className="flex items-center justify-between text-sm py-1 border-b border-border last:border-0"
+        >
+          <span className="text-muted-foreground">
+            {/* só o dia: a hora vem junto, no relógio da loja */}
+            {(situacao === "paid" ? c.paga_em : c.criada_em)?.slice(0, 10) ?? "—"}
+          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-medium">{formatCents(c.centavos)}</span>
+            {situacao === "pending" ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={async () => {
+                  if (await onPagar(c.id)) lista.tirar(c.id);
+                }}
+                disabled={pagando === c.id}
+              >
+                Pagar
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ))}
+      <FimDaLista lista={lista} />
+    </>
   );
 }

@@ -43,6 +43,8 @@ const contexto = (
 ): UserContext => ({ key: `${kind}:${shopId}:${role}`, kind, role, shopId, label: "", path: "" });
 const PESSOA: Record<string, { conta: AppRoleStr[]; ativo: UserContext | null }> = {
   dona: { conta: [], ativo: contexto("admin", "owner", "loja-a") },
+  // a sócia tem o mesmo contexto: papel owner em shop_members
+  dona_socia: { conta: [], ativo: contexto("admin", "owner", "loja-a") },
   admin: { conta: [], ativo: contexto("admin", "admin", "loja-a") },
   gerente: { conta: [], ativo: contexto("admin", "manager", "loja-a") },
   recepcao: { conta: [], ativo: contexto("admin", "reception", "loja-a") },
@@ -117,6 +119,7 @@ describe("matriz de papéis", () => {
       "alterar_sessoes_usadas_direto",
       "analisar_conversa_pela_ia",
       "apagar_pacote_vendido",
+      "apagar_profissional_com_historico",
       "cancelar_e_devolver",
       "cancelar_pacote_vendido",
       "concluir_atendimento_de_colega",
@@ -135,6 +138,7 @@ describe("matriz de papéis", () => {
       "marcar_conversa_como_lida",
       "marcar_falta_de_colega",
       "marcar_falta_do_proprio",
+      "pagar_comissoes",
       "pedir_avaliacao_de_colega",
       "pedir_avaliacao_do_proprio",
       "previa_de_voz",
@@ -245,6 +249,7 @@ describe("matriz de papéis", () => {
       "ler_eventos_de_falta",
       "ler_lancamentos_financeiros",
       "ler_observacao_da_ficha",
+      "pagar_comissoes",
       "previa_do_esperado_em_caixa_confere",
       "salvar_ficha_com_observacao",
       "vender_pacote",

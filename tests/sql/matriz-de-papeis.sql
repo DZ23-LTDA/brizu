@@ -6,7 +6,7 @@
 -- authenticator com o papel e o JWT da pessoa (por isso roda como supabase_admin;
 -- ver scripts/test-db-local.mjs) e anota se a ação passou. No fim, TODAS as
 -- células que divergem do esperado saem numa mensagem só.
--- Papéis: dona (shops.owner_id), admin, gerente (manager), recepção (reception),
+-- Papéis: dona (shops.owner_id), sócia (membro owner), admin, gerente (manager), recepção (reception),
 -- profissional da loja, profissional de OUTRA loja, conta sem papel nenhum e anon.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -42,22 +42,24 @@ INSERT INTO matriz (acao, item, papel, permitido)
 SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
   -- início da matriz
   FROM (VALUES
-    ('ver_preco_de_outro_dia', 11, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
-    ('ver_preco_de_hoje', 11, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
-    ('ler_eventos_de_falta', 12, ARRAY['dona']),
-    ('vender_pacote', 13, ARRAY['dona', 'admin', 'gerente']),
-    ('cancelar_pacote_vendido', 13, ARRAY['dona', 'admin', 'gerente']),
+    ('ver_preco_de_outro_dia', 11, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('ver_preco_de_hoje', 11, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('ler_eventos_de_falta', 12, ARRAY['dona', 'dona_socia']),
+    ('vender_pacote', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('cancelar_pacote_vendido', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('alterar_sessoes_usadas_direto', 13, ARRAY[]::text[]),
     ('apagar_pacote_vendido', 13, ARRAY[]::text[]),
-    ('editar_catalogo_de_pacotes', 13, ARRAY['dona', 'admin', 'gerente']),
-    ('previa_do_esperado_em_caixa_confere', 14, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
-    ('fechar_caixa', 14, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
-    ('ler_comissoes_de_outro_profissional', 15, ARRAY['dona']),
-    ('ler_lancamentos_financeiros', 15, ARRAY['dona']),
-    ('ler_observacao_da_ficha', 62, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
-    ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'admin', 'gerente', 'recepcao'])
+    ('editar_catalogo_de_pacotes', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('previa_do_esperado_em_caixa_confere', 14, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('fechar_caixa', 14, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('ler_comissoes_de_outro_profissional', 15, ARRAY['dona', 'dona_socia']),
+    ('pagar_comissoes', 15, ARRAY['dona', 'dona_socia']),
+    ('apagar_profissional_com_historico', 15, ARRAY[]::text[]),
+    ('ler_lancamentos_financeiros', 15, ARRAY['dona', 'dona_socia']),
+    ('ler_observacao_da_ficha', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao'])
   ) AS a(acao, item, permitido)
- CROSS JOIN (VALUES ('dona'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
+ CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('sem_papel'), ('anonimo')) AS p(papel);
   -- fim da matriz
 GRANT SELECT ON matriz TO PUBLIC;
@@ -66,18 +68,18 @@ GRANT SELECT ON matriz TO PUBLIC;
 -- (dono dos atendimentos e da comissão); loja B com o seu profissional
 DO $$
 DECLARE
-  v_dona uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
+  v_dona uuid := gen_random_uuid(); v_socia uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid();
   v_gerente uuid := gen_random_uuid(); v_recep uuid := gen_random_uuid();
   v_prof uuid := gen_random_uuid(); v_colega uuid := gen_random_uuid();
   v_dona_b uuid := gen_random_uuid(); v_prof_b uuid := gen_random_uuid();
   v_solto uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_srv uuid; v_cli uuid; v_ficha_prof uuid; v_ficha_colega uuid;
-  v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_ini timestamptz;
+  v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_comissao uuid; v_ini timestamptz;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-matriz-' || u || '@teste.invalid'
-    FROM unnest(ARRAY[v_dona, v_admin, v_gerente, v_recep, v_prof, v_colega, v_dona_b, v_prof_b, v_solto]) AS u;
+    FROM unnest(ARRAY[v_dona, v_socia, v_admin, v_gerente, v_recep, v_prof, v_colega, v_dona_b, v_prof_b, v_solto]) AS u;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova Matriz A', 'prova-matriz-a-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo')
@@ -87,7 +89,7 @@ BEGIN
           now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
-    (v_loja, v_dona, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
+    (v_loja, v_dona, 'owner'), (v_loja, v_socia, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
     (v_loja, v_recep, 'reception'), (v_loja, v_prof, 'professional'), (v_loja, v_colega, 'professional'),
     (v_loja_b, v_dona_b, 'owner'), (v_loja_b, v_prof_b, 'professional')
   ON CONFLICT DO NOTHING;
@@ -113,7 +115,7 @@ BEGIN
   RETURNING id INTO v_hoje;
   -- comissão do colega; falta registrada no atendimento antigo
   INSERT INTO public.commissions (shop_id, professional_id, appointment_id, amount, status)
-  VALUES (v_loja, v_ficha_colega, v_ontem, 30, 'pending');
+  VALUES (v_loja, v_ficha_colega, v_ontem, 30, 'pending') RETURNING id INTO v_comissao;
   INSERT INTO public.barber_no_show_events (shop_id, appointment_id, scheduled_at, client_id, professional_id, charge_status)
   VALUES (v_loja, v_ontem, v_ini - interval '3 days' + interval '10 hours', v_cli, v_ficha_colega, 'pending');
   -- catálogo e pacote vendido
@@ -131,10 +133,10 @@ BEGIN
   VALUES (v_loja, v_caixa, 'suprimento', 200);
 
   INSERT INTO ids VALUES
-    ('dona', v_dona), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
+    ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('sem_papel', v_solto),
     ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
-    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('cliente', v_cli);
+    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli);
   SET LOCAL session_replication_role = origin;
 END $$;
 
@@ -229,6 +231,38 @@ BEGIN
     SELECT count(*) INTO n
       FROM (SELECT * FROM public.commissions WHERE professional_id = pg_temp.id('ficha_colega')) c
      WHERE c.amount = 30 AND c.status = 'pending';
+  WHEN 'pagar_comissoes' THEN
+    -- as duas formas de pagar da tela (uma, e todas até o instante lido), desfeitas na hora:
+    -- as duas têm de aceitar as mesmas pessoas
+    BEGIN
+      SELECT count(*) INTO n
+        FROM public.brizu_comissoes_pagar_todas(pg_temp.id('loja'), pg_temp.id('ficha_colega'), statement_timestamp(), 1, 3000) r
+       WHERE r->>'pagas' = '1';
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+              WHEN insufficient_privilege THEN n := 0;
+    END;
+    BEGIN
+      SELECT count(*) INTO depois
+        FROM public.dz23_pay_commissions(ARRAY[pg_temp.id('comissao')]) r WHERE r.status = 'paid';
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+              WHEN insufficient_privilege THEN depois := 0;
+    END;
+    IF n IS DISTINCT FROM depois THEN
+      RAISE EXCEPTION 'FALHOU: pagar todas (%) e pagar uma (%) aceitam pessoas diferentes', n, depois;
+    END IF;
+  WHEN 'apagar_profissional_com_historico' THEN
+    -- a API direta; o gatilho recusa a quem a RLS deixaria apagar
+    BEGIN
+      DELETE FROM public.professionals WHERE id = pg_temp.id('ficha_colega');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+              WHEN foreign_key_violation THEN
+                IF SQLERRM NOT LIKE 'Este profissional tem atendimentos ou comissões%' THEN RAISE; END IF;
+                n := 0;
+    END;
   WHEN 'ler_lancamentos_financeiros' THEN
     -- /admin/relatorios (src/routes/_authenticated/admin/relatorios.tsx:70): a soma
     -- das duas vendas (dinheiro 500 + pix 900) tem de chegar inteira

@@ -1,3 +1,4 @@
+import type { MinhasComissoes } from "@/lib/financeiro/comissoes";
 import { TELAS_INTERNAS_DA_SOFIA_LIBERADAS } from "@/lib/sofia/sofia-telas-internas";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -1421,19 +1422,19 @@ export const Route = createFileRoute("/api/sofia/chat")({
             execute: audited("my_commissions", async ({ days }: { days: number }) => {
               if (currentContext !== "professional" || !currentProfessionalId)
                 return { error: "forbidden" };
-              const from = new Date(Date.now() - days * 86400000).toISOString();
-              const { data } = await supabase
-                .from("commissions")
-                .select("amount, created_at, status")
-                .eq("shop_id", shopId!)
-                .eq("professional_id", currentProfessionalId)
-                .gte("created_at", from);
-              const rows = data ?? [];
-              const total = rows.reduce((s, r) => s + Number(r.amount ?? 0), 0);
+              // somadas no banco, o mesmo número da tela Minhas comissões (sem as canceladas)
+              const { data, error } = await supabase.rpc("brizu_comissoes_minhas", {
+                _shop_id: shopId!,
+                _dias: days,
+              });
+              if (error) return { error: "read_failed" };
+              const c = data as unknown as MinhasComissoes;
               return {
                 period_days: days,
-                count: rows.length,
-                total_brl: Math.round(total * 100) / 100,
+                count: c.pendentes + c.pagas,
+                total_brl: (c.pendente_centavos + c.pago_centavos) / 100,
+                pending_brl: c.pendente_centavos / 100,
+                paid_brl: c.pago_centavos / 100,
               };
             }),
           }),

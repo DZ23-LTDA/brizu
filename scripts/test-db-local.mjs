@@ -154,6 +154,8 @@ const USUARIO = new Map([
   ["supabase/verificacoes/clientes-com-clube.sql", "supabase_admin"],
   // pagar-comissoes-so-dona: dona x outra dona x gerente x super_admin x anon, via authenticator
   ["supabase/verificacoes/pagar-comissoes-so-dona.sql", "supabase_admin"],
+  // comissoes-somadas-no-banco: resumo, lista e "pagar todas" por papel (20261124003146), via authenticator
+  ["tests/sql/comissoes-somadas-no-banco.sql", "supabase_admin"],
   // checkin-janela-e-desfazer-chegada: desfazer chegada por papel e loja em modo
   // leitura (dz23_can_write libera session_user postgres), via authenticator
   ["tests/sql/checkin-janela-e-desfazer-chegada.sql", "supabase_admin"],

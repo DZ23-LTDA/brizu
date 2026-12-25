@@ -38,54 +38,48 @@ vi.mock("@/components/context-switcher", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: () =>
-      Promise.resolve({
-        data: [
-          { id: "pro-a", shop_id: "shop-a", active: true },
-          { id: "pro-b", shop_id: "shop-b", active: true },
-        ],
-        error: null,
-      }),
-    from: () => {
-      let pro = "";
+    rpc: (nome: string, args: { _shop_id: string; _antes_id?: string }) => {
+      const pro = args._shop_id === "shop-a" ? "pro-a" : "pro-b";
+      const centavos = pro === "pro-a" ? 11100 : 22200;
+      if (nome === "brizu_comissoes_lista") {
+        // o histórico vem em páginas: a primeira diz que há outra
+        const item = (id: string, situacao: string) => ({
+          id: `${id}-${pro}`,
+          situacao,
+          centavos,
+          atendimento: null,
+          criada_em: "01/12/2026 09:00",
+          paga_em: null,
+        });
+        return Promise.resolve({
+          data: args._antes_id
+            ? { itens: [item("velha", "canceled")], proximo: null }
+            : {
+                itens: [item("nova", "pending")],
+                proximo: { antes_de: "2026-12-01T12:00:00+00:00", antes_id: `nova-${pro}` },
+              },
+          error: null,
+        });
+      }
       const resposta = () => ({
-        data: [
-          {
-            id: `c-${pro}`,
-            amount: pro === "pro-a" ? 111 : 222,
-            status: "pending",
-            created_at: "2026-12-01T12:00:00Z",
-            appointment_id: null,
-          },
-        ],
+        data: { pendentes: 1200, pendente_centavos: centavos, pagas: 0, pago_centavos: 0 },
         error: null,
       });
-      const q = {
-        select: () => q,
-        eq: (c: string, v: string) => {
-          if (c === "professional_id") pro = v;
-          return q;
-        },
-        order: () => q,
-        limit: () => {
-          if (mocks.comissoesComErro > 0) {
-            mocks.comissoesComErro -= 1;
-            return Promise.resolve({ data: null, error: { message: "permission denied" } });
-          }
-          if (mocks.segurarPro === pro) {
-            return new Promise((ok) => {
-              mocks.pendentes.push(() => ok(resposta()));
-            });
-          }
-          if (mocks.segurarB && pro === "pro-b") {
-            return new Promise((ok) => {
-              mocks.soltarB = () => ok(resposta());
-            });
-          }
-          return Promise.resolve(resposta());
-        },
-      };
-      return q;
+      if (mocks.comissoesComErro > 0) {
+        mocks.comissoesComErro -= 1;
+        return Promise.resolve({ data: null, error: { message: "permission denied" } });
+      }
+      if (mocks.segurarPro === pro) {
+        return new Promise((ok) => {
+          mocks.pendentes.push(() => ok(resposta()));
+        });
+      }
+      if (mocks.segurarB && pro === "pro-b") {
+        return new Promise((ok) => {
+          mocks.soltarB = () => ok(resposta());
+        });
+      }
+      return Promise.resolve(resposta());
     },
   },
 }));
@@ -95,6 +89,16 @@ await import("@/routes/_authenticated/professional.comissoes");
 afterEach(cleanup);
 
 describe("Comissões do profissional na troca de loja", () => {
+  it("a contagem vem do banco, o histórico continua em páginas e a cancelada não aparece como pendente", async () => {
+    mocks.shop = { id: "shop-a" };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByText("1200 lançamento(s)")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Ver mais" }));
+    expect(await screen.findByText("Cancelada")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Ver mais" })).toBeNull();
+  });
   it("totais e histórico da A somem na troca; os da B aparecem quando chegam", async () => {
     mocks.shop = { id: "shop-a" };
     mocks.precisaEscolher = false;
