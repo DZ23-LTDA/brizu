@@ -237,6 +237,8 @@ const USUARIO = new Map([
   // receita-do-atendimento: concluir e cobrar geram uma receita, no dia da loja
   // (20261124003148), abrindo e fechando a comanda como authenticated
   ["tests/sql/receita-do-atendimento.sql", "supabase_admin"],
+  // pago-online-na-comanda: o sinal desconta na comanda e fica fora do caixa (20261124003149)
+  ["tests/sql/pago-online-na-comanda.sql", "supabase_admin"],
   // limpeza-baldes-de-horarios: a rotina apaga só os contadores velhos do limite da
   // consulta de horários e é só do servidor (20261124002820)
   ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],

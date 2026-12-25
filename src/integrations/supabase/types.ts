@@ -4420,6 +4420,7 @@ export type Database = {
           notes: string | null
           opened_at: string
           opened_by: string | null
+          pago_online_cents: number
           payment_method: string | null
           professional_id: string | null
           shop_id: string
@@ -4438,6 +4439,7 @@ export type Database = {
           notes?: string | null
           opened_at?: string
           opened_by?: string | null
+          pago_online_cents?: number
           payment_method?: string | null
           professional_id?: string | null
           shop_id: string
@@ -4455,6 +4457,7 @@ export type Database = {
           notes?: string | null
           opened_at?: string
           opened_by?: string | null
+          pago_online_cents?: number
           payment_method?: string | null
           professional_id?: string | null
           shop_id?: string
@@ -5849,6 +5852,7 @@ export type Database = {
           external_ref: string | null
           id: string
           kind: string
+          pago_online_cents: number
           payment_method: string | null
           shop_id: string
           updated_at: string
@@ -5867,6 +5871,7 @@ export type Database = {
           external_ref?: string | null
           id?: string
           kind: string
+          pago_online_cents?: number
           payment_method?: string | null
           shop_id: string
           updated_at?: string
@@ -5884,6 +5889,7 @@ export type Database = {
           external_ref?: string | null
           id?: string
           kind?: string
+          pago_online_cents?: number
           payment_method?: string | null
           shop_id?: string
           updated_at?: string
@@ -16496,6 +16502,13 @@ export type Database = {
         Args: { _hash: string; _starts_at: string }
         Returns: string
       }
+      brizu_pago_online_da_comanda: {
+        Args: { _comanda_id: string; _shop_id: string }
+        Returns: {
+          contestado: boolean
+          pago_cents: number
+        }[]
+      }
       brizu_pode_enviar_oferta: {
         Args: { _client_id: string; _shop_id: string }
         Returns: boolean
@@ -17457,6 +17470,7 @@ export type Database = {
           _coupon_code?: string
           _created_by?: string
           _discount_cents?: number
+          _pago_online_esperado?: number
           _payment_method: string
           _shop_id: string
         }
@@ -17465,7 +17479,9 @@ export type Database = {
           coupon_error: string
           discount_cents: number
           ok: boolean
+          pago_online_cents: number
           reason: string
+          sobra_online_cents: number
           total_cents: number
         }[]
       }

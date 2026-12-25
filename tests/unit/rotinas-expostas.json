@@ -343,6 +343,13 @@
       "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
     }
   },
+  "brizu_pago_online_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/pago-online-na-comanda.ts"
+    }
+  },
   "brizu_prever_recorrencia": {
     "papeis": ["authenticated"],
     "chamador": {

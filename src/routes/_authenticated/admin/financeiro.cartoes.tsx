@@ -67,9 +67,13 @@ function PaymentsPage() {
         .abortSignal(signal);
       // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
       if (erroSoma) throw erroSoma;
-      // resposta { linhas, fechada_sem_data } (20261124002180). Fora desse formato,
+      // resposta { linhas, comandas, fechada_sem_data } (20261124002180 e 20261124003149). Fora desse formato,
       // ou com número ilegível, é erro: nunca R$ 0,00 nem NaN na tela
-      const resposta = bruto as { linhas?: unknown; fechada_sem_data?: unknown } | null;
+      const resposta = bruto as {
+        linhas?: unknown;
+        comandas?: unknown;
+        fechada_sem_data?: unknown;
+      } | null;
       if (!resposta || typeof resposta !== "object" || !Array.isArray(resposta.linhas)) {
         throw new Error("pagamentos: resposta fora do formato");
       }
@@ -84,7 +88,9 @@ function PaymentsPage() {
       // códigos diferentes podem ter o mesmo rótulo na tela: soma por rótulo
       const byMethod = new Map<string, { count: number; total: number }>();
       let grandTotal = 0;
-      let quantidade = 0;
+      // a comanda paga em duas partes (online e no local) aparece em duas linhas: contam as comandas
+      const quantidade = Number(resposta.comandas ?? Number.NaN);
+      if (!Number.isFinite(quantidade)) throw new Error("pagamentos: número fora do formato");
       for (const l of linhas) {
         const m = rotuloMetodoPagamento(l.metodo);
         const qtd = Number(l.quantidade);
@@ -97,7 +103,6 @@ function PaymentsPage() {
         cur.total += valor;
         byMethod.set(m, cur);
         grandTotal += valor;
-        quantidade += qtd;
       }
       return {
         indisponivel: false as const,

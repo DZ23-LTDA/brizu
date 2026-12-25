@@ -829,6 +829,7 @@
 "notes",
 "opened_at",
 "opened_by",
+"pago_online_cents",
 "payment_method",
 "professional_id",
 "shop_id",
@@ -1055,6 +1056,7 @@
 "entry_date",
 "id",
 "kind",
+"pago_online_cents",
 "payment_method",
 "shop_id",
 "updated_at"

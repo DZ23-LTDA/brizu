@@ -87,6 +87,7 @@ import {
   cancelarComDevolucao,
   type RespostaDoCancelamento,
   type Devolucao,
+  avisarComandaAberta,
 } from "@/lib/financeiro/devolver-no-cancelamento";
 import { applyCancellationPolicy } from "@/lib/financeiro/revenue-protection.functions";
 import {
@@ -922,6 +923,7 @@ function AgendaPage() {
           ? `Agendamento de ${apt?.client?.name ?? "Cliente"} confirmado`
           : "Atualizado",
     );
+    avisarComandaAberta(result);
     try {
       // aviso ao cliente, Google Agenda e oferta da vaga NÃO saem mais daqui: o
       // gatilho de status enfileira tudo na mesma transação (outbox_events,

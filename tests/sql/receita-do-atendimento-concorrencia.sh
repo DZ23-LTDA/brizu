@@ -1,7 +1,8 @@
 #!/bin/sh
 # Fechar a comanda e concluir o MESMO atendimento ao mesmo tempo (migração 20261124003148): nas duas
 # ordens a segunda conexão ESPERA a trava da linha do atendimento, não há impasse, e fica uma receita
-# só, a da comanda. E duas aberturas simultâneas devolvem a mesma comanda.
+# só, a da comanda. Duas aberturas simultâneas devolvem a mesma comanda. E fechar e devolver o sinal ao
+# mesmo tempo (20261124003149) se enfileiram: a comanda nunca desconta um valor que está voltando.
 # Rodar: sh tests/sql/receita-do-atendimento-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -21,6 +22,10 @@ SERV=00000000-0000-4000-8000-0000000031a4
 AG1=00000000-0000-4000-8000-0000000031b1
 AG2=00000000-0000-4000-8000-0000000031b2
 AG3=00000000-0000-4000-8000-0000000031b3
+AG4=00000000-0000-4000-8000-0000000031b4
+AG5=00000000-0000-4000-8000-0000000031b5
+PAG4=00000000-0000-4000-8000-0000000031c4
+PAG5=00000000-0000-4000-8000-0000000031c5
 SLUG=conc-atend-receita-teste
 EMAIL=conc-atend-receita@teste.invalid
 
@@ -32,12 +37,14 @@ EMAIL=conc-atend-receita@teste.invalid
 SESSOES_DA_PROVA="application_name ~ '^conc-atendrec-[0-9a-f]{12}(-|\$)'"
 CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
   + (select count(*) from auth.users where id='$DONO' and email='$EMAIL')
-  + (select count(*) from public.outbox_events where aggregate_id in ('$AG1','$AG2','$AG3'))"
+  + (select count(*) from public.outbox_events where aggregate_id in ('$AG1','$AG2','$AG3','$AG4','$AG5'))"
 apagar_sobras() {
   ALHEIO=$($DB -c "select count(*) from auth.users where id='$DONO' and coalesce(email, '') <> '$EMAIL'")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona desta prova é de outro usuário; nada apagado"; return 1; }
-  # a fila de eventos não sai com a loja: as linhas dos três atendimentos saem pelo id
-  apagar_e_conferir "delete from public.outbox_events where aggregate_id in ('$AG1','$AG2','$AG3');
+  # a fila de eventos não sai com a loja: as linhas dos cinco atendimentos saem pelo id; a devolução
+  # segura o pagamento (RESTRICT), então sai antes da loja
+  apagar_e_conferir "delete from public.outbox_events where aggregate_id in ('$AG1','$AG2','$AG3','$AG4','$AG5');
+    delete from public.customer_payment_refunds where payment_id in ('$PAG4','$PAG5');
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
     delete from auth.users where id='$DONO' and email='$EMAIL'
       and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
@@ -125,7 +132,7 @@ apagar_sobras || { echo "FALHOU: não consegui limpar as sobras de execução an
 registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
 DA_VEZ=1
 
-# três atendimentos de R$ 50
+# cinco atendimentos de R$ 50; os dois últimos com R$ 20 pagos online
 LOJA=$($DB <<SQL | tail -1
 INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
 VALUES ('$DONO','00000000-0000-0000-0000-000000000000','authenticated','authenticated','$EMAIL',now(),now(),now());
@@ -139,7 +146,12 @@ INSERT INTO public.services (id, shop_id, name, price, duration_minutes) VALUES 
 INSERT INTO public.appointments (id, shop_id, client_id, professional_id, service_id, starts_at, ends_at, price, status)
 SELECT ag::uuid, :'loja', '$CLI', '$PROF', '$SERV', d, d + interval '30 minutes', 50, 'confirmed'
   FROM (VALUES ('$AG1', date_trunc('day', now()) + interval '15 hours'), ('$AG2', date_trunc('day', now()) + interval '16 hours'),
-               ('$AG3', date_trunc('day', now()) + interval '17 hours')) AS x(ag, d);
+               ('$AG3', date_trunc('day', now()) + interval '17 hours'), ('$AG4', date_trunc('day', now()) + interval '18 hours'),
+               ('$AG5', date_trunc('day', now()) + interval '19 hours')) AS x(ag, d);
+INSERT INTO public.customer_payments
+  (id, shop_id, appointment_id, client_id, amount_cents, deposit_amount_cents, refunded_cents, method, status, provider, provider_payment_id)
+SELECT p::uuid, :'loja', ag::uuid, '$CLI', 2000, 0, 0, 'CARD', 'PAID', 'STRIPE', 'pi_prova' || replace(p, '-', '')
+  FROM (VALUES ('$PAG4', '$AG4'), ('$PAG5', '$AG5')) AS x(p, ag);
 SELECT :'loja';
 SQL
 )
@@ -184,6 +196,24 @@ segurar "$DONA" "$(abrir $AG3)" instrucao
 no_meio "$DONA" "$(abrir $AG3);" "duas aberturas"
 C3=$($DB -c "select string_agg(id::text, ',') from public.comandas where appointment_id = '$AG3'")
 [ -n "$C3" ] && [ "$R" = "$C3" ] || { echo "FALHOU: duas aberturas; a segunda devolveu '$R' e o banco tem '$C3'"; exit 1; }
+
+# 4) devolvendo o sinal, o fechamento espera e recusa: o desconto que a tela mostrou não vale mais
+fechar_com_sinal() { printf "SELECT ok || ':' || coalesce(reason, '-') || ':' || pago_online_cents FROM public.dz23_close_comanda('%s', '%s', 'pix', 0, NULL, NULL, 2000)" "$LOJA" "$1"; }
+devolver() { printf "SELECT status FROM public.brizu_reservar_estorno('%s', NULL, 'prova-%s', '%s', true)" "$1" "$1" "$DONO"; }
+C4=$(printf '%s\n%s;\n' "$DONA" "$(abrir $AG4)" | $DB -q | tail -1)
+segurar "" "$(devolver $PAG4)" instrucao
+no_meio "$DONA" "$(fechar_com_sinal "$C4");" "fechar durante a devolução"
+[ "$R" = "false:pago_online_mudou:0" ] || { echo "FALHOU: fechar durante a devolução devolveu '$R'"; exit 1; }
+L=$($DB -c "select status from public.comandas where id = '$C4'")$(livro $AG4)
+[ "$L" = "opennada" ] || { echo "FALHOU: a comanda recusada devia seguir aberta e sem receita; tem $L"; exit 1; }
+
+# 5) fechando, a devolução espera e só reserva depois: a comanda descontou o que valia
+C5=$(printf '%s\n%s;\n' "$DONA" "$(abrir $AG5)" | $DB -q | tail -1)
+segurar "$DONA" "$(fechar_com_sinal "$C5")" instrucao
+no_meio "" "$(devolver $PAG5);" "devolver durante o fechamento"
+[ "$R" = "RESERVED" ] || { echo "FALHOU: devolver durante o fechamento devolveu '$R'"; exit 1; }
+N=$($DB -c "select pago_online_cents from public.finance_entries where comanda_id = '$C5'")
+[ "$N" = "2000" ] || { echo "FALHOU: a receita devia ter 2000 online; tem '$N'"; exit 1; }
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

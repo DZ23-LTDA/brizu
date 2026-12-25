@@ -20,6 +20,7 @@ const estado = vi.hoisted(() => ({
   // G1b: a loja do check-in é lida à parte, pelo shop_id que a função devolveu
   leituraLoja: true as boolean,
   tabelas: [] as string[],
+  comandasAbertas: [] as Array<{ id: string }>,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -63,6 +64,7 @@ function cliente(quem: string) {
         estado.updates += 1;
         return q;
       };
+      q.limit = async () => ({ data: estado.comandasAbertas, error: null });
       q.maybeSingle = async () =>
         quem === "admin" && tabela === "shops"
           ? {
@@ -179,6 +181,23 @@ describe("setAppointmentStatusServer (confirmar, voltar a pendente, falta)", () 
       ok: true,
       falta: { eventId: "evt-1", chargeAmount: 16.67 },
     });
+  });
+
+  it("falta com comanda ainda aberta avisa; confirmar nem procura comanda", async () => {
+    estado.comandasAbertas = [{ id: "com-1" }];
+    estado.resposta = {
+      ok: true,
+      status: "no_show",
+      idempotente: false,
+      event_id: "evt-1",
+      charge_amount: 0,
+    };
+    expect(await mudar("no_show")).toMatchObject({ ok: true, comandaAberta: true });
+    estado.tabelas = [];
+    estado.resposta = { ok: true, status: "confirmed", idempotente: false };
+    expect(await mudar("confirmed")).toMatchObject({ ok: true, comandaAberta: false });
+    expect(estado.tabelas).not.toContain("comandas");
+    estado.comandasAbertas = [];
   });
 
   it("confirmar não devolve evento de falta", async () => {

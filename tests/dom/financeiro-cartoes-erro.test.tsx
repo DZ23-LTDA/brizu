@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   loja: { id: "shop-a" } as null | { id: string },
   carregandoLoja: false,
   linhas: [] as Array<{ metodo: string | null; quantidade: number; liquido_cents: number }>,
+  // quantas comandas fechadas; null = uma por linha contada
+  comandas: null as number | null,
   // id de uma comanda fechada sem data (20261124002180); null = nenhuma
   semData: null as string | null,
   // resposta crua da RPC, quando o teste quer um formato fora do contrato
@@ -51,7 +53,11 @@ vi.mock("@/integrations/supabase/client", () => ({
         const data =
           mocks.bruto !== undefined
             ? mocks.bruto
-            : { linhas: mocks.linhas, fechada_sem_data: mocks.semData };
+            : {
+                linhas: mocks.linhas,
+                comandas: mocks.comandas ?? mocks.linhas.reduce((n, l) => n + l.quantidade, 0),
+                fechada_sem_data: mocks.semData,
+              };
         return Promise.resolve({ data, error: null });
       },
     }),
@@ -83,6 +89,7 @@ beforeEach(() => {
   mocks.carregandoLoja = false;
   mocks.linhas = TRES_METODOS;
   mocks.semData = null;
+  mocks.comandas = null;
   mocks.bruto = undefined;
   mocks.chamadas = [];
   mocks.tabelasLidas = [];
@@ -101,6 +108,18 @@ describe("Pagamentos por método", () => {
     expect(screen.queryByText(/^credit$/i)).toBeNull();
     expect(mocks.chamadas.map((c) => c.nome)).toEqual(["brizu_financeiro_pagamentos"]);
     expect(mocks.tabelasLidas).toEqual([]);
+  });
+
+  it("comanda paga em duas partes aparece nas duas formas e conta uma vez", async () => {
+    mocks.linhas = [
+      { metodo: "cash", quantidade: 1, liquido_cents: 3000 },
+      { metodo: "online", quantidade: 1, liquido_cents: 2000 },
+    ];
+    mocks.comandas = 1;
+    renderizar();
+    expect(await screen.findByText("1 comandas fechadas")).toBeTruthy();
+    expect(screen.getByText("Pago online")).toBeTruthy();
+    expect(screen.getAllByText(/R\$\s*50,00/).length).toBeGreaterThan(0);
   });
 
   it("leitura que falha: aviso com Tentar de novo, nunca R$ 0,00 / nenhuma comanda", async () => {

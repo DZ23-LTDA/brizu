@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Devolucao, SituacaoDaDevolucao } from "@/lib/financeiro/devolver-no-cancelamento";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { logger } from "@/lib/infra/logger";
 
 // ============================================================
 // Consumption (§29): ServiceConsumptionTemplate + ActualConsumption.
@@ -29,6 +32,25 @@ function knownConsumptionError(message: string) {
   if (message.includes("invalid_template_items")) return "INVALID_TEMPLATE_ITEMS" as const;
   if (message.includes("service_not_found")) return "SERVICE_NOT_FOUND" as const;
   return null;
+}
+
+/**
+ * Sobrou comanda aberta do atendimento cancelado ou em falta? O banco cancela junto a que só tem o
+ * serviço dele; com outros itens ela fica (20261124003149). É só um aviso: a falha aqui não desfaz nem
+ * esconde o que já foi gravado.
+ */
+async function temComandaAberta(sessao: SupabaseClient<Database>, appointmentId: string) {
+  const { data, error } = await sessao
+    .from("comandas")
+    .select("id")
+    .eq("appointment_id", appointmentId)
+    .eq("status", "open")
+    .limit(1);
+  if (error) {
+    logger.error("[comandas] conferir a comanda do cancelado falhou", error, { appointmentId });
+    return false;
+  }
+  return (data ?? []).length > 0;
 }
 
 /** Lista templates de consumo esperado por serviço (fonte do Expected). */
@@ -199,6 +221,7 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
         consumptionsCreated: 0,
         stockMovementsCreated: 0,
         ...(devolucao ? { devolucao } : {}),
+        comandaAberta: await temComandaAberta(context.supabase, data.appointmentId),
       };
     }
 
@@ -276,6 +299,10 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
         consumptionsCreated: 0,
         stockMovementsCreated: 0,
         ...(falta ? { falta } : {}),
+        // só a falta tira a comanda; confirmar e voltar a pendente não mexem nela
+        comandaAberta:
+          data.status === "no_show" &&
+          (await temComandaAberta(context.supabase, data.appointmentId)),
       };
     }
 

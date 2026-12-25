@@ -43,6 +43,7 @@ import {
   cancelarComDevolucao,
   type RespostaDoCancelamento,
   type Devolucao,
+  avisarComandaAberta,
 } from "@/lib/financeiro/devolver-no-cancelamento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
@@ -220,6 +221,7 @@ function TodayOperationalPage() {
           : `Atendimento concluído com ${result.consumptionsCreated} baixa(s) de insumo.`
         : "Status atualizado",
     );
+    avisarComandaAberta(result);
     void load();
     return result;
   }

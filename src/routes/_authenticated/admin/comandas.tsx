@@ -11,6 +11,8 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { previstoAoFechar, valorDaComanda } from "@/lib/financeiro/comanda-valores";
 import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
+import { contaComOnline, lerPagoOnline } from "@/lib/financeiro/pago-online-na-comanda";
+import { TEXTOS_DO_ONLINE } from "@/lib/financeiro/textos-do-pago-online";
 import {
   abrirComandaDoAtendimento,
   atendimentosDeHojeSemComanda,
@@ -56,6 +58,9 @@ type Comanda = {
   notes: string | null;
   client_id: string | null;
   professional_id: string | null;
+  appointment_id: string | null;
+  /** quanto do total veio online; gravado no fechamento */
+  pago_online_cents: number;
   /** só no detalhe: a comanda aberta pelo atendimento já nasce com os dois */
   client?: { name: string } | null;
   professional?: { name: string } | null;
@@ -368,6 +373,14 @@ function ComandaDetail({
     },
   });
 
+  // o que o atendimento já tem pago online: quem cobra pede só o que falta
+  const temAtendimento = comanda?.status === "open" && !!comanda.appointment_id;
+  const online = useQuery({
+    enabled: temAtendimento,
+    queryKey: ["comanda-online", shopId, comandaId, acesso],
+    queryFn: () => lerPagoOnline(shopId, comandaId),
+  });
+
   const [serviceId, setServiceId] = useState<string>("");
   const [customName, setCustomName] = useState("");
   const [customPrice, setCustomPrice] = useState("");
@@ -458,8 +471,25 @@ function ComandaDetail({
     atualizar();
   }
 
+  // o que o fechamento vai gravar: soma dos itens menos o desconto digitado (mesma
+  // regra de dz23_close_comanda). Sem valor previsto com cupom, desconto ilegível ou
+  // itens ainda carregando/recarregando (nunca "R$ 0,00" por lista vazia). O valor que
+  // vale é o que o servidor devolve no aviso de comanda fechada.
+  const previsto =
+    itensCarregados && !itensAtualizando
+      ? previstoAoFechar(items, {
+          centavos: centavosDoCampo(discount),
+          temCupom: couponCode.trim().length > 0,
+        })
+      : null;
+  // o sinal é do serviço: numa comanda só com produto ele não desconta (regra do banco)
+  const pagoOnline = items.some((i) => i.kind === "service") ? (online.data?.centavos ?? 0) : 0;
+  // enquanto não se sabe o que já foi pago, o botão não mostra valor nenhum
+  const conta = temAtendimento && !online.isSuccess ? null : contaComOnline(previsto, pagoOnline);
+  const semFalta = pagoOnline > 0 && conta?.falta === 0;
+
   async function closeComanda() {
-    if (!payment) return toast.error("Selecione a forma de pagamento");
+    if (!payment && !semFalta) return toast.error("Selecione a forma de pagamento");
     if (!items.length) return toast.error("Adicione ao menos um item");
     setClosing(true);
 
@@ -485,10 +515,12 @@ function ComandaDetail({
       {
         _shop_id: shopId,
         _comanda_id: comandaId,
-        _payment_method: payment,
+        _payment_method: semFalta ? null : payment,
         _discount_cents: Number.isFinite(manual) ? manual : 0,
         _coupon_code: code || null,
         _created_by: userId,
+        // o que esta tela mostrou: se mudou (devolução, outro pagamento), o banco recusa
+        _pago_online_esperado: pagoOnline,
       } as never,
     );
     setClosing(false);
@@ -502,9 +534,14 @@ function ComandaDetail({
           coupon_error: string | null;
           cash_linked: boolean;
           reason: string | null;
+          sobra_online_cents: number;
         }
       | undefined;
 
+    if (!res?.ok && res?.reason === "pago_online_mudou") {
+      void qc.invalidateQueries({ queryKey: ["comanda-online", shopId, comandaId] });
+      return toast.error(TEXTOS_DO_ONLINE.mudou);
+    }
     if (!res?.ok) {
       const motivos: Record<string, string> = {
         comanda_nao_encontrada: "Comanda não encontrada.",
@@ -536,6 +573,7 @@ function ComandaDetail({
           ".",
       );
     }
+    if (res.sobra_online_cents > 0) toast.warning(TEXTOS_DO_ONLINE.sobra(res.sobra_online_cents));
 
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
@@ -574,18 +612,6 @@ function ComandaDetail({
 
   const isOpen = comanda.status === "open";
   const cancelada = comanda.status === "canceled";
-  // o que o fechamento vai gravar: soma dos itens menos o desconto digitado (mesma
-  // regra de dz23_close_comanda). Sem valor previsto com cupom, desconto ilegível ou
-  // itens ainda carregando/recarregando (nunca "R$ 0,00" por lista vazia). O valor que
-  // vale é o que o servidor devolve no aviso de comanda fechada.
-  const previsto =
-    itensCarregados && !itensAtualizando
-      ? previstoAoFechar(items, {
-          centavos: centavosDoCampo(discount),
-          temCupom: couponCode.trim().length > 0,
-        })
-      : null;
-
   return (
     <Card className="p-5 space-y-4">
       <div className="flex items-center justify-between">
@@ -600,6 +626,14 @@ function ComandaDetail({
           ) : null}
           {/* cancelada não tem cobrança: sem valor no cabeçalho nem nos itens */}
           <h2 className="text-xl font-semibold">{cancelada ? "Sem cobrança" : fmt(valor)}</h2>
+          {comanda.status === "closed" && comanda.pago_online_cents > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Pago online {fmt(comanda.pago_online_cents)}
+              {valor > comanda.pago_online_cents
+                ? `, no local ${fmt(valor - comanda.pago_online_cents)}`
+                : null}
+            </p>
+          ) : null}
         </div>
         <Badge variant={isOpen ? "default" : "secondary"}>
           {comanda.status === "open"
@@ -684,23 +718,25 @@ function ComandaDetail({
           </div>
 
           <div className="border-t pt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div>
-              <label htmlFor="comanda-pagamento" className="text-xs text-muted-foreground">
-                Forma de pagamento
-              </label>
-              <Select value={payment} onValueChange={setPayment}>
-                <SelectTrigger id="comanda-pagamento">
-                  <SelectValue placeholder="Selecionar…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {PAYMENTS.map((p) => (
-                    <SelectItem key={p.value} value={p.value}>
-                      {p.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {semFalta ? null : (
+              <div>
+                <label htmlFor="comanda-pagamento" className="text-xs text-muted-foreground">
+                  Forma de pagamento
+                </label>
+                <Select value={payment} onValueChange={setPayment}>
+                  <SelectTrigger id="comanda-pagamento">
+                    <SelectValue placeholder="Selecionar…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAYMENTS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div>
               <label htmlFor="comanda-desconto" className="text-xs text-muted-foreground">
                 Desconto R$
@@ -731,17 +767,60 @@ function ComandaDetail({
             </p>
           )}
 
+          {temAtendimento && online.isError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 text-sm text-destructive"
+            >
+              <span>{TEXTOS_DO_ONLINE.naoConferido}</span>
+              <Button variant="outline" size="sm" onClick={() => void online.refetch()}>
+                Tentar de novo
+              </Button>
+            </div>
+          ) : null}
+          {online.data?.contestado ? (
+            <p className="text-sm text-muted-foreground">{TEXTOS_DO_ONLINE.contestado}</p>
+          ) : null}
+          {pagoOnline > 0 ? (
+            conta && previsto !== null ? (
+              <dl
+                aria-label="Conta da comanda"
+                className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-4 text-sm"
+              >
+                <dt>Total</dt>
+                <dd className="text-right tabular-nums">{fmt(previsto)}</dd>
+                <dt>Pago online</dt>
+                <dd className="text-right tabular-nums">{fmt(conta.usado)}</dd>
+                <dt className="font-semibold">Falta receber</dt>
+                <dd className="text-right font-semibold tabular-nums">{fmt(conta.falta)}</dd>
+              </dl>
+            ) : (
+              <p className="text-sm">{TEXTOS_DO_ONLINE.descontaAoFechar(pagoOnline)}</p>
+            )
+          ) : null}
+          {conta && conta.sobra > 0 ? (
+            <p className="text-sm">{TEXTOS_DO_ONLINE.sobra(conta.sobra)}</p>
+          ) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button variant="ghost" onClick={() => setConfirmandoCancelar(true)}>
               <X className="h-4 w-4 mr-1" /> Cancelar
             </Button>
-            <Button onClick={closeComanda} disabled={closing}>
+            {/* sem saber o que já foi pago, fechar cobraria duas vezes */}
+            <Button
+              onClick={closeComanda}
+              disabled={closing || (temAtendimento && !online.isSuccess)}
+            >
               {closing ? (
                 <Loader2 className="h-4 w-4 mr-1 animate-spin" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 mr-1" />
               )}
-              {previsto === null ? "Fechar comanda" : `Fechar comanda (${fmt(previsto)})`}
+              {conta === null
+                ? "Fechar comanda"
+                : pagoOnline > 0
+                  ? `Fechar comanda (receber ${fmt(conta.falta)})`
+                  : `Fechar comanda (${fmt(conta.falta)})`}
             </Button>
           </div>
         </>

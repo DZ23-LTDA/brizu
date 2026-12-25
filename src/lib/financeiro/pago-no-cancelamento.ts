@@ -29,7 +29,7 @@ export const TEXTOS_DO_PAGO = {
   devolucaoFalhou:
     "Atendimento cancelado, mas a devolução não foi confirmada. Abra o atendimento na Agenda e confira em Estornar.",
   cancelamentoIncerto:
-    "Não deu para confirmar o cancelamento nem a devolução. Confira o atendimento e o pagamento na Agenda.",
+    "Não foi possível confirmar o cancelamento nem a devolução. Confira o atendimento e o pagamento na Agenda.",
   jaEstavaCancelado:
     "Este atendimento já estava cancelado. Nada foi devolvido agora: confira o pagamento na Agenda.",
   cliente: (centavos: number) =>

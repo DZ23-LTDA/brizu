@@ -39,6 +39,7 @@ const MENSAGEM = "55555555-5555-4555-8555-555555555555";
 const estado = vi.hoisted(() => ({
   efeitos: [] as string[],
   podeEscrever: true,
+  comandaAberta: { data: [], error: null } as { data: unknown; error: unknown },
   surveySentAt: null as string | null,
   statusDoAtendimento: "completed",
   limitePermite: true,
@@ -288,12 +289,19 @@ function sessao(papel: string) {
       };
       q.order = () => q;
       // as mensagens da conversa: uma, e nenhuma mais nova que ela
-      q.limit = async () => ({
-        data: filtros["created_at>"]
-          ? []
-          : [{ direction: "inbound", body: "oi", created_at: "2031-01-01T09:00:00Z" }],
-        error: null,
-      });
+      q.limit = async () => {
+        if (tabela === "comandas") {
+          if (filtros.appointment_id !== AP_PROPRIO || filtros.status !== "open")
+            throw new Error("comanda de outro atendimento ou situação");
+          return estado.comandaAberta;
+        }
+        return {
+          data: filtros["created_at>"]
+            ? []
+            : [{ direction: "inbound", body: "oi", created_at: "2031-01-01T09:00:00Z" }],
+          error: null,
+        };
+      };
       q.maybeSingle = async () => {
         if (tabela === "whatsapp_conversations")
           return {
@@ -374,7 +382,12 @@ const cancelarEDevolver = (papel: string, pagamentoId = PAGAMENTO) =>
       devolver: { pagamentoId, saldoCentavos: 1500 },
     },
     papel,
-  ) as Promise<{ ok: boolean; idempotentHit?: boolean; devolucao?: string }>;
+  ) as Promise<{
+    ok: boolean;
+    idempotentHit?: boolean;
+    devolucao?: string;
+    comandaAberta?: boolean;
+  }>;
 
 /** true = a ação aconteceu (o efeito com a chave de serviço foi feito) */
 const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = {
@@ -469,6 +482,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   estado.efeitos = [];
+  estado.comandaAberta = { data: [], error: null };
   estado.podeEscrever = true;
   estado.surveySentAt = null;
   estado.statusDoAtendimento = "completed";
@@ -719,6 +733,19 @@ describe("cancelar e devolver num pedido só", () => {
     const outro = "77777777-7777-4777-8777-777777777777";
     expect(await cancelarEDevolver("dona", outro)).toMatchObject({ devolucao: "falhou" });
     expect(estado.efeitos).toEqual(["cancelou"]);
+  });
+
+  it("diz se sobrou comanda aberta; a leitura que falha não esconde o cancelamento", async () => {
+    expect(await cancelarEDevolver("dona")).toMatchObject({ ok: true, comandaAberta: false });
+    estado.comandaAberta = { data: [{ id: "com-1" }], error: null };
+    expect(await cancelarEDevolver("dona")).toMatchObject({ ok: true, comandaAberta: true });
+    estado.comandaAberta = { data: null, error: { message: "caiu" } };
+    expect(await cancelarEDevolver("dona")).toMatchObject({ ok: true, comandaAberta: false });
+    expect(estado.logErro).toHaveBeenCalledWith(
+      expect.stringContaining("comanda"),
+      { message: "caiu" },
+      { appointmentId: AP_PROPRIO },
+    );
   });
 
   it("devolver sem cancelar é pedido inválido", async () => {

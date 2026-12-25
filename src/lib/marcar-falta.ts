@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { avisarComandaAberta } from "@/lib/financeiro/devolver-no-cancelamento";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
@@ -20,7 +21,12 @@ import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
  */
 
 type ResultadoDoStatus =
-  | { ok: true; idempotentHit?: boolean; falta?: { eventId: string; chargeAmount: number } }
+  | {
+      ok: true;
+      idempotentHit?: boolean;
+      comandaAberta?: boolean;
+      falta?: { eventId: string; chargeAmount: number };
+    }
   | { ok: false; code: string };
 
 type PassosDaFalta = {
@@ -40,7 +46,7 @@ type ResultadoDaFalta =
 
 /** A tela recarrega a lista, que mostra o estado real (o banco grava falta+evento juntos). */
 export const MENSAGEM_FALTA_SEM_CONFIRMACAO =
-  "Não deu para confirmar o registro da falta. A lista foi recarregada: confira o atendimento.";
+  "Não foi possível confirmar o registro da falta. A lista foi recarregada: confira o atendimento.";
 
 const MENSAGEM_REGISTRO_RECUSADO =
   "A falta não foi registrada para cobrança: o atendimento não está mais marcado como falta.";
@@ -95,6 +101,7 @@ export async function marcarFalta(
     return { tipo: "status_falhou" };
   }
   if (!status.ok) return { tipo: "status_recusado", code: status.code };
+  avisarComandaAberta(status);
   // o banco gravou o evento junto com a falta: nada mais a fazer
   if (status.falta) return { tipo: "ok", valorGravado: status.falta.chargeAmount };
   logger.error("[falta] resposta sem o evento de cobrança (contrato)", { appointmentId });

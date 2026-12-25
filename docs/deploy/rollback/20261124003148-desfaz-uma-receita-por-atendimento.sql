@@ -4,6 +4,8 @@
 -- cobrado, e o que o desconto de 100% tirou não volta sozinho.
 -- brizu_historico_do_livro só sai se estiver vazia: com linhas, ela é o rastro do dinheiro e fica, só
 -- leitura e sem quem grave (a migração, reaplicada, a aproveita).
+-- private.brizu_dia_da_loja é usada por migrações posteriores (003149, a ficha de saúde e a venda de pacote):
+-- desfaça ANTES todas as que a chamam, senão elas param de funcionar.
 -- Ordem: primeiro o app volta (as telas chamam brizu_abrir_comanda_do_atendimento), depois este SQL.
 -- No mesmo procedimento: tirar o arquivo da migração e a versão 3148 da lista do pré-voo, e reverter o
 -- roteiro de ACL do corte.

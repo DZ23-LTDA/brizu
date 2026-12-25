@@ -1553,6 +1553,24 @@ livro, e usa o fuso da loja no dia do lançamento. Não corrige o passado.
   `docs/deploy/rollback/20261124003148-desfaz-uma-receita-por-atendimento.sql`. Volta a receita em dobro; os
   lançamentos já gravados ficam como estão, e a tabela do histórico só sai se estiver vazia.
 
+### 1.47 O que já foi pago online desconta na comanda (migração 003149)
+
+A comanda pedia o total cheio de quem já tinha pago o sinal pelo site, e o caixa esperava em dinheiro um valor que
+nunca passou pela gaveta. A migração guarda em `pago_online_cents` (comandas e livro) quanto do total veio online:
+é parte do valor, nunca soma. O caixa espera só o resto. Cancelar o atendimento ou marcar falta cancela junto a
+comanda aberta que só tem o serviço dele. Não corrige comandas já fechadas.
+
+- **Antes do push:** nada a conferir em dados. Exige a 003148.
+- **Ordem:** a migração ANTES do app novo: a tela lê a coluna e chama `brizu_pago_online_da_comanda`. A tela
+  antiga (aba ou aplicativo aberto desde antes) segue fechando comanda sem pagamento online; com ele o banco
+  recusa e nada é cobrado errado: basta recarregar.
+- **Depois:** regere a ACL do corte (Etapa 4): entra `brizu_pago_online_da_comanda` e muda a assinatura de
+  `dz23_close_comanda`.
+- **Voltar atrás:** feche antes os caixas abertos (sem a migração, o esperado em dinheiro volta a contar a parte
+  paga online das comandas já fechadas nessa sessão) e as comandas abertas com pagamento online (voltam a pedir o
+  total cheio), volte o app e rode `docs/deploy/rollback/20261124003149-desfaz-pago-online-na-comanda.sql`. Se
+  sobrar alguma comanda dessas, ele avisa com os ids e segue: numa emergência a volta não pode travar.
+
 ### 1.49 Prontidão gravada, cursor nas buscas e cidades da vitrine (migração 003150, R58 F1)
 
 Cria `private.brizu_prontidao_loja` (a prontidão de cada loja e o instante em que ela pode virar sozinha),

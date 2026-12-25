@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
+import { TEXTOS_DO_ONLINE } from "@/lib/financeiro/textos-do-pago-online";
 
 /** O que a dona escolheu na caixa de cancelar: devolver ESTE valor, o que ela leu. */
 export type Devolucao = { pagamentoId: string; saldoCentavos: number };
@@ -38,4 +39,13 @@ export async function cancelarComDevolucao(
   else if (r.devolucao === "devolvida") toast.success(TEXTOS_DO_PAGO.devolvido);
   else if (r.devolucao === "pedida") toast.success(TEXTOS_DO_PAGO.devolucaoPedida);
   else toast.error(TEXTOS_DO_PAGO.devolucaoFalhou);
+}
+
+/**
+ * O banco cancela junto a comanda que só tem o serviço do atendimento (20261124003149). Com outros itens
+ * ela fica aberta, e quem cancelou ou marcou a falta precisa saber.
+ */
+export function avisarComandaAberta(r: object) {
+  if ("comandaAberta" in r && r.comandaAberta === true)
+    toast.warning(TEXTOS_DO_ONLINE.comandaContinuaAberta);
 }

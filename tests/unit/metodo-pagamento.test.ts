@@ -9,6 +9,7 @@ describe("rotuloMetodoPagamento", () => {
     ["pix", "PIX"],
     ["credit", "Crédito"],
     ["debit", "Débito"],
+    ["online", "Pago online"],
     ["CASH", "Dinheiro"],
     [" debit ", "Débito"],
   ])("%j vira %j", (gravado, rotulo) => {

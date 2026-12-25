@@ -7,9 +7,9 @@
  * contexto "owner" do chat vale para dona, admin e gerente. Agora leem por RPCs
  * só da dona, que conferem a dona na MESMA instrução da leitura:
  *  - query_financial -> brizu_sofia_receita_atendimentos (migração 20261124002680);
- *  - query_payments  -> brizu_financeiro_pagamentos (2160/2180, a mesma da tela
- *    de Pagamentos: soma de total_cents, que já é o líquido, e o sinal de
- *    comanda fechada sem data).
+ *  - query_payments  -> brizu_financeiro_pagamentos (2160/2180/3149, a mesma da
+ *    tela de Pagamentos: soma de total_cents, que já é o líquido, quantas comandas e
+ *    o sinal de comanda fechada sem data).
  * Quem não é a dona recebe { info } com a frase fixa, sem número nenhum; erro
  * técnico vai para o log e a Sofia recebe uma frase, nunca a mensagem do banco.
  * Leitura pura: nada aqui grava.
@@ -99,7 +99,11 @@ export async function resumoDosPagamentos(
     _fim: new Date(agora + 60_000).toISOString(),
   });
   if (error) return negado("query_payments", shopId, error);
-  const resposta = data as { linhas?: unknown; fechada_sem_data?: string | null } | null;
+  const resposta = data as {
+    linhas?: unknown;
+    comandas?: unknown;
+    fechada_sem_data?: string | null;
+  } | null;
   if (!resposta || !Array.isArray(resposta.linhas)) {
     return negado("query_payments", shopId, { message: "resposta sem as linhas" });
   }
@@ -112,7 +116,11 @@ export async function resumoDosPagamentos(
     return { info: PAGAMENTOS_COM_COMANDA_SEM_DATA };
   }
   const linhas = resposta.linhas as LinhaPagamento[];
-  let comandas = 0;
+  // a comanda paga em duas partes (online e no local) aparece em duas linhas: contam as comandas
+  const comandas = Number(resposta.comandas ?? Number.NaN);
+  if (!Number.isFinite(comandas)) {
+    return negado("query_payments", shopId, { message: "resposta sem a contagem de comandas" });
+  }
   let totalCents = 0;
   const methods: Record<string, number> = {};
   for (const l of linhas) {
@@ -123,7 +131,6 @@ export async function resumoDosPagamentos(
     }
     const metodo = l.metodo ?? "indefinido";
     methods[metodo] = (methods[metodo] ?? 0) + quantidade;
-    comandas += quantidade;
     totalCents += liquido;
   }
   const totalBRL = totalCents / 100;

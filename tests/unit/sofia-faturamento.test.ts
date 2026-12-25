@@ -117,7 +117,10 @@ describe("query_payments (resumoDosPagamentos)", () => {
             { metodo: "pix", quantidade: 2, liquido_cents: 2000 },
             { metodo: null, quantidade: 1, liquido_cents: 700 },
             { metodo: "cash", quantidade: 3, liquido_cents: 900 },
+            // parte online de duas das comandas acima: entra no total, não na contagem
+            { metodo: "online", quantidade: 2, liquido_cents: 1200 },
           ],
+          comandas: 6,
           fechada_sem_data: null,
         },
         error: null,
@@ -137,16 +140,19 @@ describe("query_payments (resumoDosPagamentos)", () => {
     expect(r).toEqual({
       period_days: 30,
       comandas_closed: 6,
-      total_brl: 36,
-      avg_ticket_brl: 6,
+      total_brl: 48,
+      avg_ticket_brl: 8,
       top_payment_method: "cash",
-      methods_breakdown: { pix: 2, indefinido: 1, cash: 3 },
+      methods_breakdown: { pix: 2, indefinido: 1, cash: 3, online: 2 },
     });
   });
 
   it("dona sem comanda no período: zeros", async () => {
     const { cliente } = banco({
-      brizu_financeiro_pagamentos: { data: { linhas: [], fechada_sem_data: null }, error: null },
+      brizu_financeiro_pagamentos: {
+        data: { linhas: [], comandas: 0, fechada_sem_data: null },
+        error: null,
+      },
     });
     expect(await resumoDosPagamentos(cliente, LOJA, 1, AGORA)).toEqual({
       period_days: 1,
@@ -171,6 +177,7 @@ describe("query_payments (resumoDosPagamentos)", () => {
       brizu_financeiro_pagamentos: {
         data: {
           linhas: [{ metodo: "pix", quantidade: 1, liquido_cents: 1000 }],
+          comandas: 1,
           fechada_sem_data: "c0ffee00-0000-4000-8000-000000000001",
         },
         error: null,
@@ -200,7 +207,14 @@ describe("query_payments (resumoDosPagamentos)", () => {
   it.each([
     ["resposta nula", null],
     ["sem a lista de linhas", { fechada_sem_data: null }],
-    ["linha ilegível", { linhas: [{ metodo: "pix", quantidade: "x", liquido_cents: 1 }] }],
+    [
+      "linha ilegível",
+      { linhas: [{ metodo: "pix", quantidade: "x", liquido_cents: 1 }], comandas: 1 },
+    ],
+    [
+      "sem a contagem de comandas",
+      { linhas: [{ metodo: "pix", quantidade: 1, liquido_cents: 1 }] },
+    ],
   ])("%s: indisponível, nunca zero inventado", async (_caso, data) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { cliente } = banco({ brizu_financeiro_pagamentos: { data, error: null } });

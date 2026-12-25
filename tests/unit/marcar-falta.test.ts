@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
+const toastMock = vi.hoisted(() => ({
+  error: vi.fn(),
+  success: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+}));
 vi.mock("sonner", () => ({ toast: toastMock }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
@@ -44,6 +49,25 @@ describe("marcarFalta (mesmo caminho na Agenda e no Hoje)", () => {
       "shopId",
       "status",
     ]);
+  });
+
+  it("sobrou comanda aberta com outros itens: avisa; sem ela, não diz nada", async () => {
+    const falta = { eventId: "e", chargeAmount: 0 };
+    toastMock.warning.mockReset();
+    await marcarFalta(
+      { gravarStatus: vi.fn().mockResolvedValue({ ok: true, falta, comandaAberta: false }) },
+      "loja-a",
+      "ag-1",
+    );
+    expect(toastMock.warning).not.toHaveBeenCalled();
+    await marcarFalta(
+      { gravarStatus: vi.fn().mockResolvedValue({ ok: true, falta, comandaAberta: true }) },
+      "loja-a",
+      "ag-1",
+    );
+    expect(toastMock.warning).toHaveBeenCalledWith(
+      expect.stringMatching(/comanda aberta com outros itens/),
+    );
   });
 
   it("status recusado (já encerrado) não registra a falta", async () => {
