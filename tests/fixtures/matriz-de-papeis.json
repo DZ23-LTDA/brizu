@@ -230,6 +230,14 @@
       "permitido": ["dona", "admin", "gerente", "recepcao"]
     },
     {
+      "acao": "cancelar_e_devolver",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Devolver o valor pago online junto com o cancelamento, num pedido só (setAppointmentStatusServer com devolver): só a dona principal, como na rota de estorno. Os demais são recusados antes de cancelar.",
+      "permitido": ["dona"]
+    },
+    {
       "acao": "ver_valor_pago_online_do_proprio",
       "item": 1,
       "rodada": 2,

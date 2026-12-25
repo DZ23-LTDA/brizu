@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Devolucao, SituacaoDaDevolucao } from "@/lib/financeiro/devolver-no-cancelamento";
 
 // ============================================================
 // Consumption (§29): ServiceConsumptionTemplate + ActualConsumption.
@@ -120,13 +121,18 @@ export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
 /** Único contrato de mudança de status usado pela Agenda e Operação de Hoje. */
 export const setAppointmentStatusServer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string; appointmentId: string; status: string }) =>
+  .validator((d: { shopId: string; appointmentId: string; status: string; devolver?: Devolucao }) =>
     z
       .object({
         shopId: uuid,
         appointmentId: uuid,
         status: z.enum(APPOINTMENT_STATUSES),
+        // "Cancelar e devolver": o pagamento e o valor que a dona leu
+        devolver: z
+          .object({ pagamentoId: uuid, saldoCentavos: z.number().int().positive() })
+          .optional(),
       })
+      .refine((v) => !v.devolver || v.status === "canceled", "devolver só ao cancelar")
       .parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -142,6 +148,15 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
     // cancelar passa pelo RPC atômico (trava a linha; só pending/confirmed
     // cancelam; concluído ou falta não são sobrescritos) — o mesmo do app e da Sofia
     if (data.status === "canceled") {
+      // devolver é só da dona principal, como na rota de estorno: confere ANTES de cancelar
+      if (data.devolver) {
+        const { data: dona, error: erroDona } = await context.supabase.rpc(
+          "is_shop_primary_owner",
+          { _shop_id: appointment.shop_id, _user_id: context.userId },
+        );
+        if (erroDona) throw erroDona;
+        if (dona !== true) return { ok: false as const, code: "NOT_FOUND" as const };
+      }
       const { data: rpc, error } = await context.supabase.rpc("cancel_appointment", {
         _appointment_id: data.appointmentId,
         _reason: "cancelado pela equipe",
@@ -160,13 +175,30 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
           return { ok: false as const, code: "NOT_FOUND" as const };
         throw new Error(row.error ?? "cancel_failed");
       }
+      const jaCancelado = row.error === "already_canceled";
+      // só um cancelamento feito AGORA devolve; o resto do pedido segue mesmo com a aba fechada
+      let devolucao: SituacaoDaDevolucao | undefined;
+      if (data.devolver && !jaCancelado) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { devolverDoCancelado } = await import("@/lib/financeiro/cancelar-e-devolver.server");
+        devolucao = await devolverDoCancelado(
+          supabaseAdmin,
+          {
+            shopId: appointment.shop_id,
+            appointmentId: data.appointmentId,
+            userId: context.userId,
+          },
+          data.devolver,
+        );
+      }
       return {
         ok: true as const,
         code: "STATUS_UPDATED" as const,
         status: data.status,
-        idempotentHit: row.error === "already_canceled",
+        idempotentHit: jaCancelado,
         consumptionsCreated: 0,
         stockMovementsCreated: 0,
+        ...(devolucao ? { devolucao } : {}),
       };
     }
 

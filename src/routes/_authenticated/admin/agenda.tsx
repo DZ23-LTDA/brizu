@@ -85,7 +85,7 @@ import { getStatusDef, toUiStatus, type UiAppointmentStatus } from "@/lib/appoin
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
 import {
   cancelarComDevolucao,
-  type DesfechoDoCancelamento,
+  type RespostaDoCancelamento,
   type Devolucao,
 } from "@/lib/financeiro/devolver-no-cancelamento";
 import { applyCancellationPolicy } from "@/lib/financeiro/revenue-protection.functions";
@@ -854,15 +854,19 @@ function AgendaPage() {
     setCancelarPara(null);
     // a confirmação é da loja em que foi aberta: se a loja mudou no meio, não grava
     if (alvo.shopId !== shop?.id) return;
-    await cancelarComDevolucao(() => gravarStatus(alvo.appointmentId, "canceled"), devolucao);
+    await cancelarComDevolucao(
+      () => gravarStatus(alvo.appointmentId, "canceled", devolucao),
+      devolucao,
+    );
   }
 
   /** Grava o status (concluir, confirmar, cancelar já confirmado) e relê a grade. */
   async function gravarStatus(
     id: string,
     status: AppointmentStatus,
-  ): Promise<DesfechoDoCancelamento> {
-    if (!shop) return "recusado";
+    devolucao: Devolucao | null = null,
+  ): Promise<RespostaDoCancelamento> {
+    if (!shop) return { ok: false };
     const lojaDaAcao = shop.id;
     const apt = rows.find((r) => r.id === id);
     if (status === "canceled" && apt) {
@@ -875,11 +879,14 @@ function AgendaPage() {
       }
     }
     const result = await statusFn({
-      data: { shopId: lojaDaAcao, appointmentId: id, status },
+      data: {
+        shopId: lojaDaAcao,
+        appointmentId: id,
+        status,
+        ...(devolucao ? { devolver: devolucao } : {}),
+      },
     });
-    // o desfecho vale mesmo com a tela já fechada: a devolução escolhida não pode se perder
-    const desfecho = !result.ok ? "recusado" : result.idempotentHit ? "repetido" : "feito";
-    if (!mountedRef.current) return desfecho;
+    if (!mountedRef.current) return result;
     if (!result.ok) {
       const message =
         result.code === "INSUFFICIENT_STOCK"
@@ -900,7 +907,7 @@ function AgendaPage() {
       toast.error(message);
       focoAposAcaoRef.current = id;
       void load({ silencioso: true });
-      return desfecho;
+      return result;
     }
     toast.success(
       status === "completed"
@@ -924,7 +931,7 @@ function AgendaPage() {
     // marcado só agora: a próxima leitura que chegar já é posterior à gravação
     focoAposAcaoRef.current = id;
     void load({ silencioso: true });
-    return desfecho;
+    return result;
   }
 
   // trocou de dia, loja ou aba antes da releitura: o pedido de foco não vale mais

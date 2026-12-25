@@ -1,48 +1,41 @@
 import { toast } from "sonner";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
-import { paymentsClient } from "@/lib/financeiro/payments-api";
 
 /** O que a dona escolheu na caixa de cancelar: devolver ESTE valor, o que ela leu. */
 export type Devolucao = { pagamentoId: string; saldoCentavos: number };
 
-/** "feito": cancelou agora; "repetido": já estava cancelado; "recusado": não cancelou. */
-export type DesfechoDoCancelamento = "feito" | "repetido" | "recusado";
+/** "pedida": a Stripe ainda não confirmou; "falhou": cancelou, e a devolução não foi confirmada. */
+export type SituacaoDaDevolucao = "devolvida" | "pedida" | "falhou";
+
+/** O que a tela precisa da resposta de setAppointmentStatusServer. */
+export type RespostaDoCancelamento =
+  | { ok: false }
+  | { ok: true; idempotentHit: boolean; devolucao?: SituacaoDaDevolucao };
 
 /**
- * Cancela PRIMEIRO e só depois devolve, pela rota de estorno que já existe: se a devolução
- * falhar, o botão Estornar continua no atendimento; o contrário deixaria um atendimento em
- * pé com o dinheiro devolvido. Atendimento que outra pessoa já tinha cancelado não devolve:
- * ela pode ter escolhido manter o valor.
+ * Um pedido só: o servidor cancela e devolve (cancelar-e-devolver.server.ts), então fechar a aba no
+ * meio não perde a devolução. Aqui fica só o que dizer. Atendimento que outra pessoa já tinha
+ * cancelado não devolve: ela pode ter escolhido manter o valor.
  */
 export async function cancelarComDevolucao(
-  cancelar: () => Promise<DesfechoDoCancelamento>,
+  cancelar: () => Promise<RespostaDoCancelamento>,
   devolucao: Devolucao | null,
 ): Promise<void> {
   if (!devolucao) {
     await cancelar();
     return;
   }
-  let desfecho: DesfechoDoCancelamento;
+  let r: RespostaDoCancelamento;
   try {
-    desfecho = await cancelar();
+    r = await cancelar();
   } catch {
-    // sem resposta não se sabe se cancelou: não devolve às cegas
+    // sem resposta não se sabe o que o servidor fez: ele pode ter cancelado e devolvido
     toast.error(TEXTOS_DO_PAGO.cancelamentoIncerto);
     return;
   }
-  if (desfecho === "repetido") toast.warning(TEXTOS_DO_PAGO.jaEstavaCancelado);
-  // só um cancelamento feito AGORA devolve; qualquer outro desfecho para aqui
-  if (desfecho !== "feito") return;
-  try {
-    const r = await paymentsClient.requestRefund(
-      devolucao.pagamentoId,
-      devolucao.saldoCentavos,
-      `estorno-${crypto.randomUUID()}`,
-    );
-    toast.success(
-      r.status === "REFUNDED" ? TEXTOS_DO_PAGO.devolvido : TEXTOS_DO_PAGO.devolucaoPedida,
-    );
-  } catch {
-    toast.error(TEXTOS_DO_PAGO.devolucaoFalhou);
-  }
+  if (!r.ok) return;
+  if (r.idempotentHit) toast.warning(TEXTOS_DO_PAGO.jaEstavaCancelado);
+  else if (r.devolucao === "devolvida") toast.success(TEXTOS_DO_PAGO.devolvido);
+  else if (r.devolucao === "pedida") toast.success(TEXTOS_DO_PAGO.devolucaoPedida);
+  else toast.error(TEXTOS_DO_PAGO.devolucaoFalhou);
 }

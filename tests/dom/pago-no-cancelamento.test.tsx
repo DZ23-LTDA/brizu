@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // recebe o id do pagamento, então só ela vê "Cancelar e devolver".
 const m = vi.hoisted(() => ({
   pago: vi.fn(),
-  estorno: vi.fn(),
   ok: vi.fn(),
   erro: vi.fn(),
   aviso: vi.fn(),
@@ -16,9 +15,6 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({ previaDaFalta: vi.fn() }));
 vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
   pagoDoAtendimento: (a: unknown) => m.pago(a),
-}));
-vi.mock("@/lib/financeiro/payments-api", () => ({
-  paymentsClient: { requestRefund: (...a: unknown[]) => m.estorno(...a) },
 }));
 vi.mock("sonner", () => ({ toast: { success: m.ok, error: m.erro, warning: m.aviso } }));
 
@@ -92,23 +88,30 @@ describe("caixa de cancelar com valor pago online", () => {
 describe("cancelar e devolver", () => {
   const DEV = { pagamentoId: "pag-1", saldoCentavos: 1500 };
 
-  it("sem resposta do cancelamento: não devolve às cegas e avisa", async () => {
+  it("sem resposta do servidor: não diz que devolveu nem que deixou de devolver", async () => {
     await cancelarComDevolucao(() => Promise.reject(new Error("rede")), DEV);
-    expect(m.estorno).not.toHaveBeenCalled();
     expect(m.erro).toHaveBeenCalledWith(TEXTOS_DO_PAGO.cancelamentoIncerto);
+    expect(TEXTOS_DO_PAGO.cancelamentoIncerto).not.toMatch(/nada foi devolvido/);
   });
 
-  it("devolução que falha: diz que cancelou e que a devolução não foi confirmada", async () => {
-    m.estorno.mockRejectedValue(new Error("refund_provider_unavailable"));
-    await cancelarComDevolucao(async () => "feito", DEV);
-    expect(m.erro).toHaveBeenCalledWith(TEXTOS_DO_PAGO.devolucaoFalhou);
-    expect(m.ok).not.toHaveBeenCalled();
+  it.each([
+    ["devolvida", "ok", TEXTOS_DO_PAGO.devolvido],
+    ["pedida", "ok", TEXTOS_DO_PAGO.devolucaoPedida],
+    ["falhou", "erro", TEXTOS_DO_PAGO.devolucaoFalhou],
+    // resposta sem a situação nunca é dita como devolvida
+    [undefined, "erro", TEXTOS_DO_PAGO.devolucaoFalhou],
+  ] as const)("devolução %s: diz exatamente isso", async (devolucao, tom, texto) => {
+    await cancelarComDevolucao(async () => ({ ok: true, idempotentHit: false, devolucao }), DEV);
+    expect(m[tom]).toHaveBeenCalledWith(texto);
+    expect(m.ok.mock.calls.length + m.erro.mock.calls.length + m.aviso.mock.calls.length).toBe(1);
   });
 
-  it("devolução pedida e ainda não confirmada não é dita como feita", async () => {
-    m.estorno.mockResolvedValue({ status: "REFUND_PENDING" });
-    await cancelarComDevolucao(async () => "feito", DEV);
-    expect(m.ok).toHaveBeenCalledWith(TEXTOS_DO_PAGO.devolucaoPedida);
+  it("já cancelado por outra pessoa: avisa que nada foi devolvido; recusado: não fala de devolução", async () => {
+    await cancelarComDevolucao(async () => ({ ok: true, idempotentHit: true }), DEV);
+    expect(m.aviso).toHaveBeenCalledWith(TEXTOS_DO_PAGO.jaEstavaCancelado);
+    m.aviso.mockReset();
+    await cancelarComDevolucao(async () => ({ ok: false }), DEV);
+    for (const f of [m.ok, m.erro, m.aviso]) expect(f).not.toHaveBeenCalled();
   });
 
   it("nenhum texto promete devolução nem usa palavra de um ramo só", () => {

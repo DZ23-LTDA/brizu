@@ -45,6 +45,11 @@ const estado = vi.hoisted(() => ({
   estornos: [] as Array<{ payment_id: string; status: string; amount_cents: number }>,
   erroDosPagamentos: null as null | { message: string },
   logErro: vi.fn(),
+  jaCancelado: false,
+  // a reserva do estorno por chave, como brizu_reservar_estorno: a mesma chave não devolve de novo
+  devolvidos: new Map<string, number>(),
+  estornoLanca: null as null | Error,
+  segurarEstorno: null as null | Promise<void>,
   // roda um outro pedido inteiro entre a leitura e a marca do primeiro (a corrida)
   entreLeituraEMarca: null as null | (() => Promise<unknown>),
 }));
@@ -82,6 +87,15 @@ vi.mock("@/lib/atendimento/evolution.server", () => ({
     if (estado.envioLanca) throw new Error("instância indisponível");
     estado.efeitos.push("enviou_whatsapp");
     return estado.respostaDoEnvio;
+  },
+}));
+vi.mock("@/lib/financeiro/payments.server", () => ({
+  requestRefund: async (_id: string, centavos: number, pedido: { chave: string }) => {
+    await estado.segurarEstorno;
+    if (estado.estornoLanca) throw estado.estornoLanca;
+    if (!estado.devolvidos.has(pedido.chave)) estado.efeitos.push("devolveu");
+    estado.devolvidos.set(pedido.chave, centavos);
+    return { status: "REFUNDED" };
   },
 }));
 vi.mock("@/lib/atendimento/tts.server", () => ({
@@ -231,6 +245,13 @@ function sessao(papel: string) {
   const uid = USUARIO[papel];
   return {
     rpc: async (nome: string, args: Record<string, unknown>) => {
+      // a régua de papel de cancel_appointment é provada no banco (tests/sql/matriz-de-papeis.sql)
+      if (nome === "cancel_appointment") {
+        const ja = estado.jaCancelado;
+        if (!ja) estado.efeitos.push("cancelou");
+        estado.jaCancelado = true;
+        return { data: [{ ok: true, error: ja ? "already_canceled" : null }], error: null };
+      }
       if (nome === "dz23_can_write") return { data: estado.podeEscrever, error: null };
       if (nome === "brizu_dona_da_loja")
         return {
@@ -338,6 +359,19 @@ const verPago = async (appointmentId: string, papel: string) => {
   return r.ok && r.pago?.saldoCentavos === 1500;
 };
 
+const PAGAMENTO = "66666666-6666-4666-8666-666666666666";
+const cancelarEDevolver = (papel: string, pagamentoId = PAGAMENTO) =>
+  chamar(
+    setAppointmentStatusServer,
+    {
+      shopId: LOJA,
+      appointmentId: AP_PROPRIO,
+      status: "canceled",
+      devolver: { pagamentoId, saldoCentavos: 1500 },
+    },
+    papel,
+  ) as Promise<{ ok: boolean; idempotentHit?: boolean; devolucao?: string }>;
+
 /** true = a ação aconteceu (o efeito com a chave de serviço foi feito) */
 const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = {
   async concluir_atendimento_proprio(papel) {
@@ -376,6 +410,13 @@ const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = 
   async previa_de_voz(papel) {
     await chamar(previewVoice, { shopId: LOJA, profile: "premium" }, papel);
     return estado.efeitos.includes("gerou_audio");
+  },
+  async cancelar_e_devolver(papel) {
+    estado.jaCancelado = false;
+    estado.devolvidos.clear();
+    estado.pagamentos = [{ ...PAGO, id: PAGAMENTO }];
+    const r = await cancelarEDevolver(papel);
+    return r.ok && r.devolucao === "devolvida" && estado.efeitos.includes("devolveu");
   },
   ver_valor_pago_online_do_proprio: (papel) => verPago(AP_PROPRIO, papel),
   ver_valor_pago_online_de_colega: (papel) => verPago(AP_COLEGA, papel),
@@ -431,6 +472,10 @@ beforeEach(() => {
   estado.respostaDoEnvio = { sent: true };
   estado.envioLanca = false;
   estado.devolucaoFalha = false;
+  estado.jaCancelado = false;
+  estado.devolvidos.clear();
+  estado.estornoLanca = null;
+  estado.segurarEstorno = null;
   estado.pagamentos = [];
   estado.estornos = [];
   estado.erroDosPagamentos = null;
@@ -626,6 +671,65 @@ describe("prévia de voz: teto por loja", () => {
     estado.limitePermite = false;
     const r = await chamar(previewVoice, { shopId: LOJA, profile: "premium" }, "dona");
     expect(r).toEqual({ ok: false, error: "Limite de prévias por hora" });
+    expect(estado.efeitos).toEqual([]);
+  });
+});
+
+describe("cancelar e devolver num pedido só", () => {
+  beforeEach(() => {
+    estado.pagamentos = [{ ...PAGO, id: PAGAMENTO }];
+  });
+
+  it("a tela que não espera a resposta não perde a devolução", async () => {
+    let soltar = () => {};
+    estado.segurarEstorno = new Promise<void>((ok) => (soltar = ok));
+    // a aba fechou: ninguém espera este pedido
+    void cancelarEDevolver("dona");
+    await vi.waitFor(() => expect(estado.efeitos).toEqual(["cancelou"]));
+    soltar();
+    await vi.waitFor(() => expect(estado.efeitos).toEqual(["cancelou", "devolveu"]));
+    expect([...estado.devolvidos.values()]).toEqual([1500]);
+  });
+
+  it("o mesmo pedido de novo, em seguida ou ao mesmo tempo, não devolve duas vezes", async () => {
+    const [a, b] = await Promise.all([cancelarEDevolver("dona"), cancelarEDevolver("dona")]);
+    expect([a.devolucao, b.devolucao].filter(Boolean)).toEqual(["devolvida"]);
+    expect(await cancelarEDevolver("dona")).toMatchObject({ ok: true, idempotentHit: true });
+    // e a chave é do atendimento com o pagamento: nem outro caminho repetido reservaria de novo
+    expect([...estado.devolvidos.keys()]).toEqual([`cancelamento:${AP_PROPRIO}:${PAGAMENTO}`]);
+    expect(estado.efeitos.filter((e) => e === "devolveu")).toHaveLength(1);
+  });
+
+  it("devolução que falha: continua cancelado, diz que falhou e fica no log com o atendimento", async () => {
+    estado.estornoLanca = new Error("REFUND_PROVIDER_UNAVAILABLE");
+    expect(await cancelarEDevolver("dona")).toMatchObject({ ok: true, devolucao: "falhou" });
+    expect(estado.efeitos).toEqual(["cancelou"]);
+    expect(estado.logErro).toHaveBeenCalledWith(
+      expect.any(String),
+      estado.estornoLanca,
+      expect.objectContaining({ appointmentId: AP_PROPRIO, pagamentoId: PAGAMENTO }),
+    );
+  });
+
+  it("pagamento que não é deste atendimento não é devolvido", async () => {
+    const outro = "77777777-7777-4777-8777-777777777777";
+    expect(await cancelarEDevolver("dona", outro)).toMatchObject({ devolucao: "falhou" });
+    expect(estado.efeitos).toEqual(["cancelou"]);
+  });
+
+  it("devolver sem cancelar é pedido inválido", async () => {
+    await expect(
+      chamar(
+        setAppointmentStatusServer,
+        {
+          shopId: LOJA,
+          appointmentId: AP_PROPRIO,
+          status: "confirmed",
+          devolver: { pagamentoId: PAGAMENTO, saldoCentavos: 1500 },
+        },
+        "dona",
+      ),
+    ).rejects.toThrow("devolver só ao cancelar");
     expect(estado.efeitos).toEqual([]);
   });
 });

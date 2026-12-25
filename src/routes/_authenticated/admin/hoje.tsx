@@ -40,7 +40,7 @@ import {
 import { MENSAGEM_SESSAO_EXPIRADA } from "@/lib/agenda-acoes";
 import {
   cancelarComDevolucao,
-  type DesfechoDoCancelamento,
+  type RespostaDoCancelamento,
   type Devolucao,
 } from "@/lib/financeiro/devolver-no-cancelamento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
@@ -187,19 +187,30 @@ function TodayOperationalPage() {
     setCancelarPara(null);
     // a confirmação é da loja em que foi aberta: se a loja mudou no meio, não grava
     if (alvo.shopId !== shop?.id) return;
-    await cancelarComDevolucao(() => gravarStatus(alvo.appointmentId, "canceled"), devolucao);
+    await cancelarComDevolucao(
+      () => gravarStatus(alvo.appointmentId, "canceled", devolucao),
+      devolucao,
+    );
   }
 
   async function gravarStatus(
     id: string,
     status: AppointmentStatus,
-  ): Promise<DesfechoDoCancelamento> {
-    if (!shop) return "recusado";
-    const result = await statusFn({ data: { shopId: shop.id, appointmentId: id, status } });
+    devolucao: Devolucao | null = null,
+  ): Promise<RespostaDoCancelamento> {
+    if (!shop) return { ok: false };
+    const result = await statusFn({
+      data: {
+        shopId: shop.id,
+        appointmentId: id,
+        status,
+        ...(devolucao ? { devolver: devolucao } : {}),
+      },
+    });
     if (!result.ok) {
       toast.error(mensagemDoStatus(result.code));
       void load();
-      return "recusado";
+      return result;
     }
     toast.success(
       status === "completed"
@@ -209,7 +220,7 @@ function TodayOperationalPage() {
         : "Status atualizado",
     );
     void load();
-    return result.idempotentHit ? "repetido" : "feito";
+    return result;
   }
 
   /**
