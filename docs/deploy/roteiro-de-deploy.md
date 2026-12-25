@@ -373,6 +373,41 @@ descartável do ensaio.
 - **Voltar atrás:** desligar o hook no painel do Supabase (o Auth volta ao
   provedor de SMS dele, se houver) e apagar as duas variáveis.
 
+### 0.6c Supabase Auth: captcha (R64-A)
+
+- **Fazer (a dona, com o app novo no ar):** no painel, Authentication > Bot and Abuse Protection, ligar o captcha
+  (Turnstile) com o segredo do MESMO widget do app; em seguida, no Coolify, `TURNSTILE_SUPABASE=1` e reiniciar.
+  Entre um passo e o outro o login por e-mail é recusado: fazer os dois juntos, com pouca gente usando.
+- **Comando:** o do 0.6 com `--captcha` no fim: `node scripts/deploy/conferir-auth.mjs --captcha`. Ele tenta um
+  login com um e-mail que não existe e sem captcha; nada é gravado.
+- **Esperado:** saída 0, com a linha `ok: captcha ligado no Auth`. Depois, entrar pela tela com uma conta de teste.
+- **Se der diferente:** saída 1 = o Auth aceitou a tentativa sem captcha: ligar no painel e rodar de novo. Login pela
+  tela recusado = falta `TURNSTILE_SUPABASE=1` ou o segredo é de outro widget.
+- **Voltar atrás:** desligar no painel e pôr `TURNSTILE_SUPABASE=0`.
+
+### 0.6d E-mail: remetente próprio, SPF, DKIM e DMARC (R64-A)
+
+- **Fazer (a dona):**
+  1. No Resend, adicionar o domínio e publicar no DNS os registros que ele mostrar: SPF (TXT e MX em `send`) e DKIM
+     (`resend._domainkey`). Esperar o domínio ficar "Verified".
+  2. Publicar o DMARC em `_dmarc`: começar com `v=DMARC1; p=none; rua=mailto:<caixa da dona>`, conferir nos
+     relatórios que todo e-mail legítimo do domínio passa (inclusive as caixas da empresa) e, antes de abrir ao
+     público, trocar para `p=quarantine`.
+  3. No Coolify, `EMAIL_FROM` com um endereço desse domínio. **Sem ele, em produção, o app recusa todo envio** (e
+     registra `[email] envio recusado`): não usa mais o endereço de teste do Resend.
+  4. No painel do Supabase, Authentication > SMTP, o mesmo domínio: os e-mails de convite e de senha saem de lá.
+- **Comando:** `EMAIL_FROM="Brizu <endereço>" node scripts/deploy/conferir-email-dns.mjs` (só lê o DNS).
+  Rodar depois de trocar para `p=quarantine`: na fase `p=none` ele bloqueia de propósito.
+- **Esperado:** saída 0, com `ok: SPF, DKIM e DMARC publicados`. **NÃO PROVADO** pelo script: que a chave é a da
+  nossa conta (painel do Resend, "Verified") e o SMTP do Supabase. Mandar um convite de teste para uma caixa de
+  fora e conferir, no original da mensagem, `spf=pass`, `dkim=pass` e `dmarc=pass`.
+- **Se der diferente:** saída 1 = BLOQUEADOR, com o registro que falta; o DNS pode levar horas para propagar. Saída 2 =
+  não leu: tentar de novo, não conta como prova.
+- **O que o script não olha:** o DMARC herdado do domínio pai, quando o endereço usa um subdomínio sem registro próprio
+  (ele bloqueia: publicar o `_dmarc` do subdomínio), e se o domínio é mesmo o do Brizu. Conferir à mão o domínio de
+  `EMAIL_FROM`.
+- **Voltar atrás:** e-mail legítimo caindo no spam por causa do DMARC: voltar para `p=none` e corrigir a origem.
+
 ### 0.7 Supabase Auth: modelo "Magic Link" com o código (R111, junto da D8)
 
 - **Fazer:** com o provedor de e-mail da D8 já configurado no Auth, no painel do

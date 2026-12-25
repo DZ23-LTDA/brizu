@@ -18,6 +18,9 @@
  * Lê só GET /auth/v1/settings com a chave PÚBLICA (nunca imprime a chave):
  *   SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=... \
  *     node scripts/deploy/conferir-auth.mjs
+ * Com --captcha (roteiro 0.6c, com o app novo no ar) prova também o captcha: tenta um login com um e-mail que
+ * não existe e sem o token do captcha. Ligado, o Auth recusa com captcha_failed antes de olhar a senha.
+ * O que o Auth não mostra a ninguém de fora sai como NÃO PROVADO: conferir no painel.
  * Saída 0 = ok; 1 = BLOQUEADOR (confirmação automática ligada, SAML ligado ou
  * saml_enabled ausente, sem prova de que o SAML está desligado); 2 = não
  * conseguiu ler as configurações.
@@ -50,6 +53,25 @@ export function problemasDoAuth(configuracoes) {
   return problemas;
 }
 
+/**
+ * O captcha está ligado? `resposta` = corpo do login sem token. Só a recusa por captcha prova que sim, e só a
+ * recusa pela senha prova que não; o resto (limite de pedidos, Auth fora) lança: não prova nada.
+ */
+export function problemaDoCaptcha(resposta) {
+  const codigo = resposta?.error_code;
+  if (codigo === "captcha_failed") return null;
+  if (codigo === "invalid_credentials") {
+    return "o Auth aceitou uma tentativa de login sem captcha (Authentication > Bot and Abuse Protection)";
+  }
+  throw new Error(`resposta que não prova nada: ${codigo ?? "sem error_code"}`);
+}
+
+const SO_NO_PAINEL = [
+  "proteção de senha vazada (Leaked password protection, plano Pro ou maior)",
+  "troca de senha segura (Secure password change ligado; Require current password desligado)",
+  "SMTP próprio, com o remetente do domínio do Brizu",
+];
+
 async function principal() {
   const url = (process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
   const chave = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -70,11 +92,28 @@ async function principal() {
     return 2;
   }
   const problemas = problemasDoAuth(configuracoes);
+  const comCaptcha = process.argv.includes("--captcha");
+  if (comCaptcha) {
+    try {
+      const resposta = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: { apikey: chave, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "conferencia@brizu.invalid", password: "conferencia" }),
+      });
+      const problema = problemaDoCaptcha(await resposta.json());
+      if (problema) problemas.push(problema);
+    } catch (erro) {
+      console.error(`não consegui conferir o captcha: ${erro.message}`);
+      return 2;
+    }
+  }
+  console.log("NÃO PROVADO, conferir no painel do Supabase:\n- " + SO_NO_PAINEL.join("\n- "));
   if (problemas.length) {
     console.error("BLOQUEADOR:\n- " + problemas.join("\n- "));
     return 1;
   }
   console.log("ok: confirmação automática desligada para e-mail e telefone; SAML desligado");
+  if (comCaptcha) console.log("ok: captcha ligado no Auth");
   return 0;
 }
 

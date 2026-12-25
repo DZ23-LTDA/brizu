@@ -9,3 +9,6 @@
  * são `false`.
  */
 export function problemasDoAuth(configuracoes: unknown): string[];
+
+/** Recebe o corpo da resposta de um login sem captcha; `null` só com a recusa `captcha_failed`; lança se não provar nada. */
+export function problemaDoCaptcha(resposta: unknown): string | null;

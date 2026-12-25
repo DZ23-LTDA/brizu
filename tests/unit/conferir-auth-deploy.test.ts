@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { problemasDoAuth } from "../../scripts/deploy/conferir-auth.mjs";
+import { problemaDoCaptcha, problemasDoAuth } from "../../scripts/deploy/conferir-auth.mjs";
 
 const raiz = join(__dirname, "..", "..");
 const roteiro = readFileSync(join(raiz, "docs", "deploy", "roteiro-de-deploy.md"), "utf8");
@@ -54,6 +54,18 @@ describe("pré-checagem da confirmação automática do Auth", () => {
         expect.stringContaining("não dá para provar"),
       ]);
     }
+  });
+
+  it("captcha (R64-A): só a recusa por captcha prova que está ligado", () => {
+    expect(problemaDoCaptcha({ code: 400, error_code: "captcha_failed" })).toBeNull();
+    expect(problemaDoCaptcha({ code: 400, error_code: "invalid_credentials" })).toMatch(
+      /sem captcha/,
+    );
+    for (const resposta of [{ error_code: "over_request_rate_limit" }, {}, null]) {
+      expect(() => problemaDoCaptcha(resposta)).toThrow(/não prova nada/);
+    }
+    expect(roteiro).toMatch(/### 0\.6c /);
+    expect(roteiro).toContain("conferir-auth.mjs --captcha");
   });
 
   it("o roteiro de deploy tem o passo e o bloqueador", () => {

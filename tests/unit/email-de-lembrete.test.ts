@@ -266,6 +266,7 @@ describe("sendEmail passa os cabeçalhos ao Resend", () => {
     vi.resetModules();
     vi.doUnmock("@/lib/email/send.server");
     vi.doMock("@/lib/config/ambiente.server", () => ({
+      ehProducao: () => false,
       lerAmbiente: (nome: string) =>
         nome === "RESEND_API_KEY"
           ? "re_teste"
