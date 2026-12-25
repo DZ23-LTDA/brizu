@@ -267,6 +267,7 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-sofia-backtest-retorno', '45 4 * * 0', '5a0a2bd098e1da0117abb19b015265d7'),
     ('brizu-sofia-conteudo', '0 4 * * *', '31911de9542d7fd80389c83ac4a3740b'),
     ('brizu-sofia-insights', '0 3 * * *', '448f24c36e711b434670cd1507621f1e'),
+    ('brizu-bloqueios-semanais', '7 5 * * *', 'd40568d2435c44c562479971a9726197'),
     ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
     ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
     ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),

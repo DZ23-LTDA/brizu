@@ -15,6 +15,7 @@
 --   select public.brizu_agendar_limpeza_baldes_de_horarios(); -- tem de devolver true
 --   select public.brizu_agendar_reavaliacao_prontidao(); -- tem de devolver true
 --   select public.brizu_agendar_limpeza_sofia();   -- tem de devolver true
+--   select public.brizu_agendar_bloqueios_semanais(); -- tem de devolver true
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
@@ -317,6 +318,8 @@ BEGIN
       ('brizu-sofia-backtest-retorno', '45 4 * * 0', '5a0a2bd098e1da0117abb19b015265d7'),
       ('brizu-sofia-conteudo', '0 4 * * *', '31911de9542d7fd80389c83ac4a3740b'),
       ('brizu-sofia-insights', '0 3 * * *', '448f24c36e711b434670cd1507621f1e'),
+      -- folgas que repetem toda semana (20261124003180)
+      ('brizu-bloqueios-semanais', '7 5 * * *', 'd40568d2435c44c562479971a9726197'),
       ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
       -- compensações pendentes da Evolution (20261124002090)
       ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),

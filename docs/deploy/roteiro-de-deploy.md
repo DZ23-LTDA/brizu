@@ -1686,6 +1686,19 @@ resposta não muda (`tests/sql/plano-em-plpgsql.sql` compara as duas versões). 
 - **Se der diferente:** uma transação só, com `lock_timeout` de 5 s: um erro não deixa nada pela metade.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003160-desfaz-plano-em-plpgsql.sql`; o app não muda.
 
+### 1.53 Bloqueio que repete toda semana, e bloqueio pela gerência (migração 003180)
+
+- **O que muda:** a loja lança a folga fixa uma vez (`brizu_bloqueios_semanais`) e o banco cria uma linha por data
+  em `barber_schedule_blocks`, 12 meses à frente. Gerente passa a lançar e remover bloqueio; recepção continua sem.
+  Pela API ninguém grava mais motivo com a marca do sistema (`gcal:`, `feriado...:`, `dia_fechado:`).
+- **Ordem:** migração primeiro, app depois. O app antigo segue funcionando com o banco novo.
+- **Rotina nova:** `brizu-bloqueios-semanais`, todo dia às 05:07 UTC. A migração já agenda; se a verificação
+  `deploy-rotinas-agendadas.sql` reclamar, rode `select public.brizu_agendar_bloqueios_semanais();` (tem de devolver
+  true). Parada, nada fecha errado: as folgas já criadas valem por até 12 meses.
+- **Depois da migração:** o passo 9 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003180-desfaz-bloqueio-semanal.sql` tira a
+  repetição e mantém as datas já criadas como bloqueios avulsos. Depois, regere a ACL do corte ou volte o commit.
+
 ---
 
 ## Etapa 2 — Abrir a janela

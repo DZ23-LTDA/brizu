@@ -292,6 +292,30 @@
       "prova": "servidor",
       "regra": "Decisão do orquestrador (24/12, matriz rodada 2, reversível pela dona): a mesma régua (conversaDaLoja, is_shop_staff); a marca é gravada antes de gastar a IA.",
       "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "lancar_bloqueio",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.barber_schedule_blocks, política \"gerencia escreve bloqueios\" (is_shop_manager), migração 20261124003180.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "remover_bloqueio",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). A mesma política.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "lancar_bloqueio_semanal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.brizu_criar_bloqueio_semanal (is_shop_manager).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "encerrar_bloqueio_semanal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.brizu_encerrar_bloqueio_semanal (is_shop_manager).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
     }
   ]
 }

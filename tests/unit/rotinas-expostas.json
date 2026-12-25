@@ -76,6 +76,13 @@
       "arquivo": "src/routes/_authenticated/professional.agenda.tsx"
     }
   },
+  "brizu_atendimentos_no_bloqueio_semanal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
   "brizu_atualizar_grupos_do_cliente": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -160,6 +167,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/cliente/confirmar-presenca.server.ts"
+    }
+  },
+  "brizu_criar_bloqueio_semanal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
     }
   },
   "brizu_criar_empresa": {
@@ -253,6 +267,13 @@
       "arquivo": "supabase/migrations/20261124003125_brizu_matriz_de_papeis.sql",
       "objeto": "POLICY",
       "nome": "no_show: so a dona le"
+    }
+  },
+  "brizu_encerrar_bloqueio_semanal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
     }
   },
   "brizu_feriados_nacionais": {

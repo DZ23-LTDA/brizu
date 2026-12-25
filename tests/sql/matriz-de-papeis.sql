@@ -57,7 +57,11 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('apagar_profissional_com_historico', 15, ARRAY[]::text[]),
     ('ler_lancamentos_financeiros', 15, ARRAY['dona', 'dona_socia']),
     ('ler_observacao_da_ficha', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
-    ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao'])
+    ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('lancar_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('remover_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('lancar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('encerrar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -75,6 +79,7 @@ DECLARE
   v_solto uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_srv uuid; v_cli uuid; v_ficha_prof uuid; v_ficha_colega uuid;
   v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_comissao uuid; v_ini timestamptz;
+  v_bloqueio uuid; v_serie uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
@@ -131,9 +136,14 @@ BEGIN
          (v_loja, 'income', 900, 'pix', v_caixa, (v_ini AT TIME ZONE 'America/Sao_Paulo')::date);
   INSERT INTO public.cash_movements (shop_id, session_id, kind, amount_cents)
   VALUES (v_loja, v_caixa, 'suprimento', 200);
+  -- um bloqueio avulso e um que repete toda semana
+  INSERT INTO public.barber_schedule_blocks (shop_id, professional_id, starts_at, ends_at)
+  VALUES (v_loja, v_ficha_colega, v_ini + interval '20 days', v_ini + interval '21 days') RETURNING id INTO v_bloqueio;
+  INSERT INTO public.brizu_bloqueios_semanais (shop_id, professional_id, dia_da_semana, titulo, vale_de)
+  VALUES (v_loja, v_ficha_colega, 3, 'Folga', v_ini::date) RETURNING id INTO v_serie;
 
   INSERT INTO ids VALUES
-    ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
+    ('bloqueio', v_bloqueio), ('serie', v_serie), ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('ex_dona', v_ex), ('sem_papel', v_solto),
     ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
     ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli);
@@ -160,6 +170,10 @@ BEGIN
       AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_previa_do_caixa(uuid)', 'EXECUTE')
       AND has_table_privilege('authenticated', 'public.brizu_observacoes_da_ficha', 'SELECT')
+      AND has_table_privilege('authenticated', 'public.barber_schedule_blocks', 'INSERT')
+      AND has_table_privilege('authenticated', 'public.barber_schedule_blocks', 'DELETE')
+      AND has_function_privilege('authenticated', 'public.brizu_criar_bloqueio_semanal(uuid, integer, text, date, uuid, time, time, text, date)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_encerrar_bloqueio_semanal(uuid)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_salvar_ficha(uuid, timestamptz, text, text, date, text)', 'EXECUTE')) THEN
     RAISE EXCEPTION 'FALHOU: authenticated sem GRANT numa tabela ou RPC que a matriz mede';
   END IF;
@@ -287,6 +301,44 @@ BEGIN
           RAISE EXCEPTION 'FALHOU: brizu_salvar_ficha devolveu ok sem gravar a ficha e a observação';
         END IF;
       END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'lancar_bloqueio' THEN
+    -- Bloquear agenda (createScheduleBlock, src/lib/agenda-v2.functions.ts); conferido e desfeito
+    BEGIN
+      INSERT INTO public.barber_schedule_blocks (shop_id, professional_id, starts_at, ends_at, title)
+      VALUES (pg_temp.id('loja'), pg_temp.id('ficha_colega'), now() + interval '30 days', now() + interval '31 days', 'Férias');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'remover_bloqueio' THEN
+    BEGIN
+      DELETE FROM public.barber_schedule_blocks WHERE id = pg_temp.id('bloqueio');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'lancar_bloqueio_semanal' THEN
+    -- Bloquear agenda, Toda semana (createWeeklyBlock)
+    BEGIN
+      ok_rpc := (public.brizu_criar_bloqueio_semanal(pg_temp.id('loja'), 1, 'Folga',
+                   (now() AT TIME ZONE 'America/Sao_Paulo')::date, pg_temp.id('ficha_colega')) ->> 'ok')::boolean;
+      IF ok_rpc THEN
+        SELECT count(*) INTO depois FROM public.barber_schedule_blocks WHERE shop_id = pg_temp.id('loja') AND serie_id IS NOT NULL;
+        IF depois < 52 THEN
+          RAISE EXCEPTION 'FALHOU: brizu_criar_bloqueio_semanal devolveu ok com % datas', depois;
+        END IF;
+        n := 1;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'encerrar_bloqueio_semanal' THEN
+    BEGIN
+      ok_rpc := (public.brizu_encerrar_bloqueio_semanal(pg_temp.id('serie')) ->> 'ok')::boolean;
+      n := ok_rpc::integer;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;

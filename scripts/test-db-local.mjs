@@ -277,6 +277,9 @@ const USUARIO = new Map([
   // observacao-da-equipe: observação só da equipe; e-mail da equipe não liga a ficha
   // a conta (20261124003143, R62), via authenticator
   ["tests/sql/observacao-da-equipe.sql", "supabase_admin"],
+  // bloqueio-semanal: folga que repete toda semana e bloqueio pela gerência
+  // (20261124003180, R62), via authenticator
+  ["tests/sql/bloqueio-semanal.sql", "supabase_admin"],
   // telefone-canonico: forma canônica do telefone da ficha, migração que
   // normaliza sem fundir e agendamento em qualquer formato (20261124002390)
   ["tests/sql/telefone-canonico.sql", "supabase_admin"],

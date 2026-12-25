@@ -1304,6 +1304,7 @@ export type Database = {
           id: string
           professional_id: string | null
           reason: string | null
+          serie_id: string | null
           shop_id: string
           starts_at: string
           title: string
@@ -1316,6 +1317,7 @@ export type Database = {
           id?: string
           professional_id?: string | null
           reason?: string | null
+          serie_id?: string | null
           shop_id: string
           starts_at: string
           title?: string
@@ -1327,6 +1329,7 @@ export type Database = {
           id?: string
           professional_id?: string | null
           reason?: string | null
+          serie_id?: string | null
           shop_id?: string
           starts_at?: string
           title?: string
@@ -1345,6 +1348,13 @@ export type Database = {
             columns: ["professional_id"]
             isOneToOne: false
             referencedRelation: "professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_schedule_blocks_serie_id_fkey"
+            columns: ["serie_id"]
+            isOneToOne: false
+            referencedRelation: "brizu_bloqueios_semanais"
             referencedColumns: ["id"]
           },
           {
@@ -2055,6 +2065,98 @@ export type Database = {
             foreignKeyName: "brizu_ativacao_pix_trava_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brizu_bloqueios_semanais: {
+        Row: {
+          criada_em: string
+          detalhe: string | null
+          dia_da_semana: number
+          encerrada_em: string | null
+          fim: string | null
+          id: string
+          inicio: string | null
+          materializado_ate: string | null
+          professional_id: string | null
+          shop_id: string
+          titulo: string
+          vale_ate: string | null
+          vale_de: string
+        }
+        ComputedFields: never
+        Insert: {
+          criada_em?: string
+          detalhe?: string | null
+          dia_da_semana: number
+          encerrada_em?: string | null
+          fim?: string | null
+          id?: string
+          inicio?: string | null
+          materializado_ate?: string | null
+          professional_id?: string | null
+          shop_id: string
+          titulo: string
+          vale_ate?: string | null
+          vale_de: string
+        }
+        Update: {
+          criada_em?: string
+          detalhe?: string | null
+          dia_da_semana?: number
+          encerrada_em?: string | null
+          fim?: string | null
+          id?: string
+          inicio?: string | null
+          materializado_ate?: string | null
+          professional_id?: string | null
+          shop_id?: string
+          titulo?: string
+          vale_ate?: string | null
+          vale_de?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_bloqueios_semanais_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_bloqueios_semanais_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_bloqueios_semanais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_bloqueios_semanais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_bloqueios_semanais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_bloqueios_semanais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -16347,6 +16449,18 @@ export type Database = {
         Args: { _servicos: Json; _shop_id: string }
         Returns: number
       }
+      brizu_atendimentos_no_bloqueio_semanal: {
+        Args: {
+          _dia_da_semana: number
+          _fim?: string
+          _inicio?: string
+          _professional_id?: string
+          _shop_id: string
+          _vale_ate?: string
+          _vale_de: string
+        }
+        Returns: Json
+      }
       brizu_atualizar_grupos_do_cliente: {
         Args: {
           p_client_id: string
@@ -16417,6 +16531,26 @@ export type Database = {
           grupo: string
           motivo: string
         }[]
+      }
+      brizu_criar_bloqueio_semanal: {
+        Args: {
+          _detalhe?: string
+          _dia_da_semana: number
+          _fim?: string
+          _inicio?: string
+          _professional_id?: string
+          _shop_id: string
+          _titulo: string
+          _vale_ate?: string
+          _vale_de: string
+        }
+        Returns: Json
+      }
+      brizu_encerrar_bloqueio_semanal: {
+        Args: {
+          _serie_id: string
+        }
+        Returns: Json
       }
       brizu_ficha_corrigir_telefone: {
         Args: { _ficha: string; _telefone: string }

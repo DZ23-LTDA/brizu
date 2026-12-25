@@ -311,6 +311,7 @@
 "id",
 "professional_id",
 "reason",
+"serie_id",
 "shop_id",
 "starts_at",
 "title",
@@ -471,6 +472,21 @@
 "ate",
 "dono",
 "shop_id"
+],
+"brizu_bloqueios_semanais": [
+"criada_em",
+"detalhe",
+"dia_da_semana",
+"encerrada_em",
+"fim",
+"id",
+"inicio",
+"materializado_ate",
+"professional_id",
+"shop_id",
+"titulo",
+"vale_ate",
+"vale_de"
 ],
 "brizu_checkout_intencoes": [
 "ambiente",

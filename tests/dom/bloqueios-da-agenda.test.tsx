@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -9,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   conferir: vi.fn(),
   criar: vi.fn(),
   remover: vi.fn(),
+  conferirSemanal: vi.fn(),
+  criarSemanal: vi.fn(),
+  encerrar: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -25,6 +29,9 @@ vi.mock("@/lib/agenda-v2.functions", () => ({
   atendimentosNoBloqueio: mocks.conferir,
   createScheduleBlock: mocks.criar,
   deleteScheduleBlock: mocks.remover,
+  atendimentosNoBloqueioSemanal: mocks.conferirSemanal,
+  createWeeklyBlock: mocks.criarSemanal,
+  endWeeklyBlock: mocks.encerrar,
 }));
 
 const { AVISO_BLOQUEIO_SEM_INTERNET, BlocksPanel } =
@@ -38,6 +45,13 @@ const bloco = (id: string, extra: Record<string, unknown> = {}) => ({
   title: "Férias",
   reason: null as string | null,
   professional: { name: "Bia" },
+  serie_id: null as string | null,
+  serie: null as {
+    dia_da_semana: number;
+    inicio: string | null;
+    fim: string | null;
+    vale_ate: string | null;
+  } | null,
   ...extra,
 });
 const onChange = vi.fn();
@@ -89,6 +103,9 @@ beforeEach(() => {
   mocks.conferir.mockReset().mockResolvedValue({ total: 0, atendimentos: [] });
   mocks.criar.mockReset().mockResolvedValue({ ok: true });
   mocks.remover.mockReset().mockResolvedValue({ ok: true });
+  mocks.conferirSemanal.mockReset().mockResolvedValue({ total: 0, atendimentos: [] });
+  mocks.criarSemanal.mockReset().mockResolvedValue({ ok: true });
+  mocks.encerrar.mockReset().mockResolvedValue({ ok: true });
   mocks.toast.success.mockReset();
   onChange.mockReset();
   conexao(true);
@@ -219,6 +236,100 @@ describe("lançar bloqueio", () => {
   });
 });
 
+describe("toda semana", () => {
+  const COMECA = somarDias(hojeNaLoja(), 10);
+  const ACABA = somarDias(COMECA, 60);
+  function preencherFolga() {
+    clicar("Novo");
+    mudar("Motivo", "folga");
+    mudar("Para quem", "p1");
+    mudar("Quando", "toda_semana");
+    mudar("Dia da semana", "1");
+    mudar("A partir de", COMECA);
+  }
+  const SERIE = { shopId: "loja-a", professionalId: "p1", diaDaSemana: 1, valeDe: COMECA };
+
+  it("folga de toda segunda, sem data para acabar, num lançamento só", async () => {
+    montar();
+    preencherFolga();
+    expect(screen.queryByLabelText("Até")).toBeNull();
+    clicar("Bloquear");
+    await waitFor(() => expect(mocks.criarSemanal).toHaveBeenCalledTimes(1));
+    expect(mocks.conferirSemanal).toHaveBeenCalledWith({ data: SERIE });
+    expect(mocks.criarSemanal.mock.calls[0][0].data).toMatchObject({ ...SERIE, motivo: "folga" });
+    expect(mocks.criar).not.toHaveBeenCalled();
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+  });
+
+  it("com data para acabar e com hora", async () => {
+    montar();
+    preencherFolga();
+    fireEvent.click(screen.getByLabelText("Sem data para acabar"));
+    mudar("Até", ACABA);
+    fireEvent.click(screen.getByLabelText("Dia inteiro"));
+    clicar("Bloquear");
+    await waitFor(() => expect(mocks.criarSemanal).toHaveBeenCalledTimes(1));
+    expect(mocks.criarSemanal.mock.calls[0][0].data).toMatchObject({
+      ...SERIE,
+      valeAte: ACABA,
+      inicio: "12:00",
+      fim: "13:00",
+    });
+  });
+
+  it("mostra quem já está marcado nessas datas antes de bloquear", async () => {
+    mocks.conferirSemanal.mockResolvedValue({ total: 1, atendimentos: [MARCADO] });
+    montar();
+    preencherFolga();
+    clicar("Bloquear");
+    await screen.findByText(/Há 1 atendimento marcado/);
+    expect(mocks.criarSemanal).not.toHaveBeenCalled();
+    clicar("Bloquear mesmo assim");
+    await waitFor(() => expect(mocks.criarSemanal).toHaveBeenCalledTimes(1));
+  });
+
+  const folga = (n: number) =>
+    bloco(`f${n}`, {
+      title: "Folga",
+      starts_at: `2099-01-${String(5 + 7 * n).padStart(2, "0")}T03:00:00Z`,
+      ends_at: `2099-01-${String(6 + 7 * n).padStart(2, "0")}T03:00:00Z`,
+      serie_id: "s1",
+      serie: { dia_da_semana: 1, inicio: null, fim: null, vale_ate: null },
+    });
+
+  it("a lista mostra uma linha por repetição, e encerrar pede confirmação", async () => {
+    montar([folga(0), folga(1), bloco("b1")]);
+    expect(screen.getAllByText("Folga")).toHaveLength(1);
+    expect(
+      screen.getByText("Toda segunda-feira, dia inteiro, sem data para acabar, Bia"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Encerrar a repetição Folga/ }));
+    expect(mocks.encerrar).not.toHaveBeenCalled();
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(dialogo.textContent).toContain("As que já passaram continuam no histórico.");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Encerrar a repetição" }));
+    await waitFor(() => expect(mocks.encerrar).toHaveBeenCalledWith({ data: { serieId: "s1" } }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+  });
+
+  it("dá para liberar uma data só, sem encerrar a repetição", async () => {
+    montar([folga(0), folga(1)]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Excluir o bloqueio Folga, 12/01/2099, dia inteiro" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Remover bloqueio" }));
+    await waitFor(() => expect(mocks.remover).toHaveBeenCalledWith({ data: { id: "f1" } }));
+    expect(mocks.encerrar).not.toHaveBeenCalled();
+  });
+
+  it("a recepção vê a folga, sem os botões", () => {
+    mocks.papel = "reception";
+    montar([folga(0)]);
+    expect(screen.getByText(/Toda segunda-feira/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
 describe("lista de bloqueios", () => {
   it("mostra o período inteiro, quem é e o detalhe; esconde o que já acabou", () => {
     montar([
@@ -233,6 +344,14 @@ describe("lista de bloqueios", () => {
   it("a marca interna do Google ou do feriado não aparece como detalhe", () => {
     montar([bloco("b1", { reason: "gcal:evt-9" })]);
     expect(screen.queryByText(/gcal/)).toBeNull();
+    // o compromisso continua no Google: daqui não se remove
+    expect(screen.getByText(/Veio da agenda do Google/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Excluir/ })).toBeNull();
+  });
+
+  it("feriado fechado continua com o botão de remover", () => {
+    montar([bloco("b1", { reason: "feriado_nacional:2099-01-05" })]);
+    expect(screen.getByRole("button", { name: /^Excluir/ })).toBeTruthy();
   });
 
   it("vazia", () => {
@@ -240,16 +359,13 @@ describe("lista de bloqueios", () => {
     expect(screen.getByText("Nenhum bloqueio de hoje em diante.")).toBeTruthy();
   });
 
-  it.each(["manager", "reception", "professional"])(
-    "%s vê a lista e o aviso, sem os botões",
-    (papel) => {
-      mocks.papel = papel;
-      montar([bloco("b1")]);
-      expect(screen.getByText(/Sem permissão para lançar bloqueios\. Peça à dona/)).toBeTruthy();
-      expect(screen.getByText("Férias")).toBeTruthy();
-      expect(screen.queryByRole("button")).toBeNull();
-    },
-  );
+  it.each(["reception", "professional"])("%s vê a lista e o aviso, sem os botões", (papel) => {
+    mocks.papel = papel;
+    montar([bloco("b1")]);
+    expect(screen.getByText(/Sem permissão para lançar bloqueios\. Peça à dona/)).toBeTruthy();
+    expect(screen.getByText("Férias")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 
   it("enquanto o papel carrega: nem botão nem 'sem permissão'", () => {
     mocks.papel = null;
@@ -268,7 +384,7 @@ describe("lista de bloqueios", () => {
     expect(mocks.recarregar).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["owner", "admin"])("%s lança e remove", async (papel) => {
+  it.each(["owner", "admin", "manager"])("%s lança e remove", async (papel) => {
     mocks.papel = papel;
     montar([bloco("b1")]);
     fireEvent.click(screen.getByRole("button", { name: /^Excluir o bloqueio Férias/ }));

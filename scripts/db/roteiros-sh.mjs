@@ -17,6 +17,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/acl-corte-espelha-migracoes.sh", "OK: roteiro de corte espelha as migrações"],
   ["tests/sql/alvo-do-banco-recusas.sh", "ok: alvo do banco recusa o que não é descartável"],
   ["tests/sql/assistente-publicar-concorrencia.sh", "ok: assistente publicar concorrência"],
+  // folga semanal: lançamentos iguais juntos e reserva em andamento (20261124003180)
+  ["tests/sql/bloqueio-semanal-concorrencia.sh", "ok: bloqueio semanal concorrência"],
   ["tests/sql/brizu-feriados-concorrencia.sh", "ok: feriados concorrência"],
   ["tests/sql/cadastro-marca-concorrencia.sh", "ok: marca de cadastro concorrência"],
   ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],

@@ -9,12 +9,16 @@ import {
   ERRO_HORA_FINAL,
   ERRO_MOTIVO,
   ERRO_PASSADO,
+  ERRO_SEM_DATA_NO_PERIODO,
   ERRO_TEXTO_RESERVADO,
   type FormularioDoBloqueio,
   erroDoTexto,
   periodoDoBloqueio,
   quandoComeca,
+  repeticaoDoBloqueio,
+  rotuloDaRepeticao,
   rotuloDoPeriodo,
+  separarRepeticoes,
   textoReservado,
   tituloNaGrade,
 } from "@/lib/agenda/bloqueio";
@@ -44,6 +48,9 @@ type Fn = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const criar = agendaV2.createScheduleBlock as unknown as Fn;
 const conferir = agendaV2.atendimentosNoBloqueio as unknown as Fn;
 const listar = agendaV2.listScheduleBlocks as unknown as Fn;
+const conferirSemanal = agendaV2.atendimentosNoBloqueioSemanal as unknown as Fn;
+const criarSemanal = agendaV2.createWeeklyBlock as unknown as Fn;
+const encerrar = agendaV2.endWeeklyBlock as unknown as Fn;
 const remover = agendaV2.deleteScheduleBlock as unknown as Fn;
 
 const AGORA = new Date("2026-12-24T15:00:00Z");
@@ -53,6 +60,8 @@ const FORM: FormularioDoBloqueio = {
   detalhe: "",
   profissionalId: "",
   quando: "varios_dias",
+  diaDaSemana: 1,
+  semFim: true,
   de: "2027-01-05",
   ate: "2027-01-19",
   diaInteiro: true,
@@ -126,11 +135,96 @@ describe("período do bloqueio, no relógio da loja", () => {
   });
 });
 
+describe("bloqueio que repete toda semana", () => {
+  // 05/01/2027 é terça
+  const SEMANAL = { ...FORM, quando: "toda_semana" as const };
+
+  it("toda segunda, sem data para acabar: o 'Até' que sobrou no formulário não vai", () => {
+    expect(repeticaoDoBloqueio(SEMANAL, FUSO_PLATAFORMA, AGORA)).toEqual({
+      ok: true,
+      repeticao: { diaDaSemana: 1, valeDe: "2027-01-05" },
+    });
+  });
+
+  it("com hora e com data para acabar", () => {
+    const form = { ...SEMANAL, semFim: false, diaInteiro: false };
+    expect(repeticaoDoBloqueio(form, FUSO_PLATAFORMA, AGORA)).toEqual({
+      ok: true,
+      repeticao: {
+        diaDaSemana: 1,
+        valeDe: "2027-01-05",
+        valeAte: "2027-01-19",
+        inicio: "12:00",
+        fim: "13:00",
+      },
+    });
+  });
+
+  it("hoje é o da loja: no fuso do Acre ainda é a véspera", () => {
+    const cedo = new Date("2026-12-24T04:00:00Z"); // 01:00 em Brasília, 23:00 do dia 23 no Acre
+    const ontem = { ...SEMANAL, de: "2026-12-23" };
+    expect(repeticaoDoBloqueio(ontem, FUSO_PLATAFORMA, cedo).ok).toBe(false);
+    expect(repeticaoDoBloqueio(ontem, "America/Rio_Branco", cedo).ok).toBe(true);
+  });
+
+  it("começar hoje vale", () => {
+    expect(repeticaoDoBloqueio({ ...SEMANAL, de: "2026-12-24" }, FUSO_PLATAFORMA, AGORA).ok).toBe(
+      true,
+    );
+  });
+
+  it.each<[Partial<FormularioDoBloqueio>, string]>([
+    [{ de: "2026-12-23" }, ERRO_PASSADO],
+    [{ de: "" }, ERRO_DATA],
+    [{ semFim: false, ate: "" }, ERRO_DATA],
+    [{ semFim: false, ate: "2027-01-04" }, ERRO_DATA_FINAL],
+    [{ semFim: false, ate: "2027-01-10" }, ERRO_SEM_DATA_NO_PERIODO],
+    [{ diaInteiro: false, inicio: "" }, ERRO_HORA],
+    [{ diaInteiro: false, fim: "12:00" }, ERRO_HORA_FINAL],
+  ])("recusa %o", (parte, erro) => {
+    expect(repeticaoDoBloqueio({ ...SEMANAL, ...parte }, FUSO_PLATAFORMA, AGORA)).toEqual({
+      ok: false,
+      erro,
+    });
+  });
+
+  it("rótulo: gênero do dia, hora e fim", () => {
+    const serie = { dia_da_semana: 1, inicio: null, fim: null, vale_ate: null };
+    expect(rotuloDaRepeticao(serie)).toBe("Toda segunda-feira, dia inteiro, sem data para acabar");
+    expect(
+      rotuloDaRepeticao({
+        dia_da_semana: 6,
+        inicio: "12:00:00",
+        fim: "13:30:00",
+        vale_ate: "2027-06-30",
+      }),
+    ).toBe("Todo sábado, 12:00 às 13:30, até 30/06/2027");
+  });
+
+  it("junta as datas da mesma repetição e deixa os avulsos à parte", () => {
+    const lista = [
+      { id: "a", serie_id: "s1" },
+      { id: "b", serie_id: null },
+      { id: "c", serie_id: "s2" },
+      { id: "d", serie_id: "s1" },
+    ];
+    const { avulsos, repeticoes } = separarRepeticoes(lista);
+    expect(avulsos.map((b) => b.id)).toEqual(["b"]);
+    expect(repeticoes.map((r) => r.map((b) => b.id))).toEqual([["a", "d"], ["c"]]);
+  });
+});
+
 describe("textos do bloqueio", () => {
   it("'outro' exige o motivo; o detalhe não pode imitar a marca do sistema", () => {
     expect(erroDoTexto("outro", "  ", "")).toBe(ERRO_MOTIVO);
     expect(erroDoTexto("outro", "Curso", "")).toBeNull();
-    for (const t of ["gcal:abc", " GCAL : x", "feriado_nacional:2027-01-01", "feriado:x"]) {
+    for (const t of [
+      "gcal:abc",
+      " GCAL : x",
+      "feriado_nacional:2027-01-01",
+      "feriado:x",
+      "dia_fechado:2027-01-02",
+    ]) {
       expect(textoReservado(t)).toBe(true);
       expect(erroDoTexto("folga", "", t)).toBe(ERRO_TEXTO_RESERVADO);
     }
@@ -223,7 +317,8 @@ const supabase = {
     return q;
   },
 };
-const context = { supabase, userId: "u1" };
+const rpc = vi.fn();
+const context = { supabase: { ...supabase, rpc }, userId: "u1" };
 const PERIODO = {
   shopId: LOJA,
   startsAt: "2027-01-05T03:00:00.000Z",
@@ -258,7 +353,7 @@ describe("servidor do bloqueio", () => {
     respostas = { professionals: { data: null, error: null } };
     await expect(
       criar({ data: { ...PERIODO, professionalId: PROF, motivo: "folga" }, context }),
-    ).rejects.toThrow("não é desta loja");
+    ).rejects.toThrow("não é deste estabelecimento");
     expect(gravado()).toBeUndefined();
   });
 
@@ -362,5 +457,70 @@ describe("servidor do bloqueio", () => {
     await expect(remover({ data: { id: PROF }, context })).rejects.toThrow("permissão");
     respostas = { barber_schedule_blocks: { data: [{ id: PROF }], error: null } };
     await expect(remover({ data: { id: PROF }, context })).resolves.toEqual({ ok: true });
+  });
+});
+
+describe("servidor do bloqueio que repete", () => {
+  const SERIE = { shopId: LOJA, professionalId: PROF, diaDaSemana: 1, valeDe: "2027-01-05" };
+  beforeEach(() => rpc.mockReset());
+
+  it("lança com o motivo como título e o detalhe aparado", async () => {
+    rpc.mockResolvedValue({ data: { ok: true, id: "s1", criadas: 52 }, error: null });
+    await criarSemanal({
+      data: { ...SERIE, inicio: "12:00", fim: "13:00", motivo: "folga", detalhe: " fixa " },
+      context,
+    });
+    expect(rpc).toHaveBeenCalledWith("brizu_criar_bloqueio_semanal", {
+      _shop_id: LOJA,
+      _professional_id: PROF,
+      _dia_da_semana: 1,
+      _vale_de: "2027-01-05",
+      _vale_ate: undefined,
+      _inicio: "12:00",
+      _fim: "13:00",
+      _titulo: "Folga",
+      _detalhe: "fixa",
+    });
+  });
+
+  it.each([
+    ["SEM_PERMISSAO", /permissão/],
+    ["SOMENTE_LEITURA", /modo de leitura/],
+    ["JA_EXISTE", /já existe/],
+    ["PERIODO", /Nenhuma data/],
+    ["CODIGO_NOVO", /Não deu para bloquear/],
+  ])("recusa %s vira frase", async (code, frase) => {
+    rpc.mockResolvedValue({ data: { ok: false, code }, error: null });
+    await expect(criarSemanal({ data: { ...SERIE, motivo: "folga" }, context })).rejects.toThrow(
+      frase,
+    );
+  });
+
+  it("marca do sistema no detalhe não chega ao banco", async () => {
+    await expect(
+      criarSemanal({ data: { ...SERIE, motivo: "folga", detalhe: "gcal:x" }, context }),
+    ).rejects.toThrow(ERRO_TEXTO_RESERVADO);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("confere os marcados nas datas; falha sobe", async () => {
+    const a = { id: "a1", starts_at: "2027-01-11T12:00:00Z", servico: null, profissional: "Bia" };
+    rpc.mockResolvedValueOnce({
+      data: { total: 1, atendimentos: [{ ...a, cliente: null }] },
+      error: null,
+    });
+    expect(await conferirSemanal({ data: SERIE, context })).toEqual({
+      total: 1,
+      atendimentos: [{ ...a, cliente: "Cliente" }],
+    });
+    rpc.mockResolvedValueOnce({ data: null, error: new Error("falhou") });
+    await expect(conferirSemanal({ data: SERIE, context })).rejects.toThrow("falhou");
+  });
+
+  it("encerrar o que não existe ou não é seu não diz que encerrou", async () => {
+    rpc.mockResolvedValueOnce({ data: { ok: false, code: "NAO_ENCONTRADO" }, error: null });
+    await expect(encerrar({ data: { serieId: PROF }, context })).rejects.toThrow("permissão");
+    rpc.mockResolvedValueOnce({ data: { ok: true, removidas: 51 }, error: null });
+    await expect(encerrar({ data: { serieId: PROF }, context })).resolves.toEqual({ ok: true });
   });
 });

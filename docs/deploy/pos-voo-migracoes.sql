@@ -481,3 +481,32 @@ select case
              where pr.reavaliar_em > now()
                and pr.pronta is distinct from public.dz23_shop_ready_for_booking(pr.shop_id)) as diferentes
   ) passo8;
+
+-- 9) TRAVA: bloqueio semanal (20261124003180). Dá ERRO se a escrita de bloqueio não é só da gerência,
+--    se a tabela das repetições aceita escrita da API ou leitura anônima, se o gatilho está desligado,
+--    ou se a rotina diária não está agendada e ativa. Tudo certo = uma linha "ok".
+select case
+         when politica = 1 and antiga = 0 and rls and not escreve and not anonimo and gatilho = 1 and rotina = 1
+           then 'ok: bloqueio semanal e bloqueio pela gerência'
+         else ('BLOQUEADOR bloqueio semanal: politica=' || politica || ' antiga=' || antiga || ' rls=' || rls
+               || ' escreve=' || escreve || ' anonimo=' || anonimo || ' gatilho=' || gatilho || ' rotina=' || rotina)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'barber_schedule_blocks'
+               and policyname = 'gerencia escreve bloqueios' and roles = '{authenticated}'
+               and qual like '%is_shop_manager%' and with_check like '%is_shop_manager%') as politica,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'barber_schedule_blocks'
+               and policyname = 'owners write blocks') as antiga,
+           (select relrowsecurity from pg_class
+             where oid = 'public.brizu_bloqueios_semanais'::regclass) as rls,
+           (has_any_column_privilege('authenticated', 'public.brizu_bloqueios_semanais', 'INSERT, UPDATE')
+             or has_table_privilege('authenticated', 'public.brizu_bloqueios_semanais', 'DELETE')) as escreve,
+           has_any_column_privilege('anon', 'public.brizu_bloqueios_semanais', 'SELECT, INSERT, UPDATE') as anonimo,
+           (select count(*) from pg_trigger
+             where tgrelid = 'public.barber_schedule_blocks'::regclass
+               and tgname = 'brizu_bloqueio_pela_api' and tgenabled <> 'D') as gatilho,
+           (select count(*) from cron.job
+             where jobname = 'brizu-bloqueios-semanais' and active) as rotina
+  ) passo9;

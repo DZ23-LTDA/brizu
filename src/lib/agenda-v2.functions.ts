@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   ERRO_DURACAO,
   ERRO_HORA_FINAL,
+  ERRO_SEM_DATA_NO_PERIODO,
   LIMITE_DO_DETALHE,
   LIMITE_DO_TITULO,
   MOTIVOS_DE_BLOQUEIO,
@@ -14,6 +15,7 @@ import {
   duracaoLonga,
   erroDoTexto,
   type MotivoDeBloqueio,
+  type Repeticao,
 } from "@/lib/agenda/bloqueio";
 import type { RespostaDesfazerChegada } from "@/lib/agenda-acoes";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
@@ -38,7 +40,7 @@ export const listScheduleBlocks = createServerFn({ method: "POST" })
       context.supabase
         .from("barber_schedule_blocks")
         .select(
-          "id, professional_id, starts_at, ends_at, title, reason, professional:professionals(name)",
+          "id, professional_id, starts_at, ends_at, title, reason, serie_id, professional:professionals(name), serie:brizu_bloqueios_semanais(dia_da_semana, inicio, fim, vale_ate)",
         )
         .eq("shop_id", data.shopId)
         .order("starts_at", { ascending: false })
@@ -114,18 +116,20 @@ export const atendimentosNoBloqueio = createServerFn({ method: "POST" })
     return { total: count ?? atendimentos.length, atendimentos };
   });
 
+const TEXTO_DO_BLOQUEIO = {
+  motivo: z.enum(MOTIVOS_DE_BLOQUEIO),
+  qual: z.string().max(LIMITE_DO_TITULO).optional(),
+  detalhe: z.string().max(LIMITE_DO_DETALHE).optional(),
+};
+
+const tituloDoBloqueio = (motivo: MotivoDeBloqueio, qual?: string) =>
+  motivo === "outro" ? (qual ?? "").trim() : ROTULO_DO_MOTIVO[motivo];
+
 export const createScheduleBlock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
     (d: EntradaDoPeriodo & { motivo: MotivoDeBloqueio; qual?: string; detalhe?: string }) =>
-      z
-        .object({
-          ...PERIODO_DO_BLOQUEIO,
-          motivo: z.enum(MOTIVOS_DE_BLOQUEIO),
-          qual: z.string().max(LIMITE_DO_TITULO).optional(),
-          detalhe: z.string().max(LIMITE_DO_DETALHE).optional(),
-        })
-        .parse(d),
+      z.object({ ...PERIODO_DO_BLOQUEIO, ...TEXTO_DO_BLOQUEIO }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const erro = erroDoTexto(data.motivo, data.qual ?? "", data.detalhe ?? "");
@@ -140,14 +144,14 @@ export const createScheduleBlock = createServerFn({ method: "POST" })
         .eq("shop_id", data.shopId)
         .maybeSingle();
       if (erroProf) throw erroProf;
-      if (!prof) throw new Error("Esse profissional não é desta loja.");
+      if (!prof) throw new Error("Esse profissional não é deste estabelecimento.");
     }
     const { error } = await context.supabase.from("barber_schedule_blocks").insert({
       shop_id: data.shopId,
       professional_id: data.professionalId ?? null,
       starts_at: data.startsAt,
       ends_at: data.endsAt,
-      title: data.motivo === "outro" ? (data.qual ?? "").trim() : ROTULO_DO_MOTIVO[data.motivo],
+      title: tituloDoBloqueio(data.motivo, data.qual),
       reason: data.detalhe?.trim() || null,
     });
     if (error) throw error;
@@ -166,6 +170,101 @@ export const deleteScheduleBlock = createServerFn({ method: "POST" })
     if (error) throw error;
     // a política recusa em silêncio (nenhuma linha): não dizer que removeu
     if (!apagados || apagados.length === 0) {
+      throw new Error("Este bloqueio já não existe ou você não tem permissão para remover.");
+    }
+    return { ok: true };
+  });
+
+// ---------------- Bloqueio que repete toda semana ----------------
+
+const DATA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const HORA = z.string().regex(/^\d{2}:\d{2}$/);
+const REPETICAO = {
+  shopId: z.string().uuid(),
+  professionalId: z.string().uuid().optional(),
+  diaDaSemana: z.number().int().min(0).max(6),
+  valeDe: DATA,
+  valeAte: DATA.optional(),
+  inicio: HORA.optional(),
+  fim: HORA.optional(),
+};
+type EntradaDaRepeticao = Repeticao & { shopId: string; professionalId?: string };
+
+const argumentosDaRepeticao = (d: EntradaDaRepeticao) => ({
+  _shop_id: d.shopId,
+  _professional_id: d.professionalId,
+  _dia_da_semana: d.diaDaSemana,
+  _vale_de: d.valeDe,
+  _vale_ate: d.valeAte,
+  _inicio: d.inicio,
+  _fim: d.fim,
+});
+
+const RECUSA_DA_REPETICAO: Record<string, string> = {
+  SEM_PERMISSAO: "Você não tem permissão para lançar bloqueios neste estabelecimento.",
+  SOMENTE_LEITURA: "O estabelecimento está em modo de leitura. Nada foi bloqueado.",
+  PROFISSIONAL: "Esse profissional não é deste estabelecimento.",
+  TEXTO: "Confira o motivo e o detalhe.",
+  PERIODO: ERRO_SEM_DATA_NO_PERIODO,
+  JA_EXISTE: "Esse bloqueio toda semana já existe.",
+  LIMITE: "O estabelecimento chegou ao limite de 200 bloqueios que repetem toda semana.",
+};
+
+/** O mesmo aviso de atendimentosNoBloqueio, nas datas da repetição (até 12 meses). */
+export const atendimentosNoBloqueioSemanal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: EntradaDaRepeticao) => z.object(REPETICAO).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: raw, error } = await context.supabase.rpc(
+      "brizu_atendimentos_no_bloqueio_semanal",
+      argumentosDaRepeticao(data),
+    );
+    if (error) throw error;
+    const r = raw as unknown as {
+      total: number;
+      atendimentos: Array<{
+        id: string;
+        starts_at: string;
+        cliente: string | null;
+        servico: string | null;
+        profissional: string | null;
+      }>;
+    };
+    return {
+      total: r.total,
+      atendimentos: r.atendimentos.map((a) => ({ ...a, cliente: a.cliente ?? "Cliente" })),
+    };
+  });
+
+export const createWeeklyBlock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (d: EntradaDaRepeticao & { motivo: MotivoDeBloqueio; qual?: string; detalhe?: string }) =>
+      z.object({ ...REPETICAO, ...TEXTO_DO_BLOQUEIO }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const erro = erroDoTexto(data.motivo, data.qual ?? "", data.detalhe ?? "");
+    if (erro) throw new Error(erro);
+    const { data: raw, error } = await context.supabase.rpc("brizu_criar_bloqueio_semanal", {
+      ...argumentosDaRepeticao(data),
+      _titulo: tituloDoBloqueio(data.motivo, data.qual),
+      _detalhe: data.detalhe?.trim() || undefined,
+    });
+    if (error) throw error;
+    const r = raw as { ok: boolean; code?: string };
+    if (!r.ok) throw new Error(RECUSA_DA_REPETICAO[r.code ?? ""] ?? "Não deu para bloquear.");
+    return { ok: true };
+  });
+
+export const endWeeklyBlock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { serieId: string }) => z.object({ serieId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: raw, error } = await context.supabase.rpc("brizu_encerrar_bloqueio_semanal", {
+      _serie_id: data.serieId,
+    });
+    if (error) throw error;
+    if (!(raw as { ok: boolean }).ok) {
       throw new Error("Este bloqueio já não existe ou você não tem permissão para remover.");
     }
     return { ok: true };
