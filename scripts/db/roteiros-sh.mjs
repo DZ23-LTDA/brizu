@@ -29,6 +29,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/comissoes-pagar-concorrencia.sh", "ok: comissões concorrência"],
   // devolver no balcão, desfazer, fechar o caixa e reabrir a comanda ao mesmo tempo (20261124003161)
   ["tests/sql/devolver-no-balcao-concorrencia.sh", "ok: devolver no balcão concorrência"],
+  // dois resgates e uma revogação ao mesmo tempo na mesma loja (20261124003321, R64-A)
+  ["tests/sql/convite-de-posse-concorrencia.sh", "ok: convite de posse concorrência"],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   ["tests/sql/profissional-conta-concorrencia.sh", "ok: conta do profissional concorrência"],

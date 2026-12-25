@@ -13,10 +13,6 @@ const banco = vi.hoisted(() => ({
   erroNaConta: false,
   superAdmin: true,
   convites: [] as string[],
-  criadas: [] as string[],
-  escritas: [] as string[],
-  tokenValido: true,
-  tentativas: 0,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -37,13 +33,6 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-// o limite do resgate (10 por hora por convite): o contador é por chave, como no banco
-vi.mock("@/lib/infra/rate-limit.server", () => ({
-  checkRateLimit: async (_chave: string, limite: number) => {
-    banco.tentativas++;
-    return { allowed: banco.tentativas <= limite, count: banco.tentativas, retryAfter: 60 };
-  },
-}));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/lib/plataforma/platform-audit.server", () => ({ logPlatformAudit: vi.fn() }));
 vi.mock("@/lib/plataforma/platform-auth.server", () => ({
@@ -54,21 +43,12 @@ vi.mock("@/lib/plataforma/platform-auth.server", () => ({
 
 function tabela(nome: string) {
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is", "limit", "update", "delete", "upsert"]) {
+  for (const m of ["select", "eq", "is", "limit", "update", "delete", "upsert", "insert"]) {
     b[m] = () => b;
   }
-  b.insert = () => {
-    banco.escritas.push(`insert:${nome}`);
-    return b;
-  };
   b.maybeSingle = () =>
     Promise.resolve({
-      data:
-        nome === "shop_claim_invites" && banco.tokenValido
-          ? { id: "i1", shop_id: "loja-1", status: "active", expires_at: "2099-01-01T00:00:00Z" }
-          : nome === "shops"
-            ? { id: LOJA, owner_id: "dona-anterior" }
-            : null,
+      data: nome === "shops" ? { id: LOJA, owner_id: "dona-anterior" } : null,
       error: null,
     });
   b.then = (ok: (r: unknown) => unknown) => ok({ data: null, error: null });
@@ -86,9 +66,6 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         const c = banco.contas.find((x) => x.email === e);
         return Promise.resolve({ data: c?.id ?? null, error: null });
       }
-      if (nome === "redeem_shop_claim_invite") {
-        return Promise.resolve({ data: [{ ok: true, shop_id: "loja-1" }], error: null });
-      }
       return Promise.resolve({ data: null, error: null });
     },
     auth: {
@@ -105,11 +82,6 @@ vi.mock("@/integrations/supabase/client.server", () => ({
             error: null,
           });
         },
-        createUser: (a: { email: string }) => {
-          banco.criadas.push(a.email);
-          return Promise.resolve({ data: { user: { id: "criada-1" } }, error: null });
-        },
-        deleteUser: () => Promise.resolve({ data: null, error: null }),
         listUsers: () => {
           throw new Error("ninguém pode varrer o Auth com listUsers");
         },
@@ -119,7 +91,6 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
-const { redeemShopClaimInvite } = await import("@/lib/loja/shop-claim.functions");
 const { platformRecoveryRecreateOwner } = await import("@/lib/plataforma/platform-ops.functions");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
@@ -134,10 +105,6 @@ beforeEach(() => {
   banco.erroNaConta = false;
   banco.superAdmin = true;
   banco.convites = [];
-  banco.criadas = [];
-  banco.escritas = [];
-  banco.tokenValido = true;
-  banco.tentativas = 0;
 });
 
 describe("contaPorEmail", () => {
@@ -153,53 +120,6 @@ describe("contaPorEmail", () => {
     await expect(contaPorEmail(db, "pessoa1@exemplo.com")).rejects.toThrow(
       "Não foi possível conferir a conta.",
     );
-  });
-});
-
-describe("reivindicação da loja (redeemShopClaimInvite)", () => {
-  const resgatar = (email: string) =>
-    (redeemShopClaimInvite as unknown as Fn)({
-      data: { token: "t".repeat(20), email, password: "senha-bem-grande" },
-      context: {},
-    });
-
-  it("convite inválido: nada é perguntado sobre a conta", async () => {
-    banco.tokenValido = false;
-    await expect(resgatar("pessoa1200@exemplo.com")).rejects.toThrow("invite_not_found");
-    expect(banco.rpcs).not.toContain("brizu_conta_por_email");
-    expect(banco.criadas).toEqual([]);
-  });
-
-  it("e-mail que já tem conta (a 1.200): pede para entrar, e NÃO cria nem troca senha", async () => {
-    await expect(resgatar("pessoa1200@exemplo.com")).rejects.toThrow(
-      "email_exists_sign_in_required",
-    );
-    expect(banco.criadas).toEqual([]);
-  });
-
-  it("e-mail novo: cria a conta e reivindica", async () => {
-    const r = await resgatar("dona-nova@exemplo.com");
-    expect(r.ok).toBe(true);
-    expect(banco.criadas).toEqual(["dona-nova@exemplo.com"]);
-  });
-
-  it("sondar e-mails com um convite vazado: a 11ª tentativa da hora é recusada antes de perguntar", async () => {
-    for (let i = 0; i < 10; i++) {
-      await expect(resgatar(`pessoa${1200 + i}@exemplo.com`)).rejects.toThrow(
-        "email_exists_sign_in_required",
-      );
-    }
-    banco.rpcs = [];
-    await expect(resgatar("pessoa1210@exemplo.com")).rejects.toThrow("rate_limit_exceeded");
-    expect(banco.rpcs).not.toContain("brizu_conta_por_email");
-  });
-
-  it("erro ao conferir a conta: para, sem criar conta", async () => {
-    banco.erroNaConta = true;
-    await expect(resgatar("dona-nova@exemplo.com")).rejects.toThrow(
-      "Não foi possível conferir a conta.",
-    );
-    expect(banco.criadas).toEqual([]);
   });
 });
 

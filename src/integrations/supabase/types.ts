@@ -17280,6 +17280,16 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_emitir_convite_de_posse: {
+        Args: {
+          _ator: string
+          _enviado_para?: string
+          _expira_em: string
+          _shop_id: string
+          _token_hash: string
+        }
+        Returns: undefined
+      }
       brizu_emitir_convite_pre_cadastro: {
         Args: {
           _emitido_por: string
@@ -17625,6 +17635,7 @@ export type Database = {
         Args: { _desde: string; _shop_id: string }
         Returns: number
       }
+      brizu_revogar_convite_de_posse: { Args: { _shop_id: string }; Returns: number }
       brizu_sofia_receita_atendimentos: {
         Args: { _desde: string; _shop_id: string }
         Returns: {

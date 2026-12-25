@@ -2272,6 +2272,22 @@ alguém o reivindica: importar um CNPJ não gasta o teste de quem é dono dele.
 - **Depois da migração:** o passo 125 do `pos-voo-migracoes.sql` responde "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003375-desfaz-reenvio-nao-perde-convite.sql`.
 
+### 1.97 O convite de posse exige e-mail provado, e revogar não reabre loja (migração 003321, R64-A)
+
+`redeem_shop_claim_invite` passa a recusar, sem gastar o convite, conta sem e-mail confirmado (inclusive a que só tem
+telefone ou entrou pelo WhatsApp), banida ou excluída, e loja que já tem dona; a entrega encerra os outros convites da loja.
+Emitir e revogar passam a duas rotinas do servidor que recusam loja com dona. Não muda tabela nem dado.
+
+- **Ordem:** com o app antigo parado (etapa 2), a migração e depois o app novo. A migração sozinha não fecha a falha: o
+  app antigo criava a conta já confirmada, e ela passaria na conferência; e o app novo precisa das rotinas de emitir e
+  revogar. Convites já enviados continuam valendo; se uma loja tinha dois ativos, vale o primeiro resgatado.
+- **Depende de:** confirmação automática de e-mail desligada (0.6). Com ela ligada, a prova do e-mail não existe.
+- **Esperado:** em `/platform/imports`, revogar um convite de teste; abrir um convite sem sessão leva ao login, e o
+  endereço do login termina em `/reivindicar/convite/continuar`, sem o código do convite.
+- **ACL do corte:** `reconciliar-acl-funcoes.sql` traz as duas rotinas novas (só `service_role`).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003321-desfaz-convite-de-posse-exige-prova.sql`.
+  **Reabre a brecha:** use só junto com a volta do app, e por pouco tempo.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

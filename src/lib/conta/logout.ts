@@ -10,8 +10,9 @@ export async function logoutWithLocalCleanup({
   clearLocalState: () => void;
 }): Promise<{ ok: boolean }> {
   let failed = false;
-  // aparelho compartilhado: o convite guardado era de quem saiu
+  // aparelho compartilhado: os convites guardados eram de quem saiu
   esquecerConvite("equipe");
+  esquecerConvite("posse");
   // navegador: desfaz as notificações deste aparelho ANTES de sair (ainda com a
   // sessão válida para remover a linha no servidor). Senão, num computador
   // compartilhado, quem entrar depois receberia os avisos de quem saiu

@@ -713,26 +713,16 @@ async function issueInviteForShop(
   expiresAt: string,
   sentTo: string | null,
 ): Promise<{ token: string; claim_url: string }> {
-  // Revoke any active invite first.
-  await supabaseAdmin
-    .from("shop_claim_invites")
-    .update({ status: "revoked" })
-    .eq("shop_id", shop.id)
-    .eq("status", "active");
-
+  // a rotina encerra o convite anterior, grava o novo e recusa loja que já tem dona, tudo junto
   const token = tokenAleatorioHex();
-  const hash = await sha256Hex(token);
-  const { error: invErr } = await supabaseAdmin.from("shop_claim_invites").insert({
-    shop_id: shop.id,
-    token_hash: hash,
-    expires_at: expiresAt,
-    created_by: userId,
-    sent_to: sentTo,
-    status: "active",
+  const { error } = await supabaseAdmin.rpc("brizu_emitir_convite_de_posse", {
+    _shop_id: shop.id,
+    _token_hash: await sha256Hex(token),
+    _expira_em: expiresAt,
+    _ator: userId,
+    _enviado_para: sentTo ?? undefined,
   });
-  if (invErr) throw new Error(invErr.message);
-
-  await supabaseAdmin.from("shops").update({ claim_status: "invited" }).eq("id", shop.id);
+  if (error) throw new Error(error.message);
   return { token, claim_url: `/reivindicar/convite/${token}` };
 }
 
@@ -848,15 +838,11 @@ export const revokeClaimInviteForShop = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
-    const { error: updErr, count } = await supabaseAdmin
-      .from("shop_claim_invites")
-      .update({ status: "revoked" }, { count: "exact" })
-      .eq("shop_id", data.shop_id)
-      .eq("status", "active");
-    if (updErr) throw new Error(updErr.message);
-    // If no invite remained valid, revert claim_status back to imported.
-    await supabaseAdmin.from("shops").update({ claim_status: "imported" }).eq("id", data.shop_id);
-    return { revoked: count ?? 0 };
+    const { data: revogados, error } = await supabaseAdmin.rpc("brizu_revogar_convite_de_posse", {
+      _shop_id: data.shop_id,
+    });
+    if (error) throw new Error(error.message);
+    return { revoked: revogados };
   });
 
 /** Bulk-generate invites for multiple shops; skips claimed/non-eligible. */

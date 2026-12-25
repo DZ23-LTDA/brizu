@@ -1,21 +1,24 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MapPin, Phone, Store } from "lucide-react";
 import { toast } from "sonner";
-import {
-  claimShopAsAuthedUser,
-  inspectShopClaimInvite,
-  redeemShopClaimInvite,
-} from "@/lib/loja/shop-claim.functions";
+import { claimShopAsAuthedUser, inspectShopClaimInvite } from "@/lib/loja/shop-claim.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { logoutWithLocalCleanup } from "@/lib/conta/logout";
+import { setActiveContextKey } from "@/lib/loja/active-context";
+import {
+  CONTINUAR_CONVITE,
+  esquecerConvite,
+  guardarConvite,
+  tokenDoConvite,
+} from "@/lib/loja/convite-guardado";
 
 type InspectShop = {
   id?: string;
@@ -41,20 +44,22 @@ function errorMessage(code: string | undefined) {
       return "Este convite já foi utilizado ou revogado.";
     case "already_claimed":
       return "Este negócio já foi reivindicado por outro proprietário.";
+    case "abrir_de_novo":
+      return "Para continuar, abra de novo o link do convite que você recebeu. Ele continua valendo, neste ou em outro aparelho.";
     case "invite_not_found":
       return "Não encontramos este convite.";
-    case "email_exists_sign_in_required":
-      return "Já existe uma conta com este e-mail. Faça login com sua senha atual e abra novamente este link para concluir a reivindicação.";
+    case "email_not_confirmed":
+      return "Esta conta não tem e-mail confirmado. Abra a mensagem que enviamos e volte a este convite, ou use outra conta. Ele continua valendo.";
     default:
       return "Convite inválido ou indisponível.";
   }
 }
 
 function ClaimPage() {
-  const { token } = Route.useParams();
+  const { token: daUrl } = Route.useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const inspectFn = useServerFn(inspectShopClaimInvite);
-  const redeemFn = useServerFn(redeemShopClaimInvite);
   const claimAuthedFn = useServerFn(claimShopAsAuthedUser);
 
   const [state, setState] = useState<{
@@ -62,66 +67,113 @@ function ClaimPage() {
     ok?: boolean;
     error?: string;
     shop?: InspectShop;
+    /** com qual conta a loja vai ficar; null = sem sessão */
+    conta?: { email: string | null } | null;
   }>({ loading: true });
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [token, setToken] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    inspectFn({ data: { token } })
-      .then((r) => {
-        if (r.ok) setState({ loading: false, ok: true, shop: r.shop });
-        else setState({ loading: false, ok: false, error: r.error });
+    let cancelado = false;
+    const token = tokenDoConvite("posse", daUrl);
+    setToken(token);
+    // e-mail confirmado em outro navegador: aqui não há convite guardado, e o link original resolve
+    if (!token) {
+      setState({ loading: false, ok: false, error: "abrir_de_novo" });
+      return;
+    }
+    // sessão ilegível vale como sem sessão: o convite continua abrindo, e a pessoa entra pelo login
+    const lerSessao = async () => {
+      try {
+        return (await supabase.auth.getSession()).data.session;
+      } catch {
+        return null;
+      }
+    };
+    Promise.all([inspectFn({ data: { token } }), lerSessao()])
+      .then(([r, sessao]) => {
+        if (cancelado) return;
+        const user = sessao?.user;
+        if (r.ok)
+          setState({
+            loading: false,
+            ok: true,
+            shop: r.shop,
+            conta: user ? { email: user.email ?? null } : null,
+          });
+        else {
+          // convite que não vale mais não fica guardado
+          esquecerConvite("posse");
+          setState({ loading: false, ok: false, error: r.error });
+        }
       })
-      .catch((e: Error) => setState({ loading: false, ok: false, error: e.message }));
-  }, [inspectFn, token]);
+      .catch((e: Error) => {
+        if (!cancelado) setState({ loading: false, ok: false, error: e.message });
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [inspectFn, daUrl]);
+
+  // a conta nasce no cadastro normal, que confirma o e-mail e devolve a pessoa a este convite
+  function irParaLogin(cadastro: boolean) {
+    if (token) guardarConvite("posse", token);
+    navigate({
+      to: "/login",
+      search: {
+        redirect: `/reivindicar/convite/${CONTINUAR_CONVITE}`,
+        cadastro: cadastro || undefined,
+        motivo: undefined,
+      },
+    });
+  }
+
+  async function usarOutraConta() {
+    setSubmitting(true);
+    setErro(null);
+    try {
+      let recusa: unknown = null;
+      await logoutWithLocalCleanup({
+        signOut: async () => {
+          const saida = await supabase.auth
+            .signOut({ scope: "local" })
+            .catch((error: unknown) => ({ error }));
+          recusa = saida.error;
+          return saida;
+        },
+        clearLocalState: () => {
+          setActiveContextKey(null);
+          queryClient.clear();
+        },
+      });
+      if (recusa) throw recusa;
+      // sair apagou o convite deste aparelho; a pessoa pediu para seguir com ele em outra conta
+      irParaLogin(false);
+    } catch (err) {
+      setErro(mensagemDeErroParaTela(err, "Não foi possível sair desta conta. Tente de novo."));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!accepted) {
-      toast.error("Você precisa aceitar os Termos e a Política de Privacidade.");
-      return;
-    }
-    if (password !== confirm) {
-      toast.error("As senhas não conferem.");
-      return;
-    }
-    if (password.length < 8) {
-      toast.error("A senha deve ter ao menos 8 caracteres.");
-      return;
-    }
-    if (fullName.trim().length < 2) {
-      toast.error("Informe seu nome completo.");
-      return;
-    }
-
+    if (!accepted || !token) return;
     setSubmitting(true);
+    setErro(null);
     try {
-      // If the visitor is already logged in with the invited email, claim via
-      // the authenticated path — never reset the password of an existing user
-      // from this public form.
-      const { data: session } = await supabase.auth.getSession();
-      const sessionEmail = session.session?.user.email?.toLowerCase();
-      if (sessionEmail && sessionEmail === email.trim().toLowerCase()) {
-        await claimAuthedFn({ data: { token } });
-        toast.success("Negócio reivindicado com sucesso!");
-        navigate({ to: "/escolher-contexto" });
-        return;
-      }
-
-      const r = await redeemFn({
-        data: { token, email: email.trim(), password, full_name: fullName.trim() },
-      });
+      await claimAuthedFn({ data: { token } });
+      esquecerConvite("posse");
       toast.success("Negócio reivindicado com sucesso!");
-      await supabase.auth.signInWithPassword({ email: r.email, password });
       navigate({ to: "/escolher-contexto" });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
-      toast.error(
+      if (["already_claimed", "invite_inactive", "invite_expired"].includes(msg))
+        esquecerConvite("posse");
+      setErro(
         errorMessage(msg) === "Convite inválido ou indisponível."
           ? mensagemDeErroParaTela(err, "Falha ao reivindicar. Tente de novo.")
           : errorMessage(msg),
@@ -138,7 +190,9 @@ function ClaimPage() {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <Card className="p-6 max-w-md text-center">
-          <h1 className="text-xl font-bold mb-2">Convite inválido</h1>
+          <h1 className="text-xl font-bold mb-2">
+            {state.error === "abrir_de_novo" ? "Falta um passo" : "Convite inválido"}
+          </h1>
           <p className="text-muted-foreground text-sm">{errorMessage(state.error)}</p>
         </Card>
       </div>
@@ -188,89 +242,81 @@ function ClaimPage() {
           </div>
         </div>
 
-        <form className="space-y-4" onSubmit={onSubmit} noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="fn">Nome do proprietário</Label>
-            <Input
-              id="fn"
-              autoComplete="name"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="em">E-mail</Label>
-            <Input
-              id="em"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="pw">Senha</Label>
-              <Input
-                id="pw"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pw2">Confirmar senha</Label>
-              <Input
-                id="pw2"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              checked={accepted}
-              onCheckedChange={(v) => setAccepted(v === true)}
-              className="mt-0.5"
-              aria-label="Aceitar termos"
-            />
-            <span className="text-muted-foreground">
-              Li e aceito os{" "}
-              <a
-                className="underline text-foreground"
-                href="/termos"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Termos de Uso
-              </a>{" "}
-              e a{" "}
-              <a
-                className="underline text-foreground"
-                href="/politica"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Política de Privacidade
-              </a>
+        {state.conta ? (
+          <form className="space-y-4" onSubmit={onSubmit}>
+            <p className="text-sm">
+              O negócio vai ficar com a conta em que você está agora
+              {state.conta.email ? (
+                <>
+                  : <strong className="break-all">{state.conta.email}</strong>
+                </>
+              ) : null}
               .
-            </span>
-          </label>
+            </p>
 
-          <Button type="submit" disabled={submitting || !accepted} className="w-full">
-            {submitting ? "Reivindicando…" : "Reivindicar e criar conta"}
-          </Button>
-        </form>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                checked={accepted}
+                onCheckedChange={(v) => setAccepted(v === true)}
+                className="mt-0.5"
+                aria-label="Aceitar termos"
+              />
+              <span className="text-muted-foreground">
+                Li e aceito os{" "}
+                <a
+                  className="underline text-foreground"
+                  href="/termos"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Termos de Uso
+                </a>{" "}
+                e a{" "}
+                <a
+                  className="underline text-foreground"
+                  href="/politica"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Política de Privacidade
+                </a>
+                .
+              </span>
+            </label>
+
+            {erro && (
+              <p role="alert" className="text-sm text-destructive">
+                {erro}
+              </p>
+            )}
+
+            <Button type="submit" disabled={submitting || !accepted} className="w-full">
+              {submitting ? "Reivindicando…" : "Reivindicar meu negócio"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting}
+              className="w-full"
+              onClick={usarOutraConta}
+            >
+              Usar outra conta
+            </Button>
+          </form>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Para receber o negócio, entre na sua conta ou crie uma. Se criar agora, vamos enviar
+              um e-mail de confirmação: ao abrir o link dele, você volta para este convite.
+            </p>
+            <Button className="w-full" onClick={() => irParaLogin(true)}>
+              Criar conta
+            </Button>
+            <Button variant="outline" className="w-full" onClick={() => irParaLogin(false)}>
+              Já tenho conta
+            </Button>
+          </div>
+        )}
       </Card>
     </div>
   );

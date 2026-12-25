@@ -85,7 +85,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   FOREACH v_n IN ARRAY ARRAY['ana', 'socia', 'gerente', 'nova'] LOOP
     INSERT INTO ids VALUES (v_n, gen_random_uuid());
-    INSERT INTO auth.users (id, email) VALUES (pg_temp.id(v_n), 'prova-troca-' || pg_temp.id(v_n) || '@teste.invalid');
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (pg_temp.id(v_n), 'prova-troca-' || pg_temp.id(v_n) || '@teste.invalid', now());
   END LOOP;
   FOREACH v_n IN ARRAY ARRAY['loja', 'loja2', 'loja3'] LOOP
     INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
@@ -174,6 +174,8 @@ SELECT pg_temp.igual('equipe da loja 3', pg_temp.equipe('loja3'), 'ana:manager n
 
 -- 5) o convite de posse também tira a antiga; quem o resgata já sendo da equipe passa a owner
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (pg_temp.id('loja2'), pg_temp.id('nova'), 'reception');
+-- (só loja a reivindicar aceita o convite: 20261124003321)
+UPDATE public.shops SET claim_status = 'invited' WHERE id = pg_temp.id('loja2');
 INSERT INTO public.shop_claim_invites (shop_id, token_hash, status, expires_at)
 VALUES (pg_temp.id('loja2'), 'prova-troca-' || pg_temp.id('loja2'), 'active', now() + interval '1 day');
 SELECT pg_temp.igual('convite de posse', (SELECT r.ok FROM public.redeem_shop_claim_invite('prova-troca-' || pg_temp.id('loja2'), pg_temp.id('nova')) r), true);
