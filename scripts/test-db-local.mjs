@@ -175,6 +175,8 @@ const USUARIO = new Map([
   ["tests/sql/registro-do-atendimento.sql", "supabase_admin"],
   // trocar-profissional: o destino atende o serviço e o histórico diz de quem para quem (20261124003025)
   ["tests/sql/trocar-profissional.sql", "supabase_admin"],
+  // preco-por-profissional: autoridade por vínculo e valor a confirmar (20261124003200)
+  ["tests/sql/preco-por-profissional.sql", "supabase_admin"],
   // horario-do-dia: a regra única do expediente no banco (CHECK da duração e salvar_expediente_cas, 20261124003030)
   ["tests/sql/horario-do-dia.sql", "supabase_admin"],
   // horario-duracao-zero-no-motor: private.brizu_no_expediente trata abertura igual ao fechamento como sem expediente (20261124003035)

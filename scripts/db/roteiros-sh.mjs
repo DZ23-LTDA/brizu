@@ -51,6 +51,8 @@ export const SH_PERMITIDOS = new Map([
   // duas ativações com uma vaga só no plano (20261124003335)
   ["tests/sql/teto-de-profissionais-concorrencia.sh", "ok: teto de profissionais concorrência"],
   ["tests/sql/teste-gratis-concorrencia.sh", "ok: teste grátis concorrência"],
+  // "a combinar" não guarda valor próprio, com a mudança do tipo e a gravação do preço juntas (20261124003200)
+  ["tests/sql/preco-a-combinar-concorrencia.sh", "ok: preço a combinar concorrência"],
   // fechar a comanda e concluir o mesmo atendimento ao mesmo tempo (20261124003148)
   ["tests/sql/receita-do-atendimento-concorrencia.sh", "ok: receita do atendimento concorrência"],
   ["tests/sql/registrar-token-concorrencia.sh", "ok: token concorrência"],

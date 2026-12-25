@@ -111,6 +111,7 @@
 "last_synced_at",
 "notes",
 "payment_hold_until",
+"preco_a_confirmar",
 "price",
 "professional_id",
 "recurrence_parent_id",
@@ -1788,6 +1789,8 @@
 ],
 "professional_services": [
 "created_at",
+"duration_minutes",
+"price",
 "professional_id",
 "service_id",
 "shop_id"
@@ -2007,6 +2010,7 @@
 "duration_minutes",
 "id",
 "name",
+"preco_tipo",
 "price",
 "public_visible",
 "shop_id",

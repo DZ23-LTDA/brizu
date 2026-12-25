@@ -227,6 +227,7 @@ DO $$
 DECLARE
   r jsonb; a jsonb; txt text; v_apts uuid[]; v_espelho uuid[];
 BEGIN
+  UPDATE public.appointments SET preco_a_confirmar = true WHERE id = pg_temp.id('apt_t1');
   r := pg_temp.exporta('t');
   PERFORM pg_temp.confere(r->>'situacao' = 'ok', 'exportação de T não saiu: ' || coalesce(r::text, 'nulo'));
   a := r->'arquivo';
@@ -258,6 +259,10 @@ BEGIN
        FROM jsonb_array_elements(a->'agendamentos') x
       WHERE (x->>'agendamento_id')::uuid = pg_temp.id('apt_t_na_p')),
     'agendamento na ficha alheia sai com vínculo ou id da ficha');
+  PERFORM pg_temp.confere(
+    (SELECT array_agg((x->>'agendamento_id')::uuid) FROM jsonb_array_elements(a->'agendamentos') x
+      WHERE (x->>'preco_a_confirmar')::boolean) = ARRAY[pg_temp.id('apt_t1')],
+    'valor ainda a confirmar não sai marcado');
 
   -- espelho do predicado do /app (eh_agendamento_do_usuario sob o JWT de T)
   PERFORM set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('t'), 'role', 'authenticated')::text, true);

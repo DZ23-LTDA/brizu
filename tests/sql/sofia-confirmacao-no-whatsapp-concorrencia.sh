@@ -5,7 +5,7 @@
 # a B só começa depois de ver a trava de A, espera por ela e recebe 'nenhuma'.
 # Depois, numa transação aberta enquanto o "sim" de cancelar é executado, a equipe
 # assume a conversa, desliga a Sofia ou muda o horário, ou o cliente manda uma ressalva:
-# ele espera, vê e não cancela. Marcar passa pelas mesmas disputas.
+# ele espera, vê e não cancela. Marcar passa pelas mesmas disputas, e pela do preço que muda.
 # Cada corrida é um docker exec só: não depende da lentidão do Docker.
 # Rodar: sh tests/sql/sofia-confirmacao-no-whatsapp-concorrencia.sh   (apaga tudo no fim)
 # Limpeza de execução morta: o mesmo comando com --limpar
@@ -46,6 +46,7 @@ delete from private.brizu_links_do_horario where appointment_id = '$HORARIO';
 delete from public.appointments where shop_id = '$LOJA';
 delete from public.business_hours where shop_id = '$LOJA';
 delete from public.sofia_reserva_da_mensagem where shop_id = '$LOJA';
+delete from public.professional_services where shop_id = '$LOJA';
 delete from public.professionals where shop_id = '$LOJA';
 delete from public.services where shop_id = '$LOJA';
 delete from public.clients where shop_id = '$LOJA';
@@ -118,6 +119,7 @@ delete from public.sofia_dispatch_outbox where message_id = '$M2';
 delete from public.whatsapp_messages where id = '$M2';
 insert into public.professionals (id, shop_id, name) values ('$PRO', '$LOJA', 'Profissional');
 insert into public.services (id, shop_id, name, price, duration_minutes) values ('$SERVICO', '$LOJA', 'Corte', 50, 60);
+insert into public.professional_services (shop_id, professional_id, service_id) values ('$LOJA', '$PRO', '$SERVICO');
 insert into public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
 select '$LOJA', d, '00:00', '23:59', false from generate_series(0, 6) d;
 insert into public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status)
@@ -167,14 +169,18 @@ for ACAO in "$EMITE" "$AGE" "$RESERVA"; do
   [ "$ACAO" = "$EMITE" ] && continue
   corrida "$RESSALVA" mensagem_superada "$ACAO"
   $DB -c "delete from public.whatsapp_messages where external_id = 'CONC-RESSALVA' and shop_id = '$LOJA'"
-  [ "$ACAO" = "$RESERVA" ] && break
+  if [ "$ACAO" = "$RESERVA" ]; then
+    # o preço muda enquanto a reserva é feita: ela espera, vê o novo e não marca com o velho
+    corrida "update public.services set price = 60 where id = '$SERVICO'" mudou "$ACAO"
+    break
+  fi
   corrida "update public.appointments set starts_at = starts_at + interval '1 hour', ends_at = ends_at + interval '1 hour' where id = '$HORARIO'" mudou "$ACAO"
   # a mesma proposta, agora de marcar outro horário
   $DB >/dev/null <<SQL
 update private.sofia_propostas_whatsapp
    set itens = jsonb_build_array(jsonb_build_object('acao', 'agendar', 'servico', '$SERVICO', 'profissional', '$PRO',
-                 'inicio', current_date + interval '11 days 15 hours', 'preco', 50, 'minutos', 60, 'pessoa', 1))
+                 'inicio', current_date + interval '11 days 15 hours', 'preco', 50, 'preco_tipo', 'fixo', 'minutos', 60, 'pessoa', 1))
  where consumida_por = '$M1';
 SQL
 done
-echo "ok: confirmação no WhatsApp concorrência (dois sim, uma liberação; a equipe assume, a Sofia é desligada, o horário muda ou o cliente faz ressalva: nada é proposto nem feito)"
+echo "ok: confirmação no WhatsApp concorrência (dois sim, uma liberação; a equipe assume, a Sofia é desligada, o horário ou o preço muda ou o cliente faz ressalva: nada é proposto nem feito)"

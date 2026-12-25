@@ -738,6 +738,7 @@ export type Database = {
           last_synced_at: string | null
           notes: string | null
           payment_hold_until: string | null
+          preco_a_confirmar: boolean
           price: number
           professional_id: string
           recurrence_parent_id: string | null
@@ -781,6 +782,7 @@ export type Database = {
           last_synced_at?: string | null
           notes?: string | null
           payment_hold_until?: string | null
+          preco_a_confirmar?: boolean
           price?: number
           professional_id: string
           recurrence_parent_id?: string | null
@@ -823,6 +825,7 @@ export type Database = {
           last_synced_at?: string | null
           notes?: string | null
           payment_hold_until?: string | null
+          preco_a_confirmar?: boolean
           price?: number
           professional_id?: string
           recurrence_parent_id?: string | null
@@ -10202,6 +10205,8 @@ export type Database = {
       professional_services: {
         Row: {
           created_at: string
+          duration_minutes: number | null
+          price: number | null
           professional_id: string
           service_id: string
           shop_id: string
@@ -10209,12 +10214,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          duration_minutes?: number | null
+          price?: number | null
           professional_id: string
           service_id: string
           shop_id: string
         }
         Update: {
           created_at?: string
+          duration_minutes?: number | null
+          price?: number | null
           professional_id?: string
           service_id?: string
           shop_id?: string
@@ -11466,6 +11475,7 @@ export type Database = {
           duration_minutes: number
           id: string
           name: string
+          preco_tipo: string
           price: number
           public_visible: boolean
           shop_id: string
@@ -11481,6 +11491,7 @@ export type Database = {
           duration_minutes?: number
           id?: string
           name: string
+          preco_tipo?: string
           price?: number
           public_visible?: boolean
           shop_id: string
@@ -11495,6 +11506,7 @@ export type Database = {
           duration_minutes?: number
           id?: string
           name?: string
+          preco_tipo?: string
           price?: number
           public_visible?: boolean
           shop_id?: string
@@ -17131,6 +17143,10 @@ export type Database = {
         Args: { _fuso: string; _shop_id: string }
         Returns: string
       }
+      brizu_confirmar_preco_do_atendimento: {
+        Args: { _appointment_id: string; _preco: number }
+        Returns: Json
+      }
       brizu_contato_das_minhas_lojas: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -19174,6 +19190,16 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      list_public_booking_prices: {
+        Args: { _shop_id: string }
+        Returns: {
+          duration_minutes: number
+          preco_tipo: string
+          price: number
+          professional_id: string
+          service_id: string
+        }[]
       }
       list_public_booking_professionals: {
         Args: { _service_id: string; _shop_id: string }

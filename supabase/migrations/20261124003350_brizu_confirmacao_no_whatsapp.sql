@@ -82,7 +82,7 @@ BEGIN
      WHERE pg_catalog.jsonb_typeof(i.item) <> 'object'
         OR coalesce(i.item ->> 'acao', '') NOT IN ('agendar', 'remarcar', 'cancelar')
         OR (i.item - ARRAY['acao', 'servico', 'profissional', 'qualquer', 'inicio', 'preco',
-                           'minutos', 'pessoa', 'agendamento', 'de']) <> '{}'::jsonb
+                           'preco_tipo', 'minutos', 'pessoa', 'agendamento', 'de']) <> '{}'::jsonb
   ) THEN
     RAISE EXCEPTION 'sofia_proposta_invalida' USING ERRCODE = '22023';
   END IF;
@@ -388,7 +388,33 @@ SET search_path = ''
 AS $$
 DECLARE
   v_pode text := public.brizu_sofia_proposta_agir(_shop_id, _conversation_id, _mensagem_id, _posicao);
+  v_item jsonb;
+  s record;
+  v record;
 BEGIN
+  -- o valor que o cliente confirmou ainda é o de agora: o serviço e, depois, o vínculo do profissional (a ordem de
+  -- quem edita o serviço, 20261124003200) ficam presos até a reserva terminar. Sem o vínculo, ele não faz mais o serviço
+  IF v_pode = 'pode' THEN
+    SELECT p.itens -> _posicao INTO v_item
+      FROM private.sofia_propostas_whatsapp AS p
+     WHERE p.shop_id = _shop_id AND p.conversation_id = _conversation_id
+       AND p.consumida_por = _mensagem_id AND p.situacao = 'consumida';
+    SELECT sv.price, sv.duration_minutes, sv.preco_tipo INTO s
+      FROM public.services AS sv
+     WHERE sv.id = (v_item ->> 'servico')::uuid AND sv.shop_id = _shop_id
+       FOR SHARE;
+    SELECT ps.price, ps.duration_minutes INTO v
+      FROM public.professional_services AS ps
+     WHERE ps.service_id = (v_item ->> 'servico')::uuid AND ps.shop_id = _shop_id
+       AND ps.professional_id = (v_item ->> 'profissional')::uuid
+       FOR SHARE;
+    IF NOT FOUND
+       OR coalesce(v.price, s.price) IS DISTINCT FROM (v_item ->> 'preco')::numeric
+       OR coalesce(v.duration_minutes, s.duration_minutes) IS DISTINCT FROM (v_item ->> 'minutos')::integer
+       OR s.preco_tipo IS DISTINCT FROM v_item ->> 'preco_tipo' THEN
+      v_pode := 'mudou';
+    END IF;
+  END IF;
   IF v_pode <> 'pode' THEN
     RETURN QUERY SELECT false, NULL::uuid, NULL::uuid, v_pode, 'nova'::text, NULL::text, false,
       NULL::integer, NULL::text, NULL::jsonb;

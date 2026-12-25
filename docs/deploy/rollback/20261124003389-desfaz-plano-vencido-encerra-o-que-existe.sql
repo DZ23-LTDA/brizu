@@ -593,6 +593,12 @@ BEGIN
     RETURN;
   END IF;
 
+  -- o item nasce com o preço do atendimento: sem o valor final, a comanda cobraria o anunciado
+  IF a.preco_a_confirmar THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::text, 'preco_a_confirmar'::text;
+    RETURN;
+  END IF;
+
   INSERT INTO public.comandas (shop_id, appointment_id, client_id, professional_id, opened_by)
   VALUES (_shop_id, a.id, a.client_id, a.professional_id, auth.uid())
   RETURNING id INTO v_comanda;
@@ -610,6 +616,79 @@ BEGIN
   RETURN QUERY SELECT true, v_comanda, 'nova'::text, NULL::text;
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.brizu_confirmar_preco_do_atendimento(_appointment_id uuid, _preco numeric)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  _uid uuid := auth.uid();
+  _shop uuid;
+  _apt record;
+  _final numeric := round(_preco, 2);
+BEGIN
+  IF _uid IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'SEM_SESSAO');
+  END IF;
+  -- NaN é maior que todo número: cai no teto
+  IF _appointment_id IS NULL OR _final IS NULL OR _final < 0 OR _final >= 1000000 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'DADOS_INVALIDOS');
+  END IF;
+
+  -- autoriza sem trava (quem não tem acesso não trava a linha de ninguém): a operação da agenda e o profissional
+  -- do próprio atendimento, os mesmos que concluem
+  SELECT a.shop_id INTO _shop FROM public.appointments a WHERE a.id = _appointment_id;
+  IF _shop IS NULL OR NOT (public.brizu_operador_da_agenda(_shop, _uid)
+                           OR public.brizu_profissional_do_atendimento(_appointment_id, _uid)) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'NAO_ENCONTRADO');
+  END IF;
+
+  SELECT a.shop_id, a.service_id, a.status, a.price, a.preco_a_confirmar, a.payment_hold_until
+    INTO _apt
+    FROM public.appointments a WHERE a.id = _appointment_id FOR UPDATE;
+  -- de novo com a linha travada: papel, loja ou profissional podem ter mudado durante a espera
+  IF NOT FOUND OR _apt.shop_id IS DISTINCT FROM _shop
+     OR NOT (public.brizu_operador_da_agenda(_shop, _uid)
+             OR public.brizu_profissional_do_atendimento(_appointment_id, _uid)) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'NAO_ENCONTRADO');
+  END IF;
+  IF public.dz23_can_write(_shop) IS NOT TRUE THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'LOJA_SOMENTE_LEITURA');
+  END IF;
+  IF NOT _apt.preco_a_confirmar THEN
+    -- repetição do mesmo comando (duplo clique) não é erro; outro valor é
+    IF _apt.price = _final THEN
+      RETURN jsonb_build_object('ok', true, 'preco', _apt.price, 'idempotente', true);
+    END IF;
+    RETURN jsonb_build_object('ok', false, 'code', 'PRECO_JA_CONFIRMADO', 'preco', _apt.price);
+  END IF;
+  IF _apt.status NOT IN ('pending', 'confirmed') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'ESTADO_INVALIDO', 'status', _apt.status::text);
+  END IF;
+  -- o cliente está pagando online o valor anunciado: mudar agora invalidaria o pagamento
+  IF _apt.payment_hold_until IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'PAGAMENTO_EM_ANDAMENTO');
+  END IF;
+  -- o final não fica abaixo do anunciado (o "a partir de" deste atendimento; "a combinar" nasce com zero)
+  IF _final < coalesce(_apt.price, 0) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'ABAIXO_DO_ANUNCIADO', 'preco', _apt.price);
+  END IF;
+
+  UPDATE public.appointments
+     SET price = _final, preco_a_confirmar = false
+   WHERE id = _appointment_id;
+
+  INSERT INTO public.appointment_status_history
+    (appointment_id, shop_id, evento, de, para, feito_por, origem, motivo, detalhes)
+  VALUES
+    (_appointment_id, _shop, 'preco', _apt.status, _apt.status, _uid, 'equipe', NULL,
+     jsonb_build_object('de', _apt.price, 'para', _final));
+
+  RETURN jsonb_build_object('ok', true, 'preco', _final, 'idempotente', false);
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION private.brizu_remarcar_nucleo(_appointment_id uuid, _starts_at timestamp with time zone, _shop uuid, _prof uuid, _uid uuid, _link text)
  RETURNS TABLE(ok boolean, error text)

@@ -4,7 +4,7 @@ BEGIN;
 CREATE TEMP TABLE p(k text primary key, v uuid) ON COMMIT DROP; GRANT SELECT ON p TO PUBLIC;
 CREATE FUNCTION pg_temp.v(_k text) RETURNS uuid LANGUAGE sql STABLE AS $f$ SELECT v FROM p WHERE k=_k $f$;
 CREATE TEMP TABLE res(ord serial, loja text, grupo text, acao text, veio text) ON COMMIT DROP; GRANT ALL ON res TO PUBLIC; GRANT ALL ON SEQUENCE res_ord_seq TO PUBLIC;
-INSERT INTO p SELECT l||'_'||k, gen_random_uuid() FROM unnest(array['teste','plano','ativa','suspensa','bloqueada']) l, unnest(array['loja','dona','equipe','barbeiro','colega','socia','gerente','recepcao','ex','fora','prof4','nova','cliente','ficha','prof','prof2','prof3','serv','conv','inb','ag_fut','ag_ja','ag_canc','ag_longe','caixa','comanda','itemx','bloq','membro','pacote','pacote_c','pago']) k;
+INSERT INTO p SELECT l||'_'||k, gen_random_uuid() FROM unnest(array['teste','plano','ativa','suspensa','bloqueada']) l, unnest(array['loja','dona','equipe','barbeiro','colega','socia','gerente','recepcao','ex','fora','prof4','nova','cliente','ficha','prof','prof2','prof3','serv','conv','inb','ag_fut','ag_ja','ag_canc','ag_longe','caixa','comanda','itemx','bloq','membro','pacote','pacote_c','pago','ag_valor']) k;
 SET LOCAL session_replication_role = replica;
 INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at)
  SELECT v,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',k||'-3389@teste.invalid',now(),now(),now() FROM p WHERE k ~ '_(dona|equipe|barbeiro|colega|socia|gerente|recepcao|ex|fora|nova|cliente)$';
@@ -46,6 +46,9 @@ UPDATE public.professionals SET user_id=pg_temp.v(l||'_barbeiro') FROM unnest(ar
 UPDATE public.professionals SET user_id=pg_temp.v(l||'_colega') FROM unnest(array['teste','plano','ativa','suspensa','bloqueada']) l WHERE id=pg_temp.v(l||'_prof2');
 -- "ex" saiu da equipe, mas o cadastro de profissional ficou
 INSERT INTO public.professionals(id,shop_id,name,active,user_id) SELECT pg_temp.v(l||'_prof4'),pg_temp.v(l||'_loja'),'Ex',true,pg_temp.v(l||'_ex') FROM unnest(array['teste','plano','ativa','suspensa','bloqueada']) l;
+INSERT INTO public.appointments(id,shop_id,professional_id,service_id,client_id,starts_at,ends_at,status,price,preco_a_confirmar)
+ SELECT pg_temp.v(l||'_ag_valor'),pg_temp.v(l||'_loja'),pg_temp.v(l||'_prof'),pg_temp.v(l||'_serv'),pg_temp.v(l||'_ficha'),i,i+interval '30 min','confirmed',0,true
+ FROM unnest(array['teste','plano','ativa','suspensa','bloqueada']) l,(VALUES(date_trunc('day',now())+interval '7 days 15 hours')) t(i);
 SET LOCAL session_replication_role = origin;
 CREATE FUNCTION pg_temp.tenta(_loja text,_grupo text,_quem text,_acao text,_sql text) RETURNS void LANGUAGE plpgsql AS $f$
 DECLARE v text; n bigint; BEGIN
@@ -72,6 +75,7 @@ DO $$ DECLARE l text; BEGIN FOREACH l IN ARRAY array['teste','plano','ativa','su
   PERFORM pg_temp.tenta(l,'continua','servidor','servidor remarca','SELECT ok::text||coalesce('' ''||error,'''') FROM public.reschedule_appointment_safe({ag_fut},{prof},date_trunc(''day'',now())+interval ''5 days 15 hours'',date_trunc(''day'',now())+interval ''5 days 15 hours 30 min'')');
   PERFORM pg_temp.tenta(l,'continua','cliente','cliente confirma presença','SELECT (public.brizu_confirmar_presenca_do_cliente({ag_fut})=''confirmada'')::text');
   PERFORM pg_temp.tenta(l,'continua','dona','cobrar atendimento marcado','SELECT ok::text FROM public.brizu_abrir_comanda_do_atendimento({loja},{ag_ja})');
+  PERFORM pg_temp.tenta(l,'continua','dona','fixar o valor "a combinar"','SELECT public.brizu_confirmar_preco_do_atendimento({ag_valor},80)->>''ok''');
   PERFORM pg_temp.tenta(l,'continua','dona','pôr item em comanda aberta','INSERT INTO public.comanda_items(comanda_id,shop_id,kind,service_id,name,unit_price_cents,quantity,total_cents) VALUES({comanda},{loja},''service'',{serv},''Corte'',3000,1,3000)');
   PERFORM pg_temp.tenta(l,'continua','dona','tirar item','SELECT ok::text FROM public.dz23_remove_comanda_item({loja},(SELECT i.id FROM public.comanda_items i WHERE i.comanda_id={comanda}))');
   PERFORM pg_temp.tenta(l,'continua','dona','cancelar comanda','SELECT ok::text FROM public.dz23_cancel_comanda({loja},{comanda})');
@@ -147,7 +151,7 @@ DECLARE v text;
 BEGIN
   SELECT string_agg(format('%s em %s: %s', acao, loja, veio), E'\n' ORDER BY ord) INTO v FROM conferido WHERE aceitou <> devia;
   IF v IS NOT NULL THEN RAISE EXCEPTION E'FALHOU:\n%', v; END IF;
-  IF (SELECT count(*) FROM conferido) <> 210 THEN RAISE EXCEPTION 'FALHOU: faltou caso, vieram %', (SELECT count(*) FROM conferido); END IF;
+  IF (SELECT count(*) FROM conferido) <> 215 THEN RAISE EXCEPTION 'FALHOU: faltou caso, vieram %', (SELECT count(*) FROM conferido); END IF;
   -- do sinal ao dinheiro na mão, sem caixa aberto; suspenso e bloqueado só recebem e devolvem o on-line
   SELECT string_agg(loja || ': ' || veio, E'\n') INTO v FROM res
    WHERE grupo = 'dinheiro' AND veio !~ CASE WHEN loja IN ('teste', 'plano', 'ativa')

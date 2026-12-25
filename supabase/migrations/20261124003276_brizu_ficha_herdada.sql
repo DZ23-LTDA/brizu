@@ -422,6 +422,7 @@ BEGIN
            'atendido_confirmacao_em', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_em END,
            'atendido_confirmacao_versao', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_versao END,
            'preco', a.price,
+           'preco_a_confirmar', a.preco_a_confirmar,
            'situacao', a.status::text,
            'origem', a.source,
            'criado_em', a.created_at,

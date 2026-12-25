@@ -1832,6 +1832,24 @@ saíram do token. Devolve o MESMO comprovante da conta (`private.brizu_montar_co
 - **Antes do push:** nada a conferir em dados. Não muda dado.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003271-desfaz-comprovante-do-convidado.sql` remove a função (volte o app antes).
 
+### 1.56 Preço e duração por profissional, e valor final do atendimento (migração 003200, R62 F1)
+
+O vínculo do profissional com o serviço ganha preço e duração próprios (vazio = o do serviço), e o serviço diz se o
+preço é fixo, "a partir de" ou "a combinar". Nos dois últimos o atendimento nasce com o valor a confirmar: não conclui
+nem abre comanda até a equipe fixar o valor final, que é o que vira receita, comissão e "Falta receber". Nada muda
+para a loja que não usa.
+
+- **Antes do push:** nada a conferir em dados. Exige a 003148, a 003149 e a 003150.
+- **Ordem:** a migração ANTES do app novo (as telas leem as colunas novas e chamam
+  `brizu_confirmar_preco_do_atendimento` e `list_public_booking_prices`). O app antigo segue funcionando com ela.
+- **Depois:** regere a ACL do corte (Etapa 4): entram as duas rotinas acima. No pós-voo, o passo 56.
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 5 s); um erro não deixa nada pela
+  metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003200-desfaz-preco-por-profissional.sql`
+  RECUSA enquanto houver atendimento em aberto com valor a confirmar (fixe o valor ou cancele) e apaga os valores
+  próprios e o registro de quem fixou cada valor: as cópias a guardar antes estão no topo do arquivo. Depois, volte
+  o commit antes de rodar qualquer checagem: a ACL do corte e o passo 56 do pós-voo reprovariam.
+
 ### 1.57 O mês do Financeiro somado no banco e régua da dona (migração 003153, R63)
 
 Cria duas rotinas de `public` (`brizu_financeiro_do_mes` e `brizu_financeiro_lancamentos`) e muda duas regras. Não

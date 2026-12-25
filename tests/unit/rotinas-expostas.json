@@ -204,6 +204,13 @@
       "arquivo": "src/lib/cliente/confirmar-presenca.server.ts"
     }
   },
+  "brizu_confirmar_preco_do_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
   "brizu_confirmar_titular_da_ficha": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -975,6 +982,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/routes/_authenticated/admin/profissionais.tsx"
+    }
+  },
+  "list_public_booking_prices": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/precos-publicos.ts"
     }
   },
   "list_public_booking_professionals": {

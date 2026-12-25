@@ -812,6 +812,22 @@ select case
                   to_regprocedure('private.brizu_atendidos_da_ficha_anonimizada()')))) as gatilhos
   ) passo73;
 
+-- 56) TRAVA: valor a confirmar (20261124003200, roteiro item 1.56). Dá ERRO se o gatilho que segura a conclusão
+--    sem valor final faltar ou estiver desligado, ou se a sessão puder gravar direto em appointments (pularia a
+--    confirmação). Tudo certo = uma linha "ok".
+select case
+         when gatilho and not grava
+           then 'ok: sem valor final o atendimento não conclui'
+         else ('BLOQUEADOR valor a confirmar: gatilho_ligado=' || gatilho || ', sessao_grava_em_appointments=' || grava)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger
+                    where tgrelid = 'public.appointments'::regclass and tgname = 'brizu_preco_a_confirmar'
+                      and not tgisinternal and tgenabled in ('O', 'A')) as gatilho,
+           has_any_column_privilege('authenticated', 'public.appointments', 'UPDATE')
+             or has_any_column_privilege('anon', 'public.appointments', 'UPDATE') as grava
+  ) passo56;
+
 -- 74) TRAVA: conversas só da equipe de atendimento e avisos da plataforma sem escrita do navegador (20261124003360). Dá ERRO se
 --     a política de conversa ou de aviso não for exatamente a de leitura esperada (uma só, sem OR, true nem is_shop_member), se a
 --     RLS estiver desligada, ou se o navegador puder escrever (ou anon tiver qualquer privilégio).
@@ -1165,6 +1181,7 @@ select case when abertas is null then 'ok: o plano vencido encerra o que existe'
         select f.nome || ' não usa a exceção' as que
           from unnest(array['public.brizu_mudar_status_atendimento', 'public.brizu_checkin_atendimento',
                             'public.brizu_mover_atendimento', 'private.brizu_remarcar_nucleo', 'public.dz23_cancel_comanda',
+                            'public.brizu_confirmar_preco_do_atendimento',
                             'public.consume_package_session', 'private.brizu_agenda_exige_plano']) as f(nome)
          where (select p.prosrc from pg_proc p where p.oid = f.nome::regproc) !~ 'brizu_pode_encerrar|brizu_so_vencido'
         union all

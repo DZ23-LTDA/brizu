@@ -246,6 +246,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_fuso_da_loja(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_fuso_da_loja(uuid,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_preco_do_atendimento(uuid,numeric) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_confirmar_preco_do_atendimento(uuid,numeric) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_presenca_do_cliente(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_presenca_do_cliente(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_presenca(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -984,6 +986,8 @@ GRANT EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) TO ser
 REVOKE EXECUTE ON ROUTINE public.link_newly_verified_auth_user() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.list_professionals_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.list_professionals_admin(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.list_public_booking_prices(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.list_public_booking_prices(uuid) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.list_public_booking_professionals(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.list_public_booking_professionals(uuid,uuid) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.list_public_booking_team(uuid) FROM PUBLIC, anon, authenticated, service_role;

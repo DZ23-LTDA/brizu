@@ -306,6 +306,9 @@ BEGIN
   VALUES ('00000000-0000-4000-8000-000000335042', pg_temp.loja(), 'Outra profissional');
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes)
   VALUES ('00000000-0000-4000-8000-000000335052', pg_temp.loja(), 'Barba', 30, 60);
+  -- o serviço custa 50; com este profissional, 47
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id, price)
+  VALUES (pg_temp.loja(), '00000000-0000-4000-8000-000000335041', '00000000-0000-4000-8000-000000335051', 47);
   INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
   SELECT pg_temp.loja(), d, '00:00', '23:59', false FROM generate_series(0, 6) d;
   SET LOCAL session_replication_role = origin;
@@ -346,12 +349,20 @@ BEGIN
   -- marcar: a conferência e a reserva numa chamada só, com o que está gravado
   v_item := jsonb_build_array(jsonb_build_object('acao', 'agendar', 'inicio', v_de + interval '3 hours',
     'servico', '00000000-0000-4000-8000-000000335051', 'profissional', '00000000-0000-4000-8000-000000335041',
-    'preco', 47, 'minutos', 60, 'pessoa', 1, 'qualquer', false));
+    'preco', 47, 'preco_tipo', 'fixo', 'minutos', 60, 'pessoa', 1, 'qualquer', false));
   FOR v_sql, v_quer IN VALUES
     ('UPDATE public.whatsapp_conversations SET assigned_to = ''00000000-0000-4000-8000-000000335009'' WHERE id = pg_temp.conversa()', 'com_a_equipe'),
     ('UPDATE public.shops SET ai_auto_reply_enabled = false WHERE id = pg_temp.loja()', 'com_a_equipe'),
     ('SELECT pg_temp.chega(''mas às 15h'')', 'mensagem_superada'),
-    ('SELECT 1', 'nova')
+    ('UPDATE public.professional_services SET price = 48 WHERE shop_id = pg_temp.loja()', 'mudou'),
+    ('UPDATE public.professional_services SET price = 47, duration_minutes = 45 WHERE shop_id = pg_temp.loja()', 'mudou'),
+    ('UPDATE public.professional_services SET duration_minutes = NULL WHERE shop_id = pg_temp.loja();
+      UPDATE public.services SET preco_tipo = ''a_partir_de'' WHERE shop_id = pg_temp.loja()', 'mudou'),
+    -- fora do serviço, mesmo que o valor do serviço seja o confirmado
+    ('UPDATE public.services SET preco_tipo = ''fixo'', price = 47 WHERE shop_id = pg_temp.loja();
+      DELETE FROM public.professional_services WHERE shop_id = pg_temp.loja()', 'mudou'),
+    ('INSERT INTO public.professional_services (shop_id, professional_id, service_id)
+      VALUES (pg_temp.loja(), ''00000000-0000-4000-8000-000000335041'', ''00000000-0000-4000-8000-000000335051'')', 'nova')
   LOOP
     SET LOCAL session_replication_role = replica;
     DELETE FROM public.appointments WHERE shop_id = pg_temp.loja();
