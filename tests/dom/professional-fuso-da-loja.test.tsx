@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   telas: {} as Record<string, () => ReactNode>,
   loja: { id: "loja-m", timezone: "America/Manaus" },
   filtros: [] as string[],
+  rotinas: [] as unknown[],
   google: {
     professionalId: "pro-m",
     state: "CONNECTED" as const,
@@ -80,23 +81,21 @@ vi.mock("@/integrations/supabase/client", () => {
         service_id: null,
       },
     ],
-    commissions: [
-      {
-        id: "com-1",
-        amount: 30,
-        status: "pending",
-        created_at: "2026-12-01T03:10:00.000Z",
-        appointment_id: null,
-      },
-    ],
   };
   return {
     supabase: {
-      rpc: (nome: string) =>
-        Promise.resolve({
-          data: nome === "my_professional_records" ? [{ id: "pro-m", shop_id: "loja-m" }] : [],
+      rpc: (nome: string, args?: unknown) => {
+        mocks.rotinas.push([nome, args]);
+        return Promise.resolve({
+          data:
+            nome === "my_professional_records"
+              ? [{ id: "pro-m", shop_id: "loja-m" }]
+              : nome === "brizu_comissoes_minhas"
+                ? { mes_centavos: 3000 }
+                : [],
           error: null,
-        }),
+        });
+      },
       from: (tabela: string) => {
         const resposta = { data: LINHAS[tabela] ?? [], count: 1, error: null };
         const q: Record<string, unknown> = {};
@@ -133,6 +132,7 @@ function abrir(caminho: string) {
 
 beforeEach(() => {
   mocks.filtros = [];
+  mocks.rotinas = [];
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-01T03:30:00.000Z") });
 });
 afterEach(() => {
@@ -146,8 +146,9 @@ describe("área do profissional no fuso da loja", () => {
     await screen.findByText(/R\$\s*30,00/);
     expect(mocks.filtros).toContain("appointments starts_at gte 2026-11-30T04:00:00.000Z");
     expect(mocks.filtros).toContain("appointments starts_at lt 2026-12-01T04:00:00.000Z");
-    // novembro ainda não acabou em Manaus
-    expect(mocks.filtros).toContain("commissions created_at gte 2026-11-01T04:00:00.000Z");
+    // o mês da comissão é calculado no banco, no fuso da loja (20261124003146): a tela só diz qual loja
+    expect(mocks.rotinas).toContainEqual(["brizu_comissoes_minhas", { _shop_id: "loja-m" }]);
+    expect(mocks.filtros.join()).not.toContain("commissions");
     expect(screen.getByText(/^30 de nov/)).toBeInTheDocument();
   });
 
