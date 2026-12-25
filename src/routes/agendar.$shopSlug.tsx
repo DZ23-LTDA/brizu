@@ -35,6 +35,11 @@ import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-is
 import { seoMeta } from "@/lib/conteudo/seo";
 import { getBarberCatalogProfile } from "@/lib/loja/barber-catalog.server";
 import { adiantarPolitica } from "@/lib/loja/politica-em-cache";
+import {
+  lerPrecosPublicos,
+  servicoComValor,
+  type PrecoPublico,
+} from "@/lib/agenda/precos-publicos";
 import { lerCatalogoParaAgendar } from "@/lib/loja/catalogo-para-agendar";
 
 import { BarraDePassos, BookingProgress } from "@/components/booking-wizard/BookingProgress";
@@ -360,8 +365,14 @@ function BookingWizard() {
 
   const [services, setServices] = useState<Service[]>(doServidor?.services ?? []);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
-  const [service, setService] = useState<Service | null>(null);
+  const [precos, setPrecos] = useState<PrecoPublico[]>(doServidor?.precos ?? []);
+  const [servicoEscolhido, setService] = useState<Service | null>(null);
   const [professional, setProfessional] = useState<Professional | null>(null);
+  // o preço e a duração de quem vai atender; daqui para baixo a tela só usa este
+  const service = useMemo(
+    () => servicoEscolhido && servicoComValor(servicoEscolhido, precos, professional?.id),
+    [servicoEscolhido, precos, professional],
+  );
   const [date, setDate] = useState<Date | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   // Os caminhos de login só PEDEM a volta à confirmação; quem decide é o efeito
@@ -490,6 +501,7 @@ function BookingWizard() {
     // G6, Parte C (b): um profissional só para este serviço não precisa de
     // escolha. Ele já fica escolhido e o cliente vai direto para a data.
     const unico = elegiveis.length === 1 ? elegiveis[0]! : null;
+    const valor = servicoComValor(s, precos, unico?.id);
     setProfessionals(elegiveis);
     novoAgendamento();
     setService(s);
@@ -505,8 +517,8 @@ function BookingWizard() {
       professionalName: unico?.name ?? null,
       date: null,
       time: null,
-      duration: s.duration_minutes,
-      price: s.price,
+      duration: valor.duration_minutes,
+      price: valor.price,
     });
     setStep(unico ? 3 : 2);
     contarPassoDoAgendamento(shopId, "service_selected");
@@ -719,7 +731,11 @@ function BookingWizard() {
     };
     if (doServidor && doServidor.shop.slug !== shopSlug) catalogoVencido.current = true;
     const pronto = tentativa === 0 && !catalogoVencido.current ? doServidor : null;
-    const lerDaRede = async (): Promise<{ shopRow: Shop; serviceRows: Service[] } | null> => {
+    const lerDaRede = async (): Promise<{
+      shopRow: Shop;
+      serviceRows: Service[];
+      precosDaLoja: PrecoPublico[];
+    } | null> => {
       vigiar();
       const supabase = await carregarSupabase().catch(() => null);
       if (cancelled) return null;
@@ -849,21 +865,25 @@ function BookingWizard() {
       }
 
       vigiar();
-      const { data: srv, error: servicesError } = await supabase
-        .from("public_services" as never)
-        .select("*")
-        .eq("shop_id", shopRow.id)
-        .eq("active", true)
-        .order("name")
-        .abortSignal(abortar.signal);
+      const [{ data: srv, error: servicesError }, precosDaLoja] = await Promise.all([
+        supabase
+          .from("public_services" as never)
+          .select("*")
+          .eq("shop_id", shopRow.id)
+          .eq("active", true)
+          .order("name")
+          .abortSignal(abortar.signal),
+        lerPrecosPublicos(supabase, shopRow.id, abortar.signal).catch(() => null),
+      ]);
       if (cancelled) return null;
-      if (servicesError) {
+      if (servicesError || !precosDaLoja) {
         falhou("Não foi possível carregar os serviços desta empresa agora. Tente de novo.");
         return null;
       }
       const serviceRows = (srv ?? []) as unknown as Service[];
       setServices(serviceRows);
-      return { shopRow, serviceRows };
+      setPrecos(precosDaLoja);
+      return { shopRow, serviceRows, precosDaLoja };
     };
     (async () => {
       const guardado = readBookingDraft(shopSlug);
@@ -878,10 +898,10 @@ function BookingWizard() {
       setRestaurando(!!pronto && !!(doLink || guardado?.serviceId));
       setShopError(null);
       const lido = pronto
-        ? { shopRow: pronto.shop, serviceRows: pronto.services }
+        ? { shopRow: pronto.shop, serviceRows: pronto.services, precosDaLoja: pronto.precos }
         : await lerDaRede();
       if (!lido) return;
-      const { shopRow, serviceRows } = lido;
+      const { shopRow, serviceRows, precosDaLoja } = lido;
 
       // pedido pela metade não consulta nada: começa do zero
       const servicoDoLink = doLink?.profissional
@@ -919,8 +939,9 @@ function BookingWizard() {
         // começa do zero sem aviso
         linkAplicado.current = true;
         const quem = professionalRows.find((item) => item.id === doLink.profissional);
+        const valor = servicoDoLink && servicoComValor(servicoDoLink, precosDaLoja, quem?.id);
         draft =
-          servicoDoLink && quem
+          servicoDoLink && quem && valor
             ? {
                 shopId: shopRow.id,
                 shopSlug,
@@ -930,8 +951,8 @@ function BookingWizard() {
                 professionalName: quem.name,
                 date: null,
                 time: null,
-                duration: servicoDoLink.duration_minutes,
-                price: servicoDoLink.price,
+                duration: valor.duration_minutes,
+                price: valor.price,
               }
             : null;
         if (draft) writeBookingDraft(draft);
@@ -984,7 +1005,11 @@ function BookingWizard() {
         // duração) ele sai do rascunho, o dia fica, e a pessoa escolhe de novo.
         const instante = instanteDoRascunho(draft.time);
         const duracao = duracaoDoRascunho(draft.duration);
-        const duracaoConfere = !!duracao && duracao === draftService?.duration_minutes;
+        const duracaoConfere =
+          !!duracao &&
+          !!draftService &&
+          duracao ===
+            servicoComValor(draftService, precosDaLoja, draft.professionalId).duration_minutes;
         const slotDoRascunho: Slot | null =
           instante && duracao && duracaoConfere && draft.time
             ? {
@@ -1203,6 +1228,7 @@ function BookingWizard() {
     novoAgendamento();
     // "sem preferência": o profissional que um horário anterior fixou não vale aqui
     const quem = semPreferencia ? null : professional;
+    const valor = servicoComValor(s, precos, quem?.id);
     setProfessional(quem);
     setService(s);
     setDate(null);
@@ -1217,8 +1243,8 @@ function BookingWizard() {
       semPreferencia,
       date: null,
       time: null,
-      duration: s.duration_minutes,
-      price: s.price,
+      duration: valor.duration_minutes,
+      price: valor.price,
     });
     setStep(3);
     contarPassoDoAgendamento(shop.id, "service_selected");
@@ -1403,12 +1429,15 @@ function BookingWizard() {
               semPreferencia ? null : (professional?.id ?? null),
             )}
             ocupado={restaurando}
+            precos={precos}
+            professionalId={semPreferencia ? null : professional?.id}
             onPick={escolherServicoDepois}
           />
         )}
         {!profissionalPrimeiro && step === 1 && (
           <StepService
             services={services}
+            precos={precos}
             ocupado={restaurando}
             onPick={(s) => void escolherServico(s, shop.id)}
           />
@@ -1417,7 +1446,10 @@ function BookingWizard() {
           <StepProfessional
             shopId={shop.id}
             professionals={professionals}
+            service={service}
+            precos={precos}
             onPick={(p) => {
+              const valor = servicoComValor(servicoEscolhido ?? service, precos, p?.id);
               novoAgendamento();
               setProfessional(p);
               setSemPreferencia(p === null);
@@ -1434,8 +1466,8 @@ function BookingWizard() {
                 semPreferencia: p === null,
                 date: null,
                 time: null,
-                duration: service.duration_minutes,
-                price: service.price,
+                duration: valor.duration_minutes,
+                price: valor.price,
               });
               setStep(3);
             }}
@@ -1476,6 +1508,11 @@ function BookingWizard() {
               setSlot(s);
               contarPassoDoAgendamento(shop.id, "time_selected");
               if (p) setProfessional(p);
+              const valor = servicoComValor(
+                servicoEscolhido ?? service,
+                precos,
+                p?.id ?? professional?.id,
+              );
               writeBookingDraft({
                 shopId: shop.id,
                 shopSlug,
@@ -1487,8 +1524,8 @@ function BookingWizard() {
                 semPreferencia,
                 date: format(date, "yyyy-MM-dd"),
                 time: s.iso,
-                duration: service.duration_minutes,
-                price: service.price,
+                duration: valor.duration_minutes,
+                price: valor.price,
               });
               setStep(6);
             }}

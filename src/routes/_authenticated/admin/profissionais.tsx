@@ -36,7 +36,17 @@ import { professionalSchema, type ProfessionalInput } from "@/lib/comum/validati
 import type { Professional } from "@/integrations/supabase/types-helpers";
 import { chaveDoExcesso } from "@/hooks/use-excesso-de-profissionais";
 import { chaveDeVinculos } from "@/hooks/use-servicos-sem-profissional";
-import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
+import {
+  salvarValoresProprios,
+  syncProfessionalServices,
+} from "@/lib/loja/professionals-core.functions";
+import { ValoresProprios } from "@/components/profissionais/valores-proprios";
+import {
+  SEM_VALOR_PROPRIO,
+  lerDigitados,
+  paraDigitar,
+  type ValoresDigitados,
+} from "@/lib/loja/valores-proprios";
 import { textoAlternativoDaFoto } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
@@ -80,6 +90,9 @@ async function confirmacaoDeServicosQueSomem(
 }
 
 type ServiceOption = {
+  price: number;
+  duration_minutes: number;
+  preco_tipo: string;
   id: string;
   name: string;
   active: boolean;
@@ -438,6 +451,10 @@ function ProfessionalForm({
   onPersisted: () => void;
 }) {
   const syncServices = useServerFn(syncProfessionalServices);
+  const salvarValores = useServerFn(salvarValoresProprios);
+  // preço e duração próprios, por serviço (sem a chave: em branco)
+  const [proprios, setProprios] = useState<Record<string, ValoresDigitados>>({});
+  const [propriosIniciais, setPropriosIniciais] = useState<Record<string, ValoresDigitados>>({});
   const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
@@ -455,15 +472,22 @@ function ProfessionalForm({
       setServicesLoading(true);
       setServicesError(false);
       const [servicesResult, assignmentsResult] = await Promise.all([
-        supabase.from("services").select("id, name, active, public_visible").eq("shop_id", shopId!),
+        supabase
+          .from("services")
+          .select("id, name, active, public_visible, price, duration_minutes, preco_tipo")
+          .eq("shop_id", shopId!),
         initial
           ? supabase
               .from("professional_services")
-              .select("service_id")
+              .select("service_id, price, duration_minutes")
               .eq("shop_id", shopId!)
               .eq("professional_id", initial.id)
           : Promise.resolve({
-              data: [] as { service_id: string }[],
+              data: [] as {
+                service_id: string;
+                price: number | null;
+                duration_minutes: number | null;
+              }[],
               error: null,
             }),
       ]);
@@ -475,6 +499,11 @@ function ProfessionalForm({
         const atuais = (assignmentsResult.data ?? []).map((row) => row.service_id);
         setSelectedServiceIds(atuais);
         setServicosIniciais(atuais);
+        const digitados = Object.fromEntries(
+          (assignmentsResult.data ?? []).map((v) => [v.service_id, paraDigitar(v)]),
+        );
+        setProprios(digitados);
+        setPropriosIniciais(digitados);
       }
       setServicesLoading(false);
     }
@@ -513,6 +542,14 @@ function ProfessionalForm({
 
   async function onSubmit(values: ProfessionalInput) {
     if (!shopId || servicesLoading || servicesError) return;
+    for (const s of serviceOptions) {
+      const lido =
+        selectedServiceIds.includes(s.id) && proprios[s.id] && lerDigitados(proprios[s.id]);
+      if (lido && !lido.ok) {
+        toast.error(`${s.name}: ${lido.erro}.`);
+        return;
+      }
+    }
     // tirar um serviço ou desativar quem atende pode deixar serviço sem ninguém (some do agendamento e da Sofia):
     // pergunta antes de gravar qualquer coisa
     if (initial) {
@@ -579,13 +616,27 @@ function ProfessionalForm({
       });
       // gravado: uma nova tentativa neste formulário parte daqui
       setServicosIniciais(selectedServiceIds);
+      const valores = selectedServiceIds.flatMap((serviceId) => {
+        const agora = proprios[serviceId] ?? SEM_VALOR_PROPRIO;
+        // um vínculo refeito nesta gravação nasce sem valores: compara com o vazio
+        const antes =
+          (servicosIniciais.includes(serviceId) && propriosIniciais[serviceId]) ||
+          SEM_VALOR_PROPRIO;
+        if (agora.preco === antes.preco && agora.duracao === antes.duracao) return [];
+        const lido = lerDigitados(agora);
+        return lido.ok ? [{ serviceId, ...lido.valor }] : [];
+      });
+      if (valores.length > 0) {
+        await salvarValores({ data: { professionalId: professional.id, shopId, valores } });
+      }
+      setPropriosIniciais(proprios);
       // de novo agora que os vínculos foram gravados (a primeira invalidação veio antes deles)
       onPersisted();
     } catch {
       // pode ter gravado parte: os avisos se refazem mesmo assim
       onPersisted();
       toast.error(
-        "Profissional salvo, mas não foi possível vincular os serviços. Tente salvar novamente.",
+        "Profissional salvo, mas não foi possível gravar os serviços dele. Tente salvar novamente.",
       );
       return;
     }
@@ -677,24 +728,30 @@ function ProfessionalForm({
           </p>
         ) : (
           serviceOptions.map((service) => (
-            <label
-              key={service.id}
-              className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11"
-            >
-              <input
-                type="checkbox"
-                checked={selectedServiceIds.includes(service.id)}
-                onChange={(event) =>
-                  setSelectedServiceIds((current) =>
-                    event.target.checked
-                      ? [...current, service.id]
-                      : current.filter((id) => id !== service.id),
-                  )
-                }
-              />
-              {service.name}{" "}
-              {!service.active || !service.public_visible ? "(inativo ou privado)" : ""}
-            </label>
+            <div key={service.id} className="grid gap-1">
+              <label className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11">
+                <input
+                  type="checkbox"
+                  checked={selectedServiceIds.includes(service.id)}
+                  onChange={(event) =>
+                    setSelectedServiceIds((current) =>
+                      event.target.checked
+                        ? [...current, service.id]
+                        : current.filter((id) => id !== service.id),
+                    )
+                  }
+                />
+                {service.name}{" "}
+                {!service.active || !service.public_visible ? "(inativo ou privado)" : ""}
+              </label>
+              {selectedServiceIds.includes(service.id) && (
+                <ValoresProprios
+                  servico={service}
+                  valores={proprios[service.id] ?? SEM_VALOR_PROPRIO}
+                  onMudar={(v) => setProprios((atuais) => ({ ...atuais, [service.id]: v }))}
+                />
+              )}
+            </div>
           ))
         )}
       </fieldset>

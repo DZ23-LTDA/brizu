@@ -113,7 +113,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   const consulta = (tabela: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "filter", "order", "limit"]) q[m] = () => q;
+    for (const m of ["select", "eq", "or", "filter", "order", "limit"]) q[m] = () => q;
     q.then = (ok: (v: unknown) => unknown) =>
       Promise.resolve({
         data: tabela === "business_hours" ? mocks.dias : (dados[tabela] ?? []),

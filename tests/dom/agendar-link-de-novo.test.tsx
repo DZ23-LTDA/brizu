@@ -74,6 +74,7 @@ const CATALOGO = {
     { id: "s2", name: "Barba", duration_minutes: 45, price: 55, category: null },
   ],
   profissionais: { s1: PROFISSIONAIS } as Record<string, typeof PROFISSIONAIS>,
+  precos: [],
 };
 
 const rascunho = () => JSON.parse(window.sessionStorage.getItem("bookingDraft") ?? "null");

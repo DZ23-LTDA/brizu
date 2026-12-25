@@ -40,6 +40,7 @@ const CATALOGO = {
     { id: "s1", name: "Corte feminino", duration_minutes: 60, price: 90, category: "Cabelo" },
   ],
   profissionais: {},
+  precos: [],
 };
 
 const sessao = vi.hoisted(() => ({

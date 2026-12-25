@@ -10,7 +10,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
-import { formatMoney } from "@/lib/comum/format";
 import {
   enderecoDoIcs,
   linkDoGoogleAgenda,
@@ -27,7 +26,7 @@ interface ConfirmationScreenProps {
   profName: string;
   /** R61: nome ou apelido de quem será atendido, quando o horário é para outra pessoa */
   atendidoNome?: string | null;
-  price: number;
+  precoEmTexto: string;
   paymentStatus?: TransactionStatus;
   paymentMethod?: "CARD" | "PIX" | "LOCAL";
   pixData?: { brCode: string; qrCode: string };
@@ -53,7 +52,7 @@ export type BookingConfirmationData = {
   profName: string;
   /** R61: nome ou apelido de quem será atendido, quando o horário é para outra pessoa */
   atendidoNome?: string | null;
-  price: number;
+  precoEmTexto: string;
   paymentStatus?: TransactionStatus;
   paymentMethod?: "CARD" | "PIX" | "LOCAL";
   pixData?: { brCode: string; qrCode: string };
@@ -69,7 +68,7 @@ export function ConfirmationScreen({
   serviceName,
   profName,
   atendidoNome,
-  price,
+  precoEmTexto,
   paymentStatus = "PENDING",
   paymentMethod = "LOCAL",
   pixData,
@@ -183,7 +182,7 @@ export function ConfirmationScreen({
           {outro && <Row label="No seu aparelho" value={outro.noAparelho} />}
           <div className="flex justify-between gap-3 font-bold text-foreground">
             <span>Total</span>
-            <span>{formatMoney(price)}</span>
+            <span>{precoEmTexto}</span>
           </div>
         </div>
 

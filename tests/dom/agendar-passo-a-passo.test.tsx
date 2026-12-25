@@ -81,6 +81,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: tabela,
     rpc: (nome: string) => {
+      if (nome === "list_public_booking_prices") {
+        return {
+          range: () => ({ abortSignal: () => Promise.resolve({ data: [], error: null }) }),
+        } as never;
+      }
       const r = Promise.resolve({
         data: nome === "dz23_shop_ready_for_booking" ? true : daLoja,
         error: null,
@@ -272,7 +277,7 @@ describe("/agendar montado: o rótulo de cada passo", () => {
         when: "amanhã",
         serviceName: "Corte",
         profName: "Ana",
-        price: 40,
+        precoEmTexto: "R$ 40,00",
         agendamento: { id: "a1", inicio: horario.iso, fim: horario.end.toISOString() },
       }),
     );

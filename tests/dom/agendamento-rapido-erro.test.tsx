@@ -37,7 +37,7 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       from: (tabela: string) => {
         const q: Record<string, unknown> = {};
-        for (const m of ["select", "eq", "filter", "order", "limit"]) q[m] = () => q;
+        for (const m of ["select", "eq", "or", "filter", "order", "limit"]) q[m] = () => q;
         q.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => {
           mocks.leituras += 1;
           const modo = tabela === "clients" ? mocks.clientes : mocks.servicos;
@@ -131,7 +131,7 @@ describe("agendamento rápido: listas que não carregam", () => {
 
   it("tudo bem: sem aviso", async () => {
     renderizar();
-    await waitFor(() => expect(mocks.leituras).toBe(2));
+    await waitFor(() => expect(mocks.leituras).toBe(3));
     await act(async () => {});
     expect(screen.queryByRole("alert")).toBeNull();
   });

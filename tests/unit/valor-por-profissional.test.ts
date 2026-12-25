@@ -96,6 +96,7 @@ describe("valor digitado pela equipe", () => {
   it("a recusa diz o valor anunciado", () => {
     expect(semNbsp(mensagemDoValorFinal("ABAIXO_DO_ANUNCIADO", 80))).toContain("R$ 80,00");
     expect(mensagemDoValorFinal("NAO_ENCONTRADO", null)).toMatch(/não encontrado/);
+    expect(mensagemDoValorFinal("DADOS_INVALIDOS", null)).toContain("até R$ 999.999,99");
   });
 });
 
@@ -111,6 +112,8 @@ describe("valores próprios no cadastro do profissional", () => {
 
   it.each([
     { preco: "caro", duracao: "" },
+    { preco: "-50,00", duracao: "" },
+    { preco: "1000000", duracao: "" },
     { preco: "", duracao: "4" },
     { preco: "", duracao: "481" },
     { preco: "", duracao: "30,5" },

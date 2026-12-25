@@ -23,7 +23,7 @@ const tela = (extra: Partial<Parameters<typeof ConfirmationScreen>[0]> = {}) =>
       when="22/09/2026 às 10:00"
       serviceName="Corte"
       profName="Mateo"
-      price={75}
+      precoEmTexto="R$ 75,00"
       onNewBooking={vi.fn()}
       {...loja}
       {...extra}
@@ -96,7 +96,7 @@ describe("BookingConfirmation", () => {
         when="22/09/2026 às 10:00"
         serviceName="Corte"
         profName="Profissional QA"
-        price={75}
+        precoEmTexto="R$ 75,00"
         paymentMethod="LOCAL"
         paymentStatus="PENDING"
         onNewBooking={vi.fn()}
@@ -120,7 +120,7 @@ describe("BookingConfirmation", () => {
         when="22/09/2026 às 10:00"
         serviceName="Corte"
         profName="Profissional QA"
-        price={75}
+        precoEmTexto="R$ 75,00"
         paymentMethod="CARD"
         paymentStatus="PAID"
         onNewBooking={vi.fn()}

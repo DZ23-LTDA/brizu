@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 const cartao = (fuso: string | null, inicio = MANHA) => (
-  <DadosDoAgendamento inicio={inicio} fuso={fuso} valor={50} />
+  <DadosDoAgendamento inicio={inicio} fuso={fuso} valor="R$ 50,00" />
 );
 
 describe("cartão do agendamento", () => {
@@ -159,7 +159,7 @@ describe("agendar", () => {
         when="02/12/2030 às 09:00"
         serviceName="Corte"
         profName="Ana"
-        price={40}
+        precoEmTexto="R$ 40,00"
         onNewBooking={vi.fn()}
         agendamento={{ id: "ag-1", inicio: MANHA, fim: "2030-12-02T13:30:00.000Z" }}
         local=""

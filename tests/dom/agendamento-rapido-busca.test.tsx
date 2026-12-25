@@ -39,6 +39,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q: Record<string, unknown> = {};
       q.select = () => q;
       q.order = () => q;
+      q.or = () => q;
       q.eq = (coluna: string, valor: string) => {
         if (coluna === "shop_id") loja = valor;
         return q;

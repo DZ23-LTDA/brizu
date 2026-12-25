@@ -1,4 +1,5 @@
 import { encerrado, ocupaHorario } from "@/lib/estados-agendamento";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { primeiroHorarioLivre } from "@/lib/agenda/primeiro-horario-livre";
 import {
   dataValida,
@@ -104,6 +105,8 @@ import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
 import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
 import { RemarcarAtendimento } from "@/components/agenda/remarcar-atendimento";
 import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
+import { FixarValorFinal } from "@/components/agenda/fixar-valor-final";
+import type { AlvoDoValorFinal } from "@/lib/agenda/valor-final";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { HistoricoDoAtendimento } from "@/components/agenda/historico-do-atendimento";
@@ -189,6 +192,7 @@ type Row = {
   ends_at: string;
   status: AppointmentStatus;
   price: number;
+  preco_a_confirmar: boolean;
   professional_id: string | null;
   check_in_token: string | null;
   /** chegada registrada (check-in): a gerência pode desfazer, com motivo */
@@ -597,7 +601,7 @@ function AgendaPage() {
         end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00", fuso).getTime() - 1);
       }
       const BASE =
-        "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
+        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, check_in_token, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
       const OBSERVACAO = "observacao:brizu_observacoes_da_ficha(texto)";
       const consultar = (cliente: string) =>
         supabase
@@ -828,6 +832,10 @@ function AgendaPage() {
   const [cancelarPara, setCancelarPara] = useState<AlvoDaFalta | null>(null);
   const cancelarVisivel = cancelarPara && cancelarPara.shopId === shop?.id ? cancelarPara : null;
   if (cancelarPara && !cancelarVisivel) setCancelarPara(null);
+  // serviço "a partir de" ou "a combinar": o banco só conclui depois do valor final (mesma regra de loja)
+  const [valorPara, setValorPara] = useState<AlvoDoValorFinal | null>(null);
+  const valorVisivel = valorPara && valorPara.shopId === shop?.id ? valorPara : null;
+  if (valorPara && !valorVisivel) setValorPara(null);
 
   /*
    * A falta é DINHEIRO: o evento de cobrança é gravado pelo banco na MESMA transação do
@@ -909,6 +917,22 @@ function AgendaPage() {
     );
   }
 
+  /** Serviço "a partir de" ou "a combinar": pede o valor final antes de concluir ou de abrir a comanda. */
+  function pedirValorFinal(id: string) {
+    if (!shop) return;
+    const apt = rows.find((r) => r.id === id);
+    setValorPara({
+      shopId: shop.id,
+      appointmentId: id,
+      descricao: apt
+        ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at, fuso)}${
+            apt.service?.name ? ` (${apt.service.name})` : ""
+          }`
+        : "Atendimento selecionado",
+      anunciado: Number(apt?.price ?? 0),
+    });
+  }
+
   /** Grava o status (concluir, confirmar, cancelar já confirmado) e relê a grade. */
   async function gravarStatus(
     id: string,
@@ -936,6 +960,10 @@ function AgendaPage() {
       },
     });
     if (!mountedRef.current) return result;
+    if (!result.ok && result.code === "PRICE_TO_CONFIRM") {
+      pedirValorFinal(id);
+      return result;
+    }
     if (!result.ok) {
       const message =
         result.code === "INSUFFICIENT_STOCK"
@@ -1151,6 +1179,7 @@ function AgendaPage() {
         onSerieCriada={() => void loadRef.current()}
         podePedirAvaliacaoDeNovo={gerencia}
         onAvaliacaoPedida={() => void loadRef.current({ silencioso: true })}
+        onFaltaValorFinal={pedirValorFinal}
         onRemarcado={() => {
           setSelectedAppointmentId(null);
           void loadRef.current();
@@ -1207,6 +1236,21 @@ function AgendaPage() {
           void moverNoBanco({ ...p, confirmados: { ...p.confirmados, [motivo]: true } });
         }}
       />
+      {valorVisivel && (
+        <FixarValorFinal
+          key={valorVisivel.appointmentId}
+          alvo={valorVisivel}
+          onFechar={() => setValorPara(null)}
+          onFixado={(alvo, concluir) => {
+            setValorPara(null);
+            if (concluir) void gravarStatus(alvo.appointmentId, "completed");
+            else {
+              toast.success("Valor final gravado.");
+              void load({ silencioso: true });
+            }
+          }}
+        />
+      )}
       <ConfirmarFalta
         acao="cancelamento"
         alvo={cancelarVisivel}
@@ -1764,7 +1808,7 @@ function KanbanView({
                     {formatTimeBR(a.starts_at, fuso)}, {a.client?.name ?? "Cliente"}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {a.service?.name}, {formatMoney(a.price)}
+                    {a.service?.name}, {precoDoAtendimento(a)}
                   </div>
                   <AcoesDoAtendimento
                     fuso={fuso}
@@ -1800,6 +1844,7 @@ function ApptCard({
   onSerieCriada,
   podePedirAvaliacaoDeNovo = false,
   onAvaliacaoPedida,
+  onFaltaValorFinal,
   onRemarcado,
   onIncerto,
   onChegou,
@@ -1819,6 +1864,8 @@ function ApptCard({
   podePedirAvaliacaoDeNovo?: boolean;
   /** Só no detalhe: o pedido mudou a marca; a grade é relida. */
   onAvaliacaoPedida?: () => void;
+  /** Só no detalhe: liga o "Abrir comanda"; sem valor final, a tela o pede antes. */
+  onFaltaValorFinal?: (appointmentId: string) => void;
   /** Só no detalhe: liga o "Remarcar" (dia e horário novos; o banco decide quem pode). */
   onRemarcado?: () => void;
   /** Só no detalhe: o "Remarcar" perdeu a resposta; a grade é relida. */
@@ -1841,7 +1888,7 @@ function ApptCard({
           <div className="text-sm text-muted-foreground">
             {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
           </div>
-          <div className="text-sm mt-1">{formatMoney(a.price)}</div>
+          <div className="text-sm mt-1">{precoDoAtendimento(a)}</div>
           {mostrarPagamento ? (
             <PedidoDeAvaliacao
               appointmentId={a.id}
@@ -1926,11 +1973,12 @@ function ApptCard({
               if (acao === "qr")
                 return a.check_in_token ? <CheckinQrButton token={a.check_in_token} /> : null;
               if (acao === "comanda")
-                return lojaId ? (
+                return lojaId && onFaltaValorFinal ? (
                   <AbrirComanda
                     shopId={lojaId}
                     appointmentId={a.id}
                     descricao={`${a.client?.name ?? "cliente"} às ${formatTimeBR(a.starts_at, fuso)}`}
+                    onFaltaValorFinal={onFaltaValorFinal}
                   />
                 ) : null;
               if (acao === "desfazer-falta")

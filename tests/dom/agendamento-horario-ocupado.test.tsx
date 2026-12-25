@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { forwardRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
+import type { Professional, Shop } from "@/integrations/supabase/types-helpers";
+import type { ServicoComValor } from "@/lib/agenda/precos-publicos";
 
 const mocks = vi.hoisted(() => ({
   fetchAvailability: vi.fn(async () => ({ slots: [] })),
@@ -46,8 +47,9 @@ const service = {
   shop_id: "shop-1",
   name: "Corte",
   price: 50,
+  precoEmTexto: "R$ 50,00",
   duration_minutes: 30,
-} as Service;
+} as ServicoComValor;
 const professional = { id: "prof-1", name: "Profissional QA" } as Professional;
 const slot = {
   start: new Date("2026-12-20T13:00:00Z"),

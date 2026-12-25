@@ -11,14 +11,15 @@ import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/aviso";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Service, Professional, Shop } from "@/integrations/supabase/types-helpers";
+import type { ServicoComValor } from "@/lib/agenda/precos-publicos";
+import { Professional, Shop } from "@/integrations/supabase/types-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { Slot } from "@/lib/slots";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ID_DO_RESUMO, TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
-import { formatMoney, formatPhone, normalizePhone } from "@/lib/comum/format";
+import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { normalizarApelido } from "@/lib/comum/apelido";
 import {
   atendidoDoEnvio,
@@ -85,7 +86,7 @@ export function StepClientInfo({
   onEnvio,
 }: {
   shop: Shop;
-  service: Service;
+  service: ServicoComValor;
   professional: Professional;
   slot: Slot;
   authedUser: { id: string; email: string | null } | null;
@@ -142,13 +143,13 @@ export function StepClientInfo({
   const [previsao, setPrevisao] = useState<PrevisaoDaCobranca | null | undefined>(undefined);
   useEffect(() => {
     let vivo = true;
-    void previsaoDaCobranca(shop.id, service.id).then((p) => {
+    void previsaoDaCobranca(shop.id, service.id, professional.id).then((p) => {
       if (vivo) setPrevisao(p);
     });
     return () => {
       vivo = false;
     };
-  }, [shop.id, service.id]);
+  }, [shop.id, service.id, professional.id]);
   const cobraOnline = previsao?.cobraOnline === true;
   // sem a previsão, não dá para prometer "pagar no local": a loja pode cobrar online
   const previsaoIncerta = previsao === null;
@@ -484,7 +485,7 @@ export function StepClientInfo({
         serviceName: service.name,
         profName: professional.name,
         atendidoNome: atendido,
-        price: service.price,
+        precoEmTexto: service.precoEmTexto,
         paymentMethod: values.paymentMethod,
         paymentStatus: "PENDING",
         agendamento: {
@@ -858,7 +859,7 @@ export function StepClientInfo({
               previsaoConhecida: !previsaoIncerta && !consultandoPrevisao,
               cobrancaOnline:
                 cobraOnline && previsao ? formatarReais(previsao.valorCentavos) : null,
-              precoDoServico: formatMoney(service.price),
+              precoDoServico: service.precoEmTexto,
             })}
           </Button>
         </form>

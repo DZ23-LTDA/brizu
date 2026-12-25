@@ -1,9 +1,10 @@
 import { StickyNote } from "lucide-react";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 
 import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { Badge } from "@/components/ui/badge";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
-import { formatMoney, formatTimeBR } from "@/lib/comum/format";
+import { formatTimeBR } from "@/lib/comum/format";
 import { cn } from "@/lib/utils";
 
 /** O que a lista precisa de cada atendimento (a linha da Agenda tem mais campos). */
@@ -13,6 +14,7 @@ export type AtendimentoDaLista = {
   ends_at: string;
   status: string;
   price: number;
+  preco_a_confirmar?: boolean;
   checked_in_at?: string | null;
   professional_id: string | null;
   professional?: { name: string } | null;
@@ -77,7 +79,7 @@ export function CartaoDeAtendimento({
         <Badge variant="outline" className={cn(situacao.bgClass, situacao.textClass)}>
           {situacao.label}
         </Badge>
-        <span className="text-sm tabular-nums">{formatMoney(a.price)}</span>
+        <span className="text-sm tabular-nums">{precoDoAtendimento(a)}</span>
         {a.client?.observacao && (
           <span title={ROTULO_SELO.observacao} data-selo="observacao">
             <StickyNote className="h-4 w-4" aria-hidden="true" />

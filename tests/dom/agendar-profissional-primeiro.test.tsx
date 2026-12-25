@@ -67,6 +67,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: tabela,
     rpc: (nome: string) => {
+      if (nome === "list_public_booking_prices") {
+        return {
+          range: () => ({ abortSignal: () => Promise.resolve({ data: [], error: null }) }),
+        } as never;
+      }
       pedidos.push(nome);
       const r = Promise.resolve(
         nome === "list_public_booking_team"

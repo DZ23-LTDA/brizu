@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertTriangle, Loader2, PackageOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { serviceSchema, type ServiceInput } from "@/lib/comum/validation";
-import { formatMoney } from "@/lib/comum/format";
+import { textoDoPreco } from "@/lib/agenda/valor-do-servico";
 import type { Service } from "@/integrations/supabase/types-helpers";
 import { listInventoryItems } from "@/lib/loja/inventory-core.functions";
 import {
@@ -231,7 +231,8 @@ function ServicesPage() {
                   <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                     <div className="font-medium">{s.name}</div>
                     <div className="text-xs text-muted-foreground">
-                      {s.category ?? "Geral"}, {s.duration_minutes} min, {formatMoney(s.price)}
+                      {s.category ?? "Geral"}, {s.duration_minutes} min,{" "}
+                      {textoDoPreco(s.price, s.preco_tipo)}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {canEditServices && `Comissão ${s.commission_pct ?? 0}%, `}
@@ -733,6 +734,8 @@ function ServiceForm({
   const {
     register,
     handleSubmit,
+    control,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ServiceInput>({
     resolver: zodResolver(serviceSchema),
@@ -741,12 +744,14 @@ function ServiceForm({
       category: initial?.category ?? "",
       // vazio no serviço novo: o zero pronto virava serviço grátis para quem não reparasse
       price: initial?.price,
+      preco_tipo: (initial?.preco_tipo ?? "fixo") as ServiceInput["preco_tipo"],
       duration_minutes: initial?.duration_minutes ?? sugestao?.duracao ?? 30,
       commission_pct: initial?.commission_pct ?? 0,
       active: initial?.active ?? true,
       public_visible: initial?.public_visible ?? true,
     },
   });
+  const precoTipo = useWatch({ control, name: "preco_tipo" });
 
   async function onSubmit(values: ServiceInput) {
     if (!shopId) return;
@@ -754,7 +759,9 @@ function ServiceForm({
       shop_id: shopId,
       name: values.name,
       category: values.category || null,
-      price: values.price,
+      // "a combinar" não tem valor (o banco também o zera)
+      price: values.preco_tipo === "a_combinar" ? 0 : values.price,
+      preco_tipo: values.preco_tipo,
       duration_minutes: values.duration_minutes,
       commission_pct: values.commission_pct ?? 0,
       active: values.active,
@@ -863,23 +870,49 @@ function ServiceForm({
           placeholder={exemploDeServicos(ramos)}
         />
       </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="service-preco-tipo">Como o preço aparece</Label>
+        <select
+          id="service-preco-tipo"
+          {...register("preco_tipo", {
+            onChange: (e: { target: { value: string } }) => {
+              if (e.target.value === "a_combinar") setValue("price", 0);
+            },
+          })}
+          aria-describedby={precoTipo === "fixo" ? undefined : "service-preco-tipo-ajuda"}
+          className="h-10 rounded-md border border-input bg-background px-3 text-base any-pointer-coarse:min-h-11 md:text-sm"
+        >
+          <option value="fixo">Preço fixo</option>
+          <option value="a_partir_de">A partir de</option>
+          <option value="a_combinar">A combinar</option>
+        </select>
+        {precoTipo !== "fixo" && (
+          <p id="service-preco-tipo-ajuda" className="text-xs text-muted-foreground">
+            Ao concluir o atendimento, a equipe informa o valor final.
+          </p>
+        )}
+      </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="service-price">Preço (R$)</Label>
-          <Input
-            id="service-price"
-            type="number"
-            step="0.01"
-            aria-invalid={Boolean(errors.price)}
-            aria-describedby={errors.price ? "service-price-erro" : undefined}
-            {...register("price", { valueAsNumber: true })}
-          />
-          {errors.price && (
-            <p id="service-price-erro" className="text-xs text-destructive">
-              {errors.price.message}
-            </p>
-          )}
-        </div>
+        {precoTipo !== "a_combinar" && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="service-price">
+              {precoTipo === "a_partir_de" ? "A partir de (R$)" : "Preço (R$)"}
+            </Label>
+            <Input
+              id="service-price"
+              type="number"
+              step="0.01"
+              aria-invalid={Boolean(errors.price)}
+              aria-describedby={errors.price ? "service-price-erro" : undefined}
+              {...register("price", { valueAsNumber: true })}
+            />
+            {errors.price && (
+              <p id="service-price-erro" role="alert" className="text-xs text-destructive">
+                {errors.price.message}
+              </p>
+            )}
+          </div>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="service-duration">Duração (min)</Label>
           <Input

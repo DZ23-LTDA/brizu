@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { useServerFn } from "@tanstack/react-start";
 import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
 import { Card } from "@/components/ui/card";
@@ -14,6 +15,8 @@ import { ContextSwitcher } from "@/components/context-switcher";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
+import { FixarValorFinal } from "@/components/agenda/fixar-valor-final";
+import type { AlvoDoValorFinal } from "@/lib/agenda/valor-final";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import type { AcaoDoAtendimento } from "@/lib/agenda/acoes-da-situacao";
@@ -44,6 +47,7 @@ type Appt = {
   status: string;
   checked_in_at: string | null;
   price: number | null;
+  preco_a_confirmar: boolean;
   notes: string | null;
   client_id: string | null;
   service_id: string | null;
@@ -136,6 +140,10 @@ function ProAgenda() {
   const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
   const faltaVisivel = faltaPara && faltaPara.shopId === shop?.id ? faltaPara : null;
   if (faltaPara && !faltaVisivel) setFaltaPara(null);
+  // serviço "a partir de" ou "a combinar": o banco só conclui depois do valor final (mesma regra de loja)
+  const [valorPara, setValorPara] = useState<AlvoDoValorFinal | null>(null);
+  const valorVisivel = valorPara && valorPara.shopId === shop?.id ? valorPara : null;
+  if (valorPara && !valorVisivel) setValorPara(null);
   const registrarChegada = useRegistrarChegada(shop?.id, () => setTick((t) => t + 1));
 
   useEffect(() => {
@@ -168,7 +176,9 @@ function ProAgenda() {
 
         const { data, error: erroAgenda } = await supabase
           .from("appointments")
-          .select("id,starts_at,ends_at,status,checked_in_at,price,notes,client_id,service_id")
+          .select(
+            "id,starts_at,ends_at,status,checked_in_at,price,preco_a_confirmar,notes,client_id,service_id",
+          )
           .eq("professional_id", pid)
           .gte("starts_at", inicio.toISOString())
           .lt("starts_at", fim.toISOString())
@@ -267,6 +277,16 @@ function ProAgenda() {
       const result = await statusFn({
         data: { shopId: shop.id, appointmentId, status: "completed" },
       });
+      if (!result.ok && result.code === "PRICE_TO_CONFIRM") {
+        const a = appts.find((x) => x.id === appointmentId);
+        setValorPara({
+          shopId: shop.id,
+          appointmentId,
+          descricao: a ? descricaoDoAtendimento(a) : "Atendimento selecionado",
+          anunciado: Number(a?.price ?? 0),
+        });
+        return;
+      }
       if (!result.ok) {
         const message = mensagemDoStatus(result.code);
         toast.error(message);
@@ -323,10 +343,13 @@ function ProAgenda() {
       setFaltaPara({
         shopId: shop.id,
         appointmentId: a.id,
-        descricao: `${nomeDoCliente(a)} às ${horarioNaLoja(a.starts_at, shop.timezone)}${
-          a.service_id && names[`s:${a.service_id}`] ? ` (${names[`s:${a.service_id}`]})` : ""
-        }`,
+        descricao: descricaoDoAtendimento(a),
       });
+  }
+
+  function descricaoDoAtendimento(a: Appt): string {
+    const servico = a.service_id ? names[`s:${a.service_id}`] : undefined;
+    return `${nomeDoCliente(a)} às ${horarioNaLoja(a.starts_at, shop?.timezone)}${servico ? ` (${servico})` : ""}`;
   }
 
   function nomeDoCliente(a: Appt): string {
@@ -402,12 +425,7 @@ function ProAgenda() {
                       </div>
                       <div className="flex items-center gap-3">
                         {a.price != null && (
-                          <span className="text-sm">
-                            {Number(a.price).toLocaleString("pt-BR", {
-                              style: "currency",
-                              currency: "BRL",
-                            })}
-                          </span>
+                          <span className="text-sm">{precoDoAtendimento(a)}</span>
                         )}
                         <AcoesDoAtendimento
                           fuso={relogioDaLoja(shop)}
@@ -441,6 +459,21 @@ function ProAgenda() {
             </Card>
           ))}
         </div>
+      )}
+      {valorVisivel && (
+        <FixarValorFinal
+          key={valorVisivel.appointmentId}
+          alvo={valorVisivel}
+          onFechar={() => setValorPara(null)}
+          onFixado={(alvo, concluir) => {
+            setValorPara(null);
+            if (concluir) void completeAppointment(alvo.appointmentId);
+            else {
+              toast.success("Valor final gravado.");
+              setTick((t) => t + 1);
+            }
+          }}
+        />
       )}
       <ConfirmarFalta
         alvo={faltaVisivel}

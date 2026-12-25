@@ -1,8 +1,8 @@
 import { format } from "date-fns";
 import { Card } from "@/components/ui/card";
+import type { ServicoComValor } from "@/lib/agenda/precos-publicos";
 import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
-import { formatMoney } from "@/lib/comum/format";
-import { Service, Professional } from "@/integrations/supabase/types-helpers";
+import { Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { Step } from "./types";
 import { ID_DO_RESUMO, posicoes, type CampoDoResumo } from "./passos";
@@ -21,7 +21,7 @@ export function BookingProgress({
   /** A loja pede o profissional antes do serviço: o resumo segue a ordem. */
   profissionalPrimeiro?: boolean;
   step: Step;
-  service: Service | null;
+  service: ServicoComValor | null;
   professional: Professional | null;
   date: Date | null;
   slot: Slot | null;
@@ -92,11 +92,7 @@ export function BookingProgress({
         valor={slot && (outro ? `${slot.label} (${outro.noAparelho} no seu aparelho)` : slot.label)}
         vazio={step === 3 && date ? "escolha abaixo" : "ainda não escolhido"}
       />
-      <ItemResumo
-        rotulo="Valor"
-        valor={service ? formatMoney(service.price) : null}
-        vazio="depende do serviço"
-      />
+      <ItemResumo rotulo="Valor" valor={service?.precoEmTexto ?? null} vazio="depende do serviço" />
     </Card>
   );
 }

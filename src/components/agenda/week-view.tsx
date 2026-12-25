@@ -2,6 +2,7 @@
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
 import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -17,7 +18,6 @@ import { CSS } from "@dnd-kit/utilities";
 import { StickyNote } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { formatMoney } from "@/lib/comum/format";
 import {
   MENSAGEM_TENTE_DE_NOVO,
   ehConflitoGoogle,
@@ -56,6 +56,7 @@ export type WeekAppt = {
   status: string;
   /** "Chegou" sai daqui, como no Dia (toUiStatus) */
   checked_in_at?: string | null;
+  preco_a_confirmar?: boolean;
   price: number;
   professional_id: string | null;
   service: { name: string } | null;
@@ -506,7 +507,7 @@ function ApptBlock({
           {situacao.label}
           <span className={height < ALTURA_DE_DUAS_LINHAS ? "sr-only" : undefined}>
             <span aria-hidden="true"> · </span>
-            <span className="sr-only">,</span> {formatMoney(appt.price)}
+            <span className="sr-only">,</span> {precoDoAtendimento(appt)}
           </span>
           {appt.client?.observacao && (
             <span title={ROTULO_SELO.observacao} data-selo="observacao">

@@ -23,6 +23,7 @@ vi.mock("@tanstack/react-router", () => ({
         shop: loja,
         services: [{ id: "s1", name: "Corte", duration_minutes: 30, price: 40, category: null }],
         profissionais: { s1: [{ id: "p1", name: "Mateo" }] },
+        precos: [],
       },
     }),
   }),
@@ -47,7 +48,7 @@ vi.mock("@/components/booking-wizard/StepClientInfo", () => ({
           when: "05/01/2099 às 09:00",
           serviceName: "Corte",
           profName: "Mateo",
-          price: 40,
+          precoEmTexto: "R$ 40,00",
           paymentMethod: "LOCAL",
           paymentStatus: "PENDING",
           agendamento: {

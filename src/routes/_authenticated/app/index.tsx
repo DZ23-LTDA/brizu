@@ -1,4 +1,5 @@
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -37,6 +38,7 @@ type Row = {
   ends_at: string | null;
   client_confirmed_at: string | null;
   price: number;
+  preco_a_confirmar: boolean;
   status: string;
   service: { name: string } | null;
   professional: { name: string } | null;
@@ -97,7 +99,7 @@ function AppHome() {
         const { data, error } = await supabase
           .from("appointments")
           .select(
-            "id, starts_at, ends_at, client_confirmed_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
+            "id, starts_at, ends_at, client_confirmed_at, price, preco_a_confirmar, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
           )
           .or(filtroDeAgendamentosDoUsuario(user.id, ids))
           .gte("starts_at", new Date().toISOString())
@@ -167,7 +169,7 @@ function AppHome() {
                 servico={r.service?.name}
                 profissional={r.professional?.name}
                 estabelecimento={r.shop?.name}
-                valor={r.price}
+                valor={precoDoAtendimento(r)}
               />
               <ComprovanteDoSinal agendamentoId={r.id} disponivel={comComprovante.has(r.id)} />
               <ChegadaEPresenca

@@ -80,6 +80,7 @@ const CATALOGO = {
     { id: "s1", name: "Corte feminino", duration_minutes: 60, price: 90, category: "Cabelo" },
   ],
   profissionais: {} as Record<string, Array<{ id: string; name: string }>>,
+  precos: [],
 };
 const ADIANTADOS = {
   ...CATALOGO,

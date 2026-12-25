@@ -54,6 +54,7 @@ vi.mock("@/components/admin/professional-google-calendar", () => ({
   ProfessionalGoogleCalendar: () => "BLOCO-DO-GOOGLE",
 }));
 vi.mock("@/lib/loja/professionals-core.functions", () => ({
+  salvarValoresProprios: vi.fn(),
   syncProfessionalServices: vi.fn(),
 }));
 vi.mock("@/lib/loja/acesso-do-profissional.functions", () => ({

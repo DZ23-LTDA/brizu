@@ -1,6 +1,5 @@
 import { NoSeuAparelho } from "@/components/horario/outro-relogio";
 import { fusoDaLojaParaCliente, quandoNaLoja } from "@/lib/cliente/fuso-da-loja";
-import { formatMoney } from "@/lib/comum/format";
 
 /**
  * O miolo do cartão de um agendamento na conta do cliente (Próximos e Histórico).
@@ -25,7 +24,7 @@ export function DadosDoAgendamento({
   servico?: string | null;
   profissional?: string | null;
   estabelecimento?: string | null;
-  valor: number;
+  valor: string;
   /** só no histórico: como o agendamento terminou */
   situacao?: string;
 }) {
@@ -34,7 +33,7 @@ export function DadosDoAgendamento({
   if (servico) linhas.push(["Serviço", servico]);
   if (profissional) linhas.push(["Profissional", profissional]);
   if (estabelecimento) linhas.push(["Estabelecimento", estabelecimento]);
-  linhas.push(["Valor", formatMoney(valor), true]);
+  linhas.push(["Valor", valor, true]);
   if (situacao) linhas.push(["Situação", situacao]);
   return (
     <>

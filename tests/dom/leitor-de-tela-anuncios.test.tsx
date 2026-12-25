@@ -101,7 +101,7 @@ describe("resultado e rótulos", () => {
         when="16/12 às 14:00"
         serviceName="Corte"
         profName="Ana"
-        price={50}
+        precoEmTexto="R$ 50,00"
         onNewBooking={() => {}}
         {...RESERVA}
       />,
@@ -118,7 +118,7 @@ describe("resultado e rótulos", () => {
         when="16/12 às 14:00"
         serviceName="Corte"
         profName="Ana"
-        price={50}
+        precoEmTexto="R$ 50,00"
         paymentStatus={status}
         onNewBooking={() => {}}
         {...RESERVA}

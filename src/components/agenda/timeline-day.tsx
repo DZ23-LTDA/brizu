@@ -1,4 +1,5 @@
 import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import {
   PX_PER_SLOT,
   SLOT_MIN,
@@ -15,7 +16,6 @@ import { STATUS_SHELL, STATUS_TEXT } from "@/components/agenda/estilo-do-status"
 import type { UiAppointmentStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { tituloNaGrade } from "@/lib/agenda/bloqueio";
-import { formatMoney } from "@/lib/comum/format";
 import {
   ROTULO_SELO,
   rotuloDuracao,
@@ -30,6 +30,7 @@ export type TimelineAppt = {
   ends_at: string;
   status: AppointmentStatus;
   price: number;
+  preco_a_confirmar?: boolean;
   professional_id: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
@@ -565,7 +566,9 @@ function CartaoConteudo({
           {ROTULO_STATUS[a.status]}
         </span>
         {duracao && <span className="shrink-0">{duracao}</span>}
-        {Number(a.price) > 0 && <span className="truncate">{formatMoney(Number(a.price))}</span>}
+        {(Number(a.price) > 0 || a.preco_a_confirmar) && (
+          <span className="truncate">{precoDoAtendimento(a)}</span>
+        )}
       </div>
       {/* escondido vai para o fim: o nome do botão começa pelo que se vê (comando de voz) */}
       {altura < ALTURA_DO_CARTAO_INTEIRO && (

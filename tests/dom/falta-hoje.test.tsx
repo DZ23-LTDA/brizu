@@ -55,6 +55,7 @@ vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
 }));
 vi.mock("@/lib/financeiro/consumption.functions", () => ({
   setAppointmentStatusServer: (a: unknown) => mocks.status(a),
+  confirmarPrecoDoAtendimento: vi.fn(),
 }));
 vi.mock("@/lib/agenda-v2.functions", () => ({
   checkInPelaEquipe: (a: unknown) => mocks.checkin(a),
@@ -555,6 +556,17 @@ describe("Hoje: abrir a comanda do atendimento", () => {
     expect(mocks.toastInfo).toHaveBeenCalledWith(expect.stringMatching(/já foi fechada/));
   });
 
+  it("sem o valor final: pede o valor em vez de mostrar erro (F1)", async () => {
+    mocks.toastErro.mockReset();
+    await abrir({
+      data: [{ ok: false, comanda_id: null, situacao: null, reason: "preco_a_confirmar" }],
+      error: null,
+    });
+    expect(await screen.findByRole("dialog", { name: "Qual foi o valor final?" })).toBeTruthy();
+    expect(mocks.toastErro).not.toHaveBeenCalled();
+    expect(mocks.navegar).not.toHaveBeenCalled();
+  });
+
   it("recusa: mostra o motivo em português e não navega", async () => {
     await abrir({ data: null, error: { code: "42501", message: "forbidden" } });
     expect(mocks.navegar).not.toHaveBeenCalled();
@@ -632,6 +644,18 @@ describe("Hoje no fuso da loja", () => {
     });
     expect(screen.getByText(/terça-feira, 1 de dezembro/i)).toBeInTheDocument();
     expect(mocks.filtros[0]).toEqual(["gte", "2026-12-01T04:00:00.000Z"]);
+  });
+
+  it("o pedido do valor final mostra a hora de Manaus", async () => {
+    mocks.respostaDaComanda = {
+      data: [{ ok: false, comanda_id: null, situacao: null, reason: "preco_a_confirmar" }],
+      error: null,
+    };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Abrir comanda de Ana às/ }));
+    const janela = await screen.findByRole("dialog", { name: "Qual foi o valor final?" });
+    expect(within(janela).getByText(/Ana às 23:45 \(Corte\)/)).toBeInTheDocument();
   });
 
   it("a loja que chega depois da tela traz o próprio dia, e nada é lido antes dela", async () => {

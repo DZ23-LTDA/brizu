@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { textoDoPreco } from "@/lib/agenda/valor-do-servico";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Receipt, CheckCircle2, Loader2, X } from "lucide-react";
@@ -83,7 +84,7 @@ type Item = {
   preco_cadastro_cents: number | null;
 };
 
-type Service = { id: string; name: string; price: number | null };
+type Service = { id: string; name: string; price: number | null; preco_tipo: string };
 
 const PAYMENTS: { value: string; label: string }[] = [
   { value: "cash", label: "Dinheiro" },
@@ -381,7 +382,7 @@ function ComandaDetail({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("services")
-        .select("id,name,price")
+        .select("id,name,price,preco_tipo")
         .eq("shop_id", shopId)
         .eq("active", true);
       if (error) throw error;
@@ -419,7 +420,10 @@ function ComandaDetail({
   function escolherServico(id: string) {
     setServiceId(id);
     const svc = services.find((s) => s.id === id);
-    setServicePrice(svc ? centavosParaTexto(Math.round((svc.price ?? 0) * 100)) : "");
+    // sem preço fixo, o valor final é da equipe: o campo começa vazio
+    setServicePrice(
+      svc?.preco_tipo === "fixo" ? centavosParaTexto(Math.round((svc.price ?? 0) * 100)) : "",
+    );
   }
 
   async function addService() {
@@ -734,7 +738,7 @@ function ComandaDetail({
               <SelectContent>
                 {services.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} ({fmt(Math.round((s.price ?? 0) * 100))})
+                    {s.name} ({textoDoPreco(Number(s.price ?? 0), s.preco_tipo)})
                   </SelectItem>
                 ))}
               </SelectContent>

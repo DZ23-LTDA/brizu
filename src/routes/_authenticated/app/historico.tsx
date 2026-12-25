@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { useEffect, useState } from "react";
 import { Loader2, RotateCcw, Star } from "lucide-react";
 
@@ -39,6 +40,7 @@ type Row = {
   professional_id: string | null;
   starts_at: string;
   price: number;
+  preco_a_confirmar: boolean;
   status: string;
   shop_id: string;
   service: { name: string } | null;
@@ -93,7 +95,7 @@ function History() {
         const { data, error } = await supabase
           .from("appointments")
           .select(
-            "id, starts_at, price, status, shop_id, service_id, professional_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
+            "id, starts_at, price, preco_a_confirmar, status, shop_id, service_id, professional_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
           )
           .or(filtroDeAgendamentosDoUsuario(user.id, ids))
           .lt("starts_at", new Date().toISOString())
@@ -175,7 +177,7 @@ function History() {
                 servico={r.service?.name}
                 profissional={r.professional?.name}
                 estabelecimento={r.shop?.name}
-                valor={r.price}
+                valor={precoDoAtendimento(r)}
                 situacao={ROTULO_STATUS[r.status as StatusAgendamento] ?? r.status}
               />
               <ComprovanteDoSinal agendamentoId={r.id} disponivel={comComprovante.has(r.id)} />

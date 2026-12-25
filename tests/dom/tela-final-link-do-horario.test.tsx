@@ -16,7 +16,7 @@ const base = {
   when: "05/01 às 10:00",
   serviceName: "Corte",
   profName: "Mateo",
-  price: 40,
+  precoEmTexto: "R$ 40,00",
   paymentMethod: "LOCAL" as const,
   paymentStatus: "PENDING" as const,
   agendamento: {

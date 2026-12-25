@@ -28,6 +28,7 @@ describe("toque nas escolhas", () => {
       <>
         <StepService
           services={[{ id: "s", name: "Corte", price: 40, duration_minutes: 30 } as never]}
+          precos={[]}
           onPick={() => {}}
         />
         <StepProfessional

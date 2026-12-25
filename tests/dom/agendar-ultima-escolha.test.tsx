@@ -64,6 +64,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: tabela,
     rpc: (nome: string, args: { _service_id?: string }) => {
+      if (nome === "list_public_booking_prices") {
+        return {
+          range: () => ({ abortSignal: () => Promise.resolve({ data: [], error: null }) }),
+        } as never;
+      }
       if (nome === "dz23_shop_ready_for_booking") {
         return { abortSignal: () => Promise.resolve({ data: true, error: null }) };
       }

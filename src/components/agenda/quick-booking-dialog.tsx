@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/comum/format";
+import { textoDoPreco, valorEfetivo, type ValorProprio } from "@/lib/agenda/valor-do-servico";
 import { dataValida, instanteNaLoja, rotuloDia } from "@/lib/shop-clock";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -60,7 +61,13 @@ type PedidoRapido = {
   /** os avisos que a equipe já confirmou para ESTE pedido */
   confirmados: Record<MotivoDoAviso, boolean>;
 };
-type ServiceLite = { id: string; name: string; price: number; duration_minutes: number };
+type ServiceLite = {
+  id: string;
+  name: string;
+  price: number;
+  duration_minutes: number;
+  preco_tipo: string;
+};
 type PackageOption = {
   id: string;
   total_sessions: number;
@@ -107,6 +114,9 @@ export function QuickBookingDialog({
   fuso: string;
 }) {
   const [services, setServices] = useState<ServiceLite[]>([]);
+  const [proprios, setProprios] = useState<
+    Array<{ service_id: string; professional_id: string } & ValorProprio>
+  >([]);
   // o escolhido vem preso à loja em que foi escolhido: em outra ele não existe,
   // já no primeiro desenho da troca
   const [escolha, setEscolha] = useState<(ClientLite & { loja: string | undefined }) | null>(null);
@@ -226,17 +236,29 @@ export function QuickBookingDialog({
     const comoResposta = <T,>(p: PromiseLike<T>) =>
       Promise.resolve(p).catch(() => ({ data: null, error: { message: "falha de rede" } }));
     (async () => {
-      const s = await comoResposta(
-        supabase
-          .from("services")
-          .select("id, name, price, duration_minutes")
-          .eq("shop_id", shopId)
-          .eq("active", true)
-          .order("name"),
-      );
+      const [s, v] = await Promise.all([
+        comoResposta(
+          supabase
+            .from("services")
+            .select("id, name, price, duration_minutes, preco_tipo")
+            .eq("shop_id", shopId)
+            .eq("active", true)
+            .order("name"),
+        ),
+        // só quem tem preço ou duração próprios; o resto usa os do serviço
+        comoResposta(
+          supabase
+            .from("professional_services")
+            .select("service_id, professional_id, price, duration_minutes")
+            .eq("shop_id", shopId)
+            .or("price.not.is.null,duration_minutes.not.is.null"),
+        ),
+      ]);
       if (!vivo) return;
       setLendoListas(false);
-      setErroServicos(Boolean(s.error));
+      // sem os valores próprios a gravação seria recusada (preço ou duração diferentes)
+      setErroServicos(Boolean(s.error ?? v.error));
+      setProprios(v.data ?? []);
       setServices((s.data ?? []) as unknown as ServiceLite[]);
     })();
     return () => {
@@ -261,6 +283,15 @@ export function QuickBookingDialog({
       }
     })();
   }, [shopId, clientId, serviceId]);
+
+  // cada serviço com o preço e a duração do profissional deste horário (o que o banco vai gravar)
+  const servicosComValor = services.map((s) => ({
+    ...s,
+    ...valorEfetivo(
+      s,
+      proprios.find((v) => v.service_id === s.id && v.professional_id === professionalId),
+    ),
+  }));
 
   /** `confirmado`: a ficha que a equipe aceitou usar no lugar do cadastro. */
   async function save(confirmado?: string) {
@@ -313,7 +344,7 @@ export function QuickBookingDialog({
       toast.error("Selecione ou cadastre um cliente.");
       return;
     }
-    const svc = services.find((s) => s.id === serviceId);
+    const svc = servicosComValor.find((s) => s.id === serviceId);
     if (!svc) {
       setSaving(false);
       return;
@@ -708,9 +739,9 @@ export function QuickBookingDialog({
                 <SelectValue placeholder="Selecione..." />
               </SelectTrigger>
               <SelectContent>
-                {services.map((s) => (
+                {servicosComValor.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name}, {s.duration_minutes}min, {formatMoney(s.price)}
+                    {s.name}, {s.duration_minutes}min, {textoDoPreco(s.price, s.preco_tipo)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -729,7 +760,7 @@ export function QuickBookingDialog({
                 <SelectContent>
                   <SelectItem value="none">
                     Não usar pacote (cobrar{" "}
-                    {formatMoney(services.find((s) => s.id === serviceId)?.price ?? 0)})
+                    {formatMoney(servicosComValor.find((s) => s.id === serviceId)?.price ?? 0)})
                   </SelectItem>
                   {packages.map((p) => {
                     const left = p.total_sessions - p.sessions_used;

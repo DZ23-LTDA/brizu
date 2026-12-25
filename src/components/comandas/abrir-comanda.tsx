@@ -14,11 +14,14 @@ export function AbrirComanda({
   shopId,
   appointmentId,
   descricao,
+  onFaltaValorFinal,
 }: {
   shopId: string;
   appointmentId: string;
   /** de quem é o atendimento, para o nome acessível ("Ana às 10:00") */
   descricao: string;
+  /** serviço "a partir de" ou "a combinar": a tela pede o valor final antes */
+  onFaltaValorFinal: (appointmentId: string) => void;
 }) {
   const navegar = useNavigate();
   const [abrindo, setAbrindo] = useState(false);
@@ -28,7 +31,8 @@ export function AbrirComanda({
     try {
       const r = await abrirComandaDoAtendimento(shopId, appointmentId);
       if (!r.ok) {
-        toast.error(r.mensagem);
+        if (r.faltaValorFinal) onFaltaValorFinal(appointmentId);
+        else toast.error(r.mensagem);
         return;
       }
       if (r.situacao === "ja_fechada") {

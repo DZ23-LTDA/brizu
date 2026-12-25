@@ -31,7 +31,7 @@ const slot = {
   iso: inicio.toISOString(),
   label: "10:00",
 };
-const service = { id: "s1", name: "Corte", price: 40 } as never;
+const service = { id: "s1", name: "Corte", price: 40, precoEmTexto: "R$ 40,00" } as never;
 const professional = { id: "p1", name: "Ana" } as never;
 
 const resumo = (step: 3 | 6, trocas = {}) => (

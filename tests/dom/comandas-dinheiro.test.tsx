@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   // erro devolvido pelo INSERT de item (null = sucesso)
   erroDoInsert: null as null | { code?: string; message: string },
   // serviços do cadastro e o preço de cadastro gravado no item da comanda
-  servicos: [] as Array<{ id: string; name: string; price: number }>,
+  servicos: [] as Array<{ id: string; name: string; price: number; preco_tipo: string }>,
   precoDeCadastro: null as number | null,
 }));
 
@@ -526,8 +526,8 @@ describe("Comandas: valor líquido sem descontar duas vezes (R27)", () => {
 });
 
 describe("Comandas: preço diferente do cadastro", () => {
-  async function escolherOCorte() {
-    mocks.servicos = [{ id: "corte", name: "Corte", price: 50 }];
+  async function escolherOCorte(preco_tipo = "fixo") {
+    mocks.servicos = [{ id: "corte", name: "Corte", price: 50, preco_tipo }];
     renderizar();
     const opcao = (await screen.findByRole("option", { name: /^Corte \(/ })) as HTMLOptionElement;
     fireEvent.change(opcao.closest("select")!, { target: { value: "corte" } });
@@ -555,6 +555,18 @@ describe("Comandas: preço diferente do cadastro", () => {
     expect(linha).toMatchObject({ unit_price_cents: 3500, total_cents: 3500 });
     expect(linha).not.toHaveProperty("incluido_por");
     expect(linha).not.toHaveProperty("preco_cadastro_cents");
+  });
+
+  it("sem preço fixo, o campo começa vazio e o valor final é digitado", async () => {
+    const preco = await escolherOCorte("a_partir_de");
+    expect(preco.value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalledTimes(1));
+    expect(mocks.inserts).toHaveLength(0);
+    fireEvent.change(preco, { target: { value: "80,00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
+    expect(mocks.inserts[0]!.linha).toMatchObject({ service_id: "corte", unit_price_cents: 8000 });
   });
 
   it("preço apagado ou ilegível não inclui o serviço", async () => {

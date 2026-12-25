@@ -82,7 +82,7 @@ describe("BookingProgress só com o resumo", () => {
       <BookingProgress
         fuso="America/Sao_Paulo"
         step={1}
-        service={{ id: "s1", name: "Corte", price: 40 } as never}
+        service={{ id: "s1", name: "Corte", price: 40, precoEmTexto: "R$ 40,00" } as never}
         professional={null}
         date={null}
         slot={null}

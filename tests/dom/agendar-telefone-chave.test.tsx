@@ -43,7 +43,7 @@ function tela(authedUser: { id: string; email: string | null } | null = null) {
   return render(
     <StepClientInfo
       shop={{ id: "loja-1", slug: "loja", name: "Loja", timezone: "America/Sao_Paulo" } as never}
-      service={{ id: "s1", name: "Corte", price: 40 } as never}
+      service={{ id: "s1", name: "Corte", price: 40, precoEmTexto: "R$ 40,00" } as never}
       professional={{ id: "p1", name: "Ana" } as never}
       slot={{
         start: inicio,

@@ -72,7 +72,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         );
       };
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "order", "limit"]) q[m] = () => q;
+      for (const m of ["select", "or", "order", "limit"]) q[m] = () => q;
       q.eq = (coluna: string, valor: unknown) => {
         iguais[coluna] = valor;
         return q;

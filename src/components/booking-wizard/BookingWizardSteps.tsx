@@ -6,12 +6,16 @@ import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/aviso";
 import { EsqueletoDeHorarios } from "./Esqueletos";
 import { useServerFn } from "@tanstack/react-start";
+import {
+  precoVariaPorProfissional,
+  servicoComValor,
+  type PrecoPublico,
+} from "@/lib/agenda/precos-publicos";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { ExemploDoRelogio } from "@/components/horario/outro-relogio";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/lib/comum/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import { hojeNoFuso } from "@/lib/comum/datetime";
@@ -25,10 +29,15 @@ const semInscricao = () => () => {};
 
 export function StepService({
   services,
+  precos,
+  professionalId = null,
   ocupado,
   onPick,
 }: {
   services: Service[];
+  precos: readonly PrecoPublico[];
+  /** quem já foi escolhido (loja que pede o profissional primeiro) */
+  professionalId?: string | null;
   ocupado?: boolean;
   onPick: (s: Service) => void;
 }) {
@@ -48,24 +57,28 @@ export function StepService({
         </Card>
       ) : (
         <div className="grid gap-2" aria-busy={ocupado || undefined}>
-          {services.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => onPick(s)}
-              disabled={!hidratado || ocupado}
-              className={`text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition disabled:cursor-progress ${TOQUE}`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="font-medium">{s.name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {s.duration_minutes} min{s.category ? `, ${s.category}` : ""}
+          {services.map((s) => {
+            const valor = servicoComValor(s, precos, professionalId);
+            return (
+              <button
+                key={s.id}
+                onClick={() => onPick(s)}
+                disabled={!hidratado || ocupado}
+                className={`text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition disabled:cursor-progress ${TOQUE}`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-medium">{s.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {valor.duracaoEmTexto}
+                      {s.category ? `, ${s.category}` : ""}
+                    </div>
                   </div>
+                  <div className="text-right font-semibold">{valor.precoEmTexto}</div>
                 </div>
-                <div className="font-semibold">{formatMoney(s.price)}</div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -75,13 +88,23 @@ export function StepService({
 export function StepProfessional({
   shopId,
   professionals,
+  service = null,
+  precos = [],
   onPick,
 }: {
   shopId: string;
   professionals: Professional[];
+  /** com o serviço já escolhido, cada um mostra o próprio valor (quando eles diferem) */
+  service?: Service | null;
+  precos?: readonly PrecoPublico[];
   onPick: (p: Professional | null) => void;
 }) {
   const fotos = useFotosProprias(shopId);
+  const mostrarValor = service !== null && precoVariaPorProfissional(precos, service.id);
+  const valorCom = (id: string) => {
+    const { precoEmTexto, duracaoEmTexto } = servicoComValor(service!, precos, id);
+    return `${precoEmTexto}, ${duracaoEmTexto}`;
+  };
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="titulo-tela">Escolha o profissional</h1>
@@ -110,6 +133,7 @@ export function StepProfessional({
               <div>
                 <div className="font-medium">{p.name}</div>
                 {p.specialty && <div className="text-xs text-muted-foreground">{p.specialty}</div>}
+                {mostrarValor && <div className="text-sm">{valorCom(p.id)}</div>}
               </div>
             </button>
           ))}

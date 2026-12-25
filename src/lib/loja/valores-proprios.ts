@@ -9,6 +9,8 @@ export const SEM_VALOR_PROPRIO: ValoresDigitados = { preco: "", duracao: "" };
 /** Os mesmos limites do cadastro de serviços. */
 const DURACAO_MINIMA = 5;
 const DURACAO_MAXIMA = 480;
+/** O banco recusa a partir daqui (professional_services_price_check). */
+const PRECO_TETO = 1_000_000;
 
 export function paraDigitar(v: ValorProprio): ValoresDigitados {
   return {
@@ -25,6 +27,9 @@ export function lerDigitados(
   const duracao = v.duracao.trim();
   const price = preco ? lerValorDigitado(preco) : null;
   if (preco && price === null) return { ok: false, erro: "o preço deve ser um valor em reais" };
+  if (price !== null && price >= PRECO_TETO) {
+    return { ok: false, erro: "o preço deve ser de até R$ 999.999,99" };
+  }
   const minutos = duracao ? Number(duracao) : null;
   if (
     minutos !== null &&

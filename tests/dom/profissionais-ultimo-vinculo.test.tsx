@@ -12,6 +12,7 @@ import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
  * e a gravação nunca é feita calada.
  */
 const mocks = vi.hoisted(() => ({
+  valores: vi.fn(async (..._a: unknown[]) => ({ ok: true })),
   falhaLeitura: false,
   erroAoGravar: null as null | { message: string; code: string },
   situacao: null as null | {
@@ -65,6 +66,7 @@ vi.mock("@/components/admin/professional-google-calendar", () => ({
 }));
 vi.mock("@/lib/loja/professionals-core.functions", () => ({
   syncProfessionalServices: (...a: unknown[]) => mocks.sync(...a),
+  salvarValoresProprios: (...a: unknown[]) => mocks.valores(...a),
 }));
 vi.mock("@/lib/loja/acesso-do-profissional.functions", () => ({
   situacaoDoAcessoDoProfissional: () =>
@@ -104,9 +106,19 @@ vi.mock("@/integrations/supabase/client", () => ({
         );
       const dados =
         tabela === "services"
-          ? [{ id: "a", name: "Corte", active: true, public_visible: true }]
+          ? [
+              {
+                id: "a",
+                name: "Corte",
+                active: true,
+                public_visible: true,
+                price: 50,
+                duration_minutes: 30,
+                preco_tipo: "fixo",
+              },
+            ]
           : tabela === "professional_services"
-            ? [{ service_id: "a" }]
+            ? [{ service_id: "a", price: null, duration_minutes: null }]
             : [];
       q.then = (ok: (v: unknown) => unknown) =>
         Promise.resolve({ data: dados, error: null }).then(ok);
@@ -353,5 +365,35 @@ describe("Profissionais: a gerente desativa e reativa, e só isso (R64, V10)", (
     // com esta frase exata, regularizar-nos-avisos põe o botão que leva aos planos
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(AVISO_CONTA_SO_LEITURA));
     expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("Profissionais: preço e tempo próprios", () => {
+  const editar = async (preco: string, duracao: string) => {
+    mocks.valores.mockClear();
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Ana" }));
+    fireEvent.change(await screen.findByLabelText("Preço (R$)"), { target: { value: preco } });
+    fireEvent.change(screen.getByLabelText("Duração (min)"), { target: { value: duracao } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  };
+
+  it("grava só o que a pessoa mudou, e em branco fica o do serviço", async () => {
+    await editar("90,00", "");
+    await waitFor(() => expect(mocks.valores).toHaveBeenCalledTimes(1));
+    expect(mocks.valores.mock.calls[0]![0]).toMatchObject({
+      data: {
+        professionalId: "p1",
+        valores: [{ serviceId: "a", price: 90, duration_minutes: null }],
+      },
+    });
+  });
+
+  it("valor inválido não grava nada, nem o profissional", async () => {
+    mocks.atualizacoes.length = 0;
+    await editar("", "3");
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(mocks.valores).not.toHaveBeenCalled();
+    expect(mocks.atualizacoes).toEqual([]);
   });
 });

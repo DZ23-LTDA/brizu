@@ -1,4 +1,5 @@
 import { emAberto, encerrado } from "@/lib/estados-agendamento";
+import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -16,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { supabase } from "@/integrations/supabase/client";
-import { formatTimeBR, formatMoney } from "@/lib/comum/format";
+import { formatTimeBR } from "@/lib/comum/format";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,8 @@ import {
   type Devolucao,
   avisarComandaAberta,
 } from "@/lib/financeiro/devolver-no-cancelamento";
+import { FixarValorFinal } from "@/components/agenda/fixar-valor-final";
+import type { AlvoDoValorFinal } from "@/lib/agenda/valor-final";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
@@ -64,6 +67,7 @@ type ApptRow = {
   /** Check-in real do cliente. Alimenta o estado de exibição "chegou". */
   checked_in_at: string | null;
   price: number;
+  preco_a_confirmar: boolean;
   client: { name: string; phone: string } | null;
   professional: { name: string } | null;
   service: { name: string } | null;
@@ -108,6 +112,10 @@ function TodayOperationalPage() {
   const [cancelarPara, setCancelarPara] = useState<AlvoDaFalta | null>(null);
   const cancelarVisivel = cancelarPara && cancelarPara.shopId === shop?.id ? cancelarPara : null;
   if (cancelarPara && !cancelarVisivel) setCancelarPara(null);
+  // serviço "a partir de" ou "a combinar": o banco só conclui depois do valor final (mesma regra de loja)
+  const [valorPara, setValorPara] = useState<AlvoDoValorFinal | null>(null);
+  const valorVisivel = valorPara && valorPara.shopId === shop?.id ? valorPara : null;
+  if (valorPara && !valorVisivel) setValorPara(null);
 
   async function confirmarFalta(alvo: AlvoDaFalta) {
     setFaltaPara(null);
@@ -132,7 +140,7 @@ function TodayOperationalPage() {
     const { data, error } = await supabase
       .from("appointments")
       .select(
-        "id, starts_at, ends_at, status, checked_in_at, price, client:clients(name, phone), professional:professionals(name), service:services(name)",
+        "id, starts_at, ends_at, status, checked_in_at, price, preco_a_confirmar, client:clients(name, phone), professional:professionals(name), service:services(name)",
       )
       .eq("shop_id", shop.id)
       .gte("starts_at", instanteNaLoja(dia, "00:00", shop.timezone).toISOString())
@@ -200,6 +208,22 @@ function TodayOperationalPage() {
     );
   }
 
+  /** Serviço "a partir de" ou "a combinar": pede o valor final antes de concluir ou de abrir a comanda. */
+  function pedirValorFinal(id: string) {
+    if (!shop) return;
+    const appt = appts.find((a) => a.id === id);
+    setValorPara({
+      shopId: shop.id,
+      appointmentId: id,
+      descricao: appt
+        ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at, fuso)}${
+            appt.service?.name ? ` (${appt.service.name})` : ""
+          }`
+        : "Atendimento selecionado",
+      anunciado: Number(appt?.price ?? 0),
+    });
+  }
+
   async function gravarStatus(
     id: string,
     status: AppointmentStatus,
@@ -214,6 +238,10 @@ function TodayOperationalPage() {
         ...(devolucao ? { devolver: devolucao } : {}),
       },
     });
+    if (!result.ok && result.code === "PRICE_TO_CONFIRM") {
+      pedirValorFinal(id);
+      return result;
+    }
     if (!result.ok) {
       toast.error(mensagemDoStatus(result.code));
       void load();
@@ -309,6 +337,7 @@ function TodayOperationalPage() {
                   shopId={shop?.id}
                   fuso={fuso}
                   onUpdate={updateStatus}
+                  onFaltaValorFinal={pedirValorFinal}
                   onCheckIn={checkIn}
                 />
               ))}
@@ -333,6 +362,7 @@ function TodayOperationalPage() {
                     shopId={shop?.id}
                     fuso={fuso}
                     onUpdate={updateStatus}
+                    onFaltaValorFinal={pedirValorFinal}
                     onCheckIn={checkIn}
                   />
                 ))}
@@ -363,6 +393,21 @@ function TodayOperationalPage() {
         </Link>
       </Button>
 
+      {valorVisivel && (
+        <FixarValorFinal
+          key={valorVisivel.appointmentId}
+          alvo={valorVisivel}
+          onFechar={() => setValorPara(null)}
+          onFixado={(alvo, concluir) => {
+            setValorPara(null);
+            if (concluir) void gravarStatus(alvo.appointmentId, "completed");
+            else {
+              toast.success("Valor final gravado.");
+              void load();
+            }
+          }}
+        />
+      )}
       <ConfirmarFalta
         acao="cancelamento"
         alvo={cancelarVisivel}
@@ -405,6 +450,7 @@ function ApptOperationalCard({
   shopId,
   fuso,
   onUpdate,
+  onFaltaValorFinal,
   onCheckIn,
 }: {
   appt: ApptRow;
@@ -412,6 +458,7 @@ function ApptOperationalCard({
   /** Fuso da loja (shops.timezone) para toda hora do cartão. */
   fuso: string;
   onUpdate: (id: string, s: AppointmentStatus) => void;
+  onFaltaValorFinal: (appointmentId: string) => void;
   onCheckIn: (id: string) => void;
 }) {
   const uiStatus = toUiStatus(appt.status, appt.checked_in_at);
@@ -457,7 +504,7 @@ function ApptOperationalCard({
               <Scissors className="h-3 w-3 text-gold-ink" />
               <span className="truncate">{appt.service?.name || "Serviço"}</span>
               <span className="text-border">•</span>
-              <span className="font-medium text-foreground">{formatMoney(appt.price)}</span>
+              <span className="font-medium text-foreground">{precoDoAtendimento(appt)}</span>
             </div>
           </div>
 
@@ -484,6 +531,7 @@ function ApptOperationalCard({
                     shopId={shopId}
                     appointmentId={appt.id}
                     descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at, fuso)}`}
+                    onFaltaValorFinal={onFaltaValorFinal}
                   />
                 ) : null
               }
