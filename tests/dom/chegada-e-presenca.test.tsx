@@ -166,6 +166,15 @@ describe("ChegadaEPresenca", () => {
     });
   });
 
+  it("estabelecimento em modo somente leitura: diz que não aceita alterações agora", async () => {
+    presenca.fn.mockResolvedValue({ ok: false, motivo: "somente_leitura" });
+    render(<ChegadaEPresenca horario={horario} contato={contato} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vou comparecer" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "O estabelecimento não está aceitando alterações pelo app agora. Fale com o estabelecimento.",
+    );
+  });
+
   describe("agendamento pendente vai ao calendário como 'a confirmar'", () => {
     it("pendente: título com 'A confirmar' e STATUS:TENTATIVE; confirmado: evento normal", () => {
       render(<ChegadaEPresenca horario={{ ...horario, status: "pending" }} contato={contato} />);

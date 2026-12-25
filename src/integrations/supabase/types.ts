@@ -16430,6 +16430,10 @@ export type Database = {
         Args: { _hash: string }
         Returns: boolean
       }
+      brizu_confirmar_presenca_do_cliente: {
+        Args: { _appointment_id: string }
+        Returns: string
+      }
       brizu_criar_empresa: {
         Args: {
           _name: string

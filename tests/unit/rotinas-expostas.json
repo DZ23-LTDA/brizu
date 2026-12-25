@@ -125,6 +125,13 @@
       "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
     }
   },
+  "brizu_confirmar_presenca_do_cliente": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/confirmar-presenca.server.ts"
+    }
+  },
   "brizu_criar_empresa": {
     "papeis": ["authenticated"],
     "chamador": {

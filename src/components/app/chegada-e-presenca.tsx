@@ -31,7 +31,9 @@ export function ChegadaEPresenca({
   // o que o banco já sabe vale mesmo depois de a lista recarregar
   const confirmada = confirmouAqui || !!horario.client_confirmed_at;
   const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<"falha" | "encerrado" | "nao_encontrado" | null>(null);
+  const [erro, setErro] = useState<
+    "falha" | "encerrado" | "nao_encontrado" | "somente_leitura" | null
+  >(null);
 
   const local = contato ? enderecoEscrito(contato) : "";
   const rota = contato ? contatosDaLoja(contato).rota : null;
@@ -76,7 +78,9 @@ export function ChegadaEPresenca({
             ? "Este horário já passou ou foi encerrado."
             : erro === "nao_encontrado"
               ? "Não encontramos este agendamento na sua conta."
-              : "Não foi possível confirmar agora. Tente de novo."}
+              : erro === "somente_leitura"
+                ? "O estabelecimento não está aceitando alterações pelo app agora. Fale com o estabelecimento."
+                : "Não foi possível confirmar agora. Tente de novo."}
         </p>
       ) : null}
       <AvisarAtraso

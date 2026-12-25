@@ -1475,6 +1475,23 @@ fica fora. Nenhuma tela usa as tabelas; as telas de ficha virão por RPC, com re
 - **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003143-desfaz-observacao-da-equipe.sql`
   devolve os textos a `clients.notes`. Depois, regere a ACL do corte ou volte o commit.
 
+### 1.42 "Vou comparecer" pela conta sem criar link (migração 003151)
+
+Em Meus agendamentos, a conta logada confirma presença por `brizu_confirmar_presenca_do_cliente`: a posse é o
+predicado `eh_agendamento_do_usuario` (ficha da conta ou agendamento feito logado; a equipe da loja não passa), a
+linha é travada (toque duplo dá uma só confirmação) e nenhum link do horário é criado. A versão anterior do app
+criava, a cada confirmação, um link descartável em `private.brizu_links_do_horario`; a migração REVOGA os que
+já existem (`revogado_em`; nada é apagado) pela regra "criado em até 2 segundos antes da própria confirmação":
+link de lembrete é criado muito antes e não entra.
+
+- **Ordem:** aplique a migração ANTES de subir o app novo (o app novo chama a função). Com o app antigo no ar a
+  função nova só fica sem uso.
+- **Antes do push:** nada a conferir em dados.
+- **Depois da migração:** o aviso `links órfãos de presença revogados: N` diz quantos foram revogados (em produção
+  esperado 0, pois o caminho antigo só existiu em teste).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003151-desfaz-confirmar-presenca-do-cliente.sql` remove as duas
+  funções (volte o app antes). O descarte não se desfaz.
+
 ---
 
 ## Etapa 2 — Abrir a janela
