@@ -42,6 +42,12 @@ function montar(rows: Row[], reminders: Row[] = []) {
     },
   );
 }
+/**
+ * Segunda execução depois de uma entrega sem confirmação. O lembrete segue na fila e avisa de novo; o
+ * pedido de avaliação ficou RESERVADO (survey_sent_at) e sai da fila: avisou na primeira, não duplica,
+ * e o reenvio é decisão da gerência (`reenviar`).
+ */
+const statusDaRepeticao = { review: 200, reminder: 503 } as const;
 const linhas = () => state.sb!.tabelas.appointments!;
 const reservas = () => state.sb!.tabelas.idempotency_keys!;
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -82,6 +88,7 @@ function appointment(
     status: kind === "review" ? "completed" : "confirmed",
     starts_at: new Date(Date.now() + (kind === "review" ? -3 : 8) * 3600000).toISOString(),
     review_request_sent_at: null,
+    survey_sent_at: null,
     confirmation_sent_at: null,
     reminder_24h_sent_at: null,
     reminder_2h_sent_at: null,
@@ -90,6 +97,10 @@ function appointment(
   };
 }
 beforeEach(() => {
+  // meio-dia em São Paulo: o pedido de avaliação só sai das 9h às 20h no fuso da loja, e o teste não
+  // pode depender da hora em que o CI roda
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-24T15:00:00Z"));
   vi.stubEnv("CRON_SECRET", "qa-synthetic-cron");
   falhar();
   vazio();
@@ -98,7 +109,10 @@ beforeEach(() => {
   state.portao.mockReset().mockResolvedValue("liberado");
   state.rate.mockReset().mockResolvedValue({ allowed: true });
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
 
 describe("appointment messaging jobs delivery acknowledgement", () => {
   const LINHA =
@@ -263,7 +277,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
         skipped: "send_error:synthetic-private-response",
       });
       expect((await routes[kind](request())).status).toBe(503);
-      expect((await routes[kind](request())).status).toBe(503);
+      expect((await routes[kind](request())).status).toBe(statusDaRepeticao[kind]);
       expect(state.send).toHaveBeenCalledOnce();
       expect(state.send).toHaveBeenCalledWith(
         "shop-a",
@@ -278,6 +292,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       expect(JSON.stringify(claim)).not.toContain("5511999990000");
       expect(linhas()[0]!.review_request_sent_at).toBeNull();
       expect(linhas()[0]!.confirmation_sent_at).toBeNull();
+      if (kind === "review") expect(linhas()[0]!.survey_sent_at).toEqual(expect.any(String));
     },
   );
   it("retries only a known failure before dispatch and marks after subsequent acknowledgement", async () => {
@@ -295,13 +310,17 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     "%s preserves claim if an acknowledged delivery marker cannot be saved",
     async (kind) => {
       montar([appointment(kind)]);
-      falhar("appointments.update");
+      // o banco cai DEPOIS do envio: a reserva do pedido, antes dele, entrou
+      state.send.mockImplementationOnce(async () => {
+        falhar("appointments.update");
+        return { sent: true };
+      });
       expect((await routes[kind](request())).status).toBe(503);
       expect(reservas()[0]!.response_body).toMatchObject({
         state: "provider_acknowledged",
       });
       falhar();
-      expect((await routes[kind](request())).status).toBe(503);
+      expect((await routes[kind](request())).status).toBe(statusDaRepeticao[kind]);
       expect(state.send).toHaveBeenCalledOnce();
     },
   );
@@ -313,7 +332,9 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     state.send.mockResolvedValueOnce({ sent: false, skipped: "not_connected" });
     expect((await routes.review(request())).status).toBe(503);
     expect(reservas().length).toBe(1);
+    // recuperação manual: sem a reserva da entrega e sem a do pedido, ele volta para a fila
     reservas().length = 0;
+    linhas()[0]!.survey_sent_at = null;
     falhar("idempotency_keys.update");
     state.send.mockResolvedValueOnce({ sent: true });
     state.send.mockClear();
@@ -349,13 +370,18 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     ["idempotency_keys.update", "o recibo"],
     ["appointments.update", "o marcador"],
   ])("ACK vazio em %s (%s) não conta como gravado", async (alvo) => {
-    vazio(alvo);
-    if (alvo === "idempotency_keys.delete")
-      state.send.mockResolvedValueOnce({ sent: false, skipped: "not_connected" });
+    // o ACK vazio começa no envio: a reserva do pedido, antes dele, entrou
+    state.send.mockImplementationOnce(async () => {
+      vazio(alvo);
+      return alvo === "idempotency_keys.delete"
+        ? { sent: false, skipped: "not_connected" }
+        : { sent: true };
+    });
     expect((await routes.review(request())).status).toBe(503);
     expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    expect(linhas()[0]!.survey_sent_at).toEqual(expect.any(String));
     vazio();
-    expect((await routes.review(request())).status).toBe(503);
+    expect((await routes.review(request())).status).toBe(statusDaRepeticao.review);
     expect(state.send).toHaveBeenCalledOnce();
   });
   it("marca o envio só no agendamento da loja (mesmo id em outra loja fica intacto)", async () => {
