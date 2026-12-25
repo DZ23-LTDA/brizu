@@ -77,6 +77,7 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
 vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
   pagoDoAtendimento: () => Promise.resolve(null),
 }));
+vi.mock("@/lib/financeiro/abrir-comanda", () => ({ abrirComandaDoAtendimento: vi.fn() }));
 vi.mock("@/lib/google/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve({}),
 }));
@@ -282,6 +283,7 @@ describe("Agenda de uma loja de Manaus, às 23:30 de lá", () => {
     const detalhe = await screen.findByRole("dialog", { name: "Detalhes do atendimento" });
     expect(within(detalhe).getByText(/16:00 às 16:30/)).toBeTruthy();
     expect(mocks.props.remarcar.descricao).toBe("Ana às 16:00 (Corte)");
+    within(detalhe).getByRole("button", { name: "Abrir comanda de Ana às 16:00" });
     cleanup();
     render(<Tela />);
     await screen.findByRole("button", { name: "abrir Ana" });

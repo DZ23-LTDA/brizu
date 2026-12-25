@@ -301,6 +301,19 @@ describe("Agenda: a tabela única das ações por situação", () => {
   });
 
   it.each([
+    ["pending", false],
+    ["confirmed", true],
+    ["completed", true],
+    ["canceled", false],
+    ["no_show", false],
+  ])("detalhe de %s: Abrir comanda aparece? %s", async (status, aparece) => {
+    AGENDAMENTO.status = status;
+    const detalhe = await abrirDetalhe();
+    const botao = within(detalhe).queryByRole("button", { name: /^Abrir comanda de Ana às/ });
+    expect(botao !== null).toBe(aparece);
+  });
+
+  it.each([
     ["no_show", "Faltou"],
     ["canceled", "Cancelado"],
     ["completed", "Concluído"],

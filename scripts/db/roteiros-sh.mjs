@@ -25,6 +25,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   ["tests/sql/profissional-conta-concorrencia.sh", "ok: conta do profissional concorrência"],
+  // fechar a comanda e concluir o mesmo atendimento ao mesmo tempo (20261124003148)
+  ["tests/sql/receita-do-atendimento-concorrencia.sh", "ok: receita do atendimento concorrência"],
   ["tests/sql/registrar-token-concorrencia.sh", "ok: token concorrência"],
   ["tests/sql/token-aparelho-vinculo-concorrencia.sh", "ok: token vínculo concorrência"],
   ["tests/sql/exclusao-de-conta-concorrencia.sh", "ok: exclusão de conta concorrência"],

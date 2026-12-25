@@ -78,6 +78,8 @@ GRANT EXECUTE ON ROUTINE public.book_appointment_guest(uuid,uuid,uuid,timestamp 
 REVOKE EXECUTE ON ROUTINE public.book_appointment_safe(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.book_appointment_whatsapp(uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,text,text,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.book_appointment_whatsapp(uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,text,text,text,text,uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_abrir_comanda_do_atendimento(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_abrir_comanda_do_atendimento(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

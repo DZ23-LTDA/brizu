@@ -11,6 +11,12 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { previstoAoFechar, valorDaComanda } from "@/lib/financeiro/comanda-valores";
 import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
+import {
+  abrirComandaDoAtendimento,
+  atendimentosDeHojeSemComanda,
+  type AtendimentoSemComanda,
+} from "@/lib/financeiro/abrir-comanda";
+import { EscolherAtendimento } from "@/components/comandas/escolher-atendimento";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,9 +33,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { rotulo, TIPO_DE_ITEM } from "@/lib/comum/rotulos";
+import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/comandas")({
   head: () => ({ meta: [{ title: "Comandas — Brizu" }] }),
+  // "Abrir comanda" em Hoje e na Agenda chega com a comanda já escolhida
+  validateSearch: (s: Record<string, unknown>): { comanda?: string } =>
+    typeof s.comanda === "string" && /^[0-9a-f-]{36}$/i.test(s.comanda)
+      ? { comanda: s.comanda }
+      : {},
   component: ComandasPage,
 });
 
@@ -44,6 +56,9 @@ type Comanda = {
   notes: string | null;
   client_id: string | null;
   professional_id: string | null;
+  /** só no detalhe: a comanda aberta pelo atendimento já nasce com os dois */
+  client?: { name: string } | null;
+  professional?: { name: string } | null;
 };
 
 type Item = {
@@ -72,6 +87,7 @@ const fmt = (cents: number) =>
 function ComandasPage() {
   const { user } = useAuth();
   const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
+  const fuso = shop?.timezone ?? FUSO_PLATAFORMA;
   const { contexts } = useUserContexts();
   // a recepção só lê as comandas fechadas de HOJE no fuso da loja (RLS da
   // migração 20261124002210, PLANO-BRIZU R24): a aba diz isso, para não parecer
@@ -83,7 +99,8 @@ function ComandasPage() {
   const acesso = `${user?.id ?? "-"}:${papelNaLoja ?? "-"}`;
   const qc = useQueryClient();
   const [tab, setTab] = useState<"open" | "closed">("open");
-  const [selected, setSelected] = useState<string | null>(null);
+  const { comanda: pedida } = Route.useSearch();
+  const [selected, setSelected] = useState<string | null>(pedida ?? null);
   // trocou de loja: a comanda selecionada é da anterior (adicionar item nela
   // gravaria comanda_id da loja A com shop_id da B)
   const [lojaDaSelecao, setLojaDaSelecao] = useState<string | null>(shop?.id ?? null);
@@ -118,8 +135,47 @@ function ComandasPage() {
     if (!selected && comandas[0]) setSelected(comandas[0].id);
   }, [comandas, selected]);
 
-  async function createComanda() {
+  // "Nova comanda" num dia com atendimentos sem comanda pergunta se é de um deles
+  const [escolha, setEscolha] = useState<{
+    shopId: string;
+    atendimentos: AtendimentoSemComanda[] | null;
+  } | null>(null);
+  const [abrindo, setAbrindo] = useState(false);
+  const escolhaVisivel = escolha && escolha.shopId === shop?.id ? escolha : null;
+
+  function mostrarAberta(comandaId: string) {
+    setEscolha(null);
+    setTab("open");
+    setSelected(comandaId);
+    void qc.invalidateQueries({ queryKey: ["comandas", shop?.id] });
+  }
+
+  async function novaComanda() {
     if (!shop?.id || !user?.id) return;
+    const shopId = shop.id;
+    setAbrindo(true);
+    try {
+      const atendimentos = await atendimentosDeHojeSemComanda(shopId, fuso);
+      if (atendimentos?.length === 0) await abrirAvulsa();
+      else setEscolha({ shopId, atendimentos });
+    } finally {
+      setAbrindo(false);
+    }
+  }
+
+  async function ligarAoAtendimento(shopId: string, appointmentId: string) {
+    setAbrindo(true);
+    try {
+      const r = await abrirComandaDoAtendimento(shopId, appointmentId);
+      if (r.ok) mostrarAberta(r.comandaId);
+      else toast.error(r.mensagem);
+    } finally {
+      setAbrindo(false);
+    }
+  }
+
+  async function abrirAvulsa() {
+    if (!shop?.id) return;
     // abre pela RPC (authenticated não grava direto em comandas; PLANO-BRIZU R28)
     const { data, error } = await supabase.rpc("dz23_open_comanda", { _shop_id: shop.id });
     if (error) {
@@ -128,9 +184,7 @@ function ComandasPage() {
     }
     const aberta = (Array.isArray(data) ? data[0] : data) as { id?: string } | null;
     if (!aberta?.id) return toast.error(mensagemDoMotivo("abrir", null));
-    setTab("open");
-    setSelected(aberta.id);
-    qc.invalidateQueries({ queryKey: ["comandas", shop.id] });
+    mostrarAberta(aberta.id);
   }
 
   if (loadingShop) {
@@ -156,7 +210,7 @@ function ComandasPage() {
             Abra atendimentos, lance serviços/produtos e feche para gerar receita.
           </p>
         </div>
-        <Button onClick={createComanda}>
+        <Button onClick={() => void novaComanda()} disabled={abrindo}>
           <Plus className="h-4 w-4 mr-1" /> Nova comanda
         </Button>
       </div>
@@ -234,6 +288,20 @@ function ComandasPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {escolhaVisivel ? (
+        <EscolherAtendimento
+          atendimentos={escolhaVisivel.atendimentos}
+          fuso={fuso}
+          ocupado={abrindo}
+          onLigar={(id) => void ligarAoAtendimento(escolhaVisivel.shopId, id)}
+          onAvulsa={() => {
+            setAbrindo(true);
+            void abrirAvulsa().finally(() => setAbrindo(false));
+          }}
+          onFechar={() => setEscolha(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -260,7 +328,7 @@ function ComandaDetail({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comandas")
-        .select("*")
+        .select("*, client:clients(name), professional:professionals(name)")
         .eq("id", comandaId)
         .eq("shop_id", shopId)
         .single();
@@ -523,6 +591,13 @@ function ComandaDetail({
       <div className="flex items-center justify-between">
         <div>
           <div className="font-mono text-sm text-muted-foreground">#{comanda.id.slice(0, 8)}</div>
+          {comanda.client || comanda.professional ? (
+            <p className="text-sm [overflow-wrap:anywhere]">
+              {[comanda.client?.name, comanda.professional && `com ${comanda.professional.name}`]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          ) : null}
           {/* cancelada não tem cobrança: sem valor no cabeçalho nem nos itens */}
           <h2 className="text-xl font-semibold">{cancelada ? "Sem cobrança" : fmt(valor)}</h2>
         </div>

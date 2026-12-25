@@ -2,7 +2,7 @@
  * Mensagens das ações da tela de comandas (PLANO-BRIZU R28).
  *
  * Abrir, cancelar e remover item passam pelas RPCs SECURITY DEFINER
- * (dz23_open_comanda, dz23_cancel_comanda, dz23_remove_comanda_item): o papel
+ * (dz23_open_comanda, brizu_abrir_comanda_do_atendimento, dz23_cancel_comanda, dz23_remove_comanda_item): o papel
  * `authenticated` não tem INSERT/UPDATE/DELETE direto nessas tabelas, e a tela
  * antiga mostrava o erro cru do banco em inglês ("permission denied for table
  * comandas"). Aqui as recusas viram frases em português, e o erro técnico vai
@@ -24,6 +24,9 @@ const VERBO: Record<AcaoDeComanda, string> = {
 const MOTIVOS: Record<string, string> = {
   comanda_nao_encontrada: "Esta comanda não foi encontrada. A lista foi atualizada.",
   comanda_nao_esta_aberta: "Esta comanda já não estava aberta. A lista foi atualizada.",
+  atendimento_nao_encontrado: "Este atendimento não foi encontrado. Atualize a tela.",
+  atendimento_sem_cobranca:
+    "Este atendimento foi cancelado ou marcado como falta, e não abre comanda.",
   item_nao_encontrado: "Este item já não estava na comanda. A lista foi atualizada.",
 };
 

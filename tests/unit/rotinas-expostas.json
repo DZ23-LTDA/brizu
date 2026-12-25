@@ -34,6 +34,13 @@
       "arquivo": "src/lib/sofia/sofia-acao-agenda.server.ts"
     }
   },
+  "brizu_abrir_comanda_do_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/abrir-comanda.ts"
+    }
+  },
   "brizu_agendar_com_pacote": {
     "papeis": ["authenticated"],
     "chamador": {

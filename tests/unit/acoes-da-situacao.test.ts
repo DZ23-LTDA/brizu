@@ -7,10 +7,16 @@ const CHEGADA = "2026-12-21T14:00:00Z";
 describe("tabela única das ações por situação", () => {
   it.each([
     ["pending", null, "confirmar", ["remarcar", "qr"], ["chegou", "faltou", "cancelar"]],
-    ["confirmed", null, "chegou", ["remarcar", "qr"], ["concluir", "faltou", "cancelar"]],
-    ["pending", CHEGADA, "concluir", ["desfazer-chegada"], ["cancelar"]],
-    ["confirmed", CHEGADA, "concluir", ["desfazer-chegada"], ["cancelar"]],
-    ["completed", null, null, [], []],
+    [
+      "confirmed",
+      null,
+      "chegou",
+      ["remarcar", "qr", "comanda"],
+      ["concluir", "faltou", "cancelar"],
+    ],
+    ["pending", CHEGADA, "concluir", ["comanda", "desfazer-chegada"], ["cancelar"]],
+    ["confirmed", CHEGADA, "concluir", ["comanda", "desfazer-chegada"], ["cancelar"]],
+    ["completed", null, null, ["comanda"], []],
     ["canceled", null, null, [], []],
     ["no_show", null, null, ["desfazer-falta"], []],
   ] as const)("%s (chegada: %s)", (status, chegada, principal, secundarias, menu) => {
@@ -20,13 +26,16 @@ describe("tabela única das ações por situação", () => {
     expect(r.menu).toEqual(menu);
   });
 
-  it("cliente que já chegou não vira falta (o banco recusa) e Concluído/Cancelado são só leitura", () => {
+  it("cliente que já chegou não vira falta (o banco recusa) e encerrado não muda: Concluído só cobra, Cancelado nem isso", () => {
     expect(acoesDaSituacao({ status: "confirmed", checked_in_at: CHEGADA }).menu).not.toContain(
       "faltou",
     );
-    for (const status of ["completed", "canceled"]) {
+    for (const [status, resta] of [
+      ["completed", ["comanda"]],
+      ["canceled", []],
+    ] as const) {
       const r = acoesDaSituacao({ status });
-      expect([r.principal, ...r.secundarias, ...r.menu].filter(Boolean)).toEqual([]);
+      expect([r.principal, ...r.secundarias, ...r.menu].filter(Boolean)).toEqual(resta);
     }
   });
 

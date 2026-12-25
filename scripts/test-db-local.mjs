@@ -232,6 +232,9 @@ const USUARIO = new Map([
   // receita-da-comanda: uma comanda fechada gera uma receita, com caixa aberto e
   // fechado, e comanda fechada imutável (20261124002790), via authenticator
   ["tests/sql/receita-da-comanda.sql", "supabase_admin"],
+  // receita-do-atendimento: concluir e cobrar geram uma receita, no dia da loja
+  // (20261124003148), abrindo e fechando a comanda como authenticated
+  ["tests/sql/receita-do-atendimento.sql", "supabase_admin"],
   // limpeza-baldes-de-horarios: a rotina apaga só os contadores velhos do limite da
   // consulta de horários e é só do servidor (20261124002820)
   ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],

@@ -2322,6 +2322,99 @@ export type Database = {
         }
         Relationships: []
       }
+      brizu_historico_do_livro: {
+        Row: {
+          appointment_id: string | null
+          categoria_antes_id: string | null
+          comanda_id: string | null
+          cupom: string | null
+          desconto_cents: number
+          descricao_antes: string | null
+          dia_antes: string
+          dia_depois: string | null
+          feito_em: string
+          feito_por: string | null
+          forma_antes: string | null
+          id: string
+          lancamento_id: string
+          motivo: string
+          sessao_antes_id: string | null
+          shop_id: string
+          valor_antes_cents: number
+          valor_depois_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id?: string | null
+          categoria_antes_id?: string | null
+          comanda_id?: string | null
+          cupom?: string | null
+          desconto_cents?: number
+          descricao_antes?: string | null
+          dia_antes: string
+          dia_depois?: string | null
+          feito_em?: string
+          feito_por?: string | null
+          forma_antes?: string | null
+          id?: string
+          lancamento_id: string
+          motivo: string
+          sessao_antes_id?: string | null
+          shop_id: string
+          valor_antes_cents: number
+          valor_depois_cents: number
+        }
+        Update: {
+          appointment_id?: string | null
+          categoria_antes_id?: string | null
+          comanda_id?: string | null
+          cupom?: string | null
+          desconto_cents?: number
+          descricao_antes?: string | null
+          dia_antes?: string
+          dia_depois?: string | null
+          feito_em?: string
+          feito_por?: string | null
+          forma_antes?: string | null
+          id?: string
+          lancamento_id?: string
+          motivo?: string
+          sessao_antes_id?: string | null
+          shop_id?: string
+          valor_antes_cents?: number
+          valor_depois_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_historico_do_livro_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_historico_do_livro_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_historico_do_livro_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_historico_do_livro_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brizu_marcos: {
         Row: {
           em: string
@@ -16124,6 +16217,15 @@ export type Database = {
           client_id: string
           error: string
           ok: boolean
+        }[]
+      }
+      brizu_abrir_comanda_do_atendimento: {
+        Args: { _appointment_id: string; _shop_id: string }
+        Returns: {
+          comanda_id: string
+          ok: boolean
+          reason: string
+          situacao: string
         }[]
       }
       brizu_aceitar_convite_google: {

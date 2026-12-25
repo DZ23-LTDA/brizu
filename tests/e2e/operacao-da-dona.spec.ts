@@ -88,12 +88,12 @@ async function receberEConcluir(page: Page) {
 }
 
 async function cobrarNaComanda(page: Page) {
-  await page.goto("/admin/comandas");
-  await page.getByRole("button", { name: "Nova comanda" }).click();
-  await page.getByLabel("Serviço para adicionar").click();
-  await page.getByRole("option", { name: /^Corte E2E Operacao/ }).click();
-  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
-  // o item entrou na comanda (a inclusão é assíncrona: sem ela, "Fechar" recusa)
+  // o atendimento já foi concluído (R$ 50 no livro): a comanda abre POR ELE, e o que ela cobrar
+  // assume essa receita em vez de somar outra
+  await page.goto("/admin/hoje");
+  await page.getByRole("button", { name: `Abrir comanda de ${CLIENTE} às ${HORA}` }).click();
+  await expect(page).toHaveURL(/\/admin\/comandas\?comanda=/, { timeout: 30_000 });
+  // a comanda já nasce com o serviço, pelo preço combinado
   await expect(
     page.getByRole("button", { name: /^Remover Corte E2E Operacao da comanda$/ }),
   ).toBeVisible({ timeout: 30_000 });
@@ -107,6 +107,11 @@ async function cobrarNaComanda(page: Page) {
   await fechar.click();
   // o servidor fecha, aplica o desconto e lança no caixa aberto, numa transação
   await expect(page.getByText(/lançada no caixa/).first()).toBeVisible({ timeout: 30_000 });
+
+  // uma receita só: a da comanda (R$ 45), sem o "Atendimento concluído" de R$ 50
+  await page.goto("/admin/financeiro");
+  await expect(page.getByText(/^Comanda [0-9a-f]{8}/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Atendimento concluído")).toHaveCount(0);
 }
 
 async function fecharCaixa(page: Page) {

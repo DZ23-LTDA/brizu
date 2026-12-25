@@ -28,6 +28,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
+import { AbrirComanda } from "@/components/comandas/abrir-comanda";
 import {
   MENSAGEM_FALTA_SEM_CONFIRMACAO,
   marcarFalta,
@@ -297,6 +298,7 @@ function TodayOperationalPage() {
                 <ApptOperationalCard
                   key={appt.id}
                   appt={appt}
+                  shopId={shop?.id}
                   onUpdate={updateStatus}
                   onCheckIn={checkIn}
                 />
@@ -319,6 +321,7 @@ function TodayOperationalPage() {
                   <ApptOperationalCard
                     key={appt.id}
                     appt={appt}
+                    shopId={shop?.id}
                     onUpdate={updateStatus}
                     onCheckIn={checkIn}
                   />
@@ -385,10 +388,12 @@ function mensagemDoStatus(code: string): string {
 
 function ApptOperationalCard({
   appt,
+  shopId,
   onUpdate,
   onCheckIn,
 }: {
   appt: ApptRow;
+  shopId: string | undefined;
   onUpdate: (id: string, s: AppointmentStatus) => void;
   onCheckIn: (id: string) => void;
 }) {
@@ -455,6 +460,15 @@ function ApptOperationalCard({
                 else if (acao === "faltou") onUpdate(appt.id, "no_show");
                 else if (acao === "cancelar") onUpdate(appt.id, "canceled");
               }}
+              secundaria={(acao) =>
+                acao === "comanda" && shopId ? (
+                  <AbrirComanda
+                    shopId={shopId}
+                    appointmentId={appt.id}
+                    descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
+                  />
+                ) : null
+              }
             />
           </div>
         </div>

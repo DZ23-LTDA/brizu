@@ -1535,6 +1535,24 @@ lados, conta apagada não conta, e-mail com conta comum e SSO devolve a comum. E
 - **Antes do push:** nada a conferir em dados. Não muda dado.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003152-desfaz-conta-por-email.sql` remove a função (volte o app antes).
 
+### 1.46 Um atendimento, uma receita, no dia da loja (migração 003148)
+
+Concluir o atendimento e cobrar na comanda lançava duas receitas, e das 21h em diante (Brasília) a receita caía
+no dia seguinte. A migração liga a comanda ao atendimento (`brizu_abrir_comanda_do_atendimento`), deixa uma
+receita por atendimento (índice único), guarda em `brizu_historico_do_livro` o que a comanda muda ou tira do
+livro, e usa o fuso da loja no dia do lançamento. Não corrige o passado.
+
+- **Antes do push:** pré-voo, passo 37: as duas linhas com `repetidos = 0` (com mais, a migração PARA sem mudar
+  nada). Rode também `docs/deploy/relatorio-receita-do-atendimento.sql` (só leitura) e guarde a saída: é o que a
+  dona da loja precisa para decidir sobre as receitas em dobro e os dias trocados de antes.
+- **Ordem:** a migração ANTES do app novo (os botões "Abrir comanda" chamam a função). O app antigo segue
+  funcionando com ela: comanda avulsa e conclusão continuam como eram, e o lançamento manual sem data passa a
+  cair no dia da loja.
+- **Depois:** regere a ACL do corte (Etapa 4): entra `brizu_abrir_comanda_do_atendimento`.
+- **Voltar atrás:** volte o app ANTES e rode
+  `docs/deploy/rollback/20261124003148-desfaz-uma-receita-por-atendimento.sql`. Volta a receita em dobro; os
+  lançamentos já gravados ficam como estão, e a tabela do histórico só sai se estiver vazia.
+
 ---
 
 ## Etapa 2 — Abrir a janela

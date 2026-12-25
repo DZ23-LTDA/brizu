@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   registrar: vi.fn(),
   previa: vi.fn(),
   pago: vi.fn(),
+  navegar: vi.fn(),
+  toastInfo: vi.fn(),
+  respostaDaComanda: null as unknown,
   toastErro: vi.fn(),
   toastOk: vi.fn(),
   toastAviso: vi.fn(),
@@ -30,6 +33,7 @@ vi.mock("@tanstack/react-router", () => ({
     return opcoes;
   },
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+  useNavigate: () => mocks.navegar,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-active-shop", () => ({
@@ -39,7 +43,7 @@ vi.mock("sonner", () => ({
   toast: {
     error: mocks.toastErro,
     success: mocks.toastOk,
-    info: vi.fn(),
+    info: mocks.toastInfo,
     warning: mocks.toastAviso,
   },
 }));
@@ -64,6 +68,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     // o histórico do atendimento só é lido quando alguém abre "Ver histórico"
     rpc: (nome: string, args: unknown) => {
       mocks.rpcs.push([nome, args]);
+      if (nome === "brizu_abrir_comanda_do_atendimento")
+        return Promise.resolve(mocks.respostaDaComanda);
       return Promise.resolve({
         data: [
           {
@@ -505,5 +511,50 @@ describe("Hoje: cancelar pede confirmação", () => {
     );
     await waitFor(() => expect(mocks.status).toHaveBeenCalledTimes(1));
     expect(mocks.status.mock.calls[0]![0].data).not.toHaveProperty("devolver");
+  });
+});
+
+describe("Hoje: abrir a comanda do atendimento", () => {
+  const abrir = async (resposta: unknown) => {
+    mocks.navegar.mockReset();
+    mocks.respostaDaComanda = resposta;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const botao = await screen.findByRole("button", { name: /^Abrir comanda de Ana às/ });
+    await act(async () => {
+      fireEvent.click(botao);
+    });
+    expect(mocks.rpcs).toContainEqual([
+      "brizu_abrir_comanda_do_atendimento",
+      { _shop_id: "loja-a", _appointment_id: "ag-1" },
+    ]);
+  };
+
+  it("abre e leva para Comandas com ela escolhida", async () => {
+    await abrir({
+      data: [{ ok: true, comanda_id: "com-1", situacao: "nova", reason: null }],
+      error: null,
+    });
+    expect(mocks.navegar).toHaveBeenCalledWith({
+      to: "/admin/comandas",
+      search: { comanda: "com-1" },
+    });
+  });
+
+  it("já fechada: avisa onde está e não sai do Hoje", async () => {
+    await abrir({
+      data: [{ ok: true, comanda_id: "com-1", situacao: "ja_fechada", reason: null }],
+      error: null,
+    });
+    expect(mocks.navegar).not.toHaveBeenCalled();
+    expect(mocks.toastInfo).toHaveBeenCalledWith(expect.stringMatching(/já foi fechada/));
+  });
+
+  it("recusa: mostra o motivo em português e não navega", async () => {
+    await abrir({ data: null, error: { code: "42501", message: "forbidden" } });
+    expect(mocks.navegar).not.toHaveBeenCalled();
+    expect(mocks.toastErro).toHaveBeenCalledWith(
+      "Você não tem permissão para abrir a comanda nesta loja.",
+    );
   });
 });

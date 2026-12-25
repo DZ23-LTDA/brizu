@@ -8,9 +8,9 @@ import { toUiStatus, type UiAppointmentStatus } from "@/lib/appointment-status";
  * | Situação   | Principal | Secundárias       | Menu "⋯"                |
  * |------------|-----------|-------------------|-------------------------|
  * | Pendente   | Confirmar | Remarcar, QR      | Chegou, Faltou, Cancelar|
- * | Confirmado | Chegou    | Remarcar, QR      | Concluir, Faltou, Cancelar |
- * | Chegou     | Concluir  | Desfazer chegada  | Cancelar                |
- * | Concluído  | —         | —                 | —                       |
+ * | Confirmado | Chegou    | Remarcar, QR, Comanda | Concluir, Faltou, Cancelar |
+ * | Chegou     | Concluir  | Comanda, Desfazer chegada | Cancelar        |
+ * | Concluído  | —         | Comanda           | —                       |
  * | Cancelado  | —         | —                 | —                       |
  * | Faltou     | —         | Desfazer falta    | —                       |
  *
@@ -28,6 +28,7 @@ export type AcaoDoAtendimento =
   | "qr"
   | "faltou"
   | "cancelar"
+  | "comanda"
   | "desfazer-chegada"
   | "desfazer-falta";
 
@@ -58,20 +59,23 @@ export function acoesDaSituacao(atendimento: {
       return {
         situacao,
         principal: "chegou",
-        secundarias: ["remarcar", "qr"],
+        secundarias: ["remarcar", "qr", "comanda"],
         menu: ["concluir", "faltou", "cancelar"],
       };
     case "arrived":
       return {
         situacao,
         principal: "concluir",
-        secundarias: ["desfazer-chegada"],
+        secundarias: ["comanda", "desfazer-chegada"],
         menu: ["cancelar"],
       };
     case "no_show":
       return { situacao, principal: null, secundarias: ["desfazer-falta"], menu: [] };
+    case "completed":
+      // só leitura, menos a cobrança: a comanda pode abrir depois de concluir
+      return { situacao, principal: null, secundarias: ["comanda"], menu: [] };
     default:
-      // concluído e cancelado: só leitura
+      // cancelado: só leitura
       return { situacao, principal: null, secundarias: [], menu: [] };
   }
 }

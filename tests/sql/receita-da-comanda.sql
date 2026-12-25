@@ -13,8 +13,8 @@
 --     exclusão da loja em cascata continua funcionando;
 --   a data do lançamento é a do fechamento no fuso da loja (hoje toda loja é
 --     America/Sao_Paulo: brizu_shops_fuso_unico).
--- LIMITE CONHECIDO (G0-b): a conclusão do atendimento ainda lança o preço do
--- agendamento; não é conferida aqui.
+-- A comanda ligada a um atendimento (uma receita com a conclusão) está em
+-- tests/sql/receita-do-atendimento.sql.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;

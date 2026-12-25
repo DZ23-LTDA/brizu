@@ -106,6 +106,7 @@ import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { HistoricoDoAtendimento } from "@/components/agenda/historico-do-atendimento";
 import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
+import { AbrirComanda } from "@/components/comandas/abrir-comanda";
 import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
@@ -1830,6 +1831,14 @@ function ApptCard({
                 ) : null;
               if (acao === "qr")
                 return a.check_in_token ? <CheckinQrButton token={a.check_in_token} /> : null;
+              if (acao === "comanda")
+                return lojaId ? (
+                  <AbrirComanda
+                    shopId={lojaId}
+                    appointmentId={a.id}
+                    descricao={`${a.client?.name ?? "cliente"} às ${formatTimeBR(a.starts_at, fuso)}`}
+                  />
+                ) : null;
               if (acao === "desfazer-falta")
                 return onFaltaDesfeita ? (
                   <DesfazerFalta

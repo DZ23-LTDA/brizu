@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;
-    return opcoes;
+    return { ...opcoes, useSearch: () => ({}) };
   },
 }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "dona" } }) }));
@@ -170,6 +170,9 @@ vi.mock("@/integrations/supabase/client", () => ({
           if (tabela === "comandas") mocks.filtrosDaLista.push({ coluna, valores });
           return consulta;
         },
+        // "Nova comanda" confere os atendimentos de hoje (nenhum, neste teste)
+        gte: () => consulta,
+        lt: () => consulta,
         order: () => consulta,
         limit: () => Promise.resolve(resposta()),
         single: () => Promise.resolve(resposta()),

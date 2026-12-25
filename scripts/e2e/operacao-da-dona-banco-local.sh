@@ -15,10 +15,9 @@
 # 4. confere no banco o estado EXATO do fim: o agendamento concluído e com a
 #    chegada registrada; UMA comanda, fechada em dinheiro, total R$ 45 e desconto
 #    R$ 5, com o item do serviço; UM lançamento de entrada de R$ 45 em dinheiro
-#    na sessão de caixa; UMA sessão, fechada, aberta com R$ 100, esperado R$ 145,
-#    conferido R$ 145 e diferença zero. (Só os lançamentos DA SESSÃO: a conclusão
-#    do agendamento também lança "Atendimento concluído" sem sessão, pelo gatilho
-#    on_appointment_completed; esse lançamento não entra na conferência);
+#    na sessão de caixa, e NENHUM outro no livro da loja (a comanda aberta pelo
+#    atendimento assume a receita da conclusão, 20261124003148); UMA sessão,
+#    fechada, aberta com R$ 100, esperado R$ 145, conferido R$ 145 e diferença zero;
 # 5. remove tudo pelos IDs fixos (scripts/e2e/remover-operacao-da-dona.sql), no
 #    PC e no CI, mesmo se o teste falhar ou a resposta da fixture se perder
 #    depois do commit; só remove a loja com o token desta execução; falha da
@@ -144,7 +143,7 @@ SELECT concat_ws(' | ',
   (SELECT string_agg(f.kind || ':' || f.amount_cents || ':' || coalesce(f.payment_method, '-')
                      || ':' || (f.cash_session_id IS NOT NULL)::text, ',')
      FROM public.finance_entries f, loja
-    WHERE f.shop_id = loja.id AND f.cash_session_id IS NOT NULL),
+    WHERE f.shop_id = loja.id),
   (SELECT string_agg(s.status || ':' || s.opening_amount_cents || ':' || s.expected_amount_cents
                      || ':' || s.closing_amount_cents || ':' || s.difference_cents, ',')
      FROM public.cash_register_sessions s, loja WHERE s.shop_id = loja.id));

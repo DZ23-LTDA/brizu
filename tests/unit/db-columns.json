@@ -512,6 +512,26 @@
 "municipais",
 "versao"
 ],
+"brizu_historico_do_livro": [
+"appointment_id",
+"categoria_antes_id",
+"comanda_id",
+"cupom",
+"desconto_cents",
+"descricao_antes",
+"dia_antes",
+"dia_depois",
+"feito_em",
+"feito_por",
+"forma_antes",
+"id",
+"lancamento_id",
+"motivo",
+"sessao_antes_id",
+"shop_id",
+"valor_antes_cents",
+"valor_depois_cents"
+],
 "brizu_marcos": [
 "em",
 "nome"
