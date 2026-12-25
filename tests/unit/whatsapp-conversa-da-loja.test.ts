@@ -7,13 +7,14 @@
  * mock único: recusa sem efeito (nenhuma RPC de efeito, nenhuma gravação,
  * nada no Storage, nada ao provedor ou à IA).
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const estado = vi.hoisted(() => ({
   upload: vi.fn(),
   aiChat: vi.fn(),
   adminFrom: vi.fn(),
+  logErro: vi.fn(),
   enviarAoProvedor: vi.fn(),
   remover: vi.fn(async (..._a: unknown[]) => ({ error: null })),
   fila: vi.fn((..._a: unknown[]): unknown => ({ data: [], error: null })),
@@ -50,6 +51,14 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/infra/logger", () => ({
+  logger: {
+    error: (...a: unknown[]) => estado.logErro(...a),
+    info: vi.fn(),
+    warn: vi.fn(),
+    debug: vi.fn(),
+  },
+}));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true }),
 }));
@@ -256,6 +265,9 @@ beforeEach(() => {
   estado.upload.mockReset();
   estado.aiChat.mockReset();
   estado.adminFrom.mockReset();
+  // o registro de diagnóstico do servidor (whatsapp_message_logs) grava por aqui; cada caso troca se precisar
+  estado.adminFrom.mockImplementation(() => ({ insert: async () => ({ error: null }) }));
+  estado.logErro.mockReset();
   estado.enviarAoProvedor.mockReset();
   estado.remover.mockClear();
   estado.fila.mockReset();
@@ -473,6 +485,65 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
       expect(estado.remover).not.toHaveBeenCalled();
       // a mensagem é gravada pela fila, não aqui
       expect(sb.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+    });
+
+    describe("falha do upload: o registro de diagnóstico é gravado pelo SERVIDOR", () => {
+      // sem esperar os 400 ms + 800 ms entre as tentativas
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      async function enviarComUploadQuebrado(inserir: (...a: unknown[]) => unknown) {
+        const sb = bancoComPosse("human_active", USUARIO);
+        estado.upload.mockResolvedValue({ error: { message: "bucket fora do ar" } });
+        const gravado = vi.fn(inserir);
+        estado.adminFrom.mockImplementation((tabela: string) => ({
+          insert: (linha: unknown) => gravado(tabela, linha),
+        }));
+        const chamada = chamar(sendWhatsAppMedia, pedidoMidia, sb);
+        const resultado = expect(chamada).rejects.toThrow("upload_failed: bucket fora do ar");
+        await vi.runAllTimersAsync();
+        await resultado;
+        return { sb, gravado };
+      }
+
+      it("grava em whatsapp_message_logs pelo cliente do servidor, com a loja da conversa conferida", async () => {
+        const { sb, gravado } = await enviarComUploadQuebrado(() => ({ error: null }));
+        expect(gravado).toHaveBeenCalledTimes(1);
+        expect(gravado).toHaveBeenCalledWith(
+          "whatsapp_message_logs",
+          expect.objectContaining({
+            shop_id: LOJA_A,
+            conversation_id: CONVERSA_A,
+            kind: "upload_failed",
+            level: "error",
+            error: "bucket fora do ar",
+          }),
+        );
+        // a sessão da pessoa não tem INSERT nessa tabela: gravar por ela era negado em silêncio
+        expect(sb.chamadas.filter((c) => c.tabela === "whatsapp_message_logs")).toEqual([]);
+      });
+
+      it("se o registro LANÇAR exceção (rede), o erro do upload segue e a exceção vai ao logger", async () => {
+        const { gravado } = await enviarComUploadQuebrado(() => {
+          throw new Error("rede caiu");
+        });
+        expect(gravado).toHaveBeenCalledTimes(1);
+        expect(estado.logErro).toHaveBeenCalledWith(
+          expect.stringContaining("upload_failed"),
+          expect.objectContaining({ message: "rede caiu" }),
+        );
+      });
+
+      it("se o registro também falhar, o erro do upload segue e o registro vai ao logger", async () => {
+        const { gravado } = await enviarComUploadQuebrado(() => ({
+          error: { message: "sem permissão" },
+        }));
+        expect(gravado).toHaveBeenCalledTimes(1);
+        expect(estado.logErro).toHaveBeenCalledWith(
+          expect.stringContaining("upload_failed"),
+          expect.objectContaining({ message: "sem permissão" }),
+        );
+      });
     });
 
     it("o arquivo final tem de ser da família do pedido aberto", async () => {

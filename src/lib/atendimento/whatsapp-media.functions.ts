@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { logger } from "@/lib/infra/logger";
 import { whatsappMediaRetentionMetadata } from "@/lib/atendimento/whatsapp-media-retention";
 import {
   assertWhatsAppMediaContent,
@@ -283,15 +284,25 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
       if (attempt < 2) await new Promise((r) => setTimeout(r, 400 * Math.pow(2, attempt)));
     }
     if (upErrMsg) {
-      await supabase.from("whatsapp_message_logs").insert({
-        shop_id: conv.shop_id,
-        conversation_id: conv.id,
-        kind: "upload_failed",
-        level: "error",
-        source: "server_fn",
-        payload: { path, mime: mimeType, size: buffer.length },
-        error: upErrMsg,
-      });
+      // O registro é do servidor: a sessão da pessoa só lê whatsapp_message_logs (e, desde a 20261124003159, nem isso),
+      // então gravar por ela era negado em silêncio e o aviso nunca existia. O shop_id é o da conversa já conferida
+      // por conversaDaLoja (a loja da tela e a equipe dela), nunca o do corpo do pedido.
+      try {
+        const { error: logErro } = await supabaseAdmin.from("whatsapp_message_logs").insert({
+          shop_id: conv.shop_id,
+          conversation_id: conv.id,
+          kind: "upload_failed",
+          level: "error",
+          source: "server_fn",
+          payload: { path, mime: mimeType, size: buffer.length },
+          error: upErrMsg,
+        });
+        if (logErro)
+          logger.error("[whatsapp-media] não foi possível registrar upload_failed", logErro);
+      } catch (e) {
+        // falha de rede ao registrar não pode esconder o erro do upload, que é o que a pessoa precisa ver
+        logger.error("[whatsapp-media] exceção ao registrar upload_failed", e);
+      }
       throw new Error(`upload_failed: ${upErrMsg}`);
     }
 

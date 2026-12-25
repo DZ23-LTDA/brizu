@@ -4,6 +4,7 @@ import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
+import { registrarUsoDeIa } from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { horaDoModelo } from "@/lib/sofia/hora-do-modelo";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
 import { createFileRoute } from "@tanstack/react-router";
@@ -431,18 +432,17 @@ export const Route = createFileRoute("/api/sofia/chat")({
 
           if (!tenantRl.allowed) {
             // Log usage even when blocked to record the attempt
-            await supabase.from("ai_usage_logs").insert({
-              shop_id: shopId,
-              user_id: userId,
-              model: "rate_limited",
-              prompt_tokens: 0,
-              completion_tokens: 0,
-              total_tokens: 0,
-              error_message: `Tenant rate limit hit: ${limit}`,
-              // A CHECK de ai_usage_logs aceita ok|error. O motivo do bloqueio
-              // já vai em error_message logo acima.
-              status: "error",
+            await registrarUsoDeIa({
+              shopId,
+              userId,
               feature: "sofia_chat",
+              model: "rate_limited",
+              promptTokens: 0,
+              completionTokens: 0,
+              totalTokens: 0,
+              // A CHECK de ai_usage_logs aceita ok|error. O motivo do bloqueio vai em errorMessage.
+              status: "error",
+              errorMessage: `Tenant rate limit hit: ${limit}`,
             });
 
             return new Response(
@@ -523,21 +523,6 @@ export const Route = createFileRoute("/api/sofia/chat")({
           evalInjectionApplied = injection.injected;
           if (injection.injected && injection.text) {
             briefingInjectionText = injection.text;
-          }
-
-          // Log AI usage async (best-effort)
-          if (shopId) {
-            void (async () => {
-              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-              await supabaseAdmin.from("ai_usage_logs" as never).insert({
-                shop_id: shopId,
-                user_id: userId,
-                thread_id: threadId ?? null,
-                tokens_estimated: evalInjectionTokens,
-                context: currentContext,
-                rate_limited: false,
-              } as never);
-            })();
           }
         } catch {
           // Validation/injection must never break the request.
@@ -1637,7 +1622,31 @@ export const Route = createFileRoute("/api/sofia/chat")({
             } catch {
               // Conversation quality must never break the request.
             }
-            if (!threadId) return;
+            // Consumo de IA da conversa: uma linha por resposta, gravada pelo servidor (a tabela não aceita escrita pela
+            // sessão), com o modelo e os tokens REAIS que o SDK devolveu ao terminar. A loja e a pessoa vêm da sessão já
+            // conferida. Falhar aqui vai ao logger e nunca derruba a resposta. O registro corre EM PARALELO com a gravação
+            // das mensagens (um registro lento não atrasa o salvamento da conversa) e é aguardado no fim.
+            const registroDeUso: Promise<void> = shopId
+              ? (async () => {
+                  const uso = await Promise.resolve(result.totalUsage).catch(() => undefined);
+                  await registrarUsoDeIa({
+                    shopId,
+                    userId,
+                    feature: "sofia_chat",
+                    provider: picked.providerId,
+                    model: picked.modelId,
+                    promptTokens: uso?.inputTokens,
+                    completionTokens: uso?.outputTokens,
+                    totalTokens: uso?.totalTokens,
+                    latencyMs: snap.request_total_time_ms,
+                    status: "ok",
+                  });
+                })()
+              : Promise.resolve();
+            if (!threadId) {
+              await registroDeUso;
+              return;
+            }
             try {
               // Persist only the latest user message + the new assistant message(s)
               const lastUser = [...messages].reverse().find((m) => m.role === "user");
@@ -1663,25 +1672,10 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 .from("sofia_threads")
                 .update({ updated_at: new Date().toISOString() })
                 .eq("id", threadId);
-              if (shopId) {
-                await supabase.from("ai_usage_logs").insert({
-                  shop_id: shopId,
-                  user_id: userId,
-                  model: "sofia_chat",
-                  prompt_tokens: 0,
-                  completion_tokens: 0,
-                  total_tokens: 0,
-                  // A CHECK de ai_usage_logs aceita ok|error. Com "success"
-                  // TODO chat bem-sucedido falhava ao registrar uso — e o
-                  // controle de consumo de IA ficava cego justamente no
-                  // caminho feliz.
-                  status: "ok",
-                  feature: "sofia_chat",
-                } as never);
-              }
             } catch (e) {
               logger.error("[sofia/chat] onFinish exception", e);
             }
+            await registroDeUso;
           },
         });
       },
