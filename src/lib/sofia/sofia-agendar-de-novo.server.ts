@@ -7,10 +7,9 @@
  * do serviço e do profissional e os horários novos: nada do histórico.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
-import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
+import { diaDaSemana, diaNaLoja, hojeNaLoja, horarioNaLoja, somarDias } from "@/lib/shop-clock";
 
 const OFERTAS = 3;
 /** Atendimentos que contam para o costume. */
@@ -32,38 +31,32 @@ type SugestaoDeNovo =
 
 type Atendimento = { starts_at: string; service_id: string; professional_id: string };
 
-const relogio = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: DEFAULT_TZ,
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-const rotulo = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: DEFAULT_TZ,
-  weekday: "short",
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+const rotulo = (instante: string, fuso: string) =>
+  new Date(instante).toLocaleString("pt-BR", {
+    timeZone: fuso,
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
 
-/** Minuto do dia no relógio da loja (por partes: o separador varia com o ICU). */
-const minutos = (instante: string): number => {
-  const partes = relogio.formatToParts(new Date(instante));
-  const valor = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value);
-  return valor("hour") * 60 + valor("minute");
+/** Minuto do dia no relógio da loja. */
+const minutos = (instante: string, fuso: string): number => {
+  const [hora, minuto] = horarioNaLoja(instante, fuso).split(":").map(Number);
+  return hora! * 60 + minuto!;
 };
 
 /** Nome de cadastro é dado, não instrução: uma linha, curto. */
 const nome = (texto: string) => texto.replace(/\s+/g, " ").trim().slice(0, 80);
 
 /** Dia da semana e hora de costume; no empate do dia, vale o mais recente. */
-function costume(historico: readonly Atendimento[]): { dia: number; minuto: number } {
-  const dias = historico.map((a) => diaDaSemana(diaNaLoja(a.starts_at)));
+function costume(historico: readonly Atendimento[], fuso: string): { dia: number; minuto: number } {
+  const dias = historico.map((a) => diaDaSemana(diaNaLoja(a.starts_at, fuso)));
   const vezes = (d: number) => dias.filter((x) => x === d).length;
   const dia = dias.reduce((melhor, d) => (vezes(d) > vezes(melhor) ? d : melhor), dias[0]!);
-  const horas = historico.map((a) => minutos(a.starts_at)).sort((a, b) => a - b);
+  const horas = historico.map((a) => minutos(a.starts_at, fuso)).sort((a, b) => a - b);
   return { dia, minuto: horas[Math.floor(horas.length / 2)]! };
 }
 
@@ -78,6 +71,8 @@ function diasAProcurar(hoje: string, diaPreferido: number): string[] {
 
 export async function sugerirDeNovo(entrada: {
   shopId: string;
+  /** shops.timezone: o costume e os horários oferecidos são os do relógio da loja */
+  fuso: string;
   telefone: string;
   /** serviços e profissionais ATIVOS da loja */
   servicos: readonly Item[];
@@ -119,16 +114,17 @@ export async function sugerirDeNovo(entrada: {
   const profissional = entrada.profissionais.find((p) => p.id === ultimo.professional_id);
   if (!servico || !profissional) return { ok: false, error: "nao_oferecer" };
 
-  const { dia, minuto } = costume(historico);
+  const { dia, minuto } = costume(historico, entrada.fuso);
   const horarios: Array<{ starts_at: string; label: string }> = [];
-  for (const quando of diasAProcurar(hojeNaLoja(agora), dia)) {
+  for (const quando of diasAProcurar(hojeNaLoja(agora, entrada.fuso), dia)) {
     const doDia = (await entrada.livres(quando, servico.id, profissional.id)).filter(
       (s) => s.professional_id === profissional.id && new Date(s.starts_at) > agora,
     );
-    const distancia = (s: { starts_at: string }) => Math.abs(minutos(s.starts_at) - minuto);
+    const distancia = (s: { starts_at: string }) =>
+      Math.abs(minutos(s.starts_at, entrada.fuso) - minuto);
     const perto = [...doDia].sort((a, b) => distancia(a) - distancia(b))[0];
     if (!perto) continue;
-    horarios.push({ starts_at: perto.starts_at, label: rotulo.format(new Date(perto.starts_at)) });
+    horarios.push({ starts_at: perto.starts_at, label: rotulo(perto.starts_at, entrada.fuso) });
     if (horarios.length === OFERTAS) break;
   }
   if (!horarios.length) return { ok: false, error: "sem_horarios" };

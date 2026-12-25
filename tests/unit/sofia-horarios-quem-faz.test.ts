@@ -58,7 +58,10 @@ const DIA = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).
   new Date(Date.now() + 7 * 24 * 60 * 60_000),
 );
 
-function montar(vinculos: Array<{ professional_id: string; service_id: string }>) {
+function montar(
+  vinculos: Array<{ professional_id: string; service_id: string }>,
+  fuso = "America/Sao_Paulo",
+) {
   estado.sb = makeSupabaseMock(
     {
       shops: [
@@ -66,7 +69,7 @@ function montar(vinculos: Array<{ professional_id: string; service_id: string }>
           id: "loja-1",
           name: "Studio X",
           ai_auto_reply_enabled: true,
-          timezone: "America/Sao_Paulo",
+          timezone: fuso,
         },
       ],
       shop_secrets: [],
@@ -123,6 +126,11 @@ function montar(vinculos: Array<{ professional_id: string; service_id: string }>
     {
       rpc: {
         brizu_recurso_liberado: () => ({ data: true, error: null }),
+        sofia_reservar_por_mensagem: () => ({
+          data: [{ ok: true, situacao: "nova", reserva_id: "ag-9", profissional_id: "ana" }],
+          error: null,
+        }),
+        sofia_log_appointment_action: () => ({ data: null, error: null }),
       },
       gravar: true,
     },
@@ -171,5 +179,79 @@ describe("Sofia: horários só de quem faz o serviço", () => {
     montar([]);
     const r = await horarios({ service_id: "corte" });
     expect(r.count).toBe(0);
+  });
+});
+
+describe("Sofia: loja de Manaus", () => {
+  it("o modelo recebe o relógio da loja e não consegue marcar no fuso de Brasília", async () => {
+    montar([{ professional_id: "ana", service_id: "corte" }], "America/Manaus");
+    const r = (await horarios({ service_id: "corte" })) as unknown as {
+      slots: Array<{ starts_at: string; label: string }>;
+    };
+    // a loja abre às 09:00 de Manaus: 13:00 em UTC
+    expect(new Date(r.slots[0]!.starts_at).toISOString()).toBe(`${DIA}T13:00:00.000Z`);
+    expect(r.slots[0]!.label).toMatch(/09:00$/);
+
+    const pedido = estado.pedidos[0]! as { system: string; tools: unknown };
+    expect(pedido.system).toContain("Fuso: America/Manaus.");
+    expect(pedido.system).not.toContain("America/Sao_Paulo");
+    expect(pedido.system).toContain(
+      "Ao oferecer, confirmar ou remarcar um horário, escreva (horário de Manaus) depois da hora",
+    );
+
+    const tools = pedido.tools as Record<string, { execute(a: unknown): Promise<unknown> }>;
+    const errado = {
+      service_id: "corte",
+      starts_at: `${DIA}T10:00:00-03:00`,
+      client_name: "Maria",
+    };
+    expect(await tools.create_appointment!.execute(errado)).toMatchObject({
+      ok: false,
+      error: "fuso_da_loja",
+    });
+    expect(
+      await tools.reschedule_appointment!.execute({
+        appointment_id: "ag-1",
+        new_starts_at: `${DIA}T10:00:00-03:00`,
+      }),
+    ).toMatchObject({ ok: false, error: "fuso_da_loja" });
+  });
+
+  it("a confirmação rápida ('sim') sai com a hora e o fuso da data marcada", async () => {
+    montar([{ professional_id: "ana", service_id: "corte" }], "America/Manaus");
+    const base = estado.sb!.tabelas.whatsapp_messages![0]!;
+    estado.sb!.tabelas.whatsapp_messages!.push(
+      {
+        ...base,
+        id: "m-1",
+        direction: "outbound",
+        body: "A Ana está livre às 09:00 (horário de Manaus). Posso marcar?",
+        created_at: "2026-12-02T10:01:00.000Z",
+      },
+      { ...base, id: "m-2", body: "sim", created_at: "2026-12-02T10:02:00.000Z" },
+    );
+    estado.sb!.tabelas.sofia_audit_log!.push({
+      shop_id: "loja-1",
+      action: "list_availability",
+      params: { conversation_id: "conv-1", service_id: "corte" },
+      // 09:00 em Manaus
+      result: {
+        slots: [
+          {
+            starts_at: `${DIA}T13:00:00.000Z`,
+            professional_id: "ana",
+            professional_name: "Ana",
+          },
+        ],
+      },
+      created_at: "2026-12-02T10:01:00.000Z",
+    });
+    await sofiaBarberReply("loja-1", "conv-1");
+    const [ano, mes, dia] = DIA.split("-");
+    expect(estado.enviados).toEqual([
+      expect.stringContaining(
+        `Pronto, marquei Corte com Ana para ${dia}/${mes}/${ano}, 09:00 (horário de Manaus)`,
+      ),
+    ]);
   });
 });

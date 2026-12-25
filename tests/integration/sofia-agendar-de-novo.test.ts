@@ -90,6 +90,7 @@ const livres = vi.fn(async (dia: string, _s: string, p: string) => [
 const pedir = (extra: Partial<Parameters<typeof sugerirDeNovo>[0]> = {}) =>
   sugerirDeNovo({
     shopId: "loja",
+    fuso: "America/Sao_Paulo",
     telefone: EU,
     servicos: [corte],
     profissionais: [mateo, rui],
@@ -119,6 +120,19 @@ describe("Sofia: agendar de novo", () => {
       "2026-12-24T17:30:00Z",
     ]);
     expect(horarios[1]!.label).toMatch(/qui.*17\/12.*14:30/);
+  });
+
+  it("loja de Manaus: o costume e o rótulo são os do relógio de lá", async () => {
+    const r = (await pedir({ fuso: "America/Manaus" })) as { horarios: Array<{ label: string }> };
+    expect(r.horarios[1]!.label).toMatch(/qui.*17\/12.*13:30/);
+  });
+
+  it("loja de Manaus: quem vem quinta às 23:30 é de quinta, não da sexta de Brasília", async () => {
+    const tarde = (dia: string) =>
+      feito(dia, { starts_at: `${dia}T03:30:00Z`, ends_at: `${dia}T04:00:00Z` });
+    mundo.linhas = [tarde("2026-12-04"), tarde("2026-11-20")];
+    await pedir({ fuso: "America/Manaus" });
+    expect(livres.mock.calls.slice(0, 2).map(([dia]) => dia)).toEqual(["2026-12-17", "2026-12-24"]);
   });
 
   it("falha ao ler o histórico não se confunde com cliente novo", async () => {

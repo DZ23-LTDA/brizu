@@ -2,8 +2,16 @@ import { rotuloDoPeriodo } from "@/lib/agenda/bloqueio";
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { FILTRO_LIBERA_HORARIO, liberaHorario } from "@/lib/estados-agendamento";
-import { DEFAULT_TZ } from "@/lib/comum/datetime";
-import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
+import { formatDateLocal, formatDateTimeLocal, formatTimeLocal } from "@/lib/comum/datetime";
+import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
+import {
+  diaDaSemana,
+  diaNaLoja,
+  FUSO_PLATAFORMA,
+  hojeNaLoja,
+  horarioNaLoja,
+  somarDias,
+} from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { registrarMensagemDaSofia } from "@/lib/sofia/sofia-registro-do-envio.server";
@@ -23,6 +31,7 @@ import {
 } from "./sofia-prazo";
 import { reservarPelaSofia } from "./sofia-reserva.server";
 import { cancelarPeloWhatsApp, remarcarPeloWhatsApp } from "./sofia-agenda-do-cliente.server";
+import { horaDoModelo } from "./hora-do-modelo";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
 import {
   REGRAS_DE_APRESENTACAO,
@@ -115,18 +124,6 @@ interface ReplyResult {
 
 const WEEKDAYS_PT = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
-function fmtDateBR(d: Date): string {
-  return d.toLocaleString("pt-BR", {
-    timeZone: DEFAULT_TZ,
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
-
-function dateISOInSaoPaulo(d: Date): string {
-  return diaNaLoja(d);
-}
-
 function stripAudioPrefix(text: string): string {
   return text.replace(/^🎙️\s*/u, "").trim();
 }
@@ -137,10 +134,10 @@ function looksLikeAgendaIntent(text: string): boolean {
   );
 }
 
-function parseRequestedDateISO(text: string, base: Date): string {
+function parseRequestedDateISO(text: string, base: Date, fuso: string): string {
   const lower = text.toLowerCase();
   // dia de calendário na loja; somar dias e dia da semana sem depender do fuso do processo
-  const hoje = hojeNaLoja(base);
+  const hoje = hojeNaLoja(base, fuso);
   const addDays = (days: number) => somarDias(hoje, days);
   if (/amanh[ãa]/i.test(lower)) return addDays(1);
   if (/hoje/i.test(lower)) return addDays(0);
@@ -194,14 +191,6 @@ function extractTimeLabels(text: string): string[] {
     }
   }
   return out;
-}
-
-function hhmmInSaoPaulo(iso: string): string {
-  return new Date(iso).toLocaleTimeString("pt-BR", {
-    timeZone: DEFAULT_TZ,
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function packageErrorMessage(error: string | null): string | null {
@@ -315,7 +304,7 @@ export async function sofiaBarberReply(
   const { data: shop } = await supabaseAdmin
     .from("shops")
     .select(
-      "id, name, business_type, ramos, address, phone, whatsapp_instance_name, ai_auto_reply_enabled, ai_paused_until, ai_voice_enabled, ai_voice_id, ai_voice_mode, ai_voice_profile",
+      "id, name, timezone, business_type, ramos, address, phone, whatsapp_instance_name, ai_auto_reply_enabled, ai_paused_until, ai_voice_enabled, ai_voice_id, ai_voice_mode, ai_voice_profile",
     )
     .eq("id", shopId)
     .maybeSingle();
@@ -329,6 +318,7 @@ export async function sofiaBarberReply(
     ...(shop as {
       id: string;
       name: string;
+      timezone: string;
       business_type: string;
       ramos: string[] | null;
       address: string | null;
@@ -344,6 +334,10 @@ export async function sofiaBarberReply(
     ai_system_prompt:
       (secretRow as { ai_system_prompt?: string | null } | null)?.ai_system_prompt ?? null,
   };
+
+  // toda data e hora que a Sofia lê, escreve ou recebe do modelo é a do relógio da loja
+  const fuso = s.timezone;
+  const fmtDateBR = (d: Date) => formatDateTimeLocal(d, fuso);
 
   if (!s.ai_auto_reply_enabled) return { ok: false, skipped: "ai_disabled" };
   // Plano Vitrine (sem plano pago nem teste ativo): WhatsApp com a Sofia e a
@@ -562,13 +556,13 @@ export async function sofiaBarberReply(
   const agendaItems = [
     ...appts.map(
       (a) =>
-        `OCUPADO ${fmtDateBR(new Date(a.starts_at))}–${new Date(a.ends_at).toLocaleTimeString("pt-BR", { timeZone: DEFAULT_TZ, hour: "2-digit", minute: "2-digit" })} · ${proName(a.professional_id)}`,
+        `OCUPADO ${fmtDateBR(new Date(a.starts_at))}–${formatTimeLocal(a.ends_at, fuso)} · ${proName(a.professional_id)}`,
     ),
     ...blocks.map(
       // sem o motivo: "Atestado" é dado de saúde de quem trabalha, e este texto vai
       // ao provedor de IA que responde aos clientes
       (b) =>
-        `BLOQUEIO ${rotuloDoPeriodo(b.starts_at, b.ends_at)} · ${b.professional_id ? proName(b.professional_id) : "(toda a loja)"}`,
+        `BLOQUEIO ${rotuloDoPeriodo(b.starts_at, b.ends_at, fuso)} · ${b.professional_id ? proName(b.professional_id) : "(toda a loja)"}`,
     ),
   ];
   const agendaText = agendaItems.length ? agendaItems.slice(0, 60).join("\n") : "(agenda vazia)";
@@ -587,14 +581,11 @@ export async function sofiaBarberReply(
       .join(" · ") || "(sem informações)";
 
   const today = new Date();
-  const todayStr = today.toLocaleDateString("pt-BR", { timeZone: DEFAULT_TZ });
-  const todayWeekday = WEEKDAYS_PT[diaDaSemana(hojeNaLoja(today))];
+  const todayStr = formatDateLocal(today, fuso);
+  const todayWeekday = WEEKDAYS_PT[diaDaSemana(hojeNaLoja(today, fuso))];
 
-  const nowBR = now.toLocaleString("pt-BR", {
-    timeZone: DEFAULT_TZ,
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const nowBR = fmtDateBR(now);
+  const aviso = avisoDoFuso(now, fuso);
   const systemPrompt = (s.ai_system_prompt || DEFAULT_PROMPT)
     .replace("{SHOP_NAME}", s.name)
     .replace(/barbearia/gi, businessKind)
@@ -606,7 +597,13 @@ export async function sofiaBarberReply(
     .replace(/\{TODAY\}/g, todayStr)
     .replace("{TODAY_WEEKDAY}", todayWeekday)
     .replace(/\{NOW\}/g, nowBR)
-    .concat(REGRAS_DE_APRESENTACAO);
+    // o texto padrão, e o que a loja editou a partir dele, traz o fuso da plataforma escrito
+    .replaceAll(FUSO_PLATAFORMA, fuso)
+    .concat(
+      REGRAS_DE_APRESENTACAO,
+      aviso &&
+        `\n- Ao oferecer, confirmar ou remarcar um horário, escreva${aviso} depois da hora; numa lista de horários, uma vez só, no fim.`,
+    );
 
   // ao provedor não vão o nome completo nem o telefone de quem conversa
   // pelo telefone, e não só pelo vínculo: o lembrete antigo usa o nome da ficha
@@ -811,17 +808,17 @@ export async function sofiaBarberReply(
     let slot =
       auditSlots.find(
         (slt) =>
-          (wantedTimes.length === 0 || wantedTimes.includes(hhmmInSaoPaulo(slt.starts_at))) &&
+          (wantedTimes.length === 0 || wantedTimes.includes(horarioNaLoja(slt.starts_at, fuso))) &&
           (!offeredProfessional || slt.professional_id === offeredProfessional.id),
       ) ??
-      auditSlots.find((slt) => wantedTimes.includes(hhmmInSaoPaulo(slt.starts_at))) ??
+      auditSlots.find((slt) => wantedTimes.includes(horarioNaLoja(slt.starts_at, fuso))) ??
       auditSlots[0];
 
     const start = new Date(slot.starts_at);
     if (isNaN(start.getTime())) return null;
 
     const freshSlots = await computeAvailability(
-      dateISOInSaoPaulo(start),
+      diaNaLoja(start, fuso),
       svc.id,
       slot.professional_id,
     );
@@ -919,8 +916,8 @@ export async function sofiaBarberReply(
       : `R$ ${Number(svc.price).toFixed(2)}`;
     const packageNotice = packageErrorMessage(packageError);
     const finalText = repeticao
-      ? `Seu agendamento de ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} já está registrado — ${priceLabel}.`
-      : `Pronto, marquei ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} — ${priceLabel}${packageNotice ? `. Pacote não aplicado: ${packageNotice}` : ""}.`;
+      ? `Seu agendamento de ${svc.name} com ${chosenProName} para ${fmtDateBR(start)}${avisoDoFuso(start, fuso)} já está registrado — ${priceLabel}.`
+      : `Pronto, marquei ${svc.name} com ${chosenProName} para ${fmtDateBR(start)}${avisoDoFuso(start, fuso)} — ${priceLabel}${packageNotice ? `. Pacote não aplicado: ${packageNotice}` : ""}.`;
 
     // a ação só é registrada na reserva nova (o retry não duplica o registro)
     if (!repeticao)
@@ -1025,6 +1022,7 @@ export async function sofiaBarberReply(
       execute: async () =>
         sugerirDeNovo({
           shopId,
+          fuso,
           telefone: c.phone,
           servicos: svcs,
           profissionais: pros,
@@ -1071,7 +1069,11 @@ export async function sofiaBarberReply(
           .optional()
           .describe("ID do profissional. Omita ou null para escolha automática."),
         service_id: z.string(),
-        starts_at: z.string().describe("ISO 8601 com timezone (ex: 2026-06-22T14:00:00-03:00)"),
+        starts_at: z
+          .string()
+          .describe(
+            "O starts_at devolvido por list_availability ou sugerir_de_novo, sem mudar nada.",
+          ),
         client_name: z
           .string()
           .default(nomeAoProvedor)
@@ -1109,15 +1111,16 @@ export async function sofiaBarberReply(
         const pro = professional_id ? pros.find((x) => x.id === professional_id) : null;
         if (professional_id && !pro) return { ok: false, error: "professional_not_found" };
 
-        const start = new Date(starts_at);
-        if (isNaN(start.getTime())) return { ok: false, error: "invalid_datetime" };
+        const pedido = horaDoModelo(starts_at, fuso);
+        if (!pedido.ok) return pedido;
+        const start = pedido.instante;
         const end = new Date(start.getTime() + svc.duration_minutes * 60 * 1000);
 
         // Guard anti-dessincronia: revalida o slot consultando a disponibilidade REAL
         // no momento do book (não confia em estado da turn anterior do modelo, que
         // expirava e gerava falso "slot_not_in_last_availability").
         const startMs = start.getTime();
-        const dateISO = dateISOInSaoPaulo(start);
+        const dateISO = diaNaLoja(start, fuso);
         let matchedSlot = findCachedSlot(dateISO, service_id, professional_id ?? null, startMs);
         if (!matchedSlot) {
           const fresh = await computeAvailability(dateISO, service_id, professional_id ?? null);
@@ -1384,18 +1387,22 @@ export async function sofiaBarberReply(
         appointment_id: z
           .string()
           .describe("ID do agendamento atual (consulte get_customer_history se preciso)."),
-        new_starts_at: z.string().describe("ISO 8601 com timezone."),
+        new_starts_at: z
+          .string()
+          .describe("O starts_at devolvido por list_availability, sem mudar nada."),
       }),
       execute: async ({ appointment_id, new_starts_at }) => {
+        const pedido = horaDoModelo(new_starts_at, fuso);
+        if (!pedido.ok) return pedido;
+        const start = pedido.instante;
         if (!(await conferirAntesDeAgir())) return { ok: false, error: PULO_FORA_DO_PRAZO };
         const resposta = await remarcarPeloWhatsApp(
           { shopId, conversaId: conversationId, telefone: c.phone },
           appointment_id,
-          new_starts_at,
+          start.toISOString(),
         );
         if (!resposta.ok) return resposta;
         await acaoFeitaNoPrazo();
-        const start = new Date(new_starts_at);
         const { data: appt } = await supabaseAdmin
           .from("appointments")
           .select("service_id")

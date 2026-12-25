@@ -56,7 +56,15 @@ type Msg = { body: string; direction?: string; media_type?: string | null };
 function montar(mensagens: Msg[], loja: Record<string, unknown> = {}) {
   estado.sb = makeSupabaseMock(
     {
-      shops: [{ id: "loja-1", name: "Studio X", ai_auto_reply_enabled: true, ...loja }],
+      shops: [
+        {
+          id: "loja-1",
+          name: "Studio X",
+          timezone: "America/Sao_Paulo",
+          ai_auto_reply_enabled: true,
+          ...loja,
+        },
+      ],
       shop_secrets: [],
       whatsapp_conversations: [
         {
