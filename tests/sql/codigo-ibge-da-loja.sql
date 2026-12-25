@@ -13,7 +13,8 @@
 --   * trocar só a cidade (sem código) recalcula; mexer em outra coluna não;
 --   * salvar de novo com o código nulo e a mesma cidade não apaga o código;
 --   * trocar só a UF não casa homônimo de outra UF (fica nulo e a tela pede);
---   * loja nova cadastrada pela API já nasce com o código e o nome oficial.
+--   * loja nova, criada pelo servidor (a API não cria mais: 20261124003330), já
+--     nasce com o código e o nome oficial.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
@@ -25,7 +26,9 @@ BEGIN
     CASE WHEN _uid IS NULL THEN json_build_object('role', 'anon')::text
          ELSE json_build_object('sub', _uid, 'role', _papel)::text END, true);
   SET SESSION AUTHORIZATION authenticator;
-  IF _uid IS NULL THEN SET LOCAL ROLE anon; ELSE SET LOCAL ROLE authenticated; END IF;
+  IF _uid IS NULL THEN SET LOCAL ROLE anon;
+  ELSIF _papel = 'service_role' THEN SET LOCAL ROLE service_role;
+  ELSE SET LOCAL ROLE authenticated; END IF;
 END $f$;
 
 CREATE FUNCTION pg_temp.volta() RETURNS void LANGUAGE plpgsql AS $f$
@@ -194,8 +197,8 @@ BEGIN
     RAISE EXCEPTION 'Brasília/DF devia dar 5300108, veio %', v_res;
   END IF;
 
-  -- 7) loja nova cadastrada pela API (gatilho no INSERT): casa e põe o nome oficial
-  PERFORM pg_temp.como(v_outra);
+  -- 7) loja nova, criada pelo servidor (gatilho no INSERT): casa e põe o nome oficial
+  PERFORM pg_temp.como(v_outra, 'service_role');
   INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state)
   VALUES (v_outra, 'Prova 2730 B', 'prova-2730-b-' || replace(v_outra::text, '-', ''), 'active',
           now() + interval '7 days', 'America/Sao_Paulo', 'campinas', 'sp')

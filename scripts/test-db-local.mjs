@@ -874,7 +874,10 @@ if (!filtro || "paridade".includes(filtro)) {
     .filter((f) => f.endsWith(".sql"))
     .sort();
   const textos = MIGS.map((f) =>
-    readFileSync(join("supabase/migrations", f), "utf8").replace(/--[^\n]*/g, ""),
+    readFileSync(join("supabase/migrations", f), "utf8")
+      .replace(/--[^\n]*/g, "")
+      // ALTER PUBLICATION ... DROP TABLE tira a tabela do realtime, não do banco
+      .replace(/\balter\s+publication\b[^;]*;/gi, ""),
   );
   const nomeRe = String.raw`("(?:[^"]|"")+"|[\w$]+)`;
   const idRe = String.raw`(?:"?[\w$]+"?\.)?"?[\w$]+"?`;
