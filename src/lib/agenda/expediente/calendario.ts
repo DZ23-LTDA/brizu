@@ -15,6 +15,8 @@ export type Compromisso = {
   detalhes: string;
   /** fuso IANA da loja */
   fuso: string;
+  /** ainda pode cair (ex.: pendente): vai ao calendário como STATUS:TENTATIVE */
+  provisorio?: boolean;
 };
 
 /** AAAAMMDDTHHMMSSZ */
@@ -63,6 +65,7 @@ export function arquivoIcs(c: Compromisso, agora: Date): string {
     `DTSTART:${instante(c.inicio)}`,
     `DTEND:${instante(c.fim)}`,
     `SUMMARY:${escapar(c.titulo)}`,
+    ...(c.provisorio ? ["STATUS:TENTATIVE"] : []),
     ...(c.local ? [`LOCATION:${escapar(c.local)}`] : []),
     `DESCRIPTION:${escapar(c.detalhes)}`,
     "END:VEVENT",

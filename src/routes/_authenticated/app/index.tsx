@@ -168,6 +168,7 @@ function AppHome() {
                   starts_at: r.starts_at,
                   ends_at: r.ends_at,
                   client_confirmed_at: r.client_confirmed_at,
+                  status: r.status,
                   servico: r.service?.name ?? null,
                   profissional: r.professional?.name ?? null,
                   loja: r.shop?.name ?? null,

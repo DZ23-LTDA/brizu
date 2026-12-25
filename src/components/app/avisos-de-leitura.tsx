@@ -32,7 +32,7 @@ export function SemNomeDaLoja({ onTentar }: { onTentar: () => void }) {
 export function SemEnderecoDaLoja({ onTentar }: { onTentar: () => void }) {
   return (
     <p className="text-sm text-muted-foreground" role="status">
-      O endereço das lojas não carregou agora.{" "}
+      O endereço não carregou agora.{" "}
       <Button variant="link" className="h-auto p-0 any-pointer-coarse:min-h-11" onClick={onTentar}>
         Tentar de novo
       </Button>

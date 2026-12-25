@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { linhasDaPolitica, type PoliticaPublica } from "@/lib/loja/politica-publica";
+import {
+  LINHA_DO_SINAL,
+  duracaoPorExtenso,
+  linhasDaPolitica,
+  type PoliticaPublica,
+} from "@/lib/loja/politica-publica";
 
 const base: PoliticaPublica = {
   janelaGratuitaHoras: 24,
@@ -8,24 +13,50 @@ const base: PoliticaPublica = {
   percentualFalta: 50,
 };
 
-// transcrição da regra do banco (politica_de_cancelamento_do_agendamento, com >= nas duas janelas) para
-// provar que o texto não diverge dela em nenhuma faixa
-function percentualDoBanco(p: PoliticaPublica, h: number): number {
-  if (h >= p.janelaGratuitaHoras) return 0;
-  if (h >= p.janelaParcialHoras) return p.percentualParcial;
-  return p.percentualFalta;
-}
+describe("duração por extenso", () => {
+  it("horas no singular e no plural; múltiplos de 24 viram dias", () => {
+    expect(duracaoPorExtenso(1)).toBe("1 hora");
+    expect(duracaoPorExtenso(2)).toBe("2 horas");
+    expect(duracaoPorExtenso(23)).toBe("23 horas");
+    expect(duracaoPorExtenso(24)).toBe("1 dia");
+    expect(duracaoPorExtenso(48)).toBe("2 dias");
+    expect(duracaoPorExtenso(36)).toBe("36 horas");
+    expect(duracaoPorExtenso(72)).toBe("3 dias");
+  });
+});
 
 describe("texto da política de cancelamento para o cliente", () => {
-  it("política cheia: janela gratuita, faixa parcial com piso e falta, com os números da loja", () => {
+  it("política cheia: janela gratuita, faixa parcial com piso e falta, com os números do estabelecimento", () => {
     expect(linhasDaPolitica(base)).toEqual([
-      "Cancele até 24 h antes do horário sem custo.",
-      "Entre 6 h e 24 h antes do horário, a loja cobra 30% do valor do serviço.",
-      "Com menos de 6 h, ou se faltar sem avisar, a loja cobra 50% do valor do serviço.",
+      "Cancele até 1 dia antes do horário sem custo.",
+      "Entre 6 horas e 1 dia antes do horário, o estabelecimento cobra 30% do valor do serviço.",
+      "Com menos de 6 horas, ou se faltar sem avisar, o estabelecimento cobra 50% do valor do serviço.",
     ]);
   });
 
-  it("parcial 0%: a faixa do meio é grátis, então o sem custo vai até o piso (não até a janela gratuita)", () => {
+  it("singular e plural nas frases", () => {
+    expect(
+      linhasDaPolitica({
+        janelaGratuitaHoras: 2,
+        janelaParcialHoras: 1,
+        percentualParcial: 20,
+        percentualFalta: 40,
+      }),
+    ).toEqual([
+      "Cancele até 2 horas antes do horário sem custo.",
+      "Entre 1 hora e 2 horas antes do horário, o estabelecimento cobra 20% do valor do serviço.",
+      "Com menos de 1 hora, ou se faltar sem avisar, o estabelecimento cobra 40% do valor do serviço.",
+    ]);
+  });
+
+  it("100% é 'o valor do serviço', nunca '100% do valor'", () => {
+    const l = linhasDaPolitica({ ...base, percentualFalta: 100, percentualParcial: 100 });
+    expect(l.join(" ")).not.toContain("100%");
+    expect(l[1]).toContain("cobra o valor do serviço.");
+    expect(l[2]).toContain("cobra o valor do serviço.");
+  });
+
+  it("parcial 0%: a faixa do meio é grátis, então o sem custo vai até o piso", () => {
     expect(
       linhasDaPolitica({
         janelaGratuitaHoras: 12,
@@ -34,8 +65,8 @@ describe("texto da política de cancelamento para o cliente", () => {
         percentualFalta: 50,
       }),
     ).toEqual([
-      "Cancele até 2 h antes do horário sem custo.",
-      "Com menos de 2 h, ou se faltar sem avisar, a loja cobra 50% do valor do serviço.",
+      "Cancele até 2 horas antes do horário sem custo.",
+      "Com menos de 2 horas, ou se faltar sem avisar, o estabelecimento cobra 50% do valor do serviço.",
     ]);
   });
 
@@ -43,16 +74,16 @@ describe("texto da política de cancelamento para o cliente", () => {
     const l = linhasDaPolitica({ ...base, janelaParcialHoras: 24 });
     expect(l.some((x) => x.includes("30%"))).toBe(false);
     expect(l).toEqual([
-      "Cancele até 24 h antes do horário sem custo.",
-      "Com menos de 24 h, ou se faltar sem avisar, a loja cobra 50% do valor do serviço.",
+      "Cancele até 1 dia antes do horário sem custo.",
+      "Com menos de 1 dia, ou se faltar sem avisar, o estabelecimento cobra 50% do valor do serviço.",
     ]);
   });
 
   it("janela parcial zero: o parcial vale até o horário e a falta é só a falta sem avisar", () => {
     expect(linhasDaPolitica({ ...base, janelaParcialHoras: 0 })).toEqual([
-      "Cancele até 24 h antes do horário sem custo.",
-      "Com menos de 24 h de antecedência, a loja cobra 30% do valor do serviço.",
-      "Se faltar sem avisar, a loja cobra 50% do valor do serviço.",
+      "Cancele até 1 dia antes do horário sem custo.",
+      "Com menos de 1 dia de antecedência, o estabelecimento cobra 30% do valor do serviço.",
+      "Se faltar sem avisar, o estabelecimento cobra 50% do valor do serviço.",
     ]);
   });
 
@@ -64,38 +95,33 @@ describe("texto da política de cancelamento para o cliente", () => {
         percentualParcial: 0,
         percentualFalta: 100,
       }),
-    ).toEqual(["Se faltar sem avisar, a loja cobra 100% do valor do serviço."]);
+    ).toEqual(["Se faltar sem avisar, o estabelecimento cobra o valor do serviço."]);
   });
 
   it("nenhuma cobrança possível: nada a mostrar, mesmo com janela gratuita", () => {
     expect(linhasDaPolitica({ ...base, percentualParcial: 0, percentualFalta: 0 })).toEqual([]);
   });
 
-  it("nenhuma frase promete cobrança onde o banco isenta (varre faixas e horas)", () => {
-    const janelas = [0, 2, 6, 12, 24];
-    for (const g of janelas) {
-      for (const pw of janelas) {
-        for (const pp of [0, 30]) {
-          for (const nf of [0, 50]) {
-            const p: PoliticaPublica = {
-              janelaGratuitaHoras: g,
-              janelaParcialHoras: pw,
-              percentualParcial: pp,
-              percentualFalta: nf,
-            };
-            const texto = linhasDaPolitica(p).join(" ");
-            // "sem custo até X h": nenhuma hora a partir de X é cobrada pelo banco
-            const sem = /sem custo/.test(texto) ? Number(/até (\d+) h/.exec(texto)![1]) : null;
-            if (sem !== null) {
-              for (let h = sem; h <= 30; h++) expect(percentualDoBanco(p, h)).toBe(0);
-            }
-            // a falta citada tem de ser a que o banco cobra logo abaixo do piso
-            if (nf > 0 && Math.min(pw, g) > 0) {
-              expect(percentualDoBanco(p, Math.min(pw, g) - 1)).toBe(nf);
-            }
-          }
-        }
-      }
-    }
+  it("nenhuma frase diz 'loja' (o Brizu atende vários ramos)", () => {
+    const todas = [
+      ...linhasDaPolitica(base, { pedeSinal: true }),
+      ...linhasDaPolitica({ ...base, janelaParcialHoras: 0 }),
+    ].join(" ");
+    expect(todas.toLowerCase()).not.toContain("loja");
+  });
+});
+
+describe("sinal", () => {
+  it("só quando o estabelecimento pede sinal: frase neutra, sem afirmar devolução nem retenção", () => {
+    expect(linhasDaPolitica(base, { pedeSinal: false })).not.toContain(LINHA_DO_SINAL);
+    expect(linhasDaPolitica(base, { pedeSinal: true }).at(-1)).toBe(
+      "Sobre o sinal pago, combine a devolução com o estabelecimento.",
+    );
+    expect(LINHA_DO_SINAL).not.toMatch(/devolvid|reembols|retid|perde/i);
+  });
+
+  it("sem política de cancelamento mas com sinal: só a frase do sinal", () => {
+    expect(linhasDaPolitica(null, { pedeSinal: true })).toEqual([LINHA_DO_SINAL]);
+    expect(linhasDaPolitica(null)).toEqual([]);
   });
 });

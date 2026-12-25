@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import type { ContatoParaChegar } from "@/lib/cliente/contatos-das-lojas";
 import { confirmarMinhaPresenca } from "@/lib/cliente/confirmar-presenca.functions";
 import { compromissoDaConta, type HorarioDoCliente } from "@/lib/cliente/compromisso-da-conta";
-import { DEFAULT_TZ } from "@/lib/comum/datetime";
+import { fusoDaLojaParaCliente } from "@/lib/cliente/fuso-da-loja";
 import { contatosDaLoja, enderecoEscrito } from "@/lib/loja/contato-loja";
 
 export function ChegadaEPresenca({
@@ -79,7 +79,11 @@ export function ChegadaEPresenca({
               : "Não foi possível confirmar agora. Tente de novo."}
         </p>
       ) : null}
-      <AvisarAtraso telefone={contato?.phone} inicio={horario.starts_at} fuso={DEFAULT_TZ} />
+      <AvisarAtraso
+        telefone={contato?.phone}
+        inicio={horario.starts_at}
+        fuso={fusoDaLojaParaCliente()}
+      />
       <ComoChegarECalendario compromisso={compromisso} rota={rota} />
     </div>
   );

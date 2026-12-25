@@ -37,7 +37,7 @@ vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
     Promise.resolve({ cobraOnline: false, valorCentavos: 0, meios: [] as string[] }),
 }));
 vi.mock("@/lib/loja/politica-publica.functions", () => ({
-  lerPoliticaPublica: () => Promise.resolve({ politica: null }),
+  lerPoliticaPublica: () => Promise.resolve({ politica: null, pedeSinal: false }),
 }));
 vi.mock("@/lib/infra/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -221,5 +221,42 @@ describe("dados da conta no passo de dados", () => {
     montar();
     await waitFor(() => expect(telefone()).toBe("(61) 99999-0000"));
     expect(nome()).toBe("");
+  });
+
+  describe("pessoa da equipe logada agendando pelo link público", () => {
+    const EQUIPE = {
+      id: "99999999-2222-4333-8444-555555555555",
+      email: "equipe@estabelecimento.com",
+    };
+
+    it("sem ficha de cliente própria: nada é preenchido, nem o aviso", async () => {
+      banco.resposta = { data: [], error: null };
+      render(ui(EQUIPE));
+      await waitFor(() => expect(banco.chamadas.some(([m]) => m === "limit")).toBe(true));
+      await Promise.resolve();
+      expect(nome()).toBe("");
+      expect(telefone()).toBe("");
+      expect(screen.queryByTestId("dados-da-conta")).toBeNull();
+      // a consulta é só pela ficha da PRÓPRIA conta: nada da equipe nem de clientes da loja
+      expect(banco.chamadas).toContainEqual(["eq", "auth_user_id", EQUIPE.id]);
+    });
+
+    it("com ficha própria entra o dado dela e a frase aparece; trocar pelos do cliente prevalece e nada volta", async () => {
+      banco.resposta = {
+        data: [{ name: "Paula da Equipe", phone: "61999990000", shop_id: "outra" }],
+        error: null,
+      };
+      const { rerender } = render(ui(EQUIPE));
+      await waitFor(() => expect(nome()).toBe("Paula da Equipe"));
+      expect(screen.getByTestId("dados-da-conta")).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Cliente Verdadeiro" } });
+      fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "11977776666" } });
+      // nada volta: nem com a tela se redesenhando nem com o tempo passando
+      rerender(ui({ ...EQUIPE }));
+      await new Promise((ok) => setTimeout(ok, 50));
+      expect(nome()).toBe("Cliente Verdadeiro");
+      expect(telefone()).not.toBe("(61) 99999-0000");
+      expect(telefone().replace(/\D/g, "")).toBe("11977776666");
+    });
   });
 });

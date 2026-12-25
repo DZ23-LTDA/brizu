@@ -88,3 +88,35 @@ describe("veio do WhatsApp", () => {
     expect(veioDoWhatsApp(busca, referrer)).toBe(esperado);
   });
 });
+
+describe("evento provisório e instantes em UTC", () => {
+  const c = {
+    id: "ag-1",
+    titulo: "A confirmar: Massagem — Spa Lua",
+    // 09:00 em Manaus (UTC-4) = 13:00 UTC; o fuso nunca desloca o instante gravado
+    inicio: new Date("2099-01-02T13:00:00Z"),
+    fim: new Date("2099-01-02T14:00:00Z"),
+    local: "",
+    detalhes: "Massagem",
+    fuso: "America/Manaus",
+    provisorio: true,
+  };
+
+  it("pendente sai como STATUS:TENTATIVE; confirmado não leva a linha", () => {
+    expect(arquivoIcs(c, new Date("2099-01-01T00:00:00Z"))).toContain("STATUS:TENTATIVE");
+    expect(arquivoIcs({ ...c, provisorio: false }, new Date("2099-01-01T00:00:00Z"))).not.toContain(
+      "STATUS:",
+    );
+  });
+
+  it("o .ics e o link do Google saem do instante em UTC, qualquer que seja o fuso", () => {
+    const ics = arquivoIcs(c, new Date("2099-01-01T00:00:00Z"));
+    expect(ics).toContain("DTSTART:20990102T130000Z");
+    expect(ics).toContain("DTEND:20990102T140000Z");
+    const g = new URL(linkDoGoogleAgenda(c));
+    expect(g.searchParams.get("dates")).toBe("20990102T130000Z/20990102T140000Z");
+    // o mesmo instante em outro fuso dá o mesmo arquivo de horários
+    const sp = arquivoIcs({ ...c, fuso: "America/Sao_Paulo" }, new Date("2099-01-01T00:00:00Z"));
+    expect(sp).toContain("DTSTART:20990102T130000Z");
+  });
+});

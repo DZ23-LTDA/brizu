@@ -15,6 +15,7 @@ const horario = {
   starts_at: "2099-01-02T16:00:00Z",
   ends_at: "2099-01-02T17:00:00Z",
   client_confirmed_at: null,
+  status: "confirmed",
   servico: "Massagem",
   profissional: "Ana",
   loja: "Spa Lua",
@@ -162,6 +163,29 @@ describe("ChegadaEPresenca", () => {
         vi.advanceTimersByTime(60_000);
       });
       expect(screen.getByRole("link", { name: /avisar que vou atrasar/i })).toBeTruthy();
+    });
+  });
+
+  describe("agendamento pendente vai ao calendário como 'a confirmar'", () => {
+    it("pendente: título com 'A confirmar' e STATUS:TENTATIVE; confirmado: evento normal", () => {
+      render(<ChegadaEPresenca horario={{ ...horario, status: "pending" }} contato={contato} />);
+      const ics = decodeURIComponent(
+        screen.getByRole("link", { name: "Salvar no calendário" }).getAttribute("href")!,
+      );
+      expect(ics).toContain("SUMMARY:A confirmar: Massagem com Ana — Spa Lua");
+      expect(ics).toContain("STATUS:TENTATIVE");
+      const google = new URL(
+        screen.getByRole("link", { name: /google agenda/i }).getAttribute("href")!,
+      );
+      expect(google.searchParams.get("text")).toBe("A confirmar: Massagem com Ana — Spa Lua");
+      cleanup();
+      render(<ChegadaEPresenca horario={horario} contato={contato} />);
+      const normal = decodeURIComponent(
+        screen.getByRole("link", { name: "Salvar no calendário" }).getAttribute("href")!,
+      );
+      expect(normal).toContain("SUMMARY:Massagem com Ana — Spa Lua");
+      expect(normal).not.toContain("TENTATIVE");
+      expect(normal).not.toContain("A confirmar");
     });
   });
 });

@@ -40,6 +40,7 @@ import type { Professional, Service, Shop } from "@/integrations/supabase/types-
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { seoMeta } from "@/lib/conteudo/seo";
 import { getBarberCatalogProfile } from "@/lib/loja/barber-catalog.server";
+import { adiantarPolitica } from "@/lib/loja/politica-em-cache";
 import { lerCatalogoParaAgendar } from "@/lib/loja/catalogo-para-agendar";
 
 import { BarraDePassos, BookingProgress } from "@/components/booking-wizard/BookingProgress";
@@ -408,6 +409,11 @@ function BookingWizard() {
   const [envios] = useState(criarTentativa);
   const [pagamentoPendente, setPagamentoPendente] = useState<PagamentoPendente | null>(null);
   // a resposta atrasada pode vir de outra instância da tela: ela avisa pela página
+  // a política de cancelamento é pedida já na abertura: quando o cliente chega ao passo de
+  // dados o bloco entra pronto, sem salto de layout (falha aqui não faz nada: o bloco tenta de novo)
+  useEffect(() => {
+    if (/^[a-z0-9-]{1,160}$/.test(shopSlug)) void adiantarPolitica(shopSlug).catch(() => undefined);
+  }, [shopSlug]);
   useEffect(() => {
     const ler = () => setPagamentoPendente(lerPagamentoPendente(shopSlug));
     ler();
