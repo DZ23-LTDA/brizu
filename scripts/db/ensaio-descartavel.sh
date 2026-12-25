@@ -177,7 +177,8 @@ TOTAL=$(wc -l < "$TMP/migracoes.txt")
 # um docker exec só para todas: com o PC cheio, abrir cada um leva de 9 a 19 s, e são mais
 # de 200 arquivos. Dentro do contêiner cada arquivo segue com o SEU psql (sessão limpa).
 tar -cf - -T "$TMP/migracoes.txt" | docker exec -i "$NOME" sh -c '
-  d=$(mktemp -d) && tar -xf - -C "$d" && cd "$d/supabase/migrations" || exit 2
+  d=$(mktemp -d)
+  [ -n "$d" ] && tar -xf - -C "$d" && cd "$d/supabase/migrations" || exit 2
   n=0
   ls | LC_ALL=C sort > "$d/lista"
   while IFS= read -r f; do
