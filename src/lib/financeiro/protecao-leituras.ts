@@ -8,10 +8,12 @@
  *  - os valores cobrados das faltas vêm de todas as páginas (cursor por data e id);
  *  - qualquer leitura que falhe LANÇA: a tela mostra "não foi possível carregar", nunca zero.
  */
-import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-paginada";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { lerTodasAsPaginas } from "@/lib/comum/leitura-paginada";
 
-/** O pedaço do cliente do Supabase de que estas leituras precisam (o do usuário, com a RLS). */
-type Leitor = { from: (tabela: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** O cliente da pessoa logada, com a RLS. */
+type Leitor = SupabaseClient<Database>;
 
 async function contar(
   db: Leitor,
@@ -29,7 +31,7 @@ async function contar(
   if (error || count === null || count === undefined) {
     throw new Error("Não foi possível contar os atendimentos.");
   }
-  return count as number;
+  return count;
 }
 
 type Cobranca = {
@@ -54,7 +56,7 @@ async function lerCobrancas(db: Leitor, shopId: string, desde: string): Promise<
     return q
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
-      .limit(tamanho) as PromiseLike<RespostaDaPagina<Cobranca>>;
+      .limit(tamanho);
   });
   if (lido.tipo !== "ok") throw new Error("Não foi possível ler as cobranças de falta.");
   return lido.linhas;

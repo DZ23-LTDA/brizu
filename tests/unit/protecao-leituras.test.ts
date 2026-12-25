@@ -1,5 +1,7 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
+import type { Database } from "@/integrations/supabase/types";
 import { lerMetricasDeProtecao } from "@/lib/financeiro/protecao-leituras";
 
 /*
@@ -61,7 +63,7 @@ function clienteFalso(
       };
       return q;
     },
-  };
+  } as unknown as SupabaseClient<Database>;
 }
 
 describe("Proteção de receita: números sem o corte de 1.000", () => {
