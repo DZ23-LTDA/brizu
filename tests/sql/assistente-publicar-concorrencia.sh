@@ -257,12 +257,14 @@ corrida_escrita() {
     || { echo "FALHOU 1a ($1): erro que não é tempo esgotado: $(cat "$TMP/pub-$1")"; exit 1; }
   # nova publicação começa com a escrita ainda aberta, fica parada no lock e só
   # termina depois que a escrita confirma: tem de recusar
+  T0=$(date +%s)
   publicar $PRAZO "$TMP/pub2-$1" "pub-$1" &
   PB=$!
   esperar_sessao "pub-$1" "$PARADA"
   porteiro_abre
   wait $PF || { echo "FALHOU 1 ($1): a escrita de fundo deu erro: $(cat "$TMP/fundo-$1")"; exit 1; }
   wait $PB || { echo "FALHOU 1b ($1): a publicação deu erro: $(cat "$TMP/pub2-$1")"; exit 1; }
+  echo "1b ($1): a publicação esperou $(($(date +%s) - T0)) s do prazo de $PRAZO"
   R=$(tail -1 "$TMP/pub2-$1")
   case "$R" in
     false\|*\"$4\"*) ;;

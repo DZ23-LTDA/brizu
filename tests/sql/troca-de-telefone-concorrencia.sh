@@ -32,7 +32,19 @@ SQL
 ) || GUARDA=erro
 [ "$GUARDA" = "true|true" ] || { echo "recusado: o banco não tem as duas marcas de banco local"; exit 2; }
 
+# A segura a trava até a prova soltar (pg_sleep de 10 min só para não ficar presa se a prova morrer). Antes eram
+# 8 s fixos, a contar de antes do docker exec de B: num PC carregado cada docker exec levou de 10 a 36 s (medido
+# em 24/12 e 25/12), A terminava antes de B começar, e a prova falhava sem defeito (sem concorrência nenhuma). O
+# prazo do produto é outro, de 2 s (migração 20261124002420): aqui ele é medido no relógio do banco, sem a partida do
+# docker exec.
+soltar_a() {
+  $DB -c "select count(pg_terminate_backend(pid)) from pg_stat_activity where application_name = 'conc-troca-2420-a'" >/dev/null
+}
+a_segura() {
+  [ "$($DB -c "select count(*) from pg_stat_activity where application_name = 'conc-troca-2420-a' and state = 'active' and query like '%pg_sleep%'")" = "1" ]
+}
 limpar() {
+  soltar_a || true
   $DB <<SQL >/dev/null
 delete from private.brizu_troca_fichas_pendente where user_id = '$CONTA';
 delete from public.clients where id = '$FICHA';
@@ -57,66 +69,80 @@ values ('$FICHA', '$LOJA', 'Ficha da conta', '11977782420', '$CONTA');
 insert into private.brizu_troca_fichas_pendente (user_id, novo) values ('$CONTA', '11977700000');
 SQL
 
-# A: trava a ficha E a pendência velha da conta por 8 s (conexão marcada pelo
+# A: trava a ficha E a pendência velha da conta (conexão marcada pelo
 # application_name): a confirmação não pode esperar nem uma nem outra
-docker exec -i -e PGAPPNAME=conc-troca-2420-a $CT psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 >/dev/null <<SQL &
+docker exec -i -e PGAPPNAME=conc-troca-2420-a $CT psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 >/dev/null 2>&1 <<SQL &
 begin;
 select 1 from private.brizu_troca_fichas_pendente where user_id = '$CONTA' for update;
 select 1 from public.clients where id = '$FICHA' for update;
-select pg_sleep(8);
+select pg_sleep(600);
 commit;
 SQL
 PA=$!
 # espera A estar DENTRO do pg_sleep (a trava da ficha já foi pega)
 i=0
-until [ "$($DB -c "select count(*) from pg_stat_activity where application_name = 'conc-troca-2420-a' and state = 'active' and query like '%pg_sleep%'")" -ge 1 ] || [ $i -ge 100 ]; do
+until a_segura || [ $i -ge 100 ]; do
   sleep 0.1; i=$((i + 1))
 done
 [ $i -lt 100 ] || { echo "FALHOU: a sessão A não pegou a trava a tempo"; exit 1; }
 
 # B: o /otp e o /verify pela conexão do Auth, com a ficha travada por A
-INICIO=$(date +%s)
-$DBA <<SQL >/dev/null
+DUROU=$($DBA <<SQL | tail -1
+set statement_timeout = '60s';
 set session authorization supabase_auth_admin;
+select clock_timestamp() as inicio \gset
 update auth.users set phone_change = '5511977792420', phone_change_sent_at = now() where id = '$CONTA';
 update auth.users set phone = '5511977792420', phone_change = '', phone_confirmed_at = now() where id = '$CONTA';
+select round(extract(epoch from clock_timestamp() - :'inicio'::timestamptz) * 1000)::bigint;
 SQL
-DUROU=$(( $(date +%s) - INICIO ))
+)
+a_segura || { echo "FALHOU: a sessão A soltou a ficha antes de a confirmação terminar (sem concorrência)"; exit 1; }
 
 R=$($DB -c "select (select phone from auth.users where id = '$CONTA') || '|' ||
                    (select phone from public.clients where id = '$FICHA') || '|' ||
                    (select count(*) from private.brizu_troca_fichas_pendente where user_id = '$CONTA' and novo = '11977792420')")
 [ "$R" = "5511977792420|11977782420|1" ] || { echo "FALHOU: com a ficha travada, esperado conta trocada, ficha igual e 1 pendência; veio $R"; exit 1; }
-# (prazo de 2 s + a partida do docker exec/psql; A segura a ficha por 8 s)
-[ "$DUROU" -lt 7 ] || { echo "FALHOU: a confirmação esperou a transação da loja ($DUROU s)"; exit 1; }
+# (2 s para a ficha e, se ela não chegou, até 3 s ao todo para deixar a pendência: migração 20261124002420. É tempo
+# do banco, sem a partida do docker exec: com o PC cheio deu 2,2 s)
+[ "$DUROU" -lt 3000 ] || { echo "FALHOU: a confirmação esperou a transação da loja ($DUROU ms)"; exit 1; }
 
-wait $PA
+soltar_a
+wait $PA || true
 $DB -c "select private.brizu_cadastro_religar_pendentes();" >/dev/null
 R=$($DB -c "select (select phone from public.clients where id = '$FICHA') || '|' ||
                    (select count(*) from private.brizu_troca_fichas_pendente where user_id = '$CONTA')")
 [ "$R" = "11977792420|0" ] || { echo "FALHOU: depois da rotina, esperado ficha com o número novo e 0 pendência (a velha também some); veio $R"; exit 1; }
-echo "ok: troca com ficha travada vira pendência em ${DUROU}s e a rotina completa"
+echo "ok: troca com ficha travada vira pendência em ${DUROU} ms e a rotina completa"
 
 # 2) trava de TABELA (manutenção com ACCESS EXCLUSIVE em public.clients) e
 # lock_timeout 0 na conexão: aplicar devolve 'pendente' dentro do prazo, sem
 # esperar a manutenção (achado ALTO do Codex, rodada 3)
-docker exec -i -e PGAPPNAME=conc-troca-2420-a $CT psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 >/dev/null <<SQL &
+docker exec -i -e PGAPPNAME=conc-troca-2420-a $CT psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 >/dev/null 2>&1 <<SQL &
 begin;
 lock table public.clients in access exclusive mode;
-select pg_sleep(8);
+select pg_sleep(600);
 commit;
 SQL
 PA=$!
 i=0
-until [ "$($DB -c "select count(*) from pg_stat_activity where application_name = 'conc-troca-2420-a' and state = 'active' and query like '%pg_sleep%'")" -ge 1 ] || [ $i -ge 100 ]; do
+until a_segura || [ $i -ge 100 ]; do
   sleep 0.1; i=$((i + 1))
 done
 [ $i -lt 100 ] || { echo "FALHOU: a sessão A não pegou a trava da tabela a tempo"; exit 1; }
-INICIO=$(date +%s)
-R=$($DB -c "set lock_timeout = 0; select private.brizu_troca_de_telefone_aplicar('$CONTA', '11977792420', clock_timestamp() + interval '2 seconds');" | tail -1)
-DUROU=$(( $(date +%s) - INICIO ))
-wait $PA
+R=$($DB <<SQL | tail -1
+set statement_timeout = '60s';
+set lock_timeout = 0;
+select clock_timestamp() as inicio \gset
+select private.brizu_troca_de_telefone_aplicar('$CONTA', '11977792420', clock_timestamp() + interval '2 seconds') as veio \gset
+select :'veio' || '|' || round(extract(epoch from clock_timestamp() - :'inicio'::timestamptz) * 1000)::bigint;
+SQL
+)
+a_segura || { echo "FALHOU: a sessão A soltou a tabela antes de aplicar terminar (sem concorrência)"; exit 1; }
+DUROU=${R#*|}
+R=${R%%|*}
+soltar_a
+wait $PA || true
 [ "$R" = "pendente" ] || { echo "FALHOU: com a tabela travada, esperado pendente; veio $R"; exit 1; }
-# (prazo de 2 s + a partida do docker exec/psql; A segura a tabela por 8 s)
-[ "$DUROU" -lt 7 ] || { echo "FALHOU: aplicar esperou a trava da tabela ($DUROU s)"; exit 1; }
-echo "ok: com a tabela travada, aplicar devolve pendente em ${DUROU}s"
+# (prazo de 2 s, medido no banco; 1 s de folga para os comandos)
+[ "$DUROU" -lt 3000 ] || { echo "FALHOU: aplicar esperou a trava da tabela ($DUROU ms)"; exit 1; }
+echo "ok: com a tabela travada, aplicar devolve pendente em ${DUROU} ms"
