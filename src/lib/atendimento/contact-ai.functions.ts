@@ -27,6 +27,9 @@ type ConversaAnalise = {
 };
 
 const RATE_LIMIT_MIN = 10; // min minutes between analyses
+// entre dois pedidos da pessoa (force): mais que uma chamada à IA leva, para o segundo não
+// gastar de novo com o primeiro ainda em andamento
+const INTERVALO_DO_PEDIDO_MS = 2 * 60_000;
 const DEBOUNCE_MIN = 2; // min minutes since last inbound msg
 
 type AiResult = {
@@ -77,7 +80,16 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
       "id, shop_id, phone, contact_name, client_id, ai_last_analyzed_at, ai_score, ai_temperature, ai_tier, ai_memory_summary",
     );
 
-    // 2. Rate limit (10 min) unless forced
+    // 2. Pedido da pessoa: um por vez
+    if (
+      data.force &&
+      conv.ai_last_analyzed_at &&
+      Date.now() - new Date(conv.ai_last_analyzed_at).getTime() < INTERVALO_DO_PEDIDO_MS
+    ) {
+      return { ok: false, skipped: "pedida_ha_pouco" as const };
+    }
+
+    // Rate limit (10 min) unless forced
     if (!data.force && conv.ai_last_analyzed_at) {
       const elapsedMs = Date.now() - new Date(conv.ai_last_analyzed_at).getTime();
       if (elapsedMs < RATE_LIMIT_MIN * 60_000) {
@@ -175,15 +187,25 @@ Critérios:
 - temperatura: hot = quer agendar/comprar agora; warm = interessado mas indeciso; cold = curiosidade ou desengajado
 - tier: bronze (novo/casual), silver (recorrente), gold (fiel, gasto alto), black (VIP, defensor da marca)`;
 
-    // 7. Grava a marca da análise ANTES de gastar a IA: se a sessão não consegue gravar na
-    // conversa (hoje `authenticated` só tem SELECT em whatsapp_conversations), a IA não é
-    // chamada. A marca também segura o limite de 10 min para quem chamar logo em seguida.
-    const { error: erroDaMarca } = await supabase
+    // 7. Grava a marca da análise ANTES de gastar a IA: se a gravação não acontece, a IA não
+    // é chamada. A marca também segura o limite de 10 min para quem chamar logo em seguida, e
+    // só entra se ainda é a que foi lida: de dois pedidos ao mesmo tempo, um só gasta a IA.
+    // Com a chave de serviço (`authenticated` só tem SELECT em whatsapp_conversations), já
+    // que o passo 1 conferiu a loja e a equipe.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const marcadaEm = new Date().toISOString();
+    const marca = supabaseAdmin
       .from("whatsapp_conversations")
-      .update({ ai_last_analyzed_at: new Date().toISOString() })
+      .update({ ai_last_analyzed_at: marcadaEm })
       .eq("id", conv.id)
       .eq("shop_id", conv.shop_id);
-    if (erroDaMarca) return { ok: false, skipped: "sem_gravacao" as const };
+    const { data: marcadas, error: erroDaMarca } = await (
+      conv.ai_last_analyzed_at === null
+        ? marca.is("ai_last_analyzed_at", null)
+        : marca.eq("ai_last_analyzed_at", conv.ai_last_analyzed_at)
+    ).select("id");
+    if (erroDaMarca || marcadas.length === 0)
+      return { ok: false, skipped: "sem_gravacao" as const };
 
     // 8. Call Lovable AI
     try {
@@ -203,8 +225,9 @@ Critérios:
         return { ok: false, skipped: "parse_failed" as const, raw: text.slice(0, 300) };
       }
 
-      // 9. Persist
-      const { error: updErr } = await supabase
+      // 9. Persist: só enquanto a marca é a deste pedido (resposta atrasada não sobrescreve
+      // a análise mais nova)
+      const { data: gravadas, error: updErr } = await supabaseAdmin
         .from("whatsapp_conversations")
         .update({
           ai_score: parsed.score,
@@ -214,9 +237,12 @@ Critérios:
           ai_last_analyzed_at: new Date().toISOString(),
         })
         .eq("id", conv.id)
-        .eq("shop_id", conv.shop_id);
+        .eq("shop_id", conv.shop_id)
+        .eq("ai_last_analyzed_at", marcadaEm)
+        .select("id");
 
       if (updErr) throw new Error(updErr.message);
+      if (gravadas.length === 0) return { ok: false, skipped: "sem_gravacao" as const };
 
       return { ok: true, ai: parsed };
     } catch (err) {

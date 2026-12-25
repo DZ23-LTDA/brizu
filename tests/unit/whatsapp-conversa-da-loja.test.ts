@@ -187,7 +187,11 @@ const CASOS: Array<[string, unknown, (conversa: string, loja: string) => Record<
         body: "Olá",
       }),
     ],
-    ["marcar lida", markConversationRead, (c, l) => ({ conversationId: c, shopId: l })],
+    [
+      "marcar lida",
+      markConversationRead,
+      (c, l) => ({ conversationId: c, shopId: l, lastMessageId: PEDIDO }),
+    ],
     ["assumir", assumeConversation, (c, l) => ({ conversationId: c, shopId: l })],
     ["devolver", releaseConversation, (c, l) => ({ conversationId: c, shopId: l })],
     [
@@ -242,6 +246,8 @@ const CASOS: Array<[string, unknown, (conversa: string, loja: string) => Record<
 function semEfeito(sb: ReturnType<typeof banco>) {
   expect(sb.chamadasRpc.map((c) => c.nome).filter((n) => n !== "is_shop_staff")).toEqual([]);
   expect(sb.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+  // nem pela chave de serviço
+  expect(estado.adminFrom).not.toHaveBeenCalled();
   expect(estado.upload).not.toHaveBeenCalled();
   expect(estado.aiChat).not.toHaveBeenCalled();
 }
@@ -805,6 +811,8 @@ describe("IA do atendimento: o provedor não recebe nome completo nem telefone",
     ],
   ])("%s", async (_nome, fn, pedido) => {
     estado.aiChat.mockResolvedValue({ ok: false, error: "parada_no_teste" });
+    const admin = comConversa();
+    estado.adminFrom.mockImplementation((t) => admin.from(t as string));
     await chamar(fn, pedido, comConversa());
     expect(estado.aiChat).toHaveBeenCalledTimes(1);
     const enviado = JSON.stringify(estado.aiChat.mock.calls[0]![0]);
@@ -820,40 +828,187 @@ describe("IA do atendimento: o provedor não recebe nome completo nem telefone",
   });
 });
 
-describe("análise do contato pela IA: grava antes de gastar", () => {
-  const conversa = (erros?: Record<string, { message: string; code?: string }>) =>
-    makeSupabaseMock(
-      {
-        whatsapp_conversations: [
-          {
-            id: CONVERSA_A,
-            shop_id: LOJA_A,
-            phone: "5511900000001",
-            contact_name: "A",
-            client_id: null,
-            ai_memory_summary: null,
-            ai_last_analyzed_at: null,
-          },
-        ],
-        shops: [{ id: LOJA_A, name: "Loja A" }],
-        whatsapp_messages: [
-          {
-            conversation_id: CONVERSA_A,
-            shop_id: LOJA_A,
-            direction: "inbound",
-            body: "quero marcar",
-            media_type: null,
-            created_at: "2026-12-01T10:00:00Z",
-          },
-        ],
-      },
-      { rpc: { is_shop_staff: () => ({ data: true, error: null }) }, erros },
-    );
-  const pedido = { conversation_id: CONVERSA_A, shop_id: LOJA_A, force: true };
+/** a sessão só lê whatsapp_conversations (GRANT SELECT); gravar é da chave de serviço */
+const SO_LEITURA = {
+  "whatsapp_conversations.update": { message: "permission denied", code: "42501" },
+};
+const conversaA = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  id: CONVERSA_A,
+  shop_id: LOJA_A,
+  phone: "5511900000001",
+  contact_name: "A",
+  client_id: null,
+  ai_memory_summary: null,
+  ai_last_analyzed_at: null,
+  unread_count: 2,
+  last_message_at: "2026-12-01T10:05:00Z",
+  ...extra,
+});
+const M1 = "00000000-0000-4000-8000-000000000001";
+const M2 = "00000000-0000-4000-8000-000000000002";
+const M3 = "00000000-0000-4000-8000-000000000003";
+const DE_OUTRA = "00000000-0000-4000-8000-000000000009";
+const mensagem = (id: string, hora: string, conversa = CONVERSA_A, loja = LOJA_A) => ({
+  id,
+  conversation_id: conversa,
+  shop_id: loja,
+  direction: "inbound",
+  body: "quero marcar",
+  media_type: null,
+  created_at: `2026-12-01T${hora}Z`,
+});
 
-  it("a sessão não grava na conversa (só SELECT hoje): a IA não é chamada", async () => {
-    const sb = conversa({
-      "whatsapp_conversations.update": { message: "permission denied", code: "42501" },
+/** a sessão e a chave de serviço sobre as MESMAS tabelas, como no banco */
+function bancoQueGrava(
+  conversa = conversaA(),
+  errosDoServico?: Record<string, { message: string; code?: string }>,
+) {
+  const tabelas = {
+    whatsapp_conversations: [
+      conversa,
+      conversaA({ id: CONVERSA_B, shop_id: LOJA_B, phone: "5511900000002" }),
+    ],
+    shops: [{ id: LOJA_A, name: "Loja A" }],
+    whatsapp_messages: [
+      mensagem(M1, "10:00:00"),
+      mensagem(M2, "10:05:00"),
+      mensagem(DE_OUTRA, "11:00:00", CONVERSA_B, LOJA_B),
+    ],
+  };
+  const rpc = { is_shop_staff: () => ({ data: true, error: null }) };
+  const sb = makeSupabaseMock(tabelas, { gravar: true, rpc, erros: SO_LEITURA });
+  const admin = makeSupabaseMock(tabelas, { gravar: true, erros: errosDoServico });
+  estado.adminFrom.mockImplementation((t) => admin.from(t as string));
+  const linha = (id = CONVERSA_A) =>
+    admin.tabelas.whatsapp_conversations!.find((c) => c.id === id)!;
+  /** o que o gatilho bump_wa_conversation faz quando o cliente escreve */
+  const clienteEscreve = (id: string, hora: string) => {
+    tabelas.whatsapp_messages.push(mensagem(id, hora));
+    const c = linha();
+    c.unread_count = (c.unread_count as number) + 1;
+    c.last_message_at = `2026-12-01T${hora}Z`;
+  };
+  return { sb, admin, linha, clienteEscreve };
+}
+
+describe("marcar como lida: até a última mensagem exibida", () => {
+  const pedido = (lastMessageId = M2) => ({
+    conversationId: CONVERSA_A,
+    shopId: LOJA_A,
+    lastMessageId,
+  });
+
+  it("a pessoa viu a última: zera só esta conversa", async () => {
+    const { sb, linha } = bancoQueGrava();
+    await expect(chamar(markConversationRead, pedido(), sb)).resolves.toEqual({
+      ok: true,
+      lida: true,
+    });
+    expect(linha().unread_count).toBe(0);
+    expect(linha(CONVERSA_B).unread_count).toBe(2);
+  });
+
+  it("já havia mensagem mais nova que a exibida: não zera", async () => {
+    const { sb, linha } = bancoQueGrava();
+    await expect(chamar(markConversationRead, pedido(M1), sb)).resolves.toEqual({
+      ok: true,
+      lida: false,
+    });
+    expect(linha().unread_count).toBe(2);
+  });
+
+  it("a mensagem chega entre a conferência e a gravação: não é apagada", async () => {
+    const { sb, admin, linha, clienteEscreve } = bancoQueGrava();
+    estado.adminFrom.mockImplementation((t) => {
+      clienteEscreve(M3, "10:06:00");
+      return admin.from(t as string);
+    });
+    await expect(chamar(markConversationRead, pedido(), sb)).resolves.toEqual({
+      ok: true,
+      lida: false,
+    });
+    expect(linha().unread_count).toBe(3);
+  });
+
+  it("outra pessoa zerou e o cliente escreveu até o contador ficar igual: não é apagada", async () => {
+    const { sb, admin, linha, clienteEscreve } = bancoQueGrava();
+    estado.adminFrom.mockImplementation((t) => {
+      linha().unread_count = 1;
+      clienteEscreve(M3, "10:06:00");
+      return admin.from(t as string);
+    });
+    await expect(chamar(markConversationRead, pedido(), sb)).resolves.toEqual({
+      ok: true,
+      lida: false,
+    });
+    expect(linha().unread_count).toBe(2);
+  });
+
+  it("a mensagem do meio tem o mesmo horário da última: o contador mudou, não é apagada", async () => {
+    const { sb, admin, linha, clienteEscreve } = bancoQueGrava();
+    estado.adminFrom.mockImplementation((t) => {
+      clienteEscreve(M3, "10:05:00");
+      return admin.from(t as string);
+    });
+    await expect(chamar(markConversationRead, pedido(), sb)).resolves.toEqual({
+      ok: true,
+      lida: false,
+    });
+    expect(linha().unread_count).toBe(3);
+  });
+
+  it("conversa sem horário da última mensagem também zera", async () => {
+    const { sb, linha } = bancoQueGrava(conversaA({ last_message_at: null }));
+    await chamar(markConversationRead, pedido(), sb);
+    expect(linha().unread_count).toBe(0);
+  });
+
+  it("nada por ler: não grava", async () => {
+    const { sb } = bancoQueGrava(conversaA({ unread_count: 0 }));
+    await expect(chamar(markConversationRead, pedido(), sb)).resolves.toEqual({
+      ok: true,
+      lida: true,
+    });
+    expect(estado.adminFrom).not.toHaveBeenCalled();
+  });
+
+  it("a mensagem indicada é de outra conversa: recusa sem gravar", async () => {
+    const { sb, linha } = bancoQueGrava();
+    await expect(chamar(markConversationRead, pedido(DE_OUTRA), sb)).rejects.toThrow(
+      RECUSA_OUTRA_LOJA,
+    );
+    expect(estado.adminFrom).not.toHaveBeenCalled();
+    expect(linha().unread_count).toBe(2);
+  });
+
+  it("a gravação falha: diz que falhou, sem o texto do banco", async () => {
+    const { sb } = bancoQueGrava(conversaA(), {
+      "whatsapp_conversations.update": { message: "detalhe interno" },
+    });
+    await expect(chamar(markConversationRead, pedido(), sb)).rejects.toThrow(
+      "Não foi possível marcar a conversa como lida.",
+    );
+  });
+});
+
+describe("análise do contato pela IA: grava antes de gastar", () => {
+  const pedido = { conversation_id: CONVERSA_A, shop_id: LOJA_A, force: true };
+  const RESPOSTA = { score: 80, temperatura: "hot", tier: "gold", resumo: "Quer marcar." };
+
+  it("a gravação falha: a IA não é chamada", async () => {
+    const { sb } = bancoQueGrava(conversaA(), SO_LEITURA);
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
+      ok: false,
+      skipped: "sem_gravacao",
+    });
+    expect(estado.aiChat).not.toHaveBeenCalled();
+  });
+
+  it("a conversa sumiu antes da marca (nenhuma linha gravada): a IA não é chamada", async () => {
+    const { sb, admin } = bancoQueGrava();
+    estado.adminFrom.mockImplementation((t) => {
+      admin.tabelas.whatsapp_conversations!.length = 0;
+      return admin.from(t as string);
     });
     await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
       ok: false,
@@ -862,14 +1017,90 @@ describe("análise do contato pela IA: grava antes de gastar", () => {
     expect(estado.aiChat).not.toHaveBeenCalled();
   });
 
-  it("com a gravação aceita, a marca vai antes da IA", async () => {
-    estado.aiChat.mockResolvedValue({ ok: false, error: "parada_no_teste" });
-    const sb = conversa();
-    await chamar(analyzeContactAI, pedido, sb);
-    const marca = sb.chamadas.findIndex(
-      (c) => c.tabela === "whatsapp_conversations" && c.operacao === "update",
-    );
-    expect(marca).toBeGreaterThanOrEqual(0);
+  it.each([
+    ["nunca analisada", null],
+    ["já analisada", "2026-11-30T09:00:00Z"],
+  ])("outro pedido marcou primeiro (%s): este não gasta a IA", async (_n, analisadaEm) => {
+    const { sb, admin, linha } = bancoQueGrava(conversaA({ ai_last_analyzed_at: analisadaEm }));
+    // a marca do outro pedido entra entre a leitura e a marca deste
+    estado.adminFrom.mockImplementation((t) => {
+      linha().ai_last_analyzed_at = "2026-12-01T10:07:00Z";
+      return admin.from(t as string);
+    });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
+      ok: false,
+      skipped: "sem_gravacao",
+    });
+    expect(estado.aiChat).not.toHaveBeenCalled();
+  });
+
+  it("pedido durante a análise do outro, ou logo depois: não gasta a IA de novo", async () => {
+    const { sb } = bancoQueGrava();
+    let segundo: unknown;
+    estado.aiChat.mockImplementationOnce(async () => {
+      segundo = await chamar(analyzeContactAI, pedido, sb);
+      return { ok: true, text: JSON.stringify(RESPOSTA) };
+    });
+    estado.aiChat.mockResolvedValue({ ok: true, text: JSON.stringify(RESPOSTA) });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toMatchObject({ ok: true });
+    expect(segundo).toEqual({ ok: false, skipped: "pedida_ha_pouco" });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
+      ok: false,
+      skipped: "pedida_ha_pouco",
+    });
     expect(estado.aiChat).toHaveBeenCalledTimes(1);
+  });
+
+  it("a análise pedida há mais de dois minutos pode ser refeita", async () => {
+    const antes = new Date(Date.now() - 3 * 60_000).toISOString();
+    const { sb } = bancoQueGrava(conversaA({ ai_last_analyzed_at: antes }));
+    estado.aiChat.mockResolvedValue({ ok: true, text: JSON.stringify(RESPOSTA) });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toMatchObject({ ok: true });
+  });
+
+  it("resposta atrasada não sobrescreve a análise mais nova", async () => {
+    const { sb, linha } = bancoQueGrava();
+    estado.aiChat.mockImplementation(async () => {
+      Object.assign(linha(), { ai_last_analyzed_at: "2031-01-01T00:00:00Z", ai_score: 10 });
+      return { ok: true, text: JSON.stringify(RESPOSTA) };
+    });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
+      ok: false,
+      skipped: "sem_gravacao",
+    });
+    expect(linha().ai_score).toBe(10);
+  });
+
+  it("a conversa some durante a IA: não diz que gravou", async () => {
+    const { sb, admin } = bancoQueGrava();
+    estado.aiChat.mockImplementation(async () => {
+      admin.tabelas.whatsapp_conversations!.length = 0;
+      return { ok: true, text: JSON.stringify(RESPOSTA) };
+    });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
+      ok: false,
+      skipped: "sem_gravacao",
+    });
+  });
+
+  it("a marca vai antes da IA, e o resultado fica só nesta conversa", async () => {
+    const { sb, linha } = bancoQueGrava();
+    estado.aiChat.mockImplementation(async () => {
+      expect(linha().ai_last_analyzed_at).not.toBeNull();
+      return { ok: true, text: JSON.stringify(RESPOSTA) };
+    });
+    await expect(chamar(analyzeContactAI, pedido, sb)).resolves.toEqual({
+      ok: true,
+      ai: RESPOSTA,
+    });
+    expect(estado.aiChat).toHaveBeenCalledTimes(1);
+    expect(linha()).toMatchObject({
+      ai_score: 80,
+      ai_temperature: "hot",
+      ai_tier: "gold",
+      ai_memory_summary: "Quer marcar.",
+      unread_count: 2,
+    });
+    expect(linha(CONVERSA_B).ai_last_analyzed_at).toBeNull();
   });
 });

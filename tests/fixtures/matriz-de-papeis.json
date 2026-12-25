@@ -253,6 +253,22 @@
       "provado_em": ["tests/unit/payments-authz.test.ts"],
       "regra": "Regra vigente da rota de estorno (assertShopOwner, is_shop_primary_owner), declarada sem mudança: só a dona principal devolve. A caixa de cancelar só oferece 'Cancelar e devolver' a ela.",
       "permitido": ["dona"]
+    },
+    {
+      "acao": "marcar_conversa_como_lida",
+      "item": 10,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, reversível pela dona): sem GRANT em whatsapp_conversations; markConversationRead grava com a chave de serviço depois de conversaDaLoja conferir a loja e a equipe (is_shop_staff), e só zera até a última mensagem exibida.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "analisar_conversa_pela_ia",
+      "item": 10,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, reversível pela dona): a mesma régua (conversaDaLoja, is_shop_staff); a marca é gravada antes de gastar a IA.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
     }
   ]
 }

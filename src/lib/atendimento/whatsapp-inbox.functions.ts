@@ -2,7 +2,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
+import {
+  conversaDaLoja,
+  RECUSA_CONFERENCIA,
+  RECUSA_OUTRA_LOJA,
+} from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const SendSchema = z.object({
   conversationId: z.string().uuid(),
@@ -79,25 +83,76 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
     return { message, ok: true as const, queued: true as const, error: null };
   });
 
+/**
+ * Zera as não lidas da conversa aberta. `authenticated` só tem SELECT em
+ * whatsapp_conversations: grava a chave de serviço, depois de conversaDaLoja conferir a
+ * loja e a equipe.
+ *
+ * A tela diz qual foi a última mensagem que exibiu, e só zera se nada chegou depois:
+ * o contador e o horário são lidos ANTES de procurar mensagem mais nova e entram na
+ * condição do UPDATE. Mensagem que chega em qualquer ponto do caminho muda o contador
+ * (gatilho bump_wa_conversation) e a gravação não casa; a tela recarrega e pede de novo.
+ */
 export const markConversationRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) =>
-    z.object({ conversationId: z.string().uuid(), shopId: z.string().uuid() }).parse(data),
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        shopId: z.string().uuid(),
+        // a última mensagem que a tela exibiu
+        lastMessageId: z.string().uuid(),
+      })
+      .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const conversation = await conversaDaLoja<{ id: string; shop_id: string }>(
-      context.supabase,
-      context.userId,
+    const { supabase, userId } = context;
+    const conversa = await conversaDaLoja<{
+      id: string;
+      shop_id: string;
+      unread_count: number;
+      last_message_at: string | null;
+    }>(
+      supabase,
+      userId,
       data.conversationId,
       data.shopId,
-      "id, shop_id",
+      "id, shop_id, unread_count, last_message_at",
     );
+    if (conversa.unread_count === 0) return { ok: true, lida: true };
 
-    const { error } = await context.supabase
+    const { data: exibida, error: erroDaExibida } = await supabase
+      .from("whatsapp_messages")
+      .select("id, created_at")
+      .eq("id", data.lastMessageId)
+      .eq("conversation_id", conversa.id)
+      .eq("shop_id", conversa.shop_id)
+      .maybeSingle();
+    if (erroDaExibida) throw new Error(RECUSA_CONFERENCIA);
+    if (!exibida) throw new Error(RECUSA_OUTRA_LOJA);
+
+    const { data: depois, error: erroDasNovas } = await supabase
+      .from("whatsapp_messages")
+      .select("id")
+      .eq("conversation_id", conversa.id)
+      .eq("shop_id", conversa.shop_id)
+      .gt("created_at", exibida.created_at)
+      .limit(1);
+    if (erroDasNovas) throw new Error(RECUSA_CONFERENCIA);
+    if (depois.length > 0) return { ok: true, lida: false };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const gravacao = supabaseAdmin
       .from("whatsapp_conversations")
       .update({ unread_count: 0 })
-      .eq("id", data.conversationId)
-      .eq("shop_id", conversation.shop_id);
-    if (error) throw error;
-    return { ok: true };
+      .eq("id", conversa.id)
+      .eq("shop_id", conversa.shop_id)
+      .eq("unread_count", conversa.unread_count);
+    const { data: gravadas, error } = await (
+      conversa.last_message_at === null
+        ? gravacao.is("last_message_at", null)
+        : gravacao.eq("last_message_at", conversa.last_message_at)
+    ).select("id");
+    if (error) throw new Error("Não foi possível marcar a conversa como lida.");
+    return { ok: true, lida: gravadas.length > 0 };
   });

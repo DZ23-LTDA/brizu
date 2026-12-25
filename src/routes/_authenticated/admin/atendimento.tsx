@@ -8,7 +8,11 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { sendWhatsAppReply } from "@/lib/atendimento/whatsapp-inbox.functions";
+import {
+  markConversationRead,
+  sendWhatsAppReply,
+} from "@/lib/atendimento/whatsapp-inbox.functions";
+import { analyzeContactAI } from "@/lib/atendimento/contact-ai.functions";
 import {
   assumeConversation,
   releaseConversation,
@@ -69,6 +73,8 @@ function AtendimentoPage() {
   const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
   const send = useServerFn(sendWhatsAppReply);
+  const markRead = useServerFn(markConversationRead);
+  const analyze = useServerFn(analyzeContactAI);
 
   const assume = useServerFn(assumeConversation);
   const release = useServerFn(releaseConversation);
@@ -205,12 +211,29 @@ function AtendimentoPage() {
     };
   }, [shop?.id, selectedId, qc]);
 
-  /*
-   * "Marcar como lida" e "Atualizar a análise da Sofia" ficam fora da tela por enquanto: as
-   * duas gravam em whatsapp_conversations pela sessão, e `authenticated` só tem SELECT nessa
-   * tabela, então toda tentativa falhava (a leitura dava aviso de erro a cada mensagem). Voltam
-   * com o GRANT da migração do lote 2 da matriz de papéis.
-   */
+  // Só marca como lida a conversa conferida como desta loja, e manda a última mensagem
+  // que está na tela: se outra chegou depois dela, o servidor não zera, a lista é
+  // recarregada e o efeito roda de novo com a mensagem nova.
+  const ultimaExibida = messages.data?.at(-1)?.id;
+  useEffect(() => {
+    if (!shop?.id || !selectedId || !conversaConfirmada || !ultimaExibida) return;
+    const shopId = shop.id;
+    markRead({ data: { conversationId: selectedId, shopId, lastMessageId: ultimaExibida } })
+      .then((r) =>
+        qc.invalidateQueries({
+          queryKey: r.lida ? ["atend-convs", shopId] : ["atend-msgs", shopId, selectedId],
+        }),
+      )
+      .catch(() => toast.error("Não foi possível marcar a conversa como lida."));
+  }, [
+    shop?.id,
+    selectedId,
+    conversaConfirmada,
+    ultimaExibida,
+    messages.data?.length,
+    markRead,
+    qc,
+  ]);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -335,6 +358,32 @@ function AtendimentoPage() {
     },
     onError: (error: Error) =>
       toast.error(mensagemDeErroParaTela(error, "Não foi possível sugerir resposta.")),
+  });
+
+  const analyzeMut = useMutation({
+    mutationFn: (alvo: Alvo) =>
+      exigirConversaDaLoja(alvo) ??
+      analyze({
+        data: { conversation_id: alvo.conversationId, shop_id: alvo.shopId, force: true },
+      }),
+    onSuccess: (r, alvo) => {
+      if (!r.ok) {
+        toast.error(
+          r.skipped === "no_messages"
+            ? "Esta conversa ainda não tem mensagens para analisar."
+            : r.skipped === "pedida_ha_pouco"
+              ? "A análise foi pedida há pouco. Espere dois minutos para pedir de novo."
+              : "Não foi possível atualizar a análise agora. Tente de novo em dois minutos.",
+        );
+        return;
+      }
+      qc.invalidateQueries({ queryKey: ["atend-convs", alvo.shopId] });
+      qc.invalidateQueries({ queryKey: ["atend-conv-da-loja", alvo.shopId, alvo.conversationId] });
+    },
+    onError: (error: Error) =>
+      toast.error(
+        mensagemDeErroParaTela(error, "Não foi possível atualizar a análise agora. Tente de novo."),
+      ),
   });
 
   // a da fila (atualizada a cada 8 s) ou, fora dela (link direto, além dos 200 ou
@@ -496,7 +545,12 @@ function AtendimentoPage() {
               colunas.ficha,
             )}
           >
-            <Customer360 conv={selected} shopId={shop.id} />
+            <Customer360
+              conv={selected}
+              shopId={shop.id}
+              onAnalyze={() => comAlvo((alvo) => analyzeMut.mutate(alvo))}
+              analyzing={analyzeMut.isPending}
+            />
           </Card>
         )}
       </div>

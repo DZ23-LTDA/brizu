@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
  * Matriz de papéis, camada 'servidor' (tests/fixtures/matriz-de-papeis.json): cada ação é
  * provada chamando a função do servidor DIRETO, sem a tela, com o banco falso de cada
  * papel. O banco falso responde às funções de papel (brizu_operador_da_agenda,
- * brizu_profissional_do_atendimento, is_shop_manager, brizu_dona_da_loja) pela mesma régua
+ * brizu_profissional_do_atendimento, is_shop_manager, is_shop_staff, brizu_dona_da_loja) pela mesma régua
  * delas no banco; o que se prova aqui é que o servidor pergunta a régua certa e para ANTES
  * de qualquer efeito com a chave de serviço (concluir, enviar WhatsApp, gerar áudio).
  */
@@ -28,6 +28,9 @@ const papelDe = (uid: unknown) =>
   Object.entries(USUARIO).find(([, id]) => id !== null && id === uid)?.[0] ?? null;
 const OPERADOR = new Set(["dona", "admin", "gerente", "recepcao"]);
 const GERENCIA = new Set(["dona", "admin", "gerente"]);
+const EQUIPE = new Set(["dona", "admin", "gerente", "recepcao"]);
+const CONVERSA = "44444444-4444-4444-8444-444444444444";
+const MENSAGEM = "55555555-5555-4555-8555-555555555555";
 
 const estado = vi.hoisted(() => ({
   efeitos: [] as string[],
@@ -91,6 +94,13 @@ vi.mock("@/lib/sofia/sofia-barber.server", () => ({
   sofiaBarberReply: async () => {
     estado.efeitos.push("sofia_respondeu");
     return { ok: true };
+  },
+}));
+
+vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
+  aiChat: async () => {
+    estado.efeitos.push("gastou_ia");
+    return { ok: false, error: "parada_no_teste" };
   },
 }));
 
@@ -227,6 +237,11 @@ function sessao(papel: string) {
           data: args._shop_id === LOJA && args._user_id === USUARIO.dona && uid === USUARIO.dona,
           error: null,
         };
+      if (nome === "is_shop_staff")
+        return {
+          data: args._shop_id === LOJA && args._user_id === uid && EQUIPE.has(papel),
+          error: null,
+        };
       if (nome === "is_shop_primary_owner")
         return { data: args._shop_id === LOJA && args._user_id === USUARIO.dona, error: null };
       // o cliente do agendamento é a conta sem papel na loja
@@ -242,7 +257,34 @@ function sessao(papel: string) {
         filtros[col] = val;
         return q;
       };
+      q.gt = (col: string) => {
+        filtros[`${col}>`] = true;
+        return q;
+      };
+      q.order = () => q;
+      // as mensagens da conversa: uma, e nenhuma mais nova que ela
+      q.limit = async () => ({
+        data: filtros["created_at>"]
+          ? []
+          : [{ direction: "inbound", body: "oi", created_at: "2031-01-01T09:00:00Z" }],
+        error: null,
+      });
       q.maybeSingle = async () => {
+        if (tabela === "whatsapp_conversations")
+          return {
+            data: {
+              id: CONVERSA,
+              shop_id: LOJA,
+              phone: "11999990000",
+              client_id: "cli-1",
+              unread_count: 1,
+              last_message_at: "2031-01-01T09:00:00Z",
+            },
+            error: null,
+          };
+        if (tabela === "whatsapp_messages")
+          return { data: { id: MENSAGEM, created_at: "2031-01-01T09:00:00Z" }, error: null };
+        if (tabela === "clients") return { data: null, error: null };
         if (tabela !== "appointments") throw new Error(`leitura inesperada: ${tabela}`);
         const ap = filtros.id;
         const le =
@@ -266,6 +308,8 @@ import {
   pagoDoAtendimento,
   pagoDoMeuAgendamento,
 } from "@/lib/financeiro/pago-no-cancelamento.functions";
+import { analyzeContactAI } from "@/lib/atendimento/contact-ai.functions";
+import { markConversationRead } from "@/lib/atendimento/whatsapp-inbox.functions";
 import { previewVoice } from "@/lib/loja/voice-preview.functions";
 import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia/sofia-barber.functions";
 
@@ -335,6 +379,22 @@ const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = 
   },
   ver_valor_pago_online_do_proprio: (papel) => verPago(AP_PROPRIO, papel),
   ver_valor_pago_online_de_colega: (papel) => verPago(AP_COLEGA, papel),
+  async marcar_conversa_como_lida(papel) {
+    await chamar(
+      markConversationRead,
+      { conversationId: CONVERSA, shopId: LOJA, lastMessageId: MENSAGEM },
+      papel,
+    );
+    return estado.efeitos.includes("update:whatsapp_conversations:unread_count");
+  },
+  async analisar_conversa_pela_ia(papel) {
+    await chamar(
+      analyzeContactAI,
+      { conversation_id: CONVERSA, shop_id: LOJA, force: true },
+      papel,
+    );
+    return estado.efeitos.includes("gastou_ia");
+  },
 };
 
 type Acao = { acao: string; item: number; prova?: string; permitido: string[] };
@@ -353,6 +413,7 @@ beforeAll(async () => {
     "@/lib/infra/rate-limit.server",
     "@/lib/atendimento/tts.server",
     "@/lib/sofia/sofia-barber.server",
+    "@/lib/sofia/ai/ai-router.server",
     "@/lib/agenda/quem-mexe-no-atendimento.server",
     "@/lib/loja/dona-da-loja.server",
   ])
@@ -458,6 +519,9 @@ describe("o banco falso segue a régua das migrações", () => {
   });
   it("is_shop_manager = GERENCIA", () => {
     expect(papeis(definicao("is_shop_manager"))).toEqual([...GERENCIA].sort());
+  });
+  it("is_shop_staff = EQUIPE", () => {
+    expect(papeis(definicao("is_shop_staff"))).toEqual([...EQUIPE].sort());
   });
   it("brizu_dona_da_loja = só a dona", () => {
     expect(papeis(definicao("brizu_dona_da_loja"))).toEqual(["dona"]);
