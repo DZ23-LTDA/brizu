@@ -7,7 +7,7 @@
 -- Prova: a RECEPÇÃO (e a dona) da loja A vê QUAIS clientes têm clube ativo na
 -- loja A, só os ids; assinatura pausada ou de outra loja não entra; o gerente
 -- de OUTRA loja, um usuário logado sem vínculo e o anon são recusados; a RLS de
--- subscriptions continua fechada para a recepção.
+-- subscriptions está fechada para o navegador (20261124003144; antes, só a RLS a fechava para a recepção).
 BEGIN;
 
 DO $guarda$
@@ -80,9 +80,14 @@ BEGIN
   IF ids IS DISTINCT FROM ARRAY['00000000-0000-4000-8000-0000000017c1']::uuid[] THEN
     RAISE EXCEPTION 'FALHOU: recepção recebeu % (esperado só o c1)', ids;
   END IF;
-  -- a RLS de subscriptions continua fechada para a recepção
-  SELECT count(*) INTO n FROM public.subscriptions WHERE shop_id = '00000000-0000-4000-8000-0000000017a1';
-  IF n <> 0 THEN RAISE EXCEPTION 'FALHOU: recepção leu % assinaturas direto (esperado 0)', n; END IF;
+  -- subscriptions fechada para o navegador (20261124003144: sem privilégio nenhum para authenticated): a
+  -- leitura direta dá 42501; só a função SECURITY DEFINER acima enxerga a tabela
+  BEGIN
+    SELECT count(*) INTO n FROM public.subscriptions WHERE shop_id = '00000000-0000-4000-8000-0000000017a1';
+    RAISE EXCEPTION 'FALHOU: recepção leu % assinaturas direto (esperado 42501)', n;
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
   RAISE NOTICE 'recepção vê só quem tem clube ativo nesta loja, sem ler assinaturas: OK';
 END $recepcao$;
 

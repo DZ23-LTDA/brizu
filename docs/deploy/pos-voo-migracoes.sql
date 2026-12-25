@@ -268,12 +268,12 @@ select case
   ) passo3;
 
 -- 4) TRAVA: rotinas sem chamador sem EXECUTE para o navegador (20261124003140). Dá ERRO se qualquer
---    uma das 18 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
+--    uma das 20 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
 --    Tudo certo = uma linha "ok".
 select case
-         when total = 18 and expostas = 0
-           then 'ok: 18 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
-         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 18), expostas=' || expostas)::int::text
+         when total = 20 and expostas = 0
+           then 'ok: 20 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
+         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 20), expostas=' || expostas)::int::text
        end as resultado
   from (
     select count(*) as total,
@@ -294,7 +294,8 @@ select case
              'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
              'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
              'dz23_whatsapp_conversation_action',
-             'check_slot_conflict', 'request_refund', 'create_shop_with_owner')
+             'check_slot_conflict', 'request_refund', 'create_shop_with_owner',
+             'complete_barber_onboarding', 'beauty_team_has_dependencies')
   ) passo4;
 
 
@@ -419,3 +420,30 @@ select case
                  ('public.clients'::regclass, 'a2_brizu_origem_do_email'),
                  ('public.brizu_observacoes_da_ficha'::regclass, 'brizu_observacao_da_ficha'))) as gatilhos
   ) passo6;
+
+-- 7) TRAVA: cinco tabelas de dado de cliente sem uso, fechadas ao navegador (20261124003144). Dá ERRO se anon ou
+--    authenticated tiver qualquer privilégio nelas, se o service_role perder o acesso ou se faltar tabela.
+select case
+         when encontradas = 5 and abertas = 0 and servidor_sem_acesso = 0
+           then 'ok: 5 tabelas (cupom usado, lead, recuperação, indicação, assinatura) fechadas ao navegador'
+         else ('BLOQUEADOR cinco tabelas: encontradas=' || encontradas || ' (esperadas 5), abertas=' || abertas
+               || ', service_role_sem_acesso=' || servidor_sem_acesso)::int::text
+       end as resultado
+  from (
+    select count(*) as encontradas,
+           count(*) filter (
+             where has_any_column_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as abertas,
+           count(*) filter (
+             where not (has_table_privilege('service_role', c.oid, 'SELECT') and has_table_privilege('service_role', c.oid, 'INSERT')
+                    and has_table_privilege('service_role', c.oid, 'UPDATE') and has_table_privilege('service_role', c.oid, 'DELETE'))) as servidor_sem_acesso
+      from pg_class c
+     where c.relnamespace = 'public'::regnamespace
+       and c.relname in ('coupon_redemptions',
+             'marketplace_leads',
+             'recovery_log',
+             'referrals',
+             'subscriptions')
+  ) passo7;

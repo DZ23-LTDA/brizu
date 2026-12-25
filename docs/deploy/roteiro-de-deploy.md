@@ -1507,6 +1507,23 @@ gatilho e a função `brizu_confirmar_fuso_da_loja`. Não muda `shops.timezone` 
 - **Voltar atrás:** primeiro o app, depois
   `docs/deploy/rollback/20261124003260-desfaz-fuso-sugerido-e-confirmado.sql`. Perde as respostas das lojas.
 
+### 1.44 Duas rotinas e cinco tabelas sem chamador perdem o acesso do navegador (migração 003144, limpeza)
+
+`public.complete_barber_onboarding(uuid)` só é chamada por `public.brizu_assistente_publicar`, que é
+SECURITY DEFINER (executa como dono), e `public.beauty_team_has_dependencies(uuid, uuid[])` não tem chamador
+nenhum. Cinco tabelas com dado de cliente (`coupon_redemptions`, `marketplace_leads`, `recovery_log`, `referrals`,
+`subscriptions`) não têm uso no app e nenhum leitor que dependa do privilégio de
+quem chama (conferido no banco). A migração só faz REVOKE de `PUBLIC`, `anon` e `authenticated` (o `service_role` e o
+dono ficam; nada é apagado) e prova na própria transação. O selo de assinante da agenda continua: ele vem de
+`brizu_clientes_com_clube`, SECURITY DEFINER. O registro `tests/unit/rotinas-expostas.json` passa a exigir, no
+chamador "sql", um objeto de banco de verdade (função, política, gatilho ou view que chama a rotina), e dá erro se
+esse objeto for apagado numa migração posterior.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4).
+- **Depois da migração:** o passo 4 do `pos-voo-migracoes.sql` cobre as 20 rotinas e o passo 7 as cinco tabelas.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003144-desfaz-revoga-rotinas-e-tabelas-sem-chamador.sql` devolve os
+  privilégios. ATENÇÃO: reabre dado de cliente à API direta; só se uma tela depender disso.
+
 ---
 
 ## Etapa 2 — Abrir a janela

@@ -27,13 +27,6 @@
       "arquivo": "src/components/admin/aviso-de-prontidao.tsx"
     }
   },
-  "beauty_team_has_dependencies": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql"
-    }
-  },
   "book_appointment_customer": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -86,7 +79,7 @@
   "brizu_barrar_sessao_revogada": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
-      "tipo": "sql",
+      "tipo": "config-do-papel",
       "arquivo": "supabase/migrations/20261124002830_brizu_barrar_sessao_revogada.sql"
     }
   },
@@ -94,7 +87,9 @@
     "papeis": ["anon", "authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124003100_brizu_busca_tem_horario.sql"
+      "arquivo": "supabase/migrations/20261124003115_brizu_busca_sem_acento.sql",
+      "objeto": "FUNCTION",
+      "nome": "search_barber_catalog"
     }
   },
   "brizu_checkin_atendimento": {
@@ -199,7 +194,9 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124003125_brizu_matriz_de_papeis.sql"
+      "arquivo": "supabase/migrations/20261124003125_brizu_matriz_de_papeis.sql",
+      "objeto": "POLICY",
+      "nome": "no_show: so a dona le"
     }
   },
   "brizu_feriados_nacionais": {
@@ -248,14 +245,18 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124002210_brizu_comandas_leitura_por_papel.sql"
+      "arquivo": "supabase/migrations/20261124002210_brizu_comandas_leitura_por_papel.sql",
+      "objeto": "POLICY",
+      "nome": "comandas_leitura_recepcao_do_dia"
     }
   },
   "brizu_limpar_reserva_ao_sair_de_pendente": {
     "papeis": ["PUBLIC"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124001560_brizu_reserva_aguardando_pagamento.sql"
+      "arquivo": "supabase/migrations/20261124001560_brizu_reserva_aguardando_pagamento.sql",
+      "objeto": "TRIGGER",
+      "nome": "brizu_reserva_ao_sair_de_pendente"
     }
   },
   "brizu_medicao_de_retorno": {
@@ -318,14 +319,18 @@
     "papeis": ["PUBLIC"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000800_brizu_feriados.sql"
+      "arquivo": "supabase/migrations/20261124000800_brizu_feriados.sql",
+      "objeto": "TRIGGER",
+      "nome": "trg_brizu_profissional_espera_feriados"
     }
   },
   "brizu_ramos_texto": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000700_brizu_busca_por_ramo.sql"
+      "arquivo": "supabase/migrations/20261124003115_brizu_busca_sem_acento.sql",
+      "objeto": "FUNCTION",
+      "nome": "search_barber_catalog"
     }
   },
   "brizu_salvar_ficha": {
@@ -346,14 +351,18 @@
     "papeis": ["PUBLIC"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124001480_brizu_fuso_unico.sql"
+      "arquivo": "supabase/migrations/20261124001480_brizu_fuso_unico.sql",
+      "objeto": "TRIGGER",
+      "nome": "trg_shops_fuso_unico"
     }
   },
   "brizu_slug_cidade": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124002140_brizu_cidade_antes_do_limite.sql"
+      "arquivo": "supabase/migrations/20261124002770_brizu_inicio_pelo_profissional.sql",
+      "objeto": "VIEW",
+      "nome": "marketplace_shops"
     }
   },
   "brizu_sofia_receita_atendimentos": {
@@ -374,21 +383,27 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql"
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "POLICY",
+      "nome": "calendar_busy_blocks_read"
     }
   },
   "caller_owns_professional_calendar": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql"
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "POLICY",
+      "nome": "pct_modify_owner_only"
     }
   },
   "caller_was_served_by_shop": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql"
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "POLICY",
+      "nome": "Reviewer can reply"
     }
   },
   "can_manage_inventory": {
@@ -417,13 +432,6 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/routes/_authenticated/professional.agenda.tsx"
-    }
-  },
-  "complete_barber_onboarding": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124001100_brizu_assistente_transacional.sql"
     }
   },
   "consume_package_session": {
@@ -507,21 +515,27 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124001100_brizu_assistente_transacional.sql"
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "POLICY",
+      "nome": "dz23_professional_limit"
     }
   },
   "eh_agendamento_do_usuario": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124002330_brizu_agendado_por.sql"
+      "arquivo": "supabase/migrations/20261124003035_brizu_duracao_zero_no_motor.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_remarcar_nucleo"
     }
   },
   "eh_cliente_do_usuario": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124001870_brizu_lojas_dos_agendamentos_do_cliente.sql"
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "VIEW",
+      "nome": "client_booked_professionals"
     }
   },
   "enqueue_whatsapp_media": {
@@ -598,7 +612,9 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124002050_brizu_convite_pre_cadastro_atomico.sql"
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "FUNCTION",
+      "nome": "pre_registration_metrics"
     }
   },
   "list_professionals_admin": {
@@ -640,7 +656,9 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql"
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "POLICY",
+      "nome": "Comm: professional reads own"
     }
   },
   "politica_de_cancelamento_do_agendamento": {

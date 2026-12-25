@@ -15,8 +15,11 @@ const roteiro = readFileSync("scripts/cutover/reconciliar-acl-funcoes.sql", "utf
 const registro = JSON.parse(readFileSync("tests/unit/rotinas-expostas.json", "utf8")) as Registro;
 const ler = (arquivo: string) => (existsSync(arquivo) ? readFileSync(arquivo, "utf8") : null);
 const expostas = lerExpostas(roteiro);
+const migracoes = readdirSync("supabase/migrations")
+  .filter((f) => f.endsWith(".sql"))
+  .map((f) => `supabase/migrations/${f}`);
 
-/** As 18 rotinas que a 20261124003140 deixou sem EXECUTE para o navegador, por falta de chamador. */
+/** As 20 rotinas que a 20261124003140 deixou sem EXECUTE para o navegador, por falta de chamador. */
 const SEM_CHAMADOR = [
   "beauty_onboarding_readiness",
   "complete_beauty_onboarding",
@@ -36,11 +39,13 @@ const SEM_CHAMADOR = [
   "check_slot_conflict",
   "request_refund",
   "create_shop_with_owner",
+  "complete_barber_onboarding",
+  "beauty_team_has_dependencies",
 ];
 
 describe("rotinas de public que o navegador executa: todas com chamador", () => {
   it("o registro fechado bate com o roteiro do corte e cada chamador existe", () => {
-    expect(conferir(expostas, registro, ler)).toEqual([]);
+    expect(conferir(expostas, registro, ler, migracoes)).toEqual([]);
   });
 
   it("o roteiro do corte tem o que ler (nenhum falso verde por arquivo vazio)", () => {
@@ -48,7 +53,7 @@ describe("rotinas de public que o navegador executa: todas com chamador", () => 
     expect(expostas.has("is_shop_manager")).toBe(true);
   });
 
-  it("as 18 rotinas sem chamador (20261124003140) não estão expostas", () => {
+  it("as 20 rotinas sem chamador (3140 e 3144) não estão expostas", () => {
     for (const nome of SEM_CHAMADOR) {
       expect(expostas.has(nome), nome).toBe(false);
     }
@@ -58,7 +63,7 @@ describe("rotinas de public que o navegador executa: todas com chamador", () => 
     expect(sobrecargasExpostas(roteiro)).toEqual([]);
   });
 
-  it("as 18 rotinas sem chamador continuam sem chamador no app (se uma ganhar tela, devolva o GRANT numa migração e registre o chamador)", () => {
+  it("as 20 rotinas sem chamador continuam sem chamador no app (se uma ganhar tela, devolva o GRANT numa migração e registre o chamador)", () => {
     const nomes = SEM_CHAMADOR.map((n) => new RegExp(`["'\`]${n}["'\`]`));
     const achados: string[] = [];
     const varrer = (dir: string) => {
@@ -152,19 +157,93 @@ describe("o próprio inventário reprova o que deve reprovar (mutações)", () =
     expect(conferir(base, outroNome, lerOutro).join("\n")).toMatch(/não usa a rotina/);
   });
 
-  it("tipo sql: a declaração e o comentário não contam, a chamada conta", () => {
-    const sql: Registro = {
+  describe("tipo sql: o chamador é um objeto de banco de verdade", () => {
+    const MIG = "supabase/migrations/20261124000001_x.sql";
+    const sqlReg = (
+      objeto: "FUNCTION" | "POLICY" | "TRIGGER" | "VIEW",
+      nome: string,
+    ): Registro => ({
       fazer_algo: {
         papeis: ["authenticated"],
-        chamador: { tipo: "sql", arquivo: "supabase/migrations/20261124000001_x.sql" },
+        chamador: { tipo: "sql", arquivo: MIG, objeto, nome },
       },
-    };
-    expect(conferir(base, sql, lerFalso)).toEqual([]);
-    const soDeclara = (a: string) =>
-      a === "supabase/migrations/20261124000001_x.sql"
-        ? "CREATE FUNCTION public.fazer_algo() RETURNS void AS $$ BEGIN END $$;\n-- fazer_algo\nGRANT EXECUTE ON FUNCTION public.fazer_algo() TO authenticated;"
-        : null;
-    expect(conferir(base, sql, soDeclara).join("\n")).toMatch(/não usa a rotina/);
+    });
+    const migracao = [
+      "CREATE FUNCTION public.fazer_algo() RETURNS void AS $$ BEGIN END $$;",
+      "-- fazer_algo() comentado",
+      "CREATE POLICY ve_so_da_loja ON public.t FOR SELECT USING (public.fazer_algo());",
+      "CREATE OR REPLACE FUNCTION public.outra() RETURNS void AS $f$ BEGIN PERFORM public.fazer_algo(); END $f$;",
+      "CREATE VIEW public.v AS SELECT 1 AS um;",
+      "RAISE NOTICE 'fazer_algo(' ;",
+      "COMMENT ON FUNCTION public.fazer_algo() IS 'fazer_algo() e usada pela politica';",
+      "",
+    ].join("\n");
+    const lerMig = (a: string) => (a === MIG ? migracao : null);
+
+    it("política e função que de fato chamam a rotina valem", () => {
+      expect(conferir(base, sqlReg("POLICY", "ve_so_da_loja"), lerMig, [MIG])).toEqual([]);
+      expect(conferir(base, sqlReg("FUNCTION", "outra"), lerMig, [MIG])).toEqual([]);
+    });
+
+    it("o próprio CREATE da rotina, o comentário, o COMMENT ON e um texto solto não valem", () => {
+      const erros = conferir(base, sqlReg("FUNCTION", "fazer_algo"), lerMig, [MIG]).join("\n");
+      expect(erros).toMatch(/não usa a rotina/);
+      expect(conferir(base, sqlReg("VIEW", "v"), lerMig, [MIG]).join("\n")).toMatch(
+        /não usa a rotina/,
+      );
+      expect(conferir(base, sqlReg("POLICY", "nao_existe"), lerMig, [MIG]).join("\n")).toMatch(
+        /não usa a rotina|foi apagado/,
+      );
+    });
+
+    it("um CREATE comentado e um comentário no fim da instrução não enganam o parser", () => {
+      const comentado =
+        "-- CREATE POLICY fantasma ON public.t USING (public.fazer_algo());\nCREATE POLICY real ON public.t USING (true); -- fim; fazer_algo(\nSELECT 1;";
+      const ler2 = (a: string) => (a === MIG ? comentado : null);
+      expect(conferir(base, sqlReg("POLICY", "fantasma"), ler2, [MIG]).join("\n")).toMatch(
+        /não usa a rotina|foi apagado/,
+      );
+      expect(conferir(base, sqlReg("POLICY", "real"), ler2, [MIG]).join("\n")).toMatch(
+        /não usa a rotina/,
+      );
+    });
+
+    it("objeto apagado por migração posterior deixa de valer como chamador", () => {
+      const depois = "supabase/migrations/20261124000002_y.sql";
+      const lerAmbas = (a: string) =>
+        a === depois ? "DROP POLICY IF EXISTS ve_so_da_loja ON public.t;" : lerMig(a);
+      const erros = conferir(base, sqlReg("POLICY", "ve_so_da_loja"), lerAmbas, [MIG, depois]).join(
+        "\n",
+      );
+      expect(erros).toMatch(/foi apagado numa migração posterior/);
+      // recriado depois do DROP: volta a valer
+      const recria = "supabase/migrations/20261124000003_z.sql";
+      const lerTres = (a: string) =>
+        a === recria
+          ? "CREATE POLICY ve_so_da_loja ON public.t FOR SELECT USING (public.fazer_algo());"
+          : lerAmbas(a);
+      expect(
+        conferir(base, sqlReg("POLICY", "ve_so_da_loja"), lerTres, [MIG, depois, recria]),
+      ).toEqual([]);
+    });
+
+    it("config do papel (db_pre_request) vale só com a linha de configuração", () => {
+      const cfg = "supabase/migrations/20261124000004_c.sql";
+      const reg: Registro = {
+        fazer_algo: {
+          papeis: ["authenticated"],
+          chamador: { tipo: "config-do-papel", arquivo: cfg },
+        },
+      };
+      const com = (a: string) =>
+        a === cfg
+          ? "ALTER ROLE authenticator SET pgrst.db_pre_request = 'public.fazer_algo';"
+          : null;
+      const sem = (a: string) =>
+        a === cfg ? "-- db_pre_request fazer_algo\nSELECT 'fazer_algo';" : null;
+      expect(conferir(base, reg, com)).toEqual([]);
+      expect(conferir(base, reg, sem).join("\n")).toMatch(/não usa a rotina/);
+    });
   });
 
   it("teste ou tipo gerado não vale como chamador do app", () => {

@@ -19,9 +19,13 @@
 
 export type Papel = "anon" | "authenticated" | "PUBLIC";
 
+/** Objeto de banco que chama a rotina: o chamador "sql" tem de ser um deles, não só o nome solto no texto. */
+export type ObjetoDoBanco = "FUNCTION" | "POLICY" | "TRIGGER" | "VIEW";
+
 export type Chamador =
   | { tipo: "app"; arquivo: string }
-  | { tipo: "sql"; arquivo: string }
+  | { tipo: "sql"; arquivo: string; objeto: ObjetoDoBanco; nome: string }
+  | { tipo: "config-do-papel"; arquivo: string }
   | { tipo: "teste-de-paridade"; arquivo: string }
   | { tipo: "pendente"; motivo: string };
 
@@ -64,6 +68,79 @@ export function sobrecargasExpostas(roteiro: string): string[] {
   return [...assinaturas].filter(([, s]) => s.size > 1).map(([n]) => n);
 }
 
+const semComentarioSql = (s: string) => s.replace(/--.*$/gm, (c) => " ".repeat(c.length));
+
+const CRIA =
+  /^CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?(FUNCTION|POLICY|TRIGGER|MATERIALIZED\s+VIEW|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?("[^"]+"|[\w.]+)/gim;
+const TAG = /\$[A-Za-z_0-9]*\$/g;
+
+type Objeto = { objeto: ObjetoDoBanco; nome: string; inicio: number; texto: string };
+
+/** Os CREATE de função, política, gatilho e view de um arquivo de migração, com o corpo de cada um. */
+export function objetosDoSql(bruto: string): Objeto[] {
+  // sem comentários desde o começo (os índices ficam iguais: viram espaços): um `-- CREATE POLICY ...` ou um
+  // `);  -- ok` não cria objeto nem muda onde a instrução termina
+  const sql = semComentarioSql(bruto);
+  const out: Objeto[] = [];
+  for (const m of sql.matchAll(CRIA)) {
+    const tipo = m[1]!.toUpperCase();
+    const objeto = (tipo.includes("VIEW") ? "VIEW" : tipo) as ObjetoDoBanco;
+    const nome = m[2]!.replace(/"/g, "").split(".").pop()!;
+    const ini = m.index!;
+    const depois = ini + m[0].length;
+    let fim = sql.length;
+    if (objeto === "FUNCTION") {
+      TAG.lastIndex = depois;
+      const a = TAG.exec(sql);
+      if (!a) continue;
+      const b = sql.indexOf(a[0], a.index + a[0].length);
+      fim = b >= 0 ? b + a[0].length : sql.length;
+    } else {
+      const resto = sql.slice(depois);
+      const f = /;[ \t]*$/m.exec(resto);
+      fim = f ? depois + f.index + f[0].length : sql.length;
+    }
+    out.push({ objeto, nome, inicio: ini, texto: sql.slice(ini, fim) });
+  }
+  return out;
+}
+
+/** O objeto (kind+nome) chama a rotina? Devolve a linha (1 = primeira do arquivo) ou null. */
+function linhaDaChamadaNoObjeto(sql: string, nome: string, o: Objeto): number | null {
+  const corpo = semComentarioSql(o.texto);
+  const re = new RegExp(`(?<![A-Za-z0-9_])(?:public\\.)?${nome}\\s*\\(`);
+  const m = re.exec(corpo);
+  if (!m) return null;
+  return sql.slice(0, o.inicio + m.index).split("\n").length;
+}
+
+/** Última palavra sobre o objeto nas migrações, em ordem: criado (vivo) ou apagado (morto). */
+export function objetoVive(
+  objeto: ObjetoDoBanco,
+  nome: string,
+  migracoes: string[],
+  ler: (arquivo: string) => string | null,
+): boolean {
+  let vivo = false;
+  const kind = objeto === "VIEW" ? "(?:MATERIALIZED\\s+)?VIEW" : objeto;
+  const drop = new RegExp(
+    `^DROP\\s+${kind}\\s+(?:IF\\s+EXISTS\\s+)?(?:[\\w."]+\\.)?"?${nome}"?(?![\\w])`,
+    "im",
+  );
+  for (const arq of [...migracoes].sort()) {
+    const sql = ler(arq);
+    if (sql === null) continue;
+    const eventos: Array<[number, boolean]> = [];
+    for (const o of objetosDoSql(sql))
+      if (o.objeto === objeto && o.nome === nome) eventos.push([o.inicio, true]);
+    const d = drop.exec(sql);
+    if (d) eventos.push([d.index, false]);
+    eventos.sort((a, b) => a[0] - b[0]);
+    for (const [, v] of eventos) vivo = v;
+  }
+  return vivo;
+}
+
 const ASPAS = (nome: string) => new RegExp(`["'\`]${nome}["'\`]`);
 const PALAVRA = (nome: string) => new RegExp(`(?<![A-Za-z0-9_])${nome}(?![A-Za-z0-9_])`);
 // linha que só declara, concede, comenta ou apaga a rotina (não é um uso)
@@ -78,6 +155,14 @@ export function linhaDoChamador(
 ): number | null {
   const texto = ler(chamador.arquivo);
   if (texto === null) return null;
+  if (chamador.tipo === "sql") {
+    for (const o of objetosDoSql(texto)) {
+      if (o.objeto !== chamador.objeto || o.nome !== chamador.nome || o.nome === nome) continue;
+      const l = linhaDaChamadaNoObjeto(texto, nome, o);
+      if (l !== null) return l;
+    }
+    return null;
+  }
   const linhas = texto.split("\n");
   for (let i = 0; i < linhas.length; i++) {
     const l = linhas[i]!;
@@ -86,6 +171,9 @@ export function linhaDoChamador(
       // comentário não é chamada
       if (corte.startsWith("//") || corte.startsWith("*") || corte.startsWith("/*")) continue;
       if (ASPAS(nome).test(l)) return i + 1;
+    } else if (chamador.tipo === "config-do-papel") {
+      if (l.trimStart().startsWith("--")) continue;
+      if (/db_pre_request/i.test(l) && PALAVRA(nome).test(l)) return i + 1;
     } else {
       if (l.trimStart().startsWith("--")) continue;
       if (!PALAVRA(nome).test(l)) continue;
@@ -101,6 +189,7 @@ export function conferir(
   expostas: Map<string, Papel[]>,
   registro: Registro,
   ler: (arquivo: string) => string | null,
+  migracoes: string[] = [],
 ): string[] {
   const erros: string[] = [];
   for (const [nome, papeis] of expostas) {
@@ -140,8 +229,17 @@ export function conferir(
       erros.push(`${nome}: teste ou tipo gerado não conta como chamador (${c.arquivo})`);
       continue;
     }
-    if (c.tipo === "sql" && !c.arquivo.startsWith("supabase/migrations/")) {
-      erros.push(`${nome}: chamador "sql" tem de ser uma migração (${c.arquivo})`);
+    if (
+      (c.tipo === "sql" || c.tipo === "config-do-papel") &&
+      !c.arquivo.startsWith("supabase/migrations/")
+    ) {
+      erros.push(`${nome}: chamador "${c.tipo}" tem de ser uma migração (${c.arquivo})`);
+      continue;
+    }
+    if (c.tipo === "sql" && migracoes.length > 0 && !objetoVive(c.objeto, c.nome, migracoes, ler)) {
+      erros.push(
+        `${nome}: o ${c.objeto} ${c.nome} que a chamaria foi apagado numa migração posterior; sem chamador vivo, tire o EXECUTE`,
+      );
       continue;
     }
     if (c.tipo === "teste-de-paridade" && !/^(tests|supabase\/verificacoes)\//.test(c.arquivo)) {

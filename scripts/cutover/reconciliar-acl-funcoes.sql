@@ -62,7 +62,7 @@ GRANT EXECUTE ON ROUTINE public.barber_onboarding_readiness(uuid) TO authenticat
 REVOKE EXECUTE ON ROUTINE public.beauty_onboarding_readiness(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.beauty_onboarding_readiness(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.beauty_team_has_dependencies(uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.beauty_team_has_dependencies(uuid,uuid[]) TO authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.beauty_team_has_dependencies(uuid,uuid[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,boolean,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.book_appointment_admin(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
@@ -525,7 +525,6 @@ REVOKE EXECUTE ON ROUTINE public.clients_self_update_guard() FROM PUBLIC, anon, 
 REVOKE EXECUTE ON ROUTINE public.complete_appointment_with_consumption(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.complete_appointment_with_consumption(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.complete_barber_onboarding(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.complete_barber_onboarding(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.complete_beauty_onboarding(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.complete_beauty_onboarding(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.complete_sofia_dispatch_outbox(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
