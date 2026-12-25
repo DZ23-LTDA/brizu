@@ -80,6 +80,7 @@ type ResumoPagamentos = {
   total_brl: number;
   avg_ticket_brl: number;
   top_payment_method: string | null;
+  /** partes por forma: a comanda paga em duas partes conta em duas; não somar para contar comandas */
   methods_breakdown: Record<string, number>;
 };
 

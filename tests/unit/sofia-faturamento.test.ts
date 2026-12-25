@@ -147,6 +147,28 @@ describe("query_payments (resumoDosPagamentos)", () => {
     });
   });
 
+  it("comanda de 50 com 20 online: 1 comanda, ticket de 50", async () => {
+    const { cliente } = banco({
+      brizu_financeiro_pagamentos: {
+        data: {
+          linhas: [
+            { metodo: "cash", quantidade: 1, liquido_cents: 3000 },
+            { metodo: "online", quantidade: 1, liquido_cents: 2000 },
+          ],
+          comandas: 1,
+          fechada_sem_data: null,
+        },
+        error: null,
+      },
+    });
+    expect(await resumoDosPagamentos(cliente, LOJA, 30, AGORA)).toMatchObject({
+      comandas_closed: 1,
+      total_brl: 50,
+      avg_ticket_brl: 50,
+      methods_breakdown: { cash: 1, online: 1 },
+    });
+  });
+
   it("dona sem comanda no período: zeros", async () => {
     const { cliente } = banco({
       brizu_financeiro_pagamentos: {

@@ -1182,7 +1182,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_payments: tool({
             description:
-              "Resumo de pagamentos via comandas fechadas nos últimos N dias: total, ticket médio, método mais usado.",
+              "Resumo de pagamentos via comandas fechadas nos últimos N dias: total, ticket médio, método mais usado. O número de comandas é comandas_closed. methods_breakdown conta partes por forma: a comanda paga em duas partes (online e no local) aparece em duas formas, então NÃO some methods_breakdown para contar comandas.",
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_payments", async ({ days }: { days: number }) => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };

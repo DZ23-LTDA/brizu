@@ -209,7 +209,11 @@ describe("Comanda: o que já foi pago online", () => {
     mocks.online = pago(6000);
     mocks.fechar.mockReturnValue(fechou({ pago_online_cents: 5000, sobra_online_cents: 1000 }));
     abrir();
-    expect(await screen.findByText(/pagos R\$\s*10,00 online a mais/)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        /R\$\s*10,00 online a mais do que o total\. A devolução é feita pela Agenda/,
+      ),
+    ).toBeTruthy();
     fireEvent.click(await botaoFechar(/receber/));
     await waitFor(() =>
       expect(mocks.aviso).toHaveBeenCalledWith(expect.stringMatching(/R\$\s*10,00 online a mais/)),

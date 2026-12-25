@@ -9,7 +9,7 @@ export const TEXTOS_DO_ONLINE = {
   descontaAoFechar: (centavos: number) =>
     `${formatarReais(centavos)} já pagos online serão descontados ao fechar.`,
   sobra: (centavos: number) =>
-    `Foram pagos ${formatarReais(centavos)} online a mais do que o total. A pessoa responsável pelo estabelecimento pode devolver pela Agenda.`,
+    `Foram pagos ${formatarReais(centavos)} online a mais do que o total. A devolução é feita pela Agenda, por quem é responsável pelo estabelecimento.`,
   comandaContinuaAberta:
     "Este atendimento tem uma comanda aberta com outros itens, e ela continua aberta. Confira em Comandas.",
 };
