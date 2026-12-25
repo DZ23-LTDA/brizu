@@ -266,6 +266,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_ficha_corrigir_telefone(uuid,text) FROM P
 GRANT EXECUTE ON ROUTINE public.brizu_ficha_corrigir_telefone(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_ficha_pelo_whatsapp(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ficha_pelo_whatsapp(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_do_mes(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_financeiro_do_mes(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_lancamentos(uuid,date,timestamp with time zone,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_financeiro_lancamentos(uuid,date,timestamp with time zone,uuid,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with time zone,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_kpis(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;

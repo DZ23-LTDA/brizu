@@ -49,7 +49,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     for (const h of handlers) {
       // só código: comentário que cite a RPC não conta como conferência
       const codigo = h.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-      const chamada = codigo.indexOf('rpc("is_shop_primary_owner"');
+      const chamada = codigo.indexOf('rpc("brizu_dona_da_loja"');
       expect(chamada, "a RPC da dona é CHAMADA no handler").toBeGreaterThan(-1);
       // antes dela, nenhuma leitura nem escrita (autorizar antes de tocar no banco)
       expect(codigo.slice(0, chamada)).not.toMatch(/\.(from|rpc|update|insert|delete|upsert)\(/);
@@ -63,7 +63,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   it("P0-PRIMARY-OWNER — dinheiro, credenciais e acessos exigem o proprietário real", () => {
     for (const file of [
       "src/lib/financeiro/stripe-checkout.functions.ts",
-      "src/lib/financeiro/receivables.functions.ts",
+      // Recebimentos é da dona ou da sócia (brizu_dona_da_loja): conferido em P1-FIN-RBAC
       "src/lib/loja/shop-access.functions.ts",
       "src/lib/atendimento/whatsapp-hub.functions.ts",
       "src/lib/conta/auth-api.server.ts",

@@ -66,7 +66,7 @@ type Leituras = {
   rpcs: Array<{ nome: string; args: unknown }>;
 };
 type Opcoes = {
-  /** resposta de is_shop_primary_owner (padrão: é a dona) */
+  /** resposta de brizu_dona_da_loja (padrão: é a dona) */
   dona?: boolean | null;
   /** a RPC de autorização falha (queda do banco, não "não é a dona") */
   rpcFalha?: boolean;
@@ -101,7 +101,7 @@ function contexto(linhas: Linha[], leituras: Leituras, opcoes: Opcoes = {}) {
     supabase: {
       rpc: (nome: string, args: unknown) => {
         leituras.rpcs.push({ nome, args });
-        if (nome === "is_shop_primary_owner") {
+        if (nome === "brizu_dona_da_loja") {
           if (opcoes.rpcFalha)
             return Promise.resolve({ data: null, error: { message: "conexão caiu" } });
           return Promise.resolve({
@@ -287,11 +287,11 @@ describe("autorização de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
   it("pergunta ao banco se é a dona desta loja ANTES de qualquer leitura", async () => {
     const r = await listar(undefined);
     expect(r.leituras.rpcs[0]).toEqual({
-      nome: "is_shop_primary_owner",
+      nome: "brizu_dona_da_loja",
       args: { _shop_id: LOJA, _user_id: "dona" },
     });
     expect(r.leituras.rpcs.map((c) => c.nome)).toEqual([
-      "is_shop_primary_owner",
+      "brizu_dona_da_loja",
       "brizu_financeiro_recebimentos_lista",
       "brizu_financeiro_recebimentos_kpis",
     ]);
@@ -372,7 +372,7 @@ describe("autorização de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
     const leituras = novasLeituras();
     await expect(chamar(undefined, COMANDAS, leituras, opcoes)).rejects.toThrow(/restrito ao dono/);
     expect(leituras.comandas).toBe(0);
-    expect(leituras.rpcs.map((c) => c.nome)).toEqual(["is_shop_primary_owner"]);
+    expect(leituras.rpcs.map((c) => c.nome)).toEqual(["brizu_dona_da_loja"]);
   });
 
   it("checagem que FALHA (queda do banco): erro técnico com log, nunca 'restrito ao dono'", async () => {
@@ -382,7 +382,7 @@ describe("autorização de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
     await expect(resultado).rejects.toThrow(/Não foi possível conferir o acesso ao financeiro/);
     await expect(resultado).rejects.not.toThrow(/restrito/);
     expect(leituras.comandas).toBe(0);
-    expect(leituras.rpcs.map((c) => c.nome)).toEqual(["is_shop_primary_owner"]);
+    expect(leituras.rpcs.map((c) => c.nome)).toEqual(["brizu_dona_da_loja"]);
     expect(erro).toHaveBeenCalledWith(
       "[recebimentos] checagem da dona falhou",
       expect.objectContaining({ shop_id: LOJA, motivo: "conexão caiu" }),

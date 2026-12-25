@@ -114,6 +114,26 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "ler_recebimentos",
+      "item": 15,
+      "rota": "/admin/financeiro/recebimentos",
+      "regra": "Pedido do orquestrador (25/12, R63): Recebimentos e Pagamentos na mesma régua das telas da dona (public.brizu_dona_da_loja): brizu_financeiro_recebimentos_kpis, _recebimentos_lista e _pagamentos, migração 20261124003153. Antes, só a principal, e a sócia era recusada.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ler_receita_pela_sofia",
+      "item": 15,
+      "regra": "Pedido do orquestrador (25/12, R63): a receita pela Sofia (brizu_sofia_receita_atendimentos) na mesma régua (public.brizu_dona_da_loja), migração 20261124003153. O gerente continua sem ver faturamento (R24).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ler_financeiro_do_mes",
+      "item": 15,
+      "rota": "/admin/financeiro",
+      "regra": "Pedido do orquestrador (25/12, R63): o mês e os lançamentos somados no banco (brizu_financeiro_do_mes e brizu_financeiro_lancamentos) só para a dona, principal ou sócia, migração 20261124003153.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
       "acao": "concluir_atendimento_proprio",
       "item": 1,
       "rodada": 2,

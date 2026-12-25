@@ -138,8 +138,11 @@ describe("matriz de papéis", () => {
       "lancar_bloqueio_semanal",
       "ler_comissoes_de_outro_profissional",
       "ler_eventos_de_falta",
+      "ler_financeiro_do_mes",
       "ler_lancamentos_financeiros",
       "ler_observacao_da_ficha",
+      "ler_recebimentos",
+      "ler_receita_pela_sofia",
       "marcar_conversa_como_lida",
       "marcar_falta_de_colega",
       "marcar_falta_do_proprio",
@@ -253,16 +256,19 @@ describe("matriz de papéis", () => {
       "fechar_caixa",
       "ler_comissoes_de_outro_profissional",
       "ler_eventos_de_falta",
+      "ler_financeiro_do_mes",
       "ler_lancamentos_financeiros",
       "ler_observacao_da_ficha",
+      "ler_recebimentos",
       "pagar_comissoes",
       "previa_do_esperado_em_caixa_confere",
       "salvar_ficha_com_observacao",
       "vender_pacote",
     ]);
     for (const a of telas) {
-      // a rota é uma tela que existe (um erro de digitação não passa calado)
-      expect(existsSync(`src/routes/_authenticated${a.rota}.tsx`), a.rota).toBe(true);
+      // a rota é uma tela que existe (um erro de digitação não passa calado); a subtela é tela.subtela.tsx
+      const arquivo = a.rota!.replace(/^(\/admin\/[^/]+)\//, "$1.");
+      expect(existsSync(`src/routes/_authenticated${arquivo}.tsx`), a.rota).toBe(true);
       for (const papel of matriz.papeis) {
         const abre = assertAdminAccess(PAPEL_DO_PAINEL[papel]!, a.rota!).ok;
         if (abre !== a.permitido.includes(papel))

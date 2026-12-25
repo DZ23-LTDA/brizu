@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DollarSign, Plus, Loader2, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,7 +8,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
+import {
+  lerLancamentosDoMes,
+  lerMesFinanceiro,
+  type PaginaDeLancamentos,
+} from "@/lib/financeiro/livro-do-mes";
 import { formatDateBR } from "@/lib/comum/format";
+import { hojeNaLoja } from "@/lib/shop-clock";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -60,11 +67,6 @@ function FinanceiroGeral() {
   const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
 
-  const monthStart = useMemo(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-  }, []);
-
   const cats = useQuery({
     queryKey: ["fin-cats", shop?.id],
     enabled: !!shop?.id,
@@ -79,21 +81,24 @@ function FinanceiroGeral() {
     },
   });
 
-  const entries = useQuery({
-    queryKey: ["fin-entries", shop?.id, monthStart],
+  // somados no banco: a lista vem em páginas e nunca decide o total
+  const mes = useQuery({
+    queryKey: ["fin-mes", shop?.id],
     enabled: !!shop?.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("finance_entries")
-        .select("*, finance_categories(name)")
-        .eq("shop_id", shop!.id)
-        .gte("entry_date", monthStart)
-        .order("entry_date", { ascending: false })
-        .limit(500);
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: () => lerMesFinanceiro(shop!.id),
   });
+  const lancamentos = useInfiniteQuery({
+    queryKey: ["fin-lancamentos", shop?.id],
+    enabled: !!shop?.id,
+    initialPageParam: null as PaginaDeLancamentos["proximo"],
+    queryFn: ({ pageParam }) => lerLancamentosDoMes(shop!.id, pageParam),
+    getNextPageParam: (pagina) => pagina.proximo,
+  });
+  const itens = lancamentos.data?.pages.flatMap((pagina) => pagina.itens) ?? [];
+  const lerDeNovo = () => {
+    void mes.refetch();
+    if (lancamentos.isError) void lancamentos.refetch();
+  };
 
   const [form, setForm] = useState({
     kind: "income" as "income" | "expense",
@@ -112,6 +117,8 @@ function FinanceiroGeral() {
         amount_cents: cents,
         description: form.description || null,
         category_id: form.category_id || null,
+        // o dia no fuso da loja, o mesmo que brizu_financeiro_do_mes usa (sem a data, o banco grava em UTC)
+        entry_date: hojeNaLoja(new Date(), shop!.timezone),
         created_by: user!.id,
       });
       if (error) throw error;
@@ -119,7 +126,8 @@ function FinanceiroGeral() {
     onSuccess: () => {
       toast.success("Lançamento criado");
       setForm({ kind: "income", amount: "", description: "", category_id: "" });
-      qc.invalidateQueries({ queryKey: ["fin-entries", shop?.id, monthStart] });
+      qc.invalidateQueries({ queryKey: ["fin-mes", shop?.id] });
+      qc.invalidateQueries({ queryKey: ["fin-lancamentos", shop?.id] });
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
@@ -141,35 +149,13 @@ function FinanceiroGeral() {
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
-  // KPIs
-  const totals = useMemo(() => {
-    const list = entries.data ?? [];
-    const income = list
-      .filter((e) => e.kind === "income")
-      .reduce((s: number, e) => s + e.amount_cents, 0);
-    const expense = list
-      .filter((e) => e.kind === "expense")
-      .reduce((s: number, e) => s + e.amount_cents, 0);
-    return { income, expense, net: income - expense };
-  }, [entries.data]);
+  const receitas = mes.data?.receitas_centavos ?? 0;
+  const despesas = mes.data?.despesas_centavos ?? 0;
+  const resultado = receitas - despesas;
 
-  // DRE por categoria
-  const dre = useMemo(() => {
-    const list = entries.data ?? [];
-    const map = new Map<string, { name: string; kind: string; total: number }>();
-    for (const e of list) {
-      const key = e.category_id ?? `__${e.kind}_sem_categoria`;
-      const name = e.finance_categories?.name ?? "Sem categoria";
-      const prev = map.get(key) ?? { name, kind: e.kind, total: 0 };
-      prev.total += e.amount_cents;
-      map.set(key, prev);
-    }
-    return Array.from(map.values()).sort((a, b) => b.total - a.total);
-  }, [entries.data]);
-
-  // Sem a leitura dos lançamentos não há total: mostra "—", nunca um R$ 0,00 que
+  // Sem a leitura do mês não há total: mostra "—", nunca um R$ 0,00 que
   // a dona leria como mês zerado (PLANO-BRIZU 2.3).
-  const kpi = (cents: number) => (entries.isSuccess ? brl(cents) : "—");
+  const kpi = (cents: number) => (mes.isSuccess ? brl(cents) : "—");
 
   return (
     <div className="space-y-6">
@@ -185,14 +171,14 @@ function FinanceiroGeral() {
           <TrendingUp className="h-5 w-5 text-status-sucesso-fg mt-1" />
           <div>
             <div className="text-sm text-muted-foreground">Receitas</div>
-            <div className="text-2xl font-bold">{kpi(totals.income)}</div>
+            <div className="text-2xl font-bold">{kpi(receitas)}</div>
           </div>
         </Card>
         <Card className="p-5 flex items-start gap-3">
           <TrendingDown className="h-5 w-5 text-status-faltou-fg mt-1" />
           <div>
             <div className="text-sm text-muted-foreground">Despesas</div>
-            <div className="text-2xl font-bold">{kpi(totals.expense)}</div>
+            <div className="text-2xl font-bold">{kpi(despesas)}</div>
           </div>
         </Card>
         <Card className="p-5 flex items-start gap-3">
@@ -200,29 +186,20 @@ function FinanceiroGeral() {
           <div>
             <div className="text-sm text-muted-foreground">Resultado líquido</div>
             <div
-              className={`text-2xl font-bold ${!entries.isSuccess ? "" : totals.net >= 0 ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
+              className={`text-2xl font-bold ${!mes.isSuccess ? "" : resultado >= 0 ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
             >
-              {kpi(totals.net)}
+              {kpi(resultado)}
             </div>
           </div>
         </Card>
       </div>
 
-      {entries.isError && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm"
-        >
-          <span>Não foi possível carregar os lançamentos do mês. Os totais não estão certos.</span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void entries.refetch()}
-            disabled={entries.isFetching}
-          >
-            Tentar de novo
-          </Button>
-        </div>
+      {mes.isError && (
+        <AvisoDeErro
+          mensagem="Não foi possível carregar os lançamentos do mês. Os totais não estão certos."
+          onTentar={lerDeNovo}
+          tentando={mes.isFetching}
+        />
       )}
 
       <Tabs defaultValue="caixa">
@@ -298,67 +275,93 @@ function FinanceiroGeral() {
           </Card>
 
           <Card className="p-0 overflow-hidden">
-            {entries.isLoading && (
+            {lancamentos.isLoading && (
               <div className="p-6 text-center">
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
               </div>
             )}
             <div className="divide-y divide-border">
-              {(entries.data ?? []).map((e) => (
-                <div key={e.id} className="flex items-center gap-3 p-3">
-                  <div className="text-xs text-muted-foreground w-24">
-                    {formatDateBR(e.entry_date)}
-                  </div>
+              {itens.map((l) => (
+                <div key={l.id} className="flex items-center gap-3 p-3">
+                  <div className="text-xs text-muted-foreground w-24">{formatDateBR(l.dia)}</div>
                   <div className="flex-1">
-                    <div className="font-medium">
-                      {e.description || e.finance_categories?.name || "—"}
-                    </div>
+                    <div className="font-medium">{l.descricao || l.categoria || "—"}</div>
                     <div className="text-xs text-muted-foreground">
-                      {e.finance_categories?.name ?? "Sem categoria"}
+                      {l.categoria ?? "Sem categoria"}
                     </div>
                   </div>
                   <div
-                    className={`font-bold ${e.kind === "income" ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
+                    className={`font-bold ${l.tipo === "income" ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
                   >
-                    {e.kind === "income" ? "+" : "−"} {brl(e.amount_cents)}
+                    {l.tipo === "income" ? "+" : "−"} {brl(l.centavos)}
                   </div>
                 </div>
               ))}
-              {entries.isSuccess && entries.data.length === 0 && (
+              {lancamentos.isSuccess && itens.length === 0 && (
                 <div className="p-8 text-center text-sm text-muted-foreground">
                   Nenhum lançamento neste mês.
                 </div>
               )}
             </div>
+            {/* com o mês também em falha, o aviso do alto já diz e já repete as duas leituras */}
+            {lancamentos.isError && !mes.isError && (
+              <AvisoDeErro
+                className="m-3"
+                mensagem="Não foi possível carregar os lançamentos do mês."
+                onTentar={() =>
+                  void (lancamentos.isFetchNextPageError
+                    ? lancamentos.fetchNextPage()
+                    : lancamentos.refetch())
+                }
+                tentando={lancamentos.isFetching}
+              />
+            )}
+            {lancamentos.hasNextPage && !lancamentos.isError && (
+              <div className="border-t border-border p-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-11 w-full sm:w-auto"
+                  aria-disabled={lancamentos.isFetchingNextPage}
+                  onClick={() => {
+                    if (!lancamentos.isFetching) void lancamentos.fetchNextPage();
+                  }}
+                >
+                  {lancamentos.isFetchingNextPage ? "Carregando…" : "Ver mais"}
+                </Button>
+              </div>
+            )}
           </Card>
         </TabsContent>
 
         <TabsContent value="dre" className="mt-4">
           <Card className="p-4 space-y-2">
-            {!entries.isSuccess ? (
+            {!mes.isSuccess ? (
               <div className="text-sm text-muted-foreground">
-                {entries.isError ? "Lançamentos indisponíveis agora." : "Carregando…"}
+                {mes.isError ? "Lançamentos indisponíveis agora." : "Carregando…"}
               </div>
             ) : (
-              dre.length === 0 && <div className="text-sm text-muted-foreground">Sem dados.</div>
+              mes.data.categorias.length === 0 && (
+                <div className="text-sm text-muted-foreground">Sem dados.</div>
+              )
             )}
-            {dre.map((d, i) => (
+            {mes.data?.categorias.map((d) => (
               <div
-                key={i}
+                key={`${d.tipo} ${d.categoria}`}
                 className="flex items-center justify-between py-1.5 border-b border-border last:border-0"
               >
                 <div className="flex items-center gap-2">
-                  {d.kind === "income" ? (
+                  {d.tipo === "income" ? (
                     <TrendingUp className="h-4 w-4 text-status-sucesso-fg" />
                   ) : (
                     <TrendingDown className="h-4 w-4 text-status-faltou-fg" />
                   )}
-                  <span>{d.name}</span>
+                  <span>{d.nome ?? "Sem categoria"}</span>
                 </div>
                 <span
-                  className={`font-semibold ${d.kind === "income" ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
+                  className={`font-semibold ${d.tipo === "income" ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
                 >
-                  {brl(d.total)}
+                  {brl(d.total_centavos)}
                 </span>
               </div>
             ))}
@@ -366,14 +369,14 @@ function FinanceiroGeral() {
               <span>Resultado</span>
               <span
                 className={
-                  !entries.isSuccess
+                  !mes.isSuccess
                     ? ""
-                    : totals.net >= 0
+                    : resultado >= 0
                       ? "text-status-sucesso-fg"
                       : "text-status-faltou-fg"
                 }
               >
-                {kpi(totals.net)}
+                {kpi(resultado)}
               </span>
             </div>
           </Card>

@@ -290,6 +290,20 @@
       "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
     }
   },
+  "brizu_financeiro_do_mes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/livro-do-mes.ts"
+    }
+  },
+  "brizu_financeiro_lancamentos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/livro-do-mes.ts"
+    }
+  },
   "brizu_financeiro_pagamentos": {
     "papeis": ["authenticated"],
     "chamador": {

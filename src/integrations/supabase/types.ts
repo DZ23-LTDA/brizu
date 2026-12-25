@@ -16900,6 +16900,17 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_financeiro_do_mes: { Args: { _shop_id: string }; Returns: Json }
+      brizu_financeiro_lancamentos: {
+        Args: {
+          _antes_de?: string
+          _antes_do_dia?: string
+          _antes_id?: string
+          _limite?: number
+          _shop_id: string
+        }
+        Returns: Json
+      }
       brizu_financeiro_pagamentos: {
         Args: { _fim: string; _inicio: string; _shop_id: string }
         Returns: Json

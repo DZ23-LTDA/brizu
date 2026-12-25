@@ -7,7 +7,7 @@
  * Fonte de verdade: tabela `comandas` (ticket do cliente) + `clients` (nome),
  * lidas por RPCs só da dona (brizu_financeiro_recebimentos_lista e
  * brizu_financeiro_recebimentos_kpis), que conferem a dona na mesma instrução
- * da leitura. A checagem explícita (`is_shop_primary_owner`) antes de tudo
+ * da leitura. A checagem explícita (`brizu_dona_da_loja`) antes de tudo
  * continua para dar a mensagem certa (sem acesso x falha técnica).
  */
 import { createServerFn } from "@tanstack/react-start";
@@ -72,7 +72,7 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     // predicado das telas do Financeiro. Antes bastava ser membro,
     // e a recepção ou um profissional chamando a função direto via valores e
     // indicadores da loja (PLANO-BRIZU 2.3j).
-    const { data: ehDona, error: erroDona } = await context.supabase.rpc("is_shop_primary_owner", {
+    const { data: ehDona, error: erroDona } = await context.supabase.rpc("brizu_dona_da_loja", {
       _shop_id: data.shopId,
       _user_id: context.userId,
     });

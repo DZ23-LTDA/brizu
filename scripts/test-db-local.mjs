@@ -231,6 +231,8 @@ const USUARIO = new Map([
   // financeiro-da-dona: Pagamentos e indicadores só para a dona, por papel e
   // loja (20261124002160), e fechamento real por dz23_close_comanda, via authenticator
   ["tests/sql/financeiro-da-dona.sql", "supabase_admin"],
+  // financeiro-somado-no-banco: o mês e os lançamentos por papel (20261124003153), via authenticator
+  ["tests/sql/financeiro-somado-no-banco.sql", "supabase_admin"],
   // receita-da-comanda: uma comanda fechada gera uma receita, com caixa aberto e
   // fechado, e comanda fechada imutável (20261124002790), via authenticator
   ["tests/sql/receita-da-comanda.sql", "supabase_admin"],

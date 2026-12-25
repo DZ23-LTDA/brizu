@@ -56,6 +56,9 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('pagar_comissoes', 15, ARRAY['dona', 'dona_socia']),
     ('apagar_profissional_com_historico', 15, ARRAY[]::text[]),
     ('ler_lancamentos_financeiros', 15, ARRAY['dona', 'dona_socia']),
+    ('ler_recebimentos', 15, ARRAY['dona', 'dona_socia']),
+    ('ler_receita_pela_sofia', 15, ARRAY['dona', 'dona_socia']),
+    ('ler_financeiro_do_mes', 15, ARRAY['dona', 'dona_socia']),
     ('ler_observacao_da_ficha', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('lancar_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
@@ -219,6 +222,23 @@ GRANT EXECUTE ON FUNCTION pg_temp.versao_do_cliente() TO PUBLIC;
 -- uma ação, como o papel da sessão atual; true se passou. Recusa de privilégio
 -- (anon sem GRANT, RPC que barra o papel) conta como não passou. O desfazer usa
 -- um código próprio (ZM001) para não engolir as asserções FALHOU (P0001)
+-- rotinas de uma mesma tela: 1 se todas aceitam a pessoa, 0 se todas barram; divergir é falha
+CREATE FUNCTION pg_temp.aceitas(_consultas text[]) RETURNS int LANGUAGE plpgsql AS $f$
+DECLARE q text; aceitou int := 0;
+BEGIN
+  FOREACH q IN ARRAY _consultas LOOP
+    BEGIN
+      EXECUTE q;
+      aceitou := aceitou + 1;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  IF aceitou NOT IN (0, cardinality(_consultas)) THEN
+    RAISE EXCEPTION 'FALHOU: % de % rotinas da mesma tela aceitaram a pessoa: %', aceitou, cardinality(_consultas), _consultas;
+  END IF;
+  RETURN sign(aceitou);
+END $f$;
+GRANT EXECUTE ON FUNCTION pg_temp.aceitas(text[]) TO PUBLIC;
 CREATE FUNCTION pg_temp.medir(_acao text) RETURNS boolean LANGUAGE plpgsql AS $f$
 DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text; novo uuid;
 BEGIN
@@ -342,6 +362,19 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;
+  WHEN 'ler_recebimentos' THEN
+    -- as três rotinas de Recebimentos e Pagamentos têm de aceitar e barrar as mesmas pessoas
+    n := pg_temp.aceitas(ARRAY[
+      format('SELECT public.brizu_financeiro_recebimentos_kpis(%L, now() - interval ''1 day'', now() - interval ''7 days'', now() - interval ''30 days'', now())', pg_temp.id('loja')),
+      format('SELECT public.brizu_financeiro_pagamentos(%L, now() - interval ''1 day'', now())', pg_temp.id('loja')),
+      format('SELECT count(*) FROM public.brizu_financeiro_recebimentos_lista(%L, now() - interval ''1 day'', NULL, NULL, 10)', pg_temp.id('loja'))]);
+  WHEN 'ler_receita_pela_sofia' THEN
+    n := pg_temp.aceitas(ARRAY[
+      format('SELECT public.brizu_sofia_receita_atendimentos(%L, now() - interval ''30 days'')', pg_temp.id('loja'))]);
+  WHEN 'ler_financeiro_do_mes' THEN
+    n := pg_temp.aceitas(ARRAY[
+      format('SELECT public.brizu_financeiro_do_mes(%L)', pg_temp.id('loja')),
+      format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja'))]);
   WHEN 'previa_do_esperado_em_caixa_confere' THEN
     -- a prévia que a tela pede (brizu_previa_do_caixa, src/routes/_authenticated/admin/caixa.tsx)...
     v := public.brizu_previa_do_caixa(pg_temp.id('caixa'));

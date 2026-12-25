@@ -1699,6 +1699,28 @@ resposta não muda (`tests/sql/plano-em-plpgsql.sql` compara as duas versões). 
 - **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003180-desfaz-bloqueio-semanal.sql` tira a
   repetição e mantém as datas já criadas como bloqueios avulsos. Depois, regere a ACL do corte ou volte o commit.
 
+### 1.57 O mês do Financeiro somado no banco e régua da dona (migração 003153, R63)
+
+Cria duas rotinas de `public` (`brizu_financeiro_do_mes` e `brizu_financeiro_lancamentos`) e muda duas regras. Não
+muda índice nem dado:
+
+- **régua da dona:** Recebimentos, Pagamentos e a receita pela Sofia passam para `brizu_dona_da_loja` (a dona
+  principal ou o membro com papel `owner`). Antes, o sócio era recusado;
+- **percentual de comissão:** `professionals` e `services` só aceitam de 0 a 100 (`NOT VALID`: o dado antigo não
+  trava a migração).
+
+Ordem: a migração ANTES do app novo (`/admin/financeiro` só lê por estas rotinas). O app antigo segue funcionando.
+
+- **Antes do push:** passo 39 do `pre-voo-migracoes.sql` (percentuais de comissão fora de 0 a 100; esperado 0) e o
+  passo 38: o membro com papel `owner` passa a ver Recebimentos e Pagamentos, inclusive a ex-dona de uma troca antiga
+  que ainda esteja na equipe. Confirme cada nome e tire a ex-dona ANTES do push. Depois, regere a ACL do corte (Etapa 4).
+- **O que a dona vai notar:** quem tinha mais de 500 lançamentos no mês passa a ver receitas e despesas MAIORES; e
+  lançamento com data do mês seguinte deixa de entrar no "mês atual".
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s); um erro não deixa nada pela
+  metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003153-desfaz-financeiro-somado-no-banco.sql`. Volte o app ANTES.
+  Depois, regere a ACL do corte ou volte o commit.
+
 ---
 
 ## Etapa 2 — Abrir a janela

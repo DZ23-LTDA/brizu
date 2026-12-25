@@ -402,20 +402,35 @@ END $$;
 
 -- ===== lista de Recebimentos pela RPC só da dona (R24 B, 20261124002680)
 RESET SESSION AUTHORIZATION;
--- gerente (manager) da loja A e ex-dona: membro com papel 'owner' que já não é
--- shops.owner_id (a loja trocou de dona); os dois não veem faturamento
+-- a sócia (membro com papel 'owner') vê o mesmo que a dona, desde a 20261124003153. A gerente e a
+-- ex-dona não. A ex-dona nasce como na vida real: era shops.owner_id e membro 'owner', e a
+-- plataforma trocou a dona da loja; o gatilho da 20261124003158 tira a linha dela da equipe
 DO $$
-DECLARE v_gerente uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid();
+DECLARE v_gerente uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid(); v_socia uuid := gen_random_uuid();
+        v_dona uuid := pg_temp.id('dona');
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES
     (v_gerente, 'prova-fin-gerente-' || v_gerente || '@teste.invalid'),
-    (v_ex, 'prova-fin-exdona-' || v_ex || '@teste.invalid');
+    (v_ex, 'prova-fin-exdona-' || v_ex || '@teste.invalid'),
+    (v_socia, 'prova-fin-socia-' || v_socia || '@teste.invalid');
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
-    (pg_temp.id('loja'), v_gerente, 'manager'), (pg_temp.id('loja'), v_ex, 'owner')
+    (pg_temp.id('loja'), v_gerente, 'manager'), (pg_temp.id('loja'), v_ex, 'owner'), (pg_temp.id('loja'), v_socia, 'owner')
   ON CONFLICT DO NOTHING;
-  INSERT INTO ids VALUES ('gerente', v_gerente), ('ex_dona', v_ex);
+  UPDATE public.shops SET owner_id = v_ex WHERE id = pg_temp.id('loja');
+  INSERT INTO ids VALUES ('gerente', v_gerente), ('ex_dona', v_ex), ('socia', v_socia);
   SET LOCAL session_replication_role = origin;
+  -- com os gatilhos ligados, como platformChangeShopOwner
+  UPDATE public.shops SET owner_id = v_dona WHERE id = pg_temp.id('loja');
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.shop_members WHERE shop_id = pg_temp.id('loja') AND user_id = v_ex),
+    'a ex-dona deveria sair da equipe na troca de dona');
+  PERFORM pg_temp.confere((SELECT count(*) = 2 FROM public.shop_members
+      WHERE shop_id = pg_temp.id('loja') AND user_id IN (v_dona, v_socia) AND role = 'owner'),
+    'a dona e a sócia deveriam continuar na equipe');
+  -- atualizar a loja sem trocar a dona não tira ninguém
+  UPDATE public.shops SET owner_id = v_dona, name = 'Prova Fin A' WHERE id = pg_temp.id('loja');
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.shop_members WHERE shop_id = pg_temp.id('loja') AND user_id = v_dona),
+    'a dona não sai quando a loja não troca de dona');
 END $$;
 CREATE TEMP TABLE lista_esperada (pos int, id uuid, cliente text) ON COMMIT DROP;
 CREATE TEMP TABLE lista_lida (pos int, id uuid, cliente text) ON COMMIT DROP;
@@ -481,6 +496,24 @@ BEGIN
     NOT EXISTS (SELECT 1 FROM lista_esperada e FULL JOIN lista_lida l USING (pos)
                  WHERE e.id IS DISTINCT FROM l.id),
     'paginando de 3 em 3 pelo cursor deveria dar a mesma lista, sem repetir nem pular (empates no opened_at)');
+END $$;
+-- a sócia lê o mesmo que a dona nas quatro rotinas
+DO $$
+DECLARE quem text; p record; v text; v_dona text;
+BEGIN
+  SELECT * INTO p FROM periodo;
+  FOREACH quem IN ARRAY ARRAY['dona', 'socia'] LOOP
+    PERFORM pg_temp.como(pg_temp.id(quem));
+    SELECT concat_ws(' | ',
+      (SELECT to_jsonb(k) FROM public.brizu_financeiro_recebimentos_kpis(pg_temp.id('loja'), p.hoje, p.semana, p.mes, p.ate) k),
+      public.brizu_financeiro_pagamentos(pg_temp.id('loja'), p.semana, p.ate),
+      (SELECT jsonb_agg(l) FROM public.brizu_financeiro_recebimentos_lista(pg_temp.id('loja'), '2020-01-01 03:00:00+00', NULL, NULL, 1000) l),
+      (SELECT to_jsonb(r) FROM public.brizu_sofia_receita_atendimentos(pg_temp.id('loja'), now() - interval '30 days') r)) INTO v;
+    RESET ROLE;
+    IF quem = 'dona' THEN v_dona := v; END IF;
+  END LOOP;
+  PERFORM pg_temp.confere(v_dona LIKE '%"semana_cents": 1650%', 'a dona deveria ver os indicadores');
+  PERFORM pg_temp.confere(v = v_dona, 'a sócia deveria ver o mesmo que a dona, veio ' || left(coalesce(v, 'nulo'), 300));
 END $$;
 -- quem não é a dona: 42501; parâmetros inválidos: 22023
 DO $$
