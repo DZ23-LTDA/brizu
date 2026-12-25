@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
@@ -60,6 +60,8 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /** Mesmo teto do servidor (MAX_BINARY_BYTES): barra antes de subir o arquivo. */
 const MAX_FILE_BYTES = 8_000_000;
+/** Até quantos pixels do fim ainda conta como estar no fim da conversa. */
+const PERTO_DO_FIM = 80;
 /** Limite do nome do arquivo no servidor (fileName: z.max(200)). */
 const NOME_ARQUIVO_MAXIMO = 200;
 
@@ -138,6 +140,13 @@ interface ChatWindowProps {
   shopId: string;
   currentUserId: string | null;
   messages: Message[];
+  /** o resto da conversa, além das mais novas */
+  anteriores?: {
+    haAnteriores: boolean;
+    carregandoAnteriores: boolean;
+    falhouAnteriores: boolean;
+    carregarAnteriores: () => void;
+  };
   draft: string;
   setDraft: (val: string) => void;
   onSend: () => void;
@@ -179,6 +188,7 @@ export function ChatWindow({
   shopId,
   currentUserId,
   messages,
+  anteriores,
   draft,
   setDraft,
   onSend,
@@ -197,6 +207,33 @@ export function ChatWindow({
   avisoJaEnviado,
   onAvisoDeMidia,
 }: ChatWindowProps) {
+  // Rolagem. Ao abrir, no fim. Anteriores entram por CIMA e a leitura fica na mesma mensagem.
+  // Mensagem nova leva ao fim quem já estava nele, ou quem acabou de enviar; quem lê mais acima
+  // fica onde está, com um botão para ir até ela.
+  const antes = useRef<{ primeira: string; ultima: string; altura: number }>(undefined);
+  const [novaAbaixo, setNovaAbaixo] = useState(false);
+  const irAoFim = useCallback(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    setNovaAbaixo(false);
+  }, [scrollRef]);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const primeira = messages[0]?.id;
+    const ultima = messages.at(-1);
+    if (!el || !primeira || !ultima) return;
+    const era = antes.current;
+    antes.current = { primeira, ultima: ultima.id, altura: el.scrollHeight };
+    if (!era) return irAoFim();
+    const noFim = era.altura - el.scrollTop - el.clientHeight < PERTO_DO_FIM;
+    if (era.primeira !== primeira && messages.some((m) => m.id === era.primeira)) {
+      el.scrollTop += el.scrollHeight - era.altura;
+    }
+    if (era.ultima === ultima.id) return;
+    if (noFim || (ultima.direction === "outbound" && ultima.sent_by === currentUserId)) irAoFim();
+    else setNovaAbaixo(true);
+  }, [messages, scrollRef, currentUserId, irAoFim]);
+
   const isSofiaActive = selectedConv.pipeline_status === "bot_active";
   const isOwnedByMe =
     selectedConv.pipeline_status === "human_active" &&
@@ -554,10 +591,39 @@ export function ChatWindow({
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+      <div
+        ref={scrollRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < PERTO_DO_FIM) setNovaAbaixo(false);
+        }}
+        className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar [overflow-anchor:none]"
+      >
+        {anteriores?.haAnteriores ? (
+          <div className="flex flex-col items-center gap-2 text-center">
+            {anteriores.falhouAnteriores ? (
+              <p role="alert" className="text-sm text-destructive">
+                Não foi possível carregar as mensagens anteriores.
+              </p>
+            ) : null}
+            <Button
+              variant="outline"
+              className="min-h-11"
+              disabled={anteriores.carregandoAnteriores}
+              onClick={anteriores.carregarAnteriores}
+            >
+              {anteriores.carregandoAnteriores
+                ? "Carregando…"
+                : anteriores.falhouAnteriores
+                  ? "Tentar de novo"
+                  : "Carregar mensagens anteriores"}
+            </Button>
+          </div>
+        ) : null}
         {messages.map((msg) => (
           <div
             key={msg.id}
+            data-mensagem
             className={cn(
               "flex w-full",
               msg.direction === "inbound" ? "justify-start" : "justify-end",
@@ -633,6 +699,14 @@ export function ChatWindow({
             </div>
           </div>
         ))}
+      </div>
+      {/* a região fica montada: o leitor de tela anuncia quando o botão entra */}
+      <div aria-live="polite" className="flex shrink-0 justify-center">
+        {novaAbaixo ? (
+          <Button variant="secondary" className="my-2 min-h-11" onClick={irAoFim}>
+            Mensagem nova: ir para o fim
+          </Button>
+        ) : null}
       </div>
 
       {/* Input */}

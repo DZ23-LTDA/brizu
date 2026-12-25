@@ -34,7 +34,7 @@ import {
   type AvisosDeMidia,
 } from "@/components/admin/atendimento/avisos-de-midia";
 import { Customer360 } from "@/components/admin/atendimento/Customer360";
-import type { Conv, Message } from "@/components/admin/atendimento/types";
+import type { Conv } from "@/components/admin/atendimento/types";
 import { BarraConversaNoCelular } from "@/components/admin/atendimento/barra-conversa-celular";
 import {
   aplicarSugestao,
@@ -50,6 +50,7 @@ import {
   type PainelNoCelular,
 } from "@/components/admin/atendimento/colunas-no-celular";
 import { useFilaDeConversas } from "@/hooks/use-fila-de-conversas";
+import { useMensagensDaConversa } from "@/hooks/use-mensagens-da-conversa";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
@@ -141,22 +142,7 @@ function AtendimentoPage() {
     busca: search,
   });
 
-  const messages = useQuery({
-    queryKey: ["atend-msgs", shop?.id, selectedId],
-    enabled: !!shop?.id && !!selectedId,
-    refetchInterval: 5000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("whatsapp_messages")
-        .select("id, direction, body, status, created_at, error, media_type, sent_by")
-        .eq("conversation_id", selectedId!)
-        .eq("shop_id", shop!.id)
-        .order("created_at", { ascending: true })
-        .limit(500);
-      if (error) throw error;
-      return data as unknown as Message[];
-    },
-  });
+  const conversa = useMensagensDaConversa(shop?.id, selectedId);
 
   // A conversa selecionada é DESTA loja? Conferido no banco pela própria conversa
   // (id + shop_id), não pela fila carregada (filtrada e limitada): vale para link
@@ -214,7 +200,7 @@ function AtendimentoPage() {
   // Só marca como lida a conversa conferida como desta loja, e manda a última mensagem
   // que está na tela: se outra chegou depois dela, o servidor não zera, a lista é
   // recarregada e o efeito roda de novo com a mensagem nova.
-  const ultimaExibida = messages.data?.at(-1)?.id;
+  const ultimaExibida = conversa.mensagens?.at(-1)?.id;
   useEffect(() => {
     if (!shop?.id || !selectedId || !conversaConfirmada || !ultimaExibida) return;
     const shopId = shop.id;
@@ -230,15 +216,10 @@ function AtendimentoPage() {
     selectedId,
     conversaConfirmada,
     ultimaExibida,
-    messages.data?.length,
+    conversa.mensagens?.length,
     markRead,
     qc,
   ]);
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [messages.data?.length, selectedId]);
 
   /**
    * null se a conversa foi selecionada na loja em vigor E é dela (conferido no
@@ -481,7 +462,8 @@ function AtendimentoPage() {
                 conversaLiberadaRef.current === id ? null : RECUSA_CONVERSA
               }
               currentUserId={user?.id ?? null}
-              messages={messages.data ?? []}
+              messages={conversa.mensagens ?? []}
+              anteriores={conversa}
               draft={draft}
               setDraft={(texto) => {
                 // o ChatWindow é montado por conversa: esta chave é a dele

@@ -71,7 +71,13 @@ vi.mock("@/integrations/supabase/client", () => {
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "in", "order", "or", "is", "gte"]) q[m] = () => q;
     q.limit = async () => ({
-      data: tabela === "whatsapp_messages" ? [...mocks.mensagens] : mocks.daLoja ? [conversa] : [],
+      // o banco devolve da mais nova para a mais antiga
+      data:
+        tabela === "whatsapp_messages"
+          ? [...mocks.mensagens].reverse()
+          : mocks.daLoja
+            ? [conversa]
+            : [],
       error: null,
     });
     q.maybeSingle = async () => ({ data: mocks.daLoja ? conversa : null, error: null });
@@ -100,6 +106,8 @@ function montar() {
     </QueryClientProvider>,
   );
 }
+const lidasDoBanco = () =>
+  qc.getQueryData<{ mensagens: unknown[] }>(["atend-msgs", LOJA, CONV])?.mensagens;
 const recarregarMensagens = () =>
   act(() => qc.refetchQueries({ queryKey: ["atend-msgs", LOJA, CONV] }));
 
@@ -139,14 +147,14 @@ describe("Atendimento: marcar como lida", () => {
   it("sem mensagem exibida, ou com conversa que não é da loja, não marca", async () => {
     mocks.mensagens = [];
     montar();
-    await waitFor(() => expect(qc.getQueryData(["atend-msgs", LOJA, CONV])).toEqual([]));
+    await waitFor(() => expect(lidasDoBanco()).toEqual([]));
     expect(mocks.marcar).not.toHaveBeenCalled();
     cleanup();
 
     mocks.mensagens = [M1];
     mocks.daLoja = false;
     montar();
-    await waitFor(() => expect(qc.getQueryData(["atend-msgs", LOJA, CONV])).toHaveLength(1));
+    await waitFor(() => expect(lidasDoBanco()).toHaveLength(1));
     await waitFor(() => expect(qc.getQueryData(["atend-conv-da-loja", LOJA, CONV])).toBeNull());
     expect(mocks.marcar).not.toHaveBeenCalled();
   });
