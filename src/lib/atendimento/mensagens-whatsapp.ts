@@ -78,7 +78,7 @@ export function ofertaDeVaga(entrada: {
   quando: string;
 }): string {
   const servico = entrada.servico ? `para ${entrada.servico} ` : "";
-  return `${saudacao(entrada.nome)} Abriu uma vaga ${servico}em ${entrada.quando}. Responda SIM para confirmar.`;
+  return `${saudacao(entrada.nome)} Abriu uma vaga ${servico}em ${entrada.quando}. Se ainda tiver interesse na vaga, responda a esta mensagem: a equipe do estabelecimento confirma o seu horário.`;
 }
 
 export function dinheiroBR(valor: number): string {

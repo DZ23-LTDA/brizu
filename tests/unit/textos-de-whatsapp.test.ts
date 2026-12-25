@@ -69,7 +69,11 @@ describe("mensagens de WhatsApp ao cliente", () => {
     const t = todas("Maria");
     expect(t.cancelamento).toContain("responda esta mensagem");
     expect(t.falta).toContain("Responda esta mensagem");
-    expect(t.vaga).toContain("Responda SIM");
+    // a oferta só promete o que acontece: a resposta cai na conversa e o estabelecimento confirma
+    // (nada trata um "SIM" sozinho até a lista de espera pelo app, migração 3280)
+    expect(t.vaga).toContain("responda a esta mensagem");
+    expect(t.vaga).toContain("a equipe do estabelecimento confirma");
+    expect(t.vaga).not.toMatch(/\bsim\b/i);
     expect(t.avaliacao).toContain("nota de 1 a 5");
   });
 
