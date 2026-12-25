@@ -13361,6 +13361,7 @@ export type Database = {
       stripe_subscriptions: {
         Row: {
           cancel_at_period_end: boolean | null
+          consultado_em: string | null
           created_at: string | null
           current_period_end: string | null
           current_period_start: string | null
@@ -13379,6 +13380,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean | null
+          consultado_em?: string | null
           created_at?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
@@ -13396,6 +13398,7 @@ export type Database = {
         }
         Update: {
           cancel_at_period_end?: boolean | null
+          consultado_em?: string | null
           created_at?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
@@ -16535,6 +16538,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_encerramento_de_cobrancas: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_expiracao_pedidos_de_midia: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -16730,6 +16737,24 @@ export type Database = {
           conversa_id: string | null
         }[]
       }
+      brizu_cobranca_segue_a_encerrar: {
+        Args: { _id: string; _reserva: string }
+        Returns: boolean
+      }
+      brizu_cobrancas_a_encerrar_presas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ambiente: string
+          anterior: string
+          criada_em: string
+          loja: string | null
+          referencia: string
+          shop_id: string
+          tentativas: number
+          tipo: string
+          ultimo_erro: string | null
+        }[]
+      }
       brizu_conciliacao_da_loja: {
         Args: { _loja: string }
         Returns: {
@@ -16738,6 +16763,16 @@ export type Database = {
           grupo: string
           motivo: string
         }[]
+      }
+      brizu_concluir_cobranca_a_encerrar: {
+        Args: {
+          _assinatura?: string
+          _dispensar?: boolean
+          _erro?: string
+          _id: string
+          _reserva: string
+        }
+        Returns: boolean
       }
       brizu_criar_bloqueio_semanal: {
         Args: {
@@ -16964,6 +16999,29 @@ export type Database = {
           _situacao: string
         }
         Returns: Json
+      }
+      brizu_reabrir_cobranca_a_encerrar: {
+        Args: {
+          _ambiente: string
+          _anterior: string
+          _assinatura: string
+          _shop_id: string
+        }
+        Returns: boolean
+      }
+      brizu_reservar_cobrancas_a_encerrar: {
+        Args: { _limite?: number; _shop_id?: string }
+        Returns: {
+          ambiente: string
+          anterior: string
+          id: string
+          nome_da_loja: string | null
+          referencia: string
+          reserva: string
+          shop_id: string
+          tentativas: number
+          tipo: string
+        }[]
       }
       brizu_sair_das_ofertas: {
         Args: { _shop_id: string; _telefone: string }

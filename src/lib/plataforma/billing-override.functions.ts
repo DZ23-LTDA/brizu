@@ -59,6 +59,17 @@ export const listCasosDoTesteGratis = createServerFn({ method: "GET" })
     return { items: data };
   });
 
+/** Cobranças de quem deixou de ser a dona que a rotina ainda não conseguiu encerrar na Stripe. */
+export const cobrancasDeQuemSaiu = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("brizu_cobrancas_a_encerrar_presas");
+    if (error) throw new Error(error.message);
+    return { items: data ?? [] };
+  });
+
 export const createOverride = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>

@@ -26,6 +26,11 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
   ["tests/sql/cliente-remarca-concorrencia.sh", "ok: remarca concorrência"],
   ["tests/sql/conciliacao-das-fichas-trava.sh", "OK: conciliação das fichas sob concorrência"],
+  // a sessão de checkout sendo gravada durante a troca de dona (20261124003327)
+  [
+    "tests/sql/cobranca-da-dona-anterior-concorrencia.sh",
+    "ok: cobrança da dona anterior concorrência",
+  ],
   ["tests/sql/comissoes-pagar-concorrencia.sh", "ok: comissões concorrência"],
   // devolver no balcão, desfazer, fechar o caixa e reabrir a comanda ao mesmo tempo (20261124003161)
   ["tests/sql/devolver-no-balcao-concorrencia.sh", "ok: devolver no balcão concorrência"],

@@ -23,6 +23,7 @@ const estado = vi.hoisted(() => ({
   erroStripe: null as null | Record<string, unknown>,
   retrieve: vi.fn(),
   criarSessao: vi.fn(),
+  expirar: vi.fn(),
   // tela: null = lojaTemPixPagavel real; senão o valor (ou "erro")
   pixPagavel: null as null | boolean | "erro",
   // correção 2c: o serviço único confere a dona com supabaseAdmin
@@ -78,6 +79,7 @@ vi.mock("@/lib/financeiro/stripe.server", () => ({
   ambienteStripe: () => "sandbox",
   origemDoCheckout: () => "https://brizu.test",
   createStripeClient: () => ({
+    checkout: { sessions: { expire: (id: string) => estado.expirar(id) } },
     prices: {
       retrieve: async (id: string) => {
         estado.retrieve(id);
@@ -160,6 +162,7 @@ beforeEach(() => {
     recurring: { interval: "month", interval_count: 1 },
   };
   estado.retrieve.mockReset();
+  estado.expirar.mockReset().mockResolvedValue({});
   estado.criarSessao.mockReset().mockResolvedValue({
     tipo: "ok",
     url: "https://checkout.stripe.test/s",
@@ -209,6 +212,33 @@ describe.each([
     expect(String((sessao as { success_url: string }).success_url)).toMatch(
       /\/app\/pagamento\/sucesso\?loja=[0-9a-f-]+&sessao=\{CHECKOUT_SESSION_ID\}$/,
     );
+  });
+
+  it.each([
+    ["expirou", undefined],
+    ["a Stripe não respondeu ao expirar", new Error("fora")],
+  ])(
+    "deixou de ser a dona enquanto a sessão era criada (%s): não recebe o link",
+    async (_n, erro) => {
+      if (erro) estado.expirar.mockRejectedValue(erro);
+      estado.criarSessao.mockImplementation(async () => {
+        estado.dono = false;
+        return { tipo: "ok", url: "https://checkout.stripe.test/s", id: "cs_1" };
+      });
+      const r = await chamar().catch((e: Error) => e.message);
+      expect(JSON.stringify(r)).not.toContain("checkout.stripe.test");
+      expect(estado.expirar).toHaveBeenCalledExactlyOnceWith("cs_1");
+    },
+  );
+
+  it("não deu para conferir a posse depois de criar: não entrega o link e deixa tentar de novo", async () => {
+    estado.criarSessao.mockImplementation(async () => {
+      estado.dono = "erro";
+      return { tipo: "ok", url: "https://checkout.stripe.test/s", id: "cs_1" };
+    });
+    const r = await chamar().catch((e: Error) => e.message);
+    expect(JSON.stringify(r)).not.toContain("checkout.stripe.test");
+    expect(estado.expirar).not.toHaveBeenCalled();
   });
 
   it("Pix pago em dia: não fala com a Stripe nem cria sessão", async () => {

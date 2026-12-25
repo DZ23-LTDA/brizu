@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { logger } from "@/lib/infra/logger";
 
 /**
  * Troca a dona da loja. É uma gravação só: na mesma transação, o gatilho da 20261124003158 tira da
@@ -28,6 +29,12 @@ export async function trocarDonaDaLoja(
     .maybeSingle();
   if (erroTroca) throw new Error(erroTroca.message);
   if (!trocada) throw new Error("shop_owner_changed");
+
+  // a cobrança de quem saiu já está na fila, gravada na mesma transação. Aqui só se adianta: a troca não espera a
+  // Stripe, e a rotina de 10 minutos repete o que falhar
+  void import("@/lib/financeiro/billing/encerrar-cobranca-anterior.server")
+    .then((m) => m.encerrarCobrancasPendentes(shopId))
+    .catch((e) => logger.error("[cobranca-anterior] não encerrou logo após a troca", e));
 
   return { anterior: antes.owner_id };
 }

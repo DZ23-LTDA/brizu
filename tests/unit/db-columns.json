@@ -2446,6 +2446,7 @@
 ],
 "stripe_subscriptions": [
 "cancel_at_period_end",
+"consultado_em",
 "created_at",
 "current_period_end",
 "current_period_start",

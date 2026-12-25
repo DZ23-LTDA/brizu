@@ -31,6 +31,7 @@ import {
   createOverride,
   revokeOverride,
   billingDashboard,
+  cobrancasDeQuemSaiu,
 } from "@/lib/plataforma/billing-override.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/billing")({
@@ -62,6 +63,8 @@ function BillingPage() {
   });
   const casosFn = useServerFn(listCasosDoTesteGratis);
   const casos = useQuery({ queryKey: ["billing-casos-do-teste"], queryFn: () => casosFn() });
+  const presasFn = useServerFn(cobrancasDeQuemSaiu);
+  const presas = useQuery({ queryKey: ["billing-quem-saiu"], queryFn: () => presasFn() });
   const { data: shops } = useQuery({ queryKey: ["billing-shops"], queryFn: () => shopsFn() });
 
   const create = useMutation({
@@ -178,6 +181,38 @@ function BillingPage() {
         <Stat label="Receita Stripe" value={stats ? fmtCents(stats.stripeRevenueCents) : "—"} />
         <Stat label="Overrides Ativos" value={stats?.overrideShops ?? "—"} />
       </div>
+
+      {presas.isError && (
+        <Card role="alert" className="p-4 text-sm">
+          Não foi possível conferir se quem deixou de ser a dona ainda é cobrada. Recarregue a
+          página.
+        </Card>
+      )}
+      {!!presas.data?.items.length && (
+        <Card role="alert" className="p-4 space-y-3 border-destructive">
+          <div>
+            <h2 className="font-semibold">Cobrança de quem deixou de ser a dona</h2>
+            <p className="text-sm text-muted-foreground">
+              A Stripe não confirmou o encerramento. O sistema tenta de novo sozinho. Se não puder
+              esperar, abra o código abaixo na Stripe, cancele a assinatura (ou expire a sessão) e
+              anule a fatura em aberto: o aviso some na próxima conferência.
+            </p>
+          </div>
+          <ul className="space-y-2 text-sm">
+            {presas.data.items.map((p) => (
+              <li key={p.referencia} className="break-words">
+                <span className="font-medium">{p.loja ?? "Estabelecimento apagado"}</span>
+                {" · "}
+                <code>{p.referencia}</code>
+                {p.ambiente === "sandbox" && " (teste)"}
+                {` · ${p.tentativas} ${p.tentativas === 1 ? "tentativa" : "tentativas"} desde `}
+                {new Date(p.criada_em).toLocaleString("pt-BR")}
+                {p.ultimo_erro && ` · último erro: ${p.ultimo_erro}`}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Tabs defaultValue="overrides">
         <TabsList>

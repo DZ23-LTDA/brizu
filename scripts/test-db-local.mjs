@@ -299,6 +299,8 @@ const USUARIO = new Map([
   ["tests/sql/comandas-acoes-por-papel.sql", "supabase_admin"],
   // troca-de-dona: a anterior sai da equipe e a nova entra (20261124003158), portas de dinheiro via authenticator
   ["tests/sql/troca-de-dona.sql", "supabase_admin"],
+  // cobranca-da-dona-anterior: semente sem os gatilhos (session_replication_role), 20261124003327
+  ["tests/sql/cobranca-da-dona-anterior.sql", "supabase_admin"],
   // estabelecimento-so-pelo-servidor: a API não cria nem apaga estabelecimento, nem com plano pago
   // (20261124003330, R64), via authenticator
   ["tests/sql/estabelecimento-so-pelo-servidor.sql", "supabase_admin"],

@@ -29,6 +29,7 @@ import {
   updateSubscriptionState,
   type SubscriptionStatus,
 } from "@/lib/financeiro/billing/subscription-state.server";
+import { assinaturaDeQuemSaiu } from "@/lib/financeiro/billing/encerrar-cobranca-anterior.server";
 import { resolveStripePrice } from "@/lib/financeiro/billing/catalog";
 
 function resolvePriceId(item: Stripe.SubscriptionItem | undefined): string | undefined {
@@ -124,7 +125,17 @@ async function syncSubscription(
   // 2. Resolve a loja. O checkout grava `shop_id` na metadata (stripe-checkout e
   // quest/billing); `shopId` fica aceito por compatibilidade. Sem nenhum dos
   // dois, só pelo dono — e só se ele tiver UMA loja (ambíguo não sincroniza).
-  const metaUserId = sub.metadata?.userId;
+  let metaUserId: string | undefined = sub.metadata?.userId || undefined;
+  if (!metaUserId) {
+    // sem quem contratou na metadata, vale quem o espelho já registrou: a assinatura não passa para a dona do momento
+    const { data: gravada, error: erroGravada } = await supabaseAdmin
+      .from("stripe_subscriptions")
+      .select("user_id")
+      .eq("stripe_subscription_id", sub.id)
+      .maybeSingle();
+    if (erroGravada) throw new Error("stripe_webhook_espelho_indisponivel");
+    metaUserId = gravada?.user_id ?? undefined;
+  }
   let shopId: string | undefined = sub.metadata?.shop_id || sub.metadata?.shopId || undefined;
   let dono: string | undefined;
   if (shopId) {
@@ -142,7 +153,18 @@ async function syncSubscription(
       });
       return false;
     } else if (metaUserId && dono && metaUserId !== dono) {
-      // a assinatura diz ser de outro usuário: não mexe na loja de ninguém
+      // a assinatura é de outra pessoa: não mexe na loja de ninguém. Se for de quem deixou de ser a dona, a cobrança
+      // dela volta para a fila de encerramento
+      if (
+        await assinaturaDeQuemSaiu(sub, {
+          shopId,
+          anterior: metaUserId,
+          ambiente: env,
+          consultadoEm,
+        })
+      ) {
+        return false;
+      }
       logger.error("[webhook/stripe] loja da metadata não pertence ao usuário — evento ignorado", {
         subscription: sub.id,
       });
@@ -179,9 +201,8 @@ async function syncSubscription(
   }
 
   // 3. Espelho stripe_subscriptions (user_id é NOT NULL: sem userId na
-  // metadata, usa o dono da loja). Gravado DEPOIS da decisão sobre a loja e só
-  // se ela não foi recusada por ter estado mais novo — assim o espelho também
-  // não regride para um retrato velho.
+  // metadata, usa o dono da loja). Registra SEMPRE o que a Stripe diz, mesmo
+  // quando a loja não muda; o banco ignora a consulta mais velha que a gravada.
   const userId = metaUserId || dono;
   const gravarEspelho = async () => {
     if (!userId) {
@@ -202,6 +223,7 @@ async function syncSubscription(
       cancel_at_period_end: sub.cancel_at_period_end || false,
       environment: env,
       event_id: eventId,
+      consultado_em: consultadoEm,
       updated_at: new Date().toISOString(),
     };
     const { error: mirrorError } = await supabaseAdmin
@@ -372,13 +394,12 @@ async function syncSubscription(
     metadata: { eventId, status: sub.status },
   });
   if ((resultado as { skipped?: boolean }).skipped) {
-    // a loja já tem estado mais novo: nem a loja nem o espelho regridem
-    logger.warn("[webhook/stripe] retrato da assinatura mais velho que o gravado: ignorado", {
+    // o acesso não muda: ele vem da concessão da plataforma ou do Pix, ou a loja já tem estado mais novo
+    logger.warn("[webhook/stripe] o aviso da Stripe não muda o acesso da loja", {
       shopId,
       subscription: sub.id,
       consultadoEm,
     });
-    return false;
   }
   await gravarEspelho();
   return status !== "active";

@@ -444,6 +444,19 @@ descartável do ensaio.
 - **Voltar atrás:** o painel tem "Reset to default" no mesmo modelo; com isso o
   cadastro de passkey deixa de funcionar.
 
+### 0.8 Stripe: troca de dona com a chave de teste (migração 003327)
+
+- **Por quê:** os testes do repositório simulam a Stripe. A chamada real só é provada aqui.
+- **Fazer:** num ambiente que não seja o de produção, com este código, `STRIPE_ENV=sandbox` e a chave de teste. Crie
+  lojas com assinatura de teste e troque a dona de cada uma em /platform.
+- **Esperado, no painel de teste da Stripe:**
+  1. período pago: a assinatura fica marcada para não renovar, sem devolução nem cobrança nova;
+  2. fatura em aberto: a assinatura fica cancelada e a fatura, anulada;
+  3. checkout aberto e não pago: a sessão fica expirada.
+  4. Nos três casos, `select * from public.brizu_cobrancas_a_encerrar_presas();` vem vazio. No Perfil, quem saiu vê
+     as faturas que pagou e o PDF abre.
+- **Se der diferente:** BLOQUEADOR para trocar a dona de loja com assinatura. O resto do deploy pode seguir.
+
 ## Etapa 1 — Pré-checagens (só leitura)
 
 Duas fontes, as duas somente leitura:
@@ -2601,6 +2614,20 @@ agendamento continua protegido, como hoje.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003374-desfaz-excluir-cadastro-usado-em-comanda.sql`. Volta o erro ao
   excluir; nenhum dado muda.
 
+### 1.93 A cobrança de quem deixou de ser a dona termina (migração 003327, R64)
+
+- **O que muda:** trocar a dona grava, na mesma transação, uma pendência por assinatura que ainda cobra a anterior e
+  pela sessão de checkout aberta. O app encerra na Stripe logo depois: período pago deixa de renovar; com fatura em
+  aberto, cancela e anula a fatura. O que falhar é repetido pela rotina `brizu-encerrar-cobrancas`, a cada 10 minutos.
+  E o espelho da assinatura registra o que a Stripe diz também enquanto há concessão da plataforma ou Pix em dia.
+- **Antes:** rode o passo 93 do `pre-voo-migracoes.sql`. Ele só lista as trocas antigas, que a migração não mexe.
+- **Ordem:** migração antes do app. O app antigo funciona com ela, mas não encerra: não troque a dona de ninguém entre
+  as duas etapas (a pendência fica guardada e o app novo a encerra).
+- **Rotina:** `select public.brizu_agendar_encerramento_de_cobrancas();` tem de devolver true.
+- **Depois:** `select * from public.brizu_cobrancas_a_encerrar_presas();` tem de vir vazio. O mesmo aviso aparece em
+  /platform/billing.
+- **Volta:** `docs/deploy/rollback/20261124003327-desfaz-cobranca-da-dona-anterior.sql`, com o app antigo no ar.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo
@@ -2968,6 +2995,7 @@ opção aparecer ligada (item "Opções no lançamento"; a nota de saúde cai).
      idempotentes):
      - `select public.brizu_agendar_faxina_fotos();`
      - `select public.brizu_agendar_limpeza_fotos_perfil();`
+     - `select public.brizu_agendar_encerramento_de_cobrancas();`
      - `select public.brizu_agendar_lgpd_arquivos();`
      - `select public.brizu_agendar_reconciliar_evolution();`
      - `select public.brizu_agendar_renovacao_google();`

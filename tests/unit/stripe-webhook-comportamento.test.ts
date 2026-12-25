@@ -111,14 +111,30 @@ function evento(sub: Sub, type = "customer.subscription.updated") {
   estado.evento = { id: "evt_1", type, data: { object: sub } };
 }
 
+// assinaturas de quem deixou de ser a dona devolvidas à fila; `saiu` = foi a dona desta loja numa troca registrada
+let reabertas: unknown[] = [];
+let saiu: string | null = null;
+
 function montarBanco(extra: TableFixtures = {}, erros = {}) {
+  reabertas = [];
   estado.sb = makeSupabaseMock(
     {
       shops: [{ id: LOJA, owner_id: DONO, plan: "pro", plan_cycle: "monthly" }],
       stripe_subscriptions: [],
       ...extra,
     },
-    { gravar: true, erros },
+    {
+      gravar: true,
+      erros,
+      rpc: {
+        brizu_reabrir_cobranca_a_encerrar: (a: unknown) => {
+          const { _anterior, _assinatura } = a as { _anterior: string; _assinatura: string };
+          if (_anterior !== saiu) return false;
+          reabertas.push(_assinatura);
+          return true;
+        },
+      },
+    },
   );
   return estado.sb;
 }
@@ -340,6 +356,31 @@ describe("webhook Stripe: loja certa e de quem é", () => {
     expect(espelho()).toEqual([]);
   });
 
+  it("de quem deixou de ser a dona: a loja não muda e a cobrança volta para a fila", async () => {
+    saiu = "anterior";
+    const deQuemSaiu = assinatura({ metadata: { shop_id: LOJA, userId: "anterior" } });
+    naStripe(deQuemSaiu);
+    evento(deQuemSaiu);
+    const linha = { stripe_subscription_id: "sub_1", user_id: "anterior", status: "past_due" };
+    montarBanco({ stripe_subscriptions: [linha] });
+    expect((await postar()).status).toBe(200);
+    saiu = null;
+    expect(estado.update).not.toHaveBeenCalled();
+    expect(reabertas).toEqual(["sub_1"]);
+    expect(espelho()).toMatchObject([{ user_id: "anterior", status: "active" }]);
+  });
+
+  it("sem userId na metadata: vale quem o espelho registrou, não a dona do momento", async () => {
+    const semQuem = assinatura({ metadata: { shop_id: LOJA } });
+    naStripe(semQuem);
+    evento(semQuem);
+    const linha = { stripe_subscription_id: "sub_1", user_id: "anterior", status: "past_due" };
+    montarBanco({ stripe_subscriptions: [linha] });
+    expect((await postar()).status).toBe(200);
+    expect(estado.update).not.toHaveBeenCalled();
+    expect(espelho()).toMatchObject([{ user_id: "anterior" }]);
+  });
+
   it("loja da metadata inexistente: nada gravado", async () => {
     const sub = assinatura({ metadata: { shop_id: "nao-existe", userId: DONO } });
     evento(sub);
@@ -409,12 +450,31 @@ describe("webhook Stripe: espelho", () => {
     expect((await postar()).status).toBe(400);
   });
 
-  it("retrato mais velho que o gravado (skipped): nem a loja nem o espelho regridem", async () => {
-    estado.update.mockResolvedValue({ skipped: true });
+  // o banco recusa mexer no acesso (concessão da plataforma ou Pix em dia): o espelho registra assim mesmo o que a
+  // Stripe diz, senão ele seguiria "em dia" quando a concessão acabasse
+  it.each(["canceled", "past_due"])(
+    "o acesso não vem do cartão e a Stripe avisa %s: a loja fica, o espelho muda",
+    async (situacao) => {
+      montarBanco({
+        stripe_subscriptions: [
+          { stripe_subscription_id: "sub_1", shop_id: LOJA, status: "active" },
+        ],
+      });
+      estado.update.mockResolvedValue({ skipped: true });
+      evento(assinatura({ status: situacao }));
+      naStripe(assinatura({ status: situacao }));
+      expect((await postar()).status).toBe(200);
+      expect(espelho()).toMatchObject([{ stripe_subscription_id: "sub_1", status: situacao }]);
+    },
+  );
+
+  // quem recusa a consulta mais velha é o banco, linha a linha (tests/sql/cobranca-da-dona-anterior.sql)
+  it("o espelho leva o instante da consulta, o mesmo que ordena a loja", async () => {
     evento(assinatura());
     naStripe(assinatura());
     await postar();
-    expect(espelho()).toEqual([]);
+    expect(espelho()[0]!.consultado_em).toBe(gravacao().atomico.versao);
+    expect(espelho()[0]!.consultado_em).toBeTruthy();
   });
 });
 

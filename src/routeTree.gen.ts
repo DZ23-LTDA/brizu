@@ -185,6 +185,7 @@ import { Route as ApiPublicHooksBarberRemindersRouteImport } from './routes/api/
 import { Route as ApiPublicHooksBillingReconcileRouteImport } from './routes/api/public/hooks/billing-reconcile'
 import { Route as ApiPublicHooksBlogCronRouteImport } from './routes/api/public/hooks/blog-cron'
 import { Route as ApiPublicHooksCobrancaClienteVarreduraRouteImport } from './routes/api/public/hooks/cobranca-cliente-varredura'
+import { Route as ApiPublicHooksEncerrarCobrancasRouteImport } from './routes/api/public/hooks/encerrar-cobrancas'
 import { Route as ApiPublicHooksEvolutionCompensacoesRouteImport } from './routes/api/public/hooks/evolution-compensacoes'
 import { Route as ApiPublicHooksFaltasConferenciaRouteImport } from './routes/api/public/hooks/faltas-conferencia'
 import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
@@ -1208,6 +1209,12 @@ const ApiPublicHooksCobrancaClienteVarreduraRoute =
     path: '/api/public/hooks/cobranca-cliente-varredura',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksEncerrarCobrancasRoute =
+  ApiPublicHooksEncerrarCobrancasRouteImport.update({
+    id: '/api/public/hooks/encerrar-cobrancas',
+    path: '/api/public/hooks/encerrar-cobrancas',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksEvolutionCompensacoesRoute =
   ApiPublicHooksEvolutionCompensacoesRouteImport.update({
     id: '/api/public/hooks/evolution-compensacoes',
@@ -1683,6 +1690,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
   '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  '/api/public/hooks/encerrar-cobrancas': typeof ApiPublicHooksEncerrarCobrancasRoute
   '/api/public/hooks/evolution-compensacoes': typeof ApiPublicHooksEvolutionCompensacoesRoute
   '/api/public/hooks/faltas-conferencia': typeof ApiPublicHooksFaltasConferenciaRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
@@ -1905,6 +1913,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
   '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  '/api/public/hooks/encerrar-cobrancas': typeof ApiPublicHooksEncerrarCobrancasRoute
   '/api/public/hooks/evolution-compensacoes': typeof ApiPublicHooksEvolutionCompensacoesRoute
   '/api/public/hooks/faltas-conferencia': typeof ApiPublicHooksFaltasConferenciaRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
@@ -2135,6 +2144,7 @@ export interface FileRoutesById {
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
   '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  '/api/public/hooks/encerrar-cobrancas': typeof ApiPublicHooksEncerrarCobrancasRoute
   '/api/public/hooks/evolution-compensacoes': typeof ApiPublicHooksEvolutionCompensacoesRoute
   '/api/public/hooks/faltas-conferencia': typeof ApiPublicHooksFaltasConferenciaRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
@@ -2365,6 +2375,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
     | '/api/public/hooks/cobranca-cliente-varredura'
+    | '/api/public/hooks/encerrar-cobrancas'
     | '/api/public/hooks/evolution-compensacoes'
     | '/api/public/hooks/faltas-conferencia'
     | '/api/public/hooks/faxina-fotos'
@@ -2587,6 +2598,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
     | '/api/public/hooks/cobranca-cliente-varredura'
+    | '/api/public/hooks/encerrar-cobrancas'
     | '/api/public/hooks/evolution-compensacoes'
     | '/api/public/hooks/faltas-conferencia'
     | '/api/public/hooks/faxina-fotos'
@@ -2816,6 +2828,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
     | '/api/public/hooks/cobranca-cliente-varredura'
+    | '/api/public/hooks/encerrar-cobrancas'
     | '/api/public/hooks/evolution-compensacoes'
     | '/api/public/hooks/faltas-conferencia'
     | '/api/public/hooks/faxina-fotos'
@@ -2946,6 +2959,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBillingReconcileRoute: typeof ApiPublicHooksBillingReconcileRoute
   ApiPublicHooksBlogCronRoute: typeof ApiPublicHooksBlogCronRoute
   ApiPublicHooksCobrancaClienteVarreduraRoute: typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  ApiPublicHooksEncerrarCobrancasRoute: typeof ApiPublicHooksEncerrarCobrancasRoute
   ApiPublicHooksEvolutionCompensacoesRoute: typeof ApiPublicHooksEvolutionCompensacoesRoute
   ApiPublicHooksFaltasConferenciaRoute: typeof ApiPublicHooksFaltasConferenciaRoute
   ApiPublicHooksFaxinaFotosRoute: typeof ApiPublicHooksFaxinaFotosRoute
@@ -4233,6 +4247,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCobrancaClienteVarreduraRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/encerrar-cobrancas': {
+      id: '/api/public/hooks/encerrar-cobrancas'
+      path: '/api/public/hooks/encerrar-cobrancas'
+      fullPath: '/api/public/hooks/encerrar-cobrancas'
+      preLoaderRoute: typeof ApiPublicHooksEncerrarCobrancasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/evolution-compensacoes': {
       id: '/api/public/hooks/evolution-compensacoes'
       path: '/api/public/hooks/evolution-compensacoes'
@@ -5030,6 +5051,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBlogCronRoute: ApiPublicHooksBlogCronRoute,
   ApiPublicHooksCobrancaClienteVarreduraRoute:
     ApiPublicHooksCobrancaClienteVarreduraRoute,
+  ApiPublicHooksEncerrarCobrancasRoute:
+    ApiPublicHooksEncerrarCobrancasRoute,
   ApiPublicHooksEvolutionCompensacoesRoute:
     ApiPublicHooksEvolutionCompensacoesRoute,
   ApiPublicHooksFaltasConferenciaRoute: ApiPublicHooksFaltasConferenciaRoute,

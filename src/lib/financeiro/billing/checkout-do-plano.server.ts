@@ -282,7 +282,20 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
       return { tipo: "tentar_de_novo" };
     throw e;
   }
-  if (resultado.tipo === "ok") return { tipo: "ok", url: resultado.url, id: resultado.id };
+  if (resultado.tipo === "ok") {
+    // a loja pode ter trocado de dona enquanto a Stripe criava a sessão: quem saiu não recebe um link que a cobraria
+    const ainda = await ehDonaDaLoja(p.shopId, p.userId);
+    if (ainda === "erro") return { tipo: "tentar_de_novo" };
+    if (ainda === "sim") return { tipo: "ok", url: resultado.url, id: resultado.id };
+    await stripe.checkout.sessions.expire(resultado.id).catch((e: unknown) => {
+      // sem o link ninguém paga, e a Stripe a encerra sozinha em 24 h
+      logger.warn("[checkout] sessão de quem deixou de ser a dona não expirou agora", {
+        shopId: p.shopId,
+        code: (e as { code?: string }).code,
+      });
+    });
+    return { tipo: "proibido" };
+  }
   // "indisponivel" de criarSessaoCartaoEPix NÃO é falta de chave: é estado que
   // pede conferência (sessão concluída sem assinatura, assinatura sem término
   // confirmado, sessão gravada de outra conta Stripe). Nada é cobrado de novo
