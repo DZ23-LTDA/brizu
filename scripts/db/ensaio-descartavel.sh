@@ -97,7 +97,9 @@ SEGREDO_JWT=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 TOKEN=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 # sem rede e sem porta: o acesso é só por docker exec (e o GoTrue e a Storage API
 # entram na rede VAZIA deste contêiner); a senha vai pelo ambiente, não pelo argv
-POSTGRES_PASSWORD="$SENHA" docker run -d --name "$NOME" --pull=never --network none \
+# --no-healthcheck: a imagem roda um docker exec a cada 2 s para sempre; com dez ensaios abertos isso
+# afoga o Docker (docker exec de 15 a 35 s, 25/12). Quem espera o banco é a função pronto
+POSTGRES_PASSWORD="$SENHA" docker run -d --name "$NOME" --pull=never --network none --no-healthcheck \
   --label "brizu.ensaio=$TOKEN" -e POSTGRES_PASSWORD "$IMAGEM" >/dev/null || exit 2
 CRIADO=1
 

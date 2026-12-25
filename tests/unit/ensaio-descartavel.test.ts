@@ -39,6 +39,8 @@ describe("ensaio no banco descartável", () => {
 
   it("sobe sem rede, sem porta e com nome sorteado; só apaga o contêiner que criou", () => {
     expect(semComentario).toMatch(/docker run -d --name "\$NOME" --pull=never --network none/);
+    // sem a checagem de saúde da imagem (um docker exec a cada 2 s por ensaio aberto)
+    expect(semComentario).toMatch(/docker run -d --name "\$NOME" [^\n]*--no-healthcheck/);
     expect(semComentario).toMatch(/NOME="brizu-ensaio-\$\{ENSAIO_SESSAO:\+\$ENSAIO_SESSAO-\}/);
     expect(semComentario).toMatch(/head -c 6 \/dev\/urandom/);
     expect(semComentario).toMatch(/CRIADO=1/);
