@@ -1874,6 +1874,21 @@ pelo auxiliar dela.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003275-desfaz-canais-de-aviso.sql` (volte o app antes; as escolhas
   e os tokens somem com as tabelas; as duas funções de LGPD voltam à definição da 003143).
 
+### 1.74 Conversas só da equipe de atendimento e avisos sem escrita do navegador (migração 003360, R64-C)
+
+O profissional lia todas as conversas do WhatsApp da loja (nome, telefone, texto) pela API e pelo realtime, e qualquer membro
+alterava qualquer coluna dos avisos da plataforma (que trazem telefone, nome e prévia). Agora a leitura das conversas e mensagens é
+só da equipe de atendimento (dona, admin, gerente e recepção) e `platform_notifications` não aceita escrita pelo navegador (só o
+super admin com segundo fator lê). A tela "resolver aviso" da plataforma grava pelo servidor: o commit de aplicativo vem ANTES da
+migração. Nenhuma tela do profissional usava as conversas. Os destinatários de campanha já só são lidos pela gestão (001890); a migração prova que a mídia do WhatsApp
+continua sem acesso pelo navegador.
+
+- **Antes do push:** nada a conferir em dados.
+- **Depois da migração:** no `pos-voo-migracoes.sql`, o passo 74 e o 74b respondem `ok`:
+  o 74 confere as conversas e os avisos; o 74b, que a mídia do WhatsApp está em bucket privado e sem política de acesso.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003360-desfaz-conversas-so-da-equipe.sql`. ATENÇÃO: reabre mensagem, telefone e
+  nome ao profissional.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

@@ -617,3 +617,47 @@ select case when abertas is null then 'ok: a fila de eventos é só do servidor'
                 and has_table_privilege('service_role', t.tabela, 'UPDATE')
                 and has_table_privilege('service_role', t.tabela, 'DELETE'))
   ) passo13;
+
+-- 74) TRAVA: conversas só da equipe de atendimento e avisos da plataforma sem escrita do navegador (20261124003360). Dá ERRO se
+--     a política de conversa ou de aviso não for exatamente a de leitura esperada (uma só, sem OR, true nem is_shop_member), se a
+--     RLS estiver desligada, ou se o navegador puder escrever (ou anon tiver qualquer privilégio).
+select case
+         when tabelas = 3 and sem_rls = 0 and politicas_erradas = 0 and privilegios_errados = 0
+           then 'ok: conversas só da equipe de atendimento e avisos sem escrita pelo navegador'
+         else ('BLOQUEADOR conversas/avisos: tabelas=' || tabelas || ' (esperadas 3), sem_rls=' || sem_rls
+               || ', politicas_erradas=' || politicas_erradas || ', privilegios_errados=' || privilegios_errados)::int::text
+       end as resultado
+  from (
+    select count(*) as tabelas,
+           count(*) filter (where not c.relrowsecurity) as sem_rls,
+           count(*) filter (
+             where (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) <> 1
+                or exists (select 1 from pg_policies p
+                            where p.schemaname = 'public' and p.tablename = c.relname
+                              and (p.cmd <> 'SELECT' or p.roles <> array['authenticated']::name[] or p.qual is null
+                                   or p.qual ~* 'is_shop_member|\m(or|true)\M'
+                                   or p.qual !~* (case when c.relname = 'platform_notifications' then 'super_admin' else 'is_shop_staff' end)))
+           ) as politicas_erradas,
+           count(*) filter (
+             where has_any_column_privilege('authenticated', c.oid, 'INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as privilegios_errados
+      from pg_class c
+     where c.relnamespace = 'public'::regnamespace
+       and c.relkind in ('r', 'p')
+       and c.relname in ('whatsapp_conversations', 'whatsapp_messages', 'platform_notifications')
+  ) passo74;
+
+-- 74b) TRAVA: o bucket da mídia do WhatsApp é privado e nenhuma política de storage o abre (lido só pelo servidor)
+select case
+         when midia_aberta = 0 and bucket_privado = 1 then 'ok: mídia do WhatsApp sem acesso pelo navegador'
+         else ('BLOQUEADOR mídia do WhatsApp: politicas_de_midia=' || midia_aberta
+               || ' bucket_privado=' || bucket_privado)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_policies s
+             where s.schemaname = 'storage' and s.tablename = 'objects'
+               and (coalesce(s.qual, '') || coalesce(s.with_check, '')) like '%whatsapp-media%') as midia_aberta,
+           (select count(*) from storage.buckets b where b.id = 'whatsapp-media' and not b.public) as bucket_privado
+  ) passo74b;

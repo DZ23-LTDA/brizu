@@ -12,6 +12,8 @@
 -- Desde a 20261124003159 as seis tabelas de registro interno (ai_usage_logs, integration_logs, audit_logs, error_logs,
 -- whatsapp_message_logs, whatsapp_audit_logs) estão fechadas por completo ao navegador (sem política e sem privilégio, nenhum
 -- papel lê nem grava, super_admin inclusive): linhas 'registro <tabela> ler/incluir/alterar/apagar' e o papel "catalogo".
+-- Desde a 20261124003360 as conversas do WhatsApp só são lidas pela equipe de atendimento (não pelo profissional) e
+-- platform_notifications não aceita escrita do navegador: linhas 'conversas', 'mensagens' e 'avisos'.
 -- Desde a 20261124003140 o navegador não executa mais as duas do clube (REVOKE de
 -- authenticated, sem chamador): o corpo delas é provado como o servidor (service_role, com a
 -- pessoa no token) e a matriz confere que as 18 rotinas sem chamador não têm EXECUTE para
@@ -291,7 +293,19 @@ INSERT INTO superficie (ordem, nome, q) VALUES
   (374, 'registro whatsapp_audit_logs alterar', $q$UPDATE public.whatsapp_audit_logs SET action = 'mudado'$q$),
   (375, 'registro whatsapp_audit_logs apagar', $q$DELETE FROM public.whatsapp_audit_logs$q$),
   (400, 'bucket before-after alterar', $q$UPDATE storage.objects SET updated_at = now()$q$),
-  (401, 'bucket before-after apagar', $q$DELETE FROM storage.objects$q$);
+  (401, 'bucket before-after apagar', $q$DELETE FROM storage.objects$q$),
+  (420, 'conversas ler', $q$SELECT 1 FROM public.whatsapp_conversations WHERE id = '00000000-0000-4000-8000-0000001730d1'$q$),
+  (421, 'mensagens ler', $q$SELECT 1 FROM public.whatsapp_messages WHERE conversation_id = '00000000-0000-4000-8000-0000001730d1'$q$),
+  (422, 'avisos ler', $q$SELECT 1 FROM public.platform_notifications WHERE id = '00000000-0000-4000-8000-0000001730d2'$q$),
+  (423, 'conversas alterar', $q$UPDATE public.whatsapp_conversations SET status = 'closed'$q$),
+  (424, 'conversas apagar', $q$DELETE FROM public.whatsapp_conversations$q$),
+  (425, 'mensagens alterar', $q$UPDATE public.whatsapp_messages SET body = 'x'$q$),
+  (426, 'mensagens apagar', $q$DELETE FROM public.whatsapp_messages$q$),
+  (427, 'avisos incluir', $q$INSERT INTO public.platform_notifications DEFAULT VALUES$q$),
+  (428, 'avisos alterar', $q$UPDATE public.platform_notifications SET title = 'mudado'$q$),
+  (429, 'avisos apagar', $q$DELETE FROM public.platform_notifications$q$),
+  (430, 'campanha destinatarios ler', $q$SELECT 1 FROM public.whatsapp_campaign_recipients WHERE campaign_id = '00000000-0000-4000-8000-0000001730d3'$q$),
+  (431, 'bucket whatsapp-media ler', $q$SELECT 1 FROM storage.objects WHERE bucket_id = 'whatsapp-media' AND name = '00000000-0000-4000-8000-0000001730a1/conversa/pedido'$q$);
 
 -- a regra em si (sessão do servidor, que pode perguntar por qualquer pessoa)
 INSERT INTO resultado
@@ -312,7 +326,7 @@ DO $so_o_semeado$
 DECLARE _outros bigint;
 BEGIN
   SELECT count(*) INTO _outros FROM storage.objects
-   WHERE NOT (bucket_id = 'before-after' AND name = '00000000-0000-4000-8000-0000001730a1/prova.png');
+   WHERE NOT ((bucket_id = 'before-after' AND name = '00000000-0000-4000-8000-0000001730a1/prova.png') OR (bucket_id = 'whatsapp-media' AND name = '00000000-0000-4000-8000-0000001730a1/conversa/pedido'));
   IF _outros > 0 THEN
     RAISE EXCEPTION 'storage.objects tem % arquivo(s) além do semeado pela prova: rode a matriz num banco descartável sem arquivos', _outros;
   END IF;
@@ -328,6 +342,16 @@ INSERT INTO public.audit_logs (shop_id, action, entity_type) VALUES ('00000000-0
 INSERT INTO public.error_logs (scope, message, shop_id) VALUES ('prova-3159', 'prova', '00000000-0000-4000-8000-0000001730a1'), ('prova-3159-sem-loja', 'prova', NULL);
 INSERT INTO public.whatsapp_message_logs (shop_id, kind) VALUES ('00000000-0000-4000-8000-0000001730a1', 'prova-3159');
 INSERT INTO public.whatsapp_audit_logs (shop_id, action, provider) VALUES ('00000000-0000-4000-8000-0000001730a1', 'prova-3159', 'prova');
+
+-- uma conversa, uma mensagem e um aviso da loja A (20261124003360): sem linha de verdade, ler devolveria zero para todos
+INSERT INTO public.whatsapp_conversations (id, shop_id, phone) VALUES ('00000000-0000-4000-8000-0000001730d1', '00000000-0000-4000-8000-0000001730a1', '5511900001730');
+INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction) VALUES ('00000000-0000-4000-8000-0000001730d1', '00000000-0000-4000-8000-0000001730a1', 'inbound');
+INSERT INTO public.whatsapp_campaigns (id, shop_id, name, message) VALUES ('00000000-0000-4000-8000-0000001730d3', '00000000-0000-4000-8000-0000001730a1', 'Campanha 3360', 'oi');
+INSERT INTO public.whatsapp_campaign_recipients (campaign_id, shop_id, phone) VALUES ('00000000-0000-4000-8000-0000001730d3', '00000000-0000-4000-8000-0000001730a1', '5511900003360');
+-- um arquivo de mídia do WhatsApp (desfeito no ROLLBACK): sem ele, ler devolveria zero para todos
+INSERT INTO storage.objects (bucket_id, name)
+SELECT 'whatsapp-media', '00000000-0000-4000-8000-0000001730a1/conversa/pedido' WHERE EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'whatsapp-media');
+INSERT INTO public.platform_notifications (id, kind, title, source_shop_id) VALUES ('00000000-0000-4000-8000-0000001730d2', 'prova-3360', 'prova', '00000000-0000-4000-8000-0000001730a1');
 
 -- cada papel como a API (authenticator -> authenticated)
 SET SESSION AUTHORIZATION authenticator;
@@ -419,6 +443,11 @@ SELECT 'catalogo', 'ficha fechada ' || c.relname,
  WHERE c.relnamespace = 'public'::regnamespace
    AND c.relname IN ('aesthetic_anamnesis', 'before_after_photos', 'brow_mappings', 'brow_profiles', 'brow_service_records', 'chemical_history', 'client_photos', 'color_formulas', 'hair_profiles', 'lash_mappings', 'lash_profiles', 'lash_service_records', 'nail_extension_records', 'nail_profiles', 'nail_service_records', 'procedure_records', 'protocol_executions', 'protocol_templates', 'recommended_returns',
    'coupon_redemptions', 'marketplace_leads', 'recovery_log', 'referrals', 'subscriptions');
+
+-- super_admin COM o segundo fator: o único que lê platform_notifications (20261124003360)
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-000000173008","aal":"aal2"}', true);
+INSERT INTO resultado SELECT 'super_admin_aal2', nome, pg_temp.tentar(q) FROM superficie WHERE ordem = 422;
 
 -- os seis registros internos (20261124003159): fechados ao navegador por completo
 INSERT INTO resultado
@@ -1694,6 +1723,151 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('catalogo', 'registro fechado error_logs', 'true'),
   ('catalogo', 'registro fechado whatsapp_message_logs', 'true'),
   ('catalogo', 'registro fechado whatsapp_audit_logs', 'true'),
+  ('admin', 'conversas ler', 'ok:1'),
+  ('cliente', 'conversas ler', 'ok:0'),
+  ('dona', 'conversas ler', 'ok:1'),
+  ('dona_outra', 'conversas ler', 'ok:0'),
+  ('gerente', 'conversas ler', 'ok:1'),
+  ('gerente_outra', 'conversas ler', 'ok:0'),
+  ('membro_owner', 'conversas ler', 'ok:1'),
+  ('profissional', 'conversas ler', 'ok:0'),
+  ('recepcao', 'conversas ler', 'ok:1'),
+  ('sem_usuario', 'conversas ler', 'ok:0'),
+  ('super_admin', 'conversas ler', 'ok:0'),
+  ('super_recepcao', 'conversas ler', 'ok:1'),
+  ('admin', 'mensagens ler', 'ok:1'),
+  ('cliente', 'mensagens ler', 'ok:0'),
+  ('dona', 'mensagens ler', 'ok:1'),
+  ('dona_outra', 'mensagens ler', 'ok:0'),
+  ('gerente', 'mensagens ler', 'ok:1'),
+  ('gerente_outra', 'mensagens ler', 'ok:0'),
+  ('membro_owner', 'mensagens ler', 'ok:1'),
+  ('profissional', 'mensagens ler', 'ok:0'),
+  ('recepcao', 'mensagens ler', 'ok:1'),
+  ('sem_usuario', 'mensagens ler', 'ok:0'),
+  ('super_admin', 'mensagens ler', 'ok:0'),
+  ('super_recepcao', 'mensagens ler', 'ok:1'),
+  ('admin', 'avisos ler', 'ok:0'),
+  ('cliente', 'avisos ler', 'ok:0'),
+  ('dona', 'avisos ler', 'ok:0'),
+  ('dona_outra', 'avisos ler', 'ok:0'),
+  ('gerente', 'avisos ler', 'ok:0'),
+  ('gerente_outra', 'avisos ler', 'ok:0'),
+  ('membro_owner', 'avisos ler', 'ok:0'),
+  ('profissional', 'avisos ler', 'ok:0'),
+  ('recepcao', 'avisos ler', 'ok:0'),
+  ('sem_usuario', 'avisos ler', 'ok:0'),
+  ('super_admin', 'avisos ler', 'ok:0'),
+  ('super_recepcao', 'avisos ler', 'ok:0'),
+  ('admin', 'conversas alterar', 'erro:42501'),
+  ('cliente', 'conversas alterar', 'erro:42501'),
+  ('dona', 'conversas alterar', 'erro:42501'),
+  ('dona_outra', 'conversas alterar', 'erro:42501'),
+  ('gerente', 'conversas alterar', 'erro:42501'),
+  ('gerente_outra', 'conversas alterar', 'erro:42501'),
+  ('membro_owner', 'conversas alterar', 'erro:42501'),
+  ('profissional', 'conversas alterar', 'erro:42501'),
+  ('recepcao', 'conversas alterar', 'erro:42501'),
+  ('sem_usuario', 'conversas alterar', 'erro:42501'),
+  ('super_admin', 'conversas alterar', 'erro:42501'),
+  ('super_recepcao', 'conversas alterar', 'erro:42501'),
+  ('admin', 'conversas apagar', 'erro:42501'),
+  ('cliente', 'conversas apagar', 'erro:42501'),
+  ('dona', 'conversas apagar', 'erro:42501'),
+  ('dona_outra', 'conversas apagar', 'erro:42501'),
+  ('gerente', 'conversas apagar', 'erro:42501'),
+  ('gerente_outra', 'conversas apagar', 'erro:42501'),
+  ('membro_owner', 'conversas apagar', 'erro:42501'),
+  ('profissional', 'conversas apagar', 'erro:42501'),
+  ('recepcao', 'conversas apagar', 'erro:42501'),
+  ('sem_usuario', 'conversas apagar', 'erro:42501'),
+  ('super_admin', 'conversas apagar', 'erro:42501'),
+  ('super_recepcao', 'conversas apagar', 'erro:42501'),
+  ('admin', 'mensagens alterar', 'erro:42501'),
+  ('cliente', 'mensagens alterar', 'erro:42501'),
+  ('dona', 'mensagens alterar', 'erro:42501'),
+  ('dona_outra', 'mensagens alterar', 'erro:42501'),
+  ('gerente', 'mensagens alterar', 'erro:42501'),
+  ('gerente_outra', 'mensagens alterar', 'erro:42501'),
+  ('membro_owner', 'mensagens alterar', 'erro:42501'),
+  ('profissional', 'mensagens alterar', 'erro:42501'),
+  ('recepcao', 'mensagens alterar', 'erro:42501'),
+  ('sem_usuario', 'mensagens alterar', 'erro:42501'),
+  ('super_admin', 'mensagens alterar', 'erro:42501'),
+  ('super_recepcao', 'mensagens alterar', 'erro:42501'),
+  ('admin', 'mensagens apagar', 'erro:42501'),
+  ('cliente', 'mensagens apagar', 'erro:42501'),
+  ('dona', 'mensagens apagar', 'erro:42501'),
+  ('dona_outra', 'mensagens apagar', 'erro:42501'),
+  ('gerente', 'mensagens apagar', 'erro:42501'),
+  ('gerente_outra', 'mensagens apagar', 'erro:42501'),
+  ('membro_owner', 'mensagens apagar', 'erro:42501'),
+  ('profissional', 'mensagens apagar', 'erro:42501'),
+  ('recepcao', 'mensagens apagar', 'erro:42501'),
+  ('sem_usuario', 'mensagens apagar', 'erro:42501'),
+  ('super_admin', 'mensagens apagar', 'erro:42501'),
+  ('super_recepcao', 'mensagens apagar', 'erro:42501'),
+  ('admin', 'avisos incluir', 'erro:42501'),
+  ('cliente', 'avisos incluir', 'erro:42501'),
+  ('dona', 'avisos incluir', 'erro:42501'),
+  ('dona_outra', 'avisos incluir', 'erro:42501'),
+  ('gerente', 'avisos incluir', 'erro:42501'),
+  ('gerente_outra', 'avisos incluir', 'erro:42501'),
+  ('membro_owner', 'avisos incluir', 'erro:42501'),
+  ('profissional', 'avisos incluir', 'erro:42501'),
+  ('recepcao', 'avisos incluir', 'erro:42501'),
+  ('sem_usuario', 'avisos incluir', 'erro:42501'),
+  ('super_admin', 'avisos incluir', 'erro:42501'),
+  ('super_recepcao', 'avisos incluir', 'erro:42501'),
+  ('admin', 'avisos alterar', 'erro:42501'),
+  ('cliente', 'avisos alterar', 'erro:42501'),
+  ('dona', 'avisos alterar', 'erro:42501'),
+  ('dona_outra', 'avisos alterar', 'erro:42501'),
+  ('gerente', 'avisos alterar', 'erro:42501'),
+  ('gerente_outra', 'avisos alterar', 'erro:42501'),
+  ('membro_owner', 'avisos alterar', 'erro:42501'),
+  ('profissional', 'avisos alterar', 'erro:42501'),
+  ('recepcao', 'avisos alterar', 'erro:42501'),
+  ('sem_usuario', 'avisos alterar', 'erro:42501'),
+  ('super_admin', 'avisos alterar', 'erro:42501'),
+  ('super_recepcao', 'avisos alterar', 'erro:42501'),
+  ('admin', 'avisos apagar', 'erro:42501'),
+  ('cliente', 'avisos apagar', 'erro:42501'),
+  ('dona', 'avisos apagar', 'erro:42501'),
+  ('dona_outra', 'avisos apagar', 'erro:42501'),
+  ('gerente', 'avisos apagar', 'erro:42501'),
+  ('gerente_outra', 'avisos apagar', 'erro:42501'),
+  ('membro_owner', 'avisos apagar', 'erro:42501'),
+  ('profissional', 'avisos apagar', 'erro:42501'),
+  ('recepcao', 'avisos apagar', 'erro:42501'),
+  ('sem_usuario', 'avisos apagar', 'erro:42501'),
+  ('super_admin', 'avisos apagar', 'erro:42501'),
+  ('super_recepcao', 'avisos apagar', 'erro:42501'),
+  ('super_admin_aal2', 'avisos ler', 'ok:1'),
+  ('admin', 'campanha destinatarios ler', 'ok:1'),
+  ('cliente', 'campanha destinatarios ler', 'ok:0'),
+  ('dona', 'campanha destinatarios ler', 'ok:1'),
+  ('dona_outra', 'campanha destinatarios ler', 'ok:0'),
+  ('gerente', 'campanha destinatarios ler', 'ok:1'),
+  ('gerente_outra', 'campanha destinatarios ler', 'ok:0'),
+  ('membro_owner', 'campanha destinatarios ler', 'ok:1'),
+  ('profissional', 'campanha destinatarios ler', 'ok:0'),
+  ('recepcao', 'campanha destinatarios ler', 'ok:0'),
+  ('sem_usuario', 'campanha destinatarios ler', 'ok:0'),
+  ('super_admin', 'campanha destinatarios ler', 'ok:0'),
+  ('super_recepcao', 'campanha destinatarios ler', 'ok:0'),
+  ('admin', 'bucket whatsapp-media ler', 'ok:0'),
+  ('cliente', 'bucket whatsapp-media ler', 'ok:0'),
+  ('dona', 'bucket whatsapp-media ler', 'ok:0'),
+  ('dona_outra', 'bucket whatsapp-media ler', 'ok:0'),
+  ('gerente', 'bucket whatsapp-media ler', 'ok:0'),
+  ('gerente_outra', 'bucket whatsapp-media ler', 'ok:0'),
+  ('membro_owner', 'bucket whatsapp-media ler', 'ok:0'),
+  ('profissional', 'bucket whatsapp-media ler', 'ok:0'),
+  ('recepcao', 'bucket whatsapp-media ler', 'ok:0'),
+  ('sem_usuario', 'bucket whatsapp-media ler', 'ok:0'),
+  ('super_admin', 'bucket whatsapp-media ler', 'ok:0'),
+  ('super_recepcao', 'bucket whatsapp-media ler', 'ok:0'),
   ('admin', 'bucket before-after alterar', 'ok:0'),
   ('cliente', 'bucket before-after alterar', 'ok:0'),
   ('dona', 'bucket before-after alterar', 'ok:0'),
@@ -2037,8 +2211,8 @@ DECLARE
   total int;
 BEGIN
   SELECT count(*) INTO total FROM resultado;
-  IF total <> 1584 THEN
-    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1584', total;
+  IF total <> 1729 THEN
+    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1729', total;
   END IF;
   SELECT string_agg(format('%s / %s: obtido %s, esperado %s',
                           coalesce(r.papel, e.papel), coalesce(r.nome, e.nome),
