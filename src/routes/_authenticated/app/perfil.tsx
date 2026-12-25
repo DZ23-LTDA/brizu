@@ -1,4 +1,5 @@
 import { CartaoAvisosEOfertas } from "@/components/conta/cartao-avisos-e-ofertas";
+import { CartaoAvisosNoCelular } from "@/components/conta/cartao-avisos-no-celular";
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoDadosNasLojas } from "@/components/conta/cartao-dados-nas-lojas";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
@@ -239,6 +240,7 @@ function ProfilePage() {
         </Card>
       )}
       <CartaoAvisosEOfertas />
+      <CartaoAvisosNoCelular />
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />
       <CartaoDadosNasLojas />

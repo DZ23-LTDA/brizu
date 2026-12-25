@@ -41,6 +41,12 @@ function obterConfigPush(): Promise<ConfigPush> {
   return configEmCache;
 }
 
+/** O servidor envia push (tem VAPID configurado)? `null`: sem resposta (rede). Não olha o navegador. */
+export async function pushNoServidor(): Promise<boolean | null> {
+  const config = await obterConfigPush();
+  return config.semResposta ? null : config.ativo;
+}
+
 /** O servidor aceita o push NATIVO (gravação do token e envio)? Sem resposta: não. */
 export async function pushNativoDisponivel(): Promise<boolean> {
   return (await obterConfigPush()).nativo === true;

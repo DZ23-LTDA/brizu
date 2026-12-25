@@ -19,6 +19,10 @@ interface Props {
   variant?: "default" | "ghost" | "outline" | "secondary";
   size?: "default" | "sm" | "lg" | "icon";
   className?: string;
+  /** mostra o texto do botão também no celular (na conta do cliente ele é o único rótulo) */
+  rotuloSempre?: boolean;
+  /** chamado quando um clique termina (quem mostra o motivo de não funcionar confere de novo) */
+  aoTerminar?: () => void;
 }
 
 /** O botão nunca fica girando para sempre: passado o prazo, mostra erro. */
@@ -32,7 +36,14 @@ function comPrazo<T>(operacao: Promise<T>, aoEsgotar: T): Promise<T> {
   return Promise.race([operacao, prazo]).finally(() => clearTimeout(relogio));
 }
 
-export function EnablePushButton({ shopId, variant = "outline", size = "sm", className }: Props) {
+export function EnablePushButton({
+  shopId,
+  variant = "outline",
+  size = "sm",
+  className,
+  rotuloSempre = false,
+  aoTerminar,
+}: Props) {
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
@@ -212,6 +223,7 @@ export function EnablePushButton({ shopId, variant = "outline", size = "sm", cla
         }
       }
       await refresh();
+      aoTerminar?.();
     }
   };
 
@@ -271,7 +283,9 @@ export function EnablePushButton({ shopId, variant = "outline", size = "sm", cla
       title={permission === "denied" ? "Permissão bloqueada no navegador" : label}
     >
       <Icon className="h-4 w-4" />
-      {size !== "icon" && <span className="ml-2 hidden sm:inline">{label}</span>}
+      {size !== "icon" && (
+        <span className={rotuloSempre ? "ml-2" : "ml-2 hidden sm:inline"}>{label}</span>
+      )}
     </Button>
   );
 }
