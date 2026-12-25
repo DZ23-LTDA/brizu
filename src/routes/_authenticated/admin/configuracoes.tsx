@@ -341,7 +341,6 @@ function ConfiguracoesGerais() {
     };
   });
   const [branding, setBranding] = useState<Branding>(DEFAULT_BRANDING);
-  const [publicDomain, setPublicDomain] = useState("");
 
   // No-show
   const [rule, setRule] = useState<NoShowRule | null>(null);
@@ -399,7 +398,7 @@ function ConfiguracoesGerais() {
     const s = shop as unknown as Record<string, unknown>;
     setName(shop.name);
     setPhone(shop.phone ?? "");
-    setWhatsapp("");
+    setWhatsapp(shop.whatsapp ?? "");
     setLogoPath((s.logo_url as string) ?? null);
     setCoverPath((s.cover_url as string) ?? null);
     setAddress((s.address as string) ?? "");
@@ -426,7 +425,6 @@ function ConfiguracoesGerais() {
     setHorasCarregadas((s.business_hours as BusinessHours) ?? {});
     setDiasAlterados(new Set());
     setBranding({ ...DEFAULT_BRANDING, ...((s.branding as Branding) ?? {}) });
-    setPublicDomain((s.public_domain as string) ?? "");
     setVoiceMode((s.ai_voice_mode as VoiceMode) ?? "auto");
     setVoiceProfile((s.ai_voice_profile as VoiceProfile) ?? "moderna");
     setVoiceEnabled((s.ai_voice_enabled as boolean) ?? true);
@@ -440,8 +438,7 @@ function ConfiguracoesGerais() {
           resolveSigned((s.logo_url as string) ?? null),
           resolveSigned((s.cover_url as string) ?? null),
           supabase.from("no_show_rules").select("*").eq("shop_id", shop.id).maybeSingle(),
-          // Owner/admin-only sensitive fields (email, cnpj, legal_name, whatsapp_instance,
-          // whatsapp_instance_name, mp_preapproval_id). Returns rows only when caller
+          // Owner/admin-only sensitive fields (email, cnpj, legal_name, mp_preapproval_id). Returns rows only when caller
           // passes the `is_shop_owner` check inside the RPC.
           supabase.rpc("get_shop_sensitive_settings", { _shop_id: shop.id }),
         ]);
@@ -466,7 +463,6 @@ function ConfiguracoesGerais() {
           | Array<{
               cnpj?: string | null;
               legal_name?: string | null;
-              whatsapp_instance?: string | null;
             }>
           | null
           | undefined;
@@ -474,7 +470,6 @@ function ConfiguracoesGerais() {
         if (sens) {
           setCnpj(sens.cnpj ?? "");
           setLegalName(sens.legal_name ?? "");
-          setWhatsapp(sens.whatsapp_instance ?? "");
           setSensiveisDaLoja(shop.id);
         }
         // só agora o formulário inteiro é desta loja (regra, sensíveis e imagens
@@ -587,6 +582,7 @@ function ConfiguracoesGerais() {
         marketplace_visible: bookingsEnabled ? true : marketplaceVisible,
         bookings_enabled: bookingsEnabled,
         phone: phone || null,
+        whatsapp: whatsapp.trim() || null,
         logo_url: logoPath,
         cover_url: coverPath,
         address: address || null,
@@ -599,7 +595,6 @@ function ConfiguracoesGerais() {
         // só com os valores reais lidos desta loja (senão ficam como estão no banco)
         ...(sensiveisDaLoja === shop.id
           ? {
-              whatsapp_instance: whatsapp || null,
               cnpj: normalizarCnpj(cnpj) || null,
               legal_name: legalName || null,
             }
@@ -611,7 +606,6 @@ function ConfiguracoesGerais() {
         payment_methods: paymentMethods.length > 0 ? paymentMethods : ["pix"],
         amenities: amenitiesMap,
         branding,
-        public_domain: publicDomain || null,
         ai_voice_mode: voiceMode,
         ai_voice_profile: voiceProfile,
         ai_voice_enabled: voiceEnabled,
@@ -985,8 +979,7 @@ function ConfiguracoesGerais() {
             <h2 className="font-semibold">Contato & Endereço</h2>
             {!sensiveisEditaveis && formularioDaLoja && (
               <p className="text-xs text-muted-foreground">
-                Instância do WhatsApp, CNPJ e razão social só podem ser vistos e alterados pela dona
-                da loja.
+                CNPJ e razão social só podem ser vistos e alterados pela dona do estabelecimento.
               </p>
             )}
             <div className="grid md:grid-cols-2 gap-4">
@@ -995,12 +988,12 @@ function ConfiguracoesGerais() {
                 <Input id="cfg-campo-2" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="cfg-campo-3">WhatsApp (instância)</Label>
+                <Label htmlFor="cfg-campo-3">WhatsApp de contato</Label>
                 <Input
                   id="cfg-campo-3"
+                  type="tel"
                   value={whatsapp}
                   onChange={(e) => setWhatsapp(e.target.value)}
-                  disabled={!sensiveisEditaveis}
                 />
               </div>
             </div>
@@ -1314,18 +1307,6 @@ function ConfiguracoesGerais() {
                 shopName={shop.name ?? undefined}
                 publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
               />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="cfg-campo-13">Domínio customizado (opcional)</Label>
-              <Input
-                id="cfg-campo-13"
-                value={publicDomain}
-                onChange={(e) => setPublicDomain(e.target.value)}
-                placeholder="agendar.suaempresa.com"
-              />
-              <p className="text-xs text-muted-foreground">
-                Configure o DNS apontando para o servidor após salvar.
-              </p>
             </div>
           </Card>
         </TabsContent>

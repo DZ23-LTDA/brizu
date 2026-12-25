@@ -41,6 +41,7 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
       .single();
 
     if (shopErr) throw shopErr;
+    const { instanciaDaLoja } = await import("@/lib/atendimento/instancia-da-loja.server");
 
     // Busca configurações dos provedores no integration_hub
     const { data: providers, error: provErr } = await supabase
@@ -71,7 +72,7 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
     return {
       status: liveStatus ?? shop.whatsapp_status,
       activeProvider: shop.active_whatsapp_provider as "meta" | "evolution",
-      instanceName: shop.whatsapp_instance_name,
+      instanceName: instanciaDaLoja(data.shopId, shop.whatsapp_instance_name),
       // `verify_token` existed in config in older rows. Return an explicit
       // public projection so no legacy secret ever reaches the browser.
       providers: (providers ?? []).map((provider) => ({

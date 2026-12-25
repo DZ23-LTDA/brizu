@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({
   rpc: { data: "confirmado" as string | null, error: null as { code: string } | null },
   consumidas: [{ id: "otp-1" }] as { id: string }[],
   reservadas: [{ id: "otp-1" }] as { id: string }[],
-  lojas: { data: [] as { id: string }[], error: null as { code: string } | null },
+  instancia: "plataforma",
   createUser: vi.fn(),
   sendText: vi.fn(),
   gravados: [] as string[],
@@ -31,7 +31,7 @@ vi.mock("@/lib/config/ambiente.server", () => ({
   lerAmbiente: (nome: string) =>
     ({
       OTP_HMAC_SECRET: "segredo-de-teste-com-32-caracteres",
-      OTP_WA_INSTANCE: "plataforma",
+      OTP_WA_INSTANCE: m.instancia,
       SUPABASE_URL: "http://auth",
       SUPABASE_PUBLISHABLE_KEY: "publica",
     })[nome],
@@ -68,8 +68,9 @@ vi.mock("@/integrations/supabase/client.server", () => {
     });
     q["then"] = (ok: (r: unknown) => unknown) =>
       Promise.resolve(
+        // uma loja que gravou o nome da plataforma como seu não derruba o login (R64, A1)
         tabela === "shops"
-          ? m.lojas
+          ? { data: [{ id: "loja-atacante" }], error: null }
           : { data: consumo ? m.consumidas : reserva ? m.reservadas : [], error: null, count: 0 },
       ).then(ok);
     return q;
@@ -116,7 +117,7 @@ beforeEach(() => {
   m.rpc = { data: "confirmado", error: null };
   m.consumidas = [{ id: "otp-1" }];
   m.reservadas = [{ id: "otp-1" }];
-  m.lojas = { data: [], error: null };
+  m.instancia = "plataforma";
   m.createUser.mockReset().mockResolvedValue({ data: {}, error: null });
   m.sendText.mockReset();
   m.gravados.length = 0;
@@ -164,18 +165,15 @@ describe("limite de tentativas", () => {
 describe("envio do código", () => {
   const enviar = () => sendWhatsAppOtp({ data: { phone: "11977770001" } });
 
-  it("sai pela instância da plataforma", async () => {
+  it("sai pela instância da plataforma, mesmo com uma loja que gravou esse nome", async () => {
     await expect(enviar()).resolves.toEqual({ ok: true });
     expect(m.sendText).toHaveBeenCalledWith("plataforma", "5511977770001", expect.any(String));
   });
 
-  it.each([
-    [[{ id: "loja" }], null],
-    [[], { code: "57014" }],
-  ])(
-    "instância de loja (ou sem conferência): o código não sai e nada é gravado",
-    async (data, error) => {
-      m.lojas = { data, error };
+  it.each(["dz23_3a674076695b4c1c83509692", "dz23_3a674076695b4c1c83509692_r2"])(
+    "instância com nome de loja (%s): o código não sai e nada é gravado",
+    async (instancia) => {
+      m.instancia = instancia;
       await expect(enviar()).resolves.toEqual({ ok: false, error: "serviço de OTP indisponível" });
       expect(m.sendText).not.toHaveBeenCalled();
       expect(m.gravados).toEqual([]);

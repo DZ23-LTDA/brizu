@@ -44,7 +44,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002250'), ('20261124002300'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002330'), ('20261124002350'), ('20261124002370'), ('20261124002390'), ('20261124002410'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002470'), ('20261124002480'), ('20261124002490'), ('20261124002500'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002580'), ('20261124002590'), ('20261124002610'), ('20261124002620'), ('20261124002640'), ('20261124002650'), ('20261124002660'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002740'), ('20261124002750'), ('20261124002760'), ('20261124002770'), ('20261124002780'), ('20261124002790'), ('20261124002800'), ('20261124002810'), ('20261124002820'), ('20261124002830'), ('20261124002840'), ('20261124002850'), ('20261124002860'), ('20261124002870'), ('20261124002880'), ('20261124002910'), ('20261124002920'), ('20261124002930'), ('20261124002950'), ('20261124002960'), ('20261124002970'), ('20261124002980'), ('20261124002985'), ('20261124002990'), ('20261124003000'), ('20261124003005'), ('20261124003010'), ('20261124003025'), ('20261124003030'), ('20261124003035'), ('20261124003050'), ('20261124003070'), ('20261124003080'), ('20261124003085'), ('20261124003090'), ('20261124003095'), ('20261124003100'), ('20261124003105'), ('20261124003115'), ('20261124003120'), ('20261124003122'), ('20261124003125'), ('20261124003140'), ('20261124003142'), ('20261124003143'), ('20261124003144'), ('20261124003146'), ('20261124003148'), ('20261124003149'), ('20261124003150'), ('20261124003151'), ('20261124003152'), ('20261124003153'), ('20261124003158'), ('20261124003159'), ('20261124003160'), ('20261124003180'), ('20261124003260'), ('20261124003261'), ('20261124003270'), ('20261124003271'), ('20261124003330')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002250'), ('20261124002300'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002330'), ('20261124002350'), ('20261124002370'), ('20261124002390'), ('20261124002410'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002470'), ('20261124002480'), ('20261124002490'), ('20261124002500'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002580'), ('20261124002590'), ('20261124002610'), ('20261124002620'), ('20261124002640'), ('20261124002650'), ('20261124002660'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002710'), ('20261124002720'), ('20261124002730'), ('20261124002740'), ('20261124002750'), ('20261124002760'), ('20261124002770'), ('20261124002780'), ('20261124002790'), ('20261124002800'), ('20261124002810'), ('20261124002820'), ('20261124002830'), ('20261124002840'), ('20261124002850'), ('20261124002860'), ('20261124002870'), ('20261124002880'), ('20261124002910'), ('20261124002920'), ('20261124002930'), ('20261124002950'), ('20261124002960'), ('20261124002970'), ('20261124002980'), ('20261124002985'), ('20261124002990'), ('20261124003000'), ('20261124003005'), ('20261124003010'), ('20261124003025'), ('20261124003030'), ('20261124003035'), ('20261124003050'), ('20261124003070'), ('20261124003080'), ('20261124003085'), ('20261124003090'), ('20261124003095'), ('20261124003100'), ('20261124003105'), ('20261124003115'), ('20261124003120'), ('20261124003122'), ('20261124003125'), ('20261124003140'), ('20261124003142'), ('20261124003143'), ('20261124003144'), ('20261124003146'), ('20261124003148'), ('20261124003149'), ('20261124003150'), ('20261124003151'), ('20261124003152'), ('20261124003153'), ('20261124003158'), ('20261124003159'), ('20261124003160'), ('20261124003180'), ('20261124003260'), ('20261124003261'), ('20261124003270'), ('20261124003271'), ('20261124003330'), ('20261124003331')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -1178,28 +1178,78 @@ select count(*) as percentuais_invalidos,
     select 'services', id from public.services where not (commission_pct between 0 and 100)
   ) fora;
 
--- 40) R64: estabelecimento com plano pago ou teste longo sem lastro (20261124003330). SOMENTE LEITURA, não bloqueia.
---     Até a 003330, uma conta logada podia criar pela API um estabelecimento já com plano pago ou teste sem fim. Cada
---     linha é um candidato: plano pago com acesso em dia sem assinatura da Stripe de produção, sem Pix pago, sem
---     concessão (subscription_overrides) e sem ato da plataforma (criação, troca de plano, reativação); ou teste que
---     termina mais de 91 dias depois da criação (a plataforma dá até 90), também sem concessão nem ato. Esperado:
---     nenhuma linha. Se vier linha, NÃO apague: confirme com a dona da plataforma de onde veio o plano (pode ser
---     concessão antiga sem registro) e corrija por /platform, que grava auditoria. sem_dona_na_equipe = true é o sinal
---     mais forte: o cadastro de verdade sempre põe a dona em shop_members. Mostra id, plano e datas; nenhum nome.
-select s.id, s.plan, s.plan_status, s.plan_expires_at, s.trial_ends_at, s.created_at,
-       case when s.plan <> 'free' then 'plano pago sem lastro' else 'teste longo sem lastro' end as motivo,
+-- 40) R64: estabelecimento com plano, teste ou marca da plataforma sem lastro (20261124003330). SOMENTE LEITURA, não
+--     bloqueia. Até a 003330, uma conta logada podia criar pela API um estabelecimento com qualquer valor nestas
+--     colunas. Cada linha é um candidato, e motivo diz por quê:
+--     'plano pago': acesso em dia sem assinatura da Stripe de produção, Pix ou concessão VIGENTES nem ato da plataforma
+--     (criação ou troca de plano; reativar não prova plano). Compara sem olhar maiúsculas, como a regra de acesso.
+--     'teste longo': termina mais de 15 dias depois da criação (o cadastro dá 7, antes dava 14), com a mesma regra.
+--     'marca da plataforma': IA, destaque, cashback ou nota fora do padrão. Nenhuma tela grava os quatro primeiros, e a nota
+--     só vem da importação: aqui a assinatura não serve de prova.
+--     Esperado: nenhuma linha. Se vier, NÃO apague: confirme com a dona da plataforma de onde veio (pode ser concessão
+--     antiga sem registro) e corrija por /platform, que grava auditoria. sem_dona_na_equipe = true é o sinal mais forte: o
+--     cadastro de verdade sempre põe a dona em shop_members. Mostra id, plano e datas; nenhum nome.
+--     A prova que executa este passo: tests/sql/pre-voo-passo-40.sh.
+select c.id, c.plan, c.plan_status, c.plan_expires_at, c.trial_ends_at, c.created_at,
+       concat_ws(', ', case when c.plano_pago and not c.com_lastro then 'plano pago' end,
+                       case when c.teste_longo and not c.com_lastro then 'teste longo' end,
+                       case when c.marcado then 'marca da plataforma' end) as motivo,
        not exists (select 1 from public.shop_members m
-                    where m.shop_id = s.id and m.user_id = s.owner_id) as sem_dona_na_equipe
-  from public.shops s
- where ((s.plan <> 'free' and s.plan_status in ('active', 'trialing', 'past_due')
-         and (s.plan_expires_at is null or s.plan_expires_at > now() - interval '3 days'))
-        or s.trial_ends_at > greatest(least(s.created_at, now()) + interval '91 days', now()))
-   and not exists (select 1 from public.stripe_subscriptions a
+                    where m.shop_id = c.id and m.user_id = c.owner_id) as sem_dona_na_equipe
+  from (
+    select s.id, s.owner_id, s.plan, s.plan_status, s.plan_expires_at, s.trial_ends_at, s.created_at,
+           lower(s.plan) <> 'free' and lower(s.plan_status) in ('active', 'trialing', 'past_due')
+             and (s.plan_expires_at is null or s.plan_expires_at > now() - interval '3 days') as plano_pago,
+           coalesce(s.trial_ends_at > greatest(least(s.created_at, now()) + interval '15 days', now()), false)
+             as teste_longo,
+           lower(coalesce(s.ai_plan, 'free')) <> 'free' or coalesce(s.ai_monthly_limit, 100) <> 100
+             or s.marketplace_premium or s.cashback_pct <> 2 or (s.rating is not null and s.import_id is null)
+             as marcado,
+           exists (select 1 from public.stripe_subscriptions a
                     where a.shop_id = s.id and a.environment = 'live'
                       and a.status in ('active', 'trialing', 'past_due'))
-   and not exists (select 1 from public.pix_charges p where p.shop_id = s.id and p.status = 'paid')
-   and not exists (select 1 from public.subscription_overrides o where o.shop_id = s.id)
-   and not exists (select 1 from public.platform_audit_log l
-                    where l.target_shop_id = s.id
-                      and l.action in ('shop.create_wizard', 'shop.change_plan', 'shop.reactivate'))
- order by s.created_at;
+             or exists (select 1 from public.pix_charges p
+                         where p.shop_id = s.id and p.status = 'paid'
+                           and coalesce(p.paid_at, p.updated_at) + case
+                                 when p.plan_code like '%yearly' then interval '366 days'
+                                 when p.plan_code like '%sixMonth' then interval '183 days'
+                                 when p.plan_code like '%monthly' then interval '31 days' end > now())
+             or exists (select 1 from public.subscription_overrides o
+                         where o.shop_id = s.id and o.active and o.action not in ('cancel', 'block')
+                           and (o.expires_at is null or o.expires_at > now()))
+             or exists (select 1 from public.platform_audit_log l
+                         where l.target_shop_id = s.id
+                           and l.action in ('shop.create_wizard', 'shop.change_plan')) as com_lastro
+      from public.shops s
+  ) c
+ where ((c.plano_pago or c.teste_longo) and not c.com_lastro) or c.marcado
+ order by c.created_at, c.id;
+
+-- 41) R64: conexão de WhatsApp com nome que não é o do próprio estabelecimento (20261124003331). SOMENTE LEITURA, não
+--     bloqueia. O servidor passa a tratar esses nomes como "sem conexão". Troque '<OTP_WA_INSTANCE>' pelo nome da
+--     conexão da plataforma. motivo:
+--     'conexão da plataforma' ou 'conexão de outro estabelecimento' = possível abuso: descubra quem gravou antes do push;
+--     'nome antigo' = conexão criada antes do padrão atual: a dona precisa ler o QR de novo em WhatsApp, avise antes;
+--     'contato fora do formato' = whatsapp_instance tem um texto que não parece telefone e não é copiado para o
+--     contato: fica guardado na coluna, confira à mão. Só ids, sem o texto.
+with otp as (select '<OTP_WA_INSTANCE>'::text as nome),
+lojas as (
+  select s.id, nullif(btrim(s.whatsapp_instance_name), '') as conexao, nullif(btrim(s.whatsapp_instance), '') as contato,
+         nullif(btrim(s.whatsapp), '') as whatsapp, 'dz23_' || left(replace(s.id::text, '-', ''), 24) as base
+    from public.shops s
+)
+select l.id,
+       case
+         when otp.nome in (l.conexao, l.contato) then 'conexão da plataforma'
+         when l.conexao !~ ('^' || l.base || '(_r([2-9]|[1-9][0-9]+))?$')
+           then case when l.conexao ~ '^dz23_' then 'conexão de outro estabelecimento' else 'nome antigo' end
+         else 'contato fora do formato'
+       end as motivo,
+       otp.nome like '<%>' as falta_o_nome_da_plataforma
+  from lojas l cross join otp
+ where otp.nome in (l.conexao, l.contato)
+    or l.conexao !~ ('^' || l.base || '(_r([2-9]|[1-9][0-9]+))?$')
+    or (l.whatsapp is null and l.contato is not null
+        and not (l.contato ~ '^[0-9+(). -]+$'
+                 and length(regexp_replace(l.contato, '[^0-9]', '', 'g')) between 10 and 15))
+ order by motivo, l.id;

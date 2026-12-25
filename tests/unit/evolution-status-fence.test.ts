@@ -21,7 +21,7 @@ describe("leitura do status (fence)", () => {
       data: {
         captured: true,
         generation: null,
-        instance_name: "inst-a",
+        instance_name: "dz23_aaaaaaaa0000400080000000",
         status: "disconnected",
         desired_state: null,
         lease_active: false,
@@ -33,7 +33,7 @@ describe("leitura do status (fence)", () => {
 
     expect(snapshot).toEqual({
       generation: null,
-      instanceName: "inst-a",
+      instanceName: "dz23_aaaaaaaa0000400080000000",
       status: "disconnected",
       desiredState: null,
       leaseActive: false,
@@ -43,7 +43,12 @@ describe("leitura do status (fence)", () => {
 
     // aplicar sem lease: o banco aplica só o status (sem criar lease); o retorno é aplicado
     rpc.mockResolvedValueOnce({
-      data: { applied: true, generation: null, instance_name: "inst-a", status: "connected" },
+      data: {
+        applied: true,
+        generation: null,
+        instance_name: "dz23_aaaaaaaa0000400080000000",
+        status: "connected",
+      },
       error: null,
     });
     const aplicado = await applyEvolutionStatusSnapshot(LOJA, snapshot!, "connected");
@@ -60,7 +65,7 @@ describe("leitura do status (fence)", () => {
       data: {
         captured: true,
         generation: 7,
-        instance_name: "inst-b",
+        instance_name: "dz23_aaaaaaaa0000400080000000_r2",
         status: "disconnected",
         desired_state: "present",
         lease_active: false,
@@ -72,7 +77,7 @@ describe("leitura do status (fence)", () => {
 
     expect(snapshot).toEqual({
       generation: 7,
-      instanceName: "inst-b",
+      instanceName: "dz23_aaaaaaaa0000400080000000_r2",
       status: "disconnected",
       desiredState: "present",
       leaseActive: false,
@@ -84,7 +89,7 @@ describe("leitura do status (fence)", () => {
       data: {
         captured: true,
         generation: "7",
-        instance_name: "inst-b",
+        instance_name: "dz23_aaaaaaaa0000400080000000_r2",
         status: "disconnected",
         desired_state: "present",
         lease_active: false,

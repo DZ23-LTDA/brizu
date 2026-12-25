@@ -74,7 +74,7 @@ $fixture$;
 \if :{?entrega_midia}
 UPDATE public.shops
    SET active_whatsapp_provider = 'evolution',
-       whatsapp_instance_name = 'ci-semente-loja-a',
+       whatsapp_instance_name = 'dz23_' || left(replace(id::text, '-', ''), 24),
        whatsapp_status = 'connected'
  WHERE slug = 'ci-semente-loja-a' AND owner_id = 'c1000000-0000-4000-8000-0000000000a1';
 -- isola a fila de eventos que já existe (sobra dos e2e anteriores do banco de CI,

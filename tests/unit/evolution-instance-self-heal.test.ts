@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => {
     /** a linha da loja NA TABELA do mock único (as RPCs e os updates mexem nela) */
     shop: {
       id: "shop-1",
-      whatsapp_instance_name: "barber-barbaeragoias" as string | null,
+      whatsapp_instance_name: "dz23_shop1_r9" as string | null,
       whatsapp_status: "disconnected",
     },
     sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
@@ -461,7 +461,7 @@ function operationRpc(name: string, args: Record<string, unknown>) {
 const OUTRA_LOJA = {
   id: "shop-2",
   // nome PRÓPRIO: assim cada chamada ao provedor mostra de qual loja ela é
-  whatsapp_instance_name: "barber-outra-loja",
+  whatsapp_instance_name: "dz23_shop2",
   whatsapp_status: "connected",
 };
 const RPCS = [
@@ -555,12 +555,12 @@ describe("Evolution instance self-heal", () => {
   });
 
   beforeEach(() => {
-    mocks.shop.whatsapp_instance_name = "barber-barbaeragoias";
+    mocks.shop.whatsapp_instance_name = "dz23_shop1_r9";
     mocks.shop.whatsapp_status = "disconnected";
     for (const k of Object.keys(mocks.ops)) delete mocks.ops[k];
     mocks.outraLojaTocada = false;
     Object.assign(mocks.shop, {
-      whatsapp_instance_name: "barber-barbaeragoias",
+      whatsapp_instance_name: "dz23_shop1_r9",
       whatsapp_status: "disconnected",
     });
     mocks.audits.length = 0;
@@ -586,14 +586,14 @@ describe("Evolution instance self-heal", () => {
 
     const result = await createEvolutionInstance("shop-1", "owner-1");
 
-    expect(mocks.createInstance).toHaveBeenCalledWith("barber-barbaeragoias");
+    expect(mocks.createInstance).toHaveBeenCalledWith("dz23_shop1_r9");
     expect(mocks.shop).toMatchObject({
-      whatsapp_instance_name: "barber-barbaeragoias",
+      whatsapp_instance_name: "dz23_shop1_r9",
       whatsapp_status: "connecting",
     });
     expect(mocks.setWebhook).toHaveBeenCalledWith(
-      "barber-barbaeragoias",
-      "https://barber.example/webhook/barber-barbaeragoias",
+      "dz23_shop1_r9",
+      "https://barber.example/webhook/dz23_shop1_r9",
       { Authorization: "Bearer shop-webhook-secret" },
     );
     expect(mocks.audits).toContainEqual(
@@ -604,7 +604,7 @@ describe("Evolution instance self-heal", () => {
       }),
     );
     expect(result).toMatchObject({
-      instanceName: "barber-barbaeragoias",
+      instanceName: "dz23_shop1_r9",
       state: "QR_PENDING",
       qrCode: "qr-data",
     });
@@ -624,7 +624,7 @@ describe("Evolution instance self-heal", () => {
   });
 
   it("reconectar uma instância já conectada regrava o webhook SOB o lease, sem QR", async () => {
-    mocks.connectInstance.mockResolvedValueOnce({ instance: "barber-barbaeragoias" });
+    mocks.connectInstance.mockResolvedValueOnce({ instance: "dz23_shop1_r9" });
     mocks.getConnectionState.mockResolvedValue({ state: "open" });
     let leaseNaRegravacao: string | null = "nao-chamado";
     mocks.garantirWebhookDaInstancia.mockImplementationOnce(async () => {
@@ -634,11 +634,9 @@ describe("Evolution instance self-heal", () => {
 
     const result = await refreshEvolutionQr("shop-1", "owner-1");
 
-    expect(mocks.garantirWebhookDaInstancia).toHaveBeenCalledWith(
-      "barber-barbaeragoias",
-      "shop-1",
-      { forcar: true },
-    );
+    expect(mocks.garantirWebhookDaInstancia).toHaveBeenCalledWith("dz23_shop1_r9", "shop-1", {
+      forcar: true,
+    });
     // regravou com o lease ainda tomado; depois a operação foi finalizada
     expect(leaseNaRegravacao).toEqual(expect.any(String));
     expect(mocks.operation.token).toBeNull();
@@ -648,7 +646,7 @@ describe("Evolution instance self-heal", () => {
   });
 
   it("reconectar com webhook que falha: a conexão segue, a tela recebe o aviso e o log só a categoria", async () => {
-    mocks.connectInstance.mockResolvedValueOnce({ instance: "barber-barbaeragoias" });
+    mocks.connectInstance.mockResolvedValueOnce({ instance: "dz23_shop1_r9" });
     mocks.getConnectionState.mockResolvedValue({ state: "open" });
     mocks.garantirWebhookDaInstancia.mockRejectedValueOnce(
       Object.assign(new Error("Evolution /webhook/set 500: Bearer shop-webhook-secret"), {
@@ -685,7 +683,7 @@ describe("Evolution instance self-heal", () => {
       expect(leaseNaRegravacao).toEqual(expect.any(String));
       expect(mocks.operation.token).toBeNull();
       expect(mocks.shop).toMatchObject({
-        whatsapp_instance_name: "barber-barbaeragoias",
+        whatsapp_instance_name: "dz23_shop1_r9",
         whatsapp_status: "connected",
       });
       expect(mocks.connectInstance).not.toHaveBeenCalled();
@@ -773,7 +771,7 @@ describe("Evolution instance self-heal", () => {
     const result = await getEvolutionStatus("shop-1");
 
     expect(result).toMatchObject({
-      instanceName: "barber-barbaeragoias",
+      instanceName: "dz23_shop1_r9",
       state: "DISCONNECTED",
       errorMessage: "instance_not_found",
     });
@@ -804,7 +802,7 @@ describe("Evolution instance self-heal", () => {
 
     const result = await refreshEvolutionQr("shop-1", "owner-1");
 
-    expect(mocks.createInstance).toHaveBeenCalledWith("barber-barbaeragoias");
+    expect(mocks.createInstance).toHaveBeenCalledWith("dz23_shop1_r9");
     expect(result).toMatchObject({ state: "QR_PENDING", qrCode: "fresh-qr" });
     expect(mocks.audits).toContainEqual(
       expect.objectContaining({ action: "instance_recreated", user_id: "owner-1" }),
@@ -820,8 +818,8 @@ describe("Evolution instance self-heal", () => {
       "webhook unavailable",
     );
 
-    expect(mocks.deleteInstance).toHaveBeenCalledWith("barber-barbaeragoias");
-    expect(mocks.shop.whatsapp_instance_name).toBe("barber-barbaeragoias");
+    expect(mocks.deleteInstance).toHaveBeenCalledWith("dz23_shop1_r9");
+    expect(mocks.shop.whatsapp_instance_name).toBe("dz23_shop1_r9");
     expect(mocks.audits).not.toContainEqual(
       expect.objectContaining({ action: "instance_recreated" }),
     );
@@ -844,12 +842,12 @@ describe("Evolution instance self-heal", () => {
       undefined,
       expect.objectContaining({
         shopId: "shop-1",
-        instanceName: "barber-barbaeragoias",
+        instanceName: "dz23_shop1_r9",
         categoria: "falha_desconhecida",
       }),
     );
     expect(JSON.stringify(mocks.logError.mock.calls)).not.toContain("provider delete timeout");
-    expect(mocks.deleteInstance).toHaveBeenCalledWith("barber-barbaeragoias");
+    expect(mocks.deleteInstance).toHaveBeenCalledWith("dz23_shop1_r9");
     expect(mocks.audits).not.toContainEqual(
       expect.objectContaining({ action: "instance_recreated" }),
     );
@@ -878,7 +876,7 @@ describe("Evolution instance self-heal", () => {
       for (const r of mocks.reservas) expect(r._lease_seconds).toBe(60);
       expect(mocks.ops["shop-1"]!.token).toBeNull();
       // houve incerteza: a pendência fica até a quarentena (20261124002090)
-      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
+      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|dz23_shop1_r9"]);
     });
 
     it("tempo-limite e a instância ainda viva: repete o delete sob o lease e libera", async () => {
@@ -908,11 +906,11 @@ describe("Evolution instance self-heal", () => {
         expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
         // o lease é solto: quem barra a geração nova é a pendência persistida
         expect(mocks.ops["shop-1"]!.token).toBeNull();
-        expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
+        expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|dz23_shop1_r9"]);
         expect(mocks.logError).toHaveBeenCalledWith(
           expect.stringContaining("sem resultado confirmado"),
           undefined,
-          expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+          expect.objectContaining({ shopId: "shop-1", instanceName: "dz23_shop1_r9" }),
         );
         await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
           "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
@@ -944,7 +942,7 @@ describe("Evolution instance self-heal", () => {
         expect.stringContaining("lease tomado por outra operação"),
         undefined,
         expect.objectContaining({
-          instanceName: "barber-barbaeragoias",
+          instanceName: "dz23_shop1_r9",
           resultado: "lease_perdido",
         }),
       );
@@ -1130,7 +1128,7 @@ describe("Evolution instance self-heal", () => {
       expect(mocks.logError).toHaveBeenCalledWith(
         expect.stringContaining("compensação sem reserva"),
         undefined,
-        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+        expect.objectContaining({ shopId: "shop-1", instanceName: "dz23_shop1_r9" }),
       );
     });
 
@@ -1224,7 +1222,7 @@ describe("Evolution instance self-heal", () => {
       await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
         "webhook unavailable",
       );
-      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
+      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|dz23_shop1_r9"]);
     };
 
     it("instância ausente, mas dentro da quarentena: a reconexão segue recusada", async () => {
@@ -1239,7 +1237,7 @@ describe("Evolution instance self-heal", () => {
       // a reconciliação não apagou nada (ausente) e soltou o lease
       expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
       expect(mocks.ops["shop-1"]!.token).toBeNull();
-      expect(mocks.pendentes["shop-1|barber-barbaeragoias"]!.tentativas).toBe(1);
+      expect(mocks.pendentes["shop-1|dz23_shop1_r9"]!.tentativas).toBe(1);
     });
 
     it("quarentena cumprida e instância ausente: dá baixa e a reconexão segue", async () => {
@@ -1266,7 +1264,7 @@ describe("Evolution instance self-heal", () => {
         "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
       );
       expect(mocks.deleteInstance).toHaveBeenCalledTimes(4);
-      const p = mocks.pendentes["shop-1|barber-barbaeragoias"]!;
+      const p = mocks.pendentes["shop-1|dz23_shop1_r9"]!;
       // a renovação registrou o novo delete: a quarentena conta a partir dele
       expect(p).toMatchObject({ ultimo: 500_000, pode: false });
       expect(mocks.ops["shop-1"]!.token).toBeNull();
@@ -1274,7 +1272,7 @@ describe("Evolution instance self-heal", () => {
 
     it("provedor recusando o delete por 24 h: a reconciliação para de apagar e dá baixa por abandono", async () => {
       await tentativaIncerta();
-      const k = "shop-1|barber-barbaeragoias";
+      const k = "shop-1|dz23_shop1_r9";
       // 24 h depois, com um delete enviado há 30 s: espera a quarentena, sem apagar
       mocks.agora = 86_400_000 + 60_000;
       mocks.pendentes[k]!.ultimo = mocks.agora - 30_000;
@@ -1294,11 +1292,11 @@ describe("Evolution instance self-heal", () => {
       expect(mocks.connectInstance).not.toHaveBeenCalled();
       expect(status.instanceName).toBeNull();
       expect(mocks.shop.whatsapp_instance_name).toBeNull();
-      expect(mocks.aposentados.has("shop-1|barber-barbaeragoias")).toBe(true);
+      expect(mocks.aposentados.has("shop-1|dz23_shop1_r9")).toBe(true);
       expect(mocks.logError).toHaveBeenCalledWith(
         expect.stringContaining("abandonada após 24 h: nome aposentado"),
         undefined,
-        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+        expect.objectContaining({ shopId: "shop-1", instanceName: "dz23_shop1_r9" }),
       );
 
       // a próxima conexão usa um nome novo; o aposentado nunca mais é tocado
@@ -1352,7 +1350,7 @@ describe("Evolution instance self-heal", () => {
       // só os 3 deletes da tentativa: a reconciliação não apagou depois do prazo
       expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
       expect(mocks.ops["shop-1"]!.token).toBeNull();
-      expect(mocks.pendentes["shop-1|barber-barbaeragoias"]).toBeDefined();
+      expect(mocks.pendentes["shop-1|dz23_shop1_r9"]).toBeDefined();
     });
 
     it("rotina com orçamento de tempo: para de começar lojas novas depois de 60 s", async () => {
@@ -1458,11 +1456,11 @@ describe("Evolution instance self-heal", () => {
       await expect(tentativa).rejects.toThrow("webhook unavailable");
       // só o delete do próprio DELETE; a tentativa não apagou nada
       expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
-      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
-      expect(mocks.pendentes["shop-1|barber-barbaeragoias"]!.pode).toBe(false);
+      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|dz23_shop1_r9"]);
+      expect(mocks.pendentes["shop-1|dz23_shop1_r9"]!.pode).toBe(false);
       expect(mocks.logWarn).toHaveBeenCalledWith(
         expect.stringContaining("compensação pendente"),
-        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+        expect.objectContaining({ shopId: "shop-1", instanceName: "dz23_shop1_r9" }),
       );
 
       providerDelete.resolve({});
@@ -1517,7 +1515,7 @@ describe("Evolution instance self-heal", () => {
       expect(mocks.logError).toHaveBeenCalledWith(
         expect.stringContaining("há mais de 1 h"),
         undefined,
-        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+        expect.objectContaining({ shopId: "shop-1", instanceName: "dz23_shop1_r9" }),
       );
     });
 
@@ -1568,7 +1566,7 @@ describe("Evolution instance self-heal", () => {
 
     providerLogout.resolve({});
     await expect(logout).resolves.toMatchObject({
-      instanceName: "barber-barbaeragoias",
+      instanceName: "dz23_shop1_r9",
       state: "DISCONNECTED",
     });
     expect(mocks.shop.whatsapp_status).toBe("disconnected");
@@ -1604,12 +1602,12 @@ describe("Evolution instance self-heal", () => {
       state: "NO_INSTANCE",
     });
     // cada loja falou com o provedor só sobre a sua instância
-    expect(mocks.logoutInstance.mock.calls).toEqual([["barber-barbaeragoias"]]);
-    expect(mocks.deleteInstance.mock.calls).toEqual([["barber-outra-loja"]]);
+    expect(mocks.logoutInstance.mock.calls).toEqual([["dz23_shop1_r9"]]);
+    expect(mocks.deleteInstance.mock.calls).toEqual([["dz23_shop2"]]);
     expect(outraLoja()).toMatchObject({ whatsapp_instance_name: null });
     // a operação da loja 1 seguiu intacta (lease, geração e intenção)
     expect(mocks.ops["shop-1"]).toEqual(lease1);
-    expect(mocks.shop.whatsapp_instance_name).toBe("barber-barbaeragoias");
+    expect(mocks.shop.whatsapp_instance_name).toBe("dz23_shop1_r9");
 
     providerLogout.resolve({});
     await expect(logout).resolves.toMatchObject({ state: "DISCONNECTED" });
@@ -1635,14 +1633,14 @@ describe("Evolution instance self-heal", () => {
     const logout = disconnectEvolution("shop-1", "owner-logout");
     await vi.waitFor(() => expect(mocks.logoutInstance).toHaveBeenCalledTimes(1));
     // outro processo publicou outra instância para a loja no meio do logout
-    mocks.shop.whatsapp_instance_name = "dz23_shop1_nova";
+    mocks.shop.whatsapp_instance_name = "dz23_shop1_r5";
     providerLogout.resolve({});
 
     await expect(logout).rejects.toThrow(/instance_binding_changed/);
     // a operação não ficou presa: foi liberada depois da finalização recusada
     expect(mocks.ops["shop-1"]!.token).toBeNull();
     expect(mocks.shop).toMatchObject({
-      whatsapp_instance_name: "dz23_shop1_nova",
+      whatsapp_instance_name: "dz23_shop1_r5",
       whatsapp_status: "connected",
     });
     expect(mocks.audits).not.toContainEqual(
@@ -1660,7 +1658,7 @@ describe("Evolution instance self-heal", () => {
     expect(mocks.operation.token).toBeNull();
     expect(mocks.operation.desired).toBe("present");
     expect(mocks.shop).toMatchObject({
-      whatsapp_instance_name: "barber-barbaeragoias",
+      whatsapp_instance_name: "dz23_shop1_r9",
       whatsapp_status: "connected",
     });
     expect(mocks.audits).not.toContainEqual(

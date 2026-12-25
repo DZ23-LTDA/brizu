@@ -36,7 +36,7 @@ function montar(
     {
       shops: [
         { id: "shop-1", whatsapp_instance_name: instancia },
-        { id: "shop-2", whatsapp_instance_name: "orphan-instance" },
+        { id: "shop-2", whatsapp_instance_name: "dz23_shop2" },
       ],
     },
     {
@@ -82,16 +82,16 @@ describe("Evolution provider binding authorization", () => {
   });
 
   it("resolve exclusivamente a instância persistida da loja pedida (nunca a de outra loja)", async () => {
-    montar("tenant-bound-instance");
+    montar("dz23_shop1");
 
     const result = await resolveEvolutionShopAccess("owner-1", "shop-1", true, true);
 
     expect(result).toEqual({
       ok: true,
       shopId: "shop-1",
-      instanceName: "tenant-bound-instance",
+      instanceName: "dz23_shop1",
     });
-    expect(JSON.stringify(result)).not.toContain("orphan-instance");
+    expect(JSON.stringify(result)).not.toContain("dz23_shop2");
     // a leitura da loja filtra pelo id pedido e só depois da permissão
     expect(estado.sb!.chamadas).toEqual([
       expect.objectContaining({
@@ -111,10 +111,10 @@ describe("Evolution provider binding authorization", () => {
   });
 
   it("gerente lê (requireOwner=false) mas não age como dono (requireOwner=true)", async () => {
-    montar("tenant-bound-instance");
+    montar("dz23_shop1");
     await expect(resolveEvolutionShopAccess("manager-1", "shop-1", false)).resolves.toMatchObject({
       ok: true,
-      instanceName: "tenant-bound-instance",
+      instanceName: "dz23_shop1",
     });
     await expect(resolveEvolutionShopAccess("manager-1", "shop-1", true, true)).resolves.toEqual({
       ok: false,
@@ -127,7 +127,7 @@ describe("Evolution provider binding authorization", () => {
   });
 
   it("membro fora da gestão (recepção, profissional) não lê o status", async () => {
-    montar("tenant-bound-instance");
+    montar("dz23_shop1");
     await expect(resolveEvolutionShopAccess("member-1", "shop-1", false)).resolves.toEqual({
       ok: false,
       error: "forbidden",
@@ -140,7 +140,7 @@ describe("Evolution provider binding authorization", () => {
       error: "forbidden",
     });
 
-    montar("tenant-bound-instance", {
+    montar("dz23_shop1", {
       rpc: { is_shop_primary_owner: () => ({ data: null, error: { message: "rpc down" } }) },
     });
     await expect(resolveEvolutionShopAccess("owner-1", "shop-1", true, true)).resolves.toEqual({
@@ -148,7 +148,7 @@ describe("Evolution provider binding authorization", () => {
       error: "forbidden",
     });
 
-    montar("tenant-bound-instance", { erros: { "shops.select": { message: "db unavailable" } } });
+    montar("dz23_shop1", { erros: { "shops.select": { message: "db unavailable" } } });
     await expect(resolveEvolutionShopAccess("owner-1", "shop-1", true, true)).resolves.toEqual({
       ok: false,
       error: "forbidden",

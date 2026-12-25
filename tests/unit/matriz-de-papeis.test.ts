@@ -123,6 +123,7 @@ describe("matriz de papéis", () => {
       "apagar_estabelecimento_direto",
       "apagar_pacote_vendido",
       "apagar_profissional_com_historico",
+      "apontar_conexao_do_whatsapp_direto",
       "cancelar_e_devolver",
       "cancelar_pacote_vendido",
       "concluir_atendimento_de_colega",

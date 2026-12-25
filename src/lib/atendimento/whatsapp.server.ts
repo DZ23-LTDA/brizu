@@ -11,6 +11,7 @@
 import { jsonOu } from "@/integrations/supabase/types-helpers";
 import { z } from "zod";
 import { logger } from "@/lib/infra/logger";
+import { instanceNameForShop, instanciaDaLoja } from "@/lib/atendimento/instancia-da-loja.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { credentialMetadata, decryptSecret, encryptSecret } from "../infra/secrets.server";
@@ -604,11 +605,6 @@ export async function switchProvider(
 
 /* ------------------------------ Evolution ------------------------------- */
 
-/** instance_name derivado do tenant — jamais aceito do browser (§11). */
-function instanceNameForShop(shopId: string): string {
-  return `dz23_${shopId.replace(/[^0-9a-z]/gi, "").slice(0, 24)}`;
-}
-
 type EvolutionOperationIntent = "present" | "absent" | "disconnecting";
 
 interface EvolutionOperationLease {
@@ -631,6 +627,9 @@ async function claimEvolutionOperation(
   instanceName: string | null,
   jaReconciliou = false,
 ): Promise<EvolutionOperationLease> {
+  if (instanceName !== null && !instanciaDaLoja(shopId, instanceName)) {
+    throw new Error("EVOLUTION_INSTANCE_NOT_FROM_SHOP");
+  }
   const { randomUUID } = await import("node:crypto");
   const token = randomUUID();
   const { data, error } = await supabaseAdmin.rpc("claim_evolution_instance_operation", {
@@ -704,6 +703,7 @@ async function compensateEvolutionInstance(
   instanceName: string,
   shopId: string,
 ): Promise<"conclusivo" | "desconhecido"> {
+  if (!instanciaDaLoja(shopId, instanceName)) return "desconhecido";
   try {
     await evolution.deleteInstance(instanceName);
     return "conclusivo";
@@ -1206,7 +1206,7 @@ export async function conferirWebhookEvolution(
       .eq("id", shopId)
       .maybeSingle();
     if (error) throw new Error("evolution_webhook_shop_lookup_failed");
-    return (data?.whatsapp_instance_name as string | null)?.trim() || null;
+    return instanciaDaLoja(shopId, data?.whatsapp_instance_name);
   };
   const instanceName = await lerVinculo();
   if (!instanceName) return { ok: false, categoria: "sem_instancia" };
@@ -1243,7 +1243,7 @@ export async function createEvolutionInstance(
   if (!shop) throw new Error("SHOP_NOT_FOUND");
 
   const evolution = await import("@/lib/atendimento/evolution.server");
-  const persistedName = (shop.whatsapp_instance_name as string | null)?.trim();
+  const persistedName = instanciaDaLoja(shopId, shop.whatsapp_instance_name);
   if (persistedName) {
     try {
       await evolution.getConnectionState(persistedName);
@@ -1297,7 +1297,7 @@ export async function refreshEvolutionQr(
     .eq("id", shopId)
     .maybeSingle();
   if (shopError) throw new Error(`evolution_shop_lookup_failed: ${shopError.message}`);
-  const instanceName = (shop?.whatsapp_instance_name as string | null)?.trim();
+  const instanceName = instanciaDaLoja(shopId, shop?.whatsapp_instance_name);
   if (!instanceName) throw new Error("NO_INSTANCE");
 
   let lease: EvolutionOperationLease;
@@ -1370,7 +1370,7 @@ export async function disconnectEvolution(
     .maybeSingle();
   if (shopError) throw new Error(`evolution_shop_lookup_failed: ${shopError.message}`);
   if (!shop) throw new Error("SHOP_NOT_FOUND");
-  const instanceName = (shop.whatsapp_instance_name as string | null)?.trim();
+  const instanceName = instanciaDaLoja(shopId, shop.whatsapp_instance_name);
   if (!instanceName) throw new Error("NO_INSTANCE");
 
   const lease = await claimEvolutionOperation(shopId, "disconnecting", instanceName);
@@ -1426,7 +1426,7 @@ export async function deleteEvolutionInstance(
     .maybeSingle();
   if (shopError) throw new Error(`evolution_shop_lookup_failed: ${shopError.message}`);
   if (!shop) throw new Error("SHOP_NOT_FOUND");
-  const instanceName = (shop.whatsapp_instance_name as string | null)?.trim() ?? null;
+  const instanceName = instanciaDaLoja(shopId, shop.whatsapp_instance_name);
   const lease = await claimEvolutionOperation(shopId, "absent", instanceName);
   const evolution = await import("@/lib/atendimento/evolution.server");
 

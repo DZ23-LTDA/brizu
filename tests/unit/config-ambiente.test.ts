@@ -145,6 +145,19 @@ describe("regras da conferência", () => {
     ]);
   });
 
+  it("OTP_WA_INSTANCE com nome de estabelecimento avisa na partida, sem mostrar o nome (R64)", () => {
+    const r = registro();
+    const nome = "dz23_000000000000400080000000_r2";
+    conferirAmbienteNaPartida({ ...SUPABASE, OTP_WA_INSTANCE: nome }, r);
+    expect(r.aviso).toHaveBeenCalledTimes(1);
+    const msg = r.aviso.mock.calls[0]?.[0] ?? "";
+    expect(msg).toMatch(/OTP_WA_INSTANCE \(nome reservado a estabelecimento/);
+    expect(msg).not.toContain(nome);
+    expect(validarAmbiente({ ...SUPABASE, OTP_WA_INSTANCE: "plataforma-otp" }).invalidas).toEqual(
+      [],
+    );
+  });
+
   it("variável do build (VITE_*) não é conferida na partida", () => {
     expect(validarAmbiente({ ...SUPABASE, VITE_SUPABASE_URL: "lixo" }).invalidas).toEqual([]);
   });

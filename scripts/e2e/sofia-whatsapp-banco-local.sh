@@ -10,7 +10,7 @@
 # 1. recusa app ou Supabase fora do loopback e banco sem as marcas de local;
 # 2. aplica tests/e2e/fixtures/sofia-whatsapp.sql (IDs fixos e17f0000-…; recusa se já
 #    existirem): loja com a resposta automática da Sofia ligada, instância simulada
-#    "e2e-sofia" e o segredo do webhook DESTA execução (gerado aqui, passado ao psql pela
+#    "dz23_e17f00000000400080000000" e o segredo do webhook DESTA execução (gerado aqui, passado ao psql pela
 #    entrada padrão e ao spec pelo ambiente, mascarado no log do CI);
 # 3. roda tests/e2e/sofia-whatsapp.spec.ts (desktop; só API): (a) caminho feliz, (b) a
 #    mesma mensagem duas vezes, (c) segredo errado ou ausente, (d) IA fora do ar e
@@ -101,7 +101,7 @@ SEGREDO="$(node -e 'process.stdout.write(require("crypto").randomBytes(24).toStr
 
 # um telefone por caso e por execução, com DDD 23: válido no formato, inexistente no
 # Brasil. Mesmo com o app apontado por engano para uma Evolution real, nada chega a
-# pessoa nenhuma (e a instância "e2e-sofia" da fixture só existe na simulada).
+# pessoa nenhuma (e a instância "dz23_e17f00000000400080000000" da fixture só existe na simulada).
 telefone() { printf '2397%s' "$(node -e 'process.stdout.write(String(require("crypto").randomInt(1000000, 9999999)))')"; }
 TEL_FELIZ="$(telefone)"
 TEL_DUPLICADA="$(telefone)"

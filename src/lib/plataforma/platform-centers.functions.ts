@@ -6,6 +6,7 @@ import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 import { filtroContemTexto } from "@/lib/comum/busca-segura";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { gravarNaLoja } from "@/lib/plataforma/gravar-na-loja.server";
 
 /* ============================================================
  * M2 — Barbershops Center: enriched listing
@@ -103,11 +104,7 @@ export const platformToggleMarketplace = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    const { error } = await context.supabase
-      .from("shops")
-      .update({ marketplace_visible: data.visible })
-      .eq("id", data.shop_id);
-    if (error) throw new Error(error.message);
+    await gravarNaLoja(data.shop_id, { marketplace_visible: data.visible });
     await logPlatformAudit({
       action: data.visible ? "shop.marketplace_publish" : "shop.marketplace_hide",
       actor_id: context.userId,

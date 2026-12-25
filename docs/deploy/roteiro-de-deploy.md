@@ -1764,13 +1764,35 @@ seguem iguais. A importação do marketplace e o desfazer dela passam a gravar c
 
 - **Ordem:** o app antes ou junto. O app antigo com o banco novo só perde a importação do marketplace e o desfazer
   dela, em `/platform/imports`; cadastro e painel não mudam.
-- **Antes do push:** passo 40 do `pre-voo-migracoes.sql` lista quem tem plano pago ou teste longo sem assinatura, Pix,
-  concessão nem ato da plataforma. Esperado: nenhuma linha. Não bloqueia; confirme cada linha com a dona da plataforma e corrija
+- **Antes do push:** passo 40 do `pre-voo-migracoes.sql` lista quem tem plano pago, teste longo ou marca da plataforma sem assinatura,
+  Pix ou concessão vigentes nem ato da plataforma. Esperado: nenhuma linha. Não bloqueia; confirme cada linha com a dona da plataforma e corrija
   por `/platform`. A migração fecha a porta, mas não mexe em quem já entrou por ela.
 - **Depois da migração:** o passo 11 do `pos-voo-migracoes.sql` responde "ok".
 - **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003330-desfaz-estabelecimento-so-pelo-servidor.sql` REABRE a falha. Voltar
   o app não exige rodá-lo.
+
+### 1.61 A API só altera as colunas do estabelecimento que uma tela grava (migração 003331, R64)
+
+Falha crítica fechada: a dona podia gravar pela API o nome da conexão de WhatsApp da plataforma no próprio estabelecimento
+e, com isso, ler o código de login de outra pessoa, desconectar ou apagar a conexão, ou parar o login por WhatsApp de
+todos. O UPDATE de `public.shops` passa a valer só para 28 colunas, e coluna nova nasce fechada. O servidor também só usa
+conexão com o nome derivado do próprio estabelecimento, sem depender do banco.
+
+O campo "WhatsApp de contato" de Configurações passa a gravar em `shops.whatsapp`; o número já digitado é copiado para
+lá e a coluna antiga não é apagada. O campo "Domínio customizado" sai da tela: nada atendia pelo domínio digitado.
+
+- **Ordem:** app e banco juntos, app primeiro. O app antigo com o banco novo não salva Configurações.
+- **Antes do push:** preencha e rode o passo 41 do `pre-voo-migracoes.sql`. "conexão da plataforma" ou "de outro
+  estabelecimento": investigue antes de seguir. "nome antigo": avise a dona de que ela vai precisar ler o QR de novo.
+- **Depois da migração:** o passo 12 do `pos-voo-migracoes.sql` responde "ok".
+- **Nome da conexão dos códigos de login:** `OTP_WA_INSTANCE` não pode ter o formato reservado aos estabelecimentos, `dz23_`
+  seguido só de letras e números, com ou sem `_r` e um número no fim (`_r2`, `_r10`). Use, por exemplo, `plataforma-otp`.
+  Com o formato reservado o login por WhatsApp fica desligado, e o log da partida mostra `[ambiente] variáveis com formato
+  fora do esperado` com `OTP_WA_INSTANCE`. Confira esse log depois de subir o app.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003331-desfaz-colunas-do-estabelecimento-pela-api.sql` REABRE a falha no
+  banco. É preciso rodá-lo só para voltar ao app anterior.
 
 ---
 

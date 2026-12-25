@@ -6,7 +6,7 @@
 --   - a dona da loja (sem login: ninguém entra no painel neste e2e);
 --   - a loja, na vitrine e pronta para agendar (plano ativo: WhatsApp, agenda e
 --     agendamento online liberados), com a resposta automática da Sofia LIGADA
---     (ai_auto_reply_enabled) e ligada à instância "e2e-sofia" da Evolution
+--     (ai_auto_reply_enabled) e ligada à instância "dz23_e17f00000000400080000000" da Evolution
 --     simulada (scripts/e2e/evolution-simulada.mjs);
 --   - o segredo do webhook da loja (shop_secrets): gerado pelo executor para esta
 --     execução e passado pelo ambiente do psql, nunca por argumento nem log;
@@ -63,7 +63,7 @@ BEGIN
               WHERE id = v_dona OR email = 'e2e-sofia-dona@teste.invalid')
      OR EXISTS (SELECT 1 FROM public.shops
                  WHERE id = v_loja OR slug = 'e2e-sofia-whatsapp'
-                    OR whatsapp_instance_name = 'e2e-sofia') THEN
+                    OR whatsapp_instance_name = 'dz23_e17f00000000400080000000') THEN
     RAISE EXCEPTION 'recusado: dados do e2e da Sofia já existem; rode scripts/e2e/remover-sofia-whatsapp.sql';
   END IF;
 
@@ -81,7 +81,7 @@ BEGIN
      ai_auto_reply_enabled)
   VALUES (v_loja, v_dona, 'CI E2E Sofia ' || v_token, 'e2e-sofia-whatsapp',
           'barbearia', 'Rua do E2E, 700', 'Brasília', 'DF', '61900000032', 'active', true, true,
-          'evolution', 'e2e-sofia', 'connected',
+          'evolution', 'dz23_e17f00000000400080000000', 'connected',
           true);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner')

@@ -66,7 +66,8 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('lancar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('encerrar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('criar_estabelecimento_direto', 64, ARRAY[]::text[]),
-    ('apagar_estabelecimento_direto', 64, ARRAY[]::text[])
+    ('apagar_estabelecimento_direto', 64, ARRAY[]::text[]),
+    ('apontar_conexao_do_whatsapp_direto', 64, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -206,6 +207,14 @@ BEGIN
         OR has_table_privilege(r.papel, 'public.shops', 'DELETE, TRUNCATE')
   ) THEN
     RAISE EXCEPTION 'FALHOU: authenticated ou anon insere ou apaga em public.shops';
+  END IF;
+  -- a conexão do WhatsApp só é gravada pelo servidor (20261124003331)
+  IF EXISTS (
+    SELECT 1 FROM unnest(ARRAY['authenticated', 'anon']) AS r(papel),
+                  unnest(ARRAY['whatsapp_instance_name', 'whatsapp_instance', 'whatsapp_status']) AS c(coluna)
+     WHERE has_column_privilege(r.papel, 'public.shops', c.coluna, 'UPDATE')
+  ) THEN
+    RAISE EXCEPTION 'FALHOU: authenticated ou anon grava a conexão do WhatsApp em public.shops';
   END IF;
   -- os eventos de falta só são gravados pelo servidor e por funções SECURITY DEFINER
   IF EXISTS (
@@ -383,6 +392,13 @@ BEGIN
   WHEN 'apagar_estabelecimento_direto' THEN
     BEGIN
       DELETE FROM public.shops WHERE id = pg_temp.id('loja');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'apontar_conexao_do_whatsapp_direto' THEN
+    BEGIN
+      UPDATE public.shops SET whatsapp_instance_name = 'conexao-alheia' WHERE id = pg_temp.id('loja');
       GET DIAGNOSTICS n = ROW_COUNT;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;

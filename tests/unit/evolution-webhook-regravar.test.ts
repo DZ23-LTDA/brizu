@@ -62,7 +62,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 const LOJA = "11111111-1111-4111-8111-111111111111";
 const DONO = "u1";
 const SEGREDO = "segredo-de-teste-0123456789";
-const NOVA = "http://host.docker.internal:3100/api/public/evolution-webhook/inst-1";
+const NOVA =
+  "http://host.docker.internal:3100/api/public/evolution-webhook/dz23_111111111111411181111111";
 
 import {
   evolutionConferirWebhook,
@@ -81,7 +82,7 @@ describe("regravar o webhook da instância conectada", () => {
     m.sb = makeSupabaseMock(
       {
         shops: [
-          { id: LOJA, whatsapp_instance_name: "inst-1" },
+          { id: LOJA, whatsapp_instance_name: "dz23_111111111111411181111111" },
           { id: "22222222-2222-4222-8222-222222222222", whatsapp_instance_name: null },
         ],
       },
@@ -101,10 +102,15 @@ describe("regravar o webhook da instância conectada", () => {
 
   describe("garantirWebhookDaInstancia", () => {
     it("endereço antigo (localhost): regrava com a URL nova e o segredo da loja", async () => {
-      m.atual = { enabled: true, url: "http://localhost:3100/api/public/evolution-webhook/inst-1" };
-      await expect(garantirWebhookDaInstancia("inst-1", LOJA)).resolves.toBe("regravado");
+      m.atual = {
+        enabled: true,
+        url: "http://localhost:3100/api/public/evolution-webhook/dz23_111111111111411181111111",
+      };
+      await expect(garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA)).resolves.toBe(
+        "regravado",
+      );
       expect(m.setWebhook).toHaveBeenCalledWith(
-        "inst-1",
+        "dz23_111111111111411181111111",
         NOVA,
         { Authorization: `Bearer ${SEGREDO}` },
         15_000,
@@ -113,29 +119,43 @@ describe("regravar o webhook da instância conectada", () => {
 
     it("endereço certo e ativo: não regrava", async () => {
       m.atual = { enabled: true, url: NOVA };
-      await expect(garantirWebhookDaInstancia("inst-1", LOJA)).resolves.toBe("ok");
+      await expect(garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA)).resolves.toBe(
+        "ok",
+      );
       expect(m.setWebhook).not.toHaveBeenCalled();
     });
 
     it("desligado ou ilegível: regrava", async () => {
       m.atual = { enabled: false, url: NOVA };
-      await expect(garantirWebhookDaInstancia("inst-1", LOJA)).resolves.toBe("regravado");
+      await expect(garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA)).resolves.toBe(
+        "regravado",
+      );
       m.findWebhook.mockRejectedValueOnce(new Error("timeout"));
-      await expect(garantirWebhookDaInstancia("inst-1", LOJA)).resolves.toBe("regravado");
+      await expect(garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA)).resolves.toBe(
+        "regravado",
+      );
       expect(m.setWebhook).toHaveBeenCalledTimes(2);
     });
 
     it("tempo-limite: o da sincronização (curto) quando pedido", async () => {
       m.atual = null;
-      await garantirWebhookDaInstancia("inst-1", LOJA, { forcar: true, timeoutMs: 5_000 });
-      expect(m.setWebhook).toHaveBeenCalledWith("inst-1", NOVA, expect.any(Object), 5_000);
+      await garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA, {
+        forcar: true,
+        timeoutMs: 5_000,
+      });
+      expect(m.setWebhook).toHaveBeenCalledWith(
+        "dz23_111111111111411181111111",
+        NOVA,
+        expect.any(Object),
+        5_000,
+      );
     });
 
     it("forcar: regrava mesmo com o endereço certo (o segredo no provedor não é legível)", async () => {
       m.atual = { enabled: true, url: NOVA };
-      await expect(garantirWebhookDaInstancia("inst-1", LOJA, { forcar: true })).resolves.toBe(
-        "regravado",
-      );
+      await expect(
+        garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA, { forcar: true }),
+      ).resolves.toBe("regravado");
       expect(m.findWebhook).not.toHaveBeenCalled();
       expect(m.setWebhook).toHaveBeenCalledTimes(1);
     });

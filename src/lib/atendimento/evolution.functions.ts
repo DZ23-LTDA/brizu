@@ -62,8 +62,8 @@ export async function resolveEvolutionShopAccess(
     .maybeSingle();
   if (shopError || !shop) return { ok: false, error: "forbidden" };
 
-  const instanceName =
-    (shop as { whatsapp_instance_name?: string | null }).whatsapp_instance_name?.trim() || null;
+  const { instanciaDaLoja } = await import("./instancia-da-loja.server");
+  const instanceName = instanciaDaLoja(shopId, shop.whatsapp_instance_name);
   if (requireInstance && !instanceName) return { ok: false, error: "no_instance" };
   return { ok: true, shopId, instanceName };
 }
@@ -96,7 +96,9 @@ export async function ensureShopWebhookSecret(instance: string, shopId?: string)
   if (shopError) throw new Error("evolution_webhook_shop_lookup_failed");
   if (!shop) throw new Error("evolution_webhook_shop_not_found");
   const resolved = shop as { id: string; whatsapp_instance_name?: string | null };
-  if (shopId && resolved.whatsapp_instance_name && resolved.whatsapp_instance_name !== instance) {
+  const { instanciaDaLoja } = await import("./instancia-da-loja.server");
+  const vinculada = instanciaDaLoja(resolved.id, resolved.whatsapp_instance_name);
+  if (!instanciaDaLoja(resolved.id, instance) || (vinculada && vinculada !== instance)) {
     throw new Error("evolution_webhook_instance_mismatch");
   }
 

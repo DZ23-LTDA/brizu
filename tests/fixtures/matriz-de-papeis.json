@@ -348,6 +348,12 @@
       "item": 64,
       "regra": "Pedido da dona (25/12, R64): pela API direta ninguém apaga estabelecimento, nem a dona (apagar e recriar renovava o teste); a exclusão passa pela plataforma. Migração 20261124003330.",
       "permitido": []
+    },
+    {
+      "acao": "apontar_conexao_do_whatsapp_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A1): pela API ninguém aponta a conexão de WhatsApp do estabelecimento; o nome da conexão vale como autorização na Evolution e só o servidor grava. Migração 20261124003331.",
+      "permitido": []
     }
   ]
 }

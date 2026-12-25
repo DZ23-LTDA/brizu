@@ -15,6 +15,7 @@
  * confere os dois lados).
  */
 import { z } from "zod";
+import { pareceInstanciaDeLoja } from "@/lib/atendimento/nome-de-instancia-de-loja";
 
 const texto = z.string();
 // minúsculo: o código compara com === "true"; "True" ficaria desligado sem aviso
@@ -89,7 +90,13 @@ export const ESQUEMA = {
   EVOLUTION_WEBHOOK_BASE_URL: r("whatsapp", url),
   META_APP_SECRET: r("whatsapp"),
   META_VERIFY_TOKEN: r("whatsapp"),
-  OTP_WA_INSTANCE: r("whatsapp"),
+  OTP_WA_INSTANCE: r(
+    "whatsapp",
+    texto.refine(
+      (v) => !pareceInstanciaDeLoja(v),
+      "nome reservado a estabelecimento: o login por WhatsApp fica desligado até trocar",
+    ),
+  ),
   WHATSAPP_WEBHOOK_SECRET: r("whatsapp"),
   DZ23_META_APP_SECRET: r("whatsapp"),
   WHATSAPP_MEDIA_RETENTION_SECRET: r("whatsapp"),

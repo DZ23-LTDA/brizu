@@ -742,13 +742,13 @@ SQL
     # o provedor simulado recebeu exatamente os 6 envios DESTAS duas conversas
     # (instância da loja e os telefones da fixture): 4 imagens e 2 PDFs, com 2
     # conteúdos distintos (a imagem e o PDF que a dona anexou)
-    provedor=$(node -e '
+    provedor=$(INSTANCIA="dz23_$(printf %s "$E2E_LOJA_ID" | tr -d - | cut -c1-24)" node -e '
       const fs = require("fs");
       const log = process.env.EVOLUTION_SIMULADA_LOG;
       const linhas = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean) : [];
       const fixture = ["5511900024101", "5511900024102"];
       const r = linhas.map((l) => JSON.parse(l))
-        .filter((x) => x.instancia === "ci-semente-loja-a" && fixture.includes(x.numero));
+        .filter((x) => x.instancia === process.env.INSTANCIA && fixture.includes(x.numero));
       const tipos = (t) => r.filter((x) => x.tipo === t).length;
       const distintos = new Set(r.map((x) => x.sha256)).size;
       process.stdout.write(`envios=${r.length} imagens=${tipos("image")} pdfs=${tipos("document")} conteudos=${distintos}`);

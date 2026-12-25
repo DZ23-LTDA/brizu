@@ -49,6 +49,10 @@ export const SH_PERMITIDOS = new Map([
     "OK: passo 8 do pré-voo conta igual às funções da forma canônica",
   ],
   [
+    "tests/sql/pre-voo-passo-40.sh",
+    "OK: passo 40 do pré-voo aponta só os estabelecimentos sem lastro",
+  ],
+  [
     "tests/sql/rate-limit-concorrencia.sh",
     "OK: rate_limit_check autoriza exatamente o limite sob concorrência",
   ],

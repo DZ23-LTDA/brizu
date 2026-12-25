@@ -43,7 +43,8 @@ export const getDashboardIntegrationHealth = createServerFn({ method: "GET" })
     if (professionalsResult.error) throw professionalsResult.error;
     if (paymentsResult.error) throw paymentsResult.error;
 
-    const instance = shopResult.data.whatsapp_instance_name;
+    const { instanciaDaLoja } = await import("@/lib/atendimento/instancia-da-loja.server");
+    const instance = instanciaDaLoja(data.shopId, shopResult.data.whatsapp_instance_name);
     let whatsapp: HealthItem;
     if (!instance) {
       whatsapp = { status: "NOT_CONFIGURED", detail: "Nenhuma instância configurada" };

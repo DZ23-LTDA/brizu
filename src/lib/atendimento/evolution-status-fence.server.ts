@@ -1,3 +1,4 @@
+import { instanciaDaLoja } from "@/lib/atendimento/instancia-da-loja.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export type PersistedEvolutionStatus = "connected" | "connecting" | "disconnected";
@@ -61,7 +62,7 @@ export async function captureEvolutionStatusSnapshot(
   }
   return {
     generation: semLease ? null : (result.generation as number),
-    instanceName: result.instance_name?.trim() || null,
+    instanceName: instanciaDaLoja(shopId, result.instance_name),
     status: result.status,
     desiredState: semLease ? null : (result.desired_state ?? null),
     leaseActive: result.lease_active,

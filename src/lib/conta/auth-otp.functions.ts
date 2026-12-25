@@ -1,3 +1,4 @@
+import { pareceInstanciaDeLoja } from "@/lib/atendimento/nome-de-instancia-de-loja";
 import { codigoDeAcesso } from "@/lib/atendimento/mensagens-whatsapp";
 import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -53,29 +54,6 @@ async function rateLimit(key: string, limit: number, windowSeconds: number) {
   }
 }
 
-/**
- * O código prova o telefone (R48): se saísse pela instância de uma loja, a
- * equipe o leria e confirmaria o número de outra pessoa. Sem conseguir
- * conferir, não envia.
- */
-async function instanciaEhDaPlataforma(instancia: string): Promise<boolean> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  for (const coluna of ["whatsapp_instance_name", "whatsapp_instance"] as const) {
-    const { data, error } = await supabaseAdmin
-      .from("shops")
-      .select("id")
-      .eq(coluna, instancia)
-      .limit(1);
-    if (error || !data || data.length > 0) {
-      logger.error("[otp] OTP_WA_INSTANCE não é da plataforma ou não deu para conferir", {
-        codigo: error?.code,
-      });
-      return false;
-    }
-  }
-  return true;
-}
-
 export const sendWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => SendInput.parse(d))
   .handler(async ({ data }) => {
@@ -120,7 +98,10 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       logger.error("[otp] OTP_WA_INSTANCE não configurada");
       return { ok: false, error: "serviço de OTP indisponível" };
     }
-    if (!(await instanciaEhDaPlataforma(instance))) {
+    // O código prova o telefone (R48): pela instância de uma loja, a equipe o leria. A regra é o formato do
+    // nome, e não uma busca em shops: um valor gravado por uma loja não pode parar o login de todos.
+    if (pareceInstanciaDeLoja(instance)) {
+      logger.error("[otp] OTP_WA_INSTANCE tem o nome da instância de uma loja");
       return { ok: false, error: "serviço de OTP indisponível" };
     }
 

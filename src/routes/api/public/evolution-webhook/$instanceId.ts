@@ -590,7 +590,8 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
             .select("id")
             .eq("whatsapp_instance_name", instanceId)
             .maybeSingle();
-          if (!shop) {
+          const { instanciaDaLoja } = await import("@/lib/atendimento/instancia-da-loja.server");
+          if (!shop || !instanciaDaLoja(shop.id, instanceId)) {
             logger.warn("[evolution-webhook] instância não autorizada");
             return new Response("Unauthorized", { status: 401 });
           }

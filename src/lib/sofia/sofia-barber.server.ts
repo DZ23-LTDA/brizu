@@ -309,6 +309,8 @@ export async function sofiaBarberReply(
     .eq("id", shopId)
     .maybeSingle();
   if (!shop) return { ok: false, skipped: "shop_not_found" };
+  const { instanciaDaLoja } = await import("../atendimento/instancia-da-loja.server");
+  const instancia = instanciaDaLoja(shopId, shop.whatsapp_instance_name);
   const { data: secretRow } = await supabaseAdmin
     .from("shop_secrets")
     .select("ai_system_prompt")
@@ -323,7 +325,6 @@ export async function sofiaBarberReply(
       ramos: string[] | null;
       address: string | null;
       phone: string | null;
-      whatsapp_instance_name: string | null;
       ai_auto_reply_enabled: boolean;
       ai_paused_until: string | null;
       ai_voice_enabled: boolean;
@@ -445,12 +446,12 @@ export async function sofiaBarberReply(
   if (
     latestInbound.media_type === "audio" &&
     latestInbound.external_id &&
-    s.whatsapp_instance_name &&
+    instancia &&
     !latestInbound.body?.startsWith("🎙️")
   ) {
     try {
       const { transcribeWhatsAppAudio } = await import("../atendimento/stt.server");
-      const transcript = await transcribeWhatsAppAudio(s.whatsapp_instance_name, {
+      const transcript = await transcribeWhatsAppAudio(instancia, {
         id: latestInbound.external_id,
         remoteJid: `${c.phone}@s.whatsapp.net`,
         fromMe: false,
@@ -622,12 +623,12 @@ export async function sofiaBarberReply(
     lastMsg?.direction === "inbound" &&
     lastMsg.media_type === "image" &&
     lastMsg.external_id &&
-    s.whatsapp_instance_name
+    instancia
   ) {
     try {
       const { fetchWhatsAppMediaBase64 } = await import("../atendimento/stt.server");
       const media = await fetchWhatsAppMediaBase64(
-        s.whatsapp_instance_name,
+        instancia,
         { id: lastMsg.external_id, remoteJid: `${c.phone}@s.whatsapp.net`, fromMe: false },
         "image/jpeg",
       );

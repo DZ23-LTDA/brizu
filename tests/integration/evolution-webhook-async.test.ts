@@ -199,7 +199,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
 
     const body = JSON.stringify({
       event: "messages.upsert",
-      instance: "inst-A",
+      instance: "dz23_shop1",
       apikey: mockSecret,
       data: {
         messages: [
@@ -212,14 +212,14 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       },
     });
 
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: mockSecret },
       body,
     });
 
     const t0 = Date.now();
-    const res = await handler({ request, params: { instanceId: "inst-A" } });
+    const res = await handler({ request, params: { instanceId: "dz23_shop1" } });
     const elapsed = Date.now() - t0;
 
     expect(res.status).toBe(200);
@@ -231,7 +231,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         p_shop_id: "shop-1",
         p_conversation_id: "conv-1",
         p_external_id: "ext-1",
-        p_sofia_idempotency_key: "evolution:inst-A:ext-1",
+        p_sofia_idempotency_key: "evolution:dz23_shop1:ext-1",
       }),
     });
   }, 10_000);
@@ -247,12 +247,12 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         };
       }
     ).server.handlers.POST;
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: mockSecret },
       body: JSON.stringify({
         event: "messages.upsert",
-        instance: "inst-A",
+        instance: "dz23_shop1",
         apikey: mockSecret,
         data: {
           messages: [
@@ -265,7 +265,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         },
       }),
     });
-    expect((await handler({ request, params: { instanceId: "inst-A" } })).status).toBe(status);
+    expect((await handler({ request, params: { instanceId: "dz23_shop1" } })).status).toBe(status);
   };
   const chaveDaSofia = () =>
     rpcCalls.find((c) => c.name === "persist_whatsapp_message_with_sofia_outbox")!.params
@@ -327,7 +327,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
   ])("quando %s, a mensagem segue para a Sofia", async (_caso, resposta) => {
     presenca = resposta;
     await receber("1");
-    expect(chaveDaSofia()).toBe("evolution:inst-A:ext-9");
+    expect(chaveDaSofia()).toBe("evolution:dz23_shop1:ext-9");
     expect(enviar).not.toHaveBeenCalled();
   });
 
@@ -335,7 +335,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     presenca = confirmado;
     await receber(texto);
     expect(rpcCalls.map((c) => c.name)).not.toContain("brizu_confirmar_presenca");
-    expect(chaveDaSofia()).toBe("evolution:inst-A:ext-9");
+    expect(chaveDaSofia()).toBe("evolution:dz23_shop1:ext-9");
   });
 
   it("o código do link do horário sai antes de qualquer gravação (mensagem e fila da Sofia)", async () => {
@@ -415,7 +415,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       saida = saiu;
       await receber(texto);
       expect(rpcCalls.map((c) => c.name)).not.toContain("brizu_sair_das_ofertas");
-      expect(chaveDaSofia()).toBe("evolution:inst-A:ext-9");
+      expect(chaveDaSofia()).toBe("evolution:dz23_shop1:ext-9");
     },
   );
 
@@ -447,13 +447,13 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }
     ).server.handlers.POST;
 
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: "wrong-secret" },
       body: JSON.stringify({ event: "messages.upsert", data: {} }),
     });
 
-    const res = await handler({ request, params: { instanceId: "inst-A" } });
+    const res = await handler({ request, params: { instanceId: "dz23_shop1" } });
     expect(res.status).toBe(401);
     expect(await res.text()).toBe("Unauthorized");
   });
@@ -475,12 +475,12 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         };
       }
     ).server.handlers.POST;
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: errado },
       body: JSON.stringify({ event: "messages.upsert", data: {} }),
     });
-    const res = await handler({ request, params: { instanceId: "inst-A" } });
+    const res = await handler({ request, params: { instanceId: "dz23_shop1" } });
     expect(res.status).toBe(401);
     expect(await res.text()).toBe("Unauthorized");
     // a recusa é anotada, sem o segredo, e NADA mais é gravado (nem mensagem, nem fila)
@@ -515,19 +515,19 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
           };
         }
       ).server.handlers.POST;
-      const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+      const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
         method: "POST",
         headers: { "content-type": "application/json", apikey: mockSecret },
         body: JSON.stringify({
           event: "connection.update",
-          instance: "inst-A",
+          instance: "dz23_shop1",
           apikey: mockSecret,
           data: { state: estadoConexao },
         }),
       });
       const { logger } = await import("@/lib/infra/logger");
       const info = vi.spyOn(logger, "info");
-      const response = await handler({ request, params: { instanceId: "inst-A" } });
+      const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
       expect(response.status).toBe(200);
       // positivo: o evento foi reconhecido e observado (não descartado cedo)
       expect(info).toHaveBeenCalledWith("[evolution-webhook] connection.update observado", {
@@ -556,24 +556,24 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }
     ).server.handlers.POST;
 
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: mockSecret },
       body: JSON.stringify({
         event: "messages.update",
-        instance: "inst-A",
+        instance: "dz23_shop1",
         apikey: mockSecret,
         data: {
           keyId: "provider-message-1",
           messageId: "provider-message-1",
           remoteJid: "5511999999999@s.whatsapp.net",
           status: "DELIVERY_ACK",
-          instanceId: "inst-A",
+          instanceId: "dz23_shop1",
         },
       }),
     });
 
-    const response = await handler({ request, params: { instanceId: "inst-A" } });
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
 
     expect(response.status).toBe(200);
     expect(updateCalls).toContainEqual({
@@ -600,12 +600,12 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         };
       }
     ).server.handlers.POST;
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: mockSecret },
       body: JSON.stringify({
         event: "messages.upsert",
-        instance: "inst-A",
+        instance: "dz23_shop1",
         data: {
           messages: [
             {
@@ -622,7 +622,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }),
     });
 
-    const response = await handler({ request, params: { instanceId: "inst-A" } });
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
 
     expect(response.status).toBe(200);
     expect(fetcher).not.toHaveBeenCalled();
@@ -632,10 +632,10 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       params: expect.objectContaining({
         p_shop_id: "shop-1",
         p_conversation_id: "conv-1",
-        p_sofia_idempotency_key: "evolution:inst-A:central-ext-1",
+        p_sofia_idempotency_key: "evolution:dz23_shop1:central-ext-1",
         p_sofia_payload: expect.objectContaining({
           event: "messages.upsert",
-          instance: "inst-A",
+          instance: "dz23_shop1",
         }),
       }),
     });
@@ -652,12 +652,12 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         };
       }
     ).server.handlers.POST;
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: mockSecret },
       body: JSON.stringify({
         event: "messages.upsert",
-        instance: "inst-A",
+        instance: "dz23_shop1",
         data: {
           messages: [
             {
@@ -673,7 +673,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }),
     });
 
-    const response = await handler({ request, params: { instanceId: "inst-A" } });
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
     const persists = rpcCalls.filter(
       (call) => call.name === "persist_whatsapp_message_with_sofia_outbox",
     );
@@ -687,7 +687,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     });
     expect(persists[1]?.params).toMatchObject({
       p_external_id: "batch-2",
-      p_sofia_idempotency_key: "evolution:inst-A:batch-2",
+      p_sofia_idempotency_key: "evolution:dz23_shop1:batch-2",
       p_sofia_payload: expect.objectContaining({ event: "messages.upsert" }),
     });
   });
@@ -704,7 +704,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         };
       }
     ).server.handlers.POST;
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: mockSecret },
       body: JSON.stringify({
@@ -720,7 +720,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }),
     });
 
-    const response = await handler({ request, params: { instanceId: "inst-A" } });
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("Internal Server Error");
@@ -737,13 +737,13 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
         };
       }
     ).server.handlers.POST;
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json", apikey: mockSecret },
       body: "{",
     });
 
-    const response = await handler({ request, params: { instanceId: "inst-A" } });
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
 
     expect(response.status).toBe(400);
     expect(await response.text()).toBe("Bad Request");
@@ -785,7 +785,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }
     ).server.handlers.POST;
 
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -793,7 +793,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       },
       body: "{}",
     });
-    const response = await handler({ request, params: { instanceId: "inst-A" } });
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
 
     expect(response.status).toBe(413);
     expect(await response.text()).toBe("Payload Too Large");
@@ -811,12 +811,12 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }
     ).server.handlers.POST;
 
-    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "x".repeat(mod.EVOLUTION_WEBHOOK_MAX_BYTES + 1),
     });
-    const response = await handler({ request, params: { instanceId: "inst-A" } });
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
 
     expect(response.status).toBe(413);
     expect(await response.text()).toBe("Payload Too Large");

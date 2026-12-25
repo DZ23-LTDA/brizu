@@ -14,7 +14,7 @@ import { escolherDiaNoAgendar } from "./support/agendamento";
  * loja desta execução, às 10:00 do dia-alvo).
  *
  * Fixture: tests/e2e/fixtures/confirmacao-do-agendamento.sql (loja na vitrine,
- * ligada à instância simulada "e2e-confirmacao"). Executor:
+ * ligada à instância simulada "dz23_e3f000000000400080000000"). Executor:
  * scripts/e2e/confirmacao-do-agendamento-banco-local.sh, que confere o banco e a
  * Evolution simulada e apaga tudo pelos IDs.
  */

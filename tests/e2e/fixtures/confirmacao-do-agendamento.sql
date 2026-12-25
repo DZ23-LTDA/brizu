@@ -4,7 +4,7 @@
 -- Cria, com IDs FIXOS (e3f00000-…), sem tocar na semente do CI (ci-semente-*):
 --   - a dona da loja (sem login: ninguém entra no painel neste e2e);
 --   - a loja C, na vitrine e pronta para agendar, aberta das 08:00 às 20:00 todos
---     os dias, ligada à instância "e2e-confirmacao" da Evolution SIMULADA
+--     os dias, ligada à instância "dz23_e3f000000000400080000000" da Evolution SIMULADA
 --     (scripts/e2e/evolution-simulada.mjs: nada sai para o WhatsApp de verdade);
 --   - um profissional e um serviço de 30 min a R$ 50.
 -- O cliente nasce pela tela (o visitante agenda com nome e telefone).
@@ -48,7 +48,7 @@ BEGIN
               WHERE id = v_dona OR email = 'e2e-confirmacao-dona@teste.invalid')
      OR EXISTS (SELECT 1 FROM public.shops
                  WHERE id = v_loja OR slug = 'e2e-confirmacao-do-agendamento'
-                    OR whatsapp_instance_name = 'e2e-confirmacao') THEN
+                    OR whatsapp_instance_name = 'dz23_e3f000000000400080000000') THEN
     RAISE EXCEPTION 'recusado: dados do e2e da confirmação já existem; rode scripts/e2e/remover-confirmacao-do-agendamento.sql';
   END IF;
 
@@ -65,7 +65,7 @@ BEGIN
      active_whatsapp_provider, whatsapp_instance_name, whatsapp_status)
   VALUES (v_loja, v_dona, 'CI E2E Confirmacao ' || v_token, 'e2e-confirmacao-do-agendamento',
           'barbearia', 'Rua do E2E, 500', 'Brasília', 'DF', '61900000031', 'active', true, true,
-          'evolution', 'e2e-confirmacao', 'connected');
+          'evolution', 'dz23_e3f000000000400080000000', 'connected');
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner')
   ON CONFLICT (shop_id, user_id) DO UPDATE SET role = EXCLUDED.role;

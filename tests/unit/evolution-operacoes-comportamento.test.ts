@@ -121,7 +121,9 @@ beforeEach(() => {
   estado.membro = true;
   estado.gestao = true;
   estado.dono = true;
-  estado.vivo.mockReset().mockResolvedValue({ state: "CONNECTED", instanceName: "inst-loja" });
+  estado.vivo
+    .mockReset()
+    .mockResolvedValue({ state: "CONNECTED", instanceName: "dz23_3a674076695b4c1c83509692" });
   estado.desconectar.mockReset().mockResolvedValue({ state: "DISCONNECTED" });
   estado.logoutInstance.mockReset();
   estado.auditoria.mockReset();
@@ -133,7 +135,7 @@ beforeEach(() => {
   estado.tokens = { "h.p.token-dono-a": "dono-a", "h.p.token-dono-b": "dono-b" };
   estado.posse = { "dono-a": [LOJA], "dono-b": [LOJA_B] };
   estado.sb = makeSupabaseMock(
-    { shops: [{ id: LOJA, whatsapp_instance_name: "inst-loja" }] },
+    { shops: [{ id: LOJA, whatsapp_instance_name: "dz23_3a674076695b4c1c83509692" }] },
     {
       rpc: {
         is_shop_member: () => estado.membro,
@@ -149,7 +151,7 @@ describe("status da Evolution: a gestão da loja pode ver", () => {
     estado.dono = false;
     expect(await chamar(evolutionStatus, { shopId: LOJA })).toEqual({
       ok: true,
-      status: { state: "CONNECTED", instanceName: "inst-loja" },
+      status: { state: "CONNECTED", instanceName: "dz23_3a674076695b4c1c83509692" },
     });
     expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual(["is_shop_manager"]);
   });

@@ -11,7 +11,7 @@
 #    os contadores de reserva do acesso local (como o e2e do agendamento);
 # 2. aplica tests/e2e/fixtures/confirmacao-do-agendamento.sql (IDs fixos
 #    e3f00000-…; recusa se já existirem), com a loja ligada à instância simulada
-#    "e2e-confirmacao". O token da execução vai no nome da loja;
+#    "dz23_e3f000000000400080000000". O token da execução vai no nome da loja;
 # 3. roda tests/e2e/confirmacao-do-agendamento.spec.ts (desktop): o visitante
 #    agenda o 1º dia-alvo (hoje + 2) às 10:00 com nome e telefone;
 # 4. confere no banco o agendamento DESTE pedido (loja, 10:00 do dia-alvo, cliente
@@ -149,7 +149,7 @@ DIA=$(psql_db -c "SELECT ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 2)::t
 # um telefone por execução (sobra de outra execução não confunde a contagem), com
 # DDD 23: válido no formato, mas inexistente no Brasil. Mesmo com o app apontado
 # por engano para uma Evolution real, a confirmação não chega a pessoa nenhuma (e
-# a instância "e2e-confirmacao" da fixture não existe fora da simulada).
+# a instância "dz23_e3f000000000400080000000" da fixture não existe fora da simulada).
 TELEFONE="2397$(node -e 'process.stdout.write(String(require("crypto").randomInt(1000000, 9999999)))')"
 NUMERO="55$TELEFONE"
 RESULTADO="$(mktemp)"
@@ -249,7 +249,7 @@ printf '%s' "$primeira" | LOJA="CI E2E Confirmacao $TOKEN" node -e '
   const erros = [];
   if (m.length !== 1) erros.push(`mensagens para o cliente: ${m.length} (esperado 1)`);
   else {
-    if (m[0].instancia !== "e2e-confirmacao") erros.push(`instância: ${m[0].instancia}`);
+    if (m[0].instancia !== "dz23_e3f000000000400080000000") erros.push(`instância: ${m[0].instancia}`);
     if (!m[0].texto.includes(process.env.LOJA)) erros.push("o texto não cita a loja");
     if (!m[0].texto.includes("10:00")) erros.push("o texto não cita as 10:00");
     // o link seguro do horário, no app de teste (nunca impresso: é credencial)

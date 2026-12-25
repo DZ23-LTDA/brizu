@@ -129,7 +129,7 @@ function banco(erros?: Record<string, { message: string }>) {
           owner_id: PAPEIS.dona,
           whatsapp_status: "connected",
           active_whatsapp_provider: "evolution",
-          whatsapp_instance_name: "inst-loja",
+          whatsapp_instance_name: "dz23_3a674076695b4c1c83509692",
         },
       ],
       integration_providers: [],
@@ -160,9 +160,11 @@ beforeEach(() => {
   sb = banco();
   estado.admin = sb;
   estado.vivo.mockReset().mockResolvedValue({ state: "CONNECTED" });
-  estado.criar
-    .mockReset()
-    .mockResolvedValue({ state: "QR_PENDING", instanceName: "inst-loja", qrCode: "qr-base64" });
+  estado.criar.mockReset().mockResolvedValue({
+    state: "QR_PENDING",
+    instanceName: "dz23_3a674076695b4c1c83509692",
+    qrCode: "qr-base64",
+  });
   estado.desconectar.mockReset().mockResolvedValue({ state: "DISCONNECTED" });
   estado.disparo.mockReset().mockReturnValue([{ queued_count: 2, should_process: true }]);
 });

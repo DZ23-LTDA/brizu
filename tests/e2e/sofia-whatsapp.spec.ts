@@ -27,7 +27,7 @@ import { expect, test } from "@playwright/test";
 
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
-const INSTANCIA = "e2e-sofia";
+const INSTANCIA = "dz23_e17f00000000400080000000";
 const RESPOSTA_DA_IA = "Resposta simulada da Sofia";
 // os textos fixos do produto (src/lib/atendimento/mensagens-whatsapp.ts), em pedaços estáveis
 const AVISO_DE_INSTABILIDADE = "Estou com uma instabilidade no sistema";

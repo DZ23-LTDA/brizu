@@ -129,17 +129,17 @@ describe("Evolution webhook secret", () => {
   });
 
   it("rejeita vínculo persistido com outra instância", async () => {
-    montar([{ id: "shop-1", whatsapp_instance_name: "bound-instance" }]);
+    montar([{ id: "shop-1", whatsapp_instance_name: "dz23_shop1" }]);
 
-    await expect(ensureShopWebhookSecret("orphan-instance", "shop-1")).rejects.toThrow(
+    await expect(ensureShopWebhookSecret("dz23_shop1_r2", "shop-1")).rejects.toThrow(
       "evolution_webhook_instance_mismatch",
     );
     expect(estado.sb!.chamadasRpc).toEqual([]);
   });
 
   it("a mesma instância já vinculada é aceita", async () => {
-    montar([{ id: "shop-1", whatsapp_instance_name: "bound-instance" }]);
-    await expect(ensureShopWebhookSecret("bound-instance", "shop-1")).resolves.toBe(
+    montar([{ id: "shop-1", whatsapp_instance_name: "dz23_shop1" }]);
+    await expect(ensureShopWebhookSecret("dz23_shop1", "shop-1")).resolves.toBe(
       "segredo-persistido-shop-1",
     );
   });

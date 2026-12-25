@@ -42,22 +42,28 @@ const SEGREDO = "segredo-de-teste-0123456789";
 describe("diagnóstico do webhook da Evolution", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    m.sb = makeSupabaseMock({ shops: [{ id: LOJA, whatsapp_instance_name: "inst-1" }] });
+    m.sb = makeSupabaseMock({
+      shops: [{ id: LOJA, whatsapp_instance_name: "dz23_111111111111411181111111" }],
+    });
     m.getConnectionState.mockResolvedValue({ state: "open" });
     m.findWebhook.mockResolvedValue({
       enabled: true,
-      url: "http://localhost:3100/w/inst-1",
+      url: "http://localhost:3100/w/dz23_111111111111411181111111",
       headers: { Authorization: `Bearer ${SEGREDO}` },
     });
     m.conferir.mockResolvedValue({ ok: true, situacao: "regravado" });
   });
 
   it("GET: mostra endereço e estado, sem os cabeçalhos gravados (o segredo)", async () => {
-    const r = await diagnosticarWebhookEvolution("inst-1", false);
+    const r = await diagnosticarWebhookEvolution("dz23_111111111111411181111111", false);
     expect(r).toMatchObject({
-      instance: "inst-1",
-      expectedUrl: "http://host.docker.internal:3100/w/inst-1",
-      current: { enabled: true, url: "http://localhost:3100/w/inst-1", authHeaderPresent: true },
+      instance: "dz23_111111111111411181111111",
+      expectedUrl: "http://host.docker.internal:3100/w/dz23_111111111111411181111111",
+      current: {
+        enabled: true,
+        url: "http://localhost:3100/w/dz23_111111111111411181111111",
+        authHeaderPresent: true,
+      },
     });
     expect(JSON.stringify(r)).not.toContain(SEGREDO);
     expect(JSON.stringify(r)).not.toContain("Bearer");
@@ -69,17 +75,21 @@ describe("diagnóstico do webhook da Evolution", () => {
     ["Authorization vazio", { authorization: "  " }],
     ["só outro cabeçalho", { "X-Outro": "x" }],
   ])("GET: webhook %s aparece como authHeaderPresent=false", async (_caso, headers) => {
-    m.findWebhook.mockResolvedValueOnce({ enabled: true, url: "http://x/w/inst-1", headers });
-    const r = await diagnosticarWebhookEvolution("inst-1", false);
+    m.findWebhook.mockResolvedValueOnce({
+      enabled: true,
+      url: "http://x/w/dz23_111111111111411181111111",
+      headers,
+    });
+    const r = await diagnosticarWebhookEvolution("dz23_111111111111411181111111", false);
     expect(r.current).toEqual({
       enabled: true,
-      url: "http://x/w/inst-1",
+      url: "http://x/w/dz23_111111111111411181111111",
       authHeaderPresent: false,
     });
   });
 
   it("POST: regrava pela regravação com lease da loja vinculada, nunca direto", async () => {
-    const r = await diagnosticarWebhookEvolution("inst-1", true);
+    const r = await diagnosticarWebhookEvolution("dz23_111111111111411181111111", true);
     expect(r.reset).toBe(true);
     expect(m.conferir).toHaveBeenCalledWith(LOJA);
     expect(m.setWebhook).not.toHaveBeenCalled();
@@ -87,7 +97,7 @@ describe("diagnóstico do webhook da Evolution", () => {
 
   it("POST com operação em curso: recusa (categoria), nada gravado", async () => {
     m.conferir.mockResolvedValueOnce({ ok: false, categoria: "operacao_em_andamento" });
-    const r = await diagnosticarWebhookEvolution("inst-1", true);
+    const r = await diagnosticarWebhookEvolution("dz23_111111111111411181111111", true);
     expect(r.reset).toBeUndefined();
     expect(r.setError).toBe("operacao_em_andamento");
   });
@@ -103,7 +113,7 @@ describe("diagnóstico do webhook da Evolution", () => {
     m.getConnectionState.mockRejectedValueOnce(erro);
     m.findWebhook.mockRejectedValueOnce(erro);
     m.conferir.mockRejectedValueOnce(erro);
-    const r = await diagnosticarWebhookEvolution("inst-1", true);
+    const r = await diagnosticarWebhookEvolution("dz23_111111111111411181111111", true);
     expect(r).toMatchObject({
       connectionError: "provedor_500",
       findError: "provedor_500",

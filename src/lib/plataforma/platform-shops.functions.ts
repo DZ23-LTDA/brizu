@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { gravarNaLoja } from "@/lib/plataforma/gravar-na-loja.server";
 
 const idSchema = z.object({ shop_id: z.string().uuid(), reason: z.string().optional() });
 
@@ -12,11 +13,7 @@ export const platformSuspendShop = createServerFn({ method: "POST" })
   .validator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    const { error } = await context.supabase
-      .from("shops")
-      .update({ plan_status: "canceled" })
-      .eq("id", data.shop_id);
-    if (error) throw new Error(error.message);
+    await gravarNaLoja(data.shop_id, { plan_status: "canceled" });
     await logPlatformAudit({
       action: "shop.suspend",
       actor_id: context.userId,
@@ -32,11 +29,7 @@ export const platformReactivateShop = createServerFn({ method: "POST" })
   .validator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    const { error } = await context.supabase
-      .from("shops")
-      .update({ plan_status: "active" })
-      .eq("id", data.shop_id);
-    if (error) throw new Error(error.message);
+    await gravarNaLoja(data.shop_id, { plan_status: "active" });
     await logPlatformAudit({
       action: "shop.reactivate",
       actor_id: context.userId,
@@ -65,11 +58,7 @@ export const platformChangeShopPlan = createServerFn({ method: "POST" })
       .select("plan")
       .eq("id", data.shop_id)
       .maybeSingle();
-    const { error } = await context.supabase
-      .from("shops")
-      .update({ plan: data.new_plan, plan_status: "active" })
-      .eq("id", data.shop_id);
-    if (error) throw new Error(error.message);
+    await gravarNaLoja(data.shop_id, { plan: data.new_plan, plan_status: "active" });
     await logPlatformAudit({
       action: "shop.change_plan",
       actor_id: context.userId,

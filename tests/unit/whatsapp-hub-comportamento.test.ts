@@ -82,7 +82,7 @@ function banco(opcoes: { provedor?: string; gestao?: boolean; dono?: boolean } =
           id: LOJA,
           whatsapp_status: "connected",
           active_whatsapp_provider: opcoes.provedor ?? "evolution",
-          whatsapp_instance_name: "inst-loja",
+          whatsapp_instance_name: "dz23_3a674076695b4c1c83509692",
         },
       ],
       integration_providers: [

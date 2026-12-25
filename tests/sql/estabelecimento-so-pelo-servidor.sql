@@ -38,6 +38,9 @@ CREATE FUNCTION pg_temp.ataque(_caso text, _dona uuid) RETURNS text LANGUAGE sql
       'INSERT INTO public.shops (owner_id, name, slug, trial_ends_at) VALUES (%L, ''Ataque'', %L, ''2099-01-01'')'
     WHEN 'sem nada marcado' THEN
       'INSERT INTO public.shops (owner_id, name, slug) VALUES (%L, ''Ataque'', %L)'
+    WHEN 'upsert' THEN
+      'INSERT INTO public.shops (owner_id, name, slug, plan) VALUES (%L, ''Ataque'', %L, ''enterprise'')
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name'
     WHEN 'lote' THEN
       'INSERT INTO public.shops (owner_id, name, slug, plan) SELECT %L, ''Ataque'', %L || g, ''enterprise'' FROM generate_series(1, 3) g'
     END, _dona, 'ataque-3330-' || replace(_dona::text, '-', ''))
@@ -69,7 +72,7 @@ DECLARE
   v_coluna text;
 BEGIN
   -- 1) criar direto: recusado com plano, com teste, neutro e em lote; também sem conta e com e-mail sem confirmar
-  FOREACH v_caso IN ARRAY ARRAY['plano pago', 'teste sem fim', 'sem nada marcado', 'lote'] LOOP
+  FOREACH v_caso IN ARRAY ARRAY['plano pago', 'teste sem fim', 'sem nada marcado', 'upsert', 'lote'] LOOP
     PERFORM pg_temp.confere('criar direto, ' || v_caso,
       left(pg_temp.tenta(v_atacante, pg_temp.ataque(v_caso, v_atacante)), 10), 'erro:42501');
     PERFORM pg_temp.confere('criar direto sem confirmar, ' || v_caso,
@@ -81,6 +84,8 @@ BEGIN
   -- 2) o cadastro de verdade segue de pé, e só com contato confirmado
   PERFORM pg_temp.confere('cadastro pela função', pg_temp.tenta(v_dona,
     format('SELECT public.brizu_criar_empresa(''Prova 3330'', %L, ARRAY[''salao''])', v_slug)), 'ok:1');
+  PERFORM pg_temp.confere('segunda unidade da mesma conta', pg_temp.tenta(v_dona,
+    format('SELECT public.brizu_criar_empresa(''Prova 3330 dois'', %L, ARRAY[''salao''])', v_slug || '-2')), 'ok:1');
   PERFORM pg_temp.confere('cadastro sem confirmar', left(pg_temp.tenta(v_sem,
     format('SELECT public.brizu_criar_empresa(''Prova 3330'', %L, ARRAY[''salao''])', v_slug || '-b')), 10), 'erro:42501');
 
@@ -104,9 +109,10 @@ DECLARE v text;
 BEGIN
   PERFORM pg_temp.confere('nenhum ataque gravou',
     (SELECT count(*)::text FROM public.shops WHERE owner_id IN (SELECT id FROM ids WHERE nome <> 'dona')), '0');
-  SELECT plan || '|' || plan_status || '|' || (trial_ends_at = now() + interval '7 days') || '|' || (plan_expires_at IS NULL)
+  SELECT string_agg(plan || '|' || plan_status || '|' || (trial_ends_at = now() + interval '7 days') || '|'
+                    || (plan_expires_at IS NULL), ' ' ORDER BY slug)
     INTO v FROM public.shops WHERE owner_id = (SELECT id FROM ids WHERE nome = 'dona');
-  PERFORM pg_temp.confere('cadastro de verdade', v, 'free|active|true|true');
+  PERFORM pg_temp.confere('cadastros de verdade', v, 'free|active|true|true free|active|true|true');
 END $$;
 
 -- 5) o servidor cria e apaga (importação do marketplace e /platform)
@@ -122,6 +128,36 @@ BEGIN
   PERFORM pg_temp.confere('servidor cria e apaga', n::text, '1');
 END $$;
 
+-- 5b) a reivindicação do pré-cadastro cria o estabelecimento com o gatilho ligado
+DO $$
+DECLARE
+  v_admin constant uuid := (SELECT id FROM ids WHERE nome = 'dona');
+  v_quem constant uuid := (SELECT id FROM ids WHERE nome = 'sem_confirmar');
+  v_token constant text := encode(sha256(convert_to('prova-3330-' || v_admin, 'UTF8')), 'hex');
+  v_import uuid;
+  v_cad uuid;
+  v_ok boolean;
+  v_loja uuid;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.marketplace_imports (created_by, filename, vertical, source)
+  VALUES (v_admin, 'prova-3330.csv', 'BARBER', 'manual') RETURNING id INTO v_import;
+  INSERT INTO public.pre_registered_businesses (import_id, source, source_url, slug, status, readiness,
+    identity_classification, record_hash, name, normalized_name, city, state, vertical, ownership_verified_at)
+  VALUES (v_import, 'teste', 'https://teste.invalid/3330/' || v_admin, 'prova-3330-pre-' || replace(v_admin::text, '-', ''),
+    'INVITED', 'READY', 'UNIQUE', v_token, 'Prova Reivindicada', 'prova reivindicada', 'Cidade Teste', 'ZZ', 'BARBER', now())
+  RETURNING id INTO v_cad;
+  INSERT INTO public.pre_registration_claim_invites (pre_registration_id, token_hash, status, expires_at, created_by)
+  VALUES (v_cad, v_token, 'ACTIVE', now() + interval '10 days', v_admin);
+  SET LOCAL session_replication_role = origin;
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  SET LOCAL ROLE service_role;
+  SELECT r.ok, r.shop_id INTO v_ok, v_loja FROM public.redeem_pre_registration_claim(v_token, v_quem) r;
+  RESET ROLE;
+  PERFORM pg_temp.confere('reivindicação', v_ok || '|' ||
+    (SELECT (owner_id = v_quem) || '|' || plan || '|' || claim_status FROM public.shops WHERE id = v_loja), 'true|true|free|claimed');
+END $$;
+
 -- 6) segunda camada: com o GRANT e as políticas devolvidos por engano, o gatilho sozinho ainda recusa
 GRANT INSERT, DELETE ON public.shops TO authenticated;
 CREATE POLICY "prova insert" ON public.shops FOR INSERT TO authenticated WITH CHECK (auth.uid() = owner_id);
@@ -133,7 +169,7 @@ DECLARE
   v_recusa constant text := 'erro:42501:forbidden: estabelecimento só é criado ou apagado pelo servidor';
   v_caso text;
 BEGIN
-  FOREACH v_caso IN ARRAY ARRAY['plano pago', 'teste sem fim', 'sem nada marcado', 'lote'] LOOP
+  FOREACH v_caso IN ARRAY ARRAY['plano pago', 'teste sem fim', 'sem nada marcado', 'upsert', 'lote'] LOOP
     PERFORM pg_temp.confere('só o gatilho, ' || v_caso, pg_temp.tenta(v_atacante, pg_temp.ataque(v_caso, v_atacante)), v_recusa);
   END LOOP;
   PERFORM pg_temp.confere('só o gatilho, apagar',

@@ -107,8 +107,8 @@ function montar(
   m.sb = makeSupabaseMock(
     {
       shops: [
-        { id: LOJA, whatsapp_instance_name: "inst-1" },
-        { id: OUTRA_LOJA, whatsapp_instance_name: "inst-2" },
+        { id: LOJA, whatsapp_instance_name: "dz23_111111111111411181111111" },
+        { id: OUTRA_LOJA, whatsapp_instance_name: "dz23_222222222222422282222222" },
       ],
       whatsapp_conversations: [
         ...conversas.map((c) => ({ ...c, shop_id: LOJA, contact_name: null })),

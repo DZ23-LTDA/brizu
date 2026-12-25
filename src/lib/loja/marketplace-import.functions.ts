@@ -467,7 +467,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
           }
           const patch = buildUpdatePatch(r);
           if (Object.keys(patch).length > 0) {
-            const { error: updErr } = await context.supabase
+            const { error: updErr } = await supabaseAdmin
               .from("shops")
               .update(patch as never)
               .eq("id", existing.id);

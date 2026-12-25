@@ -572,4 +572,30 @@ select case
                and tgname = 'shops_00_so_pelo_servidor' and tgenabled in ('O', 'A')) as gatilho,
            (has_table_privilege('service_role', 'public.shops', 'INSERT')
              and has_table_privilege('service_role', 'public.shops', 'DELETE')) as servidor
+  ) passo10;
+
+-- 12) TRAVA: a API só altera em public.shops as colunas que uma tela grava (20261124003331). Dá ERRO e mostra as
+--     colunas abertas a mais (a conexão do WhatsApp e a cobrança nunca podem estar aqui), as que faltam para as telas
+--     salvarem, ou servidor=false se ele perdeu o UPDATE. Tudo certo = uma linha "ok".
+select case
+         when a_mais is null and faltando is null and servidor then 'ok: a API só altera as colunas das telas'
+         else ('BLOQUEADOR colunas de shops: a_mais=' || coalesce(a_mais, '-') || ' faltando=' || coalesce(faltando, '-')
+               || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select string_agg(c.nome, ', ') filter (where c.anonimo or (c.logado and not c.da_tela)) as a_mais,
+           string_agg(c.nome, ', ') filter (where c.da_tela and not c.logado) as faltando,
+           has_table_privilege('service_role', 'public.shops', 'UPDATE') as servidor
+      from (
+        select a.attname::text as nome,
+               has_column_privilege('anon', a.attrelid, a.attnum, 'UPDATE') as anonimo,
+               has_column_privilege('authenticated', a.attrelid, a.attnum, 'UPDATE') as logado,
+               a.attname = any (array[
+             'name', 'phone', 'whatsapp', 'logo_url', 'cover_url', 'address', 'city', 'state', 'codigo_ibge', 'zip',
+             'latitude', 'longitude', 'cnpj', 'legal_name', 'ramos', 'instagram_url', 'facebook_url', 'tiktok_url',
+             'website_url', 'payment_methods', 'amenities', 'branding', 'marketplace_visible',
+             'bookings_enabled', 'ai_auto_reply_enabled', 'ai_voice_enabled', 'ai_voice_mode', 'ai_voice_profile']) as da_tela
+          from pg_attribute a
+         where a.attrelid = 'public.shops'::regclass and a.attnum > 0 and not a.attisdropped
+      ) c
   ) passo11;
