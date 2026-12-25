@@ -34,6 +34,10 @@ const mocks = vi.hoisted(() => ({
   toastInfo: vi.fn(),
   busca: {} as { phone?: string; aba?: "bloqueios" },
   navegar: vi.fn(),
+  // Portão das leituras de agendamentos: com ele fechado a leitura só responde quando o teste soltar. Assim a ordem dos fatos
+  // é a do teste, não a da velocidade da máquina. `leituras` guarda o que ficou preso para o teste esperar a entrega.
+  portao: null as null | Promise<void>,
+  leituras: [] as Array<Promise<unknown>>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -172,8 +176,14 @@ vi.mock("@/integrations/supabase/client", () => ({
         q[m] = () => q;
       }
       q.maybeSingle = () => Promise.resolve({ data: null, error: null });
-      q.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-        Promise.resolve(resposta()).then(ok, erro);
+      q.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => {
+        const esperar =
+          tabela === "appointments" && mocks.portao ? mocks.portao : Promise.resolve();
+        const entrega = esperar.then(() => resposta()).then(ok, erro);
+        // TODA leitura de agendamentos fica na lista (presa ou não): o teste espera todas serem entregues
+        if (tabela === "appointments") mocks.leituras.push(entrega);
+        return entrega;
+      };
       return q;
     },
     rpc: () => Promise.resolve({ data: [], error: null }),
@@ -188,6 +198,8 @@ beforeEach(() => {
   mocks.toastInfo.mockReset();
   mocks.navegar.mockReset();
   mocks.busca = {};
+  mocks.portao = null;
+  mocks.leituras = [];
 });
 afterEach(() => {
   cleanup();
@@ -374,13 +386,41 @@ describe("Agenda aberta por um atalho de outra tela (?phone e ?aba)", () => {
     vi.setSystemTime(new Date("2026-12-16T23:47:00-03:00"));
     mocks.busca = { phone: "5511999998888" };
     mocks.expediente = semana(true);
-    await abrir();
-    await irParaODia("2026-12-20");
-    // o dia de amanhã ficou para trás: o diálogo do atalho não aparece mais tarde
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 50));
+    // Fecha o portão no instante em que a tela avisa que levou o atalho para amanhã (antes de ler o dia de amanhã):
+    // a leitura de amanhã fica PRESA até o teste soltar, então a troca de dia acontece sempre antes dela, em qualquer
+    // máquina. Antes o teste torcia para a leitura demorar mais que a troca (50 ms de espera) e falhava com o PC lento.
+    let soltar!: () => void;
+    mocks.toastInfo.mockImplementation((msg: string) => {
+      if (msg === "Hoje já acabou. Abrindo o agendamento para amanhã." && !mocks.portao) {
+        mocks.portao = new Promise<void>((resolve) => {
+          soltar = resolve;
+        });
+      }
     });
+    await abrir();
+    await vi.waitFor(() => expect(mocks.portao).not.toBeNull());
+    await irParaODia("2026-12-20");
+    // agora a leitura de amanhã (e a do dia novo) respondem, e o teste espera TODAS serem entregues e as telas atualizarem
+    await act(async () => {
+      soltar();
+      mocks.portao = null;
+      await Promise.allSettled(mocks.leituras);
+    });
+    await act(async () => {});
+    // o dia de amanhã ficou para trás: o diálogo do atalho não abre depois, fora de hora
     expect(screen.queryByText(/para 5511999998888/)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((screen.getByLabelText("Data") as HTMLInputElement).value).toBe("2026-12-20");
+    // e voltar ao dia de amanhã também NÃO ressuscita o atalho: ele vale uma vez e foi descartado na troca de dia (sem a
+    // guarda da tela, o atalho pendente abriria aqui, ao reler amanhã, minutos depois do que a pessoa pediu)
+    await irParaODia("2026-12-17");
+    await act(async () => {
+      await Promise.allSettled(mocks.leituras);
+    });
+    await act(async () => {});
+    expect((screen.getByLabelText("Data") as HTMLInputElement).value).toBe("2026-12-17");
+    expect(screen.queryByText(/para 5511999998888/)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("sem telefone no endereço, nada abre sozinho", async () => {
