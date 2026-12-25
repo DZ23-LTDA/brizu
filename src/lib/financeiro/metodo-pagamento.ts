@@ -17,3 +17,7 @@ export function rotuloMetodoPagamento(metodo: string | null | undefined): string
   if (!m) return "Não informado";
   return ROTULOS[m.toLowerCase()] ?? m;
 }
+
+/** Formas de pagamento aceitas na venda de pacote (brizu_vender_pacote, 20261124003157). */
+export const FORMAS_DE_PAGAMENTO_DO_PACOTE = ["cash", "pix", "credit", "debit", "other"] as const;
+export type FormaDePagamentoDoPacote = (typeof FORMAS_DE_PAGAMENTO_DO_PACOTE)[number];

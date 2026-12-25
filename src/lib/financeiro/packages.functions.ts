@@ -1,10 +1,12 @@
 // Pacotes — compra e consumo de sessões
-import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
-import { hojeNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
+import {
+  FORMAS_DE_PAGAMENTO_DO_PACOTE,
+  type FormaDePagamentoDoPacote,
+} from "@/lib/financeiro/metodo-pagamento";
 import type { MeuPacote } from "@/lib/cliente/meus-pacotes";
 
 export const listShopPackages = createServerFn({ method: "POST" })
@@ -80,96 +82,82 @@ export const listClientPackagesForService = createServerFn({ method: "POST" })
 export const purchaseClientPackage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
-    (d: { shopId: string; clientId: string; packageId: string; pricePaidCents?: number }) =>
+    (d: {
+      shopId: string;
+      clientId: string;
+      packageId: string;
+      paymentMethod: FormaDePagamentoDoPacote;
+      pedidoId: string;
+      pricePaidCents?: number;
+    }) =>
       z
         .object({
           shopId: z.string().uuid(),
           clientId: z.string().uuid(),
           packageId: z.string().uuid(),
+          paymentMethod: z.enum(FORMAS_DE_PAGAMENTO_DO_PACOTE),
+          pedidoId: z.string().uuid(),
           pricePaidCents: z.number().int().min(0).optional(),
         })
         .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { data: pkg, error: pkgErr } = await context.supabase
-      .from("service_packages")
-      .select("id, name, price_cents, validity_days, total_sessions, active, shop_id")
-      .eq("id", data.packageId)
-      .maybeSingle();
-    if (pkgErr) throw pkgErr;
-    if (!pkg || !pkg.active) throw new Error("Pacote indisponível");
-    if (pkg.shop_id !== data.shopId) throw new Error("Pacote de outra empresa");
-
-    // lido ANTES de criar a venda: o lançamento entra no dia da loja, e sem o relógio dela nada é vendido
-    const fuso = await lerFusoDaLoja(context.supabase, data.shopId).catch((e: unknown) => {
-      logger.error("[packages] relógio da loja não lido; venda não criada", e, {
-        shopId: data.shopId,
-      });
-      throw new Error("Não foi possível concluir a venda agora. Tente de novo.");
+    /*
+     * A venda e a receita numa transação só (brizu_vender_pacote, migração
+     * 20261124003157): só a gestão vende, a receita leva a forma de pagamento,
+     * quem vendeu e o dia da loja, e o mesmo pedidoId não vende duas vezes.
+     */
+    const { data: rows, error } = await context.supabase.rpc("brizu_vender_pacote", {
+      _shop_id: data.shopId,
+      _client_id: data.clientId,
+      _package_id: data.packageId,
+      _payment_method: data.paymentMethod,
+      _pedido_id: data.pedidoId,
+      _price_paid_cents: data.pricePaidCents,
     });
-    const price = data.pricePaidCents ?? pkg.price_cents;
-    const expires_at = pkg.validity_days
-      ? new Date(Date.now() + pkg.validity_days * 24 * 60 * 60 * 1000).toISOString()
-      : null;
-
-    const { data: ins, error: insErr } = await context.supabase
-      .from("client_packages")
-      .insert({
-        shop_id: data.shopId,
-        client_id: data.clientId,
-        package_id: pkg.id,
-        total_sessions: pkg.total_sessions,
-        price_paid_cents: price,
-        expires_at,
-      })
-      .select("id")
-      .single();
-    if (insErr) throw insErr;
-
-    // Lança receita no financeiro (best-effort)
-    try {
-      let { data: cat } = await context.supabase
-        .from("finance_categories")
-        .select("id")
-        .eq("shop_id", data.shopId)
-        .eq("kind", "income")
-        .ilike("name", "pacotes")
-        .maybeSingle();
-      if (!cat) {
-        const { data: created } = await context.supabase
-          .from("finance_categories")
-          .insert({ shop_id: data.shopId, name: "Pacotes", kind: "income", color: "#6366f1" })
-          .select("id")
-          .single();
-        cat = created;
-      }
-      if (cat) {
-        const { error: feErr } = await context.supabase.from("finance_entries").insert({
-          shop_id: data.shopId,
-          category_id: cat.id,
-          kind: "income",
-          amount_cents: price,
-          description: `Venda de pacote: ${pkg.name}`,
-          entry_date: hojeNaLoja(new Date(), fuso),
-        });
-        // Não bloqueia a venda de propósito — mas receita vendida e não lançada
-        // é caixa que não bate, e isso não pode desaparecer sem registro.
-        if (feErr) {
-          logger.error("[packages] venda de pacote NÃO lançada no razão", feErr, {
-            shopId: data.shopId,
-            amountCents: price,
-          });
-        }
-      }
-    } catch (e) {
-      // não bloqueia a venda, mas registra: silêncio aqui já custou caro.
-      logger.error("[packages] lançamento financeiro da venda falhou", e as Error, {
-        shopId: data.shopId,
-      });
+    if (error) {
+      if (error.code === "42501") throw new Error(mensagemDaVendaDePacote("forbidden"));
+      logger.error("[pacotes] venda de pacote falhou", error, { shopId: data.shopId });
+      throw new Error(mensagemDaVendaDePacote("internal_error"));
     }
-
-    return { id: ins.id };
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    if (!r) throw new Error(mensagemDaVendaDePacote("internal_error"));
+    // este pedido já virou venda, com outros dados: a tela mostra a lista em vez de vender de novo
+    if (r.erro === "pedido_de_outra_venda") return { vendaAnteriorEntrou: true as const };
+    if (!r.ok || !r.client_package_id) {
+      throw new Error(mensagemDaVendaDePacote(r.erro ?? "internal_error"));
+    }
+    return {
+      vendaAnteriorEntrou: false as const,
+      id: r.client_package_id,
+      jaVendido: r.ja_vendido,
+      caixaLigado: r.caixa_ligado,
+    };
   });
+
+/** Texto para cada recusa da venda de pacote (brizu_vender_pacote). */
+export function mensagemDaVendaDePacote(code: string): string {
+  switch (code) {
+    case "forbidden":
+      return "Só a dona ou a gerência pode vender pacote.";
+    case "read_only":
+      return "A loja está em modo leitura (plano vencido): não dá para vender agora.";
+    case "caixa_fechado":
+      return "Para vender em dinheiro, abra o caixa primeiro.";
+    case "pacote_indisponivel":
+      return "Esse pacote não está mais à venda.";
+    case "cliente_nao_encontrado":
+      return "Cliente não encontrado nesta loja.";
+    case "forma_de_pagamento_invalida":
+      return "Escolha a forma de pagamento.";
+    case "preco_invalido":
+      return "O valor da venda não pode ser negativo.";
+    case "pedido_obrigatorio":
+      return "Não deu para confirmar a venda. Feche e abra a venda de novo.";
+    default:
+      return "Não deu para vender o pacote agora. Tente de novo.";
+  }
+}
 
 export const consumePackageSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

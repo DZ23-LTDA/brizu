@@ -498,6 +498,13 @@
       "arquivo": "src/lib/sofia/sofia-faturamento.server.ts"
     }
   },
+  "brizu_vender_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
   "brizu_vitrine_da_loja": {
     "papeis": ["anon", "authenticated"],
     "chamador": {

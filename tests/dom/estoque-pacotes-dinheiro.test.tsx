@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   purchase: vi.fn(),
   consume: vi.fn(),
   erro: vi.fn(),
+  sucesso: vi.fn(),
   loja: { id: "shop-a", timezone: "America/Sao_Paulo" },
   vendidos: [] as unknown[],
 }));
@@ -28,7 +29,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
   // objeto ESTÁVEL, como o do hook real: um novo a cada render reexecutaria o reload sem fim
   useActiveShop: () => ({ shop: mocks.loja, shopId: "shop-a", loading: false }),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mocks.erro } }));
+vi.mock("sonner", () => ({ toast: { success: mocks.sucesso, error: mocks.erro } }));
 vi.mock("@/lib/loja/inventory-core.functions", () => ({
   listInventoryItems: () =>
     Promise.resolve({
@@ -142,6 +143,7 @@ beforeEach(() => {
   mocks.purchase.mockReset().mockResolvedValue({ ok: true });
   mocks.consume.mockReset().mockResolvedValue({ ok: true, sessionsLeft: 4 });
   mocks.erro.mockReset();
+  mocks.sucesso.mockReset();
   mocks.vendidos = [];
 });
 afterEach(cleanup);
@@ -246,16 +248,17 @@ describe("Estoque: preço vazio", () => {
 });
 
 describe("Pacotes vendidos: preço pago", () => {
-  async function venderCom(precoDigitado: string) {
+  async function venderCom(precoDigitado: string, forma: string = "pix") {
     render(<PacotesVendidos />);
     fireEvent.click(await screen.findByRole("button", { name: /vender pacote/i }));
     const dialogo = await screen.findByRole("dialog");
     // o cliente se ESCOLHE numa busca no servidor (a lista inteira não cabe numa leitura)
     fireEvent.click(await within(dialogo).findByText("Ana"));
-    const pacote = within(dialogo)
+    const [pacote, formaDePagamento] = within(dialogo)
       .getAllByRole("combobox")
-      .find((c) => c.tagName === "SELECT") as HTMLSelectElement;
-    fireEvent.change(pacote, { target: { value: "pkg-1" } });
+      .filter((c) => c.tagName === "SELECT") as HTMLSelectElement[];
+    fireEvent.change(pacote!, { target: { value: "pkg-1" } });
+    if (forma) fireEvent.change(formaDePagamento!, { target: { value: forma } });
     fireEvent.change(within(dialogo).getByLabelText(/preço pago/i), {
       target: { value: precoDigitado },
     });
@@ -273,8 +276,69 @@ describe("Pacotes vendidos: preço pago", () => {
     await venderCom(digitado);
     await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
     expect(mocks.purchase.mock.calls[0]![0]).toMatchObject({
-      data: { packageId: "pkg-1", clientId: "cli-1", pricePaidCents: centavos },
+      data: {
+        packageId: "pkg-1",
+        clientId: "cli-1",
+        pricePaidCents: centavos,
+        paymentMethod: "pix",
+      },
     });
+    expect(mocks.purchase.mock.calls[0]![0].data.pedidoId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("sem a forma de pagamento não vende e pede a forma", async () => {
+    await venderCom("10,00", "");
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/forma de pagamento/i);
+    expect(mocks.purchase).not.toHaveBeenCalled();
+  });
+
+  it("a nova tentativa depois de uma falha manda o MESMO pedido (o servidor não vende duas vezes)", async () => {
+    mocks.purchase
+      .mockRejectedValueOnce(new Error("rede caiu"))
+      .mockResolvedValueOnce({ vendaAnteriorEntrou: false, jaVendido: true });
+    await venderCom("10,00", "cash");
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    const dialogo = await screen.findByRole("dialog");
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    });
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(2));
+    const [primeira, segunda] = mocks.purchase.mock.calls.map((c) => c[0].data);
+    expect(segunda.paymentMethod).toBe("cash");
+    expect(segunda.pedidoId).toBe(primeira.pedidoId);
+    // a primeira tinha entrado sem a resposta chegar: a tela diz que é uma venda só
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledTimes(1));
+    expect(String(mocks.sucesso.mock.calls[0]?.[0])).toMatch(/uma venda só/);
+  });
+
+  it("mudar a forma de pagamento depois de uma falha mantém o pedido; se a venda já tinha entrado, avisa e não diz 'vendido'", async () => {
+    mocks.purchase
+      .mockRejectedValueOnce(new Error("rede caiu"))
+      .mockResolvedValueOnce({ vendaAnteriorEntrou: true });
+    await venderCom("10,00", "cash");
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    const dialogo = await screen.findByRole("dialog");
+    const forma = within(dialogo)
+      .getAllByRole("combobox")
+      .filter((c) => c.tagName === "SELECT")[1] as HTMLSelectElement;
+    fireEvent.change(forma, { target: { value: "pix" } });
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    });
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(2));
+    const [primeira, segunda] = mocks.purchase.mock.calls.map((c) => c[0].data);
+    expect(segunda.paymentMethod).toBe("pix");
+    expect(segunda.pedidoId).toBe(primeira.pedidoId);
+    // fecha a venda e mostra a lista: a próxima venda é outro pedido
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/já tinha entrado/);
+    expect(mocks.sucesso).not.toHaveBeenCalled();
+    cleanup();
+    await venderCom("10,00", "pix");
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(3));
+    expect(mocks.purchase.mock.calls[2]![0].data.pedidoId).not.toBe(primeira.pedidoId);
+    expect(mocks.sucesso).toHaveBeenCalledWith("Pacote vendido");
   });
 
   it("vazio usa o preço padrão do pacote (sem pricePaidCents)", async () => {

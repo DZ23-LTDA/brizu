@@ -1929,6 +1929,33 @@ plataforma nunca fica sem um super_admin que consiga entrar.
 - **ACL do corte:** regerada com a função nova.
 - **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003380-desfaz-papeis-pela-plataforma.sql`.
 
+### 1.84 A venda do pacote e a receita numa transação só (migração 003157)
+
+A venda de pacote gravava o pacote e depois, "se desse", a receita, pela sessão de quem vendia. A receita ia sem
+autor e a política do livro só deixa a dona primária lançar: venda feita pela gerência ficava sem receita, e o
+caixa não batia. A migração cria `public.brizu_vender_pacote`: só a gestão (dona, administrador, gerente) vende, e a
+receita entra na mesma transação, com a forma de pagamento, quem vendeu e o dia no fuso da loja. Em dinheiro, só
+com o caixa aberto (a receita entra na sessão). O mesmo pedido não vende duas vezes, e uma receita por pacote.
+
+- **Antes do push:** rode `docs/deploy/relatorio-venda-de-pacote-sem-receita.sql` (só leitura) e guarde a saída:
+  são os pacotes vendidos com valor e sem a receita no livro (`sem_receita`) e os que pedem conferência antes de
+  lançar (`conferir_outro_nome`, `conferir_repetidas`). Lançar ou não essas receitas é decisão da dona da
+  loja; a migração não lança nada retroativo.
+- **Ordem:** a migração ANTES do app novo (a tela de venda chama a função), os dois na mesma janela (Etapa 2, app
+  parado): ela tira da gestão o INSERT direto em `client_packages`, que deixava vender sem receita pela API, e o app
+  anterior vendia por ele. Entre a migração e o app novo, vender pacote dá erro e não grava nada.
+- **Cancelar um pacote vendido:** hoje a receita da venda fica no livro (a gestão só muda o status para
+  `canceled`); devolver o dinheiro é um lançamento manual de despesa. Não muda nesta versão.
+- **Fora de ordem:** a 003157 tem número menor que várias migrações que entraram antes no repositório (da 003158 à
+  003331). Num banco que já tenha uma delas, o pré-voo, passo 0b, mostra a 003157 como BLOQUEADOR (faltando abaixo da maior aplicada):
+  aplicar com `supabase db push --include-all`, como diz o 1.2. A 003157 depende da 003148 (o dia da loja), que tem
+  de estar aplicada; não depende das de número maior, nem elas dela.
+- **Depois:** regere a ACL do corte (Etapa 4): entra `public.brizu_vender_pacote` só para `authenticated`.
+- **Voltar atrás:** volte o app ANTES e rode
+  `docs/deploy/rollback/20261124003157-desfaz-venda-de-pacote-com-receita.sql` (devolve o INSERT direto à gestão). As vendas e receitas gravadas
+  ficam; as colunas novas só saem se estiverem vazias (com dado, guardam o pedido e a ligação da receita com o
+  pacote, e o app anterior não as cita).
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

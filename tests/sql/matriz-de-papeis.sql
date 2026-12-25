@@ -176,6 +176,7 @@ BEGIN
       AND has_table_privilege('authenticated', 'public.service_packages', 'SELECT')
       AND has_column_privilege('authenticated', 'public.client_packages', 'status', 'UPDATE')
       AND has_table_privilege('authenticated', 'public.service_packages', 'UPDATE')
+      AND has_function_privilege('authenticated', 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_previa_do_caixa(uuid)', 'EXECUTE')
       AND has_table_privilege('authenticated', 'public.brizu_observacoes_da_ficha', 'SELECT')
@@ -189,10 +190,12 @@ BEGIN
   -- e o que a 20261124003125 tirou de propósito (apagar e gravar o saldo direto
   -- são negados por GRANT, para todo papel, dona inclusive)
   -- para authenticated e anon: ninguém apaga venda; UPDATE só da coluna status
-  -- (total_sessions e sessions_used mexem no saldo), e anon nem isso
+  -- (total_sessions e sessions_used mexem no saldo), e anon nem isso; vender é só
+  -- por brizu_vender_pacote (20261124003157): INSERT direto não, senão sai sem receita
   IF EXISTS (
     SELECT 1 FROM unnest(ARRAY['authenticated', 'anon']) AS r(papel)
      WHERE has_table_privilege(r.papel, 'public.client_packages', 'DELETE')
+        OR has_any_column_privilege(r.papel, 'public.client_packages', 'INSERT')
         -- TRUNCATE não passa pela RLS: apagaria todas as vendas de uma vez
         OR has_table_privilege(r.papel, 'public.client_packages', 'TRUNCATE')
         OR EXISTS (
@@ -201,7 +204,7 @@ BEGIN
              AND (a.attname <> 'status' OR r.papel = 'anon')
              AND has_column_privilege(r.papel, a.attrelid, a.attnum, 'UPDATE'))
   ) THEN
-    RAISE EXCEPTION 'FALHOU: authenticated ou anon apaga pacote vendido ou grava em client_packages além de status';
+    RAISE EXCEPTION 'FALHOU: authenticated ou anon apaga pacote vendido, vende por INSERT direto ou grava em client_packages além de status';
   END IF;
   -- estabelecimento só nasce e só some pelo servidor (20261124003330): negado por GRANT a todo papel
   IF EXISTS (
@@ -481,12 +484,12 @@ BEGIN
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;
   WHEN 'vender_pacote' THEN
-    -- o Vender da tela (purchaseClientPackage, packages.functions.ts): o mesmo INSERT com
-    -- RETURNING id, conferido relendo e desfeito. A RLS barra com insufficient_privilege
+    -- o Vender da tela (purchaseClientPackage, packages.functions.ts): a mesma RPC,
+    -- conferida relendo e desfeita. A função barra com insufficient_privilege
     BEGIN
-      INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions, price_paid_cents, expires_at)
-      VALUES (pg_temp.id('loja'), pg_temp.id('cliente'), pg_temp.id('pacote'), 5, 0, NULL)
-      RETURNING id INTO novo;
+      SELECT v.client_package_id INTO novo
+        FROM public.brizu_vender_pacote(pg_temp.id('loja'), pg_temp.id('cliente'), pg_temp.id('pacote'),
+                                        'pix', gen_random_uuid(), 0) AS v;
       SELECT count(*) INTO n FROM public.client_packages WHERE id = novo AND status = 'active';
       IF novo IS NOT NULL AND n IS DISTINCT FROM 1 THEN
         RAISE EXCEPTION 'FALHOU: a venda do pacote não ficou gravada como ativa';

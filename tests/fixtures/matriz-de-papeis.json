@@ -43,7 +43,7 @@
       "acao": "vender_pacote",
       "item": 13,
       "rota": "/admin/pacotes-vendidos",
-      "regra": "Decisão do orquestrador (24/12, R59 item 13): pacotes vendidos são da gestão (a tela fica fora de RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts). Vender grava client_packages com a sessão de quem clica (purchaseClientPackage, src/lib/financeiro/packages.functions.ts); no banco, a política \"ClientPkg: gestao vende\" (is_shop_manager), migração 20261124003125. A recepção sai.",
+      "regra": "Decisão do orquestrador (24/12, R59 item 13): pacotes vendidos são da gestão (a tela fica fora de RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts). Vender chama public.brizu_vender_pacote (purchaseClientPackage, src/lib/financeiro/packages.functions.ts), que grava o pacote e a receita juntos e exige is_shop_manager (migração 20261124003157); o INSERT direto em client_packages saiu, para todo papel. A recepção sai.",
       "permitido": ["dona", "dona_socia", "admin", "gerente"]
     },
     {

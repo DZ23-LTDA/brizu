@@ -3903,6 +3903,7 @@ export type Database = {
           expires_at: string | null
           id: string
           package_id: string
+          pedido_id: string | null
           price_paid_cents: number
           purchased_at: string
           sessions_used: number
@@ -3918,6 +3919,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           package_id: string
+          pedido_id?: string | null
           price_paid_cents?: number
           purchased_at?: string
           sessions_used?: number
@@ -3932,6 +3934,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           package_id?: string
+          pedido_id?: string | null
           price_paid_cents?: number
           purchased_at?: string
           sessions_used?: number
@@ -5945,6 +5948,7 @@ export type Database = {
           amount_cents: number
           appointment_id: string | null
           cash_session_id: string | null
+          client_package_id: string | null
           comanda_id: string | null
           category_id: string | null
           created_at: string
@@ -5964,6 +5968,7 @@ export type Database = {
           amount_cents: number
           appointment_id?: string | null
           cash_session_id?: string | null
+          client_package_id?: string | null
           comanda_id?: string | null
           category_id?: string | null
           created_at?: string
@@ -5982,6 +5987,7 @@ export type Database = {
           amount_cents?: number
           appointment_id?: string | null
           cash_session_id?: string | null
+          client_package_id?: string | null
           comanda_id?: string | null
           category_id?: string | null
           created_at?: string
@@ -5997,6 +6003,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "finance_entries_client_package_id_fkey"
+            columns: ["client_package_id"]
+            isOneToOne: false
+            referencedRelation: "client_packages"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "finance_entries_comanda_id_fkey"
             columns: ["comanda_id"]
@@ -16704,6 +16717,24 @@ export type Database = {
         Returns: string
       }
       brizu_sessao_viva: { Args: never; Returns: boolean }
+      brizu_vender_pacote: {
+        Args: {
+          _client_id: string
+          _package_id: string
+          _payment_method: string
+          _pedido_id: string
+          _price_paid_cents?: number
+          _shop_id: string
+        }
+        Returns: {
+          caixa_ligado: boolean
+          client_package_id: string
+          erro: string
+          finance_entry_id: string
+          ja_vendido: boolean
+          ok: boolean
+        }[]
+      }
       brizu_whatsapp_cancelar: {
         Args: {
           _appointment_id: string

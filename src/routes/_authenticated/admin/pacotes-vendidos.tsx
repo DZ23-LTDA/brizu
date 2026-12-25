@@ -10,6 +10,11 @@ import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
 import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
+import {
+  FORMAS_DE_PAGAMENTO_DO_PACOTE,
+  rotuloMetodoPagamento,
+  type FormaDePagamentoDoPacote,
+} from "@/lib/financeiro/metodo-pagamento";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -40,6 +45,27 @@ import {
 } from "@/lib/financeiro/packages.functions";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+
+/**
+ * Venda nova: um pedidoId por venda, para o servidor não vender duas vezes no clique repetido ou na
+ * nova tentativa depois de uma falha. Ele só muda quando a venda termina: se a resposta se perdeu e a
+ * pessoa troca a forma de pagamento, o servidor reconhece o pedido e avisa que a venda já entrou.
+ */
+function formVazio(): {
+  clientId: string;
+  packageId: string;
+  priceReais: string;
+  paymentMethod: FormaDePagamentoDoPacote | "";
+  pedidoId: string;
+} {
+  return {
+    clientId: "",
+    packageId: "",
+    priceReais: "",
+    paymentMethod: "",
+    pedidoId: crypto.randomUUID(),
+  };
+}
 
 export const Route = createFileRoute("/_authenticated/admin/pacotes-vendidos")({
   component: PacotesVendidosPage,
@@ -86,7 +112,7 @@ function PacotesVendidosPage() {
     emVigor,
   } = useDadosDaLoja<DadosDosPacotes>(shop?.id ?? null, SEM_PACOTES);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ clientId: "", packageId: "", priceReais: "" });
+  const [form, setForm] = useState(formVazio);
   // a escolha do cliente é uma BUSCA no servidor (nome ou telefone): a lista inteira não cabe numa
   // leitura, que o servidor corta em 1.000 linhas e esconderia quem está no fim do alfabeto
   const [clienteEscolhido, setClienteEscolhido] = useState<{ id: string; name: string } | null>(
@@ -106,7 +132,7 @@ function PacotesVendidosPage() {
   if (shop?.id && shop.id !== lojaDoForm) {
     if (lojaDoForm) {
       setOpen(false);
-      setForm({ clientId: "", packageId: "", priceReais: "" });
+      setForm(formVazio());
       setClienteEscolhido(null);
     }
     setLojaDoForm(shop.id);
@@ -142,6 +168,10 @@ function PacotesVendidosPage() {
       toast.error("Selecione cliente e pacote");
       return;
     }
+    if (!form.paymentMethod) {
+      toast.error("Escolha a forma de pagamento");
+      return;
+    }
     // vazio = preço padrão do pacote; ambíguo ("1,234") não vende com valor adivinhado
     const lido = centavosDoCampo(form.priceReais);
     if (lido !== null && Number.isNaN(lido)) {
@@ -153,18 +183,30 @@ function PacotesVendidosPage() {
     setSaving(true);
     try {
       const priceCents = lido ?? undefined;
-      await purchase({
+      const r = await purchase({
         data: {
           shopId: lojaDaVenda,
           clientId: form.clientId,
           packageId: form.packageId,
+          paymentMethod: form.paymentMethod,
+          pedidoId: form.pedidoId,
           pricePaidCents: priceCents,
         },
       });
-      toast.success("Pacote vendido");
+      if (r.vendaAnteriorEntrou) {
+        toast.error(
+          "A venda anterior já tinha entrado, com os dados de antes. Confira na lista antes de vender de novo.",
+        );
+      } else {
+        toast.success(
+          r.jaVendido
+            ? "Pacote vendido. A tentativa anterior já tinha entrado: é uma venda só."
+            : "Pacote vendido",
+        );
+      }
       if (emVigor(lojaDaVenda)) {
         setOpen(false);
-        setForm({ clientId: "", packageId: "", priceReais: "" });
+        setForm(formVazio());
         setClienteEscolhido(null);
         void reload();
       }
@@ -273,6 +315,34 @@ function PacotesVendidosPage() {
                   onValueChange={(texto) => setForm((f) => ({ ...f, priceReais: texto }))}
                   placeholder="Ex: 200,00"
                 />
+              </div>
+              <div>
+                <Label>Forma de pagamento</Label>
+                <Select
+                  value={form.paymentMethod}
+                  onValueChange={(v) =>
+                    setForm((f) => ({
+                      ...f,
+                      paymentMethod: v as FormaDePagamentoDoPacote,
+                    }))
+                  }
+                >
+                  <SelectTrigger aria-label="Forma de pagamento">
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FORMAS_DE_PAGAMENTO_DO_PACOTE.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {m === "other" ? "Outro" : rotuloMetodoPagamento(m)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {form.paymentMethod === "cash" ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Em dinheiro, a venda entra no caixa aberto.
+                  </p>
+                ) : null}
               </div>
             </div>
             <DialogFooter>
