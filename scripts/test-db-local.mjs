@@ -120,6 +120,9 @@ const VOLATEIS = new Set([
   "public.dead_letter_events",
   "public.marketplace_events",
   "public.blog_post_views",
+  // só a limpeza diária da Sofia grava aqui (pg_cron, 03:30 UTC): no banco novo do
+  // CI a primeira passagem cria 14 linhas e reprovava o roteiro que estivesse rodando
+  "private.brizu_limpeza_sofia_resultado",
 ]);
 
 /**
