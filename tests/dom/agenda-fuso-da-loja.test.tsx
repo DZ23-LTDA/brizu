@@ -74,6 +74,9 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   JANELA_FALTAS_SEM_REGISTRO_DIAS: 60,
   applyCancellationPolicy: vi.fn(),
 }));
+vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
+  pagoDoAtendimento: () => Promise.resolve(null),
+}));
 vi.mock("@/lib/google/google-calendar.functions", () => ({
   syncAppointmentToGoogle: () => Promise.resolve({}),
 }));
