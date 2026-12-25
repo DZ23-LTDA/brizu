@@ -28,6 +28,7 @@ import {
 import { formatMoney } from "@/lib/comum/format";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { baixarCsv, gerarCsv } from "@/lib/comum/csv";
 import { listCustomerReceipts, type CustomerReceipt } from "@/lib/financeiro/receivables.functions";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -45,18 +46,17 @@ const STATUS_LABEL: Record<CustomerReceipt["status"], string> = {
   CANCELED: "CANCELADO",
 };
 
-function toCsv(rows: CustomerReceipt[]): string {
-  const header = ["data", "cliente", "metodo", "valor_centavos", "status"];
-  const body = rows.map((r) =>
-    [
+function csvDosRecebimentos(rows: CustomerReceipt[]): string {
+  return gerarCsv([
+    ["data", "cliente", "metodo", "valor_centavos", "status"],
+    ...rows.map((r) => [
       r.date,
-      (r.customer ?? "").replaceAll(";", ","),
+      r.customer,
       r.paymentMethod ? rotuloMetodoPagamento(r.paymentMethod) : "",
-      String(r.amountCents),
+      r.amountCents,
       r.status,
-    ].join(";"),
-  );
-  return [header.join(";"), ...body].join("\n");
+    ]),
+  ]);
 }
 
 function AdminRecebimentosPage() {
@@ -80,15 +80,7 @@ function AdminRecebimentosPage() {
   );
 
   function exportCsv() {
-    const csv = toCsv(visible);
-    // BOM explícito: sem ele o Excel abre o CSV em Latin-1 e quebra os acentos.
-    const blob = new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `recebimentos-${hojeNaLoja()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    baixarCsv(`recebimentos-${hojeNaLoja()}.csv`, csvDosRecebimentos(visible));
   }
 
   const kpis = query.data?.kpis;

@@ -47,6 +47,7 @@ import {
   runAppBarberImport,
   finalizeAppBarberImport,
 } from "@/lib/loja/marketplace-import.functions";
+import { baixarCsv, gerarCsv } from "@/lib/comum/csv";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 const SYSTEM_FIELDS = [
@@ -140,6 +141,21 @@ function autoMap(headers: string[]): Record<string, string> {
 export const Route = createFileRoute("/_authenticated/platform/imports")({
   component: ImportsPage,
 });
+
+function baixarCsvDosConvites(
+  convites: Array<{ shop_id: string; name: string; slug: string; claim_url: string }>,
+) {
+  const linhas = convites.map((i) => [
+    i.shop_id,
+    i.name,
+    i.slug,
+    `${window.location.origin}${i.claim_url}`,
+  ]);
+  baixarCsv(
+    `claim-invites-${Date.now()}.csv`,
+    gerarCsv([["shop_id", "name", "slug", "claim_url"], ...linhas], ","),
+  );
+}
 
 function ImportsPage() {
   const qc = useQueryClient();
@@ -256,38 +272,12 @@ function ImportsPage() {
     mutationFn: (ids: string[]) => bulkGenFn({ data: { shop_ids: ids } }),
     onSuccess: (d) => {
       toast.success(`${d.generated} convites gerados · ${d.skipped} ignorados`);
-      exportInvitesCsv(d.invites);
+      baixarCsvDosConvites(d.invites);
       setSelected(new Set());
       qc.invalidateQueries({ queryKey: ["mp-claimable"] });
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
-
-  function exportInvitesCsv(
-    invites: Array<{ shop_id: string; name: string; slug: string; claim_url: string }>,
-  ) {
-    const csv =
-      "shop_id,name,slug,claim_url\n" +
-      invites
-        .map(
-          (i) =>
-            `${i.shop_id},"${i.name.replace(/"/g, '""')}",${i.slug},${buildAbsolute(i.claim_url)}`,
-        )
-        .join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `claim-invites-${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  const csvEscape = (v: unknown) => {
-    if (v === null || v === undefined) return "";
-    const s = String(v);
-    return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
 
   const buildCsv = (
     rows: Array<{
@@ -318,42 +308,25 @@ function ImportsPage() {
     ];
     const body = rows
       .filter((s) => s.claim_status === "imported" || s.claim_status === "invited")
-      .map((s) => {
-        const link = extraLinks[s.id] ?? generatedLinks[s.id] ?? "";
-        return [
-          s.id,
-          s.name,
-          s.city,
-          s.state,
-          s.phone,
-          s.whatsapp,
-          s.source_url,
-          s.claim_status,
-          link,
-          s.invite?.status ?? "",
-          s.invite?.expires_at ?? "",
-        ]
-          .map(csvEscape)
-          .join(",");
-      })
-      .join("\n");
-    // BOM helps Excel/CRM tools detect UTF-8.
-    return "\uFEFF" + header.join(",") + "\n" + body + "\n";
-  };
-
-  const downloadCsv = (content: string, name: string) => {
-    const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
+      .map((s) => [
+        s.id,
+        s.name,
+        s.city,
+        s.state,
+        s.phone,
+        s.whatsapp,
+        s.source_url,
+        s.claim_status,
+        extraLinks[s.id] ?? generatedLinks[s.id] ?? "",
+        s.invite?.status,
+        s.invite?.expires_at,
+      ]);
+    return gerarCsv([header, ...body], ",");
   };
 
   const exportTableCsv = () => {
     const rows = claimable.data?.shops ?? [];
-    downloadCsv(buildCsv(rows), `claimable-shops-${Date.now()}.csv`);
+    baixarCsv(`claimable-shops-${Date.now()}.csv`, buildCsv(rows));
   };
 
   const generateMissingAndExport = async () => {
@@ -375,7 +348,7 @@ function ImportsPage() {
         return;
       }
     }
-    downloadCsv(buildCsv(rows, extra), `claimable-shops-${Date.now()}.csv`);
+    baixarCsv(`claimable-shops-${Date.now()}.csv`, buildCsv(rows, extra));
   };
 
   const onFile = useCallback(async (file: File) => {
@@ -434,21 +407,7 @@ function ImportsPage() {
     mutationFn: (id: string) => claimFn({ data: { import_id: id } }),
     onSuccess: (d) => {
       toast.success(`${d.generated} convites gerados`);
-      const csv =
-        "shop_id,name,slug,claim_url\n" +
-        d.invites
-          .map(
-            (i) =>
-              `${i.shop_id},"${i.name.replace(/"/g, '""')}",${i.slug},${window.location.origin}${i.claim_url}`,
-          )
-          .join("\n");
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `claim-invites-${Date.now()}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      baixarCsvDosConvites(d.invites);
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });

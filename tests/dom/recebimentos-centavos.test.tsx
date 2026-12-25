@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // F12: recebimentos vinham em centavos (total_cents) e eram exibidos como reais (100×)
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
@@ -27,7 +27,7 @@ vi.mock("@tanstack/react-start", async (orig) => ({
     receipts: [
       {
         id: "c1",
-        customer: "Ana",
+        customer: "=1+1;Ana",
         paymentMethod: "pix",
         amountCents: 12345,
         status: "PAID",
@@ -51,6 +51,8 @@ const { Route } = await import("@/routes/_authenticated/admin/financeiro.recebim
  */
 const PRIMEIRA_TELA = { timeout: 20_000 };
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("Recebimentos: valores em centavos exibidos em reais", () => {
   it("R$ 123,45 (não R$ 12.345,00) na lista e nos indicadores", async () => {
     const Pagina = Route.options.component as ComponentType;
@@ -70,5 +72,15 @@ describe("Recebimentos: valores em centavos exibidos em reais", () => {
     expect(screen.getByText(texto("R$ 500,00"))).toBeTruthy();
     expect(screen.getByText(texto("R$ 2.500,00"))).toBeTruthy();
     expect(screen.queryByText(texto("R$ 12.345,00"))).toBeNull();
+
+    // R64: o nome do cliente é uma fórmula, e o arquivo exportado a leva como texto
+    const arquivos: Blob[] = [];
+    // o jsdom não traz estas duas
+    URL.createObjectURL = (b) => (arquivos.push(b as Blob), "blob:x");
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Exportar" }));
+    const linhas = (await arquivos[0]!.text()).trimEnd().split("\r\n");
+    expect(linhas[1]).toMatch(/^2026-11-25T10:00:00.000Z;"'=1\+1;Ana";[^;]+;12345;PAID$/);
   }, 180_000); // a rota inteira é importada: o primeiro carregamento é lento na suíte completa
 });
