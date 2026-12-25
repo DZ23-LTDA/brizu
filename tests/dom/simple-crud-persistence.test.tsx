@@ -106,7 +106,8 @@ vi.mock("@/hooks/use-current-shop", () => ({
 const avisos = vi.hoisted(() => ({ erro: vi.fn(), ok: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: avisos.ok, error: avisos.erro } }));
 
-import { missingRequiredFields, SimpleCrud } from "@/components/admin/simple-crud";
+import { missingRequiredFields } from "@/components/admin/campos-obrigatorios";
+import { SimpleCrud } from "@/components/admin/simple-crud";
 
 const fields = [
   { name: "name", label: "Nome", type: "text" as const, required: true },

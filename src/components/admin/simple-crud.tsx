@@ -47,8 +47,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { missingRequiredFields } from "./campos-obrigatorios";
 
-type FieldDef =
+export type FieldDef =
   | {
       name: string;
       label: string;
@@ -78,21 +79,6 @@ type Column = {
   label: string;
   render?: (v: unknown, row: Record<string, unknown>) => React.ReactNode;
 };
-
-export function missingRequiredFields(fields: FieldDef[], form: Record<string, unknown>): string[] {
-  return fields
-    .filter((field) => field.required)
-    .filter((field) => {
-      const value = form[field.name];
-      return (
-        value === null ||
-        value === undefined ||
-        (typeof value === "string" && !value.trim()) ||
-        (Array.isArray(value) && value.length === 0)
-      );
-    })
-    .map((field) => field.name);
-}
 
 interface SimpleCrudProps<T extends Record<string, unknown> = Record<string, unknown>> {
   title: string;

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { enderecoDeAgendarComDia } from "@/lib/link-de-agendamento";
 import type { BarberCatalogProfile } from "@/lib/loja/barber-catalog.server";
+import { formatarDistancia } from "@/lib/loja/distancia";
 import { nomesDosRamos } from "@/lib/loja/ramos";
 import { hojeDaPlataforma, idDaLoja, ordenarPelaPagina } from "@/lib/loja/tem-horario-pagina";
 
@@ -21,12 +22,6 @@ export type ResumoDoLote = {
   lojas: number;
   comHorario: number;
 };
-
-export function formatarDistancia(km: number | null | undefined): string | null {
-  if (km == null || !Number.isFinite(km)) return null;
-  if (km < 1) return `a ${Math.max(100, Math.round((km * 1000) / 100) * 100)} m`;
-  return `a ${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
-}
 
 export function LoteDaLista({
   indice,

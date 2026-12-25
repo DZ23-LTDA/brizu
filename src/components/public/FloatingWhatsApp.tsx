@@ -6,28 +6,13 @@ import { usePoseDaMascote } from "@/components/public/use-pose-da-mascote";
 import { Button } from "@/components/ui/button";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { emRotaDeVitrine } from "@/lib/loja/vitrine-isolada";
+import { emPainelInterno } from "@/lib/ui/painel-interno";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/ui/alvo-toque";
 
 /** Rotas de `/app`, onde a barra de abas fica presa no rodapé. */
 function emContaDoCliente(rotas: readonly string[]): boolean {
   return rotas.some((id) => id === "/_authenticated/app" || id.startsWith("/_authenticated/app/"));
-}
-
-/**
- * Painéis internos (dona, equipe, plataforma): quem está lá dentro já é cliente do Brizu e tem o
- * suporte no próprio painel; o botão do WhatsApp ali só cobre conteúdo. Decisão da dona.
- */
-const PREFIXOS_DO_PAINEL = [
-  "/_authenticated/admin",
-  "/_authenticated/professional",
-  "/_authenticated/platform",
-] as const;
-
-export function emPainelInterno(rotas: readonly string[]): boolean {
-  return rotas.some((id) =>
-    PREFIXOS_DO_PAINEL.some((prefixo) => id === prefixo || id.startsWith(`${prefixo}/`)),
-  );
 }
 
 /** Tempo da transição de saída do cartão (a mesma de `duration-200`). */

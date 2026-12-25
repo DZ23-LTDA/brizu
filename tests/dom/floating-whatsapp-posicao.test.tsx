@@ -10,7 +10,8 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/components/logo-marca", () => ({ LogoMarca: () => <span /> }));
 
-import { emPainelInterno, FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
+import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
+import { emPainelInterno } from "@/lib/ui/painel-interno";
 
 function caixaDoBotao(ids: string[]): HTMLElement {
   rota.ids = ids;

@@ -16,7 +16,7 @@ vi.mock("@/lib/loja/catalogo-perto.functions", () => ({
 }));
 
 import { BarberCatalog } from "@/components/catalog/barber-catalog";
-import { formatarDistancia } from "@/components/catalog/lote-da-lista";
+import { formatarDistancia } from "@/lib/loja/distancia";
 
 const semMais = vi.fn();
 const vazio = { items: [], tem_mais: false, proximo_cursor: null };
