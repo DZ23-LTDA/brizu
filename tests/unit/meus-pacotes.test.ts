@@ -62,6 +62,7 @@ const PACOTE = {
   servicos: ["Barba", "Corte"],
   loja: "Prova",
   loja_slug: "prova",
+  loja_fuso: "America/Manaus",
 };
 
 describe("listMyPackages", () => {

@@ -18,6 +18,8 @@ export type MeuPacote = {
   servicos: string[];
   loja: string;
   loja_slug: string;
+  /** shops.timezone: a validade é o dia da loja */
+  loja_fuso: string;
 };
 
 /** Sessões que sobram (nunca negativo). */

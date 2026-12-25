@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
 import { formatMoney } from "@/lib/comum/format";
 import {
   enderecoDoIcs,
@@ -75,6 +76,7 @@ export function ConfirmationScreen({
   voltarAoWhatsApp,
   linkDoHorario,
 }: ConfirmationScreenProps) {
+  const outro = outroRelogio(agendamento.inicio, fuso);
   const isPixPending = paymentMethod === "PIX" && paymentStatus === "PENDING";
   const isLocalPending = paymentMethod === "LOCAL" && paymentStatus === "PENDING";
   const isProcessing = paymentStatus === "PROCESSING";
@@ -169,7 +171,8 @@ export function ConfirmationScreen({
           <Row label="Estabelecimento" value={shopName} />
           <Row label="Serviço" value={serviceName} />
           <Row label="Profissional" value={profName} />
-          <Row label="Quando" value={when} />
+          <Row label="Quando" value={outro ? `${when}, ${outro.daLoja}` : when} />
+          {outro && <Row label="No seu aparelho" value={outro.noAparelho} />}
           <div className="flex justify-between gap-3 font-bold text-foreground">
             <span>Total</span>
             <span>{formatMoney(price)}</span>

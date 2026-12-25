@@ -1721,6 +1721,17 @@ Ordem: a migração ANTES do app novo (`/admin/financeiro` só lê por estas rot
 - **Voltar atrás:** `docs/deploy/rollback/20261124003153-desfaz-financeiro-somado-no-banco.sql`. Volte o app ANTES.
   Depois, regere a ACL do corte ou volte o commit.
 
+### 1.59 O fuso da loja nas telas do cliente (migração 003261)
+
+Acrescenta `timezone` à view `client_booked_shops` e `loja_fuso` ao retorno de `brizu_meus_pacotes()`, que é
+recriada na mesma transação com a mesma permissão. Quem vê o quê não muda.
+
+- **Ordem:** a migração ANTES do app novo. Sem ela, Meus agendamentos abre sem o nome da loja (com o aviso de
+  "Tentar de novo") e mostra a hora do aparelho.
+- **ACL do corte:** não muda.
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003261-desfaz-fuso-da-loja-para-o-cliente.sql`. Nada gravado se perde.
+
 ---
 
 ## Etapa 2 — Abrir a janela

@@ -712,7 +712,8 @@
 ],
 "client_booked_shops": [
 "id",
-"name"
+"name",
+"timezone"
 ],
 "client_consents": [
 "accepted_at",

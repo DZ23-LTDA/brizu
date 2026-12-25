@@ -42,13 +42,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { pagoDoMeuAgendamento } from "@/lib/financeiro/pago-no-cancelamento.functions";
-import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
+import { ExemploDoRelogio, NoSeuAparelho } from "@/components/horario/outro-relogio";
+import { fusoDaLojaParaCliente, quandoNaLoja } from "@/lib/cliente/fuso-da-loja";
+import { formatMoney } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 type AppointmentForActions = {
   id: string;
   starts_at: string;
   status: string;
+  /** shops.timezone; nulo quando a leitura da loja falhou */
+  fuso: string | null;
 };
 
 type Politica = {
@@ -159,6 +163,7 @@ function CancelDialog({
   onOpenChange: (v: boolean) => void;
   onChanged: () => void;
 }) {
+  const fuso = fusoDaLojaParaCliente(appointment.fuso);
   const [politica, setPolitica] = useState<Politica | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -233,8 +238,9 @@ function CancelDialog({
         <DialogHeader>
           <DialogTitle>Cancelar agendamento</DialogTitle>
           <DialogDescription>
-            {formatDateBR(appointment.starts_at)} às {formatTimeBR(appointment.starts_at)}
+            {quandoNaLoja(appointment.starts_at, appointment.fuso)}
           </DialogDescription>
+          <NoSeuAparelho inicio={appointment.starts_at} fuso={fuso} />
         </DialogHeader>
 
         {carregando ? (
@@ -300,7 +306,8 @@ function RemarcarDialog({
   onOpenChange: (v: boolean) => void;
   onChanged: () => void;
 }) {
-  const [dia, setDia] = useState(() => diaNaLoja(appointment.starts_at));
+  const fuso = fusoDaLojaParaCliente(appointment.fuso);
+  const [dia, setDia] = useState(() => diaNaLoja(appointment.starts_at, fuso));
   const [slots, setSlots] = useState<SlotOut[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [enviando, setEnviando] = useState<string | null>(null);
@@ -370,8 +377,9 @@ function RemarcarDialog({
         <DialogHeader>
           <DialogTitle>Remarcar agendamento</DialogTitle>
           <DialogDescription>
-            Hoje: {formatDateBR(appointment.starts_at)} às {formatTimeBR(appointment.starts_at)}
+            Hoje: {quandoNaLoja(appointment.starts_at, appointment.fuso)}
           </DialogDescription>
+          <NoSeuAparelho inicio={appointment.starts_at} fuso={fuso} />
         </DialogHeader>
 
         <div className="space-y-2">
@@ -380,7 +388,7 @@ function RemarcarDialog({
             id="remarcar-dia"
             type="date"
             value={dia}
-            min={hojeNaLoja()}
+            min={hojeNaLoja(new Date(), fuso)}
             onChange={(e) => setDia(e.target.value)}
             data-testid="input-nova-data"
           />
@@ -398,22 +406,25 @@ function RemarcarDialog({
               Sem horários livres nesta data.
             </p>
           ) : (
-            <div className="grid grid-cols-4 gap-2" data-testid="slots-remarcar">
-              {slots.map((s) => (
-                <Button
-                  key={s.starts_at}
-                  size="sm"
-                  variant="outline"
-                  disabled={enviando !== null}
-                  onClick={() => escolher(s)}
-                >
-                  {enviando === s.starts_at ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    s.label
-                  )}
-                </Button>
-              ))}
+            <div className="space-y-2">
+              <ExemploDoRelogio inicio={slots[0]?.starts_at} fuso={fuso} />
+              <div className="grid grid-cols-4 gap-2" data-testid="slots-remarcar">
+                {slots.map((s) => (
+                  <Button
+                    key={s.starts_at}
+                    size="sm"
+                    variant="outline"
+                    disabled={enviando !== null}
+                    onClick={() => escolher(s)}
+                  >
+                    {enviando === s.starts_at ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      s.label
+                    )}
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
         </div>

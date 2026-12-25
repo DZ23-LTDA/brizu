@@ -36,6 +36,7 @@ const professional = { id: "p1", name: "Ana" } as never;
 
 const resumo = (step: 3 | 6, trocas = {}) => (
   <BookingProgress
+    fuso="America/Sao_Paulo"
     step={step}
     service={service}
     professional={professional}

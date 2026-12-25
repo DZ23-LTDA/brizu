@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/comum/format";
 import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
+import { dataNaLoja } from "@/lib/cliente/fuso-da-loja";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { maiorNivel, somarContasPorLoja } from "@/lib/cliente/contas-de-fidelidade";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
@@ -32,6 +33,7 @@ type TxRow = {
   cashback_delta_cents: number;
   reason: string | null;
   created_at: string;
+  shop_id: string;
 };
 
 function PointsPage() {
@@ -40,6 +42,7 @@ function PointsPage() {
   const [txs, setTxs] = useState<TxRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
+  const [fusos, setFusos] = useState<Map<string, string>>(new Map());
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const tentarDeNovo = () => setTentativa((t) => t + 1);
@@ -81,7 +84,7 @@ function PointsPage() {
               .in("client_id", clientIds),
             supabase
               .from("loyalty_transactions")
-              .select("id, kind, points_delta, cashback_delta_cents, reason, created_at")
+              .select("id, kind, points_delta, cashback_delta_cents, reason, created_at, shop_id")
               .in("client_id", clientIds)
               .order("created_at", { ascending: false })
               .limit(20),
@@ -89,16 +92,22 @@ function PointsPage() {
         if (erroContas || erroTxs) return falhou();
         // Uma conta por loja (duas fichas na mesma loja somam: ver somarContasPorLoja).
         const contas = somarContasPorLoja((accs ?? []) as LinhaDoBanco[]);
-        const { nomes, falhou: falhouNomes } = await nomesDasLojas(contas.map((a) => a.shop_id));
+        const lancamentos = (trans ?? []) as TxRow[];
+        const {
+          nomes,
+          fusos: relogios,
+          falhou: falhouNomes,
+        } = await nomesDasLojas([...contas, ...lancamentos].map((l) => l.shop_id));
         if (cancelled) return;
         setSemNomeDaLoja(falhouNomes);
+        setFusos(relogios);
         setAccounts(
           contas.map((a) => ({
             ...a,
             shops: nomes.has(a.shop_id) ? { name: nomes.get(a.shop_id)! } : null,
           })),
         );
-        setTxs((trans ?? []) as TxRow[]);
+        setTxs(lancamentos);
         setLoading(false);
       } catch {
         // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
@@ -191,7 +200,7 @@ function PointsPage() {
                     {t.reason ?? rotulo(LANCAMENTO_DE_FIDELIDADE, t.kind)}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {new Date(t.created_at).toLocaleDateString("pt-BR")}
+                    {dataNaLoja(t.created_at, fusos.get(t.shop_id))}
                   </div>
                 </div>
                 <div

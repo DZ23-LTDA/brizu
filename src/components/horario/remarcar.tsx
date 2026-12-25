@@ -11,9 +11,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ExemploDoRelogio, NoSeuAparelho } from "@/components/horario/outro-relogio";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { quandoNaLoja } from "@/lib/cliente/fuso-da-loja";
 import {
   chamarLink,
   porqueNaoRemarcou,
@@ -35,7 +37,7 @@ export function Remarcar({
   onPronto: (novo: HorarioDoLink | null, remarcou: boolean) => void;
   onFechar: () => void;
 }) {
-  const [dia, setDia] = useState(() => diaNaLoja(horario.inicio));
+  const [dia, setDia] = useState(() => diaNaLoja(horario.inicio, horario.fuso));
   const [livres, setLivres] = useState<HorarioLivre[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [escolhido, setEscolhido] = useState<HorarioLivre | null>(null);
@@ -100,8 +102,6 @@ export function Remarcar({
     }
   }
 
-  // a data confirmada sai do próprio horário escolhido, nunca do campo
-  const dataBR = escolhido ? diaNaLoja(escolhido.inicio).split("-").reverse().join("/") : "";
   return (
     <section className="mt-4 border-t pt-4" aria-labelledby="remarcar-titulo">
       <h2
@@ -118,7 +118,7 @@ export function Remarcar({
           id="remarcar-dia"
           type="date"
           value={dia}
-          min={hojeNaLoja()}
+          min={hojeNaLoja(new Date(), horario.fuso)}
           onChange={(e) => {
             if (!e.target.value) return;
             setAviso(null);
@@ -139,18 +139,21 @@ export function Remarcar({
         ) : livres.length === 0 ? (
           <p className="text-sm text-muted-foreground">Sem horários livres nesta data.</p>
         ) : (
-          <div className="grid grid-cols-3 gap-2">
-            {livres.map((h) => (
-              <Button
-                key={h.inicio}
-                type="button"
-                variant="outline"
-                disabled={enviando}
-                onClick={() => setEscolhido(h)}
-              >
-                {h.rotulo}
-              </Button>
-            ))}
+          <div className="space-y-2">
+            <ExemploDoRelogio inicio={livres[0]?.inicio} fuso={horario.fuso} />
+            <div className="grid grid-cols-3 gap-2">
+              {livres.map((h) => (
+                <Button
+                  key={h.inicio}
+                  type="button"
+                  variant="outline"
+                  disabled={enviando}
+                  onClick={() => setEscolhido(h)}
+                >
+                  {h.rotulo}
+                </Button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -163,8 +166,10 @@ export function Remarcar({
           <AlertDialogHeader>
             <AlertDialogTitle>Remarcar para este horário?</AlertDialogTitle>
             <AlertDialogDescription>
-              {dataBR} às {escolhido?.rotulo}
+              {/* a data sai do próprio horário escolhido, nunca do campo */}
+              {escolhido && quandoNaLoja(escolhido.inicio, horario.fuso)}
             </AlertDialogDescription>
+            {escolhido && <NoSeuAparelho inicio={escolhido.inicio} fuso={horario.fuso} />}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>

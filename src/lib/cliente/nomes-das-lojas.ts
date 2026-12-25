@@ -1,9 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Nomes das lojas para as telas do cliente, numa consulta à parte.
+ * Nome e fuso das lojas para as telas do cliente, numa consulta à parte.
  *
- * Lê a view client_booked_shops (migração 20261124001870): id e nome das lojas
+ * Lê a view client_booked_shops (migrações 20261124001870 e 20261124003261): id, nome e fuso das lojas
  * em que o usuário logado tem agendamento como cliente, MESMO fora da vitrine.
  * A view marketplace_shops só trazia loja visível, ativa e pronta para agendar,
  * e uma loja que saiu da vitrine ficava sem nome na lista do cliente.
@@ -19,20 +19,23 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export async function nomesDasLojas(
   ids: readonly string[],
-): Promise<{ nomes: Map<string, string>; falhou: boolean }> {
+): Promise<{ nomes: Map<string, string>; fusos: Map<string, string>; falhou: boolean }> {
   const unicos = [...new Set(ids)];
   const nomes = new Map<string, string>();
-  if (unicos.length === 0) return { nomes, falhou: false };
+  const fusos = new Map<string, string>();
+  if (unicos.length === 0) return { nomes, fusos, falhou: false };
   try {
     const { data, error } = await supabase
       .from("client_booked_shops")
-      .select("id, name")
+      .select("id, name, timezone")
       .in("id", unicos);
-    for (const l of (data ?? []) as Array<{ id: string; name: string | null }>)
-      if (l.name) nomes.set(l.id, l.name);
-    return { nomes, falhou: !!error };
+    for (const l of data ?? []) {
+      if (l.id && l.name) nomes.set(l.id, l.name);
+      if (l.id && l.timezone) fusos.set(l.id, l.timezone);
+    }
+    return { nomes, fusos, falhou: !!error };
   } catch {
     // rejeição (rede, timeout) no rótulo não pode derrubar a lista principal
-    return { nomes, falhou: true };
+    return { nomes, fusos, falhou: true };
   }
 }

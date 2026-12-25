@@ -8,6 +8,7 @@ import {
   proximaDoCatalogo,
   recompensasPorLoja,
 } from "@/lib/cliente/contas-de-fidelidade";
+import { dataNaLoja } from "@/lib/cliente/fuso-da-loja";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { nomeDoNivel } from "@/lib/clientes/loyalty-mensagens";
 import { formatMoney } from "@/lib/comum/format";
@@ -43,6 +44,7 @@ type Tx = {
   points_delta: number;
   reason: string | null;
   created_at: string;
+  shop_id: string;
 };
 
 // Cor do cartão pelo nível GRAVADO na conta (loyalty_accounts.tier). Texto marinho sobre
@@ -88,6 +90,7 @@ function FidelidadePage() {
   const [txs, setTxs] = useState<Tx[]>([]);
   const [lojas, setLojas] = useState<string[]>([]);
   const [nomes, setNomes] = useState<Map<string, string>>(new Map());
+  const [fusos, setFusos] = useState<Map<string, string>>(new Map());
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
@@ -142,7 +145,7 @@ function FidelidadePage() {
             : Promise.resolve({ data: [], error: null }),
           supabase
             .from("loyalty_transactions")
-            .select("id,kind,points_delta,reason,created_at")
+            .select("id,kind,points_delta,reason,created_at,shop_id")
             .in("client_id", clientIds)
             .order("created_at", { ascending: false })
             .limit(30),
@@ -153,6 +156,7 @@ function FidelidadePage() {
         if (cancelled) return;
         setLojas(shopIds);
         setNomes(n.nomes);
+        setFusos(n.fusos);
         setSemNomeDaLoja(n.falhou);
         // contas por ficha, sem somar: o resgate debita uma ficha só (ver
         // recompensasPorLoja); o total de pontos abaixo soma todas
@@ -394,7 +398,7 @@ function FidelidadePage() {
                 <div>
                   <div>{t.reason ?? rotulo(LANCAMENTO_DE_FIDELIDADE, t.kind)}</div>
                   <div className="text-xs text-muted-foreground">
-                    {new Date(t.created_at).toLocaleDateString("pt-BR")}
+                    {dataNaLoja(t.created_at, fusos.get(t.shop_id))}
                   </div>
                 </div>
                 <div

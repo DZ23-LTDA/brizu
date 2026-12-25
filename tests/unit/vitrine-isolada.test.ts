@@ -89,10 +89,10 @@ describe("G1b: check-in e login vindo da loja", () => {
     expect(pagina).toMatch(/<VitrineRodape \/>/);
   });
 
-  it("o check-in pede ao servidor só o endereço e o telefone comercial da loja", () => {
+  it("o check-in pede ao servidor só o endereço, o telefone comercial e o fuso da loja", () => {
     const servidor = ler("src/lib/agenda-v2.functions.ts");
     expect(servidor).toMatch(
-      /\.from\("shops"\)\s*\.select\("name, slug, phone"\)\s*\.eq\("id", r\.shop_id\)/,
+      /\.from\("shops"\)\s*\.select\("name, slug, phone, timezone"\)\s*\.eq\("id", r\.shop_id\)/,
     );
   });
 

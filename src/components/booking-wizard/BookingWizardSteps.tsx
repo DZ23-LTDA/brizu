@@ -8,6 +8,7 @@ import { EsqueletoDeHorarios } from "./Esqueletos";
 import { useServerFn } from "@tanstack/react-start";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
+import { ExemploDoRelogio } from "@/components/horario/outro-relogio";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/comum/format";
@@ -464,6 +465,9 @@ export function StepTime({
           </Button>
         )}
       </div>
+      {!loading && (
+        <ExemploDoRelogio inicio={agendas.find((a) => a.slots[0])?.slots[0]?.start} fuso={tz} />
+      )}
 
       {loading ? (
         <EsqueletoDeHorarios />

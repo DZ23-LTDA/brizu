@@ -28,12 +28,14 @@ const PACOTE = {
   total_sessoes: 4,
   sessoes_usadas: 1,
   comprado_em: "2026-12-14T12:00:00Z",
-  vence_em: "2099-01-13T12:00:00Z",
+  // 23:30 de 12/01 em Manaus
+  vence_em: "2099-01-13T03:30:00Z",
   pacote: "Pacote 4 cortes",
   descricao: null,
   servicos: ["Barba", "Corte"],
   loja: "Studio Prova",
   loja_slug: "prova",
+  loja_fuso: "America/Manaus",
 };
 
 afterEach(() => {
@@ -50,7 +52,7 @@ describe("/app/pacotes", () => {
     expect(screen.getByText("Barba, Corte")).toBeTruthy();
     expect(screen.getByText("3 sessões restantes")).toBeTruthy();
     expect(screen.getByText("Ativo")).toBeTruthy();
-    expect(screen.getByText(/Vence em/)).toBeTruthy();
+    expect(screen.getByText("Vence em 12/01/2099")).toBeTruthy();
   });
 
   it("ativo com a validade passada aparece como Vencido", async () => {

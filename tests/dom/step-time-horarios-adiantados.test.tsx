@@ -29,7 +29,7 @@ const resposta = (label: string) => ({
 const vazioPorFalha = { slots: [], notes: ["shop_not_available"], estado: "falha" as const };
 const vazioDeVerdade = { slots: [], notes: ["fully_booked"], estado: "sem_horarios" as const };
 
-function abrir(adiantados: ReturnType<typeof criarHorariosAdiantados>) {
+function abrir(adiantados: ReturnType<typeof criarHorariosAdiantados>, tz?: string) {
   render(
     <StepTime
       service={service as never}
@@ -37,6 +37,7 @@ function abrir(adiantados: ReturnType<typeof criarHorariosAdiantados>) {
       professionals={[profissional as never]}
       date={date}
       onPick={() => {}}
+      tz={tz}
       adiantados={adiantados as never}
     />,
   );
@@ -48,6 +49,22 @@ describe("etapa de horário com pedido adiantado", () => {
     consultar.mockResolvedValue(resposta("11:00"));
   });
   afterEach(cleanup);
+
+  it("cliente em outro relógio: a grade diz de quem é a hora, com o primeiro horário de exemplo", async () => {
+    const aparelho = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      timeZone: "America/Sao_Paulo",
+    } as Intl.ResolvedDateTimeFormatOptions);
+    try {
+      const adiantados = criarHorariosAdiantados();
+      adiantados.adiantar(PEDIDO, async () => resposta("09:00"));
+      abrir(adiantados, "America/Manaus");
+      expect(
+        await screen.findByText("horário de Manaus: 09:00 na loja são 10:00 no seu aparelho."),
+      ).toBeTruthy();
+    } finally {
+      aparelho.mockRestore();
+    }
+  });
 
   it("mostra os horários adiantados sem consultar de novo", async () => {
     const adiantados = criarHorariosAdiantados();

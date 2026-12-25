@@ -1,4 +1,6 @@
-import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
+import { NoSeuAparelho } from "@/components/horario/outro-relogio";
+import { fusoDaLojaParaCliente, quandoNaLoja } from "@/lib/cliente/fuso-da-loja";
+import { formatMoney } from "@/lib/comum/format";
 
 /**
  * O miolo do cartão de um agendamento na conta do cliente (Próximos e Histórico).
@@ -9,6 +11,7 @@ import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/comum/format";
  */
 export function DadosDoAgendamento({
   inicio,
+  fuso,
   servico,
   profissional,
   estabelecimento,
@@ -17,6 +20,8 @@ export function DadosDoAgendamento({
 }: {
   /** ISO do início do atendimento */
   inicio: string;
+  /** shops.timezone; nulo quando a leitura da loja falhou */
+  fuso: string | null;
   servico?: string | null;
   profissional?: string | null;
   estabelecimento?: string | null;
@@ -24,6 +29,7 @@ export function DadosDoAgendamento({
   /** só no histórico: como o agendamento terminou */
   situacao?: string;
 }) {
+  const relogio = fusoDaLojaParaCliente(fuso);
   const linhas: Array<[rotulo: string, valor: string, numero?: boolean]> = [];
   if (servico) linhas.push(["Serviço", servico]);
   if (profissional) linhas.push(["Profissional", profissional]);
@@ -33,10 +39,9 @@ export function DadosDoAgendamento({
   return (
     <>
       <p className="text-base font-semibold tabular-nums sm:text-lg">
-        <time dateTime={inicio}>
-          {formatDateBR(inicio)} às {formatTimeBR(inicio)}
-        </time>
+        <time dateTime={inicio}>{quandoNaLoja(inicio, fuso)}</time>
       </p>
+      <NoSeuAparelho inicio={inicio} fuso={relogio} />
       <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
         {linhas.map(([rotulo, texto, numero]) => (
           <div key={rotulo} className="contents">

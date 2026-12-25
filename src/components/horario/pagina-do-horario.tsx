@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AvisarAtraso } from "@/components/horario/avisar-atraso";
 import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
+import { NoSeuAparelho } from "@/components/horario/outro-relogio";
+import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
 import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
 import {
   compromissoDoHorario,
@@ -252,10 +254,15 @@ function Horario({
   const endereco = enderecoDoHorario(h);
   const compromisso = compromissoDoHorario(h, quando(h));
   const rota = rotaDoHorario(h);
+  const outro = outroRelogio(h.inicio, h.fuso);
   return (
     <Card className="p-6">
       <p className="text-sm text-muted-foreground">{h.loja}</p>
-      <h1 className="mt-1 text-xl font-bold first-letter:uppercase">{quando(h)}</h1>
+      <h1 className="mt-1 text-xl font-bold first-letter:uppercase">
+        {quando(h)}
+        {outro && `, ${outro.daLoja}`}
+      </h1>
+      <NoSeuAparelho inicio={h.inicio} fuso={h.fuso} />
       <p className="mt-2 text-sm">
         {h.servico ?? "Serviço"}
         {h.profissional ? ` com ${h.profissional}` : ""}

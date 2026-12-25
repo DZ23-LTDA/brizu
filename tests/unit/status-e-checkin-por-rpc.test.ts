@@ -69,7 +69,12 @@ function cliente(quem: string) {
         quem === "admin" && tabela === "shops"
           ? {
               data: estado.leituraLoja
-                ? { name: "Loja QR", slug: "loja-qr", phone: "(11) 98765-4321" }
+                ? {
+                    name: "Loja QR",
+                    slug: "loja-qr",
+                    phone: "(11) 98765-4321",
+                    timezone: "America/Manaus",
+                  }
                 : null,
               error: estado.leituraLoja ? null : { message: "fora" },
             }
@@ -317,7 +322,12 @@ describe("checkInByToken (QR do cliente)", () => {
     };
     expect(await qr()).toMatchObject({
       ok: true,
-      appointment: { shopName: "Loja QR", shopSlug: "loja-qr", shopPhone: "(11) 98765-4321" },
+      appointment: {
+        shopName: "Loja QR",
+        shopSlug: "loja-qr",
+        shopPhone: "(11) 98765-4321",
+        shopTimezone: "America/Manaus",
+      },
     });
   });
 

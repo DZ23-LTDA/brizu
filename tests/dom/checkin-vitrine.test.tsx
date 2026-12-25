@@ -78,6 +78,14 @@ describe("check-in na vitrine isolada", () => {
     expect(fns.checkin).toHaveBeenCalledWith({ data: { token: "token-do-qr-123" } });
   }, 180_000);
 
+  it("loja de Manaus: a hora do atendimento é a de lá", async () => {
+    fns.checkin.mockResolvedValue(
+      atendimento({ shopName: "Loja QR", shopTimezone: "America/Manaus" }),
+    );
+    await montar();
+    expect(await screen.findByText(/01\/01\/2031 às 06:00/)).toBeTruthy();
+  }, 180_000);
+
   it("slug fora do formato: mostra o nome, mas não vira link", async () => {
     fns.checkin.mockResolvedValue(
       atendimento({ shopName: "Loja QR", shopSlug: "//evil.com", shopPhone: null }),

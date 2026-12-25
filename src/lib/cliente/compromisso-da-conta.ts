@@ -1,7 +1,6 @@
 /** O horário da conta do cliente como compromisso de calendário. */
 import type { Compromisso } from "@/lib/agenda/expediente/calendario";
-import { fusoDaLojaParaCliente } from "@/lib/cliente/fuso-da-loja";
-import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import { fusoDaLojaParaCliente, quandoNaLoja } from "@/lib/cliente/fuso-da-loja";
 
 export type HorarioDoCliente = {
   id: string;
@@ -13,6 +12,8 @@ export type HorarioDoCliente = {
   servico: string | null;
   profissional: string | null;
   loja: string | null;
+  /** shops.timezone; nulo quando a leitura da loja falhou */
+  fuso: string | null;
 };
 
 export function compromissoDaConta(h: HorarioDoCliente, local: string): Compromisso | null {
@@ -21,6 +22,7 @@ export function compromissoDaConta(h: HorarioDoCliente, local: string): Compromi
   if (Number.isNaN(inicio.getTime()) || !fim || Number.isNaN(fim.getTime()) || fim <= inicio) {
     return null;
   }
+  const fuso = fusoDaLojaParaCliente(h.fuso);
   const servico = h.servico ?? "Atendimento";
   const com = h.profissional ? ` com ${h.profissional}` : "";
   // pendente ainda pode cair: o evento sai "a confirmar" (STATUS:TENTATIVE no .ics e no título)
@@ -33,7 +35,7 @@ export function compromissoDaConta(h: HorarioDoCliente, local: string): Compromi
     inicio,
     fim,
     local,
-    detalhes: `${servico}${com}, ${formatDateBR(h.starts_at)} às ${formatTimeBR(h.starts_at)}. Agendado pelo Brizu.`,
-    fuso: fusoDaLojaParaCliente(),
+    detalhes: `${servico}${com}, ${quandoNaLoja(h.starts_at, h.fuso)}. Agendado pelo Brizu.`,
+    fuso,
   };
 }

@@ -16,7 +16,7 @@
 --   * a dona da loja e um profissional da equipe (não clientes) não veem nada;
 --   * um filtro do chamador não amplia nada (security_barrier);
 --   * anon não lê nenhuma das três (sem privilégio); authenticated só SELECT;
---     colunas: loja id e name; serviço e profissional id, shop_id e name; as
+--     colunas: loja id, name e timezone (20261124003261); serviço e profissional id, shop_id e name; as
 --     três rodam com os direitos da dona (security_invoker=false).
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste.
 BEGIN;
@@ -98,7 +98,7 @@ BEGIN
     END IF;
     SELECT string_agg(attname, ',' ORDER BY attnum) INTO v_cols
       FROM pg_attribute WHERE attrelid = v::regclass AND attnum > 0 AND NOT attisdropped;
-    v_esperado := CASE WHEN v = 'public.client_booked_shops' THEN 'id,name' ELSE 'id,shop_id,name' END;
+    v_esperado := CASE WHEN v = 'public.client_booked_shops' THEN 'id,name,timezone' ELSE 'id,shop_id,name' END;
     IF v_cols IS DISTINCT FROM v_esperado THEN
       RAISE EXCEPTION '% com colunas inesperadas: %', v, v_cols;
     END IF;
@@ -126,6 +126,9 @@ BEGIN
      OR (SELECT count(*) FROM public.client_booked_professionals WHERE id = '00000000-0000-4000-8000-00000000f121') <> 0
      OR (SELECT count(*) FROM public.client_booked_professionals WHERE name = 'Pro Y 1870') <> 0 THEN
     RAISE EXCEPTION 'cliente A enxergou dado do cliente B por filtro';
+  END IF;
+  IF (SELECT timezone FROM public.client_booked_shops) IS DISTINCT FROM 'America/Sao_Paulo' THEN
+    RAISE EXCEPTION 'o cliente tem de ler o fuso da própria loja';
   END IF;
   -- a loja fora da vitrine não está na marketplace_shops (é o caso que a view resolve)
   IF (SELECT count(*) FROM public.marketplace_shops WHERE id = '00000000-0000-4000-8000-00000000f110') <> 0 THEN

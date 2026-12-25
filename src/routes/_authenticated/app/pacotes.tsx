@@ -14,6 +14,7 @@ import {
   situacaoDoPacote,
   type MeuPacote,
 } from "@/lib/cliente/meus-pacotes";
+import { formatDateBR } from "@/lib/comum/format";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/pacotes")({
@@ -115,8 +116,7 @@ function MyPackagesPage() {
                 </div>
                 {r.vence_em && (
                   <div className="text-xs text-muted-foreground">
-                    {jaVenceu(r) ? "Venceu em" : "Vence em"}{" "}
-                    {new Date(r.vence_em).toLocaleDateString("pt-BR")}
+                    {jaVenceu(r) ? "Venceu em" : "Vence em"} {formatDateBR(r.vence_em, r.loja_fuso)}
                   </div>
                 )}
               </Card>

@@ -41,6 +41,7 @@ type Row = {
   professional: { name: string } | null;
   shop_id: string;
   shop: { name: string } | null;
+  fuso: string | null;
   contato: ContatoParaChegar | null;
 };
 
@@ -110,7 +111,7 @@ function AppHome() {
         // Nome da loja à parte (ver nomesDasLojas, que traz também loja fora da
         // vitrine): erro de leitura vira aviso discreto, a lista aparece assim mesmo.
         const lojas = linhas.map((l) => l.shop_id);
-        const [{ nomes, falhou: falhouNomes }, { contatos, falhou: falhouContatos }] =
+        const [{ nomes, fusos, falhou: falhouNomes }, { contatos, falhou: falhouContatos }] =
           await Promise.all([nomesDasLojas(lojas), contatosDasLojas(lojas)]);
         if (!cancelled) {
           setSemNomeDaLoja(falhouNomes);
@@ -119,6 +120,7 @@ function AppHome() {
             linhas.map((l) => ({
               ...l,
               shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+              fuso: fusos.get(l.shop_id) ?? null,
               contato: contatos.get(l.shop_id) ?? null,
             })),
           );
@@ -160,6 +162,7 @@ function AppHome() {
             <Card key={r.id} className="p-4">
               <DadosDoAgendamento
                 inicio={r.starts_at}
+                fuso={r.fuso}
                 servico={r.service?.name}
                 profissional={r.professional?.name}
                 estabelecimento={r.shop?.name}
@@ -176,6 +179,7 @@ function AppHome() {
                   servico: r.service?.name ?? null,
                   profissional: r.professional?.name ?? null,
                   loja: r.shop?.name ?? null,
+                  fuso: r.fuso,
                 }}
                 contato={r.contato}
               />

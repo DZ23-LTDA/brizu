@@ -86,7 +86,7 @@ export function ChegadaEPresenca({
       <AvisarAtraso
         telefone={contato?.phone}
         inicio={horario.starts_at}
-        fuso={fusoDaLojaParaCliente()}
+        fuso={fusoDaLojaParaCliente(horario.fuso)}
       />
       <ComoChegarECalendario compromisso={compromisso} rota={rota} />
     </div>

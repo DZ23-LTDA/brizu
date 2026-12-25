@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { Card } from "@/components/ui/card";
+import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
 import { formatMoney } from "@/lib/comum/format";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
@@ -12,6 +13,7 @@ export function BookingProgress({
   professional,
   date,
   slot,
+  fuso,
   trocas = {},
   bloqueado = false,
   profissionalPrimeiro = false,
@@ -23,6 +25,8 @@ export function BookingProgress({
   professional: Professional | null;
   date: Date | null;
   slot: Slot | null;
+  /** shops.timezone: diz a hora do aparelho a quem está em outro relógio */
+  fuso: string;
   /** Campos com "Trocar"; sem entrada, o campo não tem atalho. */
   trocas?: Partial<Record<CampoDoResumo, () => void>>;
   /** Envio em curso: os atalhos esperam a resposta (TEC-23). */
@@ -32,6 +36,7 @@ export function BookingProgress({
   // acima do título: a primeira coisa lida não informava nada. Ele aparece com a primeira escolha
   // (ou já no passo 1, quando o link trouxe o serviço ou o profissional).
   if (step === 1 && !service && !professional && !date && !slot) return null;
+  const outro = slot && outroRelogio(slot.start, fuso);
   const posicao = posicoes(profissionalPrimeiro);
   const resumoDoServico = (
     <ItemResumo
@@ -84,7 +89,7 @@ export function BookingProgress({
         rotulo="Horário"
         onTrocar={trocas.horario}
         bloqueado={bloqueado}
-        valor={slot?.label ?? null}
+        valor={slot && (outro ? `${slot.label} (${outro.noAparelho} no seu aparelho)` : slot.label)}
         vazio={step === 3 && date ? "escolha abaixo" : "ainda não escolhido"}
       />
       <ItemResumo

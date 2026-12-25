@@ -40,7 +40,7 @@ vi.mock("@/components/booking-wizard/StepClientInfo", () => ({
       type="button"
       onClick={() =>
         onBooked({
-          when: "05/01 às 10:00",
+          when: "05/01/2099 às 09:00",
           serviceName: "Corte",
           profName: "Mateo",
           price: 40,
@@ -75,7 +75,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 const { Route } = await import("@/routes/agendar.$shopSlug");
 const Tela = Route.options.component as () => ReactNode;
 
-const agendar = async (busca: string) => {
+const agendar = async (busca: string, antesDeConcluir?: () => void) => {
   window.history.replaceState(null, "", `/agendar/loja${busca}`);
   window.sessionStorage.setItem(
     "bookingDraft",
@@ -91,6 +91,7 @@ const agendar = async (busca: string) => {
   );
   render(<Tela />);
   const concluir = await screen.findByRole("button", { name: "concluir" });
+  antesDeConcluir?.();
   await act(async () => {
     fireEvent.click(concluir);
   });
@@ -133,5 +134,20 @@ describe("/agendar: tela final", () => {
     loja.phone = "(61) 3333-0000";
     await agendar("?via=whatsapp");
     expect(screen.queryByRole("link", { name: "Voltar ao WhatsApp" })).toBeNull();
+  });
+
+  it("cliente de São Paulo numa loja de Manaus: vê os dois horários no resumo e na tela final", async () => {
+    const aparelho = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      timeZone: "America/Sao_Paulo",
+    } as Intl.ResolvedDateTimeFormatOptions);
+    try {
+      await agendar("", () =>
+        expect(screen.getByText("09:00 (10:00 no seu aparelho)")).toBeTruthy(),
+      );
+      expect(await screen.findByText("05/01/2099 às 09:00, horário de Manaus")).toBeTruthy();
+      expect(screen.getByText("No seu aparelho").nextElementSibling?.textContent).toBe("10:00");
+    } finally {
+      aparelho.mockRestore();
+    }
   });
 });

@@ -48,7 +48,7 @@ CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$
   SELECT id FROM ids WHERE nome = _n
 $f$;
 CREATE TEMP TABLE lidos (quem text, pos int, id uuid, status text, total int, usadas int,
-  pacote text, descricao text, servicos text[], loja text, loja_slug text) ON COMMIT DROP;
+  pacote text, descricao text, servicos text[], loja text, loja_slug text, loja_fuso text) ON COMMIT DROP;
 GRANT SELECT, INSERT ON lidos TO PUBLIC;
 GRANT EXECUTE ON FUNCTION pg_temp.como(uuid), pg_temp.anonimo(), pg_temp.sem_sub(),
   pg_temp.confere(boolean, text), pg_temp.id(text) TO PUBLIC;
@@ -137,7 +137,7 @@ BEGIN
     PERFORM pg_temp.como(pg_temp.id(q.quem));
     INSERT INTO lidos
       SELECT q.quem, row_number() OVER (), p.id, p.status, p.total_sessoes, p.sessoes_usadas,
-             p.pacote, p.descricao, p.servicos, p.loja, p.loja_slug
+             p.pacote, p.descricao, p.servicos, p.loja, p.loja_slug, p.loja_fuso
         FROM public.brizu_meus_pacotes() p;
     RESET ROLE;
   END LOOP;
@@ -154,7 +154,7 @@ BEGIN
   PERFORM pg_temp.confere(
     r.status = 'active' AND r.total = 4 AND r.usadas = 1 AND r.pacote = 'Pacote 4 cortes'
     AND r.descricao = 'Quatro cortes no mês' AND r.loja = 'Prova Pac A'
-    AND r.loja_slug LIKE 'prova-pac-a-%' AND r.servicos = ARRAY['Barba', 'Corte'],
+    AND r.loja_slug LIKE 'prova-pac-a-%' AND r.loja_fuso = 'America/Sao_Paulo' AND r.servicos = ARRAY['Barba', 'Corte'],
     '1º pacote do cliente errado (o serviço da loja B não pode aparecer): ' || row_to_json(r)::text);
   -- compra na A com o pacote da B: aparece, mas sem o nome nem os serviços da B
   SELECT * INTO r FROM lidos WHERE quem = 'cli' AND pos = 2;

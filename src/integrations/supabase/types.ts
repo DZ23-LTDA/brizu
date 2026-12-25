@@ -15641,15 +15641,18 @@ export type Database = {
         Row: {
           id: string | null
           name: string | null
+          timezone: string | null
         }
         ComputedFields: never
         Insert: {
           id?: string | null
           name?: string | null
+          timezone?: string | null
         }
         Update: {
           id?: string | null
           name?: string | null
+          timezone?: string | null
         }
         Relationships: []
       }
@@ -16606,6 +16609,7 @@ export type Database = {
           descricao: string | null
           id: string
           loja: string
+          loja_fuso: string
           loja_slug: string
           pacote: string
           servicos: string[]

@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
 import { contatosDaLoja } from "@/lib/loja/contato-loja";
+import { quandoNaLoja } from "@/lib/cliente/fuso-da-loja";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -31,6 +32,7 @@ type Result =
         shopName: string;
         shopSlug?: string | null;
         shopPhone?: string | null;
+        shopTimezone?: string | null;
         startsAt: string;
       };
     };
@@ -203,7 +205,7 @@ function CheckinPage() {
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               {result.appointment.shopName} ·{" "}
-              {new Date(result.appointment.startsAt).toLocaleString("pt-BR")}
+              {quandoNaLoja(result.appointment.startsAt, result.appointment.shopTimezone)}
             </p>
 
             <div className="mt-6 border-t border-border pt-4">

@@ -31,6 +31,7 @@ const AG = {
   id: "11111111-1111-4111-8111-111111111111",
   starts_at: "2030-05-10T13:00:00.000Z",
   status: "confirmed",
+  fuso: "America/Sao_Paulo",
 };
 const SLOT = {
   starts_at: "2030-05-11T15:00:00.000Z",

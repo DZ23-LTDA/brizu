@@ -95,7 +95,17 @@ beforeEach(() => {
   mocks.respostas = {
     clients: { data: [{ id: "cliente-1" }], error: null },
     appointments: { data: [agendamento], error: null },
-    client_booked_shops: { data: [{ id: "loja-1", name: "Studio Bela Forma" }], error: null },
+    client_booked_shops: {
+      // loja no mesmo relógio de quem olha: sem texto extra
+      data: [
+        {
+          id: "loja-1",
+          name: "Studio Bela Forma",
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+      ],
+      error: null,
+    },
   };
 });
 
@@ -161,7 +171,9 @@ describe("/app — próximos agendamentos", () => {
     expect(consulta?.select).toContain("professional:client_booked_professionals(name)");
     // o nome da loja sai da view do cliente, que traz loja fora da vitrine;
     // marketplace_shops (só loja visível e agendável) não é mais lida aqui
-    expect(mocks.chamadas.find((c) => c.tabela === "client_booked_shops")?.select).toBe("id, name");
+    expect(mocks.chamadas.find((c) => c.tabela === "client_booked_shops")?.select).toBe(
+      "id, name, timezone",
+    );
     expect(mocks.chamadas.some((c) => c.tabela === "marketplace_shops")).toBe(false);
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -668,4 +680,48 @@ it("/app/pontos: rejeição só na consulta dos nomes mantém a lista e mostra o
   expect(await screen.findByText("120 pts")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+describe("loja de Manaus: as listas falam o relógio da loja", () => {
+  // 23:30 de 30/11 em Manaus; em Brasília já é 01/12
+  const NOITE = "2026-12-01T03:30:00Z";
+  beforeEach(() => {
+    mocks.respostas.clients = { data: [{ id: "cliente-1", shop_id: "loja-1" }], error: null };
+    mocks.respostas.client_booked_shops = {
+      data: [{ id: "loja-1", name: "Studio Bela Forma", timezone: "America/Manaus" }],
+      error: null,
+    };
+    mocks.respostas.appointments = { data: [{ ...agendamento, starts_at: NOITE }], error: null };
+    mocks.respostas.loyalty_accounts = { data: [conta], error: null };
+    mocks.respostas.loyalty_rewards = { data: [], error: null };
+    mocks.respostas.loyalty_transactions = {
+      data: [{ id: "t1", kind: "earn_points", reason: null, created_at: NOITE, shop_id: "loja-1" }],
+      error: null,
+    };
+  });
+
+  it.each([
+    ["/app", Inicio],
+    ["/app/historico", Historico],
+  ])("%s: dia e hora de lá", async (_, Tela) => {
+    render(<Tela />);
+    expect(await screen.findByText(/^30\/11\/2026 às 23:30/)).toBeTruthy();
+  });
+
+  it.each([
+    ["/app/pontos", Pontos],
+    ["/app/fidelidade", Fidelidade],
+  ])("%s: o dia do lançamento é o de lá", async (_, Tela) => {
+    render(<Tela />);
+    expect(await screen.findByText("30/11/2026")).toBeTruthy();
+  });
+
+  it.each([
+    ["/app/pontos", Pontos],
+    ["/app/fidelidade", Fidelidade],
+  ])("%s: sem o fuso da loja, a data diz que é a do aparelho", async (_, Tela) => {
+    mocks.respostas.client_booked_shops = { data: null, error: { code: "57014" } };
+    render(<Tela />);
+    expect(await screen.findByText(/^\d{2}\/\d{2}\/2026, data do seu aparelho$/)).toBeTruthy();
+  });
 });

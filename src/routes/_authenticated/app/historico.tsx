@@ -43,6 +43,7 @@ type Row = {
   service: { name: string } | null;
   professional: { name: string } | null;
   shop: { name: string } | null;
+  fuso: string | null;
   /** link "Agendar de novo"; null quando a loja não está recebendo pela vitrine */
   deNovo: string | null;
   /** formulário de avaliação da loja (`/<loja>#avaliar`); só concluído e ainda sem avaliação */
@@ -103,22 +104,26 @@ function History() {
         // loja fora da vitrine); falha só no nome vira aviso discreto
         const lojas = linhas.map((l) => l.shop_id);
         const concluidas = linhas.filter((l) => l.status === "completed").map((l) => l.shop_id);
-        const [{ nomes, falhou: falhouNomes }, slugs, { avaliadas, falhou: falhouAvaliadas }] =
-          await Promise.all([
-            nomesDasLojas(lojas),
-            // só lê o endereço das lojas que podem ganhar um botão
-            slugsParaAgendar([
-              ...linhas.filter((l) => l.service_id && l.professional_id).map((l) => l.shop_id),
-              ...concluidas,
-            ]),
-            lojasJaAvaliadas(user.id, concluidas),
-          ]);
+        const [
+          { nomes, fusos, falhou: falhouNomes },
+          slugs,
+          { avaliadas, falhou: falhouAvaliadas },
+        ] = await Promise.all([
+          nomesDasLojas(lojas),
+          // só lê o endereço das lojas que podem ganhar um botão
+          slugsParaAgendar([
+            ...linhas.filter((l) => l.service_id && l.professional_id).map((l) => l.shop_id),
+            ...concluidas,
+          ]),
+          lojasJaAvaliadas(user.id, concluidas),
+        ]);
         if (!cancelled) {
           setSemNomeDaLoja(falhouNomes);
           setRows(
             linhas.map((l) => ({
               ...l,
               shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+              fuso: fusos.get(l.shop_id) ?? null,
               deNovo: linkDeAgendarDeNovo({
                 origem: "",
                 slug: slugs.get(l.shop_id),
@@ -165,6 +170,7 @@ function History() {
             <Card key={r.id} className="p-4">
               <DadosDoAgendamento
                 inicio={r.starts_at}
+                fuso={r.fuso}
                 servico={r.service?.name}
                 profissional={r.professional?.name}
                 estabelecimento={r.shop?.name}

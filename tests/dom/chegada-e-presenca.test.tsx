@@ -19,6 +19,7 @@ const horario = {
   servico: "Massagem",
   profissional: "Ana",
   loja: "Spa Lua",
+  fuso: "America/Sao_Paulo",
 };
 const contato = {
   address: "Rua 1",

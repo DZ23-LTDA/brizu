@@ -58,6 +58,19 @@ describe("página do horário", () => {
     expect(conversa.getAttribute("href")).toContain("https://wa.me/5561999990000?text=");
   });
 
+  it("cliente de São Paulo com horário em Manaus: vê a hora da loja e a do aparelho", async () => {
+    const aparelho = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      timeZone: "America/Sao_Paulo",
+    } as Intl.ResolvedDateTimeFormatOptions);
+    try {
+      await abrir({ fuso: "America/Manaus" });
+      expect(screen.getByRole("heading").textContent).toMatch(/12:00, horário de Manaus$/);
+      expect(screen.getByText("13:00 no seu aparelho")).toBeTruthy();
+    } finally {
+      aparelho.mockRestore();
+    }
+  });
+
   it("traz Como chegar e Salvar no calendário, com o endereço e o horário da loja", async () => {
     await abrir();
     const mapa = screen.getByRole("link", { name: /como chegar/i });

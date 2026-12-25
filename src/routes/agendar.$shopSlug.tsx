@@ -1353,6 +1353,7 @@ function BookingWizard() {
           professional={professional}
           date={date}
           slot={slot}
+          fuso={shop.timezone || DEFAULT_TZ}
           trocas={trocas}
           bloqueado={enviando}
           profissionalPrimeiro={profissionalPrimeiro}

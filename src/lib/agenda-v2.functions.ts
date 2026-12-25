@@ -477,7 +477,7 @@ export const checkInByToken = createServerFn({ method: "POST" })
      */
     const { data: lojaLida, error: erroLoja } = await supabaseAdmin
       .from("shops")
-      .select("name, slug, phone")
+      .select("name, slug, phone, timezone")
       .eq("id", r.shop_id)
       .maybeSingle();
     if (erroLoja || !lojaLida)
@@ -486,6 +486,7 @@ export const checkInByToken = createServerFn({ method: "POST" })
       name: string | null;
       slug: string | null;
       phone: string | null;
+      timezone: string | null;
     } | null;
     const dadosDoAtendimento = {
       clientName: nomes?.clients?.name ?? "",
@@ -493,6 +494,8 @@ export const checkInByToken = createServerFn({ method: "POST" })
       shopName: loja?.name ?? "",
       shopSlug: loja?.slug ?? null,
       shopPhone: loja?.phone ?? null,
+      // nulo quando a leitura da loja falhou: a página usa o relógio do aparelho
+      shopTimezone: loja?.timezone ?? null,
       startsAt: r.starts_at,
     };
     if (r.ja_feito) {
