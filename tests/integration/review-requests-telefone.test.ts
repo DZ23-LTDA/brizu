@@ -36,6 +36,11 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
 vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), info: state.info, warn: vi.fn() },
 }));
+// a pausa entre dois envios da mesma loja não faz parte destes casos (tem teste próprio)
+vi.mock("@/lib/atendimento/pedidos-de-avaliacao", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/atendimento/pedidos-de-avaliacao")>()),
+  PAUSA_ENTRE_ENVIOS_DA_LOJA_MS: 0,
+}));
 import { Route as Reviews } from "@/routes/api/public/hooks/review-requests";
 
 type Post = (context: { request: Request }) => Promise<Response>;
@@ -83,13 +88,19 @@ async function rodar(phone: string | null) {
 }
 
 beforeEach(() => {
+  // meio-dia em São Paulo: dentro do horário de envio (9h às 20h), com o relógio parado
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-24T15:00:00Z"));
   vi.stubEnv("CRON_SECRET", "qa-synthetic-cron");
   state.send.mockReset().mockResolvedValue({ sent: true });
   state.rate.mockReset().mockResolvedValue({ allowed: true });
   state.portao.mockReset().mockResolvedValue("liberado");
   state.info.mockReset();
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
 
 describe("pedido de avaliação: número entregue com o 55", () => {
   it.each([
@@ -206,13 +217,16 @@ describe("pulados não seguram o atendimento válido", () => {
       atendimento(`inv-${i}`, "351912345678", 100 + i),
     );
     montar([...invalidos, atendimento("valido", "11987654321", 3)]);
-    // lote de 50, dos mais antigos: a 1ª execução trata 50 inválidos
-    const primeira = await rodarUma();
-    expect(primeira.corpo.considered).toBe(50);
-    expect(primeira.corpo.skipped).toBe(50);
-    // a 2ª pega os 10 restantes e o válido (os 50 tratados não voltam)
+    // teto de 20 por loja em cada execução, dos mais antigos: as três primeiras tratam 20
+    // inválidos cada uma (os tratados não voltam)
+    for (let i = 0; i < 3; i++) {
+      const rodada = await rodarUma();
+      expect(rodada.corpo.considered).toBe(20);
+      expect(rodada.corpo.skipped).toBe(20);
+    }
+    // a 4ª pega só o válido
     const segunda = await rodarUma();
-    expect(segunda.corpo.considered).toBe(11);
+    expect(segunda.corpo.considered).toBe(1);
     expect(segunda.corpo.sent).toBe(1);
     expect(state.send).toHaveBeenCalledTimes(1);
     expect(invalidos.every((a) => linha(a.id as string).review_request_sent_at !== null)).toBe(
