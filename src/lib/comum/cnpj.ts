@@ -21,6 +21,13 @@ export function normalizarCnpj(entrada: string): string {
 
 const FORMATO = /^[0-9A-Z]{12}[0-9]{2}$/;
 
+/** "12ABC34501DE35" → "12.ABC.345/01DE-35" (só para exibir; a entrada fora do formato volta igual). */
+export function formatarCnpj(normalizado: string): string {
+  if (!FORMATO.test(normalizado)) return normalizado;
+  const c = normalizado;
+  return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
+}
+
 function digitoVerificador(base: string, pesos: number[]): number {
   let soma = 0;
   for (let i = 0; i < base.length; i++) soma += (base.charCodeAt(i) - 48) * pesos[i];

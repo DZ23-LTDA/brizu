@@ -23,6 +23,8 @@ import {
 } from "@/components/app/avisos-de-leitura";
 import { ChegadaEPresenca } from "@/components/app/chegada-e-presenca";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
+import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
+import { useAgendamentosComComprovante } from "@/hooks/use-agendamentos-com-comprovante";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: AppHome,
@@ -47,6 +49,7 @@ type LinhaDoBanco = Omit<Row, "shop" | "contato">;
 function AppHome() {
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
+  const comComprovante = useAgendamentosComComprovante(rows.map((r) => r.id));
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
@@ -162,6 +165,7 @@ function AppHome() {
                 estabelecimento={r.shop?.name}
                 valor={r.price}
               />
+              <ComprovanteDoSinal agendamentoId={r.id} disponivel={comComprovante.has(r.id)} />
               <ChegadaEPresenca
                 horario={{
                   id: r.id,

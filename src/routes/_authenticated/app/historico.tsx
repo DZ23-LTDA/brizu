@@ -16,6 +16,8 @@ import { linkDeAgendarDeNovo } from "@/lib/link-de-agendamento";
 import type { StatusAgendamento } from "@/lib/estados-agendamento";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
+import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
+import { useAgendamentosComComprovante } from "@/hooks/use-agendamentos-com-comprovante";
 
 // o banco guarda o estado em inglês; o cliente lê (e ouve) em português
 const ROTULO_STATUS: Record<StatusAgendamento, string> = {
@@ -59,6 +61,7 @@ function rotuloDeNovo(r: Row): string {
 function History() {
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
+  const comComprovante = useAgendamentosComComprovante(rows.map((r) => r.id));
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -168,6 +171,7 @@ function History() {
                 valor={r.price}
                 situacao={ROTULO_STATUS[r.status as StatusAgendamento] ?? r.status}
               />
+              <ComprovanteDoSinal agendamentoId={r.id} disponivel={comComprovante.has(r.id)} />
               {r.avaliar && (
                 // <a>: a página da loja abre do zero, direto no formulário que já existe
                 <a

@@ -127,6 +127,20 @@
       "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
     }
   },
+  "brizu_agendamentos_com_comprovante": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/comprovante.ts"
+    }
+  },
+  "brizu_comprovante_do_sinal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/comprovante.ts"
+    }
+  },
   "brizu_conciliacao_da_loja": {
     "papeis": ["authenticated"],
     "chamador": {

@@ -1651,6 +1651,18 @@ antigo segue funcionando com a migração.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003158-desfaz-troca-de-dona-na-equipe.sql`. Volte o app ANTES. Quem
   já saiu da equipe continua fora, e a cada troca a ex-dona volta a ter de sair à mão.
 
+### 1.54 Comprovante do sinal pago (migração 003270)
+
+O cliente pagava o sinal e não tinha nada para guardar. `brizu_comprovante_do_sinal(agendamento)` e
+`brizu_agendamentos_com_comprovante(ids)` (só `authenticated`) devolvem o comprovante da própria conta, sem id do
+provedor e com o estorno à vista. Leva CNPJ e razão social do estabelecimento quando cadastrados (a razão social de
+MEI antiga perde o CPF do fim do nome no banco); a frase "não é nota fiscal" mora num lugar só do app
+(`src/lib/cliente/comprovante.ts`).
+
+- **Ordem:** a migração ANTES do app novo (a tela chama as funções). Sem ela o botão não aparece (a lista volta vazia).
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003270-desfaz-comprovante-do-sinal.sql` remove as funções (volte o app antes).
+
 ---
 
 ## Etapa 2 — Abrir a janela

@@ -16596,6 +16596,16 @@ export type Database = {
         Args: { _email: string }
         Returns: string
       }
+        Returns: Json
+      }
+      brizu_comprovante_do_sinal: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_agendamentos_com_comprovante: {
+        Args: { _ids: string[] }
+        Returns: string[]
+      }
       brizu_confirmar_presenca_do_cliente: {
         Args: { _appointment_id: string }
         Returns: string
