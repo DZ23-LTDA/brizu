@@ -15,7 +15,11 @@ interface SendEmailInput {
   text?: string;
   from?: string;
   replyTo?: string;
+  /** e-mail que não aceita resposta: não leva reply_to, nem o EMAIL_REPLY_TO do ambiente */
+  semResposta?: boolean;
   tags?: { name: string; value: string }[];
+  /** cabeçalhos extras (por exemplo List-Unsubscribe); o Resend os aceita no campo headers */
+  headers?: Record<string, string>;
 }
 
 interface SendEmailResult {
@@ -52,9 +56,10 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   };
   if (input.html) body.html = input.html;
   if (input.text) body.text = input.text;
-  const replyTo = getReplyTo(input.replyTo);
+  const replyTo = input.semResposta ? undefined : getReplyTo(input.replyTo);
   if (replyTo) body.reply_to = replyTo;
   if (input.tags?.length) body.tags = input.tags;
+  if (input.headers && Object.keys(input.headers).length > 0) body.headers = input.headers;
 
   try {
     const res = await fetch(RESEND_API, {
