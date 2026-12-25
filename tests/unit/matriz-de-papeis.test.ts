@@ -53,6 +53,8 @@ const PESSOA: Record<string, { conta: AppRoleStr[]; ativo: UserContext | null }>
     conta: ["owner", "admin"],
     ativo: contexto("professional", "professional", "loja-b"),
   },
+  // a ex-dona guarda o papel global owner, sem contexto na loja que trocou de dona
+  ex_dona: { conta: ["owner"], ativo: null },
   sem_papel: { conta: [], ativo: null },
   anonimo: { conta: [], ativo: null },
 };

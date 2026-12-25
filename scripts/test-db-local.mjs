@@ -264,6 +264,8 @@ const USUARIO = new Map([
   // comandas-acoes-por-papel: abrir, cancelar e remover item só pela equipe
   // (20261124002240), via authenticator
   ["tests/sql/comandas-acoes-por-papel.sql", "supabase_admin"],
+  // troca-de-dona: a anterior sai da equipe e a nova entra (20261124003158), portas de dinheiro via authenticator
+  ["tests/sql/troca-de-dona.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

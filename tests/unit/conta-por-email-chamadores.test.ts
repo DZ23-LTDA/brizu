@@ -67,7 +67,9 @@ function tabela(nome: string) {
       data:
         nome === "shop_claim_invites" && banco.tokenValido
           ? { id: "i1", shop_id: "loja-1", status: "active", expires_at: "2099-01-01T00:00:00Z" }
-          : null,
+          : nome === "shops"
+            ? { id: LOJA, owner_id: "dona-anterior" }
+            : null,
       error: null,
     });
   b.then = (ok: (r: unknown) => unknown) => ok({ data: null, error: null });

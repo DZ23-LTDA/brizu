@@ -7,7 +7,7 @@
 -- ver scripts/test-db-local.mjs) e anota se a ação passou. No fim, TODAS as
 -- células que divergem do esperado saem numa mensagem só.
 -- Papéis: dona (shops.owner_id), sócia (membro owner), admin, gerente (manager), recepção (reception),
--- profissional da loja, profissional de OUTRA loja, conta sem papel nenhum e anon.
+-- profissional da loja, profissional de OUTRA loja, ex-dona (a loja trocou de dona), conta sem papel nenhum e anon.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
@@ -60,7 +60,7 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
-                    ('profissional_outra_loja'), ('sem_papel'), ('anonimo')) AS p(papel);
+                    ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
   -- fim da matriz
 GRANT SELECT ON matriz TO PUBLIC;
 
@@ -72,16 +72,16 @@ DECLARE
   v_gerente uuid := gen_random_uuid(); v_recep uuid := gen_random_uuid();
   v_prof uuid := gen_random_uuid(); v_colega uuid := gen_random_uuid();
   v_dona_b uuid := gen_random_uuid(); v_prof_b uuid := gen_random_uuid();
-  v_solto uuid := gen_random_uuid();
+  v_solto uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_srv uuid; v_cli uuid; v_ficha_prof uuid; v_ficha_colega uuid;
   v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_comissao uuid; v_ini timestamptz;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-matriz-' || u || '@teste.invalid'
-    FROM unnest(ARRAY[v_dona, v_socia, v_admin, v_gerente, v_recep, v_prof, v_colega, v_dona_b, v_prof_b, v_solto]) AS u;
+    FROM unnest(ARRAY[v_dona, v_socia, v_admin, v_gerente, v_recep, v_prof, v_colega, v_dona_b, v_prof_b, v_solto, v_ex]) AS u;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova Matriz A', 'prova-matriz-a-' || replace(v_dona::text, '-', ''),
+  VALUES (v_ex, 'Prova Matriz A', 'prova-matriz-a-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
@@ -89,7 +89,7 @@ BEGIN
           now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
-    (v_loja, v_dona, 'owner'), (v_loja, v_socia, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
+    (v_loja, v_ex, 'owner'), (v_loja, v_dona, 'owner'), (v_loja, v_socia, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
     (v_loja, v_recep, 'reception'), (v_loja, v_prof, 'professional'), (v_loja, v_colega, 'professional'),
     (v_loja_b, v_dona_b, 'owner'), (v_loja_b, v_prof_b, 'professional')
   ON CONFLICT DO NOTHING;
@@ -134,10 +134,13 @@ BEGIN
 
   INSERT INTO ids VALUES
     ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
-    ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('sem_papel', v_solto),
+    ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('ex_dona', v_ex), ('sem_papel', v_solto),
     ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
     ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli);
+  INSERT INTO public.user_roles (user_id, role) VALUES (v_ex, 'owner') ON CONFLICT DO NOTHING;
   SET LOCAL session_replication_role = origin;
+  -- a loja troca de dona com os gatilhos ligados: a ex-dona sai da equipe (20261124003158)
+  UPDATE public.shops SET owner_id = v_dona WHERE id = v_loja;
 END $$;
 
 -- authenticated tem os GRANTs de tudo o que a matriz mede: assim, para quem

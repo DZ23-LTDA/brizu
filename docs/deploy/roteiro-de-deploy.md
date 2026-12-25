@@ -1616,6 +1616,23 @@ funcionando com a migração.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003146-desfaz-comissoes-somadas-no-banco.sql` apaga as quatro
   rotinas e o gatilho e devolve as políticas e o pagamento só à dona principal. Volte o app ANTES. Depois, regere a ACL do corte ou volte o commit.
 
+### 1.51 Na troca de dona, a anterior sai da equipe e a nova entra (migração 003158, R63, ALTO)
+
+Cria o gatilho `shops_50_troca_de_dona_na_equipe`: quando `shops.owner_id` é gravado, por qualquer caminho, a linha de
+papel `owner` da dona anterior naquela loja sai de `shop_members` e a nova entra como `owner`, na mesma transação. Antes,
+a anterior continuava na equipe e seguia vendo o dinheiro da loja e pagando comissão. Não muda dado existente.
+
+Ordem: a migração ANTES do app novo (o servidor novo só grava `owner_id` e conta com o gatilho para a equipe). O app
+antigo segue funcionando com a migração.
+
+- **Antes do push:** passo 38 do `pre-voo-migracoes.sql`. Se `membros_owner` for maior que zero, confirme com cada
+  loja quem é sócio e quem é ex-dona, e tire a ex-dona da equipe; comece por `ex_donas_no_registro`.
+- **Se a dona anterior deve continuar na loja:** a nova dona a inclui de novo em Acessos, com o papel certo.
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s); um erro não deixa nada pela
+  metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003158-desfaz-troca-de-dona-na-equipe.sql`. Volte o app ANTES. Quem
+  já saiu da equipe continua fora, e a cada troca a ex-dona volta a ter de sair à mão.
+
 ---
 
 ## Etapa 2 — Abrir a janela

@@ -130,28 +130,15 @@ export const platformChangeShopOwner = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: prev } = await supabaseAdmin
-      .from("shops")
-      .select("owner_id")
-      .eq("id", data.shop_id)
-      .maybeSingle();
-    const { error } = await supabaseAdmin
-      .from("shops")
-      .update({ owner_id: data.new_owner_id })
-      .eq("id", data.shop_id);
-    if (error) throw new Error(error.message);
-    await supabaseAdmin.from("shop_members").upsert({
-      shop_id: data.shop_id,
-      user_id: data.new_owner_id,
-      role: "owner",
-    });
+    const { trocarDonaDaLoja } = await import("@/lib/plataforma/trocar-dona.server");
+    const { anterior } = await trocarDonaDaLoja(supabaseAdmin, data.shop_id, data.new_owner_id);
     await logPlatformAudit({
       action: "shop.change_owner",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
       target_user_id: data.new_owner_id,
       reason: data.reason,
-      metadata: { from: prev?.owner_id ?? null },
+      metadata: { from: anterior },
     });
     return { ok: true };
   });

@@ -222,20 +222,15 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
       .from("profiles")
       .upsert({ id: owner.id, full_name: data.name }, { onConflict: "id" });
     await supabaseAdmin.from("user_roles").insert({ user_id: owner.id, role: "owner" }).select();
-    await supabaseAdmin.from("shops").update({ owner_id: owner.id }).eq("id", data.shop_id);
-    await supabaseAdmin.from("shop_members").upsert(
-      { shop_id: data.shop_id, user_id: owner.id, role: "owner" },
-      {
-        onConflict: "shop_id,user_id",
-      },
-    );
+    const { trocarDonaDaLoja } = await import("@/lib/plataforma/trocar-dona.server");
+    const { anterior } = await trocarDonaDaLoja(supabaseAdmin, data.shop_id, owner.id);
 
     await logPlatformAudit({
       action: "recovery.recreate_owner",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
       target_user_id: owner.id,
-      metadata: { email: data.email },
+      metadata: { email: data.email, from: anterior },
     });
     return { ok: true, owner_id: owner.id };
   });

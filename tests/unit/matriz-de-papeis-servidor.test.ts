@@ -21,6 +21,8 @@ const USUARIO: Record<string, string | null> = {
   recepcao: "aaaaaaaa-0000-4000-8000-000000000004",
   profissional: "aaaaaaaa-0000-4000-8000-000000000005",
   profissional_outra_loja: "aaaaaaaa-0000-4000-8000-000000000006",
+  // sem vínculo nenhum com a loja: saiu da equipe quando a loja trocou de dona
+  ex_dona: "aaaaaaaa-0000-4000-8000-000000000009",
   // a conta sem papel na loja é o cliente do agendamento: lê o atendimento, nunca o conclui
   sem_papel: "aaaaaaaa-0000-4000-8000-000000000007",
   anonimo: null,
