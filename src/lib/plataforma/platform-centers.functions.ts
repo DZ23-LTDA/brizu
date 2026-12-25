@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
+import { logger } from "@/lib/infra/logger";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 import { filtroContemTexto } from "@/lib/comum/busca-segura";
@@ -294,11 +295,20 @@ export const platformResolveNotification = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    const { error } = await context.supabase
+    // o navegador não escreve em platform_notifications (20261124003360): grava o servidor, depois da conferência de papel
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const agora = new Date().toISOString();
+    // a linha gravada volta: sem linha, o aviso não existe (responder ok sem gravar esconderia o erro)
+    const { data: gravadas, error } = await supabaseAdmin
       .from("platform_notifications")
-      .update({ resolved_at: new Date().toISOString(), read_at: new Date().toISOString() })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
+      .update({ resolved_at: agora, read_at: agora })
+      .eq("id", data.id)
+      .select("id");
+    if (error) {
+      logger.error("[plataforma] não foi possível resolver o aviso", error);
+      throw new Error("Não foi possível resolver o aviso agora.");
+    }
+    if (!gravadas?.length) throw new Error("Este aviso não existe mais.");
     return { ok: true };
   });
 
