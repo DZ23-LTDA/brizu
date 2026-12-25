@@ -77,9 +77,15 @@ const TAG = /\$[A-Za-z_0-9]*\$/g;
 type Objeto = { objeto: ObjetoDoBanco; nome: string; inicio: number; texto: string };
 
 /** Os CREATE de função, política, gatilho e view de um arquivo de migração, com o corpo de cada um. */
+const memoObjetos = new Map<string, Objeto[]>();
+
 export function objetosDoSql(bruto: string): Objeto[] {
   // sem comentários desde o começo (os índices ficam iguais: viram espaços): um `-- CREATE POLICY ...` ou um
   // `);  -- ok` não cria objeto nem muda onde a instrução termina
+  // o mesmo arquivo é lido por várias entradas do registro: o parse de cada migração (milhares de linhas)
+  // é feito uma vez só
+  const guardado = memoObjetos.get(bruto);
+  if (guardado) return guardado;
   const sql = semComentarioSql(bruto);
   const out: Objeto[] = [];
   for (const m of sql.matchAll(CRIA)) {
@@ -102,6 +108,7 @@ export function objetosDoSql(bruto: string): Objeto[] {
     }
     out.push({ objeto, nome, inicio: ini, texto: sql.slice(ini, fim) });
   }
+  memoObjetos.set(bruto, out);
   return out;
 }
 
@@ -188,9 +195,15 @@ export function linhaDoChamador(
 export function conferir(
   expostas: Map<string, Papel[]>,
   registro: Registro,
-  ler: (arquivo: string) => string | null,
+  lerSemCache: (arquivo: string) => string | null,
   migracoes: string[] = [],
 ): string[] {
+  // cada arquivo é lido do disco uma vez só (o registro tem dezenas de entradas que olham as mesmas migrações)
+  const cache = new Map<string, string | null>();
+  const ler = (arquivo: string): string | null => {
+    if (!cache.has(arquivo)) cache.set(arquivo, lerSemCache(arquivo));
+    return cache.get(arquivo) ?? null;
+  };
   const erros: string[] = [];
   for (const [nome, papeis] of expostas) {
     const r = registro[nome];
