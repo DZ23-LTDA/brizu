@@ -100,7 +100,7 @@ export const STRIPE_ENDPOINTS: BackendEndpointSpec[] = [
     authRequired: true,
     requestType: "{ shopId: string }",
     responseType: "{ portalUrl: string }",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "NOT_CONFIGURED", "ERROR"],
+    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "NO_BILLING_ACCOUNT", "NOT_CONFIGURED", "ERROR"],
     idempotencyRequired: false,
   },
 ];

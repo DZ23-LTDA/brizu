@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CobrancaDaLoja } from "@/lib/financeiro/billing/cartao-e-faturas";
 
 /**
  * Minha Assinatura: "Próxima cobrança" mostra o vencimento REAL do plano. A lista de colunas do hook da loja não
@@ -11,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   vencimento: "2026-12-25T18:00:00Z" as string | null,
   vencimentoErro: false,
+  cobranca: { situacao: "sem_cadastro", origem: "manual" } as CobrancaDaLoja,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -27,6 +29,13 @@ vi.mock("@/hooks/use-active-shop", () => ({
   }),
 }));
 vi.mock("@/components/app-nativo/aviso-planos-no-app", () => ({ AvisoPlanosNoApp: () => null }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/lib/financeiro/billing/cartao-e-faturas.functions", () => ({
+  cobrancaDaLoja: () => Promise.resolve(mocks.cobranca),
+}));
+vi.mock("@/hooks/use-estado-do-plano", () => ({
+  useEstadoDoPlano: () => ({ tier: "pro", access: "FULL" }),
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -53,6 +62,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 beforeEach(() => {
   mocks.vencimento = "2026-12-25T18:00:00Z";
   mocks.vencimentoErro = false;
+  mocks.cobranca = { situacao: "sem_cadastro", origem: "manual" };
 });
 afterEach(cleanup);
 
@@ -102,5 +112,29 @@ describe("Minha Assinatura: próxima cobrança", () => {
   it("leitura do vencimento falhando: N/A, e a tela abre", async () => {
     mocks.vencimentoErro = true;
     expect(await abrir()).toContain("N/A");
+  });
+});
+
+describe("Minha Assinatura: cartão e faturas", () => {
+  it("pagando: abre o cartão e as faturas, permite cancelar e promete a renovação", async () => {
+    mocks.cobranca = { situacao: "com_cadastro", assinatura: "active", cancelaNoFim: false };
+    await abrir();
+    expect(await screen.findByRole("button", { name: "Abrir cartão e faturas" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancelar Assinatura" })).toBeTruthy();
+    expect(screen.getByText(/será renovada automaticamente/)).toBeTruthy();
+  });
+
+  it("cancelamento marcado: não promete renovação nem oferece cancelar de novo", async () => {
+    mocks.cobranca = { situacao: "com_cadastro", assinatura: "active", cancelaNoFim: true };
+    await abrir();
+    expect(await screen.findByRole("button", { name: "Abrir cartão e faturas" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancelar Assinatura" })).toBeNull();
+    expect(screen.queryByText(/será renovada automaticamente/)).toBeNull();
+  });
+
+  it("plano liberado pela equipe: explica, sem botão do provedor", async () => {
+    await abrir();
+    expect(await screen.findByText(/liberado pela equipe do Brizu/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Abrir cartão e faturas" })).toBeNull();
   });
 });

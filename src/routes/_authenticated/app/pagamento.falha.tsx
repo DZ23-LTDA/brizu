@@ -16,13 +16,13 @@ export const Route = createFileRoute("/_authenticated/app/pagamento/falha")({
           <XCircle className="h-16 w-16 text-destructive mx-auto" />
           <h1 className="text-2xl font-bold">Pagamento não concluído</h1>
           <p className="text-muted-foreground">
-            Algo deu errado. Tente novamente ou escolha outro método.
+            Nada foi cobrado nesta tentativa. Você pode tentar de novo quando quiser.
           </p>
           <Button asChild className="w-full">
             <Link to="/checkout">Tentar novamente</Link>
           </Button>
           <Button asChild variant="ghost" className="w-full">
-            <Link to="/app">Voltar ao início</Link>
+            <Link to="/admin/assinaturas">Ver minha assinatura</Link>
           </Button>
         </CardContent>
       </Card>

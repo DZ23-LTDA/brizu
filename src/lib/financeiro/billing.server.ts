@@ -191,7 +191,15 @@ export async function createStripeCheckout(
   }
 }
 
-export async function openStripePortal(shopId: string): Promise<{ portalUrl: string }> {
+/**
+ * Página do provedor com o cartão e as faturas da dona. Só abre um cadastro que já existe: criar
+ * cliente aqui deixava um cadastro vazio na Stripe para loja em teste, no Pix ou com plano liberado
+ * pela equipe, e outro repetido a cada leitura que falhasse.
+ */
+export async function openStripePortal(
+  shopId: string,
+  userId: string,
+): Promise<{ portalUrl: string }> {
   const { createStripeClient } = await import("@/lib/financeiro/stripe.server");
   const { env } = stripeConfig();
 
@@ -210,49 +218,15 @@ export async function openStripePortal(shopId: string): Promise<{ portalUrl: str
     throw new Error("STRIPE_CONFIG_INVALID", { cause: e });
   }
 
-  let customerId: string | null = null;
-  const { data: sub } = await supabaseAdmin
-    .from("stripe_subscriptions")
-    .select("stripe_customer_id")
-    .eq("shop_id", shopId)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  customerId = sub?.stripe_customer_id ?? null;
-
-  if (!customerId) {
-    const { data: shop } = await supabaseAdmin
-      .from("shops")
-      .select("name")
-      .eq("id", shopId)
-      .maybeSingle();
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        metadata: { shop_id: shopId },
-        name: (shop?.name as string | undefined) ?? undefined,
-      });
-      customerId = customer.id;
-      // Persistência do customer: tabela stripe_subscriptions (a única com a coluna).
-      const { error: custErr } = await supabaseAdmin
-        .from("stripe_subscriptions")
-        .update({ stripe_customer_id: customerId })
-        .eq("shop_id", shopId);
-      // O customer JÁ existe na Stripe. Sem gravar o id, a próxima chamada cria
-      // OUTRO para a mesma loja, e o histórico de cobrança se parte em dois
-      // clientes distintos no painel.
-      if (custErr) {
-        logger.error("[billing] stripe customer criado mas id não persistido", custErr, {
-          shopId,
-          customerId,
-        });
-      }
-    }
-  }
+  const { cadastroNaStripe } = await import("@/lib/financeiro/billing/cartao-e-faturas.server");
+  const cadastro = await cadastroNaStripe(shopId, userId, env);
+  if (cadastro.tipo === "de_outra_pessoa") throw new Error("FORBIDDEN");
+  if (cadastro.tipo === "sem_cadastro") throw new Error("SEM_CADASTRO_NO_PROVEDOR");
 
   const siteOrigin = origemDoCheckout();
   const portal = await stripe.billingPortal.sessions.create({
-    customer: customerId,
-    return_url: `${siteOrigin}/app/configuracoes`,
+    customer: cadastro.clienteId,
+    return_url: `${siteOrigin}/admin/assinaturas`,
   });
   return { portalUrl: portal.url };
 }

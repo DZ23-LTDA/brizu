@@ -4,9 +4,12 @@
  */
 import { recusarCompraDePlanoNoApp } from "@/lib/financeiro/compra-no-app.server";
 import { createFileRoute } from "@tanstack/react-router";
+import { logger } from "@/lib/infra/logger";
 import {
+  ApiError,
   apiOk,
   assertShopOwner,
+  forbidden,
   notConfigured,
   requireApiAuth,
   withApiError,
@@ -23,11 +26,13 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/portal")
 
         const billing = await import("@/lib/financeiro/billing.server");
         try {
-          return apiOk(await billing.openStripePortal(params.shopId));
+          return apiOk(await billing.openStripePortal(params.shopId, ctx.userId));
         } catch (e) {
-          if ((e as Error).message === "STRIPE_NOT_CONFIGURED") {
-            throw notConfigured("stripe_env_missing");
-          }
+          const { message } = e as Error;
+          if (message === "STRIPE_NOT_CONFIGURED") throw notConfigured("stripe_env_missing");
+          if (message === "FORBIDDEN") throw forbidden();
+          if (message === "SEM_CADASTRO_NO_PROVEDOR") throw new ApiError(409, "NO_BILLING_ACCOUNT");
+          logger.error("[billing] portal do provedor não abriu", e, { loja: params.shopId });
           throw e;
         }
       }),

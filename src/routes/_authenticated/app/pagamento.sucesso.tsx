@@ -111,7 +111,7 @@ function PagamentoSucessoPage() {
               <h1 className="text-2xl font-bold">Endereço de confirmação antigo</h1>
               <p className="text-muted-foreground">
                 Este endereço é de um pagamento de mais de um dia atrás. Confira a situação do seu
-                plano em Configurações.
+                plano em Minha Assinatura.
               </p>
             </>
           ) : semLeitura ? (
@@ -137,12 +137,12 @@ function PagamentoSucessoPage() {
               <h1 className="text-2xl font-bold">Ainda não confirmamos</h1>
               <p className="text-muted-foreground">
                 Não encontramos um pagamento concluído para este retorno. Se você desistiu no meio,
-                nada foi cobrado. Confira a situação do plano em Configurações.
+                nada foi cobrado. Confira a situação do plano em Minha Assinatura.
               </p>
             </>
           )}
           <Button asChild className="w-full">
-            <Link to="/app/historico">Voltar ao início</Link>
+            <Link to="/admin/assinaturas">Ver minha assinatura</Link>
           </Button>
         </CardContent>
       </Card>
