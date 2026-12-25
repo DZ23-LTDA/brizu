@@ -41,6 +41,13 @@
       "arquivo": "src/lib/financeiro/abrir-comanda.ts"
     }
   },
+  "brizu_agendamentos_com_comprovante": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/comprovante.ts"
+    }
+  },
   "brizu_agendar_com_pacote": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -134,13 +141,6 @@
       "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
     }
   },
-  "brizu_agendamentos_com_comprovante": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "app",
-      "arquivo": "src/lib/cliente/comprovante.ts"
-    }
-  },
   "brizu_comprovante_do_sinal": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -188,6 +188,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_definir_canal_de_aviso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/canais-de-aviso.ts"
     }
   },
   "brizu_definir_dias_fechados": {
@@ -355,6 +362,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/medicao-de-retorno.ts"
+    }
+  },
+  "brizu_meus_canais_de_aviso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/canais-de-aviso.ts"
     }
   },
   "brizu_meus_consentimentos": {

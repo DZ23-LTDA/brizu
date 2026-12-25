@@ -16742,6 +16742,26 @@ export type Database = {
         Args: { _appointment_id: string }
         Returns: Json
       }
+      brizu_aviso_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_definir_canal_de_aviso: {
+        Args: { _canal: string; _modo: string }
+        Returns: Json
+      }
+      brizu_link_de_saida_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: string
+      }
+      brizu_meus_canais_de_aviso: {
+        Args: never
+        Returns: Json
+      }
+      brizu_sair_pelo_link: {
+        Args: { _token: string }
+        Returns: boolean
+      }
       brizu_agendamentos_com_comprovante: {
         Args: { _ids: string[] }
         Returns: string[]

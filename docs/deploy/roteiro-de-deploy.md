@@ -1852,6 +1852,28 @@ pareceriam "não começadas".
   app novo. Com o app antigo ainda ligado ele pode reprovar por uma entrega em andamento: só vale com ele parado.
 - **Voltar atrás:** nada a desfazer; o app antigo ignora a coluna.
 
+### 1.90 Preferências de aviso do cliente e link de saída do e-mail (migração 003275, provisória)
+
+O lembrete de 24 h e de 2 h só saía por WhatsApp. Duas tabelas em `private` (`brizu_canais_de_aviso`: a escolha por
+canal, da conta ou da ficha; `brizu_links_de_saida`: o token do link "não quero mais lembretes por e-mail") e cinco
+funções: `brizu_meus_canais_de_aviso` e `brizu_definir_canal_de_aviso` (`authenticated`, a própria conta) e
+`brizu_aviso_do_atendimento`, `brizu_link_de_saida_do_atendimento` e `brizu_sair_pelo_link` (só `service_role`).
+Quem recebe: `appointments.agendado_por` quando existe (a ficha não entra), senão a ficha do atendimento. O e-mail
+só vai para o endereço CONFIRMADO da conta ou, sem conta, para o que o próprio cliente informou; o digitado pela
+equipe nunca recebe. A anonimização da ficha apaga o que é dela (gatilho), excluir a conta apaga o que é da conta
+e a exportação do titular traz a escolha. Redefine `private.lgpd_decisao_por_tabela()` e
+`public.exportar_dados_do_titular` a partir da 003143: se a 003176 entrar antes, reaplique as duas linhas "apagar"
+pelo auxiliar dela.
+
+- **Ordem:** a migração ANTES do app novo. Depende da 003143 e da 002330.
+- **E-mail (app, sem migração):** o lembrete por e-mail só sai com `RESEND_API_KEY`, `EMAIL_FROM` num domínio
+  verificado no Resend (SPF e DKIM) e a origem pública do site configurada. O link de saída é
+  `/lembretes/sair/<token>` (o botão do Gmail exige o token no endereço): o proxy não deve guardar o caminho
+  completo nos logs.
+- **Antes do push:** nada a conferir em dados. Não muda dado existente.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003275-desfaz-canais-de-aviso.sql` (volte o app antes; as escolhas
+  e os tokens somem com as tabelas; as duas funções de LGPD voltam à definição da 003143).
+
 ---
 
 ## Etapa 2 — Abrir a janela
