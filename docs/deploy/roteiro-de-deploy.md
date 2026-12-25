@@ -1571,6 +1571,29 @@ comanda aberta que só tem o serviço dele. Não corrige comandas já fechadas.
   total cheio), volte o app e rode `docs/deploy/rollback/20261124003149-desfaz-pago-online-na-comanda.sql`. Se
   sobrar alguma comanda dessas, ele avisa com os ids e segue: numa emergência a volta não pode travar.
 
+### 1.48 Registros internos fechados ao navegador (migração 003159)
+
+Seis tabelas de registro interno eram legíveis por todo membro da loja (profissional e recepção inclusos) pela API:
+`whatsapp_message_logs` (telefone, nome e trecho da mensagem; estava no realtime), `whatsapp_audit_logs`, `integration_logs`
+(plano, vencimento e ids da assinatura; o INSERT também era de qualquer membro), `audit_logs`, `error_logs` (pilha e contexto do
+servidor) e `ai_usage_logs`, em que as linhas SEM loja eram legíveis por qualquer conta autenticada, cliente inclusive. Nenhuma tela
+lê nem grava essas tabelas com a sessão da pessoa (as da plataforma leem por `supabaseAdmin` depois de `assertSuperAdmin`), então
+a migração as fecha POR COMPLETO: apaga as políticas, tira todo privilégio de `PUBLIC`, `anon` e `authenticated` (tabela e coluna),
+deixa a RLS ligada com zero políticas e tira `whatsapp_message_logs` da publicação `supabase_realtime`. `service_role`, funções
+SECURITY DEFINER e o dono seguem gravando. Se uma tela da dona precisar desse histórico, ela ganha uma RPC própria (ou a política
+nasce junto com a tela). A migração prova tudo na própria transação e para se algo estiver diferente. Vem DEPOIS do commit de
+aplicativo que passou o registro de uso de IA do chat e o aviso de falha no envio de mídia para o servidor (esses dois já eram
+negados pela sessão).
+
+- **Antes do push:** nada a conferir em dados.
+- **Depois da migração:** o passo 10 do `pos-voo-migracoes.sql` responde `ok: 6 registros internos fechados ao navegador`. Nada muda
+  na ACL de funções (a migração não cria nem altera função).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003159-desfaz-fecha-registros-internos.sql` devolve as políticas, os privilégios e
+  a publicação do schema inicial. ATENÇÃO: reabre telefone, mensagem, assinatura e pilhas de erro à API direta (e as linhas de IA
+  sem loja a qualquer conta); só se uma tela depender disso.
+
+---
+
 ### 1.49 Prontidão gravada, cursor nas buscas e cidades da vitrine (migração 003150, R58 F1)
 
 Cria `private.brizu_prontidao_loja` (a prontidão de cada loja e o instante em que ela pode virar sozinha),
@@ -1651,28 +1674,6 @@ antigo segue funcionando com a migração.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003158-desfaz-troca-de-dona-na-equipe.sql`. Volte o app ANTES. Quem
   já saiu da equipe continua fora, e a cada troca a ex-dona volta a ter de sair à mão.
 
-### 1.54 Comprovante do sinal pago (migração 003270)
-
-O cliente pagava o sinal e não tinha nada para guardar. `brizu_comprovante_do_sinal(agendamento)` e
-`brizu_agendamentos_com_comprovante(ids)` (só `authenticated`) devolvem o comprovante da própria conta, sem id do
-provedor e com o estorno à vista. Leva CNPJ e razão social do estabelecimento quando cadastrados (a razão social de
-MEI antiga perde o CPF do fim do nome no banco); a frase "não é nota fiscal" mora num lugar só do app
-(`src/lib/cliente/comprovante.ts`).
-
-- **Ordem:** a migração ANTES do app novo (a tela chama as funções). Sem ela o botão não aparece (a lista volta vazia).
-- **Antes do push:** nada a conferir em dados. Não muda dado.
-- **Voltar atrás:** `docs/deploy/rollback/20261124003270-desfaz-comprovante-do-sinal.sql` remove as funções (volte o app antes).
-
-### 1.55 Comprovante do sinal para quem pagou sem conta (migração 003271)
-
-`brizu_comprovante_do_convidado(agendamento, loja, ficha)`, só `service_role`: a tela do pagamento prova a posse pelo
-token que já existe (2 horas, só na sessão do navegador de quem agendou) e o servidor passa a loja e a ficha que
-saíram do token. Devolve o MESMO comprovante da conta (`private.brizu_montar_comprovante`, migração 003270).
-
-- **Ordem:** a migração ANTES do app novo. Depende da 003270.
-- **Antes do push:** nada a conferir em dados. Não muda dado.
-- **Voltar atrás:** `docs/deploy/rollback/20261124003271-desfaz-comprovante-do-convidado.sql` remove a função (volte o app antes).
-
 ### 1.52 As funções do plano em PL/pgSQL (migração 003160, R58)
 
 `get_effective_plan`, `brizu_plano_acesso` e `brizu_recurso_liberado` (a de `private`) passam de `sql` para
@@ -1698,6 +1699,28 @@ resposta não muda (`tests/sql/plano-em-plpgsql.sql` compara as duas versões). 
 - **Depois da migração:** o passo 9 do `pos-voo-migracoes.sql` responde "ok".
 - **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003180-desfaz-bloqueio-semanal.sql` tira a
   repetição e mantém as datas já criadas como bloqueios avulsos. Depois, regere a ACL do corte ou volte o commit.
+
+### 1.54 Comprovante do sinal pago (migração 003270)
+
+O cliente pagava o sinal e não tinha nada para guardar. `brizu_comprovante_do_sinal(agendamento)` e
+`brizu_agendamentos_com_comprovante(ids)` (só `authenticated`) devolvem o comprovante da própria conta, sem id do
+provedor e com o estorno à vista. Leva CNPJ e razão social do estabelecimento quando cadastrados (a razão social de
+MEI antiga perde o CPF do fim do nome no banco); a frase "não é nota fiscal" mora num lugar só do app
+(`src/lib/cliente/comprovante.ts`).
+
+- **Ordem:** a migração ANTES do app novo (a tela chama as funções). Sem ela o botão não aparece (a lista volta vazia).
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003270-desfaz-comprovante-do-sinal.sql` remove as funções (volte o app antes).
+
+### 1.55 Comprovante do sinal para quem pagou sem conta (migração 003271)
+
+`brizu_comprovante_do_convidado(agendamento, loja, ficha)`, só `service_role`: a tela do pagamento prova a posse pelo
+token que já existe (2 horas, só na sessão do navegador de quem agendou) e o servidor passa a loja e a ficha que
+saíram do token. Devolve o MESMO comprovante da conta (`private.brizu_montar_comprovante`, migração 003270).
+
+- **Ordem:** a migração ANTES do app novo. Depende da 003270.
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003271-desfaz-comprovante-do-convidado.sql` remove a função (volte o app antes).
 
 ### 1.57 O mês do Financeiro somado no banco e régua da dona (migração 003153, R63)
 
@@ -1731,8 +1754,6 @@ recriada na mesma transação com a mesma permissão. Quem vê o quê não muda.
 - **ACL do corte:** não muda.
 - **Voltar atrás:** primeiro o app, depois
   `docs/deploy/rollback/20261124003261-desfaz-fuso-da-loja-para-o-cliente.sql`. Nada gravado se perde.
-
----
 
 ## Etapa 2 — Abrir a janela
 

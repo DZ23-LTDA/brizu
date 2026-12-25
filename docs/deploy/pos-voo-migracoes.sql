@@ -510,3 +510,43 @@ select case
            (select count(*) from cron.job
              where jobname = 'brizu-bloqueios-semanais' and active) as rotina
   ) passo9;
+
+-- 10) TRAVA: registros internos fechados ao navegador (20261124003159). Dá ERRO se anon ou authenticated tiver qualquer privilégio
+--    (tabela ou coluna) em alguma das seis, se PUBLIC tiver privilégio, se sobrar política, se a RLS estiver desligada, se o
+--    service_role perder o acesso, se alguma estiver numa publicação (realtime) ou se faltar tabela.
+select case
+         when encontradas = 6 and abertas = 0 and servidor_sem_acesso = 0 and com_politica = 0 and sem_rls = 0
+              and para_public = 0 and na_publicacao = 0
+           then 'ok: 6 registros internos fechados ao navegador (sem privilégio, sem política, fora do realtime)'
+         else ('BLOQUEADOR registros internos: encontradas=' || encontradas || ' (esperadas 6), abertas=' || abertas
+               || ', service_role_sem_acesso=' || servidor_sem_acesso || ', com_politica=' || com_politica
+               || ', sem_rls=' || sem_rls || ', para_public=' || para_public || ', na_publicacao=' || na_publicacao)::int::text
+       end as resultado
+  from (
+    select count(*) as encontradas,
+           count(*) filter (
+             where has_any_column_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as abertas,
+           count(*) filter (
+             where not (has_table_privilege('service_role', c.oid, 'SELECT') and has_table_privilege('service_role', c.oid, 'INSERT')
+                    and has_table_privilege('service_role', c.oid, 'UPDATE') and has_table_privilege('service_role', c.oid, 'DELETE'))) as servidor_sem_acesso,
+           count(*) filter (
+             where exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)) as com_politica,
+           count(*) filter (where not c.relrowsecurity) as sem_rls,
+           count(*) filter (
+             where exists (select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a where a.grantee = 0)
+                or exists (select 1 from pg_attribute at, aclexplode(at.attacl) a
+                            where at.attrelid = c.oid and at.attacl is not null and a.grantee = 0)) as para_public,
+           count(*) filter (
+             where exists (select 1 from pg_publication_tables pt where pt.schemaname = 'public' and pt.tablename = c.relname)) as na_publicacao
+      from pg_class c
+     where c.relnamespace = 'public'::regnamespace
+       and c.relname in ('ai_usage_logs',
+             'integration_logs',
+             'audit_logs',
+             'error_logs',
+             'whatsapp_message_logs',
+             'whatsapp_audit_logs')
+  ) passo10;
