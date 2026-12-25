@@ -1831,7 +1831,7 @@ export async function sofiaBarberReply(
         max_output_tokens: WA_MAX_OUTPUT_TOKENS,
         ai_failed: aiFailed,
         error: aiError,
-        preview: replyText.slice(0, 180),
+        text_length: replyText.length,
       },
     })
     .then(
@@ -1947,7 +1947,7 @@ export async function sofiaBarberReply(
         kind: "message:sent",
         level: "info",
         source: "sofia",
-        payload: { channel: "text", text_preview: finalText.slice(0, 180) },
+        payload: { channel: "text", text_length: finalText.length },
       })
       .then(
         () => {},

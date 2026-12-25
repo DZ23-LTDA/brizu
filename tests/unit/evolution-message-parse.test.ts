@@ -6,7 +6,6 @@ import {
   extractPhoneFromJid,
   telefoneDoContato,
   normalizeTextForIntent,
-  sanitizeWebhookPayload,
 } from "@/lib/atendimento/evolution-message-parse";
 
 describe("extractPhoneFromJid", () => {
@@ -156,18 +155,5 @@ describe("countWebhookMessages", () => {
   it("payload vazio → 0", () => {
     expect(countWebhookMessages({})).toBe(0);
     expect(countWebhookMessages(null)).toBe(0);
-  });
-});
-
-describe("sanitizeWebhookPayload", () => {
-  it("redige apikey", () => {
-    const safe = sanitizeWebhookPayload({ event: "x", apikey: "SECRET_123", data: { ok: 1 } });
-    expect(safe.apikey).toBe("[redacted]");
-    expect(safe.event).toBe("x");
-  });
-  it("não muta o original", () => {
-    const src = { apikey: "K" };
-    sanitizeWebhookPayload(src);
-    expect(src.apikey).toBe("K");
   });
 });

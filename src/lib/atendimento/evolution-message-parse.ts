@@ -127,9 +127,3 @@ export function countWebhookMessages(payload: unknown): number {
   }
   return payload && typeof payload === "object" && "key" in payload ? 1 : 0;
 }
-
-export function sanitizeWebhookPayload<T extends Record<string, unknown>>(payload: T): T {
-  const safe = JSON.parse(JSON.stringify(payload)) as Record<string, unknown>;
-  if ("apikey" in safe) safe.apikey = "[redacted]";
-  return safe as T;
-}

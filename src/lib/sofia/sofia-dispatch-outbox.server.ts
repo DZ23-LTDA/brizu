@@ -7,6 +7,7 @@ import {
   avisarEquipeSemRegistro,
   reenviarConfirmacaoPendente,
 } from "@/lib/sofia/sofia-confirmacao-pendente.server";
+import { eventoDaCentral } from "@/lib/sofia/sofia-evento-da-central.server";
 import {
   JANELA_DO_ENVIO_EM_ANDAMENTO_S,
   PULO_ENVIO_A_REVISAR,
@@ -335,7 +336,12 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
   // entregar o evento de novo (a chave x-idempotency-key é estável, mas não
   // há como provar daqui que a central a respeita). Sem a fila, sem reserva:
   // nada vai à central (falha fechada)
+  let eventoParaACentral = payload;
   if (centralDaSofiaLigada()) {
+    // a fila guarda só ids: o evento é remontado antes da reserva (se falhar, nada fica preso)
+    const evento = await eventoDaCentral(item, payload);
+    if (!evento) return { mode: "failed", code: "SOFIA_CENTRAL_SEM_MENSAGEM" };
+    eventoParaACentral = evento;
     if (!fila?.reservarEnvio) return { mode: "failed", code: FALHA_SEM_RESERVA };
     const reserva = await fila.reservarEnvio();
     if (reserva === "ja_enviado") return { mode: "accepted", statusCode: 208 };
@@ -343,7 +349,7 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
     if (reserva !== "reservado") return { mode: "expired" };
   }
   const central = await dispatchBarberEvolutionEventToSofiaCentral(
-    payload,
+    eventoParaACentral,
     fetch,
     `sofia-outbox:${item.id}`,
   );

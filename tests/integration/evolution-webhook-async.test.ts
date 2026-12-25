@@ -390,6 +390,32 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(JSON.stringify([rpcCalls, writeCalls, updateCalls])).not.toContain("SEGREDO");
   });
 
+  it.each([
+    ["mensagem comum", "meu nome é Fulano de Tal e meu CPF é 123.456.789-00"],
+    ["pedido de atendente", "quero falar com um atendente, sou Fulano de Tal"],
+  ])(
+    "R64-C: %s não deixa cópia de texto, telefone nem nome nos registros técnicos nem no aviso",
+    async (_nome, texto) => {
+      await receber(texto, { pushName: "Fulano de Tal" });
+      // toda gravação fora das duas tabelas da conversa, mais o que vai para a fila da Sofia
+      const fila = rpcCalls
+        .filter((c) => c.name === "persist_whatsapp_message_with_sofia_outbox")
+        .map((c) => c.params.p_sofia_payload);
+      const copias = JSON.stringify([
+        writeCalls.filter(
+          (c) => !["whatsapp_messages", "whatsapp_conversations"].includes(c.table),
+        ),
+        fila,
+      ]);
+      expect(copias).not.toContain("Fulano");
+      expect(copias).not.toContain("123.456.789-00");
+      expect(copias).not.toContain("5561999990000");
+      expect(copias).not.toContain("atendente, sou");
+      // e o registro do evento continua dizendo o quê e qual mensagem
+      expect(copias).toContain("ext-9");
+    },
+  );
+
   it("'você é humano?' é pergunta: vai para a Sofia, sem chamar atendente", async () => {
     await receber("você é humano?");
     const guardado = rpcCalls.find(

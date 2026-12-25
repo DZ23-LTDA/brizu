@@ -8,6 +8,9 @@ const { centralMock, centralLigadaMock, localMock, reenvioMock, avisoMock } = vi
   avisoMock: vi.fn(),
 }));
 
+const eventoMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/sofia/sofia-evento-da-central.server", () => ({ eventoDaCentral: eventoMock }));
+
 vi.mock("@/lib/sofia/sofia-confirmacao-pendente.server", () => ({
   reenviarConfirmacaoPendente: reenvioMock,
   avisarEquipeSemRegistro: avisoMock,
@@ -57,6 +60,7 @@ describe("Barber Sofia outbox default dispatch", () => {
     vi.clearAllMocks();
     noPrazo.mockResolvedValue(true);
     centralLigadaMock.mockReturnValue(false);
+    eventoMock.mockResolvedValue({ remontado: true });
   });
 
   describe("R50 lote 4b: a central passa pela reserva do envio", () => {
@@ -83,6 +87,8 @@ describe("Barber Sofia outbox default dispatch", () => {
         statusCode: 202,
       });
       expect(ordem).toEqual(["reserva", "central"]);
+      // a fila guarda só o id: à central vai o evento remontado do banco
+      expect(centralMock.mock.calls[0]?.[0]).toEqual({ remontado: true });
       expect(localMock).not.toHaveBeenCalled();
     });
 
@@ -111,6 +117,19 @@ describe("Barber Sofia outbox default dispatch", () => {
       });
       expect(centralMock).not.toHaveBeenCalled();
       expect(localMock).not.toHaveBeenCalled();
+    });
+
+    it("central ligada e mensagem sumida: falha sem reservar nem enviar", async () => {
+      centralLigadaMock.mockReturnValue(true);
+      eventoMock.mockResolvedValueOnce(null);
+      const fila = filaCom("reservado");
+
+      await expect(dispatchBarberSofiaOutboxItem(payload, item, noPrazo, fila)).resolves.toEqual({
+        mode: "failed",
+        code: "SOFIA_CENTRAL_SEM_MENSAGEM",
+      });
+      expect(fila.reservarEnvio).not.toHaveBeenCalled();
+      expect(centralMock).not.toHaveBeenCalled();
     });
 
     it("central desligada: a reserva fica para a Sofia local (o despacho não reserva antes)", async () => {

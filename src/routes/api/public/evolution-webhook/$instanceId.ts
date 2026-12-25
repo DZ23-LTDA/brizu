@@ -16,7 +16,6 @@ import {
   extractPhone as parseExtractPhone,
   extractPhoneFromJid as parseExtractPhoneFromJid,
   normalizeTextForIntent as parseNormalizeTextForIntent,
-  sanitizeWebhookPayload as parseSanitizeWebhookPayload,
 } from "@/lib/atendimento/evolution-message-parse";
 
 /**
@@ -30,7 +29,6 @@ type EvolutionEvent = {
   instance?: string;
   data?: unknown;
   apikey?: string;
-  destination?: string;
 };
 type MessageKey = { id?: string; remoteJid?: string; remoteJidAlt?: string; fromMe?: boolean };
 type EvolutionMessageStatusUpdate = {
@@ -83,8 +81,6 @@ async function readEvolutionWebhookBody(request: Request): Promise<string> {
 const extractPhoneFromJid = parseExtractPhoneFromJid;
 const extractPhone = parseExtractPhone;
 const extractBody = parseExtractBody;
-const sanitizeWebhookPayload = (payload: EvolutionEvent): Json =>
-  parseSanitizeWebhookPayload(payload as unknown as Record<string, unknown>) as unknown as Json;
 const countWebhookMessages = parseCountWebhookMessages;
 
 type AdminClient = Awaited<ReturnType<typeof getAdmin>>;
@@ -123,17 +119,30 @@ function isHumanHandoffRequest(text: string | null | undefined): boolean {
   );
 }
 
+/** Só os ids das mensagens do evento (nunca texto, telefone ou nome). */
+function idsDasMensagens(dados: unknown): string[] {
+  const lista = Array.isArray(dados)
+    ? dados
+    : dados && typeof dados === "object" && "messages" in dados
+      ? (dados as { messages?: unknown }).messages
+      : [dados];
+  if (!Array.isArray(lista)) return [];
+  return lista
+    .map((m) => m as { key?: { id?: unknown }; keyId?: unknown } | null)
+    .map((m) =>
+      typeof m?.key?.id === "string" ? m.key.id : typeof m?.keyId === "string" ? m.keyId : null,
+    )
+    .filter((id): id is string => id !== null)
+    .slice(0, 100);
+}
+
 async function notifyHumanHandoff(
   admin: AdminClient,
   params: {
     shopId: string;
     conversationId: string;
-    phone: string;
-    contactName: string | null;
-    preview: string;
   },
 ) {
-  const who = params.contactName || params.phone;
   const since = new Date(Date.now() - 10 * 60_000).toISOString();
   const { data: existing } = await admin
     .from("platform_notifications")
@@ -152,14 +161,10 @@ async function notifyHumanHandoff(
       kind: "whatsapp.human_handoff",
       severity: "warning",
       title: "Cliente pediu atendente humano",
-      message: `${who} pediu para falar com um atendente no WhatsApp.`,
+      // sem nome, telefone nem prévia: a cópia sobreviveria à anonimização (R64-C); a conversa é a fonte
+      message: "Um cliente pediu para falar com um atendente no WhatsApp.",
       source_shop_id: params.shopId,
-      metadata: {
-        conversation_id: params.conversationId,
-        phone: params.phone,
-        contact_name: params.contactName,
-        preview: params.preview,
-      },
+      metadata: { conversation_id: params.conversationId },
     })
     .then(
       () => {},
@@ -176,11 +181,7 @@ async function notifyHumanHandoff(
       kind: "human_handoff:requested",
       level: "warn",
       source: "webhook",
-      payload: {
-        phone: params.phone,
-        contact_name: params.contactName,
-        preview: params.preview,
-      },
+      payload: {},
     })
     .then(
       () => {},
@@ -363,8 +364,14 @@ async function processMessagesUpsert(
       !presenca &&
       !pedidoDeSaida &&
       lastInboundByPhone.get(phone) === msg;
+    // A fila da Sofia guarda SÓ o id da mensagem: o evento traz texto, telefone e nome, e a cópia sobreviveria à anonimização
+    // (R64-C). O despacho local lê a mensagem pelo id; a central externa recebe um evento remontado do banco na hora.
     const sofiaPayload = shouldEnqueueSofia
-      ? ({ event: "messages.upsert", instance: instanceName, data: msg } as unknown as Json)
+      ? ({
+          event: "messages.upsert",
+          instance: instanceName,
+          data: { key: { id: externalId } },
+        } as unknown as Json)
       : null;
     // O aviso sai antes de a mensagem ser guardada: se a guarda falhar, a
     // reentrega já vem como "ja_confirmado" e não teria outra chance. O banco diz
@@ -461,22 +468,10 @@ async function processMessagesUpsert(
           status: sent.sent ? "sent" : "failed",
           external_id: sent.externalId ?? null,
         });
-        await notifyHumanHandoff(admin, {
-          shopId,
-          conversationId: conv.id,
-          phone,
-          contactName,
-          preview,
-        });
+        await notifyHumanHandoff(admin, { shopId, conversationId: conv.id });
       } catch (e) {
         logger.error("[evolution-webhook] handoff humano falhou", e);
-        await notifyHumanHandoff(admin, {
-          shopId,
-          conversationId: conv.id,
-          phone,
-          contactName,
-          preview,
-        });
+        await notifyHumanHandoff(admin, { shopId, conversationId: conv.id });
       }
       continue;
     }
@@ -662,8 +657,6 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
           const event = (payload.event ?? "").toLowerCase().replace(/_/g, ".");
           const data = payload.data;
 
-          const safePayload = sanitizeWebhookPayload(payload);
-
           await admin
             .from("whatsapp_message_logs")
             .insert({
@@ -674,7 +667,6 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
               payload: {
                 event: event || "unknown",
                 instance: payload.instance ?? instanceId,
-                destination: payload.destination ?? null,
                 message_count: countWebhookMessages(data),
               },
             })
@@ -690,7 +682,13 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
               kind: `webhook:${event || "unknown"}`,
               level: "info",
               source: "webhook",
-              payload: safePayload,
+              // só identificadores: o evento traz o texto, o telefone e o nome, e a cópia sobrevivia à anonimização (R64-C)
+              payload: {
+                event: event || "unknown",
+                instance: instanceId,
+                message_ids: idsDasMensagens(data),
+                message_count: countWebhookMessages(data),
+              },
             })
             .then(
               () => {},
