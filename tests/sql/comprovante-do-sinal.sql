@@ -13,6 +13,8 @@
 --   npm run test:db-local
 BEGIN;
 
+CREATE FUNCTION pg_temp.um(_j jsonb) RETURNS jsonb LANGUAGE sql AS $f$ SELECT _j->'comprovantes'->0 $f$;
+
 CREATE FUNCTION pg_temp.como(_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   PERFORM set_config('request.jwt.claims',
@@ -102,6 +104,8 @@ BEGIN
       deposit_amount_cents, method, status, provider, refunded_cents, paid_at, created_at)
   VALUES (v_loja, v_a7, v_c1, 'Cliente 1', 'Corte', 2000, 2000, 'PIX', 'PAID', 'STRIPE', 0, now() - interval '1 hour', now() - interval '3 hours'),
          (v_loja, v_a7, v_c1, 'Cliente 1', 'Corte', 2500, 2500, 'CARD', 'PAID', 'STRIPE', 0, now() - interval '2 hours', now() - interval '2 hours');
+  -- na conta só lê quem agendou logado (20261124003272): os atendimentos do dono foram feitos por ele
+  UPDATE public.appointments SET agendado_por = v_u1 WHERE id IN (v_a1, v_a4, v_a5, v_a6, v_a7);
   SET LOCAL session_replication_role = origin;
 
   -- permissões: anon não executa; authenticated sim
@@ -114,7 +118,7 @@ BEGIN
 
   -- dono da ficha: sinal pago, com o conteúdo combinado e SEM id do provedor
   PERFORM pg_temp.como(v_u1);
-  v_j := public.brizu_comprovante_do_sinal(v_a1);
+  v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a1));
   IF v_j IS NULL THEN RAISE EXCEPTION 'o dono da ficha deveria ter comprovante do sinal pago'; END IF;
   IF v_j->>'estado' <> 'pago' OR (v_j->>'valor_centavos')::int <> 3000 OR v_j->>'tipo' <> 'sinal'
      OR v_j->>'metodo' <> 'PIX' OR (v_j->>'estornado_centavos')::int <> 0
@@ -136,17 +140,18 @@ BEGIN
     RAISE EXCEPTION 'pagamento pendente ou falho não dá comprovante';
   END IF;
   -- estornado por inteiro: comprovante com o estorno à vista
-  v_j := public.brizu_comprovante_do_sinal(v_a5);
+  v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a5));
   IF v_j->>'estado' <> 'estornado' OR (v_j->>'estornado_centavos')::int <> 3000 THEN
     RAISE EXCEPTION 'estorno total errado: %', v_j;
   END IF;
-  -- pago antigo + estornado novo: vale o recebido
-  v_j := public.brizu_comprovante_do_sinal(v_a6);
-  IF v_j->>'estado' <> 'pago' OR (v_j->>'valor_centavos')::int <> 3500 THEN
-    RAISE EXCEPTION 'com pago e estornado, o comprovante deveria ser o do recebido: %', v_j;
+  -- pago antigo + estornado novo: os dois aparecem (o mais novo primeiro)
+  v_j := public.brizu_comprovante_do_sinal(v_a6)->'comprovantes';
+  IF jsonb_array_length(v_j) <> 2 OR v_j->0->>'estado' <> 'estornado' OR v_j->1->>'estado' <> 'pago'
+     OR (v_j->1->>'valor_centavos')::int <> 3500 THEN
+    RAISE EXCEPTION 'dois pagamentos deveriam aparecer: %', v_j;
   END IF;
-  -- duas tentativas pagas: a criada por último (2500), como o painel
-  v_j := public.brizu_comprovante_do_sinal(v_a7);
+  -- duas tentativas pagas: a criada por último primeiro
+  v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a7));
   IF (v_j->>'valor_centavos')::int <> 2500 THEN
     RAISE EXCEPTION 'com duas tentativas pagas, o comprovante deveria ser o da criada por último: %', v_j;
   END IF;
@@ -171,7 +176,7 @@ BEGIN
 
   -- razão social e CNPJ do estabelecimento: só quando cadastrados, e NUNCA com CPF (MEI)
   PERFORM pg_temp.como(v_u1);
-  v_j := public.brizu_comprovante_do_sinal(v_a1);
+  v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a1));
   IF v_j ? 'cnpj' OR v_j ? 'razao_social' THEN
     RAISE EXCEPTION 'sem cadastro, nenhuma linha de CNPJ ou razão social: %', v_j;
   END IF;
@@ -199,7 +204,7 @@ BEGIN
     UPDATE public.shops SET cnpj = v_caso.cnpj_in, legal_name = v_caso.razao_in WHERE id = v_loja;
     SET LOCAL session_replication_role = origin;
     PERFORM pg_temp.como(v_u1);
-    v_j := public.brizu_comprovante_do_sinal(v_a1);
+    v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a1));
     RESET ROLE;
     IF (v_j->>'cnpj') IS DISTINCT FROM v_caso.cnpj_ok
        OR (v_j->>'razao_social') IS DISTINCT FROM v_caso.razao_ok THEN
@@ -221,7 +226,7 @@ BEGIN
     UPDATE public.shops SET name = v_caso.nome_in WHERE id = v_loja;
     SET LOCAL session_replication_role = origin;
     PERFORM pg_temp.como(v_u1);
-    v_j := public.brizu_comprovante_do_sinal(v_a1);
+    v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a1));
     RESET ROLE;
     IF v_j->>'estabelecimento' IS DISTINCT FROM v_caso.nome_ok THEN
       RAISE EXCEPTION 'nome da loja com CPF errado para %: %', v_caso.nome_in, v_j;
@@ -234,14 +239,14 @@ BEGIN
   UPDATE public.shops SET name = 'Estúdio da Prova', timezone = 'BRT' WHERE id = v_loja;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.como(v_u1);
-  v_j := public.brizu_comprovante_do_sinal(v_a1);
+  v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a1));
   RESET ROLE;
   IF v_j->>'fuso' <> 'America/Sao_Paulo' THEN RAISE EXCEPTION 'fuso inválido deveria cair em São Paulo: %', v_j; END IF;
   SET LOCAL session_replication_role = replica;
   UPDATE public.shops SET timezone = 'America/Manaus' WHERE id = v_loja;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.como(v_u1);
-  v_j := public.brizu_comprovante_do_sinal(v_a1);
+  v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a1));
   RESET ROLE;
   IF v_j->>'fuso' <> 'America/Manaus' THEN RAISE EXCEPTION 'fuso conhecido deveria passar: %', v_j; END IF;
   SET LOCAL session_replication_role = replica;
@@ -250,7 +255,7 @@ BEGIN
 
   -- quem agendou logado (agendado_por): comprovante do pago e estornado em parte
   PERFORM pg_temp.como(v_u3);
-  v_j := public.brizu_comprovante_do_sinal(v_a3);
+  v_j := pg_temp.um(public.brizu_comprovante_do_sinal(v_a3));
   IF v_j->>'estado' <> 'estornado_em_parte' OR (v_j->>'estornado_centavos')::int <> 1000
      OR (v_j->>'valor_centavos')::int <> 4000 OR v_j->>'metodo' <> 'CARD' THEN
     RAISE EXCEPTION 'comprovante de quem agendou logado errado: %', v_j;

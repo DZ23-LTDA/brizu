@@ -12,6 +12,7 @@ const {
   agendamentosComComprovante,
   lerComprovante,
   lerComprovanteDoBanco,
+  lerComprovantesDaResposta,
   rotuloDoMetodo,
   rotuloDoTipo,
 } = await import("@/lib/cliente/comprovante");
@@ -63,6 +64,7 @@ describe("lerComprovanteDoBanco", () => {
       valorCentavos: 3000,
       tipo: "sinal",
       estornadoCentavos: 0,
+      emAndamentoCentavos: 0,
       estado: "pago",
       metodo: "PIX",
       estabelecimento: "Estúdio Lua",
@@ -110,16 +112,35 @@ describe("lerComprovanteDoBanco", () => {
   });
 });
 
+describe("lerComprovantesDaResposta", () => {
+  it("lista com mais de um, incluindo devolução em andamento", () => {
+    const r = lerComprovantesDaResposta({
+      comprovantes: [
+        bom,
+        { ...bom, estado: "devolucao_em_andamento", estorno_em_andamento_centavos: 500 },
+      ],
+    });
+    expect(r?.map((i) => i.emAndamentoCentavos)).toEqual([0, 500]);
+  });
+
+  it("forma inesperada, lista vazia ou um item ruim derrubam tudo", () => {
+    expect(lerComprovantesDaResposta(null)).toBeNull();
+    expect(lerComprovantesDaResposta({ comprovantes: [] })).toBeNull();
+    expect(lerComprovantesDaResposta({ comprovantes: [bom, { ...bom, moeda: "USD" }] })).toBeNull();
+    expect(lerComprovantesDaResposta(bom)).toBeNull();
+  });
+});
+
 describe("lerComprovante", () => {
   it("devolve o comprovante", async () => {
-    rpc.fn.mockResolvedValue({ data: bom, error: null });
+    rpc.fn.mockResolvedValue({ data: { comprovantes: [bom] }, error: null });
     const r = await lerComprovante("ag-1");
     expect(rpc.fn).toHaveBeenCalledWith("brizu_comprovante_do_sinal", { _appointment_id: "ag-1" });
-    expect(r.ok && r.comprovante?.numero).toBe("A1B2C3D4");
+    expect(r.ok && r.comprovantes?.[0]?.numero).toBe("A1B2C3D4");
   });
   it("sem comprovante (nulo) é diferente de falha", async () => {
     rpc.fn.mockResolvedValue({ data: null, error: null });
-    expect(await lerComprovante("ag-1")).toEqual({ ok: true, comprovante: null });
+    expect(await lerComprovante("ag-1")).toEqual({ ok: true, comprovantes: null });
   });
   it("erro, exceção e forma inesperada são falha (tentar de novo), nunca 'sem comprovante'", async () => {
     rpc.fn.mockResolvedValue({ data: null, error: { message: "x" } });

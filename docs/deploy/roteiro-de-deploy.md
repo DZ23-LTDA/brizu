@@ -1876,6 +1876,18 @@ pelo auxiliar dela.
 
 ---
 
+### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
+
+A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou
+convidado usando a ficha de outra pessoa, alguém lia um pagamento que não fez. Agora, na conta, só quem fez o
+agendamento logada (`appointments.agendado_por`) lê; um gatilho preenche esse campo quando a pessoa logada cria na
+própria ficha. Estorno pendente sai como "Devolução em andamento"; todos os pagamentos aparecem.
+
+- **Ordem:** a migração JUNTO do app novo (o formato da resposta mudou).
+- **Antes do push:** nada a conferir. Atendimentos antigos sem `agendado_por` não mostram comprovante na conta
+  (pede-se ao estabelecimento).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003272-desfaz-comprovante-so-de-quem-pagou.sql` (volte o app antes).
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

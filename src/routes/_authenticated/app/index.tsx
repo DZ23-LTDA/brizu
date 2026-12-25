@@ -25,6 +25,7 @@ import { ChegadaEPresenca } from "@/components/app/chegada-e-presenca";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
 import { useAgendamentosComComprovante } from "@/hooks/use-agendamentos-com-comprovante";
+import { ONDE_PEDIR_O_COMPROVANTE } from "@/lib/cliente/comprovante";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: AppHome,
@@ -192,6 +193,7 @@ function AppHome() {
               />
             </Card>
           ))}
+          <p className="text-xs text-muted-foreground">{ONDE_PEDIR_O_COMPROVANTE}</p>
         </div>
       )}
 

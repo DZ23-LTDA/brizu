@@ -18,6 +18,7 @@ import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitu
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
 import { useAgendamentosComComprovante } from "@/hooks/use-agendamentos-com-comprovante";
+import { ONDE_PEDIR_O_COMPROVANTE } from "@/lib/cliente/comprovante";
 
 // o banco guarda o estado em inglês; o cliente lê (e ouve) em português
 const ROTULO_STATUS: Record<StatusAgendamento, string> = {
@@ -201,6 +202,7 @@ function History() {
               )}
             </Card>
           ))}
+          <p className="text-xs text-muted-foreground">{ONDE_PEDIR_O_COMPROVANTE}</p>
         </div>
       )}
     </div>

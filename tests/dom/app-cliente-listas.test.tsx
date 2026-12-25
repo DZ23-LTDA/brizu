@@ -119,6 +119,11 @@ describe("/app — próximos agendamentos", () => {
     expect(consulta?.select).toContain("shop_id");
   });
 
+  it("rodapé: onde pedir o comprovante que a conta não mostra, sem dizer se há pagamento", async () => {
+    render(<Inicio />);
+    expect(await screen.findByText("Para o comprovante, peça ao estabelecimento.")).toBeTruthy();
+  });
+
   it("no cartão, a data e a hora vêm primeiro; cada dado tem o seu rótulo", async () => {
     render(<Inicio />);
     const servico = await screen.findByText("Design de sobrancelha");

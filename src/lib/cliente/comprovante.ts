@@ -14,10 +14,19 @@ import { supabase } from "@/integrations/supabase/client";
 export const AVISO_DO_COMPROVANTE =
   "Este comprovante registra o pagamento feito pela internet. Não é nota fiscal.";
 
-export type EstadoDoComprovante = "pago" | "estornado_em_parte" | "estornado" | "contestado";
+export type EstadoDoComprovante =
+  | "pago"
+  | "devolucao_em_andamento"
+  | "estornado_em_parte"
+  | "estornado"
+  | "contestado";
+
+/** Rodapé das listas do cliente: não diz se há pagamento, só onde pedir o que a conta não mostra. */
+export const ONDE_PEDIR_O_COMPROVANTE = "Para o comprovante, peça ao estabelecimento.";
 
 export const ROTULO_DO_ESTADO: Record<EstadoDoComprovante, string> = {
   pago: "Pago",
+  devolucao_em_andamento: "Devolução em andamento",
   estornado_em_parte: "Estornado em parte",
   estornado: "Estornado",
   contestado: "Contestado",
@@ -31,6 +40,8 @@ export type Comprovante = {
   valorCentavos: number;
   tipo: "sinal" | "pagamento";
   estornadoCentavos: number;
+  /** devolução pedida e ainda não confirmada */
+  emAndamentoCentavos: number;
   estado: EstadoDoComprovante;
   metodo: string;
   estabelecimento: string;
@@ -92,6 +103,9 @@ export function lerComprovanteDoBanco(bruto: unknown): Comprovante | null {
     valorCentavos: j.valor_centavos,
     tipo: j.tipo,
     estornadoCentavos: j.estornado_centavos,
+    emAndamentoCentavos: ehInteiro(j.estorno_em_andamento_centavos)
+      ? j.estorno_em_andamento_centavos
+      : 0,
     estado: j.estado as EstadoDoComprovante,
     metodo: j.metodo,
     estabelecimento: j.estabelecimento,
@@ -103,19 +117,31 @@ export function lerComprovanteDoBanco(bruto: unknown): Comprovante | null {
   };
 }
 
-export type LeituraDoComprovante = { ok: true; comprovante: Comprovante | null } | { ok: false };
+/**
+ * Resposta das funções do comprovante → os comprovantes, ou null quando a forma não é a combinada (um item
+ * estranho derruba a lista inteira: melhor "não foi possível" que um comprovante a menos).
+ */
+export function lerComprovantesDaResposta(bruto: unknown): Comprovante[] | null {
+  if (!bruto || typeof bruto !== "object") return null;
+  const lista = (bruto as Record<string, unknown>).comprovantes;
+  if (!Array.isArray(lista) || lista.length === 0) return null;
+  const itens = lista.map(lerComprovanteDoBanco);
+  return itens.every((i): i is Comprovante => i !== null) ? itens : null;
+}
 
-/** O comprovante de UM agendamento da conta logada (null: não há, ou não é da conta). */
+export type LeituraDoComprovante = { ok: true; comprovantes: Comprovante[] | null } | { ok: false };
+
+/** Os comprovantes de UM agendamento que a conta logada fez (null: não há, ou não foi ela). */
 export async function lerComprovante(agendamentoId: string): Promise<LeituraDoComprovante> {
   try {
     const { data, error } = await supabase.rpc("brizu_comprovante_do_sinal", {
       _appointment_id: agendamentoId,
     });
     if (error) return { ok: false };
-    if (data === null || data === undefined) return { ok: true, comprovante: null };
-    const comprovante = lerComprovanteDoBanco(data);
+    if (data === null || data === undefined) return { ok: true, comprovantes: null };
+    const comprovantes = lerComprovantesDaResposta(data);
     // forma inesperada: falha de leitura (tentar de novo), nunca "sem comprovante"
-    return comprovante ? { ok: true, comprovante } : { ok: false };
+    return comprovantes ? { ok: true, comprovantes } : { ok: false };
   } catch {
     return { ok: false };
   }

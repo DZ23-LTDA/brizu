@@ -133,7 +133,7 @@ function PagamentoDoAgendamentoPage() {
         fase: "erro",
         mensagem:
           codigo === "TOKEN_INVALIDO"
-            ? "O prazo para pagar por este navegador acabou. Peça à loja um novo link."
+            ? "O prazo deste navegador acabou. Se você já pagou, o pagamento fica registrado no estabelecimento: peça o comprovante a ele ou entre na sua conta. Para pagar, peça um novo link à loja."
             : "Não foi possível consultar o pagamento agora.",
       });
     } finally {

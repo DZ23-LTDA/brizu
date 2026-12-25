@@ -30,7 +30,7 @@ export function ComprovanteDoSinal({
   const [aberto, setAberto] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [falhou, setFalhou] = useState(false);
-  const [comprovante, setComprovante] = useState<Comprovante | null | undefined>(undefined);
+  const [comprovante, setComprovante] = useState<Comprovante[] | null | undefined>(undefined);
 
   // só vale a leitura MAIS RECENTE do agendamento atual: trocar no meio descarta a que voltar tarde
   const geracao = useRef(0);
@@ -41,7 +41,7 @@ export function ComprovanteDoSinal({
     setFalhou(false);
     const r = await lerComprovante(agendamentoId);
     if (geracao.current !== minha) return;
-    if (r.ok) setComprovante(r.comprovante);
+    if (r.ok) setComprovante(r.comprovantes);
     else setFalhou(true);
     setCarregando(false);
   }, [agendamentoId]);
@@ -98,7 +98,7 @@ export function ComprovanteDoSinal({
               Não encontramos o comprovante deste agendamento.
             </p>
           ) : comprovante ? (
-            <ConteudoDoComprovante comprovante={comprovante} />
+            <ConteudoDoComprovante comprovantes={comprovante} />
           ) : null}
         </DialogContent>
       </Dialog>

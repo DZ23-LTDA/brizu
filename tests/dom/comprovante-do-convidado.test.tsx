@@ -40,7 +40,7 @@ async function abrir() {
 
 describe("ComprovanteDoConvidado", () => {
   it("nada é lido antes do toque; depois mostra o comprovante com a frase única", async () => {
-    api.pedir.mockResolvedValue(bom);
+    api.pedir.mockResolvedValue({ comprovantes: [bom] });
     render(<ComprovanteDoConvidado token="tok-1" />);
     expect(api.pedir).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Comprovante do pagamento" }));
@@ -54,9 +54,7 @@ describe("ComprovanteDoConvidado", () => {
 
   it("razão social e CNPJ aparecem quando vêm", async () => {
     api.pedir.mockResolvedValue({
-      ...bom,
-      razao_social: "Lua Estética LTDA",
-      cnpj: "11222333000181",
+      comprovantes: [{ ...bom, razao_social: "Lua Estética LTDA", cnpj: "11222333000181" }],
     });
     await abrir();
     await screen.findByText("Lua Estética LTDA");
@@ -65,7 +63,7 @@ describe("ComprovanteDoConvidado", () => {
 
   it("o horário sai no fuso do estabelecimento", async () => {
     // 17:00 UTC = 13:00 em Manaus (UTC-4)
-    api.pedir.mockResolvedValue({ ...bom, fuso: "America/Manaus" });
+    api.pedir.mockResolvedValue({ comprovantes: [{ ...bom, fuso: "America/Manaus" }] });
     await abrir();
     await screen.findByText("A1B2C3D4");
     expect(screen.getByText(/30\/12\/2026 às 13:00/)).toBeTruthy();
@@ -78,7 +76,9 @@ describe("ComprovanteDoConvidado", () => {
   });
 
   it("falha comum: aviso e tentar de novo lê outra vez", async () => {
-    api.pedir.mockRejectedValueOnce(new Error("HTTP_503")).mockResolvedValueOnce(bom);
+    api.pedir
+      .mockRejectedValueOnce(new Error("HTTP_503"))
+      .mockResolvedValueOnce({ comprovantes: [bom] });
     await abrir();
     await screen.findByText("Não foi possível carregar o comprovante agora.");
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
@@ -97,18 +97,18 @@ describe("ComprovanteDoConvidado", () => {
     let atrasada: (v: unknown) => void = () => {};
     api.pedir
       .mockReturnValueOnce(new Promise((r) => (atrasada = r)))
-      .mockResolvedValueOnce({ ...bom, numero: "ZZZZ9999" });
+      .mockResolvedValueOnce({ comprovantes: [{ ...bom, numero: "ZZZZ9999" }] });
     const { rerender } = render(<ComprovanteDoConvidado token="tok-1" />);
     fireEvent.click(screen.getByRole("button", { name: "Comprovante do pagamento" }));
     rerender(<ComprovanteDoConvidado token="tok-2" />);
     await screen.findByText("ZZZZ9999");
-    await act(async () => atrasada(bom));
+    await act(async () => atrasada({ comprovantes: [bom] }));
     expect(screen.queryByText("A1B2C3D4")).toBeNull();
     expect(screen.getByText("ZZZZ9999")).toBeTruthy();
   });
 
   it("fuso fora do padrão cai em São Paulo (a tela não quebra)", async () => {
-    api.pedir.mockResolvedValue({ ...bom, fuso: "BRT" });
+    api.pedir.mockResolvedValue({ comprovantes: [{ ...bom, fuso: "BRT" }] });
     await abrir();
     await screen.findByText("A1B2C3D4");
     expect(screen.getByText(/30\/12\/2026 às 14:00/)).toBeTruthy(); // 17:00 UTC = 14:00 em São Paulo

@@ -13,7 +13,7 @@ import {
   ConteudoDoComprovante,
   EstiloDeImpressaoDoComprovante,
 } from "@/components/app/conteudo-do-comprovante";
-import { lerComprovanteDoBanco, type Comprovante } from "@/lib/cliente/comprovante";
+import { lerComprovantesDaResposta, type Comprovante } from "@/lib/cliente/comprovante";
 import { pedirComprovanteDoConvidado } from "@/lib/financeiro/pagamento-agendamento";
 
 /** O que dizer quando o pedido falha: o token vale 2 horas e só neste navegador. */
@@ -34,7 +34,7 @@ export function ComprovanteDoConvidado({ token }: { token: string }) {
   const [aberto, setAberto] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
-  const [comprovante, setComprovante] = useState<Comprovante | null | undefined>(undefined);
+  const [comprovante, setComprovante] = useState<Comprovante[] | null | undefined>(undefined);
   // só vale a leitura MAIS RECENTE do token atual: trocar de token no meio descarta a que voltar tarde
   const geracao = useRef(0);
 
@@ -49,7 +49,7 @@ export function ComprovanteDoConvidado({ token }: { token: string }) {
       if (bruto === null) {
         setComprovante(null);
       } else {
-        const lido = lerComprovanteDoBanco(bruto);
+        const lido = lerComprovantesDaResposta(bruto);
         // forma inesperada: falha de leitura (tentar de novo), nunca "sem comprovante"
         if (lido) setComprovante(lido);
         else setFalha("Não foi possível carregar o comprovante agora.");
@@ -103,7 +103,7 @@ export function ComprovanteDoConvidado({ token }: { token: string }) {
               Não encontramos o comprovante deste agendamento.
             </p>
           ) : comprovante ? (
-            <ConteudoDoComprovante comprovante={comprovante} />
+            <ConteudoDoComprovante comprovantes={comprovante} />
           ) : null}
         </DialogContent>
       </Dialog>

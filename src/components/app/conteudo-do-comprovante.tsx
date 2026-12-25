@@ -30,10 +30,31 @@ export function EstiloDeImpressaoDoComprovante() {
  * (tela do pagamento): estabelecimento (razão social e CNPJ só quando cadastrados), número, situação,
  * valor, estorno à vista, forma, datas no fuso do estabelecimento, serviço e a frase única.
  */
-export function ConteudoDoComprovante({ comprovante }: { comprovante: Comprovante }) {
+export function ConteudoDoComprovante({ comprovantes }: { comprovantes: Comprovante[] }) {
+  return (
+    <div id="comprovante-impressao" className="space-y-5">
+      {comprovantes.map((comprovante) => (
+        <UmComprovante key={comprovante.numero} comprovante={comprovante} />
+      ))}
+      <p className="text-xs text-muted-foreground">{AVISO_DO_COMPROVANTE}</p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="nao-imprimir"
+        onClick={() => window.print()}
+      >
+        <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+        Imprimir ou salvar em PDF
+      </Button>
+    </div>
+  );
+}
+
+function UmComprovante({ comprovante }: { comprovante: Comprovante }) {
   const fuso = comprovante.fuso;
   return (
-    <div id="comprovante-impressao" className="space-y-3">
+    <section className="space-y-3" aria-label={`Comprovante ${comprovante.numero}`}>
       <p className="text-base font-semibold">{comprovante.estabelecimento}</p>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
         {comprovante.razaoSocial ? (
@@ -49,6 +70,9 @@ export function ConteudoDoComprovante({ comprovante }: { comprovante: Comprovant
         {comprovante.estornadoCentavos > 0 ? (
           <Linha rotulo="Estornado" valor={formatarReais(comprovante.estornadoCentavos)} />
         ) : null}
+        {comprovante.emAndamentoCentavos > 0 ? (
+          <Linha rotulo="Devolução pedida" valor={formatarReais(comprovante.emAndamentoCentavos)} />
+        ) : null}
         <Linha rotulo="Forma" valor={rotuloDoMetodo(comprovante.metodo)} />
         <Linha
           rotulo="Pago em"
@@ -60,18 +84,7 @@ export function ConteudoDoComprovante({ comprovante }: { comprovante: Comprovant
           valor={`${formatDateBR(comprovante.horario, fuso)} às ${formatTimeBR(comprovante.horario, fuso)}`}
         />
       </dl>
-      <p className="text-xs text-muted-foreground">{AVISO_DO_COMPROVANTE}</p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="nao-imprimir"
-        onClick={() => window.print()}
-      >
-        <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Imprimir ou salvar em PDF
-      </Button>
-    </div>
+    </section>
   );
 }
 

@@ -6,6 +6,8 @@
 --   npm run test:db-local
 BEGIN;
 
+CREATE FUNCTION pg_temp.um(_j jsonb) RETURNS jsonb LANGUAGE sql AS $f$ SELECT _j->'comprovantes'->0 $f$;
+
 DO $$
 DECLARE
   v_dona constant uuid := gen_random_uuid();
@@ -53,6 +55,7 @@ BEGIN
       deposit_amount_cents, method, status, provider, provider_payment_id, provider_charge_id, refunded_cents, paid_at)
   VALUES (v_loja, v_a_conv, v_c_conv, 'Convidado', 'Corte', 3000, 3000, 'PIX', 'PAID', 'STRIPE', 'pi_secreto', 'ch_secreto', 0, now() - interval '1 hour'),
          (v_loja, v_a_conta, v_c_conta, 'Com conta', 'Corte', 3000, 3000, 'PIX', 'PAID', 'STRIPE', 'pi_secreto2', 'ch_secreto2', 0, now() - interval '1 hour');
+  UPDATE public.appointments SET agendado_por = v_u1 WHERE id = v_a_conta;
   SET LOCAL session_replication_role = origin;
 
   -- permissões: só service_role
@@ -64,7 +67,7 @@ BEGIN
 
   -- como o servidor (service_role): ids certos devolvem o comprovante, sem dado do provedor
   SET LOCAL ROLE service_role;
-  v_j := public.brizu_comprovante_do_convidado(v_a_conv, v_loja, v_c_conv);
+  v_j := pg_temp.um(public.brizu_comprovante_do_convidado(v_a_conv, v_loja, v_c_conv));
   RESET ROLE;
   IF v_j IS NULL OR v_j->>'estado' <> 'pago' OR (v_j->>'valor_centavos')::int <> 3000
      OR v_j->>'estabelecimento' <> 'Estúdio Convidado' OR length(v_j->>'numero') <> 8 THEN

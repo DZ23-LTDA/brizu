@@ -40,7 +40,7 @@ describe("ComprovanteDoSinal", () => {
   });
 
   it("abre a janela com os dados e a frase única; nada é lido antes do toque", async () => {
-    rpc.fn.mockResolvedValue({ data: bom, error: null });
+    rpc.fn.mockResolvedValue({ data: { comprovantes: [bom] }, error: null });
     render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
     expect(rpc.fn).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
@@ -57,7 +57,9 @@ describe("ComprovanteDoSinal", () => {
 
   it("com razão social e CNPJ cadastrados: aparecem (CNPJ com máscara); sem cadastro, nenhuma linha", async () => {
     rpc.fn.mockResolvedValueOnce({
-      data: { ...bom, razao_social: "Lua Estética LTDA", cnpj: "11222333000181" },
+      data: {
+        comprovantes: [{ ...bom, razao_social: "Lua Estética LTDA", cnpj: "11222333000181" }],
+      },
       error: null,
     });
     const a = render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
@@ -66,7 +68,7 @@ describe("ComprovanteDoSinal", () => {
     expect(screen.getByText("11.222.333/0001-81")).toBeTruthy();
     a.unmount();
     cleanup();
-    rpc.fn.mockResolvedValueOnce({ data: bom, error: null });
+    rpc.fn.mockResolvedValueOnce({ data: { comprovantes: [bom] }, error: null });
     render(<ComprovanteDoSinal agendamentoId="ag-2" disponivel />);
     fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
     await screen.findByText("A1B2C3D4");
@@ -77,7 +79,7 @@ describe("ComprovanteDoSinal", () => {
 
   it("estorno à vista: valor devolvido e situação", async () => {
     rpc.fn.mockResolvedValue({
-      data: { ...bom, estado: "estornado_em_parte", estornado_centavos: 1000 },
+      data: { comprovantes: [{ ...bom, estado: "estornado_em_parte", estornado_centavos: 1000 }] },
       error: null,
     });
     render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
@@ -90,7 +92,7 @@ describe("ComprovanteDoSinal", () => {
   it("falha mostra o aviso e tentar de novo lê outra vez", async () => {
     rpc.fn
       .mockResolvedValueOnce({ data: null, error: { message: "x" } })
-      .mockResolvedValueOnce({ data: bom, error: null });
+      .mockResolvedValueOnce({ data: { comprovantes: [bom] }, error: null });
     render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
     fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
     await screen.findByText("Não foi possível carregar o comprovante agora.");
@@ -108,8 +110,11 @@ describe("ComprovanteDoSinal", () => {
 
   it("outro agendamento no mesmo componente nunca mostra o comprovante do anterior", async () => {
     rpc.fn
-      .mockResolvedValueOnce({ data: bom, error: null })
-      .mockResolvedValueOnce({ data: { ...bom, numero: "ZZZZ9999" }, error: null });
+      .mockResolvedValueOnce({ data: { comprovantes: [bom] }, error: null })
+      .mockResolvedValueOnce({
+        data: { comprovantes: [{ ...bom, numero: "ZZZZ9999" }] },
+        error: null,
+      });
     const { rerender } = render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
     fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
     await screen.findByText("A1B2C3D4");
@@ -123,21 +128,50 @@ describe("ComprovanteDoSinal", () => {
 
   it("resposta atrasada do agendamento anterior não pinta o novo", async () => {
     let atrasada: (v: unknown) => void = () => {};
-    rpc.fn
-      .mockReturnValueOnce(new Promise((r) => (atrasada = r)))
-      .mockResolvedValueOnce({ data: { ...bom, numero: "ZZZZ9999" }, error: null });
+    rpc.fn.mockReturnValueOnce(new Promise((r) => (atrasada = r))).mockResolvedValueOnce({
+      data: { comprovantes: [{ ...bom, numero: "ZZZZ9999" }] },
+      error: null,
+    });
     const { rerender } = render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
     fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
     await waitFor(() => expect(rpc.fn).toHaveBeenCalledTimes(1));
     rerender(<ComprovanteDoSinal agendamentoId="ag-2" disponivel />);
     await screen.findByText("ZZZZ9999");
-    await act(async () => atrasada({ data: bom, error: null }));
+    await act(async () => atrasada({ data: { comprovantes: [bom] }, error: null }));
     expect(screen.queryByText("A1B2C3D4")).toBeNull();
     expect(screen.getByText("ZZZZ9999")).toBeTruthy();
   });
 
+  it("dois pagamentos no mesmo agendamento: os dois aparecem, com a frase uma vez só", async () => {
+    rpc.fn.mockResolvedValue({
+      data: { comprovantes: [bom, { ...bom, numero: "ZZZZ9999", valor_centavos: 5000 }] },
+      error: null,
+    });
+    render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
+    fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
+    await screen.findByText("A1B2C3D4");
+    expect(screen.getByText("ZZZZ9999")).toBeTruthy();
+    expect(screen.getAllByText(/Não é nota fiscal/)).toHaveLength(1);
+  });
+
+  it("devolução pedida e não confirmada aparece como tal, com o valor", async () => {
+    rpc.fn.mockResolvedValue({
+      data: {
+        comprovantes: [
+          { ...bom, estado: "devolucao_em_andamento", estorno_em_andamento_centavos: 1500 },
+        ],
+      },
+      error: null,
+    });
+    render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
+    fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
+    expect(await screen.findByText("Devolução em andamento")).toBeTruthy();
+    expect(screen.getByText("Devolução pedida")).toBeTruthy();
+    expect(screen.queryByText("Pago")).toBeNull();
+  });
+
   it("Imprimir chama a impressão do navegador", async () => {
-    rpc.fn.mockResolvedValue({ data: bom, error: null });
+    rpc.fn.mockResolvedValue({ data: { comprovantes: [bom] }, error: null });
     const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
     render(<ComprovanteDoSinal agendamentoId="ag-1" disponivel />);
     fireEvent.click(screen.getByRole("button", { name: /comprovante do pagamento/i }));
