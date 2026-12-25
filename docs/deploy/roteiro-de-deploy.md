@@ -2134,6 +2134,34 @@ conta>` pela API devolve 42501 com a mensagem do convite; convidar e revogar pel
 - **Limite:** função SECURITY DEFINER nova que grave `user_id` passa sem a checagem. A lista fechada das rotinas que
   gravam a conta está em `tests/unit/conta-do-profissional-so-pelo-servidor.test.ts`: uma nova não entra calada.
 
+### 1.103 A reserva da Sofia com pacote devolve a sessão no cancelamento (migração 003147)
+
+A Sofia reservava com pacote, debitava a sessão e zerava o preço, mas não gravava a ligação do atendimento com o
+pacote (o evento `pacote`). O gatilho que devolve a sessão no cancelamento acha o pacote só por essa ligação:
+cancelada a reserva, a cliente perdia uma sessão paga. A migração faz `sofia_reservar_por_mensagem` gravar a
+ligação, como `brizu_agendar_com_pacote` já grava, e repara as reservas antigas não canceladas em que o banco prova
+qual pacote foi debitado: gravado na mesma transação da reserva e com o mesmo saldo (`private.brizu_reparo_pacote_da_sofia`, idempotente). Não devolve sessão de ninguém.
+
+- **Antes do push:** rode `docs/deploy/relatorio-pacote-da-sofia.sql` (só leitura) e guarde a saída. As linhas
+  `cancelada_sem_volta` são reservas canceladas antes da correção, cuja sessão não voltou: devolver ou não é
+  decisão da dona da loja (mexe no saldo da cliente). As `atendimento_apagado` também: a
+  sessão não voltou. As `sem_prova_do_pacote` a migração não liga, porque o pacote foi mexido depois da reserva;
+  confira à mão.
+- **Ordem:** a migração pode ir antes ou depois do app (o app não muda). No log da migração sai uma linha
+  `003147: …` com quantas foram ligadas, quantas canceladas sem devolução e quantas sem a prova do pacote.
+- **Fora de ordem:** a 003147 tem número menor que várias migrações que entraram antes no repositório (da 003148 em diante). Num banco que já tenha uma delas, o pré-voo, passo 0b, mostra a 003147 como BLOQUEADOR (faltando
+  abaixo da maior aplicada): aplicar com `supabase db push --include-all`, como diz o 1.2. A 003147 não depende
+  dessas migrações nem elas dela.
+- **Com o app parado:** a migração roda na janela (Etapa 2), sem a Sofia no ar. Uma reserva que começasse pela
+  função antiga e terminasse depois da migração ficaria sem a ligação e fora do reparo.
+- **Depois:** ainda com o app parado, rode como `postgres` `select private.brizu_reparo_pacote_da_sofia();` e confira
+  `"ligadas": 0` (a migração já ligou as que dava; o reparo é idempotente). Com mais de zero, guarde a saída: eram
+  reservas em curso na hora da migração, e agora estão ligadas. O reparo espera as chamadas em curso (trava a tabela
+  dos marcadores). Rode de novo até voltar `"ligadas": 0`, e só então religue o app. Regere a ACL do corte (Etapa 4): entra
+  `private.brizu_reparo_pacote_da_sofia`, sem papel da API.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003147-desfaz-sofia-pacote-volta-no-cancelamento.sql`. Volta o
+  defeito para as reservas novas; as ligações já gravadas ficam (são a ligação verdadeira com o pacote debitado).
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
