@@ -372,6 +372,35 @@ describe("Agenda: a tabela única das ações por situação", () => {
     },
   );
 
+  it.each([
+    [true, "a gerência vê o botão"],
+    [false, "a recepção só lê a data"],
+  ])(
+    "Concluído com pedido de avaliação marcado: 'Pedir avaliação de novo' (%s: %s)",
+    async (gerencia) => {
+      AGENDAMENTO.status = "completed";
+      (AGENDAMENTO as { survey_sent_at?: string | null }).survey_sent_at = "2026-12-24T15:00:00Z";
+      mocks.gerencia = gerencia;
+      try {
+        const detalhe = await abrirDetalhe();
+        expect(within(detalhe).getByText(/Pedido de avaliação em 24\/12\/2026/)).toBeTruthy();
+        const botao = within(detalhe).queryByRole("button", { name: "Pedir avaliação de novo" });
+        expect(botao !== null).toBe(gerencia);
+      } finally {
+        mocks.gerencia = true;
+        (AGENDAMENTO as { survey_sent_at?: string | null }).survey_sent_at = null;
+      }
+    },
+  );
+
+  it("Concluído sem pedido marcado: nada de avaliação no detalhe", async () => {
+    AGENDAMENTO.status = "completed";
+    (AGENDAMENTO as { survey_sent_at?: string | null }).survey_sent_at = null;
+    const detalhe = await abrirDetalhe();
+    expect(within(detalhe).queryByText(/Pedido de avaliação em/)).toBeNull();
+    expect(within(detalhe).queryByRole("button", { name: "Pedir avaliação de novo" })).toBeNull();
+  });
+
   it("Chegou (check-in feito, ainda confirmado): o cartão fica em Chegou e tem Concluir", async () => {
     AGENDAMENTO.status = "confirmed";
     (AGENDAMENTO as { checked_in_at?: string | null }).checked_in_at = new Date().toISOString();

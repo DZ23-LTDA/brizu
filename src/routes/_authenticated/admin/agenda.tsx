@@ -133,6 +133,7 @@ import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
+import { PedidoDeAvaliacao } from "@/components/agenda/pedido-de-avaliacao";
 
 /**
  * Um movimento da grade do Dia, guardado para repetir depois de um aviso (agenda do
@@ -182,6 +183,8 @@ type Row = {
   rescheduled_at?: string | null;
   rescheduled_by?: string | null;
   client_confirmed_at?: string | null;
+  /** quando o pedido de avaliação foi marcado (enviado ou de entrega incerta) */
+  survey_sent_at?: string | null;
   reminder_24h_sent_at?: string | null;
   reminder_2h_sent_at?: string | null;
   cancelled_at?: string | null;
@@ -549,7 +552,7 @@ function AgendaPage() {
         end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00", fuso).getTime() - 1);
       }
       const BASE =
-        "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
+        "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
       const OBSERVACAO = "observacao:brizu_observacoes_da_ficha(texto)";
       const consultar = (cliente: string) =>
         supabase
@@ -1079,6 +1082,8 @@ function AgendaPage() {
             : undefined
         }
         onSerieCriada={() => void loadRef.current()}
+        podePedirAvaliacaoDeNovo={gerencia}
+        onAvaliacaoPedida={() => void loadRef.current({ silencioso: true })}
         onRemarcado={() => {
           setSelectedAppointmentId(null);
           void loadRef.current();
@@ -1722,6 +1727,8 @@ function ApptCard({
   mostrarPagamento = false,
   onFaltaDesfeita,
   onSerieCriada,
+  podePedirAvaliacaoDeNovo = false,
+  onAvaliacaoPedida,
   onRemarcado,
   onIncerto,
   onChegou,
@@ -1737,6 +1744,10 @@ function ApptCard({
   onFaltaDesfeita?: () => void;
   /** Só no detalhe: liga o "Repetir" (a série entrou; o banco decide quem pode). */
   onSerieCriada?: () => void;
+  /** Só no detalhe: a gestão pede a avaliação de novo (o servidor também recusa quem não é). */
+  podePedirAvaliacaoDeNovo?: boolean;
+  /** Só no detalhe: o pedido mudou a marca; a grade é relida. */
+  onAvaliacaoPedida?: () => void;
   /** Só no detalhe: liga o "Remarcar" (dia e horário novos; o banco decide quem pode). */
   onRemarcado?: () => void;
   /** Só no detalhe: o "Remarcar" perdeu a resposta; a grade é relida. */
@@ -1760,6 +1771,16 @@ function ApptCard({
             {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
           </div>
           <div className="text-sm mt-1">{formatMoney(a.price)}</div>
+          {mostrarPagamento ? (
+            <PedidoDeAvaliacao
+              appointmentId={a.id}
+              status={a.status}
+              pedidoEm={a.survey_sent_at}
+              podePedirDeNovo={podePedirAvaliacaoDeNovo}
+              fuso={fuso}
+              onPedido={onAvaliacaoPedida}
+            />
+          ) : null}
           {mostrarPagamento ? (
             <div className="mt-2">
               <PagamentoDoAgendamento appointmentId={a.id} />
