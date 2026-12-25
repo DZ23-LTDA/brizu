@@ -300,6 +300,7 @@ function SofiaThreadPage() {
                       key={p.nonce}
                       previa={p}
                       shopId={contextShopId}
+                      fuso={shop?.timezone}
                       threadId={threadId}
                     />
                   ))}

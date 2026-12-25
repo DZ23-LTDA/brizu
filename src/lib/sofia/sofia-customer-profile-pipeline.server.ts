@@ -10,6 +10,7 @@
 //  - Never persists PII (phone, name, email, message, prompt, token, secret).
 //  - At most ONE persistence per turn (caller controls invocation).
 
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import {
@@ -104,6 +105,7 @@ export async function runCustomerProfilePersistence(
       .maybeSingle();
 
     const profile = buildSofiaCustomerProfile({
+      fuso: await lerFusoDaLoja(supabaseAdmin, shopId),
       history,
       loyalty: loyaltyRow
         ? {

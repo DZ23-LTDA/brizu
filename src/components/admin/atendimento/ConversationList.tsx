@@ -7,6 +7,7 @@ import { TAMANHO_DA_BUSCA } from "@/lib/clientes/busca-de-cliente";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Conv } from "./types";
+import { formatTimeLocal } from "@/lib/comum/datetime";
 import { avisoParaEquipe, rotuloDoAviso } from "@/lib/atendimento/aviso-para-equipe";
 
 /** Filtro da caixa de atendimento. União fechada: a página que o controla usa
@@ -42,6 +43,8 @@ interface ConversationListProps {
   onTentar: () => void;
   carregandoMais: boolean;
   onCarregarMais: () => void;
+  /** shops.timezone: a hora da última mensagem é a da loja */
+  fuso: string | undefined;
 }
 
 export function ConversationList({
@@ -60,6 +63,7 @@ export function ConversationList({
   onTentar,
   carregandoMais,
   onCarregarMais,
+  fuso,
 }: ConversationListProps) {
   const emBusca = !!search.trim();
   return (
@@ -145,10 +149,7 @@ export function ConversationList({
                     {conv.contact_name || conv.phone}
                   </span>
                   <span className="text-xs text-muted-foreground whitespace-nowrap">
-                    {new Date(conv.last_message_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {formatTimeLocal(conv.last_message_at, fuso)}
                   </span>
                 </div>
 

@@ -2,7 +2,7 @@
 // Chamado por pg_cron com header apikey=SUPABASE_PUBLISHABLE_KEY.
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { hojeNaLoja } from "@/lib/shop-clock";
+import { hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
 
         const { data: shops, error: shopsErr } = await supabaseAdmin
           .from("shops")
-          .select("id, owner_id, name");
+          .select("id, owner_id, name, timezone");
         if (shopsErr) {
           return new Response(JSON.stringify({ error: shopsErr.message }), {
             status: 500,
@@ -36,7 +36,6 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
           });
         }
 
-        const todayKey = hojeNaLoja();
         let created = 0;
         const results: Array<{ shopId: string; created: number; skipped: string[] }> = [];
 
@@ -95,12 +94,17 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
             });
           }
 
-          // 3) Dedup: evita criar mesma ação no mesmo dia
+          // 3) Dedup: evita criar mesma ação no mesmo dia (o dia do relógio da loja)
+          const inicioDoDia = instanteNaLoja(
+            hojeNaLoja(now, shop.timezone),
+            "00:00",
+            shop.timezone,
+          ).toISOString();
           const { data: existing } = await supabaseAdmin
             .from("sofia_actions")
             .select("kind, created_at")
             .eq("shop_id", shop.id)
-            .gte("created_at", `${todayKey}T00:00:00Z`);
+            .gte("created_at", inicioDoDia);
 
           const existingKinds = new Set((existing ?? []).map((r) => (r as { kind: string }).kind));
 

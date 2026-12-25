@@ -11,6 +11,7 @@
 //  - Never reads/logs PII (phone, name, email, message, prompt, token, secret).
 //  - Gated by SOFIA_RELATIONSHIP_ENGINE_ENABLED (default OFF).
 
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { buildSofiaCustomerProfile } from "@/lib/sofia/sofia-customer-profile.server";
 import type { CustomerHistoryPoint } from "@/lib/sofia/sofia-customer-profile.server";
@@ -128,6 +129,7 @@ export async function runRelationshipPipeline(
 
     // Profile (PR-021) — used only for avg_days / frequency signals.
     const profile = buildSofiaCustomerProfile({
+      fuso: await lerFusoDaLoja(supabaseAdmin, shopId),
       history,
       loyalty: { active: (loyaltyPoints ?? 0) > 0, points: loyaltyPoints },
       totalCompleted,

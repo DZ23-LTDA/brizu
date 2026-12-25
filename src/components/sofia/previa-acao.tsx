@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { cancelarAcaoSofiaFn, confirmarAcaoSofia } from "@/lib/sofia/sofia-acao-agenda.functions";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import type { AcaoAgenda, PreviaAcao } from "./previa-acao-dados";
@@ -65,18 +66,16 @@ const MOTIVOS: Record<string, string> = {
     "O cancelamento pelo cliente é feito na área do cliente, com a política da loja. Nada foi feito.",
 };
 
-function quando(iso: unknown): string {
+function hora(iso: unknown, fuso: string | undefined): string {
   if (typeof iso !== "string") return "";
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "";
-  return new Date(t).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  return formatDateTimeLocal(new Date(t), fuso);
 }
 
-function linhas(p: PreviaAcao): string[] {
+function linhas(p: PreviaAcao, fuso: string | undefined): string[] {
   const r = p.resumo;
+  const quando = (iso: unknown) => hora(iso, fuso);
   const txt = (v: unknown) => (typeof v === "string" && v ? v : null);
   const saida: string[] = [];
   if (txt(r.servico)) saida.push(`Serviço: ${r.servico}`);
@@ -103,10 +102,13 @@ function linhas(p: PreviaAcao): string[] {
 export function CartaoPreviaAcao({
   previa,
   shopId,
+  fuso,
   threadId,
 }: {
   previa: PreviaAcao;
   shopId: string | null;
+  /** shops.timezone: quem confirma lê a hora da loja, não a do aparelho */
+  fuso: string | undefined;
   threadId: string;
 }) {
   const confirmar = useServerFn(confirmarAcaoSofia);
@@ -197,7 +199,7 @@ export function CartaoPreviaAcao({
         <CalendarCheck className="h-3.5 w-3.5" /> {TITULO[previa.acao]}
       </div>
       <ul className="mb-2 space-y-0.5">
-        {linhas(previa).map((l) => (
+        {linhas(previa, fuso).map((l) => (
           <li key={l}>{l}</li>
         ))}
       </ul>

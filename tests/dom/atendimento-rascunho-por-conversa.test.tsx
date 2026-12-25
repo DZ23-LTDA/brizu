@@ -544,6 +544,7 @@ function props(extra: Partial<PropsDaTela> = {}): PropsDaTela {
   return {
     selectedConv: conversa(CONV_A, "Ana") as never,
     shopId: LOJA_A,
+    fuso: "America/Sao_Paulo",
     currentUserId: "user-1",
     messages: [],
     draft: "",
@@ -609,6 +610,23 @@ describe("Atendimento: Enviar só com a conversa liberada", () => {
     expect(enviar()).not.toBeDisabled();
     fireEvent.keyDown(caixa(), { key: "Enter" });
     expect(onSend).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Atendimento: hora da mensagem", () => {
+  it("é a do relógio da loja, não a do aparelho", () => {
+    const mensagem = {
+      id: "m-1",
+      direction: "inbound" as const,
+      body: "Oi",
+      status: "received",
+      created_at: "2026-12-01T13:05:00Z",
+      error: null,
+      media_type: null,
+      sent_by: null,
+    };
+    render(<ChatComAvisos {...props({ messages: [mensagem], fuso: "America/Manaus" })} />);
+    expect(screen.getByText("09:05")).toBeInTheDocument();
   });
 });
 

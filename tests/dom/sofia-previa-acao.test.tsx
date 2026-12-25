@@ -33,8 +33,8 @@ const previa = {
   },
   expiresAt: "2099-01-01T00:00:00Z",
 };
-const cartao = (p = previa, shopId: string | null = LOJA) =>
-  render(<CartaoPreviaAcao previa={p} shopId={shopId} threadId={CONVERSA} />);
+const cartao = (p = previa, shopId: string | null = LOJA, fuso = "America/Sao_Paulo") =>
+  render(<CartaoPreviaAcao previa={p} shopId={shopId} fuso={fuso} threadId={CONVERSA} />);
 
 beforeEach(() => {
   mocks.confirmar.mockReset();
@@ -51,6 +51,14 @@ describe("prévia de ação da Sofia", () => {
     // o descarte não se chama "Cancelar" (confundiria com cancelar o agendamento)
     expect(screen.getByRole("button", { name: /Descartar/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Cancelar$/ })).toBeNull();
+  });
+
+  it("quem confirma lê a hora da loja, em qualquer aparelho", () => {
+    cartao(previa, LOJA, "America/Manaus");
+    expect(screen.getByText("Quando: 10/12/2099, 14:00")).toBeTruthy();
+    cleanup();
+    cartao();
+    expect(screen.getByText("Quando: 10/12/2099, 15:00")).toBeTruthy();
   });
 
   it("feito sem o desfecho gravado: avisa para não pedir de novo", async () => {

@@ -42,6 +42,7 @@ import {
   Loader2,
   X,
 } from "lucide-react";
+import { formatTimeLocal } from "@/lib/comum/datetime";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /*
@@ -135,6 +136,8 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 interface ChatWindowProps {
+  /** shops.timezone: a hora de cada mensagem é a da loja */
+  fuso: string | undefined;
   selectedConv: Conv;
   /** loja que a tela está operando: vai ao servidor junto com a conversa */
   shopId: string;
@@ -186,6 +189,7 @@ interface ChatWindowProps {
 export function ChatWindow({
   selectedConv,
   shopId,
+  fuso,
   currentUserId,
   messages,
   anteriores,
@@ -646,10 +650,7 @@ export function ChatWindow({
                   msg.direction === "inbound" ? "text-muted-foreground" : "text-white/70",
                 )}
               >
-                {new Date(msg.created_at).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+                {formatTimeLocal(msg.created_at, fuso)}
                 {msg.direction === "outbound" && msg.status === "queued" && (
                   <span className="inline-flex items-center gap-1" title="Na fila de envio">
                     <Clock3 className="h-3 w-3" />

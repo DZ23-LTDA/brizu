@@ -14,6 +14,7 @@
 // - docs/SOFIA_SALES_ENGINE.md
 // - src/lib/sofia/sofia-briefing-builder.server.ts (data source contract)
 
+import { diaDaSemana, diaNaLoja, horaNaLoja } from "@/lib/shop-clock";
 import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
 
 export type CustomerType = "new" | "returning" | "loyal" | "inactive" | "vip_candidate" | "vip";
@@ -62,6 +63,8 @@ export interface CustomerHistoryPoint {
 }
 
 interface BuildCustomerProfileInput {
+  /** shops.timezone: dia e período preferidos são os do relógio da loja, não os do servidor. */
+  fuso: string;
   history?: ReadonlyArray<CustomerHistoryPoint>;
   loyalty?: { active?: boolean; points?: number | null } | null;
   totalCompleted?: number | null;
@@ -197,11 +200,9 @@ export function buildSofiaCustomerProfile(input: BuildCustomerProfileInput): Sof
 
   const preferredProfessional = mode(completed.map((h) => h.professional_id ?? null));
   const preferredService = mode(completed.map((h) => h.service_id ?? null));
-  const preferredWeekday = mode(
-    startTimes.map((t) => new Date(t).getDay()).filter((d): d is number => d >= 0 && d <= 6),
-  );
+  const preferredWeekday = mode(startTimes.map((t) => diaDaSemana(diaNaLoja(t, input.fuso))));
   const preferredPeriod = (() => {
-    const hours = startTimes.map((t) => new Date(t).getHours());
+    const hours = startTimes.map((t) => horaNaLoja(t, input.fuso));
     const buckets = hours.map((h) => classifyPeriod(h)).filter((p) => p !== "unknown");
     return (mode(buckets) ?? "unknown") as CustomerPeriod;
   })();

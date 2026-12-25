@@ -4,11 +4,9 @@ import { diaNaLoja, horaNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 
 const MINUTOS_POR_AGENDAMENTO_MANUAL = 4;
-/** Hora local (0-23) e dia (AAAA-MM-DD) no fuso da loja: relógio da loja. */
-const localHour = (iso: string): number => horaNaLoja(iso);
-const localDay = (iso: string): string => diaNaLoja(iso);
 
 export const getSofiaImpactMetrics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -23,6 +21,8 @@ export const getSofiaImpactMetrics = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const days = data.days ?? 30;
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
+
+    const fuso = await lerFusoDaLoja(context.supabase, data.shopId);
 
     // RLS já restringe a leitura aos shops do usuário autenticado.
     const { data: actions, error } = await context.supabase
@@ -50,13 +50,13 @@ export const getSofiaImpactMetrics = createServerFn({ method: "POST" })
 
     for (const a of list) {
       if (!a.executed_at) continue;
-      const hour = localHour(a.executed_at);
+      const hour = horaNaLoja(a.executed_at, fuso);
       const isMadrugada = hour >= 22 || hour < 8;
       const price = Number(a.appointments?.price ?? 0);
 
       if (isMadrugada) faturamentoMadrugada += price;
 
-      const day = localDay(a.executed_at);
+      const day = diaNaLoja(a.executed_at, fuso);
       porDia[day] ??= { agendamentos: 0, faturamento: 0 };
       porDia[day].agendamentos += 1;
       porDia[day].faturamento += price;

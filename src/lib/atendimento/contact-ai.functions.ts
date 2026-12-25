@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/sofia/ai/ai-router.server";
 import { formatDateLocal } from "@/lib/comum/datetime";
 import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia/sofia-apresentacao";
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const Input = z.object({
@@ -152,7 +153,7 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
           `- Cancelamentos: ${client.total_canceled}\n` +
           `- Score de confiança: ${client.reliability_score}/100\n` +
           `- Pontos fidelidade: ${client.loyalty_points} | Cashback: R$ ${Number(client.cashback_balance).toFixed(2)}\n` +
-          `- Cliente desde: ${formatDateLocal(client.created_at)}\n`;
+          `- Cliente desde: ${formatDateLocal(client.created_at, await lerFusoDaLoja(supabase, data.shop_id))}\n`;
       }
     } else {
       clientCtx = "\nCLIENTE NO SISTEMA: ainda não cadastrado (lead novo).\n";

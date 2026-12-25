@@ -439,6 +439,7 @@ function AtendimentoPage() {
             onTentar={fila.tentar}
             carregandoMais={fila.carregandoMais}
             onCarregarMais={fila.carregarMais}
+            fuso={shop?.timezone}
           />
         </Card>
 
@@ -458,6 +459,7 @@ function AtendimentoPage() {
                 setAvisosDeMidia((m) => definirAvisoDeMidia(m, selected.id, aviso))
               }
               shopId={shop?.id ?? ""}
+              fuso={shop?.timezone}
               conferirConversa={(id) =>
                 conversaLiberadaRef.current === id ? null : RECUSA_CONVERSA
               }

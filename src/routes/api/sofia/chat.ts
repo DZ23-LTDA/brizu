@@ -3,6 +3,7 @@ import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
+import { horaDoModelo } from "@/lib/sofia/hora-do-modelo";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
 import { createFileRoute } from "@tanstack/react-router";
 import {
@@ -215,6 +216,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
           role: string;
           shopId: string | null;
           shopName: string | null;
+          /** shops.timezone da loja resolvida; null só sem loja (plataforma) ou se não foi lida */
+          shopTimezone: string | null;
           professionalId: string | null;
           clientId: string | null;
         };
@@ -246,6 +249,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               role: "super_admin",
               shopId: null,
               shopName: null,
+              shopTimezone: null,
               professionalId: null,
               clientId: null,
             };
@@ -265,7 +269,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               loader: async () => {
                 const { data } = await supabase
                   .from("shops")
-                  .select("name")
+                  .select("name, timezone")
                   .eq("id", row.shop_id)
                   .maybeSingle();
                 return data;
@@ -276,6 +280,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               role: "customer",
               shopId: row.shop_id,
               shopName: shop?.name ?? null,
+              shopTimezone: shop?.timezone ?? null,
               professionalId: null,
               clientId: row.id,
             };
@@ -296,7 +301,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               loader: async () => {
                 const { data } = await supabase
                   .from("shops")
-                  .select("name")
+                  .select("name, timezone")
                   .eq("id", row.shop_id)
                   .maybeSingle();
                 return data;
@@ -307,6 +312,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               role: "professional",
               shopId: row.shop_id,
               shopName: shop?.name ?? null,
+              shopTimezone: shop?.timezone ?? null,
               professionalId: row.id,
               clientId: null,
             };
@@ -331,7 +337,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             loader: async () => {
               const { data } = await supabase
                 .from("shops")
-                .select("name")
+                .select("name, timezone")
                 .eq("id", m.shop_id)
                 .maybeSingle();
               return data;
@@ -342,6 +348,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             role: m.role,
             shopId: m.shop_id,
             shopName: shop?.name ?? null,
+            shopTimezone: shop?.timezone ?? null,
             professionalId: null,
             clientId: null,
           };
@@ -356,9 +363,14 @@ export const Route = createFileRoute("/api/sofia/chat")({
           role: currentRole,
           shopId,
           shopName: currentShopName,
+          shopTimezone,
           professionalId: currentProfessionalId,
           clientId: currentClientId,
         } = resolved;
+        // sem ler o relógio da loja, a Sofia não fala de hoje nem prepara horário
+        if (shopId && !shopTimezone) return new Response("Shop check unavailable", { status: 503 });
+        // conversa da plataforma (super_admin), sem loja: relógio da plataforma
+        const fuso = shopTimezone ?? FUSO_PLATAFORMA;
         // A conversa tem de ser da pessoa e ser geral ou da loja resolvida acima
         // (já validada como vínculo dela). Conferido ANTES de briefing, ferramentas
         // ou qualquer gravação: thread de outra loja ou de outra pessoa é recusada.
@@ -1280,7 +1292,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               service_id: z.string().uuid(),
               starts_at: z
                 .string()
-                .describe("ISO 8601 com timezone, ex: 2026-06-22T15:00:00-03:00"),
+                .describe("O starts_at devolvido por list_availability, sem mudar nada"),
               client_id: z.string().uuid().nullable().optional(),
               notes: z.string().max(500).nullable().optional(),
             }),
@@ -1292,10 +1304,14 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 starts_at: string;
                 client_id?: string | null;
                 notes?: string | null;
-              }) =>
-                prepararAcaoDaSofia("agendar", async (escopo, contexto, m) =>
-                  m.prepararAgendar(escopo, contexto, input, currentClientId ?? null),
-                ),
+              }) => {
+                const hora = horaDoModelo(input.starts_at, fuso);
+                if (!hora.ok) return hora;
+                const pedido = { ...input, starts_at: hora.instante.toISOString() };
+                return prepararAcaoDaSofia("agendar", async (escopo, contexto, m) =>
+                  m.prepararAgendar(escopo, contexto, pedido, currentClientId ?? null),
+                );
+              },
             ),
             toModelOutput: visaoDoModelo("book_appointment"),
           }),
@@ -1321,14 +1337,22 @@ export const Route = createFileRoute("/api/sofia/chat")({
               'Prepara a remarcação de um agendamento para um novo início (AÇÃO DE ESCRITA). Você NÃO remarca: esta ferramenta só gera a prévia (o fim vem da duração do serviço), e a tela mostra ao usuário os botões "Confirmar" e "Cancelar". Só o clique do usuário remarca; nunca diga que foi remarcado. Erros possíveis: appointment_not_found, invalid_date, reschedule_window_closed (dentro do prazo da política da loja: oriente a falar com a loja).',
             inputSchema: z.object({
               appointment_id: z.string().uuid(),
-              starts_at: z.string().describe("Novo início, ISO 8601 com timezone"),
+              starts_at: z
+                .string()
+                .describe(
+                  "Novo início: o starts_at devolvido por list_availability, sem mudar nada",
+                ),
             }),
             execute: audited(
               "reschedule_appointment",
-              async (input: { appointment_id: string; starts_at: string }) =>
-                prepararAcaoDaSofia("remarcar", async (escopo, contexto, m) =>
-                  m.prepararRemarcar(escopo, contexto, input, currentClientId ?? null),
-                ),
+              async (input: { appointment_id: string; starts_at: string }) => {
+                const hora = horaDoModelo(input.starts_at, fuso);
+                if (!hora.ok) return hora;
+                const pedido = { ...input, starts_at: hora.instante.toISOString() };
+                return prepararAcaoDaSofia("remarcar", async (escopo, contexto, m) =>
+                  m.prepararRemarcar(escopo, contexto, pedido, currentClientId ?? null),
+                );
+              },
             ),
             toModelOutput: visaoDoModelo("reschedule_appointment"),
           }),
@@ -1511,7 +1535,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
 
         const now = new Date();
         // dia na loja pelo relógio da loja (não depende do fuso do servidor)
-        const hojeLoja = hojeNaLoja(now);
+        const hojeLoja = hojeNaLoja(now, fuso);
         const amanhaLoja = somarDias(hojeLoja, 1);
 
         const contextBlock =
@@ -1529,7 +1553,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
 
         const systemPrompt =
           CONTEXT_PROMPTS[currentContext] +
-          `\n\nHoje é ${hojeLoja} no fuso ${FUSO_PLATAFORMA}. Amanhã é ${amanhaLoja}.` +
+          `\n\nHoje é ${hojeLoja} no fuso ${fuso}. Amanhã é ${amanhaLoja}.` +
           contextBlock +
           (persona && persona !== "default" ? `\nPersona UI (hint apenas): ${persona}.` : "") +
           // PR-009: briefing injection (auxiliary context only). Only present

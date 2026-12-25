@@ -143,7 +143,7 @@ function banco(equipe: string[] | "erro") {
           ai_memory_summary: null,
         },
       ],
-      shops: [{ id: LOJA_A, name: "Loja A" }],
+      shops: [{ id: LOJA_A, name: "Loja A", timezone: "America/Sao_Paulo" }],
       whatsapp_messages: [],
       whatsapp_media_pedidos: [
         {
@@ -289,7 +289,7 @@ describe("Teste de voz da Sofia: só a dona da loja (matriz rodada 2, caso 6)", 
   // a equipe da loja A inteira passa em is_shop_staff; a dona é outra régua (brizu_dona_da_loja)
   const comDona = (dona: boolean | "erro") =>
     makeSupabaseMock(
-      { shops: [{ id: LOJA_A, name: "Loja A" }] },
+      { shops: [{ id: LOJA_A, name: "Loja A", timezone: "America/Sao_Paulo" }] },
       {
         rpc: {
           is_shop_staff: () => ({ data: true, error: null }),
@@ -787,7 +787,7 @@ describe("IA do atendimento: o provedor não recebe nome completo nem telefone",
           },
         ],
         clients: [{ id: "ficha-1", name: "Maria Aparecida Souza" }],
-        shops: [{ id: LOJA_A, name: "Loja A" }],
+        shops: [{ id: LOJA_A, name: "Loja A", timezone: "America/Sao_Paulo" }],
         whatsapp_messages: [
           {
             conversation_id: CONVERSA_A,
@@ -868,7 +868,7 @@ function bancoQueGrava(
       conversa,
       conversaA({ id: CONVERSA_B, shop_id: LOJA_B, phone: "5511900000002" }),
     ],
-    shops: [{ id: LOJA_A, name: "Loja A" }],
+    shops: [{ id: LOJA_A, name: "Loja A", timezone: "America/Sao_Paulo" }],
     whatsapp_messages: [
       mensagem(M1, "10:00:00"),
       mensagem(M2, "10:05:00"),

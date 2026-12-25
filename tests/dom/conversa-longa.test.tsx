@@ -207,6 +207,7 @@ describe("a janela da conversa com anteriores", () => {
     <ChatWindow
       selectedConv={conv}
       shopId="loja-a"
+      fuso="America/Sao_Paulo"
       currentUserId="user-1"
       messages={messages}
       anteriores={{
