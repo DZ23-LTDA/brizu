@@ -97,6 +97,11 @@ BEGIN
   VALUES (v_l1, 'PESSOA-ALHEIA', '11944449999', v_p, 'SEGREDO-NOTA-ALHEIA') RETURNING id INTO v_fp;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id)
   VALUES (v_l2, 'Dona Cliente Na Dois', '11933330003', v_d) RETURNING id INTO v_fd;
+  INSERT INTO public.brizu_observacoes_da_ficha (client_id, shop_id, texto)
+  VALUES (v_ft1, v_l1, 'SEGREDO-OBSERVACAO-DA-EQUIPE');
+  -- 1904 = ano não informado: o ano não pode sair na exportação (20261124003143)
+  UPDATE public.clients SET birthday = '1904-03-05' WHERE id = v_ft1;
+  UPDATE public.clients SET birthday = '1990-03-05' WHERE id = v_ft2;
   INSERT INTO ids VALUES ('t', v_t), ('p', v_p), ('d', v_d), ('e', v_e), ('l1', v_l1), ('l2', v_l2),
     ('ft1', v_ft1), ('ft2', v_ft2), ('fp', v_fp), ('fd', v_fd);
 
@@ -288,6 +293,9 @@ BEGIN
   PERFORM pg_temp.confere(jsonb_array_length(a->'canais'->'chaves_de_acesso') = 1, 'passkeys');
   PERFORM pg_temp.confere(jsonb_array_length(a->'pedidos_de_exclusao') = 1, 'pedidos de exclusão');
 
+  -- aniversário sem ano não sai como 1904; com ano, sai inteiro (20261124003143)
+  PERFORM pg_temp.confere(position('1904-03-05' IN txt) = 0 AND position('05/03 (ano não informado)' IN txt) > 0
+    AND position('1990-03-05' IN txt) > 0, 'aniversário na exportação');
   -- nada de outra pessoa, de nota interna, de credencial nem do provedor
   PERFORM pg_temp.confere(position('SEGREDO' IN txt) = 0,
     'arquivo vaza nota interna, credencial ou id do provedor: ' || substring(txt FROM position('SEGREDO' IN txt) - 40 FOR 90));

@@ -87,7 +87,7 @@ DECLARE
   v_f2 constant uuid := gen_random_uuid();   -- ficha depois de conta com senha: NÃO liga
   v_f3 constant uuid := gen_random_uuid();   -- duas fichas compatíveis: NÃO liga
   v_f4 constant uuid := gen_random_uuid();   -- erro forçado: ficha gravada, pendente
-  v_f5 constant uuid := gen_random_uuid();   -- ficha que troca de e-mail: liga
+  v_f5 constant uuid := gen_random_uuid();   -- ficha que troca de e-mail: não liga
   v_f6 constant uuid := gen_random_uuid();   -- conta por telefone: liga pela ficha
   v_cf1 uuid; v_cf2 uuid; v_cf3a uuid; v_cf3b uuid; v_cf4 uuid; v_cf5 uuid; v_cf6 uuid;
   v_k7a constant uuid := gen_random_uuid();  -- conflito: dona do e-mail da ficha
@@ -174,30 +174,30 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-cad-dona-' || v_tag || '@teste.invalid');
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona, 'Prova cadastro', 'prova-cadastro-' || v_tag) RETURNING id INTO v_loja;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'C3', '11900000003', 'prova-cad-u3-' || v_tag || '@teste.invalid') RETURNING id INTO v_c3;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'C4', '11900000004', 'prova-cad-u4-' || v_tag || '@teste.invalid') RETURNING id INTO v_c4;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'C5', '11900000014', 'prova-cad-u5-' || v_tag || '@teste.invalid') RETURNING id INTO v_c5;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CG1', '11900000006', 'prova-cad-g1-' || v_tag || '@teste.invalid') RETURNING id INTO v_cg1;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CK1', '11900000016', 'prova-cad-k1-' || v_tag || '@teste.invalid') RETURNING id INTO v_ck1;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CP1', '11977770001', 'cp1-' || v_tag || '@teste.invalid') RETURNING id INTO v_cp1;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CP2', '11977770002', 'cp2-' || v_tag || '@teste.invalid') RETURNING id INTO v_cp2;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CX4', '11900000005', 'prova-cad-x4-' || v_tag || '@teste.invalid') RETURNING id INTO v_cx4;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CX5', '11900000007', 'prova-cad-x5-' || v_tag || '@teste.invalid') RETURNING id INTO v_cx5;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CF', '11900000008', 'prova-cad-falha-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'Cliente do telefone', '11955554444', 'outra-pessoa-' || v_tag || '@teste.invalid') RETURNING id INTO v_cfone;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CP3', '11977770003', 'cp3-' || v_tag || '@teste.invalid') RETURNING id INTO v_cp3;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CE3', '11900000031', 'prova-cad-e3-' || v_tag || '@teste.invalid') RETURNING id INTO v_ce3;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CE4', '11900000041', 'prova-cad-e4-' || v_tag || '@teste.invalid') RETURNING id INTO v_ce4;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CE5', '11900000061', 'prova-cad-e5-' || v_tag || '@teste.invalid') RETURNING id INTO v_ce5;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CG2', '11900000091', 'prova-cad-g2-' || v_tag || '@teste.invalid') RETURNING id INTO v_cg2;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CT1', '11977770021', 'ct1-' || v_tag || '@teste.invalid') RETURNING id INTO v_ct1;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CV2', '11900000092', 'prova-cad-v2-' || v_tag || '@teste.invalid') RETURNING id INTO v_cv2;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CS1', '11900000081', 'prova-cad-s1-' || v_tag || '@teste.invalid') RETURNING id INTO v_cs1;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CS2', '11977770011', 'cs2-' || v_tag || '@teste.invalid') RETURNING id INTO v_cs2;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CE6', '11900000071', 'prova-cad-e6-' || v_tag || '@teste.invalid') RETURNING id INTO v_ce6;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CJ1', '11977770009', 'cj1-' || v_tag || '@teste.invalid') RETURNING id INTO v_cj1;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CD1', '11900000051', 'prova-cad-dup-' || v_tag || '@teste.invalid') RETURNING id INTO v_cd1;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CD2', '11900000052', 'prova-cad-dup-' || v_tag || '@teste.invalid') RETURNING id INTO v_cd2;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'C3', '11900000003', 'prova-cad-u3-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_c3;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'C4', '11900000004', 'prova-cad-u4-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_c4;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'C5', '11900000014', 'prova-cad-u5-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_c5;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CG1', '11900000006', 'prova-cad-g1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cg1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CK1', '11900000016', 'prova-cad-k1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ck1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CP1', '11977770001', 'cp1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cp1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CP2', '11977770002', 'cp2-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cp2;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CX4', '11900000005', 'prova-cad-x4-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cx4;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CX5', '11900000007', 'prova-cad-x5-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cx5;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CF', '11900000008', 'prova-cad-falha-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cf;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'Cliente do telefone', '11955554444', 'outra-pessoa-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cfone;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CP3', '11977770003', 'cp3-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cp3;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CE3', '11900000031', 'prova-cad-e3-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ce3;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CE4', '11900000041', 'prova-cad-e4-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ce4;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CE5', '11900000061', 'prova-cad-e5-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ce5;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CG2', '11900000091', 'prova-cad-g2-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cg2;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CT1', '11977770021', 'ct1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ct1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CV2', '11900000092', 'prova-cad-v2-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cv2;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CS1', '11900000081', 'prova-cad-s1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cs1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CS2', '11977770011', 'cs2-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cs2;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CE6', '11900000071', 'prova-cad-e6-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ce6;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CJ1', '11977770009', 'cj1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cj1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CD1', '11900000051', 'prova-cad-dup-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cd1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'CD2', '11900000052', 'prova-cad-dup-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cd2;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.carimbar_restantes();
 
@@ -284,8 +284,8 @@ BEGIN
      OR (SELECT desistiu_em FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_e6 AND canal = 'email') IS NULL THEN
     RAISE EXCEPTION 'a rotina não pode ligar o e-mail novo de uma troca sem código (marca sem valor anterior)';
   END IF;
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'CE6b', '11900000072', 'prova-cad-e6-' || v_tag || '@teste.invalid') RETURNING id INTO v_ce6b;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'CE6b', '11900000072', 'prova-cad-e6-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ce6b;
   IF pg_temp.ligado(v_ce6b) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha nova com o e-mail trocado sem prova não pode ser ligada à conta';
   END IF;
@@ -467,8 +467,8 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_app_meta_data)
   VALUES (v_f1, 'prova-cad-f1-' || v_tag || '@teste.invalid', now(), '{"provider":"google"}');
   PERFORM pg_temp.sessao(v_f1);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'F1', '11900000101', 'Prova-Cad-F1-' || v_tag || '@teste.invalid ')
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'F1', '11900000101', 'Prova-Cad-F1-' || v_tag || '@teste.invalid ', true)
   RETURNING id INTO v_cf1;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_cf1) IS DISTINCT FROM v_f1 THEN
@@ -491,8 +491,8 @@ BEGIN
     RAISE EXCEPTION 'a conta OAuth (identidade google) deveria ter is_sso_user = false';
   END IF;
   PERFORM pg_temp.sessao(v_oauth1);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'OAUTH1', '11900000108', 'prova-cad-oauth1-' || v_tag || '@teste.invalid') RETURNING id INTO v_coauth1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'OAUTH1', '11900000108', 'prova-cad-oauth1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_coauth1;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_coauth1) IS DISTINCT FROM v_oauth1 THEN
     RAISE EXCEPTION 'ficha do titular de conta OAuth gravada pelo GoTrue deveria ligar';
@@ -503,8 +503,8 @@ BEGIN
   VALUES (v_sso1, 'authenticated', 'authenticated', 'prova-cad-sso1-' || v_tag || '@teste.invalid', now(), true,
           '{"provider":"google","providers":["google"]}');
   PERFORM pg_temp.sessao(v_sso1);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'SSO1', '11900000109', 'prova-cad-sso1-' || v_tag || '@teste.invalid') RETURNING id INTO v_csso1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'SSO1', '11900000109', 'prova-cad-sso1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_csso1;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_csso1) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha não pode ligar conta de SSO corporativo (is_sso_user = true)';
@@ -525,8 +525,8 @@ BEGIN
   RESET SESSION AUTHORIZATION;
   SET LOCAL ROLE postgres;
   PERFORM pg_temp.sessao(v_tel2);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'CONF-SSO', '(11) 97777-0301', 'prova-cad-sso2-' || v_tag || '@teste.invalid') RETURNING id INTO v_cconf;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'CONF-SSO', '(11) 97777-0301', 'prova-cad-sso2-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cconf;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_cconf) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha com o e-mail de uma conta SSO não pode ser ligada ao dono do telefone pelo gatilho';
@@ -537,8 +537,8 @@ BEGIN
   END IF;
   -- conta SSO cujo metadado diz google, com a ficha JÁ na loja: SSO nunca é
   -- alvo, nem no cadastro, nem pela ligação direta
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'SSO3', '11900000110', 'prova-cad-sso3-' || v_tag || '@teste.invalid') RETURNING id INTO v_csso3;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'SSO3', '11900000110', 'prova-cad-sso3-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_csso3;
   INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, is_sso_user, raw_app_meta_data)
   VALUES (v_sso3, 'authenticated', 'authenticated', 'prova-cad-sso3-' || v_tag || '@teste.invalid', now(), true,
           '{"provider":"google","providers":["google"]}');
@@ -560,8 +560,8 @@ BEGIN
   INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_f2, 'prova-cad-f2-' || v_tag || '@teste.invalid', '$2a$10$abcdefghijklmnopqrstuv', now(), now(), '{"provider":"email"}');
   PERFORM pg_temp.sessao(v_f2);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'F2', '11900000102', 'prova-cad-f2-' || v_tag || '@teste.invalid')
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'F2', '11900000102', 'prova-cad-f2-' || v_tag || '@teste.invalid', true)
   RETURNING id INTO v_cf2;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_cf2) IS NOT NULL THEN
@@ -571,32 +571,35 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_app_meta_data)
   VALUES (v_f3, 'prova-cad-f3-' || v_tag || '@teste.invalid', now(), '{"provider":"google"}');
   SET LOCAL session_replication_role = replica;
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'F3a', '11900000103', 'prova-cad-f3-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf3a;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'F3a', '11900000103', 'prova-cad-f3-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cf3a;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.carimbar_restantes();
   PERFORM pg_temp.sessao(v_f3);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'F3b', '11900000104', 'prova-cad-f3-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf3b;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'F3b', '11900000104', 'prova-cad-f3-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cf3b;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_cf3a) IS NOT NULL OR pg_temp.ligado(v_cf3b) IS NOT NULL
      OR coalesce((SELECT ultimo_erro FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_f3), '') NOT LIKE 'ambiguo:%' THEN
     RAISE EXCEPTION 'duas fichas compatíveis na loja não podem ser ligadas e a conta deveria ficar pendente';
   END IF;
-  -- troca de e-mail da ficha para o de uma conta sem senha: liga (UPDATE)
+  -- troca de e-mail da ficha para o de uma conta sem senha: NÃO liga (o e-mail
+  -- trocado perde a origem "informado pelo cliente", 20261124003143)
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_app_meta_data)
   VALUES (v_f5, 'prova-cad-f5-' || v_tag || '@teste.invalid', now(), '{"provider":"google"}');
   SET LOCAL session_replication_role = replica;
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'F5', '11900000105', 'antigo-f5-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf5;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'F5', '11900000105', 'antigo-f5-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cf5;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.carimbar_restantes();
   PERFORM pg_temp.sessao(v_f5);
   UPDATE public.clients SET email = 'prova-cad-f5-' || v_tag || '@teste.invalid' WHERE id = v_cf5;
   PERFORM pg_temp.sessao(NULL);
-  IF pg_temp.ligado(v_cf5) IS DISTINCT FROM v_f5 THEN
-    RAISE EXCEPTION 'ficha que passa a ter o e-mail de uma conta sem senha deveria ser ligada';
+  IF pg_temp.ligado(v_cf5) IS NOT NULL THEN
+    RAISE EXCEPTION 'e-mail trocado na ficha não pode ligá-la a uma conta';
   END IF;
+  -- conta sem ficha voltaria à fila do retroativo, conferido no fim
+  DELETE FROM auth.users WHERE id = v_f5;
   -- conta por telefone (código, sem senha, Auth grava 55...): a ficha com o
   -- telefone nacional liga
   INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data)
@@ -627,8 +630,8 @@ BEGIN
      OR NOT public.is_shop_member(v_loja, auth.uid()) THEN
     RAISE EXCEPTION 'a sessão simulada deveria ser de um membro da loja, diferente do cliente';
   END IF;
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'H1b', '11900000302', 'prova-cad-h1-' || v_tag || '@teste.invalid') RETURNING id INTO v_ch1b;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'H1b', '11900000302', 'prova-cad-h1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ch1b;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_ch1b) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha gravada pela equipe (membro logado) não pode ligar a conta do cliente';
@@ -640,8 +643,8 @@ BEGIN
     RAISE EXCEPTION 'a rotina não pode ligar a ficha gravada pela equipe depois da prova';
   END IF;
   PERFORM pg_temp.sessao(NULL);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'H1a', '11900000301', 'prova-cad-h1-' || v_tag || '@teste.invalid') RETURNING id INTO v_ch1a;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'H1a', '11900000301', 'prova-cad-h1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ch1a;
   IF pg_temp.ligado(v_ch1a) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha gravada sem sessão (anon) não pode ligar a conta de outra pessoa';
   END IF;
@@ -650,15 +653,15 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_app_meta_data)
   VALUES (v_h2, 'prova-cad-h2-' || v_tag || '@teste.invalid', now(), '{"provider":"google"}');
-  INSERT INTO public.clients (shop_id, name, phone, email, created_at)
-  VALUES (v_loja, 'H2velha', '11900000303', 'prova-cad-h2-' || v_tag || '@teste.invalid', now() - interval '2 hours')
+  INSERT INTO public.clients (shop_id, name, phone, email, created_at, email_informado_pelo_cliente)
+  VALUES (v_loja, 'H2velha', '11900000303', 'prova-cad-h2-' || v_tag || '@teste.invalid', now() - interval '2 hours', true)
   RETURNING id INTO v_ch2v;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.carimbar_restantes();
   INSERT INTO private.brizu_cadastro_ligacao_pendente (user_id, canal, tentativas, ultimo_erro, valor, criado_em)
   VALUES (v_h2, 'email', 1, 'P0001: falha simulada', 'prova-cad-h2-' || v_tag || '@teste.invalid', now() - interval '1 hour');
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'H2nova', '11900000304', 'prova-cad-h2-' || v_tag || '@teste.invalid') RETURNING id INTO v_ch2n;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'H2nova', '11900000304', 'prova-cad-h2-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ch2n;
   PERFORM private.brizu_cadastro_religar_pendentes();
   IF pg_temp.ligado(v_ch2v) IS DISTINCT FROM v_h2 OR pg_temp.ligado(v_ch2n) IS NOT NULL THEN
     RAISE EXCEPTION 'a rotina deveria ligar só a ficha criada até a prova (velha %, nova %)',
@@ -678,8 +681,8 @@ BEGIN
   RESET SESSION AUTHORIZATION;
   SET LOCAL ROLE postgres;
   PERFORM pg_temp.sessao(v_k7a);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'K7', '(11) 97777-0071', 'prova-cad-k7a-' || v_tag || '@teste.invalid') RETURNING id INTO v_ck7;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'K7', '(11) 97777-0071', 'prova-cad-k7a-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ck7;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_ck7) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha com e-mail de uma conta e telefone de outra não pode ser ligada pelo gatilho';
@@ -700,8 +703,8 @@ BEGIN
   INSERT INTO auth.users (id, phone, phone_confirmed_at, encrypted_password, raw_app_meta_data)
   VALUES (v_k7c, '5511977770072', now(), 'hash-de-teste', '{"provider":"phone"}');
   PERFORM pg_temp.sessao(v_k7d);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'K7C', '(11) 97777-0072', 'prova-cad-k7d-' || v_tag || '@teste.invalid') RETURNING id INTO v_ck7c;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'K7C', '(11) 97777-0072', 'prova-cad-k7d-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ck7c;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_ck7c) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha cujo telefone é de uma conta com senha não pode ser ligada à dona do e-mail';
@@ -715,8 +718,8 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_app_meta_data)
   VALUES (v_a1, 'prova-cad-a1-' || v_tag || '@teste.invalid', now(), '{"provider":"email"}');
   PERFORM pg_temp.sessao(v_a1);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'A1', '11900000201', 'prova-cad-a1-' || v_tag || '@teste.invalid') RETURNING id INTO v_ca1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'A1', '11900000201', 'prova-cad-a1-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ca1;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_ca1) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha não pode ligar conta confirmada sem evidência de posse do canal';
@@ -740,8 +743,8 @@ BEGIN
   -- e o canal fica "requer prova nova"
   INSERT INTO auth.users (id, email, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_b1, 'prova-cad-b1-' || v_tag || '@teste.invalid', now(), '{"provider":"email"}');
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'B1', '11900000211', 'prova-cad-b1novo-' || v_tag || '@teste.invalid') RETURNING id INTO v_cb1;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'B1', '11900000211', 'prova-cad-b1novo-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cb1;
   UPDATE auth.users SET email = 'prova-cad-b1novo-' || v_tag || '@teste.invalid' WHERE id = v_b1;
   UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_b1;
   IF pg_temp.ligado(v_cb1) IS NOT NULL
@@ -771,8 +774,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_app_meta_data)
   VALUES (v_a2, 'prova-cad-a2-' || v_tag || '@teste.invalid', now(), '{"provider":"google"}');
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'A2', '11900000202', 'prova-cad-a2-' || v_tag || '@teste.invalid') RETURNING id INTO v_ca2;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'A2', '11900000202', 'prova-cad-a2-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_ca2;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.carimbar_restantes();
   INSERT INTO private.brizu_cadastro_ligacao_pendente (user_id, canal, tentativas, ultimo_erro, valor)
@@ -812,8 +815,8 @@ BEGIN
   RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
   AS $f$ BEGIN RAISE EXCEPTION 'falha simulada da ficha'; END $f$;
   PERFORM pg_temp.sessao(v_f4);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'F4', '11900000106', 'prova-cad-f4-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf4;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'F4', '11900000106', 'prova-cad-f4-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cf4;
   PERFORM pg_temp.sessao(NULL);
   EXECUTE v_def;
   IF v_cf4 IS NULL OR pg_temp.ligado(v_cf4) IS NOT NULL
@@ -835,8 +838,8 @@ BEGIN
   RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
   AS $f$ BEGIN RAISE EXCEPTION 'trava simulada da ficha' USING ERRCODE = '55P03'; END $f$;
   PERFORM pg_temp.sessao(v_ft);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'FT', '11900000107', 'prova-cad-ft-' || v_tag || '@teste.invalid') RETURNING id INTO v_cft;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'FT', '11900000107', 'prova-cad-ft-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cft;
   PERFORM pg_temp.sessao(NULL);
   EXECUTE v_def;
   SELECT * INTO r FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_ft;
@@ -862,8 +865,8 @@ BEGIN
   VALUES (v_x6, 'prova-cad-x6-' || v_tag || '@teste.invalid', '{"provider":"google"}', now(), 'hash-de-teste');
   INSERT INTO auth.users (id, email, raw_app_meta_data, email_confirmed_at, is_sso_user)
   VALUES (v_x7, 'prova-cad-x7-' || v_tag || '@teste.invalid', '{"provider":"google"}', now(), true);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'X7', '11900000111', 'prova-cad-x7-' || v_tag || '@teste.invalid') RETURNING id INTO v_cx7;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'X7', '11900000111', 'prova-cad-x7-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cx7;
   INSERT INTO public.user_roles (user_id, role) VALUES (v_x2, 'owner'), (v_x3, 'user');
   INSERT INTO public.profiles (id, full_name) VALUES (v_x3, 'Nome Antigo');
   SET LOCAL session_replication_role = origin;

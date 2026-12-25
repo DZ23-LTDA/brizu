@@ -100,8 +100,8 @@ BEGIN
   VALUES (v_dona, 'Prova envio 2', 'prova-envio-2-' || v_tag) RETURNING id INTO v_loja2;
 
   -- ── conta com senha + confirmação automática: NÃO liga ───────────────────
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'AUTO', '11988881301', 'prova-envio-auto-' || v_tag || '@teste.invalid') RETURNING id INTO v_cauto;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'AUTO', '11988881301', 'prova-envio-auto-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cauto;
   INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, raw_app_meta_data)
   VALUES (v_auto, 'prova-envio-auto-' || v_tag || '@teste.invalid', v_senha, now(), '{"provider":"email"}');
   IF pg_temp.ligado(v_cauto) IS NOT NULL OR pg_temp.prova(v_auto, 'email') IS NOT NULL THEN
@@ -116,8 +116,8 @@ BEGIN
     RAISE EXCEPTION 'sem prova de envio a conta não pode ser desarmada';
   END IF;
   PERFORM pg_temp.sessao(v_auto);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja2, 'AUTO2', '11988881302', 'prova-envio-auto-' || v_tag || '@teste.invalid') RETURNING id INTO v_cauto2;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja2, 'AUTO2', '11988881302', 'prova-envio-auto-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cauto2;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_cauto2) IS NOT NULL THEN
     RAISE EXCEPTION 'ficha criada depois de conta com senha sem prova de envio não pode ligar';
@@ -125,8 +125,8 @@ BEGIN
   -- um reenvio DEPOIS da confirmação (o carimbo vem depois) também não é prova
   UPDATE auth.users SET confirmation_sent_at = now() + interval '1 second' WHERE id = v_auto;
   PERFORM pg_temp.sessao(v_auto);
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja2, 'AUTO3', '11988881303', 'prova-envio-auto-' || v_tag || '@teste.invalid') RETURNING id INTO v_cauto3;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja2, 'AUTO3', '11988881303', 'prova-envio-auto-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cauto3;
   PERFORM pg_temp.sessao(NULL);
   IF pg_temp.ligado(v_cauto3) IS NOT NULL OR pg_temp.prova(v_auto, 'email') IS NOT NULL THEN
     RAISE EXCEPTION 'reenvio depois da confirmação automática não vira prova';
@@ -324,8 +324,8 @@ BEGIN
   END IF;
 
   -- ── SSO corporativo nunca liga nem ganha prova ───────────────────────────
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'SSO', '11988881351', 'prova-envio-sso-' || v_tag || '@teste.invalid') RETURNING id INTO v_csso;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'SSO', '11988881351', 'prova-envio-sso-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_csso;
   INSERT INTO auth.users (id, email, is_sso_user, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_sso, 'prova-envio-sso-' || v_tag || '@teste.invalid', true, now() - interval '1 minute', '{"provider":"sso:prova"}');
   UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_sso;
@@ -335,8 +335,8 @@ BEGIN
 
   -- ── cadastro comum por e-mail COM senha, confirmado pelo link ────────────
   -- (o custo aceito da mitigação: a senha escolhida também é apagada)
-  INSERT INTO public.clients (shop_id, name, phone, email)
-  VALUES (v_loja, 'EMAIL', '11988881401', 'prova-envio-email-' || v_tag || '@teste.invalid') RETURNING id INTO v_cemail;
+  INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
+  VALUES (v_loja, 'EMAIL', '11988881401', 'prova-envio-email-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_cemail;
   INSERT INTO auth.users (id, email, encrypted_password, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_email, 'prova-envio-email-' || v_tag || '@teste.invalid', v_senha, now() - interval '1 minute', '{"provider":"email"}');
   UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_email;

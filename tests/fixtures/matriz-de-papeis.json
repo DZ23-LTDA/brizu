@@ -1,5 +1,5 @@
 {
-  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa; 'servidor' é provada em tests/unit/matriz-de-papeis-servidor.test.ts, chamando a função do servidor direto, sem a tela, com o banco falso de cada papel; 'declarada' registra a regra vigente sem prova própria nesta matriz e diz em 'provado_em' onde ela já é provada. As ações com 'rodada': 2 vêm do levantamento de 24/12 e o 'item' delas é o número do caso nele. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'regra' diz de onde vem o esperado e quem decidiu.",
+  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24, e R62 como item 62): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa; 'servidor' é provada em tests/unit/matriz-de-papeis-servidor.test.ts, chamando a função do servidor direto, sem a tela, com o banco falso de cada papel; 'declarada' registra a regra vigente sem prova própria nesta matriz e diz em 'provado_em' onde ela já é provada. As ações com 'rodada': 2 vêm do levantamento de 24/12 e o 'item' delas é o número do caso nele. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'regra' diz de onde vem o esperado e quem decidiu.",
   "papeis": [
     "dona",
     "admin",
@@ -214,6 +214,20 @@
       "prova": "tela",
       "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona) (grupo B): a Agenda só oferece desfazer falta à gerência, como brizu_desfazer_falta (20261124001880).",
       "permitido": ["dona", "admin", "gerente"]
+    },
+    {
+      "acao": "ler_observacao_da_ficha",
+      "item": 62,
+      "rota": "/admin/clientes",
+      "regra": "Decisão do orquestrador (24/12, R62): a observação geral da ficha é só da equipe (dona, administração, gerência, recepção). No banco: public.brizu_observacoes_da_ficha, política \"observacao: equipe le\" (is_shop_staff), migração 20261124003143. O cliente nunca lê; o profissional passa a ler depois, com o registro de acesso da 20261124003170.",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "salvar_ficha_com_observacao",
+      "item": 62,
+      "rota": "/admin/clientes",
+      "regra": "Decisão do orquestrador (24/12, R62): a equipe edita nome, aniversário, e-mail e observação pela ficha (src/lib/clientes/ficha-do-cliente.ts, salvarFicha). No banco: public.brizu_salvar_ficha, SECURITY INVOKER, sob as políticas de clients e de brizu_observacoes_da_ficha (is_shop_staff).",
+      "permitido": ["dona", "admin", "gerente", "recepcao"]
     }
   ]
 }

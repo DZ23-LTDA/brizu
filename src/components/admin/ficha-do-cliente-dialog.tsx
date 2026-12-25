@@ -161,7 +161,7 @@ export function FichaDoClienteDialog({
     setSalvando(true);
     setErroAoSalvar(null);
     try {
-      await salvarFicha(supabase, shopId, carregada, conferido.dados);
+      await salvarFicha(supabase, carregada, conferido.dados);
       toast.success("Ficha salva.");
       // prefixo da chave da lista de Clientes (o nome e o e-mail aparecem lá)
       void qc.invalidateQueries({ queryKey: ["clientes", shopId] });

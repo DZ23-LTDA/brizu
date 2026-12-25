@@ -14,10 +14,13 @@ describe("selos do cartão da agenda", () => {
 
   it("observação na ficha: o sinal vem primeiro; em branco não conta", () => {
     expect(
-      selosDoCliente({ notes: "alergia", birthday: "1990-12-01" }, "2026-12-01", false),
+      selosDoCliente(
+        { observacao: { texto: "alergia" }, birthday: "1990-12-01" },
+        "2026-12-01",
+        false,
+      ),
     ).toEqual(["observacao", "aniversario_hoje"]);
-    expect(selosDoCliente({ notes: "  " }, "2026-12-01", false)).toEqual([]);
-    expect(selosDoCliente({ notes: null }, "2026-12-01", false)).toEqual([]);
+    expect(selosDoCliente({ observacao: null }, "2026-12-01", false)).toEqual([]);
   });
 
   it("aniversário no dia do atendimento", () => {

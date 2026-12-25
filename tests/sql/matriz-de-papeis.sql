@@ -1,5 +1,5 @@
 -- Matriz de permissão por papel na loja, pela API de verdade (PLANO-BRIZU R59
--- itens 11 a 15, R24). A fonte do esperado é tests/fixtures/matriz-de-papeis.json:
+-- itens 11 a 15, R24; R62 como item 62). A fonte do esperado é tests/fixtures/matriz-de-papeis.json:
 -- a tabela "matriz" abaixo é a cópia das ações de camada 'api' (as de camada
 -- 'tela' são provadas no unit), e tests/unit/matriz-de-papeis.test.ts reprova se
 -- as duas divergirem. Cada célula (ação x papel) roda numa sessão
@@ -53,7 +53,9 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('previa_do_esperado_em_caixa_confere', 14, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
     ('fechar_caixa', 14, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
     ('ler_comissoes_de_outro_profissional', 15, ARRAY['dona']),
-    ('ler_lancamentos_financeiros', 15, ARRAY['dona'])
+    ('ler_lancamentos_financeiros', 15, ARRAY['dona']),
+    ('ler_observacao_da_ficha', 62, ARRAY['dona', 'admin', 'gerente', 'recepcao']),
+    ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'admin', 'gerente', 'recepcao'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -97,6 +99,7 @@ BEGIN
   INSERT INTO public.services (shop_id, name) VALUES (v_loja, 'Corte Prova') RETURNING id INTO v_srv;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Prova', '+5511900000001')
     RETURNING id INTO v_cli;
+  INSERT INTO public.brizu_observacoes_da_ficha (client_id, shop_id, texto) VALUES (v_cli, v_loja, 'Prefere manhã');
 
   -- atendimentos do colega: um de 3 dias atrás e um de hoje, os dois com preço
   v_ini := date_trunc('day', statement_timestamp() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo';
@@ -150,7 +153,9 @@ BEGIN
       AND has_column_privilege('authenticated', 'public.client_packages', 'status', 'UPDATE')
       AND has_table_privilege('authenticated', 'public.service_packages', 'UPDATE')
       AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')
-      AND has_function_privilege('authenticated', 'public.brizu_previa_do_caixa(uuid)', 'EXECUTE')) THEN
+      AND has_function_privilege('authenticated', 'public.brizu_previa_do_caixa(uuid)', 'EXECUTE')
+      AND has_table_privilege('authenticated', 'public.brizu_observacoes_da_ficha', 'SELECT')
+      AND has_function_privilege('authenticated', 'public.brizu_salvar_ficha(uuid, timestamptz, text, text, date, text)', 'EXECUTE')) THEN
     RAISE EXCEPTION 'FALHOU: authenticated sem GRANT numa tabela ou RPC que a matriz mede';
   END IF;
   -- e o que a 20261124003125 tirou de propósito (apagar e gravar o saldo direto
@@ -184,6 +189,13 @@ BEGIN
     RAISE EXCEPTION 'FALHOU: authenticated ou anon chama private.brizu_esperado_do_caixa por fora';
   END IF;
 END $$;
+
+-- a versão atual da ficha, lida por fora da RLS: quem não enxerga a ficha é
+-- barrado pelo papel, não por ter mandado uma versão errada
+CREATE FUNCTION pg_temp.versao_do_cliente() RETURNS timestamptz LANGUAGE sql STABLE SECURITY DEFINER AS $f$
+  SELECT updated_at FROM public.clients WHERE id = (SELECT id FROM ids WHERE nome = 'cliente')
+$f$;
+GRANT EXECUTE ON FUNCTION pg_temp.versao_do_cliente() TO PUBLIC;
 
 -- uma ação, como o papel da sessão atual; true se passou. Recusa de privilégio
 -- (anon sem GRANT, RPC que barra o papel) conta como não passou. O desfazer usa
@@ -223,6 +235,24 @@ BEGIN
     SELECT CASE WHEN sum(f.amount_cents) = 1400 THEN 1 ELSE 0 END INTO n
       FROM (SELECT kind, amount_cents, entry_date, category_id FROM public.finance_entries
              WHERE shop_id = pg_temp.id('loja')) f;
+  WHEN 'ler_observacao_da_ficha' THEN
+    -- a ficha e a agenda (lerFicha, src/lib/clientes/ficha-do-cliente.ts)
+    SELECT count(*) INTO n FROM public.brizu_observacoes_da_ficha
+     WHERE client_id = pg_temp.id('cliente') AND texto = 'Prefere manhã';
+  WHEN 'salvar_ficha_com_observacao' THEN
+    -- o Salvar da ficha (salvarFicha), sobre a versão de verdade; conferido e desfeito
+    BEGIN
+      IF public.brizu_salvar_ficha(pg_temp.id('cliente'), pg_temp.versao_do_cliente(), 'Cliente Prova Dois',
+                                   NULL, NULL, 'Prefere tarde') = 'ok' THEN
+        SELECT count(*) INTO n FROM public.clients c JOIN public.brizu_observacoes_da_ficha o ON o.client_id = c.id
+         WHERE c.id = pg_temp.id('cliente') AND c.name = 'Cliente Prova Dois' AND o.texto = 'Prefere tarde';
+        IF n IS DISTINCT FROM 1 THEN
+          RAISE EXCEPTION 'FALHOU: brizu_salvar_ficha devolveu ok sem gravar a ficha e a observação';
+        END IF;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
   WHEN 'previa_do_esperado_em_caixa_confere' THEN
     -- a prévia que a tela pede (brizu_previa_do_caixa, src/routes/_authenticated/admin/caixa.tsx)...
     v := public.brizu_previa_do_caixa(pg_temp.id('caixa'));

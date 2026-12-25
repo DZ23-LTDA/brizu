@@ -389,3 +389,33 @@ select case
                     or coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') like '%before-after%')) as politicas_outras,
            exists (select 1 from storage.buckets b where b.id = 'before-after' and b.public) as bucket_publico
   ) passo5;
+
+-- 6) TRAVA: a observação saiu de clients (20261124003143). Dá ERRO se sobrou texto em clients.notes,
+--    se o cliente, o anônimo ou qualquer um lê a tabela nova sem a política da equipe, se a API pode
+--    marcar a origem do e-mail ou se um dos gatilhos está desligado. Tudo certo = uma linha "ok".
+select case
+         when sobraram = 0 and rls and politicas = 4 and total = 4 and not anonimo and not marca and gatilhos = 3
+           then 'ok: observação só da equipe (' || movidas || ' fichas com observação)'
+         else ('BLOQUEADOR observação da ficha: sobraram=' || sobraram || ' rls=' || rls || ' politicas=' || politicas || '/' || total
+               || ' anonimo=' || anonimo || ' marca=' || marca || ' gatilhos=' || gatilhos)::int::text
+       end as resultado
+  from (
+    select (select count(*) from public.clients where notes is not null) as sobraram,
+           (select count(*) from public.brizu_observacoes_da_ficha) as movidas,
+           (select relrowsecurity from pg_class
+             where oid = 'public.brizu_observacoes_da_ficha'::regclass) as rls,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'brizu_observacoes_da_ficha'
+               and roles = '{authenticated}'
+               and coalesce(qual, with_check) like '%is_shop_staff%') as politicas,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'brizu_observacoes_da_ficha') as total,
+           has_any_column_privilege('anon', 'public.brizu_observacoes_da_ficha', 'SELECT') as anonimo,
+           has_column_privilege('authenticated', 'public.clients', 'email_informado_pelo_cliente', 'UPDATE') as marca,
+           (select count(*) from pg_trigger
+             where tgenabled <> 'D' and not tgisinternal
+               and (tgrelid, tgname) in (
+                 ('public.clients'::regclass, 'a1_brizu_nota_saiu_da_ficha'),
+                 ('public.clients'::regclass, 'a2_brizu_origem_do_email'),
+                 ('public.brizu_observacoes_da_ficha'::regclass, 'brizu_observacao_da_ficha'))) as gatilhos
+  ) passo6;

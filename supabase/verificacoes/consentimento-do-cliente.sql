@@ -271,9 +271,9 @@ SELECT pg_temp.recusa(format('SELECT public.brizu_definir_meu_consentimento(%L, 
 RESET ROLE;
 
 -- 9c) o caminho inteiro do cúmplice, pelas mãos da equipe: ela não liga a ficha
---     direto, mas põe o e-mail dele numa ficha com o telefone de outra pessoa; ao
---     confirmar o e-mail o sistema liga a ficha. Antes, ele aceitava e a campanha
---     alcançava o número da vítima
+--     direto, e o e-mail dele que ela põe numa ficha com o telefone de outra pessoa
+--     não a liga quando ele confirma o e-mail (20261124003143). Mesmo que a ficha
+--     estivesse ligada a ele, o aceite pelo número da vítima é recusado
 INSERT INTO auth.users (id, instance_id, aud, role, email, confirmation_sent_at, created_at, updated_at)
 VALUES (pg_temp.id(20), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
         'consentimento-20@teste.invalid', now() - interval '1 minute', now(), now());
@@ -286,13 +286,13 @@ INSERT INTO public.clients (id, shop_id, name, phone, email) VALUES
   (pg_temp.id(1020), pg_temp.id(100), 'Vítima', '61991110000', 'consentimento-20@teste.invalid');
 RESET ROLE;
 UPDATE auth.users SET email_confirmed_at = now() WHERE id = pg_temp.id(20);
-DO $ligou_a_ficha$
+DO $nao_ligou_a_ficha$
 BEGIN
-  IF (SELECT auth_user_id FROM public.clients WHERE id = pg_temp.id(1020))
-     IS DISTINCT FROM pg_temp.id(20) THEN
-    RAISE EXCEPTION 'FALHOU: o cenário não ligou a ficha ao cúmplice; a prova não vale';
+  IF (SELECT auth_user_id FROM public.clients WHERE id = pg_temp.id(1020)) IS NOT NULL THEN
+    RAISE EXCEPTION 'FALHOU: o e-mail digitado pela equipe ligou a ficha da vítima ao cúmplice';
   END IF;
-END $ligou_a_ficha$;
+END $nao_ligou_a_ficha$;
+UPDATE public.clients SET auth_user_id = pg_temp.id(20) WHERE id = pg_temp.id(1020);
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.como(20);
 SELECT pg_temp.recusa(format('SELECT public.brizu_definir_meu_consentimento(%L, true, %L)', pg_temp.id(100), '1'),

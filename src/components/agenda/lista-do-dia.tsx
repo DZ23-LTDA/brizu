@@ -17,7 +17,7 @@ export type AtendimentoDaLista = {
   professional_id: string | null;
   professional?: { name: string } | null;
   service?: { name: string } | null;
-  client?: { name: string; phone?: string | null; notes?: string | null } | null;
+  client?: { name: string; phone?: string | null; observacao?: { texto: string } | null } | null;
 };
 
 /**
@@ -70,7 +70,7 @@ export function CartaoDeAtendimento({
           {situacao.label}
         </Badge>
         <span className="text-sm tabular-nums">{formatMoney(a.price)}</span>
-        {a.client?.notes?.trim() && (
+        {a.client?.observacao && (
           <span title={ROTULO_SELO.observacao} data-selo="observacao">
             <StickyNote className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">{ROTULO_SELO.observacao}</span>

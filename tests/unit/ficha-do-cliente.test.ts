@@ -155,7 +155,7 @@ describe("validação da ficha", () => {
 function bancoFalso(resultado: { data: unknown; error: unknown }) {
   const chamadas: Array<[string, unknown[]]> = [];
   const elo: Record<string, unknown> = {};
-  for (const nome of ["from", "select", "update", "eq", "order", "range"]) {
+  for (const nome of ["from", "select", "eq", "order", "range", "rpc"]) {
     elo[nome] = (...args: unknown[]) => {
       chamadas.push([nome, args]);
       return elo;
@@ -175,7 +175,7 @@ describe("leitura e gravação da ficha", () => {
         phone: "61999990000",
         email: "a@b.co",
         birthday: null,
-        notes: "obs",
+        observacao: { texto: "obs" },
         auth_user_id: "u1",
         user_id: null,
         updated_at: "v1",
@@ -189,6 +189,15 @@ describe("leitura e gravação da ficha", () => {
     expect(chamadas).toContainEqual(["eq", ["id", "f1"]]);
   });
 
+  it("a observação vem da tabela da equipe; a coluna antiga da ficha não é lida", async () => {
+    const linha = { id: "f1", auth_user_id: null, user_id: null, updated_at: "v1" };
+    const { banco, chamadas } = bancoFalso({ data: { ...linha, observacao: null }, error: null });
+    expect((await lerFicha(banco, "loja-a", "f1"))?.notes).toBeNull();
+    const pedido = String(chamadas.find(([n]) => n === "select")?.[1][0]);
+    expect(pedido).toContain("observacao:brizu_observacoes_da_ficha(texto)");
+    expect(pedido).not.toContain("notes");
+  });
+
   it("ficha que a pessoa não enxerga volta nula", async () => {
     const { banco } = bancoFalso({ data: null, error: null });
     expect(await lerFicha(banco, "loja-a", "f1")).toBeNull();
@@ -196,54 +205,48 @@ describe("leitura e gravação da ficha", () => {
 
   const DADOS = { name: "Ana", email: "nova@exemplo.com", birthday: null, notes: "obs" };
 
-  it("grava nome, e-mail, aniversário e observação, e nada de telefone ou conta", async () => {
-    const { banco, chamadas } = bancoFalso({ data: [{ id: "f1" }], error: null });
-    await salvarFicha(banco, "loja-a", { id: "f1", temConta: false, versao: "v1" }, DADOS);
-    const update = chamadas.find(([n]) => n === "update")?.[1][0] as Record<string, unknown>;
-    expect(update).toEqual(DADOS);
-    expect(Object.keys(update)).not.toEqual(
-      expect.arrayContaining(["phone", "auth_user_id", "user_id", "shop_id"]),
-    );
-    expect(chamadas).toContainEqual(["eq", ["shop_id", "loja-a"]]);
-    expect(chamadas).toContainEqual(["eq", ["updated_at", "v1"]]);
+  it("grava ficha e observação juntas, sobre a versão lida, sem telefone nem conta", async () => {
+    const { banco, chamadas } = bancoFalso({ data: "ok", error: null });
+    await salvarFicha(banco, { id: "f1", temConta: false, versao: "v1" }, DADOS);
+    expect(chamadas).toEqual([
+      [
+        "rpc",
+        [
+          "brizu_salvar_ficha",
+          {
+            _ficha_id: "f1",
+            _versao: "v1",
+            _nome: "Ana",
+            _email: "nova@exemplo.com",
+            _aniversario: undefined,
+            _observacao: "obs",
+          },
+        ],
+      ],
+    ]);
   });
 
   it("em ficha com conta o e-mail não vai na gravação", async () => {
-    const { banco, chamadas } = bancoFalso({ data: [{ id: "f1" }], error: null });
-    await salvarFicha(banco, "loja-a", { id: "f1", temConta: true, versao: "v1" }, DADOS);
-    const update = chamadas.find(([n]) => n === "update")?.[1][0];
-    expect(update).toEqual({ name: "Ana", birthday: null, notes: "obs" });
-  });
-
-  it("nenhuma linha gravada em ficha que a pessoa não enxerga vira erro de permissão", async () => {
-    const { banco } = bancoFalso({ data: [], error: null });
-    (banco as unknown as Record<string, unknown>).maybeSingle = () =>
-      Promise.resolve({ data: null, error: null });
-    await expect(
-      salvarFicha(banco, "loja-a", { id: "f1", temConta: false, versao: "v1" }, DADOS),
-    ).rejects.toThrow(ERRO_SEM_PERMISSAO_NA_FICHA);
+    const { banco, chamadas } = bancoFalso({ data: "ok", error: null });
+    await salvarFicha(banco, { id: "f1", temConta: true, versao: "v1" }, DADOS);
+    expect(chamadas[0]?.[1][1]).toMatchObject({ _nome: "Ana", _email: undefined });
   });
 
   it.each([
-    ["v2", ERRO_FICHA_MUDOU],
-    ["v1", ERRO_SEM_PERMISSAO_NA_FICHA],
-  ])("nenhuma linha gravada e a ficha está na versão %s: %s", async (updated_at, erro) => {
-    const { banco } = bancoFalso({ data: [], error: null });
-    (banco as unknown as Record<string, unknown>).maybeSingle = () =>
-      Promise.resolve({
-        data: { id: "f1", auth_user_id: null, user_id: null, updated_at },
-        error: null,
-      });
+    ["mudou", ERRO_FICHA_MUDOU],
+    ["sem_permissao", ERRO_SEM_PERMISSAO_NA_FICHA],
+  ])("resposta %s do banco: %s", async (resposta, erro) => {
+    const { banco } = bancoFalso({ data: resposta, error: null });
     await expect(
-      salvarFicha(banco, "loja-a", { id: "f1", temConta: false, versao: "v1" }, DADOS),
+      salvarFicha(banco, { id: "f1", temConta: false, versao: "v1" }, DADOS),
     ).rejects.toThrow(erro);
   });
 
   it("erro do banco sobe como veio (a tela traduz)", async () => {
-    const erro = { code: "42501", message: "telefone_de_ficha_com_conta_exige_codigo" };
+    const erro = { code: "42501", message: "dz23_write_gate_update" };
     const { banco } = bancoFalso({ data: null, error: erro });
     await expect(
-      salvarFicha(banco, "loja-a", { id: "f1", temConta: false, versao: "v1" }, DADOS),
+      salvarFicha(banco, { id: "f1", temConta: false, versao: "v1" }, DADOS),
     ).rejects.toBe(erro);
   });
 });

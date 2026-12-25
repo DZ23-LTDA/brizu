@@ -15,8 +15,8 @@ export const VISITAS_FREQUENTE = 5;
 const DIAS_FREQUENTE = 45;
 
 export type ClienteDoCartao = {
-  /** observação da equipe na ficha (clients.notes) */
-  notes?: string | null;
+  /** observação da equipe na ficha (brizu_observacoes_da_ficha) */
+  observacao?: { texto: string } | null;
   birthday?: string | null;
   total_completed?: number | null;
   /** clube ativo nesta loja (brizu_clientes_com_clube) */
@@ -75,7 +75,7 @@ export function selosDoCliente(
   const daLoja = (s: { shop_id?: string | null }) => lojaId === null || s.shop_id === lojaId;
   if (!cliente) return [];
   const selos: Selo[] = [];
-  if (cliente.notes?.trim()) selos.push("observacao");
+  if (cliente.observacao) selos.push("observacao");
   if (cliente.birthday) {
     const dist = distanciaAniversario(cliente.birthday, dia);
     if (dist === 0) selos.push("aniversario_hoje");

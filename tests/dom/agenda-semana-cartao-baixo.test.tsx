@@ -23,7 +23,7 @@ const desenhar = (minutos: number, notes: string | null = null) => {
           price: 50,
           professional_id: "p1",
           service: { name: "Corte longo" },
-          client: { name: "Ana", notes },
+          client: { name: "Ana", observacao: notes === null ? null : { texto: notes } },
         },
       ]}
       weekStartISO="2026-12-06"

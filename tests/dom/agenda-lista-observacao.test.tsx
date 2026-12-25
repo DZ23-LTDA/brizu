@@ -5,7 +5,7 @@ import { CartaoDeAtendimento } from "@/components/agenda/lista-do-dia";
 
 afterEach(cleanup);
 
-function desenhar(notes: string | null) {
+function desenhar(observacao: { texto: string } | null) {
   render(
     <CartaoDeAtendimento
       a={{
@@ -16,7 +16,7 @@ function desenhar(notes: string | null) {
         price: 50,
         professional_id: "p1",
         service: { name: "Massagem" },
-        client: { name: "Ana", notes },
+        client: { name: "Ana", observacao },
       }}
       mostrarProfissional={false}
       onAbrir={vi.fn()}
@@ -26,11 +26,11 @@ function desenhar(notes: string | null) {
 }
 
 it("no celular, o cartão avisa que há observação e não mostra o texto dela", () => {
-  const cartao = desenhar("Alergia a esmalte");
+  const cartao = desenhar({ texto: "Alergia a esmalte" });
   expect(cartao.textContent).toContain("Tem observação na ficha");
   expect(cartao.textContent).not.toContain("Alergia");
 });
 
-it.each([null, "", "  "])("sem observação (%o) não há sinal", (notes) => {
-  expect(desenhar(notes).textContent).not.toContain("Tem observação na ficha");
+it("sem observação não há sinal", () => {
+  expect(desenhar(null).textContent).not.toContain("Tem observação na ficha");
 });

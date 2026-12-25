@@ -314,6 +314,13 @@
       "arquivo": "supabase/migrations/20261124000700_brizu_busca_por_ramo.sql"
     }
   },
+  "brizu_salvar_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-do-cliente.ts"
+    }
+  },
   "brizu_sessao_viva": {
     "papeis": ["anon", "authenticated"],
     "chamador": {

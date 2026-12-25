@@ -1457,6 +1457,24 @@ fica fora. Nenhuma tela usa as tabelas; as telas de ficha virão por RPC, com re
 - **Voltar atrás:** `docs/deploy/rollback/20261124003142-desfaz-fecha-fichas-de-saude.sql` devolve o GRANT e as
   políticas. ATENÇÃO: isso REABRE as fichas a qualquer membro da loja pela API; só se uma tela depender disso.
 
+### 1.41 A observação da ficha sai de `clients`, e o e-mail da equipe deixa de ligar conta (migração 003143)
+
+- **O que muda:** a observação vai de `clients.notes` para `brizu_observacoes_da_ficha`, que só a equipe da loja
+  lê (o cliente com conta lia a própria linha de `clients` pela API). A coluna antiga fica vazia e recusa texto
+  novo; o DROP é de outra migração. O e-mail digitado pela equipe não liga mais a ficha a uma conta: só o que o
+  próprio cliente informou no agendamento, e com a posse provada pela conta.
+- **Antes do push:** conte as fichas com observação e guarde o número:
+  `select count(*) from public.clients where btrim(coalesce(notes, '')) <> '';`
+- **Ordem:** migração primeiro, app logo depois. Entre uma e outro, o app antigo não mostra a observação e, ao
+  salvar uma ficha com observação, responde "Nada foi salvo. Atualize a página para gravar a observação."
+- **Trava:** a migração segura `clients` enquanto move os textos (`lock_timeout` de 10 s). Se não conseguir a
+  trava, nada é aplicado: rode de novo fora do horário de movimento.
+- **Depois da migração:** o passo 6 do `pos-voo-migracoes.sql` responde "ok" com o mesmo número de fichas.
+- **Efeito esperado:** ficha que já tinha e-mail e ainda não estava ligada a uma conta passa a se ligar só pelo
+  telefone provado. As que já estavam ligadas continuam ligadas.
+- **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003143-desfaz-observacao-da-equipe.sql`
+  devolve os textos a `clients.notes`. Depois, regere a ACL do corte ou volte o commit.
+
 ---
 
 ## Etapa 2 — Abrir a janela

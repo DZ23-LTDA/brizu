@@ -32,7 +32,12 @@ const AGENDAMENTO = {
   check_in_token: null,
   professional: { name: "Bia" },
   service: { name: "Corte" },
-  client: { id: "cli-1", name: "Ana", phone: "11999999999", notes: null as string | null },
+  client: {
+    id: "cli-1",
+    name: "Ana",
+    phone: "11999999999",
+    observacao: null as { texto: string } | null,
+  },
 };
 
 vi.mock("@tanstack/react-router", () => ({
@@ -273,11 +278,11 @@ describe("Agenda: Remarcar no detalhe", () => {
 describe("Agenda: observação e ficha no detalhe", () => {
   beforeEach(() => {
     AGENDAMENTO.status = "confirmed";
-    AGENDAMENTO.client.notes = null;
+    AGENDAMENTO.client.observacao = null;
   });
 
   it("mostra a observação da ficha antes de atender", async () => {
-    AGENDAMENTO.client.notes = "Alergia a esmalte comum";
+    AGENDAMENTO.client.observacao = { texto: "Alergia a esmalte comum" };
     const detalhe = await abrirDetalhe();
     expect(within(detalhe).getByText("Observação da ficha")).toBeTruthy();
     expect(within(detalhe).getByText("Alergia a esmalte comum")).toBeTruthy();
@@ -294,7 +299,7 @@ describe("Agenda: observação e ficha no detalhe", () => {
     fireEvent.click(within(detalhe).getByRole("button", { name: "Abrir ficha de Ana" }));
     const ficha = await screen.findByRole("dialog", { name: "Ficha do cliente", hidden: true });
     expect(ficha.textContent).toContain("loja-a/cli-1");
-    AGENDAMENTO.client.notes = "Prefere silêncio";
+    AGENDAMENTO.client.observacao = { texto: "Prefere silêncio" };
     fireEvent.click(within(ficha).getByText("gravar ficha"));
     expect(await screen.findByText("Prefere silêncio")).toBeTruthy();
     expect(screen.queryByText("gravar ficha")).toBeNull();

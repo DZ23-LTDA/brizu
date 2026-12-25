@@ -373,6 +373,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sair_das_ofertas(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sair_das_ofertas(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_salvar_ficha(uuid,timestamp with time zone,text,text,date,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_salvar_ficha(uuid,timestamp with time zone,text,text,date,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_saude_da_fila_da_sofia() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_saude_da_fila_da_sofia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_viva() FROM PUBLIC, anon, authenticated, service_role;

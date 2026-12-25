@@ -128,6 +128,7 @@ describe("matriz de papéis", () => {
       "ler_comissoes_de_outro_profissional",
       "ler_eventos_de_falta",
       "ler_lancamentos_financeiros",
+      "ler_observacao_da_ficha",
       "marcar_falta_de_colega",
       "marcar_falta_do_proprio",
       "pedir_avaliacao_de_colega",
@@ -136,6 +137,7 @@ describe("matriz de papéis", () => {
       "previa_do_esperado_em_caixa_confere",
       "receber_totais_de_periodo",
       "reenviar_avaliacao",
+      "salvar_ficha_com_observacao",
       "teste_de_voz_por_whatsapp",
       "vender_pacote",
       "ver_preco_de_hoje",
@@ -230,7 +232,9 @@ describe("matriz de papéis", () => {
       "ler_comissoes_de_outro_profissional",
       "ler_eventos_de_falta",
       "ler_lancamentos_financeiros",
+      "ler_observacao_da_ficha",
       "previa_do_esperado_em_caixa_confere",
+      "salvar_ficha_com_observacao",
       "vender_pacote",
     ]);
     for (const a of telas) {

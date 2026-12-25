@@ -188,7 +188,7 @@ type Row = {
     name: string;
     phone: string;
     /** observação da equipe na ficha: sinal no cartão, texto só no detalhe */
-    notes?: string | null;
+    observacao?: { texto: string } | null;
     birthday?: string | null;
     total_completed?: number | null;
     ultima_visita?: Array<{
@@ -527,6 +527,7 @@ function AgendaPage() {
       }
       const BASE =
         "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
+      const OBSERVACAO = "observacao:brizu_observacoes_da_ficha(texto)";
       const consultar = (cliente: string) =>
         supabase
           .from("appointments")
@@ -553,10 +554,9 @@ function AgendaPage() {
               // consultar() já ordena por starts_at; com o id, a ordem é (starts_at, id),
               // a mesma do cursor
               // o Mês é um mapa de contagem: não paga a observação
-              let q = consultar(view === "week" ? "id, name, phone, notes" : "name, phone").order(
-                "id",
-                { ascending: true },
-              );
+              let q = consultar(
+                view === "week" ? `id, name, phone, ${OBSERVACAO}` : "name, phone",
+              ).order("id", { ascending: true });
               if (depoisDe) {
                 // cursor (horário, id): a página começa depois da última linha lida
                 q = q
@@ -579,7 +579,7 @@ function AgendaPage() {
           else data = lida.linhas;
         } else {
           const r = await consultar(
-            "id, name, phone, notes, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
+            `id, name, phone, ${OBSERVACAO}, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)`,
           )
             .eq("client.ultima_visita.status", "completed")
             .eq("client.ultima_visita.shop_id", shop.id)
@@ -588,7 +588,7 @@ function AgendaPage() {
           ({ data, error } = r);
           if (error) {
             logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
-            ({ data, error } = await consultar("id, name, phone, notes"));
+            ({ data, error } = await consultar(`id, name, phone, ${OBSERVACAO}`));
           }
         }
       } catch (e) {
@@ -1050,10 +1050,12 @@ function AgendaPage() {
         onChegou={registrarChegada}
         lojaId={shop?.id}
       />
-      {selectedAppointment.client?.notes?.trim() && (
+      {selectedAppointment.client?.observacao && (
         <div className="rounded-lg border border-border p-3 text-sm">
           <div className="font-medium">Observação da ficha</div>
-          <p className="whitespace-pre-wrap break-words">{selectedAppointment.client.notes}</p>
+          <p className="whitespace-pre-wrap break-words">
+            {selectedAppointment.client.observacao.texto}
+          </p>
         </div>
       )}
       {idDaFicha && shop && (

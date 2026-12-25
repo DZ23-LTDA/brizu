@@ -231,6 +231,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel9) THEN
     RAISE EXCEPTION '8d: a ficha com o e-mail provado e telefone alheio nasceu ligada à conta';
   END IF;
+  -- 20261124003143: sem e-mail gravado, não há origem a marcar
+  IF EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND (email IS NOT NULL OR email_informado_pelo_cliente)) THEN
+    RAISE EXCEPTION '8d: ficha sem e-mail marcada como e-mail informado pelo cliente';
+  END IF;
   DELETE FROM appointments WHERE id = v_r.appointment_id;
 
   -- 8c: telefone CONFIRMADO na conta, até com carimbo de envio, mas sem prova
@@ -298,11 +302,16 @@ BEGIN
 
   -- 10: visitante sem login, telefone novo: a ficha nasce sem conta (como antes)
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
-    v_loja, v_prof, v_serv, v_ini, v_fim, 'Visitante', v_tel5, NULL, NULL,
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Visitante', v_tel5, 'Visitante-' || v_tel5 || '@teste.invalid', NULL,
     'verif-conta-10-' || md5(random()::text), NULL);
   IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '10 (visitante): %', v_r.error; END IF;
   IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel5) THEN
     RAISE EXCEPTION '10: a ficha do visitante nasceu ligada';
+  END IF;
+  -- 20261124003143: quem digitou o e-mail foi quem agendou
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND email_informado_pelo_cliente
+                    AND email = 'visitante-' || v_tel5 || '@teste.invalid') THEN
+    RAISE EXCEPTION '10: o e-mail informado no agendamento não ficou marcado como do cliente';
   END IF;
 
   FOREACH v_f IN ARRAY ARRAY[

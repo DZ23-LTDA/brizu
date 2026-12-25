@@ -2360,6 +2360,92 @@ export type Database = {
         }
         Relationships: []
       }
+      brizu_observacoes_da_ficha: {
+        Row: {
+          atualizada_em: string
+          client_id: string
+          shop_id: string
+          texto: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizada_em?: string
+          client_id: string
+          shop_id: string
+          texto: string
+        }
+        Update: {
+          atualizada_em?: string
+          client_id?: string
+          shop_id?: string
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_da_ficha_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brizu_rotina_trava: {
         Row: {
           ate: string
@@ -3899,6 +3985,7 @@ export type Database = {
           created_at: string
           default_payment_method_id: string | null
           email: string | null
+          email_informado_pelo_cliente: boolean
           id: string
           loyalty_points: number
           name: string
@@ -3926,6 +4013,7 @@ export type Database = {
           created_at?: string
           default_payment_method_id?: string | null
           email?: string | null
+          email_informado_pelo_cliente?: boolean
           id?: string
           loyalty_points?: number
           name: string
@@ -3952,6 +4040,7 @@ export type Database = {
           created_at?: string
           default_payment_method_id?: string | null
           email?: string | null
+          email_informado_pelo_cliente?: boolean
           id?: string
           loyalty_points?: number
           name?: string
@@ -16302,6 +16391,17 @@ export type Database = {
       brizu_sair_das_ofertas: {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json
+      }
+      brizu_salvar_ficha: {
+        Args: {
+          _aniversario?: string
+          _email?: string
+          _ficha_id: string
+          _nome: string
+          _observacao?: string
+          _versao: string
+        }
+        Returns: string
       }
       brizu_sessao_viva: { Args: never; Returns: boolean }
       brizu_whatsapp_cancelar: {

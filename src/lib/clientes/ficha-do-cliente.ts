@@ -4,10 +4,13 @@
  * A equipe (dona, administração, gerência, recepção) muda nome, e-mail,
  * aniversário e observações. Telefone e conta ficam de fora: a troca de
  * telefone tem fluxo próprio (`brizu_ficha_corrigir_telefone`) e o vínculo com
- * a conta é só do servidor (gatilho `a0_brizu_ficha_telefone_e_conta`, migração
- * 20261124002250). Em ficha COM conta o e-mail também não muda por aqui: é o
- * canal do titular, e ficha sem conta com e-mail igual ao de uma conta é ligada
- * a ela (`brizu_cadastro_ligar_canal`).
+ * a conta é só do servidor (gatilho `a0_brizu_ficha_telefone_e_conta`). Em ficha
+ * COM conta o e-mail também não muda por aqui: é o canal do titular. Em ficha sem
+ * conta a equipe anota o e-mail, mas ele não liga a ficha a conta nenhuma
+ * (`clients.email_informado_pelo_cliente`, migração 20261124003143).
+ *
+ * A observação mora em `brizu_observacoes_da_ficha`, que só a equipe lê: o cliente
+ * com conta enxerga a própria linha de `clients`.
  *
  * Quem pode: a política "Cli: staff write" (`is_shop_staff`) e a trava do plano
  * (`dz23_write_gate_update`). O profissional não lê nem grava a tabela.
@@ -163,7 +166,9 @@ export async function lerFicha(
 ): Promise<FichaCompleta | null> {
   const { data, error } = await banco
     .from("clients")
-    .select("id, name, phone, email, birthday, notes, auth_user_id, user_id, updated_at")
+    .select(
+      "id, name, phone, email, birthday, auth_user_id, user_id, updated_at, observacao:brizu_observacoes_da_ficha(texto)",
+    )
     .eq("shop_id", shopId)
     .eq("id", fichaId)
     .maybeSingle();
@@ -175,40 +180,33 @@ export async function lerFicha(
     phone: data.phone,
     email: data.email,
     birthday: data.birthday,
-    notes: data.notes,
+    notes: data.observacao?.texto ?? null,
     temConta: data.auth_user_id !== null || data.user_id !== null,
     versao: data.updated_at,
   };
 }
 
 /**
- * Grava a ficha. Em ficha com conta o e-mail não vai no UPDATE (fica o que
- * estava). Só grava sobre a versão lida: duas pessoas com a mesma ficha aberta
- * não apagam o que a outra escreveu. Nenhuma linha gravada = a ficha mudou, ou a
- * política recusou em silêncio (papel sem escrita ou ficha de outra loja).
+ * Grava a ficha e a observação numa transação só (`brizu_salvar_ficha`). Em ficha
+ * com conta o e-mail não vai: o banco mantém o do titular. Só grava sobre a versão
+ * lida: duas pessoas com a mesma ficha aberta não apagam o que a outra escreveu.
  */
 export async function salvarFicha(
   banco: Banco,
-  shopId: string,
   ficha: Pick<FichaCompleta, "id" | "temConta" | "versao">,
   dados: FichaParaGravar,
 ): Promise<void> {
-  const mudanca = ficha.temConta
-    ? { name: dados.name, birthday: dados.birthday, notes: dados.notes }
-    : dados;
-  const { data, error } = await banco
-    .from("clients")
-    .update(mudanca)
-    .eq("shop_id", shopId)
-    .eq("id", ficha.id)
-    .eq("updated_at", ficha.versao)
-    .select("id");
+  const { data, error } = await banco.rpc("brizu_salvar_ficha", {
+    _ficha_id: ficha.id,
+    _versao: ficha.versao,
+    _nome: dados.name,
+    _email: ficha.temConta ? undefined : (dados.email ?? undefined),
+    _aniversario: dados.birthday ?? undefined,
+    _observacao: dados.notes ?? undefined,
+  });
   if (error) throw error;
-  if (data && data.length > 0) return;
-  const atual = await lerFicha(banco, shopId, ficha.id);
-  throw new Error(
-    atual && atual.versao !== ficha.versao ? ERRO_FICHA_MUDOU : ERRO_SEM_PERMISSAO_NA_FICHA,
-  );
+  if (data === "ok") return;
+  throw new Error(data === "mudou" ? ERRO_FICHA_MUDOU : ERRO_SEM_PERMISSAO_NA_FICHA);
 }
 
 export type AtendimentoDoHistorico = {

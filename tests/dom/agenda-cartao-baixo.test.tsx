@@ -23,7 +23,11 @@ const desenhar = (minutos: number, notes: string | null = null) => {
           professional_id: "prof-1",
           professional: { name: "Bia" },
           service: { name: "Corte longo" },
-          client: { name: "Ana", phone: "11999999999", notes },
+          client: {
+            name: "Ana",
+            phone: "11999999999",
+            observacao: notes === null ? null : { texto: notes },
+          },
         },
       ]}
       blocks={[]}

@@ -167,7 +167,7 @@ describe("ficha do cliente (equipe)", () => {
     fireEvent.change(screen.getByLabelText("Ano (opcional)"), { target: { value: "1990" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(mocks.salvarFicha).toHaveBeenCalledTimes(1));
-    expect(mocks.salvarFicha).toHaveBeenCalledWith({ marca: "banco" }, "loja-a", FICHA, {
+    expect(mocks.salvarFicha).toHaveBeenCalledWith({ marca: "banco" }, FICHA, {
       name: "Ana Lima",
       email: "ana@exemplo.com",
       birthday: "1990-03-05",
@@ -185,7 +185,7 @@ describe("ficha do cliente (equipe)", () => {
     await qc.refetchQueries({ queryKey: ["ficha-do-cliente", "loja-a", "f1"] });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(mocks.salvarFicha).toHaveBeenCalledTimes(1));
-    expect(mocks.salvarFicha.mock.calls[0]?.[2]).toMatchObject({ versao: FICHA.versao });
+    expect(mocks.salvarFicha.mock.calls[0]?.[1]).toMatchObject({ versao: FICHA.versao });
   });
 
   it("sem permissão: o aviso fica no diálogo e o que foi escrito continua", async () => {

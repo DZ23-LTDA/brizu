@@ -59,7 +59,7 @@ export type WeekAppt = {
   price: number;
   professional_id: string | null;
   service: { name: string } | null;
-  client: { name: string; notes?: string | null } | null;
+  client: { name: string; observacao?: { texto: string } | null } | null;
 };
 
 function horaDoSlot(startHour: number, slotIdx: number): string {
@@ -495,7 +495,7 @@ function ApptBlock({
             <span aria-hidden="true"> · </span>
             <span className="sr-only">,</span> {formatMoney(appt.price)}
           </span>
-          {appt.client?.notes?.trim() && (
+          {appt.client?.observacao && (
             <span title={ROTULO_SELO.observacao} data-selo="observacao">
               <StickyNote className="ml-1 inline h-3 w-3" aria-hidden="true" />
               <span className="sr-only">, {ROTULO_SELO.observacao}</span>

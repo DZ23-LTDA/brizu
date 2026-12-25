@@ -532,6 +532,12 @@
 "shop_id",
 "version"
 ],
+"brizu_observacoes_da_ficha": [
+"atualizada_em",
+"client_id",
+"shop_id",
+"texto"
+],
 "brow_profiles": [
 "allergies",
 "brow_condition",
@@ -751,6 +757,7 @@
 "created_at",
 "default_payment_method_id",
 "email",
+"email_informado_pelo_cliente",
 "id",
 "loyalty_points",
 "name",
