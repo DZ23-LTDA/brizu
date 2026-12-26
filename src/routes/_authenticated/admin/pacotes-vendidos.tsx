@@ -43,27 +43,28 @@ import {
   consumePackageSession,
   cancelClientPackage,
 } from "@/lib/financeiro/packages.functions";
+import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /**
- * Venda nova: um pedidoId por venda, para o servidor não vender duas vezes no clique repetido ou na
- * nova tentativa depois de uma falha. Ele só muda quando a venda termina: se a resposta se perdeu e a
- * pessoa troca a forma de pagamento, o servidor reconhece o pedido e avisa que a venda já entrou.
+ * O pedido de venda leva a mesma chave até o servidor responder que ela terminou, mesmo saindo da tela
+ * ou recarregando a página: se a resposta se perdeu, repetir não vende duas vezes, e com outros dados
+ * o servidor avisa que a anterior já entrou. Guarda só a chave, uma por loja.
  */
+const envioDaVenda = (shopId: string) => `brizu:venda-de-pacote:${shopId}`;
+
 function formVazio(): {
   clientId: string;
   packageId: string;
   priceReais: string;
   paymentMethod: FormaDePagamentoDoPacote | "";
-  pedidoId: string;
 } {
   return {
     clientId: "",
     packageId: "",
     priceReais: "",
     paymentMethod: "",
-    pedidoId: crypto.randomUUID(),
   };
 }
 
@@ -189,10 +190,11 @@ function PacotesVendidosPage() {
           clientId: form.clientId,
           packageId: form.packageId,
           paymentMethod: form.paymentMethod,
-          pedidoId: form.pedidoId,
+          pedidoId: chaveDoEnvioGuardada(envioDaVenda(lojaDaVenda), ""),
           pricePaidCents: priceCents,
         },
       });
+      esquecerChaveDoEnvio(envioDaVenda(lojaDaVenda));
       if (r.vendaAnteriorEntrou) {
         toast.error(
           "A venda anterior já tinha entrado, com os dados de antes. Confira na lista antes de vender de novo.",
@@ -200,7 +202,7 @@ function PacotesVendidosPage() {
       } else {
         toast.success(
           r.jaVendido
-            ? "Pacote vendido. A tentativa anterior já tinha entrado: é uma venda só."
+            ? "A tentativa anterior já tinha entrado: é uma venda só. Para vender outro pacote igual, faça uma nova venda."
             : "Pacote vendido",
         );
       }

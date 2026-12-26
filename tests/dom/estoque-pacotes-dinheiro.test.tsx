@@ -146,7 +146,10 @@ beforeEach(() => {
   mocks.sucesso.mockReset();
   mocks.vendidos = [];
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 describe("Estoque: preço e custo", () => {
   it.each([
@@ -248,8 +251,8 @@ describe("Estoque: preço vazio", () => {
 });
 
 describe("Pacotes vendidos: preço pago", () => {
-  async function venderCom(precoDigitado: string, forma: string = "pix") {
-    render(<PacotesVendidos />);
+  async function venderCom(precoDigitado: string, forma: string = "pix", Tela = PacotesVendidos) {
+    render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /vender pacote/i }));
     const dialogo = await screen.findByRole("dialog");
     // o cliente se ESCOLHE numa busca no servidor (a lista inteira não cabe numa leitura)
@@ -339,6 +342,39 @@ describe("Pacotes vendidos: preço pago", () => {
     await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(3));
     expect(mocks.purchase.mock.calls[2]![0].data.pedidoId).not.toBe(primeira.pedidoId);
     expect(mocks.sucesso).toHaveBeenCalledWith("Pacote vendido");
+  });
+
+  it.each([
+    ["saindo da tela", async () => PacotesVendidos],
+    [
+      "recarregando a página",
+      async () => {
+        // perde a memória do módulo: sobra o sessionStorage
+        vi.resetModules();
+        await import("@/routes/_authenticated/admin/pacotes-vendidos");
+        return mocks.componentes.at(-1)!;
+      },
+    ],
+  ])("sem resposta e %s: o mesmo pedido; o seguinte já é outro", async (_nome, voltar) => {
+    mocks.purchase
+      .mockRejectedValueOnce(new Error("rede caiu"))
+      .mockResolvedValueOnce({ vendaAnteriorEntrou: false, jaVendido: true });
+    await venderCom("10,00");
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    // só a chave fica no navegador
+    expect(JSON.stringify({ ...sessionStorage })).not.toMatch(/cli-1|pkg-1|Ana/);
+    cleanup();
+    const Tela = await voltar();
+    await venderCom("10,00", "pix", Tela);
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledTimes(1));
+    expect(String(mocks.sucesso.mock.calls[0]?.[0])).toMatch(/uma venda só/);
+    cleanup();
+    // dois pacotes iguais de propósito, para o mesmo cliente, continuam possíveis
+    await venderCom("10,00", "pix", Tela);
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(3));
+    const [a, b, c] = mocks.purchase.mock.calls.map((x) => x[0].data.pedidoId);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
   });
 
   it("vazio usa o preço padrão do pacote (sem pricePaidCents)", async () => {
