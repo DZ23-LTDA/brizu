@@ -57,6 +57,9 @@ const SEM_CONFERENCIA: Record<string, string[]> = {
   "src/routes/api/sofia/chat.ts": ["update sofia_threads"], // só a data da conversa; nada é dito à pessoa
 };
 
+/** Funções que recebem a resposta inteira e lançam erro sem a linha gravada. Leia a função antes de pôr aqui. */
+const CONFEREM_A_RESPOSTA = ["assertAutoReplyPersistence"];
+
 const chamada = (no: ts.Node, nomes: string[]): no is ts.CallExpression =>
   ts.isCallExpression(no) &&
   ts.isPropertyAccessExpression(no.expression) &&
@@ -104,9 +107,28 @@ function semConferencia(nome: string, codigo: string): Achada[] {
       ts.isParenthesizedExpression(topo.parent)
     )
       topo = topo.parent;
-    const destino = ts.isVariableDeclaration(topo.parent) ? topo.parent.name : null;
-    const lidoDepois = (variavel: string) =>
-      [...pedidos].some((p) => new RegExp(`\\b${variavel}[?!]?\\.${p}\\b`).test(codigo));
+    // `const r = await ...` ou `r = await ...`
+    const destino = ts.isVariableDeclaration(topo.parent)
+      ? topo.parent.name
+      : ts.isBinaryExpression(topo.parent) &&
+          topo.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        ? topo.parent.left
+        : null;
+    // só código da mesma função conta (comentário, texto ou `r.data` de outra função não): lê o campo
+    // pedido ou entrega a resposta inteira a uma das que conferem
+    let escopo: ts.Node = gravacao;
+    while (escopo.parent && !ts.isFunctionLike(escopo)) escopo = escopo.parent;
+    const lidoDepois = (variavel: string) => {
+      const le = (no: ts.Node): boolean =>
+        (ts.isPropertyAccessExpression(no) &&
+          pedidos.has(no.name.text) &&
+          no.expression.getText(arquivo).replace(/!$/, "") === variavel) ||
+        (ts.isCallExpression(no) &&
+          CONFEREM_A_RESPOSTA.includes(no.expression.getText(arquivo)) &&
+          no.arguments.some((a) => ts.isIdentifier(a) && a.text === variavel)) ||
+        (ts.forEachChild(no, le) ?? false);
+      return le(escopo);
+    };
     const leOPedido =
       !destino ||
       (ts.isIdentifier(destino) && lidoDepois(destino.text)) ||
@@ -116,13 +138,13 @@ function semConferencia(nome: string, codigo: string): Achada[] {
     if (pedidos.size > 0 && !descartada && (leOPedido || zeroEhErro)) return;
     achar(gravacao, metodo, de);
   };
-  // `const q = supabase.from("t")` e depois `q.update(...)` escaparia da varredura
-  const guardada = (no: ts.Node): no is ts.CallExpression =>
-    chamada(no, ["from"]) &&
-    ts.isVariableDeclaration(no.parent) &&
-    /(^|\.)(supabase|sb)$/.test(
-      (no.expression as ts.PropertyAccessExpression).expression.getText(arquivo),
-    );
+  // `const q = cliente.from("t")` e depois `q.update(...)` escaparia da varredura, com qualquer nome de
+  // cliente. Fora: o do servidor, arquivos (storage) e classes (Array.from, Buffer.from)
+  const guardada = (no: ts.Node): no is ts.CallExpression => {
+    if (!chamada(no, ["from"]) || !ts.isVariableDeclaration(no.parent)) return false;
+    const cliente = (no.expression as ts.PropertyAccessExpression).expression.getText(arquivo);
+    return !/admin/i.test(cliente) && !/^[A-Z]\w*$|\.storage$/.test(cliente);
+  };
   const visitar = (no: ts.Node) => {
     if (guardada(no)) achar(no, "guardada", no);
     if (chamada(no, ["update", "delete"])) conferir(no);
@@ -146,7 +168,13 @@ describe("gravação com a sessão confere a linha mudada", () => {
       `const { count } = await supabase.from("shops").update({ a: 1 }).eq("id", x).select("id");`,
       `const { data } = await supabase.from("shops").delete({ count: "exact" }).eq("id", x);`,
       `const r = await supabase.from("shops").update({ a: 1 }).eq("id", x).select("id"); r.error;`,
+      `const r = await supabase.from("shops").delete().eq("id", x).select("id"); // r.data`,
+      `async () => { const r = await sb.from("shops").delete().eq("id", x).select("id"); }; r.data;`,
+      `const r = await sb.from("shops").delete().eq("id", x).select("id"); logger.info(r);`,
+      `const r = await sb.from("shops").delete().eq("id", x).select("id"); ignorar(r);`,
+      `let r; r = await sb.from("shops").update(v).eq("id", x).select("id"); r.error;`,
       `const q = supabase.from("shops");`,
+      `const db = context.supabase; const q = db.from("shops"); await q.update(v).eq("id", x);`,
       `void supabase.from("shops").update({ count: 1 }).eq("id", x).then(() => ok());`,
     ];
     for (const codigo of ruins) expect(semConferencia("a.ts", codigo), codigo).toHaveLength(1);
@@ -161,9 +189,12 @@ describe("gravação com a sessão confere a linha mudada", () => {
       `const { data: linha, error } = await sb.from("shops").delete().eq("id", x).select("id");`,
       `const { error } = await sb.from("shops").update(v).eq("id", x).select("id").single();`,
       `const r = await supabase.from("shops").update({ a: 1 }).eq("id", x).select("id"); r.data;`,
+      `const r = await sb.from("shops").update(v).eq("id", x).select("id"); assertAutoReplyPersistence(r, x);`,
+      `let r; r = await sb.from("shops").update(v).eq("id", x).select("id"); r.data;`,
       `await supabaseAdmin.from("shops").update({ a: 1 }).eq("id", x);`,
       `await (await admin()).from("shops").delete().eq("id", x);`,
       `selecionados.delete(id); hash.update(texto);`,
+      `const lista = Array.from(itens); const fotos = supabase.storage.from("fotos");`,
     ];
     for (const codigo of boas) expect(semConferencia("a.ts", codigo), codigo).toEqual([]);
   });
