@@ -41,6 +41,7 @@ export const SLUGS_RESERVADOS = [
   "funcionalidades",
   "horario",
   "index",
+  "lembretes",
   "lgpd",
   "login",
   "planos",

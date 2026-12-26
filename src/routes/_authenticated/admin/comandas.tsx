@@ -19,6 +19,7 @@ import {
   type AtendimentoSemComanda,
 } from "@/lib/financeiro/abrir-comanda";
 import { EscolherAtendimento } from "@/components/comandas/escolher-atendimento";
+import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -633,6 +634,13 @@ function ComandaDetail({
                 ? `, no local ${fmt(valor - comanda.pago_online_cents)}`
                 : null}
             </p>
+          ) : null}
+          {comanda.appointment_id ? (
+            <ComprovanteDaEquipe
+              key={comanda.appointment_id}
+              appointmentId={comanda.appointment_id}
+              avisarSemOnline={comanda.status === "closed"}
+            />
           ) : null}
         </div>
         <Badge variant={isOpen ? "default" : "secondary"}>

@@ -134,6 +134,7 @@ import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
+import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { PedidoDeAvaliacao } from "@/components/agenda/pedido-de-avaliacao";
 
 /**
@@ -1786,6 +1787,7 @@ function ApptCard({
           {mostrarPagamento ? (
             <div className="mt-2">
               <PagamentoDoAgendamento appointmentId={a.id} />
+              <ComprovanteDaEquipe key={a.id} appointmentId={a.id} />
             </div>
           ) : null}
         </div>

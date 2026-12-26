@@ -1250,5 +1250,114 @@ BEGIN
   END IF;
 END $$;
 
+-- a rota nova /lembretes (saída do e-mail) é de primeiro nível: o link "lembretes" fica reservado
+-- (mesma lista de src/lib/loja/slugs-reservados.ts; tests/unit/link-curto.test.ts confere)
+LOCK TABLE public.shops, public.pre_registered_businesses IN SHARE ROW EXCLUSIVE MODE;
+DO $livre$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.shops WHERE lower(btrim(slug)) = 'lembretes')
+     OR EXISTS (SELECT 1 FROM public.pre_registered_businesses WHERE lower(btrim(slug)) = 'lembretes') THEN
+    RAISE EXCEPTION 'brizu_canais_de_aviso: há empresa ou pré-cadastro com o link "lembretes"; renomeie antes desta migração';
+  END IF;
+END $livre$;
+
+ALTER TABLE public.shops DROP CONSTRAINT IF EXISTS shops_slug_nao_reservado;
+ALTER TABLE public.shops ADD CONSTRAINT shops_slug_nao_reservado CHECK (
+  slug IS NULL OR NOT (lower(btrim(slug)) = ANY (ARRAY[
+    'admin',
+    'agendar',
+    'agendamento',
+    'ajuda',
+    'api',
+    'app',
+    'ativar',
+    'auth',
+    'b',
+    'barbearia',
+    'blog',
+    'buscar',
+    'checkin',
+    'checkout',
+    'comecar',
+    'configurar',
+    'conta',
+    'contato',
+    'escolher-contexto',
+    'esteticas',
+    'excluir-conta',
+    'faq',
+    'funcionalidades',
+    'horario',
+    'index',
+    'lembretes',
+    'lgpd',
+    'login',
+    'planos',
+    'platform',
+    'politica',
+    'privacidade',
+    'professional',
+    'reivindicar',
+    'remover',
+    'reset-password',
+    'saloes',
+    'sem-acesso',
+    'sitemap',
+    'sobre',
+    'sou-cliente',
+    'termos',
+    'webhook',
+    'assets',
+    'brand',
+    'defaults',
+    'favicon',
+    'fonts',
+    'google015c84f9acd7245e',
+    'images',
+    'llms',
+    'llms-full',
+    'manifest',
+    'manifest-admin',
+    'manifest-app',
+    'manifest-site',
+    'marketing',
+    'navigation-handler',
+    'push-handler',
+    'robots',
+    'screenshots',
+    'sw',
+    'template-marketplace-import',
+    'textures',
+    'well-known',
+    'brizu',
+    'cadastro',
+    'cliente',
+    'dz23',
+    'empresa',
+    'entrar',
+    'painel',
+    'sofia',
+    'status',
+    'suporte',
+    'www'
+  ]::text[]))
+) NOT VALID;
+ALTER TABLE public.shops VALIDATE CONSTRAINT shops_slug_nao_reservado;
+
+DO $slug$
+DECLARE
+  v_regra text;
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO STRICT v_regra
+    FROM pg_constraint
+   WHERE conrelid = 'public.shops'::regclass AND conname = 'shops_slug_nao_reservado';
+  ALTER TABLE public.pre_registered_businesses
+    DROP CONSTRAINT IF EXISTS pre_registered_slug_nao_reservado;
+  EXECUTE format(
+    'ALTER TABLE public.pre_registered_businesses ADD CONSTRAINT pre_registered_slug_nao_reservado %s NOT VALID',
+    regexp_replace(v_regra, ' NOT VALID$', '')
+  );
+END $slug$;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;

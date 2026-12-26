@@ -148,6 +148,13 @@
       "arquivo": "src/lib/cliente/comprovante.ts"
     }
   },
+  "brizu_comprovante_pela_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/comprovante.ts"
+    }
+  },
   "brizu_conciliacao_da_loja": {
     "papeis": ["authenticated"],
     "chamador": {

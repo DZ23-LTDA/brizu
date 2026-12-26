@@ -76,6 +76,8 @@ vi.mock("@/components/ui/select", () => {
     SelectValue: () => null,
   };
 });
+// o comprovante da equipe tem teste próprio (comprovante-da-equipe.test.tsx)
+vi.mock("@/components/agenda/comprovante-da-equipe", () => ({ ComprovanteDaEquipe: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {

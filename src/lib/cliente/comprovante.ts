@@ -6,6 +6,9 @@
  * só: o que depende da decisão da dona está marcado e se troca sem mexer na tela.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { formatarCnpj } from "@/lib/comum/cnpj";
+import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
 
 /**
  * A frase do rodapé do comprovante (aprovada pela dona; reversível por ela). Quem trocar o texto troca
@@ -145,6 +148,54 @@ export async function lerComprovante(agendamentoId: string): Promise<LeituraDoCo
   } catch {
     return { ok: false };
   }
+}
+
+/**
+ * O comprovante pela equipe do estabelecimento. `null`: esta conta não pode ver; lista vazia: o atendimento
+ * não tem pagamento pela internet.
+ */
+export async function lerComprovantePelaEquipe(
+  agendamentoId: string,
+): Promise<LeituraDoComprovante> {
+  try {
+    const { data, error } = await supabase.rpc("brizu_comprovante_pela_equipe", {
+      _appointment_id: agendamentoId,
+    });
+    if (error) return { ok: false };
+    if (data === null || data === undefined) return { ok: true, comprovantes: null };
+    const lista = (data as Record<string, unknown>).comprovantes;
+    if (Array.isArray(lista) && lista.length === 0) return { ok: true, comprovantes: [] };
+    const comprovantes = lerComprovantesDaResposta(data);
+    return comprovantes ? { ok: true, comprovantes } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** O comprovante em texto, para compartilhar (mensagem, e-mail). */
+export function textoDoComprovante(comprovantes: Comprovante[]): string {
+  const blocos = comprovantes.map((c) => {
+    const quando = (v: string) => `${formatDateBR(v, c.fuso)} às ${formatTimeBR(v, c.fuso)}`;
+    return [
+      c.estabelecimento,
+      c.razaoSocial ? `Razão social: ${c.razaoSocial}` : null,
+      c.cnpj ? `CNPJ: ${formatarCnpj(c.cnpj)}` : null,
+      `Comprovante ${c.numero}`,
+      `Situação: ${ROTULO_DO_ESTADO[c.estado]}`,
+      `${rotuloDoTipo(c.tipo)}: ${formatarReais(c.valorCentavos)}`,
+      c.estornadoCentavos > 0 ? `Estornado: ${formatarReais(c.estornadoCentavos)}` : null,
+      c.emAndamentoCentavos > 0
+        ? `Devolução pedida: ${formatarReais(c.emAndamentoCentavos)}`
+        : null,
+      `Forma: ${rotuloDoMetodo(c.metodo)}`,
+      `Pago em: ${quando(c.pagoEm)}`,
+      c.servico ? `Serviço: ${c.servico}` : null,
+      `Horário: ${quando(c.horario)}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  });
+  return [...blocos, AVISO_DO_COMPROVANTE].join("\n\n");
 }
 
 const POR_LEITURA = 100; // o banco olha no máximo 100 ids por vez

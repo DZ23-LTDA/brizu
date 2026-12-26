@@ -16738,6 +16738,10 @@ export type Database = {
         Args: { _appointment_id: string; _client_id: string; _shop_id: string }
         Returns: Json
       }
+      brizu_comprovante_pela_equipe: {
+        Args: { _appointment_id: string };
+        Returns: Json;
+      };
       brizu_comprovante_do_sinal: {
         Args: { _appointment_id: string }
         Returns: Json

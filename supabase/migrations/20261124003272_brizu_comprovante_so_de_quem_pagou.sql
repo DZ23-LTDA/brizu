@@ -176,8 +176,42 @@ $$;
 REVOKE ALL ON FUNCTION public.brizu_agendamentos_com_comprovante(uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.brizu_agendamentos_com_comprovante(uuid[]) TO authenticated;
 
+-- O balcão: quem cuida do atendimento (dona, sócia, gerência e recepção DO estabelecimento) abre o mesmo
+-- comprovante do cliente. Profissional não (veria valores dos colegas). NULL = sem permissão; lista vazia =
+-- não há pagamento pela internet neste atendimento.
+CREATE OR REPLACE FUNCTION public.brizu_comprovante_pela_equipe(_appointment_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR _appointment_id IS NULL OR NOT EXISTS (
+    SELECT 1
+      FROM public.appointments ap
+      JOIN public.shops s ON s.id = ap.shop_id
+     WHERE ap.id = _appointment_id
+       AND (s.owner_id = auth.uid() OR EXISTS (
+             SELECT 1 FROM public.shop_members m
+              WHERE m.shop_id = s.id AND m.user_id = auth.uid()
+                AND m.role IN ('owner', 'admin', 'manager', 'reception')))
+  ) THEN
+    RETURN NULL;
+  END IF;
+  RETURN COALESCE(private.brizu_montar_comprovante(_appointment_id), jsonb_build_object('comprovantes', '[]'::jsonb));
+END;
+$$;
+COMMENT ON FUNCTION public.brizu_comprovante_pela_equipe(uuid) IS
+  'Comprovantes de um atendimento para dona, sócia, gerência e recepção do estabelecimento; NULL para os demais (20261124003272).';
+REVOKE ALL ON FUNCTION public.brizu_comprovante_pela_equipe(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.brizu_comprovante_pela_equipe(uuid) TO authenticated;
+
 DO $$
 BEGIN
+  IF has_function_privilege('anon', 'public.brizu_comprovante_pela_equipe(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon não lê o comprovante da equipe';
+  END IF;
   IF has_function_privilege('anon', 'public.brizu_comprovante_do_sinal(uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_agendamentos_com_comprovante(uuid[])', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.brizu_comprovante_do_sinal(uuid)', 'EXECUTE') THEN

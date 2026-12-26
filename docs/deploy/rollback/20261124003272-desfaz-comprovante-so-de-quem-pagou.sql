@@ -4,6 +4,8 @@
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
+DROP FUNCTION IF EXISTS public.brizu_comprovante_pela_equipe(uuid);
+
 CREATE OR REPLACE FUNCTION private.brizu_montar_comprovante(_appointment_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
