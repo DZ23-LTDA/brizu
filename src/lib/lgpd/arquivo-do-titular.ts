@@ -29,3 +29,14 @@ export function minutosDeEspera(segundos: number): string {
   const m = Math.max(1, Math.ceil(segundos / 60));
   return m === 1 ? "1 minuto" : `${m} minutos`;
 }
+
+/** "Estabelecimento: aviso" para cada lugar que segurou registros até confirmar quem é. */
+export function avisosDoArquivo(arquivo: ArquivoDoTitular): string[] {
+  if (!Array.isArray(arquivo.avisos)) return [];
+  return arquivo.avisos.flatMap((v) => {
+    const o = v && typeof v === "object" && !Array.isArray(v) ? v : null;
+    return o && typeof o.loja === "string" && typeof o.aviso === "string"
+      ? [`${o.loja}: ${o.aviso}`]
+      : [];
+  });
+}

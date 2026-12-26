@@ -176,6 +176,13 @@
       "arquivo": "src/lib/cliente/confirmar-presenca.server.ts"
     }
   },
+  "brizu_confirmar_titular_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
   "brizu_criar_bloqueio_semanal": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -237,6 +244,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_desfazer_confirmacao_do_titular": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
   },
   "brizu_desfazer_falta": {
@@ -399,6 +413,13 @@
       "arquivo": "src/lib/financeiro/packages.functions.ts"
     }
   },
+  "brizu_minhas_confirmacoes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
   "brizu_mover_atendimento": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -510,6 +531,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/sofia/sofia-faturamento.server.ts"
+    }
+  },
+  "brizu_titular_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
   },
   "brizu_vender_pacote": {

@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmacaoDoTitular } from "@/components/admin/confirmacao-do-titular";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -408,6 +409,7 @@ export function FichaDoClienteDialog({
                   </Button>
                 </DialogFooter>
               </form>
+              <ConfirmacaoDoTitular fichaId={dados.id} fuso={fuso} />
             </TabsContent>
 
             <TabsContent value="historico">

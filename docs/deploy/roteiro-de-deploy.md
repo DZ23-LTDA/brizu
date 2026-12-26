@@ -2226,6 +2226,14 @@ Resposta só com espaços ou tabulação também termina na primeira tentativa. 
 - **Voltar atrás:** primeiro o app, depois
   `docs/deploy/rollback/20261124003353-desfaz-servidor-confere-arquivo-da-midia.sql`. Nenhum dado se perde.
 
+### 1.106 Ficha herdada: quem liga só pelo telefone não recebe o que é anterior (migração 003276)
+
+No "Baixar meus dados", conta ligada à ficha só pelo telefone recebe apenas o que é posterior à ligação (e o que
+ela mesma pagou), mais um aviso por estabelecimento. Dona, sócia ou gerência confirma na ficha do cliente,
+depois de conferir pessoalmente ou por documento; a confirmação é registrada na auditoria e pode ser desfeita.
+Fichas já ligadas só por telefone começam restritas. As telas de agendamento, pacote e pontos vêm na 003278.
+Para voltar: `docs/deploy/rollback/20261124003276-desfaz-ficha-herdada.sql`.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

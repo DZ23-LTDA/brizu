@@ -1,3 +1,4 @@
+import { MinhasConfirmacoes } from "@/components/app/minhas-confirmacoes";
 import { CartaoAvisosEOfertas } from "@/components/conta/cartao-avisos-e-ofertas";
 import { CartaoAvisosNoCelular } from "@/components/conta/cartao-avisos-no-celular";
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
@@ -244,6 +245,7 @@ function ProfilePage() {
       <CartaoLembretes />
       <CartaoAvisosNoCelular />
       <CartaoPasskeys />
+      <MinhasConfirmacoes />
       <CartaoBaixarMeusDados />
       <CartaoDadosNasLojas />
       <CartaoExcluirConta />

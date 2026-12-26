@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
+  avisosDoArquivo,
   contaSemCadastros,
   minutosDeEspera,
   nomeDoArquivo,
@@ -21,7 +22,7 @@ import { baixarMeusDados } from "@/lib/lgpd/exportacao.functions";
 type Estado =
   | { tipo: "inicial" }
   | { tipo: "gerando" }
-  | { tipo: "pronto"; vazio: boolean }
+  | { tipo: "pronto"; vazio: boolean; avisos: string[] }
   | { tipo: "erro" }
   | { tipo: "limite"; espera: string; segundos: number };
 
@@ -68,7 +69,11 @@ export function CartaoBaixarMeusDados() {
         return;
       }
       salvarNoAparelho(textoDoArquivo(r.arquivo), nomeDoArquivo());
-      setEstado({ tipo: "pronto", vazio: contaSemCadastros(r.arquivo) });
+      setEstado({
+        tipo: "pronto",
+        vazio: contaSemCadastros(r.arquivo),
+        avisos: avisosDoArquivo(r.arquivo),
+      });
       toast.success("Arquivo baixado");
     } catch {
       setEstado({ tipo: "erro" });
@@ -112,6 +117,12 @@ export function CartaoBaixarMeusDados() {
               : "Arquivo baixado. Procure por ele na pasta de downloads do aparelho."}
           </p>
         )}
+        {estado.tipo === "pronto" &&
+          estado.avisos.map((a) => (
+            <p key={a} className="mt-2 rounded-lg border border-border p-3">
+              {a}
+            </p>
+          ))}
         {estado.tipo === "erro" && (
           <p className="text-destructive">
             Não conseguimos gerar seu arquivo agora. Confira a conexão e tente de novo.

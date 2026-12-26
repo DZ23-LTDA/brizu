@@ -16898,6 +16898,22 @@ export type Database = {
         Args: { _appointment_id: string };
         Returns: Json;
       };
+      brizu_confirmar_titular_da_ficha: {
+        Args: { _client: string };
+        Returns: Json;
+      };
+      brizu_desfazer_confirmacao_do_titular: {
+        Args: { _client: string };
+        Returns: Json;
+      };
+      brizu_titular_da_ficha: {
+        Args: { _client: string };
+        Returns: Json;
+      };
+      brizu_minhas_confirmacoes: {
+        Args: never;
+        Returns: Json;
+      };
       brizu_comprovantes_a_enviar: {
         Args: { _limite: number };
         Returns: Json;

@@ -1,0 +1,47 @@
+/**
+ * Ficha herdada (20261124003276): conta ligada só pelo telefone não recebe o que é anterior à ligação até a
+ * gerência confirmar quem é.
+ */
+import { supabase } from "@/integrations/supabase/client";
+
+export type TitularDaFicha = { restrita: boolean; confirmadaEm: string | null };
+export type Confirmacao = { loja: string; confirmadaEm: string };
+
+const objeto = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+export function lerTitular(bruto: unknown): TitularDaFicha | null {
+  const o = objeto(bruto);
+  if (!o || typeof o.restrita !== "boolean") return null;
+  return {
+    restrita: o.restrita,
+    confirmadaEm: typeof o.confirmada_em === "string" ? o.confirmada_em : null,
+  };
+}
+
+/** NULL = quem pergunta não pode confirmar (a tela não mostra nada). */
+export async function titularDaFicha(fichaId: string) {
+  const { data, error } = await supabase.rpc("brizu_titular_da_ficha", { _client: fichaId });
+  if (error) throw error;
+  return lerTitular(data);
+}
+
+export async function marcarTitular(fichaId: string, confirmar: boolean) {
+  const { data, error } = await supabase.rpc(
+    confirmar ? "brizu_confirmar_titular_da_ficha" : "brizu_desfazer_confirmacao_do_titular",
+    { _client: fichaId },
+  );
+  if (error) throw error;
+  return lerTitular(data);
+}
+
+export async function minhasConfirmacoes(): Promise<Confirmacao[]> {
+  const { data, error } = await supabase.rpc("brizu_minhas_confirmacoes");
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []).flatMap((v) => {
+    const o = objeto(v);
+    return o && typeof o.loja === "string" && typeof o.confirmada_em === "string"
+      ? [{ loja: o.loja, confirmadaEm: o.confirmada_em }]
+      : [];
+  });
+}

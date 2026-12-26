@@ -33,6 +33,11 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "lgpd.pedido.encerrado": { rotulo: "Pedido LGPD encerrado", sensivel: false },
   "lgpd.pedido.recusado": { rotulo: "Pedido LGPD recusado", sensivel: false },
   "lgpd.pedido.anonimizado": { rotulo: "Ficha anonimizada", sensivel: true },
+  "ficha.titular_confirmado": { rotulo: "Identidade da conta confirmada", sensivel: true },
+  "ficha.titular_confirmacao_desfeita": {
+    rotulo: "Confirmação de identidade desfeita",
+    sensivel: true,
+  },
   "shop.create_wizard": { rotulo: "Estabelecimento criado", sensivel: false },
   "shop.marketplace_publish": { rotulo: "Publicado na vitrine", sensivel: false },
   "shop.marketplace_hide": { rotulo: "Retirado da vitrine", sensivel: false },
