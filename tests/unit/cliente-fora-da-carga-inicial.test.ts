@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { TOKEN_RECUSADO } from "@/lib/conta/erro-de-sessao";
 
 // Hidratação do /agendar, fatia 3: estes módulos caem na carga inicial (o pedaço
 // de entrada ou o do /agendar). Um import estático de integrations/supabase/client
@@ -65,6 +66,12 @@ const carga = vi.hoisted(() => ({
   erroNaLeitura: null as null | Error,
   semSessao: false,
   carregou: 0,
+  renovacao: null as null | { status?: number; code?: string; name?: string },
+  trocaDeSessao: false,
+  segurar: null as null | Promise<void>,
+  token: "tok",
+  renovou: 0,
+  saiu: [] as unknown[],
 }));
 vi.mock("@/integrations/supabase/client-sob-demanda", () => ({
   carregarSupabase: () => {
@@ -77,10 +84,21 @@ vi.mock("@/integrations/supabase/client-sob-demanda", () => ({
             ? new Promise(() => {})
             : Promise.resolve({
                 data: {
-                  session: carga.erroNaLeitura || carga.semSessao ? null : { access_token: "tok" },
+                  session:
+                    carga.erroNaLeitura || carga.semSessao ? null : { access_token: carga.token },
                 },
                 error: carga.erroNaLeitura,
               }),
+        refreshSession: async () => {
+          carga.renovou += 1;
+          if (carga.segurar) await carga.segurar;
+          if (carga.trocaDeSessao) carga.token = "tok-da-outra-conta";
+          return { data: { session: null }, error: carga.renovacao };
+        },
+        signOut: async (opcoes: unknown) => {
+          carga.saiu.push(opcoes);
+          return { error: null };
+        },
       },
     });
   },
@@ -100,6 +118,12 @@ describe("middleware das server functions com o cliente sob demanda", () => {
     carga.erroNaLeitura = null;
     carga.semSessao = false;
     carga.carregou = 0;
+    carga.renovacao = null;
+    carga.trocaDeSessao = false;
+    carga.segurar = null;
+    carga.token = "tok";
+    carga.renovou = 0;
+    carga.saiu = [];
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -212,6 +236,81 @@ describe("middleware das server functions com o cliente sob demanda", () => {
     lista.length = 0; // o auth-js apaga a sessão ao falhar a renovação
     await expect(chamada).rejects.toThrow("refresh inválido");
     expect(next).not.toHaveBeenCalled();
+  });
+
+  // R64: conta bloqueada no meio do uso. O token ainda parece bom no navegador
+  async function recusada(mensagem: string) {
+    chaves(QUEM_ENTROU);
+    const next = vi.fn(() => Promise.reject(new Error(mensagem)));
+    await expect((await middleware())({ next })).rejects.toThrow(mensagem);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(next).toHaveBeenCalledTimes(1);
+  }
+
+  it.each([
+    ["conta bloqueada", { status: 400, code: "user_banned" }],
+    ["sessão apagada", { status: 400, name: "AuthSessionMissingError" }],
+    ["renovação que não existe mais", { status: 400, code: "refresh_token_not_found" }],
+  ])("servidor recusou e o Auth também (%s): sai deste aparelho", async (_, renovacao) => {
+    carga.renovacao = renovacao;
+    await recusada(TOKEN_RECUSADO);
+    expect(carga.saiu).toEqual([{ scope: "local" }]);
+  });
+
+  it.each([
+    ["renovou", null],
+    ["limite de pedidos", { status: 429, code: "over_request_rate_limit" }],
+    ["403 de proxy, sem código", { status: 403 }],
+    ["Auth fora", { status: 503 }],
+    ["rede caiu", {}],
+  ])("servidor recusou, mas o Auth não (%s): ninguém é desconectado", async (_, renovacao) => {
+    carga.renovacao = renovacao;
+    await recusada(TOKEN_RECUSADO);
+    expect(carga.renovou).toBe(1);
+    expect(carga.saiu).toEqual([]);
+  });
+
+  it("outra conta entrou enquanto o Auth respondia: a sessão nova fica", async () => {
+    carga.renovacao = { status: 400, code: "user_banned" };
+    carga.trocaDeSessao = true;
+    await recusada(TOKEN_RECUSADO);
+    expect(carga.renovou).toBe(1);
+    expect(carga.saiu).toEqual([]);
+  });
+
+  it("a conta que entrou no lugar também foi recusada, com a primeira conferência no ar: ela sai", async () => {
+    chaves(QUEM_ENTROU);
+    carga.renovacao = { status: 400, code: "user_banned" };
+    let soltar = () => {};
+    carga.segurar = new Promise<void>((r) => (soltar = r));
+    const cliente = await middleware();
+    const next = () => Promise.reject(new Error(TOKEN_RECUSADO));
+    await expect(cliente({ next })).rejects.toThrow(TOKEN_RECUSADO);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(carga.renovou).toBe(1);
+
+    carga.segurar = null;
+    carga.token = "tok-da-outra-conta";
+    await recusada(TOKEN_RECUSADO);
+    expect(carga.saiu).toEqual([{ scope: "local" }]);
+
+    soltar();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(carga.saiu).toHaveLength(1);
+  });
+
+  it("várias chamadas recusadas juntas: confere e sai uma vez só", async () => {
+    carga.renovacao = { status: 400, code: "user_banned" };
+    await Promise.all([1, 2, 3].map(() => recusada(TOKEN_RECUSADO)));
+    expect(carga.renovou).toBe(1);
+    expect(carga.saiu).toHaveLength(1);
+  });
+
+  it("outro erro da função não mexe na sessão", async () => {
+    carga.renovacao = { status: 403 };
+    await recusada("Unavailable: auth service");
+    expect(carga.renovou).toBe(0);
+    expect(carga.saiu).toEqual([]);
   });
 
   it("só a chave deste projeto conta; sem URL do build, nenhuma conta", async () => {

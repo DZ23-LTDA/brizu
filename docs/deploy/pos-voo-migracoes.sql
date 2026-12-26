@@ -676,3 +676,20 @@ select case
            has_function_privilege('service_role', f, 'EXECUTE') as servidor
       from (select to_regprocedure('public.brizu_plataforma_mudar_papeis(uuid,uuid,text,text[],text,text,text,text)')::oid as f) alvo
   ) passo80;
+
+-- 81) TRAVA: conta bloqueada ou excluída não usa o token que já tinha (20261124003381). Dá ERRO se a função vigente não
+--    ler o bloqueio e a exclusão, se deixar de ser SECURITY DEFINER ou se algum dos três papéis da API não puder executá-la
+--    (sem permissão, toda chamada logada pararia).
+select case
+         when le_bloqueio and definer and papeis then 'ok: conta bloqueada ou excluída não usa o token que já tinha'
+         else ('BLOQUEADOR sessão de conta bloqueada: lê_bloqueio=' || coalesce(le_bloqueio::text, '-') || ', definer='
+               || coalesce(definer::text, '-') || ', papéis=' || coalesce(papeis::text, '-'))::int::text
+       end as resultado
+  from (
+    select p.prosrc like '%AND (u.banned_until IS NULL OR u.banned_until <= now())%'
+             and p.prosrc like '%AND u.deleted_at IS NULL%' as le_bloqueio, p.prosecdef as definer,
+           has_function_privilege('anon', f, 'EXECUTE') and has_function_privilege('authenticated', f, 'EXECUTE')
+             and has_function_privilege('service_role', f, 'EXECUTE') as papeis
+      from (select to_regprocedure('public.brizu_sessao_viva()')::oid as f) alvo
+      left join pg_proc p on p.oid = f
+  ) passo81;

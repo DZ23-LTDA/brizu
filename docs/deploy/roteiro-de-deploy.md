@@ -292,7 +292,9 @@ descartável do ensaio.
   a conta é confirmada por código/link enviado; com a confirmação automática, a
   conta de quem cadastrou o e-mail/telefone de outra pessoa já nasce
   confirmada. E o desarme apaga sessões e refresh tokens, mas o JWT já emitido
-  vale nas APIs até expirar: 600 s encurtam essa janela.
+  vale nas APIs até expirar: 600 s encurtam essa janela. Os 600 s são também o
+  limite do que escapa do bloqueio de conta (1.81): uma tela aberta antes do
+  bloqueio recebe avisos em tempo real por no máximo esse tempo.
 - **Comando:**
   `SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=<chave pública> node scripts/deploy/conferir-auth.mjs`
   (só lê `GET /auth/v1/settings`; ou, à mão,
@@ -1955,6 +1957,24 @@ com o caixa aberto (a receita entra na sessão). O mesmo pedido não vende duas 
   `docs/deploy/rollback/20261124003157-desfaz-venda-de-pacote-com-receita.sql` (devolve o INSERT direto à gestão). As vendas e receitas gravadas
   ficam; as colunas novas só saem se estiverem vazias (com dado, guardam o pedido e a ligação da receita com o
   pacote, e o app anterior não as cita).
+
+### 1.81 Conta bloqueada para de entrar na hora (migração 003381)
+
+Bloquear uma conta impedia renovar o acesso, mas o token já emitido seguia valendo até expirar. `brizu_sessao_viva()`
+passa a recusar conta com bloqueio vigente ou excluída. Vale na API, no Storage, em inscrição nova no Realtime e nas
+funções do servidor. Bloqueio vencido ou retirado volta a valer sozinho, sem novo login.
+
+- **Ordem:** depois das migrações 002830, 003080 e 003085; app antes ou depois. Com o app novo, a pessoa bloqueada vê
+  "Sua sessão expirou" e vai para o login; com o anterior, ela só vai para o login quando o token expira.
+- **Antes do push:** pré-voo, passo 81. `le_auth_users` = true; a outra coluna diz quantas contas param de entrar.
+- **Depois:** pós-voo, passo 81.
+- **Prova no ar:** entre com uma conta de teste, bloqueie essa conta em `/platform/users` por outra janela e abra outra tela
+  na primeira: **esperado** o login. Reative e entre de novo: **esperado** entrar.
+- **Limite:** a conexão do Realtime aberta ANTES do bloqueio não é cortada. Ela segue recebendo até o token expirar, no
+  máximo os 600 s da etapa 0.6 (com o JWT no padrão de 3600 s, até uma hora). Reconectar já é recusado.
+- **Se toda chamada logada passar a responder erro:** rode o rollback. Nenhum dado muda.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003381-desfaz-sessao-de-conta-bloqueada.sql` REABRE a falha. O app não
+  precisa voltar.
 
 ---
 

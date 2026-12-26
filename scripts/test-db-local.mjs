@@ -252,6 +252,8 @@ const USUARIO = new Map([
   ["tests/sql/sessao-revogada-storage.sql", "supabase_admin"],
   // sessao-revogada-realtime: o Realtime corta a sessão apagada; logout sem Realtime passa (3085)
   ["tests/sql/sessao-revogada-realtime.sql", "supabase_admin"],
+  // sessao-de-conta-bloqueada: bloqueada ou excluída não usa o token que já tinha, nos quatro caminhos (3381)
+  ["tests/sql/sessao-de-conta-bloqueada.sql", "supabase_admin"],
   // whatsapp-prova-telefone: o código do WhatsApp prova o número; ficha parada não liga (2870)
   ["tests/sql/whatsapp-prova-telefone.sql", "supabase_admin"],
   // idade-e-limpeza-da-sofia: idade máxima da fila, reentrega sem resposta dupla e

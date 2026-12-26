@@ -1,6 +1,7 @@
 // Mantido à mão desde a fatia 3 da hidratação do /agendar: o cliente vem de
 // client-sob-demanda (tests/unit/cliente-fora-da-carga-inicial.test.ts confere).
 import { createMiddleware } from "@tanstack/react-start";
+import { sessaoAcabouNoAuth, TOKEN_RECUSADO } from "@/lib/conta/erro-de-sessao";
 import { carregarSupabase } from "./client-sob-demanda";
 
 /** Quanto a chamada de quem tem sessão guardada espera o token antes de falhar. */
@@ -56,6 +57,31 @@ export function sessaoGuardada(): "sim" | "nao" | "ilegivel" {
   }
 }
 
+/**
+ * O servidor recusou este token (requireSupabaseAuth). Conta bloqueada e sessão apagada
+ * têm token que ainda parece bom no navegador: sem isto, a pessoa ficava na tela com erro
+ * até ele expirar. Quem decide é o Auth: só se ele também disser que a sessão acabou ela
+ * sai deste aparelho, e a guarda das telas (useRequireAuth) leva ao login. Limite de
+ * pedidos, Auth fora e rede não derrubam ninguém, e a sessão que entrou no lugar enquanto
+ * isso (outra aba, outra conta) fica.
+ */
+async function sairSeASessaoAcabou(tokenRecusado: string): Promise<void> {
+  try {
+    const { auth } = await carregarSupabase();
+    const atual = async () => (await auth.getSession()).data.session?.access_token;
+    if ((await atual()) !== tokenRecusado) return;
+    const { error } = await auth.refreshSession();
+    if (!sessaoAcabouNoAuth(error) || (await atual()) !== tokenRecusado) return;
+    const saida = await auth.signOut({ scope: "local" });
+    if (saida.error) throw saida.error;
+  } catch (erro) {
+    console.warn("[attachSupabaseAuth] sessão recusada, e não deu para sair:", erro);
+  }
+}
+
+/** Tokens em conferência: uma tela com várias chamadas recusadas confere cada token uma vez só. */
+const conferindo = new Set<string>();
+
 // Must be registered as a global `functionMiddleware` in `src/start.ts`; otherwise
 // the browser never attaches the bearer token to serverFn RPCs.
 export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(
@@ -85,6 +111,15 @@ export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(
     // como visitante
     if (!token) throw new Error("sessão guardada sem token");
 
-    return next({ headers: { Authorization: `Bearer ${token}` } });
+    try {
+      return await next({ headers: { Authorization: `Bearer ${token}` } });
+    } catch (erro) {
+      // sem esperar: quem chamou recebe o erro na hora e mostra o aviso dele
+      if (erro instanceof Error && erro.message === TOKEN_RECUSADO && !conferindo.has(token)) {
+        conferindo.add(token);
+        void sairSeASessaoAcabou(token).finally(() => conferindo.delete(token));
+      }
+      throw erro;
+    }
   },
 );

@@ -182,6 +182,7 @@ describe("deep link e revalidação da sessão (R101)", () => {
     expect(resultadoDoErroDeSessao({ status: 401 })).toBe("recusada");
     expect(resultadoDoErroDeSessao({ status: 403, code: "bad_jwt" })).toBe("recusada");
     expect(resultadoDoErroDeSessao({ code: "session_not_found" })).toBe("recusada");
+    expect(resultadoDoErroDeSessao({ status: 400, code: "user_banned" })).toBe("recusada");
     expect(resultadoDoErroDeSessao({ status: 503 })).toBe("sem-conexao");
     expect(resultadoDoErroDeSessao({ status: 500, code: "unexpected_failure" })).toBe(
       "sem-conexao",
