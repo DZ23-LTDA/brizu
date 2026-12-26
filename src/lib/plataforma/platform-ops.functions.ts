@@ -207,32 +207,65 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
 
     const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
     const contaId = await contaPorEmail(supabaseAdmin, data.email);
-    let owner: { id: string };
+    let ownerId: string;
     if (contaId) {
-      owner = { id: contaId };
+      // qualquer pessoa cria conta com o e-mail de outra: só quem confirmou o e-mail prova que é dona dele
+      const { data: conta, error } = await supabaseAdmin.auth.admin.getUserById(contaId);
+      if (error || !conta?.user) {
+        throw new Error("Não foi possível conferir a conta. Nada mudou. Tente de novo.");
+      }
+      if (!conta.user.email_confirmed_at) {
+        throw new Error(
+          "Já existe uma conta com este e-mail, mas o e-mail ainda não foi confirmado. Nada mudou. Peça à pessoa para usar “Esqueci minha senha”, criar uma senha nova e tente de novo.",
+        );
+      }
+      ownerId = contaId;
     } else {
       const { data: inv, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(data.email, {
         data: { full_name: data.name },
       });
-      if (error) throw new Error(error.message);
-      owner = inv.user!;
+      if (error || !inv?.user) {
+        throw new Error(
+          "Não foi possível enviar o convite. O estabelecimento continua com o mesmo dono. Tente de novo.",
+        );
+      }
+      ownerId = inv.user.id;
     }
 
-    await supabaseAdmin
+    // só completa o perfil que falta: o nome que a pessoa já usa fica
+    const perfil = await supabaseAdmin
       .from("profiles")
-      .upsert({ id: owner.id, full_name: data.name }, { onConflict: "id" });
-    await supabaseAdmin.from("user_roles").insert({ user_id: owner.id, role: "owner" }).select();
+      .upsert({ id: ownerId, full_name: data.name }, { onConflict: "id", ignoreDuplicates: true });
+    if (perfil.error) {
+      throw new Error(
+        "Não foi possível preparar a conta do novo dono. O estabelecimento continua com o mesmo dono. Tente de novo.",
+      );
+    }
     const { trocarDonaDaLoja } = await import("@/lib/plataforma/trocar-dona.server");
-    const { anterior } = await trocarDonaDaLoja(supabaseAdmin, data.shop_id, owner.id);
+    const { anterior } = await trocarDonaDaLoja(supabaseAdmin, data.shop_id, ownerId);
+
+    // o papel só depois da troca confirmada: se a troca falhar, ninguém fica com papel de dono sem loja
+    const papel = await supabaseAdmin
+      .from("user_roles")
+      .upsert(
+        { user_id: ownerId, role: "owner" },
+        { onConflict: "user_id,role", ignoreDuplicates: true },
+      );
 
     await logPlatformAudit({
       action: "recovery.recreate_owner",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
-      target_user_id: owner.id,
-      metadata: { email: data.email, from: anterior },
+      target_user_id: ownerId,
+      metadata: { email: data.email, from: anterior, papel_gravado: !papel.error },
     });
-    return { ok: true, owner_id: owner.id };
+    return {
+      ok: true,
+      owner_id: ownerId,
+      aviso: papel.error
+        ? "O estabelecimento já está com o novo dono, mas a função Dono não foi gravada na conta. Abra a pessoa em Usuários e conceda a função Dono."
+        : null,
+    };
   });
 
 export const platformRecoveryResetFlags = createServerFn({ method: "POST" })

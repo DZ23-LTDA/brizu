@@ -37,8 +37,9 @@ function RecoveryPage() {
 
   const recreate = useMutation({
     mutationFn: () => recreateFn({ data: { shop_id: shopId, email: ownerEmail, name: ownerName } }),
-    onSuccess: () => {
-      toast.success("Dono recriado");
+    onSuccess: (r) => {
+      if (r.aviso) toast.warning(r.aviso);
+      else toast.success("O estabelecimento está com o novo dono");
       qc.invalidateQueries();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),

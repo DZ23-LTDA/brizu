@@ -94,6 +94,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
     auth: {
       admin: {
+        getUserById: (id: string) =>
+          Promise.resolve({
+            data: { user: { id, email_confirmed_at: "2026-01-01T00:00:00Z" } },
+            error: null,
+          }),
         inviteUserByEmail: (email: string) => {
           banco.convites.push(email);
           return Promise.resolve({
@@ -262,7 +267,7 @@ describe("recuperação do dono pela plataforma (platformRecoveryRecreateOwner)"
 
   it("conta existente (a 1.200): vira a dona, sem convite novo", async () => {
     const r = await recuperar("pessoa1200@exemplo.com");
-    expect(r).toEqual({ ok: true, owner_id: "conta-1200" });
+    expect(r).toEqual({ ok: true, owner_id: "conta-1200", aviso: null });
     expect(banco.convites).toEqual([]);
   });
 

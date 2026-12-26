@@ -50,15 +50,38 @@ const { platformRecoveryRecreateOwner } = await import("@/lib/plataforma/platfor
 
 type Linha = Record<string, unknown>;
 let sb: ReturnType<typeof makeSupabaseMock>;
-function banco(opcoes: OpcoesSupabaseMock = {}, dona = ANTIGA) {
+let conta: unknown;
+let convites: string[] = [];
+let convite: unknown;
+function banco(
+  opcoes: OpcoesSupabaseMock = {},
+  dona = ANTIGA,
+  tabelas: Record<string, Linha[]> = {},
+) {
   // sem shop_members: o servidor não grava a equipe por fora do gatilho (tabela não declarada é erro)
   sb = makeSupabaseMock(
-    { shops: [{ id: LOJA, owner_id: dona }], profiles: [], user_roles: [] },
+    { shops: [{ id: LOJA, owner_id: dona }], profiles: [], user_roles: [], ...tabelas },
     { gravar: true, rpc: { brizu_conta_por_email: () => NOVA }, ...opcoes },
   );
-  estado.admin = sb;
+  conta = { data: { user: { id: NOVA, email_confirmed_at: "2026-01-01T00:00:00Z" } }, error: null };
+  convites = [];
+  convite = { data: { user: null }, error: { message: "smtp down" } };
+  estado.admin = Object.assign(sb, {
+    auth: {
+      admin: {
+        getUserById: async (id: string) =>
+          id === NOVA ? conta : { data: { user: null }, error: { message: "conta errada" } },
+        inviteUserByEmail: async (email: string) => {
+          convites.push(email);
+          return convite;
+        },
+      },
+    },
+  });
 }
-const lojas = async () => (await (estado.admin as SupabaseClient).from("shops").select("*")).data;
+const ler = async (tabela: string) =>
+  (await (estado.admin as SupabaseClient).from(tabela).select("*")).data;
+const lojas = () => ler("shops");
 
 const chamar = (fn: unknown, data: Linha) =>
   (fn as (a: unknown) => Promise<Linha>)({ data, context: { userId: "admin-1", supabase: {} } });
@@ -130,5 +153,91 @@ describe.each(CAMINHOS)("%s", (_nome, trocar) => {
     banco({}, NOVA);
     await expect(trocar()).resolves.toMatchObject({ ok: true });
     expect(sb.chamadas.some((c) => c.tabela === "shops" && c.operacao === "update")).toBe(true);
+  });
+});
+
+/** V5 da varredura de autorização: a conta que recebe a loja tem de ser de quem confirmou o e-mail. */
+describe("recuperar a dona: conta que já existe com o e-mail", () => {
+  const recuperar = CAMINHOS[1]![1];
+  const nadaMudou = async () => {
+    expect(await lojas()).toEqual([{ id: LOJA, owner_id: ANTIGA }]);
+    expect(sb.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+    expect(convites).toEqual([]);
+    expect(estado.auditoria).toEqual([]);
+  };
+
+  it("ATAQUE: alguém cadastrou o e-mail da dona e nunca confirmou — não recebe a loja nem o papel", async () => {
+    conta = { data: { user: { id: NOVA, email_confirmed_at: null } }, error: null };
+    await expect(recuperar()).rejects.toThrow(/ainda não foi confirmado.*Nada mudou/);
+    await nadaMudou();
+  });
+
+  it.each([
+    ["erro do Auth", { data: { user: null }, error: { message: "caiu" } }],
+    ["conta sumiu", { data: { user: null }, error: null }],
+  ])("não conseguiu conferir a conta (%s): para antes de gravar", async (_caso, resposta) => {
+    conta = resposta;
+    await expect(recuperar()).rejects.toThrow("Não foi possível conferir a conta. Nada mudou.");
+    await nadaMudou();
+  });
+
+  it("conta confirmada: vira a dona e o nome e os papéis que ela já tinha ficam como estavam", async () => {
+    banco({}, ANTIGA, {
+      profiles: [{ id: NOVA, full_name: "Nome Escolhido Por Ela" }],
+      user_roles: [
+        { user_id: NOVA, role: "customer" },
+        { user_id: NOVA, role: "owner" },
+      ],
+    });
+    await expect(recuperar()).resolves.toMatchObject({ ok: true });
+    expect(await ler("profiles")).toEqual([{ id: NOVA, full_name: "Nome Escolhido Por Ela" }]);
+    expect(await ler("user_roles")).toEqual([
+      { user_id: NOVA, role: "customer" },
+      { user_id: NOVA, role: "owner" },
+    ]);
+  });
+
+  it("perfil não gravou: para antes da troca, sem papel nem registro", async () => {
+    banco({ erros: { "profiles.upsert": { message: "caiu" } } });
+    await expect(recuperar()).rejects.toThrow("O estabelecimento continua com o mesmo dono.");
+    expect(await lojas()).toEqual([{ id: LOJA, owner_id: ANTIGA }]);
+    expect(await ler("user_roles")).toEqual([]);
+    expect(estado.auditoria).toEqual([]);
+  });
+
+  it("ATAQUE: a troca falhou — a conta não fica com o papel de dono", async () => {
+    banco({ vazios: ["shops.update"] });
+    await expect(recuperar()).rejects.toThrow("shop_owner_changed");
+    expect(await ler("user_roles")).toEqual([]);
+  });
+
+  it("trocou, mas o papel não gravou: avisa o que falta fazer e registra a troca", async () => {
+    banco({ erros: { "user_roles.upsert": { message: "caiu" } } });
+    await expect(recuperar()).resolves.toMatchObject({
+      ok: true,
+      aviso: expect.stringMatching(/função Dono não foi gravada.*Usuários/),
+    });
+    expect(await lojas()).toEqual([{ id: LOJA, owner_id: NOVA }]);
+    expect(estado.auditoria).toEqual([
+      expect.objectContaining({ metadata: expect.objectContaining({ papel_gravado: false }) }),
+    ]);
+  });
+
+  it("e-mail sem conta: convida, e a conta convidada recebe a loja, o nome e o papel", async () => {
+    banco({ rpc: { brizu_conta_por_email: () => null } });
+    convite = { data: { user: { id: NOVA } }, error: null };
+    await expect(recuperar()).resolves.toMatchObject({ ok: true, owner_id: NOVA, aviso: null });
+    expect(convites).toEqual(["nova@teste.invalid"]);
+    expect(await lojas()).toEqual([{ id: LOJA, owner_id: NOVA }]);
+    expect(await ler("profiles")).toEqual([{ id: NOVA, full_name: "Nova Prova" }]);
+    expect(await ler("user_roles")).toEqual([{ user_id: NOVA, role: "owner" }]);
+  });
+
+  it("e-mail sem conta e convite que não saiu: a tela fica sabendo e nada muda", async () => {
+    banco({ rpc: { brizu_conta_por_email: () => null } });
+    await expect(recuperar()).rejects.toThrow("Não foi possível enviar o convite.");
+    expect(convites).toEqual(["nova@teste.invalid"]);
+    expect(await lojas()).toEqual([{ id: LOJA, owner_id: ANTIGA }]);
+    expect(estado.auditoria).toEqual([]);
   });
 });
