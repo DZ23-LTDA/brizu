@@ -713,6 +713,8 @@ export type Database = {
       appointments: {
         Row: {
           agendado_por: string | null
+          atendido_declaracao_em: string | null
+          atendido_declaracao_versao: string | null
           atendido_id: string | null
           atendido_nome: string | null
           cancellation_reason: string | null
@@ -754,6 +756,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           agendado_por?: string | null
+          atendido_declaracao_em?: string | null
+          atendido_declaracao_versao?: string | null
           atendido_id?: string | null
           atendido_nome?: string | null
           cancellation_reason?: string | null
@@ -794,6 +798,8 @@ export type Database = {
         }
         Update: {
           agendado_por?: string | null
+          atendido_declaracao_em?: string | null
+          atendido_declaracao_versao?: string | null
           atendido_id?: string | null
           atendido_nome?: string | null
           cancellation_reason?: string | null
@@ -16351,7 +16357,9 @@ export type Database = {
       }
       book_appointment_customer: {
         Args: {
+          _atendido_nome?: string
           _client_id: string
+          _declaracao_versao?: string
           _ends_at: string
           _idempotency_key?: string
           _notes?: string
@@ -16369,6 +16377,7 @@ export type Database = {
       book_appointment_guest: {
         Args: {
           _atendido_nome?: string
+          _declaracao_versao?: string
           _ends_at: string
           _guest_email?: string
           _guest_name: string
@@ -16391,6 +16400,7 @@ export type Database = {
         Args: {
           _atendido_nome?: string
           _auth_user_id?: string
+          _declaracao_versao?: string
           _ends_at: string
           _guest_email?: string
           _guest_name: string
@@ -16431,6 +16441,7 @@ export type Database = {
           _atendido_nome?: string
           _conversation_id: string
           _correlation_id?: string
+          _declaracao_versao?: string
           _ends_at: string
           _guest_email?: string
           _guest_name: string

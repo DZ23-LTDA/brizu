@@ -21,7 +21,7 @@ DECLARE
   v_agora timestamptz := coalesce(nullif(current_setting('verif.agora', true), '')::timestamptz, now());
   v_soltar text;
   v_assinatura constant text :=
-    'public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text)'; -- 12 argumentos desde a 20261124003165 (11 desde a 20261124001610)
+    'public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text,text)'; -- 13 argumentos desde a 20261124003165 (11 desde a 20261124001610)
 BEGIN
   -- loja com 8 horários livres (validação pública aceita)
   FOR v_slots IN

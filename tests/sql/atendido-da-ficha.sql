@@ -201,7 +201,7 @@ BEGIN
   v_chave := 'atendido-e1-' || md5(random()::text);
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Nome Diferente', '11924440002',
-    NULL, NULL, v_chave, NULL, _atendido_nome => 'Pedro');
+    NULL, NULL, v_chave, NULL, _atendido_nome => 'Pedro', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(v_r.ok AND v_r.client_id = pg_temp.id('fo'), 'E1: reserva no telefone da ficha: ' || coalesce(v_r.error, ''));
   SELECT a.atendido_nome, a.atendido_id INTO v_ag FROM public.appointments a WHERE a.id = v_r.appointment_id;
   PERFORM pg_temp.confere(v_ag.atendido_nome = 'Pedro', 'E1: o nome do atendido não foi para o horário');
@@ -217,7 +217,7 @@ BEGIN
   --     resposta tem a mesma forma (nada distingue "está na lista" de "não está")
   SELECT * INTO v_r2 FROM public.book_appointment_guest_com_reserva(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Nome Diferente', '11924440002',
-    NULL, NULL, 'atendido-e2-' || md5(random()::text), NULL, _atendido_nome => 'Mariana');
+    NULL, NULL, 'atendido-e2-' || md5(random()::text), NULL, _atendido_nome => 'Mariana', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(v_r2.ok AND v_r2.client_id = v_r.client_id AND v_r2.error IS NULL AND v_r.error IS NULL,
     'E2: a resposta com nome fora da lista difere da com nome na lista');
   SELECT string_agg(id::text || ':' || apelido || ':' || coalesce(archived_at::text, '-'), ',' ORDER BY id)
@@ -235,7 +235,7 @@ BEGIN
   -- D1) telefone novo, para outra pessoa: a ficha nasce com o nome de quem agenda
   SELECT * INTO v_r FROM public.book_appointment_guest(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
-    NULL, NULL, 'atendido-d1-' || md5(random()::text), _atendido_nome => E'  Dona  Lurdes\n');
+    NULL, NULL, 'atendido-d1-' || md5(random()::text), _atendido_nome => E'  Dona  Lurdes\n', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(v_r.ok, 'D1: reserva nova: ' || coalesce(v_r.error, ''));
   PERFORM pg_temp.confere((SELECT atendido_nome FROM public.appointments WHERE id = v_r.appointment_id) = 'Dona Lurdes',
     'D1: o nome do atendido não saiu normalizado no horário');
@@ -248,7 +248,7 @@ BEGIN
   -- D2) nome inválido: recusa e nada é criado
   SELECT * INTO v_r FROM public.book_appointment_guest(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440004',
-    NULL, NULL, 'atendido-d2-' || md5(random()::text), _atendido_nome => '*promo* 11999998888');
+    NULL, NULL, 'atendido-d2-' || md5(random()::text), _atendido_nome => '*promo* 11999998888', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(NOT v_r.ok AND v_r.error = 'atendido_nome_invalid', 'D2: nome inválido: ' || coalesce(v_r.error, 'ok'));
   PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.clients WHERE shop_id = pg_temp.id('loja')
                                          AND private.brizu_cadastro_fone_nacional(phone) = '11924440004'),
@@ -258,14 +258,14 @@ BEGIN
   v_chave := 'atendido-d3-' || md5(random()::text);
   SELECT * INTO v_r FROM public.book_appointment_guest(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
-    NULL, NULL, v_chave, _atendido_nome => 'Lurdes');
+    NULL, NULL, v_chave, _atendido_nome => 'Lurdes', _declaracao_versao => 'r61-v1');
   SELECT * INTO v_r2 FROM public.book_appointment_guest(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
-    NULL, NULL, v_chave, _atendido_nome => 'Lurdes');
+    NULL, NULL, v_chave, _atendido_nome => 'Lurdes', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(v_r.ok AND v_r2.ok AND v_r2.appointment_id = v_r.appointment_id, 'D3: a repetição devia devolver o mesmo horário');
   SELECT * INTO v_r2 FROM public.book_appointment_guest(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
-    NULL, NULL, v_chave, _atendido_nome => 'Outra Pessoa');
+    NULL, NULL, v_chave, _atendido_nome => 'Outra Pessoa', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(NOT v_r2.ok AND v_r2.error = 'idempotency_key_reused', 'D3: outro atendido com a mesma chave: ' || coalesce(v_r2.error, 'ok'));
   SELECT * INTO v_r2 FROM public.book_appointment_guest(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
@@ -288,14 +288,14 @@ BEGIN
   -- D5) WhatsApp (conversa que não prova o telefone: segue como visitante)
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
-    gen_random_uuid()::text, NULL, NULL, 'atendido-d5-' || md5(random()::text), NULL, NULL, _atendido_nome => 'Lurdes');
+    gen_random_uuid()::text, NULL, NULL, 'atendido-d5-' || md5(random()::text), NULL, NULL, _atendido_nome => 'Lurdes', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(v_r.ok AND (SELECT atendido_nome FROM public.appointments WHERE id = v_r.appointment_id) = 'Lurdes',
     'D5: WhatsApp não gravou o atendido: ' || coalesce(v_r.error, ''));
   DELETE FROM public.appointments WHERE id = v_r.appointment_id;
   -- E3) WhatsApp no telefone da mesma ficha sem conta: só o nome no horário
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Nome Diferente', '11924440002',
-    gen_random_uuid()::text, NULL, NULL, 'atendido-e3-' || md5(random()::text), NULL, NULL, _atendido_nome => 'Pedro');
+    gen_random_uuid()::text, NULL, NULL, 'atendido-e3-' || md5(random()::text), NULL, NULL, _atendido_nome => 'Pedro', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(v_r.ok AND v_r.client_id = pg_temp.id('fo'), 'E3: reserva pelo WhatsApp: ' || coalesce(v_r.error, ''));
   PERFORM pg_temp.confere((SELECT atendido_id IS NULL AND atendido_nome = 'Pedro' FROM public.appointments WHERE id = v_r.appointment_id),
     'E3: o WhatsApp sem prova ligou o horário à pessoa da lista (R4)');
@@ -321,7 +321,7 @@ BEGIN
   SET LOCAL session_replication_role = origin;
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'João Titular', '11924440001',
-    NULL, NULL, 'atendido-h-' || md5(random()::text), pg_temp.id('joao'), _atendido_nome => 'Pedro');
+    NULL, NULL, 'atendido-h-' || md5(random()::text), pg_temp.id('joao'), _atendido_nome => 'Pedro', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(v_r.ok AND v_r.client_id = pg_temp.id('fj'), 'H: reserva do João logado: ' || coalesce(v_r.error, ''));
   UPDATE public.appointments SET atendido_id = pg_temp.id('pedro') WHERE id = v_r.appointment_id;
   v_arq := public.exportar_dados_do_titular(pg_temp.id('joao'), NULL, NULL) -> 'arquivo';
@@ -397,9 +397,9 @@ BEGIN
      AND proname IN ('book_appointment_guest', 'book_appointment_guest_com_reserva', 'book_appointment_whatsapp');
   PERFORM pg_temp.confere(v_n = 3, 'I: devia haver uma função de cada reserva (sem sobrecarga), há ' || v_n);
   FOREACH f IN ARRAY ARRAY[
-    'public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text)',
-    'public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text)',
-    'public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text)']
+    'public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, text)',
+    'public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text, text)',
+    'public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text, text)']
   LOOP
     PERFORM pg_temp.confere(has_function_privilege('service_role', f, 'EXECUTE')
       AND NOT has_function_privilege('authenticated', f, 'EXECUTE')
@@ -442,6 +442,135 @@ BEGIN
   SELECT count(*) INTO v_n FROM public.atendidos_da_ficha;
   RESET ROLE;
   PERFORM pg_temp.confere(v_n = 0, 'I: a conta do cliente leu ' || v_n || ' atendidos pela API');
+END $$;
+
+-- J) fatia 2: a confirmação de quem agenda para outra pessoa. O ATAQUE: cada
+--    reserva alcançável (convidado, web com reserva, WhatsApp e cliente logado)
+--    com o nome e SEM a confirmação, com versão antiga e com versão inventada:
+--    nada é gravado. Com a versão vigente, o horário guarda a data e a versão.
+DO $$
+DECLARE
+  h record; v_r record; v_v text; v_uid uuid := gen_random_uuid(); v_f uuid; v_ag record; v_n int;
+  v_antes int;
+BEGIN
+  SELECT * INTO h FROM horario;
+  -- o horário da prova livre de novo (seções anteriores deixam o do H; tudo é desfeito no fim)
+  DELETE FROM public.appointments
+   WHERE professional_id = pg_temp.id('prof') AND tstzrange(starts_at, ends_at, '[)') && tstzrange(h.ini, h.fim, '[)');
+  DELETE FROM public.appointment_holds
+   WHERE professional_id = pg_temp.id('prof') AND tstzrange(starts_at, ends_at, '[)') && tstzrange(h.ini, h.fim, '[)');
+  SELECT count(*) INTO v_antes FROM public.appointments WHERE starts_at = h.ini AND professional_id = pg_temp.id('prof');
+  FOREACH v_v IN ARRAY ARRAY[NULL, 'r61-v0', 'inventada', ''] LOOP
+    SELECT * INTO v_r FROM public.book_appointment_guest(
+      pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
+      NULL, NULL, 'atendido-j1-' || md5(random()::text), _atendido_nome => 'Lurdes', _declaracao_versao => v_v);
+    PERFORM pg_temp.confere(NOT v_r.ok AND v_r.error = CASE WHEN v_v IS NULL THEN 'declaracao_obrigatoria' ELSE 'declaracao_desatualizada' END,
+      'J1: convidado com versão ' || coalesce(v_v, 'nula') || ' passou: ' || coalesce(v_r.error, 'ok'));
+    SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+      pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
+      NULL, NULL, 'atendido-j2-' || md5(random()::text), NULL, _atendido_nome => 'Lurdes', _declaracao_versao => v_v);
+    PERFORM pg_temp.confere(NOT v_r.ok AND v_r.error LIKE 'declaracao_%',
+      'J2: web com reserva e versão ' || coalesce(v_v, 'nula') || ' passou: ' || coalesce(v_r.error, 'ok'));
+    SELECT * INTO v_r FROM public.book_appointment_whatsapp(
+      pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
+      gen_random_uuid()::text, NULL, NULL, 'atendido-j3-' || md5(random()::text), NULL, NULL,
+      _atendido_nome => 'Lurdes', _declaracao_versao => v_v);
+    PERFORM pg_temp.confere(NOT v_r.ok AND v_r.error LIKE 'declaracao_%',
+      'J3: WhatsApp com versão ' || coalesce(v_v, 'nula') || ' passou: ' || coalesce(v_r.error, 'ok'));
+  END LOOP;
+  SELECT count(*) INTO v_n FROM public.appointments WHERE starts_at = h.ini AND professional_id = pg_temp.id('prof');
+  PERFORM pg_temp.confere(v_n = v_antes, 'J: reserva recusada deixou horário gravado');
+
+  -- J4) o cliente logado (o pai na própria conta), pela API, como authenticated
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email) VALUES (v_uid, 'prova-atendido-j-' || v_uid || '@teste.invalid');
+  INSERT INTO public.clients (shop_id, name, phone, auth_user_id, user_id)
+  VALUES (pg_temp.id('loja'), 'Pai Logado', '11924440006', v_uid, v_uid) RETURNING id INTO v_f;
+  SET LOCAL session_replication_role = origin;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  FOREACH v_v IN ARRAY ARRAY[NULL, 'r61-v0', 'inventada'] LOOP
+    SELECT * INTO v_r FROM public.book_appointment_customer(
+      pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), v_f, h.ini, h.fim,
+      _atendido_nome => 'Filho', _declaracao_versao => v_v);
+    PERFORM pg_temp.confere(NOT v_r.ok AND v_r.error LIKE 'declaracao_%',
+      'J4: cliente logado com versão ' || coalesce(v_v, 'nula') || ' passou: ' || coalesce(v_r.error, 'ok'));
+  END LOOP;
+  SELECT * INTO v_r FROM public.book_appointment_customer(
+    pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), v_f, h.ini, h.fim,
+    _atendido_nome => '  Filho ', _declaracao_versao => 'r61-v1');
+  RESET ROLE;
+  PERFORM pg_temp.confere(v_r.ok, 'J4: cliente logado com a versão vigente recusado: ' || coalesce(v_r.error, ''));
+  SELECT a.atendido_nome, a.atendido_declaracao_em, a.atendido_declaracao_versao INTO v_ag
+    FROM public.appointments a WHERE a.id = v_r.appointment_id;
+  PERFORM pg_temp.confere(v_ag.atendido_nome = 'Filho' AND v_ag.atendido_declaracao_versao = 'r61-v1'
+      AND v_ag.atendido_declaracao_em = now(), 'J4: o horário não guardou a confirmação');
+
+  -- J5) remarcar mantém a confirmação; trocar o nome sem confirmação nova a tira;
+  --     trocar com confirmação nova a mantém
+  UPDATE public.appointments SET starts_at = starts_at + interval '1 minute', ends_at = ends_at + interval '1 minute'
+   WHERE id = v_r.appointment_id;
+  PERFORM pg_temp.confere((SELECT atendido_declaracao_versao = 'r61-v1' FROM public.appointments WHERE id = v_r.appointment_id),
+    'J5: remarcar apagou a confirmação');
+  UPDATE public.appointments SET atendido_nome = 'Filha' WHERE id = v_r.appointment_id;
+  PERFORM pg_temp.confere((SELECT atendido_declaracao_em IS NULL AND atendido_declaracao_versao IS NULL
+                             FROM public.appointments WHERE id = v_r.appointment_id),
+    'J5: trocar o nome manteve a confirmação do nome antigo');
+  UPDATE public.appointments SET atendido_nome = 'Filho', atendido_declaracao_em = now() + interval '1 second',
+         atendido_declaracao_versao = 'r61-v1' WHERE id = v_r.appointment_id;
+  PERFORM pg_temp.confere((SELECT atendido_declaracao_versao = 'r61-v1' FROM public.appointments WHERE id = v_r.appointment_id),
+    'J5: trocar o nome com confirmação nova a perdeu');
+
+  -- J6) o banco amarra data, versão e nome
+  PERFORM pg_temp.confere(pg_temp.erro(format('UPDATE public.appointments SET atendido_declaracao_em = NULL WHERE id = %L', v_r.appointment_id))
+      LIKE '%appointments_atendido_declaracao_coerente%', 'J6: versão sem data aceita');
+  UPDATE public.appointments SET atendido_nome = NULL WHERE id = v_r.appointment_id;
+  PERFORM pg_temp.confere((SELECT atendido_declaracao_em IS NULL AND atendido_declaracao_versao IS NULL
+                             FROM public.appointments WHERE id = v_r.appointment_id),
+    'J6: o nome sumiu e a confirmação ficou');
+  PERFORM pg_temp.confere(pg_temp.erro(format('UPDATE public.appointments SET atendido_declaracao_em = now(), atendido_declaracao_versao = %L WHERE id = %L', 'r61-v1', v_r.appointment_id))
+      LIKE '%appointments_atendido_declaracao_coerente%', 'J6: confirmação sem nome aceita');
+  DELETE FROM public.appointments WHERE id = v_r.appointment_id;
+
+  -- J7) sem o nome, a versão mandada é ignorada (o horário é de quem agenda)
+  SELECT * INTO v_r FROM public.book_appointment_guest(
+    pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
+    NULL, NULL, 'atendido-j7-' || md5(random()::text), _declaracao_versao => 'inventada');
+  PERFORM pg_temp.confere(v_r.ok AND (SELECT atendido_declaracao_em IS NULL AND atendido_declaracao_versao IS NULL
+                                        FROM public.appointments WHERE id = v_r.appointment_id),
+    'J7: versão sem nome gravada ou recusada: ' || coalesce(v_r.error, ''));
+  DELETE FROM public.appointments WHERE id = v_r.appointment_id;
+
+  -- J8) a anonimização da ficha leva o nome e a confirmação juntos
+  SELECT * INTO v_r FROM public.book_appointment_guest(
+    pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Mãe Visitante', '11924440007',
+    NULL, NULL, 'atendido-j8-' || md5(random()::text), _atendido_nome => 'Filho', _declaracao_versao => 'r61-v1');
+  PERFORM pg_temp.confere(v_r.ok, 'J8: reserva: ' || coalesce(v_r.error, ''));
+  UPDATE public.clients SET anonimizada_em = now(), name = 'Cliente removido' WHERE id = v_r.client_id;
+  PERFORM pg_temp.confere((SELECT atendido_nome IS NULL AND atendido_declaracao_em IS NULL AND atendido_declaracao_versao IS NULL
+                             FROM public.appointments WHERE id = v_r.appointment_id),
+    'J8: a anonimização deixou a confirmação');
+  DELETE FROM public.appointments WHERE id = v_r.appointment_id;
+
+  -- J9) a versão sai das aceitas depois de uma reserva gravada: a repetição do
+  --     MESMO pedido (mesma chave) recebe a resposta gravada; um pedido novo com a
+  --     versão antiga é recusado
+  SELECT * INTO v_r FROM public.book_appointment_guest(
+    pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
+    NULL, NULL, 'atendido-j9-chave', _atendido_nome => 'Lurdes', _declaracao_versao => 'r61-v1');
+  PERFORM pg_temp.confere(v_r.ok, 'J9: reserva: ' || coalesce(v_r.error, ''));
+  CREATE OR REPLACE FUNCTION private.brizu_declaracao_versao_aceita(_versao text)
+  RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path TO '' AS $f$ SELECT false $f$;
+  SELECT * INTO v_ag FROM public.book_appointment_guest(
+    pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'Carla Responsável', '11924440003',
+    NULL, NULL, 'atendido-j9-chave', _atendido_nome => 'Lurdes', _declaracao_versao => 'r61-v1');
+  PERFORM pg_temp.confere(v_ag.ok AND v_ag.appointment_id = v_r.appointment_id,
+    'J9: a repetição do pedido gravado foi recusada: ' || coalesce(v_ag.error, ''));
+  SELECT * INTO v_ag FROM public.book_appointment_guest(
+    pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini + interval '1 day', h.fim + interval '1 day',
+    'Carla Responsável', '11924440003', NULL, NULL, 'atendido-j9-outra', _atendido_nome => 'Lurdes', _declaracao_versao => 'r61-v1');
+  PERFORM pg_temp.confere(NOT v_ag.ok AND v_ag.error = 'declaracao_desatualizada',
+    'J9: pedido novo com a versão retirada passou: ' || coalesce(v_ag.error, 'ok'));
 END $$;
 
 ROLLBACK;

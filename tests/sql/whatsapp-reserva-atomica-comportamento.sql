@@ -77,7 +77,7 @@ DECLARE
   v_chave_x constant text := 'prova-wa-x-' || gen_random_uuid();
   v_corpo jsonb;
   v_fn constant text := 'public.book_appointment_whatsapp(uuid, uuid, uuid, timestamp with time zone, '
-    || 'timestamp with time zone, text, text, text, text, text, text, uuid, uuid, text)';
+    || 'timestamp with time zone, text, text, text, text, text, text, uuid, uuid, text, text)';
   v_papel text;
 BEGIN
   -- Dados PRÓPRIOS (servem também ao banco descartável do CI, que começa vazio):

@@ -166,18 +166,46 @@ CREATE POLICY "Atendidos: equipe le" ON public.atendidos_da_ficha
 -- ---------------------------------------------------------------- 3. no agendamento
 ALTER TABLE public.appointments
   ADD COLUMN atendido_nome text,
-  ADD COLUMN atendido_id uuid REFERENCES public.atendidos_da_ficha(id) ON DELETE SET NULL;
+  ADD COLUMN atendido_id uuid REFERENCES public.atendidos_da_ficha(id) ON DELETE SET NULL,
+  -- a prova da confirmação de quem agendou para outra pessoa (R61, fatia 2):
+  -- quando foi aceita e a versão do texto; nenhum dado a mais da pessoa atendida
+  ADD COLUMN atendido_declaracao_em timestamptz,
+  ADD COLUMN atendido_declaracao_versao text;
 -- colunas novas, todas NULL: NOT VALID + VALIDATE não segura a tabela enquanto confere
 ALTER TABLE public.appointments
   ADD CONSTRAINT appointments_atendido_nome_valido
     CHECK (atendido_nome IS NULL OR private.brizu_apelido_valido(atendido_nome)) NOT VALID,
   ADD CONSTRAINT appointments_atendido_com_nome
-    CHECK (atendido_id IS NULL OR atendido_nome IS NOT NULL) NOT VALID;
+    CHECK (atendido_id IS NULL OR atendido_nome IS NOT NULL) NOT VALID,
+  -- data e versão andam juntas, e só existem com o nome de quem é atendido
+  ADD CONSTRAINT appointments_atendido_declaracao_coerente
+    CHECK ((atendido_declaracao_em IS NULL) = (atendido_declaracao_versao IS NULL)
+           AND (atendido_declaracao_em IS NULL OR atendido_nome IS NOT NULL)) NOT VALID;
 ALTER TABLE public.appointments VALIDATE CONSTRAINT appointments_atendido_nome_valido;
 ALTER TABLE public.appointments VALIDATE CONSTRAINT appointments_atendido_com_nome;
+ALTER TABLE public.appointments VALIDATE CONSTRAINT appointments_atendido_declaracao_coerente;
 CREATE INDEX appointments_atendido_idx ON public.appointments (atendido_id) WHERE atendido_id IS NOT NULL;
 COMMENT ON COLUMN public.appointments.atendido_nome IS
   'Quem é atendido, quando não é o dono da ficha (20261124003165): retrato do nome no momento do agendamento. NULL = o próprio dono da ficha.';
+COMMENT ON COLUMN public.appointments.atendido_declaracao_em IS
+  'Quando quem agendou confirmou que pode agendar para essa pessoa (responsável ou autorizado, se menor de idade). NULL = sem confirmação: horário para o próprio dono da ficha, marcado pela equipe, ou nome trocado depois. Some junto com o nome.';
+COMMENT ON COLUMN public.appointments.atendido_declaracao_versao IS
+  'A versão do texto confirmado (private.brizu_declaracao_versao_aceita); junto com atendido_declaracao_em.';
+
+-- As versões do texto da confirmação que as reservas aceitam. Trocar o texto:
+-- 1) migração que acrescenta a versão nova aqui (as duas valem); 2) deploy do app
+-- com o texto novo; 3) migração que tira a antiga. Página aberta com a antiga
+-- recebe declaracao_desatualizada, e a rota devolve o texto vigente.
+CREATE FUNCTION private.brizu_declaracao_versao_aceita(_versao text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path TO ''
+AS $$
+  SELECT _versao IS NOT NULL AND _versao = ANY (ARRAY['r61-v1']);
+$$;
+REVOKE ALL ON FUNCTION private.brizu_declaracao_versao_aceita(text) FROM PUBLIC, anon, authenticated;
+
 COMMENT ON COLUMN public.appointments.atendido_id IS
   'A pessoa de atendidos_da_ficha, quando o horário foi ligado a ela (só da MESMA ficha e loja). Os pontos, o pacote, a falta e o sinal continuam com a ficha (client_id).';
 
@@ -190,6 +218,16 @@ AS $$
 DECLARE
   v_anonimizada timestamptz;
 BEGIN
+  -- R61, fatia 2: a confirmação vale para o nome confirmado. Sem nome, some; nome
+  -- trocado sem confirmação nova (data igual à de antes), some também: mudar quem
+  -- será atendido pede a caixa de novo. Remarcar não mexe no nome e a mantém.
+  IF NEW.atendido_nome IS NULL
+     OR (TG_OP = 'UPDATE'
+         AND NEW.atendido_nome IS DISTINCT FROM OLD.atendido_nome
+         AND NEW.atendido_declaracao_em IS NOT DISTINCT FROM OLD.atendido_declaracao_em) THEN
+    NEW.atendido_declaracao_em := NULL;
+    NEW.atendido_declaracao_versao := NULL;
+  END IF;
   -- o nome passa a existir neste horário (novo, nome antes vazio ou outra
   -- ficha): a ficha é lida com FOR SHARE, que conflita com o UPDATE da
   -- anonimização, e a ficha anonimizada recusa. Quando o nome já existia, o
@@ -242,7 +280,8 @@ SET search_path TO ''
 AS $$
 BEGIN
   UPDATE public.appointments
-     SET atendido_id = NULL, atendido_nome = NULL
+     SET atendido_id = NULL, atendido_nome = NULL,
+         atendido_declaracao_em = NULL, atendido_declaracao_versao = NULL
    WHERE client_id = NEW.id AND (atendido_id IS NOT NULL OR atendido_nome IS NOT NULL);
   DELETE FROM public.atendidos_da_ficha WHERE client_id = NEW.id;
   RETURN NEW;
@@ -255,7 +294,8 @@ CREATE TRIGGER brizu_atendidos_da_ficha_anonimizada
   EXECUTE FUNCTION private.brizu_atendidos_da_ficha_anonimizada();
 
 -- ---------------------------------------------------------------- 5. reservas
--- As três recebem _atendido_nome no FIM (DEFAULT NULL: quem chama sem ele não muda).
+-- As três recebem _atendido_nome e _declaracao_versao no FIM (DEFAULT NULL: quem
+-- chama sem eles não muda). Com o nome, a confirmação é obrigatória (fatia 2).
 -- DROP + CREATE: CREATE OR REPLACE com argumento novo criaria uma SEGUNDA função
 -- (sobrecarga) ao lado da antiga. Os GRANT de antes (só service_role) são
 -- repetidos logo abaixo. Corpo igual ao vigente, fora as linhas marcadas 3165.
@@ -263,7 +303,7 @@ DROP FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timest
 DROP FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid);
 DROP FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text);
 
-CREATE FUNCTION public.book_appointment_guest(_shop_id uuid, _professional_id uuid, _service_id uuid, _starts_at timestamp with time zone, _ends_at timestamp with time zone, _guest_name text, _guest_phone text, _guest_email text DEFAULT NULL::text, _notes text DEFAULT NULL::text, _idempotency_key text DEFAULT NULL::text, _atendido_nome text DEFAULT NULL::text)
+CREATE FUNCTION public.book_appointment_guest(_shop_id uuid, _professional_id uuid, _service_id uuid, _starts_at timestamp with time zone, _ends_at timestamp with time zone, _guest_name text, _guest_phone text, _guest_email text DEFAULT NULL::text, _notes text DEFAULT NULL::text, _idempotency_key text DEFAULT NULL::text, _atendido_nome text DEFAULT NULL::text, _declaracao_versao text DEFAULT NULL::text)
  RETURNS TABLE(ok boolean, appointment_id uuid, client_id uuid, error text)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -328,6 +368,17 @@ BEGIN
     RETURN QUERY SELECT false, NULL::uuid, NULL::uuid, 'atendido_nome_invalid'::text;
     RETURN;
   END IF;
+  -- R61, fatia 2: para outra pessoa, só com a confirmação de quem agenda (o banco
+  -- confere; a tela não basta). Sem atendido, a versão não se aplica e é ignorada.
+  -- Se a versão é a vigente, é conferido DEPOIS da chave de idempotência: a
+  -- repetição de um pedido já gravado recebe a resposta gravada, mesmo que a
+  -- versão tenha saído das aceitas no meio
+  IF _atendido_nome IS NULL THEN
+    _declaracao_versao := NULL;
+  ELSIF _declaracao_versao IS NULL THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::uuid, 'declaracao_obrigatoria'::text;
+    RETURN;
+  END IF;
 
   _request_hash := encode(
     extensions.digest(
@@ -336,7 +387,7 @@ BEGIN
         coalesce(_normalized_email, ''), coalesce(_notes, ''),
         -- 20261124003165: o atendido entra no pedido; concat_ws pula o NULL, então o
         -- hash de quem não informa atendido é o mesmo de antes desta migração
-        _atendido_nome),
+        _atendido_nome, _declaracao_versao),
       'sha256'
     ),
     'hex'
@@ -436,6 +487,11 @@ BEGIN
   -- DeepSeek, rodada 1)
   IF NOT private.brizu_fone_nacional_valido(_guest_phone) THEN
     RETURN QUERY SELECT false, NULL::uuid, NULL::uuid, 'guest_phone_invalid'::text;
+    RETURN;
+  END IF;
+  -- R61, fatia 2: a versão da confirmação tem de ser uma das aceitas (depois da chave)
+  IF _declaracao_versao IS NOT NULL AND NOT private.brizu_declaracao_versao_aceita(_declaracao_versao) THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::uuid, 'declaracao_desatualizada'::text;
     RETURN;
   END IF;
 
@@ -601,7 +657,8 @@ BEGIN
 
   INSERT INTO public.appointments (
     shop_id, professional_id, service_id, client_id,
-    starts_at, ends_at, status, price, notes, agendado_por, atendido_nome
+    starts_at, ends_at, status, price, notes, agendado_por, atendido_nome,
+    atendido_declaracao_em, atendido_declaracao_versao
   ) VALUES (
     _shop_id, _professional_id, _service_id, _client,
     _starts_at, _ends_at, 'pending', _validation.authoritative_price,
@@ -609,7 +666,9 @@ BEGIN
     -- 20261124002330: quem agendou logado vê, remarca e cancela pelo /app
     -- (eh_agendamento_do_usuario) sem ganhar a ficha; WhatsApp e visitante: NULL
     _agendado_por,
-    _atendido_nome
+    _atendido_nome,
+    CASE WHEN _declaracao_versao IS NOT NULL THEN now() END,
+    _declaracao_versao
   ) RETURNING id INTO _appointment;
   -- 20261124001760: sinal explícito de "reserva criada NESTA chamada" para quem
   -- envolve esta função (book_appointment_guest_com_reserva), só nesta
@@ -667,7 +726,8 @@ CREATE FUNCTION public.book_appointment_whatsapp(
   _idempotency_key text DEFAULT NULL::text,
   _correlation_id uuid DEFAULT NULL::uuid,
   _request_id uuid DEFAULT NULL::uuid,
-  _atendido_nome text DEFAULT NULL::text
+  _atendido_nome text DEFAULT NULL::text,
+  _declaracao_versao text DEFAULT NULL::text
 )
  RETURNS TABLE(ok boolean, appointment_id uuid, client_id uuid, error text)
  LANGUAGE plpgsql
@@ -771,7 +831,8 @@ BEGIN
     _guest_email => _guest_email,
     _notes => _notes,
     _idempotency_key => _idempotency_key,
-    _atendido_nome => _atendido_nome
+    _atendido_nome => _atendido_nome,
+    _declaracao_versao => _declaracao_versao
   );
   PERFORM set_config('brizu.telefone_da_conversa', '', true);
 
@@ -832,7 +893,8 @@ CREATE FUNCTION public.book_appointment_guest_com_reserva(
   _notes text DEFAULT NULL,
   _idempotency_key text DEFAULT NULL,
   _auth_user_id uuid DEFAULT NULL,
-  _atendido_nome text DEFAULT NULL
+  _atendido_nome text DEFAULT NULL,
+  _declaracao_versao text DEFAULT NULL
 )
 RETURNS TABLE(ok boolean, appointment_id uuid, client_id uuid, error text)
 LANGUAGE plpgsql
@@ -856,7 +918,8 @@ BEGIN
     FROM public.book_appointment_guest(
       _shop_id, _professional_id, _service_id, _starts_at, _ends_at,
       _guest_name, _guest_phone, _guest_email, _notes, _idempotency_key,
-      _atendido_nome => _atendido_nome
+      _atendido_nome => _atendido_nome,
+      _declaracao_versao => _declaracao_versao
     ) AS b;
   PERFORM set_config('brizu.agendamento_conta', '', true);
 
@@ -910,28 +973,206 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text) IS
-  'Agendamento público pela web: book_appointment_guest + reserva do horário (payment_hold_until) na mesma transação, quando a loja vai cobrar online. _auth_user_id = conta logada (token validado pela rota). _atendido_nome = quem vai ser atendido, quando não é quem agenda (20261124003165). Só service_role.';
+COMMENT ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text, text) IS
+  'Agendamento público pela web: book_appointment_guest + reserva do horário (payment_hold_until) na mesma transação, quando a loja vai cobrar online. _auth_user_id = conta logada (token validado pela rota). _atendido_nome = quem vai ser atendido, quando não é quem agenda (20261124003165); com ele, _declaracao_versao (a confirmação de quem agenda, versão vigente) é obrigatória. Só service_role.';
 
 -- o DROP levou os comentários de guest e whatsapp; repostos (com a nota do argumento novo)
-COMMENT ON FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text) IS
-  'Internal service-role mutation for public booking; HTTP routes enforce rate limits and vertical boundaries. _atendido_nome = quem vai ser atendido, quando não é quem agenda (20261124003165).';
-COMMENT ON FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text) IS
-  'Reserva pelo WhatsApp: book_appointment_guest + marcador WHATSAPP_BOOKING_CREATED na mesma transação. _atendido_nome = quem vai ser atendido, quando não é quem agenda (20261124003165).';
+COMMENT ON FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, text) IS
+  'Internal service-role mutation for public booking; HTTP routes enforce rate limits and vertical boundaries. _atendido_nome = quem vai ser atendido, quando não é quem agenda (20261124003165); com ele, _declaracao_versao (a confirmação de quem agenda, versão vigente) é obrigatória.';
+COMMENT ON FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text, text) IS
+  'Reserva pelo WhatsApp: book_appointment_guest + marcador WHATSAPP_BOOKING_CREATED na mesma transação. _atendido_nome = quem vai ser atendido, quando não é quem agenda (20261124003165); com ele, _declaracao_versao (a confirmação de quem agenda, versão vigente) é obrigatória.';
 
 -- a mesma ACL de antes da troca (só service_role executa as três)
-REVOKE ALL ON FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text)
+REVOKE ALL ON FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text)
+GRANT EXECUTE ON FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, text)
   TO service_role;
-REVOKE ALL ON FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text)
+REVOKE ALL ON FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text)
+GRANT EXECUTE ON FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text, text)
   TO service_role;
-REVOKE ALL ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text)
+REVOKE ALL ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text)
+GRANT EXECUTE ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text, text)
   TO service_role;
+
+-- 20261124003165 (R61): a reserva do cliente logado (o pai na própria conta,
+-- marcando para o filho) ganha o nome de quem será atendido e a confirmação, como
+-- as reservas do convidado. DROP + CREATE pelo mesmo motivo das três de cima; o
+-- corpo é o vigente (20261124002300), fora as linhas marcadas 3165.
+DROP FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text);
+
+CREATE FUNCTION public.book_appointment_customer(_shop_id uuid, _professional_id uuid, _service_id uuid, _client_id uuid, _starts_at timestamp with time zone, _ends_at timestamp with time zone, _notes text DEFAULT NULL::text, _idempotency_key text DEFAULT NULL::text, _atendido_nome text DEFAULT NULL::text, _declaracao_versao text DEFAULT NULL::text)
+ RETURNS TABLE(ok boolean, appointment_id uuid, error text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE
+  _user_id uuid := auth.uid();
+  _validation record;
+  _appointment uuid;
+  _stored record;
+  _request_hash text;
+BEGIN
+  IF _user_id IS NULL THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'not_authenticated'::text;
+    RETURN;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.clients c
+    WHERE c.id = _client_id
+      AND c.shop_id = _shop_id
+      AND (c.auth_user_id = _user_id OR c.user_id = _user_id)
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'client_not_allowed'::text;
+    RETURN;
+  END IF;
+
+  -- 20261124003165 (R61): o pai logado marca para o filho na mesma conta. Só o
+  -- retrato do nome, na regra do banco, e com a confirmação de quem agenda
+  -- (fatia 2); sem nome, a versão é ignorada. A versão aceita é conferida depois
+  -- da chave de idempotência, como na reserva do convidado
+  _atendido_nome := private.brizu_apelido_normalizar(_atendido_nome);
+  IF _atendido_nome IS NOT NULL AND NOT private.brizu_apelido_valido(_atendido_nome) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'atendido_nome_invalid'::text;
+    RETURN;
+  END IF;
+  IF _atendido_nome IS NULL THEN
+    _declaracao_versao := NULL;
+  ELSIF _declaracao_versao IS NULL THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'declaracao_obrigatoria'::text;
+    RETURN;
+  END IF;
+
+  _request_hash := encode(
+    extensions.digest(
+      concat_ws(chr(31), _user_id::text, _shop_id::text, _professional_id::text,
+        _service_id::text, _client_id::text, _starts_at::text, _ends_at::text,
+        coalesce(_notes, ''),
+        -- 20261124003165: concat_ws pula NULL, então sem atendido o hash é o de antes
+        _atendido_nome, _declaracao_versao),
+      'sha256'
+    ),
+    'hex'
+  );
+
+  IF _idempotency_key IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended('customer_booking:' || _idempotency_key, 0));
+    SELECT i.scope, i.response_body, i.expires_at
+    INTO _stored
+    FROM public.idempotency_keys i
+    WHERE i.key = _idempotency_key
+    FOR UPDATE;
+    IF FOUND AND _stored.expires_at > now() THEN
+      IF _stored.scope <> 'customer_booking'
+         OR _stored.response_body ->> 'request_hash' IS DISTINCT FROM _request_hash THEN
+        RETURN QUERY SELECT false, NULL::uuid, 'idempotency_key_reused'::text;
+        RETURN;
+      END IF;
+      RETURN QUERY SELECT
+        coalesce((_stored.response_body ->> 'ok')::boolean, false),
+        nullif(_stored.response_body ->> 'appointment_id', '')::uuid,
+        _stored.response_body ->> 'error';
+      RETURN;
+    END IF;
+    IF FOUND THEN
+      DELETE FROM public.idempotency_keys WHERE key = _idempotency_key;
+    END IF;
+  END IF;
+
+  -- R61, fatia 2: a versão da confirmação tem de ser uma das aceitas (depois da chave)
+  IF _declaracao_versao IS NOT NULL AND NOT private.brizu_declaracao_versao_aceita(_declaracao_versao) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'declaracao_desatualizada'::text;
+    RETURN;
+  END IF;
+
+  SELECT * INTO _validation
+  FROM public.dz23_validate_public_booking(
+    _shop_id, _professional_id, _service_id, _starts_at, _ends_at
+  );
+  IF _validation.reason IS NOT NULL THEN
+    RETURN QUERY SELECT false, NULL::uuid, _validation.reason;
+    RETURN;
+  END IF;
+
+  PERFORM private.trava_profissional(_professional_id);
+
+  IF EXISTS (
+    SELECT 1 FROM public.appointments a
+    WHERE a.professional_id = _professional_id
+      AND a.status NOT IN ('canceled', 'no_show')
+      AND tstzrange(a.starts_at, a.ends_at, '[)') && tstzrange(_starts_at, _ends_at, '[)')
+  ) OR EXISTS (
+    SELECT 1 FROM public.barber_schedule_blocks b
+    WHERE b.shop_id = _shop_id
+      AND (b.professional_id IS NULL OR b.professional_id = _professional_id)
+      AND tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange(_starts_at, _ends_at, '[)')
+  ) OR EXISTS (
+    SELECT 1 FROM public.appointment_holds h
+    WHERE h.professional_id = _professional_id
+      AND h.expires_at > now()
+      AND h.held_by <> _user_id
+      AND tstzrange(h.starts_at, h.ends_at, '[)') && tstzrange(_starts_at, _ends_at, '[)')
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'slot_taken'::text;
+    RETURN;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.calendar_busy_blocks c
+    WHERE c.professional_id = _professional_id
+      AND c.start_time < _ends_at AND c.end_time > _starts_at
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'professional_busy_google_calendar'::text;
+    RETURN;
+  END IF;
+
+  INSERT INTO public.appointments (
+    shop_id, professional_id, service_id, client_id,
+    starts_at, ends_at, status, price, notes,
+    atendido_nome, atendido_declaracao_em, atendido_declaracao_versao
+  ) VALUES (
+    _shop_id, _professional_id, _service_id, _client_id,
+    _starts_at, _ends_at, 'pending', _validation.authoritative_price,
+    nullif(left(trim(coalesce(_notes, '')), 500), ''),
+    _atendido_nome,
+    CASE WHEN _declaracao_versao IS NOT NULL THEN now() END,
+    _declaracao_versao
+  ) RETURNING id INTO _appointment;
+
+  IF _idempotency_key IS NOT NULL THEN
+    INSERT INTO public.idempotency_keys (
+      key, scope, response_status, response_body, expires_at
+    ) VALUES (
+      _idempotency_key,
+      'customer_booking',
+      201,
+      jsonb_build_object(
+        'ok', true,
+        'appointment_id', _appointment,
+        'error', NULL,
+        'request_hash', _request_hash
+      ),
+      now() + interval '24 hours'
+    );
+  END IF;
+
+  RETURN QUERY SELECT true, _appointment, NULL::text;
+EXCEPTION
+  WHEN unique_violation OR exclusion_violation THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'slot_taken'::text;
+END;
+$function$;
+
+COMMENT ON FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text) IS
+  'Authenticated customer booking with tenant ownership and server-authoritative price, service, professional and schedule validation. _atendido_nome = quem vai ser atendido, quando não é quem agenda (20261124003165); com ele, _declaracao_versao (a confirmação de quem agenda, versão vigente) é obrigatória.';
+-- a mesma ACL de antes da troca (a pessoa logada executa; o banco confere a ficha)
+REVOKE ALL ON FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text)
+  TO authenticated, service_role;
 
 -- ---------------------------------------------------------------- 6. decisão da anonimização
 -- Corpo igual ao da 20261124002880, mais a linha da tabela nova.
@@ -1158,6 +1399,9 @@ BEGIN
            -- 20261124003165: de quem era o horário, quando não era de quem agendou; só
            -- nas fichas do titular (na ficha de outra pessoa o nome é dado dela)
            'atendido', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_nome END,
+           -- R61, fatia 2: a prova da confirmação de quem agendou, pela mesma regra do nome
+           'atendido_confirmacao_em', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_em END,
+           'atendido_confirmacao_versao', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_versao END,
            'preco', a.price,
            'situacao', a.status::text,
            'origem', a.source,
@@ -1703,7 +1947,7 @@ BEGIN
       'secoes', pg_catalog.jsonb_build_object(
         'conta', 'Sua conta no Brizu: e-mail, telefone, datas de acesso, nome, idioma e preferências de aviso.',
         'fichas', 'Seu cadastro em cada loja (ficha), como a loja o mantém. Uma ficha por loja.',
-        'agendamentos', 'Agendamentos das suas fichas e os que você fez logado. "agendado_por_voce" = você marcou na ficha de outra pessoa: só os fatos do horário aparecem, nada da ficha dela. "atendido" = o nome de quem foi atendido, quando o horário de uma ficha sua foi marcado para outra pessoa.',
+        'agendamentos', 'Agendamentos das suas fichas e os que você fez logado. "agendado_por_voce" = você marcou na ficha de outra pessoa: só os fatos do horário aparecem, nada da ficha dela. "atendido" = o nome de quem foi atendido, quando o horário de uma ficha sua foi marcado para outra pessoa; "atendido_confirmacao_em" e "atendido_confirmacao_versao" = quando foi confirmado que se podia agendar para essa pessoa, e a versão do texto.',
         'pessoas_atendidas', 'Outras pessoas que você agenda pelas suas fichas: só o nome ou apelido que você ou a loja informou.',
         'consentimentos', 'Autorizações e recusas registradas (tipo, documento, versão e datas), de onde veio cada decisão (origem: app, link, equipe ou whatsapp; vazio nos registros mais antigos) e, no aceite feito por você, o texto exato que você viu (texto_aceito).',
         'avaliacoes_nps', 'Suas notas e comentários nas pesquisas de satisfação.',

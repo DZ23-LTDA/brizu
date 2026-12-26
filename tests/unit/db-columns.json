@@ -90,6 +90,8 @@
 ],
 "appointments": [
 "agendado_por",
+"atendido_declaracao_em",
+"atendido_declaracao_versao",
 "atendido_id",
 "atendido_nome",
 "cancellation_reason",

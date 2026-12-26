@@ -627,17 +627,23 @@ select case when abertas is null then 'ok: a fila de eventos é só do servidor'
 --    coluna) ou se anon a lê (também por coluna), se faltar uma das duas colunas de appointments
 --    ou um dos três CHECKs validados com a expressão da migração, ou se faltar um dos três
 --    gatilhos ligados em sessão comum com o evento, o momento e a função da migração.
+--    Fatia 2 (confirmação de quem agenda): também se a reserva do cliente logado
+--    (book_appointment_customer) ficou com sobrecarga, sem a assinatura nova, sem o
+--    logado ou aberta a anon; se faltar uma das colunas da confirmação, o CHECK que
+--    as amarra ao nome, ou a função das versões aceitas.
 --    Tudo certo = uma linha "ok".
 select case
          when versoes = 3 and assinaturas and opcional and acl and lista and rls and politica and not grava
-              and not anon_le and colunas and checks = 3 and gatilhos = 3
+              and not anon_le and colunas and checks = 4 and gatilhos = 3
+              and cliente and versoes_aceitas
            then 'ok: reservas com o atendido, lista dos atendidos só lida pela equipe'
          else ('BLOQUEADOR 003165: versoes_das_reservas=' || versoes || ' (esperado 3)'
                || ', assinaturas_novas=' || assinaturas || ', atendido_opcional=' || opcional
                || ', acl_so_service_role=' || acl || ', lista_existe=' || lista || ', rls_na_lista=' || rls
                || ', politica_so_equipe_le=' || politica || ', api_grava_na_lista=' || grava
                || ', anon_le_a_lista=' || anon_le || ', colunas_do_horario=' || colunas
-               || ', checks_validados=' || checks || ' (esperado 3)'
+               || ', checks_validados=' || checks || ' (esperado 4)'
+               || ', reserva_do_cliente=' || cliente || ', versoes_aceitas=' || versoes_aceitas
                || ', gatilhos=' || gatilhos || ' (esperado 3)')::int::text
        end as resultado
   from (
@@ -645,15 +651,15 @@ select case
              where pronamespace = 'public'::regnamespace
                and proname in ('book_appointment_guest', 'book_appointment_guest_com_reserva',
                                'book_appointment_whatsapp')) as versoes,
-           (to_regprocedure('public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text)') is not null
-            and to_regprocedure('public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text)') is not null
-            and to_regprocedure('public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid,text)') is not null) as assinaturas,
+           (to_regprocedure('public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,text)') is not null
+            and to_regprocedure('public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text,text)') is not null
+            and to_regprocedure('public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid,text,text)') is not null) as assinaturas,
            -- o último argumento (_atendido_nome) tem valor padrão nas três assinaturas novas
            coalesce((select count(*) = 3 and bool_and(p.pronargdefaults >= 1)
                        from pg_proc p
-                      where p.oid in (to_regprocedure('public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text)'),
-                                      to_regprocedure('public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text)'),
-                                      to_regprocedure('public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid,text)'))),
+                      where p.oid in (to_regprocedure('public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,text)'),
+                                      to_regprocedure('public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text,text)'),
+                                      to_regprocedure('public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid,text,text)'))),
                     false) as opcional,
            coalesce((select bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')
                                      and not has_function_privilege('anon', p.oid, 'EXECUTE')
@@ -684,9 +690,30 @@ select case
            coalesce((select has_table_privilege('anon', 'public.atendidos_da_ficha', 'SELECT')
                             or has_any_column_privilege('anon', 'public.atendidos_da_ficha', 'SELECT')
                       where to_regclass('public.atendidos_da_ficha') is not null), true) as anon_le,
-           (select count(*) = 2 from pg_attribute
+           (select count(*) = 4 from pg_attribute
              where attrelid = to_regclass('public.appointments') and not attisdropped
-               and attname in ('atendido_nome', 'atendido_id')) as colunas,
+               and attname in ('atendido_nome', 'atendido_id',
+                               'atendido_declaracao_em', 'atendido_declaracao_versao')) as colunas,
+           -- uma só reserva do cliente logado, a nova, executável pelo logado e não por anon
+           coalesce((select count(*) = 1
+                            and bool_and(p.oid = to_regprocedure('public.book_appointment_customer(uuid,uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text)')
+                                         and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                                         and has_function_privilege('service_role', p.oid, 'EXECUTE')
+                                         and not has_function_privilege('anon', p.oid, 'EXECUTE'))
+                       from pg_proc p
+                      where p.pronamespace = 'public'::regnamespace
+                        and p.proname = 'book_appointment_customer'), false) as cliente,
+           -- existe e não aceita qualquer coisa (nula, vazia ou inventada); a versão vigente
+           -- muda com o tempo e não é fixada aqui. A chamada vai por query_to_xml (texto
+           -- montado na hora): sem a função, o passo responde BLOQUEADOR em vez de parar
+           -- o roteiro com "função não existe"
+           coalesce(case when to_regprocedure('private.brizu_declaracao_versao_aceita(text)') is not null
+                         then (xpath('/row/aceita/text()', query_to_xml(
+                                 $q$select coalesce(private.brizu_declaracao_versao_aceita(NULL), false)
+                                            or coalesce(private.brizu_declaracao_versao_aceita(''), false)
+                                            or coalesce(private.brizu_declaracao_versao_aceita('versao-inventada-pos-voo'), false)
+                                           as aceita$q$, false, true, '')))[1]::text = 'false'
+                    end, false) as versoes_aceitas,
            -- a expressão de cada CHECK como o banco a escreve, sem public./private. (dependem do
            -- search_path de quem roda): um CHECK homônimo mais frouxo não conta
            (select count(*) from pg_constraint
@@ -697,7 +724,9 @@ select case
                  (to_regclass('public.appointments'), 'appointments_atendido_nome_valido',
                   'CHECK (((atendido_nome IS NULL) OR brizu_apelido_valido(atendido_nome)))'),
                  (to_regclass('public.appointments'), 'appointments_atendido_com_nome',
-                  'CHECK (((atendido_id IS NULL) OR (atendido_nome IS NOT NULL)))'))) as checks,
+                  'CHECK (((atendido_id IS NULL) OR (atendido_nome IS NOT NULL)))'),
+                 (to_regclass('public.appointments'), 'appointments_atendido_declaracao_coerente',
+                  'CHECK ((((atendido_declaracao_em IS NULL) = (atendido_declaracao_versao IS NULL)) AND ((atendido_declaracao_em IS NULL) OR (atendido_nome IS NOT NULL))))'))) as checks,
            -- 'O' (sempre) ou 'A' (sempre, até em réplica); 'R' só dispara em réplica
            (select count(*) from pg_trigger
              where not tgisinternal and tgenabled in ('O', 'A')

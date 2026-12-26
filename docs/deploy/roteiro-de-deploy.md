@@ -1969,10 +1969,19 @@ pelo auxiliar dela.
 O horário pode ser de outra pessoa que não o dono da ficha ("Pedro, por João"). A migração cria
 `public.atendidos_da_ficha` (as pessoas que a ficha agenda, só o apelido; até 6 ativas por ficha; leitura pela
 equipe da loja, ninguém grava pela API), as colunas `appointments.atendido_nome` e `appointments.atendido_id`
-(com as checagens e o índice parcial) e recria as três reservas (`book_appointment_guest`,
-`book_appointment_guest_com_reserva` e `book_appointment_whatsapp`) com o argumento `_atendido_nome` no fim, por
-DROP + CREATE (a assinatura muda; os GRANT, só `service_role`, são repetidos). Recria também a decisão da
-anonimização e a exportação do titular, com a tabela nova.
+(com as checagens e o índice parcial), a prova da confirmação de quem agenda (`atendido_declaracao_em` e
+`atendido_declaracao_versao`, amarradas ao nome por um CHECK) e a função das versões aceitas do texto
+(`private.brizu_declaracao_versao_aceita`). Recria as três reservas do convidado (`book_appointment_guest`,
+`book_appointment_guest_com_reserva` e `book_appointment_whatsapp`, só `service_role`) e a do cliente logado
+(`book_appointment_customer`, `authenticated` e `service_role`) com `_atendido_nome` e `_declaracao_versao` no
+fim, por DROP + CREATE (a assinatura muda; a antiga não fica; os GRANT são repetidos). Com o nome, o banco recusa
+sem a confirmação (`declaracao_obrigatoria`) ou com versão que não é aceita (`declaracao_desatualizada`).
+Recria também a decisão da anonimização e a exportação do titular, com a tabela nova e a confirmação.
+
+**Trocar o texto da confirmação:** (1) migração que acrescenta a versão nova em
+`private.brizu_declaracao_versao_aceita` (as duas valem); (2) deploy do app com o texto novo
+(`src/lib/atendimento/declaracao-do-responsavel.ts`); (3) migração que tira a versão antiga. A página aberta com
+a antiga recebe a recusa com o texto novo e a caixa volta desmarcada.
 
 - **Diagnóstico (informativo):** o tamanho de `appointments`. As duas colunas são novas e nulas (sem reescrita);
   as checagens entram `NOT VALID` e são validadas em seguida; o índice parcial
@@ -1984,15 +1993,15 @@ anonimização e a exportação do titular, com a tabela nova.
          (SELECT reltuples::bigint FROM pg_class WHERE oid = 'public.appointments'::regclass) AS linhas_estimadas;
   ```
 
-- **Ordem:** a migração ANTES do app. O app atual chama as reservas sem `_atendido_nome` (o argumento tem
-  padrão NULL) e continua funcionando; o app novo passa o argumento. Depois, regere a ACL do corte (Etapa 4):
-  as três assinaturas mudam.
-- **Antes do push:** sem pré-voo próprio: a tabela e as duas colunas nascem vazias, o CHECK valida uma coluna toda nula e os gatilhos só agem em horário com atendido, que nenhuma linha antiga tem.
+- **Ordem:** a migração ANTES do app. O app atual chama as reservas sem `_atendido_nome` e
+  `_declaracao_versao` (os argumentos têm padrão NULL) e continua funcionando; o app novo os passa. Depois,
+  regere a ACL do corte (Etapa 4): as quatro assinaturas mudam.
+- **Antes do push:** sem pré-voo próprio: a tabela e as colunas nascem vazias, os CHECKs validam colunas todas nulas e os gatilhos só agem em horário com atendido, que nenhuma linha antiga tem.
 - **Depois da migração:** o passo 73 do `pos-voo-migracoes.sql` responde "ok".
 - **Voltar atrás:** `docs/deploy/rollback/20261124003165-desfaz-atendido-da-ficha.sql`. PERDE os nomes de quem
   foi atendido e por isso recusa quando há algum, a menos que a sessão faça antes
-  `SET brizu.desfazer_3165_apaga_atendidos = 'sim';`. Volte o app ANTES (o app novo passa `_atendido_nome`, que
-  a reserva antiga não aceita). O `reconciliar-acl-funcoes.sql` deste commit cita as assinaturas novas: use o da
+  `SET brizu.desfazer_3165_apaga_atendidos = 'sim';`. Volte o app ANTES (o app novo passa `_atendido_nome` e
+  `_declaracao_versao`, que a reserva antiga não aceita). O `reconciliar-acl-funcoes.sql` deste commit cita as assinaturas novas: use o da
   versão anterior.
 
 ---

@@ -24,9 +24,10 @@ BEGIN
   END IF;
 END $confere$;
 
-DROP FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text);
-DROP FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text);
-DROP FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text);
+DROP FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid, text, text);
+DROP FUNCTION public.book_appointment_whatsapp(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, uuid, uuid, text, text);
+DROP FUNCTION public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, text);
+DROP FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text);
 
 CREATE FUNCTION public.book_appointment_guest(_shop_id uuid, _professional_id uuid, _service_id uuid, _starts_at timestamp with time zone, _ends_at timestamp with time zone, _guest_name text, _guest_phone text, _guest_email text DEFAULT NULL::text, _notes text DEFAULT NULL::text, _idempotency_key text DEFAULT NULL::text)
  RETURNS TABLE(ok boolean, appointment_id uuid, client_id uuid, error text)
@@ -680,6 +681,149 @@ REVOKE ALL ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uui
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.book_appointment_guest_com_reserva(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, uuid)
   TO service_role;
+
+-- a reserva do cliente logado como a 20261124002300 a deixou (sem atendido)
+CREATE FUNCTION public.book_appointment_customer(_shop_id uuid, _professional_id uuid, _service_id uuid, _client_id uuid, _starts_at timestamp with time zone, _ends_at timestamp with time zone, _notes text DEFAULT NULL::text, _idempotency_key text DEFAULT NULL::text)
+ RETURNS TABLE(ok boolean, appointment_id uuid, error text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE
+  _user_id uuid := auth.uid();
+  _validation record;
+  _appointment uuid;
+  _stored record;
+  _request_hash text;
+BEGIN
+  IF _user_id IS NULL THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'not_authenticated'::text;
+    RETURN;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.clients c
+    WHERE c.id = _client_id
+      AND c.shop_id = _shop_id
+      AND (c.auth_user_id = _user_id OR c.user_id = _user_id)
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'client_not_allowed'::text;
+    RETURN;
+  END IF;
+
+  _request_hash := encode(
+    extensions.digest(
+      concat_ws(chr(31), _user_id::text, _shop_id::text, _professional_id::text,
+        _service_id::text, _client_id::text, _starts_at::text, _ends_at::text,
+        coalesce(_notes, '')),
+      'sha256'
+    ),
+    'hex'
+  );
+
+  IF _idempotency_key IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended('customer_booking:' || _idempotency_key, 0));
+    SELECT i.scope, i.response_body, i.expires_at
+    INTO _stored
+    FROM public.idempotency_keys i
+    WHERE i.key = _idempotency_key
+    FOR UPDATE;
+    IF FOUND AND _stored.expires_at > now() THEN
+      IF _stored.scope <> 'customer_booking'
+         OR _stored.response_body ->> 'request_hash' IS DISTINCT FROM _request_hash THEN
+        RETURN QUERY SELECT false, NULL::uuid, 'idempotency_key_reused'::text;
+        RETURN;
+      END IF;
+      RETURN QUERY SELECT
+        coalesce((_stored.response_body ->> 'ok')::boolean, false),
+        nullif(_stored.response_body ->> 'appointment_id', '')::uuid,
+        _stored.response_body ->> 'error';
+      RETURN;
+    END IF;
+    IF FOUND THEN
+      DELETE FROM public.idempotency_keys WHERE key = _idempotency_key;
+    END IF;
+  END IF;
+
+  SELECT * INTO _validation
+  FROM public.dz23_validate_public_booking(
+    _shop_id, _professional_id, _service_id, _starts_at, _ends_at
+  );
+  IF _validation.reason IS NOT NULL THEN
+    RETURN QUERY SELECT false, NULL::uuid, _validation.reason;
+    RETURN;
+  END IF;
+
+  PERFORM private.trava_profissional(_professional_id);
+
+  IF EXISTS (
+    SELECT 1 FROM public.appointments a
+    WHERE a.professional_id = _professional_id
+      AND a.status NOT IN ('canceled', 'no_show')
+      AND tstzrange(a.starts_at, a.ends_at, '[)') && tstzrange(_starts_at, _ends_at, '[)')
+  ) OR EXISTS (
+    SELECT 1 FROM public.barber_schedule_blocks b
+    WHERE b.shop_id = _shop_id
+      AND (b.professional_id IS NULL OR b.professional_id = _professional_id)
+      AND tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange(_starts_at, _ends_at, '[)')
+  ) OR EXISTS (
+    SELECT 1 FROM public.appointment_holds h
+    WHERE h.professional_id = _professional_id
+      AND h.expires_at > now()
+      AND h.held_by <> _user_id
+      AND tstzrange(h.starts_at, h.ends_at, '[)') && tstzrange(_starts_at, _ends_at, '[)')
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'slot_taken'::text;
+    RETURN;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.calendar_busy_blocks c
+    WHERE c.professional_id = _professional_id
+      AND c.start_time < _ends_at AND c.end_time > _starts_at
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'professional_busy_google_calendar'::text;
+    RETURN;
+  END IF;
+
+  INSERT INTO public.appointments (
+    shop_id, professional_id, service_id, client_id,
+    starts_at, ends_at, status, price, notes
+  ) VALUES (
+    _shop_id, _professional_id, _service_id, _client_id,
+    _starts_at, _ends_at, 'pending', _validation.authoritative_price,
+    nullif(left(trim(coalesce(_notes, '')), 500), '')
+  ) RETURNING id INTO _appointment;
+
+  IF _idempotency_key IS NOT NULL THEN
+    INSERT INTO public.idempotency_keys (
+      key, scope, response_status, response_body, expires_at
+    ) VALUES (
+      _idempotency_key,
+      'customer_booking',
+      201,
+      jsonb_build_object(
+        'ok', true,
+        'appointment_id', _appointment,
+        'error', NULL,
+        'request_hash', _request_hash
+      ),
+      now() + interval '24 hours'
+    );
+  END IF;
+
+  RETURN QUERY SELECT true, _appointment, NULL::text;
+EXCEPTION
+  WHEN unique_violation OR exclusion_violation THEN
+    RETURN QUERY SELECT false, NULL::uuid, 'slot_taken'::text;
+END;
+$function$;
+COMMENT ON FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text) IS
+  'Authenticated customer booking with tenant ownership and server-authoritative price, service, professional and schedule validation.';
+REVOKE ALL ON FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text)
+  TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION private.lgpd_decisao_por_tabela()
 RETURNS TABLE (tabela text, coluna text, decisao text)
@@ -1529,6 +1673,9 @@ DROP FUNCTION IF EXISTS private.brizu_atendidos_da_ficha_anonimizada();
 DROP TRIGGER IF EXISTS brizu_atendido_da_mesma_ficha ON public.appointments;
 DROP FUNCTION IF EXISTS private.brizu_atendido_da_mesma_ficha();
 ALTER TABLE public.appointments
+  DROP CONSTRAINT IF EXISTS appointments_atendido_declaracao_coerente,
+  DROP COLUMN IF EXISTS atendido_declaracao_em,
+  DROP COLUMN IF EXISTS atendido_declaracao_versao,
   DROP CONSTRAINT IF EXISTS appointments_atendido_com_nome,
   DROP CONSTRAINT IF EXISTS appointments_atendido_nome_valido,
   DROP COLUMN IF EXISTS atendido_id,
@@ -1537,5 +1684,6 @@ DROP TABLE IF EXISTS public.atendidos_da_ficha;
 DROP FUNCTION IF EXISTS private.brizu_atendido_confere();
 DROP FUNCTION IF EXISTS private.brizu_apelido_valido(text);
 DROP FUNCTION IF EXISTS private.brizu_apelido_normalizar(text);
+DROP FUNCTION IF EXISTS private.brizu_declaracao_versao_aceita(text);
 
 COMMIT;

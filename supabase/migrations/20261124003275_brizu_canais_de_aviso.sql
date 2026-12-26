@@ -605,6 +605,9 @@ BEGIN
            -- 20261124003165: de quem era o horário, quando não era de quem agendou; só
            -- nas fichas do titular (na ficha de outra pessoa o nome é dado dela)
            'atendido', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_nome END,
+           -- R61, fatia 2: a prova da confirmação de quem agendou, pela mesma regra do nome
+           'atendido_confirmacao_em', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_em END,
+           'atendido_confirmacao_versao', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_versao END,
            'preco', a.price,
            'situacao', a.status::text,
            'origem', a.source,
@@ -1160,7 +1163,7 @@ BEGIN
       'secoes', pg_catalog.jsonb_build_object(
         'conta', 'Sua conta no Brizu: e-mail, telefone, datas de acesso, nome, idioma e preferências de aviso.',
         'fichas', 'Seu cadastro em cada loja (ficha), como a loja o mantém. Uma ficha por loja.',
-        'agendamentos', 'Agendamentos das suas fichas e os que você fez logado. "agendado_por_voce" = você marcou na ficha de outra pessoa: só os fatos do horário aparecem, nada da ficha dela. "atendido" = o nome de quem foi atendido, quando o horário de uma ficha sua foi marcado para outra pessoa.',
+        'agendamentos', 'Agendamentos das suas fichas e os que você fez logado. "agendado_por_voce" = você marcou na ficha de outra pessoa: só os fatos do horário aparecem, nada da ficha dela. "atendido" = o nome de quem foi atendido, quando o horário de uma ficha sua foi marcado para outra pessoa; "atendido_confirmacao_em" e "atendido_confirmacao_versao" = quando foi confirmado que se podia agendar para essa pessoa, e a versão do texto.',
         'pessoas_atendidas', 'Outras pessoas que você agenda pelas suas fichas: só o nome ou apelido que você ou a loja informou.',
         'consentimentos', 'Autorizações e recusas registradas (tipo, documento, versão e datas), de onde veio cada decisão (origem: app, link, equipe ou whatsapp; vazio nos registros mais antigos) e, no aceite feito por você, o texto exato que você viu (texto_aceito).',
         'avaliacoes_nps', 'Suas notas e comentários nas pesquisas de satisfação.',
