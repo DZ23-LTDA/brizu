@@ -69,7 +69,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       if (nome === "brizu_emitir_convite_de_equipe")
         return Promise.resolve({ data: { situacao: "emitido", convite_id: "c1" }, error: null });
       if (nome === "ligar_conta_ao_profissional")
-        (banco.tabelas.shop_members ??= []).push({ shop_id: args._shop_id, user_id: args._user_id });
+        (banco.tabelas.shop_members ??= []).push({
+          shop_id: args._shop_id,
+          user_id: args._user_id,
+        });
       return Promise.resolve({ data: null, error: null });
     },
     auth: {
