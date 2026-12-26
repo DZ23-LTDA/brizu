@@ -45,6 +45,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
   },
   // data formatada sem timeZone: sai no relógio de quem olha
   "relogio-do-aparelho": {
+    "components/app/minhas-confirmacoes.tsx": "perfil do cliente: o dia no relógio de quem lê",
     "components/platform/emitir-convite.tsx": "painel da plataforma",
     "components/ui/calendar.tsx": "dia de calendário do seletor",
     "lib/cliente/fuso-da-loja.ts": "lê o fuso do aparelho",

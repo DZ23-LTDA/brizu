@@ -28,7 +28,7 @@ export function DevolucoesQueFalharam({
 }: {
   shopId: string | null;
   /** o relógio do estabelecimento (shops.timezone) */
-  fuso?: string;
+  fuso: string;
   /** Qualquer valor que muda quando a tela recarrega: relê o aviso. */
   atualizacao?: unknown;
 }) {

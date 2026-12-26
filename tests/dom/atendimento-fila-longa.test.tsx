@@ -109,7 +109,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(AGORA);
   Element.prototype.scrollIntoView = () => {};
-  mocks.loja = { id: "loja-a" };
+  mocks.loja = { id: "loja-a", timezone: "America/Sao_Paulo" };
   mocks.banco = bancoDeConversas();
   mocks.banco.linhas = Array.from({ length: 450 }, (_, i) => conversa(i + 1));
 });
@@ -237,12 +237,12 @@ describe("Atendimento: fila com mais de 200 conversas", () => {
     fireEvent.click(botaoMais()!);
     await assentar();
 
-    mocks.loja = { id: "loja-b" };
+    mocks.loja = { id: "loja-b", timezone: "America/Sao_Paulo" };
     tela.rerender();
     await assentar();
     expect(screen.getByRole("tab", { name: "Todos (250)" })).toBeTruthy();
 
-    mocks.loja = { id: "loja-a" };
+    mocks.loja = { id: "loja-a", timezone: "America/Sao_Paulo" };
     tela.rerender();
     await assentar(8000);
     fireEvent.click(botaoMais()!);

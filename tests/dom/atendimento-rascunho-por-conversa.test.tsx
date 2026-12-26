@@ -550,7 +550,6 @@ function ChatComAvisos(p: PropsDaTela) {
   const id = p.selectedConv.id;
   return (
     <ChatWindow
-      fuso="America/Sao_Paulo"
       key={id}
       {...p}
       avisoJaEnviado={avisoDaConversa(avisos, id)}

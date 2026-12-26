@@ -76,7 +76,7 @@ afterEach(cleanup);
 
 describe("aviso de devolução que falhou", () => {
   it("a dona vê o valor e de quem é, e devolve de novo ESTE pagamento; o aviso é relido", async () => {
-    render(<DevolucoesQueFalharam shopId="loja-a" />);
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     expect((await screen.findByRole("alert")).textContent).toContain("1 devolução não foi feita.");
     expect(screen.getByText(/20,00 de Ana/)).toBeTruthy();
     expect(screen.queryByText(/não estão no Financeiro/)).toBeNull();
@@ -98,7 +98,7 @@ describe("aviso de devolução que falhou", () => {
 
   it("falta: antes de devolver, a tela diz que a cobrança já calculada não aumenta", async () => {
     m.falhas = { data: [falha({ situacao: "no_show" })], error: null };
-    render(<DevolucoesQueFalharam shopId="loja-a" />);
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     fireEvent.click(await screen.findByRole("button", { name: "Estornar" }));
     expect((await screen.findByRole("alertdialog")).textContent).toContain(
       "se houver cobrança da falta, ela continua com o valor já calculado e não aumenta com esta devolução",
@@ -107,7 +107,7 @@ describe("aviso de devolução que falhou", () => {
 
   it("valor fora do Financeiro: diz quanto e o que acontece se ficar com ele", async () => {
     m.falhas = { data: [falha({ fora_do_livro_cents: 1500 })], error: null };
-    render(<DevolucoesQueFalharam shopId="loja-a" />);
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     expect(
       await screen.findByText(
         /15,00 não estão no Financeiro: se ficar com o valor, entram como receita/,
@@ -117,7 +117,7 @@ describe("aviso de devolução que falhou", () => {
 
   it("ficar com o valor: grava a decisão e relê; se falhar, avisa e o aviso continua", async () => {
     m.decisao = { data: null, error: { message: "caiu" } };
-    render(<DevolucoesQueFalharam shopId="loja-a" />);
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     const botao = await screen.findByRole("button", { name: /Ficar com o valor de Ana/ });
     fireEvent.click(botao);
     await waitFor(() => expect(m.erro).toHaveBeenCalled());
@@ -132,14 +132,14 @@ describe("aviso de devolução que falhou", () => {
 
   it("a gerência vê o aviso e quem procurar, sem botão que o servidor recusaria", async () => {
     m.falhas = { data: [falha({ pode_devolver: false })], error: null };
-    render(<DevolucoesQueFalharam shopId="loja-a" />);
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     expect(await screen.findByText(/Só a pessoa responsável pelo estabelecimento/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("nenhuma: nada na tela. Leitura que falha nunca parece 'nenhuma'", async () => {
     m.falhas = { data: null, error: { message: "caiu" } };
-    render(<DevolucoesQueFalharam shopId="loja-a" />);
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Não foi possível conferir se alguma devolução falhou.",
     );
@@ -149,10 +149,10 @@ describe("aviso de devolução que falhou", () => {
   });
 
   it("trocou de loja: a falha da anterior não aparece na nova", async () => {
-    const { rerender } = render(<DevolucoesQueFalharam shopId="loja-a" />);
+    const { rerender } = render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     await screen.findByText(/20,00 de Ana/);
     m.falhas = { data: [], error: null };
-    rerender(<DevolucoesQueFalharam shopId="loja-b" />);
+    rerender(<DevolucoesQueFalharam shopId="loja-b" fuso="America/Sao_Paulo" />);
     expect(screen.queryByText(/20,00 de Ana/)).toBeNull();
     await waitFor(() =>
       expect(m.rpcs).toContainEqual(["brizu_devolucoes_que_falharam", { _shop_id: "loja-b" }]),

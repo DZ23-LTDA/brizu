@@ -171,7 +171,7 @@ const { QuickBookingDialog } = await import("@/components/agenda/quick-booking-d
 
 const selects = () => screen.getAllByRole("combobox") as HTMLSelectElement[];
 
-async function preencher(pacote: boolean, fuso?: string) {
+async function preencher(pacote: boolean, fuso = "America/Sao_Paulo") {
   render(
     <QuickBookingDialog
       fuso={fuso}

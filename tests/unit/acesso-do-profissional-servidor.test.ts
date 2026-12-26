@@ -302,7 +302,9 @@ describe("convidarProfissional", () => {
   it("e-mail que não saiu: só o convite novo é desfeito e a tela sabe que falhou", async () => {
     banco.emailFalha = true;
     await expect(convidar()).rejects.toThrow("Não foi possível enviar o convite.");
-    expect(banco.rpcs.at(-1)).toEqual(conclusao(false));
+    expect(banco.rpcs.at(-2)).toEqual(conclusao(false));
+    // só depois de desfazer o convite novo, a vez do endereço volta
+    expect(banco.rpcs.at(-1)?.nome).toBe("brizu_devolver_tentativa");
     expect(banco.rpcs.map((r) => r.nome)).not.toContain("brizu_cancelar_convite_de_equipe");
   });
 });
@@ -325,7 +327,9 @@ describe("reenviarConviteDoProfissional", () => {
     banco.anteriorVale = true;
     banco.emailFalha = true;
     await expect(reenviar()).rejects.toThrow(AVISO_CONVITE_ANTERIOR_VALE);
-    expect(banco.rpcs.at(-1)).toEqual(conclusao(false));
+    expect(banco.rpcs.at(-2)).toEqual(conclusao(false));
+    // só depois de desfazer o convite novo, a vez do endereço volta
+    expect(banco.rpcs.at(-1)?.nome).toBe("brizu_devolver_tentativa");
     expect(MENSAGENS_DO_ACESSO).toContain(AVISO_CONVITE_ANTERIOR_VALE);
   });
 
@@ -525,7 +529,9 @@ describe("tela Acessos: convidar, listar e cancelar", () => {
     banco.anteriorVale = true;
     banco.emailFalha = true;
     expect(await convidar()).toEqual({ status: "previous_kept" });
-    expect(banco.rpcs.at(-1)).toEqual(conclusao(false));
+    expect(banco.rpcs.at(-2)).toEqual(conclusao(false));
+    // só depois de desfazer o convite novo, a vez do endereço volta
+    expect(banco.rpcs.at(-1)?.nome).toBe("brizu_devolver_tentativa");
   });
 
   it("convite encerrado enquanto o e-mail saía: não diz que foi enviado", async () => {

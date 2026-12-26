@@ -29,7 +29,7 @@ const resposta = (label: string) => ({
 const vazioPorFalha = { slots: [], notes: ["shop_not_available"], estado: "falha" as const };
 const vazioDeVerdade = { slots: [], notes: ["fully_booked"], estado: "sem_horarios" as const };
 
-function abrir(adiantados: ReturnType<typeof criarHorariosAdiantados>, tz?: string) {
+function abrir(adiantados: ReturnType<typeof criarHorariosAdiantados>, tz = "America/Sao_Paulo") {
   render(
     <StepTime
       service={service as never}
