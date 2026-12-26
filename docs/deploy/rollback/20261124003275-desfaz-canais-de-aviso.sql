@@ -13,6 +13,8 @@ DROP FUNCTION IF EXISTS public.brizu_aviso_do_atendimento(uuid);
 DROP FUNCTION IF EXISTS public.brizu_definir_canal_de_aviso(text, text);
 DROP FUNCTION IF EXISTS public.brizu_meus_canais_de_aviso();
 DROP FUNCTION IF EXISTS private.brizu_canais_da_conta(uuid);
+DROP FUNCTION IF EXISTS private.brizu_destinatario(uuid);
+DROP FUNCTION IF EXISTS private.brizu_modo_do_destinatario(uuid, uuid, text);
 DROP TABLE IF EXISTS private.brizu_links_de_saida;
 DROP TABLE IF EXISTS private.brizu_canais_de_aviso;
 
