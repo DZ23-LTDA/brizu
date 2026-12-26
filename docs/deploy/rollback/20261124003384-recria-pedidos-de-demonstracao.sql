@@ -1,7 +1,7 @@
--- Desfaz a 20261124003384: recria public.demo_requests VAZIA, como a 20261124003382 a
--- deixou, com a gravação pela API fechada. Não há linha a devolver: a migração só remove
+-- Desfaz a 20261124003384: recria public.demo_requests VAZIA, como a 20261124003371 a
+-- deixou: sem política e sem acesso pela API. Não há linha a devolver: a migração só remove
 -- a tabela sem nenhuma.
--- Rode antes do rollback da 20261124003382, que mexe nas políticas desta tabela.
+-- Rode antes do rollback da 20261124003371, que devolve as políticas desta tabela.
 --
 -- Como rodar: psql -v ON_ERROR_STOP=1 -f <este arquivo>, como postgres.
 
@@ -26,14 +26,7 @@ ALTER TABLE public.demo_requests ENABLE ROW LEVEL SECURITY;
 CREATE TRIGGER demo_requests_updated BEFORE UPDATE ON public.demo_requests
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE POLICY "Admins manage demos" ON public.demo_requests TO authenticated
-  USING (public.has_role((SELECT auth.uid() AS uid), 'super_admin'::public.app_role))
-  WITH CHECK (public.has_role((SELECT auth.uid() AS uid), 'super_admin'::public.app_role));
-CREATE POLICY "Admins read demos" ON public.demo_requests FOR SELECT TO authenticated
-  USING (public.has_role((SELECT auth.uid() AS uid), 'super_admin'::public.app_role));
-
 REVOKE ALL ON TABLE public.demo_requests FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT ON TABLE public.demo_requests TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.demo_requests TO service_role;
 
 COMMIT;

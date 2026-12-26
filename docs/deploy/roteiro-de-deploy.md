@@ -2353,14 +2353,14 @@ dias. Sair da conta apaga o aparelho. Excluir a conta ou anonimizar a ficha troc
 
 `demo_requests` guardava nome, telefone e e-mail, e nada no app a lê ou grava.
 
-- **Ordem:** depois da 003382. Tanto faz antes ou depois do app novo.
+- **Ordem:** depois da 003371, que fecha o acesso pela API. Tanto faz antes ou depois do app novo.
 - **Antes do push:** o passo 118 do pré-voo tem de dizer "APROVADO". Se disser "REPROVADO", há pedido de alguém na
   tabela: PARE, mostre à dona pelo painel do Supabase e só siga quando ela disser o que fazer com as linhas. A migração
   também para, sem apagar nada.
 - **Depois:** o passo 118 do pós-voo tem de dar "ok".
 - **ACL do corte:** não muda (nenhuma função).
-- **Voltar atrás:** `docs/deploy/rollback/20261124003384-recria-pedidos-de-demonstracao.sql` recria a tabela vazia, com a
-  gravação pela API fechada. Rode antes do rollback da 003382.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003384-recria-pedidos-de-demonstracao.sql` recria a tabela vazia, sem
+  acesso pela API. Rode antes do rollback da 003371, que devolve as políticas dela.
 
 ### 1.127 Avisos e cópias sem dado do cliente (migração 003361, parte 1, R64-C)
 

@@ -1,5 +1,5 @@
 -- Rollback da 20261124003382 (descarte do que venceu). Tira a rotina, as funções, os
--- gatilhos e a chave, e devolve o "Sair", a guarda da avaliação e demo_requests ao que eram.
+-- gatilhos e a chave, e devolve o "Sair" e a guarda da avaliação ao que eram.
 -- Excluir pelo painel do Supabase a conta de quem escreveu avaliação volta a dar erro.
 -- REABRE a falha: códigos, desafios, aparelhos e registros de erro voltam a ficar sem prazo.
 -- O que já foi apagado e o nome trocado por "Cliente" NÃO voltam.
@@ -103,9 +103,5 @@ END;
 $fn$;
 COMMENT ON FUNCTION public.desativar_token_aparelho(text, uuid) IS
   'Logout: desativa o token de push do aparelho só nas linhas desta conta, com a mesma trava por token do registro. Devolve quantas linhas desativou. Só service_role.';
-
-GRANT INSERT, UPDATE, DELETE ON TABLE public.demo_requests TO authenticated;
-CREATE POLICY "Anyone can request demo" ON public.demo_requests FOR INSERT TO anon WITH CHECK (((length(btrim(name)) >= 2) AND (length(btrim(name)) <= 120) AND ((length(btrim(phone)) >= 8) AND (length(btrim(phone)) <= 30)) AND ((email IS NULL) OR (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text)) AND (status = 'new'::text)));
-CREATE POLICY "Auth can request demo" ON public.demo_requests FOR INSERT TO authenticated WITH CHECK (((length(btrim(name)) >= 2) AND (length(btrim(name)) <= 120) AND ((length(btrim(phone)) >= 8) AND (length(btrim(phone)) <= 30)) AND ((email IS NULL) OR (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text)) AND (status = 'new'::text)));
 
 COMMIT;

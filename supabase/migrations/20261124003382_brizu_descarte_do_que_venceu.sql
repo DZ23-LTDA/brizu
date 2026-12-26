@@ -19,8 +19,7 @@
 --  3. Excluir a conta apaga aparelhos, desafios e a cópia do telefone, tira a conta dos
 --     registros de erro e troca o nome da avaliação por "Cliente". Anonimizar a ficha
 --     troca o nome da avaliação daquele estabelecimento. Nota e comentário ficam.
---  4. demo_requests: ninguém mais grava pela API. O app não usa a tabela.
---  5. public.lgpd_apagar_da_newsletter(): apaga a pedido. SEM prazo automático, por decisão
+--  4. public.lgpd_apagar_da_newsletter(): apaga a pedido. SEM prazo automático, por decisão
 --     da dona (26/12/2026): o e-mail fica até a pessoa sair da lista.
 --
 -- Limite: a resposta pública do estabelecimento pode citar o nome da pessoa. O texto é
@@ -264,12 +263,7 @@ UPDATE public.error_logs AS e SET user_id = NULL
 DELETE FROM private.brizu_r49_provas_antes AS p
  WHERE NOT EXISTS (SELECT 1 FROM auth.users AS u WHERE u.id = p.user_id);
 
--- 4. demo_requests só pelo servidor --------------------------------------------------
-DROP POLICY "Anyone can request demo" ON public.demo_requests;
-DROP POLICY "Auth can request demo" ON public.demo_requests;
-REVOKE INSERT, UPDATE, DELETE ON TABLE public.demo_requests FROM PUBLIC, anon, authenticated;
-
--- 5. newsletter: apagar a pedido -------------------------------------------------------
+-- 4. newsletter: apagar a pedido -------------------------------------------------------
 CREATE FUNCTION public.lgpd_apagar_da_newsletter(_ator_id uuid, _email text, _so_contar boolean)
 RETURNS integer
 LANGUAGE plpgsql
@@ -326,11 +320,6 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.shop_reviews WHERE user_id IS NULL AND author_name <> 'Cliente') THEN
     RAISE EXCEPTION '3382: sobrou avaliação de conta excluída com nome';
-  END IF;
-  IF has_any_column_privilege('anon', 'public.demo_requests', 'INSERT, UPDATE')
-     OR has_any_column_privilege('authenticated', 'public.demo_requests', 'INSERT, UPDATE')
-     OR has_table_privilege('authenticated', 'public.demo_requests', 'DELETE') THEN
-    RAISE EXCEPTION '3382: demo_requests ainda aceita gravação pela API';
   END IF;
 END $prova$;
 
