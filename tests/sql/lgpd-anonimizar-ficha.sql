@@ -249,6 +249,19 @@ BEGIN
   VALUES (v_l1, 'MESMO-TELEFONE', '11966660001', true) RETURNING id INTO v_fx;
   INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name, client_id)
   VALUES (v_l1, '11966660001', 'CONVERSA-DA-OUTRA-FICHA', v_fx);
+  -- avaliação e aviso dela (do titular, de outra pessoa e do titular na outra loja), "agendado por" e motivos de falta
+  WITH r AS (
+    INSERT INTO public.shop_reviews (shop_id, user_id, author_name, rating, comment)
+    VALUES (v_l1, v_t, 'SEGREDO-AUTOR', 5, 'fica'), (v_l1, v_p, 'AUTOR-ALHEIO', 4, 'fica'), (v_l2, v_t, 'AUTOR-LOJA-DOIS', 3, 'fica')
+    RETURNING id, shop_id, author_name)
+  INSERT INTO public.review_notifications (review_id, shop_id, channel, status, recipient, payload)
+  SELECT id, shop_id, 'email', 'sent', author_name || '@teste.invalid', jsonb_build_object('nome', author_name) FROM r;
+  -- quem é atendido no horário (003165): dado pessoal, às vezes de criança
+  UPDATE public.appointments SET atendido_nome = CASE WHEN client_id = v_f1 THEN 'Bia' ELSE 'Leo' END WHERE client_id IN (v_f1, v_fp);
+  UPDATE public.appointments SET agendado_por = CASE WHEN client_id = v_f1 THEN v_t ELSE v_g1 END WHERE client_id IN (v_f1, v_fp);
+  UPDATE public.barber_no_show_events SET reason = 'SEGREDO-FALTA', stripe_error = 'SEGREDO-STRIPE',
+         charge_status = 'waived', desfeita_em = now(), motivo_desfeita = 'SEGREDO-DESFEITA'
+   WHERE client_id IN (v_f1, v_fp);
   INSERT INTO ids VALUES ('t', v_t), ('p', v_p), ('g1', v_g1), ('d1', v_d1), ('r1', v_r1), ('g2', v_g2),
     ('l1', v_l1), ('l2', v_l2), ('f1', v_f1), ('f2', v_f2), ('fp', v_fp);
   SET LOCAL session_replication_role = origin;
@@ -350,6 +363,30 @@ BEGIN
                               AND ((bucket = 'before-after' AND caminho = pg_temp.id('l1') || '/' || pg_temp.id('f1') || '/antes.jpg' AND NOT prefixo)
                                    OR (bucket = 'whatsapp-media' AND prefixo AND caminho LIKE pg_temp.id('l1') || '/%/'))) = 3,
     'fila de arquivos sem a foto ou sem as pastas das conversas');
+END $$;
+
+-- avaliações, avisos delas, "agendado por" e motivos de falta: saem os do titular nesta loja, e só eles
+DO $$
+BEGIN
+  PERFORM pg_temp.confere((SELECT string_agg(author_name, ',' ORDER BY author_name) FROM public.shop_reviews
+                            WHERE shop_id IN (pg_temp.id('l1'), pg_temp.id('l2'))) = 'AUTOR-ALHEIO,AUTOR-LOJA-DOIS,Cliente',
+    'o nome na avaliação do titular não virou "Cliente" (ou mudou o de outra)');
+  PERFORM pg_temp.confere((SELECT bool_and(comment = 'fica') FROM public.shop_reviews WHERE shop_id = pg_temp.id('l1')),
+    'a avaliação perdeu o texto');
+  PERFORM pg_temp.confere((SELECT count(*) = 2 FROM public.review_notifications
+                            WHERE shop_id IN (pg_temp.id('l1'), pg_temp.id('l2')) AND recipient IS NOT NULL AND payload IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM public.review_notifications WHERE coalesce(recipient, '') || coalesce(payload::text, '') LIKE '%SEGREDO%'),
+    'o e-mail no aviso da avaliação não saiu (ou saiu o de outra)');
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.appointments WHERE client_id = pg_temp.id('f1') AND agendado_por IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM public.appointments WHERE client_id = pg_temp.id('fp') AND agendado_por = pg_temp.id('g1')),
+    'agendado_por do titular não saiu (ou saiu o da equipe)');
+  PERFORM pg_temp.confere((SELECT bool_and(reason IS NULL AND stripe_error IS NULL AND motivo_desfeita = '[removido]')
+                             FROM public.barber_no_show_events WHERE client_id = pg_temp.id('f1'))
+    AND (SELECT bool_and(reason = 'SEGREDO-FALTA') FROM public.barber_no_show_events WHERE client_id = pg_temp.id('fp')),
+    'os motivos da falta do titular não saíram (ou saíram os de outra)');
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.appointments WHERE client_id = pg_temp.id('f1') AND atendido_nome IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM public.appointments WHERE client_id = pg_temp.id('fp') AND atendido_nome = 'Leo'),
+    'o nome de quem é atendido não saiu (ou saiu o de outra ficha)');
 END $$;
 
 -- a API não muda a ficha anonimizada (nem a equipe da loja)

@@ -2389,6 +2389,15 @@ a conversa sem mensagem fica só com o telefone. `whatsapp_conversations.segurar
 - **Depois da migração:** o passo 128 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003367-desfaz-doze-meses-por-mensagem.sql` para o apagamento; o que saiu não volta.
 
+### 1.130 Anonimizar alcança o que fica fora da ficha (migração 003368, R64-C)
+
+A anonimização passa a trocar o nome nas avaliações por "Cliente", tirar e-mail e conteúdo dos avisos de avaliação, soltar o
+"agendado por" do próprio titular, apagar os motivos das faltas dele e a ligação da ficha com a conta.
+
+- **Ordem:** qualquer (mesma assinatura da função).
+- **Depois da migração:** o passo 130 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003368-desfaz-anonimizar-fora-da-ficha.sql`; o que foi anonimizado não volta.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

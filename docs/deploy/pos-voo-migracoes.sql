@@ -1196,3 +1196,15 @@ select case
            has_function_privilege('service_role', f, 'EXECUTE') as servidor
       from (select to_regprocedure('public.brizu_apagar_conversas_vencidas(integer)') as f) x
   ) passo128;
+
+-- 130) TRAVA: a anonimização alcança o que fica fora da ficha, e a lista de decisão tem a ligação da conta (20261124003368)
+select case
+         when fora and lista then 'ok: a anonimização alcança avaliação, aviso, agendado por, faltas e a ligação da conta'
+         else ('BLOQUEADOR anonimização: fora_da_ficha=' || fora || ', ligacao_na_lista=' || lista)::int::text
+       end as resultado
+  from (
+    select prosrc like '%UPDATE public.shop_reviews%' and prosrc like '%DELETE FROM private.brizu_ficha_ligada%' as fora,
+           exists (select 1 from private.lgpd_decisao_por_tabela() d where d.tabela = 'private.brizu_ficha_ligada')
+             and exists (select 1 from private.lgpd_decisao_por_tabela() d where d.tabela = 'public.atendidos_da_ficha') as lista
+      from pg_proc where oid = 'public.lgpd_anonimizar_ficha(uuid,uuid)'::regprocedure
+  ) passo130;
