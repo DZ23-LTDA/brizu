@@ -5,7 +5,10 @@
 import type Stripe from "stripe";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { retomarAvisos } from "@/lib/financeiro/billing/aviso-pagamento-desfeito.server";
+import {
+  alertarContestacoesRevertidas,
+  retomarAvisos,
+} from "@/lib/financeiro/billing/aviso-pagamento-desfeito.server";
 import { assinaturasDaCobranca } from "@/lib/financeiro/billing/pagamento-desfeito.server";
 import { sincronizarAssinatura } from "@/lib/financeiro/billing/sincronizar-assinatura.server";
 import {
@@ -91,12 +94,14 @@ export async function conferirAssinaturas(): Promise<ConferenciaDasAssinaturas> 
 
   const agora = Math.floor(Date.now() / 1000);
   const cobrancas = new Map<string, Stripe.Charge | string>();
+  const ganhas = new Set<string>();
   const idDe = (x: string | { id: string } | null) => (typeof x === "string" ? x : x?.id);
   for await (const d of stripe.disputes.list({
     created: { gte: agora - JANELA_DIAS * DIA_S },
     limit: 100,
   })) {
     if (acabouOTempo()) break;
+    if (d.status === "won") ganhas.add(d.id);
     const id = idDe(d.charge);
     if (id) cobrancas.set(id, d.charge);
   }
@@ -134,5 +139,11 @@ export async function conferirAssinaturas(): Promise<ConferenciaDasAssinaturas> 
     }
   }
   await retomarAvisos();
+  try {
+    await alertarContestacoesRevertidas(ganhas);
+  } catch {
+    r.falhas++;
+    logger.error("[conferencia-assinaturas] contestações revertidas não conferidas");
+  }
   return r;
 }

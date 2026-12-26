@@ -5,8 +5,8 @@
  *  - failed: o dinheiro voltou de vez e a Stripe ainda não confirmou o cancelamento (a conferência diária tenta de novo);
  *  - processed: assinatura cancelada, confirmada pela Stripe, ou Pix estornado;
  *  - skipped: a contestação foi ganha e o plano voltou.
- * A contestação perdida de um período anterior e o Pix que a Woovi devolve com outro código ou valor também ficam aqui,
- * e quem é avisada é a plataforma.
+ * A contestação perdida de um período anterior, o Pix que a Woovi devolve com outro código ou valor e a contestação que o
+ * banco reverteu depois do cancelamento também ficam aqui, e quem é avisada é a plataforma.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { origemDoSite } from "@/lib/config/publico";
@@ -25,14 +25,21 @@ export const REGISTRO_DO_DESFEITO = "plano_desfeito";
 export type MotivoDoRegistro = MotivoDoDesfazimento | "pix_estornado";
 export const PERDA_ANTERIOR = "perda_de_periodo_anterior";
 const PIX_DIVERGENTE = "pix_divergente";
+const CONTESTACAO_REVERTIDA = "contestacao_revertida";
 type Detalhe = {
-  motivo: MotivoDoRegistro | typeof PERDA_ANTERIOR | typeof PIX_DIVERGENTE;
+  motivo:
+    | MotivoDoRegistro
+    | typeof PERDA_ANTERIOR
+    | typeof PIX_DIVERGENTE
+    | typeof CONTESTACAO_REVERTIDA;
   acessoCaiu: boolean;
   aviso?: string;
   /** só na perda de período anterior; valor em centavos */
   perda?: Pick<PerdaAnterior, "valor" | "inicio" | "fim">;
   /** só no Pix que não confere; em centavos */
   divergencia?: { esperado: number; recebido: number | null };
+  /** só na contestação revertida: a assinatura já tinha sido cancelada */
+  revertida?: true;
 };
 
 const SEM_CAIXA = "@dz23.local";
@@ -121,7 +128,12 @@ export function textoDaDivergencia(d: NonNullable<Detalhe["divergencia"]>): stri
   return `esperado ${formatBRLCents(d.esperado)}, recebido ${recebido}`;
 }
 
-function textoParaPlataforma({ perda, divergencia }: Detalhe, loja: string) {
+function textoParaPlataforma({ perda, divergencia, revertida }: Detalhe, loja: string) {
+  if (revertida)
+    return {
+      assunto: "Contestação revertida depois do cancelamento",
+      mensagem: `O banco reverteu, a favor do pagamento, uma contestação do plano de ${loja}, mas a assinatura já tinha sido cancelada, e não dá para reabrir. Para devolver o que foi pago, conceda o plano em Plataforma > Cobrança até o fim do período. Para voltar a renovar, a responsável assina de novo. Se ela já assinou, confira se o período foi cobrado duas vezes.`,
+    };
   if (divergencia)
     return {
       assunto: "Pix de plano que não confere",
@@ -171,7 +183,7 @@ type Registro = { id: string; shop_id: string | null; raw_payload: unknown };
 /** Um envio por registro, mesmo com duas rodadas juntas: quem marca primeiro envia; se falhar, a marca sai. */
 async function avisarUmaVez(r: Registro): Promise<void> {
   const detalhe = r.raw_payload as Detalhe;
-  const paraPlataforma = !!(detalhe.perda || detalhe.divergencia);
+  const paraPlataforma = !!(detalhe.perda || detalhe.divergencia || detalhe.revertida);
   if (!r.shop_id || !(detalhe.acessoCaiu || paraPlataforma)) return;
   const parado =
     !!detalhe.aviso &&
@@ -245,6 +257,37 @@ export async function registrarCobrancaDivergente(
     { motivo: PIX_DIVERGENTE, acessoCaiu: false, divergencia },
     "processed",
   );
+}
+
+/**
+ * Contestações que a Stripe diz ganhas agora, mas que constam aqui como perdidas, com a assinatura já cancelada: o banco
+ * reverteu a decisão. O cancelamento não tem volta na Stripe, então a plataforma fica sabendo uma vez, com o caminho para
+ * restaurar.
+ */
+export async function alertarContestacoesRevertidas(ganhas: ReadonlySet<string>): Promise<void> {
+  if (ganhas.size === 0) return;
+  for (let pagina = 0; ; pagina++) {
+    const { data, error } = await supabaseAdmin
+      .from("payment_provider_events")
+      .select("event_id, shop_id")
+      .eq("provider", REGISTRO_DO_DESFEITO)
+      .eq("event_type", "contestacao_perdida")
+      .eq("processing_status", "processed")
+      .order("id")
+      .range(pagina * 500, pagina * 500 + 499);
+    if (error) throw new Error("plano_desfeito_indisponivel");
+    for (const e of data) {
+      const contestacao = e.event_id.split(":")[1]!;
+      if (!e.shop_id || !ganhas.has(contestacao)) continue;
+      await registrar(
+        e.shop_id,
+        chave("contestacao-revertida", contestacao),
+        { motivo: CONTESTACAO_REVERTIDA, acessoCaiu: false, revertida: true },
+        "processed",
+      );
+    }
+    if (data.length < 500) return;
+  }
 }
 
 async function registrar(

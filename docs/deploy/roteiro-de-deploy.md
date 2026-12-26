@@ -3450,6 +3450,10 @@ esta trava de novo (R12).
 - **Regra:** contestação perdida de um período anterior não cancela a assinatura, nem com a
   renovação ainda em processamento; se o débito falhar, vale a cobrança em atraso. O valor
   fica em Plataforma > Cobrança, e a equipe recebe um e-mail.
+- **Contestação revertida:** se o banco reverter uma perda depois de a assinatura ter sido
+  cancelada, a conferência diária avisa a plataforma uma vez, e o caso aparece em
+  Plataforma > Cobrança. A Stripe não reabre a assinatura: conceder o plano dali até o fim
+  do período pago; para renovar, a responsável assina de novo.
 - **Pix que não confere:** o aviso da Woovi só dispara a consulta. Se a resposta vier com
   código ou valor diferente do nosso, nada muda, e o caso aparece em Plataforma > Cobrança
   como "Pix que não confere com a Woovi". O estabelecimento volta a poder pagar quando a

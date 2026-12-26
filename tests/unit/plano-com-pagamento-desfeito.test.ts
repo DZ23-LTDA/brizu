@@ -595,6 +595,57 @@ describe("cartão: contestação", () => {
 
   const daPlataforma = () => estado.emails.filter((e) => e.to === "equipe@exemplo.test");
 
+  it("o banco reverte a perda depois do cancelamento: a plataforma é avisada uma vez, com o caminho", async () => {
+    assinar("sub_1", { loja: "loja-1", dona: "ana" });
+    contestar("ch_sub_1_0", "lost");
+    await avisarContestacao("ch_sub_1_0", "closed");
+    await conferir();
+    expect(daPlataforma()).toEqual([]);
+    contestar("ch_sub_1_0", "won");
+    await conferir();
+    await conferir();
+    expect(daPlataforma()).toMatchObject([
+      { subject: "Contestação revertida depois do cancelamento" },
+    ]);
+    expect(registros().map((r) => [r.event_type, r.processing_status])).toEqual([
+      ["contestacao_perdida", "processed"],
+      ["contestacao_revertida", "processed"],
+    ]);
+    expect(loja().plan_status).toBe("canceled");
+  });
+
+  it("a busca das revertidas falha: a dona ainda recebe o aviso pendente, e a rodada acusa a falha", async () => {
+    assinar("sub_1", { loja: "loja-1", dona: "ana" });
+    contestar("ch_sub_1_0", "lost");
+    estado.emailFalha = true;
+    await avisarContestacao("ch_sub_1_0", "closed");
+    expect(estado.emails).toEqual([]);
+    estado.emailFalha = false;
+    contestar("ch_sub_1_0", "won");
+    const from = estado.sb!.from;
+    estado.sb!.from = ((tabela: string) => {
+      const consulta = from(tabela);
+      const eq = consulta.eq as (coluna: string, valor: unknown) => unknown;
+      consulta.eq = (coluna: string, valor: unknown) => {
+        if (valor === "contestacao_perdida") throw new Error("fora do ar");
+        return eq(coluna, valor);
+      };
+      return consulta;
+    }) as typeof from;
+    expect((await conferir()).falhas).toBe(1);
+    expect(estado.emails.map((e) => e.to)).toContain("ana@exemplo.test");
+  });
+
+  it("contestação ganha sem ter cancelado nada não gera alerta", async () => {
+    assinar("sub_1", { loja: "loja-1", dona: "ana" });
+    contestar("ch_sub_1_0", "needs_response");
+    await avisarContestacao("ch_sub_1_0");
+    contestar("ch_sub_1_0", "won");
+    await conferir();
+    expect(daPlataforma()).toEqual([]);
+    expect(loja().plan_status).toBe("active");
+  });
+
   it.each([
     ["aberta antes de o período de agora ser pago", AGORA - 40 * DIA],
     ["aberta depois", AGORA - 2 * DIA],
