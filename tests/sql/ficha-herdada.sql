@@ -69,8 +69,10 @@ BEGIN
   VALUES (v_loja, v_ficha, '5511988887777', 'ANTIGA-CONTATO', 'open', 'ANTIGA-RESUMO', v_antes, v_antes) RETURNING id INTO v_conv;
   INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, body, status, created_at)
   VALUES (v_conv, v_loja, 'inbound', 'ANTIGA-MENSAGEM', 'read', v_antes);
-  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, created_at)
-  VALUES (v_loja, v_prof, v_serv, v_ficha, v_antes, v_antes + interval '1 hour', 'completed', 80, v_antes);
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, created_at, atendido_nome)
+  VALUES (v_loja, v_prof, v_serv, v_ficha, v_antes, v_antes + interval '1 hour', 'completed', 80, v_antes, 'ANTIGA-ATENDIDO');
+  INSERT INTO public.atendidos_da_ficha (shop_id, client_id, apelido, created_at)
+  VALUES (v_loja, v_ficha, 'ANTIGA-APELIDO', v_antes);
   INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, created_at, agendado_por)
   VALUES (v_loja, v_prof, v_serv, v_ficha, v_antes + interval '2 hours', v_antes + interval '3 hours', 'completed', 80, v_antes, v_a)
   RETURNING id INTO v_ag;
@@ -107,8 +109,10 @@ BEGIN
   VALUES (v_loja, v_ficha, 'NOVA-DE-B', v_dona, now() + interval '1 second') ON CONFLICT DO NOTHING;
   INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, body, status, created_at)
   VALUES (v_conv, v_loja, 'inbound', 'NOVA-MENSAGEM', 'read', now() + interval '1 second');
+  INSERT INTO public.atendidos_da_ficha (shop_id, client_id, apelido, created_at)
+  VALUES (v_loja, v_ficha, 'NOVO-APELIDO', now() + interval '1 second');
   v_exp := public.exportar_dados_do_titular(v_b)::text;
-  IF v_exp NOT LIKE '%NOVA-MENSAGEM%' OR v_exp LIKE '%ANTIGA-%' THEN RAISE EXCEPTION 'posterior à ligação'; END IF;
+  IF v_exp NOT LIKE '%NOVA-MENSAGEM%' OR v_exp NOT LIKE '%NOVO-APELIDO%' OR v_exp LIKE '%ANTIGA-%' THEN RAISE EXCEPTION 'posterior à ligação'; END IF;
   -- nem a situação do cadastro antigo, nem a da conversa, nem a data da última mensagem
   IF jsonb_path_exists(v_exp::jsonb, '$.**.ultima_mensagem_em ? (@ != null)')
      OR jsonb_path_exists(v_exp::jsonb, '$.**.situacao ? (@ == "ativa" || @ == "arquivada" || @ == "open")') THEN

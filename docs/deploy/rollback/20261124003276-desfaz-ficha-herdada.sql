@@ -25,6 +25,7 @@ DECLARE
   v_lojas jsonb;
   v_fichas_json jsonb;
   v_agendamentos jsonb;
+  v_atendidos jsonb;
   v_consentimentos jsonb;
   v_nps jsonb;
   v_avaliacoes jsonb;
@@ -149,6 +150,12 @@ BEGIN
            'duracao_minutos', (EXTRACT(EPOCH FROM (a.ends_at - a.starts_at)) / 60)::integer,
            'servico', sv.name,
            'profissional', pr.name,
+           -- 20261124003165: de quem era o horário, quando não era de quem agendou; só
+           -- nas fichas do titular (na ficha de outra pessoa o nome é dado dela)
+           'atendido', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_nome END,
+           -- R61, fatia 2: a prova da confirmação de quem agendou, pela mesma regra do nome
+           'atendido_confirmacao_em', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_em END,
+           'atendido_confirmacao_versao', CASE WHEN a.client_id = ANY (v_fichas) THEN a.atendido_declaracao_versao END,
            'preco', a.price,
            'situacao', a.status::text,
            'origem', a.source,
@@ -167,6 +174,18 @@ BEGIN
     LEFT JOIN public.services AS sv ON sv.id = a.service_id
     LEFT JOIN public.professionals AS pr ON pr.id = a.professional_id
    WHERE a.client_id = ANY (v_fichas) OR a.agendado_por = _user_id;
+
+  -- 20261124003165: as pessoas que as fichas do titular agendam (só o apelido)
+  SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+           'loja', s.name,
+           'ficha_id', t.client_id,
+           'apelido', t.apelido,
+           'criado_em', t.created_at,
+           'arquivado_em', t.archived_at) ORDER BY t.created_at), '[]'::jsonb)
+    INTO v_atendidos
+    FROM public.atendidos_da_ficha AS t
+    JOIN public.shops AS s ON s.id = t.shop_id
+   WHERE t.client_id = ANY (v_fichas);
 
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
            'loja', s.name,
@@ -692,7 +711,8 @@ BEGIN
       'secoes', pg_catalog.jsonb_build_object(
         'conta', 'Sua conta no Brizu: e-mail, telefone, datas de acesso, nome, idioma e preferências de aviso.',
         'fichas', 'Seu cadastro em cada loja (ficha), como a loja o mantém. Uma ficha por loja.',
-        'agendamentos', 'Agendamentos das suas fichas e os que você fez logado. "agendado_por_voce" = você marcou na ficha de outra pessoa: só os fatos do horário aparecem, nada da ficha dela.',
+        'agendamentos', 'Agendamentos das suas fichas e os que você fez logado. "agendado_por_voce" = você marcou na ficha de outra pessoa: só os fatos do horário aparecem, nada da ficha dela. "atendido" = o nome de quem foi atendido, quando o horário de uma ficha sua foi marcado para outra pessoa; "atendido_confirmacao_em" e "atendido_confirmacao_versao" = quando foi confirmado que se podia agendar para essa pessoa, e a versão do texto.',
+        'pessoas_atendidas', 'Outras pessoas que você agenda pelas suas fichas: só o nome ou apelido que você ou a loja informou.',
         'consentimentos', 'Autorizações e recusas registradas (tipo, documento, versão e datas), de onde veio cada decisão (origem: app, link, equipe ou whatsapp; vazio nos registros mais antigos) e, no aceite feito por você, o texto exato que você viu (texto_aceito).',
         'avaliacoes_nps', 'Suas notas e comentários nas pesquisas de satisfação.',
         'avaliacoes_das_lojas', 'Avaliações públicas que você escreveu.',
@@ -716,7 +736,7 @@ BEGIN
         pg_catalog.jsonb_build_object('categoria', 'Notas internas da loja',
           'motivo', 'Anotações que a equipe faz para uso interno (na ficha, no agendamento, no consentimento, na fila de espera e na fidelidade), os motivos de cancelamento escritos pela loja e as etiquetas, o responsável, a prioridade e o setor das conversas.'),
         pg_catalog.jsonb_build_object('categoria', 'Dados de outras pessoas',
-          'motivo', 'Fichas de terceiros, inclusive a de quem você agendou, e quem da equipe fez cada registro.'),
+          'motivo', 'Fichas de terceiros, inclusive a de quem você agendou (de quem você agenda pela sua ficha sai só o nome ou apelido informado, em pessoas_atendidas), e quem da equipe fez cada registro.'),
         pg_catalog.jsonb_build_object('categoria', 'Credenciais e identificadores técnicos',
           'motivo', 'Chaves de aviso (push), tokens de aparelho, links de saída dos e-mails, chaves de acesso, códigos de check-in e identificadores do provedor de pagamento e do WhatsApp: são segredos de entrega e cobrança, não dados sobre você.'),
         pg_catalog.jsonb_build_object('categoria', 'Arquivos de mídia das conversas',
@@ -731,6 +751,7 @@ BEGIN
     'conta', v_conta,
     'fichas', v_fichas_json,
     'agendamentos', v_agendamentos,
+    'pessoas_atendidas', v_atendidos,
     'consentimentos', v_consentimentos,
     'avaliacoes_nps', v_nps,
     'avaliacoes_das_lojas', v_avaliacoes,
@@ -760,6 +781,7 @@ BEGIN
       'contagens', pg_catalog.jsonb_build_object(
         'fichas', pg_catalog.jsonb_array_length(v_fichas_json),
         'agendamentos', pg_catalog.jsonb_array_length(v_agendamentos),
+        'pessoas_atendidas', pg_catalog.jsonb_array_length(v_atendidos),
         'consentimentos', pg_catalog.jsonb_array_length(v_consentimentos),
         'avaliacoes_nps', pg_catalog.jsonb_array_length(v_nps),
         'avaliacoes_das_lojas', pg_catalog.jsonb_array_length(v_avaliacoes),
@@ -789,6 +811,8 @@ AS $$
   VALUES
     -- dado pessoal sem obrigação legal: apagado
     ('public.appointment_holds', 'client_id', 'apagar'),
+    -- 20261124003165: quem a ficha agenda além do titular (só o apelido)
+    ('public.atendidos_da_ficha', 'client_id', 'apagar'),
     ('public.barber_waiting_list', 'client_id', 'apagar'),
     ('public.before_after_photos', 'client_id', 'apagar'),
     ('public.brizu_observacoes_da_ficha', 'client_id', 'apagar'),
