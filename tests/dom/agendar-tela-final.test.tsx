@@ -7,12 +7,16 @@ import type { ReactNode } from "react";
  * "Voltar ao WhatsApp" só para quem chegou de lá.
  */
 let loja: Record<string, unknown> = {};
+// o telefone vem do perfil lido no servidor; o da lista pública é sempre nulo
+let telefone = "";
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: object) => ({
     options: opcoes,
     id: "/agendar/$shopSlug",
     useParams: () => ({ shopSlug: "loja" }),
     useLoaderData: () => ({
+      nome: "Loja",
+      telefone,
       diasFechados: [],
       diasFechadosIncertos: false,
       catalogo: {
@@ -100,11 +104,12 @@ const agendar = async (busca: string, antesDeConcluir?: () => void) => {
 describe("/agendar: tela final", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    telefone = "(61) 99999-0000";
     loja = {
       id: "loja-1",
       slug: "loja",
       name: "Loja",
-      phone: "(61) 99999-0000",
+      phone: null,
       address: "Rua das Flores, 10",
       city: "Brasília",
       state: "DF",
@@ -131,7 +136,7 @@ describe("/agendar: tela final", () => {
   });
 
   it("loja sem celular: quem veio do WhatsApp não vê um botão quebrado", async () => {
-    loja.phone = "(61) 3333-0000";
+    telefone = "(61) 3333-0000";
     await agendar("?via=whatsapp");
     expect(screen.queryByRole("link", { name: "Voltar ao WhatsApp" })).toBeNull();
   });

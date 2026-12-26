@@ -17285,6 +17285,7 @@ export type Database = {
         Args: { p_dono: string; p_nome: string }
         Returns: undefined
       }
+      brizu_telefone_da_vitrine: { Args: { _shop_id: string }; Returns: string | null }
       brizu_tentar_trava: {
         Args: { p_nome: string; p_segundos: number }
         Returns: string | null

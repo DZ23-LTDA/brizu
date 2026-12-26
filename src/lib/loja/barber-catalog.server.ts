@@ -12,6 +12,7 @@ import {
   pedirLoteDoCatalogo,
   type LoteDoCatalogo,
 } from "@/lib/loja/lote-do-catalogo";
+import { telefoneDaVitrine } from "@/lib/loja/telefone-da-vitrine.server";
 
 const filtersSchema = z.object({
   query: z.string().trim().max(120).default(""),
@@ -43,6 +44,7 @@ export type BarberCatalogProfile = {
   neighborhood: string | null;
   city: string | null;
   state: string | null;
+  /** Só na página do estabelecimento (telefoneDaVitrine); nas listas vem sempre nulo. */
   phone: string | null;
   services: Array<{
     nome?: string;
@@ -212,7 +214,11 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
     if (error) throw new Error("catalog_profile_failed");
     const row = perfilUnico(rows);
     if (!row) return null;
-    return (await signCatalogImages([row as unknown as BarberCatalogProfile]))[0] ?? null;
+    const [[perfil], phone] = await Promise.all([
+      signCatalogImages([row as unknown as BarberCatalogProfile]),
+      row.shop_id ? telefoneDaVitrine(row.shop_id) : null,
+    ]);
+    return perfil ? { ...perfil, phone } : null;
   });
 
 type IdentidadeDaLojaPublicada = { slug: string; nome: string; podeAgendar: boolean };

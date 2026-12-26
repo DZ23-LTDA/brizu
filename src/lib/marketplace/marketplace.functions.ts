@@ -66,13 +66,13 @@ const SHOP_COLUMNS =
   "id,slug,name,logo_url,cover_url,address,city,state,latitude,longitude,business_type,primary_color,marketplace_premium";
 
 /*
- * Escrito por extenso, e não como `SHOP_COLUMNS + ",phone,..."`: o
+ * Escrito por extenso, e não como `SHOP_COLUMNS + ",instagram_url,..."`: o
  * supabase-js infere o tipo do retorno a partir do LITERAL da string de
  * `select()`. Concatenar colapsa o tipo para `string` e o resultado vira
  * `GenericStringError`, perdendo toda a checagem de coluna.
  */
 const SHOP_PROFILE_COLUMNS =
-  "id,slug,name,logo_url,cover_url,address,city,state,latitude,longitude,business_type,primary_color,marketplace_premium,phone,instagram_url,website_url,business_hours";
+  "id,slug,name,logo_url,cover_url,address,city,state,latitude,longitude,business_type,primary_color,marketplace_premium,instagram_url,website_url,business_hours";
 
 /** Teto por requisição. Existe para proteger o banco, não para filtrar resultado. */
 const MAX_ROWS = 200;
@@ -392,13 +392,18 @@ export const getMarketplaceShopProfile = createServerFn({ method: "GET" })
     };
 
     const { resolveShopAssetsForRows } = await import("@/lib/loja/shop-asset-url.server");
-    const [resolved] = (await resolveShopAssetsForRows([base])) as MarketplaceShop[];
+    const { telefoneDaVitrine } = await import("@/lib/loja/telefone-da-vitrine.server");
+    const [resolvidas, phone] = await Promise.all([
+      resolveShopAssetsForRows([base]) as Promise<MarketplaceShop[]>,
+      telefoneDaVitrine(row.id),
+    ]);
+    const [resolved] = resolvidas;
 
     return {
       ok: true as const,
       shop: {
         ...(resolved ?? base),
-        phone: row.phone,
+        phone,
         instagram_url: row.instagram_url,
         website_url: row.website_url,
         business_hours: row.business_hours,

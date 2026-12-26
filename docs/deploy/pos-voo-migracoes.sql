@@ -759,3 +759,22 @@ select case
                       and coalesce(qual, '') || coalesce(with_check, '') like '%is_shop_manager%') as escrita_direta
       from (select to_regprocedure('public.brizu_ativar_profissional(uuid,uuid,boolean)')::oid as oid) f
   ) passo88;
+
+-- 96) TRAVA: telefone fora das listas públicas (20261124003352). Dá ERRO se uma das visões públicas ainda traz telefone
+--     (na definição ou nos dados), se a chave pública ou uma conta pode chamar a função do telefone ou se o servidor não
+--     pode. Tudo certo = uma linha "ok". Que o app novo a usa se vê na tela: a página de um estabelecimento reivindicado
+--     mostra o telefone.
+select case
+         when not lista and not api and servidor then 'ok: telefone fora das listas, função só do servidor'
+         else ('BLOQUEADOR telefone: lista=' || lista || ' api_chama=' || api || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select (exists (select 1 from public.barber_catalog_profiles_scoped where phone is not null)
+             or exists (select 1 from public.marketplace_shops where phone is not null)
+             or exists (select 1 from (values ('barber_catalog_profiles_scoped'), ('marketplace_shops')) v(nome)
+                         where coalesce(pg_get_viewdef(to_regclass('dz23_public_projection.' || v.nome)), '') !~ 'NULL::text AS phone\M'))
+             as lista,
+           (has_function_privilege('anon', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE')
+             or has_function_privilege('authenticated', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE')) as api,
+           has_function_privilege('service_role', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE') as servidor
+  ) passo96;

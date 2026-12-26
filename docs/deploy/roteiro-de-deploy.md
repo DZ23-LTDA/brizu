@@ -2061,6 +2061,21 @@ pela rotina `cobranca-cliente-varredura` (a cada minuto).
 - **Voltar atrás:** `docs/deploy/rollback/20261124003273-desfaz-comprovante-por-email.sql` (volte o app antes; se a
   003275 estiver aplicada, desfaça-a primeiro).
 
+### 1.96 Telefone do estabelecimento fora das listas públicas (migração 003352, R64)
+
+Com a chave pública, que está em qualquer página, dava para copiar de uma vez o telefone de todos os estabelecimentos por
+`barber_catalog_profiles_scoped` e `marketplace_shops`. As duas visões passam a trazer `phone` sempre nulo. O número sai um
+por vez, só para estabelecimento reivindicado e visível, pela função `brizu_telefone_da_vitrine`, que só o servidor chama,
+com limite de 120 pedidos por IP a cada 5 minutos. A página do estabelecimento, o agendamento e o "Avisar que vou atrasar"
+do cliente seguem mostrando o telefone.
+
+- **Ordem:** o app antes ou junto. Só um dos dois no ar não derruba nada: o telefone some das páginas até o outro subir.
+- **Depois da migração:** o passo 96 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (função nova); o `reconciliar-acl-funcoes.sql` deste commit já a traz.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003352-desfaz-telefone-fora-das-listas.sql`, que
+  REABRE a lista de telefones.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

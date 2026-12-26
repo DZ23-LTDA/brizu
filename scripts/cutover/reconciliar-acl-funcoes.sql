@@ -493,6 +493,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_soltar_reserva_sem_cobranca(uuid,uuid,uui
 GRANT EXECUTE ON ROUTINE public.brizu_soltar_reserva_sem_cobranca(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_trava(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_soltar_trava(text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_telefone_da_vitrine(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_telefone_da_vitrine(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_tentar_trava(text,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_tentar_trava(text,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_terminar_envio_google(uuid) FROM PUBLIC, anon, authenticated, service_role;

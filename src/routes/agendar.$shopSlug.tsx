@@ -840,7 +840,10 @@ function BookingWizard() {
       }
       if (pronta !== true) {
         // só os campos do contato; contatosDaLoja normaliza o número e monta wa.me/tel:
-        const contato = contatosDaLoja({ name: shopRow.name, phone: shopRow.phone });
+        const contato = contatosDaLoja({
+          name: shopRow.name,
+          phone: perfilPublicoRef.current.telefone,
+        });
         setShopError({
           tipo: "indisponivel",
           mensagem:
@@ -1140,7 +1143,7 @@ function BookingWizard() {
   }
 
   // vitrine isolada (G1): a identidade desta loja em todas as etapas, inclusive a confirmação
-  const contatoDaLoja = contatosDaLoja({ name: shop.name, phone: shop.phone });
+  const contatoDaLoja = contatosDaLoja({ name: shop.name, phone: telefonePublico });
   const identidade = {
     nome: shop.name,
     href: `/${shop.slug}`,

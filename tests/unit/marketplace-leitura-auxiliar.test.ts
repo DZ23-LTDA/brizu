@@ -66,6 +66,8 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: consulta } };
 });
 
+vi.mock("@/lib/loja/telefone-da-vitrine.server", () => ({ telefoneDaVitrine: async () => null }));
+
 const { getMarketplaceShopProfile, listMarketplaceShops } =
   await import("@/lib/marketplace/marketplace.functions");
 
