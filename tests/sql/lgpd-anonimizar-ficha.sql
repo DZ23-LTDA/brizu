@@ -75,6 +75,9 @@ BEGIN
       cols := array_append(cols, quote_ident(r.attname)); vals := array_append(vals, quote_literal(_ficha) || '::uuid');
     ELSIF r.attname = 'shop_id' THEN
       cols := array_append(cols, quote_ident(r.attname)); vals := array_append(vals, quote_literal(_loja) || '::uuid');
+    ELSIF _tabela = 'public.atendidos_da_ficha'::regclass AND r.attname = 'apelido' THEN
+      -- só letras (20261124003165: o texto genérico "prova-<uuid>" tem dígitos)
+      cols := array_append(cols, quote_ident(r.attname)); vals := array_append(vals, quote_literal('Pessoa Prova'));
     ELSIF r.attnotnull AND r.padrao IS NULL AND EXISTS (
             SELECT 1 FROM pg_constraint k WHERE k.conrelid = _tabela AND k.contype = 'f'
                AND k.conkey = ARRAY[(SELECT a2.attnum FROM pg_attribute a2 WHERE a2.attrelid = _tabela AND a2.attname = r.attname)]) THEN

@@ -713,6 +713,8 @@ export type Database = {
       appointments: {
         Row: {
           agendado_por: string | null
+          atendido_id: string | null
+          atendido_nome: string | null
           cancellation_reason: string | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -752,6 +754,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           agendado_por?: string | null
+          atendido_id?: string | null
+          atendido_nome?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -790,6 +794,8 @@ export type Database = {
         }
         Update: {
           agendado_por?: string | null
+          atendido_id?: string | null
+          atendido_nome?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -827,6 +833,13 @@ export type Database = {
           version?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "appointments_atendido_id_fkey"
+            columns: ["atendido_id"]
+            isOneToOne: false
+            referencedRelation: "atendidos_da_ficha"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "appointments_client_id_fkey"
             columns: ["client_id"]
@@ -920,6 +933,48 @@ export type Database = {
           },
           {
             foreignKeyName: "appointments_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atendidos_da_ficha: {
+        Row: {
+          apelido: string
+          archived_at: string | null
+          client_id: string
+          created_at: string
+          id: string
+          shop_id: string
+        }
+        Insert: {
+          apelido: string
+          archived_at?: string | null
+          client_id: string
+          created_at?: string
+          id?: string
+          shop_id: string
+        }
+        Update: {
+          apelido?: string
+          archived_at?: string | null
+          client_id?: string
+          created_at?: string
+          id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atendidos_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
@@ -16313,6 +16368,7 @@ export type Database = {
       }
       book_appointment_guest: {
         Args: {
+          _atendido_nome?: string
           _ends_at: string
           _guest_email?: string
           _guest_name: string
@@ -16333,6 +16389,7 @@ export type Database = {
       }
       book_appointment_guest_com_reserva: {
         Args: {
+          _atendido_nome?: string
           _auth_user_id?: string
           _ends_at: string
           _guest_email?: string
@@ -16371,6 +16428,7 @@ export type Database = {
       }
       book_appointment_whatsapp: {
         Args: {
+          _atendido_nome?: string
           _conversation_id: string
           _correlation_id?: string
           _ends_at: string

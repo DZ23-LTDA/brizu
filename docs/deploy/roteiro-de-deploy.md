@@ -1964,6 +1964,39 @@ pelo auxiliar dela.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003275-desfaz-canais-de-aviso.sql` (volte o app antes; as escolhas
   e os tokens somem com as tabelas; as duas funções de LGPD voltam à definição da 003143).
 
+### 1.73 Agendar para outra pessoa: o banco (migração 003165)
+
+O horário pode ser de outra pessoa que não o dono da ficha ("Pedro, por João"). A migração cria
+`public.atendidos_da_ficha` (as pessoas que a ficha agenda, só o apelido; até 6 ativas por ficha; leitura pela
+equipe da loja, ninguém grava pela API), as colunas `appointments.atendido_nome` e `appointments.atendido_id`
+(com as checagens e o índice parcial) e recria as três reservas (`book_appointment_guest`,
+`book_appointment_guest_com_reserva` e `book_appointment_whatsapp`) com o argumento `_atendido_nome` no fim, por
+DROP + CREATE (a assinatura muda; os GRANT, só `service_role`, são repetidos). Recria também a decisão da
+anonimização e a exportação do titular, com a tabela nova.
+
+- **Diagnóstico (informativo):** o tamanho de `appointments`. As duas colunas são novas e nulas (sem reescrita);
+  as checagens entram `NOT VALID` e são validadas em seguida; o índice parcial
+  (`WHERE atendido_id IS NOT NULL`) lê a tabela uma vez com trava de escrita. Em tabela grande, rode fora do
+  horário de movimento (`lock_timeout` de 10 s: se estourar, nada fica pela metade; rode de novo).
+
+  ```sql
+  SELECT pg_size_pretty(pg_total_relation_size('public.appointments')) AS tamanho,
+         (SELECT reltuples::bigint FROM pg_class WHERE oid = 'public.appointments'::regclass) AS linhas_estimadas;
+  ```
+
+- **Ordem:** a migração ANTES do app. O app atual chama as reservas sem `_atendido_nome` (o argumento tem
+  padrão NULL) e continua funcionando; o app novo passa o argumento. Depois, regere a ACL do corte (Etapa 4):
+  as três assinaturas mudam.
+- **Antes do push:** sem pré-voo próprio: a tabela e as duas colunas nascem vazias, o CHECK valida uma coluna toda nula e os gatilhos só agem em horário com atendido, que nenhuma linha antiga tem.
+- **Depois da migração:** o passo 73 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** `docs/deploy/rollback/20261124003165-desfaz-atendido-da-ficha.sql`. PERDE os nomes de quem
+  foi atendido e por isso recusa quando há algum, a menos que a sessão faça antes
+  `SET brizu.desfazer_3165_apaga_atendidos = 'sim';`. Volte o app ANTES (o app novo passa `_atendido_nome`, que
+  a reserva antiga não aceita). O `reconciliar-acl-funcoes.sql` deste commit cita as assinaturas novas: use o da
+  versão anterior.
+
+---
+
 ### 1.74 Conversas só da equipe de atendimento e avisos sem escrita do navegador (migração 003360, R64-C)
 
 O profissional lia todas as conversas do WhatsApp da loja (nome, telefone, texto) pela API e pelo realtime, e qualquer membro

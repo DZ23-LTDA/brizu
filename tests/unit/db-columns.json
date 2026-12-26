@@ -90,6 +90,8 @@
 ],
 "appointments": [
 "agendado_por",
+"atendido_id",
+"atendido_nome",
 "cancellation_reason",
 "cancelled_at",
 "cancelled_by",
@@ -125,6 +127,14 @@
 "sync_version",
 "updated_at",
 "version"
+],
+"atendidos_da_ficha": [
+"apelido",
+"archived_at",
+"client_id",
+"created_at",
+"id",
+"shop_id"
 ],
 "audit_logs": [
 "action",

@@ -618,6 +618,109 @@ select case when abertas is null then 'ok: a fila de eventos é só do servidor'
                 and has_table_privilege('service_role', t.tabela, 'DELETE'))
   ) passo13;
 
+-- 73) TRAVA: agendar para outra pessoa (20261124003165, roteiro item 1.73). Dá ERRO se alguma das
+--    três reservas ficou com mais de uma versão (sobrecarga) ou sem a assinatura
+--    nova (com o argumento novo opcional, para o app antigo seguir chamando),
+--    se alguma delas é executável por anon ou authenticated ou perdeu o
+--    service_role, se public.atendidos_da_ficha está sem RLS ou com política
+--    diferente da única de leitura pela equipe, se a API grava nela (também por
+--    coluna) ou se anon a lê (também por coluna), se faltar uma das duas colunas de appointments
+--    ou um dos três CHECKs validados com a expressão da migração, ou se faltar um dos três
+--    gatilhos ligados em sessão comum com o evento, o momento e a função da migração.
+--    Tudo certo = uma linha "ok".
+select case
+         when versoes = 3 and assinaturas and opcional and acl and lista and rls and politica and not grava
+              and not anon_le and colunas and checks = 3 and gatilhos = 3
+           then 'ok: reservas com o atendido, lista dos atendidos só lida pela equipe'
+         else ('BLOQUEADOR 003165: versoes_das_reservas=' || versoes || ' (esperado 3)'
+               || ', assinaturas_novas=' || assinaturas || ', atendido_opcional=' || opcional
+               || ', acl_so_service_role=' || acl || ', lista_existe=' || lista || ', rls_na_lista=' || rls
+               || ', politica_so_equipe_le=' || politica || ', api_grava_na_lista=' || grava
+               || ', anon_le_a_lista=' || anon_le || ', colunas_do_horario=' || colunas
+               || ', checks_validados=' || checks || ' (esperado 3)'
+               || ', gatilhos=' || gatilhos || ' (esperado 3)')::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_proc
+             where pronamespace = 'public'::regnamespace
+               and proname in ('book_appointment_guest', 'book_appointment_guest_com_reserva',
+                               'book_appointment_whatsapp')) as versoes,
+           (to_regprocedure('public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text)') is not null
+            and to_regprocedure('public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text)') is not null
+            and to_regprocedure('public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid,text)') is not null) as assinaturas,
+           -- o último argumento (_atendido_nome) tem valor padrão nas três assinaturas novas
+           coalesce((select count(*) = 3 and bool_and(p.pronargdefaults >= 1)
+                       from pg_proc p
+                      where p.oid in (to_regprocedure('public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text)'),
+                                      to_regprocedure('public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text)'),
+                                      to_regprocedure('public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid,text)'))),
+                    false) as opcional,
+           coalesce((select bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')
+                                     and not has_function_privilege('anon', p.oid, 'EXECUTE')
+                                     and not has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+                       from pg_proc p
+                      where p.pronamespace = 'public'::regnamespace
+                        and p.proname in ('book_appointment_guest', 'book_appointment_guest_com_reserva',
+                                          'book_appointment_whatsapp')), false) as acl,
+           to_regclass('public.atendidos_da_ficha') is not null as lista,
+           coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.atendidos_da_ficha')), false) as rls,
+           -- uma política só, de leitura, com o predicado exato da migração (sem OR nem escrita)
+           coalesce((select count(*) = 1
+                            and bool_and(permissive = 'PERMISSIVE' and cmd = 'SELECT'
+                                         and roles = array['authenticated']::name[] and with_check is null
+                                         -- sem espaços e sem public./auth.: o texto da expressão
+                                         -- qualifica só o que está fora do search_path de quem roda
+                                         and regexp_replace(qual, '\s|public\.|auth\.', '', 'g')
+                                             = 'is_shop_staff(shop_id,(SELECTuid()ASuid))')
+                       from pg_policies
+                      where schemaname = 'public' and tablename = 'atendidos_da_ficha'), false) as politica,
+           coalesce((select bool_or(has_table_privilege(r.papel, 'public.atendidos_da_ficha', v.priv)
+                                    or case when v.priv in ('INSERT', 'UPDATE')
+                                            then has_any_column_privilege(r.papel, 'public.atendidos_da_ficha', v.priv)
+                                            else false end)
+                       from unnest(array['anon', 'authenticated']) as r(papel)
+                       cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) as v(priv)
+                      where to_regclass('public.atendidos_da_ficha') is not null), true) as grava,
+           coalesce((select has_table_privilege('anon', 'public.atendidos_da_ficha', 'SELECT')
+                            or has_any_column_privilege('anon', 'public.atendidos_da_ficha', 'SELECT')
+                      where to_regclass('public.atendidos_da_ficha') is not null), true) as anon_le,
+           (select count(*) = 2 from pg_attribute
+             where attrelid = to_regclass('public.appointments') and not attisdropped
+               and attname in ('atendido_nome', 'atendido_id')) as colunas,
+           -- a expressão de cada CHECK como o banco a escreve, sem public./private. (dependem do
+           -- search_path de quem roda): um CHECK homônimo mais frouxo não conta
+           (select count(*) from pg_constraint
+             where contype = 'c' and convalidated
+               and (conrelid, conname, regexp_replace(pg_get_constraintdef(oid), 'public\.|private\.', '', 'g')) in (
+                 (to_regclass('public.atendidos_da_ficha'), 'atendidos_da_ficha_apelido_valido',
+                  'CHECK (brizu_apelido_valido(apelido))'),
+                 (to_regclass('public.appointments'), 'appointments_atendido_nome_valido',
+                  'CHECK (((atendido_nome IS NULL) OR brizu_apelido_valido(atendido_nome)))'),
+                 (to_regclass('public.appointments'), 'appointments_atendido_com_nome',
+                  'CHECK (((atendido_id IS NULL) OR (atendido_nome IS NOT NULL)))'))) as checks,
+           -- 'O' (sempre) ou 'A' (sempre, até em réplica); 'R' só dispara em réplica
+           (select count(*) from pg_trigger
+             where not tgisinternal and tgenabled in ('O', 'A')
+               -- o nome, a função (tgfoid) e a definição inteira (evento, momento, colunas, WHEN), como o
+               -- banco a escreve e sem public./private.: um gatilho homônimo diferente não conta
+               and regexp_replace(pg_get_triggerdef(oid), 'public\.|private\.', '', 'g') in (
+                 'CREATE TRIGGER brizu_atendido_confere BEFORE INSERT OR UPDATE ON atendidos_da_ficha'
+                   || ' FOR EACH ROW EXECUTE FUNCTION brizu_atendido_confere()',
+                 'CREATE TRIGGER brizu_atendido_da_mesma_ficha BEFORE INSERT OR UPDATE OF atendido_id,'
+                   || ' atendido_nome, client_id, shop_id ON appointments FOR EACH ROW EXECUTE FUNCTION'
+                   || ' brizu_atendido_da_mesma_ficha()',
+                 'CREATE TRIGGER brizu_atendidos_da_ficha_anonimizada AFTER UPDATE OF anonimizada_em ON clients'
+                   || ' FOR EACH ROW WHEN (((old.anonimizada_em IS NULL) AND (new.anonimizada_em IS NOT NULL)))'
+                   || ' EXECUTE FUNCTION brizu_atendidos_da_ficha_anonimizada()')
+               and (tgrelid, tgname, tgfoid) in (
+                 (to_regclass('public.atendidos_da_ficha'), 'brizu_atendido_confere',
+                  to_regprocedure('private.brizu_atendido_confere()')),
+                 (to_regclass('public.appointments'), 'brizu_atendido_da_mesma_ficha',
+                  to_regprocedure('private.brizu_atendido_da_mesma_ficha()')),
+                 (to_regclass('public.clients'), 'brizu_atendidos_da_ficha_anonimizada',
+                  to_regprocedure('private.brizu_atendidos_da_ficha_anonimizada()')))) as gatilhos
+  ) passo73;
+
 -- 74) TRAVA: conversas só da equipe de atendimento e avisos da plataforma sem escrita do navegador (20261124003360). Dá ERRO se
 --     a política de conversa ou de aviso não for exatamente a de leitura esperada (uma só, sem OR, true nem is_shop_member), se a
 --     RLS estiver desligada, ou se o navegador puder escrever (ou anon tiver qualquer privilégio).

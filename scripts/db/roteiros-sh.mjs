@@ -99,6 +99,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/troca-de-telefone-concorrencia.sh",
     "ok: com a tabela travada, aplicar devolve pendente em",
   ],
+  // anonimização da ficha e cadastro de quem ela agenda, nas duas ordens (20261124003165)
+  [
+    "tests/sql/atendido-anonimizacao-concorrencia.sh",
+    "ok: atendido e anonimização em concorrência, nas duas ordens",
+  ],
   // duas reservas simultâneas da mesma entrega do hook de SMS
   ["tests/sql/auth-sms-entregas-concorrencia.sh", "ok: duas reservas simultâneas da mesma entrega"],
   // N pedidos simultâneos nunca passam do teto global de SMS

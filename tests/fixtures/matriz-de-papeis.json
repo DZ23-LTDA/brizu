@@ -463,6 +463,24 @@
       "item": 64,
       "regra": "Pedido da dona (25/12, R64, V26): o profissional cancela o próprio atendimento. Migração 20261124003373.",
       "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "ler_atendidos_da_ficha",
+      "item": 16,
+      "regra": "G0 agendar para outra pessoa (aprovado pelo orquestrador em 24/12, fatia 1, migração 20261124003165): a lista de quem a ficha agenda (public.atendidos_da_ficha, só o apelido) é lida pela equipe da loja, a mesma régua da leitura das fichas (\"Cli: staff read\", is_shop_staff). O profissional não lê a lista (vê o nome nos próprios horários) e outra loja não vê.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_atendido_no_proprio_horario",
+      "item": 16,
+      "regra": "G0 agendar para outra pessoa (24/12, fatia 1): o nome de quem é atendido fica no horário (appointments.atendido_nome) e aparece para quem já lê o horário: a equipe e o profissional do próprio horário (\"Pedro, por João\" no cartão da agenda). O profissional de outra loja não vê.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "gravar_atendido_direto",
+      "item": 16,
+      "regra": "G0 agendar para outra pessoa (24/12, fatia 1): ninguém grava a lista de atendidos pela API (sem GRANT de escrita para authenticated e anon); as fatias seguintes trazem as funções do servidor da agenda da equipe e de Minha conta, que conferem o papel, a ficha e o limite de 6.",
+      "permitido": []
     }
   ]
 }

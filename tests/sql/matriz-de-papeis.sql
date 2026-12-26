@@ -85,7 +85,10 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('ler_percentual_de_comissao_do_colega', 64, ARRAY['dona', 'dona_socia', 'admin']),
     ('ler_a_propria_comissao', 64, ARRAY['dona', 'dona_socia', 'admin', 'profissional']),
     ('cancelar_atendimento_do_colega', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
-    ('cancelar_o_proprio_atendimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao', 'profissional'])
+    ('cancelar_o_proprio_atendimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao', 'profissional']),
+    ('ler_atendidos_da_ficha', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('ver_atendido_no_proprio_horario', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao', 'profissional']),
+    ('gravar_atendido_direto', 16, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -103,7 +106,7 @@ DECLARE
   v_solto uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_srv uuid; v_cli uuid; v_ficha_prof uuid; v_ficha_colega uuid;
   v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_comissao uuid; v_ini timestamptz;
-  v_bloqueio uuid; v_serie uuid; v_do_colega uuid; v_do_prof uuid;
+  v_bloqueio uuid; v_serie uuid; v_do_colega uuid; v_do_prof uuid; v_do_atendido uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
@@ -174,6 +177,11 @@ BEGIN
   VALUES (v_loja, v_ficha_colega, v_ini + interval '20 days', v_ini + interval '21 days') RETURNING id INTO v_bloqueio;
   INSERT INTO public.brizu_bloqueios_semanais (shop_id, professional_id, dia_da_semana, titulo, vale_de)
   VALUES (v_loja, v_ficha_colega, 3, 'Folga', v_ini::date) RETURNING id INTO v_serie;
+  -- item 16: a ficha agenda o Pedro, e o horário do profissional é dele
+  INSERT INTO public.atendidos_da_ficha (shop_id, client_id, apelido) VALUES (v_loja, v_cli, 'Pedro');
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, atendido_nome)
+  VALUES (v_loja, v_ficha_prof, v_srv, v_cli, v_ini + interval '14 hours', v_ini + interval '15 hours', 'confirmed', 40, 'Pedro')
+  RETURNING id INTO v_do_atendido;
 
   INSERT INTO public.shop_photos (shop_id, url, sort_order) VALUES (v_loja, 'https://exemplo.invalid/foto.webp', 0);
   INSERT INTO storage.objects (bucket_id, name) VALUES ('shop-assets', v_loja || '/logotipo.webp');
@@ -185,7 +193,7 @@ BEGIN
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('ex_dona', v_ex), ('sem_papel', v_solto),
     ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
     ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli),
-    ('ficha_prof', v_ficha_prof), ('do_colega', v_do_colega), ('do_prof', v_do_prof);
+    ('ficha_prof', v_ficha_prof), ('do_colega', v_do_colega), ('do_prof', v_do_prof), ('do_atendido', v_do_atendido);
   INSERT INTO public.user_roles (user_id, role) VALUES (v_ex, 'owner') ON CONFLICT DO NOTHING;
   SET LOCAL session_replication_role = origin;
   -- a loja troca de dona com os gatilhos ligados: a ex-dona sai da equipe (20261124003158)
@@ -214,7 +222,8 @@ BEGIN
       AND has_table_privilege('authenticated', 'public.barber_schedule_blocks', 'DELETE')
       AND has_function_privilege('authenticated', 'public.brizu_criar_bloqueio_semanal(uuid, integer, text, date, uuid, time, time, text, date)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_encerrar_bloqueio_semanal(uuid)', 'EXECUTE')
-      AND has_function_privilege('authenticated', 'public.brizu_salvar_ficha(uuid, timestamptz, text, text, date, text)', 'EXECUTE')) THEN
+      AND has_function_privilege('authenticated', 'public.brizu_salvar_ficha(uuid, timestamptz, text, text, date, text)', 'EXECUTE')
+      AND has_table_privilege('authenticated', 'public.atendidos_da_ficha', 'SELECT')) THEN
     RAISE EXCEPTION 'FALHOU: authenticated sem GRANT numa tabela ou RPC que a matriz mede';
   END IF;
   -- e o que a 20261124003125 tirou de propósito (apagar e gravar o saldo direto
@@ -743,6 +752,27 @@ BEGIN
       IF n > 0 AND nome_depois IS DISTINCT FROM 'Pacote Prova Renomeado' THEN
         RAISE EXCEPTION 'FALHOU: o catálogo ficou com o nome %', nome_depois;
       END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'ler_atendidos_da_ficha' THEN
+    -- a lista da ficha, com as colunas que a agenda da equipe vai pedir
+    SELECT count(*) INTO n
+      FROM (SELECT id, apelido, archived_at FROM public.atendidos_da_ficha
+             WHERE client_id = pg_temp.id('cliente')) t
+     WHERE t.apelido = 'Pedro';
+  WHEN 'ver_atendido_no_proprio_horario' THEN
+    -- o cartão da agenda: o horário do profissional com o nome de quem é atendido
+    SELECT count(*) INTO n
+      FROM (SELECT id, starts_at, atendido_nome FROM public.appointments WHERE id = pg_temp.id('do_atendido')) a
+     WHERE a.atendido_nome = 'Pedro';
+  WHEN 'gravar_atendido_direto' THEN
+    -- gravar na lista por fora das funções do servidor; desfeito na hora
+    BEGIN
+      INSERT INTO public.atendidos_da_ficha (shop_id, client_id, apelido)
+      VALUES (pg_temp.id('loja'), pg_temp.id('cliente'), 'Intruso')
+      RETURNING id INTO novo;
+      n := CASE WHEN novo IS NOT NULL THEN 1 ELSE 0 END;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;

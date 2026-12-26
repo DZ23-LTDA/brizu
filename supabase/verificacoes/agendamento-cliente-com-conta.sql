@@ -315,9 +315,9 @@ BEGIN
   END IF;
 
   FOREACH v_f IN ARRAY ARRAY[
-    'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text)',
-    'public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid)',
-    'public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid)'
+    'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text)',
+    'public.book_appointment_guest_com_reserva(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,uuid,text)',
+    'public.book_appointment_whatsapp(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,uuid,uuid,text)'
   ] LOOP
     IF has_function_privilege('anon', v_f, 'execute') OR has_function_privilege('authenticated', v_f, 'execute') THEN
       RAISE EXCEPTION '6: % executável por anon/authenticated', v_f;
