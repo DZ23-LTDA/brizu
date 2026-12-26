@@ -568,24 +568,6 @@
       "arquivo": "src/lib/loja/barber-catalog.server.ts"
     }
   },
-  "caller_can_see_professional": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
-      "objeto": "POLICY",
-      "nome": "calendar_busy_blocks_read"
-    }
-  },
-  "caller_owns_professional_calendar": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
-      "objeto": "POLICY",
-      "nome": "pct_modify_owner_only"
-    }
-  },
   "caller_was_served_by_shop": {
     "papeis": ["authenticated"],
     "chamador": {

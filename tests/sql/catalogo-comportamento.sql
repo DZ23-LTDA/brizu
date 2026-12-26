@@ -4,8 +4,7 @@
 -- criados nesta transação: a visão dz23_public_projection.barber_catalog_profiles,
 -- a busca search_barber_catalog (como anon), a reivindicação
 -- redeem_pre_registration_claim e a SEGURANÇA de pre_registration_claim_requests
--- (cada um lê e cria o seu; ninguém lê, cria, muda nem apaga o de outro; o
--- super admin gerencia todos), com o privilégio de produção.
+-- (só pelo servidor: pela API ninguém lê, cria, muda nem apaga pedido).
 --
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -249,142 +248,44 @@ BEGIN
 END $$;
 RESET ROLE;
 
--- ===== pedidos de reivindicação: cada um só vê e cria o seu (RLS) =====
+-- ===== pedidos de reivindicação: só pelo servidor (20261124003371) =====
+-- Antes, a pessoa criava o próprio pedido pela API com o status que quisesse, inclusive VERIFIED. Nenhuma tela lê nem
+-- grava a tabela com a sessão da pessoa: nem o dono do pedido nem o super admin passam pela API.
+INSERT INTO public.pre_registration_claim_requests (pre_registration_id, requester_id, message)
+VALUES (current_setting('brizu_teste.pre_visivel')::uuid, current_setting('brizu_teste.u1')::uuid, 'pedido u1'),
+       (current_setting('brizu_teste.pre_visivel')::uuid, current_setting('brizu_teste.u2')::uuid, 'pedido u2');
+-- u2 vira super_admin só para esta prova
+INSERT INTO public.user_roles (user_id, role) VALUES (current_setting('brizu_teste.u2')::uuid, 'super_admin')
+ON CONFLICT (user_id, role) DO NOTHING;
 DO $$
+DECLARE q text; quem text;
 BEGIN
-  -- Este roteiro roda como postgres e emula o usuário com SET ROLE + claims
-  -- (não com a sessão authenticator do PostgREST). Isso só é fiel se NADA no
-  -- caminho dos pedidos depender de session_user: políticas, gatilhos e as
-  -- funções que as políticas chamam. Se passar a depender, esta guarda falha
-  -- e a prova precisa rodar como authenticator (ver scripts/test-db-local.mjs).
-  IF EXISTS (SELECT 1 FROM pg_policy
-              WHERE polrelid = 'public.pre_registration_claim_requests'::regclass
-                AND (coalesce(pg_get_expr(polqual, polrelid), '') ILIKE '%session_user%'
-                  OR coalesce(pg_get_expr(polwithcheck, polrelid), '') ILIKE '%session_user%'))
-     OR EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_proc f ON f.oid = t.tgfoid
-                 WHERE t.tgrelid = 'public.pre_registration_claim_requests'::regclass
-                   AND NOT t.tgisinternal AND f.prosrc ILIKE '%session_user%')
-     -- is_super_admin -> has_role libera session_user = postgres, mas quando o
-     -- usuário consultado é o PRÓPRIO logado o resultado é igual nas duas
-     -- sessões; por isso toda chamada nas políticas tem de ser com auth.uid()
-     OR EXISTS (SELECT 1 FROM pg_policy
-                 WHERE polrelid = 'public.pre_registration_claim_requests'::regclass
-                   AND regexp_replace(coalesce(pg_get_expr(polqual, polrelid), '') || ' '
-                                      || coalesce(pg_get_expr(polwithcheck, polrelid), ''),
-                                      -- (o pg_get_expr omite "auth." conforme o search_path)
-                                      'is_super_admin\((auth\.)?uid\(\)\)', '', 'g') ILIKE '%is_super_admin%')
-     OR EXISTS (SELECT 1 FROM pg_proc f
-                 WHERE f.oid = 'public.is_super_admin(uuid)'::regprocedure AND f.prosrc ILIKE '%session_user%') THEN
-    RAISE EXCEPTION 'o caminho dos pedidos passou a depender de session_user: rode esta prova como authenticator';
-  END IF;
-  -- anon: nenhum privilégio de DML (a lista separada por vírgula vale como "qualquer um")
-  IF has_table_privilege('anon', 'public.pre_registration_claim_requests', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
-    RAISE EXCEPTION 'anon não pode ler, criar, mudar nem apagar pedidos de reivindicação';
-  END IF;
-  -- TRUNCATE ignora a RLS: nenhum usuário logado pode ter
-  IF has_table_privilege('authenticated', 'public.pre_registration_claim_requests', 'TRUNCATE') THEN
-    RAISE EXCEPTION 'authenticated não pode ter TRUNCATE nos pedidos (passaria por cima da RLS)';
-  END IF;
-  -- authenticated tem GRANT: a fronteira entre usuários é a RLS, não a falta de GRANT
-  IF NOT (has_table_privilege('authenticated', 'public.pre_registration_claim_requests', 'SELECT')
-      AND has_table_privilege('authenticated', 'public.pre_registration_claim_requests', 'INSERT')) THEN
-    RAISE EXCEPTION 'pré-condição: authenticated deveria ter GRANT na tabela de pedidos (a RLS decide)';
-  END IF;
-  INSERT INTO public.pre_registration_claim_requests (pre_registration_id, requester_id, message)
-  VALUES (current_setting('brizu_teste.pre_visivel')::uuid, current_setting('brizu_teste.u1')::uuid, 'pedido u1'),
-         (current_setting('brizu_teste.pre_visivel')::uuid, current_setting('brizu_teste.u2')::uuid, 'pedido u2');
-END $$;
--- As políticas desta tabela chamam public.is_super_admin. Desde a migração
--- 20261124001690 (ff857e4) authenticated pode executá-la: a matriz abaixo roda
--- com o privilégio de PRODUÇÃO, sem nenhuma concessão extra. Se o EXECUTE sumir,
--- todo acesso direto do usuário volta a falhar fechado — e esta guarda reprova.
-DO $$
-BEGIN
-  IF NOT has_function_privilege('authenticated', 'public.is_super_admin(uuid)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'authenticated perdeu EXECUTE em is_super_admin: as políticas dos pedidos falham fechado (migração 001690)';
-  END IF;
-  IF has_function_privilege('anon', 'public.is_super_admin(uuid)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'anon não pode executar is_super_admin';
-  END IF;
-END $$;
-SELECT set_config('request.jwt.claims',
-  json_build_object('sub', current_setting('brizu_teste.u1'), 'role', 'authenticated')::text, true);
-SET LOCAL ROLE authenticated;
-DO $$
-DECLARE v_msgs text[]; v_msg text; v_n integer;
-BEGIN
-  -- lê SÓ o próprio pedido
-  SELECT array_agg(message ORDER BY message) INTO v_msgs FROM public.pre_registration_claim_requests
-   WHERE pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
-  IF v_msgs IS DISTINCT FROM ARRAY['pedido u1'] THEN
-    RAISE EXCEPTION 'o usuário deveria ver só o próprio pedido: %', v_msgs;
-  END IF;
-  -- cria o próprio
-  INSERT INTO public.pre_registration_claim_requests (pre_registration_id, requester_id, message)
-  VALUES (current_setting('brizu_teste.pre_so_marca')::uuid, current_setting('brizu_teste.u1')::uuid, 'meu');
-  -- não cria em nome de outro: a recusa é da RLS
-  BEGIN
-    INSERT INTO public.pre_registration_claim_requests (pre_registration_id, requester_id, message)
-    VALUES (current_setting('brizu_teste.pre_so_marca')::uuid, current_setting('brizu_teste.u2')::uuid, 'falso');
-    RAISE EXCEPTION 'o usuário criou pedido em nome de outro';
-  EXCEPTION WHEN insufficient_privilege THEN
-    GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT;
-    IF v_msg NOT LIKE 'new row violates row-level security policy%' THEN
-      RAISE EXCEPTION 'criar em nome de outro foi recusado por outro motivo (não a RLS): %', v_msg;
+  FOREACH quem IN ARRAY ARRAY['anon', 'u1', 'u2'] LOOP
+    IF quem = 'anon' THEN
+      PERFORM set_config('request.jwt.claims', '{"role":"anon"}', true);
+      SET LOCAL ROLE anon;
+    ELSE
+      PERFORM set_config('request.jwt.claims', json_build_object(
+        'sub', current_setting('brizu_teste.' || quem), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+      SET LOCAL ROLE authenticated;
     END IF;
-  END;
-  -- não muda nem apaga o pedido do outro: a RLS o esconde (0 linhas)
-  UPDATE public.pre_registration_claim_requests SET status = 'CANCELLED'
-   WHERE requester_id = current_setting('brizu_teste.u2')::uuid;
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> 0 THEN RAISE EXCEPTION 'o usuário alterou % pedido(s) de outra pessoa', v_n; END IF;
-  DELETE FROM public.pre_registration_claim_requests WHERE requester_id = current_setting('brizu_teste.u2')::uuid;
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> 0 THEN RAISE EXCEPTION 'o usuário apagou % pedido(s) de outra pessoa', v_n; END IF;
+    FOREACH q IN ARRAY ARRAY[
+      -- o ataque: nascer já verificado
+      format('INSERT INTO public.pre_registration_claim_requests (pre_registration_id, requester_id, status) VALUES (%L, %L, ''VERIFIED'')',
+             current_setting('brizu_teste.pre_so_marca'), current_setting('brizu_teste.u1')),
+      'SELECT 1 FROM public.pre_registration_claim_requests',
+      'UPDATE public.pre_registration_claim_requests SET status = ''VERIFIED''',
+      'DELETE FROM public.pre_registration_claim_requests'] LOOP
+      BEGIN
+        EXECUTE q;
+        RAISE EXCEPTION 'a API aceitou, como %: %', quem, q;
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+    END LOOP;
+    RESET ROLE;
+  END LOOP;
 END $$;
-RESET ROLE;
--- (c) o SUPER ADMIN da plataforma vê e gerencia os pedidos de todos: u2 vira
--- super_admin só nesta transação (desfeita) e muda o pedido de u1
-DO $$
-BEGIN
-  INSERT INTO public.user_roles (user_id, role)
-  VALUES (current_setting('brizu_teste.u2')::uuid, 'super_admin')
-  ON CONFLICT (user_id, role) DO NOTHING;
-END $$;
-SELECT set_config('request.jwt.claims',
-  json_build_object('sub', current_setting('brizu_teste.u2'), 'role', 'authenticated')::text, true);
-SET LOCAL ROLE authenticated;
-DO $$
-DECLARE v_msgs text[]; v_n integer;
-BEGIN
-  SELECT array_agg(message ORDER BY message) INTO v_msgs FROM public.pre_registration_claim_requests
-   WHERE pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
-  IF v_msgs IS DISTINCT FROM ARRAY['pedido u1', 'pedido u2'] THEN
-    RAISE EXCEPTION 'o super admin deveria ver os pedidos de todos: %', v_msgs;
-  END IF;
-  UPDATE public.pre_registration_claim_requests SET status = 'IN_REVIEW'
-   WHERE requester_id = current_setting('brizu_teste.u1')::uuid
-     AND pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> 1 THEN RAISE EXCEPTION 'o super admin deveria poder revisar o pedido de outro (alterou %)', v_n; END IF;
-  -- cria em nome de outro (registro feito pela equipe) e apaga um pedido alheio
-  INSERT INTO public.pre_registration_claim_requests (pre_registration_id, requester_id, message)
-  VALUES (current_setting('brizu_teste.pre_conflito')::uuid, current_setting('brizu_teste.u1')::uuid, 'pela equipe');
-  DELETE FROM public.pre_registration_claim_requests
-   WHERE requester_id = current_setting('brizu_teste.u1')::uuid AND message = 'pela equipe';
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> 1 THEN RAISE EXCEPTION 'o super admin deveria poder apagar o pedido de outro (apagou %)', v_n; END IF;
-END $$;
-RESET ROLE;
-DO $$
-BEGIN
-  -- volta o pedido de u1 a PENDING e tira o papel (o resto do roteiro espera isso)
-  UPDATE public.pre_registration_claim_requests SET status = 'PENDING'
-   WHERE requester_id = current_setting('brizu_teste.u1')::uuid
-     AND pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
-  DELETE FROM public.user_roles
-   WHERE user_id = current_setting('brizu_teste.u2')::uuid AND role = 'super_admin';
-END $$;
+DELETE FROM public.user_roles WHERE user_id = current_setting('brizu_teste.u2')::uuid AND role = 'super_admin';
 DO $$
 BEGIN
   IF (SELECT count(*) FROM public.pre_registration_claim_requests

@@ -427,6 +427,18 @@
       "item": 64,
       "regra": "Pedido da dona (25/12, R64): logotipo, capa e fotos no bucket shop-assets: só a gestão envia e troca. Migração 20261124003370.",
       "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "gravar_tabela_interna",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): tabela que nenhuma tela grava não recebe INSERT, UPDATE nem DELETE da API, de papel nenhum; quem grava é o servidor. Migração 20261124003371.",
+      "permitido": []
+    },
+    {
+      "acao": "ler_tabela_interna",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): tabela que nenhuma tela lê com a sessão da pessoa também não é lida pela API (cobrança, segredo, posse, registro da Sofia). Migração 20261124003371.",
+      "permitido": []
     }
   ]
 }

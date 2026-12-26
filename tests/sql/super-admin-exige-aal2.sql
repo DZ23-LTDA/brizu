@@ -7,7 +7,7 @@
 --
 -- Prova, pelo papel e JWT de cada pessoa:
 --   * super_admin com aal1, e sem a claim aal: has_role/is_super_admin falsos;
---     não lê nem grava platform_settings (policy só de super_admin); não lê o
+--     não lê nem grava newsletter_subscribers (policy só de super_admin); não lê o
 --     modelo de WhatsApp de uma loja da qual não é membro (leitura entre
 --     lojas); não muda a loja dos outros (UPDATE direto em shops);
 --     (dz23_can_manage_beauty_schedule também passou ao has_role, mas só vale
@@ -66,8 +66,7 @@ INSERT INTO public.shops (id, owner_id, name, slug, plan_status) VALUES
 INSERT INTO public.whatsapp_templates (id, shop_id, name, body) VALUES
   ('00000000-0000-4000-8000-0000002100c1', '00000000-0000-4000-8000-0000002100b1', 'modelo A', 'oi A'),
   ('00000000-0000-4000-8000-0000002100c2', '00000000-0000-4000-8000-0000002100b2', 'modelo B', 'oi B');
-INSERT INTO public.platform_settings (key, value) VALUES ('prova-aal2', '"antes"'::jsonb)
-ON CONFLICT (key) DO UPDATE SET value = '"antes"'::jsonb;
+INSERT INTO public.newsletter_subscribers (email, source) VALUES ('prova-aal2@teste.invalid', 'antes');
 
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
@@ -77,9 +76,9 @@ SELECT set_config('request.jwt.claims', json_build_object(
   'sub', '00000000-0000-4000-8000-0000002100a1', 'role', 'authenticated', 'aal', 'aal1')::text, true);
 SELECT pg_temp.confere(NOT public.has_role('00000000-0000-4000-8000-0000002100a1', 'super_admin'), 'aal1: has_role devia ser falso');
 SELECT pg_temp.confere(NOT public.is_super_admin('00000000-0000-4000-8000-0000002100a1'), 'aal1: is_super_admin devia ser falso');
-SELECT pg_temp.confere((SELECT count(*) FROM public.platform_settings WHERE key = 'prova-aal2') = 0, 'aal1: leu platform_settings');
-SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.platform_settings SET value = '"invadido"'::jsonb WHERE key = 'prova-aal2'$$) = 0, 'aal1: mudou platform_settings');
-SELECT pg_temp.confere(pg_temp.tenta($$INSERT INTO public.platform_settings (key, value) VALUES ('prova-aal2-novo', '1'::jsonb)$$) = '42501', 'aal1: gravou platform_settings');
+SELECT pg_temp.confere((SELECT count(*) FROM public.newsletter_subscribers WHERE email = 'prova-aal2@teste.invalid') = 0, 'aal1: leu newsletter_subscribers');
+SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.newsletter_subscribers SET source = 'invadido' WHERE email = 'prova-aal2@teste.invalid'$$) = 0, 'aal1: mudou newsletter_subscribers');
+SELECT pg_temp.confere(pg_temp.tenta($$INSERT INTO public.newsletter_subscribers (email) VALUES ('prova-aal2-novo@teste.invalid')$$) = '42501', 'aal1: gravou newsletter_subscribers');
 SELECT pg_temp.confere((SELECT count(*) FROM public.whatsapp_templates WHERE id = '00000000-0000-4000-8000-0000002100c2') = 0, 'aal1: leu o modelo de outra loja');
 SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.shops SET name = 'invadida' WHERE id = '00000000-0000-4000-8000-0000002100b2'$$) = 0, 'aal1: mudou a loja dos outros');
 
@@ -87,15 +86,15 @@ SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.shops SET name = 'invadida
 SELECT set_config('request.jwt.claims', json_build_object(
   'sub', '00000000-0000-4000-8000-0000002100a1', 'role', 'authenticated')::text, true);
 SELECT pg_temp.confere(NOT public.has_role('00000000-0000-4000-8000-0000002100a1', 'super_admin'), 'sem aal: has_role devia ser falso');
-SELECT pg_temp.confere((SELECT count(*) FROM public.platform_settings WHERE key = 'prova-aal2') = 0, 'sem aal: leu platform_settings');
+SELECT pg_temp.confere((SELECT count(*) FROM public.newsletter_subscribers WHERE email = 'prova-aal2@teste.invalid') = 0, 'sem aal: leu newsletter_subscribers');
 
 -- 3) o MESMO super_admin com aal2
 SELECT set_config('request.jwt.claims', json_build_object(
   'sub', '00000000-0000-4000-8000-0000002100a1', 'role', 'authenticated', 'aal', 'aal2')::text, true);
 SELECT pg_temp.confere(public.has_role('00000000-0000-4000-8000-0000002100a1', 'super_admin'), 'aal2: has_role devia ser verdadeiro');
 SELECT pg_temp.confere(public.is_super_admin('00000000-0000-4000-8000-0000002100a1'), 'aal2: is_super_admin devia ser verdadeiro');
-SELECT pg_temp.confere((SELECT count(*) FROM public.platform_settings WHERE key = 'prova-aal2') = 1, 'aal2: não leu platform_settings');
-SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.platform_settings SET value = '"depois"'::jsonb WHERE key = 'prova-aal2'$$) = 1, 'aal2: não mudou platform_settings');
+SELECT pg_temp.confere((SELECT count(*) FROM public.newsletter_subscribers WHERE email = 'prova-aal2@teste.invalid') = 1, 'aal2: não leu newsletter_subscribers');
+SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.newsletter_subscribers SET source = 'depois' WHERE email = 'prova-aal2@teste.invalid'$$) = 1, 'aal2: não mudou newsletter_subscribers');
 SELECT pg_temp.confere((SELECT count(*) FROM public.whatsapp_templates WHERE id = '00000000-0000-4000-8000-0000002100c2') = 1, 'aal2: não leu o modelo de outra loja');
 -- shops nunca foi do super_admin pela RLS (a plataforma muda lojas pelo servidor)
 SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.shops SET name = 'invadida' WHERE id = '00000000-0000-4000-8000-0000002100b2'$$) = 0, 'aal2: mudou a loja dos outros pela RLS');
@@ -110,7 +109,7 @@ SELECT pg_temp.confere((SELECT count(*) FROM public.whatsapp_templates WHERE id 
 SELECT pg_temp.confere((SELECT count(*) FROM public.whatsapp_templates WHERE id = '00000000-0000-4000-8000-0000002100c2') = 0, 'dona aal1: leu o modelo da outra loja');
 SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.shops SET name = 'Loja A renomeada' WHERE id = '00000000-0000-4000-8000-0000002100b1'$$) = 1, 'dona aal1: não mudou a própria loja');
 SELECT pg_temp.confere(pg_temp.linhas($$UPDATE public.shops SET name = 'invadida' WHERE id = '00000000-0000-4000-8000-0000002100b2'$$) = 0, 'dona aal1: mudou a loja dos outros');
-SELECT pg_temp.confere((SELECT count(*) FROM public.platform_settings WHERE key = 'prova-aal2') = 0, 'dona aal1: leu platform_settings');
+SELECT pg_temp.confere((SELECT count(*) FROM public.newsletter_subscribers WHERE email = 'prova-aal2@teste.invalid') = 0, 'dona aal1: leu newsletter_subscribers');
 
 -- 4b) lock_appointment_actor_scope recebe o ator por parâmetro: nenhuma sessão
 --      de usuário a executa direto (só postgres; os chamadores passam auth.uid()

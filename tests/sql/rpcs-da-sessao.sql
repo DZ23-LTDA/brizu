@@ -220,13 +220,8 @@ BEGIN
     SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
       AND p.proname IN ('hold_slot', 'hold_slot_guest', 'release_hold', 'release_hold_guest')),
     'as funções de trava de horário deveriam ter saído');
-  -- e sem as funções a sessão também não grava a trava direto na tabela (RLS)
+  -- e sem as funções a sessão também não grava a trava direto na tabela (sem privilégio desde a 20261124003371)
   PERFORM pg_temp.como(pg_temp.id('cliente'));
-  -- o privilégio de tabela existe: quem barra tem de ser o RLS, sem política de INSERT
-  PERFORM pg_temp.confere(has_table_privilege('public.appointment_holds', 'INSERT'),
-    'sem o privilégio de tabela a prova não exercita o RLS');
-  PERFORM pg_temp.confere(row_security_active('public.appointment_holds'::regclass),
-    'appointment_holds sem RLS para a sessão');
   BEGIN
     INSERT INTO public.appointment_holds (shop_id, professional_id, held_by, starts_at, ends_at, expires_at)
     VALUES (pg_temp.id('loja'), pg_temp.id('prof_a'), pg_temp.id('cliente'),
@@ -235,7 +230,7 @@ BEGIN
     RAISE EXCEPTION 'FALHOU: a sessão gravou uma trava direto na tabela';
   EXCEPTION WHEN insufficient_privilege THEN
     RESET ROLE;
-    PERFORM pg_temp.confere(SQLERRM LIKE '%row-level security%', 'recusa por outro motivo: ' || SQLERRM);
+    PERFORM pg_temp.confere(SQLERRM LIKE 'permission denied for table%', 'recusa por outro motivo: ' || SQLERRM);
   END;
 END $$;
 

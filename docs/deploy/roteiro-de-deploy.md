@@ -2179,6 +2179,18 @@ alguém o reivindica: importar um CNPJ não gasta o teste de quem é dono dele.
 - **Prazo:** os resumos são apagados 24 meses depois do uso, todo dia às 6h41 UTC.
 - **Voltar atrás:** volte o app antes; o rollback apaga quem já usou o teste.
 
+### 1.76 Escrita que nenhuma tela usa fechada à API (migração 003371)
+
+- **O que muda:** 35 tabelas internas deixam de ser lidas e gravadas pela API; 18 perdem só a escrita. O servidor
+  continua igual. Cupom nasce sem uso. Nenhum dado muda.
+- **Ordem:** primeiro o app novo (a Sofia passa a gravar o registro de auditoria pelo servidor), depois o banco. O app
+  ANTIGO com o banco novo perde só esse registro.
+- **Depois da migração:** o passo 76 do `pos-voo-migracoes.sql` responde "ok".
+- **Daqui para a frente:** tabela nova com escrita pela API reprova em `tests/sql/escrita-direta-permitida.sql`; ou a
+  linha entra na lista, com o motivo, ou o privilégio sai.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003371-desfaz-escrita-sem-uso-fechada.sql`. **Reabre as brechas.** Não
+  precisa voltar o app.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

@@ -5,7 +5,8 @@
 --
 -- Prova:
 --   * a dona logada (API) não põe nem troca o phone_number_id, não grava as colunas de posse e não cria
---     linha já com número: só o servidor, que confere na Meta antes; o resto da linha segue dela;
+--     linha já com número: só o servidor, que confere na Meta antes. A tabela não recebe gravação da API desde a
+--     20261124003371; o gatilho é a segunda barreira, provada reabrindo a gravação só nesta transação;
 --   * o servidor: número novo com prova nova fica provado; número trocado sem prova nova perde a posse;
 --     gravar outra coluna mantém a posse; remover o número apaga a posse;
 --   * um phone_number_id não-vazio cabe em uma linha só de WhatsApp (índice único); vazio e outro tipo
@@ -66,11 +67,21 @@ VALUES (pg_temp.id(1000), pg_temp.id(100), 'whatsapp', 'cloud_api', true,
         '{"phone_number_id": "1110001110001", "waba_id": "2220002220002"}',
         now(), '2220002220002', pg_temp.id(1));
 
--- 1) a dona da loja A pela API. Ela grava config inteira: desde a 20261124003386 a API não a deixa ler
+-- 1) a dona da loja A pela API: a tabela não aceita gravação (e, desde a 20261124003386, config nem é lida)
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   json_build_object('sub', pg_temp.id(1), 'role', 'authenticated')::text, true);
+SELECT pg_temp.deve_falhar('UPDATE public.integration_providers SET last_status = ''x''', '42501', 'permission denied for table');
+SELECT pg_temp.deve_falhar('DELETE FROM public.integration_providers', '42501', 'permission denied for table');
+RESET ROLE;
+RESET SESSION AUTHORIZATION;
+-- e, se um dia a gravação voltar, o gatilho ainda guarda a posse
+GRANT INSERT, UPDATE ON public.integration_providers TO authenticated;
+CREATE POLICY prova_gravacao_da_dona ON public.integration_providers TO authenticated
+  USING (public.is_shop_primary_owner(shop_id, auth.uid())) WITH CHECK (public.is_shop_primary_owner(shop_id, auth.uid()));
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
 SELECT pg_temp.deve_falhar(
   format($$UPDATE public.integration_providers
             SET config = '{"phone_number_id": "9990009990009", "waba_id": "2220002220002"}' WHERE id = %L$$, pg_temp.id(1000)),

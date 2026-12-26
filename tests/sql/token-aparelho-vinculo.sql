@@ -4,8 +4,8 @@
 --   * logout pela RPC desativar_token_aparelho (service_role): desativa só as
 --     linhas da conta; a de outra conta fica; repetir não faz nada; argumentos
 --     inválidos dão token_invalido; só service_role executa;
---   * escrita direta de authenticated em device_tokens é recusada (INSERT e
---     UPDATE, 42501); SELECT e DELETE da própria linha continuam;
+--   * authenticated não lê nem grava device_tokens (42501; 20261124003371): o
+--     cadastro e o logout passam pelo servidor;
 --   * vínculo caiu: membro removido da loja perde o token DAQUELA loja (o da
 --     outra loja fica); quem continua cliente da loja mantém; ficha de cliente
 --     desligada da conta desativa; troca de dono desativa o do dono antigo sem
@@ -152,9 +152,10 @@ BEGIN
   r := pg_temp.tentar(format(
     'UPDATE public.device_tokens SET is_active = true, updated_at = now() WHERE token = %L', pg_temp.t('direto')));
   PERFORM pg_temp.confere(r = '42501', 'UPDATE direto de authenticated tem de ser recusado, veio ' || r);
-  -- a própria linha continua legível
-  PERFORM pg_temp.confere((SELECT count(*) FROM public.device_tokens WHERE token = pg_temp.t('direto')) = 1,
-    'authenticated continua lendo a própria linha');
+  r := pg_temp.tentar('DELETE FROM public.device_tokens');
+  PERFORM pg_temp.confere(r = '42501', 'DELETE direto de authenticated tem de ser recusado, veio ' || r);
+  r := pg_temp.tentar('SELECT 1 FROM public.device_tokens');
+  PERFORM pg_temp.confere(r = '42501', 'leitura direta de authenticated tem de ser recusada, veio ' || r);
 END $$;
 
 RESET ROLE;
@@ -208,19 +209,12 @@ BEGIN
     AND NOT has_function_privilege('authenticated', f, 'EXECUTE')
     AND NOT has_function_privilege('public', f, 'EXECUTE')
     AND has_function_privilege('service_role', f, 'EXECUTE'), 'só service_role executa ' || f);
-  PERFORM pg_temp.confere(NOT has_table_privilege('authenticated', 'public.device_tokens', 'INSERT')
-    AND NOT has_table_privilege('authenticated', 'public.device_tokens', 'UPDATE')
-    AND NOT has_table_privilege('anon', 'public.device_tokens', 'INSERT')
-    AND has_table_privilege('authenticated', 'public.device_tokens', 'SELECT')
-    AND has_table_privilege('authenticated', 'public.device_tokens', 'DELETE'),
-    'authenticated sem INSERT/UPDATE em device_tokens, com SELECT e DELETE (da própria linha, pela política)');
-  PERFORM pg_temp.confere(
-    (SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'device_tokens'
-        AND policyname IN ('device_tokens_select_own', 'device_tokens_delete_own')) = 2,
-    'ficam as políticas de leitura e exclusão da própria linha');
-  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-      AND tablename = 'device_tokens' AND cmd IN ('INSERT', 'UPDATE', 'ALL')),
-    'nenhuma política de escrita (INSERT/UPDATE) em device_tokens');
+  PERFORM pg_temp.confere(NOT has_any_column_privilege('authenticated', 'public.device_tokens', 'SELECT, INSERT, UPDATE')
+    AND NOT has_any_column_privilege('anon', 'public.device_tokens', 'SELECT, INSERT, UPDATE')
+    AND NOT has_table_privilege('authenticated', 'public.device_tokens', 'DELETE'),
+    'device_tokens fechada à API');
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'device_tokens'),
+    'nenhuma política em device_tokens');
   RAISE NOTICE 'OK: token do aparelho, logout pela RPC, escrita direta recusada e vínculo';
 END $$;
 

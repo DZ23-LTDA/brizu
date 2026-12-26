@@ -244,14 +244,23 @@ BEGIN
   END IF;
 END $$;
 
--- plan_entitlements: a conta logada comum tem UPDATE na tabela, mas a política não a deixa tocar linha
--- nenhuma; o comando vazio dela não pode invalidar a prontidão de todas as lojas
+-- plan_entitlements: a conta logada não grava a tabela (20261124003371); se o privilégio voltasse, a RLS a deixaria sem
+-- linha nenhuma, e o comando vazio dela não pode invalidar a prontidão de todas as lojas
+DO $$
+BEGIN
+  IF has_any_column_privilege('authenticated', 'public.plan_entitlements', 'INSERT, UPDATE')
+     OR has_table_privilege('authenticated', 'public.plan_entitlements', 'DELETE') THEN
+    RAISE EXCEPTION 'a API voltou a gravar plan_entitlements';
+  END IF;
+END $$;
+GRANT UPDATE, DELETE ON public.plan_entitlements TO authenticated;
 SELECT set_config('request.jwt.claims',
                   jsonb_build_object('role', 'authenticated', 'sub', gen_random_uuid())::text, true);
 SET LOCAL ROLE authenticated;
 UPDATE public.plan_entitlements SET included = included;
 DELETE FROM public.plan_entitlements;
 RESET ROLE;
+REVOKE UPDATE, DELETE ON public.plan_entitlements FROM authenticated;
 -- quem pode tocar as linhas mas regrava os mesmos valores também não invalida
 UPDATE public.plan_entitlements SET included = included, updated_at = now();
 INSERT INTO public.plan_entitlements SELECT * FROM public.plan_entitlements WHERE false;

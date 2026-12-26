@@ -574,9 +574,9 @@ REVOKE EXECUTE ON ROUTINE public.bump_wa_conversation() FROM PUBLIC, anon, authe
 REVOKE EXECUTE ON ROUTINE public.caller_belongs_to_shop(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.caller_belongs_to_shop(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.caller_can_see_professional(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.caller_can_see_professional(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.caller_can_see_professional(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.caller_owns_professional_calendar(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.caller_owns_professional_calendar(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.caller_owns_professional_calendar(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.caller_was_served_by_shop(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.caller_was_served_by_shop(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.can_manage_inventory(uuid) FROM PUBLIC, anon, authenticated, service_role;

@@ -785,7 +785,10 @@ export const Route = createFileRoute("/api/sofia/chat")({
           try {
             const baseResult =
               typeof result === "object" && result !== null ? result : { value: result };
-            await supabase.from("sofia_audit_log").insert({
+            // só o servidor grava o registro (20261124003371): pela sessão, a pessoa forjaria linhas
+            const { supabaseAdmin: adminAuditoria } =
+              await import("@/integrations/supabase/client.server");
+            const { error } = await adminAuditoria.from("sofia_audit_log").insert({
               shop_id: shopId,
               user_id: userId,
               thread_id: threadId ?? null,
@@ -796,6 +799,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               status,
               error_message: errorMessage ?? null,
             } as never);
+            if (error) logger.error("[sofia/audit] log failed", error);
           } catch (e) {
             logger.error("[sofia/audit] log failed", e);
           }

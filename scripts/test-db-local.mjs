@@ -315,6 +315,9 @@ const USUARIO = new Map([
   // convite-de-equipe: ninguém entra na equipe sem aceitar, e o papel global sai com o
   // último vínculo (20261124003370); grava em auth.users
   ["tests/sql/convite-de-equipe.sql", "supabase_admin"],
+  // pacote-e-cupom-do-catalogo: cupom não aceita uso escolhido por quem grava, e pacote
+  // não se vende por INSERT direto (20261124003371), via authenticator
+  ["tests/sql/pacote-e-cupom-do-catalogo.sql", "supabase_admin"],
   // telefone-canonico: forma canônica do telefone da ficha, migração que
   // normaliza sem fundir e agendamento em qualquer formato (20261124002390)
   ["tests/sql/telefone-canonico.sql", "supabase_admin"],

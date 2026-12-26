@@ -79,7 +79,9 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('remover_membro', 64, ARRAY['dona']),
     ('ler_convites_de_equipe', 64, ARRAY[]::text[]),
     ('gravar_fotos_do_estabelecimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
-    ('gravar_no_bucket_de_fotos', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente'])
+    ('gravar_no_bucket_de_fotos', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('gravar_tabela_interna', 64, ARRAY[]::text[]),
+    ('ler_tabela_interna', 64, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -308,6 +310,44 @@ BEGIN
   RETURN sign(gravou);
 END $f$;
 GRANT EXECUTE ON FUNCTION pg_temp.gravacoes(text[]) TO PUBLIC;
+-- tabelas em que a porta tem de estar fechada a todo papel: conta as que respondem qualquer coisa que não seja "sem
+-- privilégio" (zero linhas, valor obrigatório faltando e até sucesso são porta aberta). UPDATE e DELETE sem WHERE, e
+-- UPDATE com DEFAULT: quem lê a coluna precisa de SELECT, e a leitura fechada esconderia a gravação aberta. %1$I é a tabela; o comando com %2$I roda uma vez para cada
+-- coluna gravável, porque o privilégio pode ser de uma só
+CREATE FUNCTION pg_temp.portas_abertas(_tabelas text[], _comandos text[]) RETURNS int LANGUAGE plpgsql AS $f$
+DECLARE c record; abertas int := 0;
+BEGIN
+  FOR c IN
+    SELECT DISTINCT format(q.comando, t.nome, a.attname) AS comando
+      FROM unnest(_tabelas) AS t(nome) CROSS JOIN unnest(_comandos) AS q(comando)
+      JOIN pg_attribute AS a ON a.attrelid = ('public.' || t.nome)::regclass
+       AND a.attnum > 0 AND NOT a.attisdropped AND a.attidentity = '' AND a.attgenerated = ''
+  LOOP
+    BEGIN
+      EXECUTE c.comando;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+              WHEN OTHERS THEN
+                abertas := abertas + 1;
+                RAISE WARNING 'porta aberta: %', c.comando;
+    END;
+  END LOOP;
+  RETURN abertas;
+END $f$;
+GRANT EXECUTE ON FUNCTION pg_temp.portas_abertas(text[], text[]) TO PUBLIC;
+CREATE FUNCTION pg_temp.internas() RETURNS text[] LANGUAGE sql IMMUTABLE AS $f$
+  SELECT ARRAY[
+    'idempotency_records', 'platform_health_checks', 'financial_ledger_entries', 'payment_refunds',
+    'professional_calendar_tokens', 'shop_secrets', 'push_subscriptions', 'device_tokens',
+    'pre_registered_businesses', 'pre_registration_claim_invites', 'pre_registration_claim_requests',
+    'shop_claim_invites', 'public_services_cache', 'sofia_action_recommendations', 'sofia_action_review_log',
+    'sofia_global_config', 'sofia_audit_log', 'shop_portfolio', 'support_departments', 'conversation_tags',
+    'automations', 'campaigns', 'activation_campaigns', 'activation_campaign_recipients',
+    'professional_regular_schedule', 'appointment_holds', 'blog_tags', 'blog_post_tags', 'demo_requests',
+    'platform_settings', 'user_messages', 'calendar_busy_blocks', 'payment_provider_events',
+    'payment_settlements', 'tenant_payment_accounts']
+$f$;
+GRANT EXECUTE ON FUNCTION pg_temp.internas() TO PUBLIC;
 CREATE FUNCTION pg_temp.medir(_acao text) RETURNS boolean LANGUAGE plpgsql AS $f$
 DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text; novo uuid;
 BEGIN
@@ -521,6 +561,17 @@ BEGIN
       format('INSERT INTO storage.objects (bucket_id, name) VALUES (''shop-assets'', %L)', pg_temp.id('loja') || '/capa.webp'),
       'UPDATE storage.objects SET metadata = ''{}''',
       'DELETE FROM storage.objects']);
+  WHEN 'gravar_tabela_interna' THEN
+    -- as fechadas e as que a sessão só lê (ou em que só o privilégio sobrava)
+    n := pg_temp.portas_abertas(pg_temp.internas() || ARRAY[
+    'plan_entitlements', 'integration_providers', 'sofia_actions', 'shop_onboarding_state', 'pix_charges',
+    'stripe_subscriptions', 'pre_registration_events', 'review_notifications', 'sales_hint_events',
+    'sofia_customer_profiles', 'sofia_manager_snapshots', 'sofia_opportunities', 'sofia_quality_events',
+    'sofia_relationship_health', 'sofia_relationship_hint_events', 'sofia_return_drift_snapshots',
+    'sofia_return_predictions', 'whatsapp_campaign_recipients'],
+      ARRAY['INSERT INTO public.%1$I DEFAULT VALUES', 'UPDATE public.%1$I SET %2$I = DEFAULT', 'DELETE FROM public.%1$I']);
+  WHEN 'ler_tabela_interna' THEN
+    n := pg_temp.portas_abertas(pg_temp.internas(), ARRAY['SELECT 1 FROM public.%1$I LIMIT 1']);
   WHEN 'ler_recebimentos' THEN
     -- as três rotinas de Recebimentos e Pagamentos têm de aceitar e barrar as mesmas pessoas
     n := pg_temp.aceitas(ARRAY[
