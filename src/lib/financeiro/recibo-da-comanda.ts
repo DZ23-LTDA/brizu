@@ -1,4 +1,6 @@
+import { formatarCnpj } from "@/lib/comum/cnpj";
 import { formatCents } from "@/lib/comum/format";
+import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
 import { valorDaComanda } from "@/lib/financeiro/comanda-valores";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 
@@ -64,6 +66,8 @@ export function linhasDoRecibo(c: ComandaDoRecibo, agora: DevolvidoAgora): Linha
 /** O mesmo recibo em texto, para mandar ao cliente. */
 export function textoDoRecibo(r: {
   estabelecimento: string;
+  razaoSocial?: string | null;
+  cnpj?: string | null;
   comanda: ComandaDoRecibo;
   linhas: LinhaDoRecibo[];
   fechamento: string | null;
@@ -72,6 +76,8 @@ export function textoDoRecibo(r: {
   const c = r.comanda;
   return [
     r.estabelecimento,
+    r.razaoSocial ? `Razão social: ${r.razaoSocial}` : null,
+    r.cnpj ? `CNPJ: ${formatarCnpj(r.cnpj)}` : null,
     `Comanda #${c.id.slice(0, 8)}${r.fechamento ? `, fechada em ${r.fechamento}` : ""}`,
     c.cliente ? `Cliente: ${c.cliente}` : null,
     c.profissional ? `Atendimento com ${c.profissional}` : null,
@@ -80,7 +86,7 @@ export function textoDoRecibo(r: {
     "",
     ...r.linhas.map((l) => `${l.rotulo}: ${formatCents(l.centavos)}`),
     "",
-    `${r.emissao}. Este recibo não é nota fiscal.`,
+    `${r.emissao}. ${NAO_E_NOTA_FISCAL}`,
   ]
     .filter((l) => l !== null)
     .join("\n");

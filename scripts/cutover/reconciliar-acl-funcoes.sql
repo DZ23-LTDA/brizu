@@ -317,6 +317,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_devolver_tentativa(text[]) FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_tentativa(text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_dona_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_dona_da_loja(uuid,uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_emitente_da_comanda(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_emitente_da_comanda(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_emitir_convite_de_equipe(uuid,text,public.member_role,uuid,text,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_emitir_convite_de_equipe(uuid,text,public.member_role,uuid,text,timestamp with time zone,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_emitir_convite_de_posse(uuid,text,timestamp with time zone,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

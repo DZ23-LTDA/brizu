@@ -5,11 +5,9 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Printer, ReceiptText, Share2 } from "lucide-react";
-import { toast } from "sonner";
+import { Loader2, ReceiptText } from "lucide-react";
 
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { EstiloDeImpressaoDoComprovante } from "@/components/app/conteudo-do-comprovante";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,19 +17,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { lerComprovantePelaEquipe } from "@/lib/cliente/comprovante";
-import { formatCents, formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import { ReciboImpresso } from "@/components/comandas/recibo-impresso";
 import { lerDevolucoes } from "@/lib/financeiro/devolver-no-balcao";
-import {
-  linhasDoRecibo,
-  textoDoRecibo,
-  type ComandaDoRecibo,
-  type LinhaDoRecibo,
-} from "@/lib/financeiro/recibo-da-comanda";
+import { lerEmitenteDaComanda } from "@/lib/financeiro/emitente";
+import { linhasDoRecibo, type ComandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
 
 type Props = {
   comanda: ComandaDoRecibo;
-  /** nome do estabelecimento */
-  estabelecimento: string;
+  /** dona ou sócia: só ela recebe o lembrete de cadastrar o CNPJ, fora do papel */
+  podeConfigurar: boolean;
   /** o relógio do estabelecimento (shops.timezone) */
   fuso: string;
   /** pessoa e papel de quem lê: entra na chave do cache */
@@ -48,7 +42,6 @@ export function ReciboDaComanda(props: Props) {
       </Button>
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <EstiloDeImpressaoDoComprovante />
           <DialogHeader className="nao-imprimir">
             <DialogTitle>Recibo da comanda</DialogTitle>
             <DialogDescription>Imprima ou envie ao cliente.</DialogDescription>
@@ -60,12 +53,13 @@ export function ReciboDaComanda(props: Props) {
   );
 }
 
-function Conteudo({ comanda, estabelecimento, fuso, acesso }: Props) {
+function Conteudo({ comanda, podeConfigurar, fuso, acesso }: Props) {
   const leitura = useQuery({
     queryKey: ["comanda-recibo", comanda.id, acesso],
     // a situação muda (devolução, estorno): nunca mostra a leitura guardada de antes
     gcTime: 0,
     queryFn: async () => {
+      const emitente = await lerEmitenteDaComanda(comanda.id);
       const devolucoes = (await lerDevolucoes(comanda.id)).devolucoes;
       let estornado = 0;
       let emAndamento = 0;
@@ -81,6 +75,7 @@ function Conteudo({ comanda, estabelecimento, fuso, acesso }: Props) {
       }
       const emitidoEm = new Date().toISOString();
       return {
+        emitente,
         linhas: linhasDoRecibo(comanda, { devolucoes, estornado, emAndamento }),
         emitidoEm,
       };
@@ -90,7 +85,7 @@ function Conteudo({ comanda, estabelecimento, fuso, acesso }: Props) {
   if (leitura.isError) {
     return (
       <AvisoDeErro
-        mensagem="Não foi possível conferir devoluções e estornos, então o recibo não foi gerado."
+        mensagem="Não foi possível conferir os dados, as devoluções e os estornos, então o recibo não foi gerado."
         onTentar={() => void leitura.refetch()}
         tentando={leitura.isFetching}
       />
@@ -105,85 +100,21 @@ function Conteudo({ comanda, estabelecimento, fuso, acesso }: Props) {
     );
   }
 
-  const { linhas, emitidoEm } = leitura.data;
-  const emissao = `Emitido em ${formatDateBR(emitidoEm, fuso)} às ${formatTimeBR(emitidoEm, fuso)}`;
-  const fechamento = comanda.fechadaEm
-    ? `${formatDateBR(comanda.fechadaEm, fuso)} às ${formatTimeBR(comanda.fechadaEm, fuso)}`
-    : null;
-
-  async function compartilhar() {
-    const text = textoDoRecibo({ estabelecimento, comanda, linhas, fechamento, emissao });
-    try {
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title: "Recibo", text });
-      } else {
-        await navigator.clipboard.writeText(text);
-        toast.success("Recibo copiado. Cole na mensagem para o cliente.");
-      }
-    } catch (erro) {
-      // fechar a janela de compartilhar não é erro
-      if (erro instanceof Error && erro.name === "AbortError") return;
-      toast.error("Não foi possível compartilhar. Use Imprimir ou salvar em PDF.");
-    }
-  }
-
+  const { emitente, linhas, emitidoEm } = leitura.data;
   return (
     <>
-      <div id="comprovante-impressao" className="space-y-3 text-sm">
-        <p className="text-base font-semibold [overflow-wrap:anywhere]">{estabelecimento}</p>
-        <p className="text-muted-foreground">
-          Comanda #{comanda.id.slice(0, 8)}
-          {fechamento ? `, fechada em ${fechamento}` : null}
+      <ReciboImpresso
+        {...emitente}
+        comanda={comanda}
+        fuso={fuso}
+        linhas={linhas}
+        emitidoEm={emitidoEm}
+      />
+      {podeConfigurar && !emitente.cnpj ? (
+        <p className="text-sm text-muted-foreground">
+          Cadastre o CNPJ em Configurações para ele sair no cupom.
         </p>
-        {comanda.cliente ? (
-          <p className="[overflow-wrap:anywhere]">Cliente: {comanda.cliente}</p>
-        ) : null}
-        {comanda.profissional ? (
-          <p className="[overflow-wrap:anywhere]">Atendimento com {comanda.profissional}</p>
-        ) : null}
-        <ul className="space-y-1 border-y border-border py-2">
-          {comanda.itens.map((item, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                {item.quantidade}× {item.nome}
-              </span>
-              <span className="shrink-0 tabular-nums">{formatCents(item.totalCentavos)}</span>
-            </li>
-          ))}
-        </ul>
-        <Linhas linhas={linhas} />
-        <p className="text-xs text-muted-foreground">{emissao}. Este recibo não é nota fiscal.</p>
-      </div>
-      <div className="nao-imprimir flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => window.print()}>
-          <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Imprimir ou salvar em PDF
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => void compartilhar()}
-        >
-          <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Compartilhar
-        </Button>
-      </div>
+      ) : null}
     </>
-  );
-}
-
-function Linhas({ linhas }: { linhas: LinhaDoRecibo[] }) {
-  return (
-    <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
-      {linhas.map((l, i) => (
-        <div key={i} className="contents">
-          <dt className={l.destaque ? "font-semibold" : "text-muted-foreground"}>{l.rotulo}</dt>
-          <dd className={`text-right tabular-nums ${l.destaque ? "font-semibold" : ""}`}>
-            {formatCents(l.centavos)}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }

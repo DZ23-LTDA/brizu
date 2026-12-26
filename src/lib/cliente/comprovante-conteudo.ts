@@ -5,14 +5,14 @@
 import { formatarCnpj } from "@/lib/comum/cnpj";
 import { fusoValido } from "@/lib/comum/datetime";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
 
 /**
  * A frase do rodapé do comprovante (aprovada pela dona; reversível por ela). Quem trocar o texto troca
  * só esta constante.
  */
-export const AVISO_DO_COMPROVANTE =
-  "Este comprovante registra o pagamento feito pela internet. Não é nota fiscal.";
+export const AVISO_DO_COMPROVANTE = `Este comprovante registra o pagamento feito pela internet. ${NAO_E_NOTA_FISCAL}`;
 
 export type EstadoDoComprovante =
   | "pago"

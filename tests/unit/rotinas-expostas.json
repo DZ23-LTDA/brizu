@@ -395,6 +395,13 @@
       "nome": "no_show: so a dona le"
     }
   },
+  "brizu_emitente_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/emitente.ts"
+    }
+  },
   "brizu_encerrar_bloqueio_semanal": {
     "papeis": ["authenticated"],
     "chamador": {

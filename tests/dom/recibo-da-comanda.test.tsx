@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 /** Recibo da comanda (item 1.112): situação de agora, sem recibo quando as devoluções não são lidas. */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const banco = vi.hoisted(() => ({
   devolucoes: vi.fn(),
   online: vi.fn(),
+  emitente: vi.fn(),
 }));
+vi.mock("@/lib/financeiro/emitente", () => ({ lerEmitenteDaComanda: banco.emitente }));
 vi.mock("@/lib/financeiro/devolver-no-balcao", () => ({ lerDevolucoes: banco.devolucoes }));
 vi.mock("@/lib/cliente/comprovante", () => ({ lerComprovantePelaEquipe: banco.online }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -40,12 +42,7 @@ function abrir(comanda = COMANDA) {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <ReciboDaComanda
-        comanda={comanda}
-        estabelecimento="Salão da Bia"
-        fuso="America/Sao_Paulo"
-        acesso="u:owner"
-      />
+      <ReciboDaComanda comanda={comanda} podeConfigurar fuso="America/Sao_Paulo" acesso="u:owner" />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Recibo" }));
@@ -55,6 +52,11 @@ const texto = () => (screen.getByRole("dialog").textContent ?? "").replace(/\s/g
 beforeEach(() => {
   banco.devolucoes.mockResolvedValue({ devolucoes: [] });
   banco.online.mockResolvedValue({ ok: true, comprovantes: [] });
+  banco.emitente.mockResolvedValue({
+    estabelecimento: "Salão da Bia",
+    razaoSocial: "Bia Beleza Ltda",
+    cnpj: "11222333000181",
+  });
 });
 afterEach(() => {
   cleanup();
@@ -64,14 +66,14 @@ afterEach(() => {
 describe("recibo da comanda", () => {
   it("mostra itens, desconto, total, o que foi online e no local, e que não é nota fiscal", async () => {
     abrir();
-    await screen.findByText("Total");
+    await within(await screen.findByRole("dialog")).findByText("Total");
     const t = texto();
     expect(t).toContain("Salão da Bia");
     expect(t).toContain("Comanda #abcdef12, fechada em 20/12/2026 às 12:00");
     expect(t).toContain("1× CorteR$ 60,00");
     expect(t).toContain("SubtotalR$ 60,00DescontoR$ 10,00TotalR$ 50,00");
     expect(t).toContain("Pago pela internetR$ 20,00Pago no local (PIX)R$ 30,00");
-    expect(t).toMatch(/Emitido em .* Este recibo não é nota fiscal\./);
+    expect(t).toMatch(/Emitido em .* Não é nota fiscal\./);
   });
 
   it("mostra a situação de agora: devolvido e estornado; devolução desfeita não entra", async () => {
@@ -83,7 +85,7 @@ describe("recibo da comanda", () => {
       comprovantes: [{ estornadoCentavos: 500, emAndamentoCentavos: 300 }],
     });
     abrir();
-    await screen.findByText("Total");
+    await within(await screen.findByRole("dialog")).findByText("Total");
     const t = texto();
     expect(t).toContain("Devolvido no local (Dinheiro)R$ 7,00");
     expect(t).not.toContain("R$ 9,00");
@@ -113,9 +115,60 @@ describe("recibo da comanda", () => {
 
   it("tudo no local: não consulta a internet nem fala em pagamento online", async () => {
     abrir({ ...COMANDA, pagoOnlineCentavos: 0, descontoCentavos: 0 });
-    await screen.findByText("Total");
+    await within(await screen.findByRole("dialog")).findByText("Total");
     expect(banco.online).not.toHaveBeenCalled();
     expect(texto()).toContain("TotalR$ 50,00Pago no local (PIX)R$ 50,00");
     expect(texto()).not.toContain("pela internet");
+  });
+
+  it("sem emitente lido não há cupom", async () => {
+    banco.emitente.mockRejectedValue(new Error("rede"));
+    abrir();
+    await screen.findByText(/o recibo não foi gerado/);
+    expect(document.getElementById("cupom-impressao")).toBeNull();
+  });
+
+  it("sem CNPJ a linha some do papel, e só fora dele vem o lembrete", async () => {
+    banco.emitente.mockResolvedValue({ estabelecimento: "Salão", razaoSocial: null, cnpj: null });
+    abrir();
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    const papel = document.getElementById("cupom-impressao")?.textContent ?? "";
+    expect(papel).not.toMatch(/CNPJ|Razão social|Não informado/);
+    expect(texto()).toContain("Cadastre o CNPJ em Configurações");
+  });
+
+  it("40 itens: o papel inteiro sai fora da janela, na bobina escolhida, com largura e altura", async () => {
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get: () => 960,
+    });
+    abrir({
+      ...COMANDA,
+      itens: Array.from({ length: 40 }, (_, i) => ({
+        nome: `Item ${i + 1}`,
+        quantidade: 1,
+        totalCentavos: 100,
+      })),
+    });
+    const janela = await screen.findByRole("dialog");
+    await within(janela).findByText("Total");
+    fireEvent.change(within(janela).getByLabelText("Papel"), { target: { value: "58" } });
+    const papel = document.getElementById("cupom-impressao") as HTMLElement;
+    expect(janela.contains(papel)).toBe(false);
+    expect(papel.textContent).toContain("1× Item 40");
+    expect(papel.textContent).toContain("Não é nota fiscal.");
+    expect(papel.querySelector("style")?.textContent).toContain("size: 58mm 260mm; margin: 0;");
+    expect(window.localStorage.getItem("brizu:papel-do-cupom")).toBe("58");
+    delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+    window.localStorage.clear();
+  });
+
+  it("aparelho em que imprimir não faz nada: avisa para compartilhar", async () => {
+    window.print = vi.fn();
+    abrir();
+    const janela = await screen.findByRole("dialog");
+    await within(janela).findByText("Total");
+    fireEvent.click(within(janela).getByRole("button", { name: /Imprimir/ }));
+    await screen.findByText(/use Compartilhar/, undefined, { timeout: 3000 });
   });
 });

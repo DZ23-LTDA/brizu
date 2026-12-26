@@ -298,7 +298,7 @@ function ComandasPage() {
                   userId={user?.id ?? null}
                   acesso={acesso}
                   fuso={fuso}
-                  estabelecimento={shop.name}
+                  podeConfigurar={papelNaLoja === "owner" || papelNaLoja === "admin"}
                   onChanged={() => qc.invalidateQueries({ queryKey: ["comandas", shop.id] })}
                 />
               ) : (
@@ -334,12 +334,12 @@ function ComandaDetail({
   userId,
   acesso,
   fuso,
-  estabelecimento,
+  podeConfigurar,
   onChanged,
 }: {
   comandaId: string;
   shopId: string;
-  estabelecimento: string;
+  podeConfigurar: boolean;
   /** o relógio do estabelecimento (shops.timezone) */
   fuso: string;
   /** Vai para `finance_entries.created_by`: quem fechou o caixa fica registrado. */
@@ -725,7 +725,7 @@ function ComandaDetail({
       {comanda.status === "closed" && itensCarregados ? (
         <ReciboDaComanda
           key={comanda.id}
-          estabelecimento={estabelecimento}
+          podeConfigurar={podeConfigurar}
           fuso={fuso}
           acesso={acesso}
           comanda={comandaDoRecibo(comanda, items)}

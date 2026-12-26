@@ -1585,3 +1585,18 @@ select case
              false) as api,
            exists (select 1 from private.lgpd_decisao_por_tabela() d where d.tabela = 'private.brizu_ficha_numero') as lista
   ) passo145;
+
+-- 167) TRAVA: o emitente do cupom só para quem tem conta, e o ajudante fechado (20261124003427, roteiro item
+-- 1.167). Certo = "ok".
+select case
+         when conta and not anonimo and not ajudante then 'ok: emitente do cupom fechado'
+         else ('BLOQUEADOR emitente: conta=' || conta || ' anonimo=' || anonimo || ' ajudante=' || ajudante)::int::text
+       end as resultado
+  from (
+    select coalesce(has_function_privilege('authenticated',
+             to_regprocedure('public.brizu_emitente_da_comanda(uuid)'), 'EXECUTE'), false) as conta,
+           coalesce(has_function_privilege('anon',
+             to_regprocedure('public.brizu_emitente_da_comanda(uuid)'), 'EXECUTE'), false) as anonimo,
+           coalesce(has_function_privilege('authenticated',
+             to_regprocedure('private.brizu_emitente(uuid)'), 'EXECUTE'), false) as ajudante
+  ) passo167;

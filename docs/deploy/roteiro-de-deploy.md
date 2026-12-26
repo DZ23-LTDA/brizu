@@ -4090,3 +4090,12 @@ ficha do cliente (1.106).
   avisam falha).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003336-desfaz-telas-de-quem-herdou.sql`, que
   REABRE o cadastro e o histórico à conta ligada só pelo telefone.
+
+### 1.167 Cupom não fiscal (migração 003427)
+
+O recibo da comanda vira cupom em A4 e em bobina de 80 e 58 mm, com razão social e CNPJ quando cadastrados e
+"Não é nota fiscal." Só a equipe do balcão lê o emitente, e só de comanda fechada.
+
+- **Ordem:** a migração ANTES do app (sem ela o recibo da equipe não é gerado). A 003430 depende desta.
+- **Voltar atrás:** primeiro o app e a 003430, depois `docs/deploy/rollback/20261124003427-desfaz-emitente-do-cupom.sql`.
+- **Não provado:** impressora térmica física, largura útil das bobinas e impressão dentro do aplicativo.
