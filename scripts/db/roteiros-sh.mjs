@@ -39,6 +39,8 @@ export const SH_PERMITIDOS = new Map([
   ],
   ["tests/sql/google-bloqueio-concorrencia.sh", "ok: google bloqueio concorrência"],
   ["tests/sql/google-contatos-concorrencia.sh", "ok: contatos concorrência"],
+  // dois super_admins tiram o papel um do outro ao mesmo tempo (20261124003380)
+  ["tests/sql/papeis-pela-plataforma-concorrencia.sh", "ok: papéis pela plataforma concorrência"],
   ["tests/sql/pedido-humano-concorrencia.sh", "ok: pedido humano concorrência"],
   [
     "tests/sql/pre-checagens-somente-leitura.sh",

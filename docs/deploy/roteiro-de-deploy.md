@@ -1811,7 +1811,7 @@ tela: nada atendia pelo domínio digitado.
 - **Nome da conexão dos códigos de login:** `OTP_WA_INSTANCE` não pode ter o formato reservado aos estabelecimentos, `dz23_`
   seguido só de letras e números, com ou sem `_r` e um número no fim (`_r2`, `_r10`). Use, por exemplo, `plataforma-otp`.
   Com o formato reservado o login por WhatsApp fica desligado, e o log da partida mostra `[ambiente] variáveis com formato
-  fora do esperado` com `OTP_WA_INSTANCE`. Confira esse log depois de subir o app.
+fora do esperado` com `OTP_WA_INSTANCE`. Confira esse log depois de subir o app.
 - **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003331-desfaz-colunas-do-estabelecimento-pela-api.sql` REABRE a falha no
   banco. É preciso rodá-lo só para voltar ao app anterior.
@@ -1888,6 +1888,28 @@ continua sem acesso pelo navegador.
   o 74 confere as conversas e os avisos; o 74b, que a mídia do WhatsApp está em bucket privado e sem política de acesso.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003360-desfaz-conversas-so-da-equipe.sql`. ATENÇÃO: reabre mensagem, telefone e
   nome ao profissional.
+
+### 1.80 Papéis de uma conta mudados pela plataforma (migração 003380)
+
+"Corrigir funções" apagava todos os papéis da conta antes de gravar os novos, sem ler o erro: um nome errado deixava
+a conta sem papel nenhum, e a tela dizia que tinha corrigido. Corrigir, conceder e retirar passam pela função
+`public.brizu_plataforma_mudar_papeis` (só `service_role`): lista fechada, uma transação com a auditoria dentro, e a
+plataforma nunca fica sem um super_admin que consiga entrar.
+
+- **Ordem:** a migração ANTES do app novo (o app novo chama a função; sem ela, mudar papel dá erro e nada muda).
+- **Antes do push:** pré-voo, passo 80: ao menos um super_admin que consegue entrar. Não muda dado.
+- **Depois:** pós-voo, passo 80 (só o servidor executa a função).
+- **Depois de publicar, IP da auditoria:** a auditoria lê o IP pela mesma função do limite por IP; faça antes a prova no
+  ar do item 1.13. Depois, em `/platform/sofia`, abra as ferramentas do navegador (aba Rede), pause e retome a Sofia de um
+  estabelecimento de teste, copie o pedido como cURL e repita no SEU terminal com
+  `-H 'x-forwarded-for: 198.51.100.77'` no fim. O cURL copiado leva a sua sessão: não cole em outro lugar. No banco:
+  `select created_at, target_shop_id, ip_address from public.platform_audit_log where action = 'sofia.pause' and target_shop_id = '<ID DO ESTABELECIMENTO DE TESTE>' and created_at > now() - interval '1 hour' order by created_at desc;`
+  **Esperado:** TRÊS linhas (pausa, retomada e o cURL; a retomada também é `sofia.pause`), todas com o seu IP e nenhuma com
+  `198.51.100.77`. **Se der diferente:** menos de três linhas = a auditoria não gravou, a prova não vale; IP falso = o proxy
+  não está escrevendo o cabeçalho; IP vazio = o cabeçalho configurado não está chegando. Nos três casos não abra ao
+  público; os de IP voltam ao item 1.13.
+- **ACL do corte:** regerada com a função nova.
+- **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003380-desfaz-papeis-pela-plataforma.sql`.
 
 ---
 

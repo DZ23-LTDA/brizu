@@ -661,3 +661,18 @@ select case
                and (coalesce(s.qual, '') || coalesce(s.with_check, '')) like '%whatsapp-media%') as midia_aberta,
            (select count(*) from storage.buckets b where b.id = 'whatsapp-media' and not b.public) as bucket_privado
   ) passo74b;
+
+-- 80) TRAVA: papéis de conta mudados pela plataforma (20261124003380). Dá ERRO se a função não existir, se o navegador
+--    (anon, authenticated) puder executá-la ou se o servidor não puder.
+select case
+         when f is not null and not anonimo and not logado and servidor
+           then 'ok: só o servidor muda papéis de conta pela plataforma'
+         else ('BLOQUEADOR papéis pela plataforma: existe=' || (f is not null) || ', anon=' || coalesce(anonimo::text, '-')
+               || ', authenticated=' || coalesce(logado::text, '-') || ', service_role=' || coalesce(servidor::text, '-'))::int::text
+       end as resultado
+  from (
+    select f, has_function_privilege('anon', f, 'EXECUTE') as anonimo,
+           has_function_privilege('authenticated', f, 'EXECUTE') as logado,
+           has_function_privilege('service_role', f, 'EXECUTE') as servidor
+      from (select to_regprocedure('public.brizu_plataforma_mudar_papeis(uuid,uuid,text,text[],text,text,text,text)')::oid as f) alvo
+  ) passo80;

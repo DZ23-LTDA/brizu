@@ -16887,6 +16887,19 @@ export type Database = {
         Args: { _ator: string; _chave: string; _dados: Json }
         Returns: Json
       }
+      brizu_plataforma_mudar_papeis: {
+        Args: {
+          _ator: string
+          _ator_email?: string
+          _conta: string
+          _ip?: string
+          _modo: string
+          _motivo?: string
+          _navegador?: string
+          _papeis: string[]
+        }
+        Returns: Json
+      }
       brizu_emitir_convite_pre_cadastro: {
         Args: {
           _emitido_por: string

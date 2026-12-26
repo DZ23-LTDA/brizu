@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { PAPEIS } from "@/lib/plataforma/papeis";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 /* ===================================================================
@@ -176,11 +177,50 @@ export const platformBanUser = createServerFn({ method: "POST" })
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // bloquear tira o acesso por fora da trava do último super_admin: antes, a função sai (e lá o
+    // banco garante que sobra alguém para administrar a plataforma)
+    const administraAPlataforma = async () => {
+      const { data: papel, error } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", data.user_id)
+        .eq("role", "super_admin")
+        .maybeSingle();
+      if (error) throw new Error("Não foi possível conferir as funções da conta. Tente de novo.");
+      return !!papel;
+    };
+    const RECUSA =
+      "Esta conta administra a plataforma e NÃO foi bloqueada. Retire antes a função Super Admin dela e tente de novo.";
+    if (await administraAPlataforma()) throw new Error(RECUSA);
+    const antes = await supabaseAdmin.auth.admin.getUserById(data.user_id);
+    if (antes.error) {
+      throw new Error("Não foi possível conferir a conta. Nada mudou. Tente de novo.");
+    }
+
     const duration = `${data.duration_hours ?? 24 * 365 * 10}h`;
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
       ban_duration: duration,
     });
     if (error) throw new Error(error.message);
+    // a função pode ter chegado durante o bloqueio; daqui em diante a troca de funções já enxerga a
+    // conta bloqueada e não conta com ela. Sem conseguir conferir, o bloqueio também volta atrás
+    const recusa = await administraAPlataforma().then(
+      (administra) => (administra ? RECUSA : null),
+      (e: Error) => e.message,
+    );
+    if (recusa) {
+      // volta ao que era: bloqueio que já existia continua até a data dele
+      const fim = antes.data.user.banned_until;
+      const resta = fim ? Math.ceil((Date.parse(fim) - Date.now()) / 1000) : 0;
+      const { error: erroVolta } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
+        ban_duration: resta > 0 ? `${resta}s` : "none",
+      });
+      throw new Error(
+        erroVolta
+          ? "O bloqueio não foi confirmado e a conta pode ter ficado bloqueada. Confira em Usuários e reative se for o caso."
+          : recusa,
+      );
+    }
 
     const { logPlatformAudit } = await import("./platform-audit.server");
     await logPlatformAudit({
@@ -221,20 +261,9 @@ export const platformUnbanUser = createServerFn({ method: "POST" })
   });
 
 /* ---------------- Change Role ---------------- */
-const APP_ROLES = [
-  "super_admin",
-  "owner",
-  "admin",
-  "manager",
-  "reception",
-  "professional",
-  "customer",
-  "user",
-] as const;
-
 const roleSchema = z.object({
   user_id: z.string().uuid(),
-  role: z.enum(APP_ROLES),
+  role: z.enum(PAPEIS),
   grant: z.boolean(),
   reason: z.string().optional(),
 });
@@ -247,32 +276,16 @@ export const platformSetUserRole = createServerFn({ method: "POST" })
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    if (data.grant) {
-      const { error } = await supabaseAdmin
-        .from("user_roles" as never)
-        .upsert({ user_id: data.user_id, role: data.role } as never, {
-          onConflict: "user_id,role",
-        });
-      if (error) throw new Error(error.message);
-    } else {
-      const { error } = await supabaseAdmin
-        .from("user_roles" as never)
-        .delete()
-        .eq("user_id", data.user_id)
-        .eq("role", data.role);
-      if (error) throw new Error(error.message);
-    }
-
-    const { logPlatformAudit } = await import("./platform-audit.server");
-    await logPlatformAudit({
-      action: data.grant ? "user.role_granted" : "user.role_revoked",
-      actor_id: userId,
-      actor_email: (claims as { email?: string } | null)?.email ?? null,
-      target_user_id: data.user_id,
-      reason: data.reason ?? null,
-      metadata: { role: data.role },
+    const { mudarPapeis } = await import("./mudar-papeis.server");
+    const { depois } = await mudarPapeis(supabaseAdmin, {
+      ator: userId,
+      atorEmail: (claims as { email?: string } | null)?.email ?? null,
+      conta: data.user_id,
+      modo: data.grant ? "conceder" : "retirar",
+      papeis: [data.role],
+      motivo: data.reason,
     });
-    return { ok: true as const };
+    return { ok: true as const, roles: depois };
   });
 
 /* ---------------- Impersonation (magic link) ---------------- */

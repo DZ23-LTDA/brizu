@@ -62,21 +62,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { ROLE_LABEL } from "@/hooks/use-contexts";
+import { PAPEIS, type Papel } from "@/lib/plataforma/papeis";
 
 export const Route = createFileRoute("/_authenticated/platform/users")({
   component: PlatformUsersPage,
 });
-
-const ALL_ROLES = [
-  "super_admin",
-  "owner",
-  "admin",
-  "manager",
-  "reception",
-  "professional",
-  "customer",
-  "user",
-] as const;
 
 function PlatformUsersPage() {
   const [search, setSearch] = useState("");
@@ -151,9 +142,9 @@ function PlatformUsersPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas as funções</SelectItem>
-                  {ALL_ROLES.map((r) => (
+                  {PAPEIS.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {r}
+                      {ROLE_LABEL[r]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -219,7 +210,7 @@ function PlatformUsersPage() {
                                   variant={r === "super_admin" ? "destructive" : "secondary"}
                                   className="text-xs"
                                 >
-                                  {r}
+                                  {ROLE_LABEL[r] ?? r}
                                 </Badge>
                               ))}
                             </div>
@@ -353,7 +344,8 @@ function PlatformUsersPage() {
         </TabsContent>
       </Tabs>
 
-      <UserDetailDialog user={selected} onClose={() => setSelected(null)} />
+      {/* uma ficha por pessoa: link gerado, motivo e funções de uma nunca aparecem na outra */}
+      <UserDetailDialog key={selected?.id} user={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }
@@ -377,6 +369,22 @@ function UserDetailDialog({
   const [actionLink, setActionLink] = useState<string | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["platform-users"] });
+
+  // a ficha aberta é um retrato da lista: depois de mudar, vale o que o servidor confirmou
+  const [confirmados, setConfirmados] = useState<string[] | null>(null);
+  const papeis = confirmados ?? user?.roles ?? [];
+  const papelMut = useMutation({
+    mutationFn: (p: { papel: Papel; conceder: boolean }) =>
+      setRole({ data: { user_id: user!.id, role: p.papel, grant: p.conceder, reason } }),
+    onSuccess: (r, p) => {
+      setConfirmados(r.roles);
+      toast.success(
+        `Função ${ROLE_LABEL[p.papel]} ${p.conceder ? "concedida" : "retirada"} e registrada na auditoria`,
+      );
+      refresh();
+    },
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
+  });
 
   const resetMut = useMutation({
     mutationFn: () => reset({ data: { user_id: user!.id, reason } }),
@@ -426,8 +434,6 @@ function UserDetailDialog({
       onOpenChange={(o) => {
         if (!o) {
           onClose();
-          setActionLink(null);
-          setReason("");
         }
       }}
     >
@@ -455,24 +461,19 @@ function UserDetailDialog({
           <div>
             <Label className="text-xs">Funções globais</Label>
             <div className="mt-2 flex flex-wrap gap-2">
-              {ALL_ROLES.map((r) => {
-                const has = user.roles.includes(r);
+              {PAPEIS.map((r) => {
+                const has = papeis.includes(r);
                 return (
                   <Button
                     key={r}
                     size="sm"
                     variant={has ? "default" : "outline"}
-                    onClick={() =>
-                      setRole({ data: { user_id: user.id, role: r, grant: !has, reason } })
-                        .then(() => {
-                          toast.success(`Role ${r} ${has ? "removida" : "concedida"}`);
-                          refresh();
-                        })
-                        .catch((e: Error) => toast.error(mensagemDeErroParaTela(e)))
-                    }
+                    aria-pressed={has}
+                    disabled={papelMut.isPending}
+                    onClick={() => papelMut.mutate({ papel: r, conceder: !has })}
                   >
                     {has ? <Check className="h-3 w-3 mr-1" /> : <Shield className="h-3 w-3 mr-1" />}
-                    {r}
+                    {ROLE_LABEL[r]}
                   </Button>
                 );
               })}

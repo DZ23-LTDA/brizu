@@ -281,6 +281,8 @@ const USUARIO = new Map([
   // fila-de-eventos-so-pelo-servidor: ninguém da equipe lê nem escreve em outbox_events, domain_events e
   // dead_letter_events pela API (20261124003332, R64), via authenticator
   ["tests/sql/fila-de-eventos-so-pelo-servidor.sql", "supabase_admin"],
+  // papeis-pela-plataforma: corrigir, conceder e retirar papéis numa transação (20261124003380), via authenticator
+  ["tests/sql/papeis-pela-plataforma.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

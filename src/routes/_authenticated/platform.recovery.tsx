@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import {
   platformRecoveryRecreateOwner,
@@ -14,10 +15,14 @@ import {
 } from "@/lib/plataforma/platform-ops.functions";
 import { platformListShopsEnriched } from "@/lib/plataforma/platform-centers.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { ROLE_LABEL } from "@/hooks/use-contexts";
+import { PAPEIS, type Papel } from "@/lib/plataforma/papeis";
 
 export const Route = createFileRoute("/_authenticated/platform/recovery")({
   component: RecoveryPage,
 });
+
+const ID_DE_CONTA = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function RecoveryPage() {
   const qc = useQueryClient();
@@ -33,7 +38,8 @@ function RecoveryPage() {
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [userId, setUserId] = useState("");
-  const [roles, setRoles] = useState("owner");
+  const [roles, setRoles] = useState<Papel[]>([]);
+  const idValido = ID_DE_CONTA.test(userId.trim());
 
   const recreate = useMutation({
     mutationFn: () => recreateFn({ data: { shop_id: shopId, email: ownerEmail, name: ownerName } }),
@@ -50,17 +56,9 @@ function RecoveryPage() {
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const fixRoles = useMutation({
-    mutationFn: () =>
-      fixRolesFn({
-        data: {
-          user_id: userId,
-          roles: roles
-            .split(",")
-            .map((r) => r.trim())
-            .filter(Boolean),
-        },
-      }),
-    onSuccess: () => toast.success("Funções corrigidas"),
+    mutationFn: () => fixRolesFn({ data: { user_id: userId.trim(), roles } }),
+    onSuccess: (r) =>
+      toast.success(`Funções da conta agora: ${r.roles.map((p) => ROLE_LABEL[p] ?? p).join(", ")}`),
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
@@ -124,20 +122,44 @@ function RecoveryPage() {
             id="rec-4"
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
-            placeholder="uuid"
+            aria-invalid={userId.trim() !== "" && !idValido}
+            aria-describedby="rec-4-ajuda"
           />
+          <p id="rec-4-ajuda" className="mt-1 text-xs text-muted-foreground">
+            {userId.trim() !== "" && !idValido
+              ? "Este ID não está completo. Copie o ID que aparece na ficha da pessoa, em Usuários."
+              : "Copie o ID que aparece na ficha da pessoa, em Usuários."}
+          </p>
         </div>
-        <div>
-          <Label htmlFor="rec-5">Funções (separadas por vírgula)</Label>
-          <Input
-            id="rec-5"
-            value={roles}
-            onChange={(e) => setRoles(e.target.value)}
-            placeholder="owner, admin, reception"
-          />
-        </div>
-        <Button onClick={() => fixRoles.mutate()} disabled={!userId || fixRoles.isPending}>
-          Aplicar roles
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Funções que a conta deve ter</legend>
+          <p className="text-xs text-muted-foreground">
+            A conta fica só com as funções marcadas; as outras saem.
+          </p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {PAPEIS.map((p) => (
+              <Label
+                key={p}
+                className="flex items-center gap-2 font-normal any-pointer-coarse:min-h-11"
+              >
+                <Checkbox
+                  checked={roles.includes(p)}
+                  onCheckedChange={(marcada) =>
+                    setRoles((atuais) =>
+                      marcada === true ? [...atuais, p] : atuais.filter((x) => x !== p),
+                    )
+                  }
+                />
+                {ROLE_LABEL[p]}
+              </Label>
+            ))}
+          </div>
+        </fieldset>
+        <Button
+          onClick={() => fixRoles.mutate()}
+          disabled={!idValido || roles.length === 0 || fixRoles.isPending}
+        >
+          {fixRoles.isPending ? "Aplicando..." : "Aplicar funções"}
         </Button>
       </Card>
     </div>

@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { PAPEIS } from "@/lib/plataforma/papeis";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
@@ -289,24 +290,20 @@ export const platformRecoveryResetFlags = createServerFn({ method: "POST" })
 export const platformRecoveryFixRoles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z.object({ user_id: z.string().uuid(), roles: z.array(z.string()) }).parse(d),
+    z.object({ user_id: z.string().uuid(), roles: z.array(z.enum(PAPEIS)).min(1) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id);
-    if (data.roles.length) {
-      await supabaseAdmin
-        .from("user_roles")
-        .insert(data.roles.map((r) => ({ user_id: data.user_id, role: r })) as never);
-    }
-    await logPlatformAudit({
-      action: "recovery.fix_roles",
-      actor_id: context.userId,
-      target_user_id: data.user_id,
-      metadata: { roles: data.roles },
+    const { mudarPapeis } = await import("@/lib/plataforma/mudar-papeis.server");
+    const { depois } = await mudarPapeis(supabaseAdmin, {
+      ator: context.userId,
+      atorEmail: (context.claims as { email?: string } | null)?.email ?? null,
+      conta: data.user_id,
+      modo: "trocar",
+      papeis: data.roles,
     });
-    return { ok: true };
+    return { ok: true, roles: depois };
   });
 
 /* ============================================================

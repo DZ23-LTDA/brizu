@@ -21,6 +21,7 @@ export const ROLE_LABEL: Record<string, string> = {
   reception: "Recepção",
   professional: "Profissional",
   customer: "Cliente",
+  user: "Usuário",
 };
 
 const ROLE_RANK: Record<string, number> = {
