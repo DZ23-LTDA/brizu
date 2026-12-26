@@ -197,6 +197,8 @@ it.each([
   ["socket caído depois de aberto", () => Promise.reject(erroDeRede("UND_ERR_SOCKET"))],
   ["5xx", () => new Response("falhou", { status: 503 })],
   ["408", () => new Response("demorou", { status: 408 })],
+  // a Evolution 2.3.7 devolve 400 também para o erro que veio depois do envio
+  ["400 que não prova a recusa", () => new Response("Error: Timed Out", { status: 400 })],
 ])("R50 lote 4a: envio incerto (%s) não repete o POST e volta send_error", async (_n, resposta) => {
   const { envio, posts } = await enviarComPadrao(resposta);
   expect(envio).toEqual({ sent: false, skipped: "send_error" });
@@ -212,15 +214,16 @@ it.each([
   "R50 lote 4a: o que certamente não saiu (%s) é tentado de novo e volta envio_recusado",
   async (_n, resposta) => {
     const { envio, posts } = await enviarComPadrao(resposta);
-    expect(envio).toEqual({ sent: false, skipped: "envio_recusado" });
+    expect(envio).toEqual({ sent: false, skipped: "envio_recusado", recusa: "passageiro" });
     expect(posts).toBe(3);
   },
 );
 it("R50 lote 4a: 4xx do pedido não repete o POST e volta envio_recusado", async () => {
+  const semWhatsApp = { response: { message: [{ exists: false, number: "x" }] } };
   const { envio, posts } = await enviarComPadrao(
-    () => new Response("número inválido", { status: 400 }),
+    () => new Response(JSON.stringify(semWhatsApp), { status: 400 }),
   );
-  expect(envio).toEqual({ sent: false, skipped: "envio_recusado" });
+  expect(envio).toEqual({ sent: false, skipped: "envio_recusado", recusa: "numero" });
   expect(posts).toBe(1);
 });
 it("R50 lote 4a: recusada e depois aceita, a nova tentativa entrega", async () => {

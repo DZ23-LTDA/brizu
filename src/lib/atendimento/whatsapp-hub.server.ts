@@ -59,9 +59,17 @@ type RpcSolto = (
   args: Record<string, unknown>,
 ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 
+/**
+ * Exceção vira erro: depois do POST, uma exceção solta pareceria falha comum, e na última
+ * tentativa a equipe leria "não saiu" de uma mensagem que pode ter saído.
+ */
 async function rpcDoHub(fn: string, args: Record<string, unknown>) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return (supabaseAdmin.rpc as unknown as RpcSolto).call(supabaseAdmin, fn, args);
+  try {
+    return await (supabaseAdmin.rpc as unknown as RpcSolto).call(supabaseAdmin, fn, args);
+  } catch {
+    return { data: null, error: { message: "excecao_na_trava" } };
+  }
 }
 
 async function reservarEnvio(shopId: string, externalId: string): Promise<Reserva> {
@@ -137,8 +145,9 @@ async function liberarEnvio(shopId: string, externalId: string, motivo: string):
 }
 
 /**
- * Motivos da Evolution que acontecem ANTES do POST (nada saiu): só eles
- * liberam a chave. Qualquer outro (send_error, motivo novo) é incerto.
+ * Motivos da Evolution que acontecem ANTES do POST (nada saiu). Só eles e a
+ * recusa certa do POST (envio_recusado com o motivo) liberam a chave. Qualquer
+ * outro (send_error, motivo novo) é incerto.
  */
 const EVOLUTION_NADA_SAIU = new Set([
   "provider_not_configured",
@@ -148,9 +157,23 @@ const EVOLUTION_NADA_SAIU = new Set([
   "provider_unreachable",
   "not_connected",
 ]);
-function evolutionNadaSaiu(motivo: string | undefined): boolean {
-  if (!motivo) return false;
-  return EVOLUTION_NADA_SAIU.has(motivo) || motivo.startsWith("status_superseded:");
+/**
+ * O erro de um envio que certamente não saiu, ou null se pode ter saído. A recusa
+ * definitiva do POST tem código próprio, que não é tentado de novo (erro-permanente.ts);
+ * o que falhou antes do POST e a recusa passageira voltam à fila.
+ */
+function erroSeNadaSaiu(r: { skipped?: string; recusa?: string }): string | null {
+  const { skipped, recusa } = r;
+  if (!skipped) return null;
+  if (skipped === "envio_recusado") {
+    if (!recusa) return null;
+    return recusa === "passageiro"
+      ? "whatsapp_evolution_delivery_failed:passageiro"
+      : `whatsapp_evolution_recusou:${recusa}`;
+  }
+  return EVOLUTION_NADA_SAIU.has(skipped) || skipped.startsWith("status_superseded:")
+    ? `whatsapp_evolution_delivery_failed:${skipped}`
+    : null;
 }
 
 /**
@@ -292,7 +315,9 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
           r.limite ? "whatsapp_meta_limite" : "whatsapp_meta_recusou",
         );
       }
-      throw new Error(r.limite ? "whatsapp_meta_limite" : "whatsapp_meta_delivery_failed");
+      throw new Error(
+        r.limite ? "whatsapp_meta_limite" : `whatsapp_meta_delivery_failed:${r.recusa ?? "outra"}`,
+      );
     }
     if (chave && r.messageId) await concluirEnvio(shop.id, chave, r.messageId);
     if (chave && !r.messageId) await marcarIncerto(shop.id, chave, "whatsapp_meta_sem_recibo");
@@ -325,11 +350,11 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
     }
     if (!r.sent) {
       // send_error: a requisição pode ter saído (desfecho incerto): a reserva
-      // fica. Os demais (sem provedor, sem instância...) não enviaram nada.
-      if (evolutionNadaSaiu(r.skipped)) {
-        // antes do POST (sem provedor, sem instância, desconectado): nada saiu
+      // fica. Sem provedor, sem instância ou recusada: nada saiu.
+      const nadaSaiu = erroSeNadaSaiu(r);
+      if (nadaSaiu) {
         if (chave) await liberarEnvio(shop.id, chave, `whatsapp_evolution_${r.skipped}`);
-        throw new Error("whatsapp_evolution_delivery_failed");
+        throw new Error(nadaSaiu);
       }
       // send_error ou motivo desconhecido: pode ter saído
       if (chave)
@@ -401,10 +426,10 @@ export async function sendMedia(input: SendMediaInput): Promise<SendResult> {
     r = { sent: false, skipped: "excecao_do_adaptador" };
   }
   if (!r.sent) {
-    if (evolutionNadaSaiu(r.skipped)) {
-      // antes do POST (sem provedor, sem instância, desconectado): nada saiu
+    const nadaSaiu = erroSeNadaSaiu(r);
+    if (nadaSaiu) {
       await liberarEnvio(input.shopId, chave, `whatsapp_evolution_${r.skipped}`);
-      throw new Error("whatsapp_evolution_delivery_failed");
+      throw new Error(nadaSaiu);
     }
     await marcarIncerto(input.shopId, chave, `whatsapp_midia_${r.skipped ?? "incerto"}`);
     throw new OutboxDeliveryUncertainError("whatsapp_media_delivery_uncertain");

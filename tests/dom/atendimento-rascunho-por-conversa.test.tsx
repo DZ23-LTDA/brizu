@@ -9,6 +9,8 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
+import { AVISO_DE_ENVIO_INCERTO, AVISOS_DE_ENVIO } from "@/lib/atendimento/aviso-de-envio";
+import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 
 /*
@@ -51,6 +53,7 @@ type PedidoNoBanco = {
 const mocks = vi.hoisted(() => ({
   shop: { id: "11111111-1111-4111-8111-111111111111" } as { id: string } | null,
   convs: [] as Array<Record<string, unknown>>,
+  mensagens: [] as Array<Record<string, unknown>>,
   // o pedido de mídia aberto de cada conversa, como o banco guarda
   abertos: {} as Record<string, PedidoNoBanco>,
   // o que já entrou na fila, por conversa (para a abertura atrasada)
@@ -153,7 +156,11 @@ vi.mock("@/integrations/supabase/client", () => {
       gte: () => q,
       limit: async () => ({
         data:
-          tabela === "whatsapp_conversations" ? mocks.convs.filter((c) => c.shop_id === loja) : [],
+          tabela === "whatsapp_conversations"
+            ? mocks.convs.filter((c) => c.shop_id === loja)
+            : tabela === "whatsapp_messages"
+              ? mocks.mensagens.filter((m) => m.conversation_id === conversa)
+              : [],
         error: null,
       }),
       maybeSingle: async () => ({
@@ -282,6 +289,7 @@ const comTextoDoAviso = (re: RegExp) => (_conteudo: string, el: Element | null) 
 beforeEach(() => {
   mocks.shop = { id: LOJA_A };
   mocks.convs = [conversa(CONV_A, "Ana"), conversa(CONV_B, "Bruno")];
+  mocks.mensagens = [];
   mocks.abertos = {};
   mocks.enfileirados = {};
   mocks.seq = 0;
@@ -611,6 +619,75 @@ describe("Atendimento: Enviar só com a conversa liberada", () => {
     expect(enviar()).not.toBeDisabled();
     fireEvent.keyDown(caixa(), { key: "Enter" });
     expect(onSend).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Atendimento: mensagem que não saiu", () => {
+  const FALHOU = "0b8a6f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+  const enviada = (extra: Record<string, unknown> = {}) =>
+    ({
+      id: FALHOU,
+      direction: "outbound",
+      body: "Olá!",
+      status: "failed",
+      created_at: "2026-12-09T10:00:00Z",
+      error: "not_connected",
+      media_type: null,
+      sent_by: "user-1",
+      ...extra,
+    }) as PropsDaTela["messages"][number];
+  const janela = (messages: PropsDaTela["messages"], onRetry = vi.fn()) => {
+    render(<ChatComAvisos {...props({ messages, onRetry })} />);
+    return onRetry;
+  };
+
+  it("linha antiga com o código cru: a tela mostra a frase, e o botão manda a mensagem", () => {
+    const onRetry = janela([enviada()]);
+    expect(screen.getByText(AVISOS_DE_ENVIO.desconectado)).toBeInTheDocument();
+    expect(screen.queryByText(/whatsapp_/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(onRetry).toHaveBeenCalledWith({ id: FALHOU, body: "Olá!" });
+  });
+
+  it.each([null, "send_error"])("falha que não prova que não saiu (%s): sem botão", (error) => {
+    janela([enviada({ error })]);
+    expect(screen.getByText(AVISO_DE_ENVIO_INCERTO)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  });
+
+  it("já reenviada: o botão some", () => {
+    janela([enviada(), enviada({ id: idDoReenvio(FALHOU), status: "queued", error: null })]);
+    expect(screen.getByText("Reenviada mais abaixo.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  });
+
+  it("dois toques, antes de a conversa atualizar, pedem o mesmo id ao servidor", async () => {
+    mocks.mensagens = [{ ...enviada(), conversation_id: CONV_A, shop_id: LOJA_A }];
+    montar();
+    await abrir("Ana");
+    const tocar = async (vezes: number) => {
+      const botao = await screen.findByRole("button", { name: "Tentar novamente" });
+      await waitFor(() => expect(botao).not.toBeDisabled());
+      fireEvent.click(botao);
+      await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(vezes));
+    };
+    await tocar(1);
+    await tocar(2);
+    const pedidos = mocks.send.mock.calls.map((c) => (c[0] as { data: unknown }).data);
+    const pedido = {
+      conversationId: CONV_A,
+      shopId: LOJA_A,
+      body: "Olá!",
+      clientRequestId: idDoReenvio(FALHOU),
+    };
+    expect(pedidos).toEqual([pedido, pedido]);
+  });
+
+  it.each([null, "image"])("pode ter saído (mídia: %s): pede para conferir, sem botão", (midia) => {
+    const error = "delivery_confirmation_pending:whatsapp_evolution_delivery_uncertain";
+    janela([enviada({ status: "queued", error, media_type: midia })]);
+    expect(screen.getByText(AVISO_DE_ENVIO_INCERTO)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { NINGUEM_RESPONDEU } from "@/lib/atendimento/aviso-de-envio";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
@@ -99,10 +100,6 @@ async function reservarConversa(
   }
 }
 
-/** O que a equipe lê no Atendimento, na mensagem que não saiu porque a vez do item venceu. */
-export const NINGUEM_RESPONDEU =
-  "Esta mensagem não foi enviada, e o cliente está sem resposta. Assuma a conversa e responda.";
-
 /**
  * Responde na entrada à loja sem agendamento: reserva a conversa (que passa para
  * a equipe e aparece no Atendimento) e envia a frase neutra, no máximo uma vez a
@@ -196,7 +193,7 @@ export async function responderLojaSemAgendamento(
               error:
                 envio.skipped === PULO_FORA_DO_PRAZO
                   ? NINGUEM_RESPONDEU
-                  : (envio.skipped ?? "send_failed"),
+                  : (envio.recusa ?? envio.skipped ?? "send_failed"),
             },
     )
     .eq("id", idSaida)

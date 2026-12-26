@@ -142,6 +142,19 @@ describe("sendMedia: a mídia nunca sai duas vezes", () => {
     await expect(sendMedia(PEDIDO)).resolves.toEqual({ id: "wamid-2", status: "sent" });
   });
 
+  it("recusa certa do POST: libera a chave e diz o motivo; sem o motivo, é incerta", async () => {
+    state.provedor.mockResolvedValue({
+      sent: false,
+      skipped: "envio_recusado",
+      recusa: "arquivo",
+    });
+    await expect(sendMedia(PEDIDO)).rejects.toThrow("whatsapp_evolution_recusou:arquivo");
+    expect(achar("evento-1")).toMatchObject({ situacao: "falhou" });
+    state.provedor.mockResolvedValue({ sent: false, skipped: "envio_recusado" });
+    await expect(sendMedia(PEDIDO)).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+    expect(achar("evento-1")).toMatchObject({ situacao: "incerto" });
+  });
+
   it("sem chave: recusa antes de qualquer envio (mídia nunca sai sem a trava)", async () => {
     await expect(sendMedia({ ...PEDIDO, externalId: " " })).rejects.toThrow(/obrigatórios/);
     expect(state.provedor).not.toHaveBeenCalled();

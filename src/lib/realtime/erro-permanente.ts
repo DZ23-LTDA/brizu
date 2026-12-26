@@ -39,6 +39,43 @@ export const MOTIVOS_PERMANENTES = [
     codigo: "whatsapp_conversation_not_found",
     motivo: "a conversa não existe neste estabelecimento",
   },
+  // a recusa certa do provedor: repetir o mesmo pedido dá a mesma recusa
+  {
+    codigo: "whatsapp_evolution_recusou:numero",
+    motivo: "o número não tem WhatsApp",
+  },
+  {
+    codigo: "whatsapp_evolution_recusou:arquivo",
+    motivo: "a Evolution não aceitou o tamanho ou o tipo do arquivo",
+  },
+  {
+    codigo: "whatsapp_evolution_recusou:formato",
+    motivo: "a Evolution não aceitou o pedido",
+  },
+  {
+    codigo: "whatsapp_evolution_recusou:acesso",
+    motivo: "a Evolution não aceitou a chave deste servidor",
+  },
+  {
+    codigo: "whatsapp_evolution_recusou:instancia",
+    motivo: "a instância do estabelecimento não existe na Evolution",
+  },
+  {
+    codigo: "whatsapp_meta_delivery_failed:janela",
+    motivo: "mais de 24 horas desde a última mensagem do cliente (131047)",
+  },
+  {
+    codigo: "whatsapp_meta_delivery_failed:token",
+    motivo: "o token da Meta venceu, é inválido ou não tem permissão",
+  },
+  {
+    codigo: "whatsapp_meta_delivery_failed:numero",
+    motivo: "a Meta não entrega a este número",
+  },
+  {
+    codigo: "whatsapp_meta_delivery_failed:pedido",
+    motivo: "a Meta recusou o pedido (parâmetro inválido ou ausente)",
+  },
 ] as const;
 
 /**

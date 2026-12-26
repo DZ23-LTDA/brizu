@@ -19,6 +19,8 @@ import {
   sendWhatsAppMedia,
 } from "@/lib/atendimento/whatsapp-media.functions";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
+import { AVISO_DE_ENVIO_INCERTO, avisoDeEnvio } from "@/lib/atendimento/aviso-de-envio";
+import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 import { AudioRecebido } from "./audio-recebido";
 import { NomeDoArquivo } from "./nome-de-arquivo";
@@ -154,7 +156,7 @@ interface ChatWindowProps {
   draft: string;
   setDraft: (val: string) => void;
   onSend: () => void;
-  onRetry: (body: string) => void;
+  onRetry: (mensagem: { id: string; body: string }) => void;
   sendPending: boolean;
   onAssume: () => void;
   onRelease: () => void;
@@ -683,27 +685,31 @@ export function ChatWindow({
               </div>
               {msg.direction === "outbound" && msg.status === "failed" && (
                 <div className="mt-2 border-t border-white/20 pt-2 text-xs">
-                  <p>{msg.error || "O provedor não confirmou o envio."}</p>
-                  {/* mídia não se reenvia daqui: o botão mandaria só a legenda como texto */}
-                  {msg.body && !msg.media_type && isOwnedByMe && (
+                  <p>{avisoDeEnvio(msg.error)}</p>
+                  {/* mídia não se reenvia daqui: o botão mandaria só a legenda como texto. O que
+                      pode ter saído também não: a pessoa confere antes */}
+                  {messages.some((m) => m.id === idDoReenvio(msg.id)) ? (
+                    <p className="mt-1">Reenviada mais abaixo.</p>
+                  ) : msg.body &&
+                    !msg.media_type &&
+                    isOwnedByMe &&
+                    avisoDeEnvio(msg.error) !== AVISO_DE_ENVIO_INCERTO ? (
                     <button
                       type="button"
                       className="mt-1 font-semibold underline underline-offset-2"
-                      onClick={() => onRetry(msg.body!)}
+                      onClick={() => onRetry({ id: msg.id, body: msg.body! })}
                       disabled={sendPending}
                     >
                       Tentar novamente
                     </button>
-                  )}
+                  ) : null}
                 </div>
               )}
               {msg.direction === "outbound" &&
                 msg.status === "queued" &&
                 msg.error?.startsWith("delivery_confirmation_pending:") && (
                   <p className="mt-2 border-t border-white/20 pt-2 text-xs">
-                    {msg.media_type
-                      ? "Não confirmamos o envio deste arquivo; confira no WhatsApp antes de reenviar. O sistema não repete sozinho, para o cliente não receber duas vezes."
-                      : "O provedor pode ter recebido esta mensagem. A equipe deve reconciliar o envio; o sistema não repetirá automaticamente para evitar duplicidade."}
+                    {AVISO_DE_ENVIO_INCERTO}
                   </p>
                 )}
             </div>

@@ -18,6 +18,7 @@ import {
   releaseConversation,
 } from "@/lib/atendimento/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
+import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import { suggestConversationReply } from "@/lib/atendimento/conversation-copilot.functions";
 import { buscaDoAtendimento } from "@/lib/comum/buscas-das-rotas";
 import { Card } from "@/components/ui/card";
@@ -284,8 +285,11 @@ function AtendimentoPage() {
       qc.invalidateQueries({ queryKey: ["atend-msgs", input.shopId, input.conversationId] });
       qc.invalidateQueries({ queryKey: ["atend-convs", input.shopId] });
     },
-    onError: (error: Error) =>
-      toast.error(mensagemDeErroParaTela(error, "Falha ao enfileirar mensagem.")),
+    onError: (error: Error, input) => {
+      toast.error(mensagemDeErroParaTela(error, "Falha ao enfileirar mensagem."));
+      // reenviada por outra pessoa: a conversa mostra a mensagem dela
+      qc.invalidateQueries({ queryKey: ["atend-msgs", input.shopId, input.conversationId] });
+    },
   });
 
   const assumeMut = useMutation({
@@ -487,10 +491,10 @@ function AtendimentoPage() {
                   }),
                 )
               }
-              onRetry={(body) =>
+              onRetry={({ id, body }) =>
                 // reenvio de uma mensagem antiga: não mexe no rascunho da caixa
                 comAlvo((alvo) =>
-                  sendMut.mutate({ ...alvo, body, clientRequestId: crypto.randomUUID() }),
+                  sendMut.mutate({ ...alvo, body, clientRequestId: idDoReenvio(id) }),
                 )
               }
               sendPending={sendMut.isPending}

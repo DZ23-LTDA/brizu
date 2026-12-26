@@ -59,6 +59,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
   METRICS: new Proxy({}, { get: (_t, k) => String(k) }),
 }));
 
+import { AVISOS_DE_ENVIO } from "@/lib/atendimento/aviso-de-envio";
 import { sendWhatsAppReply } from "@/lib/atendimento/whatsapp-inbox.functions";
 import { comCodigoEscondido } from "@/lib/link-do-horario.server";
 import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
@@ -337,13 +338,18 @@ describe("outbox: entrega com recibo", () => {
     expect(outbox()).toMatchObject({ status: "PENDING", last_error: "outbox_shop_scope_mismatch" });
   });
 
-  it("falha terminal (última tentativa): a mensagem aparece como 'failed' com o erro", async () => {
-    estado.sendText.mockRejectedValue(new Error("provedor_recusou"));
+  it("falha terminal (última tentativa): a equipe lê a frase, e o código fica na fila", async () => {
+    estado.sendText.mockRejectedValue(
+      new Error("whatsapp_evolution_delivery_failed:not_connected"),
+    );
     montar();
     estado.lote = [evento({ attempt_count: 4 })];
     await processOutboxBatch();
-    expect(mensagem()).toMatchObject({ status: "failed", error: "provedor_recusou" });
-    expect(outbox()).toMatchObject({ status: "DEAD_LETTER" });
+    expect(mensagem()).toMatchObject({ status: "failed", error: AVISOS_DE_ENVIO.desconectado });
+    expect(outbox()).toMatchObject({
+      status: "DEAD_LETTER",
+      last_error: "whatsapp_evolution_delivery_failed:not_connected",
+    });
   });
 });
 

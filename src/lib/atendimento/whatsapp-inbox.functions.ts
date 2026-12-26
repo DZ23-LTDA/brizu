@@ -67,7 +67,12 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
       _body: data.body,
       _template_id: data.templateId ?? null,
     } as never);
-    if (queueError) throw new Error(queueError.message);
+    if (queueError) {
+      // o id do reenvio é o mesmo para a equipe toda (id-do-reenvio.ts)
+      if (queueError.code === "23505")
+        throw new Error("Esta mensagem já foi reenviada por outra pessoa da equipe.");
+      throw new Error(queueError.message);
+    }
 
     const { data: message, error: messageError } = await supabase
       .from("whatsapp_messages")

@@ -46,12 +46,12 @@ vi.mock("@/lib/atendimento/evolution.server", () => ({
   ),
 }));
 
+import { NINGUEM_RESPONDEU } from "@/lib/atendimento/aviso-de-envio";
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 import { PULO_FORA_DO_PRAZO } from "@/lib/sofia/sofia-prazo";
 import {
   JANELA_DO_AVISO_MS,
-  NINGUEM_RESPONDEU,
   PULO_CONFERENCIA_FALHOU,
   PULO_JA_AVISADA,
   PULO_SEM_REGISTRO,

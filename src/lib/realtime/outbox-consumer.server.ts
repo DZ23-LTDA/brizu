@@ -21,7 +21,8 @@ import { logEvent, logError, metricCounter, METRICS } from "./observability.serv
 import { isDomainEventType, type OutboxChannel } from "./event-types";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.server";
-import { AVISO_DE_ENVIO_PERMANENTE, motivoPermanente } from "./erro-permanente";
+import { avisoDeEnvio } from "@/lib/atendimento/aviso-de-envio";
+import { motivoPermanente } from "./erro-permanente";
 
 // ─── Retry Policy ───────────────────────────────────────────────────────────
 
@@ -146,6 +147,7 @@ async function saveDeadLetter(data: TablesInsert<"dead_letter_events">): Promise
   if (result.error || !result.data) throw new Error("outbox_dead_letter_persistence_failed");
 }
 
+/** `error` é a frase que a equipe lê; o código fica em last_error e na dead-letter. */
 async function markLinkedWhatsAppMessageFailed(row: OutboxRow, error: string): Promise<void> {
   if (row.event_type !== "WHATSAPP_REPLY_REQUESTED") return;
   const messageId = row.payload.message_id;
@@ -345,7 +347,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
           attempt_count: row.attempt_count,
         });
       }
-      await markLinkedWhatsAppMessageFailed(row, AVISO_DE_ENVIO_PERMANENTE);
+      await markLinkedWhatsAppMessageFailed(row, avisoDeEnvio(errorMsg));
       await saveState(row, {
         status: "DEAD_LETTER",
         last_error: permanente,
@@ -382,7 +384,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
         });
       }
 
-      await markLinkedWhatsAppMessageFailed(row, errorMsg);
+      await markLinkedWhatsAppMessageFailed(row, avisoDeEnvio(errorMsg));
 
       await saveState(row, {
         status: "DEAD_LETTER",

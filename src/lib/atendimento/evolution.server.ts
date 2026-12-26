@@ -49,7 +49,7 @@ export function evolutionConfigurada(): boolean {
 }
 
 /**
- * R50 lote 4a: o POST foi feito e certamente não saiu (envioCertamenteNaoSaiu).
+ * R50 lote 4a: o POST foi feito e certamente não saiu (motivoDaRecusa).
  * "send_error" segue sendo o incerto: pode ter saído.
  */
 const ENVIO_RECUSADO = "envio_recusado";
@@ -65,7 +65,40 @@ function getConfig() {
   return { apiKey, baseUrl: baseUrl.replace(/\/$/, "") };
 }
 
+/** Por que a Evolution não enviou, quando é certo que nada saiu. */
+export type MotivoDaRecusa =
+  | "numero"
+  | "arquivo"
+  | "formato"
+  | "acesso"
+  | "instancia"
+  | "passageiro";
+
+/**
+ * Um 400 da Evolution (v2.3.7) nem sempre é recusa: sendMessageWithTyping envia e só depois
+ * grava no banco dela, e um erro em qualquer ponto vira 400 com o texto do erro. Só dois
+ * formatos provam que nada saiu, porque nascem antes do envio: o número sem WhatsApp
+ * (`message: [{ exists: false }]`) e o pedido fora do esquema (`message: [[...]]`).
+ */
+function recusaNoCorpo(corpo: string): "numero" | "formato" | null {
+  let motivo: unknown;
+  try {
+    const lido = JSON.parse(corpo) as { response?: { message?: unknown } } | null;
+    const lista = lido?.response?.message;
+    motivo = Array.isArray(lista) ? lista[0] : null;
+  } catch {
+    return null;
+  }
+  if (Array.isArray(motivo)) return "formato";
+  const semWhatsApp =
+    typeof motivo === "object" &&
+    motivo !== null &&
+    (motivo as { exists?: unknown }).exists === false;
+  return semWhatsApp ? "numero" : null;
+}
+
 export class EvolutionApiError extends Error {
+  readonly recusa: "numero" | "formato" | null;
   constructor(
     public readonly status: number,
     public readonly path: string,
@@ -73,6 +106,7 @@ export class EvolutionApiError extends Error {
   ) {
     super(`Evolution ${path} ${status}: ${detail.slice(0, 500)}`);
     this.name = "EvolutionApiError";
+    this.recusa = status === 400 ? recusaNoCorpo(detail) : null;
   }
 }
 
@@ -104,19 +138,20 @@ function codigoDeRede(error: unknown): string | undefined {
  * R50 lote 4a: o envio certamente NÃO saiu? A Evolution não tem chave de
  * idempotência no sendText (o DTO só traz number, text, delay, quoted,
  * linkPreview e mentions): repetir um POST que pode ter saído duplica a
- * mensagem ao cliente. Certamente não saiu: a Evolution recusou o pedido (4xx,
- * menos 408), pediu para esperar (429) ou a conexão nem abriu (recusada, DNS).
- * Prazo estourado, conexão caída no meio (ECONNRESET), 5xx, 408 e qualquer
- * outro erro são incertos: a mensagem pode ter saído.
+ * mensagem ao cliente. Certamente não saiu: a Evolution recusou o pedido (400
+ * com a prova no corpo, 401, 403, 404, 413, 415), pediu para esperar (429) ou a
+ * conexão nem abriu (recusada, DNS). Prazo estourado, conexão caída no meio
+ * (ECONNRESET), 5xx, 408, os outros 4xx e qualquer outro erro são incertos
+ * (null): a mensagem pode ter saído.
  */
-function envioCertamenteNaoSaiu(error: unknown): boolean {
-  if (error instanceof EvolutionApiError) {
-    return (
-      error.status === 429 || (error.status >= 400 && error.status < 500 && error.status !== 408)
-    );
-  }
-  const codigo = codigoDeRede(error);
-  return codigo !== undefined && REDE_SEM_CONEXAO.has(codigo);
+function motivoDaRecusa(error: unknown): MotivoDaRecusa | null {
+  if (envioPodeTentarDeNovo(error)) return "passageiro";
+  if (!(error instanceof EvolutionApiError)) return null;
+  const { status } = error;
+  if (status === 400) return error.recusa;
+  if (status === 401 || status === 403) return "acesso";
+  if (status === 404) return "instancia";
+  return status === 413 || status === 415 ? "arquivo" : null;
 }
 
 /** Pode tentar de novo um envio (POST que não se repete com segurança)? Só o 429 e a conexão que não abriu. */
@@ -394,7 +429,7 @@ export async function sendTextForShop(
   to: string,
   text: string,
   options: OpcoesDeEnvio,
-): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
+): Promise<{ sent: boolean; skipped?: string; recusa?: MotivoDaRecusa; externalId?: string }> {
   // portão da finalidade (F27-10): sem aceite vigente (oferta), sem quem pediu
   // para sair (avaliação) e sem finalidade, nada sai
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
@@ -427,7 +462,10 @@ export async function sendTextForShop(
   } catch (e) {
     // certamente não saiu: quem chamou pode tentar de novo. Fora isso, incerto
     logger.error("[evolution.sendTextForShop] provider request failed", { shopId });
-    return { sent: false, skipped: envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error" };
+    const recusa = motivoDaRecusa(e);
+    return recusa
+      ? { sent: false, skipped: ENVIO_RECUSADO, recusa }
+      : { sent: false, skipped: "send_error" };
   }
 }
 
@@ -503,7 +541,7 @@ export async function sendMediaForShopNaFila(
         caption?: string;
       }
   ) & { finalidade: FinalidadeDoEnvio },
-): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
+): Promise<{ sent: boolean; skipped?: string; recusa?: MotivoDaRecusa; externalId?: string }> {
   // portão da finalidade (F27-10): áudio e mídia também
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
   const bloqueio = await motivoDeBloqueio(shopId, opts?.finalidade);
@@ -546,7 +584,10 @@ export async function sendMediaForShopNaFila(
     return { sent: true, externalId };
   } catch (e) {
     logger.error("[evolution.sendMediaForShopNaFila] provider request failed", { shopId });
-    return { sent: false, skipped: envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error" };
+    const recusa = motivoDaRecusa(e);
+    return recusa
+      ? { sent: false, skipped: ENVIO_RECUSADO, recusa }
+      : { sent: false, skipped: "send_error" };
   }
 }
 
@@ -616,7 +657,7 @@ export async function sendMediaForShop(
     return { sent: true };
   } catch (e) {
     logger.error("[evolution.sendMediaForShop] failed", e, { shopId });
-    const motivo = envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error";
+    const motivo = motivoDaRecusa(e) ? ENVIO_RECUSADO : "send_error";
     return { sent: false, skipped: `${motivo}:${(e as Error).message}` };
   }
 }
@@ -643,7 +684,7 @@ export async function sendAudioForShop(
       : { sent: true };
   } catch (e) {
     logger.error("[evolution.sendAudioForShop] failed", e, { shopId });
-    const motivo = envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error";
+    const motivo = motivoDaRecusa(e) ? ENVIO_RECUSADO : "send_error";
     return { sent: false, skipped: `${motivo}:${(e as Error).message}` };
   }
 }

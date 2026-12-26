@@ -23,6 +23,16 @@ describe("desfecho do envio da Meta", () => {
     expect(r).toMatchObject({ sent: false, incerto, limite });
   });
 
+  it("5xx com código de recusa continua incerto: nem limite nem recusa", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: { code: 131047 } }), { status: 500 })),
+    );
+    const r = await sendMetaText(envio);
+    expect(r).toMatchObject({ sent: false, incerto: true });
+    expect([r.limite, r.recusa]).toEqual([false, undefined]);
+  });
+
   it("rede caiu: incerto", async () => {
     vi.stubGlobal(
       "fetch",

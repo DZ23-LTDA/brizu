@@ -17,9 +17,29 @@ interface MetaSendResult {
    * Meta recusou (4xx): nada saiu.
    */
   incerto?: boolean;
-  /** 429: limite de envio da Meta; nada saiu, dá para tentar mais tarde. */
+  /** Limite de envio da Meta (429 ou o código dela); nada saiu, dá para tentar mais tarde. */
   limite?: boolean;
+  /** Recusa que se repetiria no mesmo pedido. Sem ela, vale tentar de novo mais tarde. */
+  recusa?: "janela" | "token" | "numero" | "pedido";
 }
+
+/**
+ * Códigos de erro da Meta, conferidos em 26/12/2026 na documentação oficial
+ * (developers.facebook.com, WhatsApp Business Platform, Error codes).
+ */
+const META_LIMITES = new Set([4, 80007, 130429, 131048, 131056]);
+const META_RECUSAS = new Map<unknown, NonNullable<MetaSendResult["recusa"]>>([
+  [131047, "janela"], // mais de 24 horas desde a última mensagem do cliente
+  [0, "token"],
+  [190, "token"], // token vencido ou inválido
+  [10, "token"],
+  [131005, "token"], // o token não tem a permissão de enviar
+  [131021, "numero"], // o destinatário é o próprio número
+  [131026, "numero"], // não entregável: o número não recebe pelo WhatsApp
+  [100, "pedido"],
+  [131008, "pedido"], // falta um parâmetro
+  [131009, "pedido"], // parâmetro com valor inválido
+]);
 
 /**
  * Envia uma mensagem de texto simples via Meta Cloud API.
@@ -55,12 +75,21 @@ export async function sendMetaText(input: MetaSendTextInput): Promise<MetaSendRe
     const data = await response.json();
 
     if (!response.ok) {
+      // 5xx e 408 (tempo esgotado no caminho): o pedido pode ter sido processado
+      if (response.status >= 500 || response.status === 408)
+        return {
+          sent: false,
+          error: data.error?.message || response.statusText,
+          incerto: true,
+          limite: false,
+        };
+      const codigo = data.error?.code;
       return {
         sent: false,
         error: data.error?.message || response.statusText,
-        // 5xx e 408 (tempo esgotado no caminho): o pedido pode ter sido processado
-        incerto: response.status >= 500 || response.status === 408,
-        limite: response.status === 429,
+        incerto: false,
+        limite: response.status === 429 || META_LIMITES.has(codigo),
+        recusa: META_RECUSAS.get(codigo) ?? (response.status === 401 ? "token" : undefined),
       };
     }
 
