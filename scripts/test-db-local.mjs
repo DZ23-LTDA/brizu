@@ -302,6 +302,8 @@ const USUARIO = new Map([
   // teste-gratis-por-responsavel: um teste só por conta, e-mail e documento, e reivindicação sem equipe ativa
   // (20261124003340, R64); os gatilhos liberam session_user = postgres, então a prova vai via authenticator
   ["tests/sql/teste-gratis-por-responsavel.sql", "supabase_admin"],
+  // plano-vencido-encerra-o-que-existe: vencido encerra o que já existe, suspenso não (20261124003389, R64)
+  ["tests/sql/plano-vencido-encerra-o-que-existe.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

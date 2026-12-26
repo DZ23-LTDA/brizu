@@ -6,8 +6,9 @@ import { navegadorLogado } from "./support/equipe-de-teste";
 /**
  * Loja em modo de leitura (jornada J7 do G0-E2E), no navegador real: com a
  * assinatura cancelada, a dona e a recepção veem o aviso de modo de leitura, a
- * Agenda continua mostrando o agendamento (a leitura fica aberta), mas confirmar,
- * abrir comanda e abrir o caixa são recusados com frase (nunca erro cru); o
+ * Agenda continua mostrando o agendamento e deixando encerrar o que já existe (provado no
+ * banco em tests/sql/plano-vencido-encerra-o-que-existe.sql), mas abrir comanda avulsa e
+ * abrir o caixa são recusados com frase (nunca erro cru); o
  * visitante do /agendar lê que a loja não está recebendo agendamentos. O executor
  * confere no banco que nada gravou (o agendamento segue pendente; nenhuma comanda,
  * nenhum caixa, nenhum agendamento novo).
@@ -32,7 +33,8 @@ const TOKEN = process.env.E2E_LEITURA_TOKEN ?? "";
 const LOJA = `CI E2E Leitura ${TOKEN}`;
 const CLIENTE = "Cliente E2E Leitura";
 // o texto único da área da loja para o modo de leitura (src/lib/comum/mensagem-de-erro.ts)
-const AVISO = "Sua conta está em modo de leitura — escolha um plano para alterar";
+const AVISO =
+  "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.";
 
 test.beforeAll(() => {
   assertMutableE2ETarget("loja em modo de leitura");
@@ -48,7 +50,7 @@ async function avisoDepois(page: Page, acao: () => Promise<void>): Promise<strin
   const antes = await avisos.count();
   await acao();
   await expect(avisos).toHaveCount(antes + 1, { timeout: 30_000 });
-  return (await avisos.last().innerText()).trim();
+  return (await avisos.last().locator("[data-title]").innerText()).trim();
 }
 
 /** A dona ou a recepção: lê a loja, e cada gravação é recusada com frase. */
@@ -62,7 +64,7 @@ async function equipeLeSemGravar(page: Page) {
     page.getByRole("status").filter({ hasText: "Sua conta está em modo de leitura" }).first(),
   ).toBeVisible({ timeout: 30_000 });
 
-  // a Agenda continua lendo; confirmar é recusado e o cartão segue pendente
+  // a Agenda continua lendo, com o botão de confirmar o que já estava marcado
   await page.goto("/admin/agenda");
   await page.getByLabel("Data").fill(amanha);
   await page.getByRole("tab", { name: "Por situação", exact: true }).click();
@@ -78,9 +80,6 @@ async function equipeLeSemGravar(page: Page) {
     .getAttribute("data-atendimento");
   expect(id, "o botão Confirmar devia estar dentro do cartão do atendimento").toBeTruthy();
   const cartao = page.locator(`[data-atendimento="${id}"]`);
-  expect(await avisoDepois(page, () => confirmar.click())).toBe(AVISO);
-  // recusado: o mesmo cartão segue pendente, com o "Confirmar"
-  await expect(confirmar).toHaveCount(1);
   await expect(cartao).toHaveAccessibleName(`10:00, ${CLIENTE}, Aguardando`);
 
   // abrir comanda é recusado com o mesmo texto único do modo de leitura (a2a1c287)

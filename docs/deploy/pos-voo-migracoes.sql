@@ -903,6 +903,34 @@ select case
            has_table_privilege('authenticated', 'public.shop_members', 'DELETE') as dona_remove
   ) passo75;
 
+-- 107) TRAVA: com o plano vencido, o que já existe é encerrado (20261124003389). Dá ERRO e mostra o que falta. Também prova
+--      que suspenso ou bloqueado pela plataforma não entra na exceção. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: o plano vencido encerra o que existe'
+            else ('BLOQUEADOR plano vencido: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select f.nome || ' não usa a exceção' as que
+          from unnest(array['public.brizu_mudar_status_atendimento', 'public.brizu_checkin_atendimento',
+                            'public.brizu_mover_atendimento', 'private.brizu_remarcar_nucleo', 'public.dz23_cancel_comanda',
+                            'public.consume_package_session', 'private.brizu_agenda_exige_plano']) as f(nome)
+         where (select p.prosrc from pg_proc p where p.oid = f.nome::regproc) !~ 'brizu_pode_encerrar|brizu_so_vencido'
+        union all
+        select 'falta o gatilho brizu_vencido_so_desativa'
+         where not exists (select 1 from pg_trigger t where t.tgrelid = 'public.professionals'::regclass
+                              and t.tgname = 'brizu_vencido_so_desativa' and t.tgenabled = 'O')
+        union all
+        select count(*) || ' suspenso(s) ou bloqueado(s) na exceção'
+          from public.shops s
+         where private.brizu_so_vencido(s.id)
+           and (s.suspensa_em is not null
+                or exists (select 1 from public.subscription_overrides v
+                            where v.shop_id = s.id and v.active and v.action in ('cancel', 'block')
+                              and (v.expires_at is null or v.expires_at > now())))
+        having count(*) > 0
+      ) o
+  ) passo107;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

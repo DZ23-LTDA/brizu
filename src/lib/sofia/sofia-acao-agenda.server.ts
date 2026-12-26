@@ -367,6 +367,7 @@ const CODIGO_MOVER: Record<string, string> = {
   DATA_INVALIDA: "invalid_date",
   ESTADO_INVALIDO: "already_closed",
   LOJA_SOMENTE_LEITURA: "loja_somente_leitura",
+  LIMITE_DO_MODO_DE_LEITURA: "prazo_maximo",
   PROFISSIONAL_INVALIDO: "professional_required",
   // o destino não faz o serviço do atendimento (20261124003025)
   PROFISSIONAL_NAO_ATENDE: "professional_service_mismatch",

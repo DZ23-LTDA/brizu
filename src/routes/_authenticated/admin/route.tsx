@@ -14,7 +14,7 @@ import {
   PanelLeftOpen,
   Loader2,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { useAlturaDoCabecalho } from "@/hooks/use-altura-do-cabecalho";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -65,6 +65,9 @@ import {
   papeisDoContextoAtivoAdmin,
 } from "@/lib/conta/papeis-do-contexto-admin";
 import { logoutWithLocalCleanup } from "@/lib/conta/logout";
+
+// traz o sonner: só baixa com o plano vencido
+const RegularizarNosAvisos = lazy(() => import("@/components/admin/regularizar-nos-avisos"));
 
 export const Route = createFileRoute("/_authenticated/admin")({
   ssr: false,
@@ -213,7 +216,11 @@ function AdminLayout() {
   const shopName =
     shop?.name ?? (loading ? "Carregando..." : precisaEscolher ? "Escolha a loja" : "Painel");
   // selo pelo estado que o banco resolve (cancelado, inadimplente, teste...)
-  const seloPlano = rotuloDoPlano(useEstadoDoPlano(shop?.id));
+  const estadoDoPlano = useEstadoDoPlano(shop?.id);
+  const seloPlano = rotuloDoPlano(estadoDoPlano);
+  const podeEscolherPlano = contextualRoles.some(
+    (papel) => papel === "owner" || papel === "manager",
+  );
 
   if (rolesError) return <RolesLoadError onRetry={retryRoles} />;
 
@@ -362,12 +369,12 @@ function AdminLayout() {
                   (papel) => papel === "owner" || papel === "admin",
                 )}
               >
-                <TrialBanner
-                  shopId={shop?.id}
-                  podeEscolherPlano={contextualRoles.some(
-                    (papel) => papel === "owner" || papel === "manager",
-                  )}
-                />
+                <TrialBanner shopId={shop?.id} podeEscolherPlano={podeEscolherPlano} />
+                {podeEscolherPlano && estadoDoPlano?.access === "RESTRICTED" && (
+                  <Suspense fallback={null}>
+                    <RegularizarNosAvisos />
+                  </Suspense>
+                )}
               </AvisoForaDoAr>
               {/* As telas de loja só montam com a loja admin resolvida: nada consulta
                   ou grava sem loja (nem durante o carregamento, nem sem escolha). */}

@@ -265,7 +265,7 @@ function ProtectionPage() {
             )}
             {emModoDeLeitura && (
               <p id="motivo-sem-salvar" className="text-sm text-muted-foreground">
-                {AVISO_CONTA_SO_LEITURA}.
+                {AVISO_CONTA_SO_LEITURA}
               </p>
             )}
             <Button

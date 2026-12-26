@@ -1,4 +1,5 @@
 // Pacotes — compra e consumo de sessões
+import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -190,7 +191,7 @@ export function mensagemDaBaixaDePacote(code: string): string {
     case "forbidden":
       return "Só a dona, a gerência ou a recepção pode dar baixa em sessão de pacote.";
     case "read_only":
-      return "A loja está em modo leitura (plano vencido): não dá para dar baixa agora.";
+      return AVISO_CONTA_SO_LEITURA;
     case "not_found":
       return "Pacote não encontrado.";
     case "not_active":

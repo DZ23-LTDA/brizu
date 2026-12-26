@@ -66,11 +66,12 @@ BEGIN
   INSERT INTO ids VALUES ('alvo_item', v_i);
   INSERT INTO public.comandas (shop_id, status, total_cents, closed_at) VALUES (v_loja, 'closed', 900, now() - interval '3 days')
     RETURNING id INTO v_c; INSERT INTO ids VALUES ('fechada_antiga', v_c);
-  -- loja em modo SOMENTE LEITURA (teste vencido há 60 dias, sem assinatura), com a
+  -- loja em modo SOMENTE LEITURA (suspensa; só vencida, encerraria o que existe: 20261124003389), com a
   -- mesma dona e a mesma recepção, uma comanda aberta e um item
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
   VALUES (v_dona, 'Prova Ação RO', 'prova-acao-ro-' || replace(v_dona::text, '-', ''), now() - interval '60 days')
   RETURNING id INTO v_c; INSERT INTO ids VALUES ('loja_ro', v_c);
+  UPDATE public.shops SET suspensa_em = now() WHERE id = v_c;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_c, v_dona, 'owner'), (v_c, v_recep, 'reception')
   ON CONFLICT DO NOTHING;
   INSERT INTO public.comandas (shop_id, status, total_cents, opened_at) VALUES (pg_temp.id('loja_ro'), 'open', 300, now())

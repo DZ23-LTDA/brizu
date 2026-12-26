@@ -17060,6 +17060,10 @@ export type Database = {
           nacional: string
         }[]
       }
+      brizu_pode_encerrar: {
+        Args: { _shop_id: string }
+        Returns: boolean
+      }
       brizu_plataforma_concluir_loja: {
         Args: { _ator: string; _chave: string; _dono: string }
         Returns: Json

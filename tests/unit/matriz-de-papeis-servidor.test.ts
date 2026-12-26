@@ -261,7 +261,8 @@ function sessao(papel: string) {
         estado.jaCancelado = true;
         return { data: [{ ok: true, error: ja ? "already_canceled" : null }], error: null };
       }
-      if (nome === "dz23_can_write") return { data: estado.podeEscrever, error: null };
+      if (nome === "dz23_can_write" || nome === "brizu_pode_encerrar")
+        return { data: estado.podeEscrever, error: null };
       if (nome === "brizu_dona_da_loja")
         return {
           data: args._shop_id === LOJA && args._user_id === uid && DONA.has(papel),

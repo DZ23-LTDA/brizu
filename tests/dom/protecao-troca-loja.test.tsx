@@ -164,7 +164,7 @@ describe("Proteção de receita na troca de loja", () => {
     expect(salvar).toHaveProperty("disabled", true);
     expect(salvar.getAttribute("aria-describedby")).toBe("motivo-sem-salvar");
     expect(document.getElementById("motivo-sem-salvar")?.textContent).toBe(
-      "Sua conta está em modo de leitura — escolha um plano para alterar.",
+      "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.",
     );
     expect(screen.getByLabelText("Janela grátis (h)")).toHaveProperty("disabled", true);
     expect(
@@ -189,7 +189,7 @@ describe("Proteção de receita na troca de loja", () => {
     renderizar();
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(toast.error).toHaveBeenCalledWith(
-      "Sua conta está em modo de leitura — escolha um plano para alterar",
+      "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.",
     );
   });
 

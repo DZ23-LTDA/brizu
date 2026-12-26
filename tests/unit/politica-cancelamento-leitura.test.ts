@@ -156,6 +156,8 @@ describe("getCancellationPolicy é só leitura", () => {
       "20261124003373_brizu_comissao_e_cancelamento_do_proprio.sql",
       // F20: recria funções vigentes (a prontidão e o onboarding citam a política); DEFAULT só de parâmetros de função
       "20261124003035_brizu_duracao_zero_no_motor.sql",
+      // recria as funções da agenda para o plano vencido encerrar o que existe; a tabela não muda
+      "20261124003389_brizu_plano_vencido_encerra_o_que_existe.sql",
       // enabled passa a nascer desligado
       A_2710,
     ];

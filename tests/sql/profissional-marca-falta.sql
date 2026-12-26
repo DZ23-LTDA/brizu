@@ -70,10 +70,11 @@ BEGIN
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
   VALUES (v_dona_b, 'Prova falta B', 'prova-pf-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
-  -- loja R: assinatura cancelada, em modo leitura
+  -- loja R: suspensa pela plataforma (só vencida, ela encerraria o que existe: 20261124003389)
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, plan_status)
   VALUES (v_dona_r, 'Prova falta R', 'prova-pf-r-' || replace(v_dona_r::text, '-', ''), NULL, 'canceled')
   RETURNING id INTO v_loja_r;
+  UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja_r;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_recep, 'reception'),
     (v_loja, v_ana, 'professional'), (v_loja, v_beto, 'professional'),

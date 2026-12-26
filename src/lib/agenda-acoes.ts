@@ -104,6 +104,8 @@ export function mensagemDoMover(code: string, fuso: string, ate?: string | null)
       return "Esse profissional não faz este serviço. Escolha outro profissional ou ajuste os serviços dele no cadastro.";
     case "LOJA_SOMENTE_LEITURA":
       return MENSAGEM_LOJA_SOMENTE_LEITURA;
+    case "LIMITE_DO_MODO_DE_LEITURA":
+      return "Enquanto o plano não é regularizado, dá para remarcar para até 30 dias à frente ou até a data que já estava marcada.";
     case "SEM_SESSAO":
       return MENSAGEM_SESSAO_EXPIRADA;
     case "NAO_ENCONTRADO":

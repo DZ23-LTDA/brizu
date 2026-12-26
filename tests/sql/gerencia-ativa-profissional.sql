@@ -5,7 +5,7 @@
 --   * dona, sócia e gerente mudam a situação; recepção, profissional, gerente de OUTRA loja e a conta sem
 --     sessão recebem recusa, e nada muda;
 --   * a gerente continua sem escrita direta em professionals (UPDATE muda zero linhas);
---   * com o plano vencido, recusa LOJA_SOMENTE_LEITURA;
+--   * com o plano vencido, desativa e não reativa (20261124003389); suspenso pela plataforma, recusa os dois;
 --   * reativar acima do limite do plano recusa; desativar segue livre; abaixo do limite, reativa.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -113,14 +113,26 @@ BEGIN
     RAISE EXCEPTION 'uma tentativa recusada mudou profissional';
   END IF;
 
-  -- plano vencido: recusa e não muda
+  -- plano vencido (20261124003389): desativa, e não reativa
   SET LOCAL session_replication_role = replica;
   UPDATE public.shops SET trial_ends_at = now() - interval '1 day' WHERE id = v_loja;
   SET LOCAL session_replication_role = origin;
-  v_res := pg_temp.muda_como(v_gerente, v_loja, v_ana, false);
-  IF v_res <> 'LOJA_SOMENTE_LEITURA' OR NOT (SELECT active FROM public.professionals WHERE id = v_ana) THEN
-    RAISE EXCEPTION 'com o plano vencido devia recusar, veio %', v_res;
+  v_res := concat_ws(',', pg_temp.muda_como(v_gerente, v_loja, v_ana, false), pg_temp.muda_como(v_gerente, v_loja, v_ana, true));
+  IF v_res <> 'ok,LOJA_SOMENTE_LEITURA' OR (SELECT active FROM public.professionals WHERE id = v_ana) THEN
+    RAISE EXCEPTION 'com o plano vencido devia só desativar, veio %', v_res;
   END IF;
+  -- suspenso pela plataforma: nem uma coisa nem outra
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja;
+  SET LOCAL session_replication_role = origin;
+  v_res := concat_ws(',', pg_temp.muda_como(v_gerente, v_loja, v_beto, false), pg_temp.muda_como(v_gerente, v_loja, v_ana, true));
+  IF v_res <> 'LOJA_SOMENTE_LEITURA,LOJA_SOMENTE_LEITURA'
+     OR NOT (SELECT active FROM public.professionals WHERE id = v_beto) THEN
+    RAISE EXCEPTION 'suspenso devia recusar os dois, veio %', v_res;
+  END IF;
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.shops SET suspensa_em = NULL WHERE id = v_loja;
+  SET LOCAL session_replication_role = origin;
 
   -- plano pago com limite de 1 profissional ativo (o menor plano)
   SET LOCAL session_replication_role = replica;

@@ -26,6 +26,8 @@ INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone, phone
    '61999990000', 'Rua 1', 'Brasília', 'DF'),
   (pg_temp.id(200), pg_temp.id(2), 'Link B', 'verif-link-b', 'canceled', 'America/Sao_Paulo',
    NULL, NULL, NULL, NULL);
+-- suspensa pela plataforma: só vencida, ela encerraria o que existe (20261124003389)
+UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id(200);
 INSERT INTO public.barber_cancellation_policies
   (shop_id, free_window_hours, partial_window_hours, partial_percent, no_show_percent, enabled)
 VALUES (pg_temp.id(100), 24, 2, 50, 100, true);
@@ -90,7 +92,7 @@ BEGIN
   FOR i IN 1..11 LOOP
     PERFORM public.brizu_criar_link_do_horario(pg_temp.id(3000 + i), pg_temp.h(i));
   END LOOP;
-  -- segundo link do mesmo horário e o da loja sem plano
+  -- segundo link do mesmo horário e o da loja suspensa
   PERFORM public.brizu_criar_link_do_horario(pg_temp.id(3001), pg_temp.h(111));
   PERFORM public.brizu_criar_link_do_horario(pg_temp.id(3020), pg_temp.h(20));
   IF public.brizu_criar_link_do_horario(pg_temp.id(3005), pg_temp.h(55))
@@ -208,13 +210,13 @@ BEGIN
   END IF;
 END $reaberto$;
 
--- loja sem plano: não cancela pelo link
+-- loja suspensa: não cancela pelo link
 SET LOCAL ROLE service_role;
 DO $recusa_b$
 DECLARE r text := public.brizu_link_cancelar(pg_temp.h(20));
 BEGIN
   IF r <> 'loja_indisponivel' THEN
-    RAISE EXCEPTION 'FALHOU: loja sem plano gravou pelo link = %', r;
+    RAISE EXCEPTION 'FALHOU: loja suspensa gravou pelo link = %', r;
   END IF;
 END $recusa_b$;
 RESET ROLE;

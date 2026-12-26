@@ -213,7 +213,7 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
     };
 
     it.each([
-      ["plano vencido", false, /modo de leitura — escolha um plano/],
+      ["plano vencido", false, /regularizado pela dona/],
       ["registro sumiu ou sem permissão", true, /não existe mais ou você não tem permissão/],
       ["motivo não conferido", null, /não deu para conferir o motivo agora/],
     ])("editar, %s: mostra a recusa e mantém o formulário aberto", async (_c, pode, texto) => {
@@ -233,7 +233,7 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
       await abrirLista();
       fireEvent.click(screen.getAllByRole("button", { name: "Excluir registro" })[0]!);
       fireEvent.click(await screen.findByRole("button", { name: "Excluir" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("escolha um plano");
+      expect(await screen.findByRole("alert")).toHaveTextContent("regularizado pela dona");
       expect(avisos.ok).not.toHaveBeenCalled();
     });
 
@@ -245,7 +245,7 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
       fireEvent.change(screen.getByLabelText("Nome *"), { target: { value: "Novo" } });
       fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
       await waitFor(() =>
-        expect(avisos.erro).toHaveBeenCalledWith(expect.stringMatching(/escolha um plano/)),
+        expect(avisos.erro).toHaveBeenCalledWith(expect.stringMatching(/regularizado pela dona/)),
       );
       expect(avisos.ok).not.toHaveBeenCalled();
     });

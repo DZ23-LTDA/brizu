@@ -36,7 +36,7 @@ describe("mensagemDeErroParaTela", () => {
 
   it("o aviso do modo de leitura é o texto combinado", () => {
     expect(AVISO_CONTA_SO_LEITURA).toBe(
-      "Sua conta está em modo de leitura — escolha um plano para alterar",
+      "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.",
     );
   });
 

@@ -26,8 +26,9 @@
 import { MENSAGEM_DURACAO_ZERO } from "@/lib/agenda/expediente/horario-valido";
 import { mensagemConhecidaDeAuth } from "@/lib/conta/erro-de-autenticacao";
 
+/** vale para a dona e para a equipe: diz o motivo e quem resolve; o botão vem de regularizar-nos-avisos */
 export const AVISO_CONTA_SO_LEITURA =
-  "Sua conta está em modo de leitura — escolha um plano para alterar";
+  "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.";
 /** a mesma recusa, para quem não é da loja (cliente no agendamento e no check-in) */
 const AVISO_LOJA_SEM_ALTERACOES_PUBLICO =
   "A loja não está aceitando agendamentos nem alterações pelo site agora. Fale com a loja.";

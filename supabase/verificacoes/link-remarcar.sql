@@ -29,6 +29,8 @@ INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUE
   (pg_temp.id(100), pg_temp.id(1), 'Remarca A', 'verif-remarca-a', 'active', 'America/Sao_Paulo'),
   (pg_temp.id(200), pg_temp.id(2), 'Remarca B', 'verif-remarca-b', 'canceled', 'America/Sao_Paulo'),
   (pg_temp.id(300), pg_temp.id(3), 'Remarca C', 'verif-remarca-c', 'active', 'America/Sao_Paulo');
+-- suspensa pela plataforma: só vencida, ela encerraria o que existe (20261124003389)
+UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id(200);
 INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
 SELECT pg_temp.id(s), d, '08:00', '20:00', false
   FROM unnest(ARRAY[100, 200, 300]) s, generate_series(0, 6) d
@@ -59,7 +61,7 @@ SELECT pg_temp.id(3000 + n), pg_temp.id(s), pg_temp.id(s + 1), pg_temp.id(s + 3)
     (3, 100, pg_temp.t(6, 9)),        -- pago online
     (4, 100, now() + interval '5 hours'),  -- dentro da janela com taxa
     (5, 100, pg_temp.t(6, 13)),       -- token revogado
-    (6, 200, pg_temp.t(5, 9)),        -- loja sem plano
+    (6, 200, pg_temp.t(5, 9)),        -- loja suspensa
     (7, 300, pg_temp.t(5, 9))         -- sem taxa, dentro da janela de remarcar
   ) v(n, s, i);
 SET LOCAL session_replication_role = origin;
@@ -101,7 +103,7 @@ BEGIN
     ('janela com taxa', 4, pg_temp.t(8, 9), 'janela'),
     ('token revogado', 5, pg_temp.t(8, 9), 'invalido'),
     ('token errado', 99, pg_temp.t(8, 9), 'invalido'),
-    ('loja sem plano', 6, pg_temp.t(8, 9), 'loja_indisponivel'),
+    ('loja suspensa', 6, pg_temp.t(8, 9), 'loja_indisponivel'),
     ('janela sem taxa', 7, pg_temp.t(12, 9), 'janela')
   ) v(nome, n, quando, esperado) LOOP
     r := public.brizu_link_remarcar(pg_temp.h(caso.n), caso.quando);

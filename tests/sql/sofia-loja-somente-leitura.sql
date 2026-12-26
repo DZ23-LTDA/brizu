@@ -2,7 +2,8 @@
 -- somente leitura recebe 'shop_read_only', e a garantia continua sendo o gatilho
 -- brizu_agenda_exige_plano (20261124001340). Com dados criados na transação:
 --   1. loja ativa (em teste): a Sofia remarca e marca (com e sem profissional);
---   2. loja somente leitura (assinatura cancelada): remarcar, marcar pela
+--   2. loja somente leitura (suspensa; só vencida, ela remarcaria o que já existe,
+--      20261124003389): remarcar, marcar pela
 --      reserva da mensagem e o "qualquer profissional" recusam com
 --      'shop_read_only', sem gravar nada; cancelar continua livre (a regra da
 --      cancel_appointment da 20261124002330, que não tem portão de escrita);
@@ -94,10 +95,10 @@ BEGIN
     RAISE EXCEPTION 'loja ativa: o qualquer profissional devia marcar (%)', v_r.error;
   END IF;
 
-  -- 2. loja somente leitura: assinatura cancelada
-  UPDATE public.shops SET plan_status = 'canceled', trial_ends_at = now() - interval '1 day' WHERE id = v_loja;
+  -- 2. loja somente leitura: suspensa pela plataforma
+  UPDATE public.shops SET suspensa_em = now(), plan_status = 'canceled', trial_ends_at = now() - interval '1 day' WHERE id = v_loja;
   IF private.brizu_recurso_liberado(v_loja, 'agenda') THEN
-    RAISE EXCEPTION 'a loja cancelada não devia ter o recurso agenda';
+    RAISE EXCEPTION 'a loja suspensa não devia ter o recurso agenda';
   END IF;
   SELECT * INTO v_r FROM public.reschedule_appointment_safe(v_apt, v_prof, v_dia + interval '13 hours', v_dia + interval '13 hours 30 minutes');
   IF v_r.ok OR v_r.error IS DISTINCT FROM 'shop_read_only' THEN
@@ -182,7 +183,7 @@ BEGIN
   -- 4. o WHEN OTHERS da remarcação não engole o erro do gatilho: loja ativa de
   -- novo (passa nas duas checagens), e o gatilho de teste levanta o mesmo erro
   -- no UPDATE
-  UPDATE public.shops SET plan_status = 'active', trial_ends_at = now() + interval '20 days' WHERE id = v_loja;
+  UPDATE public.shops SET suspensa_em = NULL, plan_status = 'active', trial_ends_at = now() + interval '20 days' WHERE id = v_loja;
   PERFORM set_config('prova.sofia_ro_apt', v_apt::text, true);
   SELECT * INTO v_r FROM public.reschedule_appointment_safe(v_apt, v_prof, v_dia + interval '18 hours', v_dia + interval '18 hours 30 minutes');
   IF v_r.ok OR v_r.error IS DISTINCT FROM 'shop_read_only' THEN

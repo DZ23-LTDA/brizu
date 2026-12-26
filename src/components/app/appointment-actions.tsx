@@ -78,6 +78,7 @@ const ERROS: Record<string, string> = {
   slot_taken: "Esse horário acabou de ser ocupado. Escolha outro.",
   blocked: "A loja bloqueou esse horário na agenda.",
   invalid_date: "Data inválida.",
+  prazo_maximo: "Essa data está longe demais. Escolha uma data mais próxima.",
   invalid_time: "Horário inválido.",
   outside_business_hours: "A loja não atende nesse horário. Escolha um horário da lista.",
   reschedule_window_closed:

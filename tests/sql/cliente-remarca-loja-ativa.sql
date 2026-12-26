@@ -10,7 +10,7 @@
 -- Aqui a chamada é a da API de verdade: session_user = authenticator (SET
 -- SESSION AUTHORIZATION), papel authenticated e o JWT do cliente. Prova:
 --   * loja em teste grátis (TRIAL): o cliente dono remarca (ok, horário novo);
---   * loja sem plano (RESTRICTED): o cliente dela continua barrado
+--   * loja suspensa (RESTRICTED): o cliente dela continua barrado; só vencida, ele remarca (20261124003389)
 --     (shop_read_only), nada muda;
 --   * a mesma loja com plano pago em dia (FULL) e em carência (GRACE, o plano
 --     venceu há menos de 3 dias): o cliente remarca;
@@ -45,7 +45,7 @@ DECLARE
   v_dona_b constant uuid := gen_random_uuid();
   v_u1 constant uuid := gen_random_uuid();   -- cliente da loja A (em teste grátis)
   v_u2 constant uuid := gen_random_uuid();   -- outro cliente da loja A
-  v_u3 constant uuid := gen_random_uuid();   -- cliente da loja B (sem plano)
+  v_u3 constant uuid := gen_random_uuid();   -- cliente da loja B (suspensa)
   v_loja_a uuid; v_loja_b uuid; v_prof_a uuid; v_prof_b uuid; v_serv_a uuid; v_serv_b uuid;
   v_c1 uuid; v_c2 uuid; v_c3 uuid; v_ap1 uuid; v_ap3 uuid;
   -- 08:00 locais daqui a 3 dias (fora de qualquer janela, dentro do expediente)
@@ -61,7 +61,7 @@ BEGIN
     (v_u1, 'prova-ativa-u1-' || v_u1 || '@teste.invalid'),
     (v_u2, 'prova-ativa-u2-' || v_u2 || '@teste.invalid'),
     (v_u3, 'prova-ativa-u3-' || v_u3 || '@teste.invalid');
-  -- A: teste grátis vigente (TRIAL); B: teste vencido, sem plano (RESTRICTED)
+  -- A: teste grátis vigente (TRIAL); B: teste vencido e suspensa (RESTRICTED)
   INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (v_dona_a, 'Prova ativa A', 'prova-ativa-a-' || replace(v_dona_a::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo')
@@ -70,6 +70,7 @@ BEGIN
   VALUES (v_dona_b, 'Prova ativa B', 'prova-ativa-b-' || replace(v_dona_b::text, '-', ''),
           'active', now() - interval '1 day', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
+  UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja_b;
   INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
   SELECT l, d, '00:00', '00:00', false FROM unnest(ARRAY[v_loja_a, v_loja_b]) AS l, generate_series(0, 6) AS d
   ON CONFLICT (shop_id, weekday) DO UPDATE SET opens_at = '00:00', closes_at = '00:00',
@@ -97,7 +98,7 @@ BEGIN
   RETURNING id INTO v_ap3;
   SET LOCAL session_replication_role = origin;
 
-  -- o arranjo é o que o teste diz: A em teste grátis, B sem plano
+  -- o arranjo é o que o teste diz: A em teste grátis, B suspensa
   IF (SELECT access FROM private.brizu_plano_acesso(v_loja_a)) <> 'TRIAL'
      OR (SELECT access FROM private.brizu_plano_acesso(v_loja_b)) <> 'RESTRICTED' THEN
     RAISE EXCEPTION 'arranjo errado: A devia estar em TRIAL e B em RESTRICTED';
@@ -119,13 +120,13 @@ BEGIN
     RAISE EXCEPTION 'outro cliente devia receber not_authorized, veio %', v_res;
   END IF;
 
-  -- loja sem plano: o cliente dela continua barrado, e nada muda
+  -- loja suspensa: o cliente dela continua barrado, e nada muda
   v_res := pg_temp.remarca_como(v_u3, v_ap3, v_ini + interval '1 hour');
   IF v_res <> 'shop_read_only' THEN
-    RAISE EXCEPTION 'loja sem plano: o cliente devia receber shop_read_only, veio %', v_res;
+    RAISE EXCEPTION 'loja suspensa: o cliente devia receber shop_read_only, veio %', v_res;
   END IF;
   IF (SELECT starts_at FROM public.appointments WHERE id = v_ap3) <> v_ini THEN
-    RAISE EXCEPTION 'loja sem plano: o horário não podia mudar';
+    RAISE EXCEPTION 'loja suspensa: o horário não podia mudar';
   END IF;
 
   -- plano pago em dia (FULL): pro ativo, sem vencimento
@@ -149,14 +150,19 @@ BEGIN
     RAISE EXCEPTION 'loja em carência: o cliente devia remarcar, veio %', v_res;
   END IF;
 
-  -- a loja ativa cancelada passa a barrar o mesmo cliente
+  -- cancelada, o mesmo cliente ainda remarca o que já tinha; suspensa, não
   UPDATE public.shops SET plan_status = 'canceled' WHERE id = v_loja_a;
+  v_res := pg_temp.remarca_como(v_u1, v_ap1, v_ini + interval '2 hours');
+  IF v_res <> 'ok' THEN
+    RAISE EXCEPTION 'loja cancelada: o cliente devia remarcar o que já tinha, veio %', v_res;
+  END IF;
+  UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja_a;
   v_res := pg_temp.remarca_como(v_u1, v_ap1, v_ini + interval '3 hours');
   IF v_res <> 'shop_read_only' THEN
-    RAISE EXCEPTION 'loja cancelada: o cliente devia receber shop_read_only, veio %', v_res;
+    RAISE EXCEPTION 'loja suspensa: o cliente devia receber shop_read_only, veio %', v_res;
   END IF;
-  IF (SELECT starts_at FROM public.appointments WHERE id = v_ap1) <> v_ini + interval '1 hour' THEN
-    RAISE EXCEPTION 'loja cancelada: o horário não podia mudar';
+  IF (SELECT starts_at FROM public.appointments WHERE id = v_ap1) <> v_ini + interval '2 hours' THEN
+    RAISE EXCEPTION 'loja suspensa: o horário não podia mudar';
   END IF;
 
   RAISE NOTICE 'cliente-remarca-loja-ativa: ok';

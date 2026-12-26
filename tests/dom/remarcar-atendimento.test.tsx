@@ -180,7 +180,10 @@ describe("Remarcar no detalhe", () => {
     ["BLOQUEADO", "Esse horário está bloqueado na agenda."],
     ["DATA_INVALIDA", "Não dá para mover um agendamento para um horário que já passou."],
     ["ESTADO_INVALIDO", "Este atendimento já foi encerrado e não pode ser movido."],
-    ["LOJA_SOMENTE_LEITURA", "Sua conta está em modo de leitura — escolha um plano para alterar"],
+    [
+      "LOJA_SOMENTE_LEITURA",
+      "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.",
+    ],
   ])("a recusa %s tem frase própria", async (code, frase) => {
     mocks.rpc.mockResolvedValue({ data: { ok: false, code }, error: null });
     montar();

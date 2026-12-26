@@ -73,7 +73,7 @@ describe("consumePackageSession (baixa manual)", () => {
   });
 
   it.each([
-    ["read_only", /modo leitura/],
+    ["read_only", /regularizado pela dona/],
     ["depleted", /não tem mais sessões/],
     ["expired", /venceu/],
     ["not_active", /não está ativo/],

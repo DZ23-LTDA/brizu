@@ -45,7 +45,9 @@ describe("mensagemDoErro", () => {
     (acao) => {
       const frase = mensagemDoErro(acao, { code: "42501", message: "shop_is_read_only" });
       // o mesmo texto do modo de leitura do resto do painel, pelo tradutor único
-      expect(frase).toBe("Sua conta está em modo de leitura — escolha um plano para alterar");
+      expect(frase).toBe(
+        "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.",
+      );
       expect(frase).not.toMatch(/permissão/);
     },
   );

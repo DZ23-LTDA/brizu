@@ -311,9 +311,9 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
      * banco roda só com a chave de serviço, sem conferir quem pede. Antes dela: concluem a
      * equipe que opera a agenda (dona, admin, gerente e recepção) e o profissional SÓ no
      * próprio atendimento, a mesma régua de brizu_mudar_status_atendimento; o cliente do
-     * agendamento, que também lê a linha acima, nunca. E a loja em modo leitura (plano
-     * vencido) não conclui, como nos outros status: dz23_can_write pela sessão (com a chave
-     * de serviço ele sempre diz sim).
+     * agendamento, que também lê a linha acima, nunca. Com o plano
+     * vencido, o que já estava marcado conclui; suspenso ou bloqueado pela plataforma, não:
+     * brizu_pode_encerrar pela sessão (20261124003389).
      */
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { papelNoAtendimento } = await import("@/lib/agenda/quem-mexe-no-atendimento.server");
@@ -324,12 +324,12 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
       context.userId,
     );
     if (!papel) return { ok: false as const, code: "NOT_FOUND" as const };
-    const { data: podeEscrever, error: erroDoPlano } = await context.supabase.rpc(
-      "dz23_can_write",
+    const { data: podeEncerrar, error: erroDoPlano } = await context.supabase.rpc(
+      "brizu_pode_encerrar",
       { _shop_id: appointment.shop_id },
     );
     if (erroDoPlano) throw erroDoPlano;
-    if (podeEscrever !== true) return { ok: false as const, code: "READ_ONLY" as const };
+    if (podeEncerrar !== true) return { ok: false as const, code: "READ_ONLY" as const };
 
     const { data: raw, error } = await supabaseAdmin.rpc("complete_appointment_with_consumption", {
       _appointment_id: data.appointmentId,

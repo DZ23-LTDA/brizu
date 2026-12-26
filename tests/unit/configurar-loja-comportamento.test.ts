@@ -120,7 +120,7 @@ describe("passo de horário", () => {
     const sb = sessaoSemEscrita(false);
     await expect(
       chamar(aplicarModeloExpediente, { shopId: LOJA, modelo: "ter-sab" }, sb),
-    ).rejects.toThrow("Sua conta está em modo de leitura");
+    ).rejects.toThrow("O plano precisa ser regularizado pela dona");
     expect(sb.chamadasRpc).toEqual(["dz23_can_write"]);
   });
 

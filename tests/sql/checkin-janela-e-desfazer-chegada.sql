@@ -61,10 +61,11 @@ BEGIN
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
   VALUES (v_dona_b, 'Prova chegada B', 'prova-chegada-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
-  -- loja R: assinatura cancelada, em modo leitura
+  -- loja R: suspensa pela plataforma (só vencida, ela encerraria o que existe: 20261124003389)
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, plan_status)
   VALUES (v_dona_r, 'Prova chegada R', 'prova-chegada-r-' || replace(v_dona_r::text, '-', ''), NULL, 'canceled')
   RETURNING id INTO v_loja_r;
+  UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja_r;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_gerente, 'manager'), (v_loja, v_recep, 'reception'),
     (v_loja, v_prof_u, 'professional'), (v_loja_b, v_dona_b, 'owner'), (v_loja_r, v_dona_r, 'owner')
@@ -197,14 +198,14 @@ BEGIN
   PERFORM pg_temp.confere((r ->> 'ok')::boolean, 'a gerente deveria desfazer a chegada de C3, veio ' || r::text);
 END $$;
 
--- ===== loja em modo leitura recusa
+-- ===== loja suspensa recusa
 DO $$
 DECLARE r jsonb;
 BEGIN
   PERFORM pg_temp.como(pg_temp.id('dona_r'));
   r := public.brizu_desfazer_chegada(pg_temp.id('R1'), 'loja em modo leitura');
   RESET ROLE;
-  PERFORM pg_temp.confere(r ->> 'code' = 'LOJA_SOMENTE_LEITURA', 'loja em modo leitura deveria recusar, veio ' || r::text);
+  PERFORM pg_temp.confere(r ->> 'code' = 'LOJA_SOMENTE_LEITURA', 'loja suspensa deveria recusar, veio ' || r::text);
   PERFORM pg_temp.confere(pg_temp.chegou('R1'), 'a chegada de R1 deveria ficar');
 END $$;
 

@@ -432,7 +432,7 @@ describe("desfazerChegada (20261124001950)", () => {
     [{ ok: false, code: "MOTIVO_OBRIGATORIO" }, false, /motivo/],
     [{ ok: false, code: "NAO_ENCONTRADO" }, false, /dona ou a gerência/],
     [{ ok: false, code: "ENCERRADO", status: "completed" }, false, /encerrado/],
-    [{ ok: false, code: "LOJA_SOMENTE_LEITURA" }, false, /modo de leitura — escolha um plano/],
+    [{ ok: false, code: "LOJA_SOMENTE_LEITURA" }, false, /regularizado pela dona/],
     [{ ok: false, code: "SEM_SESSAO" }, false, /sessão expirou/],
   ] as const)("mensagem para %j", (r, ok, texto) => {
     const m = mensagemDoDesfazerChegada(r);
@@ -446,7 +446,7 @@ describe("mensagens do mover", () => {
     ["HORARIO_OCUPADO", /conflito/],
     ["BLOQUEADO", /bloqueado/],
     ["DATA_INVALIDA", /já passou/],
-    ["LOJA_SOMENTE_LEITURA", /modo de leitura — escolha um plano/],
+    ["LOJA_SOMENTE_LEITURA", /regularizado pela dona/],
     ["SEM_SESSAO", /sessão expirou/],
   ])("%s", (code, texto) => {
     expect(mensagemDoMover(code, FUSO)).toMatch(texto);

@@ -2162,6 +2162,19 @@ qual pacote foi debitado: gravado na mesma transação da reserva e com o mesmo 
 - **Voltar atrás:** `docs/deploy/rollback/20261124003147-desfaz-sofia-pacote-volta-no-cancelamento.sql`. Volta o
   defeito para as reservas novas; as ligações já gravadas ficam (são a ligação verdadeira com o pacote debitado).
 
+### 1.107 Plano vencido encerra o que já existe (migração 003389, R64)
+
+Com o plano vencido, o banco recusava até confirmar, remarcar, receber e registrar falta do que já estava marcado: quem sofria
+era o cliente. Agora tudo que já existia pode ser encerrado: chegada, confirmação, falta, conclusão, cobrança, item e
+cancelamento de comanda aberta, sessão de pacote pago, desativar profissional. Remarcar vale para até 30 dias à frente ou até
+a data que já estava marcada, com o mesmo serviço e cliente. Agendar, abrir comanda avulsa e abrir caixa continuam parados.
+Suspenso ou bloqueado pela plataforma não entra nas exceções. A função do item 1.88 passa a aceitar a desativação com o plano vencido;
+reativar continua exigindo plano.
+
+- **Ordem:** banco primeiro, app em seguida: o app pergunta a `brizu_pode_encerrar` antes de concluir um atendimento.
+- **Depois:** passo 107 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003389-desfaz-plano-vencido-encerra-o-que-existe.sql`.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

@@ -50,6 +50,7 @@ const MOTIVOS: Record<string, string> = {
   resultado_desconhecido:
     "Não deu para confirmar se foi feito. Confira na Agenda; se não aparecer, peça à Sofia de novo.",
   reschedule_window_closed: "Fora do prazo para remarcar pela política da loja. Fale com a loja.",
+  prazo_maximo: "Essa data está longe demais. Escolha uma data mais próxima.",
   shop_read_only: "A loja está em modo somente leitura. Nada foi feito.",
   invalid_date: "Data ou horário inválido. Peça à Sofia outro horário.",
   invalid_time: "Horário inválido. Peça à Sofia outro horário.",

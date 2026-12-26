@@ -50,6 +50,7 @@ const RECUSAS_DA_REMARCACAO: Record<string, string> = {
   blocked: "A empresa não atende nesse horário. Escolha outro.",
   horario_reservado_pagamento: "Esse horário está reservado agora. Escolha outro.",
   invalid_date: "Esse horário já passou. Escolha outro.",
+  prazo_maximo: "Essa data está longe demais. Escolha uma data mais próxima.",
   try_again: "Não deu agora. Toque de novo.",
   janela: PORQUE_NAO_REMARCA.janela,
   reschedule_window_closed: PORQUE_NAO_REMARCA.janela,

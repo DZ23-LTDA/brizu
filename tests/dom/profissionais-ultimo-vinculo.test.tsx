@@ -4,6 +4,8 @@ import type { ComponentType, ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
+
 /**
  * Tela de Profissionais: tirar o ÚLTIMO vínculo de um serviço (ou desativar quem o atende sozinho) o tira do
  * agendamento e da Sofia. A pessoa é avisada ANTES de gravar; se não deu para conferir, a pergunta é genérica
@@ -321,7 +323,9 @@ describe("Profissionais: a gerente desativa e reativa, e só isso (R64, V10)", (
     abrir();
     fireEvent.click(await screen.findByRole("button", { name: "Desativar Ana" }));
     await confirmarNoDialogo("Desativar profissional");
-    expect(await screen.findByRole("alert")).toHaveTextContent("escolha um plano");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O plano precisa ser regularizado pela dona.",
+    );
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -338,6 +342,16 @@ describe("Profissionais: a gerente desativa e reativa, e só isso (R64, V10)", (
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/limite de profissionais/)),
     );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("plano vencido: não reativa e diz por quê", async () => {
+    mocks.ativo = false;
+    mocks.recusaDaAtivacao = { code: "42501", message: "LOJA_SOMENTE_LEITURA" };
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Reativar Ana" }));
+    // com esta frase exata, regularizar-nos-avisos põe o botão que leva aos planos
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(AVISO_CONTA_SO_LEITURA));
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
