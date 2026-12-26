@@ -45,8 +45,9 @@ vi.mock("@/lib/infra/logger", () => ({
 
 import { createOverride } from "@/lib/plataforma/billing-override.functions";
 
+const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const DADOS = {
-  shop_id: "loja-1",
+  shop_id: LOJA,
   new_plan: "pro",
   source: "manual",
   action: "grant",
@@ -64,20 +65,20 @@ const sessao = (superAdmin: boolean) =>
 
 beforeEach(() => {
   estado.admin = makeSupabaseMock(
-    { shops: [{ id: "loja-1", plan: "starter" }], subscription_overrides: [] },
-    { gravar: true, rpc: { brizu_criar_override: () => ({ id: "ov-1", shop_id: "loja-1" }) } },
+    { shops: [{ id: LOJA, plan: "starter" }], subscription_overrides: [] },
+    { gravar: true, rpc: { brizu_criar_override: () => ({ id: "ov-1", shop_id: LOJA }) } },
   );
 });
 
 describe("override administrativo", () => {
   it("grava pela RPC transacional, com quem concedeu, sem tocar shops direto", async () => {
     const r = await chamar(sessao(true));
-    expect(r).toEqual({ override: { id: "ov-1", shop_id: "loja-1" } });
+    expect(r).toEqual({ override: { id: "ov-1", shop_id: LOJA } });
     expect(estado.admin!.chamadasRpc).toEqual([
       {
         nome: "brizu_criar_override",
         args: {
-          _shop_id: "loja-1",
+          _shop_id: LOJA,
           _new_plan: "pro",
           _source: "manual",
           _action: "grant",
@@ -89,7 +90,7 @@ describe("override administrativo", () => {
       },
     ]);
     expect(estado.admin!.chamadas).toEqual([]);
-    expect(estado.admin!.tabelas.shops).toEqual([{ id: "loja-1", plan: "starter" }]);
+    expect(estado.admin!.tabelas.shops).toEqual([{ id: LOJA, plan: "starter" }]);
   });
 
   it("RPC falhou ou não devolveu o override: erro (nada é dado como gravado)", async () => {

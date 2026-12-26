@@ -50,6 +50,7 @@ import { AnuncioDeTela } from "@/components/anuncio-de-tela";
 import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { ContextSwitcher } from "@/components/context-switcher";
+import { AvisoForaDoAr } from "@/components/aviso-fora-do-ar";
 import { TrialBanner } from "@/components/trial-banner";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
 
@@ -355,12 +356,19 @@ function AdminLayout() {
 
           <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
             <div className="p-4 pb-24 md:p-6 max-w-7xl mx-auto w-full">
-              <TrialBanner
+              <AvisoForaDoAr
                 shopId={shop?.id}
-                podeEscolherPlano={contextualRoles.some(
-                  (papel) => papel === "owner" || papel === "manager",
+                falaComOSuporte={contextualRoles.some(
+                  (papel) => papel === "owner" || papel === "admin",
                 )}
-              />
+              >
+                <TrialBanner
+                  shopId={shop?.id}
+                  podeEscolherPlano={contextualRoles.some(
+                    (papel) => papel === "owner" || papel === "manager",
+                  )}
+                />
+              </AvisoForaDoAr>
               {/* As telas de loja só montam com a loja admin resolvida: nada consulta
                   ou grava sem loja (nem durante o carregamento, nem sem escolha). */}
               {montaSemLoja ? (

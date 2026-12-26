@@ -8,7 +8,7 @@ import { lido, todasAsContas } from "@/lib/plataforma/leitura.server";
 import { filtroContemTexto } from "@/lib/comum/busca-segura";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
-import { gravarNaLoja } from "@/lib/plataforma/gravar-na-loja.server";
+import { devolverAoAr, tirarDoAr } from "@/lib/plataforma/fora-do-ar.server";
 
 /* ============================================================
  * M2 — Barbershops Center: enriched listing
@@ -34,7 +34,7 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
     let q = supabaseAdmin
       .from("shops")
       .select(
-        "id,name,slug,cnpj,city,state,plan,plan_status,owner_id,marketplace_visible,created_at,trial_ends_at,plan_cycle",
+        "id,name,slug,cnpj,city,state,plan,plan_status,owner_id,marketplace_visible,suspensa_em,oculta_em,created_at,trial_ends_at,plan_cycle",
       )
       .order("created_at", { ascending: false })
       .limit(500);
@@ -99,18 +99,30 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
     };
   });
 
+/** Oculta da vitrine por decisão da plataforma, ou desfaz: a escolha da dona fica guardada e volta depois. */
 export const platformToggleMarketplace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z.object({ shop_id: z.string().uuid(), visible: z.boolean() }).parse(d),
+    z
+      .discriminatedUnion("visible", [
+        z.object({ visible: z.literal(true), shop_id: z.string().uuid() }),
+        z.object({
+          visible: z.literal(false),
+          shop_id: z.string().uuid(),
+          reason: z.string().trim().min(3).max(500),
+        }),
+      ])
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    await gravarNaLoja(data.shop_id, { marketplace_visible: data.visible });
+    if (data.visible) await devolverAoAr(data.shop_id, "ocultacao");
+    else await tirarDoAr(data.shop_id, "ocultacao", data.reason);
     await logPlatformAudit({
       action: data.visible ? "shop.marketplace_publish" : "shop.marketplace_hide",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
+      reason: data.visible ? null : data.reason,
     });
     return { ok: true };
   });
@@ -373,7 +385,7 @@ export const platformLicenseUsage = createServerFn({ method: "GET" })
     const [shops, profs, appts] = await Promise.all([
       supabaseAdmin
         .from("shops")
-        .select("id,name,plan,plan_status")
+        .select("id,name,plan,plan_status,suspensa_em")
         .order("created_at", { ascending: false }),
       supabaseAdmin.from("professionals").select("shop_id").eq("active", true),
       supabaseAdmin

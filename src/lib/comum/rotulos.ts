@@ -38,6 +38,7 @@ export const PLANO = {
   business: "Business",
   enterprise: "Enterprise",
   pro: "Pro",
+  premium: "Premium",
 };
 
 export const SITUACAO_DO_PLANO = {

@@ -288,6 +288,9 @@ const USUARIO = new Map([
   ["tests/sql/fila-de-eventos-so-pelo-servidor.sql", "supabase_admin"],
   // papeis-pela-plataforma: corrigir, conceder e retirar papéis numa transação (20261124003380), via authenticator
   ["tests/sql/papeis-pela-plataforma.sql", "supabase_admin"],
+  // suspensao-e-concessao-da-plataforma: a API não alcança a suspensão, a ocultação nem as concessões, e a dona não
+  // desfaz a medida salvando Configurações (20261124003333, R64), via authenticator
+  ["tests/sql/suspensao-e-concessao-da-plataforma.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

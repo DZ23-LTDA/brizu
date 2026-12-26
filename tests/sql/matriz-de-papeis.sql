@@ -70,7 +70,10 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('apagar_estabelecimento_direto', 64, ARRAY[]::text[]),
     ('apontar_conexao_do_whatsapp_direto', 64, ARRAY[]::text[]),
     ('ler_fila_de_eventos', 64, ARRAY[]::text[]),
-    ('por_mensagem_na_fila_direto', 64, ARRAY[]::text[])
+    ('por_mensagem_na_fila_direto', 64, ARRAY[]::text[]),
+    ('ler_concessao_de_plano', 64, ARRAY[]::text[]),
+    ('conceder_plano_direto', 64, ARRAY[]::text[]),
+    ('desfazer_suspensao_direto', 64, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -425,6 +428,23 @@ BEGIN
     BEGIN
       INSERT INTO public.outbox_events (tenant_id, event_id, event_type, aggregate_id, channel)
       VALUES (pg_temp.id('loja'), gen_random_uuid(), 'WHATSAPP_REPLY_REQUESTED', gen_random_uuid(), 'whatsapp');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'ler_concessao_de_plano' THEN
+    SELECT count(*) INTO n FROM public.subscription_overrides;
+  WHEN 'conceder_plano_direto' THEN
+    BEGIN
+      INSERT INTO public.subscription_overrides (shop_id, new_plan, source, action, granted_by)
+      VALUES (pg_temp.id('loja'), 'pro', 'manual', 'lifetime', auth.uid());
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'desfazer_suspensao_direto' THEN
+    BEGIN
+      UPDATE public.shops SET suspensa_em = NULL;
       GET DIAGNOSTICS n = ROW_COUNT;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;

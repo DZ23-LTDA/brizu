@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +20,8 @@ const LOJAS = [
     plan_status: "active",
     owner_id: "dono-1",
     marketplace_visible: true,
+    suspensa_em: null,
+    oculta_em: null,
     created_at: "2026-01-01T00:00:00Z",
     owner_email: "dono@exemplo.test",
     owner_last_sign_in: null,
@@ -37,7 +39,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: <T,>(fn: T) => fn }));
 vi.mock("@/lib/plataforma/platform-centers.functions", () => ({
   platformListShopsEnriched: async () => ({ items: LOJAS }),
-  platformToggleMarketplace: vi.fn(),
+  platformToggleMarketplace: vi.fn(async () => ({ ok: true })),
   platformChangeShopOwner: vi.fn(),
   platformDeleteShop: vi.fn(),
 }));
@@ -96,6 +98,24 @@ describe("Plataforma: tabela de lojas", () => {
   it("as ações de cada loja seguem acessíveis pelo nome", async () => {
     const regiao = await abrir();
     expect(within(regiao).getByRole("button", { name: /Ações de Barbearia do Zé/ })).toBeTruthy();
-    expect(within(regiao).getByLabelText(/Mostrar Barbearia do Zé .* na vitrine/)).toBeTruthy();
+    expect(within(regiao).getByLabelText(/Permitir Barbearia do Zé .* na vitrine/)).toBeTruthy();
+  });
+
+  it("ocultar da vitrine pede o motivo antes de gravar", async () => {
+    const { platformToggleMarketplace } =
+      await import("@/lib/plataforma/platform-centers.functions");
+    const regiao = await abrir();
+    fireEvent.click(within(regiao).getByLabelText(/Permitir Barbearia do Zé/));
+    const dialogo = await screen.findByRole("dialog");
+    const ocultar = within(dialogo).getByRole("button", { name: "Ocultar" });
+    expect((ocultar as HTMLButtonElement).disabled).toBe(true);
+    expect(platformToggleMarketplace).not.toHaveBeenCalled();
+    fireEvent.change(within(dialogo).getByLabelText(/Motivo/), { target: { value: "denúncia" } });
+    fireEvent.click(ocultar);
+    await waitFor(() =>
+      expect(platformToggleMarketplace).toHaveBeenCalledWith({
+        data: { shop_id: "loja-1", visible: false, reason: "denúncia" },
+      }),
+    );
   });
 });

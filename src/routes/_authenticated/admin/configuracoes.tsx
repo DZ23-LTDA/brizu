@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useForaDoAr } from "@/lib/loja/fora-do-ar";
 import { previewVoice } from "@/lib/loja/voice-preview.functions";
 import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia/sofia-barber.functions";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
@@ -149,6 +150,7 @@ function ConfiguracoesGerais() {
   const [abaAtual, setAbaAtual] = useState<string>(abaInicial);
   useEffect(() => setAbaAtual(abaInicial), [abaInicial]);
   const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
+  const foraDoAr = useForaDoAr(shop?.id);
   // loja de onde o formulário foi preenchido: na troca de loja, por um render a
   // loja nova chega antes de o efeito trocar os campos; gravar nesse intervalo
   // levaria os dados da anterior para a nova
@@ -579,7 +581,10 @@ function ConfiguracoesGerais() {
          * vitrine (a loja pode continuar listada sem agendamento online), então
          * a regra é de mão única — é a que não quebra a promessa da etiqueta.
          */
-        marketplace_visible: bookingsEnabled ? true : marketplaceVisible,
+        // fora do ar pela plataforma, ou sem saber: a coluna lida pode não ser a escolha da dona, que o banco guarda
+        ...(foraDoAr === null
+          ? { marketplace_visible: bookingsEnabled ? true : marketplaceVisible }
+          : {}),
         bookings_enabled: bookingsEnabled,
         phone: phone || null,
         whatsapp: whatsapp.trim() || null,
@@ -714,7 +719,7 @@ function ConfiguracoesGerais() {
        * normalmente, e o switch mostrando desligado. Banco certo, tela errada —
        * o mesmo tipo de incoerência que fez o dono desconfiar do produto antes.
        */
-      if (bookingsEnabled && !marketplaceVisible) setMarketplaceVisible(true);
+      if (foraDoAr === null && bookingsEnabled && !marketplaceVisible) setMarketplaceVisible(true);
       // o banco decide o município (escolhido, ou o único com o nome digitado)
       // e põe cidade e UF oficiais: a tela mostra o que ficou gravado. Só
       // reescreve se a dona não mexeu nesses campos enquanto salvava.
@@ -947,12 +952,17 @@ function ConfiguracoesGerais() {
               <div>
                 <Label htmlFor="mkt-visible">Aparecer no catálogo público</Label>
                 <p className="text-xs text-muted-foreground">
-                  Mostra a empresa em /sou-cliente, na busca e no sitemap.
+                  {foraDoAr
+                    ? "Fora do ar pelo Brizu: veja o aviso no topo do painel."
+                    : foraDoAr === undefined
+                      ? "Conferindo a situação da vitrine. Se esta mensagem não sair, recarregue a página."
+                      : "Mostra a empresa em /sou-cliente, na busca e no sitemap."}
                 </p>
               </div>
               <Switch
                 id="mkt-visible"
                 checked={marketplaceVisible}
+                disabled={foraDoAr !== null}
                 onCheckedChange={setMarketplaceVisible}
               />
             </div>

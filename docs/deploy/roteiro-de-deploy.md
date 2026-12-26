@@ -2026,6 +2026,25 @@ funções do servidor. Bloqueio vencido ou retirado volta a valer sozinho, sem n
 - **Voltar atrás:** `docs/deploy/rollback/20261124003381-desfaz-sessao-de-conta-bloqueada.sql` REABRE a falha. O app não
   precisa voltar.
 
+### 1.63 Suspender, ocultar e revogar valem de verdade (migração 003333, R64)
+
+Falha alta fechada: suspender gravava a situação do plano, que a Stripe regravava na cobrança seguinte; ocultar da vitrine
+usava a mesma coluna da dona, que voltava ao salvar Configurações; revogar uma concessão deixava o plano concedido; e a
+equipe lia motivo, valor e autor da concessão. Agora a suspensão e a ocultação têm coluna própria, só do servidor, e
+revogar devolve o estabelecimento ao que ele paga de fato.
+
+- **Ordem:** banco primeiro, app em seguida. Com o app antigo, suspender, ocultar e a tela de Cobrança seguem como antes ou
+  dão erro; nada do atendimento muda.
+- **Muda também:** plano concedido vale até o prazo dele, mesmo com a cobrança cancelada ou vencida; bloqueio da plataforma
+  vale mesmo com a cobrança em dia; e a rotina de cobrança encerra a concessão vencida, voltando ao plano pago.
+- **Antes do push:** o passo 43 do `pre-voo-migracoes.sql` lista, com o motivo, quem pode ter sido suspenso à mão e quem muda
+  de acesso por causa de uma concessão. Decida cada um; não bloqueia.
+- **Depois da migração:** o passo 14 do `pos-voo-migracoes.sql` responde "ok". Suspenda de novo, com motivo, quem o passo
+  43 mostrou e deve continuar suspenso.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003333-desfaz-suspensao-e-concessao-da-plataforma.sql` REABRE as falhas e
+  recusa enquanto houver estabelecimento suspenso ou oculto. Volte o app antes.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

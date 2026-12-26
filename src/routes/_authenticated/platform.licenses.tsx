@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
@@ -13,6 +14,9 @@ import {
   platformSuspendShop,
   platformReactivateShop,
 } from "@/lib/plataforma/platform-shops.functions";
+import { PedirMotivo, type PedidoDeMotivo } from "@/components/platform/pedir-motivo";
+import { explicacaoDaSuspensao } from "@/components/platform/avisos-das-medidas";
+import { TIERS } from "@/lib/financeiro/billing/catalog";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -20,15 +24,8 @@ export const Route = createFileRoute("/_authenticated/platform/licenses")({
   component: LicensesPage,
 });
 
-/**
- * Ordem canônica dos planos da plataforma, do menor para o maior. Precisa cobrir
- * TODAS as chaves de PLAN_LIMITS (platform-centers.functions.ts) e a lista de
- * platform.barbershops.tsx — "pro" estava faltando, então indexOf("pro") dava -1
- * e o botão "Upgrade" mandava new_plan: "free": um downgrade silencioso de toda
- * loja no plano pro. "growth" é o rótulo antigo com os mesmos limites de "pro";
- * os dois existem no banco, então os dois ficam aqui.
- */
-const PLAN_ORDER = ["free", "starter", "growth", "pro", "business", "enterprise"];
+/** Planos que podem estar gravados, do menor para o maior ("growth" e "business" são antigos). */
+const PLANOS_GRAVADOS = ["free", "starter", "growth", "pro", "business", "premium", "enterprise"];
 
 function LicensesPage() {
   const qc = useQueryClient();
@@ -44,7 +41,8 @@ function LicensesPage() {
   const invalidate = () => qc.invalidateQueries({ queryKey: ["licenses"] });
 
   const change = useMutation({
-    mutationFn: (p: { shop_id: string; new_plan: string }) => changeFn({ data: p }),
+    mutationFn: (p: { shop_id: string; new_plan: (typeof TIERS)[number]; reason: string }) =>
+      changeFn({ data: p }),
     onSuccess: () => {
       toast.success("Plano alterado");
       invalidate();
@@ -52,9 +50,9 @@ function LicensesPage() {
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const suspend = useMutation({
-    mutationFn: (shop_id: string) => suspendFn({ data: { shop_id } }),
+    mutationFn: (p: { shop_id: string; reason: string }) => suspendFn({ data: p }),
     onSuccess: () => {
-      toast.success("Suspenso");
+      toast.success("Estabelecimento suspenso");
       invalidate();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -62,11 +60,13 @@ function LicensesPage() {
   const reactivate = useMutation({
     mutationFn: (shop_id: string) => reactivateFn({ data: { shop_id } }),
     onSuccess: () => {
-      toast.success("Reativado");
+      toast.success("Suspensão desfeita");
       invalidate();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
+
+  const [pedido, setPedido] = useState<PedidoDeMotivo | null>(null);
 
   if (isLoading) return <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>;
   // com dados de uma leitura anterior, a tela os mantém e avisa que a atualização falhou
@@ -80,26 +80,20 @@ function LicensesPage() {
   if (aviso && !data) return aviso;
   if (!data) return null;
 
-  /**
-   * Próximo plano na escada. Devolve null quando o plano atual não está na
-   * ordem canônica: sem isso, indexOf === -1 vira índice 0 e o "upgrade"
-   * rebaixa a loja para o primeiro plano da lista.
-   */
-  const stepPlan = (current: string, dir: 1 | -1): string | null => {
-    const idx = PLAN_ORDER.indexOf(current);
-    if (idx === -1) return null;
-    const target = idx + dir;
-    if (target < 0 || target >= PLAN_ORDER.length) return null;
-    return PLAN_ORDER[target];
+  /** Próximo plano vendido; null no fim da escada e para plano gratuito ou antigo, que se troca em Empresas. */
+  const vizinho = (atual: string | null, passo: 1 | -1) => {
+    const i = TIERS.findIndex((t) => t === atual);
+    return i === -1 ? null : (TIERS[i + passo] ?? null);
   };
-
-  const applyStep = (shopId: string, current: string, dir: 1 | -1) => {
-    const next = stepPlan(current, dir);
-    if (!next) {
-      toast.error(`Plano "${current}" fora da escada de planos — mudança bloqueada.`);
-      return;
-    }
-    change.mutate({ shop_id: shopId, new_plan: next });
+  const pedirTroca = (s: { id: string; name: string; plan: string | null }, passo: 1 | -1) => {
+    const new_plan = vizinho(s.plan, passo);
+    if (!new_plan) return;
+    setPedido({
+      titulo: `Trocar para ${rotulo(PLANO, new_plan)}: ${s.name}`,
+      explicacao: "Fica registrado como concessão sem prazo. Para desfazer, revogue em Cobrança.",
+      acao: "Trocar plano",
+      confirmar: (reason) => change.mutate({ shop_id: s.id, new_plan, reason }),
+    });
   };
 
   return (
@@ -111,7 +105,7 @@ function LicensesPage() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {PLAN_ORDER.map((p) => (
+        {PLANOS_GRAVADOS.map((p) => (
           <Card key={p} className="p-3">
             <div className="text-xs text-muted-foreground">{p}</div>
             <div className="text-2xl font-bold">{data.planSummary[p] ?? 0}</div>
@@ -148,6 +142,7 @@ function LicensesPage() {
                   >
                     {rotulo(SITUACAO_DO_PLANO, s.plan_status)}
                   </Badge>
+                  {s.suspensa_em && <Badge variant="destructive">Suspenso</Badge>}
                   {(s.over_professionals > 0 || s.over_appointments > 0) && (
                     <Badge variant="destructive">excedente</Badge>
                   )}
@@ -183,26 +178,38 @@ function LicensesPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!stepPlan(s.plan ?? "free", -1)}
-                  onClick={() => applyStep(s.id, s.plan ?? "free", -1)}
+                  disabled={!vizinho(s.plan, -1)}
+                  onClick={() => pedirTroca(s, -1)}
                 >
-                  ↓ Downgrade
+                  Plano menor
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!stepPlan(s.plan ?? "free", 1)}
-                  onClick={() => applyStep(s.id, s.plan ?? "free", 1)}
+                  disabled={!vizinho(s.plan, 1)}
+                  onClick={() => pedirTroca(s, 1)}
                 >
-                  ↑ Upgrade
+                  Plano maior
                 </Button>
-                {s.plan_status === "canceled" ? (
+                {s.suspensa_em ? (
                   <Button size="sm" onClick={() => reactivate.mutate(s.id)}>
-                    Liberar
+                    Desfazer suspensão
                   </Button>
                 ) : (
-                  <Button size="sm" variant="destructive" onClick={() => suspend.mutate(s.id)}>
-                    Bloquear
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() =>
+                      setPedido({
+                        titulo: `Suspender: ${s.name}`,
+                        explicacao: explicacaoDaSuspensao,
+                        acao: "Suspender",
+                        destrutiva: true,
+                        confirmar: (reason) => suspend.mutate({ shop_id: s.id, reason }),
+                      })
+                    }
+                  >
+                    Suspender
                   </Button>
                 )}
               </div>
@@ -210,6 +217,7 @@ function LicensesPage() {
           );
         })}
       </Card>
+      <PedirMotivo pedido={pedido} fechar={() => setPedido(null)} />
     </div>
   );
 }

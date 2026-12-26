@@ -56,7 +56,7 @@ function BillingPage() {
   const { data: shops } = useQuery({ queryKey: ["billing-shops"], queryFn: () => shopsFn() });
 
   const create = useMutation({
-    mutationFn: (data: Parameters<typeof createFn>[0]["data"]) => createFn({ data }),
+    mutationFn: (data: OverrideForm) => createFn({ data }),
     onSuccess: () => {
       toast.success("Override aplicado");
       qc.invalidateQueries({ queryKey: ["billing-overrides"] });
@@ -66,14 +66,25 @@ function BillingPage() {
   });
 
   const revoke = useMutation({
-    mutationFn: (id: string) => revokeFn({ data: { id } }),
+    mutationFn: (p: { id: string; reason: string }) => revokeFn({ data: p }),
     onSuccess: () => {
-      toast.success("Override revogado");
+      toast.success("Concessão revogada");
       qc.invalidateQueries({ queryKey: ["billing-overrides"] });
       qc.invalidateQueries({ queryKey: ["billing-dash"] });
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
+
+  const [pedido, setPedido] = useState<PedidoDeMotivo | null>(null);
+  const pedirRevogacao = (o: OverrideRow) =>
+    setPedido({
+      titulo: `Revogar concessão: ${o.shops?.name ?? "estabelecimento"}`,
+      explicacao:
+        "O estabelecimento volta ao que paga de fato: a assinatura ou o Pix vigente; sem nenhum dos dois, o plano gratuito.",
+      acao: "Revogar",
+      destrutiva: true,
+      confirmar: (reason) => revoke.mutate({ id: o.id, reason }),
+    });
 
   const stats = dash?.stats;
 
@@ -170,7 +181,7 @@ function BillingPage() {
               {(overrides?.items ?? [])
                 .filter((o) => o.active)
                 .map((o) => (
-                  <OverrideRow key={o.id} o={o} onRevoke={() => revoke.mutate(o.id)} />
+                  <OverrideRow key={o.id} o={o} onRevoke={() => pedirRevogacao(o)} />
                 ))}
               {!(overrides?.items ?? []).some((o) => o.active) && (
                 <p className="text-sm text-muted-foreground text-center py-8">
@@ -184,12 +195,13 @@ function BillingPage() {
           <Card className="p-4">
             <div className="space-y-2">
               {(overrides?.items ?? []).map((o) => (
-                <OverrideRow key={o.id} o={o} onRevoke={() => revoke.mutate(o.id)} compact />
+                <OverrideRow key={o.id} o={o} onRevoke={() => pedirRevogacao(o)} compact />
               ))}
             </div>
           </Card>
         </TabsContent>
       </Tabs>
+      <PedirMotivo pedido={pedido} fechar={() => setPedido(null)} />
     </div>
   );
 }
@@ -245,12 +257,14 @@ function OverrideRow({
   );
 }
 
+import { PedirMotivo, type PedidoDeMotivo } from "@/components/platform/pedir-motivo";
+import { TIERS } from "@/lib/financeiro/billing/catalog";
 import type { Source, Action } from "@/lib/plataforma/billing-override.functions";
 import { rotulo, PLANO, ORIGEM_DO_ACESSO, ACAO_DE_COBRANCA } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 type OverrideForm = {
   shop_id: string;
-  new_plan: string;
+  new_plan: (typeof TIERS)[number];
   source: Source;
   action: Action;
   reason: string;
@@ -383,11 +397,22 @@ function NewOverrideDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Novo Plano</Label>
-              <Input
+              <Label htmlFor="concessao-plano">Novo plano</Label>
+              <Select
                 value={form.new_plan}
-                onChange={(e) => setForm({ ...form, new_plan: e.target.value })}
-              />
+                onValueChange={(v) => setForm({ ...form, new_plan: v as OverrideForm["new_plan"] })}
+              >
+                <SelectTrigger id="concessao-plano">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TIERS.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {rotulo(PLANO, p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label>Valor (centavos)</Label>

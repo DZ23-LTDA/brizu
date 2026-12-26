@@ -339,6 +339,13 @@
       "arquivo": "src/lib/financeiro/receivables.functions.ts"
     }
   },
+  "brizu_fora_do_ar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/fora-do-ar.ts"
+    }
+  },
   "brizu_historico_do_atendimento": {
     "papeis": ["authenticated"],
     "chamador": {

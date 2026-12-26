@@ -45,6 +45,12 @@ import {
   platformChangeShopPlan,
   platformImpersonateShopOwner,
 } from "@/lib/plataforma/platform-shops.functions";
+import { PedirMotivo, type PedidoDeMotivo } from "@/components/platform/pedir-motivo";
+import {
+  explicacaoDaOcultacao,
+  explicacaoDaSuspensao,
+} from "@/components/platform/avisos-das-medidas";
+import { TIERS } from "@/lib/financeiro/billing/catalog";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { avisarFeito } from "@/lib/plataforma/avisar-feito";
@@ -64,6 +70,8 @@ type Shop = {
   plan_status: string | null;
   owner_id: string | null;
   marketplace_visible: boolean;
+  suspensa_em: string | null;
+  oculta_em: string | null;
   created_at: string;
   owner_email: string | null;
   owner_last_sign_in: string | null;
@@ -73,7 +81,8 @@ type Shop = {
   revenue_cents: number;
 };
 
-const PLANS = ["free", "starter", "growth", "business", "enterprise", "pro"];
+/** os planos que podem estar gravados, para filtrar; só os de TIERS são vendidos e podem ser dados */
+const PLANS = ["free", ...TIERS, "growth", "business"];
 const STATUSES = ["active", "trialing", "past_due", "canceled"];
 
 function BarbershopsPage() {
@@ -107,7 +116,8 @@ function BarbershopsPage() {
   const shops = (data?.items ?? []) as Shop[];
 
   const mTog = useMutation({
-    mutationFn: (p: { shop_id: string; visible: boolean }) => toggleMpFn({ data: p }),
+    mutationFn: (p: { shop_id: string; visible: boolean; reason?: string }) =>
+      toggleMpFn({ data: p }),
     onSuccess: () => {
       toast.success("Vitrine de empresas atualizada");
       invalidate();
@@ -115,9 +125,9 @@ function BarbershopsPage() {
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const mSus = useMutation({
-    mutationFn: (id: string) => suspendFn({ data: { shop_id: id } }),
+    mutationFn: (p: { shop_id: string; reason: string }) => suspendFn({ data: p }),
     onSuccess: () => {
-      toast.success("Suspensa");
+      toast.success("Estabelecimento suspenso");
       invalidate();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -125,19 +135,23 @@ function BarbershopsPage() {
   const mRea = useMutation({
     mutationFn: (id: string) => reactivateFn({ data: { shop_id: id } }),
     onSuccess: () => {
-      toast.success("Reativada");
+      toast.success("Suspensão desfeita");
       invalidate();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const [planDlg, setPlanDlg] = useState<Shop | null>(null);
-  const [newPlan, setNewPlan] = useState("pro");
+  const [newPlan, setNewPlan] = useState<(typeof TIERS)[number]>("pro");
+  const [planReason, setPlanReason] = useState("");
+  const [pedido, setPedido] = useState<PedidoDeMotivo | null>(null);
   const mPlan = useMutation({
-    mutationFn: (p: { shop_id: string; new_plan: string }) => changePlanFn({ data: p }),
+    mutationFn: (p: { shop_id: string; new_plan: (typeof TIERS)[number]; reason: string }) =>
+      changePlanFn({ data: p }),
     onSuccess: () => {
       toast.success("Plano alterado");
       setPlanDlg(null);
+      setPlanReason("");
       invalidate();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -305,6 +319,7 @@ function BarbershopsPage() {
                     <div className="text-xs text-muted-foreground mt-1">
                       {rotulo(SITUACAO_DO_PLANO, s.plan_status)}
                     </div>
+                    {s.suspensa_em && <Badge variant="destructive">Suspenso</Badge>}
                   </td>
                   <td className="p-2 text-xs">
                     <div className="truncate max-w-[160px]">{s.owner_email ?? "—"}</div>
@@ -323,11 +338,28 @@ function BarbershopsPage() {
                         nele aciona a chave uma vez só */}
                     <label className="inline-flex cursor-pointer items-center justify-center any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11">
                       <Switch
-                        aria-label={`Mostrar ${s.name} na vitrine`}
-                        checked={s.marketplace_visible}
-                        onCheckedChange={(v) => mTog.mutate({ shop_id: s.id, visible: v })}
+                        aria-label={`Permitir ${s.name} na vitrine`}
+                        checked={!s.oculta_em}
+                        onCheckedChange={(v) =>
+                          v
+                            ? mTog.mutate({ shop_id: s.id, visible: true })
+                            : setPedido({
+                                titulo: `Ocultar da vitrine: ${s.name}`,
+                                explicacao: explicacaoDaOcultacao,
+                                acao: "Ocultar",
+                                confirmar: (reason) =>
+                                  mTog.mutate({ shop_id: s.id, visible: false, reason }),
+                              })
+                        }
                       />
                     </label>
+                    <div className="text-xs text-muted-foreground">
+                      {s.oculta_em
+                        ? "Oculto pela plataforma"
+                        : s.marketplace_visible
+                          ? "Na vitrine"
+                          : "Fora da vitrine"}
+                    </div>
                   </td>
                   <td className="p-2">
                     <div className="flex items-center gap-1">
@@ -349,21 +381,29 @@ function BarbershopsPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          {s.plan_status === "canceled" ? (
+                          {s.suspensa_em ? (
                             <DropdownMenuItem onClick={() => mRea.mutate(s.id)}>
-                              Reativar
+                              Desfazer suspensão
                             </DropdownMenuItem>
                           ) : (
                             <DropdownMenuItem
-                              onClick={() => mSus.mutate(s.id)}
+                              onClick={() =>
+                                setPedido({
+                                  titulo: `Suspender: ${s.name}`,
+                                  explicacao: explicacaoDaSuspensao,
+                                  acao: "Suspender",
+                                  destrutiva: true,
+                                  confirmar: (reason) => mSus.mutate({ shop_id: s.id, reason }),
+                                })
+                              }
                               className="text-destructive"
                             >
-                              Suspender
+                              Suspender…
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuItem
                             onClick={() => {
-                              setNewPlan(s.plan ?? "pro");
+                              setNewPlan(TIERS.find((t) => t === s.plan) ?? "pro");
                               setPlanDlg(s);
                             }}
                           >
@@ -394,6 +434,8 @@ function BarbershopsPage() {
         </Card>
       )}
 
+      <PedirMotivo pedido={pedido} fechar={() => setPedido(null)} />
+
       {/* Change plan */}
       <Dialog open={!!planDlg} onOpenChange={(o) => !o && setPlanDlg(null)}>
         <DialogContent>
@@ -401,25 +443,42 @@ function BarbershopsPage() {
             <DialogTitle>Trocar plano: {planDlg?.name}</DialogTitle>
           </DialogHeader>
           <Label htmlFor="trocar-plano">Novo plano</Label>
-          <Select value={newPlan} onValueChange={setNewPlan}>
+          <Select value={newPlan} onValueChange={(v) => setNewPlan(v as typeof newPlan)}>
             <SelectTrigger id="trocar-plano">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PLANS.map((p) => (
+              {TIERS.map((p) => (
                 <SelectItem key={p} value={p}>
-                  {p}
+                  {rotulo(PLANO, p)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          <Label htmlFor="trocar-plano-motivo">Motivo (obrigatório)</Label>
+          <Input
+            id="trocar-plano-motivo"
+            value={planReason}
+            maxLength={500}
+            onChange={(e) => setPlanReason(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Fica registrado como concessão sem prazo. Para desfazer, revogue em Cobrança.
+          </p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setPlanDlg(null)}>
               Cancelar
             </Button>
             <Button
-              disabled={mPlan.isPending}
-              onClick={() => planDlg && mPlan.mutate({ shop_id: planDlg.id, new_plan: newPlan })}
+              disabled={mPlan.isPending || planReason.trim().length < 3}
+              onClick={() =>
+                planDlg &&
+                mPlan.mutate({
+                  shop_id: planDlg.id,
+                  new_plan: newPlan,
+                  reason: planReason.trim(),
+                })
+              }
             >
               Aplicar
             </Button>

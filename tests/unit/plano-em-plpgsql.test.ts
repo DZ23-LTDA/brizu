@@ -8,6 +8,10 @@ import { describe, expect, it } from "vitest";
  */
 const ler = (caminho: string) => readFileSync(caminho, "utf8").replace(/\r\n/g, "\n");
 const migracao = ler("supabase/migrations/20261124003160_brizu_plano_em_plpgsql.sql");
+/** A última migração que mudou a regra do acesso. */
+const regraDoAcesso = ler(
+  "supabase/migrations/20261124003333_brizu_suspensao_e_concessao_da_plataforma.sql",
+);
 const rollback = ler("docs/deploy/rollback/20261124003160-desfaz-plano-em-plpgsql.sql");
 const paridade = ler("tests/sql/plano-em-plpgsql.sql");
 
@@ -40,14 +44,15 @@ describe("funções do plano em PL/pgSQL (3160)", () => {
     expect(agora.corpo).toBe(`BEGIN\n  ${antes.corpo.replace(/^SELECT /, "RETURN ")}\nEND;`);
   });
 
-  it("a referência do teste de paridade é a versão do rollback", () => {
+  it("a referência do teste de paridade é a regra em vigor", () => {
     expect(funcao(paridade, "pg_temp.ref_effective_plan")).toEqual(
       funcao(rollback, "public.get_effective_plan"),
     );
-    const acesso = funcao(rollback, "private.brizu_plano_acesso");
-    expect(funcao(paridade, "pg_temp.ref_plano_acesso")).toEqual({
-      ...acesso,
-      corpo: acesso.corpo.replace("public.get_effective_plan(", "pg_temp.ref_effective_plan("),
-    });
+    const acesso = funcao(regraDoAcesso, "private.brizu_plano_acesso");
+    const referencia = funcao(paridade, "pg_temp.ref_plano_acesso");
+    expect(referencia.cabeca).toBe(acesso.cabeca.replace("LANGUAGE plpgsql", "LANGUAGE sql"));
+    expect(acesso.corpo).toBe(
+      `#variable_conflict use_column\nBEGIN\n  RETURN QUERY\n  ${referencia.corpo.replace("pg_temp.ref_effective_plan(", "public.get_effective_plan(")}\nEND;`,
+    );
   });
 });

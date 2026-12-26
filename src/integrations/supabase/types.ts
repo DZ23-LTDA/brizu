@@ -11846,6 +11846,7 @@ export type Database = {
           name: string
           needs_owner_review: boolean
           neighborhood: string | null
+          oculta_em: string | null
           onboarding_completed_at: string | null
           owner_id: string
           payment_methods: string[]
@@ -11868,6 +11869,7 @@ export type Database = {
           source_platform: string | null
           source_url: string | null
           state: string | null
+          suspensa_em: string | null
           tiktok_url: string | null
           timezone: string
           trial_ends_at: string | null
@@ -11929,6 +11931,7 @@ export type Database = {
           name: string
           needs_owner_review?: boolean
           neighborhood?: string | null
+          oculta_em?: string | null
           onboarding_completed_at?: string | null
           owner_id: string
           payment_methods?: string[]
@@ -11951,6 +11954,7 @@ export type Database = {
           source_platform?: string | null
           source_url?: string | null
           state?: string | null
+          suspensa_em?: string | null
           tiktok_url?: string | null
           timezone?: string
           trial_ends_at?: string | null
@@ -12011,6 +12015,7 @@ export type Database = {
           name?: string
           needs_owner_review?: boolean
           neighborhood?: string | null
+          oculta_em?: string | null
           onboarding_completed_at?: string | null
           owner_id?: string
           payment_methods?: string[]
@@ -12033,6 +12038,7 @@ export type Database = {
           source_platform?: string | null
           source_url?: string | null
           state?: string | null
+          suspensa_em?: string | null
           tiktok_url?: string | null
           timezone?: string
           trial_ends_at?: string | null
@@ -16705,6 +16711,20 @@ export type Database = {
         Args: { _session_id: string }
         Returns: number
       }
+      brizu_revogar_override: {
+        Args: {
+          _ambientes: string[]
+          _assinatura: string
+          _ciclo: string
+          _motivo: string
+          _override_id: string
+          _plano: string
+          _por: string
+          _preco: string
+          _situacao: string
+        }
+        Returns: Json
+      }
       brizu_sair_das_ofertas: {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json
@@ -16873,6 +16893,10 @@ export type Database = {
         Args: { _appointment_id: string; _motivo: string }
         Returns: Json
       }
+      brizu_devolver_ao_ar: {
+        Args: { _medida: string; _shop_id: string }
+        Returns: undefined
+      }
       brizu_dona_da_loja: {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean
@@ -17034,6 +17058,15 @@ export type Database = {
           payment_method: string | null
           status: string
           total_cents: number
+        }[]
+      }
+      brizu_fora_do_ar: {
+        Args: { _shop_id: string }
+        Returns: {
+          motivo_da_ocultacao: string
+          motivo_da_suspensao: string
+          oculta: boolean
+          suspensa: boolean
         }[]
       }
       brizu_fotos_assistente_orfas: {
@@ -17297,6 +17330,10 @@ export type Database = {
       brizu_terminar_releitura_google: {
         Args: { _id: string; _ok: boolean; _professional_id: string }
         Returns: boolean
+      }
+      brizu_tirar_do_ar: {
+        Args: { _medida: string; _motivo: string; _shop_id: string }
+        Returns: string
       }
       brizu_tomar_ativacao_pix: {
         Args: { _dono: string; _shop_id: string }

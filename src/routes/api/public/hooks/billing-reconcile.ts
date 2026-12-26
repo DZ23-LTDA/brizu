@@ -43,7 +43,18 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           logger.error("[billing-reconcile] reconciliacao Pix indisponivel");
         }
 
-        // 3. Expiration Logic (Dunning)
+        // 3. Concessões com prazo vencido, antes do atraso: quem paga volta ao plano pago
+        let concessoes = { encerradas: 0, falhas: 0 };
+        let concessoesIndisponiveis = false;
+        try {
+          const { encerrarVencidas } = await import("@/lib/plataforma/concessao.server");
+          concessoes = await encerrarVencidas();
+        } catch {
+          concessoesIndisponiveis = true;
+          logger.error("[billing-reconcile] concessoes vencidas indisponiveis");
+        }
+
+        // 4. Expiration Logic (Dunning)
         const now = new Date().toISOString();
         const { data: expiredShops, error: shopsError } = await supabaseAdmin
           .from("shops")
@@ -86,7 +97,7 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           }
         }
 
-        // 4. Lembretes ao dono: 2 dias antes do vencimento e nos 3 dias de carência
+        // 5. Lembretes ao dono: 2 dias antes do vencimento e nos 3 dias de carência
         let lembretes = { verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 };
         let lembretesIndisponiveis = false;
         try {
@@ -103,6 +114,8 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           pix.failed === 0 &&
           pix.qrsPendentes === 0 &&
           !pix.invalidacaoFalhou &&
+          !concessoesIndisponiveis &&
+          concessoes.falhas === 0 &&
           !shopsError &&
           dunning.failed === 0 &&
           !lembretesIndisponiveis &&
@@ -111,9 +124,11 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           {
             success,
             pix,
+            concessoes,
             dunning,
             lembretes,
             pixUnavailable,
+            concessoesIndisponiveis,
             dunningUnavailable: Boolean(shopsError),
             lembretesIndisponiveis,
           },

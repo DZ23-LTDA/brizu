@@ -778,3 +778,33 @@ select case
              or has_function_privilege('authenticated', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE')) as api,
            has_function_privilege('service_role', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE') as servidor
   ) passo96;
+
+-- 14) TRAVA: suspensão, ocultação e concessão só pelo servidor (20261124003333). Dá ERRO e mostra o que a API ainda
+--     alcança, ou o gatilho da vitrine que falta. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: suspensão, ocultação e concessão só pelo servidor'
+            else ('BLOQUEADOR suspensão e concessão: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'subscription_overrides para ' || r.papel as que
+          from unnest(array['anon', 'authenticated']) as r(papel)
+         where has_any_column_privilege(r.papel, 'public.subscription_overrides', 'SELECT, INSERT, UPDATE')
+            or has_table_privilege(r.papel, 'public.subscription_overrides', 'DELETE, TRUNCATE')
+        union all
+        select c.coluna || ' para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel), unnest(array['suspensa_em', 'oculta_em']) as c(coluna)
+         where has_column_privilege(r.papel, 'public.shops', c.coluna, 'UPDATE')
+        union all
+        select f.assinatura || ' para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel),
+               unnest(array['public.brizu_tirar_do_ar(uuid, text, text)', 'public.brizu_devolver_ao_ar(uuid, text)',
+                            'public.brizu_revogar_override(uuid, text, uuid, text[], text, text, text, text, text)'])
+                 as f(assinatura)
+         where has_function_privilege(r.papel, f.assinatura, 'EXECUTE')
+        union all
+        select 'falta o gatilho ' || g.nome
+          from unnest(array['zz_vitrine_da_dona', 'zz_vitrine_fora_do_ar']) as g(nome)
+         where not exists (select 1 from pg_trigger t
+                            where t.tgrelid = 'public.shops'::regclass and t.tgname = g.nome and t.tgenabled = 'O')
+      ) o
+  ) passo14;

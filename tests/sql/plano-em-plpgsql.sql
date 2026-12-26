@@ -1,11 +1,11 @@
 -- As funções do plano em PL/pgSQL (20261124003160) respondem o mesmo que as versões SQL de antes.
 --
--- As versões de antes entram aqui como cópias em pg_temp (os corpos do rollback da 3160; tests/unit/
--- plano-em-plpgsql.test.ts confere o texto). Uma grade de 3.240 lojas de mentira combina plano, situação,
+-- As versões em SQL entram aqui como cópias em pg_temp (get_effective_plan, do rollback da 3160; brizu_plano_acesso, da
+-- 20261124003333; tests/unit/plano-em-plpgsql.test.ts confere o texto). Uma grade de 3.780 lojas de mentira combina plano, situação,
 -- vencimento, teste grátis e ajuste administrativo, e cada uma é comparada:
 --   * get_effective_plan e brizu_plano_acesso: a linha inteira, nos dois sentidos;
 --   * brizu_recurso_liberado: cada par loja x recurso do catálogo, mais um recurso que não existe (mais
---     de 43.500 pares). A resposta esperada sai do acesso de referência com a mesma junção.
+--     de 50.750 pares). A resposta esperada sai do acesso de referência com a mesma junção.
 -- Migração que MUDAR a regra do plano atualiza as cópias daqui no mesmo commit.
 --
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
@@ -47,6 +47,7 @@ SET search_path = pg_catalog, public, pg_temp
 AS $$
   WITH s AS (
     SELECT sh.id, sh.business_type, sh.plan_status, sh.trial_ends_at, sh.plan_expires_at,
+           sh.suspensa_em IS NOT NULL AS suspensa,
            public.dz23_vertical_for_business_type(sh.business_type) AS vertical
     FROM public.shops sh
     WHERE sh.id = _shop_id
@@ -62,19 +63,34 @@ AS $$
     FROM s
     JOIN public.subscription_overrides o ON o.shop_id = s.id
     WHERE o.active
-      AND o.action = 'cancel'
+      AND o.action IN ('cancel', 'block')
+      AND (o.expires_at IS NULL OR o.expires_at > now())
+    LIMIT 1
+  ),
+  concessao AS (
+    SELECT true AS vigente
+    FROM s
+    JOIN public.subscription_overrides o ON o.shop_id = s.id
+    WHERE o.active
+      AND o.action NOT IN ('cancel', 'block', 'trial')
+      AND lower(o.new_plan) <> 'free'
       AND (o.expires_at IS NULL OR o.expires_at > now())
     LIMIT 1
   )
   SELECT
     s.vertical,
     lower(coalesce(eff.plan, 'free')) AS tier,
-    CASE WHEN (SELECT canceled FROM cancel_override) THEN 'canceled'
+    CASE WHEN s.suspensa OR (SELECT canceled FROM cancel_override) THEN 'canceled'
+         WHEN (SELECT vigente FROM concessao) THEN 'active'
          ELSE lower(coalesce(s.plan_status, 'active')) END AS status,
     s.trial_ends_at,
     (s.trial_ends_at IS NOT NULL AND s.trial_ends_at > now()) AS in_trial,
     CASE
+      -- suspensa pela plataforma: vale sobre plano pago, concessão e teste
+      WHEN s.suspensa THEN 'RESTRICTED'
       WHEN (SELECT canceled FROM cancel_override) THEN 'RESTRICTED'
+      -- plano concedido pela plataforma: vale até o prazo dele, seja qual for a situação da cobrança
+      WHEN (SELECT vigente FROM concessao) THEN 'FULL'
       WHEN lower(coalesce(s.plan_status, 'active')) IN ('canceled', 'cancelled') THEN 'RESTRICTED'
       -- assinatura sem pagamento confirmado (Stripe unpaid/incomplete/paused):
       -- nem plano nem teste — antes caía no ramo do teste grátis
@@ -111,7 +127,7 @@ SELECT gen_random_uuid() AS id, row_number() OVER () AS n, p.plano, s.situacao, 
                          'incomplete', 'paused']) AS s(situacao)
  CROSS JOIN unnest(ARRAY[NULL, '10 days', '-1 day', '-5 days']::interval[]) AS v(vence)
  CROSS JOIN unnest(ARRAY[NULL, '5 days', '-5 days']::interval[]) AS t(teste)
- CROSS JOIN unnest(ARRAY['nenhum', 'concedido', 'vencido', 'desligado', 'cancelado', 'dois']) AS a(ajuste);
+ CROSS JOIN unnest(ARRAY['nenhum', 'concedido', 'vencido', 'desligado', 'cancelado', 'bloqueado', 'dois']) AS a(ajuste);
 
 -- sem gatilhos nem chaves estrangeiras: são lojas de mentira, desfeitas no fim
 SET LOCAL session_replication_role = replica;
@@ -126,6 +142,7 @@ SELECT l.id, o.plano, 'manual', o.acao, gen_random_uuid(), now() + o.quando, now
     ('vencido',   'premium', 'grant',  interval '-9 days', interval '-1 day',  true),
     ('desligado', 'premium', 'grant',  interval '-1 day',  NULL,               false),
     ('cancelado', 'free',    'cancel', interval '-1 day',  NULL,               true),
+    ('bloqueado', 'pro',     'block',  interval '-1 day',  NULL,               true),
     -- o mais novo vale; o de cancelar já venceu
     ('dois',      'starter', 'grant',  interval '-3 days', NULL,               true),
     ('dois',      'business', 'renew', interval '-2 days', interval '20 days', true),
@@ -176,7 +193,7 @@ BEGIN
 
   -- a grade não pode ser vazia nem de um caso só: uma linha por loja e as quatro respostas
   SELECT string_agg(DISTINCT access, ',' ORDER BY access) INTO v_texto FROM t_acesso;
-  IF (SELECT count(*) FROM t_acesso) <> 3240 OR (SELECT count(*) FROM t_efetivo) <> 3240
+  IF (SELECT count(*) FROM t_acesso) <> 3780 OR (SELECT count(*) FROM t_efetivo) <> 3780
      OR v_texto IS DISTINCT FROM 'FULL,GRACE,RESTRICTED,TRIAL' THEN
     RAISE EXCEPTION 'grade incompleta: % loja(s), respostas %', (SELECT count(*) FROM t_acesso), v_texto;
   END IF;
@@ -194,7 +211,7 @@ BEGIN
   SELECT count(*) INTO v_n FROM t_recurso WHERE veio IS DISTINCT FROM esperado;
   IF v_n <> 0 THEN RAISE EXCEPTION 'brizu_recurso_liberado: % par(es) com resposta diferente', v_n; END IF;
   SELECT count(*) INTO v_n FROM t_recurso;
-  IF v_n < 43500 OR (SELECT count(DISTINCT veio) FROM t_recurso) <> 2 THEN
+  IF v_n < 50750 OR (SELECT count(DISTINCT veio) FROM t_recurso) <> 2 THEN
     RAISE EXCEPTION 'grade de recursos incompleta: % par(es)', v_n;
   END IF;
 
@@ -221,7 +238,7 @@ BEGIN
     RAISE EXCEPTION 'a loja cancelada continuou liberada na mesma sessão';
   END IF;
 
-  RAISE NOTICE 'ok: plano em PL/pgSQL igual ao SQL em 3240 lojas e % pares loja x recurso', v_n;
+  RAISE NOTICE 'ok: plano em PL/pgSQL igual ao SQL em 3780 lojas e % pares loja x recurso', v_n;
 END
 $teste$;
 

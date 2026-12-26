@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   // leituras da loja depois do Salvar tudo, na ordem; vazia: resposta nula
   releituras: [] as Array<Promise<Resposta>>,
   leiturasDaLoja: 0,
+  foraDoAr: { data: [], error: null } as { data: unknown; error: unknown },
   info: vi.fn(),
   erro: vi.fn(),
 }));
@@ -62,10 +63,14 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     storage: {},
     rpc: (nome: string) =>
-      Promise.resolve({
-        data: nome === "brizu_confirmar_fuso_da_loja" ? "2026-12-24T17:32:00Z" : [],
-        error: null,
-      }),
+      Promise.resolve(
+        nome === "brizu_fora_do_ar"
+          ? m.foraDoAr
+          : {
+              data: nome === "brizu_confirmar_fuso_da_loja" ? "2026-12-24T17:32:00Z" : [],
+              error: null,
+            },
+      ),
     from: (tabela: string) => {
       const q = {
         select: () => q,
@@ -107,6 +112,7 @@ beforeEach(() => {
   m.updates = [];
   m.releituras = [];
   m.leiturasDaLoja = 0;
+  m.foraDoAr = { data: [], error: null };
   m.info.mockReset();
   m.erro.mockReset();
 });
@@ -214,4 +220,33 @@ describe("Configurações: Salvar tudo só com o formulário desta loja", () => 
     expect(screen.getByTestId("fuso-respondido")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sim, é essa hora" })).toBeNull();
   }, 60_000);
+
+  // R64: fora do ar, a coluna lida é falsa por ordem da plataforma, e não a escolha da dona
+  it.each([
+    ["no ar: grava a escolha da dona", { data: [], error: null }, true],
+    [
+      "oculto pela plataforma: não manda a coluna",
+      { data: [{ suspensa: false, oculta: true }], error: null },
+      false,
+    ],
+    ["sem resposta: não manda a coluna", { data: null, error: { message: "rede" } }, false],
+  ])(
+    "vitrine, %s",
+    async (_caso, resposta, manda) => {
+      m.foraDoAr = resposta;
+      m.shop = loja("a");
+      render(<Pagina />);
+      await waitFor(() => expect(salvar().disabled).toBe(false));
+      await act(async () => {
+        fireEvent.click(salvar());
+      });
+      const daLoja = () =>
+        m.updates.filter((u) => (u as { tabela: string }).tabela === "shops") as Array<{
+          v: Record<string, unknown>;
+        }>;
+      await waitFor(() => expect(daLoja()).toHaveLength(1));
+      expect("marketplace_visible" in daLoja()[0]!.v).toBe(manda);
+    },
+    60_000,
+  );
 });

@@ -1,26 +1,31 @@
-import { logger } from "@/lib/infra/logger";
-import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-export type Source = "stripe" | "pix" | "cash" | "manual" | "partner" | "lifetime" | "trial";
-export type Action =
-  | "grant"
-  | "block"
-  | "change_plan"
-  | "trial"
-  | "courtesy"
-  | "lifetime"
-  | "renew"
-  | "cancel";
-
+import { TIERS } from "@/lib/financeiro/billing/catalog";
+import { conceder, revogar } from "@/lib/plataforma/concessao.server";
+import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+
+const ORIGENS = ["stripe", "pix", "cash", "manual", "partner", "lifetime", "trial"] as const;
+const ACOES = [
+  "grant",
+  "block",
+  "change_plan",
+  "trial",
+  "courtesy",
+  "lifetime",
+  "renew",
+  "cancel",
+] as const;
+export type Source = (typeof ORIGENS)[number];
+export type Action = (typeof ACOES)[number];
 
 export const listOverrides = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
-    const { data, error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("subscription_overrides")
       .select("*, shops:shop_id(id,name,slug,plan,plan_status)")
       .order("granted_at", { ascending: false })
@@ -33,7 +38,8 @@ export const listShopsForBilling = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
-    const { data, error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("shops")
       .select("id,name,slug,plan,plan_status,created_at")
       .order("created_at", { ascending: false })
@@ -44,58 +50,39 @@ export const listShopsForBilling = createServerFn({ method: "GET" })
 
 export const createOverride = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(
-    (d: {
-      shop_id: string;
-      new_plan: string;
-      source: Source;
-      action: Action;
-      reason?: string;
-      amount_cents?: number;
-      expires_at?: string | null;
-    }) => d,
+  .validator((d: unknown) =>
+    z
+      .object({
+        shop_id: z.string().uuid(),
+        new_plan: z.enum(TIERS),
+        source: z.enum(ORIGENS),
+        action: z.enum(ACOES),
+        reason: z.string().max(500).optional(),
+        amount_cents: z.number().int().min(0).optional(),
+        expires_at: z.string().nullish(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-
-    // Override, estado da loja e auditoria numa transação só no banco
-    // (public.brizu_criar_override): ou tudo grava, ou nada.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: override, error } = await supabaseAdmin.rpc("brizu_criar_override", {
-      _shop_id: data.shop_id,
-      _new_plan: data.new_plan,
-      _source: data.source,
-      _action: data.action,
-      _reason: data.reason ?? null,
-      _amount_cents: data.amount_cents ?? 0,
-      _expires_at: data.expires_at ?? null,
-      _granted_by: context.userId,
-    } as never);
-    if (error || !override) {
-      logger.error("[billing-override] override não gravado", {
-        shopId: data.shop_id,
-        motivo: error?.message,
-        codigo: error?.code,
-      });
-      throw new Error("billing_override_falhou");
-    }
-    // a própria transação devolve o override gravado (sem leitura pós-commit)
-    return {
-      override:
-        override as unknown as Database["public"]["Tables"]["subscription_overrides"]["Row"],
-    };
+    return { override: await conceder({ ...data, granted_by: context.userId }) };
   });
 
 export const revokeOverride = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { id: string; reason?: string }) => d)
+  .validator((d: unknown) =>
+    z.object({ id: z.string().uuid(), reason: z.string().trim().min(3).max(500) }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    const { error } = await context.supabase
-      .from("subscription_overrides")
-      .update({ active: false, reason: data.reason ?? "Revogado pelo admin" })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
+    const { shopId } = await revogar(data.id, data.reason, context.userId);
+    await logPlatformAudit({
+      action: "shop.revoke_override",
+      actor_id: context.userId,
+      target_shop_id: shopId,
+      reason: data.reason,
+      metadata: { override_id: data.id },
+    });
     return { ok: true };
   });
 
@@ -104,13 +91,14 @@ export const billingDashboard = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
 
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [shopsR, overridesR, subsR] = await Promise.all([
-      context.supabase.from("shops").select("id,plan,plan_status"),
-      context.supabase
+      supabaseAdmin.from("shops").select("id,plan,plan_status"),
+      supabaseAdmin
         .from("subscription_overrides")
         .select("source,amount_cents,new_plan,action,expires_at,active")
         .eq("active", true),
-      context.supabase
+      supabaseAdmin
         .from("stripe_subscriptions")
         .select("status,price_id,environment")
         .in("status", ["active", "trialing"]),
@@ -118,6 +106,7 @@ export const billingDashboard = createServerFn({ method: "GET" })
 
     if (shopsR.error) throw new Error(shopsR.error.message);
     if (overridesR.error) throw new Error(overridesR.error.message);
+    if (subsR.error) throw new Error(subsR.error.message);
 
     const overrides = overridesR.data ?? [];
     const shops = shopsR.data ?? [];

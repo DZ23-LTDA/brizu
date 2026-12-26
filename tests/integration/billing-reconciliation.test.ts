@@ -23,7 +23,12 @@ vi.mock("@/integrations/supabase/client.server", async () => {
   return {
     get supabaseAdmin() {
       return makeSupabaseMock(
-        { shops: state.shops, pix_charges: state.pending },
+        {
+          shops: state.shops,
+          pix_charges: state.pending,
+          subscription_overrides: [],
+          stripe_subscriptions: [],
+        },
         {
           gravar: state.gravar,
           erros: {
