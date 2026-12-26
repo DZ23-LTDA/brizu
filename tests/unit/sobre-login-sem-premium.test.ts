@@ -44,7 +44,7 @@ const RECURSOS: Array<[RegExp, (typeof FUNCOES_DE_TODO_PLANO)[number]]> = [
   [/sinal via Pix/i, "Sinal via Pix contra falta"],
   [/lembretes( automáticos)? no WhatsApp/i, "Lembretes automáticos no WhatsApp"],
   [/\bcaixa\b/i, "Caixa, comandas e estoque"],
-  [/comiss(ão|ões)/i, "Comissões e metas por profissional"],
+  [/comiss(ão|ões)/i, "Comissões e metas do mês por profissional (valor e atendimentos)"],
 ];
 
 describe("Sobre e login sem 'premium' (G3)", () => {

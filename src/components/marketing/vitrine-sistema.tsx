@@ -310,7 +310,8 @@ const ABAS: Aba[] = [
       {
         icone: Target,
         titulo: "Metas da equipe",
-        texto: "Defina metas de faturamento e acompanhe quem está chegando lá.",
+        texto:
+          "Defina a meta do mês de cada profissional, em valor e em atendimentos, e acompanhe o andamento.",
         selo: "Metas",
       },
       {
