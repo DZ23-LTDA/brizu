@@ -238,7 +238,7 @@ describe("devolver", () => {
     escrever("Motivo", "engano");
     for (const [message, texto] of [
       ["forbidden", "Peça a quem é responsável."],
-      ["shop_is_read_only", "modo de leitura"],
+      ["shop_is_read_only", "O plano precisa ser regularizado"],
     ]) {
       mocks.respostas.brizu_devolver_no_balcao = { data: null, error: { code: "42501", message } };
       fireEvent.click(screen.getByRole("button", { name: /^Devolver R\$/ }));

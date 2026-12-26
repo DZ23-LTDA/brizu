@@ -618,6 +618,49 @@ select case when abertas is null then 'ok: a fila de eventos é só do servidor'
                 and has_table_privilege('service_role', t.tabela, 'DELETE'))
   ) passo13;
 
+-- 72) TRAVA: devolver ao cliente no balcão, e desfazer (20261124003161, roteiro item 1.72). Dá ERRO se falta uma das quatro
+--     funções das telas, se anon chama alguma, se a equipe perdeu alguma, se a API lê a tabela das devoluções ou se falta
+--     um dos três gatilhos ligados. Tudo certo = uma linha "ok".
+select case when funcoes = 4 and tabela_fechada and gatilhos = 3 then 'ok: devolução no balcão só pelas funções'
+            else ('BLOQUEADOR 003161: funcoes_certas=' || funcoes || ' (esperado 4), tabela_fechada=' || tabela_fechada
+                  || ', gatilhos=' || gatilhos || ' (esperado 3)')::int::text end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid)',
+                                'public.brizu_desfazer_devolucao(uuid)',
+                                'public.brizu_devolucoes_da_comanda(uuid)',
+                                'public.brizu_sofia_devolvido(uuid,timestamptz)']) as f(assinatura)
+             where to_regprocedure(f.assinatura) is not null
+               and has_function_privilege('authenticated', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
+           coalesce((select bool_and(not has_any_column_privilege(r.papel, to_regclass('private.brizu_devolucoes_de_balcao'),
+                                                                  'SELECT, INSERT, UPDATE'))
+                       from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)), false) as tabela_fechada,
+           (select count(*) from pg_trigger t
+             where t.tgname in ('brizu_motivo_da_devolucao_some', 'brizu_a_receita_devolvida_nao_muda',
+                                'brizu_a_receita_devolvida_nao_sai')
+               and t.tgenabled in ('O', 'A') and not t.tgisinternal) as gatilhos
+  ) passo72;
+
+-- 79) TRAVA: excluir serviço ou produto já vendido (20261124003374, roteiro item 1.79). Dá ERRO se os dois gatilhos do total
+--     da comanda não estão ligados ou voltaram a disparar quando só o cadastro sai do item, ou se a trava da comanda
+--     fechada sumiu. Tudo certo = uma linha "ok".
+select case when gatilhos = 2 and trava then 'ok: excluir cadastro já vendido não mexe no total'
+            else ('BLOQUEADOR 003374: gatilhos_do_total=' || gatilhos || ' (esperado 2), trava_da_comanda_fechada='
+                  || trava)::int::text end as resultado
+  from (
+    select (select count(*) from pg_trigger t
+             where t.tgrelid = 'public.comanda_items'::regclass and t.tgenabled in ('O', 'A')
+               and t.tgname in ('comanda_items_recalc', 'refresh_open_comanda_total')
+               and (select array_agg(a.attname::text order by a.attname::text)
+                      from pg_attribute a
+                     where a.attrelid = t.tgrelid and a.attnum = any (t.tgattr::smallint[]))
+                   = array['comanda_id', 'quantity', 'shop_id', 'total_cents', 'unit_price_cents']) as gatilhos,
+           exists (select 1 from pg_trigger t
+                    where t.tgrelid = 'public.comanda_items'::regclass and t.tgenabled in ('O', 'A')
+                      and t.tgfoid = to_regprocedure('private.guard_open_comanda_item_mutation()')) as trava
+  ) passo79;
+
 -- 73) TRAVA: agendar para outra pessoa (20261124003165, roteiro item 1.73). Dá ERRO se alguma das
 --    três reservas ficou com mais de uma versão (sobrecarga) ou sem a assinatura
 --    nova (com o argumento novo opcional, para o app antigo seguir chamando),

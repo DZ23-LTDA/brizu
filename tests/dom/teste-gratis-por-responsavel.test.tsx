@@ -42,6 +42,7 @@ vi.mock("@/components/public/whatsapp-humano", () => ({ WhatsappHumano: () => nu
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/plataforma/billing-override.functions", () => ({
   listCasosDoTesteGratis: m.casos,
+  cobrancasDeQuemSaiu: vi.fn(async () => ({ items: [] })),
   listOverrides: vi.fn(async () => ({ items: [] })),
   listShopsForBilling: vi.fn(async () => ({ items: [] })),
   createOverride: vi.fn(),

@@ -41,6 +41,8 @@ function montar(rows: Row[], reminders: Row[] = []) {
       vazios: state.vazios,
       // a escolha do cliente (F4): aqui sempre o padrão, sem conta nem e-mail; a cascata tem teste próprio
       rpc: {
+        // horário da própria pessoa (3278): nenhum fica "a conferir"
+        brizu_horarios_a_conferir: () => ({ data: [], error: null }),
         brizu_aviso_do_atendimento: () => ({
           data: {
             usuario_id: null,
@@ -178,6 +180,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     };
     state.sb!.rpc = vi.fn(async (nome: string, args: unknown) => {
       chamadas.push([nome, args]);
+      if (nome === "brizu_horarios_a_conferir") return { data: [], error: null };
       return { data: nome === "brizu_aviso_do_atendimento" ? avisoPadrao : true, error: null };
     }) as never;
     await routes.reminder(request());

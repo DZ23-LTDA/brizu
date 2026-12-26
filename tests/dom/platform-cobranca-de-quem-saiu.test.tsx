@@ -17,6 +17,7 @@ vi.mock("@/lib/plataforma/billing-override.functions", () => ({
   createOverride: vi.fn(),
   revokeOverride: vi.fn(),
   cobrancasDeQuemSaiu: presas,
+  listCasosDoTesteGratis: async () => ({ items: [] }),
 }));
 
 afterEach(cleanup);
