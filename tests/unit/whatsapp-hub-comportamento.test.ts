@@ -185,6 +185,27 @@ describe("troca de provedor", () => {
     expect(sb.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
   });
 
+  it.each([
+    ["Meta phone ownership not verified", "A Meta ainda não confirmou"],
+    ["Meta credentials are incomplete", "Salve as credenciais da Meta antes"],
+  ])("a recusa do banco (%s) chega à tela em português, com o que fazer", async (banco_, tela) => {
+    const sb = makeSupabaseMock(
+      { shops: [{ id: LOJA, active_whatsapp_provider: "evolution" }] },
+      {
+        rpc: {
+          is_shop_primary_owner: () => true,
+          switch_whatsapp_provider: () => ({
+            data: null,
+            error: { code: "55000", message: banco_ },
+          }),
+        },
+      },
+    );
+    await expect(
+      chamar(switchWhatsAppProvider, { shopId: LOJA, provider: "meta" }, sb),
+    ).rejects.toThrow(tela);
+  });
+
   it("equipe que não é dona é recusada antes de qualquer troca", async () => {
     const sb = banco({ provedor: "meta", dono: false });
     await expect(

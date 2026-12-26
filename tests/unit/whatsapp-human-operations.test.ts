@@ -22,7 +22,7 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
  *     conflito), só para quem assumiu, é da equipe e está no atendimento humano;
  *   - assume_conversation / release_conversation: ninguém rouba nem solta a
  *     conversa de outro (o gerente pode soltar); sem sessão nada;
- *   - switch_whatsapp_provider: só a dona, Meta só com credenciais completas,
+ *   - switch_whatsapp_provider: só a dona, Meta só com token e posse do número,
  *     troca e audita juntos, sem mexer no status da Evolution.
  * Aqui ficam as travas de linha (só uma corrida entre duas conexões provaria)
  * e, como pendência, o texto das telas.

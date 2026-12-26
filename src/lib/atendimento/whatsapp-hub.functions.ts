@@ -121,7 +121,15 @@ export const switchWhatsAppProvider = createServerFn({ method: "POST" })
       _shop_id: data.shopId,
       _provider: data.provider,
     });
-    if (switchError) throw new Error(switchError.message);
+    if (switchError) {
+      if (switchError.message.includes("Meta phone ownership not verified"))
+        throw new Error(
+          "A Meta ainda não confirmou que o número é deste estabelecimento. Salve as credenciais da Meta de novo e depois troque.",
+        );
+      if (switchError.message.includes("Meta credentials are incomplete"))
+        throw new Error("Salve as credenciais da Meta antes de trocar para ela.");
+      throw new Error(switchError.message);
+    }
 
     return { ok: true };
   });

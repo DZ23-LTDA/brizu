@@ -1851,6 +1851,19 @@ O servidor sorteia um código por página e só o script que o traz roda. Um scr
   notificação.
 - **Voltar atrás:** só o app.
 
+### 1.85 Trocar para a Meta pela tela (migração 003385, R64)
+
+A troca de provedor procurava o token da Meta só no campo antigo (`secret_refs`), e salvar pela tela grava no campo cifrado
+(`credentials_enc`): trocar para a Meta falhava sempre. A função passa a aceitar o campo atual (e o antigo, das linhas de antes da
+cifra) e a exigir a posse provada do número (migração 003122), porque sem ela o webhook não entrega mensagem.
+
+- **Ordem:** depois da 003122. O app novo e o antigo funcionam com as duas versões; o novo mostra o motivo da recusa.
+- **Depois da migração:** o passo 85 do `pos-voo-migracoes.sql` responde `ok: a troca para a Meta usa o token cifrado e exige a
+posse do número`. Quem já está na Meta não muda.
+- **ACL do corte:** não muda (mesma assinatura e mesma permissão).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003385-desfaz-troca-para-meta-com-posse.sql` devolve a função antiga; a troca pela
+  tela volta a falhar.
+
 ### 1.95 Fila de eventos: retomada do que não começou (A3, sem migração)
 
 O app novo devolve à fila o evento reservado (`PROCESSING`) cuja entrega não começou, pela coluna

@@ -693,3 +693,21 @@ select case
       from (select to_regprocedure('public.brizu_sessao_viva()')::oid as f) alvo
       left join pg_proc p on p.oid = f
   ) passo81;
+
+-- 85) TRAVA: trocar para a Meta aceita o token cifrado e exige a posse do número (20261124003385). Dá ERRO se a função voltou ao
+--     corpo antigo (a troca pela tela falha sempre) ou se a permissão mudou.
+select case
+         when corpo and definidora and not anonimo and autenticado and servidor
+           then 'ok: a troca para a Meta usa o token cifrado e exige a posse do número'
+         else ('BLOQUEADOR troca para a Meta: corpo=' || corpo || ', definer=' || definidora || ', anon=' || anonimo
+               || ', authenticated=' || autenticado || ', service_role=' || servidor)::int::text
+       end as resultado
+  from (
+    select p.prosrc like '%phone_ownership_verified_at%credentials_enc%' as corpo,
+           p.prosecdef as definidora,
+           has_function_privilege('anon', p.oid, 'EXECUTE') as anonimo,
+           has_function_privilege('authenticated', p.oid, 'EXECUTE') as autenticado,
+           has_function_privilege('service_role', p.oid, 'EXECUTE') as servidor
+      from pg_proc p
+     where p.oid = 'public.switch_whatsapp_provider(uuid,text)'::regprocedure
+  ) passo85;

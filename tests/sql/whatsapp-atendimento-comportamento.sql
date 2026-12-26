@@ -6,7 +6,7 @@
 --   enqueue_whatsapp_reply  — resposta + evento + outbox numa vez só, idempotente,
 --                             só para o atendente que assumiu a conversa;
 --   assume_conversation / release_conversation — ninguém rouba a conversa de outro;
---   switch_whatsapp_provider — troca e audita juntos, sem mexer no status da Evolution.
+--   switch_whatsapp_provider — Meta só com token (o cifrado que a tela grava) e posse do número; troca e audita juntos, sem mexer no status da Evolution.
 --
 -- O roteiro roda como postgres e emula o usuário com SET ROLE + claims. As
 -- funções de papel (is_shop_staff, is_shop_owner, is_shop_primary_owner)
@@ -433,9 +433,11 @@ END $$;
 RESET ROLE;
 DO $$
 BEGIN
-  INSERT INTO public.integration_providers (shop_id, kind, provider, enabled, config, secret_refs)
+  -- como a tela salva hoje: o token só no campo cifrado; aqui ainda sem a posse provada
+  INSERT INTO public.integration_providers (shop_id, kind, provider, enabled, config, secret_refs, credentials_enc)
   VALUES (current_setting('brizu_teste.loja')::uuid, 'whatsapp', 'cloud_api', true,
-          '{"phone_number_id": "123456"}', '{"access_token": "vault:ref-de-teste"}');
+          '{"phone_number_id": "123456", "waba_id": "654321"}', '{"verify_token": "ref-de-teste"}',
+          '{"accessToken": "envelope-de-teste"}');
   IF (SELECT active_whatsapp_provider FROM public.shops WHERE id = current_setting('brizu_teste.loja')::uuid) <> 'evolution'
      OR EXISTS (SELECT 1 FROM public.whatsapp_audit_logs WHERE shop_id = current_setting('brizu_teste.loja')::uuid
                  AND action = 'switch_provider' AND user_id = current_setting('brizu_teste.dona')::uuid
@@ -443,6 +445,28 @@ BEGIN
     RAISE EXCEPTION 'uma troca recusada mudou o provedor ou auditou';
   END IF;
 END $$;
+-- credenciais completas, mas a Meta não confirmou o número: recusa e não troca (o webhook não entregaria)
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE v_msg text;
+BEGIN
+  PERFORM public.switch_whatsapp_provider(current_setting('brizu_teste.loja')::uuid, 'meta');
+  RAISE EXCEPTION 'trocou para a Meta sem a posse provada do número';
+EXCEPTION WHEN object_not_in_prerequisite_state THEN
+  GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT;
+  IF v_msg <> 'Meta phone ownership not verified' THEN RAISE; END IF;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT active_whatsapp_provider FROM public.shops WHERE id = current_setting('brizu_teste.loja')::uuid) <> 'evolution' THEN
+    RAISE EXCEPTION 'a recusa por posse mudou o provedor';
+  END IF;
+  UPDATE public.integration_providers
+     SET phone_ownership_verified_at = now(), phone_ownership_waba_id = '654321'
+   WHERE shop_id = current_setting('brizu_teste.loja')::uuid AND kind = 'whatsapp' AND provider = 'cloud_api';
+END $$;
+-- com a posse e o token cifrado (o que a tela grava), troca
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN PERFORM public.switch_whatsapp_provider(current_setting('brizu_teste.loja')::uuid, 'meta'); END $$;
 RESET ROLE;
