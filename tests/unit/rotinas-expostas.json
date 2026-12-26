@@ -374,6 +374,20 @@
       "arquivo": "src/lib/agenda-v2.functions.ts"
     }
   },
+  "brizu_exportacoes_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/exportar-clientes.ts"
+    }
+  },
+  "brizu_exportar_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/exportar-clientes.ts"
+    }
+  },
   "brizu_feriados_nacionais": {
     "papeis": ["PUBLIC"],
     "chamador": {

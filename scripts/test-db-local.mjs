@@ -340,6 +340,8 @@ const USUARIO = new Map([
   ["tests/sql/servicos-padrao-nao-voltam.sql", "supabase_admin"],
   // papel-so-com-email-verdadeiro: número herdado não abre conta de quem administra (20261124003377); grava em auth
   ["tests/sql/papel-so-com-email-verdadeiro.sql", "supabase_admin"],
+  // exportar-clientes: a lista inteira só para dona e sócia, com registro e teto por hora (20261124003324), via authenticator
+  ["tests/sql/exportar-clientes.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

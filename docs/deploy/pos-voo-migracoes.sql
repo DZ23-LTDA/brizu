@@ -1446,3 +1446,21 @@ select case when ligados = 6 and not aberta and confere
            coalesce(pg_get_functiondef(to_regprocedure('public.brizu_confirmar_telefone_whatsapp(uuid,text)'))
              like '%brizu_conta_tem_papel%', false) as confere
   ) passo132;
+
+-- 147) TRAVA: a lista de clientes só sai pela função que registra (20261124003324). Dá ERRO se uma das duas funções falta ou
+--      se outro papel além de authenticated pode chamá-las.
+select case
+         when count(*) = 2 and bool_and(autenticado and not anonimo and not servidor)
+           then 'ok: exportar clientes só pela função com registro'
+         else ('BLOQUEADOR exportar clientes: ' || coalesce(string_agg(nome || ' anon=' || anonimo || ' service_role=' || servidor
+               || ' authenticated=' || autenticado, '; '), 'funções ausentes'))::int::text
+       end as resultado
+  from (
+    select n.nome,
+           has_function_privilege('anon', n.oid, 'EXECUTE') as anonimo,
+           has_function_privilege('service_role', n.oid, 'EXECUTE') as servidor,
+           has_function_privilege('authenticated', n.oid, 'EXECUTE') as autenticado
+      from (values ('exportar', to_regprocedure('public.brizu_exportar_clientes(uuid,boolean)')),
+                   ('exportacoes', to_regprocedure('public.brizu_exportacoes_de_clientes(uuid)'))) n(nome, oid)
+     where n.oid is not null
+  ) passo147;

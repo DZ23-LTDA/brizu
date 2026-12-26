@@ -17027,6 +17027,20 @@ export type Database = {
         Returns: boolean
       }
       brizu_encerrar_sessoes: { Args: { _user_id: string }; Returns: boolean }
+      brizu_exportacoes_de_clientes: {
+        Args: { _shop_id: string }
+        Returns: {
+          filtro: string
+          id: string
+          quando: string
+          quantidade: number
+          quem: string | null
+        }[]
+      }
+      brizu_exportar_clientes: {
+        Args: { _shop_id: string; _so_ativos: boolean }
+        Returns: Json
+      }
       brizu_ficha_corrigir_telefone: {
         Args: { _ficha: string; _telefone: string }
         Returns: undefined

@@ -2423,6 +2423,18 @@ Quem herdava o número de uma dona ou de alguém da equipe pedia o código do Wh
   depois, rode de novo só a função `private.brizu_cadastro_desarmar_conta` da migração, que não depende do resto. Antes de
   reaplicar a migração, rode de novo o passo 132 do pré-voo: nesse intervalo o papel pode ter nascido em conta só de telefone.
 
+### 1.147 A dona exporta os clientes, com registro (migração 003324)
+
+A dona e a sócia baixam a lista de clientes em CSV. A função `brizu_exportar_clientes` confere quem pede, grava o registro em
+`audit_logs` e devolve a lista na mesma transação: sem registro, sem arquivo. A observação da equipe e a ficha anonimizada não saem.
+O teto é de 5 arquivos por hora, por pessoa e estabelecimento.
+
+- **Ordem:** antes do app novo (a tela chama as duas funções). A migração com o app antigo não muda nada.
+- **Depois da migração:** o passo 147 do `pos-voo-migracoes.sql` responde `ok: exportar clientes só pela função com registro`.
+- **ACL do corte:** duas funções novas; `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Limite conhecido:** a equipe continua lendo as fichas na tela e pela API. O registro cobre este arquivo, não quem copia a lista.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003324-desfaz-exportar-clientes.sql`. Os registros ficam.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

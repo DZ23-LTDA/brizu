@@ -29,3 +29,11 @@ export function equipeDaLoja(
     (c) => c.kind === "admin" && c.shopId === shopId && PAPEIS_DA_EQUIPE.has(c.role ?? ""),
   );
 }
+
+/** Dona ou sócia com papel owner NESTA loja (a mesma regra de brizu_dona_da_loja no banco). */
+export function donaDaLoja(
+  contextos: ReadonlyArray<{ kind: string; shopId?: string | null; role?: string | null }>,
+  shopId: string | null | undefined,
+): boolean {
+  return contextos.some((c) => c.kind === "admin" && c.shopId === shopId && c.role === "owner");
+}

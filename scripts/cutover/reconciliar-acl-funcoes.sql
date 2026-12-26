@@ -333,6 +333,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_eventos_do_encerramento_google(uuid,uuid,
 GRANT EXECUTE ON ROUTINE public.brizu_eventos_do_encerramento_google(uuid,uuid,text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_exportacoes_de_clientes(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_exportacoes_de_clientes(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_exportar_clientes(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_exportar_clientes(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_falhas_apagar_fora() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_falhas_apagar_fora() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_falta_em_cobranca_congelada() FROM PUBLIC, anon, authenticated, service_role;

@@ -5,7 +5,7 @@ import { IdCard, Loader2, UsersRound } from "lucide-react";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
-import { equipeDaLoja, gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
+import { donaDaLoja, equipeDaLoja, gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
 import { ClientesQueSumiram } from "@/components/admin/clientes-que-sumiram";
 import { ClientesPossiveisDuplicadas } from "@/components/admin/clientes-possiveis-duplicadas";
 import { CorrigirTelefoneDialog } from "@/components/admin/corrigir-telefone-dialog";
+import { ExportarClientesDialog } from "@/components/admin/exportar-clientes-dialog";
 import { FichaDoClienteDialog } from "@/components/admin/ficha-do-cliente-dialog";
 import { NewClientDialog } from "@/components/admin/new-client-dialog";
 import { telefoneInvalido, useQuantasDuplicadas } from "@/lib/clientes/conciliacao-de-telefones";
@@ -286,7 +287,14 @@ function ClientsPage() {
             Seus clientes, quanto cada um já gastou e quem precisa de atenção.
           </p>
         </div>
-        {shop && <NewClientDialog shopId={shop.id} onCreated={recarregarTudo} />}
+        {shop && (
+          <div className="flex flex-wrap gap-2">
+            {donaDaLoja(contexts, shop.id) && (
+              <ExportarClientesDialog key={shop.id} shopId={shop.id} fuso={shop.timezone} />
+            )}
+            <NewClientDialog shopId={shop.id} onCreated={recarregarTudo} />
+          </div>
+        )}
       </div>
 
       {equipe && (

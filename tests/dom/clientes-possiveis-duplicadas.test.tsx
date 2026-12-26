@@ -26,6 +26,7 @@ vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: [] 
 vi.mock("@/lib/loja/gerencia-da-loja", () => ({
   gerenciaALoja: () => mocks.gerencia,
   equipeDaLoja: () => mocks.equipe,
+  donaDaLoja: () => false,
 }));
 vi.mock("@/components/admin/new-client-dialog", () => ({ NewClientDialog: () => null }));
 vi.mock("@/components/admin/client-groups-dialog", () => ({ ClientGroupsDialog: () => null }));
