@@ -364,6 +364,7 @@ function LoginPage() {
       if (remember) window.localStorage.setItem(REMEMBER_KEY, values.email);
       else window.localStorage.removeItem(REMEMBER_KEY);
       toast.success("Bem-vindo!");
+      void sugerirOutraSenha(values.password);
       const { setActiveContextKey } = await import("@/lib/loja/active-context");
       setActiveContextKey(null);
       leaving = await seguir({ recemAutenticado: true });
@@ -372,6 +373,15 @@ function LoginPage() {
       if (!leaving) captchaRef.current?.reset();
       if (!leaving) setSubmitting(false);
     }
+  }
+
+  /** A senha já entrou: se ela aparece em vazamentos, só sugere a troca, sem atrasar nem barrar. */
+  async function sugerirOutraSenha(senha: string) {
+    if (!(await senhaVazada(senha))) return;
+    toast.warning("Esta senha já apareceu em vazamentos de outros sites. Vale a pena trocar.", {
+      duration: 15_000,
+      action: { label: "Trocar senha", onClick: () => void navigate({ to: "/reset-password" }) },
+    });
   }
 
   async function handleForgotPassword() {

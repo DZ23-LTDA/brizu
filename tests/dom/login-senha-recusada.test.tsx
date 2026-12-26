@@ -21,9 +21,10 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+const navegar = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: object) => ({ options: opcoes, useSearch: () => ({}) }),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navegar,
   Link: ({ children }: { children: ReactNode }) => <a href="#x">{children}</a>,
 }));
 vi.mock("@tanstack/react-start", async (original) => ({
@@ -44,7 +45,7 @@ vi.mock("@/lib/conta/senha-vazada", () => ({
   MENSAGEM_SENHA_VAZADA: "vazada",
   senhaVazada: vazada,
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 
 const { toast } = await import("sonner");
 const { Route } = await import("@/routes/login");
@@ -165,5 +166,50 @@ describe("cadastro: senha que já vazou (R64-A)", () => {
   it("senha que não vazou segue para o cadastro", async () => {
     await cadastrar();
     await waitFor(() => expect(auth.signUp).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("login com senha que já vazou", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // o e-mail lembrado de um teste já viria preenchido no outro
+    localStorage.clear();
+  });
+  afterEach(cleanup);
+
+  async function entrar() {
+    auth.signInWithPassword.mockResolvedValueOnce({ data: { user: { id: "u1" } }, error: null });
+    const pessoa = userEvent.setup();
+    render(<Pagina />);
+    await pessoa.type(screen.getByLabelText("E-mail"), "ana@exemplo.test");
+    await pessoa.type(screen.getByLabelText("Senha"), "password1");
+    await pessoa.click(screen.getByRole("button", { name: "Entrar" }));
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith({ to: "/escolher-contexto" }));
+  }
+
+  it("entra sem esperar a conferência, e depois recebe só a sugestão de trocar", async () => {
+    let responder = (_: boolean) => {};
+    vazada.mockReturnValueOnce(new Promise((ok) => (responder = ok)));
+    await entrar();
+    expect(toast.warning).not.toHaveBeenCalled();
+    await act(async () => responder(true));
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    const opcoes = vi.mocked(toast.warning).mock.calls[0]![1] as unknown as {
+      action: { onClick: () => void };
+    };
+    opcoes.action.onClick();
+    expect(navegar).toHaveBeenLastCalledWith({ to: "/reset-password" });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("senha que não vazou: nenhum aviso", async () => {
+    await entrar();
+    expect(vazada).toHaveBeenCalledWith("password1");
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("senha recusada pelo Auth não é conferida", async () => {
+    await tentarEntrar("invalid_credentials");
+    expect(vazada).not.toHaveBeenCalled();
   });
 });
