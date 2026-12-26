@@ -1,0 +1,172 @@
+import { supabase } from "@/integrations/supabase/client";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
+
+/**
+ * Devolver ao cliente, pela comanda, o que ele pagou no balcão, e desfazer (migração 20261124003161). O banco decide
+ * quem pode, o limite e o prazo; aqui a resposta dele vira frase.
+ */
+
+type NaoDesfaz = "CAIXA_FECHADO" | "OUTRO_DIA";
+
+export type Devolucao = {
+  id: string;
+  centavos: number;
+  forma: string;
+  /** nulo quando a ficha do cliente foi anonimizada */
+  motivo: string | null;
+  feitaEm: string;
+  feitaPor: string | null;
+  desfeitaEm: string | null;
+  desfeitaPor: string | null;
+  /** por que não é mais possível desfazer; nulo = ainda é */
+  naoDesfaz: NaoDesfaz | null;
+};
+
+export const TEXTOS_DA_DEVOLUCAO = {
+  valor: (saldo: number) => `Informe um valor de até ${formatarReais(saldo)}.`,
+  forma: "Escolha como o dinheiro volta.",
+  motivo: "Escreva o motivo, com pelo menos 3 letras.",
+  dinheiro: "O dinheiro sai da gaveta: o caixa precisa estar aberto.",
+  outras: "Não mexe na gaveta. Faça o Pix ou o estorno da maquininha antes de registrar aqui.",
+  online: (centavos: number) =>
+    `${formatarReais(centavos)} foram pagos online: essa parte se devolve pela Agenda, em “Estornar”.`,
+  desfazer: (centavos: number, forma: string) =>
+    forma === "cash"
+      ? `A devolução de ${formatarReais(centavos)} sai do Financeiro, e o valor volta a contar na gaveta. Desfaça só se o dinheiro não saiu ou já voltou.`
+      : `A devolução de ${formatarReais(centavos)} sai do Financeiro. Desfaça só se o dinheiro não saiu ou já voltou.`,
+  naoDesfaz: {
+    CAIXA_FECHADO: "O caixa desta devolução já fechou: não é mais possível desfazer.",
+    OUTRO_DIA: "Só é possível desfazer no mesmo dia da devolução.",
+  } satisfies Record<NaoDesfaz, string>,
+  semResposta: "Não foi possível confirmar. Tente de novo: a devolução não sai duas vezes.",
+};
+
+const RECUSAS: Record<string, string> = {
+  VALOR_INVALIDO: "Informe um valor maior que zero.",
+  FORMA_INVALIDA: TEXTOS_DA_DEVOLUCAO.forma,
+  MOTIVO_INVALIDO: "Escreva o motivo, de 3 a 200 letras.",
+  CAIXA_FECHADO: "O caixa está fechado. Abra o caixa ou escolha outra forma.",
+  COMANDA_NAO_FECHADA: "Esta comanda não está mais fechada. Atualize a tela.",
+  SEM_RECEITA: "Esta comanda não tem valor a devolver.",
+  CHAVE_DE_OUTRO_PEDIDO:
+    "O pedido anterior já tinha sido registrado. Confira a lista antes de devolver de novo.",
+  JA_DESFEITA: "Esta devolução já foi desfeita.",
+};
+const SEM_PERMISSAO =
+  "Você não tem permissão para fazer devoluções aqui. Peça a quem é responsável.";
+
+type Resposta = { ok: true } | { ok: false; mensagem: string };
+type RespostaDoBanco = { ok?: boolean; code?: string; saldo_cents?: number } | null;
+
+function recusaDoErro(acao: string, erro: { code?: string; message: string }): string | null {
+  if (/shop_is_read_only/.test(erro.message)) return mensagemDeErroParaTela(erro);
+  if (erro.code === "42501") return SEM_PERMISSAO;
+  console.error(`[comandas] ${acao} falhou`, { motivo: erro.message });
+  return null;
+}
+
+export async function lerDevolucoes(comandaId: string) {
+  const { data, error } = await supabase.rpc("brizu_devolucoes_da_comanda", {
+    _comanda_id: comandaId,
+  });
+  if (error) throw error;
+  const r = data as {
+    pode_devolver: boolean;
+    saldo_cents: number | null;
+    devolucoes: {
+      id: string;
+      valor_cents: number;
+      forma: string;
+      motivo: string | null;
+      feita_em: string;
+      feita_por: string | null;
+      desfeita_em: string | null;
+      desfeita_por: string | null;
+      nao_desfaz: NaoDesfaz | "JA_DESFEITA" | null;
+    }[];
+  };
+  return {
+    podeDevolver: r.pode_devolver,
+    saldo: r.saldo_cents ?? 0,
+    devolucoes: r.devolucoes.map(
+      (d): Devolucao => ({
+        id: d.id,
+        centavos: d.valor_cents,
+        forma: d.forma,
+        motivo: d.motivo,
+        feitaEm: d.feita_em,
+        feitaPor: d.feita_por,
+        desfeitaEm: d.desfeita_em,
+        desfeitaPor: d.desfeita_por,
+        naoDesfaz: d.nao_desfaz === "JA_DESFEITA" ? null : d.nao_desfaz,
+      }),
+    ),
+  };
+}
+
+/** `respondeu` falso: não se sabe se saiu; repita com a mesma chave. */
+export async function devolverNoBalcao(pedido: {
+  comandaId: string;
+  centavos: number;
+  forma: string;
+  motivo: string;
+  chave: string;
+}): Promise<Resposta & { respondeu: boolean }> {
+  const { data, error } = await supabase.rpc("brizu_devolver_no_balcao", {
+    _comanda_id: pedido.comandaId,
+    _valor_cents: pedido.centavos,
+    _forma: pedido.forma,
+    _motivo: pedido.motivo,
+    _chave: pedido.chave,
+  });
+  if (error) {
+    const recusa = recusaDoErro("devolver", error);
+    return {
+      ok: false,
+      respondeu: recusa !== null,
+      mensagem: recusa ?? TEXTOS_DA_DEVOLUCAO.semResposta,
+    };
+  }
+  const r = data as RespostaDoBanco;
+  if (r?.ok) return { ok: true, respondeu: true };
+  if (r?.code === "ACIMA_DO_SALDO") {
+    const saldo = r.saldo_cents ?? 0;
+    return {
+      ok: false,
+      respondeu: true,
+      mensagem:
+        saldo > 0
+          ? `O valor a devolver mudou: agora é possível devolver até ${formatarReais(saldo)}.`
+          : "Tudo o que foi pago no balcão nesta comanda já foi devolvido.",
+    };
+  }
+  const mensagem = RECUSAS[r?.code ?? ""];
+  return {
+    ok: false,
+    respondeu: mensagem !== undefined,
+    mensagem: mensagem ?? TEXTOS_DA_DEVOLUCAO.semResposta,
+  };
+}
+
+export async function desfazerDevolucao(id: string): Promise<Resposta> {
+  const { data, error } = await supabase.rpc("brizu_desfazer_devolucao", { _devolucao_id: id });
+  if (error) {
+    return {
+      ok: false,
+      mensagem:
+        recusaDoErro("desfazer a devolução", error) ??
+        "Não foi possível desfazer agora. Tente de novo.",
+    };
+  }
+  const r = data as RespostaDoBanco;
+  if (r?.ok) return { ok: true };
+  const code = r?.code ?? "";
+  return {
+    ok: false,
+    mensagem:
+      code === "CAIXA_FECHADO" || code === "OUTRO_DIA"
+        ? TEXTOS_DA_DEVOLUCAO.naoDesfaz[code]
+        : (RECUSAS[code] ?? "Não foi possível desfazer agora. Tente de novo."),
+  };
+}

@@ -18,7 +18,12 @@ const AGORA = Date.parse("2026-12-15T15:00:00Z");
 type Resposta = { data: unknown; error: { code?: string; message: string } | null };
 type Chamada = { nome: string; args: Record<string, unknown> };
 
-function banco(respostas: Record<string, Resposta>) {
+/** Sem dizer nada sobre devolução, o período não teve nenhuma. */
+function banco(proprias: Record<string, Resposta>) {
+  const respostas: Record<string, Resposta> = {
+    brizu_sofia_devolvido: { data: 0, error: null },
+    ...proprias,
+  };
   const chamadas: Chamada[] = [];
   const cliente = {
     rpc: (nome: string, args: Record<string, unknown>) => {
@@ -60,6 +65,10 @@ describe("query_financial (receitaDosAtendimentos)", () => {
     expect(chamadas).toEqual([
       {
         nome: "brizu_sofia_receita_atendimentos",
+        args: { _shop_id: LOJA, _desde: "2026-11-15T15:00:00.000Z" },
+      },
+      {
+        nome: "brizu_sofia_devolvido",
         args: { _shop_id: LOJA, _desde: "2026-11-15T15:00:00.000Z" },
       },
     ]);
@@ -135,6 +144,10 @@ describe("query_payments (resumoDosPagamentos)", () => {
           _inicio: "2026-11-15T15:00:00.000Z",
           _fim: "2026-12-15T15:01:00.000Z",
         },
+      },
+      {
+        nome: "brizu_sofia_devolvido",
+        args: { _shop_id: LOJA, _desde: "2026-11-15T15:00:00.000Z" },
       },
     ]);
     expect(r).toEqual({
@@ -243,5 +256,44 @@ describe("query_payments (resumoDosPagamentos)", () => {
     expect(await resumoDosPagamentos(cliente, LOJA, 30, AGORA)).toEqual({
       error: FATURAMENTO_INDISPONIVEL,
     });
+  });
+});
+
+describe("o devolvido ao lado do faturamento (brizu_sofia_devolvido)", () => {
+  const RECEITA = {
+    brizu_sofia_receita_atendimentos: { data: [{ concluidos: 2, receita: 100 }], error: null },
+  };
+  const PAGAMENTOS = {
+    brizu_financeiro_pagamentos: {
+      data: {
+        linhas: [{ metodo: "pix", quantidade: 2, liquido_cents: 10000 }],
+        comandas: 2,
+        fechada_sem_data: null,
+      },
+      error: null,
+    },
+  };
+
+  it("vem à parte, e o faturamento não muda", async () => {
+    const devolvido = { brizu_sofia_devolvido: { data: 3050, error: null } };
+    expect(
+      await receitaDosAtendimentos(banco({ ...RECEITA, ...devolvido }).cliente, LOJA, 30, AGORA),
+    ).toMatchObject({ revenue_brl: 100, avg_ticket_brl: 50, refunded_brl: 30.5 });
+    expect(
+      await resumoDosPagamentos(banco({ ...PAGAMENTOS, ...devolvido }).cliente, LOJA, 30, AGORA),
+    ).toMatchObject({ total_brl: 100, avg_ticket_brl: 50, refunded_brl: 30.5 });
+  });
+
+  it("não lido, não vira faturamento sem aviso: tudo indisponível", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const ruim of [QUEDA, { data: null, error: null }, { data: "x", error: null }]) {
+      const falha = { brizu_sofia_devolvido: ruim };
+      expect(
+        await receitaDosAtendimentos(banco({ ...RECEITA, ...falha }).cliente, LOJA, 30, AGORA),
+      ).toEqual({ error: FATURAMENTO_INDISPONIVEL });
+      expect(
+        await resumoDosPagamentos(banco({ ...PAGAMENTOS, ...falha }).cliente, LOJA, 30, AGORA),
+      ).toEqual({ error: FATURAMENTO_INDISPONIVEL });
+    }
   });
 });

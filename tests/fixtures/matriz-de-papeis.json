@@ -323,6 +323,24 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "devolver_no_balcao_e_desfazer",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolver-no-balcao.sql"],
+      "regra": "Devolver pela comanda o que foi pago no balcão, e desfazer (brizu_devolver_no_balcao e brizu_desfazer_devolucao, brizu_dona_da_loja, 20261124003161): as mesmas duas que devolvem o online, a dona e a sócia.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_devolucoes_da_comanda",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolver-no-balcao.sql"],
+      "regra": "Quem lê a comanda lê as devoluções dela, com quem fez e o motivo (brizu_devolucoes_da_comanda, a mesma regra da leitura de comandas): a gestão, e a recepção só nas fechadas de hoje. O saldo a devolver só vai para a dona e a sócia.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
       "acao": "ver_devolucao_que_falhou",
       "item": 1,
       "rodada": 2,

@@ -1032,7 +1032,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_financial: tool({
             description:
-              "Receita e ticket médio nos últimos N dias (apenas appointments completed).",
+              "Receita e ticket médio nos últimos N dias (apenas appointments completed). refunded_brl, quando vier, é o que foi devolvido a clientes no período: a receita NÃO desconta esse valor, então informe os dois.",
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_financial", async ({ days }: { days: number }) => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };
@@ -1196,7 +1196,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_payments: tool({
             description:
-              "Resumo de pagamentos via comandas fechadas nos últimos N dias: total, ticket médio, método mais usado. O número de comandas é comandas_closed. methods_breakdown conta partes por forma: a comanda paga em duas partes (online e no local) aparece em duas formas, então NÃO some methods_breakdown para contar comandas.",
+              "Resumo de pagamentos via comandas fechadas nos últimos N dias: total, ticket médio, método mais usado. O número de comandas é comandas_closed. methods_breakdown conta partes por forma: a comanda paga em duas partes (online e no local) aparece em duas formas, então NÃO some methods_breakdown para contar comandas. refunded_brl, quando vier, é o que foi devolvido a clientes no período: o total NÃO desconta esse valor, então informe os dois.",
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_payments", async ({ days }: { days: number }) => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };

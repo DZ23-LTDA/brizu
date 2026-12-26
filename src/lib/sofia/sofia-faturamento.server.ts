@@ -10,6 +10,9 @@
  *  - query_payments  -> brizu_financeiro_pagamentos (2160/2180/3149, a mesma da
  *    tela de Pagamentos: soma de total_cents, que já é o líquido, quantas comandas e
  *    o sinal de comanda fechada sem data).
+ * As duas trazem também refunded_brl, o que foi devolvido a clientes no período (online e
+ * balcão, brizu_sofia_devolvido, 20261124003161), só quando houve devolução: o faturamento
+ * não muda com ela, e a Sofia informa os dois.
  * Quem não é a dona recebe { info } com a frase fixa, sem número nenhum; erro
  * técnico vai para o log e a Sofia recebe uma frase, nunca a mensagem do banco.
  * Leitura pura: nada aqui grava.
@@ -41,11 +44,31 @@ function negado(ferramenta: string, shopId: string, erro: ErroDoBanco): Resposta
   return { error: FATURAMENTO_INDISPONIVEL };
 }
 
+/** O que foi devolvido desde `desde`; objeto vazio quando não houve devolução. */
+async function devolvido(
+  supabase: Cliente,
+  ferramenta: string,
+  shopId: string,
+  desde: string,
+): Promise<{ refunded_brl?: number } | RespostaNegada> {
+  const { data, error } = await supabase.rpc("brizu_sofia_devolvido", {
+    _shop_id: shopId,
+    _desde: desde,
+  });
+  if (error) return negado(ferramenta, shopId, error);
+  const centavos = Number(data ?? Number.NaN);
+  if (!Number.isFinite(centavos)) {
+    return negado(ferramenta, shopId, { message: "resposta sem o devolvido" });
+  }
+  return centavos > 0 ? { refunded_brl: arredondar(centavos / 100) } : {};
+}
+
 type ReceitaAtendimentos = {
   period_days: number;
   completed: number;
   revenue_brl: number;
   avg_ticket_brl: number;
+  refunded_brl?: number;
 };
 
 /** query_financial: atendimentos concluídos e receita nos últimos `days` dias. */
@@ -55,9 +78,10 @@ export async function receitaDosAtendimentos(
   days: number,
   agora: number = Date.now(),
 ): Promise<ReceitaAtendimentos | RespostaNegada> {
+  const desde = new Date(agora - days * DIA_MS).toISOString();
   const { data, error } = await supabase.rpc("brizu_sofia_receita_atendimentos", {
     _shop_id: shopId,
-    _desde: new Date(agora - days * DIA_MS).toISOString(),
+    _desde: desde,
   });
   if (error) return negado("query_financial", shopId, error);
   const linha = Array.isArray(data) ? data[0] : undefined;
@@ -66,7 +90,10 @@ export async function receitaDosAtendimentos(
   if (!linha || !Number.isFinite(completed) || !Number.isFinite(revenue)) {
     return negado("query_financial", shopId, { message: "resposta sem a linha da soma" });
   }
+  const volta = await devolvido(supabase, "query_financial", shopId, desde);
+  if ("info" in volta || "error" in volta) return volta;
   return {
+    ...volta,
     period_days: days,
     completed,
     revenue_brl: arredondar(revenue),
@@ -79,6 +106,7 @@ type ResumoPagamentos = {
   comandas_closed: number;
   total_brl: number;
   avg_ticket_brl: number;
+  refunded_brl?: number;
   top_payment_method: string | null;
   /** partes por forma: a comanda paga em duas partes conta em duas; não somar para contar comandas */
   methods_breakdown: Record<string, number>;
@@ -93,10 +121,11 @@ export async function resumoDosPagamentos(
   days: number,
   agora: number = Date.now(),
 ): Promise<ResumoPagamentos | RespostaNegada> {
+  const desde = new Date(agora - days * DIA_MS).toISOString();
   // o fim fica um minuto à frente: a RPC já corta em closed_at <= agora no banco
   const { data, error } = await supabase.rpc("brizu_financeiro_pagamentos", {
     _shop_id: shopId,
-    _inicio: new Date(agora - days * DIA_MS).toISOString(),
+    _inicio: desde,
     _fim: new Date(agora + 60_000).toISOString(),
   });
   if (error) return negado("query_payments", shopId, error);
@@ -134,9 +163,12 @@ export async function resumoDosPagamentos(
     methods[metodo] = (methods[metodo] ?? 0) + quantidade;
     totalCents += liquido;
   }
+  const volta = await devolvido(supabase, "query_payments", shopId, desde);
+  if ("info" in volta || "error" in volta) return volta;
   const totalBRL = totalCents / 100;
   const topMethod = Object.entries(methods).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   return {
+    ...volta,
     period_days: days,
     comandas_closed: comandas,
     total_brl: arredondar(totalBRL),

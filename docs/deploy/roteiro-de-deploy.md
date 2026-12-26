@@ -2410,8 +2410,7 @@ Cancelar ou marcar falta com a comanda aberta tira dela o serviço do atendiment
 com produto ou outro serviço, segue aberta como venda avulsa. A migração já faz isso com as que estiverem abertas.
 
 - **Ainda fora:** estorno feito direto no painel da Stripe não muda o livro, só gera alerta interno (003310). Não
-  devolva por lá até ela entrar. Pagamento registrado no estabelecimento (LOCAL) não é devolvido pelo Brizu até a
-  003161: a rota responde 409 e não grava nada.
+  devolva por lá até ela entrar. O que foi pago no balcão se devolve pela comanda (item 1.72).
 - **Antes do push:** rode o passo 70 do pré-voo. Ele lista devoluções e sinais retidos antigos, que a migração não
   corrige. Exige a 003149.
 - **Ordem:** a migração ANTES do app novo: a tela chama `brizu_cancelar_e_devolver` e `brizu_sinal_do_atendimento`. O
@@ -2442,6 +2441,24 @@ do registro; o dia continua livre.
   `brizu_precos_diferentes`.
 - **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003372-desfaz-caixa-e-item-conferidos.sql`. O
   registro de preço do cadastro e de quem incluiu é apagado: exporte antes, se precisar dele.
+
+### 1.72 Devolver ao cliente no balcão, e desfazer (migração 003161)
+
+O que o cliente pagou no balcão não tinha como ser devolvido pelo Brizu. Agora a dona e a sócia devolvem pela comanda
+fechada ("Devolver ao cliente"): sai uma despesa de hoje, ligada à venda, e o dia da venda não muda. Em dinheiro, só com
+o caixa aberto, e o esperado da gaveta cai. Desfazer: em dinheiro, enquanto o mesmo caixa estiver aberto; nas outras
+formas, no mesmo dia. Quem fez, quem desfez e o motivo ficam na comanda. A Sofia informa o devolvido ao lado do
+faturamento.
+
+- **Antes do push:** rode o passo 72 do pré-voo. O esperado é 0. Exige a 003156.
+- **Ordem:** a migração ANTES do app novo: a comanda fechada e a Sofia chamam as funções novas. O app antigo segue
+  funcionando com a migração aplicada.
+- **Depois:** regere a ACL do corte (Etapa 4): entram `brizu_devolver_no_balcao`, `brizu_desfazer_devolucao`,
+  `brizu_devolucoes_da_comanda` e `brizu_sofia_devolvido`.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003161-desfaz-devolver-no-balcao.sql`. As devoluções
+  já lançadas ficam no Financeiro, porque o dinheiro saiu, e o rastro delas também. Havendo alguma, a venda devolvida
+  continua protegida: não sai do livro nem muda de valor.
 
 ### 1.79 Excluir serviço ou produto já vendido (migração 003374)
 

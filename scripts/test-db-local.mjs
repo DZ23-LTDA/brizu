@@ -255,6 +255,9 @@ const USUARIO = new Map([
   // livro-bate-com-o-dinheiro: sequências sorteadas (semente fixa) de pagar, cobrar, cancelar, faltar,
   // devolver e ficar com o valor; receitas menos devoluções = online que ficou + balcão (20261124003156)
   ["tests/sql/livro-bate-com-o-dinheiro.sql", "supabase_admin"],
+  // devolver-no-balcao: a dona e a sócia devolvem o que entrou no balcão e desfazem, com rastro
+  // (20261124003161)
+  ["tests/sql/devolver-no-balcao.sql", "supabase_admin"],
   // quem-grava-no-livro: a lista comentada das funções que gravam em finance_entries. As guardas do
   // livro confiam em função do banco (20261124003156), então função nova tem de passar por ali
   ["tests/sql/quem-grava-no-livro.sql", "supabase_admin"],

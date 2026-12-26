@@ -24,6 +24,9 @@ DECLARE
     'public.dz23_record_cash_entry(uuid,uuid,text,integer,text,text) service_role',
     -- gatilho da conclusão do atendimento: preço e sinal lidos do banco
     'public.on_appointment_completed() ninguém',
+    -- 003161: a devolução de balcão. Quem chama é brizu_devolver_no_balcao, que confere dona ou sócia; o limite é o da
+    -- receita gravada. Desfazer passa por brizu_tirar_do_livro
+    'private.brizu_devolver_da_receita(uuid,integer,text,text,uuid) ninguém',
     -- 003156: a devolução confirmada, o valor que ficou e a correção com histórico. Só de dentro do banco
     'private.brizu_acertar_devolucoes(uuid,uuid) ninguém',
     'private.brizu_reter_pago_online(uuid) ninguém',

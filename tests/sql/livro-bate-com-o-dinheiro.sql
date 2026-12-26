@@ -1,10 +1,10 @@
--- O livro bate com o dinheiro (migração 20261124003156). A regra, em QUALQUER ordem de passos:
+-- O livro bate com o dinheiro (migrações 20261124003156 e 20261124003161). A regra, em QUALQUER ordem de passos:
 --
 --   receitas menos devoluções = o que ficou online + o que entrou no balcão
 --
 -- Sorteia sequências de pagar online, abrir a comanda, incluir, cancelar, faltar, desfazer a falta, reativar, concluir,
--- fechar (com desconto), devolver online (confirma, falha, falha depois de confirmar) e ficar com o valor, pelas
--- funções de verdade e com os papéis de verdade. A semente é fixa: a mesma rodada sempre sorteia o mesmo.
+-- fechar (com desconto), devolver online (confirma, falha, falha depois de confirmar), ficar com o valor, devolver no
+-- balcão e desfazer, pelas funções de verdade e com os papéis de verdade. A semente é fixa: a mesma rodada sempre sorteia o mesmo.
 -- Depois de CADA passo compara o livro com uma conta feita aqui, só com o que a pessoa fez; no fim, todo valor pendente
 -- recebe uma decisão, e a regra acima vale sem exceção. Quando reprova, diz a semente e os passos.
 --
@@ -78,6 +78,9 @@ DECLARE
   v_voltando integer := 0;             -- devoluções pedidas e sem resposta
   v_balcao integer := 0;               -- cobrado no balcão pelo atendimento
   v_avulso integer := 0;               -- vendas da comanda que não são o atendimento
+  v_saiu integer := 0;                 -- devolvido no balcão
+  v_fechadas uuid[] := '{}'; v_pagas integer[] := '{}'; -- cada comanda fechada e o que ainda há dela no balcão
+  v_chaves uuid[] := '{}'; v_de integer[] := '{}'; v_quanto integer[] := '{}'; -- as devoluções de pé
   -- a receita do atendimento: nenhuma, retido, conclusao, comanda ou mantido (só o que a dona decidiu manter)
   v_receita text := 'nenhuma';
   v_teto integer := 0;                 -- online que já foi reconhecido como receita
@@ -110,10 +113,15 @@ BEGIN
       v_passo := coalesce(split_part(_roteiro[v_i], ' ', 1), (ARRAY[
         'pagar', 'pagar', 'abrir', 'abrir', 'produto', 'barba', 'cancelar', 'faltar', 'desfazer', 'reativar', 'reativar',
         'concluir', 'fechar', 'fechar', 'produto', 'devolver', 'devolver', 'confirma', 'confirma', 'falha', 'falha', 'desfaz_devolucao',
-        'desfaz_devolucao', 'ficar', 'ficar', 'cancelar_e_devolver', 'cancelar_e_devolver'])[1 + pg_temp.sorteia(_semente || ':' || v_i, 27)]);
+        'desfaz_devolucao', 'ficar', 'ficar', 'cancelar_e_devolver', 'cancelar_e_devolver', 'devolver_no_balcao',
+        'devolver_no_balcao', 'devolver_no_balcao', 'desfazer_no_balcao'])[1 + pg_temp.sorteia(_semente || ':' || v_i, 31)]);
       -- a devolução desfeita pela Stripe depois de confirmada é rara no sorteio: metade das confirmadas passa por ela
       IF _roteiro IS NULL AND _semente % 2 = 0 AND v_feito LIKE '%confirma%' AND v_feito NOT LIKE '%desfaz_devolucao%' THEN
         v_passo := 'desfaz_devolucao';
+      ELSIF _roteiro IS NULL AND v_feito LIKE '%fechar%' AND v_feito NOT LIKE '%devolver_no_balcao%' THEN
+        v_passo := 'devolver_no_balcao';
+      ELSIF _roteiro IS NULL AND _semente % 3 = 0 AND v_feito LIKE '%devolver_no_balcao%' AND v_feito NOT LIKE '%desfazer_no_balcao%' THEN
+        v_passo := 'desfazer_no_balcao';
       END IF;
       IF split_part(_roteiro[v_i], ' ', 2) <> '' THEN v_arg := split_part(_roteiro[v_i], ' ', 2)::integer; END IF;
     ELSE
@@ -159,6 +167,7 @@ BEGIN
         RESET SESSION AUTHORIZATION;
         IF r.ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: semente %: a avulsa não fechou (%) %', _semente, r.reason, v_feito; END IF;
         v_avulso := v_avulso + v_itens;
+        v_fechadas := v_fechadas || v_comanda_id; v_pagas := v_pagas || v_itens;
       END IF;
       v_comanda := 'do_atendimento'; v_comanda_id := r.comanda_id;
       v_itens := c_preco; v_servico := c_preco; v_barbas := 0;
@@ -257,9 +266,12 @@ BEGIN
         v_balcao := v_total - v_teto;
         v_receita := CASE WHEN v_total > 0 THEN 'comanda' ELSE 'nenhuma' END;
         v_cobrado := true;
+        v_pagas := v_pagas || v_balcao;
       ELSE
         v_avulso := v_avulso + v_total;
+        v_pagas := v_pagas || v_total;
       END IF;
+      v_fechadas := v_fechadas || v_comanda_id;
       v_comanda := 'nenhuma'; v_itens := 0; v_servico := 0; v_barbas := 0;
       v_deu := v_valor::text;
 
@@ -324,13 +336,49 @@ BEGIN
         IF v_receita = 'conclusao' THEN v_balcao := v_balcao - least(v_fora, v_balcao); END IF;
       END IF;
       v_deu := r.amount_cents::text;
+
+    WHEN 'devolver_no_balcao' THEN
+      CONTINUE WHEN v_fechadas = '{}';
+      v_valor := 1 + v_arg % cardinality(v_fechadas);
+      PERFORM pg_temp.como(pg_temp.id('dona'));
+      v_saldo := (public.brizu_devolucoes_da_comanda(v_fechadas[v_valor]) ->> 'saldo_cents')::integer;
+      -- nem um centavo a mais do que entrou no balcão por ESTA comanda
+      v_txt := public.brizu_devolver_no_balcao(v_fechadas[v_valor], v_pagas[v_valor] + 1, 'cash', 'prova', gen_random_uuid()) ->> 'code';
+      RESET SESSION AUTHORIZATION;
+      IF v_saldo IS DISTINCT FROM v_pagas[v_valor] OR v_txt IS NULL THEN
+        RAISE EXCEPTION 'FALHOU: semente %, depois de: %a comanda diz que pode devolver %, entraram e ficaram %, e devolver um centavo a mais deu %',
+          _semente, v_feito, v_saldo, v_pagas[v_valor], coalesce(v_txt, 'certo');
+      END IF;
+      CONTINUE WHEN v_saldo = 0;
+      v_total := CASE WHEN v_arg % 3 = 0 THEN v_saldo ELSE greatest(1, v_saldo * v_arg / 1000) END;
+      v_id := gen_random_uuid();
+      PERFORM pg_temp.como(pg_temp.id('dona'));
+      v_txt := public.brizu_devolver_no_balcao(v_fechadas[v_valor], v_total, CASE WHEN v_arg % 2 = 0 THEN 'cash' ELSE 'pix' END, 'prova', v_id) ->> 'code';
+      RESET SESSION AUTHORIZATION;
+      IF v_txt IS NOT NULL THEN RAISE EXCEPTION 'FALHOU: semente %: devolver no balcão recusado (%) depois de %', _semente, v_txt, v_feito; END IF;
+      v_pagas[v_valor] := v_pagas[v_valor] - v_total;
+      v_saiu := v_saiu + v_total;
+      v_chaves := v_chaves || v_id; v_de := v_de || v_valor; v_quanto := v_quanto || v_total;
+      v_deu := v_total::text;
+
+    WHEN 'desfazer_no_balcao' THEN
+      CONTINUE WHEN v_chaves = '{}';
+      v_valor := cardinality(v_chaves);
+      PERFORM pg_temp.como(pg_temp.id('dona'));
+      v_txt := public.brizu_desfazer_devolucao(v_chaves[v_valor]) ->> 'code';
+      RESET SESSION AUTHORIZATION;
+      IF v_txt IS NOT NULL THEN RAISE EXCEPTION 'FALHOU: semente %: desfazer no balcão recusado (%) depois de %', _semente, v_txt, v_feito; END IF;
+      v_pagas[v_de[v_valor]] := v_pagas[v_de[v_valor]] + v_quanto[v_valor];
+      v_saiu := v_saiu - v_quanto[v_valor];
+      v_deu := v_quanto[v_valor]::text;
+      v_chaves := trim_array(v_chaves, 1); v_de := trim_array(v_de, 1); v_quanto := trim_array(v_quanto, 1);
     END CASE;
 
     v_feito := v_feito || v_passo || ' ' || coalesce(v_deu, '-') || ', ';
     INSERT INTO feitos VALUES (v_passo);
-    IF pg_temp.livro() - v_base <> v_balcao + v_avulso + v_reconhecido THEN
-      RAISE EXCEPTION 'FALHOU: semente %, depois de: %o livro tem %, e o esperado é % (balcão % + avulso % + online %; pendente %)',
-        _semente, v_feito, pg_temp.livro() - v_base, v_balcao + v_avulso + v_reconhecido, v_balcao, v_avulso, v_reconhecido,
+    IF pg_temp.livro() - v_base <> v_balcao + v_avulso - v_saiu + v_reconhecido THEN
+      RAISE EXCEPTION 'FALHOU: semente %, depois de: %o livro tem %, e o esperado é % (balcão % + avulso % - devolvido no balcão % + online %; pendente %)',
+        _semente, v_feito, pg_temp.livro() - v_base, v_balcao + v_avulso - v_saiu + v_reconhecido, v_balcao, v_avulso, v_saiu, v_reconhecido,
         v_online - v_reconhecido;
     END IF;
   END LOOP;
@@ -338,9 +386,9 @@ BEGIN
   -- a regra inteira, sem o que esta prova sabe sobre reconhecer: só o dinheiro
   IF v_i > 60 THEN RAISE EXCEPTION 'FALHOU: semente %: o acerto não terminou: %', _semente, v_feito; END IF;
   SELECT coalesce(sum(p.amount_cents - p.refunded_cents), 0) INTO v_online FROM public.customer_payments AS p WHERE p.appointment_id = v_atend;
-  IF pg_temp.livro() - v_base <> v_online + v_balcao + v_avulso THEN
+  IF pg_temp.livro() - v_base <> v_online + v_balcao + v_avulso - v_saiu THEN
     RAISE EXCEPTION 'FALHOU: semente %, acertado tudo (%): o livro tem %, ficou online % e entrou no balcão %',
-      _semente, v_feito, pg_temp.livro() - v_base, v_online, v_balcao + v_avulso;
+      _semente, v_feito, pg_temp.livro() - v_base, v_online, v_balcao + v_avulso - v_saiu;
   END IF;
 END $f$;
 
@@ -364,7 +412,7 @@ BEGIN
   -- a prova só vale se cada passo aconteceu de verdade (nenhum foi sempre pulado)
   SELECT string_agg(p || '=' || (SELECT count(*) FROM feitos WHERE passo = p), ' ') INTO v_pouco
     FROM unnest(ARRAY['pagar', 'abrir', 'produto', 'barba', 'cancelar', 'faltar', 'desfazer', 'reativar', 'concluir', 'fechar',
-                      'devolver', 'confirma', 'falha', 'desfaz_devolucao', 'ficar', 'cancelar_e_devolver']) AS p
+                      'devolver', 'confirma', 'falha', 'desfaz_devolucao', 'ficar', 'cancelar_e_devolver', 'devolver_no_balcao', 'desfazer_no_balcao']) AS p
    WHERE (SELECT count(*) FROM feitos WHERE passo = p) < 5;
   IF v_pouco IS NOT NULL THEN
     RAISE EXCEPTION 'FALHOU: o sorteio quase não passou por: %', v_pouco;

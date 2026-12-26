@@ -683,3 +683,26 @@ describe("Comandas: preço diferente do cadastro", () => {
     expect(screen.queryByRole("button", { name: "Fora do cadastro" })).toBeNull();
   });
 });
+
+describe("devolver ao cliente", () => {
+  it("a comanda fechada pergunta ao banco pelas devoluções dela; a aberta não", async () => {
+    const devolucoes = { data: null, error: { message: "falhou" } };
+    mocks.respostas.brizu_devolucoes_da_comanda = devolucoes;
+    renderizar();
+    await screen.findByRole("button", { name: "Remover Corte da comanda" });
+    expect(mocks.rpcs.some((r) => r.nome === "brizu_devolucoes_da_comanda")).toBe(false);
+    cleanup();
+
+    Object.assign(mocks.comanda, { status: "closed", pago_online_cents: 0 });
+    try {
+      renderizar();
+      await screen.findByText("Não foi possível carregar as devoluções desta comanda.");
+      expect(mocks.rpcs.at(-1)).toEqual({
+        nome: "brizu_devolucoes_da_comanda",
+        args: { _comanda_id: "comanda-1" },
+      });
+    } finally {
+      Object.assign(mocks.comanda, { status: "open" });
+    }
+  });
+});

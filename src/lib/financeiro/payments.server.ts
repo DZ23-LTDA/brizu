@@ -457,8 +457,8 @@ export async function requestRefund(
   }
 
   /*
-   * Só a Stripe devolve por aqui. A Woovi saiu dos recebimentos (2026-11-27), e o LOCAL fica fechado
-   * até a 20261124003161: marcar como devolvido sem lançar no livro deixaria a receita a mais.
+   * Só a Stripe devolve por aqui. A Woovi saiu dos recebimentos (2026-11-27), e nenhum
+   * caminho do app cria pagamento LOCAL: o que se paga no balcão volta pela comanda (20261124003161).
    */
   if (transaction.provider !== "STRIPE") throw new Error("PAYMENT_PROVIDER_NOT_SUPPORTED");
   if (!pedido?.chave) throw new Error("IDEMPOTENCY_KEY_REQUIRED");

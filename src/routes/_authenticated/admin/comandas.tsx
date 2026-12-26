@@ -20,6 +20,7 @@ import {
 } from "@/lib/financeiro/abrir-comanda";
 import { EscolherAtendimento } from "@/components/comandas/escolher-atendimento";
 import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
+import { DevolucoesDaComanda } from "@/components/comandas/devolucoes-da-comanda";
 import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
@@ -293,6 +294,7 @@ function ComandasPage() {
                   shopId={shop.id}
                   userId={user?.id ?? null}
                   acesso={acesso}
+                  fuso={fuso}
                   onChanged={() => qc.invalidateQueries({ queryKey: ["comandas", shop.id] })}
                 />
               ) : (
@@ -327,10 +329,13 @@ function ComandaDetail({
   shopId,
   userId,
   acesso,
+  fuso,
   onChanged,
 }: {
   comandaId: string;
   shopId: string;
+  /** o relógio do estabelecimento (shops.timezone) */
+  fuso: string;
   /** Vai para `finance_entries.created_by`: quem fechou o caixa fica registrado. */
   userId: string | null;
   /** pessoa e papel de quem lê: entra nas chaves do cache */
@@ -707,6 +712,17 @@ function ComandaDetail({
           </div>
         ))}
       </div>
+
+      {comanda.status === "closed" ? (
+        <DevolucoesDaComanda
+          shopId={shopId}
+          comandaId={comanda.id}
+          formaDaVenda={comanda.payment_method}
+          pagoOnline={comanda.pago_online_cents}
+          fuso={fuso}
+          acesso={acesso}
+        />
+      ) : null}
 
       {isOpen && (
         <>

@@ -274,6 +274,13 @@
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
   },
+  "brizu_desfazer_devolucao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-no-balcao.ts"
+    }
+  },
   "brizu_desfazer_falta": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -309,11 +316,25 @@
       "arquivo": "src/lib/financeiro/comissoes.ts"
     }
   },
+  "brizu_devolucoes_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-no-balcao.ts"
+    }
+  },
   "brizu_devolucoes_que_falharam": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "app",
       "arquivo": "src/components/agenda/devolucoes-que-falharam.tsx"
+    }
+  },
+  "brizu_devolver_no_balcao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-no-balcao.ts"
     }
   },
   "brizu_dona_da_loja": {
@@ -594,6 +615,13 @@
       "arquivo": "supabase/migrations/20261124002770_brizu_inicio_pelo_profissional.sql",
       "objeto": "VIEW",
       "nome": "marketplace_shops"
+    }
+  },
+  "brizu_sofia_devolvido": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/sofia/sofia-faturamento.server.ts"
     }
   },
   "brizu_sofia_receita_atendimentos": {

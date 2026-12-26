@@ -17139,8 +17139,16 @@ export type Database = {
         Args: { _appointment_id: string; _motivo: string }
         Returns: Json
       }
+      brizu_desfazer_devolucao: {
+        Args: { _devolucao_id: string }
+        Returns: Json
+      }
       brizu_desfazer_falta: {
         Args: { _appointment_id: string; _motivo: string }
+        Returns: Json
+      }
+      brizu_devolucoes_da_comanda: {
+        Args: { _comanda_id: string }
         Returns: Json
       }
       brizu_devolucoes_que_falharam: {
@@ -17160,6 +17168,16 @@ export type Database = {
       brizu_devolver_ao_ar: {
         Args: { _medida: string; _shop_id: string }
         Returns: undefined
+      }
+      brizu_devolver_no_balcao: {
+        Args: {
+          _chave: string
+          _comanda_id: string
+          _forma: string
+          _motivo: string
+          _valor_cents: number
+        }
+        Returns: Json
       }
       brizu_dona_da_loja: {
         Args: { _shop_id: string; _user_id: string }
@@ -17591,6 +17609,10 @@ export type Database = {
           _pedido: string
         }
         Returns: string
+      }
+      brizu_sofia_devolvido: {
+        Args: { _desde: string; _shop_id: string }
+        Returns: number
       }
       brizu_sofia_receita_atendimentos: {
         Args: { _desde: string; _shop_id: string }

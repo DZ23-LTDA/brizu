@@ -1,0 +1,289 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, Undo2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { CampoDeReais } from "@/components/campo-de-reais";
+import { Button } from "@/components/ui/button";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
+import { formatCents, formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import {
+  desfazerDevolucao,
+  devolverNoBalcao,
+  lerDevolucoes,
+  TEXTOS_DA_DEVOLUCAO,
+  type Devolucao,
+} from "@/lib/financeiro/devolver-no-balcao";
+import { centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
+
+const FORMAS = ["cash", "pix", "credit", "debit", "other"];
+
+/**
+ * O que já foi devolvido ao cliente nesta comanda fechada e, para a dona e a sócia, devolver e desfazer
+ * (migração 20261124003161). Quem pode, quanto resta e até quando se desfaz: tudo vem do banco.
+ */
+export function DevolucoesDaComanda({
+  shopId,
+  comandaId,
+  formaDaVenda,
+  pagoOnline,
+  fuso,
+  acesso,
+}: {
+  shopId: string;
+  comandaId: string;
+  formaDaVenda: string | null;
+  /** centavos pagos online nesta comanda: voltam pela Agenda, não daqui */
+  pagoOnline: number;
+  /** o relógio do estabelecimento (shops.timezone) */
+  fuso: string;
+  /** pessoa e papel de quem lê: entra na chave do cache */
+  acesso: string;
+}) {
+  const qc = useQueryClient();
+  const chaveDoCache = ["comanda-devolucoes", shopId, comandaId, acesso];
+  const leitura = useQuery({ queryKey: chaveDoCache, queryFn: () => lerDevolucoes(comandaId) });
+  const reler = () => qc.invalidateQueries({ queryKey: chaveDoCache });
+
+  const [aberto, setAberto] = useState(false);
+  const [valor, setValor] = useState("");
+  const [forma, setForma] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [desfazendo, setDesfazendo] = useState<Devolucao | null>(null);
+  // a mesma chave até o banco responder, mesmo saindo da tela ou recarregando: repetir não devolve duas vezes.
+  // Guarda só a chave: o motivo é texto livre e pode citar o cliente
+  const envio = `brizu:devolucao:${comandaId}`;
+  const semResposta = useRef(false);
+
+  if (leitura.isError) {
+    return (
+      <AvisoDeErro
+        mensagem="Não foi possível carregar as devoluções desta comanda."
+        onTentar={() => void leitura.refetch()}
+        tentando={leitura.isFetching}
+      />
+    );
+  }
+  if (!leitura.data) return null;
+  const { podeDevolver, saldo, devolucoes } = leitura.data;
+  const temSaldo = podeDevolver && saldo > 0;
+  if (!temSaldo && devolucoes.length === 0 && !(podeDevolver && pagoOnline > 0)) return null;
+
+  const centavos = centavosDoCampo(valor);
+  const valorOk = centavos !== null && centavos > 0 && centavos <= saldo;
+
+  function abrir() {
+    // um pedido sem resposta continua como estava, para ser repetido igual
+    if (!semResposta.current) {
+      setValor(centavosParaTexto(saldo));
+      setForma(formaDaVenda && FORMAS.includes(formaDaVenda) ? formaDaVenda : "");
+      setMotivo("");
+      setErro(null);
+    }
+    setAberto(true);
+  }
+
+  async function devolver(e: FormEvent) {
+    e.preventDefault();
+    if (enviando) return;
+    if (!valorOk) return setErro(TEXTOS_DA_DEVOLUCAO.valor(saldo));
+    if (!forma) return setErro(TEXTOS_DA_DEVOLUCAO.forma);
+    if (motivo.trim().length < 3) return setErro(TEXTOS_DA_DEVOLUCAO.motivo);
+    setErro(null);
+    setEnviando(true);
+    const r = await devolverNoBalcao({
+      comandaId,
+      centavos,
+      forma,
+      motivo: motivo.trim(),
+      chave: chaveDoEnvioGuardada(envio, ""),
+    });
+    setEnviando(false);
+    semResposta.current = !r.respondeu;
+    if (r.respondeu) esquecerChaveDoEnvio(envio);
+    if (!r.ok) {
+      setErro(r.mensagem);
+      if (r.respondeu) void reler();
+      return;
+    }
+    setAberto(false);
+    toast.success(`${formatCents(centavos)} devolvidos. A saída já está no Financeiro.`);
+    void reler();
+  }
+
+  return (
+    <section aria-label="Devoluções ao cliente" className="space-y-3 border-t pt-4">
+      {devolucoes.length > 0 ? (
+        <>
+          <h3 className="text-sm font-medium">Devoluções ao cliente</h3>
+          <ul className="divide-y">
+            {devolucoes.map((d) => (
+              <li key={d.id} className="flex items-start justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0 space-y-1">
+                  <p className="font-medium [overflow-wrap:anywhere]">
+                    {d.motivo ?? "Motivo removido a pedido do cliente"}
+                  </p>
+                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                    {d.feitaPor ?? "Pessoa sem nome no cadastro"}, {formatDateBR(d.feitaEm, fuso)}{" "}
+                    às {formatTimeBR(d.feitaEm, fuso)}
+                  </p>
+                  {d.desfeitaEm ? (
+                    <p className="text-xs [overflow-wrap:anywhere]">
+                      Desfeita por {d.desfeitaPor ?? "pessoa sem nome no cadastro"},{" "}
+                      {formatDateBR(d.desfeitaEm, fuso)} às {formatTimeBR(d.desfeitaEm, fuso)}
+                    </p>
+                  ) : podeDevolver && d.naoDesfaz ? (
+                    <p className="text-xs text-muted-foreground">
+                      {TEXTOS_DA_DEVOLUCAO.naoDesfaz[d.naoDesfaz]}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className={d.desfeitaEm ? "line-through" : "font-medium"}>
+                    {formatCents(d.centavos)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{rotuloMetodoPagamento(d.forma)}</p>
+                  {podeDevolver && !d.desfeitaEm && !d.naoDesfaz ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Desfazer a devolução de ${formatCents(d.centavos)}`}
+                      onClick={() => setDesfazendo(d)}
+                    >
+                      Desfazer
+                    </Button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      {podeDevolver && pagoOnline > 0 ? (
+        <p className="text-sm text-muted-foreground">{TEXTOS_DA_DEVOLUCAO.online(pagoOnline)}</p>
+      ) : null}
+
+      {temSaldo ? (
+        <Button variant="outline" onClick={abrir}>
+          <Undo2 className="mr-1 h-4 w-4" aria-hidden="true" /> Devolver ao cliente
+        </Button>
+      ) : null}
+
+      <Dialog open={aberto} onOpenChange={(v) => !enviando && setAberto(v)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Devolver ao cliente</DialogTitle>
+            <DialogDescription>
+              É possível devolver até {formatCents(saldo)}. A saída entra hoje no Financeiro, e a
+              venda continua no dia dela.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(e) => void devolver(e)} noValidate>
+            <div className="space-y-1">
+              <Label htmlFor="devolucao-valor">Valor (R$)</Label>
+              <CampoDeReais
+                id="devolucao-valor"
+                value={valor}
+                onValueChange={setValor}
+                maxCentavos={saldo}
+                disabled={enviando}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="devolucao-forma">Como o dinheiro volta</Label>
+              <Select value={forma} onValueChange={setForma} disabled={enviando}>
+                <SelectTrigger id="devolucao-forma">
+                  <SelectValue placeholder="Selecionar…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {FORMAS.map((f) => (
+                    <SelectItem key={f} value={f}>
+                      {rotuloMetodoPagamento(f)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {forma === "cash" ? TEXTOS_DA_DEVOLUCAO.dinheiro : TEXTOS_DA_DEVOLUCAO.outras}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="devolucao-motivo">Motivo</Label>
+              <Input
+                id="devolucao-motivo"
+                value={motivo}
+                maxLength={200}
+                onChange={(e) => setMotivo(e.target.value)}
+                disabled={enviando}
+              />
+            </div>
+            {erro ? (
+              <p role="alert" className="text-sm text-destructive">
+                {erro}
+              </p>
+            ) : null}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={enviando}
+                onClick={() => setAberto(false)}
+              >
+                Voltar
+              </Button>
+              <Button type="submit" disabled={enviando} aria-busy={enviando}>
+                {enviando ? (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                {valorOk ? `Devolver ${formatCents(centavos)}` : "Devolver"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmarAcao
+        aberto={desfazendo !== null}
+        onFechar={() => setDesfazendo(null)}
+        titulo="Desfazer esta devolução?"
+        descricao={
+          desfazendo
+            ? TEXTOS_DA_DEVOLUCAO.desfazer(desfazendo.centavos, desfazendo.forma)
+            : undefined
+        }
+        rotuloConfirmar="Desfazer devolução"
+        rotuloCancelar="Voltar"
+        onConfirmar={async () => {
+          const r = await desfazerDevolucao(desfazendo!.id);
+          void reler();
+          if (!r.ok) throw new ErroComMensagemPronta(r.mensagem);
+          toast.success("Devolução desfeita.");
+        }}
+      />
+    </section>
+  );
+}
