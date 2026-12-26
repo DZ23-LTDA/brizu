@@ -79,9 +79,9 @@ describe("vitrine só com atendimento individual (catálogo)", () => {
 
   it("a nota do cadastro é franca e não promete nada para depois", () => {
     expect(NOTA_RAMO_FORA_DA_VITRINE).toBe(
-      "Funciona para atendimento individual com hora marcada. Turmas e matrículas ainda não.",
+      "Funciona para atendimento individual com hora marcada, sem turmas nem matrículas. Clientes acham você pela busca e pelo seu link; os filtros por ramo do site não mostram este.",
     );
-    expect(NOTA_RAMO_FORA_DA_VITRINE).not.toMatch(/em breve|logo|futuro|novidade/i);
+    expect(NOTA_RAMO_FORA_DA_VITRINE).not.toMatch(/em breve|\blogo\b|\bainda\b|futuro|novidade/i);
   });
 });
 

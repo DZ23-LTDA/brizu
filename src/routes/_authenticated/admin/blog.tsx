@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -435,10 +436,12 @@ function BlogGenerationPanel() {
           , gerados hoje: {result.data.generated_today}
         </p>
       ) : (
-        <p className="mt-2 text-sm text-muted-foreground">
-          {result?.message ??
-            "Recurso indisponível: a automação de conteúdo ainda não foi disponibilizada pelo servidor."}
-        </p>
+        <AvisoDeErro
+          className="mt-2"
+          mensagem="Não foi possível ler a situação da automação."
+          onTentar={() => void statusQ.refetch()}
+          tentando={statusQ.isFetching}
+        />
       )}
     </Card>
   );

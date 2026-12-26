@@ -127,6 +127,14 @@ export const SERVICOS_SUGERIDOS: Record<RamoId, readonly ServicoSugerido[]> = {
   ],
 };
 
+/** "Ex.: Manicure, Pedicure", do ramo principal; sem ramo, não há exemplo. */
+export function exemploDeServicos(ramos: readonly string[] | null | undefined): string | undefined {
+  const nomes = sugestoesParaRamos(ramos ?? [])
+    .slice(0, 2)
+    .map((s) => s.nome);
+  return nomes.length ? `Ex.: ${nomes.join(", ")}` : undefined;
+}
+
 /**
  * Sugestões para a loja, começando pelo ramo principal, sem repetir nome.
  * Ramo desconhecido é ignorado.

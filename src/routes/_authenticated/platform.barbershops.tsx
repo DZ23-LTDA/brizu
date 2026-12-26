@@ -193,7 +193,7 @@ function BarbershopsPage() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Store className="w-6 h-6" /> Empresas
+            <Store className="w-6 h-6" /> Estabelecimentos
           </h1>
           <p className="text-sm text-muted-foreground">
             Painel completo: suspender, trocar plano, marketplace e owner.

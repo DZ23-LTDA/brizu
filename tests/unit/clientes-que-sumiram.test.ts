@@ -41,7 +41,7 @@ const linhas = (n: number) =>
 describe("mensagem de retorno", () => {
   it("usa o primeiro nome, a loja, os dias, o último atendimento e o link da loja", () => {
     expect(mensagemDeRetorno(cliente(), loja)).toBe(
-      "Oi, Ana! Aqui é da Barbearia do Zé. Faz 60 dias desde a sua última visita (Barba com Rafa). " +
+      "Oi, Ana! Aqui é a equipe de Barbearia do Zé. Faz 60 dias desde a sua última visita (Barba com Rafa). " +
         `Quer marcar o próximo horário? ${buildPublicProfileUrl("do-ze")}\n\n` +
         "Se preferir não receber mais mensagens, responda SAIR que a gente anota.",
     );

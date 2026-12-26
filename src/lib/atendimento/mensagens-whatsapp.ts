@@ -20,7 +20,16 @@ export function saudacao(nome: string | null | undefined, pontuacao: "!" | "," =
   return limpo ? `Olá ${limpo}${pontuacao}` : `Olá${pontuacao}`;
 }
 
-const nomeDaLoja = (loja: string | null | undefined) => loja?.trim() || "empresa";
+/** "em Barbearia do Zé" ou "no estabelecimento": sem artigo antes do nome, que pode ser masculino ou feminino. */
+export function noLugar(loja: string | null | undefined): string {
+  const nome = loja?.trim();
+  return nome ? `em ${nome}` : "no estabelecimento";
+}
+
+const doLugar = (loja: string | null | undefined): string => {
+  const nome = loja?.trim();
+  return nome ? `de ${nome}` : "do estabelecimento";
+};
 
 export function confirmacaoDeHorario(entrada: {
   nome?: string | null;
@@ -31,7 +40,7 @@ export function confirmacaoDeHorario(entrada: {
   /** link para ver, remarcar ou cancelar sem conta (criarLinkDoHorario), como nos lembretes */
   linkDoHorario?: string | null;
 }): string {
-  const texto = `${saudacao(entrada.nome)} Seu horário na ${nomeDaLoja(entrada.loja)} está confirmado para ${entrada.quando}. Até lá!`;
+  const texto = `${saudacao(entrada.nome)} Seu horário ${noLugar(entrada.loja)} está confirmado para ${entrada.quando}. Até lá!`;
   const linhas = [texto];
   if (entrada.linkDoHorario) {
     linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
@@ -47,7 +56,7 @@ export function confirmacaoDeSerie(entrada: {
   /** link de remarcar ou cancelar do PRIMEIRO horário da série (os demais trazem o seu no lembrete) */
   linkDoPrimeiro?: string | null;
 }): string {
-  const loja = nomeDaLoja(entrada.loja);
+  const lugar = noLugar(entrada.loja);
   // uma data só: o link é desse horário; várias: é do primeiro, e cada lembrete traz o seu
   const linha = !entrada.linkDoPrimeiro
     ? ""
@@ -55,12 +64,12 @@ export function confirmacaoDeSerie(entrada: {
       ? `\nPara remarcar ou cancelar este horário: ${entrada.linkDoPrimeiro}.`
       : `\nPara remarcar ou cancelar o primeiro horário: ${entrada.linkDoPrimeiro}. Cada lembrete traz o link do seu horário.`;
   if (entrada.datas.length === 0) {
-    return `${saudacao(entrada.nome)} Seus horários na ${loja} estão confirmados. Até lá!${linha}`;
+    return `${saudacao(entrada.nome)} Seus horários ${lugar} estão confirmados. Até lá!${linha}`;
   }
   if (entrada.datas.length === 1) {
-    return `${saudacao(entrada.nome)} Seu horário na ${loja} está confirmado para ${entrada.datas[0]}. Até lá!${linha}`;
+    return `${saudacao(entrada.nome)} Seu horário ${lugar} está confirmado para ${entrada.datas[0]}. Até lá!${linha}`;
   }
-  return `${saudacao(entrada.nome)} Seus ${entrada.datas.length} horários na ${loja} estão confirmados: ${entrada.datas.join("; ")}. Até lá!${linha}`;
+  return `${saudacao(entrada.nome)} Seus ${entrada.datas.length} horários ${lugar} estão confirmados: ${entrada.datas.join("; ")}. Até lá!${linha}`;
 }
 
 export function cancelamentoDeHorario(entrada: {
@@ -69,7 +78,7 @@ export function cancelamentoDeHorario(entrada: {
   quando?: string | null;
 }): string {
   const quando = entrada.quando ? ` para ${entrada.quando}` : "";
-  return `${saudacao(entrada.nome, ",")} seu agendamento na ${nomeDaLoja(entrada.loja)}${quando} foi cancelado. Para marcar outro horário, responda esta mensagem.`;
+  return `${saudacao(entrada.nome, ",")} seu agendamento ${noLugar(entrada.loja)}${quando} foi cancelado. Para marcar outro horário, responda esta mensagem.`;
 }
 
 export function ofertaDeVaga(entrada: {
@@ -95,12 +104,12 @@ export function avisoDeFaltaCobrada(entrada: {
   referencia?: string | null;
 }): string {
   const ref = entrada.referencia ? ` Referência do pagamento: ${entrada.referencia}.` : "";
-  return `${saudacao(entrada.nome, ",")} registramos sua falta e cobramos ${dinheiroBR(entrada.valor)} no cartão cadastrado, conforme a política de faltas ${entrada.loja?.trim() ? `da ${entrada.loja.trim()}` : "do estabelecimento"}.${ref} Dúvidas? Responda esta mensagem.`;
+  return `${saudacao(entrada.nome, ",")} registramos sua falta e cobramos ${dinheiroBR(entrada.valor)} no cartão cadastrado, conforme a política de faltas ${doLugar(entrada.loja)}.${ref} Dúvidas? Responda esta mensagem.`;
 }
 
 export function pedidoDeAvaliacao(entrada: { nome?: string | null; loja?: string | null }): string {
-  const loja = entrada.loja?.trim() || "nossa empresa";
-  return `${saudacao(entrada.nome)} Obrigado por escolher a ${loja}. Como foi sua experiência? Responda com uma nota de 1 a 5 (5 é ótimo).`;
+  const loja = entrada.loja?.trim() || "o nosso estabelecimento";
+  return `${saudacao(entrada.nome)} Obrigado por escolher ${loja}. Como foi sua experiência? Responda com uma nota de 1 a 5 (5 é ótimo).`;
 }
 
 export function respostaDaAvaliacao(entrada: {
@@ -108,7 +117,7 @@ export function respostaDaAvaliacao(entrada: {
   loja?: string | null;
   resposta: string;
 }): string {
-  const loja = entrada.loja?.trim() || "A empresa";
+  const loja = entrada.loja?.trim() || "O estabelecimento";
   return `${saudacao(entrada.nome)} ${loja} respondeu sua avaliação:\n\n"${entrada.resposta}"`;
 }
 
@@ -125,8 +134,7 @@ export function conviteParaAvaliar(entrada: {
 }): string {
   const primeiro = entrada.nome?.trim().split(/\s+/)[0];
   const ola = primeiro ? `Oi ${primeiro}!` : "Oi!";
-  const loja = entrada.loja?.trim() || "empresa";
-  const texto = `${ola} Aqui é a Sofia da ${loja}. Como foi seu atendimento? Sua opinião nos ajuda muito.`;
+  const texto = `${ola} Aqui é a Sofia, ${doLugar(entrada.loja)}. Como foi seu atendimento? Sua opinião nos ajuda muito.`;
   return entrada.link ? `${texto}\n\nDeixe sua avaliação: ${entrada.link}` : texto;
 }
 

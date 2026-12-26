@@ -4,9 +4,22 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { RAMO_IDS, vocabularioDaEmpresa } from "@/lib/loja/ramos";
+import {
+  cancelamentoDeHorario,
+  confirmacaoDeHorario,
+  confirmacaoDeSerie,
+  conviteParaAvaliar,
+  avisoDeFaltaCobrada,
+  pedidoDeAvaliacao,
+  respostaDaAvaliacao,
+} from "@/lib/atendimento/mensagens-whatsapp";
+import { textoDoLembrete } from "@/lib/lembrete-texto";
+import { RAMO_IDS, RAMOS, vocabularioDaEmpresa } from "@/lib/loja/ramos";
+import { exemploDeServicos } from "@/lib/loja/servicos-sugeridos";
+import { TEMAS_DO_BLOG } from "@/lib/sofia/sofia-content.server";
 import { textoBaseDaSofia } from "@/lib/sofia/sofia-texto-base";
 import { RAMOS_SEM_PALAVRA, palavrasDeOutroRamo } from "../support/palavras-dos-ramos";
 
@@ -117,6 +130,115 @@ describe("texto da Sofia", () => {
     ).toBe(
       "Atende na Barbearia do Zé, a barbearia do bairro.\nSobre o salão:\n(sobre)\nSobre o salão:",
     );
+  });
+});
+
+describe("mensagens ao cliente", () => {
+  const todas = (loja: string | null) => [
+    confirmacaoDeHorario({ loja, quando: "10/12" }),
+    confirmacaoDeSerie({ loja, datas: [] }),
+    confirmacaoDeSerie({ loja, datas: ["10/12"] }),
+    confirmacaoDeSerie({ loja, datas: ["10/12", "17/12"] }),
+    cancelamentoDeHorario({ loja }),
+    avisoDeFaltaCobrada({ loja, valor: 50 }),
+    pedidoDeAvaliacao({ loja }),
+    respostaDaAvaliacao({ loja, resposta: "Oi" }),
+    conviteParaAvaliar({ loja }),
+    textoDoLembrete({
+      cliente: null,
+      loja: { name: loja },
+      quando: "amanhã",
+      dataHora: "10/12",
+      temConta: false,
+      origem: null,
+    }),
+  ];
+
+  it("servem a todos os ramos: nenhuma palavra de ramo, com ou sem o nome", () => {
+    for (const loja of ["Studio X", null])
+      for (const texto of todas(loja)) expect(palavrasDeOutroRamo(texto, [])).toEqual([]);
+  });
+
+  it("o nome sai inteiro e sem artigo antes: pode ser masculino ou feminino", () => {
+    for (const texto of todas("Salão da Ana")) {
+      expect(texto).toContain("Salão da Ana");
+      expect(texto).not.toMatch(/\b[nd]?[ao] Salão da Ana/i);
+    }
+  });
+
+  it("sem nome, fala do estabelecimento, e não de empresa", () => {
+    for (const texto of todas(null)) {
+      expect(texto).toMatch(/estabelecimento/i);
+      expect(texto).not.toMatch(/empresa/i);
+    }
+  });
+});
+
+describe("painel", () => {
+  it("o exemplo de serviço é do ramo principal", () => {
+    expect(exemploDeServicos(["nails"])).toBe("Ex.: Manicure, Pedicure");
+    expect(exemploDeServicos(["salao", "barbearia"])).toBe("Ex.: Corte feminino, Escova");
+    for (const id of RAMO_IDS) {
+      expect(exemploDeServicos([id])).toMatch(/^Ex\.: .+, .+/);
+      expect(palavrasDeOutroRamo(exemploDeServicos([id])!, [id])).toEqual([]);
+    }
+    for (const vazio of [null, undefined, [], ["padaria"]])
+      expect(exemploDeServicos(vazio)).toBeUndefined();
+  });
+
+  /** Telas que citam ramos de propósito. */
+  const CITA_RAMOS: Record<string, string> = {
+    "components/marketing/vitrine-sistema.tsx":
+      "demonstração do site, com estabelecimento inventado",
+    "components/public/public-footer.tsx": "lista os ramos atendidos",
+    "routes/_authenticated/admin/configuracoes.tsx": "lista os ramos do cadastro",
+    "routes/_authenticated/admin/equipamentos.tsx": "cadeira é equipamento de qualquer ramo",
+    "routes/_authenticated/platform.index.tsx": "descreve os ramos à administração da plataforma",
+  };
+
+  it("nenhuma palavra de ramo fixa nas telas e nos componentes, e a lista não tem sobra", () => {
+    const raiz = join(__dirname, "../../src");
+    const arquivos = [
+      "components",
+      "routes/_authenticated",
+      "lib/atendimento",
+      "lib/avisos",
+    ].flatMap((pasta) =>
+      readdirSync(join(raiz, pasta), { recursive: true, encoding: "utf8" })
+        .filter((a) => /\.tsx?$/.test(a))
+        .map((a) => `${pasta}/${a.replaceAll("\\", "/")}`),
+    );
+    expect(arquivos.length).toBeGreaterThan(300);
+    const achados = arquivos.flatMap((arquivo) => {
+      const texto = readFileSync(join(raiz, arquivo), "utf8");
+      if (palavrasDeOutroRamo(texto, []).length === 0) return [];
+      const fonte = ts.createSourceFile(arquivo, texto, ts.ScriptTarget.Latest, true);
+      const palavras: string[] = [];
+      const visitar = (no: ts.Node): void => {
+        if (ts.isStringLiteralLike(no) || ts.isTemplateLiteralToken(no) || ts.isJsxText(no)) {
+          // endereço, identificador e nome de campo não são texto lido por ninguém
+          if (ts.isJsxText(no) || /\s|^\p{Lu}/u.test(no.text.trim()))
+            palavras.push(...palavrasDeOutroRamo(no.text, []));
+        }
+        ts.forEachChild(no, visitar);
+      };
+      visitar(fonte);
+      return palavras.map((p) => `${arquivo}: ${p}`);
+    });
+    expect(achados.filter((a) => !(a.split(": ")[0]! in CITA_RAMOS))).toEqual([]);
+    const usados = new Set(achados.map((a) => a.split(": ")[0]!));
+    expect(Object.keys(CITA_RAMOS).filter((a) => !usados.has(a))).toEqual([]);
+  });
+});
+
+describe("temas do blog", () => {
+  it("um por ramo, e os demais servem a todos", () => {
+    const doRamo = (nome: string) => TEMAS_DO_BLOG.filter((t) => t.startsWith(`${nome}: `));
+    for (const r of RAMOS) expect(doRamo(r.nome), r.id).toHaveLength(1);
+    const deRamos = new Set(RAMOS.flatMap((r) => doRamo(r.nome)));
+    const gerais = TEMAS_DO_BLOG.filter((t) => !deRamos.has(t));
+    expect(gerais.length).toBeGreaterThan(0);
+    for (const tema of gerais) expect(palavrasDeOutroRamo(tema, []), tema).toEqual([]);
   });
 });
 

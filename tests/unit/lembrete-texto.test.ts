@@ -21,7 +21,7 @@ describe("textoDoLembrete", () => {
     });
     expect(texto).toBe(
       [
-        "Olá Ana! Lembrete: você tem horário na Studio Bela amanhã (10/12 às 14:30).",
+        "Olá Ana! Lembrete: você tem horário em Studio Bela amanhã (10/12 às 14:30).",
         "Como chegar: https://www.google.com/maps/dir/?api=1&destination=-15.75%2C-48.27",
         "Precisa remarcar ou cancelar? Pelo app: https://brizu.com.br/app, ou responda esta mensagem.",
         "Te esperamos!",
@@ -65,7 +65,7 @@ describe("textoDoLembrete", () => {
   it("sem nome da loja nem do cliente: saudação limpa, sem 'Olá !'", () => {
     const texto = textoDoLembrete({ ...base, cliente: "  ", temConta: false, loja: null });
     expect(texto.split("\n")[0]).toBe(
-      "Olá! Lembrete: você tem horário na empresa amanhã (10/12 às 14:30).",
+      "Olá! Lembrete: você tem horário no estabelecimento amanhã (10/12 às 14:30).",
     );
   });
 
@@ -108,7 +108,7 @@ describe("lembrete de quem pode ter herdado o número (3278)", () => {
       linkDoHorario: "https://brizu.teste/horario#t=abc",
       deNovo: "Agendar de novo: https://brizu.teste/x",
     });
-    expect(texto).toMatch(/^Olá! Lembrete: você tem horário na /);
+    expect(texto).toMatch(/^Olá! Lembrete: você tem horário no estabelecimento /);
     expect(texto).toContain("responda esta mensagem");
     expect(texto).not.toMatch(/Maria|#t=|\/app|Agendar de novo/);
   });

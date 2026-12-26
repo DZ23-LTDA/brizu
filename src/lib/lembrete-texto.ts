@@ -11,6 +11,7 @@
  *   loja sem conta não teria como entrar lá: recebe só "responda esta mensagem",
  *   e o lembrete sai do WhatsApp da própria loja, então a resposta chega a ela.
  */
+import { noLugar } from "@/lib/atendimento/mensagens-whatsapp";
 import { contatosDaLoja } from "@/lib/loja/contato-loja";
 
 export type LojaDoLembrete = {
@@ -43,11 +44,10 @@ export function textoDoLembrete(entrada: {
   /** linha de "Agendar de novo" (linhaDeAgendarDeNovo), quando houver */
   deNovo?: string | null;
 }): string {
-  const nomeLoja = entrada.loja?.name?.trim() || "empresa";
   const cliente = entrada.aConferir ? "" : entrada.cliente?.trim();
   const origem = entrada.origem?.replace(/\/+$/, "") || null;
   const linhas = [
-    `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: você tem horário na ${nomeLoja} ${entrada.quando} (${entrada.dataHora}).`,
+    `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: você tem horário ${noLugar(entrada.loja?.name)} ${entrada.quando} (${entrada.dataHora}).`,
   ];
   if (entrada.pedirConfirmacao) linhas.push("Responda 1 para confirmar que vai.");
   const rota = entrada.loja ? contatosDaLoja(entrada.loja).rota : null;

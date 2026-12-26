@@ -62,7 +62,7 @@ function PlatformDashboard() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
         {[
-          { to: "/platform/barbershops", label: "Empresas" },
+          { to: "/platform/barbershops", label: "Estabelecimentos" },
           { to: "/platform/users", label: "Usuários" },
           { to: "/platform/billing", label: "Cobrança" },
           { to: "/platform/recovery", label: "Recuperação de acesso" },

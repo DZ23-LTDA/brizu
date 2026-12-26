@@ -456,7 +456,7 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
               id="recompensa-nome"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="10% no próximo corte"
+              placeholder="10% no próximo atendimento"
             />
           </div>
           <div>

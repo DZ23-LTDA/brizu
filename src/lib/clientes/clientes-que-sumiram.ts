@@ -90,7 +90,7 @@ export function mensagemDeRetorno(
   const atendimento = ultimoAtendimento(c);
   const detalhe = atendimento ? ` (${atendimento})` : "";
   return (
-    `Oi, ${primeiroNome}! Aqui é da ${loja.name}. ` +
+    `Oi, ${primeiroNome}! Aqui é a equipe de ${loja.name}. ` +
     `Faz ${c.dias_desde_ultima} dias desde a sua última visita${detalhe}. ` +
     `Quer marcar o próximo horário? ${buildPublicProfileUrl(loja.slug)}\n\n` +
     "Se preferir não receber mais mensagens, responda SAIR que a gente anota."

@@ -20,13 +20,13 @@ const MENSAGEM: Record<string, string> = {
   contato_invalido: "Confira o contato: use um e-mail ou um WhatsApp com DDD.",
   sem_consentimento: "Para guardar seu contato, marque que autoriza o aviso.",
   limite: "Recebemos muitas indicações há pouco. Tente de novo mais tarde.",
-  cidade_atendida: "Esta cidade já tem salões no Brizu. Atualize a página para ver.",
+  cidade_atendida: "Esta cidade já tem estabelecimentos no Brizu. Atualize a página para ver.",
   falha: "Não deu para enviar agora. Tente de novo em instantes.",
 };
 
 /**
- * G4 (parte 2): convite para indicar um salão numa cidade com poucas lojas.
- * Grava o mínimo (nome do salão e cidade); o contato de quem indica é opcional
+ * G4 (parte 2): convite para indicar um estabelecimento numa cidade com poucas lojas.
+ * Grava o mínimo (nome do estabelecimento e cidade); o contato de quem indica é opcional
  * e só vai com o consentimento marcado. Base legal e retenção ficam na tela.
  */
 export function IndicarSalao({
@@ -52,7 +52,7 @@ export function IndicarSalao({
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
     if (nome.trim().length < 2) {
-      setEstado({ fase: "preenchendo", erro: "Escreva o nome do salão." });
+      setEstado({ fase: "preenchendo", erro: "Escreva o nome do estabelecimento." });
       return;
     }
     if (temContato && !normalizarContato(contato).ok) {
@@ -89,19 +89,19 @@ export function IndicarSalao({
           Ainda estamos chegando em {cidadeNome}
         </Titulo>
         <p className="mt-2 max-w-2xl text-muted-foreground">
-          Indique seu salão favorito: a gente convida o estabelecimento para o Brizu.
+          Indique seu estabelecimento favorito: a gente convida para o Brizu.
         </p>
 
         {estado.fase === "enviado" ? (
           <p role="status" className="mt-6 flex items-start gap-2 font-semibold">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
             Obrigado! Recebemos sua indicação.
-            {temContato ? " Avisamos você quando o salão estiver no Brizu." : ""}
+            {temContato ? " Avisamos você quando o estabelecimento estiver no Brizu." : ""}
           </p>
         ) : (
           <form onSubmit={(e) => void aoEnviar(e)} className="mt-6 grid max-w-xl gap-4" noValidate>
             <div className="grid gap-2">
-              <Label htmlFor={`${id}-nome`}>Nome do salão</Label>
+              <Label htmlFor={`${id}-nome`}>Nome do estabelecimento</Label>
               <Input
                 id={`${id}-nome`}
                 value={nome}
@@ -129,8 +129,8 @@ export function IndicarSalao({
                 aria-describedby={`${id}-uso`}
               />
               <p id={`${id}-uso`} className="text-xs text-muted-foreground">
-                Só para avisar quando o salão estiver no Brizu. Deixe em branco para indicar sem se
-                identificar.
+                Só para avisar quando o estabelecimento estiver no Brizu. Deixe em branco para
+                indicar sem se identificar.
               </p>
             </div>
             {temContato ? (
@@ -158,13 +158,13 @@ export function IndicarSalao({
                 {estado.fase === "enviando" ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : null}
-                Indicar salão
+                Indicar estabelecimento
               </Button>
             </div>
 
             <p className="text-xs leading-5 text-muted-foreground">
-              Guardamos só o nome do salão e a cidade, por até {RETENCAO_INDICACAO_MESES} meses. Seu
-              contato só é guardado com a sua autorização (LGPD, art. 7º, I), por até{" "}
+              Guardamos só o nome do estabelecimento e a cidade, por até {RETENCAO_INDICACAO_MESES}{" "}
+              meses. Seu contato só é guardado com a sua autorização (LGPD, art. 7º, I), por até{" "}
               {RETENCAO_CONTATO_MESES} meses, e nunca é usado para outra coisa. Para apagá-lo antes,
               escreva para{" "}
               <a className="underline" href={`mailto:${MARCA.emailContato}`}>

@@ -159,7 +159,7 @@ describe("F27-5: aba Sumiram", () => {
     expect(
       screen.getByText("Primeira visita há 100 dias: vale o padrão da loja, de 45 dias."),
     ).toBeTruthy();
-    expect(screen.getByText(/^Oi, Pessoa! Aqui é da Loja A\. Faz 60 dias/)).toBeTruthy();
+    expect(screen.getByText(/^Oi, Pessoa! Aqui é a equipe de Loja A\. Faz 60 dias/)).toBeTruthy();
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute("href")).toBe("/admin/atendimento?conversation=conversa-1");

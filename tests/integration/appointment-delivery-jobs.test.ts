@@ -539,8 +539,8 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       montar([naLoja(fuso, "2026-12-25T15:00:00Z")]);
       expect((await routes.reminder(request())).status).toBe(200);
       expect(textos()).toEqual([
-        `Olá Sintético! Lembrete: você tem horário na QA amanhã (${quando}${relogio ? `, ${relogio}` : ""}).`,
-        `Olá Sintético! Seu horário na QA está confirmado para ${quando}${relogio ? ` (${relogio})` : ""}. Até lá!`,
+        `Olá Sintético! Lembrete: você tem horário em QA amanhã (${quando}${relogio ? `, ${relogio}` : ""}).`,
+        `Olá Sintético! Seu horário em QA está confirmado para ${quando}${relogio ? ` (${relogio})` : ""}. Até lá!`,
       ]);
     });
 
@@ -548,7 +548,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       montar([naLoja("America/Manaus", "2026-12-24T17:00:00Z", JA_CONFIRMADO)]);
       await routes.reminder(request());
       expect(textos()).toEqual([
-        "Olá Sintético! Lembrete: você tem horário na QA em ~2h (24/12 às 13:00, horário de Manaus).",
+        "Olá Sintético! Lembrete: você tem horário em QA em ~2h (24/12 às 13:00, horário de Manaus).",
       ]);
     });
 
@@ -556,7 +556,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       montar([naLoja("America/Manaus", "2026-12-27T03:30:00Z")]);
       await routes.reminder(request());
       expect(textos()).toEqual([
-        "Olá Sintético! Seu horário na QA está confirmado para 26/12 às 23:30 (horário de Manaus). Até lá!",
+        "Olá Sintético! Seu horário em QA está confirmado para 26/12 às 23:30 (horário de Manaus). Até lá!",
       ]);
     });
 
@@ -571,7 +571,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       ]);
       await routes.reminder(request());
       expect(textos()).toEqual([
-        "Olá Sintético! Seus 2 horários na QA estão confirmados: 28/12 às 10:00; 04/01 às 10:00 (horário de Manaus). Até lá!",
+        "Olá Sintético! Seus 2 horários em QA estão confirmados: 28/12 às 10:00; 04/01 às 10:00 (horário de Manaus). Até lá!",
       ]);
     });
 
@@ -733,7 +733,7 @@ describe("confirmação da série (uma mensagem só)", () => {
     expect(res.status).toBe(200);
     expect(state.send).toHaveBeenCalledOnce();
     const texto = state.send.mock.calls[0]![2] as string;
-    expect(texto).toContain("Seus 3 horários na QA estão confirmados:");
+    expect(texto).toContain("Seus 3 horários em QA estão confirmados:");
     for (const id of ["serie-filho-1", "serie-filho-2", "serie-filho-3"]) {
       expect(linhas().find((l) => l.id === id)!.confirmation_sent_at).toEqual(expect.any(String));
     }
@@ -760,7 +760,7 @@ describe("confirmação da série (uma mensagem só)", () => {
     await routes.reminder(request());
     expect(state.send).toHaveBeenCalledTimes(2);
     const texto = state.send.mock.calls[1]![2] as string;
-    expect(texto).toContain("Seu horário na QA está confirmado para");
+    expect(texto).toContain("Seu horário em QA está confirmado para");
     expect(texto).not.toContain("Seus");
     expect(linhas().find((l) => l.id === "serie-filho-tardio")!.confirmation_sent_at).toEqual(
       expect.any(String),
@@ -806,6 +806,6 @@ describe("confirmação da série (uma mensagem só)", () => {
     expect(state.send).toHaveBeenCalledTimes(2);
     const textos = state.send.mock.calls.map((c) => c[2] as string);
     expect(textos.filter((t) => t.includes("Seus 3 horários"))).toHaveLength(1);
-    expect(textos.filter((t) => t.includes("Seu horário na QA está confirmado"))).toHaveLength(1);
+    expect(textos.filter((t) => t.includes("Seu horário em QA está confirmado"))).toHaveLength(1);
   });
 });

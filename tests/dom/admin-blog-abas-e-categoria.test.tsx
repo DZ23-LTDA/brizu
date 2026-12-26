@@ -84,4 +84,20 @@ describe("Blog do admin: abas e categorias", () => {
     const botao = screen.getByRole("button", { name: "Adicionar categoria" });
     expect(botao.textContent?.trim()).toBe("");
   });
+
+  it("a situação da automação não carregou: diz a falha e tenta de novo", async () => {
+    const { getBlogGenerationStatus } = await import("@/lib/contracts/blog.contract");
+    renderizar();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Não foi possível ler a situação da automação.",
+    );
+    expect(document.body.textContent).not.toContain("Recurso indisponível");
+    vi.mocked(getBlogGenerationStatus).mockResolvedValueOnce({
+      ok: true,
+      data: { enabled: false, last_run_at: null, generated_today: 0 },
+    } as Awaited<ReturnType<typeof getBlogGenerationStatus>>);
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText(/^Desativada, última execução: nunca/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

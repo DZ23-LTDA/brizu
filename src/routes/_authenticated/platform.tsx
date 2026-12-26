@@ -25,8 +25,8 @@ export const Route = createFileRoute("/_authenticated/platform")({
         nav={[
           { to: "/platform", label: "Visão geral" },
           { to: "/platform/analytics", label: "Análise" },
-          { to: "/platform/barbershops", label: "Empresas" },
-          { to: "/platform/create-shop", label: "+ Nova" },
+          { to: "/platform/barbershops", label: "Estabelecimentos" },
+          { to: "/platform/create-shop", label: "+ Novo" },
           { to: "/platform/imports", label: "Importações" },
           { to: "/platform/activations", label: "Ativações" },
           { to: "/platform/users", label: "Usuários" },

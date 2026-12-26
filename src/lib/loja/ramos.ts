@@ -58,7 +58,7 @@ export type Ramo = {
 
 /** Aviso do cadastro nos ramos que o Brizu não vende na vitrine (sem promessa futura). */
 export const NOTA_RAMO_FORA_DA_VITRINE =
-  "Funciona para atendimento individual com hora marcada. Turmas e matrículas ainda não.";
+  "Funciona para atendimento individual com hora marcada, sem turmas nem matrículas. Clientes acham você pela busca e pelo seu link; os filtros por ramo do site não mostram este.";
 
 /** Grupos de ramos que o cadastro mostra, cada um com os seus ramos. */
 export function gruposParaEscolher(): { id: GrupoRamo; nome: string; ramos: Ramo[] }[] {

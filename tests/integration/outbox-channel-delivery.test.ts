@@ -181,7 +181,7 @@ describe("outbox channel delivery acknowledgements", () => {
 
   it.each([
     ["APPOINTMENT_STATUS_CHANGED", "confirmed", "está confirmado para"],
-    ["APPOINTMENT_STATUS_CHANGED", "canceled", "seu agendamento na Loja A para"],
+    ["APPOINTMENT_STATUS_CHANGED", "canceled", "seu agendamento em Loja A para"],
     ["APPOINTMENT_RESCHEDULED", undefined, "foi remarcado para"],
   ])(
     "%s %s: a hora é a da loja, com o fuso escrito só fora do de Brasília",

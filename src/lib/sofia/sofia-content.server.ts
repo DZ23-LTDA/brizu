@@ -1,4 +1,5 @@
 import { logger } from "@/lib/infra/logger";
+import { RAMOS } from "@/lib/loja/ramos";
 import { tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 import {
@@ -8,19 +9,20 @@ import {
 } from "@/lib/media/image-upload-boundary";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
 // SERVER-ONLY: Sofia content generator (plain helper, no RPC).
-const TOPICS = [
-  "Tendências de cortes masculinos modernos",
-  "Como cuidar da barba longa: rotina completa",
+const TEMAS_GERAIS = [
   "Marketing digital para negócios de beleza e bem-estar: 7 estratégias",
-  "Fidelização de clientes em salões, barbearias e estúdios: programas que funcionam",
+  "Fidelização de clientes em beleza e bem-estar: programas que funcionam",
   "Gestão financeira de negócios de beleza para iniciantes",
-  "Pigmentação de barba: técnicas e cuidados",
   "WhatsApp para negócios de beleza e bem-estar: como reduzir no-show",
   "Atendimento humanizado: o diferencial competitivo",
-  "Equipamentos essenciais para barbearia em 2026",
   "Comissionamento de profissionais: modelos justos",
-  "Estética masculina: novos serviços em alta",
   "Como precificar serviços de beleza e bem-estar",
+];
+
+/** Os gerais e um por ramo: nenhum ramo fica sem assunto, e nenhum pesa mais que o outro. */
+export const TEMAS_DO_BLOG = [
+  ...TEMAS_GERAIS,
+  ...RAMOS.map((r) => `${r.nome}: como organizar a agenda e fidelizar clientes`),
 ];
 
 function slugify(s: string) {
@@ -44,7 +46,7 @@ export async function runSofiaContentEngine(): Promise<{
   // exige endpoint dedicado (/images/generations); essa parte é best-effort.
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const topic = TOPICS[Math.floor(Math.random() * TOPICS.length)];
+  const topic = TEMAS_DO_BLOG[Math.floor(Math.random() * TEMAS_DO_BLOG.length)];
 
   const prompt = `Você é a Sofia, especialista em beleza, estética, bem-estar e gestão.
 Escreva um artigo de blog em PT-BR sobre: "${topic}".

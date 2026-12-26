@@ -262,11 +262,11 @@ describe("escolha de cidade: o campo", () => {
     });
   });
 
-  it('sem sugestão: "Indicar um salão" abre o convite com o nome digitado', async () => {
+  it('sem sugestão: "Indicar um estabelecimento" abre o convite com o nome digitado', async () => {
     const { campo } = montar();
     await digitar(campo, "Xis");
     expect(screen.queryByTestId("indicar")).toBeNull();
-    fireEvent.click(screen.getByRole("option", { name: "Indicar um salão em Xis" }));
+    fireEvent.click(screen.getByRole("option", { name: "Indicar um estabelecimento em Xis" }));
     expect(screen.getByTestId("indicar")).toHaveTextContent("Xis|sem-uf");
   });
 

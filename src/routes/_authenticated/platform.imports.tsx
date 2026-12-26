@@ -608,7 +608,7 @@ function ImportsPage() {
             >
               {abRunning
                 ? `Importando… ${abReport.processed}/${rows.length}`
-                : `Importar ${rows.length} barbearias do AppBarber`}
+                : `Importar ${rows.length} estabelecimentos do AppBarber`}
             </Button>
             {abImportId && !abRunning && (
               <Button
@@ -684,7 +684,7 @@ function ImportsPage() {
             onClick={() => runMut.mutate()}
             disabled={runMut.isPending || preview.valid === 0}
           >
-            {runMut.isPending ? "Importando…" : `Importar ${preview.valid} barbearias`}
+            {runMut.isPending ? "Importando…" : `Importar ${preview.valid} estabelecimentos`}
           </Button>
         </Card>
       )}
@@ -746,8 +746,8 @@ function ImportsPage() {
                         }
                         aria-label={
                           i.success_rows === 1
-                            ? "Remover a barbearia importada"
-                            : `Remover as ${i.success_rows} barbearias importadas`
+                            ? "Remover o estabelecimento importado"
+                            : `Remover os ${i.success_rows} estabelecimentos importados`
                         }
                       >
                         <Trash2 className="size-4" />
@@ -952,12 +952,18 @@ function ImportsPage() {
       <ConfirmarAcao
         aberto={paraDesfazer !== null}
         onFechar={() => setParaDesfazer(null)}
-        titulo="Remover as barbearias desta importação?"
+        titulo={
+          paraDesfazer?.linhas === 1
+            ? "Remover o estabelecimento desta importação?"
+            : "Remover os estabelecimentos desta importação?"
+        }
         descricao={
           paraDesfazer &&
-          `${paraDesfazer.linhas === 1 ? "A barbearia importada do arquivo" : `As ${paraDesfazer.linhas} barbearias importadas do arquivo`} ${paraDesfazer.arquivo} ${paraDesfazer.linhas === 1 ? "sai" : "saem"} do cadastro da plataforma.`
+          `${paraDesfazer.linhas === 1 ? "O estabelecimento importado do arquivo" : `Os ${paraDesfazer.linhas} estabelecimentos importados do arquivo`} ${paraDesfazer.arquivo} ${paraDesfazer.linhas === 1 ? "sai" : "saem"} do cadastro da plataforma.`
         }
-        rotuloConfirmar="Remover barbearias"
+        rotuloConfirmar={
+          paraDesfazer?.linhas === 1 ? "Remover estabelecimento" : "Remover estabelecimentos"
+        }
         onConfirmar={() => (paraDesfazer ? rollbackMut.mutateAsync(paraDesfazer.id) : undefined)}
       />
       <ConfirmarAcao

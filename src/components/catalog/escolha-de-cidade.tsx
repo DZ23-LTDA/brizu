@@ -390,7 +390,7 @@ export function EscolhaDeCidade({
                       onSelect={() => setIndicar(cidadeDoPedido)}
                       className="min-h-11"
                     >
-                      Indicar um salão em {cidadeDoPedido}
+                      Indicar um estabelecimento em {cidadeDoPedido}
                     </CommandItem>
                   ) : null}
                 </CommandList>

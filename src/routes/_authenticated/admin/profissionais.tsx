@@ -50,6 +50,7 @@ import {
   avisoDeServicosQueSomem,
   servicosQueFicariamSoltos,
 } from "@/lib/loja/servicos-sem-profissional";
+import { exemploDeServicos } from "@/lib/loja/servicos-sugeridos";
 
 /**
  * O texto a juntar à confirmação quando salvar ou desativar deixaria serviço ativo e visível sem ninguém
@@ -263,6 +264,7 @@ function ProfessionalsPage() {
             <ProfessionalForm
               shopId={shop?.id ?? null}
               fuso={shop?.timezone ?? null}
+              ramos={shop?.ramos}
               initial={editing}
               fotoPropria={editing ? (fotosProprias[editing.id] ?? null) : null}
               onPersisted={refazerAvisos}
@@ -414,6 +416,7 @@ async function mudarAtivo(shopId: string, professionalId: string, ativo: boolean
 function ProfessionalForm({
   shopId,
   fuso,
+  ramos,
   initial,
   fotoPropria,
   podeConectarGoogle,
@@ -423,6 +426,8 @@ function ProfessionalForm({
   shopId: string | null;
   /** shops.timezone da mesma loja */
   fuso: string | null;
+  /** shops.ramos: de onde sai o exemplo da especialidade */
+  ramos: string[] | null | undefined;
   initial: Professional | null;
   /** URL da foto que o próprio profissional pôs; com ela, a da gerência fica travada */
   fotoPropria: string | null;
@@ -606,7 +611,11 @@ function ProfessionalForm({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="prof-specialty">Especialidade</Label>
-          <Input id="prof-specialty" {...register("specialty")} placeholder="Corte, barba, etc." />
+          <Input
+            id="prof-specialty"
+            {...register("specialty")}
+            placeholder={exemploDeServicos(ramos)}
+          />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="prof-photo">URL da foto (opcional)</Label>

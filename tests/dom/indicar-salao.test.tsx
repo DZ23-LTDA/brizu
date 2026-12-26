@@ -54,10 +54,10 @@ describe("formulário de indicação", () => {
   it("indicação anônima envia só o nome do salão e a cidade", async () => {
     enviar.mockResolvedValue({ ok: true });
     montar();
-    fireEvent.change(screen.getByLabelText("Nome do salão"), {
+    fireEvent.change(screen.getByLabelText("Nome do estabelecimento"), {
       target: { value: "Salão da Rosa" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Indicar salão" }));
+    fireEvent.click(screen.getByRole("button", { name: "Indicar estabelecimento" }));
     expect(await screen.findByRole("status")).toBeTruthy();
     expect(enviar).toHaveBeenCalledWith({
       data: {
@@ -74,18 +74,18 @@ describe("formulário de indicação", () => {
   it("com contato, exige o consentimento antes de enviar", async () => {
     enviar.mockResolvedValue({ ok: true });
     montar();
-    fireEvent.change(screen.getByLabelText("Nome do salão"), {
+    fireEvent.change(screen.getByLabelText("Nome do estabelecimento"), {
       target: { value: "Salão da Rosa" },
     });
     fireEvent.change(screen.getByLabelText(/Seu e-mail ou WhatsApp/), {
       target: { value: "ana@exemplo.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Indicar salão" }));
+    fireEvent.click(screen.getByRole("button", { name: "Indicar estabelecimento" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(enviar).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Indicar salão" }));
+    fireEvent.click(screen.getByRole("button", { name: "Indicar estabelecimento" }));
     await waitFor(() => expect(enviar).toHaveBeenCalledTimes(1));
     expect(enviar.mock.calls[0]?.[0]).toMatchObject({
       data: { contato: "ana@exemplo.com", consentimento: true },
@@ -111,16 +111,16 @@ describe("formulário de indicação", () => {
   it("contato inválido e limite do servidor viram mensagem clara", async () => {
     enviar.mockResolvedValue({ ok: false, motivo: "limite" });
     montar();
-    fireEvent.change(screen.getByLabelText("Nome do salão"), {
+    fireEvent.change(screen.getByLabelText("Nome do estabelecimento"), {
       target: { value: "Salão da Rosa" },
     });
     fireEvent.change(screen.getByLabelText(/Seu e-mail ou WhatsApp/), { target: { value: "xx" } });
-    fireEvent.click(screen.getByRole("button", { name: "Indicar salão" }));
+    fireEvent.click(screen.getByRole("button", { name: "Indicar estabelecimento" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/e-mail ou um WhatsApp/);
     expect(enviar).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText(/Seu e-mail ou WhatsApp/), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Indicar salão" }));
+    fireEvent.click(screen.getByRole("button", { name: "Indicar estabelecimento" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/muitas indicações/);
   });
 });

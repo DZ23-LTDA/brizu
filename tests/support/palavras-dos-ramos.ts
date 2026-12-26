@@ -14,7 +14,8 @@ const PALAVRAS: ReadonlyArray<readonly [RegExp, readonly RamoId[]]> = [
   [/maquia/i, ["maquiagem"]],
   [/depila|virilha/i, ["depilacao"]],
   [/micropigment/i, ["micro"]],
-  [/bronze/i, ["bronze"]],
+  // "bronze" sozinho é nível da fidelidade
+  [/bronzea/i, ["bronze"]],
   [/tatua|tattoo|piercing/i, ["tattoo"]],
   [/peeling|drenagem|limpeza de pele/i, ["estetica"]],
   [/botul[ií]nica|preenchimento|harmoniza/i, ["clinica"]],

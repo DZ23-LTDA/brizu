@@ -36,6 +36,7 @@ import {
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
 import { lerSituacaoDeVinculos } from "@/lib/loja/ler-vinculos-de-servicos";
+import { exemploDeServicos } from "@/lib/loja/servicos-sugeridos";
 
 export const Route = createFileRoute("/_authenticated/admin/servicos")({
   component: ServicesPage,
@@ -159,6 +160,7 @@ function ServicesPage() {
             </DialogHeader>
             <ServiceForm
               shopId={shop?.id ?? null}
+              ramos={shop?.ramos}
               initial={editing}
               onSaved={() => {
                 setOpen(false);
@@ -665,10 +667,13 @@ function ConsumptionTemplateForm({
 
 function ServiceForm({
   shopId,
+  ramos,
   initial,
   onSaved,
 }: {
   shopId: string | null;
+  /** shops.ramos: de onde sai o exemplo da categoria */
+  ramos: string[] | null | undefined;
   initial: Service | null;
   onSaved: () => void;
 }) {
@@ -801,7 +806,7 @@ function ServiceForm({
         <Input
           id="service-category"
           {...register("category")}
-          placeholder="Corte, Barba, Combo..."
+          placeholder={exemploDeServicos(ramos)}
         />
       </div>
       <div className="grid grid-cols-2 gap-3">

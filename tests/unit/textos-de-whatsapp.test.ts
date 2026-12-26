@@ -101,7 +101,7 @@ describe("mensagens de WhatsApp ao cliente", () => {
 
   it("o texto com nome mantém o formato que já era usado", () => {
     expect(confirmacaoDeHorario({ nome: "Ana", loja: "Studio", quando: "10/12 às 14:30" })).toBe(
-      "Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!",
+      "Olá Ana! Seu horário em Studio está confirmado para 10/12 às 14:30. Até lá!",
     );
     expect(
       confirmacaoDeHorario({
@@ -122,7 +122,7 @@ describe("mensagens de WhatsApp ao cliente", () => {
       linkDoHorario: link,
     });
     expect(texto.split("\n")).toEqual([
-      "Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!",
+      "Olá Ana! Seu horário em Studio está confirmado para 10/12 às 14:30. Até lá!",
       `Ver, remarcar ou cancelar seu horário: ${link}`,
     ]);
     // sem link (origem inválida), a mensagem fica igual à de antes
@@ -133,7 +133,7 @@ describe("mensagens de WhatsApp ao cliente", () => {
         quando: "10/12 às 14:30",
         linkDoHorario: null,
       }),
-    ).toBe("Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!");
+    ).toBe("Olá Ana! Seu horário em Studio está confirmado para 10/12 às 14:30. Até lá!");
   });
 });
 
@@ -147,7 +147,7 @@ describe("confirmação de série: um link só, do primeiro horário", () => {
       linkDoPrimeiro: link,
     });
     expect(texto.split("\n")).toEqual([
-      "Olá Ana! Seus 3 horários na Studio estão confirmados: 10/12 às 14:30; 17/12 às 14:30; 24/12 às 14:30. Até lá!",
+      "Olá Ana! Seus 3 horários em Studio estão confirmados: 10/12 às 14:30; 17/12 às 14:30; 24/12 às 14:30. Até lá!",
       `Para remarcar ou cancelar o primeiro horário: ${link}. Cada lembrete traz o link do seu horário.`,
     ]);
   });
@@ -160,7 +160,7 @@ describe("confirmação de série: um link só, do primeiro horário", () => {
         linkDoPrimeiro: link,
       }).split("\n"),
     ).toEqual([
-      "Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!",
+      "Olá Ana! Seu horário em Studio está confirmado para 10/12 às 14:30. Até lá!",
       `Para remarcar ou cancelar este horário: ${link}.`,
     ]);
   });
@@ -172,7 +172,7 @@ describe("confirmação de série: um link só, do primeiro horário", () => {
         datas: ["10/12 às 14:30"],
         linkDoPrimeiro: null,
       }),
-    ).toBe("Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!");
+    ).toBe("Olá Ana! Seu horário em Studio está confirmado para 10/12 às 14:30. Até lá!");
   });
 });
 
@@ -259,14 +259,14 @@ describe("código de acesso, convite para avaliar e respostas fixas da Sofia", (
   it("o convite usa só o primeiro nome e rotula o endereço", () => {
     expect(textos.convite.startsWith("Oi Maria!")).toBe(true);
     expect(textos.convite).toContain("Deixe sua avaliação: https://brizu.com.br/studio#avaliar");
-    expect(textos.conviteSemNada.startsWith("Oi! Aqui é a Sofia da empresa.")).toBe(true);
+    expect(textos.conviteSemNada.startsWith("Oi! Aqui é a Sofia, do estabelecimento.")).toBe(true);
   });
 });
 
 describe("sem o nome da loja", () => {
   it("a resposta da avaliação começa a frase com maiúscula", () => {
     expect(respostaDaAvaliacao({ nome: "Maria", resposta: "Obrigada!" })).toContain(
-      "Olá Maria! A empresa respondeu sua avaliação:",
+      "Olá Maria! O estabelecimento respondeu sua avaliação:",
     );
   });
 
