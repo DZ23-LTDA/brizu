@@ -48,6 +48,10 @@ describe("textos que o banco reconhece", () => {
   it("lembrete e resposta começam como a função do banco espera", () => {
     const resposta = textoDaPresencaConfirmada("2099-01-02T16:00:00Z", "America/Sao_Paulo");
     expect(resposta).toBe("Presença confirmada para sex, 02/01 às 13:00, obrigado!");
+    // cliente de loja em outro relógio: a hora é a da loja, e a mensagem diz qual
+    expect(textoDaPresencaConfirmada("2026-01-02T16:00:00Z", "America/Manaus")).toBe(
+      "Presença confirmada para sex, 02/01 às 12:00 (horário de Manaus), obrigado!",
+    );
     expect(migracao).toContain("NOT LIKE '%Lembrete: você tem horário%'");
     expect(migracao).toContain("NOT LIKE 'Presença confirmada%'");
     expect(lembrete).toContain("Lembrete: você tem horário");

@@ -6,6 +6,8 @@
  * ao assunto.
  */
 
+import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
+
 export type TipoDeLembrete = "reminder_24h" | "reminder_2h";
 
 export type DadosDoLembrete = {
@@ -118,7 +120,14 @@ function primeiroNome(nome: string | null | undefined): string | null {
   return primeiro === "" ? null : primeiro;
 }
 
-export type Quando = { hora: string; dia: string; completo: string; amanha: boolean };
+export type Quando = {
+  hora: string;
+  dia: string;
+  completo: string;
+  amanha: boolean;
+  /** " (horário de Manaus)", ou vazio na loja que segue o relógio de Brasília */
+  aviso: string;
+};
 
 /** O mesmo "quando" do e-mail, para o aviso no aparelho (fuso fora do padrão cai em São Paulo). */
 export function quandoDoHorario(
@@ -133,11 +142,13 @@ function calcularQuando(inicio: Date, agora: Date, fuso: string): Quando {
   const h = partes(inicio, fuso, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const d = partes(inicio, fuso, { weekday: "long", day: "2-digit", month: "2-digit" });
   const hora = `${h.hour}:${h.minute}`;
+  const aviso = avisoDoFuso(inicio, fuso);
   const amanhaDe = new Date(agora.getTime() + 24 * 3600 * 1000);
   return {
     hora,
     dia: `${d.day}/${d.month}`,
-    completo: `${d.weekday}, ${d.day}/${d.month} às ${hora}`,
+    completo: `${d.weekday}, ${d.day}/${d.month} às ${hora}${aviso}`,
+    aviso,
     amanha:
       diaCivil(inicio, fuso) === diaCivil(amanhaDe, fuso) &&
       diaCivil(inicio, fuso) !== diaCivil(agora, fuso),

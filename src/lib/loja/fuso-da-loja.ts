@@ -50,7 +50,13 @@ export function mesmoRelogio(a: string, b: string, agora: Date): boolean {
  * lugar. Loja no relógio de Brasília não ganha nada: o texto fica como sempre foi.
  */
 export function avisoDoFuso(instante: string | Date, fuso: string): string {
-  return mesmoRelogio(fuso, FUSO_PLATAFORMA, new Date(instante)) ? "" : ` (${nomeDoFuso(fuso)})`;
+  const nome = outroRelogio(instante, fuso);
+  return nome ? ` (${nome})` : "";
+}
+
+/** "horário de Manaus", ou null quando a loja segue o relógio de Brasília naquele instante. */
+export function outroRelogio(instante: string | Date, fuso: string): string | null {
+  return mesmoRelogio(fuso, FUSO_PLATAFORMA, new Date(instante)) ? null : nomeDoFuso(fuso);
 }
 
 /**

@@ -5,6 +5,8 @@
  * começo do texto ("Lembrete: você tem horário", "Presença confirmada").
  */
 
+import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
+
 const CONFIRMA = new Set(["1", "👍", "sim", "confirmo", "confirmado"]);
 
 /** Mensagem que é só uma confirmação; qualquer palavra a mais segue para a Sofia. */
@@ -27,5 +29,5 @@ export function textoDaPresencaConfirmada(inicio: string, fuso: string): string 
   const dia = formatar({ weekday: "short" }).replace(".", "");
   const data = formatar({ day: "2-digit", month: "2-digit" });
   const hora = formatar({ hour: "2-digit", minute: "2-digit" });
-  return `Presença confirmada para ${dia}, ${data} às ${hora}, obrigado!`;
+  return `Presença confirmada para ${dia}, ${data} às ${hora}${avisoDoFuso(inicio, fuso)}, obrigado!`;
 }

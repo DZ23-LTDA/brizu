@@ -120,7 +120,7 @@ async function enviarPush(e: EntradaDoLembrete, usuarioId: string): Promise<Resu
         // sem o serviço: o aviso aparece na tela bloqueada
         const r = await sendPushToUser(usuarioId, {
           title: "Lembrete do seu horário",
-          body: `${dia} às ${q.hora} em ${curto(umaLinha(e.dados.estabelecimento), 60)}`,
+          body: `${dia} às ${q.hora}${q.aviso} em ${curto(umaLinha(e.dados.estabelecimento), 60)}`,
           url: "/app",
           tag: `lembrete-${e.appointmentId}`,
         });

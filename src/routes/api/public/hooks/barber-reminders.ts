@@ -1,6 +1,6 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
-import { DEFAULT_TZ } from "@/lib/comum/datetime";
+import { fusoValido } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { confirmacaoDeHorario, confirmacaoDeSerie } from "@/lib/atendimento/mensagens-whatsapp";
@@ -14,6 +14,7 @@ import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
+import { avisoDoFuso, outroRelogio } from "@/lib/loja/fuso-da-loja";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { criarLinkDoHorario } from "@/lib/link-do-horario.server";
 import { origemDoSite } from "@/lib/config/publico";
@@ -69,19 +70,34 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           if (d.length < 10) return null;
           return d.length <= 11 ? `55${d}` : d;
         };
-        const fmtDate = (iso: string) =>
+        const fmtDate = (iso: string, fuso: string) =>
           new Date(iso).toLocaleDateString("pt-BR", {
-            timeZone: DEFAULT_TZ,
+            timeZone: fuso,
             day: "2-digit",
             month: "2-digit",
           });
-        const fmtTime = (iso: string) =>
+        const fmtTime = (iso: string, fuso: string) =>
           new Date(iso).toLocaleTimeString("pt-BR", {
-            timeZone: DEFAULT_TZ,
+            timeZone: fuso,
             hour: "2-digit",
             minute: "2-digit",
           });
-        const fmt = (iso: string) => `${fmtDate(iso)} às ${fmtTime(iso)}`;
+        const fmt = (iso: string, fuso: string) => `${fmtDate(iso, fuso)} às ${fmtTime(iso, fuso)}`;
+        /**
+         * O relógio da loja, ou null. Sem ele a mensagem não sai (a rotina acusa e tenta de novo): hora de
+         * outro lugar faria o cliente chegar na hora errada.
+         */
+        const fusoDaLinha = (row: {
+          id: string;
+          shops: { timezone?: string | null } | null;
+        }): string | null => {
+          const fuso = row.shops?.timezone;
+          if (fuso && fusoValido(fuso) === fuso) return fuso;
+          logger.error("[barber-reminders] fuso da loja ausente ou inválido", {
+            appointment_id: row.id,
+          });
+          return null;
+        };
 
         type Row = {
           id: string;
@@ -91,7 +107,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           service_id?: string | null;
           professional_id?: string | null;
           clients: { name: string; phone: string } | null;
-          shops: { name: string } | null;
+          shops: { name: string; timezone: string | null } | null;
         };
 
         /** a confirmação também sabe se o atendimento é de uma série (tela "Repetir") */
@@ -107,11 +123,14 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           template: string;
         };
 
-        const renderTemplate = (template: string, row: Row) =>
+        const renderTemplate = (template: string, row: Row, fuso: string) =>
           template
             .replaceAll("{cliente}", row.clients?.name?.trim() || "cliente")
-            .replaceAll("{hora}", fmtTime(row.starts_at))
-            .replaceAll("{data}", fmtDate(row.starts_at))
+            .replaceAll(
+              "{hora}",
+              `${fmtTime(row.starts_at, fuso)}${avisoDoFuso(row.starts_at, fuso)}`,
+            )
+            .replaceAll("{data}", fmtDate(row.starts_at, fuso))
             .replaceAll("{barbearia}", row.shops?.name?.trim() || "empresa")
             .replaceAll("{empresa}", row.shops?.name?.trim() || "empresa");
 
@@ -168,6 +187,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 .in("status", [...EM_ABERTO])
                 .is(field, null) as unknown as ConsultaPaginavel<RowLembrete>,
             async (raw) => {
+              const fuso = fusoDaLinha(raw);
+              if (!fuso) {
+                recoveryRequired++;
+                return;
+              }
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
               const kind = field === "reminder_24h_sent_at" ? "reminder_24h" : "reminder_2h";
               // o texto (e os links) só são montados se o WhatsApp for mesmo enviar
@@ -177,7 +201,10 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                       cliente: raw.clients?.name,
                       loja: raw.shops,
                       quando: label,
-                      dataHora: fmt(raw.starts_at),
+                      // a frase já põe isto entre parênteses: o relógio entra depois de uma vírgula
+                      dataHora: [fmt(raw.starts_at, fuso), outroRelogio(raw.starts_at, fuso)]
+                        .filter(Boolean)
+                        .join(", "),
                       temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
                       origem,
                       pedirConfirmacao: !raw.client_confirmed_at,
@@ -214,7 +241,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                   estabelecimento: loja?.name?.trim() || "estabelecimento",
                   servico: raw.services?.name?.trim() || "atendimento",
                   profissional: raw.professionals?.name ?? null,
-                  fuso: loja?.timezone ?? null,
+                  fuso,
                   endereco:
                     [loja?.address, loja?.neighborhood, loja?.city].filter(Boolean).join(", ") ||
                     null,
@@ -250,13 +277,18 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           const seriesVistas = new Set<string>();
           // um link só, do primeiro horário da série (cada lembrete traz o seu)
           const textoDaSerie =
-            (raw: RowConfirmacao) => async (datas: string[], primeiroId: string) =>
-              confirmacaoDeSerie({
+            (raw: RowConfirmacao, fuso: string) => async (datas: string[], primeiroId: string) => {
+              const ultima = datas.at(-1);
+              return confirmacaoDeSerie({
                 nome: raw.clients?.name,
                 loja: raw.shops?.name,
-                datas: datas.map(fmt),
+                // o aviso do relógio vale para todas as datas: uma vez só, na última
+                datas: datas.map(
+                  (d) => `${fmt(d, fuso)}${d === ultima ? avisoDoFuso(d, fuso) : ""}`,
+                ),
                 linkDoPrimeiro: await criarLinkDoHorario(primeiroId, origem),
               });
+            };
           // Mais recém-criados primeiro: o que acabou de ser agendado é
           // confirmado logo; agendamentos que nunca recebem a mensagem (sem
           // telefone, loja sem WhatsApp, entrega incerta) ficam no fim da fila e
@@ -266,7 +298,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               supabaseAdmin
                 .from("appointments")
                 .select(
-                  "id, shop_id, starts_at, created_at, recurrence_parent_id, recurrence_rule, service_id, professional_id, clients(name, phone), shops(name)",
+                  "id, shop_id, starts_at, created_at, recurrence_parent_id, recurrence_rule, service_id, professional_id, clients(name, phone), shops(name, timezone)",
                 )
                 .gt("starts_at", new Date(now).toISOString())
                 .in("status", [...EM_ABERTO])
@@ -279,6 +311,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 skipped++;
                 return;
               }
+              const fuso = fusoDaLinha(raw);
+              if (!fuso) {
+                recoveryRequired++;
+                return;
+              }
               // repetição (ou o atendimento de origem de uma série): pela série
               const serie = raw.recurrence_parent_id ?? (raw.recurrence_rule ? raw.id : null);
               if (serie) {
@@ -289,7 +326,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                   serieId: serie,
                   appointmentId: raw.id,
                   phone,
-                  texto: textoDaSerie(raw),
+                  texto: textoDaSerie(raw, fuso),
                 });
                 if (result === "sent") sent++;
                 else if (result === "skipped") skipped++;
@@ -308,7 +345,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               const text = confirmacaoDeHorario({
                 nome: raw.clients?.name,
                 loja: raw.shops?.name,
-                quando: fmt(raw.starts_at),
+                quando: `${fmt(raw.starts_at, fuso)}${avisoDoFuso(raw.starts_at, fuso)}`,
                 deNovo,
                 linkDoHorario: await criarLinkDoHorario(raw.id, origem),
               });
@@ -358,7 +395,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               () =>
                 supabaseAdmin
                   .from("appointments")
-                  .select("id, shop_id, starts_at, clients(name, phone), shops(name)")
+                  .select("id, shop_id, starts_at, clients(name, phone), shops(name, timezone)")
                   .eq("shop_id", reminder.shop_id)
                   .gte("starts_at", start)
                   .lt("starts_at", end)
@@ -367,6 +404,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
                 if (!phone) {
                   skipped++;
+                  return;
+                }
+                const fuso = fusoDaLinha(raw);
+                if (!fuso) {
+                  recoveryRequired++;
                   return;
                 }
                 // quem escolheu não receber lembrete por WhatsApp não recebe o personalizado
@@ -391,7 +433,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                   kind: "custom_reminder",
                   reminderId: reminder.id,
                   phone,
-                  text: renderTemplate(reminder.template, raw),
+                  text: renderTemplate(reminder.template, raw, fuso),
                   // lembrete personalizado é operacional por declaração: oferta vai por Campanhas
                   finalidade: OPERACIONAL,
                 });

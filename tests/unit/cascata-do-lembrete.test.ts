@@ -85,7 +85,10 @@ const whatsappQue = (resultado: string) =>
     async (podeEnviar: () => Promise<boolean>) =>
       ((await podeEnviar()) ? resultado : "skipped") as never,
   );
-const entregar = (whatsapp: ReturnType<typeof whatsappQue> | null = whatsappQue("sent")) =>
+const entregar = (
+  whatsapp: ReturnType<typeof whatsappQue> | null = whatsappQue("sent"),
+  fuso = "America/Sao_Paulo",
+) =>
   entregarLembrete({
     appointmentId: "ag",
     shopId: "loja",
@@ -97,7 +100,7 @@ const entregar = (whatsapp: ReturnType<typeof whatsappQue> | null = whatsappQue(
       estabelecimento: "Estúdio Lua",
       servico: "Corte",
       profissional: "Ana",
-      fuso: "America/Sao_Paulo",
+      fuso,
       endereco: null,
       telefone: null,
     },
@@ -131,6 +134,14 @@ describe("ordem e preferências", () => {
     expect(estado.email).not.toHaveBeenCalled();
     expect(agendamento().reminder_24h_sent_at).toBeTruthy();
     expect(reservas().map((r) => r.key)).toEqual([`${CHAVE}:push`]);
+  });
+
+  it("loja de Manaus: o aviso no aparelho traz a hora de lá e diz qual relógio", async () => {
+    await entregar(whatsappQue("skipped"), "America/Manaus");
+    expect(estado.push).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ body: "Amanhã às 13:00 (horário de Manaus) em Estúdio Lua" }),
+    );
   });
 
   it("sem inscrição de aviso: o e-mail vai, e a reserva do aviso é solta", async () => {

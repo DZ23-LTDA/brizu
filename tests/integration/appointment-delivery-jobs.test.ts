@@ -104,7 +104,7 @@ function appointment(
     confirmation_sent_at: null,
     reminder_24h_sent_at: null,
     reminder_2h_sent_at: null,
-    shops: { name: "QA", slug: "qa" },
+    shops: { name: "QA", slug: "qa", timezone: "America/Sao_Paulo" },
     clients: { name: "Sintético", phone: "5511999990000" },
   };
 }
@@ -515,12 +515,147 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     expect(corpo.pendentes).toBe(false);
     expect(state.send).toHaveBeenCalledTimes(250);
   });
+  describe("hora da loja nas mensagens (R62, fuso por estabelecimento)", () => {
+    // agora = 24/12 15:00Z: 12:00 em Brasília, 11:00 em Manaus
+    const naLoja = (timezone: string | null, starts_at: string, extra: Row = {}): Row => ({
+      ...appointment("reminder"),
+      starts_at,
+      shops: { name: "QA", slug: "qa", timezone },
+      ...extra,
+    });
+    const JA_CONFIRMADO = { confirmation_sent_at: "2026-12-20T10:00:00Z" };
+    const textos = () => state.send.mock.calls.map((c) => String(c[2]).split("\n")[0]);
+
+    it.each([
+      ["America/Manaus", "25/12 às 11:00", "horário de Manaus"],
+      ["America/Rio_Branco", "25/12 às 10:00", "horário do Acre"],
+      ["America/Noronha", "25/12 às 13:00", "horário de Fernando de Noronha"],
+      ["America/Sao_Paulo", "25/12 às 12:00", null],
+      ["America/Bahia", "25/12 às 12:00", null],
+    ])("%s: lembrete de 24 h e confirmação", async (fuso, quando, relogio) => {
+      montar([naLoja(fuso, "2026-12-25T15:00:00Z")]);
+      expect((await routes.reminder(request())).status).toBe(200);
+      expect(textos()).toEqual([
+        `Olá Sintético! Lembrete: você tem horário na QA amanhã (${quando}${relogio ? `, ${relogio}` : ""}).`,
+        `Olá Sintético! Seu horário na QA está confirmado para ${quando}${relogio ? ` (${relogio})` : ""}. Até lá!`,
+      ]);
+    });
+
+    it("Manaus: lembrete de 2 h", async () => {
+      montar([naLoja("America/Manaus", "2026-12-24T17:00:00Z", JA_CONFIRMADO)]);
+      await routes.reminder(request());
+      expect(textos()).toEqual([
+        "Olá Sintético! Lembrete: você tem horário na QA em ~2h (24/12 às 13:00, horário de Manaus).",
+      ]);
+    });
+
+    it("Manaus: 23:30 de lá fica no dia de lá (em Brasília já é o seguinte)", async () => {
+      montar([naLoja("America/Manaus", "2026-12-27T03:30:00Z")]);
+      await routes.reminder(request());
+      expect(textos()).toEqual([
+        "Olá Sintético! Seu horário na QA está confirmado para 26/12 às 23:30 (horário de Manaus). Até lá!",
+      ]);
+    });
+
+    it("Manaus: a série traz todas as datas na hora de lá e o relógio uma vez só", async () => {
+      const serie = { recurrence_rule: "FREQ=WEEKLY", recurrence_parent_id: null };
+      montar([
+        naLoja("America/Manaus", "2026-12-28T14:00:00Z", { id: "origem", ...serie }),
+        naLoja("America/Manaus", "2027-01-04T14:00:00Z", {
+          id: "repeticao",
+          recurrence_parent_id: "origem",
+        }),
+      ]);
+      await routes.reminder(request());
+      expect(textos()).toEqual([
+        "Olá Sintético! Seus 2 horários na QA estão confirmados: 28/12 às 10:00; 04/01 às 10:00 (horário de Manaus). Até lá!",
+      ]);
+    });
+
+    it.each([
+      ["America/Manaus", "É 24/12, 12:00 (horário de Manaus)"],
+      ["America/Sao_Paulo", "É 24/12, 13:00"],
+    ])("%s: lembrete personalizado", async (fuso, esperado) => {
+      montar(
+        [naLoja(fuso, "2026-12-24T16:00:00Z", JA_CONFIRMADO)],
+        [
+          {
+            id: "personalizado",
+            shop_id: "shop-a",
+            active: true,
+            channel: "whatsapp",
+            offset_minutes: 60,
+            template: "É {data}, {hora}",
+          },
+        ],
+      );
+      await routes.reminder(request());
+      expect(textos()).toEqual([esperado]);
+    });
+
+    it("toda consulta da rotina que traz a loja pede o fuso dela", async () => {
+      // o banco simulado devolve o fuso mesmo sem ser pedido; o de verdade, não
+      const pedidos: string[] = [];
+      const tabela = state.sb!.from;
+      state.sb!.from = (nome) => {
+        const consulta = tabela(nome);
+        const select = consulta.select as (...args: unknown[]) => unknown;
+        consulta.select = (...args: unknown[]) => {
+          const colunas = String(args[0]);
+          if (nome === "appointments" && colunas.includes("shops(")) pedidos.push(colunas);
+          return select(...args);
+        };
+        return consulta;
+      };
+      state.sb!.tabelas.appointment_reminders = [
+        {
+          id: "personalizado",
+          shop_id: "shop-a",
+          active: true,
+          channel: "whatsapp",
+          offset_minutes: 60,
+          template: "É {hora}",
+        },
+      ];
+      await routes.reminder(request());
+      // personalizado, 2 h, 24 h e confirmação
+      expect(pedidos).toHaveLength(4);
+      for (const colunas of pedidos) expect(colunas).toMatch(/shops\([^)]*\btimezone\b/);
+    });
+
+    it.each([
+      ["sem fuso", null],
+      ["fuso inválido", "Marte/Base"],
+    ])("%s: nada sai com hora adivinhada, e a rotina acusa", async (_caso, fuso) => {
+      const personalizado = {
+        id: "personalizado",
+        shop_id: "shop-a",
+        active: true,
+        channel: "whatsapp",
+        offset_minutes: 24 * 60,
+        template: "É {hora}",
+      };
+      montar([naLoja(fuso, "2026-12-25T15:00:00Z")], [personalizado]);
+      const resposta = await routes.reminder(request());
+      expect(resposta.status).toBe(503);
+      expect(state.send).not.toHaveBeenCalled();
+      expect(reservas()).toHaveLength(0);
+      expect(linhas()[0]!.reminder_24h_sent_at).toBeNull();
+      expect(linhas()[0]!.confirmation_sent_at).toBeNull();
+    });
+  });
   it("lembrete de 2h leva o mapa da loja e como remarcar (G6, item 10)", async () => {
     vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.com.br");
     const comConta = appointment("reminder", "appointment-conta");
     comConta.starts_at = new Date(Date.now() + 2 * 3600_000).toISOString();
     comConta.confirmation_sent_at = new Date().toISOString();
-    comConta.shops = { name: "QA", slug: "qa", latitude: -15.75, longitude: -48.27 };
+    comConta.shops = {
+      name: "QA",
+      slug: "qa",
+      timezone: "America/Sao_Paulo",
+      latitude: -15.75,
+      longitude: -48.27,
+    };
     comConta.clients = {
       name: "Sintético",
       phone: "5511999990000",

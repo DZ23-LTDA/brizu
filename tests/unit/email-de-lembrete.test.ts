@@ -108,7 +108,9 @@ describe("montarEmailDeLembrete", () => {
   });
 
   it("a hora vem no fuso do estabelecimento; fuso fora do padrão cai em São Paulo", () => {
-    expect(montarEmailDeLembrete({ ...BASE, fuso: "America/Manaus" }).text).toContain("às 13:00");
+    expect(montarEmailDeLembrete({ ...BASE, fuso: "America/Manaus" }).text).toContain(
+      "às 13:00 (horário de Manaus)",
+    );
     expect(montarEmailDeLembrete({ ...BASE, fuso: "BRT" }).text).toContain("às 14:00");
     expect(montarEmailDeLembrete({ ...BASE, fuso: null }).text).toContain("às 14:00");
   });
