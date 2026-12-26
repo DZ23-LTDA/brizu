@@ -97,7 +97,7 @@ BEGIN
   END IF;
 
   -- logotipo, capa e fotos são gravados só pela gestão (20261124003370). A regra é comparada inteira: "true OR gestão" ou
-  -- outra política permissiva ao lado também abririam a pasta.
+  -- outra política permissiva ao lado também abririam a pasta. São as únicas de escrita do Storage: política nova entra aqui.
   SELECT array_agg(p.policyname::text ORDER BY p.policyname)
     INTO _missing
     FROM pg_catalog.pg_policies AS p
@@ -105,7 +105,6 @@ BEGIN
      AND p.tablename = 'objects'
      AND p.permissive = 'PERMISSIVE'
      AND p.cmd <> 'SELECT'
-     AND (concat(p.qual, p.with_check) LIKE '%shop-assets%' OR concat(p.qual, p.with_check) NOT LIKE '%bucket_id%')
      AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false') -- "false" não abre nada
      AND NOT (p.policyname IN ('Brizu shop-assets gestao insere', 'Brizu shop-assets gestao altera', 'Brizu shop-assets gestao apaga')
               AND p.roles::text[] = ARRAY['authenticated']
