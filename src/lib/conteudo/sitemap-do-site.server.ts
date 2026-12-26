@@ -24,6 +24,7 @@ import {
   type SitemapEntry,
 } from "@/lib/marketplace/sitemap";
 import { marketplaceSitemapEntries } from "@/lib/marketplace/sitemap.server";
+import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
 
 /** max-age do arquivo incompleto e do último arquivo bom: curto, para o completo voltar logo. */
 const VALIDADE_CURTA_S = 300;
@@ -82,7 +83,8 @@ export async function montarSitemap(): Promise<SitemapMontado> {
   };
 }
 
-const mensagem = (erro: unknown) => (erro instanceof Error ? erro.message : String(erro));
+const mensagem = (erro: unknown) =>
+  limparTexto(erro instanceof Error ? erro.message : String(erro));
 
 /** Quem responde o /sitemap.xml. Exportado para o teste, com relógio e montagem de mentira. */
 export function criarRespostaDoSitemap({

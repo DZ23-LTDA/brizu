@@ -13,6 +13,7 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { caminhoDoAssistente } from "@/lib/loja/fotos-assistente";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
@@ -55,7 +56,7 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
           _limite: LIMITE,
         });
         if (error) {
-          logger.warn("[faxina-fotos] falha ao listar", { erro: error.message });
+          logger.warn("[faxina-fotos] falha ao listar", { erro: resumoDoErro(error) });
           return Response.json({ ok: false }, { status: 503 });
         }
         const candidatos = ((lista ?? []) as unknown as string[]).filter(caminhoDoAssistente);
@@ -76,7 +77,7 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
           if (erroUso) {
             falhas += lote.length;
             logger.warn("[faxina-fotos] reconferência falhou; lote pulado", {
-              erro: erroUso.message,
+              erro: resumoDoErro(erroUso),
             });
             continue;
           }
@@ -88,7 +89,7 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
           if (erroGaleria) {
             falhas += lote.length;
             logger.warn("[faxina-fotos] reconferência da galeria falhou; lote pulado", {
-              erro: erroGaleria.message,
+              erro: resumoDoErro(erroGaleria),
             });
             continue;
           }
@@ -110,7 +111,7 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
             .remove(apagar);
           if (erroRemover) {
             falhas += apagar.length;
-            logger.warn("[faxina-fotos] falha ao apagar lote", { erro: erroRemover.message });
+            logger.warn("[faxina-fotos] falha ao apagar lote", { erro: resumoDoErro(erroRemover) });
           } else {
             apagados += apagar.length;
           }

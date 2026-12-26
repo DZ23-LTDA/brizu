@@ -16,6 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { hojeNaLoja, inicioDoMes, instanteNaLoja, somarDias } from "@/lib/shop-clock";
+import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
 
 type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";
 
@@ -83,7 +84,7 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     if (erroDona) {
       console.error("[recebimentos] checagem da dona falhou", {
         shop_id: data.shopId,
-        motivo: erroDona.message,
+        motivo: limparTexto(erroDona.message),
       });
       throw new Error("Não foi possível conferir o acesso ao financeiro agora. Tente de novo.");
     }
@@ -131,7 +132,7 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
         console.error("[recebimentos] lista falhou", {
           shop_id: data.shopId,
           codigo: r.error.code ?? null,
-          motivo: r.error.message,
+          motivo: limparTexto(r.error.message),
         });
         throw new Error("Não foi possível carregar os recebimentos agora. Tente de novo.");
       }
@@ -222,7 +223,7 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     });
     const linha = soma.data?.[0];
     let motivo: string | null = null;
-    if (soma.error) motivo = soma.error.message;
+    if (soma.error) motivo = limparTexto(soma.error.message);
     else if (!linha) motivo = "a soma não devolveu linha";
     // o id vai no log para a comanda poder ser corrigida
     else if (linha.fechada_sem_data)

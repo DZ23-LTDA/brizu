@@ -1,3 +1,5 @@
+import { limparRegistro, limparTexto } from "@/lib/infra/limpar-dado-pessoal";
+
 type LogLevel = "info" | "warn" | "error" | "debug";
 
 class Logger {
@@ -5,7 +7,10 @@ class Logger {
 
   private format(level: LogLevel, message: string, data?: unknown) {
     const timestamp = new Date().toISOString();
-    return `[${timestamp}] [${level.toUpperCase()}] ${message} ${data ? JSON.stringify(data) : ""}`;
+    // aqui, e não em quem chama: toda chamada, de hoje e futura, passa pela limpeza
+    // a pilha só fora de produção, inclusive a da causa; o resto do erro entra limpo
+    const dados = data ? (JSON.stringify(limparRegistro(data, !this.isProd)) ?? "") : "";
+    return `[${timestamp}] [${level.toUpperCase()}] ${limparTexto(message)} ${dados}`;
   }
 
   info(message: string, data?: unknown, extra?: unknown) {
@@ -19,11 +24,7 @@ class Logger {
   }
 
   error(message: string, error?: unknown, extra?: unknown) {
-    const errorData =
-      error instanceof Error
-        ? { message: error.message, stack: !this.isProd ? error.stack : undefined }
-        : error;
-    console.error(this.format("error", message, extra ? { error: errorData, extra } : errorData));
+    console.error(this.format("error", message, extra ? { error, extra } : error));
   }
 
   debug(message: string, data?: unknown, extra?: unknown) {

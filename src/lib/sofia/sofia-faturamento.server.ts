@@ -19,6 +19,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types-helpers";
+import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
 
 export const FATURAMENTO_SO_DA_DONA = "O faturamento é só da dona da loja.";
 export const FATURAMENTO_INDISPONIVEL =
@@ -39,7 +40,7 @@ function negado(ferramenta: string, shopId: string, erro: ErroDoBanco): Resposta
   console.error(`[sofia] ${ferramenta} falhou`, {
     shop_id: shopId,
     codigo: erro.code ?? null,
-    motivo: erro.message,
+    motivo: limparTexto(erro.message),
   });
   return { error: FATURAMENTO_INDISPONIVEL };
 }

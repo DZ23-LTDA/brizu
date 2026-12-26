@@ -1,0 +1,80 @@
+/**
+ * A única limpeza do que vai para o registro. Tira e-mail, telefone, CPF, token e o valor que o Postgres
+ * cita; mantém código, tabela, nome da regra, ids e horários. Limite: nome e frase de cliente não têm
+ * formato reconhecível.
+ */
+// com limite de tamanho: sem ele, um texto longo sem "@" custa o quadrado do tamanho
+const EMAIL = /[^\s@"'<>()=,;:]{1,64}@[^\s@"'<>()=,;:]{1,255}\.[^\s@"'<>()=,;:]{1,64}/g;
+
+const TOKEN =
+  /\beyJ[\w-]+\.[\w-]+\.[\w-]+|\b(?:sk|rk|whsec|sb_secret)_[A-Za-z0-9_]{8,}|\bsk-[A-Za-z0-9_-]{16,}|(\bBearer\s+)[\w.~+/=-]+/g;
+/**
+ * o segredo que anda no endereço (consulta, fragmento como `/horario#t=`, ou o último pedaço do link das
+ * rotas com token) e o `senha=` solto no meio de um texto
+ */
+const NO_ENDERECO =
+  /([?&#](?:token|access_token|refresh_token|apikey|key|code|secret|client_secret|session|t|state|sig|signature)=|\b(?:password|senha|secret|api[_-]?key)=|\/(?:sair|convite|horario|ativar|checkin)\/)[\w.~%+/=-]{6,}/gi;
+/** campo cujo nome já diz que o valor não se grava, tenha o formato que tiver */
+const CHAVE_SECRETA =
+  /^(authorization|cookie|cpf|cnpj|card|cvv|cvc|nome|(full|first|last|client|customer|user|display)_?name|birth_?date|mobile(_?number)?|phone|telefone|whatsapp|birthday|email)$|(secret|token|password|senha|api[_-]?key|service[_-]?role[_-]?key)$/i;
+/** `Key (colunas)=(valores)` e `Failing row contains (valores)`: as colunas ficam */
+const CITADO_PELO_BANCO = /(\)=|contains )\((?:[^()]|\([^()]*\))*\)/g;
+/** id e data ou hora vêm primeiro na alternância para não serem lidos como número */
+const ID_HORA_OU_NUMERO =
+  /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\+?\(?\d[\d() .-]*[\d)](?:[\d() .-]*\d)?|\d/gi;
+
+/** telefone com DDD, CPF e CNPJ têm dez dígitos ou mais; o celular sem DDD vem como 99999-9999 */
+function ehDadoNumerico(trecho: string): boolean {
+  if (/^\d{4}-\d{2}-\d{2}|^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(trecho)) return false;
+  return trecho.replace(/\D/g, "").length >= 10 || /^\d{4,5}-\d{4}$/.test(trecho);
+}
+
+export function limparTexto(texto: string): string {
+  return texto
+    .replace(EMAIL, "[e-mail]")
+    .replace(TOKEN, (_m, bearer: string | undefined) => `${bearer ?? ""}[token]`)
+    .replace(NO_ENDERECO, "$1[token]")
+    .replace(CITADO_PELO_BANCO, "$1([valor])")
+    .replace(ID_HORA_OU_NUMERO, (m) => (ehDadoNumerico(m) ? "[número]" : m));
+}
+
+/** Limpa todo texto de um valor a registrar, inclusive erro, lista, objeto e causa aninhada. */
+export function limparRegistro(valor: unknown, comPilha = true): unknown {
+  // registrar um erro nunca pode lançar outro (getter que falha, proxy revogado)
+  try {
+    return limpar(valor, new Set(), comPilha);
+  } catch {
+    return "[registro ilegível]";
+  }
+}
+
+function limpar(valor: unknown, vistos: Set<unknown>, comPilha: boolean): unknown {
+  // um `toJSON` do próprio objeto devolveria o dado cru na hora de escrever
+  if (typeof valor === "function") return undefined;
+  if (typeof valor === "string") return limparTexto(valor);
+  if (typeof valor === "bigint") return limparTexto(String(valor));
+  // cópia sem o `toJSON` que alguém tenha pendurado nesta data
+  if (valor instanceof Date) return new Date(valor.getTime());
+  if (!valor || typeof valor !== "object") return valor;
+  if (vistos.has(valor)) return "[repetido]";
+  vistos.add(valor);
+  let limpo: unknown;
+  if (Array.isArray(valor)) limpo = valor.map((v) => limpar(v, vistos, comPilha));
+  else {
+    // name, message, stack e cause do Error não são enumeráveis
+    const doErro =
+      valor instanceof Error
+        ? { name: valor.name, message: valor.message, stack: valor.stack, cause: valor.cause }
+        : {};
+    limpo = Object.fromEntries(
+      Object.entries({ ...doErro, ...valor })
+        .filter(([k, v]) => v !== undefined && (comPilha || k !== "stack"))
+        .map(([k, v]) => [
+          limparTexto(k),
+          CHAVE_SECRETA.test(k) ? "[oculto]" : limpar(v, vistos, comPilha),
+        ]),
+    );
+  }
+  vistos.delete(valor);
+  return limpo;
+}

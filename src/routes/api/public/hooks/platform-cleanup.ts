@@ -16,6 +16,7 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -146,7 +147,9 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           { _limite: 5000 } as never,
         );
         if (e6)
-          logger.warn("[platform-cleanup] outbound content cleanup failed", { error: e6.message });
+          logger.warn("[platform-cleanup] outbound content cleanup failed", {
+            error: resumoDoErro(e6),
+          });
 
         const result = {
           ok: !e6 && !e5 && !c1 && !c2 && !c3 && !c4 && !e1 && !e2 && !e3 && !e4,

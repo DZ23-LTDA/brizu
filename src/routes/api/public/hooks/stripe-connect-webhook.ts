@@ -14,6 +14,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
@@ -80,7 +81,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe-connect-webhook")
         if (claim.error) {
           logger.warn("[stripe-connect-webhook] claim de dedup não gravado", {
             eventId: event.id,
-            erro: claim.error.message,
+            erro: resumoDoErro(claim.error),
           });
         }
 
@@ -97,7 +98,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe-connect-webhook")
         if (audit.error) {
           logger.warn("[stripe-connect-webhook] auditoria do evento não gravada", {
             eventId: event.id,
-            erro: audit.error.message,
+            erro: resumoDoErro(audit.error),
           });
         }
         const markEvent = async (status: "processed" | "failed", errorText?: string) => {
@@ -116,7 +117,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe-connect-webhook")
             logger.warn("[stripe-connect-webhook] auditoria não marcada", {
               eventId: event.id,
               status,
-              erro: error.message,
+              erro: resumoDoErro(error),
             });
           }
         };

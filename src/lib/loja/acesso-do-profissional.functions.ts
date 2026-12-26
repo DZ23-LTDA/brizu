@@ -22,6 +22,7 @@ import {
   type EstadoDoAcesso,
 } from "@/lib/loja/acesso-do-profissional";
 import { AVISO_ESTABELECIMENTO_SUSPENSO } from "@/lib/loja/loja-somente-leitura";
+import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
 
 const entrada = z.object({ shopId: z.string().uuid(), professionalId: z.string().uuid() });
 
@@ -191,7 +192,12 @@ export const revogarAcessoDoProfissional = createServerFn({ method: "POST" })
       _ator: context.userId,
     });
     if (error) {
-      console.error("[acesso-profissional] revogar falhou", prof.id, error.code, error.message);
+      console.error(
+        "[acesso-profissional] revogar falhou",
+        prof.id,
+        error.code,
+        limparTexto(error.message),
+      );
       // 40001: a ficha trocou de conta depois da leitura (a função desfez tudo)
       throw new Error(
         error.code === "40001"

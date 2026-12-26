@@ -1,11 +1,11 @@
 // Server-only observability helper: structured error logging + DB persistence.
 // Use in catch blocks of payments, webhooks, agenda. Best-effort: never throws.
+import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
 import { logger as baseLogger } from "@/lib/infra/logger";
 
 const SENSITIVE_KEYS =
   /^(authorization|cookie|api[_-]?key|secret|token|password|cpf|cnpj|card|cvv|cvc|access_token|refresh_token|(client_|customer_|full_)?name|nome|phone|telefone|whatsapp|e?_?mail|birthday|text|texto|body|caption)$/i;
 
-const EMAIL = /[^\s@"'<>()=,;:]+@[^\s@"'<>()=,;:]+\.[^\s@"'<>()=,;:]+/g;
 /** id (fica: diz qual linha falhou) ou número com ou sem pontuação: telefone, CPF, data */
 const ID_OU_NUMERO = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\+?\(?\d[\d() ./-]{4,}\d/gi;
 /** o que o banco e o JSON.parse citam vai até a última aspa ou parêntese: o texto pode ter aspas e linhas dentro */
@@ -27,8 +27,8 @@ function mascararTexto(texto: string): string {
     texto.length > TEXTO_MAXIMO
       ? texto.slice(0, TEXTO_MAXIMO).replace(/["'`(][\s\S]*$/, "[texto longo]")
       : texto;
-  return curto
-    .replace(EMAIL, "[e-mail]")
+  // a limpeza única primeiro (e-mail, token, segredo de link); o que vem depois é mais estrito
+  return limparTexto(curto)
     .replace(ID_OU_NUMERO, (m) =>
       m.length === 36 && /^[0-9a-f-]+$/i.test(m) && m.split("-").length === 5
         ? m

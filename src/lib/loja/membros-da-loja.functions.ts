@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { PessoaDoAcesso } from "@/lib/loja/membros-de-acesso";
+import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
 
 export const contatosDosMembros = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -28,7 +29,7 @@ export const contatosDosMembros = createServerFn({ method: "POST" })
       .select("user_id")
       .eq("shop_id", data.shopId);
     if (erroMembros) {
-      console.error("[acessos] leitura dos membros falhou", erroMembros.message);
+      console.error("[acessos] leitura dos membros falhou", limparTexto(erroMembros.message));
       throw new Error("Não foi possível ler a equipe.");
     }
     const ids = [...new Set((membros ?? []).map((m) => m.user_id).filter(Boolean))];
@@ -38,7 +39,8 @@ export const contatosDosMembros = createServerFn({ method: "POST" })
       .from("profiles")
       .select("id, full_name")
       .in("id", ids);
-    if (erroPerfis) console.error("[acessos] leitura dos perfis falhou", erroPerfis.message);
+    if (erroPerfis)
+      console.error("[acessos] leitura dos perfis falhou", limparTexto(erroPerfis.message));
     const nomeDoPerfil = new Map((perfis ?? []).map((p) => [p.id, p.full_name] as const));
     await Promise.all(
       ids.map(async (id) => {

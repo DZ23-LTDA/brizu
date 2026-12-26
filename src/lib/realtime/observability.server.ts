@@ -4,6 +4,8 @@
  * Structured logging with correlation_id/request_id + metrics counters.
  */
 
+import { limparRegistro, limparTexto } from "@/lib/infra/limpar-dado-pessoal";
+
 interface LogEntry {
   [key: string]: unknown;
 }
@@ -15,49 +17,33 @@ const metrics: Map<string, number> = new Map();
  * In production, outputs JSON to stdout (picked up by Docker logs).
  */
 export function logEvent(message: string, data?: LogEntry): void {
-  const entry = {
-    timestamp: new Date().toISOString(),
-    level: "info",
-    message,
-    ...data,
-  };
-  if (import.meta.env.PROD) {
-    console.log(JSON.stringify(entry));
-  } else {
-    console.info(`[${entry.timestamp}] [INFO] ${message}`, data ?? "");
-  }
+  gravar("info", message, data);
 }
 
 export function logError(message: string, error?: unknown, data?: LogEntry): void {
-  const errorData =
-    error instanceof Error
-      ? { message: error.message, stack: import.meta.env.PROD ? undefined : error.stack }
-      : error;
-  const entry = {
-    timestamp: new Date().toISOString(),
-    level: "error",
-    message,
-    error: errorData,
-    ...data,
-  };
-  if (import.meta.env.PROD) {
-    console.error(JSON.stringify(entry));
-  } else {
-    console.error(`[${entry.timestamp}] [ERROR] ${message}`, errorData, data ?? "");
-  }
+  gravar("error", message, data, { error });
 }
 
 export function logWarn(message: string, data?: LogEntry): void {
-  const entry = {
-    timestamp: new Date().toISOString(),
-    level: "warn",
-    message,
-    ...data,
-  };
+  gravar("warn", message, data);
+}
+
+function gravar(
+  level: "info" | "warn" | "error",
+  message: string,
+  data?: LogEntry,
+  erro?: LogEntry,
+) {
+  const timestamp = new Date().toISOString();
+  const texto = limparTexto(message);
+  // a mesma regra do registrador: a pilha só fora de produção, e nunca lança
+  const limpo = limparRegistro({ ...erro, ...data }, !import.meta.env.PROD);
+  const extras = typeof limpo === "string" ? { registro: limpo } : (limpo as LogEntry);
   if (import.meta.env.PROD) {
-    console.warn(JSON.stringify(entry));
+    const linha = JSON.stringify({ timestamp, level, message: texto, ...extras });
+    console[level === "info" ? "log" : level](linha);
   } else {
-    console.warn(`[${entry.timestamp}] [WARN] ${message}`, data ?? "");
+    console[level](`[${timestamp}] [${level.toUpperCase()}] ${texto}`, extras);
   }
 }
 
