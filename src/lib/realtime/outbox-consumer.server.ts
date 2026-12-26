@@ -345,6 +345,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
           attempt_count: row.attempt_count,
         });
       }
+      await markLinkedWhatsAppMessageFailed(row, permanente);
       await saveState(row, {
         status: "DEAD_LETTER",
         last_error: permanente,

@@ -230,13 +230,15 @@ describe("outbox: entrega com recibo", () => {
     expect(estado.sendText).toHaveBeenCalledWith(expect.objectContaining({ to: "+5511999999999" }));
   });
 
-  it("texto trocado no evento: não envia", async () => {
+  it("texto trocado no evento: não envia nem tenta de novo, e a mensagem aparece como falha", async () => {
     montar();
     const original = evento();
     estado.lote = [{ ...original, payload: { ...original.payload, text: "golpe" } }];
     await processOutboxBatch();
     expect(estado.sendText).not.toHaveBeenCalled();
-    expect(outbox()).toMatchObject({ last_error: "whatsapp_reply_text_mismatch" });
+    const motivo = expect.stringContaining("whatsapp_reply_text_mismatch");
+    expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: motivo });
   });
 
   it("link do horário: a mensagem guarda o código escondido e o cliente recebe o link inteiro", async () => {
@@ -262,12 +264,25 @@ describe("outbox: entrega com recibo", () => {
     );
   });
 
-  it("conversa que não é do estabelecimento do evento: não envia", async () => {
+  it("conversa que não é do estabelecimento do evento: não envia nem tenta de novo", async () => {
     montar();
     estado.sb!.tabelas.whatsapp_conversations![0]!.shop_id = "outra-loja";
     await processOutboxBatch();
     expect(estado.sendText).not.toHaveBeenCalled();
-    expect(outbox()).toMatchObject({ last_error: "whatsapp_conversation_not_found" });
+    const motivo = expect.stringContaining("whatsapp_conversation_not_found");
+    expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: motivo });
+  });
+
+  it("falha passageira ao ler a conversa: volta à fila, e a mensagem não vira falha", async () => {
+    montar("queued", { "whatsapp_conversations.select": { message: "caiu" } });
+    await processOutboxBatch();
+    expect(estado.sendText).not.toHaveBeenCalled();
+    expect(outbox()).toMatchObject({
+      status: "PENDING",
+      last_error: "whatsapp_conversation_read_failed",
+    });
+    expect(mensagem()).toMatchObject({ status: "queued" });
   });
 
   it.each(["sent", "delivered", "read"])("mensagem %s: não reenvia", async (status) => {

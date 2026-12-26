@@ -137,13 +137,13 @@ describe("worker da mídia: recibo, URL assinada na hora e trava", () => {
     );
   });
 
-  it("legenda trocada no evento: não envia", async () => {
+  it("legenda trocada no evento: não envia nem tenta de novo, e a mensagem aparece como falha", async () => {
     montar({ payload: payloadDeMidia({ caption: "golpe" }) });
     await processOutboxBatch();
     expect(estado.sendMedia).not.toHaveBeenCalled();
-    expect(estado.sb!.tabelas.outbox_events![0]).toMatchObject({
-      last_error: "whatsapp_media_caption_mismatch",
-    });
+    const motivo = expect.stringContaining("whatsapp_media_caption_mismatch");
+    expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: motivo });
   });
 
   it("legenda com link do horário: o cliente recebe o link inteiro", async () => {

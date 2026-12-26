@@ -19,6 +19,18 @@ export const MOTIVOS_PERMANENTES = [
     codigo: "google_upsert_failed:no_token",
     motivo: "a conta Google da loja não tem token de acesso",
   },
+  {
+    codigo: "whatsapp_reply_text_mismatch",
+    motivo: "o texto do evento não é o da mensagem gravada",
+  },
+  {
+    codigo: "whatsapp_media_caption_mismatch",
+    motivo: "a legenda do evento não é a da mensagem gravada",
+  },
+  {
+    codigo: "whatsapp_conversation_not_found",
+    motivo: "a conversa não existe neste estabelecimento",
+  },
 ] as const;
 
 /**
