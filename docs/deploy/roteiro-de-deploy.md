@@ -2960,14 +2960,16 @@ e gerente não mudam. Aplicar depois da 003176; não muda tela nem permissão.
 
 ### 1.108 Uma régua só para o expediente (migração 003256)
 
-A regra "cabe no expediente" estava copiada nas funções do banco. Agora `private.brizu_janelas_do_dia` decide, e a
-equipe, a Sofia e a remarcação perguntam a ela. Nenhum resultado muda.
+A regra "cabe no expediente" estava copiada em três funções do banco, e a da reserva pública não olhava o expediente da
+véspera: num estabelecimento aberto das 18h às 2h, a grade oferecia 00:30 e a reserva recusava. Agora só
+`private.brizu_janelas_do_dia` decide, e a reserva, a equipe, a Sofia e a remarcação perguntam a ela.
 
 - **Ordem:** tanto faz: o app não muda. Depende da 003200, e a 003389, que recria a remarcação do cliente, já pergunta à régua.
+- **Antes do push:** o passo 108 do `pre-voo-migracoes.sql` lista quem passa da meia-noite. Não bloqueia.
 - **Depois da migração:** o passo 108 do `pos-voo-migracoes.sql` responde "ok".
 - **ACL do corte:** não muda (a função nova é de `private`).
 - **Voltar atrás:** `docs/deploy/rollback/20261124003256-desfaz-uma-regua-do-expediente.sql`, sempre depois de
-  desfazer a 003389, que também mexe na remarcação.
+  desfazer a 003389, que também mexe na remarcação. A recusa da madrugada volta.
 
 ## Etapa 2 — Abrir a janela
 

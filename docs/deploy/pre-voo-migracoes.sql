@@ -1562,3 +1562,11 @@ select case when count(*) = 0 then 'ok: toda conta com papel tem e-mail verdadei
         or exists (select 1 from public.shop_members m where m.user_id = u.id)
         or exists (select 1 from public.professionals p where p.user_id = u.id)
         or exists (select 1 from public.user_roles r where r.user_id = u.id and r.role::text not in ('user', 'customer')));
+
+-- 108) Estabelecimentos que passam da meia-noite (20261124003256, roteiro item 1.108). SOMENTE LEITURA, não bloqueia.
+--      Neles a reserva pela página pública passa a aceitar os horários depois das 00:00, que a grade já mostrava.
+select h.shop_id, count(*) as dias_que_passam_da_meia_noite
+  from public.business_hours h
+ where not h.closed and h.opens_at is not null and h.closes_at < h.opens_at and h.closes_at <> time '00:00'
+ group by h.shop_id
+ order by h.shop_id;

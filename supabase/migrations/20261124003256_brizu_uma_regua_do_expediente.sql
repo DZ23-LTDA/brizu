@@ -1,7 +1,11 @@
 -- E1 do expediente por profissional: UMA régua para "cabe no expediente" (roteiro, item 1.108).
 -- A regra estava copiada em três funções. Agora só private.brizu_janelas_do_dia lê business_hours para decidir: devolve
 -- as janelas do dia da loja, em instantes, já sem o intervalo. private.brizu_no_expediente pergunta a ela, e
--- private.brizu_remarcar_nucleo pergunta a private.brizu_no_expediente. Nenhum resultado muda.
+-- private.brizu_remarcar_nucleo e public.dz23_validate_public_booking perguntam a private.brizu_no_expediente.
+-- MUDA: a reserva pública (conta e convidado) olhava só o dia da semana do início e recusava 00:30 de sábado no expediente
+-- de sexta 18:00 às 02:00, horário que a grade oferece. Passa a aceitar o que a grade oferece e a recusar o que não oferece.
+-- A reserva pública deixa de prender (FOR KEY SHARE) a linha de business_hours: ela não impedia mudar o horário logo
+-- depois da reserva, e atendimento já marcado não sai da agenda quando o horário muda.
 -- Assinaturas e grants das funções que já existiam ficam iguais. Não altera nem apaga linha nenhuma. O espelho em
 -- TypeScript é cabeNoExpediente (src/lib/agenda/motor/tempo-da-loja.ts); os casos de tests/sql/expediente-uma-regua.sql
 -- valem para os dois.
@@ -281,4 +285,103 @@ BEGIN
   RETURN QUERY SELECT true, NULL::text;
 END;
 $$;
+CREATE OR REPLACE FUNCTION public.dz23_validate_public_booking(_shop_id uuid, _professional_id uuid, _service_id uuid, _starts_at timestamp with time zone, _ends_at timestamp with time zone)
+ RETURNS TABLE(reason text, authoritative_price numeric, authoritative_duration_minutes integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_catalog', 'pg_temp'
+AS $function$
+DECLARE
+  _timezone text;
+  _service record;
+  _vinculo record;
+  _duracao integer;
+BEGIN
+  SELECT sh.timezone
+  INTO _timezone
+  FROM public.shops sh
+  WHERE sh.id = _shop_id
+    AND sh.marketplace_visible = true
+    AND sh.plan_status = 'active'
+    AND sh.bookings_enabled = true
+  FOR KEY SHARE;
+
+  IF NOT FOUND OR NOT public.dz23_shop_ready_for_booking(_shop_id) THEN
+    RETURN QUERY SELECT 'shop_not_ready_for_booking'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  IF _timezone IS NULL OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_timezone_names tz WHERE tz.name = _timezone
+  ) THEN
+    RETURN QUERY SELECT 'shop_timezone_invalid'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  SELECT sv.price, sv.duration_minutes
+  INTO _service
+  FROM public.services sv
+  WHERE sv.id = _service_id
+    AND sv.shop_id = _shop_id
+    AND sv.active = true
+    AND sv.public_visible = true
+  FOR KEY SHARE;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT 'service_not_found'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  PERFORM 1
+  FROM public.professionals p
+  WHERE p.id = _professional_id
+    AND p.shop_id = _shop_id
+    AND p.active = true
+  FOR KEY SHARE;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT 'professional_required'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  -- 3200: preço e duração próprios do profissional; vazio = o do serviço
+  SELECT ps.price, ps.duration_minutes
+  INTO _vinculo
+  FROM public.professional_services ps
+  WHERE ps.shop_id = _shop_id
+    AND ps.professional_id = _professional_id
+    AND ps.service_id = _service_id
+  FOR KEY SHARE;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT 'professional_service_mismatch'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  _duracao := coalesce(_vinculo.duration_minutes, _service.duration_minutes);
+
+  IF _starts_at IS NULL OR _ends_at IS NULL
+     OR _starts_at <= now() OR _ends_at <= _starts_at
+     OR _starts_at > now() + interval '90 days' THEN
+    RETURN QUERY SELECT 'invalid_window'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  -- Compare the exact instant: rounding minutes accepts +/-29 seconds of
+  -- client-controlled duration and violates the authoritative service window.
+  IF _ends_at IS DISTINCT FROM (_starts_at + make_interval(mins => _duracao)) THEN
+    RETURN QUERY SELECT 'duration_mismatch'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  -- expediente: a régua única (20261124003256), a mesma da grade, da equipe, da Sofia e da remarcação. Olha também o
+  -- dia anterior: 00:30 de sábado cabe no expediente de sexta que fecha às 02:00
+  IF NOT private.brizu_no_expediente(_shop_id, _starts_at, _ends_at) THEN
+    RETURN QUERY SELECT 'outside_business_hours'::text, NULL::numeric, NULL::integer;
+    RETURN;
+  END IF;
+
+  RETURN QUERY SELECT NULL::text, coalesce(_vinculo.price, _service.price), _duracao;
+END;
+$function$;
 COMMIT;

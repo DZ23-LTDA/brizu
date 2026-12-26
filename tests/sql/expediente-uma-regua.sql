@@ -146,7 +146,7 @@ BEGIN
     SET LOCAL session_replication_role = replica;
     UPDATE public.shops SET timezone = v_tz WHERE id = v_loja;
     SET LOCAL session_replication_role = origin;
-    FOREACH v_via IN ARRAY ARRAY['regua', 'equipe', 'trocar', 'sofia', 'remarcar_conta', 'remarcar_link'] LOOP
+    FOREACH v_via IN ARRAY ARRAY['regua', 'conta', 'sem_conta', 'equipe', 'trocar', 'sofia', 'remarcar_conta', 'remarcar_link'] LOOP
       FOR c IN SELECT * FROM casos LOOP
         v_ini := (v_seg + ((c.dow + 6) % 7) + c.inicio) AT TIME ZONE v_tz;
         v_veio := pg_temp.tenta(v_via, v_loja, v_prof, v_prof2, v_serv, v_cli, v_ap, v_u, v_dona, v_ini);
@@ -161,7 +161,7 @@ BEGIN
   IF cardinality(v_erros) > 0 THEN
     RAISE EXCEPTION E'FALHOU: % de % respostas fora da régua\n%', cardinality(v_erros), n, array_to_string(v_erros[1:40], E'\n');
   END IF;
-  RAISE NOTICE 'OK: % respostas iguais à régua, em seis caminhos e dois fusos', n;
+  RAISE NOTICE 'OK: % respostas iguais à régua, em oito caminhos e dois fusos', n;
 
   -- as janelas em si: o intervalo divide o dia, e fuso vazio é erro, nunca Brasília
   IF (SELECT count(*) FROM private.brizu_janelas_do_dia(v_loja, v_seg)) <> 2

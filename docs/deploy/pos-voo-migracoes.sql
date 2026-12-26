@@ -1484,7 +1484,7 @@ select case
   ) passo147;
 
 -- 108) TRAVA: uma régua só para o expediente (20261124003256, roteiro item 1.108). Dá ERRO se a função das janelas faltar ou
---      estiver ao alcance da API, ou se a remarcação voltar a ler business_hours por conta própria.
+--      estiver ao alcance da API, ou se a reserva pública ou a remarcação voltarem a ler business_hours por conta própria.
 select case
          when regua = 1 and copias = 0 and not exposta then 'ok: uma régua só para o expediente'
          else ('BLOQUEADOR expediente: regua=' || regua || ', copias=' || copias || ', exposta=' || exposta)::int::text
@@ -1501,5 +1501,5 @@ select case
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
      where (n.nspname, p.proname) in (('private', 'brizu_janelas_do_dia'), ('private', 'brizu_no_expediente'),
-                                      ('private', 'brizu_remarcar_nucleo'))
+                                      ('private', 'brizu_remarcar_nucleo'), ('public', 'dz23_validate_public_booking'))
   ) passo108;
