@@ -33,7 +33,6 @@ export const REDIRECIONAMENTOS_LEGADOS = {
         bairro: "",
         servico: "",
         disponibilidade: "",
-        pagina: 1,
       },
       statusCode: 301,
     }),

@@ -6,15 +6,20 @@ const mocks = vi.hoisted(() => ({
   buscar: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mocks.navigate,
+  useElementScrollRestoration: () => undefined,
+}));
 vi.mock("@/lib/loja/catalogo-perto.functions", () => ({
   RAIOS_KM: [5, 10, 25, 50],
   buscarCatalogoPerto: mocks.buscar,
 }));
 
-import { BarberCatalog, formatarDistancia } from "@/components/catalog/barber-catalog";
+import { BarberCatalog } from "@/components/catalog/barber-catalog";
+import { formatarDistancia } from "@/components/catalog/lote-da-lista";
 
-const vazio = { items: [], total: 0, page: 0, page_size: 24 };
+const semMais = vi.fn();
+const vazio = { items: [], tem_mais: false, proximo_cursor: null };
 const busca = {
   q: "",
   uf: "",
@@ -22,7 +27,6 @@ const busca = {
   bairro: "",
   servico: "",
   disponibilidade: "" as const,
-  pagina: 1,
 };
 
 function perfil(nome: string, km: number) {
@@ -85,12 +89,11 @@ describe("Catálogo: perto de mim", () => {
     );
     mocks.buscar.mockResolvedValue({
       items: [perfil("Studio Bela Forma", 2.17)],
-      total: 1,
-      page: 0,
-      page_size: 24,
+      tem_mais: false,
+      proximo_cursor: null,
     });
 
-    render(<BarberCatalog result={vazio} search={busca} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={busca} />);
     fireEvent.click(screen.getByRole("button", { name: /perto de mim/i }));
 
     expect(await screen.findByText("Studio Bela Forma")).toBeInTheDocument();
@@ -104,16 +107,16 @@ describe("Catálogo: perto de mim", () => {
 
   it("trocar a distância refaz a busca com o novo raio", async () => {
     mockGeo((ok) => ok({ coords: { latitude: -15.8, longitude: -47.88 } } as GeolocationPosition));
-    mocks.buscar.mockResolvedValue({ items: [], total: 0, page: 0, page_size: 24 });
+    mocks.buscar.mockResolvedValue({ items: [], tem_mais: false, proximo_cursor: null });
 
-    render(<BarberCatalog result={vazio} search={busca} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={busca} />);
     fireEvent.click(screen.getByRole("button", { name: /perto de mim/i }));
     await screen.findByText(/Nada a até 10 km/);
 
     fireEvent.change(screen.getByLabelText("Distância máxima"), { target: { value: "25" } });
     await waitFor(() =>
       expect(mocks.buscar).toHaveBeenLastCalledWith({
-        data: expect.objectContaining({ raioKm: 25, page: 0 }),
+        data: expect.objectContaining({ raioKm: 25 }),
       }),
     );
   });
@@ -122,16 +125,15 @@ describe("Catálogo: perto de mim", () => {
     mockGeo((ok) => ok({ coords: { latitude: -15.8, longitude: -47.88 } } as GeolocationPosition));
     let soltarLenta: (v: unknown) => void = () => {};
     mocks.buscar
-      .mockResolvedValueOnce({ items: [], total: 0, page: 0, page_size: 24 }) // ativação (10 km)
+      .mockResolvedValueOnce({ items: [], tem_mais: false, proximo_cursor: null }) // ativação (10 km)
       .mockImplementationOnce(() => new Promise((r) => (soltarLenta = r))) // 25 km, lenta
       .mockResolvedValueOnce({
         items: [perfil("Mais Nova", 3)],
-        total: 1,
-        page: 0,
-        page_size: 24,
+        tem_mais: false,
+        proximo_cursor: null,
       }); // 50 km, rápida
 
-    render(<BarberCatalog result={vazio} search={busca} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={busca} />);
     fireEvent.click(screen.getByRole("button", { name: /perto de mim/i }));
     await screen.findByText(/Nada a até 10 km/);
 
@@ -139,7 +141,7 @@ describe("Catálogo: perto de mim", () => {
     fireEvent.change(screen.getByLabelText("Distância máxima"), { target: { value: "50" } });
     expect(await screen.findByText("Mais Nova")).toBeInTheDocument();
 
-    soltarLenta({ items: [perfil("Velha", 20)], total: 1, page: 0, page_size: 24 });
+    soltarLenta({ items: [perfil("Velha", 20)], tem_mais: false, proximo_cursor: null });
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText("Velha")).toBeNull();
     expect(screen.getByText(/a até 50 km/)).toBeInTheDocument();
@@ -151,9 +153,9 @@ describe("Catálogo: perto de mim", () => {
       soltarGps = () =>
         ok({ coords: { latitude: -15.8, longitude: -47.88 } } as GeolocationPosition);
     });
-    mocks.buscar.mockResolvedValue({ items: [], total: 0, page: 0, page_size: 24 });
+    mocks.buscar.mockResolvedValue({ items: [], tem_mais: false, proximo_cursor: null });
 
-    render(<BarberCatalog result={vazio} search={busca} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={busca} />);
     fireEvent.click(screen.getByRole("button", { name: /perto de mim/i }));
     fireEvent.change(screen.getByLabelText("Distância máxima"), { target: { value: "25" } });
     soltarGps();
@@ -169,9 +171,9 @@ describe("Catálogo: perto de mim", () => {
       soltarGps = () =>
         ok({ coords: { latitude: -15.8, longitude: -47.88 } } as GeolocationPosition);
     });
-    mocks.buscar.mockResolvedValue({ items: [], total: 0, page: 0, page_size: 24 });
+    mocks.buscar.mockResolvedValue({ items: [], tem_mais: false, proximo_cursor: null });
 
-    render(<BarberCatalog result={vazio} search={busca} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={busca} />);
     fireEvent.click(screen.getByRole("button", { name: /perto de mim/i }));
     fireEvent.change(screen.getByLabelText("Pesquisar estabelecimentos"), {
       target: { value: "manicure" },
@@ -190,7 +192,7 @@ describe("Catálogo: perto de mim", () => {
     mockGeo((_ok, erro) =>
       erro({ code: 1, PERMISSION_DENIED: 1, TIMEOUT: 3 } as GeolocationPositionError),
     );
-    render(<BarberCatalog result={vazio} search={busca} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={busca} />);
     fireEvent.click(screen.getByRole("button", { name: /perto de mim/i }));
 
     expect(await screen.findByText(/não liberou a localização/)).toBeInTheDocument();

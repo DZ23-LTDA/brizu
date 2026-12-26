@@ -31,7 +31,6 @@ const SEM_FILTRO: BuscaDaRota = {
   bairro: "",
   servico: "",
   disponibilidade: "",
-  pagina: 1,
   data: "",
 };
 const ESCOLHA: DadosDaEscolha = {
@@ -196,7 +195,6 @@ describe("escolha de cidade: o campo", () => {
         cidade: "Campinas",
         servico: "Corte",
         data: "2099-01-01",
-        pagina: 1,
       }),
     });
   });
@@ -208,7 +206,7 @@ describe("escolha de cidade: o campo", () => {
     fireEvent.keyDown(campo, { key: "Enter" });
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: "/sou-cliente",
-      search: expect.objectContaining({ uf: "MG", cidade: "Xis do Norte", pagina: 1 }),
+      search: expect.objectContaining({ uf: "MG", cidade: "Xis do Norte" }),
     });
   });
 

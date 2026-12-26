@@ -31,7 +31,6 @@ describe("redirecionamentos legados do marketplace (tabela única)", () => {
       bairro: "",
       servico: "",
       disponibilidade: "",
-      pagina: 1,
     });
   });
 

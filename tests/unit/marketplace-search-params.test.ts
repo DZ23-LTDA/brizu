@@ -13,12 +13,11 @@ describe("public marketplace search contracts", () => {
       bairro: "",
       servico: "",
       disponibilidade: "",
-      pagina: 1,
       data: "",
     });
   });
 
-  it("preserves valid filters and coerces one-based page numbers", () => {
+  it("preserves valid filters and ignores the page of old links (R58 F0.3)", () => {
     const search = {
       q: "Corte",
       uf: "SP",
@@ -37,7 +36,6 @@ describe("public marketplace search contracts", () => {
       bairro: "Centro",
       servico: "Barba",
       disponibilidade: "sim",
-      pagina: 3,
       // dia vencido (fora de hoje..último dia da etapa de data) não vira filtro
       data: "",
     });
@@ -64,22 +62,15 @@ describe("public marketplace search contracts", () => {
     });
   });
 
-  it.each([undefined, null, "", "invalid", "0", "-1", "1.5", Infinity])(
-    "falls back for invalid page values: %j",
-    (pagina) => {
-      expect(catalogSearchSchema.parse({ pagina }).pagina).toBe(1);
-    },
-  );
-
   it("preserves availability fallback", () => {
     expect(catalogSearchSchema.parse({ disponibilidade: "nao" }).disponibilidade).toBe("");
   });
 
   it("supports the router Standard Schema validation interface", async () => {
-    const result = await catalogSearchSchema["~standard"].validate({ pagina: "2" });
+    const result = await catalogSearchSchema["~standard"].validate({ uf: "SP" });
     expect(result.issues).toBeUndefined();
     if (result.issues) throw new Error("Search validation failed");
-    expect(result.value.pagina).toBe(2);
+    expect(result.value.uf).toBe("SP");
     expect(result.value.q).toBe("");
   });
 });

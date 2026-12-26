@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), buscar: vi.fn() }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mocks.navigate,
+  useElementScrollRestoration: () => undefined,
+}));
 vi.mock("@/lib/loja/catalogo-perto.functions", () => ({
   RAIOS_KM: [5, 10, 25, 50],
   buscarCatalogoPerto: mocks.buscar,
@@ -15,7 +18,8 @@ vi.mock("@/lib/loja/catalogo-perto.functions", () => ({
 
 import { BarberCatalog } from "@/components/catalog/barber-catalog";
 
-const vazio = { items: [], total: 0, page: 0, page_size: 24 };
+const semMais = vi.fn();
+const vazio = { items: [], tem_mais: false, proximo_cursor: null };
 const semFiltro = {
   q: "",
   uf: "",
@@ -23,11 +27,10 @@ const semFiltro = {
   bairro: "",
   servico: "",
   disponibilidade: "" as "" | "sim",
-  pagina: 1,
 };
 
 function montar(busca = semFiltro) {
-  render(<BarberCatalog result={vazio} search={busca} />);
+  render(<BarberCatalog pedirMais={semMais} result={vazio} search={busca} />);
   const botao = screen.getByRole("button", { name: /^Filtros\s*,/ });
   const form = screen.getByRole("form", { name: "Filtros do catálogo" });
   return { botao, form };
@@ -35,7 +38,7 @@ function montar(busca = semFiltro) {
 
 describe("Catálogo: rótulo do filtro de agendamento", () => {
   it('o filtro se chama "Agendamento online" (não é horário livre) e mantém o valor "sim"', () => {
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     const campo = screen.getByLabelText("Agendamento online", { selector: "select" });
     expect(screen.queryByLabelText("Disponibilidade")).toBeNull();
     const opcoes = Array.from((campo as HTMLSelectElement).options).map((o) => [o.value, o.text]);
@@ -223,7 +226,6 @@ describe("Catálogo: filtros num painel no celular", () => {
         uf: "DF",
         cidade: "Brasília",
         bairro: "Asa Sul",
-        pagina: 1,
       }),
     });
     expect(botao).toHaveAttribute("aria-expanded", "false");

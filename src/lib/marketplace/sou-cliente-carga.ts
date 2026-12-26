@@ -15,7 +15,6 @@ export type BuscaDaRota = {
   bairro: string;
   servico: string;
   disponibilidade: "" | "sim";
-  pagina: number;
   data: string;
 };
 
@@ -51,7 +50,7 @@ export async function carregarSouCliente(
     const resultado = await buscar(busca);
     const semOutroFiltro =
       !busca.q && !busca.bairro && !busca.servico && !busca.disponibilidade && !busca.data;
-    if (resultado.total > 0 || !semOutroFiltro) return { tela: "lista", resultado };
+    if (resultado.items.length > 0 || !semOutroFiltro) return { tela: "lista", resultado };
     // cidade sem nenhum estabelecimento: em vez da lista vazia, as cidades do mesmo estado
     return {
       tela: "escolha",

@@ -33,7 +33,6 @@ const ZOD = {
     bairro: z.string().catch("").default(""),
     servico: z.string().catch("").default(""),
     disponibilidade: z.enum(["", "sim"]).catch("").default(""),
-    pagina: z.coerce.number().int().min(1).catch(1).default(1),
     // R57 F3: dia da busca; fora do formato ou da janela de hoje a hoje+30 vira ""
     data: z
       .string()
@@ -133,7 +132,7 @@ const HOSTIS: unknown[] = [
 
 const CAMPOS: Record<keyof typeof ZOD, string[]> = {
   marketplace: ["q", "uf", "cidade"],
-  catalogo: ["q", "uf", "cidade", "bairro", "servico", "disponibilidade", "pagina", "data"],
+  catalogo: ["q", "uf", "cidade", "bairro", "servico", "disponibilidade", "data"],
   blog: ["category"],
   checkout: ["plan", "cycle", "shop_id"],
   contato: ["assunto", "loja"],
@@ -234,7 +233,6 @@ describe("tipos da busca (conferidos pelo tsc)", () => {
   it("o router recebe os tipos exatos", () => {
     const catalogo: {
       q: string;
-      pagina: number;
       disponibilidade: "" | "sim";
     } = catalogSearchSchema.parse({});
     const checkout: {
@@ -245,7 +243,7 @@ describe("tipos da busca (conferidos pelo tsc)", () => {
     const contato: { assunto?: string } = buscaDoContato.parse({});
     // @ts-expect-error: plan fora da lista não é aceito pelo tipo de saída
     const errado: { plan?: "nenhum" } = buscaDoCheckout.parse({});
-    expect([catalogo.pagina, checkout, contato, errado]).toHaveLength(4);
+    expect([catalogo.q, checkout, contato, errado]).toHaveLength(4);
     expect(esquemaDeBusca(() => ({}))["~standard"].vendor).toBe("brizu");
   });
 });

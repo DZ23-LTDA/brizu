@@ -16,7 +16,7 @@ describe("busca perto de mim: privacidade da posição", () => {
   it("nova busca na URL remonta o catálogo (filtros e GPS não ficam velhos)", () => {
     const rota = readFileSync("src/routes/sou-cliente.index.tsx", "utf8");
     expect(rota).toContain("const chave = JSON.stringify(search);");
-    expect(rota).toContain("<BarberCatalog key={chave}");
+    expect(rota).toMatch(/<BarberCatalog\s+key=\{chave\}/);
     expect(rota).toContain("<Onde key={chave}");
   });
 });

@@ -29,7 +29,10 @@ const fonteCatalogo = definicao("CREATE VIEW dz23_public_projection.barber_catal
 
 const profileRoute = readFileSync("src/routes/$slug.tsx", "utf8");
 const claimRoute = readFileSync("src/routes/reivindicar.$slug.tsx", "utf8");
-const catalogComponent = readFileSync("src/components/catalog/barber-catalog.tsx", "utf8");
+// a tela da busca e o cartão de cada loja (R58 F0.3: o cartão mora no lote)
+const catalogComponent = ["barber-catalog.tsx", "lote-da-lista.tsx"]
+  .map((arquivo) => readFileSync(`src/components/catalog/${arquivo}`, "utf8"))
+  .join("\n");
 const catalogServer = readFileSync("src/lib/loja/barber-catalog.server.ts", "utf8");
 const sitemap = readFileSync("src/lib/marketplace/sitemap.ts", "utf8");
 const shopCard = readFileSync("src/components/marketplace/shop-card.tsx", "utf8");

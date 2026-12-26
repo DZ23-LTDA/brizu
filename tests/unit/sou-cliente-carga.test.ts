@@ -9,7 +9,6 @@ const SEM_FILTRO: BuscaDaRota = {
   bairro: "",
   servico: "",
   disponibilidade: "",
-  pagina: 1,
   data: "",
 };
 const ESCOLHA: DadosDaEscolha = {
@@ -20,7 +19,11 @@ const ESCOLHA: DadosDaEscolha = {
   comONome: [],
   paginas: [],
 };
-const lista = (total: number) => ({ items: [], total, page: 0, page_size: 20 });
+const lista = (lojas: number) => ({
+  items: Array.from({ length: lojas }, (_, i) => ({ profile_id: `p${i}` })) as never[],
+  tem_mais: false,
+  proximo_cursor: null,
+});
 
 function montar(resultado = lista(3), escolha: DadosDaEscolha = ESCOLHA) {
   return {
@@ -35,7 +38,6 @@ describe("/sou-cliente: a busca no catálogo só acontece com estado e cidade", 
     ["só termo", { q: "corte" }],
     ["só serviço e dia", { servico: "Barba", data: "2027-01-10" }],
     ["só bairro e agendamento online", { bairro: "Centro", disponibilidade: "sim" as const }],
-    ["página de link antigo", { pagina: 7 }],
     ["estado que não existe", { uf: "ZZ" }],
   ])("%s: pergunta onde, sem consultar o catálogo", async (_caso, parte) => {
     const deps = montar();
@@ -55,7 +57,7 @@ describe("/sou-cliente: a busca no catálogo só acontece com estado e cidade", 
 
   it("estado + cidade: a lista, com a busca inteira", async () => {
     const deps = montar(lista(3));
-    const busca = { ...SEM_FILTRO, uf: "SP", cidade: "Campinas", servico: "Corte", pagina: 2 };
+    const busca = { ...SEM_FILTRO, uf: "SP", cidade: "Campinas", servico: "Corte" };
     expect(await carregarSouCliente(busca, deps)).toEqual({ tela: "lista", resultado: lista(3) });
     expect(deps.buscar).toHaveBeenCalledWith(busca);
     expect(deps.escolher).not.toHaveBeenCalled();

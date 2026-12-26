@@ -13,7 +13,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { diaDaBuscaOuVazio } from "@/lib/loja/tem-horario-pagina";
-import type { BarberCatalogProfile, BarberCatalogResult } from "@/lib/loja/barber-catalog.server";
+import type { BarberCatalogProfile } from "@/lib/loja/barber-catalog.server";
+import {
+  TAMANHO_MAXIMO_DO_CURSOR,
+  pedirLoteDoCatalogo,
+  type LoteDoCatalogo,
+} from "@/lib/loja/lote-do-catalogo";
 
 export const RAIOS_KM = [5, 10, 25, 50] as const;
 
@@ -35,14 +40,13 @@ const entradaSchema = z.object({
     // fora da janela da busca (hoje até o último dia da etapa de data) vira "sem dia", nunca erro
     .transform((v) => diaDaBuscaOuVazio(v) || undefined)
     .optional(),
-  page: z.number().int().min(0).max(200).default(0),
+  // R58 F0.3: o cursor que veio no lote anterior; ausente = primeiro lote
+  cursor: z.string().min(1).max(TAMANHO_MAXIMO_DO_CURSOR).optional(),
   pageSize: z.number().int().min(1).max(48).default(24),
 });
 
 type CatalogoPertoProfile = BarberCatalogProfile & { distance_km: number | null };
-export type CatalogoPertoResult = Omit<BarberCatalogResult, "items"> & {
-  items: CatalogoPertoProfile[];
-};
+export type CatalogoPertoResult = LoteDoCatalogo<CatalogoPertoProfile>;
 
 /** ~100 m: suficiente para ordenar por distância sem guardar a posição exata. */
 export function arredondarCoordenada(valor: number): number {
@@ -75,25 +79,28 @@ export const buscarCatalogoPerto = createServerFn({ method: "POST" })
     if (!global.allowed) throw new Error("rate_limit_exceeded");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: raw, error } = await supabaseAdmin.rpc(
-      "search_barber_catalog_nearby" as never,
-      {
-        _query: data.query || null,
-        _service: data.service || null,
-        _availability: data.availability ?? null,
-        _page: data.page,
-        _page_size: data.pageSize,
-        _data: data.data ?? null,
-        _latitude: arredondarCoordenada(data.latitude),
-        _longitude: arredondarCoordenada(data.longitude),
-        _radius_km: data.raioKm,
-      } as never,
+    const lote = await pedirLoteDoCatalogo<CatalogoPertoProfile>(
+      (comCursor) =>
+        supabaseAdmin.rpc(
+          "search_barber_catalog_nearby" as never,
+          {
+            _query: data.query || null,
+            _service: data.service || null,
+            _availability: data.availability ?? null,
+            _page_size: data.pageSize,
+            _data: data.data ?? null,
+            _latitude: arredondarCoordenada(data.latitude),
+            _longitude: arredondarCoordenada(data.longitude),
+            _radius_km: data.raioKm,
+            ...comCursor,
+          } as never,
+        ),
+      data.cursor,
     );
-    if (error) throw new Error("catalog_nearby_failed");
+    if (!lote) throw new Error("catalog_nearby_failed");
 
-    const result = raw as unknown as CatalogoPertoResult;
     const { assinarImagensDoCatalogo } = await import("@/lib/loja/barber-catalog.server");
-    const assinados = await assinarImagensDoCatalogo(result.items ?? []);
+    const assinados = await assinarImagensDoCatalogo(lote.items);
     // Coordenadas das empresas não precisam ir ao navegador: só a distância.
     const items = (assinados as CatalogoPertoProfile[]).map((item) => {
       const {
@@ -106,5 +113,5 @@ export const buscarCatalogoPerto = createServerFn({ method: "POST" })
       };
       return resto as CatalogoPertoProfile;
     });
-    return { ...result, items };
+    return { ...lote, items };
   });

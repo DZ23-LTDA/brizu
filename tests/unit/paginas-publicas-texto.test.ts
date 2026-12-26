@@ -45,6 +45,7 @@ describe("texto das páginas públicas", () => {
     "src/routes/$slug.tsx",
     "src/components/shop/secoes-da-loja.tsx",
     "src/components/catalog/barber-catalog.tsx",
+    "src/components/catalog/lote-da-lista.tsx",
     "src/routes/index.tsx",
     "src/components/marketing/app-promo-section.tsx",
   ]) {

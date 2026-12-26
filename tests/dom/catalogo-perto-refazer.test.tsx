@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), buscar: vi.fn() }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mocks.navigate,
+  useElementScrollRestoration: () => undefined,
+}));
 vi.mock("@/lib/loja/catalogo-perto.functions", () => ({
   RAIOS_KM: [5, 10, 25, 50],
   buscarCatalogoPerto: mocks.buscar,
@@ -16,11 +19,11 @@ import { BarberCatalog } from "@/components/catalog/barber-catalog";
 
 type Resultado = {
   items: ReturnType<typeof perfil>[];
-  total: number;
-  page: number;
-  page_size: number;
+  tem_mais: boolean;
+  proximo_cursor: string | null;
 };
-const vazio: Resultado = { items: [], total: 0, page: 0, page_size: 24 };
+const semMais = vi.fn();
+const vazio: Resultado = { items: [], tem_mais: false, proximo_cursor: null };
 const semFiltro = {
   q: "",
   uf: "",
@@ -28,7 +31,6 @@ const semFiltro = {
   bairro: "",
   servico: "",
   disponibilidade: "" as "" | "sim",
-  pagina: 1,
 };
 
 function perfil(nome: string) {
@@ -130,9 +132,8 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     mocks.buscar.mockRejectedValueOnce(new Error("rede")).mockResolvedValue({
       ...vazio,
       items: [perfil("Studio Perto")],
-      total: 1,
     });
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await screen.findByText(/A busca por perto de você falhou/);
 
@@ -144,15 +145,16 @@ describe("Catálogo: perto de mim refaz a busca", () => {
       latitude: -15.8,
       longitude: -47.88,
       service: "Corte",
-      page: 0,
     });
+    // busca nova: começa do primeiro lote
+    expect(mocks.buscar.mock.calls[1][0].data.cursor).toBeUndefined();
     expect(await screen.findByText("Studio Perto")).toBeInTheDocument();
   });
 
   it("Aplicar com a localização recusada e o navegador ainda podendo perguntar pede de novo, sem navegar", async () => {
     const pedido = gps("nega");
     permissao("prompt");
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
     expect(mocks.buscar).not.toHaveBeenCalled();
@@ -166,7 +168,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
   it("Aplicar depois de a pessoa liberar a localização tenta o GPS de novo, sem navegar", async () => {
     const pedido = gps("nega");
     permissao("granted");
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
 
@@ -180,7 +182,11 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     const pedido = gps("nega");
     permissao("denied");
     render(
-      <BarberCatalog result={vazio} search={{ ...semFiltro, uf: "df", cidade: "Brasília" }} />,
+      <BarberCatalog
+        pedirMais={semMais}
+        result={vazio}
+        search={{ ...semFiltro, uf: "df", cidade: "Brasília" }}
+      />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
@@ -190,7 +196,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
     expect(mocks.navigate.mock.calls[0][0]).toMatchObject({
       to: "/sou-cliente",
-      search: { uf: "DF", cidade: "Brasília", servico: "Corte", pagina: 1 },
+      search: { uf: "DF", cidade: "Brasília", servico: "Corte" },
     });
     expect(pedido).toHaveBeenCalledTimes(1);
     expect(
@@ -202,7 +208,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
 
   it("Aplicar com a localização recusada num navegador sem consulta de permissão busca pela cidade", async () => {
     const pedido = gps("nega");
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
 
@@ -215,7 +221,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
   it("trocar o raio enquanto a permissão é consultada cancela a busca pela cidade", async () => {
     const pedido = gps("nega");
     const consulta = permissaoAdiada();
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
 
@@ -233,7 +239,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
   it("depois da busca pela cidade, o aviso some na busca seguinte", async () => {
     gps("nega");
     permissao("denied");
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     aplicarFiltros();
     const aviso = "Sem acesso à localização: mostrando a busca pela cidade.";
@@ -247,7 +253,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
 
   it("GPS sem sinal: o primeiro Aplicar tenta de novo, o segundo busca pela cidade", async () => {
     const pedido = gps("sem-sinal");
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
 
@@ -264,7 +270,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
   });
 
   it("navegador sem localização: Aplicar busca pela cidade, sem insistir", async () => {
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     expect(await screen.findByText(/Este navegador não informa a localização/)).toBeInTheDocument();
 
@@ -279,7 +285,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
   it('navegador que diz "prompt" mas recusa sempre: o segundo Aplicar busca pela cidade', async () => {
     const pedido = gps("nega");
     permissao("prompt");
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
 
@@ -297,9 +303,8 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     mocks.buscar.mockReturnValueOnce(antiga.promessa).mockResolvedValue({
       ...vazio,
       items: [perfil("Resultado Novo")],
-      total: 1,
     });
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(mocks.buscar).toHaveBeenCalledTimes(1));
 
@@ -311,7 +316,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     expect(await screen.findByText("Resultado Novo")).toBeInTheDocument();
     // a resposta da busca antiga chega depois e não substitui a nova
     await act(async () => {
-      antiga.resolver({ ...vazio, items: [perfil("Resultado Velho")], total: 1 });
+      antiga.resolver({ ...vazio, items: [perfil("Resultado Velho")] });
       await antiga.promessa;
     });
     expect(screen.queryByText("Resultado Velho")).toBeNull();
@@ -324,9 +329,8 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     mocks.buscar.mockReturnValueOnce(antiga.promessa).mockResolvedValue({
       ...vazio,
       items: [perfil("A até 25 km")],
-      total: 1,
     });
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(mocks.buscar).toHaveBeenCalledTimes(1));
     expect(mocks.buscar.mock.calls[0][0].data).toMatchObject({ raioKm: 10 });
@@ -334,10 +338,10 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     fireEvent.change(screen.getByLabelText("Distância máxima"), { target: { value: "25" } });
 
     await waitFor(() => expect(mocks.buscar).toHaveBeenCalledTimes(2));
-    expect(mocks.buscar.mock.calls[1][0].data).toMatchObject({ raioKm: 25, page: 0 });
+    expect(mocks.buscar.mock.calls[1][0].data).toMatchObject({ raioKm: 25 });
     expect(await screen.findByText("A até 25 km")).toBeInTheDocument();
     await act(async () => {
-      antiga.resolver({ ...vazio, items: [perfil("A até 10 km")], total: 1 });
+      antiga.resolver({ ...vazio, items: [perfil("A até 10 km")] });
       await antiga.promessa;
     });
     expect(screen.queryByText("A até 10 km")).toBeNull();
@@ -357,7 +361,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
       },
     });
     mocks.buscar.mockResolvedValue(vazio);
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
 
     aplicarFiltros();
@@ -381,7 +385,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
       },
     });
     mocks.buscar.mockResolvedValue(vazio);
-    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    render(<BarberCatalog pedirMais={semMais} result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     fireEvent.change(screen.getByLabelText("Distância máxima"), { target: { value: "50" } });
     expect(mocks.buscar).not.toHaveBeenCalled();

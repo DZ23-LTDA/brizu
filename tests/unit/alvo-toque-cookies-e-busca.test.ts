@@ -26,7 +26,7 @@ describe("alvo de toque: aviso de cookies e nome da loja na busca", () => {
   });
 
   it("o nome da loja na busca ganha respiro só em tela de toque, sem o corte no título", () => {
-    const texto = fonte("src/components/catalog/barber-catalog.tsx");
+    const texto = fonte("src/components/catalog/lote-da-lista.tsx");
     const i = texto.indexOf("href={`/${profile.slug}`}");
     expect(i).toBeGreaterThan(-1);
     const link = texto.slice(i, texto.indexOf(">", i));

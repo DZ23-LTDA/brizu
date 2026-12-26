@@ -12,7 +12,23 @@ import { carregarSouCliente, type BuscaDaRota } from "@/lib/marketplace/sou-clie
 import { seoMeta } from "@/lib/conteudo/seo";
 
 /** O perto de mim aberto pela tela de escolha não tem lista da URL por baixo. */
-const SEM_RESULTADO = { items: [], total: 0, page: 0, page_size: 20 };
+const SEM_RESULTADO = { items: [], tem_mais: false, proximo_cursor: null };
+
+/** Um lote da busca da URL: o primeiro (sem cursor) no loader, os seguintes pelo botão. */
+const buscarLote = (busca: BuscaDaRota, cursor?: string) =>
+  searchBarberCatalog({
+    data: {
+      query: busca.q,
+      state: busca.uf,
+      city: busca.cidade,
+      neighborhood: busca.bairro,
+      service: busca.servico,
+      availability: busca.disponibilidade === "sim" ? true : undefined,
+      data: busca.data || undefined,
+      cursor,
+      pageSize: 20,
+    },
+  });
 
 export const Route = createFileRoute("/sou-cliente/")({
   validateSearch: catalogSearchSchema,
@@ -20,27 +36,14 @@ export const Route = createFileRoute("/sou-cliente/")({
   loader: async ({ deps }) => {
     // a lista só é pedida ao catálogo com estado e cidade (regra e teste em sou-cliente-carga)
     const carga = await carregarSouCliente(deps, {
-      buscar: (busca) =>
-        searchBarberCatalog({
-          data: {
-            query: busca.q,
-            state: busca.uf,
-            city: busca.cidade,
-            neighborhood: busca.bairro,
-            service: busca.servico,
-            availability: busca.disponibilidade === "sim" ? true : undefined,
-            data: busca.data || undefined,
-            page: busca.pagina - 1,
-            pageSize: 20,
-          },
-        }),
+      buscar: (busca) => buscarLote(busca),
       escolher: (pedido) => carregarEscolhaDeCidade({ data: pedido }),
     });
     if (carga.tela === "redirecionar") {
       // só a cidade na URL, e ela existe em um estado só: o endereço ganha o estado
       throw redirect({
         to: "/sou-cliente",
-        search: { ...deps, uf: carga.para.uf, cidade: carga.para.cidade, pagina: 1 },
+        search: { ...deps, uf: carga.para.uf, cidade: carga.para.cidade },
         replace: true,
       });
     }
@@ -69,7 +72,6 @@ function CatalogPage() {
     bairro: routeSearch.bairro ?? "",
     servico: routeSearch.servico ?? "",
     disponibilidade: routeSearch.disponibilidade ?? "",
-    pagina: routeSearch.pagina ?? 1,
     data: routeSearch.data ?? "",
   };
   // Chave = parâmetros: nova busca na URL remonta a tela (campos e "perto de mim" zerados).
@@ -79,7 +81,12 @@ function CatalogPage() {
       <PublicHeader />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-36 sm:pt-40">
         {carga.tela === "lista" ? (
-          <BarberCatalog key={chave} result={carga.resultado} search={search} />
+          <BarberCatalog
+            key={chave}
+            result={carga.resultado}
+            search={search}
+            pedirMais={(cursor) => buscarLote(search, cursor)}
+          />
         ) : (
           <Onde key={chave} busca={search} motivo={carga.motivo} escolha={carga.escolha} />
         )}
@@ -100,6 +107,7 @@ function Onde({
     <BarberCatalog
       result={SEM_RESULTADO}
       search={busca}
+      pedirMais={(cursor) => buscarLote(busca, cursor)}
       semLugar
       aoVoltarParaAEscolha={(aviso) => setPerto({ ligado: false, aviso })}
     />

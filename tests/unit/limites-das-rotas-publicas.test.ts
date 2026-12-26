@@ -60,6 +60,7 @@ vi.mock("@/lib/infra/rate-limit.server", async (original) => ({
   },
 }));
 
+const semLojas = () => ({ data: { items: [], total: 0 }, error: null });
 const buscar = vi.fn<typeof fetch>();
 beforeEach(() => {
   vi.stubEnv("TRUSTED_IP_HEADER", "");
@@ -78,7 +79,7 @@ beforeEach(() => {
     {
       gravar: true,
       unicas: { newsletter_subscribers: ["email"] },
-      rpc: { search_barber_catalog: () => ({ data: { items: [], total: 0 }, error: null }) },
+      rpc: { search_barber_catalog: semLojas, search_barber_catalog_nearby: semLojas },
     },
   );
 });
@@ -108,10 +109,27 @@ describe("limites", () => {
     const uma = () => passou(chamar(searchBarberCatalog, { city: "Curitiba", state: "PR" }));
     expect(await ateRecusar(uma)).toBe(300);
     expect(estado.sb!.chamadasRpc).toHaveLength(300);
+    // "Mostrar mais resultados" (R58 F0.3) gasta o mesmo limite, conferido antes de ir ao banco
+    await expect(
+      chamar(searchBarberCatalog, { city: "Curitiba", state: "PR", cursor: "c2" }),
+    ).rejects.toThrow("rate_limit_exceeded");
+    expect(estado.sb!.chamadasRpc).toHaveLength(300);
     // outro IP segue buscando
     estado.ip = "198.51.100.9";
     expect(await uma()).toBe(true);
     estado.ip = "203.0.113.7";
+  });
+
+  it("perto de mim: 30 por IP, com ou sem cursor, e a recusada não gasta o teto do site", async () => {
+    const { buscarCatalogoPerto } = await import("@/lib/loja/catalogo-perto.functions");
+    let n = 0;
+    const uma = () => {
+      const cursor = n++ ? `c${n}` : undefined;
+      return passou(chamar(buscarCatalogoPerto, { latitude: -25.4, longitude: -49.2, cursor }));
+    };
+    expect(await ateRecusar(uma)).toBe(30);
+    expect(estado.sb!.chamadasRpc).toHaveLength(30);
+    expect(estado.usados.get("catalogo-perto:global")).toBe(30);
   });
 
   it("CEP e CNPJ: só para quem entrou, 60 por hora somados, sem chamar o provedor depois", async () => {

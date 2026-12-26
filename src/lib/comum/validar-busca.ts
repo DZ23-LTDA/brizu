@@ -70,18 +70,6 @@ export function textoOuVazio(valor: unknown): string {
   return typeof valor === "string" ? valor : "";
 }
 
-/** Como z.coerce.number().int().min(1).catch(1).default(1) (no zod 4, int() exige inteiro seguro). */
-export function paginaOuUm(valor: unknown): number {
-  if (valor === undefined) return 1;
-  let n: number;
-  try {
-    n = Number(valor);
-  } catch {
-    return 1;
-  }
-  return Number.isSafeInteger(n) && n >= 1 ? n : 1;
-}
-
 /** Como z.enum(opcoes).optional(): ausente passa; fora da lista lança. */
 export function opcaoOpcional<const O extends readonly string[]>(
   campo: string,

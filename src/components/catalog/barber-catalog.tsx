@@ -1,30 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  LocateFixed,
-  MapPin,
-  Search,
-  SlidersHorizontal,
-  Sparkles,
-  X,
-} from "lucide-react";
-import { FormEvent, KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { LocateFixed, Search, SlidersHorizontal, X } from "lucide-react";
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { nomesDosRamos } from "@/lib/loja/ramos";
-import { enderecoDeAgendarComDia } from "@/lib/link-de-agendamento";
-import { EtiquetaDeHorario } from "@/components/catalog/etiqueta-de-horario";
+import { LoteDaLista, type ResumoDoLote } from "@/components/catalog/lote-da-lista";
 import { QuandoFiltro } from "@/components/catalog/quando-filtro";
-import { useTemHorarioDaPagina } from "@/components/catalog/use-tem-horario";
+import { useMaisResultados } from "@/components/catalog/use-mais-resultados";
+import { useVoltaParaALista } from "@/components/catalog/use-volta-para-a-lista";
 import {
   amanhaDaPlataforma,
   diaDaBuscaOuVazio,
   hojeDaPlataforma,
-  idDaLoja,
   nomeDoDia,
-  ordenarPelaPagina,
   servicoConsultavel,
 } from "@/lib/loja/tem-horario-pagina";
 import type { BarberCatalogResult } from "@/lib/loja/barber-catalog.server";
@@ -35,6 +21,8 @@ import {
 } from "@/lib/loja/catalogo-perto.functions";
 import { enderecoDaBusca } from "@/lib/marketplace/escolha-de-cidade";
 
+const SEM_LOTE: CatalogoPertoResult = { items: [], tem_mais: false, proximo_cursor: null };
+
 type Posicao = { latitude: number; longitude: number };
 type EstadoPerto =
   | { fase: "desligado"; aviso?: string }
@@ -42,12 +30,6 @@ type EstadoPerto =
   | { fase: "buscando"; posicao: Posicao }
   | { fase: "pronto"; posicao: Posicao; resultado: CatalogoPertoResult; raio: number }
   | { fase: "erro"; mensagem: string; posicao?: Posicao; negada?: boolean };
-
-export function formatarDistancia(km: number | null | undefined): string | null {
-  if (km == null || !Number.isFinite(km)) return null;
-  if (km < 1) return `a ${Math.max(100, Math.round((km * 1000) / 100) * 100)} m`;
-  return `a ${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
-}
 
 function mensagemDeErroDeLocalizacao(erro: GeolocationPositionError): string {
   if (erro.code === erro.PERMISSION_DENIED) {
@@ -69,7 +51,6 @@ export type CatalogSearch = {
   bairro: string;
   servico: string;
   disponibilidade: "" | "sim";
-  pagina: number;
   /** dia da busca (AAAA-MM-DD), de hoje até o último dia da etapa de data do /agendar; ausente ou "" = qualquer dia */
   data?: string;
 };
@@ -77,11 +58,14 @@ export type CatalogSearch = {
 export function BarberCatalog({
   result,
   search,
+  pedirMais,
   semLugar = false,
   aoVoltarParaAEscolha,
 }: {
   result: BarberCatalogResult;
   search: CatalogSearch;
+  /** o próximo lote da busca da URL (o perto de mim pede os dele) */
+  pedirMais: (cursor: string) => Promise<BarberCatalogResult>;
   /**
    * Aberto pela tela de escolha de cidade ("Usar minha localização"), sem cidade na URL: já
    * começa pedindo a localização e, quando o perto de mim acaba (a pessoa sai, ou a
@@ -103,7 +87,6 @@ export function BarberCatalog({
     semLugar ? { fase: "localizando" } : { fase: "desligado" },
   );
   const [raioKm, setRaioKm] = useState<(typeof RAIOS_KM)[number]>(10);
-  const [paginaPerto, setPaginaPerto] = useState(0);
   // celular (abaixo de md): os filtros ficam num painel que abre pelo botão "Filtros"
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // perto de mim: os filtros da última busca que voltou (o que a lista mostra),
@@ -113,7 +96,7 @@ export function BarberCatalog({
     availability: search.disponibilidade as string,
   });
   // os filtros que o usuário APLICOU no perto de mim (ao ligá-lo ou em "Aplicar
-  // filtros"); trocar o raio ou a página reaproveita estes, nunca o rascunho do painel
+  // filtros"); trocar o raio ou pedir mais reaproveita estes, nunca o rascunho do painel
   // começa com os filtros já aplicados na URL (os que a lista mostra antes do perto de mim)
   const filtrosAplicadosPerto = useRef({
     query: search.q,
@@ -169,9 +152,42 @@ export function BarberCatalog({
   };
 
   const modoPerto = perto.fase !== "desligado";
-  const exibido: BarberCatalogResult | CatalogoPertoResult =
-    perto.fase === "pronto" ? perto.resultado : result;
-  const pageCount = Math.max(1, Math.ceil(exibido.total / exibido.page_size));
+  // os lotes abertos de cada lista: a da URL continua como estava enquanto o perto de mim está ligado
+  const daUrl = useMaisResultados(result, pedirMais, !modoPerto);
+  const doPerto = useMaisResultados<CatalogoPertoResult["items"][number]>(
+    perto.fase === "pronto" ? perto.resultado : SEM_LOTE,
+    (cursor) => {
+      if (perto.fase !== "pronto") return Promise.reject(new Error("perto_desligado"));
+      return pedirPerto(perto.posicao, perto.raio, filtrosAplicadosPerto.current, cursor);
+    },
+  );
+  const exibida = perto.fase === "pronto" ? doPerto : daUrl;
+  useVoltaParaALista({
+    ligado: !semLugar && !modoPerto,
+    busca: search,
+    lotes: daUrl.lotes.length,
+    refazer: daUrl.refazer,
+  });
+  // depois de "Mostrar mais resultados", o foco vai para a primeira loja nova; ela aparece onde
+  // o botão estava, então a tela só rola quando a lista voltou ao começo
+  const lista = useRef<HTMLUListElement>(null);
+  const foco = exibida.foco;
+  useEffect(() => {
+    if (!foco) return;
+    const item = [...(lista.current?.children ?? [])].find(
+      (li) => (li as HTMLElement).dataset.perfil === foco.id,
+    );
+    (item as HTMLElement | undefined)?.focus({ preventScroll: !foco.recomecou });
+  }, [foco]);
+  const naTela = exibida.lotes.reduce((soma, lote) => soma + lote.length, 0);
+  const avisoDosLotes =
+    exibida.fase === "falha"
+      ? "Não deu para carregar mais. Tente de novo."
+      : exibida.novos
+        ? `Mais ${exibida.novos} ${exibida.novos === 1 ? "estabelecimento" : "estabelecimentos"}. ${naTela} na lista.`
+        : perto.fase === "pronto" && naTela === 0
+          ? "Nenhum estabelecimento encontrado"
+          : "";
   // filtros APLICADOS do painel (os da busca na URL; no perto de mim, só serviços e
   // disponibilidade, os únicos campos do painel que ele usa; a pesquisa do topo
   // não é filtro do painel e não entra na contagem): é o que o resultado reflete
@@ -180,76 +196,65 @@ export function BarberCatalog({
     perto.fase === "pronto"
       ? [aplicadosPerto.service, aplicadosPerto.availability].filter(Boolean).length
       : [search.bairro, search.servico, search.disponibilidade].filter(Boolean).length;
-  const paginaAtual = modoPerto ? paginaPerto + 1 : search.pagina;
   // aberto sem cidade e ainda sem resultado do perto de mim: não há lista para mostrar
   const esperandoALocalizacao = semLugar && perto.fase !== "pronto";
   const proximoRaio = RAIOS_KM[RAIOS_KM.indexOf(raioKm) + 1];
 
-  // R57 F3 — "tem horário" da página que está na tela. O serviço é o APLICADO (o da lista).
-  // no perto de mim vale o serviço da última busca por GPS (ou o da URL antes dela)
+  // R57 F3 — "tem horário": cada lote consulta as suas lojas e manda o resumo para cá. O serviço
+  // é o APLICADO (o da lista): no perto de mim, o da última busca por GPS (ou o da URL antes dela)
   const servicoAplicado = modoPerto ? aplicadosPerto.service : search.servico;
-  const consultaveis = useMemo(
-    () =>
-      exibido.items.filter(
-        (p) => !!p.shop_id && p.booking_enabled && p.claim_state !== "UNCLAIMED",
-      ),
-    [exibido.items],
-  );
-  const idsConsultaveis = useMemo(
-    () => consultaveis.map((p) => p.shop_id as string),
-    [consultaveis],
-  );
-  const diaDaPagina = perto.fase === "buscando" ? "" : dia;
-  const temHorario = useTemHorarioDaPagina({
-    shopIds: idsConsultaveis,
-    servico: servicoAplicado,
-    dia: diaDaPagina,
-  });
-  const ordenados = useMemo(
-    () =>
-      temHorario.ativo && !temHorario.consultando
-        ? ordenarPelaPagina(
-            exibido.items,
-            (p) => (consultaveis.includes(p) ? (p.shop_id as string) : null),
-            temHorario.estados,
-          )
-        : exibido.items,
-    [temHorario.ativo, temHorario.consultando, temHorario.estados, exibido.items, consultaveis],
-  );
-  const comHorario = [...temHorario.estados.values()].filter(
-    (e) => e.fase === "pronto" && e.tem,
-  ).length;
-  const respondeu = temHorario.ativo && !temHorario.consultando && temHorario.estados.size > 0;
-  const todasRespostas =
-    respondeu && [...temHorario.estados.values()].every((e) => e.fase === "pronto");
-  const algumaFalha = respondeu && [...temHorario.estados.values()].some((e) => e.fase === "falha");
+  const [resumos, setResumos] = useState<ReadonlyMap<number, ResumoDoLote>>(new Map());
+  const aoResumir = useCallback((indice: number, resumo: ResumoDoLote | null) => {
+    setResumos((antes) => {
+      const depois = new Map(antes);
+      if (resumo) depois.set(indice, resumo);
+      else depois.delete(indice);
+      return depois;
+    });
+  }, []);
+  const consultados = [...resumos.values()];
+  const consultando = consultados.some((r) => r.consultando);
+  const respondeu = consultados.length > 0 && !consultando;
+  const algumaFalha = respondeu && consultados.some((r) => r.falhou);
+  const todasRespostas = respondeu && !algumaFalha;
+  const comHorario = consultados.reduce((soma, r) => soma + r.comHorario, 0);
+  const consultadas = consultados.reduce((soma, r) => soma + r.lojas, 0);
   const diaEhHoje = dia === hojeDaPlataforma();
+
+  /** Um lote do perto de mim, sempre com o dia vigente: trocar o dia refaz a busca do começo. */
+  function pedirPerto(
+    posicao: Posicao,
+    raio: number,
+    filtros: { query: string; service: string; availability: string },
+    cursor?: string,
+  ) {
+    return buscarCatalogoPerto({
+      data: {
+        latitude: posicao.latitude,
+        longitude: posicao.longitude,
+        raioKm: raio,
+        query: filtros.query,
+        service: filtros.service,
+        availability: filtros.availability === "sim" ? true : undefined,
+        data: diaAplicado.current || undefined,
+        cursor,
+      },
+    });
+  }
 
   /**
    * Busca por perto. `aplicar` = true usa o rascunho do painel (ligar o perto de
-   * mim, "Aplicar filtros"); false (raio, página) reaproveita os últimos aplicados.
+   * mim, "Aplicar filtros"); false (raio, dia) reaproveita os últimos aplicados.
    * Os filtros só passam a "aplicados" quando esta busca volta com sucesso: uma
-   * tentativa que falha não muda o que raio e página reaproveitam.
+   * tentativa que falha não muda o que raio e dia reaproveitam.
    */
-  async function buscarPerto(posicao: Posicao, raio: number, pagina: number, aplicar: boolean) {
+  async function buscarPerto(posicao: Posicao, raio: number, aplicar: boolean) {
     const minha = ++geracao.current;
     const enviados = aplicar ? { ...filtrosAtuais.current } : { ...filtrosAplicadosPerto.current };
     setPerto({ fase: "buscando", posicao });
     try {
-      const resultado = await buscarCatalogoPerto({
-        data: {
-          latitude: posicao.latitude,
-          longitude: posicao.longitude,
-          raioKm: raio,
-          query: enviados.query,
-          service: enviados.service,
-          availability: enviados.availability === "sim" ? true : undefined,
-          data: diaAplicado.current || undefined,
-          page: pagina,
-        },
-      });
+      const resultado = await pedirPerto(posicao, raio, enviados);
       if (minha !== geracao.current) return; // resposta velha: descarta
-      setPaginaPerto(pagina);
       filtrosAplicadosPerto.current = enviados;
       setAplicadosPerto({ service: enviados.service, availability: enviados.availability });
       falhasDeLocalizacao.current = 0;
@@ -279,7 +284,6 @@ export function BarberCatalog({
         void buscarPerto(
           { latitude: pos.coords.latitude, longitude: pos.coords.longitude },
           raioAtual.current,
-          0,
           true,
         ),
       (erro) => {
@@ -312,7 +316,7 @@ export function BarberCatalog({
         : perto.fase === "erro"
           ? perto.posicao
           : undefined;
-    if (posicao) void buscarPerto(posicao, novo, 0, false);
+    if (posicao) void buscarPerto(posicao, novo, false);
     // falha sem posição: o raio novo cancela uma consulta de permissão pendente
     else if (perto.fase === "erro") geracao.current++;
   }
@@ -324,7 +328,6 @@ export function BarberCatalog({
     diaAplicado.current = search.data ?? "";
     setDia(search.data ?? "");
     setPerto({ fase: "desligado" });
-    setPaginaPerto(0);
   }
 
   function submit(event: FormEvent) {
@@ -335,7 +338,7 @@ export function BarberCatalog({
       if (perto.posicao) {
         // pronto, em andamento ou falha depois do GPS: refaz com a mesma posição (a
         // geração nova descarta a resposta de uma busca ainda em voo)
-        void buscarPerto(perto.posicao, raioKm, 0, true);
+        void buscarPerto(perto.posicao, raioKm, true);
       } else if (typeof navigator === "undefined" || !navigator.geolocation) {
         buscarPelaCidadeSemLocalizacao(AVISO_SEM_ACESSO); // navegador sem localização
       } else if (falhasDeLocalizacao.current >= 2) {
@@ -379,7 +382,6 @@ export function BarberCatalog({
     geracao.current++;
     falhasDeLocalizacao.current = 0;
     setPerto({ fase: "desligado", aviso });
-    setPaginaPerto(0);
     buscarPelaUrl();
   }
 
@@ -394,7 +396,6 @@ export function BarberCatalog({
         bairro: neighborhood,
         servico: service,
         disponibilidade: availability,
-        pagina: 1,
         data: diaAplicado.current,
       },
     });
@@ -414,10 +415,10 @@ export function BarberCatalog({
       // GPS, quando chegar, já usa o dia vigente
       const posicao =
         perto.fase === "localizando" ? undefined : "posicao" in perto ? perto.posicao : undefined;
-      if (posicao) void buscarPerto(posicao, raioKm, 0, false);
+      if (posicao) void buscarPerto(posicao, raioKm, false);
       return;
     }
-    navigate({ to: "/sou-cliente", search: { ...search, data: novo, pagina: 1 } });
+    navigate({ to: "/sou-cliente", search: { ...search, data: novo } });
   }
 
   function abrirOuFecharFiltros() {
@@ -458,16 +459,7 @@ export function BarberCatalog({
     if (filtrosAbertos) fecharFiltros();
   }
 
-  function goToPage(page: number) {
-    if (perto.fase === "pronto") {
-      void buscarPerto(perto.posicao, raioKm, Math.min(pageCount, Math.max(1, page)) - 1, false);
-      return;
-    }
-    navigate({
-      to: "/sou-cliente",
-      search: { ...search, pagina: Math.min(pageCount, Math.max(1, page)) },
-    });
-  }
+  const verAmanha = () => escolherDia(amanhaDaPlataforma());
 
   return (
     <>
@@ -609,28 +601,31 @@ export function BarberCatalog({
 
       {esperandoALocalizacao ? null : (
         <>
-          {!modoPerto && search.cidade && search.uf ? (
-            <p className="flex flex-wrap items-center gap-x-4 pt-5 text-sm">
-              <span className="font-semibold">
-                Estabelecimentos em {search.cidade}, {search.uf.toUpperCase()}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-5 text-sm">
+            <p className="flex flex-wrap items-center gap-x-4">
+              <span role="status" className="font-semibold">
+                {perto.fase === "pronto" && naTela > 0
+                  ? `Estabelecimentos a até ${perto.raio} km de você`
+                  : !modoPerto && search.cidade && search.uf
+                    ? `Estabelecimentos em ${search.cidade}, ${search.uf.toUpperCase()}`
+                    : null}
               </span>
-              <a
-                href={enderecoDaBusca({ q: search.q, servico: search.servico, data: search.data })}
-                className="inline-flex min-h-11 items-center underline hover:text-gold-ink"
-              >
-                Trocar cidade
-              </a>
-            </p>
-          ) : null}
-          <div className="flex items-center justify-between py-5 text-sm">
-            <p role="status" className="font-semibold">
-              {exibido.total.toLocaleString("pt-BR")}{" "}
-              {exibido.total === 1 ? "estabelecimento encontrado" : "estabelecimentos encontrados"}
-              {perto.fase === "pronto" ? ` a até ${perto.raio} km` : null}
+              {!modoPerto && search.cidade && search.uf ? (
+                <a
+                  href={enderecoDaBusca({
+                    q: search.q,
+                    servico: search.servico,
+                    data: search.data,
+                  })}
+                  className="inline-flex min-h-11 items-center underline hover:text-gold-ink"
+                >
+                  Trocar cidade
+                </a>
+              ) : null}
             </p>
             <span className="text-muted-foreground">
               {todasRespostas
-                ? "Nesta página: com horário primeiro"
+                ? "Com horário primeiro em cada grupo carregado"
                 : perto.fase === "pronto"
                   ? "Mais perto primeiro"
                   : "Mais relevantes"}
@@ -638,137 +633,28 @@ export function BarberCatalog({
           </div>
           {/* um resumo só, para leitor de tela (nunca um aviso por cartão) */}
           <p role="status" aria-live="polite" className="sr-only">
-            {temHorario.ativo && temHorario.consultando
-              ? "Conferindo os horários desta página…"
+            {consultando
+              ? "Conferindo os horários desta lista…"
               : respondeu
                 ? algumaFalha
-                  ? "Não deu para conferir os horários de algumas lojas desta página."
-                  : `${comHorario} de ${temHorario.estados.size} lojas com agendamento online desta página com horário ${nomeDoDia(dia)}.`
+                  ? "Não deu para conferir os horários de algumas lojas desta lista."
+                  : `${comHorario} de ${consultadas} lojas com agendamento online desta lista com horário ${nomeDoDia(dia)}.`
                 : ""}
           </p>
 
-          {exibido.items.length ? (
-            <ul className="divide-y divide-border border-y border-border">
-              {ordenados.map((profile) => {
-                const distancia = formatarDistancia(
-                  (profile as { distance_km?: number | null }).distance_km,
-                );
-                const unclaimed = profile.claim_state === "UNCLAIMED";
-                const services = (profile.services ?? [])
-                  .slice(0, 4)
-                  .map((item) => item.nome ?? item.name)
-                  .filter(Boolean)
-                  .join(", ");
-                return (
-                  <li key={profile.profile_id}>
-                    <article className="grid items-center gap-5 py-5 md:grid-cols-[150px_minmax(0,1fr)_280px]">
-                      <ResponsiveImage
-                        src={profile.image_url ?? "/brand/brizu-icon.svg"}
-                        alt={
-                          profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão Brizu"
-                        }
-                        width={300}
-                        height={192}
-                        className={
-                          profile.image_url
-                            ? "h-24 w-full border border-border object-cover"
-                            : "h-24 w-full border border-border bg-muted object-contain p-5"
-                        }
-                      />
-                      <div className="min-w-0">
-                        <h2 className="font-display text-2xl font-black tracking-tight">
-                          {/* o corte do nome fica no link; em tela de toque ele
-                          ganha respiro vertical até 44 px (o ::after de
-                          ALVO_TOQUE seria cortado pelo truncate) */}
-                          {/* a página /<slug> só existe depois da publicação (o
-                          loader dá 404 com published falso): antes disso, o
-                          nome do não reivindicado fica sem link (G4) */}
-                          {unclaimed && profile.published !== true ? (
-                            <span className="block max-w-full truncate">{profile.name}</span>
-                          ) : (
-                            <a
-                              href={`/${profile.slug}`}
-                              className="block w-fit max-w-full truncate hover:text-gold-ink any-pointer-coarse:min-w-11 any-pointer-coarse:py-2"
-                            >
-                              {profile.name}
-                            </a>
-                          )}
-                        </h2>
-                        {nomesDosRamos(profile.ramos) ? (
-                          <p className="mt-1 text-sm font-medium text-gold-ink">
-                            {nomesDosRamos(profile.ramos)}
-                          </p>
-                        ) : null}
-                        {[profile.neighborhood, profile.city, profile.state].filter(Boolean)
-                          .length ? (
-                          <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                            <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            {[profile.neighborhood, profile.city, profile.state]
-                              .filter(Boolean)
-                              .join(" — ")}
-                            {distancia ? (
-                              <span className="font-semibold text-foreground">· {distancia}</span>
-                            ) : null}
-                          </p>
-                        ) : null}
-                        {services ? (
-                          <p className="mt-2 flex items-center gap-2 truncate text-sm text-muted-foreground">
-                            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {services}
-                          </p>
-                        ) : null}
-                        {temHorario.ativo && profile.shop_id && consultaveis.includes(profile) ? (
-                          <EtiquetaDeHorario
-                            estado={temHorario.estados.get(idDaLoja(profile.shop_id))}
-                            dia={dia}
-                            hoje={diaEhHoje}
-                            agendarHref={enderecoDeAgendarComDia(
-                              profile.slug,
-                              dia,
-                              hojeDaPlataforma(),
-                            )}
-                            onTentarDeNovo={temHorario.tentarDeNovo}
-                            onVerAmanha={() => escolherDia(amanhaDaPlataforma())}
-                          />
-                        ) : null}
-                      </div>
-                      <div className="border-l-0 border-border md:border-l md:pl-6">
-                        {unclaimed ? (
-                          <>
-                            <p className="text-sm font-semibold text-gold-ink">
-                              Perfil ainda não reivindicado
-                            </p>
-                            <Button asChild variant="outline" className="mt-3 w-full">
-                              <a href={`/reivindicar/${profile.slug}`}>
-                                Este negócio é seu? Reivindicar perfil
-                              </a>
-                            </Button>
-                            <a
-                              href={`/remover/${profile.slug}`}
-                              className="mt-2 inline-block text-sm text-muted-foreground underline hover:text-foreground any-pointer-coarse:py-3"
-                            >
-                              Remover este estabelecimento
-                            </a>
-                          </>
-                        ) : profile.booking_enabled ? (
-                          <Button
-                            asChild
-                            className="w-full bg-gold text-gold-foreground hover:bg-gold/90"
-                          >
-                            <a href={`/agendar/${profile.slug}`}>
-                              <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar
-                              agora
-                            </a>
-                          </Button>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">
-                            Perfil reivindicado; agenda ainda não habilitada.
-                          </p>
-                        )}
-                      </div>
-                    </article>
-                  </li>
-                );
-              })}
+          {exibida.lotes[0]?.length ? (
+            <ul ref={lista} className="divide-y divide-border border-y border-border">
+              {exibida.lotes.map((perfis, indice) => (
+                <LoteDaLista
+                  key={`${perto.fase === "pronto" ? "perto" : "url"}-${indice}`}
+                  indice={indice}
+                  perfis={perfis}
+                  servico={servicoAplicado}
+                  dia={perto.fase === "buscando" ? "" : dia}
+                  aoResumir={aoResumir}
+                  aoVerAmanha={verAmanha}
+                />
+              ))}
             </ul>
           ) : (
             <div className="grid min-h-72 place-items-center border-y border-border py-12 text-center">
@@ -787,7 +673,7 @@ export function BarberCatalog({
                 {dia ? (
                   <div className="mt-5 flex flex-wrap justify-center gap-3">
                     {diaEhHoje ? (
-                      <Button type="button" onClick={() => escolherDia(amanhaDaPlataforma())}>
+                      <Button type="button" onClick={verAmanha}>
                         Ver amanhã
                       </Button>
                     ) : null}
@@ -822,32 +708,31 @@ export function BarberCatalog({
             </div>
           )}
 
-          {pageCount > 1 ? (
-            <nav
-              aria-label="Paginação do catálogo"
-              className="mt-8 flex items-center justify-center gap-3"
-            >
-              <Button
-                type="button"
-                variant="outline"
-                disabled={paginaAtual <= 1}
-                onClick={() => goToPage(paginaAtual - 1)}
-              >
-                <ChevronLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Anterior
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Página {paginaAtual} de {pageCount}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={paginaAtual >= pageCount}
-                onClick={() => goToPage(paginaAtual + 1)}
-              >
-                Próxima <ChevronRight className="ml-2 h-4 w-4" aria-hidden="true" />
-              </Button>
-            </nav>
+          {exibida.lotes[0]?.length ? (
+            <div className="mt-8 grid justify-items-center gap-3 text-center text-sm">
+              {exibida.fase === "falha" ? <p>Não deu para carregar mais. Tente de novo.</p> : null}
+              {exibida.cursor ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full sm:w-auto"
+                  // aria-disabled, não disabled: o botão desabilitado perderia o foco do teclado
+                  aria-disabled={exibida.fase === "carregando"}
+                  onClick={() => void exibida.mostrarMais()}
+                >
+                  {exibida.fase === "carregando" ? "Carregando…" : "Mostrar mais resultados"}
+                </Button>
+              ) : exibida.temMais ? null : (
+                <p className="text-muted-foreground">
+                  Você viu todos os estabelecimentos desta busca.
+                </p>
+              )}
+            </div>
           ) : null}
+          {/* a única região viva dos lotes: quantos entraram, ou a falha */}
+          <p role="status" aria-live="polite" className="sr-only">
+            {avisoDosLotes}
+          </p>
         </>
       )}
     </>

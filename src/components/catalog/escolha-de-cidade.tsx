@@ -175,7 +175,7 @@ export function EscolhaDeCidade({
     lembrarCidade(cidade);
     navigate({
       to: "/sou-cliente",
-      search: { ...base, uf: cidade.uf, cidade: cidade.cidade, pagina: 1 },
+      search: { ...base, uf: cidade.uf, cidade: cidade.cidade },
     });
   }
 

@@ -7,6 +7,11 @@ import { checkRateLimit, getClientIp } from "@/lib/infra/rate-limit.server";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
 import { perfilUnico } from "@/lib/loja/vitrine-loja";
 import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
+import {
+  TAMANHO_MAXIMO_DO_CURSOR,
+  pedirLoteDoCatalogo,
+  type LoteDoCatalogo,
+} from "@/lib/loja/lote-do-catalogo";
 
 const filtersSchema = z.object({
   query: z.string().trim().max(120).default(""),
@@ -22,7 +27,8 @@ const filtersSchema = z.object({
     // fora da janela da busca (hoje até o último dia da etapa de data) vira "sem dia", nunca erro
     .transform((v) => diaDaBuscaOuVazio(v) || undefined)
     .optional(),
-  page: z.number().int().min(0).default(0),
+  // R58 F0.3: o cursor que veio no lote anterior; ausente = primeiro lote
+  cursor: z.string().min(1).max(TAMANHO_MAXIMO_DO_CURSOR).optional(),
   pageSize: z.number().int().min(1).max(48).default(24),
 });
 
@@ -89,12 +95,7 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
-export type BarberCatalogResult = {
-  items: BarberCatalogProfile[];
-  total: number;
-  page: number;
-  page_size: number;
-};
+export type BarberCatalogResult = LoteDoCatalogo<BarberCatalogProfile>;
 
 const catalogMediaPath = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9._-]+)+$/;
 
@@ -150,7 +151,7 @@ async function signCatalogImages(
 
 export const searchBarberCatalog = createServerFn({ method: "POST" })
   .validator((value: unknown) => filtersSchema.parse(value))
-  .handler(async ({ data }) => {
+  .handler(async ({ data }): Promise<BarberCatalogResult> => {
     // 300 buscas por IP em 5 min: uma por segundo. Pessoa nenhuma chega perto, um IP de operadora
     // com muita gente cabe, e o buscador (que lê poucas páginas por minuto) também. Quem copia o
     // catálogo inteiro anda devagar. IP desconhecido (sem proxy) divide um balde maior.
@@ -159,23 +160,26 @@ export const searchBarberCatalog = createServerFn({ method: "POST" })
     const limite = await checkRateLimit(`catalogo-busca:${ip}`, ip === "unknown" ? 1500 : 300, 300);
     if (!limite.allowed) throw new Error("rate_limit_exceeded");
     const { supabase } = await import("@/integrations/supabase/client");
-    const { data: raw, error } = await supabase.rpc(
-      "search_barber_catalog" as never,
-      {
-        _query: data.query || null,
-        _state: data.state || null,
-        _city: data.city || null,
-        _neighborhood: data.neighborhood || null,
-        _service: data.service || null,
-        _availability: data.availability ?? null,
-        _page: data.page,
-        _page_size: data.pageSize,
-        _data: data.data ?? null,
-      } as never,
+    const lote = await pedirLoteDoCatalogo<BarberCatalogProfile>(
+      (comCursor) =>
+        supabase.rpc(
+          "search_barber_catalog" as never,
+          {
+            _query: data.query || null,
+            _state: data.state || null,
+            _city: data.city || null,
+            _neighborhood: data.neighborhood || null,
+            _service: data.service || null,
+            _availability: data.availability ?? null,
+            _page_size: data.pageSize,
+            _data: data.data ?? null,
+            ...comCursor,
+          } as never,
+        ),
+      data.cursor,
     );
-    if (error) throw new Error("catalog_search_failed");
-    const result = raw as unknown as BarberCatalogResult;
-    return { ...result, items: await signCatalogImages(result.items ?? []) };
+    if (!lote) throw new Error("catalog_search_failed");
+    return { ...lote, items: await signCatalogImages(lote.items) };
   });
 
 export const getBarberCatalogProfile = createServerFn({ method: "GET" })
