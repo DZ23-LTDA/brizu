@@ -1,5 +1,5 @@
 import { logger } from "@/lib/infra/logger";
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Speech-to-Text via Lovable AI Gateway (pt-BR), com fallback Deepgram.
 // Usa Evolution /chat/getBase64FromMediaMessage para baixar o áudio (criptografado no WhatsApp).
 
@@ -39,8 +39,9 @@ export async function fetchWhatsAppMediaBase64(
       },
     );
     if (!res.ok) {
-      logger.warn("[stt] getBase64FromMediaMessage falhou", `status: ${res.status}`, {
-        text: (await res.text().catch(() => "")).slice(0, 200),
+      logger.warn("[stt] getBase64FromMediaMessage falhou", {
+        codigo: "stt_midia_recusada",
+        status: res.status,
       });
       return null;
     }
@@ -92,7 +93,7 @@ async function transcribeWithLocalSpeech(base64: string, mimetype: string): Prom
 
 async function transcribeWithLovableAi(base64: string, mimetype: string): Promise<string | null> {
   const key = lerAmbiente("LOVABLE_API_KEY");
-  if (!key) return null;
+  if (!key || !gatewayDaLovablePermitido()) return null;
   const format = mimetype.includes("mpeg")
     ? "mp3"
     : mimetype.includes("mp4")
@@ -126,9 +127,8 @@ async function transcribeWithLovableAi(base64: string, mimetype: string): Promis
     }),
   });
   if (!res.ok) {
-    logger.warn("[stt] lovable ai falhou", `status: ${res.status}`, {
-      text: (await res.text().catch(() => "")).slice(0, 300),
-    });
+    // sem o corpo da resposta: ele pode repetir o que o cliente disse
+    logger.warn("[stt] lovable ai falhou", { codigo: "stt_lovable_recusou", status: res.status });
     return null;
   }
   const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
@@ -136,13 +136,17 @@ async function transcribeWithLovableAi(base64: string, mimetype: string): Promis
   return transcript && transcript.length > 0 ? transcript : null;
 }
 
-/** Transcreve áudio (base64) via Deepgram nova-2 com pt-BR. */
+/**
+ * Transcreve áudio (base64) via Deepgram nova-2 com pt-BR. `mip_opt_out=true`: sem ele a
+ * Deepgram guarda o áudio e a transcrição para melhorar os modelos dela
+ * (developers.deepgram.com/trust-security/your-data).
+ */
 async function transcribeWithDeepgram(base64: string, mimetype: string): Promise<string | null> {
   const key = lerAmbiente("DEEPGRAM_API_KEY");
   if (!key) return null;
   const bytes = base64ToBytes(base64);
   const res = await fetch(
-    "https://api.deepgram.com/v1/listen?model=nova-2&language=pt-BR&smart_format=true&punctuate=true",
+    "https://api.deepgram.com/v1/listen?model=nova-2&language=pt-BR&smart_format=true&punctuate=true&mip_opt_out=true",
     {
       method: "POST",
       headers: { Authorization: `Token ${key}`, "Content-Type": mimetype || "audio/ogg" },
@@ -150,9 +154,7 @@ async function transcribeWithDeepgram(base64: string, mimetype: string): Promise
     },
   );
   if (!res.ok) {
-    logger.warn("[stt] deepgram falhou", `status: ${res.status}`, {
-      text: (await res.text().catch(() => "")).slice(0, 300),
-    });
+    logger.warn("[stt] deepgram falhou", { codigo: "stt_deepgram_recusou", status: res.status });
     return null;
   }
   const data = (await res.json()) as {

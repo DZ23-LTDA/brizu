@@ -394,6 +394,11 @@ function urlLocal(bruto: string | undefined): boolean {
   }
 }
 
+/** O gateway da Lovable (terceiro) só recebe dado com a permissão explícita: a chave sozinha não basta. */
+export function gatewayDaLovablePermitido(): boolean {
+  return lerAmbiente("AI_ALLOW_LOVABLE_FALLBACK") === "true";
+}
+
 /** Lança, só com NOMES (nunca valores), quando a válvula está presente e alguma condição falta. */
 export function conferirIaSimulada(fonte: Fonte = process.env): DestinoDaIa {
   const bruto = valorDe(fonte, IA_SIMULADA);

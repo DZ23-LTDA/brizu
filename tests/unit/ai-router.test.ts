@@ -192,6 +192,27 @@ describe("ai-router :: aiChat", () => {
     expect(usos()).toEqual([expect.objectContaining({ provider: "openai", status: "error" })]);
   });
 
+  it("a conversa vai à OpenAI com store: false, e às outras sem o campo", async () => {
+    process.env.OPENAI_API_KEY = "sk";
+    process.env.GEMINI_API_KEY = "gem";
+    const corpos: Array<[string, Record<string, unknown>]> = [];
+    globalThis.fetch = async (url, init) => {
+      corpos.push([new URL(String(url)).host, JSON.parse(String(init?.body))]);
+      return jsonResponse(corpos.length === 1 ? 500 : 200, okBody("ok"));
+    };
+    const { aiChat, getModelForTask } = await import("@/lib/sofia/ai/ai-router.server");
+    const { generateText } = await import("ai");
+    await aiChat(params);
+    for (const provedor of ["openai", "gemini"] as const)
+      await generateText({ model: getModelForTask("fast", provedor).model, prompt: "oi" });
+    expect(corpos.map(([host, c]) => [host, c.store])).toEqual([
+      ["api.openai.com", false],
+      ["generativelanguage.googleapis.com", undefined],
+      ["api.openai.com", false],
+      ["generativelanguage.googleapis.com", undefined],
+    ]);
+  });
+
   it("não inclui Lovable na cadeia quando AI_ALLOW_LOVABLE_FALLBACK=false", async () => {
     process.env.OPENAI_API_KEY = "sk";
     process.env.LOVABLE_API_KEY = "lov";

@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { transcribeAudioBase64 } from "../../src/lib/atendimento/stt.server";
+import {
+  fetchWhatsAppMediaBase64,
+  transcribeAudioBase64,
+} from "../../src/lib/atendimento/stt.server";
 import { generateSpeechBase64 } from "../../src/lib/atendimento/tts.server";
 
 const originalEnv = { ...process.env };
@@ -41,6 +44,7 @@ describe("Sofia local speech gateway", () => {
 
   it("falls back to Lovable STT when the local service is unavailable", async () => {
     process.env.LOVABLE_API_KEY = "lovable-test";
+    process.env.AI_ALLOW_LOVABLE_FALLBACK = "true";
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
@@ -56,6 +60,61 @@ describe("Sofia local speech gateway", () => {
 
     expect(transcript).toBe("Transcrição externa.");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["false", "", undefined])(
+    "a chave da Lovable sem a permissão (%s): o áudio do cliente não sai para o gateway",
+    async (permissao) => {
+      process.env.LOVABLE_API_KEY = "lovable-test";
+      if (permissao === undefined) delete process.env.AI_ALLOW_LOVABLE_FALLBACK;
+      else process.env.AI_ALLOW_LOVABLE_FALLBACK = permissao;
+      const fetchMock = vi.fn(async (_url: string) => new Response("fora", { status: 503 }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg")).resolves.toBeNull();
+      expect(fetchMock.mock.calls.map(([url]) => new URL(url).host)).toEqual(["dz23-speech:8090"]);
+    },
+  );
+
+  it("a Deepgram recebe o áudio com o pedido de não guardar", async () => {
+    process.env.DEEPGRAM_API_KEY = "deepgram-test";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("fora", { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ results: { channels: [{ alternatives: [{ transcript: "Oi" }] }] } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg")).resolves.toBe("Oi");
+    const url = new URL(fetchMock.mock.calls[1]![0]);
+    expect(url.host).toBe("api.deepgram.com");
+    expect(url.searchParams.get("mip_opt_out")).toBe("true");
+  });
+
+  it("a recusa do provedor vai ao log com status e código, nunca com o corpo da resposta", async () => {
+    Object.assign(process.env, {
+      LOVABLE_API_KEY: "lovable-test",
+      AI_ALLOW_LOVABLE_FALLBACK: "true",
+      DEEPGRAM_API_KEY: "deepgram-test",
+      EVOLUTION_API_KEY: "evolution-test",
+      EVOLUTION_API_URL: "https://evolution.invalid",
+    });
+    const linhas: unknown[] = [];
+    for (const nivel of ["log", "info", "warn", "error"] as const)
+      vi.spyOn(console, nivel).mockImplementation((...a) => void linhas.push(a));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("o cliente disse: moro na rua tal", { status: 400 })),
+    );
+
+    await transcribeAudioBase64(btoa("audio"), "audio/ogg");
+    await fetchWhatsAppMediaBase64("conexao", { id: "m-1" });
+    const tudo = JSON.stringify(linhas);
+    for (const codigo of ["stt_lovable_recusou", "stt_deepgram_recusou", "stt_midia_recusada"])
+      expect(tudo).toContain(codigo);
+    expect(tudo).toContain("400");
+    expect(tudo).not.toContain("rua tal");
   });
 
   it("uses local TTS and returns Evolution-compatible MP3 base64", async () => {

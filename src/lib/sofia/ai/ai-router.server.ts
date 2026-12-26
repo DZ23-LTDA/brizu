@@ -13,7 +13,12 @@
  * Logs são gravados em `public.ai_usage_logs` (best-effort, nunca quebra a chamada).
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { conferirIaSimulada, lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
+import {
+  conferirIaSimulada,
+  gatewayDaLovablePermitido,
+  lerAmbiente,
+  type NomeDoAmbiente,
+} from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 
 type TaskType = "fast" | "primary" | "reasoning" | "image";
@@ -124,7 +129,7 @@ export function getProviderChain(task: TaskType): ProviderCfg[] {
       },
     ];
   }
-  const allowLovable = env("AI_ALLOW_LOVABLE_FALLBACK", "false") === "true";
+  const allowLovable = gatewayDaLovablePermitido();
   const enableFallbacks = env("AI_ENABLE_FALLBACKS", "true") === "true";
   const primary = (env("AI_PRIMARY_PROVIDER", "openai") as ProviderId) || "openai";
 
@@ -153,6 +158,14 @@ export function getProviderChain(task: TaskType): ProviderCfg[] {
     });
   }
   return ordered;
+}
+
+/**
+ * OpenAI: não guarda a conversa para consulta depois, qualquer que seja a opção do projeto no
+ * painel (o registro de abuso dela, até 30 dias, continua). As outras não têm o campo.
+ */
+function semGuardar(p: ProviderCfg, corpo: Record<string, unknown>): Record<string, unknown> {
+  return p.id === "openai" ? { ...corpo, store: false } : corpo;
 }
 
 function headersFor(p: ProviderCfg): Record<string, string> {
@@ -263,7 +276,7 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
       const res = await fetch(`${p.baseURL}/chat/completions`, {
         method: "POST",
         headers: headersFor(p),
-        body: JSON.stringify(body),
+        body: JSON.stringify(semGuardar(p, body)),
         signal: ctrl.signal,
       });
       const latencyMs = Date.now() - startedAt;
@@ -381,6 +394,7 @@ export function getModelForTask(task: TaskType, preferProvider?: ProviderId) {
   const provider = createOpenAICompatible({
     name: `ai-router-${target.id}`,
     baseURL: target.baseURL,
+    transformRequestBody: (corpo) => semGuardar(target, corpo),
     headers:
       target.authHeader === "none"
         ? {}

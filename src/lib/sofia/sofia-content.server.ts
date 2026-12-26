@@ -1,5 +1,5 @@
 import { logger } from "@/lib/infra/logger";
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   imageExtensionForMime,
   MEDIA_BUCKET_UPLOAD_LIMIT_BYTES,
@@ -238,7 +238,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
   }
 
   // 2) Lovable AI Gateway (fallback opt-in)
-  if (!coverUrl && (lerAmbiente("AI_ALLOW_LOVABLE_FALLBACK") ?? "false") === "true") {
+  if (!coverUrl && gatewayDaLovablePermitido()) {
     const lovableKey = lerAmbiente("LOVABLE_API_KEY");
     if (lovableKey) {
       const t0 = Date.now();
