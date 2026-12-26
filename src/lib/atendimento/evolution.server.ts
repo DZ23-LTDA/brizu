@@ -316,6 +316,7 @@ export function setWebhook(
         events: [
           "MESSAGES_UPSERT",
           "MESSAGES_UPDATE",
+          "MESSAGES_DELETE",
           "SEND_MESSAGE",
           "CONTACTS_UPSERT",
           "CONNECTION_UPDATE",

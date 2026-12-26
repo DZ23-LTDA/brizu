@@ -647,8 +647,12 @@ export function ChatWindow({
                     : "bg-gold text-gold-foreground rounded-tr-none",
               )}
             >
-              {msg.body ?? (msg.media_type ? mediaLabel(msg.media_type) : "")}
-              {msg.direction === "inbound" && msg.media_type === "audio" ? (
+              {msg.apagada_em ? (
+                <span className="italic opacity-80">Mensagem apagada</span>
+              ) : (
+                (msg.body ?? (msg.media_type ? mediaLabel(msg.media_type) : ""))
+              )}
+              {!msg.apagada_em && msg.direction === "inbound" && msg.media_type === "audio" ? (
                 <AudioRecebido
                   shopId={shopId}
                   conversationId={selectedConv.id}

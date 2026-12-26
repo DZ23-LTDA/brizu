@@ -12,7 +12,7 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const m = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
-  atual: null as null | { enabled?: boolean; url?: string },
+  atual: null as null | { enabled?: boolean; url?: string; events?: string[] },
   findWebhook: vi.fn(),
   setWebhook: vi.fn(),
   buildWebhookUrl: vi.fn(),
@@ -118,8 +118,15 @@ describe("regravar o webhook da instância conectada", () => {
       );
     });
 
+    it("sem o aviso de mensagem apagada (assinatura antiga): regrava", async () => {
+      m.atual = { enabled: true, url: NOVA, events: ["MESSAGES_UPSERT"] };
+      await expect(garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA)).resolves.toBe(
+        "regravado",
+      );
+    });
+
     it("endereço certo e ativo: não regrava", async () => {
-      m.atual = { enabled: true, url: NOVA };
+      m.atual = { enabled: true, url: NOVA, events: ["MESSAGES_DELETE"] };
       await expect(garantirWebhookDaInstancia("dz23_111111111111411181111111", LOJA)).resolves.toBe(
         "ok",
       );

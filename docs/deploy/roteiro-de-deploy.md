@@ -3260,6 +3260,36 @@ ou Sofia.
 - **Ordem:** qualquer (o app não usa a política).
 - **Depois da migração:** o passo 142 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003404-desfaz-ficha-so-pelo-servidor.sql`.
+### 1.133 Cópias da mensagem e "apagar para todos" (migração 003369, R64-C)
+
+O telefone e o texto saem das filas de envio quando o envio conclui (falha definitiva: 7 dias), e a mensagem apagada
+para todos no WhatsApp perde o texto e o arquivo também aqui.
+
+- **Antes:** rode o passo 133 do `pre-voo-migracoes.sql` e guarde a contagem. O que sair não volta.
+- **Ordem:** migração antes do código.
+- **Depois do código:** em cada estabelecimento com WhatsApp já conectado, a dona abre a tela do WhatsApp e toca em
+  "Status": o webhook é regravado com o aviso de mensagem apagada. Sem isso, o "apagar para todos" não chega.
+- **Depois da migração:** o passo 133 do `pos-voo-migracoes.sql` responde `ok`.
+- **Limite:** a exclusão avisada antes de a mensagem ter sido gravada é ignorada.
+
+#### Restaurar um backup sem trazer de volta o que foi apagado
+
+Não se apaga linha dentro de backup: ele expira sozinho. Prazo do Supabase (conferido em 26/12/2026 na documentação;
+confira o plano contratado): backups diários ficam 7 dias no Pro, 14 no Team, até 30 no Enterprise; a restauração para um
+ponto no tempo guarda 7, 14 ou 28 dias, conforme o contratado. Arquivos apagados do Storage não voltam com o backup.
+
+Se precisar restaurar, **nesta ordem**:
+
+1. Tire o app do ar (ninguém usa, nenhuma rotina roda) e anote a hora do ponto de volta.
+2. No banco **atual**, antes de restaurar, guarde a saída (só identificadores):
+   `select private.brizu_exportar_apagamentos('<hora do ponto de volta>');`
+3. Restaure.
+4. No banco restaurado, com o app ainda fora do ar:
+   `select private.brizu_reaplicar_apagamentos('<saída do passo 2>'::jsonb);`
+5. Só volte o app se `falhas` vier vazio (`[]`). O que falhou traz a ficha e o motivo.
+
+**Sem o banco atual** (perda total) não há como saber o que foi apagado depois do ponto de volta: avise a dona, porque a
+obrigação com o titular continua. O prazo de 12 meses se reaplica sozinho.
 
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
 

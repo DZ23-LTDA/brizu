@@ -140,8 +140,16 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
         if (e5)
           logger.warn("[platform-cleanup] conversation retention failed", { error: e5.message });
 
+        // telefone e texto dos envios que falharam há mais de 7 dias
+        const { error: e6 } = await supabaseAdmin.rpc(
+          "brizu_limpar_conteudo_dos_envios" as never,
+          { _limite: 5000 } as never,
+        );
+        if (e6)
+          logger.warn("[platform-cleanup] outbound content cleanup failed", { error: e6.message });
+
         const result = {
-          ok: !e5 && !c1 && !c2 && !c3 && !c4 && !e1 && !e2 && !e3 && !e4,
+          ok: !e6 && !e5 && !c1 && !c2 && !c3 && !c4 && !e1 && !e2 && !e3 && !e4,
           removed: {
             idempotencyKeys: idem ?? 0,
             providerEvents: evts ?? 0,

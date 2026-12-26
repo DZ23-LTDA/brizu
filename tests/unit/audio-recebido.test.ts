@@ -125,6 +125,13 @@ describe("ouvir o áudio recebido", () => {
     expect(estado.provedor).not.toHaveBeenCalled();
   });
 
+  it("de mensagem apagada para todos não se busca o áudio no provedor", async () => {
+    for (const banco of [estado.sb!, estado.sessao!])
+      banco.tabelas.whatsapp_messages![0]!.apagada_em = "2031-01-01T00:00:00Z";
+    await expect(pedir()).rejects.toThrow(AUDIO_INDISPONIVEL);
+    expect(estado.provedor).not.toHaveBeenCalled();
+  });
+
   it("quem não é da equipe não ouve", async () => {
     estado.equipe = false;
     await expect(pedir()).rejects.toThrow(RECUSA_SEM_EQUIPE);

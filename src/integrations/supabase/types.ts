@@ -15664,6 +15664,7 @@ export type Database = {
       }
       whatsapp_messages: {
         Row: {
+          apagada_em: string | null
           body: string | null
           conversation_id: string
           created_at: string
@@ -15682,6 +15683,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          apagada_em?: string | null
           body?: string | null
           conversation_id: string
           created_at?: string
@@ -15699,6 +15701,7 @@ export type Database = {
           template_id?: string | null
         }
         Update: {
+          apagada_em?: string | null
           body?: string | null
           conversation_id?: string
           created_at?: string

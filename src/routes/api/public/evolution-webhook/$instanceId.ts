@@ -581,6 +581,25 @@ async function processConnectionUpdate(shopId: string, payload: unknown) {
   if (state === "open" || state === "close") await conferirConexaoDaProva(shopId, true);
 }
 
+/** "Apagar para todos": o conteúdo sai também daqui. Falha devolve 500, e a Evolution reenvia. */
+async function processMessagesDelete(admin: AdminClient, shopId: string, payload: unknown) {
+  // na Evolution v2 a chave da mensagem vem solta em data ({ id, remoteJid, fromMe })
+  const list = (Array.isArray(payload) ? payload : [payload]) as Array<{
+    id?: unknown;
+    keyId?: unknown;
+    key?: { id?: unknown };
+  } | null>;
+  for (const item of list) {
+    const externalId = item?.key?.id ?? item?.keyId ?? item?.id;
+    if (typeof externalId !== "string" || !externalId) continue;
+    const { error } = await admin.rpc(
+      "brizu_apagar_mensagem_para_todos" as never,
+      { _shop_id: shopId, _external_id: externalId } as never,
+    );
+    if (error) throw new Error("apagar para todos não concluído");
+  }
+}
+
 async function processMessagesUpdate(admin: AdminClient, shopId: string, payload: unknown) {
   const list: EvolutionMessageStatusUpdate[] = Array.isArray(payload)
     ? (payload as EvolutionMessageStatusUpdate[])
@@ -786,6 +805,7 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
               );
             await processMessagesUpsert(admin, shop.id, instanceId, data);
           } else if (event === "messages.update") await processMessagesUpdate(admin, shop.id, data);
+          else if (event === "messages.delete") await processMessagesDelete(admin, shop.id, data);
           else if (event === "contacts.upsert") await processContactsUpsert(admin, shop.id, data);
           else if (event === "connection.update") await processConnectionUpdate(shop.id, data);
         } catch (e) {

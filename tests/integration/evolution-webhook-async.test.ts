@@ -719,6 +719,43 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     },
   );
 
+  it("messages.delete apaga a mensagem daquele estabelecimento pelo id do WhatsApp", async () => {
+    const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
+    const handler = (
+      mod.Route.options as unknown as {
+        server: {
+          handlers: {
+            POST: (ctx: { request: Request; params: { instanceId: string } }) => Promise<Response>;
+          };
+        };
+      }
+    ).server.handlers.POST;
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: mockSecret },
+      body: JSON.stringify({
+        event: "messages.delete",
+        instance: "dz23_shop1",
+        apikey: mockSecret,
+        // o formato da Evolution v2: a chave da mensagem solta em data
+        data: {
+          id: "ext-apagada",
+          remoteJid: "5511999999999@s.whatsapp.net",
+          fromMe: false,
+          status: "DELETED",
+        },
+      }),
+    });
+
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
+
+    expect(response.status).toBe(200);
+    expect(rpcCalls).toContainEqual({
+      name: "brizu_apagar_mensagem_para_todos",
+      params: { _shop_id: "shop-1", _external_id: "ext-apagada" },
+    });
+  });
+
   it("atualiza entrega quando a Evolution envia keyId no payload real de messages.update", async () => {
     const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
     const handler = (

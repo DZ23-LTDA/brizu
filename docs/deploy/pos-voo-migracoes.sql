@@ -2641,3 +2641,16 @@ select case
                         'public.brizu_clubes_do_estabelecimento(uuid)', 'public.brizu_servico_do_clube_na_comanda(uuid, uuid)',
                         'public.brizu_meus_clubes()']) r
   ) passo227;
+
+-- 133) TRAVA: as filas não guardam telefone nem texto de envio concluído, e o "apagar para todos" está instalado (20261124003369)
+select case
+         when sobra = 0 and travas = 6 then 'ok: filas sem conteúdo de envio concluído e apagar para todos instalado'
+         else ('BLOQUEADOR cópias da mensagem: concluidos_com_conteudo=' || sobra || ', gatilhos=' || travas || ' de 6')::int::text
+       end as resultado
+  from (
+    select (select count(*) from public.outbox_events where status = 'DELIVERED' and payload ?| array['to', 'text']) as sobra,
+           (select count(*) from pg_trigger
+             where tgname in ('brizu_envio_concluido', 'brizu_copias_da_mensagem', 'brizu_copias_da_mensagem_apagada',
+                              'brizu_apagada_nao_volta', 'brizu_copias_do_destinatario', 'brizu_copias_do_pedido')
+               and tgenabled <> 'D') as travas
+  ) passo133;

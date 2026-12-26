@@ -46,6 +46,11 @@ vi.mock("@/integrations/supabase/client", () => ({
           cursor = { em: m[1]!, id: m[3]! };
           return q;
         },
+        // só a consulta das apagadas para todos usa `not`
+        not: async () => ({
+          data: banco.linhas.filter((l) => (l as { apagada_em?: string }).apagada_em),
+          error: null,
+        }),
         limit: async (n: number) => {
           banco.leituras += 1;
           await banco.segurar;
@@ -103,7 +108,7 @@ function montarHook() {
     wrapper,
     initialProps: { conversa: "conv-1" },
   });
-  return { ...h, atualizar };
+  return { ...h, atualizar, qc };
 }
 
 beforeEach(() => {
@@ -181,6 +186,30 @@ describe("conversa com mais de 500 mensagens", () => {
     expect(result.current.carregandoAnteriores).toBe(false);
   });
 
+  it("apagada para todos entre as anteriores, já na tela: o texto sai na atualização", async () => {
+    Object.assign(banco.linhas[300]!, { body: "SEGREDO" });
+    const { result, atualizar } = montarHook();
+    await waitFor(() => expect(result.current.haAnteriores).toBe(true));
+    act(() => result.current.carregarAnteriores());
+    await waitFor(() => expect(result.current.mensagens).toHaveLength(1000));
+
+    banco.linhas[300] = { ...banco.linhas[300]!, apagada_em: "2031-02-01T00:00:00Z" } as Linha;
+    await atualizar();
+    await waitFor(() => {
+      const m = result.current.mensagens?.find((x) => x.id === linha(300).id);
+      expect(m).toMatchObject({ body: null, apagada_em: "2031-02-01T00:00:00Z" });
+    });
+  });
+
+  it("fechar a conversa descarta a cópia em memória: ao reabrir, nada antigo aparece", async () => {
+    const { result, rerender, qc } = montarHook();
+    await waitFor(() => expect(result.current.mensagens).toHaveLength(500));
+    rerender({ conversa: "conv-2" });
+    await waitFor(() =>
+      expect(qc.getQueryData(["atend-msgs", "loja-a", "conv-1"])).toBeUndefined(),
+    );
+  });
+
   it("exatamente 500: não oferece anteriores que não existem", async () => {
     banco.linhas = banco.linhas.slice(0, 500);
     const { result } = montarHook();
@@ -237,6 +266,24 @@ describe("a janela da conversa com anteriores", () => {
       onAvisoDeMidia={() => {}}
     />
   );
+
+  it("mensagem apagada para todos diz isso no lugar do texto e do arquivo", () => {
+    render(
+      janela([
+        { ...msg(1), body: null, media_type: null, apagada_em: "2031-01-01T00:00:00.000Z" },
+        {
+          ...msg(2),
+          direction: "outbound",
+          body: null,
+          status: "failed",
+          apagada_em: "2031-01-01T00:00:00.000Z",
+        },
+      ]),
+    );
+    expect(screen.getAllByText("Mensagem apagada")).toHaveLength(2);
+    expect(screen.queryByText("texto 1")).toBeNull();
+    expect(screen.queryByRole("button", { name: /tentar novamente/i })).toBeNull();
+  });
 
   it("o áudio recebido se ouve na conversa; o enviado, não", () => {
     const audio = { ...msg(1), media_type: "audio", body: "[áudio]" } as Message;

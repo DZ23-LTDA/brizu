@@ -16,7 +16,7 @@ async function lerPasso(
 ): Promise<JanelaDeMensagens> {
   let q = supabase
     .from("whatsapp_messages")
-    .select("id, direction, body, status, created_at, error, media_type, sent_by")
+    .select("id, direction, body, status, created_at, error, media_type, sent_by, apagada_em")
     .eq("conversation_id", conversaId)
     .eq("shop_id", shopId);
   if (antesDe) {
@@ -54,6 +54,33 @@ export function juntarNovas(
   };
 }
 
+/**
+ * A releitura só traz as mais novas. O que foi apagado para todos entre as anteriores, já na tela,
+ * perde o texto aqui.
+ */
+async function semAsApagadas(
+  shopId: string,
+  conversaId: string,
+  janela: JanelaDeMensagens,
+): Promise<JanelaDeMensagens> {
+  const { data, error } = await supabase
+    .from("whatsapp_messages")
+    .select("id, apagada_em")
+    .eq("conversation_id", conversaId)
+    .eq("shop_id", shopId)
+    .not("apagada_em", "is", null);
+  if (error) throw error;
+  const lidas = data as unknown as Array<{ id: string; apagada_em: string }>;
+  const apagadas = new Map(lidas.map((m) => [m.id, m.apagada_em]));
+  return {
+    ...janela,
+    mensagens: janela.mensagens.map((m) => {
+      const em = apagadas.get(m.id);
+      return em ? { ...m, body: null, media_type: null, apagada_em: em } : m;
+    }),
+  };
+}
+
 /** As mensagens da conversa aberta: as mais novas, e "Carregar anteriores" para o resto. */
 export function useMensagensDaConversa(shopId: string | undefined, conversaId: string | null) {
   const qc = useQueryClient();
@@ -64,9 +91,13 @@ export function useMensagensDaConversa(shopId: string | undefined, conversaId: s
     queryKey: ["atend-msgs", shopId, conversaId],
     enabled: ligada,
     refetchInterval: 5000,
+    // conversa fechada não fica em memória: ao reabrir, nada apagado nesse meio-tempo reaparece
+    gcTime: 0,
     queryFn: async () => {
       const novas = await lerPasso(shopId!, conversaId!);
-      return juntarNovas(qc.getQueryData(chaveDe(shopId!, conversaId!)), novas);
+      const janela = juntarNovas(qc.getQueryData(chaveDe(shopId!, conversaId!)), novas);
+      const temAnteriores = janela.mensagens.length > novas.mensagens.length;
+      return temAnteriores ? semAsApagadas(shopId!, conversaId!, janela) : janela;
     },
   });
 

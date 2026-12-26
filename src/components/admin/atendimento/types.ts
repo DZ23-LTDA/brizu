@@ -37,6 +37,8 @@ export type Message = {
   error: string | null;
   media_type: string | null;
   sent_by: string | null;
+  /** apagada para todos no WhatsApp: sem texto e sem arquivo */
+  apagada_em?: string | null;
 };
 
 export type Pro = { id: string; name: string; user_id: string | null };

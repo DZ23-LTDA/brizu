@@ -34,7 +34,14 @@ function montar(
       whatsapp_audit_logs: t.whatsapp_audit_logs ?? [],
       whatsapp_message_logs: t.whatsapp_message_logs ?? [],
     },
-    { gravar: true, erros, rpc: { brizu_apagar_conversas_vencidas: conversas } },
+    {
+      gravar: true,
+      erros,
+      rpc: {
+        brizu_apagar_conversas_vencidas: conversas,
+        brizu_limpar_conteudo_dos_envios: () => 0,
+      },
+    },
   );
 }
 const tabela = (nome: string) => estado.sb!.tabelas[nome]!;
@@ -234,6 +241,7 @@ it("conversas vencidas: chama a função em lotes até acabar e soma", async () 
 
   expect(await response.json()).toMatchObject({ ok: true, data: { expiredMessages: 1003 } });
   expect(chamadasDasConversas().map((c) => c.args)).toEqual([{ _limite: 1000 }, { _limite: 1000 }]);
+  expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toContain("brizu_limpar_conteudo_dos_envios");
 });
 
 it("conversas vencidas: se a função falha, responde 503, não repete e as outras limpezas valem", async () => {

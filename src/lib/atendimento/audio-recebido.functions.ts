@@ -50,7 +50,7 @@ export const buscarAudioRecebido = createServerFn({ method: "POST" })
     const [mensagem, loja] = await Promise.all([
       supabase
         .from("whatsapp_messages")
-        .select("external_id")
+        .select("external_id, apagada_em")
         .eq("id", data.messageId)
         .eq("conversation_id", conversa.id)
         .eq("shop_id", conversa.shop_id)
@@ -63,7 +63,8 @@ export const buscarAudioRecebido = createServerFn({ method: "POST" })
         .eq("id", conversa.shop_id)
         .maybeSingle(),
     ]);
-    const chave = mensagem.data?.external_id;
+    // apagada para todos: o áudio não volta, mesmo que o WhatsApp ainda o entregue
+    const chave = mensagem.data?.apagada_em ? null : mensagem.data?.external_id;
     // só a conexão do próprio estabelecimento: o nome gravado sozinho não autoriza nada
     const { instanciaDaLoja } = await import("@/lib/atendimento/instancia-da-loja.server");
     const conexao = instanciaDaLoja(conversa.shop_id, loja.data?.whatsapp_instance_name);

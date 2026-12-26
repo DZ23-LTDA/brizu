@@ -160,6 +160,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_apagar_deste_aparelho() FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_apagar_deste_aparelho() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_apagar_fora_em_uso(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_apagar_fora_em_uso(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_apagar_mensagem_para_todos(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_apagar_mensagem_para_todos(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aparelho_novo_na_conta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aparelho_novo_na_conta(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_bloqueio_google(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
@@ -582,6 +584,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_liberar_reserva_vencida(uuid) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_liberar_reserva_vencida(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_baldes_vencidos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_baldes_vencidos() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_limpar_conteudo_dos_envios(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_limpar_conteudo_dos_envios(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() TO PUBLIC, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_link_cancelar(text) FROM PUBLIC, anon, authenticated, service_role;

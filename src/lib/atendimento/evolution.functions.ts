@@ -138,8 +138,14 @@ export async function garantirWebhookDaInstancia(
   const url = evolution.buildWebhookUrl(instance);
   if (!opcoes.forcar) {
     try {
-      const atual = (await evolution.findWebhook(instance)) as { enabled?: boolean; url?: string };
-      if (atual?.enabled && atual.url === url) return "ok";
+      const atual = (await evolution.findWebhook(instance)) as {
+        enabled?: boolean;
+        url?: string;
+        events?: string[];
+      };
+      // assinatura antiga (sem o aviso de mensagem apagada) também se regrava
+      const completo = atual?.events?.includes("MESSAGES_DELETE");
+      if (atual?.enabled && atual.url === url && completo) return "ok";
     } catch {
       // sem leitura do webhook: regrava
     }
