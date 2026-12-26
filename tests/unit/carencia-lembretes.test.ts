@@ -152,13 +152,33 @@ describe("migrações e deploy (o que não dá para executar de novo)", () => {
     expect(teste7).not.toContain("ELSE 'salao'");
   });
 
-  it("a reivindicação recriada parte da versão vigente (nenhuma migração posterior a altera)", () => {
-    const outras = readdirSync("supabase/migrations").filter(
+  it("a reivindicação recriada parte da versão vigente: a 3340 só muda se a equipe entra ativa", () => {
+    const comReivindicacao = readdirSync("supabase/migrations").filter(
       (f: string) =>
         f > "20261124000000_brizu_schema_inicial.sql" &&
-        f !== "20261124001360_brizu_teste_gratis_7_dias.sql" &&
-        readFileSync(`supabase/migrations/${f}`, "utf8").includes("redeem_pre_registration_claim"),
+        /FUNCTION public\.redeem_pre_registration_claim/.test(
+          readFileSync(`supabase/migrations/${f}`, "utf8"),
+        ),
     );
-    expect(outras).toEqual([]);
+    expect(comReivindicacao).toEqual([
+      "20261124001360_brizu_teste_gratis_7_dias.sql",
+      "20261124003340_brizu_teste_gratis_por_responsavel.sql",
+    ]);
+    const corpo = (arquivo: string, funcao: string) => {
+      const sql = readFileSync(`supabase/migrations/${arquivo}`, "utf8").replaceAll("\r", "");
+      const inicio = sql.indexOf("$$", sql.indexOf(`FUNCTION public.${funcao}(`));
+      return sql.slice(inicio, sql.indexOf("$$", inicio + 2));
+    };
+    const teto = "private.brizu_teto_de_profissionais(v_shop_id) IS NULL";
+    for (const funcao of [
+      "redeem_pre_registration_claim",
+      "redeem_pre_registration_claim_scoped",
+    ]) {
+      const nova = corpo(comReivindicacao[1], funcao);
+      expect(nova.split(teto)).toHaveLength(2);
+      expect(nova.replace(teto, "true").replace(/\s+/g, "")).toBe(
+        corpo(comReivindicacao[0], funcao).replace(/\s+/g, ""),
+      );
+    }
   });
 });

@@ -2162,6 +2162,23 @@ qual pacote foi debitado: gravado na mesma transação da reserva e com o mesmo 
 - **Voltar atrás:** `docs/deploy/rollback/20261124003147-desfaz-sofia-pacote-volta-no-cancelamento.sql`. Volta o
   defeito para as reservas novas; as ligações já gravadas ficam (são a ligação verdadeira com o pacote debitado).
 
+### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
+
+Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail
+confirmado não ganha outro; CNPJ (pela raiz) ou CPF já usado em outro teste encurta o novo para 3 dias; só o telefone igual
+não nega nada e vira caso para conferir. Quem já está em teste não perde. Estabelecimento importado só entra na regra quando
+alguém o reivindica: importar um CNPJ não gasta o teste de quem é dono dele.
+
+- **Ordem:** banco primeiro, app em seguida: sem a migração, o painel não mostra o aviso do teste e "Baixar meus dados" falha.
+- **Antes:** passo 109 do `pre-voo-migracoes.sql`. Na primeira vez ele diz que o segredo nasce com a migração.
+- **Depois:** passo 109 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Cópia de segurança:** o segredo `BRIZU_TESTE_GRATIS_SEGREDO` mora no Vault e precisa entrar na cópia do banco, junto com a
+  chave que abre o Vault. Perdido ou trocado, o banco não reconhece ninguém e todos ganham teste de novo. Depois de restaurar,
+  rode o passo 109 do pós-voo antes de abrir o cadastro. O segredo nunca vai para log, conversa ou planilha.
+- **Exceção:** em Cobrança, aba "Teste grátis", a plataforma vê os casos e concede um novo período; fica registrado.
+- **Prazo:** os resumos são apagados 24 meses depois do uso, todo dia às 6h41 UTC.
+- **Voltar atrás:** volte o app antes; o rollback apaga quem já usou o teste.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

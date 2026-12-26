@@ -1,5 +1,6 @@
 import { CARENCIA_DIAS } from "@/lib/financeiro/billing/trial";
 import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/infra/logger";
 
 /**
  * ENTITLEMENTS — cliente da SSOT que vive no BANCO.
@@ -59,18 +60,32 @@ interface PlanState {
   access: EntitlementAccess;
 }
 
+/** 'sem_teste' = criado sem período grátis · 'encurtado' = o teste foi reduzido · null = teste normal. */
+type SituacaoDoTeste = "sem_teste" | "encurtado" | null;
+
 export interface Entitlements {
   state: PlanState;
+  teste: SituacaoDoTeste;
   /** feature -> incluída no plano vigente */
   features: Record<string, boolean>;
   /** feature -> limite publicado (null = sem limite publicado) */
   limits: Record<string, number | null>;
 }
 
+const FALE_COM_A_EQUIPE = "Se acha que houve engano, fale com a equipe do Brizu.";
+
+/** Não diz o motivo: a tela nunca revela que outra pessoa já usou o mesmo documento. */
+export const DETALHE_DO_TESTE_ENCURTADO = `Revisamos o período de teste deste estabelecimento. Assine um plano para continuar com tudo liberado; seus dados ficam como estão. ${FALE_COM_A_EQUIPE}`;
+
 /** Mensagem única para cada estado — o produto fala a mesma coisa em todo lugar. */
 export function accessMessage(e: Entitlements): { title: string; detail: string } | null {
   switch (e.state.access) {
     case "RESTRICTED":
+      if (e.teste === "sem_teste" && e.state.tier === "free")
+        return {
+          title: "Este estabelecimento começou sem período de teste",
+          detail: `O teste grátis vale uma vez por responsável. Para usar agenda, clientes e caixa, escolha um plano. ${FALE_COM_A_EQUIPE}`,
+        };
       return {
         title: "Sua conta está em modo de leitura",
         detail:
@@ -87,14 +102,18 @@ export function accessMessage(e: Entitlements): { title: string; detail: string 
 }
 
 /**
- * Lê o estado do plano e o catálogo do plano vigente. Duas consultas simples,
- * ambas com a autoridade no servidor.
+ * Lê o estado do plano, a situação do teste grátis e o catálogo do plano vigente,
+ * todos com a autoridade no servidor.
  */
 export async function fetchEntitlements(shopId: string): Promise<Entitlements | null> {
-  const { data: stateRows, error: stateErr } = await supabase.rpc("dz23_plan_state", {
-    _shop_id: shopId,
-  });
+  const [{ data: stateRows, error: stateErr }, { data: teste, error: testeErr }] =
+    await Promise.all([
+      supabase.rpc("dz23_plan_state", { _shop_id: shopId }),
+      supabase.rpc("brizu_situacao_do_teste_gratis", { _shop_id: shopId }),
+    ]);
   if (stateErr) return null;
+  if (testeErr)
+    logger.warn("[plano] situação do teste grátis indisponível", { codigo: testeErr.code });
   const row = (Array.isArray(stateRows) ? stateRows[0] : stateRows) as
     | {
         vertical: "BARBER" | "BEAUTY";
@@ -134,5 +153,10 @@ export async function fetchEntitlements(shopId: string): Promise<Entitlements | 
     features[r.feature] = r.included;
     limits[r.feature] = r.limit_value;
   }
-  return { state, features, limits };
+  return {
+    state,
+    teste: teste === "sem_teste" || teste === "encurtado" ? teste : null,
+    features,
+    limits,
+  };
 }

@@ -902,3 +902,31 @@ select case
                      and concat(qual, with_check) like '%shop-assets%'))) as fotos_abertas,
            has_table_privilege('authenticated', 'public.shop_members', 'DELETE') as dona_remove
   ) passo75;
+
+-- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
+--      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
+--      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: o teste grátis é um só por responsável'
+            else ('BLOQUEADOR teste grátis: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'falta o gatilho ' || g.nome as que
+          from unnest(array['zz_teste_gratis_ao_criar', 'zz_teste_gratis_registrado', 'zz_teste_gratis_reivindicado',
+                            'zz_teste_gratis_documento']) as g(nome)
+         where not exists (select 1 from pg_trigger t
+                            where t.tgrelid = 'public.shops'::regclass and t.tgname = g.nome and t.tgenabled = 'O')
+        union all
+        select 'o segredo do Vault sumiu ou não é o mesmo'
+         where not exists (select 1 from private.brizu_testes_gratis t
+                            where t.tipo = 'controle' and t.resumo = private.brizu_resumo_do_teste('controle', 'v1'))
+        union all
+        select 'rotina brizu-retencao-teste-gratis fora do ar'
+         where not exists (select 1 from cron.job j where j.jobname = 'brizu-retencao-teste-gratis' and j.active)
+        union all
+        select f.nome || ' para ' || r.papel
+          from unnest(array['public.brizu_casos_do_teste_gratis()', 'public.brizu_registro_do_teste_gratis(uuid)']) as f(nome),
+               unnest(array['anon', 'authenticated']) as r(papel)
+         where has_function_privilege(r.papel, f.nome, 'EXECUTE')
+      ) o
+  ) passo109;

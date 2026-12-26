@@ -103,16 +103,17 @@ END $$;
 
 RESET SESSION AUTHORIZATION;
 
--- 4) o que ficou gravado: só o cadastro de verdade, no plano grátis e com 7 dias de teste
+-- 4) o que ficou gravado: só o cadastro de verdade, no plano grátis; 7 dias de teste na primeira unidade e nenhum na
+--    segunda (20261124003340)
 DO $$
 DECLARE v text;
 BEGIN
   PERFORM pg_temp.confere('nenhum ataque gravou',
     (SELECT count(*)::text FROM public.shops WHERE owner_id IN (SELECT id FROM ids WHERE nome <> 'dona')), '0');
-  SELECT string_agg(plan || '|' || plan_status || '|' || (trial_ends_at = now() + interval '7 days') || '|'
+  SELECT string_agg(plan || '|' || plan_status || '|' || coalesce((trial_ends_at = now() + interval '7 days')::text, 'sem teste') || '|'
                     || (plan_expires_at IS NULL), ' ' ORDER BY slug)
     INTO v FROM public.shops WHERE owner_id = (SELECT id FROM ids WHERE nome = 'dona');
-  PERFORM pg_temp.confere('cadastros de verdade', v, 'free|active|true|true free|active|true|true');
+  PERFORM pg_temp.confere('cadastros de verdade', v, 'free|active|true|true free|active|sem teste|true');
 END $$;
 
 -- 5) o servidor cria e apaga (importação do marketplace e /platform)

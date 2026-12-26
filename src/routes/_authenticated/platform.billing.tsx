@@ -25,6 +25,7 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import {
+  listCasosDoTesteGratis,
   listOverrides,
   listShopsForBilling,
   createOverride,
@@ -35,6 +36,12 @@ import {
 export const Route = createFileRoute("/_authenticated/platform/billing")({
   component: BillingPage,
 });
+
+const MOTIVO_DO_CASO: Record<string, string> = {
+  sem_teste: "Criado sem teste: a mesma conta ou o mesmo e-mail já usou",
+  documento: "Teste encurtado para 3 dias: CNPJ ou CPF já usado em outro teste",
+  telefone: "Teste liberado, mas o telefone já foi usado em outro: vale conferir",
+};
 
 function fmtCents(c: number) {
   return (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -53,6 +60,8 @@ function BillingPage() {
     queryKey: ["billing-overrides"],
     queryFn: () => listFn(),
   });
+  const casosFn = useServerFn(listCasosDoTesteGratis);
+  const casos = useQuery({ queryKey: ["billing-casos-do-teste"], queryFn: () => casosFn() });
   const { data: shops } = useQuery({ queryKey: ["billing-shops"], queryFn: () => shopsFn() });
 
   const create = useMutation({
@@ -174,6 +183,7 @@ function BillingPage() {
         <TabsList>
           <TabsTrigger value="overrides">Overrides</TabsTrigger>
           <TabsTrigger value="audit">Auditoria</TabsTrigger>
+          <TabsTrigger value="teste">Teste grátis</TabsTrigger>
         </TabsList>
         <TabsContent value="overrides">
           <Card className="p-4">
@@ -198,6 +208,63 @@ function BillingPage() {
                 <OverrideRow key={o.id} o={o} onRevoke={() => pedirRevogacao(o)} compact />
               ))}
             </div>
+          </Card>
+        </TabsContent>
+        <TabsContent value="teste">
+          <Card className="p-4 space-y-3">
+            <p className="text-sm text-muted-foreground">
+              O teste grátis vale uma vez por responsável. Quando a pessoa provar que houve engano,
+              conceda um novo período.
+            </p>
+            {casos.isPending ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">Carregando…</p>
+            ) : casos.isError ? (
+              <div role="alert" className="space-y-2 py-8 text-center text-sm">
+                <p>Não foi possível carregar os casos.</p>
+                <Button size="sm" variant="outline" onClick={() => casos.refetch()}>
+                  Tentar de novo
+                </Button>
+              </div>
+            ) : casos.data.items.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Nenhum caso para conferir
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {casos.data.items.map((c) => (
+                  <li
+                    key={`${c.id}-${c.motivo}`}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium">{c.name}</div>
+                      <div className="text-sm">{MOTIVO_DO_CASO[c.motivo] ?? c.motivo}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(c.criado_em).toLocaleString("pt-BR")}
+                        {c.trial_ends_at
+                          ? ` · teste até ${new Date(c.trial_ends_at).toLocaleDateString("pt-BR")}`
+                          : " · sem período de teste"}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Conceder teste a ${c.name}`}
+                      onClick={() =>
+                        openPreset({
+                          shop_id: c.id,
+                          action: "trial",
+                          source: "trial",
+                          reason: "Teste concedido após conferência",
+                        })
+                      }
+                    >
+                      Conceder teste
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </TabsContent>
       </Tabs>

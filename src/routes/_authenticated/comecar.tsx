@@ -76,6 +76,19 @@ function ComecarPage() {
   const runCepLookup = useServerFn(lookupCep);
   const runCnpjLookup = useServerFn(lookupCnpj);
 
+  // só o aviso: quem decide se há teste é o banco, na criação
+  const [semTeste, setSemTeste] = useState(false);
+  useEffect(() => {
+    let saiu = false;
+    void supabase.rpc("brizu_ja_usei_o_teste_gratis").then(({ data, error }) => {
+      if (error) logger.warn("comecar_teste_gratis_nao_consultado", { codigo: error.code });
+      else if (!saiu) setSemTeste(data === true);
+    });
+    return () => {
+      saiu = true;
+    };
+  }, []);
+
   const jaTemLoja = contexts.some((c) => c.kind === "admin");
 
   useEffect(() => {
@@ -198,7 +211,16 @@ function ComecarPage() {
       }
 
       const shopId = typeof data === "string" ? data : null;
+      let comecouSemTeste = semTeste;
       if (shopId) {
+        // o aviso da abertura pode ter envelhecido: vale o que o banco decidiu ao criar
+        const situacao = await supabase.rpc("brizu_situacao_do_teste_gratis", { _shop_id: shopId });
+        if (situacao.error) {
+          logger.warn("comecar_situacao_do_teste_nao_consultada", { codigo: situacao.error.code });
+        } else {
+          comecouSemTeste = situacao.data === "sem_teste";
+          setSemTeste(comecouSemTeste);
+        }
         const extra: {
           cnpj?: string;
           legal_name?: string;
@@ -248,7 +270,12 @@ function ComecarPage() {
        * Criada a empresa, o dono segue para o assistente (/configurar): horário,
        * serviços, quem atende, endereço/fotos, WhatsApp e o link no ar. Recarga
        * completa para os contextos do usuário já trazerem a loja nova.
+       * Sem período de teste o assistente não grava: primeiro vem o plano.
        */
+      if (comecouSemTeste) {
+        window.location.href = "/planos";
+        return;
+      }
       toast.success("Empresa criada! Agora vamos deixar tudo pronto em poucos passos.");
       window.location.href = "/configurar";
       return;
@@ -273,8 +300,11 @@ function ComecarPage() {
             Só não conseguimos salvar o CNPJ e o endereço. Você preenche de novo em Configurações,
             na aba &quot;Contato &amp; Endereço&quot;.
           </p>
-          <Button className="w-full" onClick={() => (window.location.href = "/configurar")}>
-            Continuar a configuração
+          <Button
+            className="w-full"
+            onClick={() => (window.location.href = semTeste ? "/planos" : "/configurar")}
+          >
+            {semTeste ? "Escolher um plano" : "Continuar a configuração"}
           </Button>
           <Button
             variant="outline"
@@ -503,6 +533,20 @@ function ComecarPage() {
             </div>
           </div>
         </details>
+
+        {semTeste && (
+          <div
+            role="note"
+            className="rounded-lg border border-status-aviso/50 bg-status-aviso/10 p-3 text-sm"
+            data-testid="comecar-sem-teste"
+          >
+            <p className="font-semibold">Este estabelecimento começa sem período de teste</p>
+            <p className="text-muted-foreground">
+              O teste grátis vale uma vez por responsável, e você já usou o seu. Depois de criar,
+              escolha um plano para começar a usar.
+            </p>
+          </div>
+        )}
 
         {erro && (
           <p className="text-sm text-destructive" data-testid="comecar-erro">

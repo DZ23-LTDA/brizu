@@ -162,6 +162,19 @@ async function confirmarNoDialogo(rotulo: string) {
   fireEvent.click(within(await dialogo()).getByRole("button", { name: rotulo }));
 }
 
+describe("Profissionais: equipe que veio inativa do pré-cadastro", () => {
+  it("explica como ativar só quando ninguém está ativo", async () => {
+    mocks.ativo = false;
+    abrir();
+    expect(await screen.findByText("Ninguém está ativo para atender")).toBeInTheDocument();
+    cleanup();
+    mocks.ativo = true;
+    abrir();
+    await screen.findByRole("button", { name: "Editar Ana" });
+    expect(screen.queryByText("Ninguém está ativo para atender")).toBeNull();
+  });
+});
+
 describe("Profissionais: tirar o último vínculo", () => {
   it("avisa que o serviço some do agendamento e, se a pessoa recusa, não grava nada", async () => {
     await abrirEdicaoEDesmarcar();

@@ -16601,6 +16601,16 @@ export type Database = {
         Args: { _token: string }
         Returns: string
       }
+      brizu_casos_do_teste_gratis: {
+        Args: never
+        Returns: {
+          criado_em: string
+          id: string
+          motivo: string
+          name: string
+          trial_ends_at: string | null
+        }[]
+      }
       brizu_catalogo_atende_no_dia: {
         Args: { _data: string; _servico?: string; _shop_id: string }
         Returns: boolean
@@ -16670,6 +16680,7 @@ export type Database = {
         Args: { _ficha: string; _telefone: string }
         Returns: undefined
       }
+      brizu_ja_usei_o_teste_gratis: { Args: never; Returns: boolean }
       brizu_nao_chamar_mais: {
         Args: {
           _shop_id: string
@@ -16799,6 +16810,14 @@ export type Database = {
         Args: { _session_id: string }
         Returns: number
       }
+      brizu_registro_do_teste_gratis: {
+        Args: { _user_id: string }
+        Returns: {
+          dado: string
+          guardado_ate: string
+          usado_em: string
+        }[]
+      }
       brizu_revogar_override: {
         Args: {
           _ambientes: string[]
@@ -16829,6 +16848,10 @@ export type Database = {
         Returns: string
       }
       brizu_sessao_viva: { Args: never; Returns: boolean }
+      brizu_situacao_do_teste_gratis: {
+        Args: { _shop_id: string }
+        Returns: string | null
+      }
       brizu_uso_das_licencas: {
         Args: { _desde: string }
         Returns: {

@@ -234,6 +234,31 @@ export async function trocarArquivosPorLinks(
   return resultado;
 }
 
+const O_QUE_FOI_USADO: Record<string, string> = {
+  conta: "sua conta",
+  email: "seu e-mail confirmado",
+  telefone: "seu telefone confirmado",
+};
+
+/** O registro do teste grátis entra no arquivo dizendo que existe e até quando, nunca o resumo guardado. */
+export function comRegistroDoTeste(
+  arquivo: ArquivoDoTitular,
+  registros: { dado: string; usado_em: string; guardado_ate: string }[],
+): ArquivoDoTitular {
+  return {
+    ...arquivo,
+    teste_gratis: {
+      o_que_e:
+        "O teste grátis vale uma vez por responsável. Para conferir isso, o Brizu guarda por 24 meses um código que não permite recuperar o dado original. Aqui aparece só o que esta conta registrou; sobre outro registro ligado ao seu e-mail, telefone ou documento, fale com a equipe do Brizu.",
+      registros: registros.map((r) => ({
+        feito_com: O_QUE_FOI_USADO[r.dado] ?? r.dado,
+        usado_em: r.usado_em,
+        guardado_ate: r.guardado_ate,
+      })),
+    },
+  };
+}
+
 const LOTE_DE_LINKS = 100;
 
 /** Assina em lotes de 100: um lote que falha deixa só as fotos dele sem link. */
@@ -269,6 +294,14 @@ export const baixarMeusDados = createServerFn({ method: "POST" })
       /* sem cabeçalhos: o registro sai sem IP e navegador */
     }
 
+    // antes da exportação: se falhar, não gasta um dos pedidos da hora
+    const teste = await supabaseAdmin.rpc("brizu_registro_do_teste_gratis", { _user_id: userId });
+    if (teste.error) {
+      logger.error("[lgpd-exportacao] registro do teste grátis falhou", {
+        codigo: teste.error.code,
+      });
+      throw new Error(FALHA_EXPORTACAO);
+    }
     const { data, error } = await supabaseAdmin.rpc("exportar_dados_do_titular", {
       _user_id: userId,
       ...(ip ? { _ip: ip } : {}),
@@ -290,7 +323,7 @@ export const baixarMeusDados = createServerFn({ method: "POST" })
     return {
       resultado: "ok",
       arquivo: await trocarArquivosPorLinks(
-        lida.arquivo,
+        comRegistroDoTeste(lida.arquivo, teste.data),
         linksDoBucket,
         lerAmbiente("SUPABASE_URL"),
       ),

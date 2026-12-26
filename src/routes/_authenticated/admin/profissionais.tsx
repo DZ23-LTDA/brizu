@@ -288,6 +288,15 @@ function ProfessionalsPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {rows.every((p) => !p.active) && (
+            <Card role="status" className="col-span-full p-4 text-sm">
+              <p className="font-medium">Ninguém está ativo para atender</p>
+              <p className="text-muted-foreground">
+                Para ativar, toque no lápis, marque “Ativo” e salve. Se o estabelecimento estiver em
+                modo de leitura, escolha um plano antes.
+              </p>
+            </Card>
+          )}
           {rows.map((p) => (
             <Card key={p.id} className="p-4">
               <div className="flex items-start gap-3">

@@ -12,6 +12,7 @@ import type { Json } from "@/integrations/supabase/types";
 const m = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   resposta: null as unknown,
+  teste: { data: [], error: null } as unknown,
   origem: "https://projeto.supabase.co" as string | undefined,
   logs: [] as unknown[][],
   cabecalhos: {
@@ -93,7 +94,16 @@ beforeEach(() => {
     "x-forwarded-for": "198.51.100.7",
     "user-agent": "Celular/1.0",
   };
-  m.sb = makeSupabaseMock({}, { rpc: { exportar_dados_do_titular: () => m.resposta } });
+  m.teste = { data: [], error: null };
+  m.sb = makeSupabaseMock(
+    {},
+    {
+      rpc: {
+        exportar_dados_do_titular: () => m.resposta,
+        brizu_registro_do_teste_gratis: () => m.teste,
+      },
+    },
+  );
 });
 
 describe("baixarMeusDados", () => {
@@ -101,6 +111,7 @@ describe("baixarMeusDados", () => {
     const r = (await chamar()) as { resultado: string; arquivo: Record<string, unknown> };
     expect(r.resultado).toBe("ok");
     expect(m.sb!.chamadasRpc).toEqual([
+      { nome: "brizu_registro_do_teste_gratis", args: { _user_id: "user-1" } },
       {
         nome: "exportar_dados_do_titular",
         args: { _user_id: "user-1", _ip: "198.51.100.7", _user_agent: "Celular/1.0" },
@@ -112,14 +123,43 @@ describe("baixarMeusDados", () => {
 
   it("ignora qualquer entrada: um id no corpo nunca troca o titular", async () => {
     await chamar({ _user_id: "user-2", userId: "user-2" });
-    expect(m.sb!.chamadasRpc).toHaveLength(1);
-    expect((m.sb!.chamadasRpc[0]!.args as { _user_id: string })._user_id).toBe("user-1");
+    expect(m.sb!.chamadasRpc).toHaveLength(2);
+    for (const c of m.sb!.chamadasRpc) {
+      expect((c.args as { _user_id: string })._user_id).toBe("user-1");
+    }
   });
 
   it("sem cabeçalhos de origem, sai sem IP e navegador (não inventa)", async () => {
     m.cabecalhos = { authorization: "Bearer jwt-1" };
     await chamar();
-    expect(m.sb!.chamadasRpc[0]!.args).toEqual({ _user_id: "user-1" });
+    expect(m.sb!.chamadasRpc[1]!.args).toEqual({ _user_id: "user-1" });
+  });
+
+  it("diz que existe o registro do teste grátis e até quando, sem o código guardado", async () => {
+    m.teste = {
+      data: [
+        { dado: "email", usado_em: "2026-12-26T10:00:00Z", guardado_ate: "2028-12-26T10:00:00Z" },
+      ],
+      error: null,
+    };
+    const r = (await chamar()) as { arquivo: Record<string, unknown> };
+    expect(r.arquivo.teste_gratis).toMatchObject({
+      registros: [
+        {
+          feito_com: "seu e-mail confirmado",
+          usado_em: "2026-12-26T10:00:00Z",
+          guardado_ate: "2028-12-26T10:00:00Z",
+        },
+      ],
+    });
+    expect(JSON.stringify(r.arquivo.teste_gratis)).not.toContain("resumo");
+  });
+
+  it("registro do teste grátis indisponível: nada sai e o pedido da hora não é gasto", async () => {
+    m.teste = { data: null, error: { code: "57014", message: "detalhe interno" } };
+    await expect(chamar()).rejects.toThrow(FALHA_EXPORTACAO);
+    expect(m.sb!.chamadasRpc).toHaveLength(1);
+    expect(JSON.stringify(m.logs)).not.toContain("detalhe interno");
   });
 
   it("limite do banco vira tempo de espera, sem arquivo", async () => {
@@ -132,6 +172,7 @@ describe("baixarMeusDados", () => {
       {},
       {
         rpc: {
+          brizu_registro_do_teste_gratis: () => m.teste,
           exportar_dados_do_titular: () => ({
             data: null,
             error: { code: "57014", message: "canceling statement due to statement timeout" },

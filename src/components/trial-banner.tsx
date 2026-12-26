@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fetchEntitlements, accessMessage, type Entitlements } from "@/lib/financeiro/entitlements";
+import {
+  accessMessage,
+  DETALHE_DO_TESTE_ENCURTADO,
+  fetchEntitlements,
+  type Entitlements,
+} from "@/lib/financeiro/entitlements";
 import { logger } from "@/lib/infra/logger";
 
 /** Com mais dias de teste do que isto, o aviso é lembrete; daqui para baixo, é urgente. */
@@ -64,7 +69,9 @@ export function TrialBanner({
     msg?.title ?? `Seu período de teste termina em ${daysLeft} dia${daysLeft === 1 ? "" : "s"}.`;
   const detail =
     msg?.detail ??
-    "Assine um plano para continuar com tudo liberado quando o teste terminar. Seus dados ficam como estão.";
+    (ent.teste === "encurtado"
+      ? DETALHE_DO_TESTE_ENCURTADO
+      : "Assine um plano para continuar com tudo liberado quando o teste terminar. Seus dados ficam como estão.");
 
   // Lembrete, não urgência: teste com mais de 3 dias pela frente e nenhuma mensagem de acesso.
   // No celular o aviso inteiro ocupava a primeira tela de TODA página do painel, acima do título,

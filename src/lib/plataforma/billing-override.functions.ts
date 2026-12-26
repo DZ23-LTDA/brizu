@@ -48,6 +48,17 @@ export const listShopsForBilling = createServerFn({ method: "GET" })
     return { items: data ?? [] };
   });
 
+/** Testes grátis negados, encurtados ou com telefone repetido, para a plataforma conferir e conceder se for o caso. */
+export const listCasosDoTesteGratis = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("brizu_casos_do_teste_gratis");
+    if (error) throw new Error(error.message);
+    return { items: data };
+  });
+
 export const createOverride = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
