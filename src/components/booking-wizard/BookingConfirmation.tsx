@@ -210,9 +210,14 @@ export function ConfirmationScreen({
 
         <div className="mt-8 flex flex-col gap-2">
           {linkDoHorario && !isFailed && (
-            <Button asChild variant="secondary" className="w-full">
-              <a href={linkDoHorario}>Ver, remarcar ou cancelar meu horário</a>
-            </Button>
+            <>
+              <Button asChild variant="secondary" className="w-full">
+                <a href={linkDoHorario}>Ver, remarcar ou cancelar meu horário</a>
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                Guarde este link: com ele você vê, remarca ou cancela este horário, mesmo sem conta.
+              </p>
+            </>
           )}
           {voltarAoWhatsApp && (
             <Button asChild className="w-full" variant="secondary">

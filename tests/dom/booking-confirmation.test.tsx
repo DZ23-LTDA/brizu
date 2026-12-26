@@ -59,6 +59,20 @@ describe("BookingConfirmation", () => {
     expect(screen.queryByRole("link", { name: /calendário|Google Agenda/ })).toBeNull();
   });
 
+  it("com o link do horário, pede para guardá-lo; sem link ou com pagamento recusado, não", () => {
+    tela({ linkDoHorario: "https://exemplo.test/h/abc" });
+    expect(
+      screen.getByRole("link", { name: "Ver, remarcar ou cancelar meu horário" }),
+    ).toHaveAttribute("href", "https://exemplo.test/h/abc");
+    expect(screen.getByText(/Guarde este link/)).toBeInTheDocument();
+    cleanup();
+    tela({ linkDoHorario: null });
+    expect(screen.queryByText(/Guarde este link/)).toBeNull();
+    cleanup();
+    tela({ linkDoHorario: "https://exemplo.test/h/abc", paymentStatus: "FAILED" });
+    expect(screen.queryByText(/Guarde este link/)).toBeNull();
+  });
+
   it("volta ao WhatsApp só quando há conversa para voltar", () => {
     tela({ voltarAoWhatsApp: "https://wa.me/5561999990000" });
     expect(screen.getByRole("link", { name: "Voltar ao WhatsApp" })).toHaveAttribute(

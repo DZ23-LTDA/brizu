@@ -21,8 +21,9 @@ export type EstadoDoComprovante =
   | "estornado"
   | "contestado";
 
-/** Rodapé das listas do cliente: não diz se há pagamento, só onde pedir o que a conta não mostra. */
-export const ONDE_PEDIR_O_COMPROVANTE = "Para o comprovante, peça ao estabelecimento.";
+/** Rodapé das listas do cliente: onde baixar e onde pedir o que a conta não mostra; não diz se há pagamento. */
+export const ONDE_PEDIR_O_COMPROVANTE =
+  'O botão "Comprovante do pagamento" aparece no agendamento que tem comprovante nesta conta. Sem o botão, peça o comprovante ao estabelecimento.';
 
 export const ROTULO_DO_ESTADO: Record<EstadoDoComprovante, string> = {
   pago: "Pago",

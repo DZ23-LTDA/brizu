@@ -122,7 +122,9 @@ describe("/app — próximos agendamentos", () => {
 
   it("rodapé: onde pedir o comprovante que a conta não mostra, sem dizer se há pagamento", async () => {
     render(<Inicio />);
-    expect(await screen.findByText("Para o comprovante, peça ao estabelecimento.")).toBeTruthy();
+    expect(
+      await screen.findByText(/Sem o botão, peça o comprovante ao estabelecimento/),
+    ).toBeTruthy();
   });
 
   it("no cartão, a data e a hora vêm primeiro; cada dado tem o seu rótulo", async () => {
