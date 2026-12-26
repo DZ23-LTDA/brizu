@@ -17748,6 +17748,14 @@ export type Database = {
         Args: { _comanda_id: string }
         Returns: Json
       }
+      brizu_meu_recibo: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_meus_recibos: {
+        Args: { _ids: string[] }
+        Returns: string[]
+      }
       brizu_operador_da_agenda: {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean

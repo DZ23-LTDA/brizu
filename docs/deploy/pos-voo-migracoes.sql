@@ -1586,6 +1586,19 @@ select case
            exists (select 1 from private.lgpd_decisao_por_tabela() d where d.tabela = 'private.brizu_ficha_numero') as lista
   ) passo145;
 
+-- 170) TRAVA: o recibo do cliente só para quem tem conta (20261124003430, roteiro item 1.170). Certo = "ok".
+select case
+         when conta and not anonimo then 'ok: recibo do cliente só com conta'
+         else ('BLOQUEADOR recibo: conta=' || conta || ' anonimo=' || anonimo)::int::text
+       end as resultado
+  from (
+    select coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_meu_recibo(uuid)'), 'EXECUTE'),
+                    false) as conta,
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_meu_recibo(uuid)'), 'EXECUTE'), false)
+             or coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_meus_recibos(uuid[])'), 'EXECUTE'),
+                         false) as anonimo
+  ) passo170;
+
 -- 167) TRAVA: o emitente do cupom só para quem tem conta, e o ajudante fechado (20261124003427, roteiro item
 -- 1.167). Certo = "ok".
 select case

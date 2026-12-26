@@ -599,6 +599,13 @@
       "arquivo": "src/lib/financeiro/metas.ts"
     }
   },
+  "brizu_meu_recibo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
+    }
+  },
   "brizu_meus_canais_de_aviso": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -625,6 +632,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/metas.ts"
+    }
+  },
+  "brizu_meus_recibos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
     }
   },
   "brizu_minhas_confirmacoes": {

@@ -1,6 +1,8 @@
 -- Telas de quem herdou o número (20261124003336): ligada só pelo telefone e sem confirmação, a conta não lê o
 -- cadastro, os pontos, o pacote, a assinatura nem o histórico de antes, inclusive o nome de quem foi atendido;
 -- não mexe no horário marcado mais de 90 dias antes. A leitura é feita com o papel do cliente, como pela API.
+-- Número reciclado na conta nascida do WhatsApp: HOJE o novo dono entra na MESMA conta e lê o histórico (furo
+-- aberto, registrado no fim). ESPERADO com a 3434: o código cria conta NOVA, que não lê nada.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK):  npm run test:db-local
 BEGIN;
 
@@ -43,6 +45,9 @@ DECLARE
   v_velho uuid; v_perto uuid; v_longe uuid; v_dele uuid;
   v_antes constant timestamptz := now() - interval '200 days';
   v_r text;
+  v_wa constant uuid := gen_random_uuid();
+  v_nova constant uuid := gen_random_uuid();
+  v_ficha_wa uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at)
@@ -120,6 +125,32 @@ BEGIN
      OR has_function_privilege('anon', 'public.brizu_horario_mostra(uuid)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.brizu_ficha_aberta_no_atendimento(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'aberto para quem não deve';
+  END IF;
+
+  -- número reciclado: a ligação tem 200 dias e o número ficou parado; quem entra pelo código é outra pessoa
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+    (v_wa, 'wa_11944445555@dz23.local', v_antes), (v_nova, 'th-' || v_nova || '@teste.invalid', now());
+  INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor)
+  VALUES (v_wa, 'phone', '11944445555');
+  INSERT INTO public.clients (shop_id, name, phone, created_at, auth_user_id, user_id)
+  VALUES (v_loja, 'DONO-ANTIGO', '11944445555', v_antes, v_wa, v_wa) RETURNING id INTO v_ficha_wa;
+  INSERT INTO private.brizu_ficha_ligada (client_id, user_id, ligada_em, so_telefone)
+  VALUES (v_ficha_wa, v_wa, v_antes, true);
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price,
+                                   created_at, atendido_nome, agendado_por)
+  VALUES (v_loja, v_prof, v_serv, v_ficha_wa, v_antes + interval '1 day', v_antes + interval '1 day 1 hour',
+          'completed', 80, v_antes, 'DO-ANTIGO-DONO', v_wa);
+  SET LOCAL session_replication_role = origin;
+  -- HOJE (furo): mesma conta, o novo dono lê. Se uma barreira entrar no banco, trocar por "não lê".
+  v_r := pg_temp.ve(v_wa);
+  IF v_r NOT LIKE '%horarios=DO-ANTIGO-DONO' THEN
+    RAISE EXCEPTION 'número reciclado: o furo mudou; atualizar a prova: %', v_r;
+  END IF;
+  -- ESPERADO com a 3434: a conta nova não lê nada
+  v_r := pg_temp.ve(v_nova);
+  IF v_r <> 'cadastro=- pontos=- extrato=- pacotes=0 horarios=-' THEN
+    RAISE EXCEPTION 'conta nova leu: %', v_r;
   END IF;
 END $$;
 

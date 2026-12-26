@@ -458,12 +458,16 @@ REVOKE EXECUTE ON ROUTINE public.brizu_medicao_de_retorno(uuid,integer) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_medicao_de_retorno(uuid,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_metas_da_equipe(uuid,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_metas_da_equipe(uuid,date) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_meu_recibo(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_meu_recibo(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_canais_de_aviso() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meus_canais_de_aviso() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_consentimentos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meus_consentimentos() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_pacotes() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meus_pacotes() TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_meus_recibos(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_meus_recibos(uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_minha_meta(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_minha_meta(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_minhas_confirmacoes() FROM PUBLIC, anon, authenticated, service_role;

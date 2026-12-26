@@ -18,6 +18,8 @@ import type { StatusAgendamento } from "@/lib/estados-agendamento";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
+import { ReciboDoCliente } from "@/components/app/recibo-do-cliente";
+import { useAgendamentosComRecibo } from "@/hooks/use-agendamentos-com-recibo";
 import { useAgendamentosComComprovante } from "@/hooks/use-agendamentos-com-comprovante";
 import { ONDE_PEDIR_O_COMPROVANTE } from "@/lib/cliente/comprovante";
 
@@ -66,6 +68,7 @@ function History() {
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const comComprovante = useAgendamentosComComprovante(rows.map((r) => r.id));
+  const comRecibo = useAgendamentosComRecibo(rows.map((r) => r.id));
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -181,6 +184,7 @@ function History() {
                 situacao={ROTULO_STATUS[r.status as StatusAgendamento] ?? r.status}
               />
               <ComprovanteDoSinal agendamentoId={r.id} disponivel={comComprovante.has(r.id)} />
+              {comRecibo.has(r.id) && <ReciboDoCliente agendamentoId={r.id} />}
               {r.avaliar && (
                 // <a>: a página da loja abre do zero, direto no formulário que já existe
                 <a
