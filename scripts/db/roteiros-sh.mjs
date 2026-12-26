@@ -68,6 +68,11 @@ export const SH_PERMITIDOS = new Map([
     "ok: sessão revogada no Realtime, trava e rollback",
   ],
   ["tests/sql/sofia-acao-concorrencia.sh", "ok: ações da Sofia concorrência"],
+  // dois "sim" do cliente ao mesmo tempo (20261124003350)
+  [
+    "tests/sql/sofia-confirmacao-no-whatsapp-concorrencia.sh",
+    "ok: confirmação no WhatsApp concorrência",
+  ],
   ["tests/sql/sofia-confirmacao-concorrencia.sh", "ok: confirmação da Sofia concorrência"],
   ["tests/sql/sofia-reserva-concorrencia.sh", "ok: reserva da Sofia concorrência"],
   // os 14 prazos de retenção da Sofia, o passo 29 do pré-voo e o roteiro em lotes (R50 lote 4)

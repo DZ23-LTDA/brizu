@@ -218,41 +218,23 @@ describe("Sofia: loja de Manaus", () => {
     ).toMatchObject({ ok: false, error: "fuso_da_loja" });
   });
 
-  it("a confirmação rápida ('sim') sai com a hora e o fuso da data marcada", async () => {
+  it("o resumo que o cliente confirma sai com a hora e o fuso do estabelecimento", async () => {
     montar([{ professional_id: "ana", service_id: "corte" }], "America/Manaus");
-    const base = estado.sb!.tabelas.whatsapp_messages![0]!;
-    estado.sb!.tabelas.whatsapp_messages!.push(
-      {
-        ...base,
-        id: "m-1",
-        direction: "outbound",
-        body: "A Ana está livre às 09:00 (horário de Manaus). Posso marcar?",
-        created_at: "2026-12-02T10:01:00.000Z",
-      },
-      { ...base, id: "m-2", body: "sim", created_at: "2026-12-02T10:02:00.000Z" },
-    );
-    estado.sb!.tabelas.sofia_audit_log!.push({
-      shop_id: "loja-1",
-      action: "list_availability",
-      params: { conversation_id: "conv-1", service_id: "corte" },
-      // 09:00 em Manaus
-      result: {
-        slots: [
-          {
-            starts_at: `${DIA}T13:00:00.000Z`,
-            professional_id: "ana",
-            professional_name: "Ana",
-          },
-        ],
-      },
-      created_at: "2026-12-02T10:01:00.000Z",
-    });
-    await sofiaBarberReply("loja-1", "conv-1");
+    estado.sb!.tabelas.whatsapp_conversations![0]!.client_id = "ficha-1";
+    await horarios({ service_id: "corte" });
+    const tools = estado.pedidos[0]!.tools as Record<string, { execute(a: unknown): unknown }>;
     const [ano, mes, dia] = DIA.split("-");
-    expect(estado.enviados).toEqual([
-      expect.stringContaining(
-        `Pronto, marquei Corte com Ana para ${dia}/${mes}/${ano}, 09:00 (horário de Manaus)`,
+    expect(
+      await tools.create_appointment!.execute({
+        service_id: "corte",
+        starts_at: `${DIA}T13:00:00.000Z`,
+        client_name: "Maria",
+      }),
+    ).toMatchObject({
+      proposta: true,
+      resumo: expect.stringContaining(
+        `Corte com Ana, ${new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${DIA}T12:00:00Z`))}, ${dia}/${mes}/${ano} às 09:00 (horário de Manaus)`,
       ),
-    ]);
+    });
   });
 });

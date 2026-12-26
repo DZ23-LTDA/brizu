@@ -1901,6 +1901,25 @@ em modo de leitura e, ao reativar, respeita o limite de profissionais do plano. 
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003388-desfaz-gerencia-ativa-profissional.sql`. Quem foi
   desativado continua assim.
 
+### 1.83 A Sofia só age no WhatsApp depois do "sim" (migração 003350, R64)
+
+Até aqui quem decidia marcar, remarcar ou cancelar pelo WhatsApp era o modelo de IA. Agora a ferramenta dele só prepara o
+pedido: o servidor escreve o resumo (serviço, profissional, dia, hora e preço), grava a proposta por 30 minutos e só executa
+quando a resposta do cliente é uma confirmação da lista do programa ("sim", "confirmo", "ok"; para cancelar, só "sim",
+"confirmo" ou "pode cancelar"). Tudo é conferido de novo na hora.
+
+- **Ordem:** a migração ANTES do app. O app novo sem ela não consegue gravar a proposta: responde que está com
+  instabilidade e não marca. A migração com o app antigo não muda nada.
+- **Na subida:** o app novo grava na fila os ids das mensagens que o cliente citou. O "sim" que o app antigo recebeu não tem
+  essa lista, então não vale: a Sofia manda o resumo de novo e o cliente confirma outra vez.
+- **Depois da migração:** o passo 83 do `pos-voo-migracoes.sql` responde "ok".
+- **Depois do app:** peça um horário à Sofia por um celular de teste. O resumo tem de chegar, o horário só pode aparecer na
+  Agenda depois do "sim", e responder "sim, mas às 15h" tem de gerar um resumo novo, sem marcar.
+- **ACL do corte:** muda (cinco funções novas do servidor); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003350-desfaz-confirmacao-no-whatsapp.sql`. O app
+  anterior volta a deixar o modelo agir sozinho.
+
 ### 1.95 Fila de eventos: retomada do que não começou (A3, sem migração)
 
 O app novo devolve à fila o evento reservado (`PROCESSING`) cuja entrega não começou, pela coluna

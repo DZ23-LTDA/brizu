@@ -1,8 +1,8 @@
 /**
  * Remarcar e cancelar pela Sofia do WhatsApp (F27-4, fatia A).
  *
- * O identificador do horário vem do modelo, então não prova nada. O banco
- * (20261124002580) só age se o horário for da ficha do TELEFONE desta conversa,
+ * O banco (20261124003350 e 20261124002580) só age pelo item que o cliente confirmou,
+ * se o horário for da ficha do TELEFONE desta conversa e ainda estiver como ele viu,
  * conferindo e gravando na mesma transação, com as regras do link sem conta.
  * Aqui só se traduz a resposta.
  */
@@ -17,7 +17,7 @@ import {
   type RespostaLojaSemAgendamento,
 } from "@/lib/sofia/sofia-loja-somente-leitura.server";
 
-export type Conversa = { shopId: string; conversaId: string; telefone: string };
+type Conversa = { shopId: string; conversaId: string };
 
 type RespostaDaAgenda =
   | { ok: true; jaEstavaCancelado?: boolean }
@@ -34,10 +34,6 @@ const COM_A_EQUIPE = [
   "telefone_ambiguo",
 ];
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const NAO_ENCONTRADO = { ok: false, error: "appointment_not_found" } as const;
-
 async function traduzir(
   conversa: Conversa,
   resposta: { data: unknown; error: { code?: string } | null },
@@ -49,7 +45,8 @@ async function traduzir(
   if (motivo === "cancelado" || motivo === "remarcado") return { ok: true };
   if (motivo === "ja_cancelado") return { ok: true, jaEstavaCancelado: true };
   // alheio e inexistente respondem igual
-  if (motivo === "nao_encontrado" || motivo === "invalido") return NAO_ENCONTRADO;
+  if (motivo === "nao_encontrado" || motivo === "invalido")
+    return { ok: false, error: "appointment_not_found" };
   if (motivo === "loja_indisponivel") {
     return respostaLojaSemAgendamento(conversa.shopId, conversa.conversaId);
   }
@@ -64,38 +61,22 @@ async function traduzir(
   };
 }
 
-export async function cancelarPeloWhatsApp(
+/**
+ * Remarca ou cancela o item `posicao` da proposta que `mensagemId` confirmou (R64). O banco usa o
+ * pedido GRAVADO e o telefone da conversa: daqui não vai nem horário nem identificador.
+ */
+export async function agirPelaProposta(
   conversa: Conversa,
-  appointmentId: string,
-  motivo?: string | null,
+  mensagemId: string,
+  posicao: number,
 ): Promise<RespostaDaAgenda> {
-  if (!UUID.test(appointmentId)) return NAO_ENCONTRADO;
   return traduzir(
     conversa,
-    await supabaseAdmin.rpc("brizu_whatsapp_cancelar", {
+    await supabaseAdmin.rpc("brizu_sofia_proposta_agir", {
       _shop_id: conversa.shopId,
-      _telefone: conversa.telefone,
-      _appointment_id: appointmentId,
-      _motivo: motivo ?? undefined,
-    }),
-  );
-}
-
-export async function remarcarPeloWhatsApp(
-  conversa: Conversa,
-  appointmentId: string,
-  inicio: string,
-): Promise<RespostaDaAgenda> {
-  if (!UUID.test(appointmentId)) return NAO_ENCONTRADO;
-  const quando = new Date(inicio);
-  if (Number.isNaN(quando.getTime())) return { ok: false, error: "invalid_datetime" };
-  return traduzir(
-    conversa,
-    await supabaseAdmin.rpc("brizu_whatsapp_remarcar", {
-      _shop_id: conversa.shopId,
-      _telefone: conversa.telefone,
-      _appointment_id: appointmentId,
-      _starts_at: quando.toISOString(),
+      _conversation_id: conversa.conversaId,
+      _mensagem_id: mensagemId,
+      _posicao: posicao,
     }),
   );
 }

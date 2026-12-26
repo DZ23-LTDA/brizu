@@ -2,6 +2,7 @@ import { CHAMANDO_ATENDENTE } from "@/lib/atendimento/mensagens-whatsapp";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 import type { Saida } from "@/lib/atendimento/sair-das-ofertas.server";
+import { citadasDoEvento } from "@/lib/atendimento/citadas-do-evento";
 import { logger } from "@/lib/infra/logger";
 import { perguntaSeERobo } from "@/lib/sofia/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
@@ -366,11 +367,13 @@ async function processMessagesUpsert(
       lastInboundByPhone.get(phone) === msg;
     // A fila da Sofia guarda SÓ o id da mensagem: o evento traz texto, telefone e nome, e a cópia sobreviveria à anonimização
     // (R64-C). O despacho local lê a mensagem pelo id; a central externa recebe um evento remontado do banco na hora.
+    // `citadas` vai SEMPRE, vazia ou não: sem ela o banco não aceita a resposta como confirmação de uma proposta da Sofia.
     const sofiaPayload = shouldEnqueueSofia
       ? ({
           event: "messages.upsert",
           instance: instanceName,
           data: { key: { id: externalId } },
+          citadas: citadasDoEvento(msg),
         } as unknown as Json)
       : null;
     // O aviso sai antes de a mensagem ser guardada: se a guarda falhar, a

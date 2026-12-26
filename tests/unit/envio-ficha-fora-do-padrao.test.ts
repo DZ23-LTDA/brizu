@@ -59,6 +59,7 @@ describe("a ficha do remetente do WhatsApp vem só da regra do banco", () => {
   // saíram; não podem voltar (condição do orquestrador, 2026-12-10)
   it.each([
     "src/lib/sofia/sofia-barber.server.ts",
+    "src/lib/sofia/sofia-proposta.server.ts",
     "src/lib/atendimento/whatsapp-inbound.server.ts",
   ])("%s", (arquivo) => {
     const src = readFileSync(arquivo, "utf8");

@@ -156,34 +156,20 @@ describe("número ambíguo na hora de agendar pela Sofia", () => {
     expect(MENSAGEM_ENCAMINHADO_PARA_EQUIPE).not.toMatch(/ficha|cadastro|outr[oa]|conta|ambíg/i);
   });
 
-  it("a ferramenta de agendar encaminha ANTES de criar ficha ou reservar", () => {
-    const src = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
-    const encaminha = src.indexOf(
-      "const marcou = await encaminharParaEquipe(shopId, conversationId);",
-    );
-    const cria = src.indexOf("name: nomeNaFicha, phone: achada.nacional");
-    const reserva = src.indexOf("(await reservarPelaSofia(supabaseAdmin, {", encaminha);
+  it("a ferramenta de agendar encaminha ANTES de criar ficha ou propor", () => {
+    const src = readFileSync("src/lib/sofia/sofia-proposta.server.ts", "utf8");
+    const encaminha = src.indexOf("(await encaminharParaEquipe(ctx.shopId, ctx.conversaId))");
+    const cria = src.indexOf("name: nome, phone: achada.nacional");
     expect(encaminha).toBeGreaterThan(-1);
     expect(encaminha).toBeLessThan(cria);
-    expect(reserva).toBeGreaterThan(cria);
+    // sem a ficha não há proposta, e sem proposta não há reserva
+    expect(src).toMatch(
+      /const ficha = await acharFicha\(ctx, p\.nome\);\s*if \(!ficha\.ok\) return ficha;/,
+    );
     // a equipe só é prometida com a marca gravada
     expect(src).toMatch(
-      /return marcou\s*\?\s*\{[\s\S]*?MENSAGEM_ENCAMINHADO_PARA_EQUIPE[\s\S]*?:\s*\{[^}]*MENSAGEM_TENTE_DE_NOVO/,
+      /encaminharParaEquipe\(ctx\.shopId, ctx\.conversaId\)\)\s*\?\s*\{[^}]*MENSAGEM_ENCAMINHADO_PARA_EQUIPE[^}]*\}\s*:\s*\{[^}]*MENSAGEM_TENTE_DE_NOVO/,
     );
-  });
-
-  it("a confirmação rápida não agenda com número ambíguo nem com erro na consulta", () => {
-    const src = readFileSync("src/lib/sofia/sofia-barber.server.ts", "utf8");
-    const reservaRapida = src.indexOf("const reserva = await reservarPelaSofia(supabaseAdmin, {");
-    const consulta = src.lastIndexOf(
-      "const achada = await fichaPeloWhatsApp(shopId, c.phone);",
-      reservaRapida,
-    );
-    const recusa = src.indexOf("if (achada.erro || achada.ambiguo) return null;", consulta);
-    expect(reservaRapida).toBeGreaterThan(-1);
-    expect(consulta).toBeGreaterThan(-1);
-    expect(recusa).toBeGreaterThan(consulta);
-    expect(recusa).toBeLessThan(reservaRapida);
   });
 
   it("o conector responde o mesmo, sem agendar com outro profissional", () => {

@@ -723,6 +723,43 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     });
   });
 
+  // a confirmação da Sofia (20261124003350) só vale com esta lista: vazia = não citou
+  it.each([
+    ["sem citar", { message: { conversation: "sim" } }, []],
+    [
+      "citando outra mensagem",
+      {
+        message: {
+          extendedTextMessage: { text: "sim", contextInfo: { stanzaId: "EXT-ANTIGA" } },
+        },
+      },
+      [{ stanzaId: "EXT-ANTIGA" }],
+    ],
+    [
+      "áudio citando",
+      { message: { audioMessage: { url: "x", contextInfo: { stanzaId: "EXT-ANTIGA" } } } },
+      [{ stanzaId: "EXT-ANTIGA" }],
+    ],
+    [
+      "id fora do formato",
+      {
+        message: { extendedTextMessage: { text: "sim", contextInfo: { stanzaId: "Fulano de T" } } },
+      },
+      [{ stanzaId: "invalido" }],
+    ],
+  ])("a fila da Sofia guarda os ids citados: %s", async (_caso, extra, citadas) => {
+    await receber("sim", extra);
+    const { params } = rpcCalls.find(
+      (c) => c.name === "persist_whatsapp_message_with_sofia_outbox",
+    )!;
+    expect(params.p_sofia_payload).toEqual({
+      event: "messages.upsert",
+      instance: "dz23_shop1",
+      data: { key: { id: "ext-9" } },
+      citadas,
+    });
+  });
+
   it("persiste todas as mensagens do lote e enfileira só a última por conversa", async () => {
     const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
     const handler = (

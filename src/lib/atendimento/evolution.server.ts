@@ -416,11 +416,7 @@ export async function sendTextForShop(
       text,
       options.retries === undefined ? {} : { retries: options.retries },
     );
-    const response = providerResponse as {
-      key?: { id?: string };
-      message?: { key?: { id?: string } };
-      id?: string;
-    };
+    const response = providerResponse as RespostaDoEnvio;
     const externalId = response.key?.id ?? response.message?.key?.id ?? response.id;
     // HTTP success alone does not confirm a message receipt. Keep this outcome
     // uncertain so jobs/outbox retain their claim instead of marking or retrying.
@@ -463,6 +459,13 @@ function sendMedia(
     envio: true,
   });
 }
+
+/** Onde a Evolution devolve o identificador da mensagem enviada. */
+type RespostaDoEnvio = {
+  key?: { id?: string };
+  message?: { key?: { id?: string } };
+  id?: string;
+};
 
 /** Envia áudio WhatsApp (formato ptt/voice). URL ou base64. */
 function sendWhatsAppAudio(
@@ -535,11 +538,7 @@ export async function sendMediaForShopNaFila(
             },
             { retries: 0 },
           );
-    const response = providerResponse as {
-      key?: { id?: string };
-      message?: { key?: { id?: string } };
-      id?: string;
-    };
+    const response = providerResponse as RespostaDoEnvio;
     const externalId = response?.key?.id ?? response?.message?.key?.id ?? response?.id;
     if (typeof externalId !== "string" || !externalId.trim()) {
       return { sent: false, skipped: "send_error" };
@@ -628,7 +627,7 @@ export async function sendAudioForShop(
   audio: string,
   finalidade: FinalidadeDoEnvio,
   antesDoPost?: OpcoesDeEnvio["antesDoPost"],
-): Promise<{ sent: boolean; skipped?: string }> {
+): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
   const bloqueio = await motivoDeBloqueio(shopId, finalidade);
   if (bloqueio) return { sent: false, skipped: bloqueio };
@@ -637,8 +636,11 @@ export async function sendAudioForShop(
   const pulo = antesDoPost ? await antesDoPost() : null;
   if (pulo) return { sent: false, skipped: pulo };
   try {
-    await sendWhatsAppAudio(instance, to, audio);
-    return { sent: true };
+    const response = (await sendWhatsAppAudio(instance, to, audio)) as RespostaDoEnvio;
+    const externalId = response?.key?.id ?? response?.message?.key?.id ?? response?.id;
+    return typeof externalId === "string" && externalId.trim()
+      ? { sent: true, externalId }
+      : { sent: true };
   } catch (e) {
     logger.error("[evolution.sendAudioForShop] failed", e, { shopId });
     const motivo = envioCertamenteNaoSaiu(e) ? ENVIO_RECUSADO : "send_error";

@@ -833,3 +833,27 @@ select case when abertas is null then 'ok: o limite de profissionais vale em tod
                               and e.included)
       ) o
   ) passo105;
+
+-- 83) TRAVA: confirmação no WhatsApp pelo programa (20261124003350). Dá ERRO se a chave pública ou uma conta pode chamar
+--     as funções da proposta, se alguém da API tem qualquer acesso à tabela, se o servidor não pode chamá-las, ou se falta um dos dois gatilhos que
+--     derrubam a proposta quando a equipe assume a conversa ou a Sofia é desligada. Tudo certo = uma linha "ok".
+select case
+         when not api and servidor and gatilhos = 2 then 'ok: a Sofia só age no WhatsApp depois do "sim"'
+         else ('BLOQUEADOR confirmação no WhatsApp: api=' || api || ' servidor=' || servidor
+               || ' gatilhos=' || gatilhos)::int::text
+       end as resultado
+  from (
+    select (bool_or(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE'))
+             or bool_or(has_table_privilege(papel, 'private.sofia_propostas_whatsapp',
+                                            'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))) as api,
+           bool_and(has_function_privilege('service_role', f, 'EXECUTE')) as servidor,
+           (select count(distinct tgrelid) from pg_trigger
+             where tgname = 'brizu_sofia_proposta_cai' and tgenabled in ('O', 'A')
+               and tgrelid in ('public.whatsapp_conversations'::regclass, 'public.shops'::regclass)) as gatilhos
+      from unnest(array['public.brizu_sofia_proposta_emitir(uuid,uuid,uuid,jsonb)',
+                        'public.brizu_sofia_proposta_enviada(uuid,text[])',
+                        'public.brizu_sofia_proposta_consumir(uuid,uuid,uuid,uuid[],uuid[])',
+                        'public.brizu_sofia_proposta_agir(uuid,uuid,uuid,integer)',
+                        'public.brizu_sofia_proposta_reservar(uuid,uuid,uuid,integer,uuid,text,text)']) f,
+           unnest(array['anon', 'authenticated', 'service_role']) papel
+  ) passo83;

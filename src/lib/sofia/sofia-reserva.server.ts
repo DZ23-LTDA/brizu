@@ -158,6 +158,38 @@ export async function reservarPelaSofia(
     _pessoa: p.outraPessoa?.trim() || null,
     _so_consultar: p.soConsultar === true,
   });
+  return traduzir(data, error);
+}
+
+/**
+ * Marca o item `posicao` da proposta que o cliente confirmou (R64, 20261124003350). O banco
+ * usa o pedido GRAVADO e, na mesma transação da reserva, confere que a conversa ainda é da
+ * Sofia e que o cliente não mandou outra mensagem depois.
+ */
+export async function reservarPelaProposta(
+  sb: SupabaseAdmin,
+  p: Pick<PedidoDaSofia, "mensagemId" | "execucao" | "shopId" | "notes" | "outraPessoa"> & {
+    conversaId: string;
+    posicao: number;
+  },
+): Promise<ReservaDaSofia> {
+  const rpc = sb.rpc as unknown as RpcSemTipo;
+  const { data, error } = await rpc.call(sb, "brizu_sofia_proposta_reservar", {
+    _shop_id: p.shopId,
+    _conversation_id: p.conversaId,
+    _mensagem_id: p.mensagemId,
+    _posicao: p.posicao,
+    _execucao: p.execucao,
+    _notes: p.notes,
+    _pessoa: p.outraPessoa?.trim() || null,
+  });
+  return traduzir(data, error);
+}
+
+function traduzir(
+  data: unknown,
+  error: { message?: string; code?: string } | null,
+): ReservaDaSofia {
   if (error) return falhou(null, error);
   const linha = (Array.isArray(data) ? data[0] : data) as Linha | undefined;
   if (!linha) return falhou(null, null);

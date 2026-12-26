@@ -83,7 +83,8 @@ export async function fontesReais(): Promise<FontesDaPolitica> {
   };
 }
 
-async function lerSeHaSinal(lojaId: string): Promise<boolean> {
+/** O estabelecimento pede sinal: conta de recebimento ativa, com meio ligado e valor. */
+export async function lerSeHaSinal(lojaId: string): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("tenant_payment_accounts")

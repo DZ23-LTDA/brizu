@@ -10,14 +10,12 @@ const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   pedidos: 0,
   enviados: [] as string[],
-  // o "modelo" chama a ferramenta de cancelar (uma ou mais vezes) antes de responder
+  // o cliente respondeu "sim" a uma proposta de cancelar um ou mais horários
   cancelarAntes: false,
   vezesQueCancela: 1,
-  respostasDaFerramenta: [] as unknown[],
   audios: 0,
   cancelamento: { ok: true } as Record<string, unknown>,
   cancelou: 0,
-  respostaDaFerramenta: null as unknown,
   // R50 lote 4a: o envio do texto ou do áudio volta com este motivo (não sai)
   textoFalha: null as string | null,
   audioFalha: null as string | null,
@@ -35,28 +33,15 @@ vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
 }));
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
-  generateText: vi.fn(
-    async (pedido: {
-      tools: Record<string, { execute: (...args: unknown[]) => Promise<unknown> }>;
-    }) => {
-      estado.pedidos += 1;
-      if (estado.cancelarAntes) {
-        for (let i = 0; i < estado.vezesQueCancela; i++) {
-          estado.respostaDaFerramenta = await pedido.tools.cancel_appointment!.execute(
-            { appointment_id: `ag-${i + 1}`, reason: null },
-            {},
-          );
-          estado.respostasDaFerramenta.push(estado.respostaDaFerramenta);
-        }
-      }
-      return {
-        text: "Tenho horário amanhã às 10h.",
-        steps: [],
-        toolResults: [],
-        finishReason: "stop",
-      };
-    },
-  ),
+  generateText: vi.fn(async () => {
+    estado.pedidos += 1;
+    return {
+      text: "Tenho horário amanhã às 10h.",
+      steps: [],
+      toolResults: [],
+      finishReason: "stop",
+    };
+  }),
 }));
 vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
   ...(await original<typeof import("@/lib/atendimento/evolution.server")>()),
@@ -98,13 +83,15 @@ vi.mock("@/lib/atendimento/tts.server", () => ({
 }));
 vi.mock("@/lib/sofia/sofia-agenda-do-cliente.server", async (original) => ({
   ...(await original<typeof import("@/lib/sofia/sofia-agenda-do-cliente.server")>()),
-  cancelarPeloWhatsApp: vi.fn(async () => {
+  agirPelaProposta: vi.fn(async () => {
     estado.cancelou += 1;
     return estado.cancelamento;
   }),
 }));
 vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
   ...(await original<typeof import("@/lib/atendimento/ficha-pelo-whatsapp.server")>()),
+  // o vínculo da conversa com a ficha segue valendo
+  vinculoQueVale: vi.fn(async (_loja: string, _conversa: string, _fone: string, id: unknown) => id),
   fichaPeloWhatsApp: vi.fn(async () => ({
     ficha: null,
     nacional: "11988887777",
@@ -117,6 +104,17 @@ vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 import { PULO_FORA_DO_PRAZO, type ModoDoPrazo } from "@/lib/sofia/sofia-prazo";
 import { AVISO_RESPOSTA_SEM_REGISTRO } from "@/lib/sofia/sofia-registro-do-envio.server";
+
+const HORARIOS = [1, 2].map((n) => ({
+  id: `00000000-0000-4000-8000-00000000000${n}`,
+  shop_id: "loja-1",
+  client_id: "ficha-1",
+  status: "confirmed",
+  service_id: "corte",
+  professional_id: "pro-1",
+  starts_at: "2099-01-02T13:00:00.000Z",
+  ends_at: "2099-01-02T13:30:00.000Z",
+}));
 
 function montar(
   loja: Record<string, unknown> = {},
@@ -143,7 +141,7 @@ function montar(
           ai_paused_until: null,
           status: "open",
           assigned_to: null,
-          client_id: null,
+          client_id: estado.cancelarAntes ? "ficha-1" : null,
           human_requested: false,
           priority: "normal",
         },
@@ -154,13 +152,13 @@ function montar(
           conversation_id: "conv-1",
           shop_id: "loja-1",
           direction: "inbound",
-          body: "tem horário amanhã?",
+          body: estado.cancelarAntes ? "sim" : "tem horário amanhã?",
           media_type: null,
           external_id: null,
           created_at: "2026-12-02T10:00:00.000Z",
         },
       ],
-      appointments: [],
+      appointments: estado.cancelarAntes ? structuredClone(HORARIOS) : [],
       services: [],
       professionals: [],
       business_hours: [],
@@ -172,6 +170,18 @@ function montar(
       rpc: {
         rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
         brizu_recurso_liberado: () => ({ data: true, error: null }),
+        brizu_sofia_proposta_consumir: () => [
+          {
+            situacao: "liberada",
+            itens: HORARIOS.slice(0, estado.vezesQueCancela).map((h) => ({
+              acao: "cancelar",
+              agendamento: h.id,
+              servico: h.service_id,
+              profissional: h.professional_id,
+              de: h.starts_at,
+            })),
+          },
+        ],
       },
       gravar: true,
       erros,
@@ -187,11 +197,9 @@ beforeEach(() => {
   estado.enviados.length = 0;
   estado.cancelarAntes = false;
   estado.vezesQueCancela = 1;
-  estado.respostasDaFerramenta = [];
   estado.audios = 0;
   estado.cancelamento = { ok: true };
   estado.cancelou = 0;
-  estado.respostaDaFerramenta = null;
   estado.textoFalha = null;
   estado.audioFalha = null;
   estado.semVoz = false;
@@ -272,47 +280,50 @@ describe("prazo de 15 min conferido na hora do envio (R50)", () => {
     expect(estado.enviados).toEqual([]);
   });
 
-  it("ação na agenda: fora do prazo, a ferramenta nem cancela e a resposta não sai", async () => {
+  it("ação na agenda: fora do prazo, o 'sim' nem cancela e a resposta não sai", async () => {
     estado.cancelarAntes = true;
+    montar();
     const noPrazo = vi.fn(async () => false);
     const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
     expect(estado.cancelou).toBe(0);
-    expect(estado.respostaDaFerramenta).toEqual({ ok: false, error: PULO_FORA_DO_PRAZO });
     expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
     expect(estado.enviados).toEqual([]);
   });
 
   it("ação que FALHOU no prazo não libera o envio: o prazo é conferido de novo e vence", async () => {
     estado.cancelarAntes = true;
+    montar();
     estado.cancelamento = { ok: false, error: "nao_encontrado" };
-    const noPrazo = vi.fn(async () => noPrazo.mock.calls.length <= 1);
+    const noPrazo = vi.fn(async () => noPrazo.mock.calls.length <= 2);
     const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
     expect(estado.cancelou).toBe(1);
-    expect(noPrazo).toHaveBeenCalledTimes(2);
+    expect(noPrazo).toHaveBeenCalledTimes(3);
     expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
     expect(estado.enviados).toEqual([]);
   });
 
   it("ação FEITA no prazo libera a resposta que a confirma, mesmo se o prazo vencer depois", async () => {
     estado.cancelarAntes = true;
+    montar();
     // no prazo antes de cancelar; depois o prazo vence, mas a vez segue desta
     // tentativa: a confirmação (modo "confirmar") passa
     const noPrazo = vi.fn(async (modo?: ModoDoPrazo) =>
-      modo === "confirmar" ? true : noPrazo.mock.calls.length <= 1,
+      modo === "confirmar" ? true : noPrazo.mock.calls.length <= 2,
     );
     const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
     expect(estado.cancelou).toBe(1);
-    expect(noPrazo.mock.calls).toEqual([["agir"], ["confirmar"]]);
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["agir"], ["confirmar"]]);
     expect(r.ok).toBe(true);
     expect(estado.enviados).toHaveLength(1);
   });
 
   it("ação feita no prazo, mas outro worker assumiu a vez: a confirmação NÃO sai (ele responde)", async () => {
     estado.cancelarAntes = true;
+    montar();
     const noPrazo = vi.fn(async (modo?: ModoDoPrazo) => modo !== "confirmar");
     const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
     expect(estado.cancelou).toBe(1);
-    expect(noPrazo.mock.calls).toEqual([["agir"], ["confirmar"]]);
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["agir"], ["confirmar"]]);
     expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
     expect(estado.enviados).toEqual([]);
   });
@@ -320,12 +331,13 @@ describe("prazo de 15 min conferido na hora do envio (R50)", () => {
   it("segunda ação depois do prazo não acontece, e a confirmação da primeira sai", async () => {
     estado.cancelarAntes = true;
     estado.vezesQueCancela = 2;
+    montar();
     // 1ª ação no prazo; a 2ª já passou do prazo; a vez segue desta tentativa
     const noPrazo = vi.fn(async (modo?: ModoDoPrazo) => modo !== "agir_apos_acao");
     const r = await sofiaBarberReply("loja-1", "conv-1", "m-1", noPrazo);
     expect(estado.cancelou).toBe(1);
-    expect(estado.respostasDaFerramenta[1]).toEqual({ ok: false, error: PULO_FORA_DO_PRAZO });
-    expect(noPrazo.mock.calls).toEqual([["agir"], ["agir_apos_acao"], ["confirmar"]]);
+    expect(noPrazo.mock.calls).toEqual([["agir"], ["agir"], ["agir_apos_acao"], ["confirmar"]]);
+    expect(estado.enviados[0]).toContain("Não deu tempo de seguir com");
     expect(r.ok).toBe(true);
     expect(estado.enviados).toHaveLength(1);
   });
@@ -355,10 +367,11 @@ describe("prazo de 15 min conferido na hora do envio (R50)", () => {
 });
 
 describe("ação feita: a linha da fila guarda a ação e o texto da confirmação (R50, opção B)", () => {
-  const texto = "Tenho horário amanhã às 10h.";
+  const texto = "Pronto, cancelado: Atendimento, sexta-feira, 02/01/2099 às 10:00.";
 
   it("registra a ação logo depois de cancelar e guarda o texto ANTES de enviar", async () => {
     estado.cancelarAntes = true;
+    montar();
     const enviadosNaHora: number[] = [];
     const registrar = vi.fn(async (_confirmacao?: string) => {
       enviadosNaHora.push(estado.enviados.length);
@@ -376,6 +389,7 @@ describe("ação feita: a linha da fila guarda a ação e o texto da confirmaç�
     // teste de quebra: sem o id fixo, a nova tentativa achava a confirmação
     // pelo texto (e um texto igual a dava por enviada sem enviar)
     estado.cancelarAntes = true;
+    montar();
     const r = await sofiaBarberReply(
       "loja-1",
       "conv-1",
@@ -420,6 +434,7 @@ describe("ação feita: a linha da fila guarda a ação e o texto da confirmaç�
 
   it("o texto não foi guardado porque a vez é de outro worker: a confirmação não sai", async () => {
     estado.cancelarAntes = true;
+    montar();
     const registrar = vi.fn(async (confirmacao?: string) => confirmacao === undefined);
     const r = await sofiaBarberReply(
       "loja-1",
@@ -434,6 +449,7 @@ describe("ação feita: a linha da fila guarda a ação e o texto da confirmaç�
 
   it("o registro que falha (banco fora) não impede a confirmação agora", async () => {
     estado.cancelarAntes = true;
+    montar();
     const registrar = vi.fn(async () => {
       throw new Error("caiu");
     });
@@ -524,6 +540,7 @@ describe("reserva do envio por item: a mesma resposta não sai duas vezes (R50)"
 
   it("a confirmação de uma ação feita também passa pela reserva (negada: não sai)", async () => {
     estado.cancelarAntes = true;
+    montar();
     const reservar = vi.fn(async () => "em_andamento");
     const r = await chamar(reservar);
     expect(r).toMatchObject({ ok: false, skipped: "envio_em_andamento" });
@@ -605,12 +622,12 @@ describe("reconferência da reserva logo antes do POST (R50)", () => {
 describe("resposta que saiu sem ficar no Atendimento vai à equipe (R50 lote 3)", () => {
   it.each([
     ["a resposta final", false],
-    ["a confirmação rápida de uma ação feita", true],
+    ["a confirmação de uma ação feita", true],
   ])("%s: a gravação falha, a conversa vai à equipe e nada sai de novo", async (_nome, acao) => {
     // teste de quebra: antes o item só completava, com log e saúde, e a equipe
     // não via a resposta que o cliente recebeu
-    montar({}, { "whatsapp_messages.insert": { message: "banco fora", code: "57P01" } });
     estado.cancelarAntes = acao;
+    montar({}, { "whatsapp_messages.insert": { message: "banco fora", code: "57P01" } });
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
     const r = await sofiaBarberReply(
       "loja-1",

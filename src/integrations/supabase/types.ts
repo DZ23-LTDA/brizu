@@ -17331,6 +17331,41 @@ export type Database = {
         Args: { p_dono: string; p_nome: string }
         Returns: undefined
       }
+      brizu_sofia_proposta_agir: {
+        Args: {
+          _conversation_id: string
+          _mensagem_id: string
+          _posicao: number
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_sofia_proposta_consumir: {
+        Args: {
+          _cancelam: string[]
+          _conversation_id: string
+          _marcam: string[]
+          _mensagem_id: string
+          _shop_id: string
+        }
+        Returns: {
+          itens: Json
+          situacao: string
+        }[]
+      }
+      brizu_sofia_proposta_emitir: {
+        Args: {
+          _client_id: string
+          _conversation_id: string
+          _itens: Json
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_sofia_proposta_enviada: {
+        Args: { _externos: string[]; _proposta_id: string }
+        Returns: boolean
+      }
       brizu_telefone_da_vitrine: { Args: { _shop_id: string }; Returns: string | null }
       brizu_tentar_trava: {
         Args: { p_nome: string; p_segundos: number }
