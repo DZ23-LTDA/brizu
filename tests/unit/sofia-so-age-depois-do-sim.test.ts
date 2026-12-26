@@ -6,7 +6,7 @@
  * dublê com as mesmas situações.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { makeSupabaseMock } from "../setup/supabase-mock";
+import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
 
 type Chamada = { nome: string; args: Record<string, unknown> };
 type Item = Record<string, unknown>;
@@ -35,6 +35,8 @@ const estado = vi.hoisted(() => ({
   naHora: null as string | null,
   /** a equipe assumiu a conversa enquanto a Sofia escrevia: o banco não grava a proposta */
   equipeAssumiu: false,
+  /** a ficha achada pelo número de quem escreve */
+  fichaDoNumero: null as null | { id: string },
   remarcados: [] as unknown[],
   cancelados: [] as unknown[],
 }));
@@ -84,7 +86,7 @@ vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
   ...(await original<typeof import("@/lib/atendimento/ficha-pelo-whatsapp.server")>()),
   vinculoQueVale: vi.fn(async (_l: string, _c: string, _t: string, ficha: string | null) => ficha),
   fichaPeloWhatsApp: vi.fn(async () => ({
-    ficha: null,
+    ficha: estado.fichaDoNumero,
     nacional: null,
     podeCriar: false,
     ambiguo: false,
@@ -108,6 +110,7 @@ vi.mock("@/lib/availability.server", () => ({
   }),
 }));
 
+import { logger } from "@/lib/infra/logger";
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 
 const AG = "00000000-0000-4000-8000-0000000000a1";
@@ -151,6 +154,7 @@ const reservarNoBanco = (p: Record<string, unknown>) => {
 function montar(
   mensagens: Array<{ body: string; direction?: string; media_type?: string }>,
   loja: Record<string, unknown> = {},
+  falhas: Pick<OpcoesSupabaseMock, "erros" | "vazios"> = {},
 ) {
   estado.sb = makeSupabaseMock(
     {
@@ -236,6 +240,7 @@ function montar(
     },
     {
       gravar: true,
+      ...falhas,
       rpc: {
         rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
         brizu_recurso_liberado: () => ({ data: true, error: null }),
@@ -381,6 +386,7 @@ beforeEach(() => {
     reservaRecusa: null,
     naHora: null,
     equipeAssumiu: false,
+    fichaDoNumero: null,
     remarcados: [],
     cancelados: [],
   });
@@ -529,6 +535,34 @@ describe("a proposta", () => {
     expect(estado.enviados).toEqual(["Vou ver."]);
   });
 
+  it("a ficha achada pelo número é ligada à conversa antes da proposta", async () => {
+    montar([{ body: "corte sexta 14:30" }]);
+    estado.sb!.tabelas.whatsapp_conversations![0]!.client_id = null;
+    estado.fichaDoNumero = { id: "ficha-1" };
+    estado.ferramentas = [marcar()];
+    await responder();
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]!.client_id).toBe("ficha-1");
+    expect(estado.proposta!.itens).toEqual([ITEM_MARCAR]);
+  });
+
+  it.each<[string, Pick<OpcoesSupabaseMock, "erros" | "vazios">]>([
+    ["erro do banco", { erros: { "whatsapp_conversations.update": { message: "x" } } }],
+    ["nenhuma linha mudada", { vazios: ["whatsapp_conversations.update"] }],
+  ])("não sai se a conversa não foi ligada à ficha (%s)", async (_caso, falhas) => {
+    montar([{ body: "corte sexta 14:30" }], {}, falhas);
+    estado.sb!.tabelas.whatsapp_conversations![0]!.client_id = null;
+    estado.fichaDoNumero = { id: "ficha-1" };
+    // a segunda ferramenta também recusa: a ficha não ficou na memória da resposta
+    estado.ferramentas = [marcar(), { nome: "cancel_appointment", args: { appointment_id: AG } }];
+    estado.textoDoModelo = "Vou ver.";
+    await responder();
+    const recusa = expect.objectContaining({ ok: false, error: "client_create_failed" });
+    expect(estado.retornos).toEqual([recusa, recusa]);
+    expect(estado.proposta).toBeNull();
+    expect(estado.enviados).toEqual(["Vou ver."]);
+    nadaFeito();
+  });
+
   it.each(["pedido novo", "proposta vencida"])(
     "a equipe assumiu enquanto a Sofia escrevia (%s): não há proposta nem mensagem por cima",
     async (caso) => {
@@ -566,6 +600,37 @@ describe("depois do 'sim'", () => {
       "Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$ 50,00.",
     ]);
   });
+
+  it("guarda o profissional escolhido como preferido", async () => {
+    montar([{ body: "sim" }]);
+    comProposta(ITEM_MARCAR);
+    await responder();
+    expect(estado.sb!.tabelas.clients![0]!.preferred_professional_id).toBe("pro-1");
+  });
+
+  it.each<[string, Pick<OpcoesSupabaseMock, "erros" | "vazios">]>([
+    ["57014", { erros: { "clients.update": { message: "Ana", code: "57014" } } }],
+    ["sem_linha", { vazios: ["clients.update"] }],
+  ])(
+    "preferência não gravada (%s): o horário vale; só o código vai ao log",
+    async (codigo, falhas) => {
+      const aviso = vi.spyOn(logger, "warn").mockImplementation(() => {});
+      try {
+        montar([{ body: "sim" }], {}, falhas);
+        comProposta(ITEM_MARCAR);
+        expect((await responder()).ok).toBe(true);
+        expect(estado.reservas).toHaveLength(1);
+        expect(estado.enviados).toEqual([
+          "Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$ 50,00.",
+        ]);
+        expect(aviso).toHaveBeenCalledWith("[sofia] profissional preferido não gravado", {
+          codigo,
+        });
+      } finally {
+        aviso.mockRestore();
+      }
+    },
+  );
 
   it("remarca e cancela o que foi gravado", async () => {
     montar([{ body: "confirmo" }]);

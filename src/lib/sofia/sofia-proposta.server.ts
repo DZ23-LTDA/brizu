@@ -206,12 +206,21 @@ async function acharFicha(
       };
   }
   if (id) {
-    ctx.conversa.client_id = id;
-    await ctx.sb
+    const { data, error } = await ctx.sb
       .from("whatsapp_conversations")
       .update({ client_id: id })
       .eq("id", ctx.conversaId)
-      .eq("shop_id", ctx.shopId);
+      .eq("shop_id", ctx.shopId)
+      .select("id")
+      .maybeSingle();
+    // sem a conversa ligada à ficha não há proposta: a próxima mensagem tenta de novo
+    if (error || !data) {
+      logger.error("[sofia] conversa não ligada à ficha", {
+        codigo: error ? error.code || "sem_codigo" : "sem_linha",
+      });
+      return { ok: false, error: "client_create_failed", message: "conversa_sem_ficha" };
+    }
+    ctx.conversa.client_id = id;
   }
   return { ok: true, id };
 }

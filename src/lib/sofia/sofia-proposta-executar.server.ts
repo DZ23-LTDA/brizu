@@ -279,12 +279,20 @@ async function marcar(
       : emReais(item.preco);
     const texto = `marcado: ${oQue}, ${preco}${avisoDoPacote(erro)}`;
     if (reserva.situacao === "nova") {
-      if (!item.qualquer && item.pessoa === 1 && ctx.conversa.client_id)
-        await ctx.sb
+      if (!item.qualquer && item.pessoa === 1 && ctx.conversa.client_id) {
+        const { data, error } = await ctx.sb
           .from("clients")
           .update({ preferred_professional_id: item.profissional })
           .eq("id", ctx.conversa.client_id)
-          .eq("shop_id", ctx.shopId);
+          .eq("shop_id", ctx.shopId)
+          .select("id")
+          .maybeSingle();
+        // o horário já está marcado: a falha fica só no registro
+        if (error || !data)
+          logger.warn("[sofia] profissional preferido não gravado", {
+            codigo: error ? error.code || "sem_codigo" : "sem_linha",
+          });
+      }
       const servico = ctx.servicos.find((s) => s.id === item.servico)?.name ?? "Atendimento";
       await anotar(
         ctx,
