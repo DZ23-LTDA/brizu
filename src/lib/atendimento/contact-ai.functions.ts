@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/sofia/ai/ai-router.server";
@@ -217,7 +218,11 @@ Critérios:
         shopId: conv.shop_id,
       });
       if (!result.ok) {
-        return { ok: false, skipped: "ai_error" as const, error: result.error };
+        return {
+          ok: false,
+          skipped: "ai_error" as const,
+          error: mensagemParaONavegador(result.error),
+        };
       }
       const text = result.text;
 
@@ -247,7 +252,6 @@ Critérios:
 
       return { ok: true, ai: parsed };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return { ok: false, skipped: "ai_error" as const, error: msg };
+      return { ok: false, skipped: "ai_error" as const, error: mensagemParaONavegador(err) };
     }
   });

@@ -8,6 +8,7 @@
 // book_appointment_admin direto, que não tem EXECUTE para ninguém (nem service_role):
 // criar agendamento pela Agenda dava "permission denied for function" (lote 001940).
 import { createServerFn } from "@tanstack/react-start";
+import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
@@ -97,7 +98,8 @@ export const bookAppointmentAdmin = createServerFn({ method: "POST" })
     if (error?.code === "40P01") {
       return { ok: false as const, appointment_id: null, error: "try_again" };
     }
-    if (error) return { ok: false as const, appointment_id: null, error: error.message };
+    if (error)
+      return { ok: false as const, appointment_id: null, error: mensagemParaONavegador(error) };
     if (!row) return { ok: false as const, appointment_id: null, error: "empty_response" };
     // horário segurado por uma reserva viva do pagamento online (20261124002310):
     // a tela diz até quando ela vale (só a validade sai daqui, nada do cliente)

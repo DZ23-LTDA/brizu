@@ -6,6 +6,7 @@ import {
 } from "@/lib/atendimento/evolution-message-parse";
 import { logger } from "@/lib/infra/logger";
 import { createServerFn } from "@tanstack/react-start";
+import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -79,7 +80,7 @@ export const evolutionStatus = createServerFn({ method: "POST" })
       const status = await getEvolutionStatus(data.shopId);
       return { ok: true as const, status };
     } catch (e) {
-      return { ok: false as const, error: (e as Error).message };
+      return { ok: false as const, error: mensagemParaONavegador(e) };
     }
   });
 
@@ -256,7 +257,7 @@ export const evolutionLogout = createServerFn({ method: "POST" })
       const status = await disconnectEvolution(data.shopId, context.userId);
       return { ok: true as const, status };
     } catch (e) {
-      return { ok: false as const, error: (e as Error).message };
+      return { ok: false as const, error: mensagemParaONavegador(e) };
     }
   });
 
@@ -417,7 +418,6 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
     }
 
     let messagesInserted = 0;
-    let messagesDebug = "";
     // página de onde continuar (null = histórico inteiro lido)
     // ponto de retomada: até alguma página terminar, é a própria página pedida
     // (falha antes do laço também devolve de onde continuar, nunca "nada")
@@ -456,7 +456,6 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
       const retomarDe = (p: number) => p;
       // até a página terminar, ela mesma é o ponto de retomada (erro no meio = recomeça dela)
       proximaPagina = retomarDe(pagina);
-      let lidas = 0;
       let duracaoUltimaPagina = 0;
       let falhouGravar = false;
       // Ordem da API: mais recentes primeiro. Mensagem nova durante a leitura entra
@@ -494,7 +493,6 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
           break;
         }
         assinaturasVistas.add(assinatura);
-        lidas += registros.length;
         type MsgRow = {
           conversation_id: string;
           shop_id: string;
@@ -610,7 +608,6 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
             count: "exact",
           });
           if (error) {
-            messagesDebug += ` upsertErr=${error.message}`;
             logger.error("[syncHistory] batch upsert msgs:", error.message);
             syncErrors.push("messages_persistence");
             falhouGravar = true;
@@ -646,9 +643,7 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
         pagina += 1;
         proximaPagina = pagina;
       }
-      messagesDebug = `lidas=${lidas} paginas_ate=${pagina} proxima=${proximaPagina ?? "-"} inseridas=${messagesInserted}${messagesDebug}`;
     } catch (e) {
-      messagesDebug = `error: ${(e as Error).message}`;
       logger.error("[syncHistory] findMessages:", (e as Error).message);
       syncErrors.push(
         (e as Error).message.startsWith("conversations_read")
@@ -664,7 +659,6 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
         webhookOk,
         contactsUpserted,
         messagesInserted,
-        messagesDebug,
         importacao,
         // mesmo com erro, de onde continuar (a página que falhou ou a próxima)
         proximaPagina,
@@ -676,7 +670,6 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
       webhookOk,
       contactsUpserted,
       messagesInserted,
-      messagesDebug,
       importacao,
       proximaPagina,
       paginacaoIgnorada,

@@ -2,8 +2,18 @@ import "@/lib/infra/zod-sem-eval";
 import { logger } from "@/lib/infra/logger";
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
+import { erroParaONavegador } from "./lib/infra/erro-para-o-navegador";
 import { renderErrorPage } from "./lib/infra/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+
+/** O que uma server function lança só chega ao navegador limpo (erro-para-o-navegador). Primeiro da fila: vê todos. */
+const erroLimpoMiddleware = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  try {
+    return await next();
+  } catch (erro) {
+    throw erroParaONavegador(erro);
+  }
+});
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -33,6 +43,6 @@ const csrfMiddleware = createCsrfMiddleware({
 });
 
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  functionMiddleware: [erroLimpoMiddleware, attachSupabaseAuth],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

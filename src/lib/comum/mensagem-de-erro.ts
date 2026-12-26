@@ -77,6 +77,19 @@ function desmontar(erro: unknown): Desmontado {
   return { texto: "", codigo: "", extra: "" };
 }
 
+/** Frase escrita pelo próprio Brizu, em português e sem texto técnico? */
+export function ehTextoDoBrizu(texto: string): boolean {
+  if (TEXTO_TECNICO.test(texto) || CODIGO_CRU.test(texto)) return false;
+  // sem palavra que marque o português ("Muitas tentativas. Aguarde um instante."): frase inteira, sem dado
+  return PORTUGUES.test(texto) || (!INGLES.test(texto) && /^[A-ZÀ-Ú][^\d@"'=]*[.!?]$/.test(texto));
+}
+
+/** O erro é a recusa de loja em modo de leitura? */
+export function lojaSoLeitura(erro: unknown): boolean {
+  const { texto, codigo, extra } = desmontar(erro);
+  return MARCAS_SO_LEITURA.test(`${codigo} ${texto} ${extra}`);
+}
+
 export function mensagemDeErroParaTela(
   erro: unknown,
   padrao: string = ERRO_PADRAO,
@@ -96,7 +109,8 @@ export function mensagemDeErroParaTela(
   if (codigo === "42501" || MARCAS_SEM_PERMISSAO.test(tudo)) return AVISO_SEM_PERMISSAO;
   if (MARCAS_REDE.test(texto)) return AVISO_SEM_CONEXAO;
   const limpo = texto.trim();
-  if (!limpo) return padrao;
+  // a frase geral do servidor (erro-para-o-navegador) não diz mais que a da tela
+  if (!limpo || limpo === ERRO_PADRAO) return padrao;
   if (TEXTO_TECNICO.test(limpo) || CODIGO_CRU.test(limpo)) return padrao;
   if (INGLES.test(limpo) && !PORTUGUES.test(limpo)) return padrao;
   return limpo;

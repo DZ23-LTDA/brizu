@@ -11,6 +11,7 @@
  */
 import { ambienteDoProcesso } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
+import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type {
@@ -587,7 +588,10 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
       email: u.user.email,
     });
     if (error || !link?.properties)
-      return { ok: false as const, error: error?.message ?? "Falha ao gerar sessão" };
+      return {
+        ok: false as const,
+        error: error ? mensagemParaONavegador(error) : "Falha ao gerar sessão",
+      };
 
     return {
       ok: true as const,

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/sofia/ai/ai-router.server";
@@ -85,14 +86,14 @@ Responda APENAS com a sugestão de mensagem pronta para enviar. Sem aspas, sem m
         feature: "conversation_copilot_suggest",
         shopId: conv.shop_id,
       });
-      if (!result.ok) return { ok: false as const, error: result.error ?? "ai_error" };
+      if (!result.ok)
+        return { ok: false as const, error: mensagemParaONavegador(result.error ?? "ai_error") };
       const suggestion = result.text
         .trim()
         .replace(/^["'`]+|["'`]+$/g, "")
         .slice(0, 800);
       return { ok: true as const, suggestion };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return { ok: false as const, error: msg };
+      return { ok: false as const, error: mensagemParaONavegador(err) };
     }
   });

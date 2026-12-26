@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { semDadoPessoal } from "@/lib/infra/erro-para-o-navegador";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
 import { logger } from "@/lib/infra/logger";
@@ -338,7 +339,8 @@ export const platformHealthSnapshot = createServerFn({ method: "GET" })
           service: label,
           status: "down" as const,
           latency_ms: Date.now() - t0,
-          message: e instanceof Error ? e.message : String(e),
+          // só a dona da plataforma vê, e o motivo técnico é o que ela precisa
+          message: semDadoPessoal(e instanceof Error ? e.message : String(e)),
         };
       }
     };

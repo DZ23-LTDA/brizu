@@ -4,6 +4,7 @@ import { avisoDeFaltaCobrada } from "@/lib/atendimento/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria
 import { createServerFn } from "@tanstack/react-start";
+import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -323,7 +324,7 @@ export const attachClientPaymentMethod = createServerFn({ method: "POST" })
       .from("clients")
       .update({ default_payment_method_id: data.paymentMethodId })
       .eq("id", data.clientId);
-    if (error) return { error: error.message } as const;
+    if (error) return { error: mensagemParaONavegador(error) } as const;
     return { ok: true } as const;
   });
 
