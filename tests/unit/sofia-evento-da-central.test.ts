@@ -50,9 +50,9 @@ describe("evento remontado para a central da Sofia", () => {
     expect(filtros).toContain("whatsapp_conversations.shop_id=loja-a");
     // os ids citados que a fila guarda (3350) são só do banco: não vão para a central
     const comCitadas = { ...guardado, citadas: [{ stanzaId: "ext-z" }] };
-    await expect(eventoDaCentral(item, comCitadas)).resolves.toEqual(
-      await eventoDaCentral(item, guardado),
-    );
+    // uma chamada por vez: duas ao mesmo tempo fariam o vitest entregar o módulo de verdade no lugar do simulado
+    const semCitadas = await eventoDaCentral(item, guardado);
+    expect(await eventoDaCentral(item, comCitadas)).toEqual(semCitadas);
     // a mensagem tem de ser recebida e da mesma conversa do item: nunca o texto de um com o telefone de outro
     expect(filtros).toContain("whatsapp_messages.conversation_id=conversa-a");
     expect(filtros).toContain("whatsapp_messages.direction=inbound");
