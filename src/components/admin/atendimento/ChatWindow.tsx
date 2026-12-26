@@ -24,6 +24,7 @@ import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 import { AudioRecebido } from "./audio-recebido";
 import { NomeDoArquivo } from "./nome-de-arquivo";
+import { ReenviarMensagem } from "./reenviar-mensagem";
 import type { AvisoDeMidia } from "./avisos-de-midia";
 import {
   WHATSAPP_MEDIA_MIME_TYPES,
@@ -694,14 +695,13 @@ export function ChatWindow({
                     !msg.media_type &&
                     isOwnedByMe &&
                     avisoDeEnvio(msg.error) !== AVISO_DE_ENVIO_INCERTO ? (
-                    <button
-                      type="button"
-                      className="mt-1 font-semibold underline underline-offset-2"
-                      onClick={() => onRetry({ id: msg.id, body: msg.body! })}
+                    <ReenviarMensagem
+                      mensagem={{ id: msg.id, body: msg.body }}
+                      conversationId={selectedConv.id}
+                      shopId={shopId}
+                      onRetry={onRetry}
                       disabled={sendPending}
-                    >
-                      Tentar novamente
-                    </button>
+                    />
                   ) : null}
                 </div>
               )}

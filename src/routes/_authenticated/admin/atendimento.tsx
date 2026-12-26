@@ -263,7 +263,12 @@ function AtendimentoPage() {
 
   const sendMut = useMutation({
     mutationFn: (
-      input: Alvo & { body: string; clientRequestId: string; versaoDoClique?: number },
+      input: Alvo & {
+        body: string;
+        clientRequestId: string;
+        reenvioDe?: string;
+        versaoDoClique?: number;
+      },
     ) =>
       exigirConversaDaLoja(input) ??
       send({
@@ -272,6 +277,7 @@ function AtendimentoPage() {
           shopId: input.shopId,
           body: input.body,
           clientRequestId: input.clientRequestId,
+          reenvioDe: input.reenvioDe,
         },
       }),
     onSuccess: (_r, input) => {
@@ -290,6 +296,8 @@ function AtendimentoPage() {
       toast.error(mensagemDeErroParaTela(error, "Falha ao enfileirar mensagem."));
       // reenviada por outra pessoa: a conversa mostra a mensagem dela
       qc.invalidateQueries({ queryKey: ["atend-msgs", input.shopId, input.conversationId] });
+      // o link deixou de valer entre a pergunta e o toque: o botão dá lugar à frase
+      qc.invalidateQueries({ queryKey: ["atend-link", input.shopId] });
     },
   });
 
@@ -495,7 +503,12 @@ function AtendimentoPage() {
               onRetry={({ id, body }) =>
                 // reenvio de uma mensagem antiga: não mexe no rascunho da caixa
                 comAlvo((alvo) =>
-                  sendMut.mutate({ ...alvo, body, clientRequestId: idDoReenvio(id) }),
+                  sendMut.mutate({
+                    ...alvo,
+                    body,
+                    clientRequestId: idDoReenvio(id),
+                    reenvioDe: id,
+                  }),
                 )
               }
               sendPending={sendMut.isPending}

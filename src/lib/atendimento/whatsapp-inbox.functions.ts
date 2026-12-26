@@ -2,20 +2,27 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { LINK_QUE_NAO_VALE, temLinkEscondido } from "@/lib/atendimento/aviso-de-envio";
+import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import {
   conversaDaLoja,
   RECUSA_CONFERENCIA,
   RECUSA_OUTRA_LOJA,
 } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
-const SendSchema = z.object({
-  conversationId: z.string().uuid(),
-  // a loja que a tela está operando (a conversa tem de ser dela)
-  shopId: z.string().uuid(),
-  clientRequestId: z.string().uuid(),
-  body: z.string().min(1).max(4000),
-  templateId: z.string().uuid().optional(),
-});
+const SendSchema = z
+  .object({
+    conversationId: z.string().uuid(),
+    // a loja que a tela está operando (a conversa tem de ser dela)
+    shopId: z.string().uuid(),
+    clientRequestId: z.string().uuid(),
+    // "Tentar novamente": a mensagem que não saiu
+    reenvioDe: z.string().uuid().optional(),
+    body: z.string().min(1).max(4000),
+    templateId: z.string().uuid().optional(),
+  })
+  // o reenvio tem um id só para a equipe toda: é ele que impede o envio repetido
+  .refine((d) => !d.reenvioDe || d.clientRequestId === idDoReenvio(d.reenvioDe));
 
 /**
  * Envio por WhatsApp não tinha nenhum freio, embora o limitador exista e seja
@@ -58,13 +65,29 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
 
     await assertSendAllowed(userId, conv.shop_id);
 
+    // O código do link não fica na mensagem: o texto inteiro vem do servidor, e só com o link valendo
+    // agora. Escondido numa mensagem nova (texto copiado da conversa), não há o que recuperar.
+    let corpo = data.body;
+    if (temLinkEscondido(corpo)) {
+      const { textoComLinkQueAbre } = await import("@/lib/atendimento/reenvio-com-link.server");
+      const inteiro =
+        data.reenvioDe &&
+        (await textoComLinkQueAbre({
+          mensagemId: data.reenvioDe,
+          conversaId: conv.id,
+          shopId: conv.shop_id,
+        }));
+      if (!inteiro) throw new Error(LINK_QUE_NAO_VALE);
+      corpo = inteiro;
+    }
+
     // 2. Persist message + domain event + outbox atomically. The request only
     // confirms QUEUED; the worker changes it to sent after a provider receipt.
     // `clientRequestId` makes a network replay idempotent.
     const { error: queueError } = await supabase.rpc("enqueue_whatsapp_reply", {
       _conversation_id: conv.id,
       _message_id: data.clientRequestId,
-      _body: data.body,
+      _body: corpo,
       _template_id: data.templateId ?? null,
     } as never);
     if (queueError) {
@@ -98,6 +121,35 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
     if (messageError) throw new Error(messageError.message);
 
     return { message, ok: true as const, queued: true as const, error: null };
+  });
+
+/** Se o link do horário da mensagem que não saiu ainda abre: a tela só oferece o reenvio que pode sair. */
+export const linkDaMensagemAbre = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        shopId: z.string().uuid(),
+        messageId: z.string().uuid(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const conversa = await conversaDaLoja<{ id: string; shop_id: string }>(
+      context.supabase,
+      context.userId,
+      data.conversationId,
+      data.shopId,
+      "id, shop_id",
+    );
+    const { textoComLinkQueAbre } = await import("@/lib/atendimento/reenvio-com-link.server");
+    const texto = await textoComLinkQueAbre({
+      mensagemId: data.messageId,
+      conversaId: conversa.id,
+      shopId: conversa.shop_id,
+    });
+    return { abre: texto !== null };
   });
 
 /**

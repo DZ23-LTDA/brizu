@@ -27,6 +27,15 @@ export const AVISO_DE_ENVIO_INCERTO =
 export const NINGUEM_RESPONDEU =
   "Esta mensagem não foi enviada, e o cliente está sem resposta. Assuma a conversa e responda.";
 
+/** No lugar de "Tentar novamente", quando a mensagem levava um link do horário que não abre mais. */
+export const LINK_QUE_NAO_VALE =
+  "Esta mensagem tinha o link do horário, que não vale mais. Escreva uma nova, sem o link.";
+
+/** O banco troca o código do link por "…" na mensagem guardada (brizu_esconder_codigo_do_link). */
+export function temLinkEscondido(corpo: string): boolean {
+  return corpo.includes("/horario#t=…");
+}
+
 const FRASES = new Set<string>([
   ...Object.values(AVISOS_DE_ENVIO),
   AVISO_DE_ENVIO_PERMANENTE,

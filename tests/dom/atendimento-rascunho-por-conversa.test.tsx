@@ -9,7 +9,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
-import { AVISO_DE_ENVIO_INCERTO, AVISOS_DE_ENVIO } from "@/lib/atendimento/aviso-de-envio";
+import {
+  AVISO_DE_ENVIO_INCERTO,
+  AVISOS_DE_ENVIO,
+  LINK_QUE_NAO_VALE,
+} from "@/lib/atendimento/aviso-de-envio";
 import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 
@@ -62,6 +66,7 @@ const mocks = vi.hoisted(() => ({
   enfileirados: {} as Record<string, PedidoNoBanco[]>,
   seq: 0,
   send: vi.fn(),
+  linkAbre: vi.fn(),
   suggest: vi.fn(),
   assume: vi.fn(),
   release: vi.fn(),
@@ -92,6 +97,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/atendimento/whatsapp-inbox.functions", () => ({
   sendWhatsAppReply: { __impl: (...a: unknown[]) => mocks.send(...a) },
+  linkDaMensagemAbre: { __impl: (...a: unknown[]) => mocks.linkAbre(...a) },
   markConversationRead: { __impl: async () => ({ ok: true }) },
 }));
 vi.mock("@/lib/atendimento/contact-ai.functions", () => ({
@@ -296,6 +302,7 @@ beforeEach(() => {
   mocks.enfileirados = {};
   mocks.seq = 0;
   mocks.send.mockReset().mockResolvedValue({ ok: true });
+  mocks.linkAbre.mockReset();
   mocks.suggest.mockReset();
   mocks.assume.mockReset();
   mocks.release.mockReset();
@@ -682,8 +689,39 @@ describe("Atendimento: mensagem que não saiu", () => {
       shopId: LOJA_A,
       body: "Olá!",
       clientRequestId: idDoReenvio(FALHOU),
+      reenvioDe: FALHOU,
     };
     expect(pedidos).toEqual([pedido, pedido]);
+  });
+
+  describe("com o link do horário (o código fica escondido)", () => {
+    const comLink = { body: "Confirme: https://brizu.test/horario#t=…" };
+    const abrirConversa = async () => {
+      mocks.mensagens = [{ ...enviada(comLink), conversation_id: CONV_A, shop_id: LOJA_A }];
+      montar();
+      await abrir("Ana");
+    };
+
+    it("o link não abre mais: a frase no lugar do botão", async () => {
+      mocks.linkAbre.mockResolvedValue({ abre: false });
+      await abrirConversa();
+      expect(await screen.findByText(LINK_QUE_NAO_VALE)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+      expect(mocks.linkAbre).toHaveBeenCalledWith({
+        data: { conversationId: CONV_A, shopId: LOJA_A, messageId: FALHOU },
+      });
+    });
+
+    it("deixou de valer entre a pergunta e o toque: o botão dá lugar à frase", async () => {
+      mocks.linkAbre.mockResolvedValueOnce({ abre: true }).mockResolvedValue({ abre: false });
+      mocks.send.mockRejectedValue(new Error(LINK_QUE_NAO_VALE));
+      await abrirConversa();
+      const botao = await screen.findByRole("button", { name: "Tentar novamente" });
+      await waitFor(() => expect(botao).not.toBeDisabled());
+      fireEvent.click(botao);
+      expect(await screen.findByText(LINK_QUE_NAO_VALE)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+    });
   });
 
   it.each([null, "image"])("pode ter saído (mídia: %s): pede para conferir, sem botão", (midia) => {
