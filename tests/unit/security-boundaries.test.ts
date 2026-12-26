@@ -122,6 +122,33 @@ describe("security boundaries", () => {
     expect(fontes.filter((f) => f.includes("*"))).toEqual(["https://*.google-analytics.com"]);
   });
 
+  it("CSP: script embutido só com o código desta resposta; sem código, nenhum (R64, A10)", async () => {
+    const { withHtmlSecurityHeaders } = await import("@/server");
+    const html = () => new Response("<html></html>", { headers: { "content-type": "text/html" } });
+    const scripts = (r: Response) =>
+      /script-src ([^;]*)/.exec(r.headers.get("content-security-policy")!)![1]!.split(" ");
+    expect(scripts(withHtmlSecurityHeaders(html(), "abc="))).toContain("'nonce-abc='");
+    for (const r of [withHtmlSecurityHeaders(html(), "abc="), withHtmlSecurityHeaders(html())]) {
+      expect(scripts(r)).not.toContain("'unsafe-inline'");
+      expect(scripts(r)).not.toContain("'unsafe-eval'");
+    }
+    expect(scripts(withHtmlSecurityHeaders(html())).join(" ")).not.toContain("nonce");
+  });
+
+  it("a página com código não vai a cache compartilhado; arquivo e no-store seguem como estão", async () => {
+    const { semCacheCompartilhado } = await import("@/server");
+    const cache = (tipo: string, valor?: string) =>
+      semCacheCompartilhado(
+        new Response("x", {
+          headers: { "content-type": tipo, ...(valor ? { "cache-control": valor } : {}) },
+        }),
+      ).headers.get("cache-control");
+    expect(cache("text/html; charset=utf-8")).toBe("private, no-cache");
+    expect(cache("text/html", "public, max-age=300, s-maxage=600")).toBe("private, no-cache");
+    expect(cache("text/html", "no-store, private")).toBe("no-store, private");
+    expect(cache("text/css", "public, max-age=60")).toBe("public, max-age=60");
+  });
+
   it("mídia: só da própria página, o blob do áudio recebido incluído", async () => {
     const { withHtmlSecurityHeaders } = await import("@/server");
     const csp = withHtmlSecurityHeaders(

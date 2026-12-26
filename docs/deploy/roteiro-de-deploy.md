@@ -1831,6 +1831,24 @@ destino da conversa gravada e só envia o texto ou a legenda se forem os da mens
 - **Voltar atrás:** `docs/deploy/rollback/20261124003332-desfaz-fila-de-eventos-so-pelo-servidor.sql` REABRE a falha. Voltar
   o app não exige rodá-lo.
 
+### 1.89 Script da página só com o código da resposta (CSP com nonce, sem migração, R64)
+
+O servidor sorteia um código por página e só o script que o traz roda. Um script que alguém consiga pôr no HTML não roda.
+
+- **Cache:** toda página sai com `Cache-Control: private, no-cache`. Se houver Cloudflare na frente, não pode existir regra
+  "Cache Everything" nem regra que ignore o cabeçalho de origem para HTML: uma página guardada iria com código velho, igual
+  para todo mundo. O Traefik do Coolify não guarda página.
+- **Depois do app:** `curl -sI https://brizu.com.br/ | grep -iE 'content-security-policy|cache-control'` duas vezes. O
+  `nonce-...` tem de mudar de uma para a outra, e `script-src` não pode ter `unsafe-inline`. Abra a página inicial, um
+  agendamento e o painel com o console do navegador aberto: nenhuma linha "Refused to execute".
+- **Google Tag Manager, a dona confere:** no contêiner do GTM, em Tags, procure as do tipo "HTML personalizado". Elas são
+  BLOQUEADAS, porque o código delas não tem o nonce; e variável do tipo "JavaScript personalizado" já não rodava. As tags do
+  próprio Google (GA4, conversão) seguem funcionando. Se alguma HTML personalizado for necessária, troque pela tag oficial
+  ou por um modelo da galeria: a regra não é afrouxada por causa dela.
+- **Aplicativo:** abre a página do servidor, então recebe a regra junto. Num Android antigo, abra o app e confira login e
+  notificação.
+- **Voltar atrás:** só o app.
+
 ### 1.95 Fila de eventos: retomada do que não começou (A3, sem migração)
 
 O app novo devolve à fila o evento reservado (`PROCESSING`) cuja entrega não começou, pela coluna

@@ -1,5 +1,7 @@
+import "@/lib/infra/zod-sem-eval";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { nonceDoPedido } from "@/lib/infra/nonce-do-pedido";
 import { routeTree } from "./routeTree.gen";
 
 /**
@@ -25,6 +27,8 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
+    // CSP: o TanStack põe este código em todo script que escreve na página
+    ssr: { nonce: nonceDoPedido() },
     scrollRestoration: true,
     defaultPreload: "intent",
     // Reaproveita o resultado do preload por 30s em vez de refazer tudo no clique.

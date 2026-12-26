@@ -1,8 +1,11 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomBytes } from "node:crypto";
 import { comprimirResposta } from "@/lib/infra/compressao-http";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { isCanonicalHost } from "@/lib/infra/canonical-host";
 import { MARCA } from "@/lib/infra/marca";
+import { registrarNonceDoPedido } from "@/lib/infra/nonce-do-pedido";
 import "./lib/infra/error-capture";
 
 import { consumeLastCapturedError } from "./lib/infra/error-capture";
@@ -13,6 +16,10 @@ type ServerEntry = {
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
+
+/** O código da CSP do pedido em curso, para o roteador e a página o lerem. */
+const nonceEmCurso = new AsyncLocalStorage<string>();
+registrarNonceDoPedido(() => nonceEmCurso.getStore());
 
 const HASHED_BUILD_ASSET = /^\/assets\//;
 const PUBLIC_MEDIA_ASSET = /^\/(?:brand|images|marketing|screenshots)\//;
@@ -182,7 +189,20 @@ function recriar(response: Response, headers: Headers): Response {
   });
 }
 
-export function withHtmlSecurityHeaders(response: Response): Response {
+/**
+ * A página leva um código que só vale para ela (CSP): nenhum cache compartilhado
+ * pode entregá-la a outra pessoa, e o navegador confere antes de reusar. Depois da
+ * compressão, que não comprime resposta `private` (BREACH, compressao-http.ts).
+ */
+export function semCacheCompartilhado(response: Response): Response {
+  if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+  if (/\bno-store\b/i.test(response.headers.get("cache-control") ?? "")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", "private, no-cache");
+  return recriar(response, headers);
+}
+
+export function withHtmlSecurityHeaders(response: Response, nonce?: string): Response {
   // Status < 200 (ex.: 101 do websocket) não pode ser recriado: segue como veio.
   if (response.status < 200) return response;
   if (!(response.headers.get("content-type") ?? "").includes("text/html")) {
@@ -210,9 +230,8 @@ export function withHtmlSecurityHeaders(response: Response): Response {
    * ssl.gstatic.com (imagens) e ldenvqayxdgxkiawcgqu.supabase.co (callback OAuth).
    *
    * `connect-src` lista o MENOR conjunto que cobre isso: sem `*`, sem dominio
-   * curinga. `'unsafe-inline'` em script/style e necessario porque o runtime de SSR
-   * injeta script e estilo inline -- restringir isso exige nonce por resposta, que
-   * e uma mudanca maior e nao cabe aqui.
+   * curinga. Script embutido so roda com o codigo sorteado para esta resposta
+   * (`nonce`); sem codigo, nenhum roda. `'unsafe-inline'` fica so em estilo.
    *
    * Brizu: o endereco do Supabase NAO fica mais fixo aqui (era o projeto de nuvem
    * antigo). Vem da configuracao do build/servidor (`supabaseOrigem`), e entra em
@@ -228,7 +247,7 @@ export function withHtmlSecurityHeaders(response: Response): Response {
     "object-src 'none'",
     "frame-ancestors 'none'",
     // GTM/GA: só usados depois do aceite de cookies (src/lib/conta/consentimento.ts)
-    "script-src 'self' https://accounts.google.com https://www.googletagmanager.com https://challenges.cloudflare.com 'unsafe-inline'",
+    `script-src 'self'${nonce ? ` 'nonce-${nonce}'` : ""} https://accounts.google.com https://www.googletagmanager.com https://challenges.cloudflare.com`,
     "style-src 'self' https://accounts.google.com 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "frame-src https://accounts.google.com https://challenges.cloudflare.com",
@@ -291,23 +310,30 @@ export default {
 
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const nonce = randomBytes(16).toString("base64");
+      const response = await nonceEmCurso.run(nonce, () => handler.fetch(request, env, ctx));
       const normalized = await normalizeCatastrophicSsrResponse(response);
       // G6 item 9: HTML do SSR e JSON comprimidos aqui, sem depender do proxy
       // síncrono: uma falha ao montar a compressão cai no catch abaixo
-      return comprimirResposta(
-        request,
-        withHtmlSecurityHeaders(
-          withNonCanonicalNoindex(request, withPublicCacheHeaders(request, normalized)),
+      return semCacheCompartilhado(
+        comprimirResposta(
+          request,
+          withHtmlSecurityHeaders(
+            withNonCanonicalNoindex(request, withPublicCacheHeaders(request, normalized)),
+            nonce,
+          ),
         ),
       );
     } catch (error) {
       logger.error("SSR fetch failed", error);
-      return withHtmlSecurityHeaders(
-        new Response(renderErrorPage(), {
-          status: 500,
-          headers: { "content-type": "text/html; charset=utf-8" },
-        }),
+      // página sem script nenhum: vai sem código, e a CSP então barra todo script embutido
+      return semCacheCompartilhado(
+        withHtmlSecurityHeaders(
+          new Response(renderErrorPage(), {
+            status: 500,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+        ),
       );
     }
   },

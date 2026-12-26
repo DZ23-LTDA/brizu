@@ -1,3 +1,4 @@
+import "@/lib/infra/zod-sem-eval";
 import { logger } from "@/lib/infra/logger";
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 

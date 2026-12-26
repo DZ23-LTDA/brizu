@@ -7,7 +7,7 @@
  * Os atalhos e as marcas são links de verdade (funcionam sem JavaScript). O campo usa o
  * primitivo de comandos do projeto (ui/command), o mesmo da busca de cliente da agenda.
  */
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { LocateFixed, X } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -90,6 +90,7 @@ export function EscolhaDeCidade({
   aoUsarLocalizacao: () => void;
 }) {
   const navigate = useNavigate();
+  const nonce = useRouter().options.ssr?.nonce;
   const idBase = useId();
   const idPergunta = useId();
   const campo = useRef<HTMLInputElement>(null);
@@ -454,7 +455,11 @@ export function EscolhaDeCidade({
         </div>
         {/* só no HTML do servidor este script roda (antes da primeira pintura) */}
         {ofereceContinuar ? (
-          <script dangerouslySetInnerHTML={{ __html: scriptDaCidadeLembrada(ID_DO_BLOCO) }} />
+          <script
+            nonce={nonce}
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{ __html: scriptDaCidadeLembrada(ID_DO_BLOCO) }}
+          />
         ) : null}
       </header>
 

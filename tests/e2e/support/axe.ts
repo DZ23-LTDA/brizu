@@ -13,6 +13,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { anonimizarCaminho } from "../../support/rotas-do-app";
 import AxeBuilder from "@axe-core/playwright";
+import { semScriptBloqueado, vigiarScriptsBloqueados } from "./csp";
 import {
   expect,
   test,
@@ -75,6 +76,7 @@ export async function abrirContexto(
     },
     { tema, chave: CHAVE_CONSENTIMENTO },
   );
+  await vigiarScriptsBloqueados(ctx);
   return ctx;
 }
 
@@ -159,6 +161,8 @@ export async function conferirAxe(page: Page, rotulo: string) {
   const { violations, passes, incomplete } = await new AxeBuilder({ page })
     .withTags(TAGS)
     .analyze();
+  // toda tela que passa pelo axe também passa pela CSP: nenhum script do app bloqueado
+  await semScriptBloqueado(page, rotulo);
   // sem falso verde: o scanner precisa ter conferido alguma coisa
   expect(passes.length, `${rotulo}: o axe não conferiu nada`).toBeGreaterThan(0);
   const achados = violations.map((v) => ({

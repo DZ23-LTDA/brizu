@@ -5,7 +5,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), sugerir: vi.fn() }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mocks.navigate,
+  useRouter: () => ({ options: {} }),
+}));
 vi.mock("@/lib/marketplace/cidades-do-catalogo.functions", () => ({
   buscarSugestoesDeCidade: mocks.sugerir,
 }));

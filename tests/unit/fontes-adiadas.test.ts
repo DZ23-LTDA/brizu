@@ -707,7 +707,7 @@ describe("o script do <head> por rota e o módulo da troca fora do bundle da rai
       /useState\(\(\) => scriptDasFontes\(router\.state\.location\.pathname\)\)/,
     );
     expect(raiz).toMatch(
-      /\{scriptFontes \? <script dangerouslySetInnerHTML=\{\{ __html: scriptFontes \}\} \/> : null\}/,
+      /\{scriptFontes \? \(\s*<script\s+nonce=\{nonce\}\s+suppressHydrationWarning\s+dangerouslySetInnerHTML=\{\{ __html: scriptFontes \}\}\s*\/>\s*\) : null\}/,
     );
     // nenhum import estático da troca em partes nem dos blocos: só o import()
     for (const fonte of [raiz, modulo]) {

@@ -301,6 +301,8 @@ E2E_ROTAS_FONTES="/agendar/$E2E_BOOK_SLUG,/$E2E_BOOK_SLUG" E2E_VITRINE_FONTES="/
 # o CSS vem no HTML e não volta por link no /agendar da loja nem na página da loja
 # (celular, depois dos pedaços sob demanda): zero <link> de estilo, zero pedido de .css
 $PW test tests/e2e/css-no-html-com-banco.spec.ts --project=mobile-chromium --retries=0
+# CSP com nonce na página da loja e no /agendar: nenhum script do app bloqueado, e o embutido por um ataque não roda
+$PW test tests/e2e/csp-nonce.spec.ts --project=mobile-chromium --retries=0
 # TEC-23: dois visitantes disputam a mesma vaga, no celular e no computador
 if command -v cygpath > /dev/null 2>&1; then
   export E2E_RESULTADO_DISPUTA="$(cygpath -m "$SAIDA")/disputa.txt"

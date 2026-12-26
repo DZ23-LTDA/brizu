@@ -216,6 +216,9 @@ export const Route = createRootRouteWithContext<{
 
 function RootShell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  // CSP: só o script com este código roda. O navegador o esconde depois de ler, daí o
+  // suppressHydrationWarning nos scripts abaixo
+  const nonce = router.options.ssr?.nonce;
   // o script das fontes adiadas da rota em que a página abriu (vazio nas que não
   // adiam): o servidor e a hidratação leem o mesmo caminho, e a escolha não muda
   // ao navegar, porque o script só roda na carga da página (src/lib/fontes-adiadas.ts)
@@ -244,10 +247,22 @@ function RootShell({ children }: { children: ReactNode }) {
         */}
 
         {/* app nativo: marca <html data-app-nativo> antes da primeira pintura (src/lib/infra/app-nativo.ts) */}
-        <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARCA_APP_NATIVO }} />
-        {/* /agendar, home e funcionalidades no celular: fontes da marca depois da hidratação, marca <html data-fontes> antes da primeira pintura (src/lib/fontes-adiadas.ts) */}
-        {scriptFontes ? <script dangerouslySetInnerHTML={{ __html: scriptFontes }} /> : null}
         <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: SCRIPT_MARCA_APP_NATIVO }}
+        />
+        {/* /agendar, home e funcionalidades no celular: fontes da marca depois da hidratação, marca <html data-fontes> antes da primeira pintura (src/lib/fontes-adiadas.ts) */}
+        {scriptFontes ? (
+          <script
+            nonce={nonce}
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{ __html: scriptFontes }}
+          />
+        ) : null}
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
