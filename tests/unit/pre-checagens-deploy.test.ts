@@ -40,7 +40,9 @@ describe("pré-checagens do deploy", () => {
       // as duas únicas instruções que não são SELECT/WITH: abrem e desfazem a
       // transação somente leitura
       .replace("BEGIN TRANSACTION READ ONLY;", "")
-      .replace(/ROLLBACK;\s*$/, "");
+      .replace(/ROLLBACK;\s*$/, "")
+      // a lista das rotinas é só texto comparado: o nome de uma delas pode ter "do"
+      .replace(/\('[a-z0-9-]+', '[^']+', '[0-9a-f]{32}'\)/g, "");
     expect([...codigo.matchAll(proibidas)].map((m) => m[0])).toEqual([]);
   });
 

@@ -42,6 +42,7 @@ const estado = vi.hoisted(() => ({
   comandaAberta: { data: [], error: null } as { data: unknown; error: unknown },
   surveySentAt: null as string | null,
   statusDoAtendimento: "completed",
+  mensagensGravadas: [] as unknown[],
   limitePermite: true,
   respostaDoEnvio: { sent: true } as { sent: boolean; skipped?: string },
   envioLanca: false,
@@ -164,8 +165,9 @@ function construtor(tabela: string) {
     estado.efeitos.push(`upsert:${tabela}`);
     return q;
   };
-  q.insert = () => {
+  q.insert = (linha: unknown) => {
     estado.efeitos.push(`insert:${tabela}`);
+    if (tabela === "whatsapp_messages") estado.mensagensGravadas.push(linha);
     return Object.assign(Promise.resolve({ error: null }), { select: () => q });
   };
   q.single = async () => {
@@ -199,7 +201,12 @@ function construtor(tabela: string) {
         return estado.erroDosPagamentos
           ? { data: null, error: estado.erroDosPagamentos }
           : { data: estado.pagamentos, error: null };
-      if (!gravando) return { data: [], error: null };
+      // a vigia do teste de voz só segue se achar na conversa a fala que o teste gravou
+      if (!gravando)
+        return {
+          data: tabela === "whatsapp_messages" ? estado.mensagensGravadas : [],
+          error: null,
+        };
       if (novaMarca !== undefined && estado.entreLeituraEMarca) {
         const outro = estado.entreLeituraEMarca;
         estado.entreLeituraEMarca = null;
@@ -442,6 +449,7 @@ const PROVAS_DE_SERVIDOR: Record<string, (papel: string) => Promise<boolean>> = 
     return estado.efeitos.includes("enviou_whatsapp");
   },
   async teste_de_voz_por_whatsapp(papel) {
+    estado.mensagensGravadas = [];
     await chamar(sendSofiaWhatsAppVoiceTest, { shop_id: LOJA, phone: "11999990000" }, papel);
     return estado.efeitos.includes("sofia_respondeu");
   },
