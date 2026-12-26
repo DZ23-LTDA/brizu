@@ -4090,7 +4090,7 @@ ficha do cliente (1.106).
   avisam falha).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003336-desfaz-telas-de-quem-herdou.sql`, que
   REABRE o cadastro e o histórico à conta ligada só pelo telefone.
-- **Falta antes de ir ao principal:** a 3434 (ou barreira própria). Na conta nascida do WhatsApp, quem recebe o
+- **Falta antes de ir ao principal:** a 3378 (ou barreira própria). Na conta nascida do WhatsApp, quem recebe o
   número entra na mesma conta e lê tudo o que o dono antigo marcou.
 
 ### 1.167 Cupom não fiscal (migração 003427)
@@ -4100,7 +4100,7 @@ O recibo da comanda vira cupom em A4 e em bobina de 80 e 58 mm, com razão socia
 
 - **Ordem:** a migração ANTES do app (sem ela o recibo da equipe não é gerado). A 003430 depende desta.
 - **Voltar atrás:** primeiro o app e a 003430, depois `docs/deploy/rollback/20261124003427-desfaz-emitente-do-cupom.sql`.
-- **Não provado:** impressora térmica física, largura útil das bobinas e impressão dentro do aplicativo.
+- **Não provado:** impressora térmica física, largura útil das bobinas e impressão dentro do aplicativo. Passo a passo para conferir: `docs/deploy/teste-de-impressao-do-cupom.md`.
 
 ### 1.170 Recibo na conta do cliente (migração 003430)
 
@@ -4108,7 +4108,7 @@ No histórico, quem fez o agendamento com a própria conta abre o recibo da coma
 atendeu, o que já foi devolvido e o CNPJ quando cadastrado. Ficha ligada pelo telefone não dá acesso. Plano vencido
 não esconde.
 
-- **Falta antes de ir ao principal:** a 3434 (ou barreira própria), junto com a 003336. Conta nascida do WhatsApp
+- **Falta antes de ir ao principal:** a 3378 (ou barreira própria), junto com a 003336. Conta nascida do WhatsApp
   é a mesma para quem recebe o número, e hoje essa pessoa lê recibos e histórico do dono antigo.
 - **Pendente com a 3310:** pagamento contestado no cartão aparece no recibo como pago; o recibo tem de dizer
   "em contestação".

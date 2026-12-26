@@ -5,7 +5,7 @@
 --   * não sai nome de cliente, motivo de devolução nem quem registrou;
 --   * estabelecimento com plano vencido não esconde o recibo;
 --   * número reciclado: recibo de 200 dias. HOJE a conta nascida do WhatsApp é a mesma para o novo dono, e ela lê
---     (furo aberto, registrado aqui). ESPERADO com a 3434: o código cria conta NOVA, que não lê.
+--     (furo aberto, registrado aqui). ESPERADO com a 3378: o código cria conta NOVA, que não lê.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
@@ -25,7 +25,7 @@ DECLARE
   v_loja uuid; v_prof uuid; v_ficha uuid; v_a uuid; v_aberta uuid; v_k uuid; v_k2 uuid;
   v_j jsonb; v_ids uuid[]; v_quem uuid;
   v_wa constant uuid := gen_random_uuid();   -- conta nascida do WhatsApp, número parado há 200 dias
-  v_nova constant uuid := gen_random_uuid(); -- a conta que a 3434 deve abrir para o novo dono
+  v_nova constant uuid := gen_random_uuid(); -- a conta que a 3378 deve abrir para o novo dono
   v_velho uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
@@ -79,7 +79,7 @@ BEGIN
   v_j := public.brizu_meu_recibo(v_velho);
   RESET ROLE;
   IF v_j IS NULL THEN RAISE EXCEPTION 'número reciclado: o furo mudou; atualizar a prova'; END IF;
-  -- ESPERADO com a 3434: conta nova não lê
+  -- ESPERADO com a 3378: conta nova não lê
   PERFORM pg_temp.como(v_nova);
   v_j := public.brizu_meu_recibo(v_velho);
   v_ids := public.brizu_meus_recibos(ARRAY[v_velho]);

@@ -2,7 +2,7 @@
 --   * posse: só a conta que FEZ o agendamento (appointments.agendado_por), a mesma regra do comprovante
 --     (3272). Ficha ligada pelo telefone não dá posse: quem herdou o número e entra com OUTRA conta não lê.
 --     NÃO cobre a conta nascida do WhatsApp (sem e-mail): hoje o código entrega a quem recebeu o número a
---     MESMA conta, e agendado_por confere. Quem fecha isso é a 3434 (número que pode ter mudado de dono abre
+--     MESMA conta, e agendado_por confere. Quem fecha isso é a 3378 (número que pode ter mudado de dono abre
 --     conta nova); esta migração não vai ao principal sem ela ou sem barreira própria.
 --   * situação de agora: devoluções do balcão que não foram desfeitas e estornos pela internet.
 --   * sai o que o cliente precisa: itens, somas, forma, quem atendeu e os dados do estabelecimento. Não sai nome

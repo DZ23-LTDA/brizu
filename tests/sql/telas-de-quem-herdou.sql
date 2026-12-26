@@ -2,7 +2,7 @@
 -- cadastro, os pontos, o pacote, a assinatura nem o histórico de antes, inclusive o nome de quem foi atendido;
 -- não mexe no horário marcado mais de 90 dias antes. A leitura é feita com o papel do cliente, como pela API.
 -- Número reciclado na conta nascida do WhatsApp: HOJE o novo dono entra na MESMA conta e lê o histórico (furo
--- aberto, registrado no fim). ESPERADO com a 3434: o código cria conta NOVA, que não lê nada.
+-- aberto, registrado no fim). ESPERADO com a 3378: o código cria conta NOVA, que não lê nada.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK):  npm run test:db-local
 BEGIN;
 
@@ -147,7 +147,7 @@ BEGIN
   IF v_r NOT LIKE '%horarios=DO-ANTIGO-DONO' THEN
     RAISE EXCEPTION 'número reciclado: o furo mudou; atualizar a prova: %', v_r;
   END IF;
-  -- ESPERADO com a 3434: a conta nova não lê nada
+  -- ESPERADO com a 3378: a conta nova não lê nada
   v_r := pg_temp.ve(v_nova);
   IF v_r <> 'cadastro=- pontos=- extrato=- pacotes=0 horarios=-' THEN
     RAISE EXCEPTION 'conta nova leu: %', v_r;
