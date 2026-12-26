@@ -2,13 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * O logout que as telas usam também limpa o app nativo: invalida o registro de
- * push, apaga os segredos do aparelho e desfaz o registro no plugin. Nenhuma
+ * push e desfaz o registro no plugin. Nenhuma
  * falha dessas etapas é escondida: o logout volta como não confirmado.
  */
 const mocks = vi.hoisted(() => ({
   plataforma: "web" as string,
   ordem: [] as string[],
-  falharSegredos: false,
   falharPlugin: false,
   pushWeb: false,
   falharPushWeb: false,
@@ -47,13 +46,7 @@ vi.mock("@/lib/mobile/native-push", () => ({
     return !mocks.falharTokensServidor;
   },
 }));
-vi.mock("@/lib/conta/secure-storage", () => ({
-  platform: async () => mocks.plataforma,
-  clearSecrets: async () => {
-    mocks.ordem.push("segredos");
-    if (mocks.falharSegredos) throw new Error("keychain");
-  },
-}));
+vi.mock("@/lib/mobile/plataforma", () => ({ platform: async () => mocks.plataforma }));
 vi.mock("@capacitor/push-notifications", () => ({
   PushNotifications: {
     removeAllListeners: async () => {
@@ -79,7 +72,6 @@ describe("logout com limpeza do app nativo", () => {
   beforeEach(() => {
     mocks.plataforma = "web";
     mocks.ordem.length = 0;
-    mocks.falharSegredos = false;
     mocks.falharPlugin = false;
     mocks.pushWeb = false;
     mocks.falharPushWeb = false;
@@ -179,14 +171,13 @@ describe("logout com limpeza do app nativo", () => {
     expect(mocks.ordem).toEqual(["local", "push-invalidado"]);
   });
 
-  it("no app nativo: invalida o push, apaga os segredos e desfaz o registro no plugin", async () => {
+  it("no app nativo: invalida o push e desfaz o registro no plugin", async () => {
     mocks.plataforma = "android";
     await expect(sair()).resolves.toEqual({ ok: true });
     expect(mocks.ordem).toEqual([
       "tokens-servidor",
       "local",
       "push-invalidado",
-      "segredos",
       "ouvintes",
       "unregister",
     ]);
@@ -195,14 +186,7 @@ describe("logout com limpeza do app nativo", () => {
   it("logout remoto falhando: a limpeza do aparelho acontece mesmo assim", async () => {
     mocks.plataforma = "ios";
     await expect(sair(new Error("offline"))).resolves.toEqual({ ok: false });
-    expect(mocks.ordem).toContain("segredos");
-    expect(mocks.ordem).toContain("unregister");
-  });
-
-  it("falha ao apagar os segredos do aparelho: logout não confirmado, e o plugin ainda é limpo", async () => {
-    mocks.plataforma = "android";
-    mocks.falharSegredos = true;
-    await expect(sair()).resolves.toEqual({ ok: false });
+    expect(mocks.ordem).toContain("push-invalidado");
     expect(mocks.ordem).toContain("unregister");
   });
 

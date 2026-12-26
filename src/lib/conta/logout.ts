@@ -37,7 +37,7 @@ export async function logoutWithLocalCleanup({
 
 async function desativarTokensNativosNoServidor(): Promise<boolean> {
   try {
-    const { platform } = await import("@/lib/conta/secure-storage");
+    const { platform } = await import("@/lib/mobile/plataforma");
     if ((await platform()) === "web") return true;
     const { supabase } = await import("@/integrations/supabase/client");
     const { data } = await supabase.auth.getSession();
@@ -111,18 +111,12 @@ async function limparAparelhoNativo(): Promise<boolean> {
   }
   let nativo = false;
   try {
-    const { platform } = await import("@/lib/conta/secure-storage");
+    const { platform } = await import("@/lib/mobile/plataforma");
     nativo = (await platform()) !== "web";
   } catch {
     return false;
   }
   if (!nativo) return ok;
-  try {
-    const { clearSecrets } = await import("@/lib/conta/secure-storage");
-    await clearSecrets();
-  } catch {
-    ok = false;
-  }
   try {
     const { PushNotifications } = await import("@capacitor/push-notifications");
     // etapas separadas: a falha ao remover os ouvintes não pode impedir o

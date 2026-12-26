@@ -1,4 +1,4 @@
-import { platform, clearSecrets } from "@/lib/conta/secure-storage";
+import { platform } from "@/lib/mobile/plataforma";
 import { sanitizeInternalRedirect } from "@/lib/conta/safe-redirect";
 import { resultadoDoErroDeSessao, type ResultadoDaSessao } from "@/lib/conta/erro-de-sessao";
 
@@ -13,8 +13,7 @@ import { resultadoDoErroDeSessao, type ResultadoDaSessao } from "@/lib/conta/err
  * CONTEXTO: os plugins `@capacitor/app`, `@capacitor/push-notifications`,
  * `@capacitor/status-bar` e `@capacitor/splash-screen` estavam instalados e
  * configurados em `capacitor.config.ts` — e NENHUM deles era chamado em lugar
- * nenhum do código. `secure-storage.ts` também não tinha um único importador.
- * Ou seja: o deep link abria o app e não navegava para lugar algum, o token de
+ * nenhum do código. Ou seja: o deep link abria o app e não navegava para lugar algum, o token de
  * push nunca era registrado, e a splash dependia só do timeout. Capacidade
  * declarada e não ligada é o mesmo que botão sem ação.
  *
@@ -183,15 +182,13 @@ export function stopNativeBridge(): void {
 }
 
 /**
- * Limpeza de saída no app nativo: Keychain/Keystore e registro de push.
- * Chamada pelo logout — sem isso o próximo usuário do aparelho herdaria
- * o que ficou gravado.
+ * Limpeza de saída no app nativo: o registro de push. Chamada pelo logout — sem
+ * isso o próximo usuário do aparelho receberia os avisos do anterior.
  */
 export async function nativeLogoutCleanup(): Promise<void> {
   const { marcarPushNativoComoNaoRegistrado } = await import("@/lib/mobile/native-push");
   marcarPushNativoComoNaoRegistrado();
   if ((await platform()) === "web") return;
-  await clearSecrets().catch(() => undefined);
   try {
     const { PushNotifications } = await import("@capacitor/push-notifications");
     await PushNotifications.removeAllListeners();

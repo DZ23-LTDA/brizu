@@ -38,19 +38,10 @@ describe("Paridade e segurança do aplicativo", () => {
     expect(shell).toMatch(/\.auth\.getUser\(\)/);
   });
 
-  it("SENSITIVE_MOBILE_STORAGE — segredo não vai para localStorage", () => {
-    const src = read("src/lib/conta/secure-storage.ts");
-    // `setSecret` recusa quando não há Keychain/Keystore, em vez de degradar.
-    expect(src).toMatch(/throw new SecureStorageUnavailableError/);
-    // O único uso de localStorage é a gaveta de preferências NÃO sensíveis.
-    const localStorageUses = src.match(/localStorage\./g) ?? [];
-    expect(localStorageUses.length).toBeGreaterThan(0);
-    const preferenceBlock = src.slice(src.indexOf("export const preference"));
-    for (const use of localStorageUses) void use;
-    expect(preferenceBlock).toContain("localStorage.setItem");
-    expect(src.slice(0, src.indexOf("export const preference"))).not.toContain(
-      "localStorage.setItem",
-    );
+  it("ANDROID_FILE_PROVIDER — outro app só alcança a foto que a pessoa acabou de tirar", () => {
+    const xml = read("android/app/src/main/res/xml/file_paths.xml");
+    const caminhos = [...xml.matchAll(/<([\w-]+)[^>]*\spath="([^"]*)"/g)].map((m) => [m[1], m[2]]);
+    expect(caminhos).toEqual([["external-files-path", "Pictures/"]]);
   });
 
   it("NO_CLIENT_SIDE_PUSH_SECRETS — nenhuma chave privada no bundle", () => {

@@ -5,10 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * confirma a sessão; sessão não confirmada leva ao login. Link público abre sempre.
  */
 const ouvintes = vi.hoisted(() => new Map<string, (evento: unknown) => void>());
-vi.mock("@/lib/conta/secure-storage", () => ({
-  platform: async () => "ios",
-  clearSecrets: vi.fn(),
-}));
+vi.mock("@/lib/mobile/plataforma", () => ({ platform: async () => "ios" }));
 vi.mock("@capacitor/app", () => ({
   App: {
     addListener: async (nome: string, fn: (evento: unknown) => void) => {

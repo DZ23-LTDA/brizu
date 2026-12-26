@@ -3,7 +3,8 @@ import { logger } from "@/lib/infra/logger";
  * Helpers server-only para registrar eventos no platform_audit_log.
  * Importar APENAS dentro de .handler() de server functions (uso de supabaseAdmin).
  */
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
+import { getClientIp } from "@/lib/infra/rate-limit.server";
 
 interface AuditEvent {
   action: string;
@@ -21,10 +22,8 @@ export async function logPlatformAudit(ev: AuditEvent): Promise<void> {
     let ip: string | undefined;
     let ua: string | undefined;
     try {
-      ip =
-        getRequestHeader("x-forwarded-for")?.split(",")[0].trim() ||
-        getRequestHeader("x-real-ip") ||
-        undefined;
+      const lido = getClientIp(getRequest());
+      if (lido !== "unknown") ip = lido;
       ua = getRequestHeader("user-agent") || undefined;
     } catch {
       /* outside request context */

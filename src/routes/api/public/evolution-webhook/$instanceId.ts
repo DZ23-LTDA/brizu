@@ -640,22 +640,22 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
           }
 
           if (!iguaisEmTempoConstante(providedSecret, expectedSecret)) {
-            await admin
-              .from("whatsapp_message_logs")
-              .insert({
-                shop_id: shop.id,
-                kind: "webhook:unauthorized",
-                level: "error",
-                source: "webhook",
-                payload: {
-                  reason: "invalid_secret",
-                  signature_header: providedSecret ? "present" : "missing",
-                },
-              })
-              .then(
-                () => {},
-                () => {},
-              );
+            // conta todas, anota só a primeira de cada hora: quem não tem o segredo não enche a tabela
+            const recusas = await checkRateLimit(`evolution-segredo-errado:${shop.id}`, 1, 3600);
+            if (recusas.allowed)
+              await admin
+                .from("whatsapp_message_logs")
+                .insert({
+                  shop_id: shop.id,
+                  kind: "webhook:unauthorized",
+                  level: "error",
+                  source: "webhook",
+                  payload: { reason: "invalid_secret", signature_header: "present" },
+                })
+                .then(
+                  () => {},
+                  () => {},
+                );
             return new Response("Unauthorized", { status: 401 });
           }
 

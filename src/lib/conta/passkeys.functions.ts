@@ -502,6 +502,9 @@ export const beginPasskeyAuthentication = createServerFn({ method: "POST" })
 export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
   .validator((d) => z.object({ response: authenticationResponseSchema }).parse(d))
   .handler(async ({ data }) => {
+    // o dobro do início: cada desafio pode ter uma nova tentativa no aparelho
+    if (!(await dentroDoLimite((ip) => `passkey:finish:${ip}`, 20, 300)))
+      return { ok: false as const, error: "Muitas tentativas. Aguarde um instante." };
     const { verifyAuthenticationResponse } = await import("@simplewebauthn/server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

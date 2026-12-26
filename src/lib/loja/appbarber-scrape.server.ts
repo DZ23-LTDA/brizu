@@ -4,6 +4,7 @@
  * a Vercel anti-bot layer so most requests will return 429/HTML challenge
  * and we silently fall back to DZ23 defaults.
  */
+import { lerBytesAte } from "@/lib/infra/corpo-limitado";
 import { isPlaceholderImage } from "@/lib/loja/marketplace-import.functions";
 import {
   imageExtensionForMime,
@@ -14,6 +15,19 @@ import {
 const UA = "Mozilla/5.0 (compatible; DZ23-Import/1.0; +https://brizu.com.br)";
 const MAX_IMAGES = 6;
 const MAX_BYTES = MEDIA_BUCKET_UPLOAD_LIMIT_BYTES["shop-assets"];
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
+
+/** O endereço vem da planilha e o das fotos vem da página: nenhum dos dois escolhe para onde o servidor liga. */
+function ehDoAppBarber(url: URL): boolean {
+  return (
+    url.protocol === "https:" &&
+    url.port === "" &&
+    url.username === "" &&
+    url.password === "" &&
+    /(^|\.)appbarber\.com(\.br)?$/.test(url.hostname)
+  );
+}
 
 function extractImageUrls(html: string): string[] {
   const out = new Set<string>();
@@ -28,20 +42,35 @@ function extractImageUrls(html: string): string[] {
   return Array.from(out);
 }
 
-async function fetchWithTimeout(url: string, ms: number): Promise<Response | null> {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
+/** Baixa até `maximo` bytes, conferindo o host em cada redirecionamento. Null = recusado ou falhou. */
+async function baixar(
+  endereco: string,
+  ms: number,
+  maximo: number,
+): Promise<{ bytes: Uint8Array; tipo: string } | null> {
   try {
-    const r = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { "User-Agent": UA, Accept: "text/html,*/*" },
-      redirect: "follow",
-    });
-    return r;
+    const signal = AbortSignal.timeout(ms);
+    let url = new URL(endereco);
+    for (let salto = 0; salto <= MAX_REDIRECTS; salto++) {
+      if (!ehDoAppBarber(url)) return null;
+      const r = await fetch(url, {
+        signal,
+        headers: { "User-Agent": UA, Accept: "text/html,*/*" },
+        redirect: "manual",
+      });
+      const destino = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+      if (destino) {
+        await r.body?.cancel();
+        url = new URL(destino, url);
+        continue;
+      }
+      if (!r.ok) return null;
+      const bytes = await lerBytesAte(r, maximo);
+      return bytes && { bytes, tipo: r.headers.get("content-type") ?? "" };
+    }
+    return null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(t);
   }
 }
 
@@ -56,11 +85,9 @@ export async function scrapeAndUploadAppBarberPhotos(opts: {
   profileUrl: string;
   slug: string;
 }): Promise<ScrapedPhoto[]> {
-  const res = await fetchWithTimeout(opts.profileUrl, 8000);
-  if (!res || !res.ok) return [];
-  const ct = res.headers.get("content-type") ?? "";
-  if (!ct.includes("text/html")) return [];
-  const html = await res.text();
+  const pagina = await baixar(opts.profileUrl, 8000, MAX_HTML_BYTES);
+  if (!pagina?.tipo.includes("text/html")) return [];
+  const html = new TextDecoder().decode(pagina.bytes);
   const candidates = extractImageUrls(html)
     .filter((u) => /^https?:\/\//i.test(u))
     .filter((u) => !isPlaceholderImage(u));
@@ -71,23 +98,19 @@ export async function scrapeAndUploadAppBarberPhotos(opts: {
   let i = 0;
   for (const url of candidates.slice(0, MAX_IMAGES * 2)) {
     if (out.length >= MAX_IMAGES) break;
-    const img = await fetchWithTimeout(url, 6000);
-    if (!img || !img.ok) continue;
-    const buf = await img.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > MAX_BYTES) continue;
+    const img = await baixar(url, 6000, MAX_BYTES);
+    if (!img?.bytes.byteLength) continue;
     let inspected;
     try {
-      inspected = validateImageUploadBytes(new Uint8Array(buf), { maxBytes: MAX_BYTES });
+      inspected = validateImageUploadBytes(img.bytes, { maxBytes: MAX_BYTES });
     } catch {
       continue;
     }
     const path = `imports/appbarber/${opts.slug}/${i}.${imageExtensionForMime(inspected.mime)}`;
-    const { error } = await supabaseAdmin.storage
-      .from("shop-assets")
-      .upload(path, new Uint8Array(buf), {
-        contentType: inspected.mime,
-        upsert: true,
-      });
+    const { error } = await supabaseAdmin.storage.from("shop-assets").upload(path, img.bytes, {
+      contentType: inspected.mime,
+      upsert: true,
+    });
     if (error) continue;
     out.push({ storagePath: path, sortOrder: i });
     i++;

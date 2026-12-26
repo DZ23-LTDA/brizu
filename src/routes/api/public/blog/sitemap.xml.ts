@@ -4,7 +4,7 @@
  */
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { MARCA } from "@/lib/infra/marca";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/public/blog/sitemap/xml")({
         // import aqui dentro (G6 item 9, O1): no topo, o cliente do Supabase ia
         // para o bundle principal do navegador de toda página
         const { supabase } = await import("@/integrations/supabase/client");
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+        const ip = getClientIp(request);
         const rl = await checkRateLimit(`blog-sitemap:${ip}`, 60, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 

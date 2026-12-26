@@ -40,13 +40,13 @@ const body = {
   guest: { name: "Cliente QA", phone: "00000000000" },
 };
 
-function request(key: string | null = "qa-booking-123") {
+function request(key: string | null = "qa-booking-123", extra: Record<string, unknown> = {}) {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (key !== null) headers.set("Idempotency-Key", key);
   return new Request("https://example.invalid/api/public/booking", {
     method: "POST",
     headers,
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, ...extra }),
   });
 }
 
@@ -132,6 +132,13 @@ describe("Barber public booking integrity", () => {
     mocks.shopMaybeSingle.mockResolvedValue({ data, error: null });
     expect((await mocks.post({ request: request() })).status).toBe(404);
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("preço, desconto e duração escritos por quem agenda não chegam ao banco", async () => {
+    const forjado = { price: 0.01, _price: 0.01, total: 0, discount: 100, duration_minutes: 1 };
+    expect((await mocks.post({ request: request(undefined, forjado) })).status).toBe(201);
+    const enviados = Object.keys(mocks.rpc.mock.calls[0]![1] as object);
+    expect(enviados.filter((k) => /price|total|discount|duration/.test(k))).toEqual([]);
   });
 
   it("accepts only the canonical persisted Barber business type", async () => {

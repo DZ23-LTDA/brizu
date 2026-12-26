@@ -9,6 +9,7 @@ import { Calendar, Clock, Tag as TagIcon, ArrowLeft, Share2 } from "lucide-react
 import { toast } from "sonner";
 
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
+import { inscreverNaNewsletter } from "@/lib/conteudo/newsletter.functions";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { Badge } from "@/components/ui/badge";
@@ -375,22 +376,10 @@ function NewsletterCTA() {
     e.preventDefault();
     if (!email) return;
     setLoading(true);
-    // falha ao baixar o cliente (ou do transporte) é erro de envio, nunca sucesso,
-    // e não deixa o botão preso
-    const resposta = await carregarSupabase()
-      .then((supabase) =>
-        supabase
-          .from("newsletter_subscribers")
-          .insert({ email: email.trim().toLowerCase(), source: "blog", confirmed: false }),
-      )
-      .catch(() => null);
+    // falha de transporte é erro de envio, nunca sucesso, e não deixa o botão preso
+    const resposta = await inscreverNaNewsletter({ data: { email } }).catch(() => null);
     setLoading(false);
-    if (!resposta) {
-      toast.error("Não foi possível inscrever. Tente novamente.");
-      return;
-    }
-    const { error } = resposta;
-    if (error && !error.message.includes("duplicate")) {
+    if (!resposta?.ok) {
       toast.error("Não foi possível inscrever. Tente novamente.");
       return;
     }

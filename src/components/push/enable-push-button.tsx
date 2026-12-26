@@ -11,7 +11,7 @@ import {
   inscricaoComChaveAtual,
 } from "@/lib/infra/push-client";
 import { useAuth } from "@/hooks/use-auth";
-import { platform } from "@/lib/conta/secure-storage";
+import { platform } from "@/lib/mobile/plataforma";
 import { logger } from "@/lib/infra/logger";
 
 interface Props {

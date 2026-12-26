@@ -1,8 +1,21 @@
-// Public lookups: CEP (ViaCEP/BrasilAPI) + CNPJ (BrasilAPI). Sem chave, server-side para evitar CORS.
+// CEP e CNPJ na BrasilAPI, pelo servidor (CORS). Só para quem entrou: o cadastro e as configurações
+// são as únicas telas que usam, e aberto virava consulta de graça em nosso nome.
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 
 const onlyDigits = (s: string) => (s || "").replace(/\D+/g, "");
+
+/** 60 por hora por pessoa: cadastro com muito erro de digitação cabe; varredura não. */
+async function consultar(caminho: string, userId: string): Promise<Response> {
+  const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
+  if (!(await checkRateLimit(`consulta-cadastral:${userId}`, 60, 3600)).allowed)
+    throw new Error("Muitas consultas. Aguarde um pouco e tente de novo.");
+  return fetch(`https://brasilapi.com.br/api/${caminho}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+}
 
 interface CepResult {
   cep: string;
@@ -31,15 +44,14 @@ interface CnpjResult {
 }
 
 export const lookupCep = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .validator((input: { cep: string }) => {
     const cep = onlyDigits(input?.cep || "");
     if (cep.length !== 8) throw new Error("CEP inválido (8 dígitos).");
     return { cep };
   })
-  .handler(async ({ data }): Promise<CepResult> => {
-    const res = await fetch(`https://brasilapi.com.br/api/cep/v2/${data.cep}`, {
-      headers: { Accept: "application/json" },
-    });
+  .handler(async ({ data, context }): Promise<CepResult> => {
+    const res = await consultar(`cep/v2/${data.cep}`, context.userId);
     if (!res.ok) throw new Error(`CEP não encontrado (${res.status})`);
     const j = (await res.json()) as {
       cep?: string;
@@ -61,6 +73,7 @@ export const lookupCep = createServerFn({ method: "GET" })
   });
 
 export const lookupCnpj = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .validator((input: { cnpj: string }) => {
     // texto, não só dígitos: o CNPJ alfanumérico tem letras (TEC-09)
     // valida o texto DIGITADO (caractere fora da máscara é erro) e só então normaliza
@@ -68,10 +81,8 @@ export const lookupCnpj = createServerFn({ method: "GET" })
     if (!cnpjValido(digitado)) throw new Error(CNPJ_INVALIDO);
     return { cnpj: normalizarCnpj(digitado) };
   })
-  .handler(async ({ data }): Promise<CnpjResult> => {
-    const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${data.cnpj}`, {
-      headers: { Accept: "application/json" },
-    });
+  .handler(async ({ data, context }): Promise<CnpjResult> => {
+    const res = await consultar(`cnpj/v1/${data.cnpj}`, context.userId);
     if (!res.ok) throw new Error(`CNPJ não encontrado (${res.status})`);
     const j = (await res.json()) as Record<string, string | null | undefined>;
     return {

@@ -15,6 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 let mockShop: { id: string; ai_auto_reply_enabled?: boolean } | null = { id: "shop-1" };
 let mensagemGravada: { id: string } | null = { id: "msg-1" };
 let dentroDoTeto = true;
+let recusaJaAnotada = false;
 const transcrever = vi.fn(async () => "quero marcar um corte");
 vi.mock("@/lib/atendimento/stt.server", () => ({ transcribeWhatsAppAudio: () => transcrever() }));
 const mockSecret = "test-evolution-secret";
@@ -125,7 +126,9 @@ vi.mock("@/integrations/supabase/client.server", () => {
 
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async (chave: string) =>
-    chave.startsWith("sofia-wa:") ? { allowed: dentroDoTeto, count: 99 } : { allowed: true },
+    chave.startsWith("sofia-wa:")
+      ? { allowed: dentroDoTeto, count: 99 }
+      : { allowed: !(recusaJaAnotada && chave.startsWith("evolution-segredo-errado:")) },
   getClientIp: () => "127.0.0.1",
   tooManyRequests: () => new Response("rate", { status: 429 }),
 }));
@@ -536,6 +539,20 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(JSON.stringify(writeCalls)).not.toContain(errado);
     expect(JSON.stringify(writeCalls)).not.toContain(mockSecret);
     expect(rpcCalls).toEqual([]);
+
+    // a próxima recusa da mesma hora é só contada
+    writeCalls.length = 0;
+    recusaJaAnotada = true;
+    const outra = await handler({
+      request: new Request(request.url, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: errado },
+        body: "{}",
+      }),
+      params: { instanceId: "inst-A" },
+    }).finally(() => (recusaJaAnotada = false));
+    expect(outra.status).toBe(401);
+    expect(writeCalls).toEqual([]);
   });
 
   it.each(["open", "close", "connecting"])(

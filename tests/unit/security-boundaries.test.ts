@@ -110,6 +110,18 @@ describe("security boundaries", () => {
     if (!origem?.startsWith("http://")) expect(csp).toContain("upgrade-insecure-requests");
   });
 
+  it("imagem de host de fora é barrada pela CSP (sem curinga nem https: aberto)", async () => {
+    const { withHtmlSecurityHeaders } = await import("@/server");
+    const csp = withHtmlSecurityHeaders(
+      new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+    ).headers.get("content-security-policy")!;
+    const fontes = /img-src ([^;]*)/.exec(csp)![1]!.split(" ");
+    for (const f of fontes)
+      expect(f).toMatch(/^('self'|data:|blob:|https?:\/\/(\*\.)?[a-z0-9-]+([.:][a-z0-9-]+)*)$/);
+    expect(fontes).not.toContain("https:");
+    expect(fontes.filter((f) => f.includes("*"))).toEqual(["https://*.google-analytics.com"]);
+  });
+
   it("limits detailed plan state to members of the requested shop", () => {
     // Antes: texto da migração legada 20261008233500_plan_state_membership_privacy.
     // Agora: corpo final de dz23_plan_state e permissões finais de get_effective_plan.

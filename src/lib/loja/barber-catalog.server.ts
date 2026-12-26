@@ -3,7 +3,7 @@ import { z } from "zod";
 import { diaDaBuscaOuVazio } from "@/lib/loja/tem-horario-pagina";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
-import { checkRateLimit } from "@/lib/infra/rate-limit.server";
+import { checkRateLimit, getClientIp } from "@/lib/infra/rate-limit.server";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
 import { perfilUnico } from "@/lib/loja/vitrine-loja";
 import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
@@ -151,6 +151,13 @@ async function signCatalogImages(
 export const searchBarberCatalog = createServerFn({ method: "POST" })
   .validator((value: unknown) => filtersSchema.parse(value))
   .handler(async ({ data }) => {
+    // 300 buscas por IP em 5 min: uma por segundo. Pessoa nenhuma chega perto, um IP de operadora
+    // com muita gente cabe, e o buscador (que lê poucas páginas por minuto) também. Quem copia o
+    // catálogo inteiro anda devagar. IP desconhecido (sem proxy) divide um balde maior.
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const ip = getClientIp(getRequest());
+    const limite = await checkRateLimit(`catalogo-busca:${ip}`, ip === "unknown" ? 1500 : 300, 300);
+    if (!limite.allowed) throw new Error("rate_limit_exceeded");
     const { supabase } = await import("@/integrations/supabase/client");
     const { data: raw, error } = await supabase.rpc(
       "search_barber_catalog" as never,
