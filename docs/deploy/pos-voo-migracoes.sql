@@ -619,7 +619,7 @@ select case when abertas is null then 'ok: a fila de eventos é só do servidor'
   ) passo13;
 
 -- 72) TRAVA: devolver ao cliente no balcão, e desfazer (20261124003161, roteiro item 1.72). Dá ERRO se falta uma das quatro
---     funções das telas, se anon chama alguma, se a equipe perdeu alguma, se a API lê a tabela das devoluções ou se falta
+--     funções das telas, se anon ou o servidor chama alguma, se a equipe perdeu alguma, se a API lê a tabela das devoluções ou se falta
 --     um dos três gatilhos ligados. Tudo certo = uma linha "ok".
 select case when funcoes = 4 and tabela_fechada and gatilhos = 3 then 'ok: devolução no balcão só pelas funções'
             else ('BLOQUEADOR 003161: funcoes_certas=' || funcoes || ' (esperado 4), tabela_fechada=' || tabela_fechada
@@ -632,13 +632,26 @@ select case when funcoes = 4 and tabela_fechada and gatilhos = 3 then 'ok: devol
                                 'public.brizu_sofia_devolvido(uuid,timestamptz)']) as f(assinatura)
              where to_regprocedure(f.assinatura) is not null
                and has_function_privilege('authenticated', to_regprocedure(f.assinatura), 'EXECUTE')
-               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
+               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
            coalesce((select bool_and(not has_any_column_privilege(r.papel, to_regclass('private.brizu_devolucoes_de_balcao'),
-                                                                  'SELECT, INSERT, UPDATE'))
+                                                                  'SELECT, INSERT, UPDATE')
+                                     and not has_table_privilege(r.papel, to_regclass('private.brizu_devolucoes_de_balcao'),
+                                                                 'DELETE, TRUNCATE, REFERENCES, TRIGGER'))
                        from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)), false) as tabela_fechada,
            (select count(*) from pg_trigger t
-             where t.tgname in ('brizu_motivo_da_devolucao_some', 'brizu_a_receita_devolvida_nao_muda',
-                                'brizu_a_receita_devolvida_nao_sai')
+             -- por linha, depois de gravar: 17 = UPDATE, 9 = DELETE; e só nas colunas da migração
+             where (t.tgrelid, t.tgname::text, t.tgfoid, t.tgtype::integer,
+                    (select coalesce(string_agg(a.attname::text, ',' order by a.attname::text), '')
+                       from pg_attribute a
+                      where a.attrelid = t.tgrelid and a.attnum = any (t.tgattr::smallint[]))) in (
+                     ('public.clients'::regclass, 'brizu_motivo_da_devolucao_some',
+                      to_regprocedure('private.brizu_motivo_da_devolucao_some()'), 17, 'anonimizada_em'),
+                     ('public.finance_entries'::regclass, 'brizu_a_receita_devolvida_nao_muda',
+                      to_regprocedure('private.brizu_receita_devolvida_nao_muda()'), 17,
+                      'amount_cents,comanda_id,kind,pago_online_cents'),
+                     ('public.finance_entries'::regclass, 'brizu_a_receita_devolvida_nao_sai',
+                      to_regprocedure('private.brizu_receita_devolvida_nao_muda()'), 9, ''))
                and t.tgenabled in ('O', 'A') and not t.tgisinternal) as gatilhos
   ) passo72;
 
@@ -651,14 +664,20 @@ select case when gatilhos = 2 and trava then 'ok: excluir cadastro já vendido n
   from (
     select (select count(*) from pg_trigger t
              where t.tgrelid = 'public.comanda_items'::regclass and t.tgenabled in ('O', 'A')
-               and t.tgname in ('comanda_items_recalc', 'refresh_open_comanda_total')
+               and (t.tgname::text, t.tgfoid) in (
+                     ('comanda_items_recalc', to_regprocedure('public.recalc_comanda_total()')),
+                     ('refresh_open_comanda_total', to_regprocedure('private.refresh_open_comanda_total()')))
+               -- por linha, depois de gravar, em INSERT, DELETE e UPDATE
+               and t.tgtype = 1 + 4 + 8 + 16
                and (select array_agg(a.attname::text order by a.attname::text)
                       from pg_attribute a
                      where a.attrelid = t.tgrelid and a.attnum = any (t.tgattr::smallint[]))
                    = array['comanda_id', 'quantity', 'shop_id', 'total_cents', 'unit_price_cents']) as gatilhos,
            exists (select 1 from pg_trigger t
                     where t.tgrelid = 'public.comanda_items'::regclass and t.tgenabled in ('O', 'A')
-                      and t.tgfoid = to_regprocedure('private.guard_open_comanda_item_mutation()')) as trava
+                      and t.tgfoid = to_regprocedure('private.guard_open_comanda_item_mutation()')
+                      -- por linha, ANTES de gravar, em INSERT, DELETE e UPDATE de qualquer coluna
+                      and t.tgtype = 1 + 2 + 4 + 8 + 16 and t.tgattr::text = '') as trava
   ) passo79;
 
 -- 73) TRAVA: agendar para outra pessoa (20261124003165, roteiro item 1.73). Dá ERRO se alguma das
