@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   verificar: { data: {} as Record<string, unknown>, error: null as null | object },
   pedidosOtp: [] as unknown[],
   saidas: [] as Array<[string, string]>,
+  avisos: [] as unknown[],
   emails: [] as Array<Record<string, unknown>>,
   emailOk: true,
   saidaFalha: false,
@@ -40,6 +41,10 @@ vi.mock("@/lib/config/ambiente.server", () => ({
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    rpc: async (nome: string, args: unknown) => {
+      m.avisos.push([nome, args]);
+      return { error: null };
+    },
     auth: {
       admin: {
         signOut: async (jwt: string, escopo: string) => {
@@ -66,6 +71,7 @@ beforeEach(() => {
   m.otp = { error: null };
   m.pedidosOtp = [];
   m.saidas = [];
+  m.avisos = [];
   m.emails = [];
   m.emailOk = true;
   m.saidaFalha = false;
@@ -98,6 +104,13 @@ describe("conferir o código", () => {
   it("código desta conta: vale, e a sessão criada pela conferência é encerrada", async () => {
     expect(await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1")).toBe("valido");
     expect(m.saidas).toEqual([["jwt-da-conferencia", "local"]]);
+  });
+
+  it("a sessão da conferência não vira aviso de aparelho novo", async () => {
+    const jwt = `x.${btoa(JSON.stringify({ session_id: "sessao-1" }))}.x`;
+    m.verificar = { data: { user: { id: "user-1" }, session: { access_token: jwt } }, error: null };
+    await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1");
+    expect(m.avisos).toEqual([["brizu_sessao_da_conferencia", { _sessao: "sessao-1" }]]);
   });
 
   it("código que o GoTrue recusa (errado, vencido ou reusado): não vale", async () => {

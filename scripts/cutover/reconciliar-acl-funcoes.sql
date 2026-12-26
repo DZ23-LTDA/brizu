@@ -579,6 +579,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_reavaliar_prontidao(integer) FROM PUBLIC,
 GRANT EXECUTE ON ROUTINE public.brizu_reavaliar_prontidao(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reconciliar_campanhas_whatsapp(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reconciliar_campanhas_whatsapp(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_reconhecer_aparelho(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_reconhecer_aparelho(text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_recurso_liberado(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_recurso_liberado(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_referencia_externa_so_servidor() FROM PUBLIC, anon, authenticated, service_role;
@@ -667,6 +669,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_segurar_conversas_contestadas() FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_segurar_conversas_contestadas() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_da_comanda(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sessao_da_comanda(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sessao_da_conferencia(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sessao_da_conferencia(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_pela_equipe(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sessao_pela_equipe(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_viva() FROM PUBLIC, anon, authenticated, service_role;

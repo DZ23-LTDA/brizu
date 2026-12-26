@@ -33,6 +33,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "lib/conteudo/blog.server.ts": "blog da plataforma",
     "components/shop/shop-reviews.tsx": "data de publicação das avaliações, pública",
     "components/conta/cartao-faturas-anteriores.tsx": "faturas do plano, da plataforma",
+    "lib/avisos/avisos-por-email.server.ts": "aviso de segurança da conta, sem loja",
     "lib/conta/passkeys-aviso.server.ts": "aviso de segurança da conta, sem loja",
     "lib/financeiro/billing/aviso-pagamento-desfeito.server.ts": "cobrança do plano",
     "lib/financeiro/billing/checkout-do-plano.server.ts": "cobrança do plano",

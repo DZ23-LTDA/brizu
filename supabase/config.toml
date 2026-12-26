@@ -42,3 +42,8 @@ content_path = "./supabase/templates/senha-alterada.html"
 enabled = true
 subject = "O telefone da sua conta no Brizu foi alterado"
 content_path = "./supabase/templates/telefone-alterado.html"
+
+[auth.email.notification.email_changed]
+enabled = true
+subject = "O e-mail da sua conta no Brizu foi alterado"
+content_path = "./supabase/templates/email-alterado.html"

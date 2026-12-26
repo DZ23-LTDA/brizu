@@ -28,9 +28,10 @@ const VARIAVEIS: Record<string, string[]> = {
   email_change: ["ConfirmationURL", "Email", "NewEmail"],
   password_changed: [],
   phone_changed: [],
+  email_changed: [],
 };
 /** Avisos do que já aconteceu: não têm link, e no config.toml ficam em `notification`. */
-const AVISOS = ["password_changed", "phone_changed"];
+const AVISOS = ["password_changed", "phone_changed", "email_changed"];
 
 describe("modelos de e-mail do Auth", () => {
   it("há um modelo por tipo que o app dispara, sem arquivo sobrando", () => {
@@ -87,6 +88,13 @@ describe("modelos de e-mail do Auth", () => {
       });
 
       it("diz o que fazer se não foi a pessoa", () => {
+        // pelo endereço antigo "Esqueci minha senha" não abre mais a conta: o caminho é falar com a gente
+        if (m.tipo === "email_changed") {
+          expect(m.html).toMatch(
+            /Se não foi você, abra o Brizu agora e escreva .* na página Contato/,
+          );
+          return;
+        }
         expect(m.html).toMatch(
           AVISOS.includes(m.tipo)
             ? /Se não foi você, abra o Brizu agora, use “Esqueci minha senha”/

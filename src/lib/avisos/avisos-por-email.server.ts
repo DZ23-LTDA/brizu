@@ -11,8 +11,9 @@ import { blocoDeLink, escapeHtml, layoutDoEmail, linhaDeLinkEmTexto } from "@/li
 import { sendEmail } from "@/lib/email/send.server";
 import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
 import { logger } from "@/lib/infra/logger";
-import { diaNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { diaNaLoja, FUSO_PLATAFORMA, horarioNaLoja } from "@/lib/shop-clock";
 import { dataCurta } from "@/lib/clientes/data-curta";
+import { nomeSugeridoDoAparelho } from "@/lib/conta/passkeys-tela";
 
 const POR_VEZ = 10;
 /** Teto da rodada: o que sobrar volta quando a reserva vencer. */
@@ -43,6 +44,8 @@ const ClientesExportados = z.object({
   quem: z.string().nullable(),
 });
 
+const EntradaNova = z.object({ quando: z.string(), navegador: z.string().nullish() });
+
 /** O nome vem de cadastro livre: uma linha, curto e sem virar link. */
 const limpo = (v: string) => semLink(curto(umaLinha(v), 80));
 
@@ -60,8 +63,30 @@ function montar(titulo: string, frases: string[], link: string, rotulo: string):
   };
 }
 
+function avisoDeEntradaNova(dados: unknown): Texto | null {
+  const lido = EntradaNova.safeParse(dados);
+  if (!lido.success) return null;
+  const { quando, navegador } = lido.data;
+  // sem estabelecimento no fato: a hora vai no relógio de Brasília, e o texto diz isso
+  // só o tipo do aparelho, de uma lista nossa: o texto que o navegador manda não entra no e-mail
+  const aparelho = navegador?.startsWith("Mozilla/") ? nomeSugeridoDoAparelho(navegador) : null;
+  const qual = aparelho && aparelho !== "Meu aparelho" ? ` O navegador informou: ${aparelho}.` : "";
+  const dia = dataCurta(diaNaLoja(quando, FUSO_PLATAFORMA), FUSO_PLATAFORMA);
+  return montar(
+    "Entrada na sua conta por um aparelho novo",
+    [
+      `Alguém entrou na sua conta do Brizu em ${dia} às ${horarioNaLoja(quando, FUSO_PLATAFORMA)} (horário de Brasília), por um aparelho ou navegador que ainda não conhecíamos.${qual}`,
+      "Se foi você, não precisa fazer nada.",
+      "Se não foi você, toque em “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, todos os outros aparelhos. Depois, em Perfil, confira o telefone e as passkeys.",
+    ],
+    `${PUBLIC_APP_URL}/login`,
+    "Abrir a tela de entrada",
+  );
+}
+
 /** Um texto por tipo de aviso. Tipo desconhecido ou dado incompleto: null, e o aviso é encerrado com o motivo. */
 export function montarAviso(tipo: string, dados: unknown): Texto | null {
+  if (tipo === "conta.entrada_nova") return avisoDeEntradaNova(dados);
   if (tipo !== "clientes.exportados") return null;
   const lido = ClientesExportados.safeParse(dados);
   if (!lido.success) return null;

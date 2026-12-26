@@ -1276,5 +1276,12 @@
       "tipo": "app",
       "arquivo": "src/lib/atendimento/whatsapp-hub.functions.ts"
     }
+  },
+  "brizu_reconhecer_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/reconhecer-aparelho.ts"
+    }
   }
 }

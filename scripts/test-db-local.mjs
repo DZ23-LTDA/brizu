@@ -375,6 +375,8 @@ const USUARIO = new Map([
   ["tests/sql/anotacao-do-horario.sql", "supabase_admin"],
   // aviso-de-exportacao: login recente no banco e a fila dos avisos de segurança (20261124003433); grava em auth
   ["tests/sql/aviso-de-exportacao.sql", "supabase_admin"],
+  // aviso-de-entrada-nova: aparelho desconhecido gera e-mail, e só o aparelho conhecido o cancela (20261124003434); grava em auth
+  ["tests/sql/aviso-de-entrada-nova.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

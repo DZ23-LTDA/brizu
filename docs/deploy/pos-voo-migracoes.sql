@@ -1730,3 +1730,19 @@ select case when coalesce(exporta like '%private.brizu_login_recente()%' and exp
       from (values (to_regprocedure('public.brizu_avisos_a_enviar(integer)')),
                    (to_regprocedure('public.brizu_registrar_envio_do_aviso(uuid,text,jsonb,text)'))) n(oid)
   ) passo173;
+
+-- 174) TRAVA: entrada por aparelho novo gera aviso (20261124003434). Dá ERRO se o gatilho das sessões falta ou está desligado, ou se
+--      as funções dos aparelhos ficaram com o papel errado.
+select case when gatilho and app and not anonimo and servidor and not aberta
+            then 'ok: entrada por aparelho novo avisa por e-mail'
+            else ('BLOQUEADOR aviso de entrada nova: gatilho=' || gatilho || ' app=' || app || ' anonimo=' || anonimo
+                  || ' servidor=' || servidor || ' aberta=' || aberta)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger where tgrelid = 'auth.sessions'::regclass and tgname = 'zz_brizu_entrada_nova'
+                      and tgenabled = 'O') as gatilho,
+           coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_reconhecer_aparelho(text)'), 'EXECUTE'), false) as app,
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_reconhecer_aparelho(text)'), 'EXECUTE'), true) as anonimo,
+           coalesce(has_function_privilege('service_role', to_regprocedure('public.brizu_sessao_da_conferencia(uuid)'), 'EXECUTE'), false) as servidor,
+           coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_sessao_da_conferencia(uuid)'), 'EXECUTE'), true) as aberta
+  ) passo174;

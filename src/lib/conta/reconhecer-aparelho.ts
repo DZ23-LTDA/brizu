@@ -1,0 +1,46 @@
+/**
+ * Diz ao banco que navegador é este, uma vez por sessão (migração 20261124003434). Se a conta já o conhecia, o e-mail de
+ * "entrada por um aparelho novo" é cancelado; senão, ele sai e o navegador passa a ser conhecido. O segredo fica só neste
+ * navegador, sorteado, sem nada do aparelho ou da pessoa. Sair da conta não o apaga: é ele que evita o aviso na volta.
+ * Falha aqui nunca aparece para a pessoa: no pior caso, chega um aviso a mais.
+ */
+import { conteudoDoToken } from "@/lib/conta/login-recente";
+
+const CHAVE_DO_APARELHO = "brizu:aparelho";
+const CHAVE_DA_SESSAO = "brizu:aparelho-sessao";
+
+type Cliente = {
+  rpc: (
+    nome: "brizu_reconhecer_aparelho",
+    args: { _segredo: string },
+  ) => PromiseLike<{ error: unknown }>;
+};
+
+function segredoDesteNavegador(): string {
+  const guardado = localStorage.getItem(CHAVE_DO_APARELHO);
+  if (guardado && /^[0-9a-f]{64}$/.test(guardado)) return guardado;
+  const novo = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  localStorage.setItem(CHAVE_DO_APARELHO, novo);
+  return novo;
+}
+
+let emAndamento: string | null = null;
+
+export async function reconhecerAparelho(cliente: Cliente, tokenDeAcesso: string): Promise<void> {
+  const sessao = conteudoDoToken(tokenDeAcesso).session_id;
+  if (typeof sessao !== "string" || emAndamento === sessao) return;
+  emAndamento = sessao;
+  try {
+    if (localStorage.getItem(CHAVE_DA_SESSAO) === sessao) return;
+    const { error } = await cliente.rpc("brizu_reconhecer_aparelho", {
+      _segredo: segredoDesteNavegador(),
+    });
+    if (!error) localStorage.setItem(CHAVE_DA_SESSAO, sessao);
+  } catch {
+    // armazenamento bloqueado ou rede: tenta de novo na próxima página
+  } finally {
+    if (emAndamento === sessao) emAndamento = null;
+  }
+}

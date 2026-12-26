@@ -73,6 +73,24 @@ describe("aviso de lista de clientes exportada", () => {
   });
 });
 
+describe("aviso de entrada por aparelho novo", () => {
+  const entrada = (navegador: string | null) =>
+    montarAviso("conta.entrada_nova", { quando: "2026-12-26T02:05:00+00:00", navegador })!;
+
+  it("diz quando e em que tipo de aparelho, com o caminho para trocar a senha, sem copiar o que o navegador manda", () => {
+    const { text } = entrada("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) www.golpe.example");
+    expect(text).toContain("em 25/12/2026 às 23:05 (horário de Brasília)");
+    expect(text).toContain("O navegador informou: iPhone.");
+    expect(text).toContain("“Esqueci minha senha”");
+    expect(text).toContain("todos os outros aparelhos");
+    expect(text).not.toContain("golpe");
+  });
+
+  it.each(["node", "curl/8", null])("entrada sem navegador (%s): não inventa o aparelho", (n) => {
+    expect(entrada(n).text).not.toContain("O navegador informou");
+  });
+});
+
 describe("envio", () => {
   it("grava a mensagem, envia com a chave do aviso e marca enviado", async () => {
     await expect(enviarAvisosPendentes()).resolves.toEqual({

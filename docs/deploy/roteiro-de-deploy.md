@@ -346,8 +346,9 @@ descartável do ensaio.
      a senha atual que a tela manda: é a opção que fecha a falha, não a tela.
   3. **"Leaked password protection" LIGADO, se o plano for Pro ou maior** (o plano gratuito não tem). O app confere
      por conta própria no cadastro e na troca; no Auth, vale também para quem chama a API direto.
-  4. **Avisos "Password changed" e "Phone number changed" LIGADOS** (Email Templates, parte de segurança;
-     `mailer_notifications_password_changed_enabled` e `mailer_notifications_phone_changed_enabled`), com o assunto e o
+  4. **Avisos "Password changed", "Phone number changed" e "Email address changed" LIGADOS** (Email Templates, parte de segurança;
+     `mailer_notifications_password_changed_enabled`, `mailer_notifications_phone_changed_enabled` e
+     `mailer_notifications_email_changed_enabled`; o de e-mail vai para o endereço ANTIGO), com o assunto e o
      corpo de `modelos-de-email-do-auth.md`: sem colar, saem em inglês. É como o dono da conta fica sabendo de uma troca
      feita direto no Auth.
 - **Comando:** nenhum. O `/auth/v1/settings` público não mostra estes campos: **NÃO PROVADO por script**,
@@ -2624,6 +2625,19 @@ o plano vencido continua exportando.
 - **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
 - **Limite conhecido:** dona sem e-mail verdadeiro na conta não recebe; a exportação aparece na janela "Exportar" de qualquer forma.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003433-desfaz-exportar-com-login-recente.sql`.
+
+### 1.174 E-mail quando alguém entra por aparelho novo (migração 003434)
+
+Toda entrada na conta põe um aviso na fila da 003433. O app apresenta o segredo guardado naquele navegador; se a conta já o conhecia, o
+aviso é cancelado. Senão, ele sai em até 5 minutos: dia, hora, tipo de aparelho e como trocar a senha. Sem endereço de IP.
+
+- **Ordem:** a migração ANTES do app, e o app logo depois: sem o app novo, toda entrada gera aviso.
+- **Depois da migração:** o passo 174 do `pos-voo-migracoes.sql` responde `ok`.
+- **No primeiro mês:** cada pessoa recebe um aviso na primeira entrada depois da virada, porque nenhum aparelho é conhecido ainda.
+- **Quem não recebe:** a conta de WhatsApp sem e-mail (em Perfil dá para pôr um), a conta na primeira hora e a sexta entrada do dia.
+- **Limpar os dados do navegador ou usar janela anônima** conta como aparelho novo.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003434-desfaz-aviso-de-entrada-nova.sql`.
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 

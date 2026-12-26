@@ -16,6 +16,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { conteudoDoToken } from "@/lib/conta/login-recente";
 import { logger } from "@/lib/infra/logger";
 
 function clienteDeAuthDescartavel() {
@@ -95,6 +96,14 @@ export async function conferirCodigoDaPasskey(
         .catch((e: unknown) => ({ error: e }));
       if (saida.error) {
         logger.warn("[passkeys] não revoguei a sessão criada pela conferência do código");
+      }
+      // esta sessão não é entrada de ninguém: tira da fila o aviso de aparelho novo (20261124003434)
+      const sessao = conteudoDoToken(data.session.access_token).session_id;
+      if (data.user.id === userId && typeof sessao === "string") {
+        const { error: erroAviso } = await supabaseAdmin.rpc("brizu_sessao_da_conferencia", {
+          _sessao: sessao,
+        });
+        if (erroAviso) logger.warn("[passkeys] o aviso de entrada da conferência ficou na fila");
       }
     }
     return data.user.id === userId ? "valido" : "invalido";
