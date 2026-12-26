@@ -4,7 +4,7 @@
  * relógio da loja. Não grava nada na agenda: a loja recebe uma conversa, como
  * se o cliente tivesse escrito.
  */
-import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
+import { numeroDoWhatsApp } from "@/lib/loja/contato-loja";
 
 function diaNoFuso(instante: Date, fuso: string): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -31,9 +31,9 @@ export function linkDeAtraso(entrada: {
   fuso: string;
   agora: Date;
 }): string | null {
-  const numero = telefoneBrasileiro(entrada.telefone);
-  // WhatsApp só para celular (DDD + 9 + 8 dígitos), como no resto do app
-  if (!numero || !/^55\d{2}9\d{8}$/.test(numero)) return null;
+  // WhatsApp só para celular, como no resto do app
+  const numero = numeroDoWhatsApp(entrada.telefone);
+  if (!numero) return null;
   const inicio = new Date(entrada.inicio);
   if (Number.isNaN(inicio.getTime())) return null;
   let hoje: string;

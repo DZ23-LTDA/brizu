@@ -135,6 +135,8 @@ BEGIN
      + pg_temp.conta('z', format('SELECT 1 FROM public.client_booked_professionals WHERE id = %L', pg_temp.id('prof')))
      + pg_temp.conta('z', format('SELECT 1 FROM public.client_booked_shops WHERE id = %L', pg_temp.id('loja')));
   PERFORM pg_temp.confere(v = 3, 'card incompleto para quem agendou (serviço, profissional, loja): ' || v);
+  v := pg_temp.conta('z', format('SELECT 1 FROM public.brizu_contato_das_minhas_lojas() WHERE shop_id = %L', pg_temp.id('loja')));
+  PERFORM pg_temp.confere(v = 1, 'quem agendou logado não recebe o contato do estabelecimento: ' || v);
   -- o mesmo pelo embed que o /app usa
   PERFORM pg_temp.como(pg_temp.id('z'));
   SELECT count(*) INTO v FROM public.appointments a
@@ -152,7 +154,8 @@ BEGIN
                                  pg_temp.id('apt_z'), pg_temp.id('apt_f')))
      + pg_temp.conta('o', 'SELECT 1 FROM public.client_booked_services')
      + pg_temp.conta('o', 'SELECT 1 FROM public.client_booked_professionals')
-     + pg_temp.conta('o', 'SELECT 1 FROM public.client_booked_shops');
+     + pg_temp.conta('o', 'SELECT 1 FROM public.client_booked_shops')
+     + pg_temp.conta('o', 'SELECT 1 FROM public.brizu_contato_das_minhas_lojas()');
   PERFORM pg_temp.confere(v = 0, 'outro usuário vê agendamento ou nome: ' || v);
 END $$;
 

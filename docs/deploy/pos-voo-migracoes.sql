@@ -1301,6 +1301,16 @@ select case
       from (select to_regprocedure('public.brizu_apagar_conversas_vencidas(integer)') as f) x
   ) passo128;
 
+-- 129) WhatsApp de contato e contato das lojas do cliente (20261124003376)
+select case
+         when to_regprocedure('public.brizu_contato_das_minhas_lojas()') is not null
+          and not has_function_privilege('anon', 'public.brizu_contato_das_minhas_lojas()', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.brizu_contato_das_minhas_lojas()', 'EXECUTE')
+          and pg_get_functiondef('public.brizu_horario_pelo_link(text)'::regprocedure) like '%''whatsapp'', s.whatsapp%'
+         then 'ok: cliente com horário marcado recebe o WhatsApp do estabelecimento'
+         else ('BLOQUEADOR passo 129: a 20261124003376 não está como esperado em ' || current_database())::int::text
+       end as resultado;
+
 -- 130) TRAVA: a anonimização alcança o que fica fora da ficha, e a lista de decisão tem a ligação da conta (20261124003368)
 select case
          when fora and lista then 'ok: a anonimização alcança avaliação, aviso, agendado por, faltas e a ligação da conta'

@@ -204,6 +204,13 @@
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
   },
+  "brizu_contato_das_minhas_lojas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/contatos-das-lojas.ts"
+    }
+  },
   "brizu_criar_bloqueio_semanal": {
     "papeis": ["authenticated"],
     "chamador": {

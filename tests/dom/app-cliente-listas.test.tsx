@@ -33,6 +33,7 @@ vi.mock("@/hooks/use-contexts", () => ({
 vi.mock("@/components/app/appointment-actions", () => ({ AppointmentActions: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: (nome: string) => Promise.resolve(mocks.respostas[nome] ?? { data: [], error: null }),
     from: (tabela: string) => {
       const chamada: (typeof mocks.chamadas)[number] = { tabela, select: "" };
       mocks.chamadas.push(chamada);

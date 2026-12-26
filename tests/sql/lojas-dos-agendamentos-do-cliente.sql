@@ -143,6 +143,78 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- 2b) contato dos estabelecimentos (20261124003376): só com horário marcado e não encerrado
+SAVEPOINT contato;
+UPDATE public.shops SET address = 'Rua X 1870', phone = '1130001870', whatsapp = '11970001870'
+ WHERE id = '00000000-0000-4000-8000-00000000f110';
+
+CREATE FUNCTION pg_temp.contatos(_sub text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', _sub, 'role', 'authenticated')::text, true);
+  SELECT coalesce(string_agg(concat_ws(',', right(shop_id::text, 4), address, phone, whatsapp), ';' ORDER BY shop_id), '')
+    INTO v FROM public.brizu_contato_das_minhas_lojas();
+  RETURN v;
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.contatos(text) TO authenticated;
+
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE v text;
+BEGIN
+  -- cliente A, loja X fora da vitrine: endereço, telefone e WhatsApp; nada da loja Y
+  v := pg_temp.contatos('00000000-0000-4000-8000-00000000f103');
+  IF v IS DISTINCT FROM 'f110,Rua X 1870,1130001870,11970001870' THEN
+    RAISE EXCEPTION 'cliente A devia receber só o contato da loja X; viu %', v;
+  END IF;
+  -- usuário D, horário nas duas
+  v := pg_temp.contatos('00000000-0000-4000-8000-00000000f106');
+  IF v NOT LIKE 'f110,%;f111%' THEN
+    RAISE EXCEPTION 'usuário D devia receber o contato das duas lojas; viu %', v;
+  END IF;
+  -- sem horário (ficha só), profissional da equipe e dona: nada
+  IF pg_temp.contatos('00000000-0000-4000-8000-00000000f105') <> ''
+     OR pg_temp.contatos('00000000-0000-4000-8000-00000000f107') <> ''
+     OR pg_temp.contatos('00000000-0000-4000-8000-00000000f101') <> '' THEN
+    RAISE EXCEPTION 'quem não tem horário marcado não pode receber contato';
+  END IF;
+  -- sessão sem usuário
+  PERFORM set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+  BEGIN
+    PERFORM * FROM public.brizu_contato_das_minhas_lojas();
+    RAISE EXCEPTION 'sem sessão não pode ler contato';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
+-- só horário cancelado, com falta ou já encerrado: o contato some
+SET LOCAL session_replication_role = replica;
+UPDATE public.appointments SET status = 'canceled'
+ WHERE client_id = '00000000-0000-4000-8000-00000000f140';
+UPDATE public.appointments SET status = 'no_show'
+ WHERE client_id = '00000000-0000-4000-8000-00000000f141';
+UPDATE public.appointments SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour'
+ WHERE client_id IN ('00000000-0000-4000-8000-00000000f143', '00000000-0000-4000-8000-00000000f144');
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  IF pg_temp.contatos('00000000-0000-4000-8000-00000000f103') <> ''
+     OR pg_temp.contatos('00000000-0000-4000-8000-00000000f104') <> ''
+     OR pg_temp.contatos('00000000-0000-4000-8000-00000000f106') <> '' THEN
+    RAISE EXCEPTION 'horário cancelado, com falta ou encerrado não pode dar contato';
+  END IF;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF has_function_privilege('anon', 'public.brizu_contato_das_minhas_lojas()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon não pode executar o contato das lojas';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT contato;
+
 -- 3) cliente A só com o agendamento CANCELADO: continua vendo (histórico)
 SET LOCAL session_replication_role = replica;
 DELETE FROM public.appointments

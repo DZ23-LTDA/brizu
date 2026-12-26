@@ -24,7 +24,7 @@ import { AvisarAtraso } from "@/components/horario/avisar-atraso";
 import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
 import { NoSeuAparelho } from "@/components/horario/outro-relogio";
 import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
-import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
+import { telefoneBrasileiro, numeroDoWhatsApp } from "@/lib/loja/contato-loja";
 import {
   compromissoDoHorario,
   enderecoDoHorario,
@@ -59,8 +59,8 @@ function quando(h: HorarioDoLink): string {
 
 /** Conversa com a loja, já dizendo de qual horário se trata; null sem celular. */
 function falarComALoja(h: HorarioDoLink): string | null {
-  const numero = telefoneBrasileiro(h.telefone);
-  if (!numero || !/^55\d{2}9\d{8}$/.test(numero)) return null;
+  const numero = numeroDoWhatsApp(h.whatsapp, h.telefone);
+  if (!numero) return null;
   const texto = `Olá! Preciso falar sobre o meu horário de ${quando(h)}.`;
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 }
@@ -308,7 +308,11 @@ function Horario({
             </a>
           </Button>
         )}
-        <AvisarAtraso telefone={h.telefone} inicio={h.inicio} fuso={h.fuso} />
+        <AvisarAtraso
+          telefone={numeroDoWhatsApp(h.whatsapp, h.telefone)}
+          inicio={h.inicio}
+          fuso={h.fuso}
+        />
         {!h.nao_remarca && !children && (
           <Button
             ref={botaoRemarcar}

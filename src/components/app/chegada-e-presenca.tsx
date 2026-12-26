@@ -4,7 +4,7 @@
  * Antes isso estava espalhado: o calendário só na tela final, o mapa só no
  * lembrete e a confirmação só no link do horário.
  *
- * Estados: sem endereço publicado (loja fora da vitrine) não há "Como chegar",
+ * Estados: sem endereço preenchido não há "Como chegar",
  * mas o calendário e a confirmação seguem; presença já confirmada vira texto;
  * confirmar com erro avisa e deixa tentar de novo.
  */
@@ -18,7 +18,7 @@ import type { ContatoParaChegar } from "@/lib/cliente/contatos-das-lojas";
 import { confirmarMinhaPresenca } from "@/lib/cliente/confirmar-presenca.functions";
 import { compromissoDaConta, type HorarioDoCliente } from "@/lib/cliente/compromisso-da-conta";
 import { fusoDaLojaParaCliente } from "@/lib/cliente/fuso-da-loja";
-import { contatosDaLoja, enderecoEscrito } from "@/lib/loja/contato-loja";
+import { contatosDaLoja, enderecoEscrito, numeroDoWhatsApp } from "@/lib/loja/contato-loja";
 
 export function ChegadaEPresenca({
   horario,
@@ -84,7 +84,7 @@ export function ChegadaEPresenca({
         </p>
       ) : null}
       <AvisarAtraso
-        telefone={contato?.phone}
+        telefone={numeroDoWhatsApp(contato?.whatsapp, contato?.phone)}
         inicio={horario.starts_at}
         fuso={fusoDaLojaParaCliente(horario.fuso)}
       />

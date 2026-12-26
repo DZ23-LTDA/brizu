@@ -113,13 +113,15 @@ UPDATE public.appointments SET starts_at = now() - interval '2 days',
 UPDATE public.appointments SET status = 'canceled' WHERE id = pg_temp.id(3011);
 SET LOCAL session_replication_role = origin;
 
+UPDATE public.shops SET whatsapp = '61988880000' WHERE id = pg_temp.id(100);
+
 SET LOCAL ROLE service_role;
 DO $ver$
 DECLARE r jsonb;
 BEGIN
   r := public.brizu_horario_pelo_link(pg_temp.h(1));
-  IF (r->>'loja', r->>'servico', r->>'profissional', r->>'telefone', r->>'nao_cancela', r->>'pode_confirmar')
-     IS DISTINCT FROM ('Link A'::text, 'Corte'::text, 'Mateo'::text, '61999990000'::text, NULL::text, 'true'::text) THEN
+  IF (r->>'loja', r->>'servico', r->>'profissional', r->>'telefone', r->>'whatsapp', r->>'nao_cancela', r->>'pode_confirmar')
+     IS DISTINCT FROM ('Link A'::text, 'Corte'::text, 'Mateo'::text, '61999990000'::text, '61988880000'::text, NULL::text, 'true'::text) THEN
     RAISE EXCEPTION 'FALHOU: ver = %', r;
   END IF;
   IF r::text ~* 'segredo|6197000' THEN

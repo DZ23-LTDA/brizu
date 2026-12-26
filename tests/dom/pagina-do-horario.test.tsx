@@ -16,6 +16,7 @@ const horario = {
   loja: "Barbearia Dom",
   slug: "dom",
   telefone: "61999990000",
+  whatsapp: null,
   endereco: "Rua 1",
   bairro: null,
   cidade: "Brasília",
@@ -115,6 +116,20 @@ describe("página do horário", () => {
     it("em outro dia: sem o botão", async () => {
       await abrir();
       expect(screen.queryByRole("link", { name: /avisar que vou atrasar/i })).toBeNull();
+    });
+
+    it("WhatsApp de contato preenchido: é ele, e não o telefone fixo", async () => {
+      await hoje({ telefone: "6133334444", whatsapp: "(61) 98888-0000" });
+      const aviso = screen.getByRole("link", { name: /avisar que vou atrasar/i });
+      expect(aviso.getAttribute("href")).toContain("https://wa.me/5561988880000?");
+      const conversa = screen.getByRole("link", { name: /falar com a empresa/i });
+      expect(conversa.getAttribute("href")).toContain("https://wa.me/5561988880000?");
+    });
+
+    it("WhatsApp de contato que não é celular: vale o telefone", async () => {
+      await hoje({ whatsapp: "6133334444" });
+      const aviso = screen.getByRole("link", { name: /avisar que vou atrasar/i });
+      expect(aviso.getAttribute("href")).toContain("https://wa.me/5561999990000?");
     });
 
     it("loja sem WhatsApp (só fixo): sem o botão", async () => {

@@ -2531,6 +2531,18 @@ a conversa sem mensagem fica só com o telefone. `whatsapp_conversations.segurar
 - **Depois da migração:** o passo 128 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003367-desfaz-doze-meses-por-mensagem.sql` para o apagamento; o que saiu não volta.
 
+### 1.129 WhatsApp de contato nas telas do cliente (migração 003376, R62)
+
+O link do horário e "Próximos agendamentos" passam a abrir a conversa no WhatsApp de contato do estabelecimento e, sem
+ele, no telefone. "Próximos agendamentos" mostra também o endereço de estabelecimento fora da vitrine, só para quem tem
+horário marcado e não encerrado.
+
+- **Ordem:** antes do app novo, que chama `brizu_contato_das_minhas_lojas`. O app antigo segue funcionando com ela.
+- **Depois:** o passo 129 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (uma função nova, para `authenticated` e `service_role`).
+- **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003376-desfaz-whatsapp-do-estabelecimento.sql`.
+  Nada de dado muda.
+
 ### 1.130 Anonimizar alcança o que fica fora da ficha (migração 003368, R64-C)
 
 A anonimização passa a trocar o nome nas avaliações por "Cliente", tirar e-mail e conteúdo dos avisos de avaliação, soltar o

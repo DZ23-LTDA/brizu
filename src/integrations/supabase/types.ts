@@ -16945,6 +16945,20 @@ export type Database = {
         Args: { _fuso: string; _shop_id: string }
         Returns: string
       }
+      brizu_contato_das_minhas_lojas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          address: string | null
+          city: string | null
+          latitude: number | null
+          longitude: number | null
+          neighborhood: string | null
+          phone: string | null
+          shop_id: string
+          state: string | null
+          whatsapp: string | null
+        }[]
+      }
       brizu_confirmar_presenca: {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json

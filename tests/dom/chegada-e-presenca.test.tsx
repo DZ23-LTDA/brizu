@@ -29,6 +29,7 @@ const contato = {
   latitude: null,
   longitude: null,
   phone: null,
+  whatsapp: null,
 };
 
 beforeEach(() => {
@@ -142,6 +143,19 @@ describe("ChegadaEPresenca", () => {
       expect(decodeURIComponent(href)).toContain(
         "Vou me atrasar uns minutos para o meu horário das 13:00",
       );
+    });
+
+    it("com WhatsApp de contato e telefone fixo: a conversa vai para o WhatsApp de contato", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(horario.starts_at));
+      render(
+        <ChegadaEPresenca
+          horario={horario}
+          contato={{ ...contato, phone: "6133334444", whatsapp: "61988880000" }}
+        />,
+      );
+      const aviso = screen.getByRole("link", { name: /avisar que vou atrasar/i });
+      expect(aviso.getAttribute("href")).toContain("https://wa.me/5561988880000?");
     });
 
     it("em outro dia ou sem WhatsApp: sem o botão", () => {

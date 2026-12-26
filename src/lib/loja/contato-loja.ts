@@ -41,6 +41,18 @@ function coordenada(valor: number | null | undefined, limite: number): number | 
     : null;
 }
 
+/**
+ * O primeiro dos números que é celular (DDD + 9 + 8 dígitos), pronto para o wa.me; null se nenhum
+ * serve. A ordem dos argumentos é a preferência: WhatsApp de contato antes do telefone.
+ */
+export function numeroDoWhatsApp(...numeros: Array<string | null | undefined>): string | null {
+  for (const valor of numeros) {
+    const numero = telefoneBrasileiro(valor);
+    if (numero && /^55\d{2}9\d{8}$/.test(numero)) return numero;
+  }
+  return null;
+}
+
 /** "Rua, bairro, cidade, UF", só com o que a loja preencheu. */
 export function enderecoEscrito(perfil: PerfilContato): string {
   return [perfil.address, perfil.neighborhood, perfil.city, perfil.state]
@@ -52,7 +64,7 @@ export function enderecoEscrito(perfil: PerfilContato): string {
 export function contatosDaLoja(perfil: PerfilContato): ContatoDaLoja {
   const numero = telefoneBrasileiro(perfil.phone);
   // WhatsApp só para celular (DDD + 9 + 8 dígitos)
-  const celular = numero && /^55\d{2}9\d{8}$/.test(numero) ? numero : null;
+  const celular = numeroDoWhatsApp(perfil.phone);
   const mensagem = encodeURIComponent(
     `Olá! Vi ${perfil.name ? `o ${perfil.name}` : "vocês"} no Brizu e quero marcar um horário.`,
   );

@@ -59,7 +59,6 @@ vi.mock("@/lib/infra/rate-limit.server", async (original) => ({
 }));
 
 const { getBarberCatalogProfile } = await import("@/lib/loja/barber-catalog.server");
-const { buscarTelefoneDaVitrine } = await import("@/lib/loja/telefone-da-vitrine.functions");
 const { contatosDasLojas } = await import("@/lib/cliente/contatos-das-lojas");
 
 const LOJA = "11111111-1111-4111-8111-111111111111";
@@ -127,17 +126,14 @@ describe("telefone da vitrine", () => {
     }
     expect(comTelefone).toBe(120);
     expect(servidor().chamadasRpc).toHaveLength(120);
-    // o mesmo balde vale para o pedido avulso; outro IP não é afetado
-    await expect(buscarTelefoneDaVitrine({ data: { shopId: LOJA } })).resolves.toBeNull();
+    // acabou o balde deste IP; outro IP não é afetado
+    await expect(getBarberCatalogProfile({ data: { slug: "loja" } })).resolves.toMatchObject({
+      phone: null,
+    });
     estado.ip = "198.51.100.9";
-    await expect(buscarTelefoneDaVitrine({ data: { shopId: LOJA } })).resolves.toBe("61900000001");
-  });
-
-  it("o pedido avulso exige conta e aceita um estabelecimento só", async () => {
-    expect((buscarTelefoneDaVitrine as unknown as { protegida: boolean }).protegida).toBe(true);
-    for (const data of [{ shopId: [LOJA, OUTRA] }, { shopId: "x" }, { shopId: LOJA, mais: 1 }]) {
-      await expect(buscarTelefoneDaVitrine({ data } as never)).rejects.toThrow();
-    }
+    await expect(getBarberCatalogProfile({ data: { slug: "loja" } })).resolves.toMatchObject({
+      phone: "61900000001",
+    });
   });
 
   it("falha do banco: página sem telefone, sem erro", async () => {
@@ -158,14 +154,42 @@ describe("telefone da vitrine", () => {
     });
   });
 
-  it("próximos agendamentos: cada estabelecimento da conta com o seu telefone", async () => {
+  it("próximos agendamentos: o contato vem numa leitura só, da função do banco", async () => {
+    const linha = { address: "Rua 1", city: "Brasília", phone: "6130000000", whatsapp: null };
+    estado.publico = makeSupabaseMock(
+      {},
+      {
+        rpc: {
+          brizu_contato_das_minhas_lojas: () => ({
+            data: [{ shop_id: LOJA, ...linha }],
+            error: null,
+          }),
+        },
+      },
+    );
     const { contatos, falhou } = await contatosDasLojas([LOJA, OUTRA, LOJA]);
     expect(falhou).toBe(false);
-    expect([...contatos].map(([id, c]) => [id, c.phone, c.city])).toEqual([
-      [LOJA, "61900000001", "Brasília"],
-      [OUTRA, "61900000002", "Brasília"],
-    ]);
-    expect(servidor().chamadasRpc).toHaveLength(2);
+    expect([...contatos]).toEqual([[LOJA, linha]]);
+    expect((estado.publico as Banco).chamadasRpc).toHaveLength(1);
+    expect(servidor().chamadasRpc).toEqual([]);
+  });
+
+  it("próximos agendamentos: erro na leitura vira falhou, sem contato", async () => {
+    estado.publico = makeSupabaseMock(
+      {},
+      {
+        rpc: {
+          brizu_contato_das_minhas_lojas: () => ({
+            data: null,
+            error: { message: "rede", code: "57014" },
+          }),
+        },
+      },
+    );
+    await expect(contatosDasLojas([LOJA])).resolves.toEqual({
+      contatos: new Map(),
+      falhou: true,
+    });
   });
 
   it("servidor do banco fora do ar: a página abre, só sem o telefone", async () => {

@@ -258,6 +258,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contatos_do_encerramento_google(uuid,uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contatos_do_encerramento_google(uuid,uuid,text[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_contato_das_minhas_lojas() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_contato_das_minhas_lojas() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_bloqueio_semanal(uuid,integer,text,date,uuid,time without time zone,time without time zone,text,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_criar_bloqueio_semanal(uuid,integer,text,date,uuid,time without time zone,time without time zone,text,date) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) FROM PUBLIC, anon, authenticated, service_role;

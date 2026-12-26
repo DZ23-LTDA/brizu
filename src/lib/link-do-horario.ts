@@ -9,6 +9,7 @@ export type HorarioDoLink = {
   loja: string;
   slug: string;
   telefone: string | null;
+  whatsapp: string | null;
   endereco: string | null;
   bairro: string | null;
   cidade: string | null;
