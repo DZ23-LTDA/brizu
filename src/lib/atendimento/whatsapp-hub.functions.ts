@@ -46,11 +46,28 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
     // Busca configurações dos provedores no integration_hub
     const { data: providers, error: provErr } = await supabase
       .from("integration_providers")
-      .select("provider, kind, enabled, config, phone_ownership_verified_at")
+      .select("id, provider, kind, enabled, phone_ownership_verified_at")
       .eq("shop_id", data.shopId)
       .eq("kind", "whatsapp");
 
     if (provErr) throw provErr;
+
+    // `config` não sai pela API (linhas antigas guardam segredo nela): o servidor lê só o das linhas que a
+    // sessão enxerga, e a resposta abaixo leva apenas os campos públicos
+    const configs = new Map<string, unknown>();
+    if (providers?.length) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: linhas, error: erroDoConfig } = await supabaseAdmin
+        .from("integration_providers")
+        .select("id, config")
+        .eq("shop_id", data.shopId)
+        .in(
+          "id",
+          providers.map((p) => p.id),
+        );
+      if (erroDoConfig) throw erroDoConfig;
+      for (const linha of linhas ?? []) configs.set(linha.id, linha.config);
+    }
 
     let liveStatus: "connected" | "connecting" | "disconnected" | null = null;
     if (shop.active_whatsapp_provider === "evolution") {
@@ -80,13 +97,13 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
         kind: provider.kind,
         enabled: provider.enabled,
         config: {
-          phone_number_id: jsonString(provider.config, "phone_number_id"),
-          waba_id: jsonString(provider.config, "waba_id"),
+          phone_number_id: jsonString(configs.get(provider.id), "phone_number_id"),
+          waba_id: jsonString(configs.get(provider.id), "waba_id"),
         },
         // B2: quando a Meta confirmou que o número é desta loja; nulo com número = a confirmar
         posseProvadaEm: provider.phone_ownership_verified_at ?? null,
         // o último aviso do testar (texto fixo do servidor, sem segredo): diz por que a posse caiu
-        avisoDaConexao: jsonString(provider.config, "error_message"),
+        avisoDaConexao: jsonString(configs.get(provider.id), "error_message"),
       })),
     };
   });

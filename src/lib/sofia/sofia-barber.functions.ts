@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
+import { telefoneNacional } from "@/lib/comum/phone";
 
 const ToggleInput = z.object({
   shop_id: z.string().uuid(),
@@ -119,6 +120,76 @@ export const testSofiaBarberReply = createServerFn({ method: "POST" })
     return sofiaBarberReply(c.shop_id, c.id);
   });
 
+/** Testes de voz por loja e por hora: cada um envia WhatsApp e gasta IA e voz pagas. */
+const LIMITE_DE_TESTES_DE_VOZ_POR_HORA = 10;
+/** Marca da conversa criada pelo teste: só nela o teste escreve de novo. */
+const MARCA_DE_TESTE = "teste_da_sofia";
+const FALA_DO_TESTE = "Quero cortar cabelo amanhã às 15h com Leandro";
+
+const NUMERO_DE_CLIENTE =
+  "Esse número já é de um cliente ou tem conversa no estabelecimento. Use outro número para o teste.";
+const NAO_CONFERIU = "Não foi possível conferir o número agora. Tente de novo.";
+
+type Admin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
+
+/** Alguém já escreveu de verdade: a mensagem recebida do WhatsApp tem external_id; a do teste, não. */
+async function temMensagemReal(admin: Admin, conversas: string[]): Promise<boolean> {
+  const { data, error } = await admin
+    .from("whatsapp_messages")
+    .select("id")
+    .in("conversation_id", conversas)
+    .eq("direction", "inbound")
+    .not("external_id", "is", null)
+    .limit(1);
+  if (error) throw new Error(NAO_CONFERIU);
+  return data.length > 0;
+}
+
+/**
+ * A conversa em que o teste pode escrever. Ele grava uma mensagem fingida como recebida e faz a Sofia
+ * responder: em conversa de verdade isso trocava o nome do contato, punha na boca do cliente o que ele não
+ * disse e mandava a resposta para ele (R64, V21). Só serve número sem conversa e sem ficha na loja, ou a
+ * conversa que o próprio teste criou, enquanto ninguém escreveu nela de verdade (a Sofia pode ter aberto uma
+ * ficha no teste anterior, e isso não a invalida). A conversa nova é inserida, nunca sobrescrita: se um cliente
+ * escrever durante a conferência, a chave (loja, telefone) recusa o teste.
+ */
+async function conversaDoTeste(admin: Admin, shopId: string, phone: string): Promise<string> {
+  const nacional = telefoneNacional(phone);
+  const formas = [...new Set([phone, ...(nacional ? [nacional, `55${nacional}`] : [])])];
+  const { data: conversas, error } = await admin
+    .from("whatsapp_conversations")
+    .select("id, tags")
+    .eq("shop_id", shopId)
+    .in("phone", formas);
+  if (error) throw new Error(NAO_CONFERIU);
+  if (conversas.some((c) => !c.tags?.includes(MARCA_DE_TESTE))) throw new Error(NUMERO_DE_CLIENTE);
+  const doTeste = conversas[0];
+  if (doTeste) {
+    const ids = conversas.map((c) => c.id);
+    if (await temMensagemReal(admin, ids)) throw new Error(NUMERO_DE_CLIENTE);
+    return doTeste.id;
+  }
+  const { fichaPeloWhatsApp } = await import("@/lib/atendimento/ficha-pelo-whatsapp.server");
+  const achada = await fichaPeloWhatsApp(shopId, phone);
+  if (achada.erro) throw new Error(NAO_CONFERIU);
+  if (achada.ficha || achada.ambiguo) throw new Error(NUMERO_DE_CLIENTE);
+  const { data: nova, error: erroDaNova } = await admin
+    .from("whatsapp_conversations")
+    .insert({
+      shop_id: shopId,
+      phone,
+      contact_name: "Teste Sofia",
+      tags: [MARCA_DE_TESTE],
+      last_message_preview: FALA_DO_TESTE,
+      last_message_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  if (erroDaNova?.code === "23505") throw new Error(NUMERO_DE_CLIENTE);
+  if (erroDaNova) throw new Error(erroDaNova.message);
+  return nova.id;
+}
+
 export const sendSofiaWhatsAppVoiceTest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => VoiceTestInput.parse(d))
@@ -132,33 +203,38 @@ export const sendSofiaWhatsAppVoiceTest = createServerFn({ method: "POST" })
     const phone = data.phone.replace(/\D/g, "");
     if (phone.length < 10) throw new Error("Número de WhatsApp inválido");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: conv, error: convErr } = await supabaseAdmin
-      .from("whatsapp_conversations")
-      .upsert(
-        {
-          shop_id: data.shop_id,
-          phone,
-          contact_name: "Teste Sofia",
-          last_message_preview: "Quero cortar cabelo amanhã às 15h com Leandro",
-          last_message_at: new Date().toISOString(),
-        },
-        { onConflict: "shop_id,phone" },
-      )
-      .select("id, shop_id")
-      .single();
-    if (convErr || !conv) throw new Error(convErr?.message ?? "conversation_failed");
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
+    const limite = await checkRateLimit(
+      `sofia:teste-de-voz:loja:${data.shop_id}`,
+      LIMITE_DE_TESTES_DE_VOZ_POR_HORA,
+      3600,
+    );
+    if (!limite.allowed) throw new Error("Limite de testes por hora atingido. Tente mais tarde.");
 
-    const body = `${data.simulate_audio ? "🎙️ " : ""}Quero cortar cabelo amanhã às 15h com Leandro`;
-    await supabaseAdmin.from("whatsapp_messages").insert({
-      conversation_id: conv.id,
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const conversa = await conversaDoTeste(supabaseAdmin, data.shop_id, phone);
+
+    const body = `${data.simulate_audio ? "🎙️ " : ""}${FALA_DO_TESTE}`;
+    const fala = crypto.randomUUID();
+    const { error: erroDaMensagem } = await supabaseAdmin.from("whatsapp_messages").insert({
+      id: fala,
+      conversation_id: conversa,
       shop_id: data.shop_id,
       direction: "inbound",
       body,
       media_type: data.simulate_audio ? "audio" : null,
       status: "delivered",
     });
+    if (erroDaMensagem) throw new Error(erroDaMensagem.message);
+
+    // um cliente pode ter escrito depois da conferência: a fala do teste sai, e a Sofia não responde a ela
+    if (await temMensagemReal(supabaseAdmin, [conversa])) {
+      const { error } = await supabaseAdmin.from("whatsapp_messages").delete().eq("id", fala);
+      if (error) throw new Error(error.message);
+      throw new Error(NUMERO_DE_CLIENTE);
+    }
 
     const { sofiaBarberReply } = await import("./sofia-barber.server");
-    return sofiaBarberReply(data.shop_id, conv.id);
+    // com a fala como alvo: se um cliente escrever agora, a última recebida é outra e a Sofia não responde
+    return sofiaBarberReply(data.shop_id, conversa, fala);
   });

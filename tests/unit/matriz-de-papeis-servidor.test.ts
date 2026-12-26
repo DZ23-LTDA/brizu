@@ -109,6 +109,10 @@ vi.mock("@/lib/atendimento/tts.server", () => ({
     return { base64: "AAAA", mimetype: "audio/mpeg" };
   },
 }));
+// o número do teste de voz não é de cliente (a recusa é provada em limites-r64f.test.ts)
+vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", () => ({
+  fichaPeloWhatsApp: async () => ({ ficha: null, ambiguo: false, erro: null }),
+}));
 vi.mock("@/lib/sofia/sofia-barber.server", () => ({
   sofiaBarberReply: async () => {
     estado.efeitos.push("sofia_respondeu");
@@ -131,7 +135,7 @@ function construtor(tabela: string) {
   let id: unknown = null;
   // a condição da marca no UPDATE: só grava se survey_sent_at ainda é a que foi lida
   let marcaEsperada: { valor: unknown } | null = null;
-  for (const m of ["order", "limit"]) q[m] = () => q;
+  for (const m of ["order", "limit", "not"]) q[m] = () => q;
   let pagamento: unknown = null;
   let situacoes: unknown[] = [];
   q.in = (col: string, vals: unknown[]) => {
@@ -158,9 +162,9 @@ function construtor(tabela: string) {
     estado.efeitos.push(`upsert:${tabela}`);
     return q;
   };
-  q.insert = async () => {
+  q.insert = () => {
     estado.efeitos.push(`insert:${tabela}`);
-    return { error: null };
+    return Object.assign(Promise.resolve({ error: null }), { select: () => q });
   };
   q.single = async () => {
     if (tabela === "whatsapp_conversations")

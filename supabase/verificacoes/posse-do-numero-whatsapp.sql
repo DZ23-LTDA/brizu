@@ -66,14 +66,14 @@ VALUES (pg_temp.id(1000), pg_temp.id(100), 'whatsapp', 'cloud_api', true,
         '{"phone_number_id": "1110001110001", "waba_id": "2220002220002"}',
         now(), '2220002220002', pg_temp.id(1));
 
--- 1) a dona da loja A pela API
+-- 1) a dona da loja A pela API. Ela grava config inteira: desde a 20261124003386 a API não a deixa ler
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   json_build_object('sub', pg_temp.id(1), 'role', 'authenticated')::text, true);
 SELECT pg_temp.deve_falhar(
   format($$UPDATE public.integration_providers
-            SET config = config || '{"phone_number_id": "9990009990009"}' WHERE id = %L$$, pg_temp.id(1000)),
+            SET config = '{"phone_number_id": "9990009990009", "waba_id": "2220002220002"}' WHERE id = %L$$, pg_temp.id(1000)),
   '42501', 'só são gravados pelo servidor');
 SELECT pg_temp.deve_falhar(
   format($$UPDATE public.integration_providers SET phone_ownership_verified_at = now() + interval '1 day'
@@ -101,7 +101,7 @@ BEGIN
   END IF;
 END $dona$;
 -- a dona troca o WABA direto pela API: pode, mas a posse cai (trio novo exige prova nova)
-UPDATE public.integration_providers SET config = config || '{"waba_id": "7770007770007"}'
+UPDATE public.integration_providers SET config = '{"phone_number_id": "1110001110001", "waba_id": "7770007770007"}'
  WHERE id = pg_temp.id(1000);
 DO $dona_waba$
 BEGIN

@@ -252,6 +252,10 @@ export const getRescheduleAvailability = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    // cada consulta calcula a agenda de um dia inteiro: teto por conta, antes de qualquer leitura
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
+    const limite = await checkRateLimit(`horarios:remarcar:conta:${context.userId}`, 60, 60);
+    if (!limite.allowed) throw new Error("Muitas consultas em sequência. Aguarde um instante.");
     const { data: apt, error } = await context.supabase
       .from("appointments")
       .select("id, shop_id, professional_id, service_id, starts_at, ends_at")

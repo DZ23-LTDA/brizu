@@ -123,6 +123,20 @@ beforeEach(() => {
 });
 
 describe("status do WhatsApp", () => {
+  beforeEach(() => {
+    estado.admin = banco();
+  });
+
+  it("não pede config pela sessão (a API não a entrega): vem do servidor, só das linhas que a sessão vê", async () => {
+    const sessao = banco();
+    sessao.tabelas.integration_providers![0]!.config = { phone_number_id: "da-sessao" };
+    const r = await chamar(getWhatsAppStatus, { shopId: LOJA }, sessao);
+    expect(r.providers).toMatchObject([{ config: { phone_number_id: "pn-1" } }]);
+    // a gerente não vê a linha (política da dona principal): o servidor não a revela
+    sessao.tabelas.integration_providers!.length = 0;
+    expect((await chamar(getWhatsAppStatus, { shopId: LOJA }, sessao)).providers).toEqual([]);
+  });
+
   it("nunca devolve segredos nem o verify_token legado ao navegador", async () => {
     estado.vivo.mockResolvedValue({ state: "CONNECTED" });
     const r = await chamar(getWhatsAppStatus, { shopId: LOJA }, banco());

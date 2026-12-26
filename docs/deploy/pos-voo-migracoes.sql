@@ -712,6 +712,25 @@ select case
      where p.oid = 'public.switch_whatsapp_provider(uuid,text)'::regprocedure
   ) passo85;
 
+-- 86) TRAVA: o teto da resposta do WhatsApp vale na função e a credencial das integrações não sai pela API (20261124003386). Dá ERRO se
+--     a função voltou ao corpo sem teto ou se o navegador lê credentials_enc, secret_refs ou config.
+select case
+         when teto and not cifrada and not segredo and not antigo and situacao and servidor
+           then 'ok: teto da resposta na função e credencial fora da API'
+         else ('BLOQUEADOR teto e credencial: teto=' || teto || ', credentials_enc=' || cifrada || ', secret_refs=' || segredo || ', config=' || antigo
+               || ', last_status=' || situacao || ', service_role=' || servidor)::int::text
+       end as resultado
+  from (
+    select p.prosrc like '%wa:fila:conta:%wa:fila:loja:%' as teto,
+           has_column_privilege('authenticated', 'public.integration_providers', 'credentials_enc', 'SELECT') as cifrada,
+           has_column_privilege('authenticated', 'public.integration_providers', 'secret_refs', 'SELECT') as segredo,
+           has_column_privilege('authenticated', 'public.integration_providers', 'config', 'SELECT') as antigo,
+           has_column_privilege('authenticated', 'public.integration_providers', 'last_status', 'SELECT') as situacao,
+           has_column_privilege('service_role', 'public.integration_providers', 'credentials_enc', 'SELECT') as servidor
+      from pg_proc p
+     where p.oid = 'public.enqueue_whatsapp_reply(uuid,uuid,text,uuid)'::regprocedure
+  ) passo86;
+
 -- 88) TRAVA: a gerente desativa e reativa profissional só pela função (20261124003388). Dá ERRO se a função falta, se a permissão
 --     mudou ou se a gerente ganhou escrita direta em professionals.
 select case

@@ -1864,6 +1864,18 @@ posse do número`. Quem já está na Meta não muda.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003385-desfaz-troca-para-meta-com-posse.sql` devolve a função antiga; a troca pela
   tela volta a falhar.
 
+### 1.86 Teto da resposta do WhatsApp e credencial fora da API (migração 003386, R64)
+
+O teto de 60 mensagens por minuto por conta (240 por loja) só existia no app; pela API a recepção passava dele. Agora vale na função
+`enqueue_whatsapp_reply`. E a dona deixa de ler pela API as colunas `credentials_enc`, `secret_refs` e `config` de
+`integration_providers` (nas linhas antigas, `config` também guarda segredo): a leitura do navegador passa a ser por coluna.
+
+- **Ordem:** com o app antigo parado (etapa 2), como as demais: ele pede todas as colunas na Central de Integrações e `config` na tela do WhatsApp, e mostraria erro.
+  O app novo funciona com e sem a migração.
+- **Depois da migração:** o passo 86 do `pos-voo-migracoes.sql` responde `ok: teto da resposta na função e credencial fora da API`.
+- **ACL do corte:** não muda (mesma assinatura e mesma permissão da função).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003386-desfaz-teto-da-resposta-e-credencial.sql`, antes de voltar o app.
+
 ### 1.88 A gerente desativa e reativa profissional (migração 003388, R64)
 
 A escrita em `professionals` é da dona e da sócia. A gerente desativava, nada mudava no banco e a tela dizia que deu certo. Decisão da

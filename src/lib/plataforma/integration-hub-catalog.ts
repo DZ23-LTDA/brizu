@@ -23,18 +23,12 @@ type ProviderKind =
   | "sms";
 
 export type ProviderRow = {
-  id: string;
-  shop_id: string;
   kind: string;
   provider: string;
   enabled: boolean;
-  is_default: boolean;
-  config: Record<string, string | number | boolean | null>;
-  secret_refs: Record<string, string>;
   last_status: string | null;
   last_checked_at: string | null;
   last_error: string | null;
-  usage_count: number;
 };
 
 export const CATALOG: Record<
