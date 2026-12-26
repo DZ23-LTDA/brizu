@@ -39,6 +39,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
 }));
 
 import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
+import { AVISO_DE_ENVIO_PERMANENTE } from "@/lib/realtime/erro-permanente";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import "@/lib/realtime/channel-handlers.server";
 import { parseWhatsAppMediaReference } from "@/lib/atendimento/whatsapp-media-reference";
@@ -95,6 +96,15 @@ function montar(opcoes: { status?: string; payload?: Record<string, unknown> } =
           error: null,
         },
       ],
+      whatsapp_media_pedidos: [
+        {
+          id: MENSAGEM,
+          conversation_id: CONVERSA,
+          shop_id: LOJA,
+          file_name: "contrato.pdf",
+          mime_type: "application/pdf",
+        },
+      ],
       whatsapp_conversations: [{ id: CONVERSA, shop_id: LOJA, phone: "+5511999999999" }],
       outbox_events: [
         {
@@ -143,7 +153,44 @@ describe("worker da mídia: recibo, URL assinada na hora e trava", () => {
     expect(estado.sendMedia).not.toHaveBeenCalled();
     const motivo = expect.stringContaining("whatsapp_media_caption_mismatch");
     expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
-    expect(mensagem()).toMatchObject({ status: "failed", error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: AVISO_DE_ENVIO_PERMANENTE });
+  });
+
+  it.each([
+    ["nome", { file_name: "boleto-urgente.pdf" }],
+    ["tipo", { mime_type: "application/x-msdownload" }],
+  ])("%s do arquivo trocado no evento: não envia nem tenta de novo", async (_o, troca) => {
+    montar({ payload: payloadDeMidia(troca) });
+    await processOutboxBatch();
+    expect(estado.sendMedia).not.toHaveBeenCalled();
+    const motivo = expect.stringContaining("whatsapp_media_file_mismatch");
+    expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: AVISO_DE_ENVIO_PERMANENTE });
+  });
+
+  it.each([
+    ["image", "foto.jpg", "image/jpeg"],
+    ["video", "corte.mp4", "video/mp4"],
+    ["document", "tabela.pdf", "application/pdf"],
+    ["audio", "recado.ogg", "audio/ogg"],
+  ])("%s igual ao pedido gravado sai na primeira tentativa", async (tipo, nome, mime) => {
+    montar({ payload: payloadDeMidia({ media_type: tipo, file_name: nome, mime_type: mime }) });
+    mensagem().media_type = tipo;
+    Object.assign(estado.sb!.tabelas.whatsapp_media_pedidos![0]!, {
+      file_name: nome,
+      mime_type: mime,
+    });
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(estado.sendMedia).toHaveBeenCalledTimes(1);
+    expect(estado.sendMedia).toHaveBeenCalledWith(
+      expect.objectContaining({
+        midia:
+          tipo === "audio"
+            ? { kind: "audio" }
+            : expect.objectContaining({ kind: tipo, fileName: nome, mimetype: mime }),
+      }),
+    );
+    expect(mensagem()).toMatchObject({ status: "sent" });
   });
 
   it("legenda com link do horário: o cliente recebe o link inteiro", async () => {

@@ -278,6 +278,33 @@ BEGIN
   IF v_estado <> 'enfileirado' THEN RAISE EXCEPTION 'o pedido devia estar enfileirado, está %', v_estado; END IF;
 END $$;
 
+-- 3b) o servidor confere o arquivo do evento com o pedido gravado (20261124003353): lê as colunas da comparação, que
+-- batem com o evento legítimo, e mais nenhuma; anon não lê nem estas
+SET LOCAL ROLE service_role;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.whatsapp_media_pedidos p
+      JOIN public.outbox_events o ON o.aggregate_id = p.id AND o.tenant_id = p.shop_id
+     WHERE p.id = current_setting('brizu_teste.pedido1')::uuid
+       AND p.conversation_id = (o.payload->>'conversation_id')::uuid
+       AND p.file_name = o.payload->>'file_name' AND p.mime_type = o.payload->>'mime_type') THEN
+    RAISE EXCEPTION 'o arquivo do evento legítimo não bate com o pedido: a mídia não sairia';
+  END IF;
+  BEGIN
+    PERFORM p.sha256_original FROM public.whatsapp_media_pedidos p;
+    RAISE EXCEPTION 'o servidor lê mais do que a comparação usa';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF has_any_column_privilege('anon', 'public.whatsapp_media_pedidos', 'SELECT') THEN
+    RAISE EXCEPTION 'anon lê coluna do pedido de mídia';
+  END IF;
+END $$;
+
 -- 4a) regra sem relógio: o mesmo arquivo (mesmo SHA-256), da mesma pessoa, na
 -- mesma conversa, nunca vira outro pedido sem o clique "Enviar de novo", em
 -- qualquer tempo. O pedido 1 foi aberto há 30 dias e acabou de entrar na fila

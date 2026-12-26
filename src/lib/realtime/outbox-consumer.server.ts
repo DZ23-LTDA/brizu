@@ -21,7 +21,7 @@ import { logEvent, logError, metricCounter, METRICS } from "./observability.serv
 import { isDomainEventType, type OutboxChannel } from "./event-types";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.server";
-import { motivoPermanente } from "./erro-permanente";
+import { AVISO_DE_ENVIO_PERMANENTE, motivoPermanente } from "./erro-permanente";
 
 // ─── Retry Policy ───────────────────────────────────────────────────────────
 
@@ -345,7 +345,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
           attempt_count: row.attempt_count,
         });
       }
-      await markLinkedWhatsAppMessageFailed(row, permanente);
+      await markLinkedWhatsAppMessageFailed(row, AVISO_DE_ENVIO_PERMANENTE);
       await saveState(row, {
         status: "DEAD_LETTER",
         last_error: permanente,

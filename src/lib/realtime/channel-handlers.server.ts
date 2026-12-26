@@ -460,6 +460,20 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
   if ((legenda && comCodigoEscondido(legenda)) !== texto(mensagem.body)) {
     throw new Error("whatsapp_media_caption_mismatch");
   }
+  // o nome e o tipo também: valem os do pedido (mesmo id da mensagem). Áudio vai sem os dois
+  if (mediaType !== "audio") {
+    const { data: pedido, error: pedidoError } = await supabaseAdmin
+      .from("whatsapp_media_pedidos")
+      .select("file_name, mime_type")
+      .eq("id", messageId)
+      .eq("conversation_id", conversationId)
+      .eq("shop_id", event.tenant_id)
+      .maybeSingle();
+    if (pedidoError) throw new Error("whatsapp_media_read_failed");
+    if (pedido?.file_name !== fileName || pedido?.mime_type !== mimeType) {
+      throw new Error("whatsapp_media_file_mismatch");
+    }
+  }
 
   // URL assinada de curta duração, só para este envio; nunca gravada
   const { createProviderHandoffUrl } = await import("@/lib/atendimento/whatsapp-media-reference");

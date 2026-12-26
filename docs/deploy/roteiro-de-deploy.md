@@ -2129,6 +2129,20 @@ do cliente seguem mostrando o telefone.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003352-desfaz-telefone-fora-das-listas.sql`, que
   REABRE a lista de telefones.
 
+### 1.114 O arquivo enviado é o do pedido gravado (migração 003353, R64)
+
+O consumidor da fila já conferia o texto e a legenda com a mensagem gravada. Agora confere também o nome e o tipo do
+arquivo, com `whatsapp_media_pedidos`: evento trocado não sai. O Atendimento diz que a mensagem não saiu e pede para
+conferir e enviar de novo; o motivo técnico fica na fila. O mesmo acontece se a conta de quem enviou for excluída antes da entrega.
+Resposta só com espaços ou tabulação também termina na primeira tentativa. Áudio vai sem nome nem tipo, e não muda.
+
+- **Antes:** o passo 114 do `pre-voo-migracoes.sql` não deve trazer linhas.
+- **Ordem:** a migração ANTES do app. Com o app novo sem ela, imagem, vídeo e documento do Atendimento não saem.
+- **Depois da migração:** o passo 114 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** não muda (nenhuma função nova).
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003353-desfaz-servidor-confere-arquivo-da-midia.sql`. Nenhum dado se perde.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

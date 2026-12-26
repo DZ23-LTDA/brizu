@@ -62,6 +62,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
 import { sendWhatsAppReply } from "@/lib/atendimento/whatsapp-inbox.functions";
 import { comCodigoEscondido } from "@/lib/link-do-horario.server";
 import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
+import { AVISO_DE_ENVIO_PERMANENTE } from "@/lib/realtime/erro-permanente";
 import "@/lib/realtime/channel-handlers.server";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
@@ -238,7 +239,19 @@ describe("outbox: entrega com recibo", () => {
     expect(estado.sendText).not.toHaveBeenCalled();
     const motivo = expect.stringContaining("whatsapp_reply_text_mismatch");
     expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
-    expect(mensagem()).toMatchObject({ status: "failed", error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: AVISO_DE_ENVIO_PERMANENTE });
+  });
+
+  it("texto só com tabulação e quebra de linha: não envia nem gasta outra tentativa", async () => {
+    montar();
+    mensagem().body = "\t\n";
+    const original = evento();
+    estado.lote = [{ ...original, payload: { ...original.payload, text: "\t\n" } }];
+    await processOutboxBatch();
+    expect(estado.sendText).not.toHaveBeenCalled();
+    const motivo = expect.stringContaining("whatsapp_reply_payload_invalid");
+    expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: AVISO_DE_ENVIO_PERMANENTE });
   });
 
   it("link do horário: a mensagem guarda o código escondido e o cliente recebe o link inteiro", async () => {
@@ -271,7 +284,7 @@ describe("outbox: entrega com recibo", () => {
     expect(estado.sendText).not.toHaveBeenCalled();
     const motivo = expect.stringContaining("whatsapp_conversation_not_found");
     expect(outbox()).toMatchObject({ status: "DEAD_LETTER", last_error: motivo });
-    expect(mensagem()).toMatchObject({ status: "failed", error: motivo });
+    expect(mensagem()).toMatchObject({ status: "failed", error: AVISO_DE_ENVIO_PERMANENTE });
   });
 
   it("falha passageira ao ler a conversa: volta à fila, e a mensagem não vira falha", async () => {

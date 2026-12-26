@@ -857,3 +857,19 @@ select case
                         'public.brizu_sofia_proposta_reservar(uuid,uuid,uuid,integer,uuid,text,text)']) f,
            unnest(array['anon', 'authenticated', 'service_role']) papel
   ) passo83;
+
+-- 114) TRAVA: o servidor confere o arquivo da mídia (20261124003353). Dá ERRO se o servidor não lê as cinco colunas da
+--      comparação (sem elas, imagem, vídeo e documento do Atendimento não saem), se lê o resto do pedido ou se a chave
+--      pública lê alguma. Tudo certo = uma linha "ok".
+select case
+         when le and not resto and not publica then 'ok: o servidor confere o nome e o tipo do arquivo'
+         else ('BLOQUEADOR arquivo da mídia: le=' || le || ' resto=' || resto || ' publica=' || publica)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where conferida and has_column_privilege('service_role', a.attrelid, a.attnum, 'SELECT')) = 5 as le,
+           bool_or(has_column_privilege('service_role', a.attrelid, a.attnum, 'SELECT')) filter (where not conferida) as resto,
+           bool_or(has_column_privilege('anon', a.attrelid, a.attnum, 'SELECT')) as publica
+      from pg_attribute a
+     cross join lateral (select a.attname in ('id', 'shop_id', 'conversation_id', 'file_name', 'mime_type')) c(conferida)
+     where a.attrelid = 'public.whatsapp_media_pedidos'::regclass and a.attnum > 0 and not a.attisdropped
+  ) passo114;
