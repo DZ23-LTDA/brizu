@@ -86,8 +86,8 @@ function ClaimProfilePage() {
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-muted-foreground">
             A reivindicação não cria nem transfere uma conta automaticamente. Primeiro confirmamos a
-            sua identidade e a relação com o estabelecimento; só depois o perfil é promovido para
-            uma barbearia real no sistema, mantendo o mesmo endereço público.
+            sua identidade e a relação com o estabelecimento; só depois o perfil é promovido para um
+            estabelecimento real no sistema, mantendo o mesmo endereço público.
           </p>
           <ol className="mt-8 space-y-4 text-sm">
             {[
@@ -148,7 +148,7 @@ function ClaimProfilePage() {
                     : "Você entrará na sua conta antes de enviar."}
               </p>
               <label htmlFor="claim-message" className="mt-6 block text-sm font-medium">
-                Como podemos confirmar sua relação com a barbearia? (opcional)
+                Como podemos confirmar sua relação com o estabelecimento? (opcional)
               </label>
               <textarea
                 id="claim-message"
