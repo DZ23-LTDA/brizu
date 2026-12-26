@@ -92,6 +92,7 @@ export function TimelineDay({
   intervalo,
   clubeLigado = false,
   lojaId = null,
+  destacadoId = null,
   fuso = FUSO_PLATAFORMA,
 }: {
   date: string;
@@ -113,6 +114,8 @@ export function TimelineDay({
   clubeLigado?: boolean;
   /** loja da agenda (selos só com assinatura e visita desta loja) */
   lojaId?: string | null;
+  /** atendimento aberto por um link: ganha um contorno */
+  destacadoId?: string | null;
 }) {
   const agora = useAgora();
   const arrasta = useArrastoNaAgenda();
@@ -470,7 +473,9 @@ export function TimelineDay({
                           height >= ALTURA_DO_CARTAO_INTEIRO ? "py-1" : "py-0.5",
                           STATUS_SHELL[a.status],
                           a.status === "canceled" && "line-through",
+                          a.id === destacadoId && "outline outline-2 outline-primary",
                         )}
+                        data-destacado={a.id === destacadoId || undefined}
                         style={{ top: Math.max(0, top), height, zIndex: 5 }}
                       >
                         <CartaoConteudo

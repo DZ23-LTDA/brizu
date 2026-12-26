@@ -29,10 +29,13 @@ export type AtendimentoDaLista = {
 export function CartaoDeAtendimento({
   a,
   mostrarProfissional,
+  destacado = false,
   fuso = FUSO_PLATAFORMA,
   onAbrir,
 }: {
   a: AtendimentoDaLista;
+  /** aberto por um link: ganha um contorno */
+  destacado?: boolean;
   mostrarProfissional: boolean;
   /** o fuso da loja (shops.timezone): o horário escrito no cartão */
   fuso?: string;
@@ -55,7 +58,9 @@ export function CartaoDeAtendimento({
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         situacao.borderClass,
         encerrado && "opacity-80",
+        destacado && "outline outline-2 outline-primary",
       )}
+      data-destacado={destacado || undefined}
     >
       <span className="min-w-0">
         <span className="block text-sm font-semibold tabular-nums">
@@ -93,10 +98,12 @@ export function CartaoDeAtendimento({
 export function ListaDoDia({
   atendimentos,
   profissionalId,
+  destacadoId = null,
   fuso = FUSO_PLATAFORMA,
   onAbrir,
 }: {
   atendimentos: AtendimentoDaLista[];
+  destacadoId?: string | null;
   profissionalId: string | null;
   /** o fuso da loja (shops.timezone) */
   fuso?: string;
@@ -119,6 +126,7 @@ export function ListaDoDia({
           <CartaoDeAtendimento
             a={a}
             mostrarProfissional={!profissionalId}
+            destacado={a.id === destacadoId}
             fuso={fuso}
             onAbrir={onAbrir}
           />

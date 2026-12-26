@@ -152,12 +152,23 @@ type PedidoDeMover = {
   confirmados: Record<MotivoDoAviso, boolean>;
 };
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export const Route = createFileRoute("/_authenticated/admin/agenda")({
-  // atalhos de outras telas: o telefone do alerta humano e a aba dos bloqueios
-  validateSearch: (s: Record<string, unknown>): { phone?: string; aba?: "bloqueios" } => ({
+  // atalhos de outras telas: o telefone do alerta humano, a aba dos bloqueios e um atendimento no dia dele
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { phone?: string; aba?: "bloqueios"; dia?: string; atendimento?: string } => ({
     // só o que parece telefone: o resto do endereço não entra no cadastro
     ...(/^\+?\d{8,15}$/.test(String(s.phone ?? "")) ? { phone: String(s.phone) } : {}),
     ...(s.aba === "bloqueios" ? { aba: "bloqueios" as const } : {}),
+    // o atendimento só vale com o dia dele: sem o dia, a tela não sabe onde procurar
+    ...(dataValida(String(s.dia ?? ""))
+      ? {
+          dia: String(s.dia),
+          ...(UUID.test(String(s.atendimento ?? "")) ? { atendimento: String(s.atendimento) } : {}),
+        }
+      : {}),
   }),
   pendingComponent: () => (
     <div className="p-8 space-y-4">
@@ -487,14 +498,45 @@ function AgendaPage() {
     /** o atalho foi levado para este dia (o de hoje acabou): só abre depois da leitura dele */
     aguardaDia?: string;
   } | null>(null);
+  const [linkPendente, setLinkPendente] = useState<{
+    dia: string;
+    atendimento: string | undefined;
+    loja: string | undefined;
+  } | null>(null);
+  // o atendimento do link, no dia e na loja em que foi aberto
+  const [destaque, setDestaque] = useState<{ id: string; dia: string; loja: string } | null>(null);
+  const destacadoId =
+    destaque && destaque.loja === shop?.id && destaque.dia === diaExibido ? destaque.id : null;
   useEffect(() => {
-    if (!atalho.phone && !atalho.aba) return;
+    if (!atalho.phone && !atalho.aba && !atalho.dia) return;
     if (atalho.aba === "bloqueios") setView("blocks");
     if (atalho.phone) {
       setTelefonePendente({ telefone: atalho.phone, loja: lojaVivaRef.current ?? undefined });
     }
+    if (atalho.dia) {
+      setLinkPendente({
+        dia: atalho.dia,
+        atendimento: atalho.atendimento,
+        loja: lojaVivaRef.current ?? undefined,
+      });
+    }
     void navegar({ to: "/admin/agenda", search: {}, replace: true });
-  }, [atalho.phone, atalho.aba, navegar]);
+  }, [atalho.phone, atalho.aba, atalho.dia, atalho.atendimento, navegar]);
+
+  // espera a loja: antes dela o fuso é o da plataforma, e o dia do link seria trocado pelo "hoje" da loja
+  useEffect(() => {
+    if (!linkPendente || !shop?.id) return;
+    setLinkPendente(null);
+    if (linkPendente.loja && linkPendente.loja !== shop.id) return;
+    setDate(linkPendente.dia);
+    setView((v) => (v === "day" || v === "lista" ? v : celular ? "lista" : "day"));
+    setProfissionalDoCelular(null);
+    setDestaque(
+      linkPendente.atendimento
+        ? { id: linkPendente.atendimento, dia: linkPendente.dia, loja: shop.id }
+        : null,
+    );
+  }, [linkPendente, shop?.id, celular]);
 
   const abrirNovoRef = useRef(novoAgendamento);
   abrirNovoRef.current = novoAgendamento;
@@ -961,6 +1003,23 @@ function AgendaPage() {
     (painel?.querySelector<HTMLElement>(`[data-atendimento="${id}"]`) ?? painel)?.focus();
   }, [rows]);
 
+  // o atendimento do link entra na tela e recebe o foco uma vez, quando o cartão aparece (a grade
+  // espera também os profissionais). Só procura no que esta loja já leu: atendimento de outra loja, sem
+  // acesso ou que não existe dá no mesmo, o dia sem destaque
+  const mostrouDestaque = useRef<typeof destaque>(null);
+  useEffect(() => {
+    if (!destaque || !destacadoId || mostrouDestaque.current === destaque) return;
+    const cartao = raizRef.current?.querySelector<HTMLElement>(
+      `[role="tabpanel"][data-state="active"] [data-atendimento="${destacadoId}"]`,
+    );
+    if (!cartao) return;
+    mostrouDestaque.current = destaque;
+    cartao.scrollIntoView({ block: "center" });
+    if (!document.activeElement || document.activeElement === document.body) {
+      cartao.focus({ preventScroll: true });
+    }
+  }, [destaque, destacadoId, rows, professionals, view, loading]);
+
   /*
    * Arrastar na grade do Dia, pela função do banco brizu_mover_atendimento (migração
    * 20261124001940): `authenticated` só lê appointments, então o UPDATE pelo navegador
@@ -1370,6 +1429,7 @@ function AgendaPage() {
           ) : (
             <div className="space-y-3">
               <ListaDoDia
+                destacadoId={destacadoId}
                 fuso={fuso}
                 atendimentos={rows}
                 profissionalId={profissionalEscolhido}
@@ -1399,6 +1459,7 @@ function AgendaPage() {
               <div className="min-w-0 space-y-3">
                 <TimelineDay
                   fuso={fuso}
+                  destacadoId={destacadoId}
                   date={diaExibido}
                   startHour={dayHours.startHour}
                   endHour={dayHours.endHour}
