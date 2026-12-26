@@ -1,0 +1,21 @@
+-- =============================================================================
+-- A equipe volta a operar a fila de espera (barber_waiting_list).
+--
+-- Bug (achado na correção 9, pelo contrato barber_operational_rbac_integrity):
+-- o schema inicial trouxe, além das políticas da equipe,
+--   "staff read waiting"   FOR SELECT  USING is_shop_staff(shop_id, auth.uid())
+--   "staff write waiting"  FOR ALL     USING/CHECK is_shop_staff(...) AND dz23_can_write(shop_id)
+-- uma política RESTRITIVA "waiting_list_admin_read" FOR SELECT USING
+-- is_shop_owner(shop_id, auth.uid()). Restritiva entra com AND em toda leitura:
+-- só a DONA enxergava a fila. Recepção e gerente não liam nada, e o UPDATE deles
+-- afetava 0 linhas sem erro (UPDATE também precisa enxergar a linha). O painel
+-- lateral da Agenda (src/components/agenda/agenda-side-panel.tsx) ficava vazio
+-- para a equipe.
+--
+-- Correção: apagar a restritiva. Não entra outra no lugar: as permissivas da
+-- equipe já limitam à loja do membro (is_shop_staff exige ser dono ou membro
+-- owner/admin/manager/reception DAQUELA loja) e a escrita ainda exige plano com
+-- acesso (dz23_can_write). Anon não tem política nenhuma. Idempotente.
+-- =============================================================================
+
+DROP POLICY IF EXISTS waiting_list_admin_read ON public.barber_waiting_list;

@@ -1,0 +1,141 @@
+/**
+ * A lista fechada de roteiros .sh que o scripts/test-db-local.mjs roda, cada um
+ * com a LINHA FINAL DE SUCESSO que ele imprime quando termina de verdade.
+ *
+ * O código de saída sozinho não prova que o roteiro chegou ao fim: no Git Bash,
+ * um sh que morre por falha fatal do cygwin ("couldn't create signal pipe",
+ * "child_copy ... failed") pode devolver 0 no meio da prova. Por isso um .sh
+ * só passa com saída 0 E com a sua linha final na saída (stdout ou stderr; a
+ * linha pode vir de um RAISE NOTICE do psql, com o prefixo "NOTICE:").
+ *
+ * Roteiro novo: entra aqui (revisado), com o começo exato da linha que ele
+ * imprime por último quando tudo deu certo, sem a parte variável (contagens e
+ * tempos). tests/unit/roteiros-sh.test.ts confere que a lista bate com os .sh
+ * de tests/sql e que cada linha está, literal, no próprio roteiro.
+ */
+export const SH_PERMITIDOS = new Map([
+  ["tests/sql/acl-corte-espelha-migracoes.sh", "OK: roteiro de corte espelha as migrações"],
+  ["tests/sql/alvo-do-banco-recusas.sh", "ok: alvo do banco recusa o que não é descartável"],
+  ["tests/sql/assistente-publicar-concorrencia.sh", "ok: assistente publicar concorrência"],
+  // folga semanal: lançamentos iguais juntos e reserva em andamento (20261124003180)
+  ["tests/sql/bloqueio-semanal-concorrencia.sh", "ok: bloqueio semanal concorrência"],
+  ["tests/sql/brizu-feriados-concorrencia.sh", "ok: feriados concorrência"],
+  ["tests/sql/cadastro-marca-concorrencia.sh", "ok: marca de cadastro concorrência"],
+  ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
+  ["tests/sql/cliente-remarca-concorrencia.sh", "ok: remarca concorrência"],
+  ["tests/sql/conciliacao-das-fichas-trava.sh", "OK: conciliação das fichas sob concorrência"],
+  ["tests/sql/comissoes-pagar-concorrencia.sh", "ok: comissões concorrência"],
+  ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
+  ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
+  ["tests/sql/profissional-conta-concorrencia.sh", "ok: conta do profissional concorrência"],
+  // duas ativações com uma vaga só no plano (20261124003335)
+  ["tests/sql/teto-de-profissionais-concorrencia.sh", "ok: teto de profissionais concorrência"],
+  // fechar a comanda e concluir o mesmo atendimento ao mesmo tempo (20261124003148)
+  ["tests/sql/receita-do-atendimento-concorrencia.sh", "ok: receita do atendimento concorrência"],
+  ["tests/sql/registrar-token-concorrencia.sh", "ok: token concorrência"],
+  ["tests/sql/token-aparelho-vinculo-concorrencia.sh", "ok: token vínculo concorrência"],
+  ["tests/sql/exclusao-de-conta-concorrencia.sh", "ok: exclusão de conta concorrência"],
+  [
+    "tests/sql/foto-exclusao-corrida.sh",
+    "OK: exclusão durante a primeira reserva esperou a reserva e registrou a limpeza com a pasta criada",
+  ],
+  // a gerente que saiu da equipe durante a espera, e a trava que a inclusão direta divide (20261124003388)
+  ["tests/sql/gerencia-ativa-concorrencia.sh", "ok: gerente ativa profissional concorrência"],
+  ["tests/sql/google-bloqueio-concorrencia.sh", "ok: google bloqueio concorrência"],
+  ["tests/sql/google-contatos-concorrencia.sh", "ok: contatos concorrência"],
+  // dois super_admins tiram o papel um do outro ao mesmo tempo (20261124003380)
+  ["tests/sql/papeis-pela-plataforma-concorrencia.sh", "ok: papéis pela plataforma concorrência"],
+  ["tests/sql/pedido-humano-concorrencia.sh", "ok: pedido humano concorrência"],
+  [
+    "tests/sql/pre-checagens-somente-leitura.sh",
+    "ok: depois do arquivo a sessão aceita escrita (não fica marcada)",
+  ],
+  [
+    "tests/sql/pre-voo-passo-8.sh",
+    "OK: passo 8 do pré-voo conta igual às funções da forma canônica",
+  ],
+  [
+    "tests/sql/pre-voo-passo-40.sh",
+    "OK: passo 40 do pré-voo aponta só os estabelecimentos sem lastro",
+  ],
+  [
+    "tests/sql/rate-limit-concorrencia.sh",
+    "OK: rate_limit_check autoriza exatamente o limite sob concorrência",
+  ],
+  // logout com o Realtime travado e os rollbacks do R094 (3080 e 3085)
+  [
+    "tests/sql/sessao-revogada-realtime-trava.sh",
+    "ok: sessão revogada no Realtime, trava e rollback",
+  ],
+  ["tests/sql/sofia-acao-concorrencia.sh", "ok: ações da Sofia concorrência"],
+  // dois "sim" do cliente ao mesmo tempo (20261124003350)
+  [
+    "tests/sql/sofia-confirmacao-no-whatsapp-concorrencia.sh",
+    "ok: confirmação no WhatsApp concorrência",
+  ],
+  ["tests/sql/sofia-confirmacao-concorrencia.sh", "ok: confirmação da Sofia concorrência"],
+  ["tests/sql/sofia-reserva-concorrencia.sh", "ok: reserva da Sofia concorrência"],
+  // os 14 prazos de retenção da Sofia, o passo 29 do pré-voo e o roteiro em lotes (R50 lote 4)
+  [
+    "tests/sql/retencao-da-sofia-ligada.sh",
+    "ok: retenção da Sofia ligada (prazos, passo 29, limpeza diária e roteiro em lotes)",
+  ],
+  // a 3010 tira as exceções de agenda mortas, o rollback as recria e o passo 30 reprova com linha (R52)
+  [
+    "tests/sql/excecoes-de-agenda-removidas.sh",
+    "ok: exceções de agenda removidas (migração, rollback e passo 30 do pré-voo)",
+  ],
+  ["tests/sql/whatsapp-reserva-concorrencia.sh", "ok: reserva WhatsApp concorrência"],
+  ["tests/sql/whatsapp-fila-de-midia-concorrencia.sh", "ok: fila de mídia concorrência"],
+  [
+    "tests/sql/troca-de-telefone-concorrencia.sh",
+    "ok: com a tabela travada, aplicar devolve pendente em",
+  ],
+  // duas reservas simultâneas da mesma entrega do hook de SMS
+  ["tests/sql/auth-sms-entregas-concorrencia.sh", "ok: duas reservas simultâneas da mesma entrega"],
+  // N pedidos simultâneos nunca passam do teto global de SMS
+  [
+    "tests/sql/auth-sms-teto-global-concorrencia.sh",
+    "ok: pedidos simultâneos, pode enviar exatamente",
+  ],
+  ["tests/sql/indicacao-de-salao-concorrencia.sh", "ok: indicação de salão concorrência"],
+  ["tests/sql/remocao-do-catalogo-concorrencia.sh", "ok: remoção do catálogo concorrência"],
+  ["tests/sql/agenda-caminhos-concorrencia.sh", "ok: caminhos da agenda concorrência"],
+  ["tests/sql/trava-do-banco.sh", "ok: trava do banco"],
+  // duas sessões na mesma loja: a prontidão gravada final é a da função (20261124003150)
+  [
+    "tests/sql/prontidao-gravada-concorrencia.sh",
+    "ok: duas sessões na mesma loja, a prontidão final é a da função",
+  ],
+  // a trava do remover das capturas: só a loja desta execução (slug e source_url)
+  [
+    "tests/sql/remover-homologacao-capturas.sh",
+    "ok: remover das capturas só apaga a loja desta execução",
+  ],
+  // a mesma trava no remover da D8 (loja vazia): slug e source_url
+  [
+    "tests/sql/remover-homologacao-experiencia.sh",
+    "ok: remover da D8 só apaga a loja vazia desta execução",
+  ],
+]);
+
+/**
+ * A saída do roteiro tem a linha final de sucesso dele? Uma linha conta se,
+ * tirado o prefixo de aviso do psql ANCORADO no começo dela ("NOTICE:  " ou
+ * "psql:<stdin>:12: NOTICE:  "), ela COMEÇA com o texto esperado. Um texto que
+ * só cita a linha (num erro, depois de outro texto) não conta. Roteiro fora da
+ * lista: false.
+ *
+ * Basta a presença: todo roteiro da lista imprime a linha como ÚLTIMA ação (a
+ * última instrução, ou no trap de saída depois da limpeza conferida, seguida só
+ * do exit). Exigir que ela seja a última linha da saída juntada (stdout e
+ * stderr) reprovaria rodada boa com ruído no stderr.
+ */
+const PREFIXO_NOTICE = /^(?:psql:.+?:\d+: )?NOTICE:\s+/;
+export function temLinhaFinal(arquivo, saida) {
+  const esperado = SH_PERMITIDOS.get(arquivo);
+  if (!esperado) return false;
+  return String(saida ?? "")
+    .split(/\r?\n/)
+    .some((linha) => linha.replace(PREFIXO_NOTICE, "").startsWith(esperado));
+}

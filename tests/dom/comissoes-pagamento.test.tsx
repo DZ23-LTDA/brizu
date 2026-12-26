@@ -1,0 +1,343 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Linha = { id: string; centavos: number; situacao: "pending" | "paid" };
+
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  shop: { id: "shop-b" } as { id: string } | null,
+  // o "banco": por loja, um profissional e as comissões dele
+  lojas: {} as Record<string, { nome: string; linhas: Linha[] }>,
+  pedidos: [] as Array<{ nome: string; args: Record<string, unknown> }>,
+  // troca a resposta das próximas chamadas de uma rotina
+  responder: {} as Record<string, Array<() => unknown>>,
+  from: vi.fn(),
+  toastOk: vi.fn(),
+  toastErro: vi.fn(),
+  toastInfo: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componente = opcoes.component;
+    return opcoes;
+  },
+}));
+vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
+vi.mock("sonner", () => ({
+  toast: { success: mocks.toastOk, error: mocks.toastErro, info: mocks.toastInfo },
+}));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+
+const somar = (linhas: Linha[]) => linhas.reduce((soma, l) => soma + l.centavos, 0);
+
+function banco(nome: string, args: Record<string, unknown>) {
+  if (nome === "dz23_pay_commissions") {
+    const ids = args._commission_ids as string[];
+    for (const { linhas } of Object.values(mocks.lojas))
+      for (const l of linhas) if (ids.includes(l.id)) l.situacao = "paid";
+    return { data: ids.map((id) => ({ id, status: "paid" })), error: null };
+  }
+  const { nome: profissional, linhas } = mocks.lojas[args._shop_id as string];
+  const pendentes = linhas.filter((l) => l.situacao === "pending");
+  const pagas = linhas.filter((l) => l.situacao === "paid");
+  if (nome === "brizu_comissoes_resumo") {
+    return {
+      data: {
+        ate: "2026-12-24T12:00:00+00:00",
+        pendente_centavos: somar(pendentes),
+        profissionais: linhas.length
+          ? [
+              {
+                id: `prof-${args._shop_id}`,
+                nome: profissional,
+                pendentes: pendentes.length,
+                pendente_centavos: somar(pendentes),
+                pagas: pagas.length,
+                pago_centavos: somar(pagas),
+              },
+            ]
+          : [],
+      },
+      error: null,
+    };
+  }
+  if (nome === "brizu_comissoes_lista") {
+    const todas = args._situacao === "paid" ? pagas : pendentes;
+    const inicio = args._antes_id ? todas.findIndex((l) => l.id === args._antes_id) + 1 : 0;
+    const itens = todas.slice(inicio, inicio + (args._limite as number));
+    return {
+      data: {
+        itens: itens.map((l) => ({
+          ...l,
+          atendimento: null,
+          criada_em: "01/12/2026 09:00",
+          paga_em: l.situacao === "paid" ? "02/12/2026 09:00" : null,
+        })),
+        proximo:
+          inicio + itens.length < todas.length
+            ? { antes_de: "2026-12-01T12:00:00+00:00", antes_id: itens.at(-1)!.id }
+            : null,
+      },
+      error: null,
+    };
+  }
+  if (nome === "brizu_comissoes_pagar_todas") {
+    if (args._quantidade !== pendentes.length || args._total_centavos !== somar(pendentes))
+      return { data: null, error: { code: "P0001", message: "comissoes_mudaram" } };
+    for (const l of pendentes) l.situacao = "paid";
+    return { data: { pagas: pendentes.length }, error: null };
+  }
+  throw new Error(`rotina inesperada: ${nome}`);
+}
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    // a tela não lê nem grava a tabela: só as rotinas
+    from: mocks.from,
+    rpc: async (nome: string, args: Record<string, unknown>) => {
+      mocks.pedidos.push({ nome, args });
+      const trocada = mocks.responder[nome]?.shift();
+      return trocada ? trocada() : banco(nome, args);
+    },
+  },
+}));
+
+await import("@/routes/_authenticated/admin/comissoes");
+
+const linhas = (n: number, prefixo = "c"): Linha[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `${prefixo}${i + 1}`,
+    centavos: 1000 + i,
+    situacao: "pending",
+  }));
+const chamadas = (nome: string) => mocks.pedidos.filter((p) => p.nome === nome);
+const cair = () => {
+  throw new TypeError("Failed to fetch");
+};
+const reais = (centavos: number) =>
+  (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).slice(3);
+
+async function confirmarPagarTudo() {
+  fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
+}
+
+describe("pagamento de comissões", () => {
+  beforeEach(() => {
+    mocks.shop = { id: "shop-b" };
+    mocks.lojas = { "shop-b": { nome: "Ana", linhas: linhas(2) } };
+    mocks.pedidos = [];
+    mocks.responder = {};
+    mocks.from.mockReset();
+    mocks.toastOk.mockReset();
+    mocks.toastErro.mockReset();
+    mocks.toastInfo.mockReset();
+  });
+
+  it("com 1.200 pendentes, mostra e paga o total das 1.200, e a lista abre em páginas", async () => {
+    const todas = linhas(1200);
+    const total = somar(todas);
+    mocks.lojas["shop-b"].linhas = todas;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByText("1200 pendente(s)")).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(reais(total).replace(/\./g, "\\.")))).toHaveLength(2);
+    expect(await screen.findAllByRole("button", { name: "Pagar" })).toHaveLength(20);
+    fireEvent.click(screen.getByRole("button", { name: "Ver mais" }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(40));
+
+    fireEvent.click(screen.getByRole("button", { name: /Pagar tudo/ }));
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(dialogo).toHaveTextContent("1200 comissões de Ana");
+    expect(dialogo).toHaveTextContent(reais(total));
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
+    expect(chamadas("brizu_comissoes_pagar_todas").map((c) => c.args)).toEqual([
+      {
+        _shop_id: "shop-b",
+        _professional_id: "prof-shop-b",
+        _ate: "2026-12-24T12:00:00+00:00",
+        _quantidade: 1200,
+        _total_centavos: total,
+      },
+    ]);
+    expect(await screen.findByText("Sem pendências.")).toBeInTheDocument();
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it("conta que mudou: nada é pago, o diálogo mostra o total novo e a nova confirmação paga", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("2 comissões de Ana");
+    mocks.lojas["shop-b"].linhas.push({ id: "tarde", centavos: 5000, situacao: "pending" });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("A conta mudou e nada foi pago");
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("3 comissões de Ana");
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
+  });
+
+  it("pagas por outra aba: fecha a confirmação e avisa, sem dizer que pagou agora", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    await screen.findByRole("alertdialog");
+    for (const l of mocks.lojas["shop-b"].linhas) l.situacao = "paid";
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() => expect(mocks.toastInfo).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+  });
+
+  it("Pagar tudo que falha mantém a confirmação aberta com o aviso, e dá para tentar de novo", async () => {
+    mocks.responder = { brizu_comissoes_pagar_todas: [cair] };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await confirmarPagarTudo();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(chamadas("brizu_comissoes_pagar_todas")).toHaveLength(2);
+  });
+
+  it("Pagar uma: só ela sai, e as páginas já abertas ficam", async () => {
+    mocks.lojas["shop-b"].linhas = linhas(50);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver mais" }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(40));
+    fireEvent.click(screen.getAllByRole("button", { name: "Pagar" })[30]);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(39));
+    expect(chamadas("dz23_pay_commissions").map((c) => c.args)).toEqual([
+      { _commission_ids: ["c31"] },
+    ]);
+    expect(screen.getByText("49 pendente(s)")).toBeInTheDocument();
+  });
+
+  it("recusa da RPC (ex.: comissão cancelada) vira erro, sem aviso de sucesso", async () => {
+    mocks.responder = {
+      dz23_pay_commissions: [
+        () => ({ data: null, error: { message: "canceled commission cannot be paid" } }),
+      ],
+    };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
+    await waitFor(() =>
+      // o texto em inglês do banco nunca chega à tela
+      expect(mocks.toastErro).toHaveBeenCalledWith(
+        "Não foi possível pagar as comissões. Tente de novo.",
+      ),
+    );
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+  });
+
+  it("falha de rede ao pagar uma devolve o botão e avisa", async () => {
+    mocks.responder = { dz23_pay_commissions: [cair] };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
+    await waitFor(() =>
+      expect(mocks.toastErro).toHaveBeenCalledWith(
+        "Não foi possível falar com o servidor. Confira a lista e tente de novo.",
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Pagar" })[0]).not.toBeDisabled(),
+    );
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+  });
+
+  it("leitura que falha nunca vira lista vazia nem R$ 0,00, e dá para tentar de novo", async () => {
+    mocks.responder = {
+      brizu_comissoes_resumo: [() => ({ data: null, error: { message: "permission denied" } })],
+    };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar as comissões.",
+    );
+    expect(screen.queryByText(/Nenhuma comissão/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/0,00/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Ana")).toBeInTheDocument();
+  });
+
+  it("página que falha mantém o que já veio e tenta a MESMA página de novo", async () => {
+    mocks.lojas["shop-b"].linhas = linhas(30);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const mais = await screen.findByRole("button", { name: "Ver mais" });
+    mocks.responder = { brizu_comissoes_lista: [cair] };
+    fireEvent.click(mais);
+    fireEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(30));
+    const cursores = chamadas("brizu_comissoes_lista").map((c) => c.args._antes_id);
+    expect(cursores).toEqual([undefined, "c20", "c20"]);
+  });
+
+  it("pagamento que termina depois da troca A→B não traz as comissões da A de volta", async () => {
+    mocks.lojas = {
+      "shop-a": { nome: "Ana da A", linhas: linhas(1, "a") },
+      "shop-b": { nome: "Bia da B", linhas: linhas(1, "b") },
+    };
+    mocks.shop = { id: "shop-a" };
+    let terminar: (v: unknown) => void = () => {};
+    mocks.responder = {
+      brizu_comissoes_pagar_todas: [() => new Promise((resolve) => (terminar = resolve))],
+    };
+    const Tela = mocks.componente!;
+    const { rerender } = render(<Tela />);
+    await confirmarPagarTudo();
+    await waitFor(() => expect(chamadas("brizu_comissoes_pagar_todas")).toHaveLength(1));
+
+    mocks.shop = { id: "shop-b" };
+    rerender(<Tela />);
+    expect(await screen.findByText("Bia da B")).toBeInTheDocument();
+    // a confirmação era da A: some na troca
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    terminar({ data: { pagas: 1 }, error: null });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Ana da A")).not.toBeInTheDocument();
+    expect(screen.getByText("Bia da B")).toBeInTheDocument();
+  });
+
+  it("voltar à loja A não reabre sozinho o diálogo de pagamento", async () => {
+    mocks.lojas = {
+      "shop-a": { nome: "Ana da A", linhas: linhas(1, "a") },
+      "shop-b": { nome: "Bia da B", linhas: linhas(1, "b") },
+    };
+    mocks.shop = { id: "shop-a" };
+    const Tela = mocks.componente!;
+    const { rerender } = render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    await screen.findByRole("alertdialog");
+    mocks.shop = { id: "shop-b" };
+    rerender(<Tela />);
+    await screen.findByText("Bia da B");
+    mocks.shop = { id: "shop-a" };
+    rerender(<Tela />);
+    await screen.findByText("Ana da A");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("na troca A→B, nada da A fica visível enquanto a B carrega", async () => {
+    mocks.lojas = { "shop-a": { nome: "Ana da A", linhas: linhas(1, "a") } };
+    mocks.shop = { id: "shop-a" };
+    const Tela = mocks.componente!;
+    const { rerender } = render(<Tela />);
+    expect(await screen.findByText("Ana da A")).toBeInTheDocument();
+
+    mocks.responder = { brizu_comissoes_resumo: [() => new Promise(() => {})] };
+    mocks.shop = { id: "shop-b" };
+    rerender(<Tela />);
+    expect(screen.queryByText("Ana da A")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pagar/ })).not.toBeInTheDocument();
+  });
+});

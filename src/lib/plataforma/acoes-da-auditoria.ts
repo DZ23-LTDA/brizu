@@ -1,0 +1,49 @@
+/**
+ * Toda ação que o sistema grava em platform_audit_log, com o nome REAL da gravação. `sensivel` é o que o
+ * painel de segurança destaca: quem entrou na conta de outra pessoa, tirou acesso, mudou dono, plano ou
+ * função, ou calou a Sofia. tests/unit/acoes-da-auditoria.test.ts reprova ação gravada fora desta lista
+ * e nome desta lista que ninguém grava (R64 V16: a lista antiga procurava "user.ban", e a gravação é "user.banned").
+ */
+export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: boolean }> = {
+  "user.banned": { rotulo: "Conta bloqueada", sensivel: true },
+  "user.unbanned": { rotulo: "Conta reativada", sensivel: true },
+  "user.impersonated": { rotulo: "Entrou na conta de outra pessoa", sensivel: true },
+  "user.password_reset": { rotulo: "Link de nova senha gerado", sensivel: true },
+  "user.role_granted": { rotulo: "Função concedida", sensivel: true },
+  "user.role_revoked": { rotulo: "Função retirada", sensivel: true },
+  "recovery.recreate_owner": { rotulo: "Dono recuperado", sensivel: true },
+  "recovery.fix_roles": { rotulo: "Funções corrigidas", sensivel: true },
+  "recovery.reset_flags": { rotulo: "Opções restauradas ao padrão", sensivel: true },
+  "shop.change_owner": { rotulo: "Dono do estabelecimento trocado", sensivel: true },
+  "shop.impersonate_owner": { rotulo: "Entrou como dono do estabelecimento", sensivel: true },
+  "shop.delete": { rotulo: "Exclusão de estabelecimento", sensivel: true },
+  "shop.delete_failed": { rotulo: "Exclusão de estabelecimento não concluída", sensivel: true },
+  "shop.suspend": { rotulo: "Estabelecimento suspenso", sensivel: true },
+  "shop.reactivate": { rotulo: "Estabelecimento reativado", sensivel: true },
+  "shop.change_plan": { rotulo: "Plano alterado", sensivel: true },
+  "shop.revoke_override": { rotulo: "Concessão de plano revogada", sensivel: true },
+  "sofia.pause": { rotulo: "Sofia pausada ou retomada", sensivel: true },
+  "sofia.prompt_update": { rotulo: "Instruções da Sofia alteradas", sensivel: true },
+  "pre_registration.invite_force_reissue": { rotulo: "Convite reemitido à força", sensivel: true },
+  "account_deletion.completed": { rotulo: "Conta excluída", sensivel: true },
+  "account_deletion.canceled": { rotulo: "Exclusão de conta cancelada", sensivel: false },
+  "lgpd.exportacao_dados": { rotulo: "Dados exportados pelo titular", sensivel: false },
+  "lgpd.pedido.criado": { rotulo: "Pedido LGPD criado", sensivel: false },
+  "lgpd.pedido.cancelado": { rotulo: "Pedido LGPD cancelado", sensivel: false },
+  "lgpd.pedido.encerrado": { rotulo: "Pedido LGPD encerrado", sensivel: false },
+  "lgpd.pedido.recusado": { rotulo: "Pedido LGPD recusado", sensivel: false },
+  "lgpd.pedido.anonimizado": { rotulo: "Ficha anonimizada", sensivel: true },
+  "shop.create_wizard": { rotulo: "Estabelecimento criado", sensivel: false },
+  "shop.marketplace_publish": { rotulo: "Publicado na vitrine", sensivel: false },
+  "shop.marketplace_hide": { rotulo: "Retirado da vitrine", sensivel: false },
+  "whatsapp.reset_status": { rotulo: "WhatsApp conferido no provedor", sensivel: false },
+  catalogo_remocao_manter: { rotulo: "Remoção do catálogo mantida", sensivel: false },
+  catalogo_remocao_restaurar: { rotulo: "Item do catálogo restaurado", sensivel: false },
+};
+
+export const ACOES_SENSIVEIS = Object.keys(ACOES_DA_AUDITORIA).filter(
+  (a) => ACOES_DA_AUDITORIA[a].sensivel,
+);
+
+/** Nome para a tela; ação antiga, fora da lista, aparece como foi gravada. */
+export const rotuloDaAcao = (acao: string) => ACOES_DA_AUDITORIA[acao]?.rotulo ?? acao;

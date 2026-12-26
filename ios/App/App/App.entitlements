@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Universal Links: os links de brizu.com.br abrem o app (verificado pelo
+  public/.well-known/apple-app-site-association). O esquema brizu:// sozinho
+  pode ser sequestrado por outro app; o link verificado não.
+  O AASA já traz o appID K8G36CUP3S.br.com.brizu.app (Team ID do certificado de
+  distribuição). PENDENTE (dono): ativar "Associated Domains" no App ID, no
+  portal Apple Developer, antes do archive de distribuição.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:brizu.com.br</string>
+		<!-- passkeys (WebAuthn) dentro do WKWebView exigem o domínio associado -->
+		<string>webcredentials:brizu.com.br</string>
+	</array>
+</dict>
+</plist>

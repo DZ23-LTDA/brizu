@@ -1,0 +1,298 @@
+# Preparação comum do banco DESCARTÁVEL do CI e do app de e2e contra ele, usada
+# pelo job banco-descartavel (.github/workflows/ci.yml) e, a partir da fatia 2 do
+# job paralelo, também pelo e2e-agendamento-axe: os dois rodam exatamente a mesma
+# sequência, sem deriva entre eles.
+#
+# Três partes, cada uma num passo do job (o limite de tempo de cada passo fica
+# no job, porque passo de ação composta não aceita timeout-minutes):
+#   banco        - Node, npm, dependências, Supabase da CLI sem migrações, as
+#                  migrações pelo psql, as marcas de banco local e a semente mínima;
+#   preparar-app - o nome do contêiner da CLI de volta, o Chromium e o build do app;
+#   subir-app    - a Evolution simulada, os segredos de TESTE gerados na hora (e
+#                  mascarados) e o app de produção servido na porta 3100.
+# Não recebe segredo nenhum: as entradas são a parte e, só para o job
+# reversao-das-migracoes, "ate" (a última migração aplicada, inclusive; sem
+# semente). Nada de produção passa por aqui; as chaves são as do Supabase local do
+# job e os segredos são sorteados.
+name: Banco descartável pronto
+description: Prepara o banco descartável do CI e o app de e2e (partes banco, preparar-app e subir-app)
+inputs:
+  parte:
+    description: "banco, preparar-app ou subir-app"
+    required: true
+  ate:
+    description: "parte banco: aplica só as migrações até esta versão (14 dígitos), inclusive, e pula a semente; vazio = todas"
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Recusa parte desconhecida
+      if: inputs.parte != 'banco' && inputs.parte != 'preparar-app' && inputs.parte != 'subir-app'
+      shell: bash
+      run: |
+        echo "::error::parte desconhecida da ação banco-descartavel-pronto"
+        exit 1
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      if: inputs.parte == 'banco'
+      with:
+        node-version: "22.23.2"
+        cache: npm
+    - name: Pin npm
+      if: inputs.parte == 'banco'
+      shell: bash
+      run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+    - name: Install dependencies
+      if: inputs.parte == 'banco'
+      shell: bash
+      run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+    # O aplicador de migrações do `supabase start` não aceita `COPY ... FROM stdin`
+    # (erro 08P01), e a 20261124000000 é um pg_dump com dados em COPY que não
+    # pode mudar (contrato do dump). Então o Supabase sobe SEM migrações e elas
+    # entram depois pelo psql, como no banco do PC.
+    - name: Start disposable Supabase (no migrations yet)
+      if: inputs.parte == 'banco'
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Cópia do projeto Supabase SEM as migrações, numa pasta temporária: o
+        # checkout não é tocado. Mesmo config.toml, logo os mesmos nomes de
+        # contêiner (project_id) que os passos seguintes usam.
+        SB="$RUNNER_TEMP/supabase-sem-migracoes"
+        rm -rf "$SB"
+        mkdir -p "$SB"
+        cp -R supabase "$SB/supabase"
+        rm -rf "$SB/supabase/migrations"
+        # novas tentativas só para falha de AMBIENTE (limite do registro de
+        # imagens, rede, porta presa), com limpeza do projeto entre elas;
+        # qualquer outro erro falha na primeira (scripts/ci/supabase-start-tolerante.sh)
+        bash scripts/ci/supabase-start-tolerante.sh "$SB" \
+          -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
+    - name: Apply all migrations with psql, in order, stopping at the first error
+      if: inputs.parte == 'banco'
+      shell: bash
+      env:
+        ATE: ${{ inputs.ate }}
+      run: |
+        set -euo pipefail
+        PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml)"
+        DB="supabase_db_$PROJ"
+        test -n "$PROJ"
+        test "$(docker ps --format '{{.Names}}' | grep -cx "$DB")" = 1
+        # As rotinas agendadas (000100 em diante) exigem CRON_SECRET (32+
+        # caracteres, sem espaço) e BARBER_HOOK_BASE_URL no Vault, como no PC.
+        # Valores de teste deste banco descartável. O segredo é sorteado DENTRO do
+        # Postgres: nunca passa por argumento, variável de shell nem log.
+        docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+        SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'CRON_SECRET');
+        SELECT vault.create_secret('http://host.docker.internal:3100', 'BARBER_HOOK_BASE_URL');
+        SQL
+        # Sem registro em supabase_migrations.schema_migrations, como no banco do
+        # PC: nada neste job usa a CLI depois de subir o banco.
+        shopt -s nullglob
+        arquivos=(supabase/migrations/*.sql)
+        test "${#arquivos[@]}" -gt 0 || { echo "::error::nenhuma migração encontrada"; exit 1; }
+        # "ate": só até essa versão, inclusive (a base do ensaio de reversão)
+        if [ -n "$ATE" ]; then
+          [[ "$ATE" =~ ^[0-9]{14}$ ]] || { echo "::error::ate deve ter 14 dígitos"; exit 1; }
+          test -n "$(compgen -G "supabase/migrations/${ATE}_*.sql")" || { echo "::error::nenhuma migração $ATE"; exit 1; }
+          ate=()
+          for f in "${arquivos[@]}"; do
+            n="$(basename "$f")"
+            [[ "${n:0:14}" > "$ATE" ]] || ate+=("$f")
+          done
+          arquivos=("${ate[@]}")
+        fi
+        n=0
+        while IFS= read -r f; do
+          echo "::group::$(basename "$f")"
+          docker cp "$f" "$DB:/tmp/migracao.sql"
+          docker exec "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f /tmp/migracao.sql
+          echo "::endgroup::"
+          n=$((n + 1))
+        done < <(printf '%s\n' "${arquivos[@]}" | LC_ALL=C sort)
+        echo "migrações aplicadas: $n de ${#arquivos[@]}"
+        # pega falha silenciosa da substituição de processo (laço vazio)
+        test "$n" -eq "${#arquivos[@]}"
+    - name: Mark the disposable database as local and name it like the PC
+      if: inputs.parte == 'banco'
+      shell: bash
+      run: |
+        set -euo pipefail
+        # o banco DESTE projeto (project_id do supabase/config.toml), e só ele
+        PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml)"
+        DB="supabase_db_$PROJ"
+        test -n "$PROJ"
+        test "$(docker ps --format '{{.Names}}' | grep -cx "$DB")" = 1
+        # os serviços excluídos no -x não podem ter subido
+        if docker ps --format '{{.Names}}' | grep -E "^supabase_(studio|imgproxy|edge_runtime|analytics|vector|pooler|realtime)_"; then
+          echo "::error::serviço que devia estar excluído subiu"; exit 1
+        fi
+        docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+        CREATE SCHEMA IF NOT EXISTS private;
+        CREATE TABLE IF NOT EXISTS private.ambiente_local (criado_em timestamptz NOT NULL DEFAULT now());
+        SQL
+        # parâmetro de banco: no Supabase só o superusuário supabase_admin pode
+        docker exec "$DB" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+          -c "ALTER DATABASE postgres SET app.ambiente = 'local'"
+        # a marca DESTA execução do job, no banco: o id e a tentativa da execução e
+        # 16 bytes aleatórios sorteados aqui. As provas que gravam e apagam IDs fixos
+        # (tests/sql/remover-homologacao-*.sh) conferem que o banco tem exatamente
+        # esta marca, e não só as variáveis do runner (que qualquer um imita no PC)
+        MARCA="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$(openssl rand -hex 16)"
+        [[ "$MARCA" =~ ^[0-9]+-[0-9]+-[0-9a-f]{32}$ ]] || { echo "::error::marca da execução inválida"; exit 1; }
+        docker exec "$DB" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+          -c "ALTER DATABASE postgres SET app.ci_execucao = '$MARCA'"
+        echo "BRIZU_CI_EXECUCAO=$MARCA" >> "$GITHUB_ENV"
+        docker rename "$DB" brizu-supabase-db
+    # O banco recriado não tem loja nem usuário; as verificações partem de "a
+    # primeira loja pronta" como no PC. Semente mínima, só em banco local.
+    - name: Seed the minimal data the verifications expect
+      # com "ate" o banco é parcial (base do ensaio de reversão): sem semente
+      if: inputs.parte == 'banco' && inputs.ate == ''
+      shell: bash
+      run: |
+        set -euo pipefail
+        docker exec -i brizu-supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
+          < scripts/ci/semear-banco-descartavel.sql
+    # TEC-12: agendamento público ponta a ponta neste banco descartável. Cliente
+    # SEM vínculo com a loja reserva o horário livre (o ocupado não é oferecido)
+    # e a dona, em outro navegador, a reencontra na Agenda; o executor confere o
+    # mesmo id no banco. As chaves são as do Supabase local deste job (as de
+    # demonstração da CLI, sem segredo novo) e a senha dos usuários é sorteada
+    # pelo executor a cada execução.
+    # O passo "Mark the disposable database..." renomeou o banco para
+    # brizu-supabase-db (nome do PC, que os passos de SQL acima usam). Para o
+    # e2e, o nome volta ao da CLI: o `supabase status` (URL e chaves) procura
+    # supabase_db_<project_id>, e a API e o Auth do stack podem alcançar o banco
+    # por esse nome. Daqui para baixo nenhum passo usa brizu-supabase-db.
+    - name: Restore the CLI database container name for the API stack
+      if: inputs.parte == 'preparar-app'
+      shell: bash
+      run: |
+        set -euo pipefail
+        PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml | head -n1)"
+        [[ "$PROJ" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::project_id inválido: '$PROJ'"; exit 1; }
+        DB="supabase_db_$PROJ"
+        # estado exato: o banco preparado acima (brizu-supabase-db) e nenhum
+        # outro com o nome da CLI; qualquer outro estado falha (o e2e nunca usa
+        # um banco diferente do semeado e conferido nesta execução)
+        # "container inspect": o inspect sem tipo também acha o VOLUME que a CLI
+        # cria com o mesmo nome (supabase_db_<projeto>) e dava falso "estado inesperado"
+        if docker container inspect "$DB" > /dev/null 2>&1 || ! docker container inspect brizu-supabase-db > /dev/null 2>&1; then
+          echo "::error::estado inesperado: esperado só brizu-supabase-db, sem $DB"; docker ps -a; exit 1
+        fi
+        ID="$(docker container inspect --format '{{.Id}}' brizu-supabase-db)"
+        docker rename brizu-supabase-db "$DB"
+        test "$(docker container inspect --format '{{.Id}}' "$DB")" = "$ID"
+        # direto no ambiente dos passos seguintes (só os do e2e vêm depois)
+        echo "SUPABASE_DB_CONTAINER=$DB" >> "$GITHUB_ENV"
+    - name: Install Chromium for the booking e2e
+      if: inputs.parte == 'preparar-app'
+      shell: bash
+      run: npm exec --no -- playwright install --with-deps chromium
+    - name: Build the app against the disposable Supabase
+      if: inputs.parte == 'preparar-app'
+      shell: bash
+      env:
+        NITRO_PRESET: node-server
+        NODE_OPTIONS: --max-old-space-size=4096
+      run: |
+        set -euo pipefail
+        SB="$RUNNER_TEMP/supabase-sem-migracoes"
+        # a falha do status interrompe o passo (eval "$(...)" engoliria o código)
+        AMBIENTE="$(npx --yes supabase@2.122.1 status --workdir "$SB" -o env)"
+        eval "$AMBIENTE"
+        CHAVE_PUBLICA="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+        CHAVE_SERVICO="${SECRET_KEY:-${SERVICE_ROLE_KEY:-}}"
+        : "${API_URL:?supabase status sem API_URL}"
+        : "${CHAVE_PUBLICA:?supabase status sem chave pública}"
+        : "${CHAVE_SERVICO:?supabase status sem chave de serviço}"
+        echo "::add-mask::$CHAVE_SERVICO"
+        {
+          echo "E2E_SUPABASE_URL=$API_URL"
+          echo "SUPABASE_URL=$API_URL"
+          echo "SUPABASE_PUBLISHABLE_KEY=$CHAVE_PUBLICA"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$CHAVE_SERVICO"
+        } >> "$GITHUB_ENV"
+        VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CHAVE_PUBLICA" \
+          npm run build:container
+    - name: Start built app against the disposable Supabase
+      if: inputs.parte == 'subir-app'
+      # até 160 s esperando Auth e API, mais até 120 s esperando o app
+      shell: bash
+      run: |
+        # o limite de 8 min do passo do job pode não alcançar os passos de uma ação
+        # composta: esta parte se limita sozinha (470 s, abaixo dos 8 min), relendo
+        # este mesmo roteiro sob timeout; os processos em segundo plano (app e
+        # Evolution simulada) seguem vivos quando ela termina a tempo
+        if [ -z "${BRIZU_SUBIR_APP_SOB_LIMITE:-}" ]; then
+          BRIZU_SUBIR_APP_SOB_LIMITE=1 exec timeout --kill-after=15s 470s bash --noprofile --norc -eo pipefail "$0"
+        fi
+        # a API e o Auth do stack respondem? (senão o erro apareceria só no login)
+        : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL não chegou (passo do build)}"
+        : "${SUPABASE_PUBLISHABLE_KEY:?SUPABASE_PUBLISHABLE_KEY não chegou (passo do build)}"
+        for i in $(seq 1 20); do
+          curl -fsS --max-time 3 -o /dev/null -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            "$E2E_SUPABASE_URL/auth/v1/health" \
+            && curl -fsS --max-time 3 -o /dev/null -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+              "$E2E_SUPABASE_URL/rest/v1/" \
+            && break
+          [ "$i" = 20 ] && { echo "::error::Auth ou API do Supabase do job não responderam"; \
+            docker ps -a --format '{{.Names}} {{.Status}}'; exit 1; }
+          sleep 2
+        done
+        # integrações externas fora (TEC-12): o captcha da Cloudflare desligado
+        # pelo sinal explícito que o servidor aceita; sem chaves de WhatsApp,
+        # Stripe ou Google, nada sai daqui
+        # entrega da mídia (2410): a Evolution simulada e o segredo do cron são
+        # deste job, gerados agora e mascarados no log; o e2e lê pelo GITHUB_ENV
+        EVO_CHAVE=$(openssl rand -hex 32)
+        CRON_SEGREDO=$(openssl rand -hex 32)
+        # G0-E2E J6: o segredo do webhook da Stripe do app é de TESTE, gerado agora
+        # (nenhuma chave da Stripe: o app não fala com ela; o e2e assina os eventos)
+        STRIPE_WEBHOOK_TESTE="whsec_e2e$(openssl rand -hex 32)"
+        echo "::add-mask::$EVO_CHAVE"
+        echo "::add-mask::$CRON_SEGREDO"
+        echo "::add-mask::$STRIPE_WEBHOOK_TESTE"
+        EVO_LOG="$RUNNER_TEMP/evolution-simulada.jsonl"
+        : > "$EVO_LOG"
+        EVOLUTION_API_KEY="$EVO_CHAVE" EVOLUTION_SIMULADA_LOG="$EVO_LOG" EVOLUTION_SIMULADA_PORTA=4010 \
+          nohup node scripts/e2e/evolution-simulada.mjs > "$RUNNER_TEMP/evolution-simulada.txt" 2>&1 &
+        for i in $(seq 1 20); do
+          curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:4010/health && break
+          [ "$i" = 20 ] && { echo "::error::Evolution simulada não respondeu em 20 s"; cat "$RUNNER_TEMP/evolution-simulada.txt"; exit 1; }
+          sleep 1
+        done
+        # a IA simulada da Sofia (I1/F3b): servidor local de /chat/completions, só sobe com
+        # a marca de teste e só escuta em 127.0.0.1; o app a usa pela válvula
+        # SOFIA_IA_SIMULADA (e derruba a partida se faltar qualquer condição dela)
+        IA_LOG="$RUNNER_TEMP/ia-simulada.jsonl"
+        : > "$IA_LOG"
+        SOFIA_AMBIENTE_DE_TESTE=e2e IA_SIMULADA_LOG="$IA_LOG" IA_SIMULADA_PORTA=4030 \
+          nohup node scripts/e2e/ia-simulada.mjs > "$RUNNER_TEMP/ia-simulada.txt" 2>&1 &
+        for i in $(seq 1 20); do
+          curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:4030/health && break
+          [ "$i" = 20 ] && { echo "::error::IA simulada não respondeu em 20 s"; cat "$RUNNER_TEMP/ia-simulada.txt"; exit 1; }
+          sleep 1
+        done
+        {
+          echo "EVOLUTION_API_KEY=$EVO_CHAVE"
+          echo "CRON_SECRET=$CRON_SEGREDO"
+          echo "EVOLUTION_SIMULADA_LOG=$EVO_LOG"
+          echo "IA_SIMULADA_LOG=$IA_LOG"
+          echo "E2E_ENTREGA_MIDIA=1"
+          echo "E2E_STRIPE_WEBHOOK_SEGREDO=$STRIPE_WEBHOOK_TESTE"
+        } >> "$GITHUB_ENV"
+        # o app enxerga a Evolution simulada (envio de mídia pelo worker) e o cron
+        NODE_ENV=production HOST=127.0.0.1 PORT=3100 TURNSTILE_DESLIGADO=1 \
+        PUBLIC_SITE_URL=http://127.0.0.1:3100 PUBLIC_APP_URL=http://127.0.0.1:3100 \
+        EVOLUTION_API_URL=http://127.0.0.1:4010 EVOLUTION_API_KEY="$EVO_CHAVE" CRON_SECRET="$CRON_SEGREDO" \
+        SOFIA_IA_SIMULADA=http://127.0.0.1:4030 SOFIA_AMBIENTE_DE_TESTE=e2e \
+        STRIPE_ENV=sandbox PAYMENTS_SANDBOX_WEBHOOK_SECRET="$STRIPE_WEBHOOK_TESTE" \
+          nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-e2e.log" 2>&1 &
+        for i in $(seq 1 60); do
+          curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3100/ && exit 0
+          sleep 2
+        done
+        echo "::error::app não respondeu em 120 s"; cat "$RUNNER_TEMP/app-e2e.log"; exit 1

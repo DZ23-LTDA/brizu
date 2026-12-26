@@ -1,0 +1,73 @@
+import { FUSO_PLATAFORMA, diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+
+/** Uma linha do histórico como a função brizu_historico_do_atendimento a devolve (nunca traz o uuid de quem fez). */
+export type LinhaDoHistorico = {
+  criado_em: string;
+  evento: string;
+  de: string | null;
+  para: string | null;
+  /** nome de quem fez ("Equipe" se a pessoa não tem nome); NULL = o sistema ou o servidor */
+  quem: string | null;
+  /** quem fez é o cliente do atendimento (a conta dele), não alguém da equipe, atual ou antiga */
+  quem_e_cliente?: boolean | null;
+  origem: string;
+  motivo: string | null;
+  /** nos eventos de horário em que o PROFISSIONAL mudou: os nomes de antes e de depois (nunca o uuid) */
+  de_profissional?: string | null;
+  para_profissional?: string | null;
+  /** o horário também mudou (só nos eventos de horário) */
+  mudou_horario?: boolean | null;
+};
+
+const SITUACAO: Record<string, string> = {
+  pending: "Marcado como pendente",
+  confirmed: "Confirmado",
+  completed: "Concluído",
+  canceled: "Cancelado",
+  no_show: "Falta marcada",
+};
+
+/** O que aconteceu, em português do dia a dia (sem o "por quem" e sem a hora). */
+function oQueAconteceu(l: LinhaDoHistorico): string {
+  switch (l.evento) {
+    case "checkin":
+      return l.origem === "checkin_qr" ? "Chegada pelo QR do cliente" : "Chegada registrada";
+    case "desfazer_chegada":
+      return "Chegada desfeita";
+    case "horario":
+      if (l.de_profissional && l.para_profissional) {
+        const troca = `Profissional trocado de ${l.de_profissional} para ${l.para_profissional}`;
+        return l.mudou_horario ? `${troca} e horário alterado` : troca;
+      }
+      return l.quem_e_cliente ? "Remarcado" : "Horário alterado";
+    case "pacote":
+      return "Sessão do pacote usada";
+    case "pacote_estorno":
+      return "Sessão do pacote devolvida";
+    case "recorrencia":
+      return "Repetição criada";
+    case "status":
+      if (l.origem === "desfazer_falta") return "Falta desfeita";
+      return (l.para && SITUACAO[l.para]) || "Situação alterada";
+    default:
+      return "Atendimento alterado";
+  }
+}
+
+/**
+ * "Falta marcada por Ana, 14:32" (e, em outro dia, "Falta marcada por Ana, 21/12 14:32"; com motivo, "… — motivo").
+ * Sem pessoa (NULL), "pelo sistema". A hora é a da loja (`fuso`), não a do navegador.
+ */
+export function textoDoHistorico(
+  l: LinhaDoHistorico,
+  fuso: string = FUSO_PLATAFORMA,
+  hoje: string = hojeNaLoja(new Date(), fuso),
+): string {
+  const quem = l.quem ? ` por ${l.quem}${l.quem_e_cliente ? " (cliente)" : ""}` : " pelo sistema";
+  const dia = diaNaLoja(l.criado_em, fuso);
+  const [, m, d] = dia.split("-");
+  const hora = horarioNaLoja(l.criado_em, fuso);
+  const quando = dia === hoje ? hora : `${d}/${m} ${hora}`;
+  const motivo = l.motivo?.trim() ? ` — ${l.motivo.trim()}` : "";
+  return `${oQueAconteceu(l)}${quem}, ${quando}${motivo}`;
+}

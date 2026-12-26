@@ -1,0 +1,121 @@
+/**
+ * Plataforma (super_admin): pedidos LGPD abertos em todas as lojas, com idade,
+ * atrasado (10 dias ou mais, ainda no prazo) e vencido (o prazo de 15 dias
+ * passou; o vencido não conta como atrasado). Sem dado da
+ * ficha: a resposta é da loja (controladora); a plataforma cobra a loja.
+ * Abaixo, os prazos de retenção da LGPD (F4), que só a dona aprova.
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback, useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PrazosDeRetencao } from "@/components/platform/prazos-de-retencao";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { dataCurta } from "@/lib/lgpd/datas";
+import {
+  listarPedidosLgpdPlataforma,
+  type PedidosNaPlataforma,
+} from "@/lib/lgpd/pedidos.functions";
+
+export const Route = createFileRoute("/_authenticated/platform/pedidos-lgpd")({
+  component: PlatformPedidosLgpdPage,
+});
+
+type Estado =
+  | { tipo: "carregando" }
+  | { tipo: "erro"; mensagem: string }
+  | ({ tipo: "pronto" } & PedidosNaPlataforma);
+
+function PlatformPedidosLgpdPage() {
+  const listar = useServerFn(listarPedidosLgpdPlataforma);
+  const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
+
+  const carregar = useCallback(async () => {
+    setEstado({ tipo: "carregando" });
+    try {
+      setEstado({ tipo: "pronto", ...(await listar()) });
+    } catch (e) {
+      // erro de leitura não é fila vazia: o prazo de 15 dias continua correndo
+      setEstado({
+        tipo: "erro",
+        mensagem: mensagemDeErroParaTela(e, "Não foi possível carregar."),
+      });
+    }
+  }, [listar]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Pedidos LGPD das lojas</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Pedidos abertos dos clientes para as lojas apagarem os dados. Prazo de resposta do Brizu:
+          15 dias. Os atrasados e vencidos pedem contato com a loja.
+        </p>
+      </div>
+      <div aria-live="polite">
+        {estado.tipo === "carregando" && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando…
+          </p>
+        )}
+        {estado.tipo === "erro" && (
+          <Card className="space-y-2 p-5 text-sm">
+            <p className="text-destructive">{estado.mensagem}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => void carregar()}
+            >
+              Tentar de novo
+            </Button>
+          </Card>
+        )}
+        {estado.tipo === "pronto" && (
+          <div className="space-y-3">
+            <p className="text-sm">
+              {estado.abertos} abertos · {estado.atrasados} atrasados · {estado.vencidos} vencidos
+              {estado.abertos > estado.pedidos.length &&
+                ` · mostrando os ${estado.pedidos.length} mais antigos`}
+            </p>
+            {estado.pedidos.length === 0 ? (
+              <Card className="p-5 text-sm text-muted-foreground">Nenhum pedido aberto.</Card>
+            ) : (
+              <ul className="space-y-2">
+                {estado.pedidos.map((p) => (
+                  <li key={p.id}>
+                    <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                      <div>
+                        <p className="font-medium">{p.loja}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Pedido em {dataCurta(p.pedido_em)} · prazo {dataCurta(p.prazo_em)} ·{" "}
+                          {p.idade_dias} {p.idade_dias === 1 ? "dia" : "dias"}
+                          {p.origem === "conta_excluida" && " · aberto ao excluir a conta"}
+                        </p>
+                      </div>
+                      {p.vencido ? (
+                        <Badge variant="destructive">Prazo vencido</Badge>
+                      ) : p.atrasado ? (
+                        <Badge>Atrasado</Badge>
+                      ) : (
+                        <Badge variant="secondary">No prazo</Badge>
+                      )}
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+      <PrazosDeRetencao />
+    </div>
+  );
+}

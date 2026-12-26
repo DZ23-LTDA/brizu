@@ -1,0 +1,303 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Quem já pagou o sinal pelo site não paga de novo na comanda: a tela mostra o total, o pago online e o
+// que falta, e manda ao banco o valor que mostrou (migração 20261124003149).
+
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  comanda: {} as Record<string, unknown>,
+  itens: [] as Array<{ kind: string; total: number }>,
+  online: null as unknown,
+  fechar: vi.fn(),
+  leituras: 0,
+  erro: vi.fn(),
+  aviso: vi.fn(),
+  sucesso: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componente = opcoes.component;
+    return { ...opcoes, useSearch: () => ({}) };
+  },
+}));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "rec" } }) }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: { id: "loja" }, loading: false }),
+}));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({ contexts: [], loading: false }),
+}));
+vi.mock("sonner", () => ({
+  toast: { success: mocks.sucesso, error: mocks.erro, warning: mocks.aviso, info: vi.fn() },
+}));
+vi.mock("@/components/ui/select", () => {
+  const opcoesDe = (filhos: ReactNode): ReactElement[] => {
+    const saida: ReactElement[] = [];
+    Children.forEach(filhos, (f) => {
+      if (!isValidElement(f)) return;
+      const props = f.props as { value?: string; children?: ReactNode };
+      if (props.value !== undefined && (f.type as { __item?: boolean }).__item) saida.push(f);
+      else saida.push(...opcoesDe(props.children));
+    });
+    return saida;
+  };
+  const Select = ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value?: string;
+    onValueChange?: (v: string) => void;
+    children: ReactNode;
+  }) => (
+    <select value={value ?? ""} onChange={(e) => onValueChange?.(e.target.value)}>
+      <option value="">--</option>
+      {opcoesDe(children).map((o) => {
+        const p = o.props as { value: string; children: ReactNode };
+        return (
+          <option key={p.value} value={p.value}>
+            {p.children}
+          </option>
+        );
+      })}
+    </select>
+  );
+  const SelectItem = Object.assign(() => null, { __item: true });
+  const Passa = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Select,
+    SelectItem,
+    SelectContent: Passa,
+    SelectTrigger: Passa,
+    SelectValue: () => null,
+  };
+});
+// o comprovante da equipe tem teste próprio (comprovante-da-equipe.test.tsx)
+vi.mock("@/components/agenda/comprovante-da-equipe", () => ({ ComprovanteDaEquipe: () => null }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: (nome: string, args: Record<string, unknown>) => {
+      if (nome === "brizu_pago_online_da_comanda") {
+        mocks.leituras += 1;
+        return Promise.resolve(mocks.online);
+      }
+      return Promise.resolve(mocks.fechar(nome, args));
+    },
+    from: (tabela: string) => {
+      const comanda = { id: "com-1", opened_at: "2026-12-01T12:00:00Z", ...mocks.comanda };
+      const dados = () =>
+        tabela === "comandas"
+          ? [comanda]
+          : tabela === "comanda_items"
+            ? mocks.itens.map((i, n) => ({
+                id: `item-${n}`,
+                kind: i.kind,
+                name: `Item ${n}`,
+                unit_price_cents: i.total,
+                quantity: 1,
+                total_cents: i.total,
+              }))
+            : [];
+      const q = {
+        select: () => q,
+        eq: () => q,
+        in: () => q,
+        order: () => q,
+        limit: () => Promise.resolve({ data: dados(), error: null }),
+        single: () => Promise.resolve({ data: comanda, error: null }),
+        then: (ok: (v: unknown) => unknown) =>
+          Promise.resolve({ data: dados(), error: null }).then(ok),
+      };
+      return q;
+    },
+  },
+}));
+
+await import("@/routes/_authenticated/admin/comandas");
+
+function abrir() {
+  const Tela = mocks.componente!;
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <Tela />
+    </QueryClientProvider>,
+  );
+}
+const pago = (centavos: number, contestado = false) => ({
+  data: [{ pago_cents: centavos, contestado }],
+  error: null,
+});
+const fechou = (mais: Record<string, unknown> = {}) => ({
+  data: [
+    {
+      ok: true,
+      total_cents: 5000,
+      discount_cents: 0,
+      coupon_error: null,
+      cash_linked: true,
+      reason: null,
+      pago_online_cents: 2000,
+      sobra_online_cents: 0,
+      ...mais,
+    },
+  ],
+  error: null,
+});
+const conta = async () => {
+  const dl = (await screen.findByText("Falta receber")).closest("dl")!;
+  return (dl.textContent ?? "").replace(/\s/g, " ");
+};
+const selectDePagamento = () =>
+  (screen.getAllByRole("combobox") as HTMLSelectElement[]).find((x) =>
+    Array.from(x.options).some((o) => o.value === "cash"),
+  );
+const botaoFechar = (nome: RegExp) =>
+  screen.findByRole("button", { name: nome }) as Promise<HTMLButtonElement>;
+
+beforeEach(() => {
+  mocks.comanda = {
+    status: "open",
+    total_cents: 5000,
+    discount_cents: 0,
+    payment_method: null,
+    appointment_id: "ag-1",
+    pago_online_cents: 0,
+  };
+  mocks.itens = [{ kind: "service", total: 5000 }];
+  mocks.online = pago(2000);
+  mocks.leituras = 0;
+  mocks.fechar.mockReset().mockReturnValue(fechou());
+  mocks.erro.mockReset();
+  mocks.aviso.mockReset();
+  mocks.sucesso.mockReset();
+});
+afterEach(cleanup);
+
+describe("Comanda: o que já foi pago online", () => {
+  it("mostra total, pago e falta, e fecha mandando o que mostrou", async () => {
+    abrir();
+    expect(await conta()).toBe("TotalR$ 50,00Pago onlineR$ 20,00Falta receberR$ 30,00");
+    fireEvent.change(selectDePagamento()!, { target: { value: "cash" } });
+    fireEvent.click(await botaoFechar(/receber R\$\s*30,00/));
+    await waitFor(() => expect(mocks.fechar).toHaveBeenCalled());
+    expect(mocks.fechar.mock.calls[0]).toEqual([
+      "dz23_close_comanda",
+      expect.objectContaining({ _payment_method: "cash", _pago_online_esperado: 2000 }),
+    ]);
+  });
+
+  it("pago todo online: não pede a forma de pagamento", async () => {
+    mocks.online = pago(5000);
+    abrir();
+    expect(await conta()).toContain("Falta receberR$ 0,00");
+    expect(selectDePagamento()).toBeUndefined();
+    fireEvent.click(await botaoFechar(/receber R\$\s*0,00/));
+    await waitFor(() =>
+      expect(mocks.fechar).toHaveBeenCalledWith(
+        "dz23_close_comanda",
+        expect.objectContaining({ _payment_method: null, _pago_online_esperado: 5000 }),
+      ),
+    );
+    expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it("pago a mais: diz a sobra antes e depois de fechar", async () => {
+    mocks.online = pago(6000);
+    mocks.fechar.mockReturnValue(fechou({ pago_online_cents: 5000, sobra_online_cents: 1000 }));
+    abrir();
+    expect(
+      await screen.findByText(
+        /R\$\s*10,00 online a mais do que o total\. A devolução é feita pela Agenda/,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(await botaoFechar(/receber/));
+    await waitFor(() =>
+      expect(mocks.aviso).toHaveBeenCalledWith(expect.stringMatching(/R\$\s*10,00 online a mais/)),
+    );
+  });
+
+  it("com cupom não inventa o que falta: diz que desconta ao fechar", async () => {
+    abrir();
+    await conta();
+    fireEvent.change(screen.getByLabelText("Cupom"), { target: { value: "VOLTA10" } });
+    expect(await screen.findByText(/R\$\s*20,00 já pagos online serão descontados/)).toBeTruthy();
+    expect(screen.queryByText("Falta receber")).toBeNull();
+  });
+
+  it("comanda só com produto: o sinal é do serviço e não desconta", async () => {
+    mocks.itens = [{ kind: "product", total: 3000 }];
+    abrir();
+    fireEvent.click(await botaoFechar(/^Fechar comanda \(R\$\s*30,00\)$/));
+    expect(screen.queryByText("Falta receber")).toBeNull();
+    expect(mocks.erro).toHaveBeenCalledWith("Selecione a forma de pagamento");
+    fireEvent.change(selectDePagamento()!, { target: { value: "pix" } });
+    fireEvent.click(await botaoFechar(/^Fechar comanda/));
+    await waitFor(() =>
+      expect(mocks.fechar).toHaveBeenCalledWith(
+        "dz23_close_comanda",
+        expect.objectContaining({ _pago_online_esperado: 0 }),
+      ),
+    );
+  });
+
+  it("não conseguiu conferir: avisa, não deixa fechar, e tentar de novo resolve", async () => {
+    mocks.online = { data: null, error: { message: "caiu" } };
+    abrir();
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toMatch(/não foi possível conferir se já há pagamento online/i);
+    expect((await botaoFechar(/fechar comanda/i)).disabled).toBe(true);
+    mocks.online = pago(2000);
+    fireEvent.click(within(aviso).getByRole("button", { name: "Tentar de novo" }));
+    await conta();
+    expect((await botaoFechar(/fechar comanda/i)).disabled).toBe(false);
+  });
+
+  it("o valor mudou no meio: não fecha, avisa e relê", async () => {
+    mocks.fechar.mockReturnValue({
+      data: [{ ok: false, reason: "pago_online_mudou" }],
+      error: null,
+    });
+    abrir();
+    await conta();
+    fireEvent.change(selectDePagamento()!, { target: { value: "cash" } });
+    mocks.online = pago(0);
+    fireEvent.click(await botaoFechar(/receber/));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(expect.stringMatching(/pagamento online.*mudou/i)),
+    );
+    await botaoFechar(/^Fechar comanda \(R\$\s*50,00\)$/);
+    expect(mocks.leituras).toBe(2);
+    expect(mocks.sucesso).not.toHaveBeenCalled();
+  });
+
+  it("pagamento contestado: avisa que não desconta", async () => {
+    mocks.online = pago(0, true);
+    abrir();
+    expect(await screen.findByText(/contestado neste atendimento/)).toBeTruthy();
+  });
+
+  it("comanda avulsa: nem pergunta pelo pagamento online", async () => {
+    mocks.comanda.appointment_id = null;
+    abrir();
+    expect((await botaoFechar(/^Fechar comanda \(/)).disabled).toBe(false);
+    expect(mocks.leituras).toBe(0);
+  });
+
+  it("fechada: mostra as duas partes", async () => {
+    mocks.comanda = {
+      ...mocks.comanda,
+      status: "closed",
+      payment_method: "cash",
+      pago_online_cents: 2000,
+    };
+    abrir();
+    expect(await screen.findByText(/Pago online R\$\s*20,00, no local R\$\s*30,00/)).toBeTruthy();
+    expect(mocks.leituras).toBe(0);
+  });
+});

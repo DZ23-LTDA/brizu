@@ -1,0 +1,28 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "K8G36CUP3S.br.com.brizu.app",
+        "paths": [
+          "/sou-cliente",
+          "/sou-cliente/*",
+          "/buscar",
+          "/buscar/*",
+          "/b/*",
+          "/agendar/*",
+          "/checkin/*",
+          "/app/*",
+          "/admin/*",
+          "/login",
+          "/reset-password"
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "K8G36CUP3S.br.com.brizu.app"
+    ]
+  }
+}

@@ -1,0 +1,904 @@
+-- Pós-voo do deploy das migrações do Brizu (SOMENTE LEITURA).
+-- Rodar no banco de PRODUÇÃO DEPOIS de aplicar as migrações; nada aqui altera
+-- dados. Antes das migrações o resultado é outro, e este arquivo não vale (o
+-- que se roda antes é docs/deploy/pre-voo-migracoes.sql). Roteiro: pre-voo.md,
+-- seção "Depois do deploy".
+--
+-- Duas formas de rodar:
+--   * SQL Editor do Supabase: cole e rode UM passo por vez (o editor só mostra
+--     o resultado do último comando).
+--   * psql: com a conexão em PGHOST/PGPORT/PGUSER/PGDATABASE e a senha no
+--     ~/.pgpass (nunca a URL com senha na linha de comando: fica no histórico),
+--     psql -v ON_ERROR_STOP=1 -f docs/deploy/pos-voo-migracoes.sql
+--     Os passos "trava" dão ERRO quando algo está errado: com ON_ERROR_STOP o
+--     psql para e sai com código diferente de zero (uma automação que só olha o
+--     código de saída também pega o bloqueador).
+
+-- 1) Permissão do is_super_admin (20261124001690). Cada linha tem de sair com
+--    "certo" = true: authenticated e service_role executam E têm o grant direto
+--    na própria função (ver abaixo); anon não executa; PUBLIC sem grant.
+--    Qualquer "certo" = false é BLOQUEADOR: as 7 políticas TO authenticated que
+--    chamam a função voltam a recusar tudo, ou o anônimo passa a executá-la.
+--    "motivo" diz por quê.
+--    De onde vem cada expectativa: a 001690 faz REVOKE de PUBLIC e anon e GRANT
+--    EXECUTE a authenticated; o grant a service_role vem do schema inicial
+--    (20261124000000, ACL de is_super_admin). Exigir o grant DIRETO não é regra
+--    do PostgreSQL (herança também executaria): é conferir que a ACL da função
+--    é a que as migrações gravam, e não um acesso que veio por outro caminho.
+--    Os GRANT/REVOKE explícitos gravam a ACL da função (proacl); a ACL padrão
+--    só entra se a função nunca teve grant explícito.
+with fn as (
+  select to_regprocedure('public.is_super_admin(uuid)') as oid
+),
+acl as (
+  select a.grantee, a.privilege_type
+    from fn
+    join pg_proc p on p.oid = fn.oid
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+),
+esperado(papel, deve_executar) as (
+  values ('authenticated', true), ('service_role', true), ('anon', false), ('PUBLIC', false)
+),
+medido as (
+  select e.papel,
+         e.deve_executar,
+         (select oid from fn) is not null as tem_funcao,
+         e.papel = 'PUBLIC' or r.oid is not null as tem_papel,
+         case
+           when (select oid from fn) is null then null
+           when e.papel = 'PUBLIC' then exists (select 1 from acl where grantee = 0::oid and privilege_type = 'EXECUTE')
+           when r.oid is null then null
+           else has_function_privilege(r.oid, (select oid from fn), 'EXECUTE')
+         end as executa,
+         exists (select 1 from acl
+                  where privilege_type = 'EXECUTE'
+                    and grantee = case when e.papel = 'PUBLIC' then 0::oid else r.oid end) as grant_direto
+    from esperado e
+    left join pg_roles r on r.rolname = e.papel
+)
+select papel,
+       deve_executar,
+       executa,
+       grant_direto,
+       coalesce(tem_funcao and tem_papel
+                and executa = deve_executar
+                and (not deve_executar or grant_direto), false) as certo,
+       case
+         when not tem_funcao then 'função is_super_admin(uuid) não existe'
+         when not tem_papel then 'papel não existe neste banco'
+         when deve_executar and not executa then 'não executa a função (falta o GRANT da 001690)'
+         when deve_executar and not grant_direto then 'executa só por herança, sem grant direto'
+         when not deve_executar and executa then 'executa a função e não devia (grant direto, PUBLIC ou herança)'
+       end as motivo
+  from medido
+ order by 1;
+
+-- 1b) TRAVA do passo 1: mesmo cálculo; dá ERRO (e, no psql com ON_ERROR_STOP,
+--     código de saída diferente de zero) se alguma das 4 linhas não estiver
+--     certa. O erro mostra papel e motivo. Tudo certo = uma linha "ok".
+select case
+         when count(*) = 4 and bool_and(certo) then 'ok: permissão do is_super_admin conferida'
+         else ('BLOQUEADOR is_super_admin: ' ||
+               coalesce(string_agg(case when not certo then papel || ' (' || coalesce(motivo, 'sem motivo') || ')' end, ', '),
+                        'esperadas 4 linhas, vieram ' || count(*)))::int::text
+       end as resultado
+  from (
+with fn as (
+  select to_regprocedure('public.is_super_admin(uuid)') as oid
+),
+acl as (
+  select a.grantee, a.privilege_type
+    from fn
+    join pg_proc p on p.oid = fn.oid
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+),
+esperado(papel, deve_executar) as (
+  values ('authenticated', true), ('service_role', true), ('anon', false), ('PUBLIC', false)
+),
+medido as (
+  select e.papel,
+         e.deve_executar,
+         (select oid from fn) is not null as tem_funcao,
+         e.papel = 'PUBLIC' or r.oid is not null as tem_papel,
+         case
+           when (select oid from fn) is null then null
+           when e.papel = 'PUBLIC' then exists (select 1 from acl where grantee = 0::oid and privilege_type = 'EXECUTE')
+           when r.oid is null then null
+           else has_function_privilege(r.oid, (select oid from fn), 'EXECUTE')
+         end as executa,
+         exists (select 1 from acl
+                  where privilege_type = 'EXECUTE'
+                    and grantee = case when e.papel = 'PUBLIC' then 0::oid else r.oid end) as grant_direto
+    from esperado e
+    left join pg_roles r on r.rolname = e.papel
+)
+select papel,
+       deve_executar,
+       executa,
+       grant_direto,
+       coalesce(tem_funcao and tem_papel
+                and executa = deve_executar
+                and (not deve_executar or grant_direto), false) as certo,
+       case
+         when not tem_funcao then 'função is_super_admin(uuid) não existe'
+         when not tem_papel then 'papel não existe neste banco'
+         when deve_executar and not executa then 'não executa a função (falta o GRANT da 001690)'
+         when deve_executar and not grant_direto then 'executa só por herança, sem grant direto'
+         when not deve_executar and executa then 'executa a função e não devia (grant direto, PUBLIC ou herança)'
+       end as motivo
+  from medido
+  ) passo1;
+
+-- 2) Índices criados depois do deploy (docs/deploy/indices-pos-deploy.sql).
+--    Cada linha tem de sair com "certo" = true: o índice existe, é da tabela
+--    certa, tem a definição esperada (pg_get_indexdef: colunas, ordem, DESC e
+--    predicado) e está VÁLIDO (pg_index.indisvalid). Um CREATE INDEX CONCURRENTLY que
+--    falha no meio deixa o índice inválido, e o IF NOT EXISTS passa a pular sem
+--    avisar; "motivo" diz o que fazer. Qualquer "certo" = false é BLOQUEADOR:
+--    a agenda volta a varrer a tabela de agendamentos, ou Pagamentos e
+--    Recebimentos voltam a ler e ordenar todas as comandas da loja a cada página.
+with esperado(indice, tabela, definicao) as (
+  values ('appt_cliente_loja_concluidos_idx', 'public.appointments',
+          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)'),
+         ('comandas_loja_fechadas_cursor_idx', 'public.comandas',
+          'CREATE INDEX comandas_loja_fechadas_cursor_idx ON public.comandas USING btree (shop_id, closed_at, id) WHERE (status = ''closed''::text)'),
+         ('comandas_loja_abertura_idx', 'public.comandas',
+          'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)')
+),
+medido as (
+  select e.indice,
+         e.tabela,
+         c.oid is not null as existe,
+         i.indrelid = to_regclass(e.tabela) as na_tabela,
+         i.indisvalid as valido,
+         i.indisready as pronto,
+         -- definição efetiva e TIPADA (colunas, ordem, DESC, predicado com o cast
+         -- do enum appointment_status, que vem das migrações); só o prefixo public.
+         -- sai, porque o PostgreSQL o põe ou não conforme o search_path
+         replace(pg_get_indexdef(c.oid), 'public.', '') = replace(e.definicao, 'public.', '') as mesma_definicao,
+         pg_get_indexdef(c.oid) as definicao_atual
+    from esperado e
+    left join pg_class c on c.relname = e.indice
+                        and c.relnamespace = 'public'::regnamespace
+                        and c.relkind = 'i'
+    left join pg_index i on i.indexrelid = c.oid
+)
+select indice,
+       existe,
+       valido,
+       coalesce(existe and na_tabela and valido and pronto and mesma_definicao, false) as certo,
+       case
+         when not existe then 'índice não existe (falta rodar docs/deploy/indices-pos-deploy.sql)'
+         when not coalesce(na_tabela, false) then 'existe, mas não é de ' || tabela
+         when not coalesce(valido, false) or not coalesce(pronto, false)
+           then 'INVÁLIDO (CONCURRENTLY falhou): DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+         when not coalesce(mesma_definicao, false)
+           then 'definição diferente da esperada (' || definicao_atual || '): confira com docs/deploy/indices-pos-deploy.sql; se estiver mesmo errada, DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+       end as motivo
+  from medido
+ order by 1;
+
+-- 2b) TRAVA do passo 2: mesmo cálculo; dá ERRO (e, no psql com ON_ERROR_STOP,
+--     código de saída diferente de zero) se algum índice não estiver certo
+--     ou se faltar linha (são 3 índices). Tudo certo = uma linha "ok".
+select case
+         when count(*) = 3 and bool_and(certo) then 'ok: índices pós-deploy válidos'
+         else ('BLOQUEADOR índices: ' ||
+               coalesce(string_agg(case when not certo then indice || ' (' || coalesce(motivo, 'sem motivo') || ')' end, ', '),
+                        'esperadas 3 linhas, vieram ' || count(*)))::int::text
+       end as resultado
+  from (
+with esperado(indice, tabela, definicao) as (
+  values ('appt_cliente_loja_concluidos_idx', 'public.appointments',
+          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)'),
+         ('comandas_loja_fechadas_cursor_idx', 'public.comandas',
+          'CREATE INDEX comandas_loja_fechadas_cursor_idx ON public.comandas USING btree (shop_id, closed_at, id) WHERE (status = ''closed''::text)'),
+         ('comandas_loja_abertura_idx', 'public.comandas',
+          'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)')
+),
+medido as (
+  select e.indice,
+         e.tabela,
+         c.oid is not null as existe,
+         i.indrelid = to_regclass(e.tabela) as na_tabela,
+         i.indisvalid as valido,
+         i.indisready as pronto,
+         -- definição efetiva e TIPADA (colunas, ordem, DESC, predicado com o cast
+         -- do enum appointment_status, que vem das migrações); só o prefixo public.
+         -- sai, porque o PostgreSQL o põe ou não conforme o search_path
+         replace(pg_get_indexdef(c.oid), 'public.', '') = replace(e.definicao, 'public.', '') as mesma_definicao,
+         pg_get_indexdef(c.oid) as definicao_atual
+    from esperado e
+    left join pg_class c on c.relname = e.indice
+                        and c.relnamespace = 'public'::regnamespace
+                        and c.relkind = 'i'
+    left join pg_index i on i.indexrelid = c.oid
+)
+select indice,
+       existe,
+       valido,
+       coalesce(existe and na_tabela and valido and pronto and mesma_definicao, false) as certo,
+       case
+         when not existe then 'índice não existe (falta rodar docs/deploy/indices-pos-deploy.sql)'
+         when not coalesce(na_tabela, false) then 'existe, mas não é de ' || tabela
+         when not coalesce(valido, false) or not coalesce(pronto, false)
+           then 'INVÁLIDO (CONCURRENTLY falhou): DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+         when not coalesce(mesma_definicao, false)
+           then 'definição diferente da esperada (' || definicao_atual || '): confira com docs/deploy/indices-pos-deploy.sql; se estiver mesmo errada, DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+       end as motivo
+  from medido
+  ) passo2;
+
+-- 3) TRAVA: passkeys só do servidor (20261124002500, R111). Dá ERRO se anon ou
+--    authenticated tiver qualquer privilégio em public.user_passkeys ou em
+--    public.passkey_challenges (os desafios do cadastro), se
+--    sobrar política nela, se o service_role perder um dos quatro ou se o
+--    gatilho do teto (brizu_passkeys_teto) faltar, ou se a busca da conta por
+--    e-mail (brizu_passkey_conta_por_email) faltar ou tiver EXECUTE fora do
+--    service_role. Tudo certo = uma linha "ok".
+select case
+         when not navegador and politicas = 0 and servidor and gatilho and busca
+           then 'ok: user_passkeys só do servidor, com teto e busca por e-mail'
+         else ('BLOQUEADOR user_passkeys: navegador_com_acesso=' || navegador
+               || ', politicas=' || politicas || ', service_role_completo=' || servidor
+               || ', gatilho_do_teto=' || gatilho
+               || ', busca_por_email_so_do_servidor=' || busca)::int::text
+       end as resultado
+  from (
+    select exists (
+             select 1
+               from unnest(array['anon', 'authenticated']) as r(papel)
+               cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) as v(priv)
+              cross join unnest(array['public.user_passkeys', 'public.passkey_challenges']) as t(tabela)
+              where has_table_privilege(r.papel, t.tabela, v.priv)
+           ) as navegador,
+           (select count(*) from pg_policies
+             where schemaname = 'public'
+               and tablename in ('user_passkeys', 'passkey_challenges')) as politicas,
+           (select bool_and(has_table_privilege('service_role', 'public.user_passkeys', v.priv))
+              from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as v(priv)) as servidor,
+           exists (select 1 from pg_trigger
+                    where tgrelid = 'public.user_passkeys'::regclass
+                      and tgname = 'brizu_passkeys_teto' and tgenabled <> 'D') as gatilho,
+           coalesce((select has_function_privilege('service_role', f, 'EXECUTE')
+                            and not has_function_privilege('anon', f, 'EXECUTE')
+                            and not has_function_privilege('authenticated', f, 'EXECUTE')
+                       from to_regprocedure('public.brizu_passkey_conta_por_email(text)') as f
+                      where f is not null), false) as busca
+  ) passo3;
+
+-- 4) TRAVA: rotinas sem chamador sem EXECUTE para o navegador (20261124003140). Dá ERRO se qualquer
+--    uma das 20 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
+--    Tudo certo = uma linha "ok".
+select case
+         when total = 20 and expostas = 0
+           then 'ok: 20 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
+         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 20), expostas=' || expostas)::int::text
+       end as resultado
+  from (
+    select count(*) as total,
+           count(*) filter (
+             where has_function_privilege('anon', p.oid, 'EXECUTE')
+                or has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                or exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                            where a.grantee = 0 and a.privilege_type = 'EXECUTE')
+           ) as expostas
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname in ('beauty_onboarding_readiness', 'complete_beauty_onboarding',
+             'dz23_beauty_record_eye_service', 'dz23_beauty_record_nail_extension',
+             'dz23_beauty_record_nail_service', 'dz23_beauty_record_procedure',
+             'dz23_queue_whatsapp_message', 'dz23_reconcile_whatsapp_campaign_delivery',
+             'dz23_record_cash_entry', 'dz23_replace_professional_schedule',
+             'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
+             'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
+             'dz23_whatsapp_conversation_action',
+             'check_slot_conflict', 'request_refund', 'create_shop_with_owner',
+             'complete_barber_onboarding', 'beauty_team_has_dependencies')
+  ) passo4;
+
+
+-- 5) TRAVA: fichas de saúde fechadas para o navegador (20261124003142). Dá ERRO se anon ou authenticated
+--    tiver qualquer privilégio em uma das 19 tabelas, se o service_role perder o acesso, se faltar tabela ou
+--    se uma das quatro políticas do bucket before-after ainda abrir acesso. Tudo certo = uma linha "ok".
+select case
+         when encontradas = 19 and abertas = 0 and servidor_sem_acesso = 0 and politicas_abertas = 0 and politicas = 4 and politicas_outras = 0 and not bucket_publico
+           then 'ok: 19 tabelas de ficha fechadas ao navegador e bucket before-after fechado'
+         else ('BLOQUEADOR fichas de saúde: encontradas=' || encontradas || ' (esperadas 19), abertas=' || abertas
+               || ', service_role_sem_acesso=' || servidor_sem_acesso || ', politicas_do_bucket=' || politicas
+               || ', politicas_abertas=' || politicas_abertas || ', outras_politicas_do_bucket=' || politicas_outras || ', bucket_publico=' || bucket_publico)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_class c
+             where c.relnamespace = 'public'::regnamespace
+               and c.relname in ('aesthetic_anamnesis',
+             'before_after_photos',
+             'brow_mappings',
+             'brow_profiles',
+             'brow_service_records',
+             'chemical_history',
+             'client_photos',
+             'color_formulas',
+             'hair_profiles',
+             'lash_mappings',
+             'lash_profiles',
+             'lash_service_records',
+             'nail_extension_records',
+             'nail_profiles',
+             'nail_service_records',
+             'procedure_records',
+             'protocol_executions',
+             'protocol_templates',
+             'recommended_returns')) as encontradas,
+           (select count(*) from pg_class c
+             where c.relnamespace = 'public'::regnamespace
+               and c.relname in ('aesthetic_anamnesis',
+             'before_after_photos',
+             'brow_mappings',
+             'brow_profiles',
+             'brow_service_records',
+             'chemical_history',
+             'client_photos',
+             'color_formulas',
+             'hair_profiles',
+             'lash_mappings',
+             'lash_profiles',
+             'lash_service_records',
+             'nail_extension_records',
+             'nail_profiles',
+             'nail_service_records',
+             'procedure_records',
+             'protocol_executions',
+             'protocol_templates',
+             'recommended_returns')
+               and (has_any_column_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                    or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                    or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                    or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER'))) as abertas,
+           (select count(*) from pg_class c
+             where c.relnamespace = 'public'::regnamespace
+               and c.relname in ('aesthetic_anamnesis',
+             'before_after_photos',
+             'brow_mappings',
+             'brow_profiles',
+             'brow_service_records',
+             'chemical_history',
+             'client_photos',
+             'color_formulas',
+             'hair_profiles',
+             'lash_mappings',
+             'lash_profiles',
+             'lash_service_records',
+             'nail_extension_records',
+             'nail_profiles',
+             'nail_service_records',
+             'procedure_records',
+             'protocol_executions',
+             'protocol_templates',
+             'recommended_returns')
+               and not (has_table_privilege('service_role', c.oid, 'SELECT') AND has_table_privilege('service_role', c.oid, 'INSERT') AND has_table_privilege('service_role', c.oid, 'UPDATE') AND has_table_privilege('service_role', c.oid, 'DELETE'))) as servidor_sem_acesso,
+           (select count(*) from pg_policy p
+             where p.polrelid = 'storage.objects'::regclass and p.polname like 'DZ23 before-after member %') as politicas,
+           (select count(*) from pg_policy p
+             where p.polrelid = 'storage.objects'::regclass and p.polname like 'DZ23 before-after member %'
+               and (coalesce(pg_get_expr(p.polqual, p.polrelid), 'false') <> 'false'
+                    or coalesce(pg_get_expr(p.polwithcheck, p.polrelid), 'false') <> 'false')) as politicas_abertas,
+           (select count(*) from pg_policy p
+             where p.polrelid = 'storage.objects'::regclass and p.polname not like 'DZ23 before-after member %'
+               and (coalesce(pg_get_expr(p.polqual, p.polrelid), '') like '%before-after%'
+                    or coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') like '%before-after%')) as politicas_outras,
+           exists (select 1 from storage.buckets b where b.id = 'before-after' and b.public) as bucket_publico
+  ) passo5;
+
+-- 6) TRAVA: a observação saiu de clients (20261124003143). Dá ERRO se sobrou texto em clients.notes,
+--    se o cliente, o anônimo ou qualquer um lê a tabela nova sem a política da equipe, se a API pode
+--    marcar a origem do e-mail ou se um dos gatilhos está desligado. Tudo certo = uma linha "ok".
+select case
+         when sobraram = 0 and rls and politicas = 4 and total = 4 and not anonimo and not marca and gatilhos = 3
+           then 'ok: observação só da equipe (' || movidas || ' fichas com observação)'
+         else ('BLOQUEADOR observação da ficha: sobraram=' || sobraram || ' rls=' || rls || ' politicas=' || politicas || '/' || total
+               || ' anonimo=' || anonimo || ' marca=' || marca || ' gatilhos=' || gatilhos)::int::text
+       end as resultado
+  from (
+    select (select count(*) from public.clients where notes is not null) as sobraram,
+           (select count(*) from public.brizu_observacoes_da_ficha) as movidas,
+           (select relrowsecurity from pg_class
+             where oid = 'public.brizu_observacoes_da_ficha'::regclass) as rls,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'brizu_observacoes_da_ficha'
+               and roles = '{authenticated}'
+               and coalesce(qual, with_check) like '%is_shop_staff%') as politicas,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'brizu_observacoes_da_ficha') as total,
+           has_any_column_privilege('anon', 'public.brizu_observacoes_da_ficha', 'SELECT') as anonimo,
+           has_column_privilege('authenticated', 'public.clients', 'email_informado_pelo_cliente', 'UPDATE') as marca,
+           (select count(*) from pg_trigger
+             where tgenabled <> 'D' and not tgisinternal
+               and (tgrelid, tgname) in (
+                 ('public.clients'::regclass, 'a1_brizu_nota_saiu_da_ficha'),
+                 ('public.clients'::regclass, 'a2_brizu_origem_do_email'),
+                 ('public.brizu_observacoes_da_ficha'::regclass, 'brizu_observacao_da_ficha'))) as gatilhos
+  ) passo6;
+
+-- 7) TRAVA: cinco tabelas de dado de cliente sem uso, fechadas ao navegador (20261124003144). Dá ERRO se anon ou
+--    authenticated tiver qualquer privilégio nelas, se o service_role perder o acesso ou se faltar tabela.
+select case
+         when encontradas = 5 and abertas = 0 and servidor_sem_acesso = 0
+           then 'ok: 5 tabelas (cupom usado, lead, recuperação, indicação, assinatura) fechadas ao navegador'
+         else ('BLOQUEADOR cinco tabelas: encontradas=' || encontradas || ' (esperadas 5), abertas=' || abertas
+               || ', service_role_sem_acesso=' || servidor_sem_acesso)::int::text
+       end as resultado
+  from (
+    select count(*) as encontradas,
+           count(*) filter (
+             where has_any_column_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as abertas,
+           count(*) filter (
+             where not (has_table_privilege('service_role', c.oid, 'SELECT') and has_table_privilege('service_role', c.oid, 'INSERT')
+                    and has_table_privilege('service_role', c.oid, 'UPDATE') and has_table_privilege('service_role', c.oid, 'DELETE'))) as servidor_sem_acesso
+      from pg_class c
+     where c.relnamespace = 'public'::regnamespace
+       and c.relname in ('coupon_redemptions',
+             'marketplace_leads',
+             'recovery_log',
+             'referrals',
+             'subscriptions')
+  ) passo7;
+
+-- 8) TRAVA: prontidão gravada (20261124003150, roteiro item 1.49). Dá ERRO se a
+--    tabela private.brizu_prontidao_loja tiver qualquer privilégio de anon,
+--    authenticated ou service_role, se faltar um dos 26 gatilhos (ou estiver
+--    desligado), se sobrar loja sem linha (acima de 2.000 lojas: rode antes o
+--    laço do item 1.49) ou se alguma linha válida diferir da função. Tudo certo
+--    = uma linha "ok". A conferência da paridade chama a função por loja: com
+--    10 mil lojas leva cerca de 1 minuto.
+select case
+         when not api and gatilhos = 26 and sem_linha = 0 and diferentes = 0
+           then 'ok: prontidão gravada fechada, com os 26 gatilhos, completa e igual à função'
+         else ('BLOQUEADOR prontidão gravada: privilegio_de_api=' || api
+               || ', gatilhos_ligados=' || gatilhos || ' (esperado 26)'
+               || ', lojas_sem_linha=' || sem_linha
+               || ', linhas_diferentes_da_funcao=' || diferentes)::int::text
+       end as resultado
+  from (
+    select exists (
+             select 1
+               from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+               cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) as v(priv)
+              where has_table_privilege(r.papel, 'private.brizu_prontidao_loja', v.priv)
+           ) as api,
+           (select count(*) from pg_trigger
+             where not tgisinternal and tgname like 'zz\_prontidao\_%' and tgenabled <> 'D'
+               and tgrelid in ('public.shops'::regclass, 'public.services'::regclass, 'public.professionals'::regclass,
+                               'public.professional_services'::regclass, 'public.business_hours'::regclass,
+                               'public.subscription_overrides'::regclass, 'public.plan_entitlements'::regclass)) as gatilhos,
+           (select count(*) from public.shops s
+             where not exists (select 1 from private.brizu_prontidao_loja pr where pr.shop_id = s.id)) as sem_linha,
+           (select count(*) from private.brizu_prontidao_loja pr
+             where pr.reavaliar_em > now()
+               and pr.pronta is distinct from public.dz23_shop_ready_for_booking(pr.shop_id)) as diferentes
+  ) passo8;
+
+-- 9) TRAVA: bloqueio semanal (20261124003180). Dá ERRO se a escrita de bloqueio não é só da gerência,
+--    se a tabela das repetições aceita escrita da API ou leitura anônima, se o gatilho está desligado,
+--    ou se a rotina diária não está agendada e ativa. Tudo certo = uma linha "ok".
+select case
+         when politica = 1 and antiga = 0 and rls and not escreve and not anonimo and gatilho = 1 and rotina = 1
+           then 'ok: bloqueio semanal e bloqueio pela gerência'
+         else ('BLOQUEADOR bloqueio semanal: politica=' || politica || ' antiga=' || antiga || ' rls=' || rls
+               || ' escreve=' || escreve || ' anonimo=' || anonimo || ' gatilho=' || gatilho || ' rotina=' || rotina)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'barber_schedule_blocks'
+               and policyname = 'gerencia escreve bloqueios' and roles = '{authenticated}'
+               and qual like '%is_shop_manager%' and with_check like '%is_shop_manager%') as politica,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'barber_schedule_blocks'
+               and policyname = 'owners write blocks') as antiga,
+           (select relrowsecurity from pg_class
+             where oid = 'public.brizu_bloqueios_semanais'::regclass) as rls,
+           (has_any_column_privilege('authenticated', 'public.brizu_bloqueios_semanais', 'INSERT, UPDATE')
+             or has_table_privilege('authenticated', 'public.brizu_bloqueios_semanais', 'DELETE')) as escreve,
+           has_any_column_privilege('anon', 'public.brizu_bloqueios_semanais', 'SELECT, INSERT, UPDATE') as anonimo,
+           (select count(*) from pg_trigger
+             where tgrelid = 'public.barber_schedule_blocks'::regclass
+               and tgname = 'brizu_bloqueio_pela_api' and tgenabled <> 'D') as gatilho,
+           (select count(*) from cron.job
+             where jobname = 'brizu-bloqueios-semanais' and active) as rotina
+  ) passo9;
+
+-- 10) TRAVA: registros internos fechados ao navegador (20261124003159). Dá ERRO se anon ou authenticated tiver qualquer privilégio
+--    (tabela ou coluna) em alguma das seis, se PUBLIC tiver privilégio, se sobrar política, se a RLS estiver desligada, se o
+--    service_role perder o acesso, se alguma estiver numa publicação (realtime) ou se faltar tabela.
+select case
+         when encontradas = 6 and abertas = 0 and servidor_sem_acesso = 0 and com_politica = 0 and sem_rls = 0
+              and para_public = 0 and na_publicacao = 0
+           then 'ok: 6 registros internos fechados ao navegador (sem privilégio, sem política, fora do realtime)'
+         else ('BLOQUEADOR registros internos: encontradas=' || encontradas || ' (esperadas 6), abertas=' || abertas
+               || ', service_role_sem_acesso=' || servidor_sem_acesso || ', com_politica=' || com_politica
+               || ', sem_rls=' || sem_rls || ', para_public=' || para_public || ', na_publicacao=' || na_publicacao)::int::text
+       end as resultado
+  from (
+    select count(*) as encontradas,
+           count(*) filter (
+             where has_any_column_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as abertas,
+           count(*) filter (
+             where not (has_table_privilege('service_role', c.oid, 'SELECT') and has_table_privilege('service_role', c.oid, 'INSERT')
+                    and has_table_privilege('service_role', c.oid, 'UPDATE') and has_table_privilege('service_role', c.oid, 'DELETE'))) as servidor_sem_acesso,
+           count(*) filter (
+             where exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)) as com_politica,
+           count(*) filter (where not c.relrowsecurity) as sem_rls,
+           count(*) filter (
+             where exists (select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a where a.grantee = 0)
+                or exists (select 1 from pg_attribute at, aclexplode(at.attacl) a
+                            where at.attrelid = c.oid and at.attacl is not null and a.grantee = 0)) as para_public,
+           count(*) filter (
+             where exists (select 1 from pg_publication_tables pt where pt.schemaname = 'public' and pt.tablename = c.relname)) as na_publicacao
+      from pg_class c
+     where c.relnamespace = 'public'::regnamespace
+       and c.relname in ('ai_usage_logs',
+             'integration_logs',
+             'audit_logs',
+             'error_logs',
+             'whatsapp_message_logs',
+             'whatsapp_audit_logs')
+  ) passo10;
+
+-- 11) TRAVA: estabelecimento só pelo servidor (20261124003330). Dá ERRO se a API ainda insere ou apaga em
+--     public.shops, se sobrou política de INSERT ou DELETE, se o gatilho está desligado ou se o servidor perdeu o
+--     acesso. Tudo certo = uma linha "ok".
+select case
+         when not api and politicas = 0 and gatilho = 1 and servidor
+           then 'ok: a API não cria nem apaga estabelecimento'
+         else ('BLOQUEADOR estabelecimento: api_grava=' || api || ' politicas=' || politicas
+               || ' gatilho=' || gatilho || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select (has_any_column_privilege('authenticated', 'public.shops', 'INSERT')
+             or has_any_column_privilege('anon', 'public.shops', 'INSERT')
+             or has_table_privilege('authenticated', 'public.shops', 'DELETE, TRUNCATE')
+             or has_table_privilege('anon', 'public.shops', 'DELETE, TRUNCATE')) as api,
+           (select count(*) from pg_policies
+             where schemaname = 'public' and tablename = 'shops' and cmd in ('INSERT', 'DELETE', 'ALL')) as politicas,
+           (select count(*) from pg_trigger
+             where tgrelid = 'public.shops'::regclass
+               and tgname = 'shops_00_so_pelo_servidor' and tgenabled in ('O', 'A')) as gatilho,
+           (has_table_privilege('service_role', 'public.shops', 'INSERT')
+             and has_table_privilege('service_role', 'public.shops', 'DELETE')) as servidor
+  ) passo10;
+
+-- 12) TRAVA: a API só altera em public.shops as colunas que uma tela grava (20261124003331). Dá ERRO e mostra as
+--     colunas abertas a mais (a conexão do WhatsApp e a cobrança nunca podem estar aqui), as que faltam para as telas
+--     salvarem, ou servidor=false se ele perdeu o UPDATE. Tudo certo = uma linha "ok".
+select case
+         when a_mais is null and faltando is null and servidor then 'ok: a API só altera as colunas das telas'
+         else ('BLOQUEADOR colunas de shops: a_mais=' || coalesce(a_mais, '-') || ' faltando=' || coalesce(faltando, '-')
+               || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select string_agg(c.nome, ', ') filter (where c.anonimo or (c.logado and not c.da_tela)) as a_mais,
+           string_agg(c.nome, ', ') filter (where c.da_tela and not c.logado) as faltando,
+           has_table_privilege('service_role', 'public.shops', 'UPDATE') as servidor
+      from (
+        select a.attname::text as nome,
+               has_column_privilege('anon', a.attrelid, a.attnum, 'UPDATE') as anonimo,
+               has_column_privilege('authenticated', a.attrelid, a.attnum, 'UPDATE') as logado,
+               a.attname = any (array[
+             'name', 'phone', 'whatsapp', 'logo_url', 'cover_url', 'address', 'city', 'state', 'codigo_ibge', 'zip',
+             'latitude', 'longitude', 'cnpj', 'legal_name', 'ramos', 'instagram_url', 'facebook_url', 'tiktok_url',
+             'website_url', 'payment_methods', 'amenities', 'branding', 'marketplace_visible',
+             'bookings_enabled', 'ai_auto_reply_enabled', 'ai_voice_enabled', 'ai_voice_mode', 'ai_voice_profile']) as da_tela
+          from pg_attribute a
+         where a.attrelid = 'public.shops'::regclass and a.attnum > 0 and not a.attisdropped
+      ) c
+  ) passo11;
+
+-- 13) TRAVA: a fila de eventos é só do servidor (20261124003332). Dá ERRO e mostra as tabelas em que a API ainda tem
+--     acesso, que ainda têm política ou em que o servidor perdeu acesso. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: a fila de eventos é só do servidor'
+            else ('BLOQUEADOR fila de eventos: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(t.tabela::text, ', ') as abertas
+      from unnest(array['public.outbox_events', 'public.domain_events',
+                        'public.dead_letter_events']::regclass[]) as t(tabela)
+     where exists (select 1 from unnest(array['anon', 'authenticated']) as r(papel)
+                    where has_any_column_privilege(r.papel, t.tabela, 'SELECT, INSERT, UPDATE')
+                       or has_table_privilege(r.papel, t.tabela, 'DELETE, TRUNCATE'))
+        or exists (select 1 from pg_policy p where p.polrelid = t.tabela)
+        or not (has_table_privilege('service_role', t.tabela, 'SELECT')
+                and has_table_privilege('service_role', t.tabela, 'INSERT')
+                and has_table_privilege('service_role', t.tabela, 'UPDATE')
+                and has_table_privilege('service_role', t.tabela, 'DELETE'))
+  ) passo13;
+
+-- 74) TRAVA: conversas só da equipe de atendimento e avisos da plataforma sem escrita do navegador (20261124003360). Dá ERRO se
+--     a política de conversa ou de aviso não for exatamente a de leitura esperada (uma só, sem OR, true nem is_shop_member), se a
+--     RLS estiver desligada, ou se o navegador puder escrever (ou anon tiver qualquer privilégio).
+select case
+         when tabelas = 3 and sem_rls = 0 and politicas_erradas = 0 and privilegios_errados = 0
+           then 'ok: conversas só da equipe de atendimento e avisos sem escrita pelo navegador'
+         else ('BLOQUEADOR conversas/avisos: tabelas=' || tabelas || ' (esperadas 3), sem_rls=' || sem_rls
+               || ', politicas_erradas=' || politicas_erradas || ', privilegios_errados=' || privilegios_errados)::int::text
+       end as resultado
+  from (
+    select count(*) as tabelas,
+           count(*) filter (where not c.relrowsecurity) as sem_rls,
+           count(*) filter (
+             where (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) <> 1
+                or exists (select 1 from pg_policies p
+                            where p.schemaname = 'public' and p.tablename = c.relname
+                              and (p.cmd <> 'SELECT' or p.roles <> array['authenticated']::name[] or p.qual is null
+                                   or p.qual ~* 'is_shop_member|\m(or|true)\M'
+                                   or p.qual !~* (case when c.relname = 'platform_notifications' then 'super_admin' else 'is_shop_staff' end)))
+           ) as politicas_erradas,
+           count(*) filter (
+             where has_any_column_privilege('authenticated', c.oid, 'INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as privilegios_errados
+      from pg_class c
+     where c.relnamespace = 'public'::regnamespace
+       and c.relkind in ('r', 'p')
+       and c.relname in ('whatsapp_conversations', 'whatsapp_messages', 'platform_notifications')
+  ) passo74;
+
+-- 74b) TRAVA: o bucket da mídia do WhatsApp é privado e nenhuma política de storage o abre (lido só pelo servidor)
+select case
+         when midia_aberta = 0 and bucket_privado = 1 then 'ok: mídia do WhatsApp sem acesso pelo navegador'
+         else ('BLOQUEADOR mídia do WhatsApp: politicas_de_midia=' || midia_aberta
+               || ' bucket_privado=' || bucket_privado)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_policies s
+             where s.schemaname = 'storage' and s.tablename = 'objects'
+               and (coalesce(s.qual, '') || coalesce(s.with_check, '')) like '%whatsapp-media%') as midia_aberta,
+           (select count(*) from storage.buckets b where b.id = 'whatsapp-media' and not b.public) as bucket_privado
+  ) passo74b;
+
+-- 80) TRAVA: papéis de conta mudados pela plataforma (20261124003380). Dá ERRO se a função não existir, se o navegador
+--    (anon, authenticated) puder executá-la ou se o servidor não puder.
+select case
+         when f is not null and not anonimo and not logado and servidor
+           then 'ok: só o servidor muda papéis de conta pela plataforma'
+         else ('BLOQUEADOR papéis pela plataforma: existe=' || (f is not null) || ', anon=' || coalesce(anonimo::text, '-')
+               || ', authenticated=' || coalesce(logado::text, '-') || ', service_role=' || coalesce(servidor::text, '-'))::int::text
+       end as resultado
+  from (
+    select f, has_function_privilege('anon', f, 'EXECUTE') as anonimo,
+           has_function_privilege('authenticated', f, 'EXECUTE') as logado,
+           has_function_privilege('service_role', f, 'EXECUTE') as servidor
+      from (select to_regprocedure('public.brizu_plataforma_mudar_papeis(uuid,uuid,text,text[],text,text,text,text)')::oid as f) alvo
+  ) passo80;
+
+-- 81) TRAVA: conta bloqueada ou excluída não usa o token que já tinha (20261124003381). Dá ERRO se a função vigente não
+--    ler o bloqueio e a exclusão, se deixar de ser SECURITY DEFINER ou se algum dos três papéis da API não puder executá-la
+--    (sem permissão, toda chamada logada pararia).
+select case
+         when le_bloqueio and definer and papeis then 'ok: conta bloqueada ou excluída não usa o token que já tinha'
+         else ('BLOQUEADOR sessão de conta bloqueada: lê_bloqueio=' || coalesce(le_bloqueio::text, '-') || ', definer='
+               || coalesce(definer::text, '-') || ', papéis=' || coalesce(papeis::text, '-'))::int::text
+       end as resultado
+  from (
+    select p.prosrc like '%AND (u.banned_until IS NULL OR u.banned_until <= now())%'
+             and p.prosrc like '%AND u.deleted_at IS NULL%' as le_bloqueio, p.prosecdef as definer,
+           has_function_privilege('anon', f, 'EXECUTE') and has_function_privilege('authenticated', f, 'EXECUTE')
+             and has_function_privilege('service_role', f, 'EXECUTE') as papeis
+      from (select to_regprocedure('public.brizu_sessao_viva()')::oid as f) alvo
+      left join pg_proc p on p.oid = f
+  ) passo81;
+
+-- 85) TRAVA: trocar para a Meta aceita o token cifrado e exige a posse do número (20261124003385). Dá ERRO se a função voltou ao
+--     corpo antigo (a troca pela tela falha sempre) ou se a permissão mudou.
+select case
+         when corpo and definidora and not anonimo and autenticado and servidor
+           then 'ok: a troca para a Meta usa o token cifrado e exige a posse do número'
+         else ('BLOQUEADOR troca para a Meta: corpo=' || corpo || ', definer=' || definidora || ', anon=' || anonimo
+               || ', authenticated=' || autenticado || ', service_role=' || servidor)::int::text
+       end as resultado
+  from (
+    select p.prosrc like '%phone_ownership_verified_at%credentials_enc%' as corpo,
+           p.prosecdef as definidora,
+           has_function_privilege('anon', p.oid, 'EXECUTE') as anonimo,
+           has_function_privilege('authenticated', p.oid, 'EXECUTE') as autenticado,
+           has_function_privilege('service_role', p.oid, 'EXECUTE') as servidor
+      from pg_proc p
+     where p.oid = 'public.switch_whatsapp_provider(uuid,text)'::regprocedure
+  ) passo85;
+
+-- 86) TRAVA: o teto da resposta do WhatsApp vale na função e a credencial das integrações não sai pela API (20261124003386). Dá ERRO se
+--     a função voltou ao corpo sem teto ou se o navegador lê credentials_enc, secret_refs ou config.
+select case
+         when teto and not cifrada and not segredo and not antigo and situacao and servidor
+           then 'ok: teto da resposta na função e credencial fora da API'
+         else ('BLOQUEADOR teto e credencial: teto=' || teto || ', credentials_enc=' || cifrada || ', secret_refs=' || segredo || ', config=' || antigo
+               || ', last_status=' || situacao || ', service_role=' || servidor)::int::text
+       end as resultado
+  from (
+    select p.prosrc like '%wa:fila:conta:%wa:fila:loja:%' as teto,
+           has_column_privilege('authenticated', 'public.integration_providers', 'credentials_enc', 'SELECT') as cifrada,
+           has_column_privilege('authenticated', 'public.integration_providers', 'secret_refs', 'SELECT') as segredo,
+           has_column_privilege('authenticated', 'public.integration_providers', 'config', 'SELECT') as antigo,
+           has_column_privilege('authenticated', 'public.integration_providers', 'last_status', 'SELECT') as situacao,
+           has_column_privilege('service_role', 'public.integration_providers', 'credentials_enc', 'SELECT') as servidor
+      from pg_proc p
+     where p.oid = 'public.enqueue_whatsapp_reply(uuid,uuid,text,uuid)'::regprocedure
+  ) passo86;
+
+-- 87) TRAVA: logo e capa só do próprio estabelecimento (20261124003387). Dá ERRO se o gatilho falta ou está desligado.
+select case
+         when ligado then 'ok: logo e capa só da pasta do próprio estabelecimento'
+         else ('BLOQUEADOR logo e capa: gatilho=' || ligado)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger
+                    where tgrelid = 'public.shops'::regclass and tgname = 'brizu_logo_e_capa_da_propria_loja' and tgenabled = 'O') as ligado
+  ) passo87;
+
+-- 88) TRAVA: a gerente desativa e reativa profissional só pela função (20261124003388). Dá ERRO se a função falta, se a permissão
+--     mudou ou se a gerente ganhou escrita direta em professionals.
+select case
+         when existe and not anonimo and not servidor and autenticado and not escrita_direta
+           then 'ok: a gerente ativa e desativa profissional só pela função'
+         else ('BLOQUEADOR ativar profissional: existe=' || existe || ', anon=' || anonimo || ', service_role=' || servidor
+               || ', authenticated=' || autenticado || ', escrita_direta=' || escrita_direta)::int::text
+       end as resultado
+  from (
+    select f.oid is not null as existe,
+           coalesce(has_function_privilege('anon', f.oid, 'EXECUTE'), false) as anonimo,
+           coalesce(has_function_privilege('service_role', f.oid, 'EXECUTE'), false) as servidor,
+           coalesce(has_function_privilege('authenticated', f.oid, 'EXECUTE'), false) as autenticado,
+           exists (select 1 from pg_policies
+                    where schemaname = 'public' and tablename = 'professionals' and permissive = 'PERMISSIVE' and cmd <> 'SELECT'
+                      and coalesce(qual, '') || coalesce(with_check, '') like '%is_shop_manager%') as escrita_direta
+      from (select to_regprocedure('public.brizu_ativar_profissional(uuid,uuid,boolean)')::oid as oid) f
+  ) passo88;
+
+-- 96) TRAVA: telefone fora das listas públicas (20261124003352). Dá ERRO se uma das visões públicas ainda traz telefone
+--     (na definição ou nos dados), se a chave pública ou uma conta pode chamar a função do telefone ou se o servidor não
+--     pode. Tudo certo = uma linha "ok". Que o app novo a usa se vê na tela: a página de um estabelecimento reivindicado
+--     mostra o telefone.
+select case
+         when not lista and not api and servidor then 'ok: telefone fora das listas, função só do servidor'
+         else ('BLOQUEADOR telefone: lista=' || lista || ' api_chama=' || api || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select (exists (select 1 from public.barber_catalog_profiles_scoped where phone is not null)
+             or exists (select 1 from public.marketplace_shops where phone is not null)
+             or exists (select 1 from (values ('barber_catalog_profiles_scoped'), ('marketplace_shops')) v(nome)
+                         where coalesce(pg_get_viewdef(to_regclass('dz23_public_projection.' || v.nome)), '') !~ 'NULL::text AS phone\M'))
+             as lista,
+           (has_function_privilege('anon', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE')
+             or has_function_privilege('authenticated', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE')) as api,
+           has_function_privilege('service_role', 'public.brizu_telefone_da_vitrine(uuid)', 'EXECUTE') as servidor
+  ) passo96;
+
+-- 14) TRAVA: suspensão, ocultação e concessão só pelo servidor (20261124003333). Dá ERRO e mostra o que a API ainda
+--     alcança, ou o gatilho da vitrine que falta. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: suspensão, ocultação e concessão só pelo servidor'
+            else ('BLOQUEADOR suspensão e concessão: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'subscription_overrides para ' || r.papel as que
+          from unnest(array['anon', 'authenticated']) as r(papel)
+         where has_any_column_privilege(r.papel, 'public.subscription_overrides', 'SELECT, INSERT, UPDATE')
+            or has_table_privilege(r.papel, 'public.subscription_overrides', 'DELETE, TRUNCATE')
+        union all
+        select c.coluna || ' para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel), unnest(array['suspensa_em', 'oculta_em']) as c(coluna)
+         where has_column_privilege(r.papel, 'public.shops', c.coluna, 'UPDATE')
+        union all
+        select f.assinatura || ' para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel),
+               unnest(array['public.brizu_tirar_do_ar(uuid, text, text)', 'public.brizu_devolver_ao_ar(uuid, text)',
+                            'public.brizu_revogar_override(uuid, text, uuid, text[], text, text, text, text, text)'])
+                 as f(assinatura)
+         where has_function_privilege(r.papel, f.assinatura, 'EXECUTE')
+        union all
+        select 'falta o gatilho ' || g.nome
+          from unnest(array['zz_vitrine_da_dona', 'zz_vitrine_fora_do_ar']) as g(nome)
+         where not exists (select 1 from pg_trigger t
+                            where t.tgrelid = 'public.shops'::regclass and t.tgname = g.nome and t.tgenabled = 'O')
+      ) o
+  ) passo14;
+
+-- 105) TRAVA: o limite de profissionais vale em todo caminho (20261124003335). Dá ERRO e mostra o gatilho que falta, a
+--      função aberta à API ou o plano vendido sem limite cadastrado. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: o limite de profissionais vale em todo caminho'
+            else ('BLOQUEADOR limite de profissionais: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'falta o gatilho ' || g.nome as que
+          from unnest(array['teto_de_profissionais_ao_cadastrar', 'teto_de_profissionais_ao_ativar']) as g(nome)
+         where not exists (select 1 from pg_trigger t
+                            where t.tgrelid = 'public.professionals'::regclass and t.tgname = g.nome and t.tgenabled = 'O')
+        union all
+        select 'brizu_uso_das_licencas para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel)
+         where has_function_privilege(r.papel, 'public.brizu_uso_das_licencas(timestamptz)', 'EXECUTE')
+        union all
+        select 'sem limite cadastrado: ' || v.ramo || '/' || p.plano
+          from unnest(array['BARBER', 'BEAUTY']) as v(ramo),
+               unnest(array['starter', 'pro', 'premium', 'enterprise']) as p(plano)
+         where not exists (select 1 from public.plan_entitlements e
+                            where e.vertical = v.ramo and e.tier = p.plano and e.feature = 'profissionais_limite'
+                              and e.included)
+      ) o
+  ) passo105;
+
+-- 83) TRAVA: confirmação no WhatsApp pelo programa (20261124003350). Dá ERRO se a chave pública ou uma conta pode chamar
+--     as funções da proposta, se alguém da API tem qualquer acesso à tabela, se o servidor não pode chamá-las, ou se falta um dos dois gatilhos que
+--     derrubam a proposta quando a equipe assume a conversa ou a Sofia é desligada. Tudo certo = uma linha "ok".
+select case
+         when not api and servidor and gatilhos = 2 then 'ok: a Sofia só age no WhatsApp depois do "sim"'
+         else ('BLOQUEADOR confirmação no WhatsApp: api=' || api || ' servidor=' || servidor
+               || ' gatilhos=' || gatilhos)::int::text
+       end as resultado
+  from (
+    select (bool_or(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE'))
+             or bool_or(has_table_privilege(papel, 'private.sofia_propostas_whatsapp',
+                                            'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))) as api,
+           bool_and(has_function_privilege('service_role', f, 'EXECUTE')) as servidor,
+           (select count(distinct tgrelid) from pg_trigger
+             where tgname = 'brizu_sofia_proposta_cai' and tgenabled in ('O', 'A')
+               and tgrelid in ('public.whatsapp_conversations'::regclass, 'public.shops'::regclass)) as gatilhos
+      from unnest(array['public.brizu_sofia_proposta_emitir(uuid,uuid,uuid,jsonb)',
+                        'public.brizu_sofia_proposta_enviada(uuid,text[])',
+                        'public.brizu_sofia_proposta_consumir(uuid,uuid,uuid,uuid[],uuid[])',
+                        'public.brizu_sofia_proposta_agir(uuid,uuid,uuid,integer)',
+                        'public.brizu_sofia_proposta_reservar(uuid,uuid,uuid,integer,uuid,text,text)']) f,
+           unnest(array['anon', 'authenticated', 'service_role']) papel
+  ) passo83;
+
+-- 114) TRAVA: o servidor confere o arquivo da mídia (20261124003353). Dá ERRO se o servidor não lê as cinco colunas da
+--      comparação (sem elas, imagem, vídeo e documento do Atendimento não saem), se lê o resto do pedido ou se a chave
+--      pública lê alguma. Tudo certo = uma linha "ok".
+select case
+         when le and not resto and not publica then 'ok: o servidor confere o nome e o tipo do arquivo'
+         else ('BLOQUEADOR arquivo da mídia: le=' || le || ' resto=' || resto || ' publica=' || publica)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where conferida and has_column_privilege('service_role', a.attrelid, a.attnum, 'SELECT')) = 5 as le,
+           bool_or(has_column_privilege('service_role', a.attrelid, a.attnum, 'SELECT')) filter (where not conferida) as resto,
+           bool_or(has_column_privilege('anon', a.attrelid, a.attnum, 'SELECT')) as publica
+      from pg_attribute a
+     cross join lateral (select a.attname in ('id', 'shop_id', 'conversation_id', 'file_name', 'mime_type')) c(conferida)
+     where a.attrelid = 'public.whatsapp_media_pedidos'::regclass and a.attnum > 0 and not a.attisdropped
+  ) passo114;
+
+-- 75) TRAVA: ninguém entra na equipe sem aceitar, e fotos só da gestão (20261124003370, roteiro item 1.75). Dá ERRO se
+--     a API ainda grava em shop_members ou enxerga convite, se sobrou papel global sem vínculo, ou se a gravação em
+--     shop_photos e shop-assets ainda aceita a equipe inteira. Tudo certo = uma linha "ok".
+select case
+         when not grava_membro and not ve_convite and papeis_sobrando = 0 and fotos_abertas = 0 and dona_remove
+           then 'ok: entrada na equipe só com aceite; fotos só da gestão'
+         else ('BLOQUEADOR equipe: grava_membro=' || grava_membro || ' ve_convite=' || ve_convite || ' papeis_sobrando='
+               || papeis_sobrando || ' fotos_abertas=' || fotos_abertas || ' dona_remove=' || dona_remove)::int::text
+       end as resultado
+  from (
+    select has_any_column_privilege('anon', 'public.shop_members', 'INSERT, UPDATE')
+             or has_any_column_privilege('authenticated', 'public.shop_members', 'INSERT, UPDATE') as grava_membro,
+           has_any_column_privilege('anon', 'public.convites_de_equipe', 'SELECT, INSERT, UPDATE')
+             or has_any_column_privilege('authenticated', 'public.convites_de_equipe', 'SELECT, INSERT, UPDATE')
+             or has_table_privilege('authenticated', 'public.convites_de_equipe', 'DELETE') as ve_convite,
+           (select count(*) from public.user_roles r
+             where r.role::text in ('owner', 'admin', 'manager', 'reception')
+               and not exists (select 1 from public.shop_members m
+                                where m.user_id = r.user_id and m.role::text = r.role::text)
+               and not (r.role::text = 'owner'
+                        and exists (select 1 from public.shops s where s.owner_id = r.user_id))) as papeis_sobrando,
+           (select count(*) from pg_policies
+             where permissive = 'PERMISSIVE' and cmd <> 'SELECT' and concat(qual, with_check) like '%is_shop_member%'
+               and ((schemaname = 'public' and tablename = 'shop_photos')
+                 or (schemaname = 'storage' and tablename = 'objects'
+                     and concat(qual, with_check) like '%shop-assets%'))) as fotos_abertas,
+           has_table_privilege('authenticated', 'public.shop_members', 'DELETE') as dona_remove
+  ) passo75;

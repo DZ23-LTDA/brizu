@@ -1,0 +1,330 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentType, ReactNode } from "react";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Tela de Profissionais: tirar o ÚLTIMO vínculo de um serviço (ou desativar quem o atende sozinho) o tira do
+ * agendamento e da Sofia. A pessoa é avisada ANTES de gravar; se não deu para conferir, a pergunta é genérica
+ * e a gravação nunca é feita calada.
+ */
+const mocks = vi.hoisted(() => ({
+  falhaLeitura: false,
+  erroAoGravar: null as null | { message: string; code: string },
+  situacao: null as null | {
+    servicos: unknown[];
+    profissionais: unknown[];
+    vinculos: unknown[];
+  },
+  atualizacoes: [] as unknown[],
+  ativacoes: [] as unknown[],
+  recusaDaAtivacao: null as null | { code: string; message: string },
+  ativo: true,
+  sync: vi.fn(),
+}));
+const fixos = vi.hoisted(() => ({
+  loja: { id: "loja-a" },
+  contextos: [{ kind: "admin", shopId: "loja-a", role: "owner", key: "admin:loja-a" }],
+}));
+const ANA = {
+  id: "p1",
+  shop_id: "loja-a",
+  name: "Ana",
+  specialty: null,
+  photo_url: null,
+  commission_pct: 50,
+  active: true,
+  user_id: null,
+};
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => ({
+    options: opcoes,
+  }),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({
+    shop: fixos.loja,
+    shopId: fixos.loja.id,
+    loading: false,
+  }),
+}));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({ contexts: fixos.contextos, loading: false }),
+}));
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+}));
+vi.mock("@/components/admin/professional-google-calendar", () => ({
+  ProfessionalGoogleCalendar: () => null,
+}));
+vi.mock("@/lib/loja/professionals-core.functions", () => ({
+  syncProfessionalServices: (...a: unknown[]) => mocks.sync(...a),
+}));
+vi.mock("@/lib/loja/acesso-do-profissional.functions", () => ({
+  situacaoDoAcessoDoProfissional: () =>
+    Promise.resolve({ estado: "sem-acesso", email: null, podeAgir: true }),
+  convidarProfissional: vi.fn(),
+  reenviarConviteDoProfissional: vi.fn(),
+  revogarAcessoDoProfissional: vi.fn(),
+}));
+vi.mock("@/lib/loja/ler-vinculos-de-servicos", () => ({
+  lerSituacaoDeVinculos: () =>
+    mocks.falhaLeitura ? Promise.reject(new Error("rede")) : Promise.resolve(mocks.situacao),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: (nome: string, args: unknown) => {
+      if (nome === "brizu_ativar_profissional") {
+        mocks.ativacoes.push(args);
+        return Promise.resolve({ data: null, error: mocks.recusaDaAtivacao });
+      }
+      return Promise.resolve({
+        data: nome === "list_professionals_admin" ? [{ ...ANA, active: mocks.ativo }] : [],
+        error: null,
+      });
+    },
+    from: (tabela: string) => {
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "eq", "order", "in"]) q[m] = () => q;
+      q.update = (v: unknown) => {
+        mocks.atualizacoes.push(v);
+        return q;
+      };
+      q.single = () =>
+        Promise.resolve(
+          mocks.erroAoGravar
+            ? { data: null, error: mocks.erroAoGravar }
+            : { data: { id: "p1" }, error: null },
+        );
+      const dados =
+        tabela === "services"
+          ? [{ id: "a", name: "Corte", active: true, public_visible: true }]
+          : tabela === "professional_services"
+            ? [{ service_id: "a" }]
+            : [];
+      q.then = (ok: (v: unknown) => unknown) =>
+        Promise.resolve({ data: dados, error: null }).then(ok);
+      return q;
+    },
+  },
+}));
+
+const Profissionais = (await import("@/routes/_authenticated/admin/profissionais")).Route.options
+  .component as ComponentType;
+
+beforeEach(() => {
+  mocks.falhaLeitura = false;
+  mocks.erroAoGravar = null;
+  // Corte só é atendido pela Ana
+  mocks.situacao = {
+    servicos: [{ id: "a", name: "Corte", active: true, public_visible: true }],
+    profissionais: [{ id: "p1", name: "Ana", active: true }],
+    vinculos: [{ service_id: "a", professional_id: "p1" }],
+  };
+  mocks.atualizacoes = [];
+  mocks.ativacoes = [];
+  mocks.recusaDaAtivacao = null;
+  mocks.ativo = true;
+  fixos.contextos[0]!.role = "owner";
+  vi.mocked(toast.success).mockClear();
+  vi.mocked(toast.error).mockClear();
+  mocks.sync.mockReset().mockResolvedValue({ ok: true });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function abrir(cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return render(
+    <QueryClientProvider client={cliente}>
+      <Profissionais />
+    </QueryClientProvider>,
+  );
+}
+
+async function abrirEdicaoEDesmarcar(cliente?: QueryClient) {
+  abrir(cliente);
+  fireEvent.click(await screen.findByRole("button", { name: "Editar Ana" }));
+  const caixa = await screen.findByRole("checkbox", { name: /Corte/ });
+  await waitFor(() => expect(caixa).toBeChecked());
+  fireEvent.click(caixa);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+}
+
+/** a pergunta do ConfirmarAcao (no lugar do confirm() do navegador) */
+const dialogo = () => screen.findByRole("alertdialog");
+async function confirmarNoDialogo(rotulo: string) {
+  fireEvent.click(within(await dialogo()).getByRole("button", { name: rotulo }));
+}
+
+describe("Profissionais: tirar o último vínculo", () => {
+  it("avisa que o serviço some do agendamento e, se a pessoa recusa, não grava nada", async () => {
+    await abrirEdicaoEDesmarcar();
+    const d = await dialogo();
+    expect(d).toHaveTextContent("Corte fica sem ninguém para atender");
+    expect(d).toHaveTextContent("agendamento online e da Sofia");
+    fireEvent.click(within(d).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.atualizacoes).toHaveLength(0);
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it("confirmando, grava (profissional e vínculos)", async () => {
+    await abrirEdicaoEDesmarcar();
+    await confirmarNoDialogo("Salvar mesmo assim");
+    await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
+    expect(mocks.atualizacoes).toHaveLength(1);
+    // só a diferença: nada a incluir, e remove só o Corte que a pessoa desmarcou (não troca o conjunto)
+    const { data } = mocks.sync.mock.calls[0]![0] as {
+      data: { serviceIds: string[]; removeServiceIds?: string[] };
+    };
+    expect(data.serviceIds).toEqual([]);
+    expect(data.removeServiceIds).toEqual(["a"]);
+  });
+
+  it("gravou: refaz o aviso de serviço sem ninguém (vínculos e prontidão)", async () => {
+    const cliente = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidar = vi.spyOn(cliente, "invalidateQueries");
+    await abrirEdicaoEDesmarcar(cliente);
+    await confirmarNoDialogo("Salvar mesmo assim");
+    await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      const chaves = invalidar.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+      // uma vez ao gravar o profissional e OUTRA depois dos vínculos (a primeira vem antes deles)
+      const dosVinculos = JSON.stringify(["servicos-sem-profissional", "loja-a"]);
+      expect(chaves.filter((c) => c === dosVinculos).length).toBeGreaterThanOrEqual(2);
+      expect(chaves).toContain(JSON.stringify(["shop-readiness", "loja-a"]));
+    });
+  });
+
+  it("gravou o profissional mas os vínculos falharam: os avisos se refazem mesmo assim", async () => {
+    mocks.sync.mockRejectedValue(new Error("rede"));
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidar = vi.spyOn(cliente, "invalidateQueries");
+    await abrirEdicaoEDesmarcar(cliente);
+    await confirmarNoDialogo("Salvar mesmo assim");
+    await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      const chaves = invalidar.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+      expect(chaves).toContain(JSON.stringify(["servicos-sem-profissional", "loja-a"]));
+    });
+  });
+
+  it("não deu para conferir: pergunta genérica, sem afirmar nada, e não grava calada", async () => {
+    mocks.falhaLeitura = true;
+    await abrirEdicaoEDesmarcar();
+    expect(await dialogo()).toHaveTextContent(
+      "Não foi possível conferir se algum serviço vai ficar sem ninguém",
+    );
+    expect(mocks.atualizacoes).toHaveLength(0);
+  });
+
+  it("outro profissional ativo atende o serviço: salva sem perguntar", async () => {
+    mocks.situacao = {
+      servicos: [{ id: "a", name: "Corte", active: true, public_visible: true }],
+      profissionais: [
+        { id: "p1", name: "Ana", active: true },
+        { id: "p2", name: "Beto", active: true },
+      ],
+      vinculos: [
+        { service_id: "a", professional_id: "p1" },
+        { service_id: "a", professional_id: "p2" },
+      ],
+    };
+    await abrirEdicaoEDesmarcar();
+    await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("desativar quem atende sozinho: a confirmação do Desativar traz o aviso", async () => {
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Desativar Ana" }));
+    const d = await dialogo();
+    expect(d).toHaveTextContent("Desativar Ana?");
+    expect(d).toHaveTextContent("Corte fica sem ninguém para atender");
+    fireEvent.click(within(d).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.atualizacoes).toHaveLength(0);
+  });
+});
+
+describe("Tela de Profissionais: limite do plano", () => {
+  async function salvar() {
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Ana" }));
+    const caixa = await screen.findByRole("checkbox", { name: /Corte/ });
+    await waitFor(() => expect(caixa).toBeChecked());
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  }
+
+  it("a recusa do banco explica o limite na própria tela e leva aos planos", async () => {
+    mocks.erroAoGravar = { message: "limite_de_profissionais", code: "23514" };
+    await salvar();
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent("Seu plano não permite mais um profissional ativo.");
+    expect(within(aviso).getByRole("link", { name: "Ver planos" })).toHaveAttribute(
+      "href",
+      "/planos",
+    );
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it("outro erro não fala de plano", async () => {
+    mocks.erroAoGravar = { message: "permission denied for table professionals", code: "42501" };
+    await salvar();
+    await waitFor(() => expect(mocks.atualizacoes).toHaveLength(1));
+    expect(screen.queryByRole("link", { name: "Ver planos" })).toBeNull();
+  });
+});
+
+describe("Profissionais: a gerente desativa e reativa, e só isso (R64, V10)", () => {
+  beforeEach(() => {
+    fixos.contextos[0]!.role = "manager";
+  });
+
+  it("não oferece cadastrar nem editar, e desativa pela função do banco", async () => {
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Desativar Ana" }));
+    expect(screen.queryByRole("button", { name: "Editar Ana" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Novo" })).toBeNull();
+    await confirmarNoDialogo("Desativar profissional");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profissional desativado"));
+    expect(mocks.ativacoes).toEqual([
+      { _shop_id: "loja-a", _professional_id: "p1", _ativo: false },
+    ]);
+    // a escrita direta da tabela, que a RLS barrava em silêncio, não é mais usada
+    expect(mocks.atualizacoes).toHaveLength(0);
+  });
+
+  it("recusa do banco: o diálogo mostra o motivo e nada diz 'desativado'", async () => {
+    mocks.recusaDaAtivacao = { code: "42501", message: "LOJA_SOMENTE_LEITURA" };
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Desativar Ana" }));
+    await confirmarNoDialogo("Desativar profissional");
+    expect(await screen.findByRole("alert")).toHaveTextContent("escolha um plano");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("reativa; no limite do plano, diz o que fazer", async () => {
+    mocks.ativo = false;
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Reativar Ana" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profissional reativado"));
+    expect(mocks.ativacoes).toEqual([{ _shop_id: "loja-a", _professional_id: "p1", _ativo: true }]);
+
+    vi.mocked(toast.success).mockClear();
+    mocks.recusaDaAtivacao = { code: "P0001", message: "LIMITE_DE_PROFISSIONAIS" };
+    fireEvent.click(await screen.findByRole("button", { name: "Reativar Ana" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/limite de profissionais/)),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});

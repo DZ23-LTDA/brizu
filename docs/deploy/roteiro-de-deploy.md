@@ -1,0 +1,3136 @@
+# Roteiro de deploy do Brizu
+
+Passo a passo único para a dona e o operador levarem o Brizu para produção.
+Junta, numa ordem só, o que os lotes deixaram registrado em `docs/deploy/`. Os
+documentos detalhados continuam valendo, e este roteiro aponta para eles:
+
+- `docs/deploy/pre-voo.md` e `docs/deploy/pre-voo-migracoes.sql`;
+- `docs/deploy/coolify-variaveis.md`;
+- `docs/deploy/cobranca-cliente-final.md`;
+- `docs/deploy/pre-voo-indices-20261124002670-concurrently.sql` (etapa 2.3, antes do push);
+- `docs/deploy/indices-pos-deploy.sql` e `docs/deploy/pos-voo-migracoes.sql`;
+- `supabase/verificacoes/deploy-rotinas-agendadas.sql`;
+- `scripts/cutover/reconciliar-acl-funcoes.sql`.
+
+Riscos do `PLANO-BRIZU.md` cobertos aqui: **R2** (Pix pendente duplicado),
+**R7** (sessões da Stripe abertas), **R9** (lojas fora de America/Sao_Paulo),
+**R12** (segredo trocado depois do agendamento) e **R16** (rota de push nativo
+continua desligada).
+
+## Como ler este roteiro
+
+Cada passo traz cinco coisas:
+
+- **Fazer:** a ação.
+- **Comando:** o que rodar.
+- **Esperado:** o resultado certo.
+- **Se der diferente:** o que fazer.
+- **Voltar atrás:** como desfazer.
+
+**BLOQUEADOR** quer dizer: pare e não siga para o próximo passo até resolver.
+
+**Conexão com o banco de produção.** Use `psql` com a conexão em
+`PGHOST`, `PGPORT`, `PGUSER=postgres` e `PGDATABASE`, e a senha no
+`~/.pgpass`. **Nunca** cole a URL com senha na linha de comando, em
+mensagem ou em arquivo: ela fica no histórico do terminal. Onde um documento
+antigo mostra `psql "$DATABASE_URL"`, use a forma acima.
+
+**Quem faz o quê.**
+
+- **Dona:** as decisões, o painel da Stripe, o painel da Woovi, a aprovação
+  da limpeza da Woovi e o aviso às lojas.
+- **Operador:** os comandos.
+
+Este roteiro não guarda nenhum segredo. Os valores ficam no Coolify e no Vault
+do Supabase.
+
+## Visão geral (a ordem que não pode mudar)
+
+1. **Dias antes (etapa 0):** variáveis, segredos do Vault, TOTP do
+   super_admin, CI verde, ensaio da volta das migrações pendentes (0.4b),
+   backup e configuração do Supabase Auth (incluindo o modelo de e-mail com
+   o código).
+2. **Pré-checagens, só leitura (etapa 1):** `pre-voo-migracoes.sql` e
+   `scripts/deploy/pre-checagens.sql`.
+3. **Janela de manutenção (etapa 2):** o app antigo é **parado** antes de
+   tudo.
+4. **Migrações (etapa 3):** na ordem dos arquivos, com o caso especial da 001600.
+5. **ACL do corte (etapa 4):** logo depois das migrações; em seguida, o
+   esquema do PostgREST é recarregado e os payloads da agenda são ensaiados
+   contra a base migrada (4.1).
+6. **Servidor novo (etapa 5):** sobe só agora, logo depois da ACL e do 4.1.
+7. **Depois do deploy (etapa 6):** índices, pós-voo, rotinas agendadas,
+   teste de fumaça e conferências.
+
+**Por que o app antigo para antes das migrações.** Quatro exigências dos lotes
+só são cumpridas com as duas versões nunca no ar ao mesmo tempo, e com o
+código antigo nunca rodando sobre o banco novo:
+
+- **Sem sobrepor versões (001740):** a versão antiga não enxerga as chaves de
+  repetição novas, e um reembolso repetido seria executado duas vezes
+  (`docs/deploy/coolify-variaveis.md`, seção 4).
+- **Fidelidade (001800 a 001840):** essas migrações vão juntas, antes do
+  código, com o resgate parado (`docs/deploy/pre-voo.md`, "Exigências de
+  ordem").
+- **Convite do pré-cadastro (002080), sem período de convivência:** a ordem é
+  migração, depois ACL do corte, depois servidor novo, sem intervalo. Com o
+  código antigo sobre o banco novo, toda emissão de convite falha (a função
+  passou de quatro para oito argumentos). Na ordem inversa, a lista do
+  `/platform/activations` cai inteira (pede a coluna `invite_version`, que só
+  existe depois da migração) e a ACL do corte falha.
+- **Barreira contra Pix novo (R2):** com o app antigo parado, nenhum Pix
+  nasce entre a conferência e a 001400 (`docs/deploy/pre-voo.md`, "Barreira
+  contra Pix novo na janela").
+
+**Custo:** o site fica fora do ar durante a janela. Avise as lojas e escolha
+um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
+
+- os da Stripe são reenviados por ela, e a etapa 6.5b confere os pagamentos;
+- os da Woovi podem se perder, e a etapa 6.5 pergunta à Woovi o estado real
+  de todos os Pix pendentes.
+
+---
+
+## Etapa 0 — Dias antes
+
+### 0.1 Variáveis do Coolify
+
+- **Fazer:** acertar as variáveis do ambiente de produção conforme
+  `docs/deploy/coolify-variaveis.md`, seções 1 a 3. Para a cobrança do
+  cliente final, ver também `docs/deploy/cobranca-cliente-final.md`, seção 2.
+  As mais críticas:
+  - `TURNSTILE_SECRET` e `TURNSTILE_SITE_KEY`: sem elas, o agendamento e o
+    login por WhatsApp são recusados;
+  - `STRIPE_ENV`: sempre definida;
+  - `NODE_ENV=production`: só em execução, não no build;
+  - `STRIPE_LIVE_API_KEY`;
+  - `CRON_SECRET`: o mesmo valor do Vault (0.2);
+  - as quatro variáveis de origem do site (`SITE_ORIGIN`, `PUBLIC_APP_URL`,
+    `PUBLIC_SITE_URL`, `PUBLIC_APP_HOST`), todas iguais;
+  - `PLATFORM_FEE_*` válidas, ou `PLATFORM_FEE_MODE=NONE`;
+  - `TRUSTED_IP_HEADER` vazio;
+  - `SUPABASE_SERVICE_ROLE_KEY` no formato novo de chaves do Supabase: o
+    banco precisa recebê-la como `auth.role() = 'service_role'` (a
+    conferência de faltas na Stripe da 001710 e as funções só para
+    `service_role` dependem disso). Confira com uma chamada de teste do
+    servidor antes de abrir a janela;
+  - `HSTS_ENABLED=true` só depois de confirmar que o domínio abre só em https;
+  - `BRIZU_TESTE_SEM_BANCO` **ausente**. É a válvula que só os testes do build
+    usam para subir sem banco; em produção ela não pode existir. Se aparecer, a
+    partida falha: ela só vale com o servidor escutando no endereço local
+    (`NITRO_HOST` ou `HOST`) e sem nenhuma configuração do
+    Supabase, nem a embutida no build. O servidor confere, ao subir, as
+    obrigatórias `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e
+    `SUPABASE_SERVICE_ROLE_KEY`: se faltar uma, ele não sobe e o log diz o nome
+    (`src/lib/config/ambiente.server.ts`). Opcional com formato errado aparece
+    no log como aviso, com o nome e sem o valor.
+  - `STRIPE_API_SIMULADA_URL` **ausente** (bloqueador, como a válvula sem banco).
+    É a válvula que só o e2e usa para o cliente da Stripe falar com a Stripe
+    simulada local; em produção ela não pode existir. Se aparecer, a partida
+    falha e toda criação do cliente da Stripe também: ela só vale com as seis
+    condições juntas (servidor no endereço local, URL http local, `STRIPE_ENV`
+    sandbox, nenhuma chave live, só a chave do e2e, `sk_test_e2e` + hex, e só o
+    segredo de webhook do e2e, `whsec_e2e` + hex, sem segredo live), e produção
+    não tem a configuração da Stripe inteira falsa
+    (`src/lib/config/ambiente.server.ts`, `conferirStripeSimulada`);
+  - **Linha vazia (`NOME=`) agora vale o padrão** (M10-A, A7), não "desligado".
+    Confira as duas que têm custo: `AI_ENABLE_FALLBACKS` vazia passa a ligar os
+    provedores reservas de IA (use `false` para desligar) e `BLOG_IMAGE_PROVIDER`
+    vazia passa a gerar capa pela OpenAI quando há `OPENAI_API_KEY` (use `none`
+    para desligar).
+- **Comando:** nenhum. É feito no painel do Coolify.
+- **Esperado:** cada variável da seção 1 corrigida e as da seção 2 removidas.
+- **Se der diferente:** não siga para a janela. Uma variável faltando faz uma
+  parte do app recusar pedidos de propósito.
+- **Voltar atrás:** o Coolify guarda o valor anterior. Como o app novo ainda
+  não subiu, trocar uma variável agora não muda nada no ar.
+
+### 0.2 Segredos do Vault: `CRON_SECRET`, `BARBER_HOOK_BASE_URL` e a chave dos tokens
+
+- **Fazer:** gravar os dois segredos das rotinas no Vault do Supabase de
+  produção, **uma linha de cada** (a chave dos tokens vem logo abaixo).
+  - `CRON_SECRET`: 32 caracteres ou mais, sem espaço, gerado com
+    `openssl rand -hex 32`. É o **mesmo** valor da variável `CRON_SECRET` do
+    app.
+  - `BARBER_HOOK_BASE_URL`: só `https://dominio`, sem barra no fim e sem
+    caminho.
+- **Comando:** no painel do Supabase, Vault. Conferir com o passo 9 de
+  `scripts/deploy/pre-checagens.sql` (etapa 1).
+- **Esperado:** passo 9 com `ok` nas duas linhas.
+- **Se der diferente:** corrija o segredo. Sem ele, as migrações que agendam
+  rotinas só avisam e não agendam, e a trava da etapa 6 bloqueia o deploy.
+- **Voltar atrás:** editar o segredo no Vault. Se já houver rotinas
+  agendadas, rode de novo a trava da etapa 6.3 (risco R12).
+
+**`QUEST_TOKEN_ENCRYPTION_KEY`** (cifra os tokens do Google Agenda e as
+credenciais do WhatsApp oficial; sem ela, conectar qualquer um dos dois falha):
+
+- **Fazer:** conferir com o passo 9b de `scripts/deploy/pre-checagens.sql`.
+  Só gravar uma chave nova se `valores_cifrados` for 0 ou `nao_existe_ainda`,
+  gerada com `openssl rand -hex 32`.
+- **Esperado:** `situacao` = `ok`; chave gerada agora aparece com `formato` =
+  `64 hex`. `texto livre` numa chave que deveria ser hex indica colagem cortada:
+  corrigir ANTES do primeiro uso.
+- **Se houver duas linhas com valores diferentes:** não apagar nenhuma antes de
+  saber qual abre os tokens já guardados (testar em cópia do banco). Com o mesmo
+  valor nas duas, deixar uma só.
+- **Se der diferente e `valores_cifrados` > 0:** NÃO gerar outra chave nem editar
+  a atual. Recuperar a chave usada antes (cofre ou backup): com outra, o que já
+  foi cifrado fica ilegível e cada profissional teria de reconectar.
+- **Guardar:** uma cópia no cofre de segredos, fora do banco. Perder a chave é
+  perder os tokens.
+- **Voltar atrás:** restaurar a chave anterior no Vault e reiniciar o app (ele
+  guarda a chave em memória).
+
+### 0.3 Segundo fator do super_admin (migração 002100)
+
+- **Fazer:** quem tem o papel super_admin cadastra o TOTP (aplicativo
+  autenticador) **antes** do deploy. Depois da 002100, o super_admin só age
+  como tal com o segundo fator completado.
+- **Comando:** passo 5 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** nenhuma linha.
+- **Se der diferente:** cada linha é uma pessoa que perde o acesso à
+  `/platform` até cadastrar o TOTP. Cadastrar antes da janela.
+- **Voltar atrás:** não se aplica, porque nada é alterado.
+
+### 0.4 CI verde e ACL do corte conferida
+
+- **Fazer:** confirmar que o commit que vai para produção passou na CI do
+  GitHub. Os jobs `quality-gate`, `banco-descartavel` e `release-gate` têm de
+  estar verdes. O `banco-descartavel` recria o banco só com as migrações e
+  roda o portão da ACL (`scripts/cutover/conferir-acl-gerado.sh`).
+- **Comando:** se for preciso rodar o portão à mão, num banco recriado só
+  com as migrações (nunca no de produção; o roteiro recusa o que não for
+  banco descartável):
+  `BRIZU_DB_CONTAINER=<contêiner descartável> sh scripts/cutover/conferir-acl-gerado.sh`
+- **Esperado:** `OK: roteiro de ACL do corte igual ao gerado das migrações
+(N rotinas)`.
+- **Se der diferente:** **BLOQUEADOR**. O roteiro de ACL não espelha as
+  migrações. Regere-o no banco recriado (comando na mensagem do portão),
+  faça commit e espere a CI de novo (risco R14).
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 0.4b Ensaio da volta das migrações pendentes
+
+O ensaio roda **só num banco descartável**: o do
+`scripts/db/ensaio-descartavel.sh` no PC, ou o do CI numa máquina do GitHub.
+**Nunca** aponte o `ensaio-reversao.sh` para produção nem para o banco
+compartilhado do PC: ele aplica os rollbacks e grava no banco. O roteiro passa
+pela guarda comum (`scripts/db/alvo-do-banco.sh`), que recusa (saída 2,
+`RECUSADO: ... não é banco descartável`) todo contêiner que não seja o
+descartável do ensaio.
+
+- **Fazer:** provar, antes da janela, que cada migração que vai para produção
+  volta atrás pelo rollback dela (`docs/deploy/rollback/`) e que, reaplicada,
+  chega ao mesmo esquema. O job `reversao-das-migracoes` da CI já faz isso para
+  as migrações novas de cada mudança; aqui o ensaio cobre o lote inteiro deste
+  deploy, a partir do ponto em que produção está.
+- **Quais versões:** as que vão ser aplicadas neste deploy, ou seja, as
+  `faltando` do passo 0 do pré-voo (as mesmas que a 3.1 vai listar), em ordem
+  crescente. O ponto de partida (`ENSAIO_ATE`) é a última versão que produção
+  já aplicou: a linha `ultima` de `docs/deploy/migracoes-em-producao.txt`
+  (etapa 6.10). No primeiro deploy esse arquivo ainda não existe: use a última
+  `aplicada` do passo 0 do pré-voo.
+- **Comando** (no PC, na raiz do repositório, no commit que vai para
+  produção):
+  1. `ENSAIO_MANTER=1 ENSAIO_SESSAO=deploy ENSAIO_ATE=<última em produção> sh scripts/db/ensaio-descartavel.sh`
+     sobe o banco descartável com as migrações até essa versão e termina com
+     `pronto até <versão>: contêiner <nome>`;
+  2. `sh scripts/db/ensaio-reversao.sh <nome do contêiner> <versões pendentes>`;
+  3. no fim, `docker rm -f -v <nome do contêiner>`.
+- **Esperado:** a última linha é
+  `ok: reversão conferida em: <versões>`, com saída 0. No caminho:
+  - `rollback de <versão>: <arquivos>`: o rollback que vai ser usado;
+  - `sem rollback por desenho: <versão> (<motivo>)` e, adiante,
+    `aplicada sem prova (sem rollback por desenho): <versão>`: essa versão
+    não tem a volta provada e só volta pelo backup da 0.5;
+  - `as migrações ... mudaram N linha(s) do esquema`: a comparação vale;
+  - `aviso: as migrações ... não mudaram o esquema`: são migrações só de dado;
+    a volta do dado não é conferida por este ensaio (só a do esquema).
+- **Se der diferente:** **BLOQUEADOR** para qualquer saída diferente de 0.
+  - `ACHADO: depois do rollback de <versão> o esquema não é o de antes dela`,
+    seguido do diff (`-` esperado, `+` obtido): o rollback daquela versão não
+    desfaz tudo (um GRANT, um dono, uma política, um gatilho, uma rotina do
+    `pg_cron`). Corrija o rollback.
+  - `ACHADO: reaplicada depois do rollback, <versão> ...`: a migração não é
+    repetível depois da volta. Corrija o rollback ou a migração (enquanto ela
+    não estiver em produção).
+  - `ACHADO: o rollback <arquivo> não rodou` ou
+    `ACHADO: a migração <versão> não aplicou` (ou `não reaplicou`): o erro do
+    Postgres vem logo abaixo.
+  - `ACHADO: <versão> não tem rollback em docs/deploy/rollback/ ...` ou
+    `... a ordem não está (inteira) em ...ordem-dos-rollbacks.txt`, seguido de
+    `FALHA: faltam arquivos; o ensaio no banco não roda`: escreva o rollback,
+    complete a ordem, ou ponha a versão em `sem-rollback-por-desenho.txt`, com
+    o motivo (aí ela só volta pelo backup).
+  - `RECUSADO: ... não é banco descartável`: o contêiner não é o do
+    `ensaio-descartavel.sh`. Use o nome que o passo 1 imprimiu.
+  - Depois da correção: commit, CI verde e ensaio de novo, num contêiner novo.
+- **Voltar atrás:** não se aplica a produção, porque nada é alterado nela.
+  Apague o contêiner descartável.
+
+### 0.5 Backup
+
+- **Fazer:** confirmar no painel do Supabase de produção (Database, Backups)
+  que há um backup recente e que a restauração para um ponto no tempo está
+  disponível. Anote a hora exata do início da janela: ela é o ponto de volta.
+- **Comando:** nenhum. É feito no painel.
+- **Esperado:** backup do dia, ou restauração para um ponto no tempo ativa.
+- **Se der diferente:** **BLOQUEADOR**. Sem backup não há como voltar atrás
+  das migrações.
+- **Voltar atrás:** não se aplica.
+
+---
+
+### 0.6 Supabase Auth: confirmação automática desligada e JWT de 600 s
+
+- **Fazer:** no painel do Supabase de produção (Authentication), deixar a
+  confirmação automática DESLIGADA para e-mail e para telefone ("Confirm
+  email" e "Confirm phone" ligados) e o tempo de vida do JWT em 600 s
+  (`GOTRUE_JWT_EXP`). Ver `docs/deploy/coolify-variaveis.md`, seção 5.
+  Por quê: a mitigação do pré-sequestro (migração 20261124002130) só atua quando
+  a conta é confirmada por código/link enviado; com a confirmação automática, a
+  conta de quem cadastrou o e-mail/telefone de outra pessoa já nasce
+  confirmada. E o desarme apaga sessões e refresh tokens, mas o JWT já emitido
+  vale nas APIs até expirar: 600 s encurtam essa janela. Os 600 s são também o
+  limite do que escapa do bloqueio de conta (1.81): uma tela aberta antes do
+  bloqueio recebe avisos em tempo real por no máximo esse tempo.
+- **Comando:**
+  `SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=<chave pública> node scripts/deploy/conferir-auth.mjs`
+  (só lê `GET /auth/v1/settings`; ou, à mão,
+  `curl -fsS -H "apikey: <chave pública>" https://<projeto>.supabase.co/auth/v1/settings`
+  e conferir `"mailer_autoconfirm":false`, `"phone_autoconfirm":false` e
+  `"saml_enabled":false`). O JWT de 600 s é conferido no painel (o `settings`
+  não o mostra). O SSO corporativo (SAML) fica desligado: o Brizu não o usa e
+  a regra que o exclui da ligação conta-ficha não tem prova no GoTrue real
+  (R20). O script bloqueia se `saml_enabled` não vier `false`, inclusive se o
+  campo faltar.
+- **Esperado:** saída 0, com a linha
+  `ok: confirmação automática desligada para e-mail e telefone; SAML desligado`,
+  e o JWT em 600 s.
+- **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática
+  e rodar de novo. Se o bloqueio for "SSO SAML ligado", desligar o SSO SAML
+  no painel e rodar de novo; religá-lo exige antes o lote do R20 e uma versão
+  nova do script. Se for "não dá para provar que o SSO SAML está desligado", o
+  Auth não devolveu `saml_enabled`: rodar o `curl` acima e ver se o campo
+  aparece. Referência: o GoTrue v2.197 devolve `"saml_enabled":false` com o
+  SAML desligado (provado num Supabase descartável em 2026-12-17, R20). Se o
+  campo faltar, anotar a versão do Auth do projeto (painel) e escalar ao
+  responsável técnico. Esta etapa só lê: atualizar o Auth de produção não se
+  faz aqui; é uma mudança própria, com versão-alvo, backup e volta. Até lá o
+  deploy fica bloqueado; não pular a etapa.
+  Guardar a saída do `curl` (sem a chave) como evidência da etapa.
+  Atenção: com a confirmação automática desligada, o cadastro por e-mail e por
+  telefone só funciona com um provedor de e-mail e de SMS configurado no Auth
+  (decisão da dona, pré-requisito de lançamento; ver o PLANO-BRIZU).
+- **Voltar atrás:** não se aplica ao comando, que só lê. A configuração do
+  Auth volta pelo mesmo painel.
+
+### 0.6b SMS do Auth: Send SMS Hook com a SMS Dev (F23 passo 2)
+
+- **Fazer (a dona):** criar a chave na SMS Dev e pôr em `SMSDEV_API_KEY` no
+  Coolify. No painel do Supabase de produção: Authentication → Hooks → Send
+  SMS → HTTPS, URL `https://<domínio do app>/api/public/hooks/auth-sms`, e
+  gerar o segredo. O mesmo valor (`v1,whsec_...`) vai em
+  `SUPABASE_SEND_SMS_HOOK_SECRET` no Coolify. Nunca no repositório, no chat
+  ou em log.
+- **Comando:** depois do deploy, pedir um código pela tela de troca de
+  telefone com um número de teste da dona e conferir o log do app:
+  `[auth-sms] SMS enviado` com só os 4 últimos dígitos.
+- **Esperado:** o SMS chega ao número novo; o log não mostra código, número
+  inteiro nem chave.
+- **Se der diferente:** `sem_chave_smsdev` ou `sem_segredo_do_hook` no log:
+  falta a variável (a tela mostra "Não conseguimos enviar o SMS agora").
+  401 no hook: o segredo do Coolify não é o do painel. Sem as duas variáveis
+  nenhum SMS sai e o cadastro e a troca por telefone ficam parados (não é
+  bloqueador do deploy; é da dona, antes de liberar o telefone).
+- **Voltar atrás:** desligar o hook no painel do Supabase (o Auth volta ao
+  provedor de SMS dele, se houver) e apagar as duas variáveis.
+
+### 0.7 Supabase Auth: modelo "Magic Link" com o código (R111, junto da D8)
+
+- **Fazer:** com o provedor de e-mail da D8 já configurado no Auth, no painel do
+  Supabase de produção (Authentication, Email Templates, "Magic Link"), pôr o
+  assunto `Seu acesso ao Brizu` e colar como corpo o arquivo inteiro
+  `supabase/templates/link-magico.html` (os outros modelos do Auth, do mesmo
+  jeito: `docs/deploy/modelos-de-email-do-auth.md`).
+  Por quê: o cadastro de passkey (R111) só abre depois de um código enviado ao
+  e-mail da conta, e o modelo padrão do Supabase manda só o link, sem
+  `{{ .Token }}`. Com o modelo padrão, ninguém cadastra passkey. O login por
+  link continua igual: o modelo novo traz o link e o código.
+- **Comando:** nenhum; a conferência é de ponta a ponta. Numa conta de teste
+  com e-mail confirmado, abrir o perfil, "Adicionar passkey neste aparelho",
+  "Enviar código", e ler o e-mail recebido.
+- **Esperado:** o e-mail chega em português, com o botão "Entrar no Brizu" e um
+  código numérico, e o código cadastra a passkey. Depois, remover a passkey de
+  teste no mesmo cartão.
+- **Se der diferente:** e-mail sem código é BLOQUEADOR para o R111 (o cadastro
+  de passkey fica impossível; a lista e a remoção seguem funcionando). E-mail
+  que não chega volta à D8 (provedor de e-mail do Auth).
+- **Voltar atrás:** o painel tem "Reset to default" no mesmo modelo; com isso o
+  cadastro de passkey deixa de funcionar.
+
+## Etapa 1 — Pré-checagens (só leitura)
+
+Duas fontes, as duas somente leitura:
+
+- `docs/deploy/pre-voo-migracoes.sql`: migrações pendentes, Pix, grants e
+  grupos de clientes.
+- `scripts/deploy/pre-checagens.sql`: o que o pré-voo não cobre, mais um
+  resumo de R2, R7 e R9.
+
+Para rodar inteiro:
+`psql -X -v ON_ERROR_STOP=1 -f scripts/deploy/pre-checagens.sql`.
+
+- O arquivo roda dentro de uma transação somente leitura, aberta na primeira
+  linha e desfeita no fim (`ROLLBACK`).
+- O último resultado, `nada_gravado`, tem de ser `t` (true).
+- A sessão **não** fica presa em modo somente leitura: os passos de escrita das
+  etapas seguintes podem rodar no mesmo psql.
+
+No SQL Editor do Supabase, rode um passo por vez, porque ele só mostra o
+resultado do último comando. Cada passo é um `select` e não grava nada, mas a
+proteção da transação somente leitura vale só para o arquivo inteiro pelo
+psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
+
+### 1.1 Pré-voo das migrações
+
+- **Fazer:** rodar `docs/deploy/pre-voo-migracoes.sql` passo a passo e
+  seguir a tabela de `docs/deploy/pre-voo.md`, seção 1.
+- **Esperado:**
+  - **Passo 0:** só `aplicada` ou `faltando`.
+  - **Passo 0b:** vazio (nenhum par de deploy pela metade e nenhuma versão
+    faltando abaixo da maior já aplicada). O 0b confere só os pares
+    2300/2310, 2250/2330 e 2320/2370 e as versões da lista dele (2250 a
+    2370); não é a lista completa. A conferência de todas as migrações é a
+    do passo 0.
+  - **Passos 1, 4 e 5:** vazios.
+  - **Passo 1c:** antes da 001530, aparece `authenticated`. Isso é o
+    esperado.
+  - **Passo 6:** exatamente seis linhas, todas com `tem = true` (o `postgres` precisa de SELECT e
+    UPDATE em `auth.users` e de DELETE em `auth.sessions`,
+    `auth.refresh_tokens`, `auth.mfa_factors` e `auth.identities`; sem isso o
+    desarme do pré-sequestro da 002130 falha fechado).
+- **Se der diferente:**
+  - `inesperada` no passo 0, ou ausência da tabela de histórico:
+    **BLOQUEADOR**, conferir à mão.
+  - Linhas no passo 0b: **BLOQUEADOR**. Par pela metade (2300/2310,
+    2250/2330, 2320/2370): as duas vão juntas, nunca uma sem a outra. Versão
+    faltando abaixo da maior aplicada (ex.: 2320 e 2330 com a 2350 já
+    aplicada): o `supabase db push` da etapa 3.2 recusa; aplicar com
+    `supabase db push --include-all`, na ordem dos arquivos, depois de
+    conferir que nenhuma das que faltam depende de outra ainda não aplicada.
+  - Linhas no passo 1: ver 1.2.
+  - Linhas nos passos 4 e 5: **BLOQUEADOR** da 001850. Corrigir cada vínculo
+    à mão, como diz o pré-voo.
+  - Passo 6 com linha `tem = false` ou com menos de seis linhas:
+    **BLOQUEADOR**. Conceda o privilégio que falta antes do deploy.
+  - Linhas no passo 31, ou erro `REPROVADO` no passo 31b: **BLOQUEADOR** da
+    003035 (F20). Há dia aberto com abertura igual ao fechamento (09:00 às 09:00): a 003035 tiraria o
+    agendamento dele sem aviso. A dona corrige o horário de cada loja listada (ou marca o dia como Fechado) e
+    os passos 31 e 31b se repetem até o 31b terminar com o aviso `APROVADO`. Item 1.25.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.2 R2 — Pix pendente duplicado (migração 001400)
+
+- **Fazer:** passo 1 de `scripts/deploy/pre-checagens.sql`. É a mesma
+  consulta do passo 1 do pré-voo.
+- **Esperado:** nenhuma linha.
+- **Se der diferente:** **BLOQUEADOR** da 001400.
+  - A dona confere cada `correlation_id` no painel da Woovi e descobre se
+    algum foi pago.
+  - A migração mantém pendente o Pix com `fica_pendente = true` e cancela os
+    outros.
+  - Se um cancelado tiver sido pago, rode a reconciliação logo depois das
+    migrações (etapa 6.5). Ela registra o pagamento e manda o duplicado para
+    a fila de estorno.
+  - Rode o passo de novo na janela (etapa 2.2).
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.3 R9 — Lojas fora de America/Sao_Paulo (migração 001480)
+
+- **Fazer:** passo 2 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** nenhuma linha.
+- **Se der diferente:** **não bloqueia** (decisão da dona em 2026-11-26).
+  - A 001480 segue e só avisa (WARNING).
+  - Até conciliar, essas lojas veem horários de Brasília no painel, enquanto
+    o WhatsApp e o motor usam o fuso delas.
+  - Confirmar o fuso real com cada loja antes da janela. A conciliação é na
+    etapa 6.7.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.4 R7 — Sessões de checkout da Stripe abertas
+
+- **Fazer:** passo 3 de `scripts/deploy/pre-checagens.sql`.
+  - **3a:** o marco da 001410. Antes dela, aparece `nao_existe_ainda`.
+  - **3b:** sessões gravadas pelo código novo nas últimas 24 h.
+  - **3c:** reservas de meio de pagamento válidas.
+
+  Sessões abertas pelo código **antigo** não ficam no banco: só aparecem no
+  painel da Stripe (Pagamentos, Sessões de checkout abertas).
+
+- **Esperado:**
+  - **Antes do deploy:** a lista de sessões abertas no painel da Stripe, só
+    para conhecimento, e o 3a com `nao_existe_ainda`.
+  - **Depois do deploy:** o 3a mostra o marco com a hora da janela.
+    - Marco mais antigo que a janela quer dizer que a 001410 já tinha
+      entrado num deploy anterior. Nesse caso, a proteção das 24 h já correu.
+    - Isso não abre cobrança dupla enquanto a Woovi estiver fora do checkout
+      (o código novo cobra só pela Stripe), mas registre no plano.
+    - Os pagamentos de sessões antigas são conferidos na etapa 6.5b.
+    - `marco_ausente` (a tabela existe e o marco não): não abre cobrança dupla.
+      Sem o marco, a reserva recusa a Woovi sempre (falha fechada). Mas o
+      banco não está como a 001410 deixou: registre no plano e avise o
+      responsável técnico.
+- **Se der diferente:**
+  - **Não expire sessões em massa:** isso derruba pagamento legítimo em
+    andamento. O `coolify-variaveis.md` antigo mandava expirar; vale o
+    `pre-voo.md`, seção "2. Stripe (R7)".
+  - Expire só uma sessão identificada como obsoleta, por exemplo de uma loja
+    que já pagou o período por outro meio, depois de confirmar no painel que
+    ela não foi paga.
+  - A proteção que vale está no banco: a 001410 impede a Woovi de reservar o
+    meio antes de 24 h e 10 min do marco. Por isso, uma sessão antiga paga
+    depois do deploy não gera uma segunda cobrança pela Woovi.
+- **Voltar atrás:** uma sessão expirada não volta. A loja abre um checkout
+  novo.
+
+### 1.5 Limpeza da Woovi (migração 001600)
+
+- **Fazer:** passo 4 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** `contas_com_dado_woovi = 0`. O `supabase db push` aplica a
+  001600 sozinho.
+- **Se der diferente:** mais que 0 exige o caminho com aprovação da dona na
+  etapa 3.3. Sem ele, o `db push` para na 001600 e não apaga nada.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.6 Tokens de push duplicados (migração 002110)
+
+- **Fazer:** passo 6 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** `tokens_duplicados = 0`.
+- **Se der diferente:** não bloqueia.
+  - A 002110 desativa **todas** as linhas ativas desses tokens.
+  - O aparelho volta a receber push quando registrar de novo, no próximo
+    login.
+  - A rota de registro do push nativo segue desligada (503) até a segunda
+    fatia (R16). Hoje só o Web Push funciona.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.7 Tabelas travadas pelas migrações e transações longas
+
+- **Fazer:** passos 7 e 8 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:**
+  - **Passo 7:** tabelas pequenas (milhares de linhas, poucos MB).
+  - **Passo 8:** nenhuma transação aberta há mais de 1 minuto.
+- **Se der diferente:**
+  - **Tabela grande:** escolha um horário de menos movimento.
+    - A 001910 trava a `outbox_events` (espera até 10 s pela trava e 30 s no
+      comando).
+    - A 001850 trava `clients` e os grupos.
+    - A 002110 trava a `device_tokens`.
+    - A 001440 trava a `domain_events`.
+    - A 001450 tem `lock_timeout` de 5 s. Com tabela grande, crie antes o
+      índice com `CONCURRENTLY`, como diz o comentário da própria migração.
+    - A 001710 cria o índice único de `finance_entries` sem `CONCURRENTLY`:
+      a tabela fica sem escrita enquanto o índice é montado.
+    - A 002020 trava `user_roles` (SHARE ROW EXCLUSIVE) até o fim da
+      migração, enquanto percorre `auth.users` (as duas aparecem no passo 7).
+    - A 002150 troca o gatilho de `clients` (trava a tabela durante a troca)
+      e carimba todas as fichas (UPDATE em todas as linhas).
+  - **Transação longa:** descubra a origem antes de aplicar. A 001530, a
+    001440 e a 002110 travam a tabela sem limite de espera: com uma transação
+    longa segurando a tabela, elas ficam esperando.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.8 Rotinas agendadas (antes)
+
+- **Fazer:** passo 10 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** antes das migrações, algumas rotinas aparecem como
+  `faltando`. É normal: as migrações novas agendam as suas.
+- **Se der diferente:** `sem pg_cron` ou `sem pg_net` é **BLOQUEADOR**:
+  ative as duas extensões no painel do Supabase antes da janela. Sem elas,
+  os agendadores devolvem `false` e a trava da etapa 6.3 bloqueia com o
+  site em manutenção.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.9 Financeiro: comandas fechadas sem data e valor antigo (R25 e R27)
+
+- **Fazer:** (a) passo 7 de `docs/deploy/pre-voo-migracoes.sql` (lojas com
+  comanda fechada sem `closed_at`); (b) a consulta abaixo, só leitura, como
+  postgres, que lista comandas fechadas cujo `total_cents` não bate com a soma
+  dos itens menos o desconto. Desde o fechamento por `dz23_close_comanda`,
+  `total_cents` é sempre o líquido. Linha que não bate é dado antigo ou
+  corrigido à mão: com ela, Pagamentos, os indicadores de Recebimentos e a
+  Sofia mostram o valor errado.
+
+  ```sql
+  begin transaction read only;
+  select c.shop_id, c.id, c.closed_at, c.total_cents, c.discount_cents,
+         coalesce(sum(i.total_cents), 0) as soma_itens
+    from public.comandas c
+    left join public.comanda_items i on i.comanda_id = c.id and i.shop_id = c.shop_id
+   where c.status = 'closed'
+   group by c.id
+  having c.total_cents <> greatest(0, coalesce(sum(i.total_cents), 0) - c.discount_cents)
+   order by c.shop_id, c.closed_at
+   limit 200;
+  rollback;
+  ```
+
+- **Esperado:** as duas sem linhas.
+- **Se der diferente:** não bloqueia o deploy. Guardar as duas listas para a
+  etapa 6.9c. Enquanto houver comanda fechada sem data, Pagamentos e os
+  indicadores de Recebimentos daquela loja mostram "Indisponível" (migrações
+  20261124002160 e 20261124002180), nunca um total menor sem aviso.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.10 Leases da Evolution criados por leitura (migração 002760)
+
+- **Fazer:** a consulta abaixo, só leitura, como postgres. Lista leases com
+  geração 0 e estado `present` sem operação em andamento: são as linhas que a
+  leitura antiga do status (antes da 002760) criava para lojas com instância e
+  sem lease. Elas não são reparadas pela migração; a consulta confirma que nada
+  restou no banco de produção antes do corte.
+
+  ```sql
+  begin transaction read only;
+  select l.shop_id, l.generation, l.desired_state, l.instance_name,
+         l.lease_token is not null as com_token, l.updated_at
+    from public.evolution_instance_operation_leases l
+   where l.generation = 0
+     and l.desired_state = 'present'
+     and not coalesce(l.lease_token is not null and l.lease_expires_at > now(), false)
+   order by l.updated_at
+   limit 200;
+  rollback;
+  ```
+
+- **Esperado:** sem linhas. O Brizu ainda não está em produção, então o
+  esperado é vazio; a conferência vale para o corte.
+- **Se der diferente:** linhas são lojas que tiveram leitura do status antes da 002760. Não é bloqueador só se a decisão de não reparar (registrada no commit
+  48af053, aprovada pelo orquestrador) continuar valendo; senão, decidir antes
+  do corte.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.11 Receita de comanda em dobro (migração 002790)
+
+- **Fazer:** o passo 19 do pré-voo (`docs/deploy/pre-voo-migracoes.sql`), só
+  leitura. Ele conta os lançamentos que o gatilho antigo `comandas_on_close`
+  gravava (descrição "Comanda xxxxxxxx • forma", ou só "Comanda xxxxxxxx", sem
+  sessão, sem forma de pagamento e sem autor) e os da RPC (descrição, o mesmo formato antes e depois da 2790: "Comanda xxxxxxxx (forma)").
+- **Esperado:** `lancamentos_do_gatilho_antigo` = 0. O Brizu ainda não está em
+  produção, então o esperado é vazio; a conferência vale para o corte.
+- **Se der diferente:** são lançamentos do gatilho antigo gravados antes da 2790. Com caixa aberto, cada um é a duplicata do lançamento da RPC da mesma
+  comanda; com caixa fechado, é o único lançamento da comanda, com o desconto
+  subtraído duas vezes e sem forma de pagamento (não é duplicata, é valor
+  errado). A 2790 não as corrige. Não
+  apagar à mão: levar ao orquestrador, que decide a correção pelo roteiro de
+  relatório e lista revisada descrito no G0 da receita em dobro (G0-b).
+- **Limite conhecido:** a conclusão do atendimento continua lançando o preço do
+  agendamento; se o mesmo serviço for cobrado numa comanda, a receita sai duas
+  vezes até o G0-b.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002790-desfaz-uma-receita-por-comanda.sql`
+  (volta a receita em dobro; o vínculo `finance_entries.comanda_id` se perde).
+  No mesmo procedimento: reverter o commit da 2790, que tira o arquivo
+  `supabase/migrations/20261124002790_brizu_uma_receita_por_comanda.sql` e a
+  versão `20261124002790` da lista do passo 0 de `docs/deploy/pre-voo-migracoes.sql`.
+  Sem isso, o pré-voo acusa a versão faltando e o CLI tenta reaplicá-la.
+
+### 1.12 Trava temporária de horário (migração 002810)
+
+- **Fazer:** depois de aplicar, o passo 22 do pré-voo (só leitura).
+- **Esperado:** `funcoes_de_trava` = 0, e `travas_validas` = 0 em até 10 minutos
+  (a migração não apaga travas: elas vencem sozinhas).
+- **Ordem:** a migração vai junto ou depois do app sem a tela Resumo; um app
+  anterior chamaria `hold_slot` e o agendamento público falharia. Uma aba aberta
+  antes do deploy ainda tem o app anterior e falha ao segurar o horário até
+  recarregar.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002810-desfaz-sai-trava-de-horario.sql`
+  e reverter o commit da 2810.
+
+### 1.13 Limite da consulta de horários (migração 002820) e IP atrás de proxy
+
+A consulta pública de horários limita pedidos por IP (IPv6 por /64). Se o IP
+vier errado, o limite ou não vale nada ou barra clientes de verdade.
+
+- **Só Traefik/Coolify (o desenho atual):** `TRUSTED_IP_HEADER` vazio; vale o
+  último salto do `x-forwarded-for`.
+- **Porta do Node publicada sem proxy:** o `x-forwarded-for` é todo do cliente e
+  o limite é inútil. Não publicar a porta do contêiner para fora.
+- **Cloudflare na frente:** o último salto é a borda da Cloudflare, e muitos
+  clientes cairiam no mesmo balde. Preencher
+  `TRUSTED_IP_HEADER=cf-connecting-ip` E restringir a origem às faixas da
+  Cloudflare; sem a restrição, qualquer um escreve o cabeçalho.
+- **Fazer (antes):** `node --env-file=<ambiente> scripts/deploy/conferir-proxy.mjs`.
+  Saída 1 é BLOQUEADOR: `TRUSTED_IP_HEADER` preenchido sem
+  `TRUSTED_IP_ORIGEM_RESTRITA` dizendo como a origem foi restringida. Saída 0 só
+  diz que a declaração existe; não prova a restrição.
+- **Fazer (depois de publicar), com `TRUSTED_IP_HEADER` preenchido,
+  OBRIGATÓRIO:** de uma rede fora do proxy, pedir a página direto no IP do
+  servidor (`curl -skI --resolve <domínio>:443:<ip-do-servidor> https://<domínio>/`).
+  **Esperado:** a conexão é recusada ou expira. Se responder, a origem está
+  aberta: esvaziar `TRUSTED_IP_HEADER` ou fechar o firewall antes de seguir.
+- **Fazer (depois de publicar), prova no ar:** abrir o agendamento de uma loja,
+  escolher uma data e rodar no banco
+  `select key, count from public.rate_limit_buckets where key like 'horarios:%' order by updated_at desc limit 4;`.
+  Repetir o mesmo pedido pelo terminal com `-H 'x-forwarded-for: 198.51.100.77'`
+  (e, com Cloudflare, `-H 'cf-connecting-ip: 198.51.100.77'`) e rodar de novo.
+- **Esperado:** as chaves têm o seu IP, o pedido com cabeçalho inventado soma no
+  MESMO balde e nenhuma chave contém `198.51.100.77`.
+- **Se der diferente:** não anunciar o limite como proteção; conferir o proxy.
+  Chave `horarios:ip-desconhecido` = o cabeçalho configurado não está chegando.
+- **Rotina:** `select public.brizu_agendar_limpeza_baldes_de_horarios();` devolve
+  true (ver 002820 em `supabase/verificacoes/deploy-rotinas-agendadas.sql`).
+- **Voltar atrás:** primeiro o app sem o limite, depois
+  `docs/deploy/rollback/20261124002820-desfaz-limpeza-dos-baldes-de-horarios.sql`.
+
+### 1.14 Consentimento de marketing do cliente (migração 002800)
+
+- **Antes:** o passo 0c do pré-voo tem de vir vazio (texto do aceite aprovado
+  pela dona).
+- **Voltar atrás:** primeiro o app sem o cartão "Avisos e ofertas", depois
+  `docs/deploy/rollback/20261124002800-desfaz-consentimento-do-cliente.sql`
+  (a campanha deixa de considerar qualquer aceite) e, em seguida:
+  `supabase migration repair --status applied 20261124002800`
+  Sem isso o próximo push reaplica a 2800. `--status reverted` NÃO serve: apaga o
+  registro e o push reaplica do mesmo jeito. Para aplicar de novo, de propósito,
+  aí sim `--status reverted` e o push.
+  **Sempre com a versão escrita:** `migration repair` sem versão reescreve o
+  histórico inteiro.
+
+### 1.15 Alertas de log (R35 e R22)
+
+Falhas que não derrubam a página e por isso só aparecem no log do servidor. No
+monitoramento, criar um alerta para cada começo de mensagem (texto fixo):
+
+| Começo da mensagem                  | O que aconteceu                                      | O que o cliente vê                      |
+| ----------------------------------- | ---------------------------------------------------- | --------------------------------------- |
+| `[vitrine-da-loja]`                 | a vitrine da loja não carregou                       | página sem fidelidade, clubes e pacotes |
+| `[marketplace]`                     | avaliações, serviços ou profissionais não carregaram | lista ou loja sem esses dados           |
+| `[sitemap]`                         | o sitemap saiu incompleto, demorou ou não carregou   | nada (afeta a busca)                    |
+| `[sessao] conferência indisponível` | o app não conseguiu conferir a sessão (R18)          | "indisponível" nas telas logadas        |
+
+- **Esperado:** nenhuma ocorrência em operação normal.
+- **Se disparar:** olhar o `code` no log e a saúde do banco e do PostgREST.
+
+### 1.16 Sessão revogada barrada (migração 002830)
+
+Token de quem saiu (ou de sessão desarmada) deixa de valer na hora, no app e na
+API direta.
+
+- **Ordem:** migração ANTES do app. O app novo chama `brizu_sessao_viva` em toda
+  função logada; sem a função, todas respondem "Unavailable".
+- **Fazer:** depois de aplicar, o passo 24 do pré-voo.
+- **Esperado:** `funcoes` = 2 e `gancho_ligado` = true.
+- **Se `gancho_ligado` = false** (o banco recusou o `ALTER ROLE authenticator`):
+  o app continua barrando sozinho (servidor), mas a API do Supabase aceita o token
+  antigo até ele expirar. Ligar o gancho pelo painel ou pelo suporte do Supabase
+  (`pgrst.db_pre_request = public.brizu_barrar_sessao_revogada` no papel
+  `authenticator`, depois `NOTIFY pgrst, 'reload config'`) e rodar o passo 24 de
+  novo. Enquanto não ligar, manter o JWT curto (600 s, etapa 0.6).
+- **Prova no ar:** entrar com uma conta de teste, copiar o token, sair, e repetir
+  um pedido à API com ele: **esperado** 401 com `gancho_ligado` = true. Com
+  false, a API direta ainda responde 200 até o token expirar; o que tem de
+  recusar é uma função logada do app.
+- **Se a API logada passar a responder 401 ou 500 para todos:** desligar o gancho
+  com `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';`.
+- **Fica de fora:** nada; o Storage recusa com a 1.28 e o Realtime com a
+  1.29.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002830-desfaz-barrar-sessao-revogada.sql`.
+
+### 1.17 O código do WhatsApp prova o telefone (migração 002870)
+
+Entrar por WhatsApp passa a confirmar o telefone e a ligar a ficha da loja com o
+mesmo número. Ficha sem atividade há mais de 12 meses não liga sozinha (número
+que mudou de dono); a equipe liga à mão.
+
+- **Ordem:** migração ANTES do app. O app novo chama
+  `brizu_confirmar_telefone_whatsapp`; sem a função, ninguém entra por WhatsApp.
+- **Credencial sensível:** o WhatsApp da instância `OTP_WA_INSTANCE`. Quem lê as
+  mensagens dele entra como qualquer cliente. Só a plataforma opera esse número
+  (nunca o de uma loja: o app recusa enviar), acesso restrito, sem histórico
+  guardado no aparelho quando der, e ele entra na lista de segredos do deploy.
+- **Fazer:** o passo 25 do pré-voo, com o nome da instância.
+- **Esperado:** `funcoes` = 2 e `instancia_de_loja` = 0.
+- **Prova no ar:** entrar por WhatsApp com um número de teste que tenha ficha
+  criada numa loja de teste e ver a ficha em `/app`.
+- **Se ninguém conseguir entrar por WhatsApp:** procurar no log
+  `[otp] prova do telefone falhou` e o `codigo`.
+- **Voltar atrás:** primeiro o app anterior, depois
+  `docs/deploy/rollback/20261124002870-desfaz-whatsapp-prova-o-telefone.sql`.
+  Telefones confirmados e fichas ligadas ficam.
+
+### 1.18 Nono dígito do celular (migração 002880)
+
+- **Antes:** passos 26 e 26b do pré-voo (só contagens). Muitas fichas em colisão
+  pedem conversa com a dona antes.
+- **Fazer (depois de publicar), OBRIGATÓRIO, com um número antigo de verdade**
+  (cujo WhatsApp ainda não mostra o 9): pedir que ele mande uma mensagem à loja e
+  conferir que ela aparece ligada à ficha; e enviar uma mensagem da loja para a
+  ficha (com o 9) e conferir que chega. Sem esta conferência, o envio e o
+  casamento com número antigo NÃO estão provados.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002880-desfaz-nono-digito.sql` e
+  depois `supabase migration repair --status applied 20261124002880` (sempre com
+  a versão).
+
+### 1.19 Telefone da ficha e da conta: conferências antes (F23)
+
+Dois arquivos, os dois só de leitura (transação READ ONLY que termina em
+ROLLBACK; rodar como postgres, com `psql -v ON_ERROR_STOP=1 -f` ou no SQL
+Editor):
+
+- `docs/deploy/f23-conferencias.sql`, só em banco **já migrado** (staging aqui;
+  produção em 6.9f). Em produção antes do corte ele para no primeiro objeto
+  que ainda não existe. A D2a traz ids de ficha, conta e loja (dado pessoal
+  pseudonimizado): não copiar para fora do SQL Editor; para a dona, só pelo
+  canal interno, e apagar depois da conferência.
+- `docs/deploy/f23-antes-do-corte.sql`, em produção antes da janela: D5 e a
+  lista dos ids que o R43 vai desligar (mesmo cuidado com a saída).
+
+Os passos:
+
+- **Em staging, com as migrações aplicadas e o Auth no ar:** rodar
+  `f23-conferencias.sql`.
+  - **D2c, esperado:** pelo menos uma linha com
+    `usename = supabase_auth_admin`. É um retrato do instante: sem linha,
+    fazer um login por SMS de teste e rodar de novo.
+  - **Prova que decide (B3 da 2930):** criar em staging uma conta por SMS com
+    um número de teste que tenha ficha numa loja de teste, e conferir que a
+    ficha aparece em `/app`. A confirmação do cadastro por SMS só prova o
+    número e liga a ficha quando chega pela conexão do Auth
+    (`session_user = supabase_auth_admin`). Se a ficha não ligar: não
+    publicar até explicar.
+  - **D3 a D6:** o mesmo esperado de 6.9f; qualquer diferença em staging se
+    resolve antes da janela.
+- **Em produção, antes da janela (D5):** rodar `f23-antes-do-corte.sql`.
+  - **Esperado:** as quatro funções que a 2390 tira
+    (`upsert_public_booking_client`, `link_current_auth_user_clients`,
+    `link_my_client_records`, `link_clients_to_auth_user`) com
+    `existe = true`, `chamadas = 0` e `contagem_desde` há mais de 30 dias.
+  - **Sempre, e é a prova que vale quando `chamadas` diz `não verificável` ou a
+    contagem é recente:** o log da API do Supabase dos últimos 30 dias (Logs,
+    API) procurando `rpc/` com cada um dos quatro nomes, e a pergunta a quem
+    mantém integrações de fora (automação, conector do WhatsApp).
+  - **Se der diferente:** `chamadas` acima de 0 ou nome no log: alguém de fora
+    ainda chama a função; combinar a troca antes do corte (depois dele a
+    chamada falha com "função não existe"). `existe = false` numa delas: a
+    assinatura não bate (mudança à mão no banco) ou a função já saiu; parar e
+    conferir antes de seguir.
+- **R43:** antes do deploy, o passo 10 do pré-voo conta os vínculos de conta de
+  fora do Brasil, e a segunda consulta de `f23-antes-do-corte.sql` lista os
+  ids das fichas que a 2440 vai desligar (esperado: o mesmo número de
+  `fichas_a_desligar`). Guardar essa saída no canal interno do deploy: o
+  rollback não religa, e religar uma ficha é à mão, pela dona, depois de
+  conferir com a pessoa (os ids também ficam em
+  `private.brizu_r43_fichas_desligadas`). Os que ficam saem da D2a, em 6.9f.
+  Não trava o deploy.
+- **Canônica e índice (D6):** a 2390 trava `clients` em ACCESS EXCLUSIVE com
+  `lock_timeout` de 15 s (a janela é curta, mas nada grava fichas nem
+  agendamentos enquanto dura); se a trava não vier, a migração falha inteira e
+  é só rodar de novo (3.2). A 2880 muda o corpo da canônica e, por isso, tira o
+  índice único antes e o recria na mesma transação. **Regra para qualquer
+  migração futura que mude o corpo de `private.brizu_cadastro_fone_nacional`:**
+  passo 8 do pré-voo antes (com a cópia literal do corpo novo nele), e
+  `DROP INDEX` + recriação (ou `REINDEX`) de `clients_shop_fone_nacional_uniq`
+  na mesma migração, como a 2880. Sem isso, o índice guarda valores da regra
+  antiga e deixa passar duplicadas.
+- **Voltar atrás:** não se aplica (só leitura).
+
+### 1.20 Idade máxima da fila da Sofia e limpeza diária (migração 002960, R50)
+
+A resposta da Sofia recebida há mais de 15 minutos não sai mais (conferido no
+claim e de novo no banco logo antes de reservar e de cada envio): depois de uma
+queda do app, o cliente não recebe resposta fora de contexto. Exceção: a
+confirmação de uma reserva, remarcação ou cancelamento já feito no prazo não
+morre por idade; a nova tentativa reenvia o texto guardado (até 5 vezes, no
+máximo até 1 hora depois da ação) e, se ainda assim não sair, a conversa vai
+para a fila da equipe com o aviso
+"Confirmação não enviada". A mensagem dele
+continua no Atendimento para a equipe responder à mão, e a página de saúde da
+Sofia (`/platform/sofia-qualidade`) mostra quantas expiraram nas últimas 24 h.
+A rotina `brizu-limpeza-sofia` (03:30 no fuso do pg_cron, GMT no Supabase; só
+SQL) zera em 7 dias a cópia da
+mensagem nas respostas já entregues ou mortas e apaga em 30 dias as prévias de
+envio e de ação usadas ou vencidas. As outras limpezas da Sofia ficam
+desligadas até a dona dar o prazo (a Política de Privacidade não promete
+prazo); ligar uma é uma migração nova.
+
+- **Ordem:** migração ANTES do app. O painel novo chama
+  `brizu_saude_da_fila_da_sofia`; sem ela, a limpeza aparece "estado não lido".
+- **Fazer:** os índices no passo 2.4 (antes do push); depois das migrações, o
+  passo 27 do pré-voo e a trava de rotinas (passo 10).
+- **Esperado:** `funcoes` = 7, `tabela_de_prazos` = 1, `itens_ligados` = 2
+  (14 depois da 002990, item 1.22),
+  `indices_validos` = 4, `fuso_do_cron` = GMT ou UTC, `rotina` = 1 e
+  `velhas_na_fila` = 0 um minuto depois de a fila rodar. Outro fuso muda só o
+  horário da rotina (não o prazo); a página mostra o fuso real.
+- **Prontidão:** até a primeira execução da limpeza (03:30 GMT), o painel
+  mostra "em espera" (item da rotina "unknown"). Depois, sem execução
+  bem-sucedida em 30 h, com falha ou desagendada, o item vira "fail", a
+  prontidão fica "em espera" e a limpeza aparece desligada, com o motivo.
+- **Prova no ar, logo depois do deploy:** na página de saúde da Sofia,
+  "Limpeza" mostra `rotina brizu-limpeza-sofia agendada (03:30, fuso do
+pg_cron: GMT), ainda sem execução concluída` (não "não lido" nem "não
+  agendada") e a linha de expiradas mostra um número.
+- **Prova no ar, depois das 03:30 GMT seguintes:** "Limpeza" mostra
+  `brizu-limpeza-sofia diária às 03:30 (fuso do pg_cron: GMT)` com a data da
+  última execução
+  bem-sucedida, e a prontidão fica "pronta".
+- **Se a página mostrar a limpeza "não agendada":** `select
+public.brizu_agendar_limpeza_sofia();` tem de devolver true. **Se mostrar
+  "a última execução falhou":** ver o erro em `cron.job_run_details` da rotina.
+- **Voltar atrás:** primeiro o app anterior, depois
+  `docs/deploy/rollback/20261124002960-desfaz-idade-e-limpeza-da-sofia.sql`.
+  Payloads já zerados não voltam. Os índices ficam (não atrapalham); para
+  tirá-los sem travar a fila,
+  `docs/deploy/rollback/20261124002960-desfaz-indices-concurrently.sql`.
+
+### 1.21 Reserva do envio por item da fila da Sofia (migração 002970, R50)
+
+A mesma resposta da Sofia não sai duas vezes ao cliente. Antes de enviar ao
+WhatsApp, o worker reserva o envio no item da fila. Se a tentativa cai ou perde
+a vez depois de reservar e sem gravar a mensagem, a próxima tentativa não
+reenvia às cegas: a resposta vai para revisão, a conversa vai para a fila da
+equipe com o aviso "Resposta a conferir" e a página de saúde da Sofia conta
+"Respostas a conferir com o cliente (24 h)". Os itens que estavam em
+processamento quando o app antigo parou (passo 2.1) recebem a reserva sem dono
+e seguem a mesma regra.
+
+- **Ordem:** migração ANTES do app. O worker novo chama
+  `brizu_sofia_reservar_envio` e `brizu_sofia_liberar_envio`; sem elas, a
+  resposta falha e volta à fila.
+- **Fazer:** o índice no passo 2.5 (antes do push); depois das migrações, o
+  passo 28 do pré-voo.
+- **Esperado:** `funcoes` = 5, `colunas` = 3, `gatilhos` = 2, `indices_validos` = 1,
+  `reservas_sem_dono` = 0 poucos minutos depois de a fila rodar e
+  `a_revisar_24h` = 0 em regime.
+- **Se `a_revisar_24h` subir:** cada uma é uma conversa na fila da equipe com
+  o aviso "Resposta a conferir"; o evento `envio_a_revisar` em
+  `integration_logs` traz o item e a hora da reserva. Muitas seguidas indicam o
+  worker caindo no meio do envio (ver o log do servidor).
+- **Voltar atrás:** primeiro o app anterior, depois
+  `docs/deploy/rollback/20261124002970-desfaz-reserva-do-envio-da-sofia.sql`.
+  Sem a reserva, volta o risco do envio duplo. O índice fica (não atrapalha);
+  para tirá-lo sem travar,
+  `docs/deploy/rollback/20261124002970-desfaz-indices-concurrently.sql`.
+
+### 1.22 Prazos de retenção da Sofia ligados (migração 002990, R50)
+
+Os 14 prazos de `private.brizu_retencao_sofia` passam a valer (decisão da dona
+de 21/12/2026): fila 7 dias, confirmações 30, eventos de qualidade 90;
+auditoria, recomendações, oportunidades e dicas de relacionamento 180; perfis,
+fotografias da gerência, saúde do relacionamento, retorno previsto e medido,
+conversas da equipe sem mensagem nova e ações terminadas 365. A Política de
+Privacidade (seção 6) mostra os mesmos prazos. A rotina `brizu-limpeza-sofia`
+(03:30 no fuso do pg_cron) já apaga o que passou do prazo na primeira noite.
+
+- **Ordem, sem exceção:** este item inteiro vem ANTES do push da 002990. A
+  migração só sobe depois do passo 29b aprovado; sem ele, não há push. O app
+  novo traz a política e a página de saúde com os prazos e a última execução.
+- **1. Medir:** o passo 29 do pré-voo conta, item a item, o que a primeira
+  execução vai apagar; a primeira linha é o pior item, e a última o total (a
+  rotina roda os 14 itens numa transação só, cada um num DELETE só, e as
+  mensagens das conversas saem junto, em cascata).
+- **2. Limpar, se preciso:** se algum item ou o total passar de 100 mil linhas
+  (`acima_de_100_mil` = true), rode
+  `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/limpeza-sofia-em-lotes-20261124002990.sql`
+  (fora de transação; um lote de cerca de 5000 linhas por comando; as
+  conversas da equipe saem com as mensagens no mesmo lote, travadas e
+  reconferidas; pode interromper, o que saiu fica apagado) e volte ao passo 29.
+- **3. Portão:** o passo 29b tem de terminar sem erro, com o aviso
+  `APROVADO`. Erro `REPROVADO` = volte ao passo 2. Só então o push da 002990.
+- **Margem:** 29 e 29b contam com a hora em que rodam; até as 03:30 entra o
+  que envelhecer nesse meio-tempo (no máximo um dia de entradas). Rode os dois
+  logo antes do push e, se o total passar de 90 mil, faça o passo 2 mesmo com
+  o 29b aprovado.
+- **Se a 002990 subiu sem o 29b aprovado:** é incidente. Rode o roteiro em
+  lotes na hora, antes das 03:30 seguintes, e confirme com o 29b.
+- **Depois das migrações:** o passo 27 do pré-voo mostra `itens_ligados` = 14.
+- **Prova no ar:** na página de saúde da Sofia, a limpeza lista os 14 itens
+  com o prazo de cada um; depois das 03:30 seguintes, a última execução
+  bem-sucedida.
+- **Voltar atrás:**
+  `docs/deploy/rollback/20261124002990-desfaz-prazos-de-retencao-da-sofia.sql`
+  (volta ao estado da 002960: só fila e confirmações). O que a limpeza já
+  apagou não volta (só de backup). Volte o app junto: a política nova promete
+  prazos que o banco deixaria de cumprir.
+
+### 1.23 Exceções de agenda mortas removidas (migração 003010, R52)
+
+A tabela `public.professional_schedule_exceptions` e as funções
+`dz23_upsert_professional_exception` e `dz23_delete_professional_exception`
+saem do banco. O app nunca as leu nem gravou (a folga do profissional é um
+bloqueio em `barber_schedule_blocks`), mas qualquer conta logada podia gravar
+nelas pela política "pse: owner write", pelo GRANT da tabela e pelas duas
+funções.
+
+- **Antes do push da 003010:** o passo 30 do pré-voo tem de terminar sem erro,
+  com o aviso `APROVADO`. A migração também recusa rodar com linha na tabela
+  (a transação volta inteira).
+- **Se o passo 30 reprovar:** não suba a 003010. Exporte as linhas com
+  `\copy (select * from public.professional_schedule_exceptions) to 'excecoes-de-agenda.csv' csv header`,
+  guarde o arquivo fora do repositório (é dado de loja) e mostre à dona. Ela decide se cada folga vira um bloqueio
+  na agenda (Agenda, bloquear horário) ou se pode ser descartada. Só depois de
+  a tabela ficar vazia, rode o passo 30 de novo e suba a migração.
+- **Depois das migrações:** o passo 30 mostra `APROVADO` (a tabela já não
+  existe), e a ACL do corte (Etapa 4) já não lista as duas funções.
+- **Voltar atrás:**
+  `docs/deploy/rollback/20261124003010-recria-excecoes-de-agenda.sql` recria a
+  tabela, as políticas, os grants e as funções como eram; isso só reabre a
+  escrita exposta. Depois, regere a ACL do corte.
+
+### 1.24 Expediente com abertura igual ao fechamento (migração 003030, F20)
+
+A migração só acrescenta o CHECK `business_hours_duracao_check` (NOT VALID) e faz a
+`salvar_expediente_cas` recusar a duração zero com a frase certa. Não altera nem apaga
+nenhuma linha. Fechar depois da meia-noite (18:00 às 02:00) é válido e continua como é.
+
+- **Antes do push da 003030:** rode o passo 31 do pré-voo (só leitura). Vazio = nada a
+  fazer. Cada linha é uma loja com dia aberto de abertura igual ao fechamento (ex.: 09:00 às 09:00).
+- **O que o motor faz hoje com essa linha (não muda nesta migração):** um dia aberto com abertura igual ao
+  fechamento (09:00 às 09:00) é lido pelo motor como "fecha no dia seguinte", ou seja, 24 horas de
+  agendamento. A tela e a grade passam a dizer que o horário é inválido, mas o motor segue como antes até a
+  dona corrigir a linha; por isso o passo 31 existe e a lista tem de ir à dona antes do uso normal.
+- **Se o passo 31 listar lojas:** a migração sobe do mesmo jeito (o CHECK não valida o que já existe),
+  mas a loja listada não consegue mais salvar aquele dia sem corrigir o horário (a tela explica).
+  Mostre a lista à dona: ela corrige o horário de cada loja (ou marca o dia como Fechado). Só quando o
+  passo 31 voltar vazio vale pensar numa migração `VALIDATE CONSTRAINT` (não é obrigatória).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003030-desfaz-duracao-do-expediente.sql`
+  tira o CHECK e devolve a `salvar_expediente_cas` da 001490.
+
+### 1.25 O motor deixa de agendar o dia com abertura igual ao fechamento (migração 003035, F20)
+
+A 003035 troca o corpo de sete funções (mesma assinatura, ACL idêntica). Decidem expediente e passam a tratar o
+dia de abertura igual ao fechamento como sem expediente: `private.brizu_no_expediente`,
+`private.brizu_remarcar_nucleo`, `public.dz23_validate_public_booking` (a reserva pública), `public.shop_ready_for_bookings`,
+`public.barber_onboarding_readiness` e `public.complete_beauty_onboarding`; a `public.salvar_expediente_cas` passa a
+conferir também o intervalo. ATENÇÃO, mudança além da duração zero: a `barber_onboarding_readiness` tinha uma regra
+escondida "abre < fecha" e passa a aceitar 18:00 às 02:00 e 09:00 às 00:00 como agenda válida (lojas antes
+bloqueadas nesse ponto do onboarding passam). MUDANÇA VISÍVEL: a `shop_ready_for_bookings` também aceita esses
+horários, então uma loja que hoje aparece como "não pronta" por causa deles passa a ficar pronta e a aparecer na
+vitrine e na reserva pública depois do deploy; avise a dona antes. Um dia aberto com abertura IGUAL ao fechamento (09:00 às 09:00; fora
+00:00 às 00:00, que segue sendo 24 h) passa a valer como **sem expediente**: o painel pede confirmação, a Sofia
+não marca e o cliente não remarca nesse dia. Antes, o motor lia essa linha, por acidente, como 24 horas.
+Fechar depois da meia-noite (18:00 às 02:00) segue como era. Nenhuma linha é alterada.
+
+- **BLOQUEADOR, antes do push da 003035:** o passo 31 do pré-voo tem de estar **vazio** e o passo 31b (bloco
+  `DO`, que reprova com erro) tem de terminar com o aviso `APROVADO`. Se listar lojas, a dona
+  corrige o horário de cada uma (ou marca o dia como Fechado) ANTES; senão aquele dia deixa de agendar
+  no mesmo instante em que a migração entrar.
+- **Depois:** o passo 31 continua vazio e o calendário da loja mostra esse dia como fechado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003035-desfaz-duracao-zero-no-motor.sql` devolve os corpos
+  das sete funções (002370, 002570, 003030 e os do catálogo anterior). O rollback é só de banco: o código do app
+  (`diaTemExpediente` e `temDiaAberto`) segue tratando a abertura igual ao fechamento como dia fechado, e
+  `salvar_expediente_cas` volta a não conferir o intervalo; volte o app junto. Depois do rollback,
+  a linha de abertura igual ao fechamento volta a valer como 24 h no motor.
+
+### 1.26 Saem as funções de onboarding de horário que ninguém chama (migração 003050, limpeza)
+
+`public.sync_beauty_onboarding_schedule` e a `_v2` (onboarding de salão e estética) são apagadas. Nenhuma
+tela, função do servidor, teste ou gatilho as chama (varredura no repositório e no banco; a v2 só chamava a
+v1), e elas guardavam uma segunda regra de horário (abertura menor que fechamento) que recusava fechar
+depois da meia-noite. A migração PARA, sem apagar nada, se alguma outra função ainda as mencionar.
+
+- **Antes do push:** o passo 34 do pré-voo tem de terminar com `APROVADO` (nenhum job do pg_cron menciona as
+  funções removidas). Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as duas linhas
+  saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003050-recria-sync-beauty-onboarding-schedule.sql` recria as duas
+  funções e os GRANTs como eram.
+
+### 1.27 Saem mais três funções de onboarding que ninguém chama (migração 003070, limpeza)
+
+`public.read_beauty_onboarding_schedule_v2`, `public.sync_beauty_onboarding_services` e
+`public.sync_beauty_onboarding_team` são apagadas. Nenhuma tela, função do servidor, teste, script, workflow ou
+Edge Function as chama (varredura no repositório e no banco; a leitura da agenda só era chamada pela
+`sync_beauty_onboarding_schedule_v2`, que saiu na 003050). A migração PARA, sem apagar nada, se alguma outra
+função ou procedimento, em qualquer esquema que não seja de sistema, ainda as mencionar. Ficam, também sem
+chamador, `read_beauty_onboarding_schedule`, `read_beauty_onboarding_services` e `read_beauty_onboarding_team`
+(saem na 003090, item 1.30).
+
+- **Antes do push:** o passo 34 do pré-voo (bloco `DO`, só leitura) tem de terminar com `APROVADO`: reprova se um
+  job do pg_cron (que o repositório pode não conhecer) agendar o nome de uma função removida pela 003050, pela
+  003070 ou pela 003090 (item 1.30); a própria 003070 também para nesse caso. Rode o pré-voo com
+  `psql -v ON_ERROR_STOP=1`, no banco de metadados do cron. Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as três rotinas
+  saem de `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003070-recria-funcoes-onboarding-sem-chamador.sql` recria as
+  três funções e os GRANTs como eram. Para desfazer a 003050 também, desfaça esta primeiro (a v2 da 003050 chama
+  a `read_beauty_onboarding_schedule_v2`).
+
+### 1.28 Storage recusa token de sessão apagada (migração 003080, R094)
+
+Completa a 1.16: o token de quem saiu deixa de valer também nos arquivos
+(fotos, galeria, anexos), não só na API e nas funções do app.
+
+- **Ordem:** qualquer uma; a migração não depende do app e o app não muda.
+  Precisa da 002830 (usa `brizu_sessao_viva`).
+- **Fazer:** depois de aplicar, o passo 32 do pré-voo.
+- **Esperado:** `politicas` = 2.
+- **Se `politicas` = 0** (o banco recusou criar política no Storage, a migração
+  avisou): os arquivos aceitam o token antigo até ele expirar (600 s, etapa
+  0.6), como antes. Criar as duas políticas pelo painel do Supabase com o texto
+  da migração e rodar o passo 32 de novo.
+- **Prova no ar:** entrar com uma conta de teste, copiar o token, sair, e pedir
+  com ele a lista de um bucket ou uma URL assinada:
+  **esperado** lista vazia ou "não encontrado"; com a sessão viva, o mesmo
+  pedido funciona.
+- **Se os arquivos pararem de abrir para todos os logados:** conferir se a
+  1.16 está aplicada (`funcoes` = 2 no passo 24); em último caso, o rollback.
+- **Fica de fora:** nada; o Realtime está na 1.29.
+- **Limite (por desenho):** uma URL assinada emitida ANTES do "sair" é um link
+  portador, sem sessão: segue abrindo o arquivo até vencer (5 min na foto de
+  perfil, 1 h no logo das configurações). A política barra só pedidos novos
+  feitos com o token antigo (listar, enviar, assinar de novo).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003080-desfaz-storage-barra-sessao.sql`.
+
+### 1.29 Realtime para de entregar à sessão apagada (migração 003085, R094)
+
+Completa a 1.16 e a 1.28: o aparelho que perdeu a sessão (saiu, "sair de
+todos", desarme, conta excluída) para de receber as atualizações da agenda e dos
+alertas na hora, e o token antigo não se inscreve de novo.
+
+- **Ordem:** qualquer uma; não depende do app. Precisa da 002830.
+- **Fazer:** depois de aplicar, o passo 33 do pré-voo.
+- **Esperado:** `gatilho_logout` = 1 e `gatilho_inscricao` = 1. Sem o
+  Realtime no ar (banco novo, ou o banco do CI), `gatilho_logout` = 1 e
+  `gatilho_inscricao` = 0: a tabela `realtime.subscription` ainda não existe.
+- **Se algum for 0 com o Realtime no ar** (`gatilho_logout` = 0 em qualquer
+  caso, ou `gatilho_inscricao` = 0 com `realtime.subscription` existindo: o
+  banco recusou o gatilho, a migração avisou): o Realtime segue entregando ao
+  aparelho até o JWT expirar (600 s, etapa 0.6), como antes. Pedir ao suporte
+  do Supabase o privilégio `TRIGGER` nas duas tabelas e religar com
+  `select private.brizu_realtime_ligar_gatilhos();` (devolve quantos ficaram
+  ligados, 0 a 2; pode repetir). O gatilho da inscrição só liga se o dono dele
+  (`postgres`) tiver UPDATE e SELECT em `auth.sessions`, passar pela RLS dela
+  (BYPASSRLS, como o `postgres` do Supabase) e tiver EXECUTE em
+  `brizu_sessao_viva`; sem isso, ele fica desligado (e sai, se estava ligado),
+  para não recusar a inscrição de quem está logado. Se o religar avisar que
+  "CONTINUA ligado" (quem chamou não é dono da tabela), remover já com o dono de
+  `realtime.subscription`:
+  `DROP TRIGGER brizu_realtime_recusa_sessao_apagada ON realtime.subscription;`.
+- **Banco novo, Realtime ainda não subiu:** a tabela `realtime.subscription` só
+  existe depois que o Realtime sobe a primeira vez. A migração liga mesmo assim o
+  gatilho do logout (que não faz nada enquanto a tabela faltar) e avisa com um
+  `NOTICE`; o da inscrição precisa da tabela. Com o Realtime no ar, religar com
+  o mesmo `select` e rodar o passo 33: ele confere de novo os privilégios
+  (desliga o gatilho do logout se o dono não puder ler e apagar as inscrições), e
+  `dono_apaga_inscricoes` tem de ser `t`.
+- **Depois de toda atualização do Supabase:** rodar o passo 33 de novo. Uma
+  atualização pode recriar `realtime.subscription` sem o gatilho; aí
+  `gatilho_inscricao` volta a 0, e o mesmo `select` religa.
+- **O logout nunca falha por causa do Realtime:** com a tabela do Realtime
+  travada, ausente ou sem permissão, a sessão é apagada assim mesmo (o gatilho
+  desiste da trava em 200 ms e só deixa um `WARNING brizu: inscrições do
+Realtime da sessão apagada ficaram` no log). Esse aviso repetido indica o
+  Realtime em manutenção ou sem permissão. A única espera é por uma inscrição
+  da MESMA sessão que esteja entrando naquele instante (milissegundos): ela
+  trava a sessão até confirmar, para o logout vê-la e apagá-la.
+- **Prova no ar:** entrar com uma conta de teste em dois aparelhos com a agenda
+  aberta, "sair de todos" em um, e mudar um horário: **esperado** o outro
+  aparelho não recebe a mudança e vai para o login no próximo refresh.
+- **Se o logout ficar lento ou o Realtime recusar inscrições de quem está
+  logado:** os dois `DROP TRIGGER` do começo do rollback já resolvem.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003085-desfaz-realtime-barra-sessao.sql`.
+
+### 1.30 Saem as três leituras de onboarding que ninguém chama (migração 003090, limpeza)
+
+`public.read_beauty_onboarding_schedule`, `public.read_beauty_onboarding_services` e
+`public.read_beauty_onboarding_team` são apagadas. Só eram chamadas pelas `sync_beauty_onboarding_*` que saíram
+na 003050 e na 003070; nenhuma tela, função do servidor, teste, script, workflow ou Edge Function as chama
+(varredura no repositório e no banco). A migração PARA, sem apagar nada, se alguma outra função ou procedimento,
+em qualquer esquema que não seja de sistema, ou algum job do pg_cron as mencionar.
+
+- **Antes do push:** o passo 34 do pré-voo tem de terminar com `APROVADO` (agora cobre também estes três nomes).
+  Não há dado a conferir. Depois, regere a ACL do corte (Etapa 4): as três rotinas saem de
+  `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003090-recria-leituras-onboarding-sem-chamador.sql` recria as três
+  e os GRANTs. Para desfazer também a 003070 e a 003050, desfaça PRIMEIRO esta: as `sync_*` que elas recriam
+  chamam estas leituras. Ordem: 003090, 003070, 003050.
+
+### 1.31 Só atendimento individual: saem os ramos aulas e cursos (migração 003095, R56)
+
+A regra `shops_ramos_validos` passa a aceitar 15 ramos (sem `aulas` e `cursos`) e o texto de busca do ramo
+`academia` fica só "academia pilates personal trainer" (yoga, musculação, crossfit, funcional e treino deixam de
+achar loja pelo ramo; o nome do serviço segue indexado). A interface que já não oferece esses ramos entra antes ou
+junto. A migração trava `public.shops` (lock_timeout de 5 s) e PARA, sem mudar nada, se alguma loja ainda tiver
+`aulas` ou `cursos`, ou com mais de 15 posições em `ramos` (o novo máximo), dizendo quantas.
+
+- **Antes do push:** o passo 35 do pré-voo tem de mostrar `lojas_com_aulas_ou_cursos = 0` e
+  `lojas_com_mais_de_15_ramos = 0`. Se mostrar mais, troque o ramo (ou tire os repetidos) de cada loja listada
+  antes (é decisão do negócio; a migração não reclassifica). Depois, regere a ACL do corte (Etapa 4): nenhuma
+  rotina entra nem sai.
+- **Se der diferente:** `lock_timeout` estourado = havia transação longa em `shops`; espere ela terminar e rode de
+  novo (a migração é uma transação só: nada ficou pela metade).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003095-volta-ramos-aulas-e-cursos.sql` devolve a regra de 17
+  ramos e o texto de busca antigo. Não há dado a desfazer.
+
+### 1.32 Busca da vitrine com o dia e busca perto com caixa (migração 003100, R57 F1)
+
+As duas buscas da vitrine (`search_barber_catalog` e `search_barber_catalog_nearby`) ganham o parâmetro
+`_data` (dia local da loja): com ele, só entram lojas com agendamento online na vitrine que, naquele dia,
+abrem no dia da semana, não estão fechadas o dia inteiro e têm um serviço (o pedido) feito por alguém ativo.
+A conferência é `public.brizu_catalogo_atende_no_dia` (SECURITY DEFINER, só devolve verdadeiro ou falso; a
+busca roda como anon). A busca perto ganha uma caixa de latitude/longitude antes do haversine (mesmo
+resultado) e dois índices btree (`idx_shops_lat_lon`, `idx_prb_lat_lon`). A assinatura muda: DROP das antigas e
+CREATE com os mesmos GRANTs (busca: anon, authenticated, service_role; perto: só service_role).
+
+- **Antes do push:** nada a conferir em dados. Os dois `CREATE INDEX` (não concorrentes) seguram gravações em
+  `shops` e `pre_registered_businesses` por instantes (tabelas pequenas). O código que chama as buscas manda os
+  argumentos por nome: sem `_data`, o comportamento é o de antes. Depois, regere a ACL do corte (Etapa 4): as
+  duas assinaturas mudam e entra `brizu_catalogo_atende_no_dia`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003100-desfaz-busca-tem-horario.sql` (antes, o servidor não pode
+  estar mandando `_data`). Depois dele, o roteiro de ACL do corte tem de ser o da versão anterior (ou tire dele
+  as 6 linhas das assinaturas novas e da `brizu_catalogo_atende_no_dia` e devolva as 4 das assinaturas antigas):
+  o desta versão cita rotinas que o rollback apaga e falharia.
+
+### 1.33 Cancelar pelo QR do check-in segue a regra do link do horário (migração 003105, achado C)
+
+Cria `public.brizu_cancelar_pelo_checkin(text)`, só para o service_role. É a mesma regra de
+`brizu_link_cancelar`, e o QR passa a recusar o horário que já começou, o que está dentro da janela em
+que a loja cobra taxa, o pago pela internet e o da loja sem plano. Ordem: a migração ANTES do app novo
+(`cancelByToken` chama a função; sem ela, todo cancelamento pelo QR falha). Até o app novo subir, o app antigo
+segue cancelando pelo `cancel_appointment` direto, ou seja, a brecha só fecha com a troca do app. Não muda
+tabela nem dado.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): a rotina nova
+  entra em `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Se der diferente:** a migração é uma transação só; um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003105-desfaz-cancelar-pelo-checkin.sql` apaga a função.
+  Volte o app ANTES (o app novo chama a função). Os cancelamentos já feitos ficam, com
+  `cancellation_reason = 'cliente_link'`. Depois, regere a ACL do corte a partir do banco
+  (`gerar-reconciliar-acl-funcoes.sql`) ou volte o commit: o `reconciliar-acl-funcoes.sql` deste commit
+  ainda cita a rotina e falha sem ela.
+
+### 1.34 Busca da vitrine sem acento nem caixa (migração 003115)
+
+"ceilandia" acha Ceilândia, "SAO PAULO" acha São Paulo, "degrade" acha Degradê: cidade, bairro, texto livre e
+serviço nas duas buscas e na conferência do dia. Entram `private.brizu_normalizar_busca` (IMMUTABLE; anon,
+authenticated e service_role executam, porque as buscas rodam como quem chama), as colunas geradas STORED
+`shops.cidade_busca`, `pre_registered_businesses.cidade_busca` e `bairro_busca`, o índice `idx_shops_cidade_busca` e
+as duas colunas no fim das três views do catálogo (formas normalizadas de `city` e `neighborhood`, que a view já
+mostra; as buscas não as devolvem). Cidade e bairro passam a ser por igualdade, não mais `ILIKE` (um `%` vindo
+do usuário deixa de ser curinga). As assinaturas não mudam.
+
+- **Antes do push:** contar as linhas (`select count(*) from public.shops;` e o mesmo em
+  `pre_registered_businesses`). O `ADD COLUMN ... STORED` **reescreve** as duas tabelas e segura o lock ACCESS
+  EXCLUSIVE durante a reescrita inteira, não só para obtê-lo: rode na janela da Etapa 2, com o app parado e em
+  horário de pouco movimento, para que ninguém espere. Medido em banco descartável, no PC carregado, com 10.000 lojas e 5.000 pré-cadastros: 2,3 s a 3,1 s em
+  `shops`, 1,8 s a 1,9 s em `pre_registered_businesses`, 0,1 s no índice. A migração tem dois prazos:
+  `lock_timeout` de 5 s (só a ESPERA pelo lock) e `statement_timeout` de 60 s (cada comando, a reescrita
+  inclusive). Estourou qualquer um, a transação inteira volta e nada muda. Se falhar por lock, encerre a sessão
+  que segura e rode de novo; se falhar pelo prazo de 60 s (tabela muito maior que a medida), pare e reavalie a
+  janela antes de aumentar o prazo. A ACL do corte não muda (o roteiro cobre só rotinas de `public`; a função
+  nova é de `private`, com o EXECUTE dado na própria migração).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003115-desfaz-busca-sem-acento.sql`, com os mesmos dois prazos.
+  O `DROP COLUMN` não reescreve a tabela (só marca a coluna; medido em cerca de 1 ms cada, nas mesmas 10.000
+  lojas). Ele recria as três views e a política `public read active news` de `shop_news`, que lê a view
+  pública. O roteiro de ACL do corte vale antes e depois dele. **Só rode o rollback logo depois da 3115**, antes
+  de qualquer migração posterior que toque essas três views, a política de `shop_news` ou os grants delas: ele
+  recria as views com a lista de colunas de antes da 3115 e desfaria a migração mais nova sem dar erro. Se uma
+  dessas já tiver rodado, o rollback precisa ser reescrito sobre o estado dela. A tabela
+  `supabase_migrations.schema_migrations` guarda versões, não a ordem em que foram aplicadas, então ela não
+  prova isso sozinha. Rode o rollback na mesma janela da 3115, com a saída do `supabase db push` dessa janela
+  mostrando a 3115 como última. Fora disso, levante pelo histórico de deploy tudo o que foi aplicado depois
+  dela, inclusive versões menores aplicadas fora de ordem. Procure nessas migrações `barber_catalog_profiles`,
+  `shop_news` e os grants delas, e não rode o rollback sem essa conferência.
+- **Mudar o normalizador depois:** `cidade_busca` e `bairro_busca` são STORED, gravadas com o corpo de
+  `private.brizu_normalizar_busca` vigente na escrita, e o índice `idx_shops_cidade_busca` vem delas. Alterar o
+  corpo da função (outra tabela de acentos, outro tratamento de espaço) exige, na mesma migração, recriar as
+  colunas geradas (DROP e ADD COLUMN, com a mesma reescrita e o mesmo lock) e o índice. As três views do
+  catálogo leem essas colunas e a política `public read active news` de `shop_news` lê a view pública: o DROP
+  COLUMN falha enquanto elas existirem, então a mesma migração as derruba e recria, com os grants, como a 3115
+  fez. Sem isso, as linhas
+  antigas ficam com a forma velha, e a busca, que normaliza o texto digitado com a forma nova, deixa de achá-las
+  sem erro algum.
+
+### 1.35 Convidar e revogar o acesso do profissional numa transação (migração 003120)
+
+O convite do profissional liga uma conta a `professionals.user_id`. A migração cria duas funções só para o
+`service_role`: `public.ligar_conta_ao_profissional(uuid, uuid, uuid, uuid)` (o convite numa transação: membro e
+ligação juntos, ou nada; trava por loja e conta e recusa, com 23505, a conta que já está em outra ficha da loja,
+mesmo com dois convites ao mesmo tempo) e `public.revogar_acesso_do_profissional(uuid, uuid, uuid, uuid)` (pega a
+mesma trava, solta a conta e remove o membro que era apenas `professional` e que nenhuma outra ficha usa). Não há
+índice único: a conta do DONO primário (`shops.owner_id`) pode estar em mais de uma ficha da loja (Google
+Contatos), e essa é a única exceção da função.
+
+- **Diagnóstico (informativo, não bloqueia):** quantas contas estão em mais de uma ficha da mesma loja. Esperado:
+  só a conta do dono. Outra conta aparecendo é herança de escrita direta e não impede a migração.
+
+  ```sql
+  SELECT p.shop_id, p.user_id, count(*) AS fichas, (p.user_id = s.owner_id) AS e_o_dono
+    FROM public.professionals p JOIN public.shops s ON s.id = p.shop_id
+   WHERE p.user_id IS NOT NULL
+   GROUP BY p.shop_id, p.user_id, s.owner_id HAVING count(*) > 1
+   ORDER BY e_o_dono, fichas DESC;
+  ```
+
+- **Ordem:** a migração ANTES do app (o app novo chama as duas funções; sem elas o convite e a revogação do
+  acesso falham). Depois, regere a ACL do corte (Etapa 4): entram as duas funções.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003120-desfaz-profissional-conta-unica.sql` (antes, o servidor
+  precisa voltar: ele chama as funções). O roteiro de ACL do corte tem de ser o da versão anterior (ou sem as
+  linhas das duas funções).
+- **Limite aceito:** dono e administrador ainda gravam `professionals.user_id` direto pela API (política
+  "Pro: owner write"); a regra "uma conta, uma ficha" vale só pelas funções.
+
+### 1.36 Posse do número do WhatsApp da Meta (migração 003122, B2)
+
+Um `phone_number_id` não-vazio passa a caber em uma linha só de WhatsApp (índice único) e a linha ganha
+a posse provada: quando, por qual WABA e por qual usuário. Quem prova é o servidor, ao salvar as
+credenciais e ao testar a conexão, perguntando à Graph API, com o token da loja, se o número está no WABA.
+O webhook da Meta só entrega mensagem para linha com posse provada. As linhas que já existem ficam
+**a confirmar**: a migração não as marca como provadas. A **prova em lote** (passo 3 abaixo) prova de uma
+vez, com o token já salvo de cada loja, as que a Meta confirmar. Trocar o número, o WABA ou o token da
+linha sem prova nova na mesma gravação apaga a posse (o gatilho faz isso para qualquer um). Sessão direta
+de administrador no banco passa pelo gatilho: não use para marcar posse sem prova.
+
+- **Antes do push:** pré-voo, passo 36: `ids_repetidos = 0`. Se der mais, confirme com as lojas de quem é
+  o número e limpe o id da linha errada; a migração para sem mudar nada enquanto houver repetido.
+- **Ordem exata, em horário de pouco movimento:**
+  1. Aplicar a migração 003122. Entre ela e o app novo nada muda para a loja: o app antigo não olha a
+     posse.
+  2. Subir o app novo. **A partir daqui, mensagem para número "a confirmar" não é entregue** (pelo app da
+     plataforma a Meta recebe 200 e não reenvia): é a janela, e ela dura até o passo 3 terminar. Se o
+     deploy permitir subir o app novo antes de virar o tráfego, rode o passo 3 contra ele antes da
+     virada: a janela some.
+  3. Logo em seguida, a prova em lote, até o cursor voltar vazio. Quem chama: o serviço, com a chave
+     service_role lida do ambiente (nunca colada no terminal), ou a dona da plataforma logada com o
+     segundo fator. É reexecutável: rodar de novo só reconfere as que ficaram a confirmar.
+
+     ```sh
+     set -eu
+     cursor=null
+     esperas=0
+     passada=1
+     voltar=false
+     while :; do
+       # -f: erro de HTTP (401/403/5xx, tempo esgotado) para o laço em vez de recomeçar do começo
+       r=$(curl -fsS -X POST "$BRIZU_URL/api/internal/whatsapp/prova-de-posse" \
+         -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
+         -d "$(jq -cn --argjson c "$cursor" '{depois: $c}')")
+       [ "$(echo "$r" | jq -r '.ok')" = true ] || { echo "falhou: $r"; exit 1; }
+       echo "$r" | jq '.data | {conferidas, provadas, aConfirmar, interrompidaPelaMeta, voltarDoComeco, comTokenEmTextoPuro}'
+       parou=$(echo "$r" | jq -r '.data.interrompidaPelaMeta')
+       [ "$(echo "$r" | jq -r '.data.voltarDoComeco')" = true ] && voltar=true
+       cursor=$(echo "$r" | jq -c '.data.proximo')
+       if [ "$parou" = true ]; then
+         # a Meta segue fora por 30 min: pare, registre e rode de novo mais tarde (é reexecutável)
+         esperas=$((esperas + 1)); [ "$esperas" -le 6 ] || { echo "Meta fora do ar"; exit 1; }
+         sleep 300; continue
+       fi
+       esperas=0
+       [ "$cursor" = null ] || continue
+       # fim da varredura: houve falha passageira nela? nova passada do começo, até 3 passadas
+       [ "$voltar" = true ] || break
+       passada=$((passada + 1)); [ "$passada" -le 3 ] || { echo "falha passageira em 3 passadas"; break; }
+       voltar=false; sleep 60
+     done
+     ```
+
+     Cada chamada prova até 25 lojas, uma por vez, com meio segundo entre elas, e para perto de 50 s devolvendo o
+     cursor (o laço segue dele). `interrompidaPelaMeta`
+     quer dizer que a Meta parou de responder (fora do ar ou limite estourado): o laço espera 5 minutos e
+     retoma do mesmo ponto. `voltarDoComeco` quer dizer que alguma loja da chamada ficou a confirmar por
+     falha passageira (`indisponivel` ou `mudou_durante`); como o cursor segue adiante, o laço faz uma nova
+     passada do começo ao fim da varredura (até 3), para essas lojas terem nova tentativa. O relatório lista as que ficaram a confirmar com a loja, o motivo e só os 4
+     últimos dígitos do número.
+
+  4. Conferir quantas ficaram a confirmar:
+
+     ```sql
+     select shop_id from public.integration_providers
+      where kind = 'whatsapp' and enabled
+        and coalesce(config->>'phone_number_id', '') <> ''
+        and phone_ownership_verified_at is null;
+     ```
+
+  5. Anotar a pendência dos tokens em texto puro: o relatório traz `comTokenEmTextoPuro` (quantas linhas
+     de WhatsApp da Meta ainda guardam o token em `secret_refs`, só a contagem). A prova não move
+     credencial de lugar; essas lojas seguem funcionando (o envio lê o texto puro como linha antiga) e o
+     token vai para o cifrado quando a dona salvar as credenciais de novo. A mesma contagem no banco:
+
+     ```sql
+     select count(*) from public.integration_providers
+      where kind = 'whatsapp' and provider = 'cloud_api'
+        and coalesce(secret_refs->>'access_token', '') <> '';
+     ```
+
+     Não bloqueia o deploy. Saída: a dona salva de novo, ou uma fatia futura de migração de credenciais.
+
+- **Critério de aceite:** a consulta do passo 4 devolve zero linhas, ou cada loja que sobrou está no
+  relatório com um motivo explicado: `token_invalido`, `token_ilegivel`, `nao_pertence` ou
+  `dados_incompletos` (inclusive id antigo com espaço em volta) são da loja (avise a dona para salvar as
+  credenciais da Meta de novo; até lá ela não recebe, e o painel mostra o aviso "a confirmar");
+  `sem_permissao` também é da loja, mas salvar com o mesmo token não basta: ela gera um token do System
+  User com a permissão `whatsapp_business_management` e salva de novo; `indisponivel` e `mudou_durante` pedem rodar o passo 3
+  de novo. Sobrou loja sem motivo explicado: pare e investigue antes de liberar.
+- **Se der diferente:** a migração é uma transação só; um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003122-desfaz-posse-do-numero-whatsapp.sql` apaga o
+  gatilho, o índice e as colunas. Volte o app ANTES. A função do gatilho fica no esquema private, fora da
+  ACL do corte. **O app antigo lê o token da Meta só de `secret_refs`**, e o app novo o grava só cifrado em
+  `credentials_enc`: depois de voltar o app, as lojas que salvaram a Meta no app novo ficam sem envio até
+  salvarem o token de novo, digitando-o. A lista sai de `select shop_id from public.integration_providers
+where kind = 'whatsapp' and not (secret_refs ? 'access_token') and credentials_enc ? 'accessToken'`.
+
+### 1.37 Matriz de papéis: o servidor fecha eventos de falta, pacotes vendidos e a prévia do caixa (migração 003125, R59 itens 12 a 14)
+
+Muda políticas e GRANTs,
+cria três rotinas e troca o corpo de `dz23_close_cash_session` (mesmo resultado). Não muda dado.
+
+- Eventos de falta (`barber_no_show_events`): só a dona lê (`public.brizu_dona_da_loja`, o mesmo
+  predicado da tela /admin/protecao). Saem "members read no_show" e "owners write no_show" (esta só dava
+  leitura ao admin; não há GRANT de escrita).
+- Pacotes vendidos (`client_packages`): vender e cancelar só a gestão (`is_shop_manager`); ninguém
+  apaga (REVOKE DELETE); UPDATE só da coluna `status`, e o saldo (`sessions_used`) só anda por
+  `consume_package_session`.
+- Caixa: a conta do esperado vai para `private.brizu_esperado_do_caixa`, usada pelo fechamento e pela
+  prévia nova `public.brizu_previa_do_caixa` (só a equipe que opera o caixa).
+
+Ordem: a migração ANTES do app novo (a tela do caixa chama `brizu_previa_do_caixa`; sem ela a prévia
+mostra a ressalva "Não foi possível conferir o esperado agora" e o fechamento continua). O app antigo segue
+funcionando com a migração: a recepção perde vender e cancelar pacote, que a tela dela já não oferecia, e a
+prévia antiga continua saindo sem as vendas em dinheiro para quem não é a dona, até a troca do app.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): as duas rotinas
+  públicas novas (`brizu_dona_da_loja` e `brizu_previa_do_caixa`) entram em
+  `scripts/cutover/reconciliar-acl-funcoes.sql`. A `private.brizu_esperado_do_caixa` fica fora por desenho
+  (o gerador cobre só `public`); o EXECUTE dela é tirado de todos na própria migração.
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s nas tabelas); um erro
+  não deixa nada pela metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003125-desfaz-matriz-de-papeis.sql` devolve as políticas,
+  os GRANTs e o `dz23_close_cash_session` de antes e apaga as três rotinas. Volte o app ANTES (a tela do
+  caixa chama a prévia). Depois, regere a ACL do corte a partir do banco
+  (`gerar-reconciliar-acl-funcoes.sql`) ou volte o commit: o `reconciliar-acl-funcoes.sql` deste commit
+  cita as rotinas novas e falha sem elas.
+
+### 1.38 Dezoito rotinas sem chamador perdem o EXECUTE do navegador (migração 003140, limpeza)
+
+Dezoito funções de `public` (clube, fichas técnicas de beleza, o onboarding e o atendimento antigos do
+WhatsApp, `dz23_record_cash_entry`, `dz23_replace_professional_schedule`, `dz23_set_client_archived`,
+`check_slot_conflict`, `request_refund`, `create_shop_with_owner` e outras; a lista está no cabeçalho da migração) tinham EXECUTE para `authenticated` e nenhum chamador:
+nem o app, nem outra função, política ou gatilho. A migração só faz REVOKE de `PUBLIC`, `anon` e
+`authenticated`; **não apaga nada** (apagar é decisão da dona depois da homologação) e o `service_role`
+mantém o que tinha. Ficam de fora `save_professional_with_services` (sai no gatilho de `professionals.user_id`)
+e `brizu_definir_feriados_fechados` (invoker; os testes de paridade a executam como `authenticated`).
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): as dezoito deixam
+  de ter `authenticated` em `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Depois da migração:** o passo 4 do `pos-voo-migracoes.sql` dá ERRO se alguma ainda for executável.
+- **Quando uma tela voltar a usar uma delas:** migração própria com o GRANT, e o chamador (arquivo) entra em
+  `tests/unit/rotinas-expostas.json`; sem isso o teste `rotinas-expostas` reprova.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003140-desfaz-revoga-rotinas-sem-chamador.sql` devolve o
+  GRANT a `authenticated`. Depois, regere a ACL do corte ou volte o commit.
+
+### 1.39 Migrações 002410 e 002850: a 002410 ganhou rollback, a 002850 fica sem, por desenho
+
+Levantamento M10 (24/12), lendo as duas migrações que a D9 deixou sem rollback:
+
+- **002410, fila de mídia do WhatsApp:** só CRIA objetos (a tabela `whatsapp_media_pedidos`, cinco funções e a
+  rotina `brizu-expirar-pedidos-de-midia`). A volta é simples e está em
+  `docs/deploy/rollback/20261124002410-desfaz-fila-de-midia-whatsapp.sql`: desagenda a rotina, apaga as cinco
+  funções e a tabela. Volte o app ANTES (o envio de mídia chama as funções). Perde só o registro dos pedidos
+  (aberto some; o anexo sobra no bucket e sai pela retenção); as mensagens já enfileiradas seguem. Depois, regere a
+  ACL do corte. A versão saiu de `sem-rollback-por-desenho.txt` e o ensaio de volta passa a cobri-la.
+- **002850, rotinas agendadas do app (R45):** NÃO tem rollback simples, e por isso continua em
+  `sem-rollback-por-desenho.txt`. A parte de esquema volta (apagar as oito funções e desagendar as nove rotinas
+  `brizu-lembretes`, `brizu-pedidos-de-avaliacao`, `brizu-sofia-insights`, `brizu-sofia-conteudo`,
+  `brizu-sofia-alertas-retorno`, `brizu-sofia-backtest-retorno`, `brizu-fila-da-sofia`, `brizu-blog` e
+  `brizu-limpeza-plataforma`), mas a migração também (1) desagenda do `cron.job` as rotinas do legado que chamam a
+  MESMA rota com outro nome (o comando delas não está no repositório e não dá para recriar) e (2) expira as
+  respostas antigas da Sofia que estavam na fila (`brizu_expirar_fila_da_sofia_antiga`: é dado, não esquema).
+  Voltar a "nada agendado" deixaria o app sem lembretes, pedidos de avaliação, respostas da Sofia e faxina. A volta
+  é o backup do passo 3.2.
+
+### 1.40 Fichas de saúde fechadas para o navegador (migração 003142, ALTO, LGPD art. 11)
+
+Dezenove tabelas de ficha e de saúde do protótipo (anamnese, alergias, histórico químico, fotos antes e depois,
+mapas de cílios e sobrancelhas, unhas, fórmulas de cor, protocolos; a lista está no cabeçalho da migração)
+tinham SELECT, INSERT, UPDATE e DELETE para `authenticated` e RLS por `is_shop_member`, que inclui o
+profissional e a recepção: pela API direta qualquer membro lia e gravava a ficha de saúde de todos os clientes
+da loja. O bucket privado `before-after` tinha a mesma regra. A migração faz REVOKE ALL das 19 tabelas de
+`PUBLIC`, `anon` e `authenticated` e fecha as quatro políticas do bucket (`USING`/`WITH CHECK (false)`, sem DROP).
+O `service_role` e o dono ficam: a exportação, a anonimização e o descarte da LGPD seguem. `client_consents`
+fica fora. Nenhuma tela usa as tabelas; as telas de ficha virão por RPC, com regra de papel própria.
+
+- **Antes do push:** nada a conferir em dados. Não muda dado. A migração PARA (sem mudar nada) se existir, em
+  `storage.objects`, outra política fora das quatro `DZ23 before-after member` que cite o bucket `before-after`
+  (criada pelo painel, por exemplo): revise-a e feche-a antes de aplicar de novo. Também PARA se o bucket `before-after` estiver público
+  (`storage.buckets.public`), o que serviria os arquivos sem passar por política.
+- **Depois da migração:** o passo 5 do `pos-voo-migracoes.sql` dá ERRO se alguma tabela ainda for acessível ao
+  navegador ou se uma política do bucket ainda abrir acesso.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003142-desfaz-fecha-fichas-de-saude.sql` devolve o GRANT e as
+  políticas. ATENÇÃO: isso REABRE as fichas a qualquer membro da loja pela API; só se uma tela depender disso.
+
+### 1.41 A observação da ficha sai de `clients`, e o e-mail da equipe deixa de ligar conta (migração 003143)
+
+- **O que muda:** a observação vai de `clients.notes` para `brizu_observacoes_da_ficha`, que só a equipe da loja
+  lê (o cliente com conta lia a própria linha de `clients` pela API). A coluna antiga fica vazia e recusa texto
+  novo; o DROP é de outra migração. O e-mail digitado pela equipe não liga mais a ficha a uma conta: só o que o
+  próprio cliente informou no agendamento, e com a posse provada pela conta.
+- **Antes do push:** conte as fichas com observação e guarde o número:
+  `select count(*) from public.clients where btrim(coalesce(notes, '')) <> '';`
+- **Ordem:** migração primeiro, app logo depois. Entre uma e outro, o app antigo não mostra a observação e, ao
+  salvar uma ficha com observação, responde "Nada foi salvo. Atualize a página para gravar a observação."
+- **Trava:** a migração segura `clients` enquanto move os textos (`lock_timeout` de 10 s). Se não conseguir a
+  trava, nada é aplicado: rode de novo fora do horário de movimento.
+- **Depois da migração:** o passo 6 do `pos-voo-migracoes.sql` responde "ok" com o mesmo número de fichas.
+- **Efeito esperado:** ficha que já tinha e-mail e ainda não estava ligada a uma conta passa a se ligar só pelo
+  telefone provado. As que já estavam ligadas continuam ligadas.
+- **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003143-desfaz-observacao-da-equipe.sql`
+  devolve os textos a `clients.notes`. Depois, regere a ACL do corte ou volte o commit.
+
+### 1.42 "Vou comparecer" pela conta sem criar link (migração 003151)
+
+Em Meus agendamentos, a conta logada confirma presença por `brizu_confirmar_presenca_do_cliente`: a posse é o
+predicado `eh_agendamento_do_usuario` (ficha da conta ou agendamento feito logado; a equipe da loja não passa), a
+linha é travada (toque duplo dá uma só confirmação) e nenhum link do horário é criado. A versão anterior do app
+criava, a cada confirmação, um link descartável em `private.brizu_links_do_horario`; a migração REVOGA os que
+já existem (`revogado_em`; nada é apagado) pela regra "criado em até 2 segundos antes da própria confirmação":
+link de lembrete é criado muito antes e não entra.
+
+- **Ordem:** aplique a migração ANTES de subir o app novo (o app novo chama a função). Com o app antigo no ar a
+  função nova só fica sem uso.
+- **Antes do push:** nada a conferir em dados.
+- **Depois da migração:** o aviso `links órfãos de presença revogados: N` diz quantos foram revogados (em produção
+  esperado 0, pois o caminho antigo só existiu em teste).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003151-desfaz-confirmar-presenca-do-cliente.sql` remove as duas
+  funções (volte o app antes). O descarte não se desfaz.
+
+### 1.43 Fuso sugerido pelo município e confirmado pela loja (migração 003260)
+
+Só acrescenta: o fuso de cada município, as colunas `fuso_escolhido` e `fuso_confirmado_em` em `shops`, um
+gatilho e a função `brizu_confirmar_fuso_da_loja`. Não muda `shops.timezone` nem bloqueia agendamento.
+
+- **Ordem:** a migração ANTES do app novo (o painel passa a ler as duas colunas; sem elas a loja não carrega).
+- **Lojas que já existem:** as que têm município definido com o mesmo relógio de Brasília saem confirmadas. As
+  outras respondem à pergunta em Configurações.
+- **Depois da migração:** quantas lojas ainda vão responder:
+  `select count(*) from public.shops where fuso_confirmado_em is null;`
+- **ACL do corte:** entra `brizu_confirmar_fuso_da_loja` (só `authenticated`) em
+  `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003260-desfaz-fuso-sugerido-e-confirmado.sql`. Perde as respostas das lojas.
+
+### 1.44 Duas rotinas e cinco tabelas sem chamador perdem o acesso do navegador (migração 003144, limpeza)
+
+`public.complete_barber_onboarding(uuid)` só é chamada por `public.brizu_assistente_publicar`, que é
+SECURITY DEFINER (executa como dono), e `public.beauty_team_has_dependencies(uuid, uuid[])` não tem chamador
+nenhum. Cinco tabelas com dado de cliente (`coupon_redemptions`, `marketplace_leads`, `recovery_log`, `referrals`,
+`subscriptions`) não têm uso no app e nenhum leitor que dependa do privilégio de
+quem chama (conferido no banco). A migração só faz REVOKE de `PUBLIC`, `anon` e `authenticated` (o `service_role` e o
+dono ficam; nada é apagado) e prova na própria transação. O selo de assinante da agenda continua: ele vem de
+`brizu_clientes_com_clube`, SECURITY DEFINER. O registro `tests/unit/rotinas-expostas.json` passa a exigir, no
+chamador "sql", um objeto de banco de verdade (função, política, gatilho ou view que chama a rotina), e dá erro se
+esse objeto for apagado numa migração posterior.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4).
+- **Depois da migração:** o passo 4 do `pos-voo-migracoes.sql` cobre as 20 rotinas e o passo 7 as cinco tabelas.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003144-desfaz-revoga-rotinas-e-tabelas-sem-chamador.sql` devolve os
+  privilégios. ATENÇÃO: reabre dado de cliente à API direta; só se uma tela depender disso.
+
+### 1.45 Conta por e-mail numa leitura (migração 003152, R63 lote 2)
+
+Quatro caminhos do servidor perguntavam "esse e-mail já tem conta?" varrendo o Auth com `listUsers`: três liam só a
+primeira página (200 a 1.000 contas) e o acesso do profissional parava em 20 páginas, e todos tratavam erro de leitura
+como "não existe". Passam a chamar `public.brizu_conta_por_email` (só `service_role`): e-mail normalizado dos dois
+lados, conta apagada não conta, e-mail com conta comum e SSO devolve a comum. Erro de leitura agora PARA a operação.
+
+- **Ordem:** aplique a migração ANTES de subir o app novo (o app novo chama a função).
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003152-desfaz-conta-por-email.sql` remove a função (volte o app antes).
+
+### 1.46 Um atendimento, uma receita, no dia da loja (migração 003148)
+
+Concluir o atendimento e cobrar na comanda lançava duas receitas, e das 21h em diante (Brasília) a receita caía
+no dia seguinte. A migração liga a comanda ao atendimento (`brizu_abrir_comanda_do_atendimento`), deixa uma
+receita por atendimento (índice único), guarda em `brizu_historico_do_livro` o que a comanda muda ou tira do
+livro, e usa o fuso da loja no dia do lançamento. Não corrige o passado.
+
+- **Antes do push:** pré-voo, passo 37: as duas linhas com `repetidos = 0` (com mais, a migração PARA sem mudar
+  nada). Rode também `docs/deploy/relatorio-receita-do-atendimento.sql` (só leitura) e guarde a saída: é o que a
+  dona da loja precisa para decidir sobre as receitas em dobro e os dias trocados de antes.
+- **Ordem:** a migração ANTES do app novo (os botões "Abrir comanda" chamam a função). O app antigo segue
+  funcionando com ela: comanda avulsa e conclusão continuam como eram, e o lançamento manual sem data passa a
+  cair no dia da loja.
+- **Depois:** regere a ACL do corte (Etapa 4): entra `brizu_abrir_comanda_do_atendimento`.
+- **Voltar atrás:** volte o app ANTES e rode
+  `docs/deploy/rollback/20261124003148-desfaz-uma-receita-por-atendimento.sql`. Volta a receita em dobro; os
+  lançamentos já gravados ficam como estão, e a tabela do histórico só sai se estiver vazia.
+
+### 1.47 O que já foi pago online desconta na comanda (migração 003149)
+
+A comanda pedia o total cheio de quem já tinha pago o sinal pelo site, e o caixa esperava em dinheiro um valor que
+nunca passou pela gaveta. A migração guarda em `pago_online_cents` (comandas e livro) quanto do total veio online:
+é parte do valor, nunca soma. O caixa espera só o resto. Cancelar o atendimento ou marcar falta cancela junto a
+comanda aberta que só tem o serviço dele. Não corrige comandas já fechadas.
+
+- **Antes do push:** nada a conferir em dados. Exige a 003148.
+- **Ordem:** a migração ANTES do app novo: a tela lê a coluna e chama `brizu_pago_online_da_comanda`. A tela
+  antiga (aba ou aplicativo aberto desde antes) segue fechando comanda sem pagamento online; com ele o banco
+  recusa e nada é cobrado errado: basta recarregar.
+- **Depois:** regere a ACL do corte (Etapa 4): entra `brizu_pago_online_da_comanda` e muda a assinatura de
+  `dz23_close_comanda`.
+- **Voltar atrás:** feche antes os caixas abertos (sem a migração, o esperado em dinheiro volta a contar a parte
+  paga online das comandas já fechadas nessa sessão) e as comandas abertas com pagamento online (voltam a pedir o
+  total cheio), volte o app e rode `docs/deploy/rollback/20261124003149-desfaz-pago-online-na-comanda.sql`. Se
+  sobrar alguma comanda dessas, ele avisa com os ids e segue: numa emergência a volta não pode travar.
+
+### 1.48 Registros internos fechados ao navegador (migração 003159)
+
+Seis tabelas de registro interno eram legíveis por todo membro da loja (profissional e recepção inclusos) pela API:
+`whatsapp_message_logs` (telefone, nome e trecho da mensagem; estava no realtime), `whatsapp_audit_logs`, `integration_logs`
+(plano, vencimento e ids da assinatura; o INSERT também era de qualquer membro), `audit_logs`, `error_logs` (pilha e contexto do
+servidor) e `ai_usage_logs`, em que as linhas SEM loja eram legíveis por qualquer conta autenticada, cliente inclusive. Nenhuma tela
+lê nem grava essas tabelas com a sessão da pessoa (as da plataforma leem por `supabaseAdmin` depois de `assertSuperAdmin`), então
+a migração as fecha POR COMPLETO: apaga as políticas, tira todo privilégio de `PUBLIC`, `anon` e `authenticated` (tabela e coluna),
+deixa a RLS ligada com zero políticas e tira `whatsapp_message_logs` da publicação `supabase_realtime`. `service_role`, funções
+SECURITY DEFINER e o dono seguem gravando. Se uma tela da dona precisar desse histórico, ela ganha uma RPC própria (ou a política
+nasce junto com a tela). A migração prova tudo na própria transação e para se algo estiver diferente. Vem DEPOIS do commit de
+aplicativo que passou o registro de uso de IA do chat e o aviso de falha no envio de mídia para o servidor (esses dois já eram
+negados pela sessão).
+
+- **Antes do push:** nada a conferir em dados.
+- **Depois da migração:** o passo 10 do `pos-voo-migracoes.sql` responde `ok: 6 registros internos fechados ao navegador`. Nada muda
+  na ACL de funções (a migração não cria nem altera função).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003159-desfaz-fecha-registros-internos.sql` devolve as políticas, os privilégios e
+  a publicação do schema inicial. ATENÇÃO: reabre telefone, mensagem, assinatura e pilhas de erro à API direta (e as linhas de IA
+  sem loja a qualquer conta); só se uma tela depender disso.
+
+---
+
+### 1.49 Prontidão gravada, cursor nas buscas e cidades da vitrine (migração 003150, R58 F1)
+
+Cria `private.brizu_prontidao_loja` (a prontidão de cada loja e o instante em que ela pode virar sozinha),
+os gatilhos que a recalculam nas sete tabelas que a regra lê, a rotina `brizu-reavaliar-prontidao` (a cada
+15 min) e troca a leitura da view do catálogo, de `marketplace_shops` e de `brizu_catalogo_atende_no_dia`:
+a linha vale até o prazo; depois, ou sem linha, a função (o valor exato). As buscas ganham `_cursor`,
+`tem_mais` e `proximo_cursor` (o `_page` continua aceito); entra `brizu_cidades_do_catalogo`.
+
+- **Antes do push:** contar as lojas: `select count(*) from public.shops;`. Até 2.000, a própria migração
+  preenche (cerca de 10 ms por loja, dentro do prazo de 180 s por comando). Acima disso ela só avisa
+  (NOTICE) e não preenche: a leitura fica exata pela função, com o custo de antes, até o passo abaixo.
+- **Depois da migração, acima de 2.000 lojas:** rodar em laço, cada chamada uma transação, até devolver 0:
+  `select public.brizu_reavaliar_prontidao(2000);` (cada chamada trava no máximo 2.000 linhas por alguns
+  segundos; quem mexer numa dessas lojas no mesmo instante espera esse tempo). Conferir:
+  `select count(*) from public.shops s where not exists (select 1 from private.brizu_prontidao_loja pr where pr.shop_id = s.id);`
+  tem de dar 0.
+- **Rotina:** `select public.brizu_agendar_reavaliacao_prontidao();` tem de devolver true (sem pg_cron ela só
+  avisa; a verificação `supabase/verificacoes/deploy-rotinas-agendadas.sql` cobra a rotina). Depois, regere
+  a ACL do corte (Etapa 4): as rotinas públicas novas (`brizu_reavaliar_prontidao`,
+  `brizu_agendar_reavaliacao_prontidao`, `brizu_cidades_do_catalogo`) e as duas buscas com assinatura nova
+  entram em `scripts/cutover/reconciliar-acl-funcoes.sql`. As `private.*` ficam fora por desenho (o gerador
+  cobre só `public`); o EXECUTE delas é tirado de todos na própria migração.
+- **Paridade (pós-voo):** `select count(*) from private.brizu_prontidao_loja pr where pr.reavaliar_em > now()
+and pr.pronta is distinct from public.dz23_shop_ready_for_booking(pr.shop_id);` tem de dar 0.
+- **Ordem com o app:** a migração vem antes ou junto do app; o app atual chama as buscas por nome de
+  argumento e continua funcionando (o `_cursor` tem padrão nulo).
+- **Se der diferente:** uma transação só (`lock_timeout` de 5 s para os gatilhos e as views): um erro não
+  deixa nada pela metade. Se a trava estourar, veja quem segura (uma rotina do pg_cron ou uma sessão com
+  transação aberta) e rode de novo quando ela terminar:
+  `select pid, application_name, state, now() - xact_start as ha, left(query, 80) from pg_stat_activity where xact_start < now() - interval '5 seconds' order by xact_start;`.
+- **Mudar a regra da prontidão depois:** toda migração que recriar `dz23_shop_ready_for_booking`,
+  `shop_ready_for_bookings`, `brizu_plano_acesso`, `brizu_recurso_liberado`, `get_effective_plan` ou
+  `dz23_vertical_for_business_type` chama `private.brizu_invalidar_prontidao()` na mesma migração
+  (`tests/unit/prontidao-gravada.test.ts` cobra).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003150-desfaz-prontidao-gravada-e-cursor.sql` volta as
+  leituras à função, as buscas à assinatura sem `_cursor` (mesmos GRANT), tira as cidades, a rotina, os
+  gatilhos e a tabela. Volte o app ANTES se ele já chamar `_cursor` ou as cidades. Depois, volte o commit
+  antes de rodar qualquer checagem: a ACL do corte, o passo 8 do pós-voo, a versão no pré-voo e a rotina em
+  `pre-checagens.sql` e `deploy-rotinas-agendadas.sql` só valem com a 3150 aplicada e reprovariam sem ela.
+
+### 1.50 Comissões somadas e pagas no banco (migração 003146, R63 itens 5 e 6)
+
+Cria quatro rotinas de `public` (`brizu_comissoes_resumo`, `brizu_comissoes_minhas`, `brizu_comissoes_lista` e
+`brizu_comissoes_pagar_todas`) e muda três regras. Não muda índice nem dado:
+
+- **régua da dona:** leitura de `commissions`, leitura e inclusão em `finance_entries` e `finance_categories`, e
+  `dz23_pay_commissions` passam de `is_shop_primary_owner` para `brizu_dona_da_loja` (a dona principal ou o
+  membro com papel `owner`), a mesma das telas. Antes, o sócio abria a tela e não via nada;
+- **excluir profissional:** o gatilho `professionals_05_historico_nao_se_apaga` recusa o DELETE de quem tem
+  atendimento ou comissão (antes, a comissão pendente sumia por cascata). Excluir a loja inteira continua passando.
+
+Ordem: a migração ANTES do app novo (as duas telas de comissões só leem por estas rotinas). O app antigo segue
+funcionando com a migração.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4): as quatro rotinas entram
+  em `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **O que a dona vai notar:** quem tinha mais de 500 comissões passa a ver um total pendente MAIOR do que antes.
+  É o valor certo: a tela antiga somava só as 500 mais recentes, e as pendências antigas ficavam de fora.
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s nas tabelas); um erro não deixa
+  nada pela metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003146-desfaz-comissoes-somadas-no-banco.sql` apaga as quatro
+  rotinas e o gatilho e devolve as políticas e o pagamento só à dona principal. Volte o app ANTES. Depois, regere a ACL do corte ou volte o commit.
+
+### 1.51 Na troca de dona, a anterior sai da equipe e a nova entra (migração 003158, R63, ALTO)
+
+Cria o gatilho `shops_50_troca_de_dona_na_equipe`: quando `shops.owner_id` é gravado, por qualquer caminho, a linha de
+papel `owner` da dona anterior naquela loja sai de `shop_members` e a nova entra como `owner`, na mesma transação. Antes,
+a anterior continuava na equipe e seguia vendo o dinheiro da loja e pagando comissão. Não muda dado existente.
+
+Ordem: a migração ANTES do app novo (o servidor novo só grava `owner_id` e conta com o gatilho para a equipe). O app
+antigo segue funcionando com a migração.
+
+- **Antes do push:** passo 38 do `pre-voo-migracoes.sql`. Se `membros_owner` for maior que zero, confirme com cada
+  loja quem é sócio e quem é ex-dona, e tire a ex-dona da equipe; comece por `ex_donas_no_registro`.
+- **Se a dona anterior deve continuar na loja:** a nova dona a inclui de novo em Acessos, com o papel certo.
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s); um erro não deixa nada pela
+  metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003158-desfaz-troca-de-dona-na-equipe.sql`. Volte o app ANTES. Quem
+  já saiu da equipe continua fora, e a cada troca a ex-dona volta a ter de sair à mão.
+
+### 1.52 As funções do plano em PL/pgSQL (migração 003160, R58)
+
+`get_effective_plan`, `brizu_plano_acesso` e `brizu_recurso_liberado` (a de `private`) passam de `sql` para
+`plpgsql`, com as mesmas consultas: o Postgres guarda o plano na sessão em vez de refazê-lo a cada chamada. A
+resposta não muda (`tests/sql/plano-em-plpgsql.sql` compara as duas versões). Permissões e assinaturas ficam.
+
+- **Depois da migração:** ela invalida a prontidão gravada (regra do item 1.49). Até a rotina passar, a leitura
+  usa a função, com o valor exato. Com mais de 2.000 lojas, rode o laço do item 1.49.
+- **Escritas paradas:** a invalidação trava a tabela da prontidão até a migração terminar; quem mexer em
+  serviço, equipe, horário, plano ou dados de uma loja nesse instante espera. Medido com 10 mil lojas: menos de 1 s. Aplique fora do pico.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 5 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003160-desfaz-plano-em-plpgsql.sql`; o app não muda.
+
+### 1.53 Bloqueio que repete toda semana, e bloqueio pela gerência (migração 003180)
+
+- **O que muda:** a loja lança a folga fixa uma vez (`brizu_bloqueios_semanais`) e o banco cria uma linha por data
+  em `barber_schedule_blocks`, 12 meses à frente. Gerente passa a lançar e remover bloqueio; recepção continua sem.
+  Pela API ninguém grava mais motivo com a marca do sistema (`gcal:`, `feriado...:`, `dia_fechado:`).
+- **Ordem:** migração primeiro, app depois. O app antigo segue funcionando com o banco novo.
+- **Rotina nova:** `brizu-bloqueios-semanais`, todo dia às 05:07 UTC. A migração já agenda; se a verificação
+  `deploy-rotinas-agendadas.sql` reclamar, rode `select public.brizu_agendar_bloqueios_semanais();` (tem de devolver
+  true). Parada, nada fecha errado: as folgas já criadas valem por até 12 meses.
+- **Depois da migração:** o passo 9 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** volte o app ANTES. `docs/deploy/rollback/20261124003180-desfaz-bloqueio-semanal.sql` tira a
+  repetição e mantém as datas já criadas como bloqueios avulsos. Depois, regere a ACL do corte ou volte o commit.
+
+### 1.54 Comprovante do sinal pago (migração 003270)
+
+O cliente pagava o sinal e não tinha nada para guardar. `brizu_comprovante_do_sinal(agendamento)` e
+`brizu_agendamentos_com_comprovante(ids)` (só `authenticated`) devolvem o comprovante da própria conta, sem id do
+provedor e com o estorno à vista. Leva CNPJ e razão social do estabelecimento quando cadastrados (a razão social de
+MEI antiga perde o CPF do fim do nome no banco); a frase "não é nota fiscal" mora num lugar só do app
+(`src/lib/cliente/comprovante.ts`).
+
+- **Ordem:** a migração ANTES do app novo (a tela chama as funções). Sem ela o botão não aparece (a lista volta vazia).
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003270-desfaz-comprovante-do-sinal.sql` remove as funções (volte o app antes).
+
+### 1.55 Comprovante do sinal para quem pagou sem conta (migração 003271)
+
+`brizu_comprovante_do_convidado(agendamento, loja, ficha)`, só `service_role`: a tela do pagamento prova a posse pelo
+token que já existe (2 horas, só na sessão do navegador de quem agendou) e o servidor passa a loja e a ficha que
+saíram do token. Devolve o MESMO comprovante da conta (`private.brizu_montar_comprovante`, migração 003270).
+
+- **Ordem:** a migração ANTES do app novo. Depende da 003270.
+- **Antes do push:** nada a conferir em dados. Não muda dado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003271-desfaz-comprovante-do-convidado.sql` remove a função (volte o app antes).
+
+### 1.57 O mês do Financeiro somado no banco e régua da dona (migração 003153, R63)
+
+Cria duas rotinas de `public` (`brizu_financeiro_do_mes` e `brizu_financeiro_lancamentos`) e muda duas regras. Não
+muda índice nem dado:
+
+- **régua da dona:** Recebimentos, Pagamentos e a receita pela Sofia passam para `brizu_dona_da_loja` (a dona
+  principal ou o membro com papel `owner`). Antes, o sócio era recusado;
+- **percentual de comissão:** `professionals` e `services` só aceitam de 0 a 100 (`NOT VALID`: o dado antigo não
+  trava a migração).
+
+Ordem: a migração ANTES do app novo (`/admin/financeiro` só lê por estas rotinas). O app antigo segue funcionando.
+
+- **Antes do push:** passo 39 do `pre-voo-migracoes.sql` (percentuais de comissão fora de 0 a 100; esperado 0) e o
+  passo 38: o membro com papel `owner` passa a ver Recebimentos e Pagamentos, inclusive a ex-dona de uma troca antiga
+  que ainda esteja na equipe. Confirme cada nome e tire a ex-dona ANTES do push. Depois, regere a ACL do corte (Etapa 4).
+- **O que a dona vai notar:** quem tinha mais de 500 lançamentos no mês passa a ver receitas e despesas MAIORES; e
+  lançamento com data do mês seguinte deixa de entrar no "mês atual".
+- **Se der diferente:** a migração é uma transação só (com `lock_timeout` de 10 s); um erro não deixa nada pela
+  metade. Se o tempo de trava estourar, rode de novo fora do horário de movimento.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003153-desfaz-financeiro-somado-no-banco.sql`. Volte o app ANTES.
+  Depois, regere a ACL do corte ou volte o commit.
+
+### 1.58 As contas de Relatórios no banco (migração 003154, R63)
+
+Cria a rotina `brizu_relatorio_da_loja` de `public`, só da dona (`brizu_dona_da_loja`). Não muda tabela, índice nem dado.
+
+Ordem: a migração ANTES do app novo (`/admin/relatorios` só lê por esta rotina). O app antigo segue funcionando.
+
+- **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4).
+- **O que a dona vai notar:** loja com mais de 1.000 atendimentos, lançamentos ou clientes passa a ver números MAIORES.
+  São os certos: a tela antiga fazia a conta só com as 1.000 primeiras linhas.
+- **Se der diferente:** a migração é uma transação só; um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003154-desfaz-relatorios-somados-no-banco.sql`. Volte o app ANTES.
+  Depois, regere a ACL do corte ou volte o commit.
+
+### 1.59 O fuso da loja nas telas do cliente (migração 003261)
+
+Acrescenta `timezone` à view `client_booked_shops` e `loja_fuso` ao retorno de `brizu_meus_pacotes()`, que é
+recriada na mesma transação com a mesma permissão. Quem vê o quê não muda.
+
+- **Ordem:** a migração ANTES do app novo. Sem ela, Meus agendamentos abre sem o nome da loja (com o aviso de
+  "Tentar de novo") e mostra a hora do aparelho.
+- **ACL do corte:** não muda.
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003261-desfaz-fuso-da-loja-para-o-cliente.sql`. Nada gravado se perde.
+
+### 1.60 A API não cria nem apaga estabelecimento direto (migração 003330, R64)
+
+Falha crítica fechada: uma conta logada podia gravar em `/rest/v1/shops` um estabelecimento já com plano pago ou com
+teste sem fim. Saem o INSERT e o DELETE de `authenticated` e as duas políticas; um gatilho recusa os dois comandos vindos da
+API mesmo que o acesso seja devolvido por engano. O cadastro (`brizu_criar_empresa`), a reivindicação e a plataforma
+seguem iguais. A importação do marketplace e o desfazer dela passam a gravar com a chave de serviço.
+
+- **Ordem:** o app antes ou junto. O app antigo com o banco novo só perde a importação do marketplace e o desfazer
+  dela, em `/platform/imports`; cadastro e painel não mudam.
+- **Antes do push:** passo 40 do `pre-voo-migracoes.sql` lista quem tem plano pago, teste longo ou marca da plataforma sem assinatura,
+  Pix ou concessão vigentes nem ato da plataforma. Esperado: nenhuma linha. Não bloqueia; confirme cada linha com a dona da plataforma e corrija
+  por `/platform`. A migração fecha a porta, mas não mexe em quem já entrou por ela.
+- **Depois da migração:** o passo 11 do `pos-voo-migracoes.sql` responde "ok".
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003330-desfaz-estabelecimento-so-pelo-servidor.sql` REABRE a falha. Voltar
+  o app não exige rodá-lo.
+
+### 1.61 A API só altera as colunas do estabelecimento que uma tela grava (migração 003331, R64)
+
+Falha crítica fechada: a dona podia gravar pela API o nome da conexão de WhatsApp da plataforma no próprio estabelecimento
+e, com isso, ler o código de login de outra pessoa, desconectar ou apagar a conexão, ou parar o login por WhatsApp de
+todos. O UPDATE de `public.shops` passa a valer só para 28 colunas, e coluna nova nasce fechada. O servidor também só usa
+conexão com o nome derivado do próprio estabelecimento, sem depender do banco.
+
+O campo "WhatsApp de contato" de Configurações passa a gravar em `shops.whatsapp`; o número já digitado é copiado para
+lá, onde a equipe do estabelecimento passa a vê-lo, e a coluna antiga não é apagada. O campo "Domínio customizado" sai da
+tela: nada atendia pelo domínio digitado.
+
+- **Ordem:** app e banco juntos, app primeiro. O app antigo com o banco novo não salva Configurações.
+- **Antes do push:** preencha e rode o passo 41 do `pre-voo-migracoes.sql`. Ele só lista; quem decide é uma pessoa. O nome
+  da conexão sai de `select id, whatsapp_instance_name from public.shops where id = '<id>'`:
+  - "nome antigo": avise a dona de que ela vai precisar ler o QR de novo e anote o nome da conexão, que o QR novo troca.
+    Depois de subir o app, apague essa conexão na Evolution: o app já não a enxerga, e a sessão antiga segue ligada ao
+    WhatsApp do estabelecimento mesmo depois do QR novo. Antes de apagar, confira no painel que o número ligado é o dele.
+  - "conexão da plataforma": NÃO apague na Evolution, ou o login por WhatsApp para para todos. Descubra quem gravou o
+    nome, trate como possível abuso e troque a chave da Evolution se houver sinal de uso. O app novo já ignora o nome.
+  - "conexão de outro estabelecimento": NÃO apague na Evolution, ou o outro fica sem atendimento. Descubra quem gravou o
+    nome e avise o estabelecimento dono da conexão se houver sinal de uso. O app novo já ignora o nome.
+  - "contato fora do formato": nada a apagar; confira o texto à mão e peça o número certo à dona.
+- **Depois da migração:** o passo 12 do `pos-voo-migracoes.sql` responde "ok".
+- **Nome da conexão dos códigos de login:** `OTP_WA_INSTANCE` não pode ter o formato reservado aos estabelecimentos, `dz23_`
+  seguido só de letras e números, com ou sem `_r` e um número no fim (`_r2`, `_r10`). Use, por exemplo, `plataforma-otp`.
+  Com o formato reservado o login por WhatsApp fica desligado, e o log da partida mostra `[ambiente] variáveis com formato
+fora do esperado` com `OTP_WA_INSTANCE`. Confira esse log depois de subir o app.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003331-desfaz-colunas-do-estabelecimento-pela-api.sql` REABRE a falha no
+  banco. É preciso rodá-lo só para voltar ao app anterior.
+
+### 1.62 A fila de eventos é só do servidor (migração 003332, R64)
+
+Falha alta fechada: qualquer pessoa da equipe podia pôr uma mensagem direto na fila do WhatsApp pela API, com destino,
+texto e lugar na fila à escolha, e ler o telefone e o texto das mensagens dos clientes. `outbox_events` e as duas cópias
+do mesmo dado, `domain_events` e `dead_letter_events`, ficam sem nenhum acesso pela API. O consumidor passa a tirar o
+destino da conversa gravada e só envia o texto ou a legenda se forem os da mensagem gravada.
+
+- **Ordem:** tanto faz: nenhuma tela usa essas tabelas pela API.
+- **Antes do push:** o passo 42 do `pre-voo-migracoes.sql` lista respostas postas na fila por fora do sistema.
+  Esperado: nenhuma linha. Não bloqueia.
+- **Depois da migração:** o passo 13 do `pos-voo-migracoes.sql` responde "ok".
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003332-desfaz-fila-de-eventos-so-pelo-servidor.sql` REABRE a falha. Voltar
+  o app não exige rodá-lo.
+
+### 1.89 Script da página só com o código da resposta (CSP com nonce, sem migração, R64)
+
+O servidor sorteia um código por página e só o script que o traz roda. Um script que alguém consiga pôr no HTML não roda.
+
+- **Cache:** toda página sai com `Cache-Control: private, no-cache`. Se houver Cloudflare na frente, não pode existir regra
+  "Cache Everything" nem regra que ignore o cabeçalho de origem para HTML: uma página guardada iria com código velho, igual
+  para todo mundo. O Traefik do Coolify não guarda página.
+- **Depois do app:** `curl -sI https://brizu.com.br/ | grep -iE 'content-security-policy|cache-control'` duas vezes. O
+  `nonce-...` tem de mudar de uma para a outra, e `script-src` não pode ter `unsafe-inline`. Abra a página inicial, um
+  agendamento e o painel com o console do navegador aberto: nenhuma linha "Refused to execute".
+- **Google Tag Manager, a dona confere:** no contêiner do GTM, em Tags, procure as do tipo "HTML personalizado". Elas são
+  BLOQUEADAS, porque o código delas não tem o nonce; e variável do tipo "JavaScript personalizado" já não rodava. As tags do
+  próprio Google (GA4, conversão) seguem funcionando. Se alguma HTML personalizado for necessária, troque pela tag oficial
+  ou por um modelo da galeria: a regra não é afrouxada por causa dela.
+- **Aplicativo:** abre a página do servidor, então recebe a regra junto. Num Android antigo, abra o app e confira login e
+  notificação.
+- **Voltar atrás:** só o app.
+
+### 1.85 Trocar para a Meta pela tela (migração 003385, R64)
+
+A troca de provedor procurava o token da Meta só no campo antigo (`secret_refs`), e salvar pela tela grava no campo cifrado
+(`credentials_enc`): trocar para a Meta falhava sempre. A função passa a aceitar o campo atual (e o antigo, das linhas de antes da
+cifra) e a exigir a posse provada do número (migração 003122), porque sem ela o webhook não entrega mensagem.
+
+- **Ordem:** depois da 003122. O app novo e o antigo funcionam com as duas versões; o novo mostra o motivo da recusa.
+- **Depois da migração:** o passo 85 do `pos-voo-migracoes.sql` responde `ok: a troca para a Meta usa o token cifrado e exige a
+posse do número`. Quem já está na Meta não muda.
+- **ACL do corte:** não muda (mesma assinatura e mesma permissão).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003385-desfaz-troca-para-meta-com-posse.sql` devolve a função antiga; a troca pela
+  tela volta a falhar.
+
+### 1.86 Teto da resposta do WhatsApp e credencial fora da API (migração 003386, R64)
+
+O teto de 60 mensagens por minuto por conta (240 por loja) só existia no app; pela API a recepção passava dele. Agora vale na função
+`enqueue_whatsapp_reply`. E a dona deixa de ler pela API as colunas `credentials_enc`, `secret_refs` e `config` de
+`integration_providers` (nas linhas antigas, `config` também guarda segredo): a leitura do navegador passa a ser por coluna.
+
+- **Ordem:** com o app antigo parado (etapa 2), como as demais: ele pede todas as colunas na Central de Integrações e `config` na tela do WhatsApp, e mostraria erro.
+  O app novo funciona com e sem a migração.
+- **Depois da migração:** o passo 86 do `pos-voo-migracoes.sql` responde `ok: teto da resposta na função e credencial fora da API`.
+- **ACL do corte:** não muda (mesma assinatura e mesma permissão da função).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003386-desfaz-teto-da-resposta-e-credencial.sql`, antes de voltar o app.
+
+### 1.87 Logo e capa só do próprio estabelecimento (migração 003387, R64)
+
+Logo e capa aceitavam o caminho do arquivo de outro estabelecimento, e o servidor assinava o link: com o caminho em mãos, dava para
+publicar a foto de um estabelecimento oculto. Agora o banco só aceita arquivo da pasta do próprio (ou link externo, ou a foto da
+importação com o slug dele), e o servidor confere de quem é antes de assinar.
+
+- **Antes:** passo 87 do `pre-voo-migracoes.sql`. Esperado `fora_da_pasta = 0`. Os casos listados não travam a migração, mas a foto
+  deixa de aparecer com o app novo: resolva com a dona antes.
+- **Depois da migração:** o passo 87 do `pos-voo-migracoes.sql` responde `ok: logo e capa só da pasta do próprio estabelecimento`.
+- **ACL do corte:** não muda (funções no esquema `private`).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003387-desfaz-logo-e-capa-da-propria-pasta.sql`. O app novo segue sem assinar o
+  arquivo alheio.
+
+### 1.88 A gerente desativa e reativa profissional (migração 003388, R64)
+
+A escrita em `professionals` é da dona e da sócia. A gerente desativava, nada mudava no banco e a tela dizia que deu certo. Decisão da
+dona: a gerente pode desativar e reativar, e só isso. A função `brizu_ativar_profissional` confere o papel naquela loja, recusa loja
+em modo de leitura e, ao reativar, respeita o limite de profissionais do plano. As políticas da tabela não mudam.
+
+- **Ordem:** antes do app novo (a tela chama a função).
+- **Depois da migração:** o passo 88 do `pos-voo-migracoes.sql` responde `ok: a gerente ativa e desativa profissional só pela função`.
+- **ACL do corte:** função nova; `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003388-desfaz-gerencia-ativa-profissional.sql`. Quem foi
+  desativado continua assim.
+
+### 1.83 A Sofia só age no WhatsApp depois do "sim" (migração 003350, R64)
+
+Até aqui quem decidia marcar, remarcar ou cancelar pelo WhatsApp era o modelo de IA. Agora a ferramenta dele só prepara o
+pedido: o servidor escreve o resumo (serviço, profissional, dia, hora e preço), grava a proposta por 30 minutos e só executa
+quando a resposta do cliente é uma confirmação da lista do programa ("sim", "confirmo", "ok"; para cancelar, só "sim",
+"confirmo" ou "pode cancelar"). Tudo é conferido de novo na hora.
+
+- **Ordem:** a migração ANTES do app. O app novo sem ela não consegue gravar a proposta: responde que está com
+  instabilidade e não marca. A migração com o app antigo não muda nada.
+- **Na subida:** o app novo grava na fila os ids das mensagens que o cliente citou. O "sim" que o app antigo recebeu não tem
+  essa lista, então não vale: a Sofia manda o resumo de novo e o cliente confirma outra vez.
+- **Depois da migração:** o passo 83 do `pos-voo-migracoes.sql` responde "ok".
+- **Depois do app:** peça um horário à Sofia por um celular de teste. O resumo tem de chegar, o horário só pode aparecer na
+  Agenda depois do "sim", e responder "sim, mas às 15h" tem de gerar um resumo novo, sem marcar.
+- **ACL do corte:** muda (cinco funções novas do servidor); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003350-desfaz-confirmacao-no-whatsapp.sql`. O app
+  anterior volta a deixar o modelo agir sozinho.
+
+### 1.95 Fila de eventos: retomada do que não começou (A3, sem migração)
+
+O app novo devolve à fila o evento reservado (`PROCESSING`) cuja entrega não começou, pela coluna
+`delivery_started_at`. O app antigo não preenchia essa coluna fora das campanhas, então as linhas presas por ele
+pareceriam "não começadas".
+
+- **Se for esquecido:** o app novo reenvia o que o antigo já tinha enviado, e o cliente recebe a mensagem em dobro.
+- **Fazer:** com o app antigo PARADO (2.1) e antes de subir o novo (etapa 5), rodar uma vez:
+
+  ```sql
+  UPDATE public.outbox_events
+     SET delivery_started_at = coalesce(claimed_at, created_at)
+   WHERE status = 'PROCESSING' AND delivery_started_at IS NULL
+     AND event_type <> 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED';
+  ```
+
+- **Esperado:** `UPDATE` com o número de linhas presas (0 em banco novo). Elas seguem para conferência manual, como hoje.
+- **Trava:** logo depois, o passo 95 do `pre-voo-migracoes.sql` tem de terminar com APROVADO. Com REPROVADO, não suba o
+  app novo. Com o app antigo ainda ligado ele pode reprovar por uma entrega em andamento: só vale com ele parado.
+- **Voltar atrás:** nada a desfazer; o app antigo ignora a coluna.
+
+### 1.90 Preferências de aviso do cliente e link de saída do e-mail (migração 003275, provisória)
+
+O lembrete de 24 h e de 2 h só saía por WhatsApp. Duas tabelas em `private` (`brizu_canais_de_aviso`: a escolha por
+canal, da conta ou da ficha; `brizu_links_de_saida`: o token do link "não quero mais lembretes por e-mail") e cinco
+funções: `brizu_meus_canais_de_aviso` e `brizu_definir_canal_de_aviso` (`authenticated`, a própria conta) e
+`brizu_aviso_do_atendimento`, `brizu_link_de_saida_do_atendimento` e `brizu_sair_pelo_link` (só `service_role`).
+Quem recebe: `appointments.agendado_por` quando existe (a ficha não entra), senão a ficha do atendimento. O e-mail
+só vai para o endereço CONFIRMADO da conta ou, sem conta, para o que o próprio cliente informou; o digitado pela
+equipe nunca recebe. A anonimização da ficha apaga o que é dela (gatilho), excluir a conta apaga o que é da conta
+e a exportação do titular traz a escolha. Redefine `private.lgpd_decisao_por_tabela()` e
+`public.exportar_dados_do_titular` a partir da 003143: se a 003176 entrar antes, reaplique as duas linhas "apagar"
+pelo auxiliar dela.
+
+- **Ordem:** a migração ANTES do app novo. Depende da 003143 e da 002330.
+- **E-mail (app, sem migração):** o lembrete por e-mail só sai com `RESEND_API_KEY`, `EMAIL_FROM` num domínio
+  verificado no Resend (SPF e DKIM) e a origem pública do site configurada. O link de saída é
+  `/lembretes/sair/<token>` (o botão do Gmail exige o token no endereço): o proxy não deve guardar o caminho
+  completo nos logs.
+- **Antes do push:** nada a conferir em dados. Não muda dado existente.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003275-desfaz-canais-de-aviso.sql` (volte o app antes; as escolhas
+  e os tokens somem com as tabelas; as duas funções de LGPD voltam à definição da 003143).
+
+### 1.74 Conversas só da equipe de atendimento e avisos sem escrita do navegador (migração 003360, R64-C)
+
+O profissional lia todas as conversas do WhatsApp da loja (nome, telefone, texto) pela API e pelo realtime, e qualquer membro
+alterava qualquer coluna dos avisos da plataforma (que trazem telefone, nome e prévia). Agora a leitura das conversas e mensagens é
+só da equipe de atendimento (dona, admin, gerente e recepção) e `platform_notifications` não aceita escrita pelo navegador (só o
+super admin com segundo fator lê). A tela "resolver aviso" da plataforma grava pelo servidor: o commit de aplicativo vem ANTES da
+migração. Nenhuma tela do profissional usava as conversas. Os destinatários de campanha já só são lidos pela gestão (001890); a migração prova que a mídia do WhatsApp
+continua sem acesso pelo navegador.
+
+- **Antes do push:** nada a conferir em dados.
+- **Depois da migração:** no `pos-voo-migracoes.sql`, o passo 74 e o 74b respondem `ok`:
+  o 74 confere as conversas e os avisos; o 74b, que a mídia do WhatsApp está em bucket privado e sem política de acesso.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003360-desfaz-conversas-so-da-equipe.sql`. ATENÇÃO: reabre mensagem, telefone e
+  nome ao profissional.
+
+### 1.80 Papéis de uma conta mudados pela plataforma (migração 003380)
+
+"Corrigir funções" apagava todos os papéis da conta antes de gravar os novos, sem ler o erro: um nome errado deixava
+a conta sem papel nenhum, e a tela dizia que tinha corrigido. Corrigir, conceder e retirar passam pela função
+`public.brizu_plataforma_mudar_papeis` (só `service_role`): lista fechada, uma transação com a auditoria dentro, e a
+plataforma nunca fica sem um super_admin que consiga entrar.
+
+- **Ordem:** a migração ANTES do app novo (o app novo chama a função; sem ela, mudar papel dá erro e nada muda).
+- **Antes do push:** pré-voo, passo 80: ao menos um super_admin que consegue entrar. Não muda dado.
+- **Depois:** pós-voo, passo 80 (só o servidor executa a função).
+- **Depois de publicar, IP da auditoria:** a auditoria lê o IP pela mesma função do limite por IP; faça antes a prova no
+  ar do item 1.13. Depois, em `/platform/sofia`, abra as ferramentas do navegador (aba Rede), pause e retome a Sofia de um
+  estabelecimento de teste, copie o pedido como cURL e repita no SEU terminal com
+  `-H 'x-forwarded-for: 198.51.100.77'` no fim. O cURL copiado leva a sua sessão: não cole em outro lugar. No banco:
+  `select created_at, target_shop_id, ip_address from public.platform_audit_log where action = 'sofia.pause' and target_shop_id = '<ID DO ESTABELECIMENTO DE TESTE>' and created_at > now() - interval '1 hour' order by created_at desc;`
+  **Esperado:** TRÊS linhas (pausa, retomada e o cURL; a retomada também é `sofia.pause`), todas com o seu IP e nenhuma com
+  `198.51.100.77`. **Se der diferente:** menos de três linhas = a auditoria não gravou, a prova não vale; IP falso = o proxy
+  não está escrevendo o cabeçalho; IP vazio = o cabeçalho configurado não está chegando. Nos três casos não abra ao
+  público; os de IP voltam ao item 1.13.
+- **ACL do corte:** regerada com a função nova.
+- **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003380-desfaz-papeis-pela-plataforma.sql`.
+
+### 1.84 A venda do pacote e a receita numa transação só (migração 003157)
+
+A venda de pacote gravava o pacote e depois, "se desse", a receita, pela sessão de quem vendia. A receita ia sem
+autor e a política do livro só deixa a dona primária lançar: venda feita pela gerência ficava sem receita, e o
+caixa não batia. A migração cria `public.brizu_vender_pacote`: só a gestão (dona, administrador, gerente) vende, e a
+receita entra na mesma transação, com a forma de pagamento, quem vendeu e o dia no fuso da loja. Em dinheiro, só
+com o caixa aberto (a receita entra na sessão). O mesmo pedido não vende duas vezes, e uma receita por pacote.
+
+- **Antes do push:** rode `docs/deploy/relatorio-venda-de-pacote-sem-receita.sql` (só leitura) e guarde a saída:
+  são os pacotes vendidos com valor e sem a receita no livro (`sem_receita`) e os que pedem conferência antes de
+  lançar (`conferir_outro_nome`, `conferir_repetidas`). Lançar ou não essas receitas é decisão da dona da
+  loja; a migração não lança nada retroativo.
+- **Ordem:** a migração ANTES do app novo (a tela de venda chama a função), os dois na mesma janela (Etapa 2, app
+  parado): ela tira da gestão o INSERT direto em `client_packages`, que deixava vender sem receita pela API, e o app
+  anterior vendia por ele. Entre a migração e o app novo, vender pacote dá erro e não grava nada.
+- **Cancelar um pacote vendido:** hoje a receita da venda fica no livro (a gestão só muda o status para
+  `canceled`); devolver o dinheiro é um lançamento manual de despesa. Não muda nesta versão.
+- **Fora de ordem:** a 003157 tem número menor que várias migrações que entraram antes no repositório (da 003158 à
+  003331). Num banco que já tenha uma delas, o pré-voo, passo 0b, mostra a 003157 como BLOQUEADOR (faltando abaixo da maior aplicada):
+  aplicar com `supabase db push --include-all`, como diz o 1.2. A 003157 depende da 003148 (o dia da loja), que tem
+  de estar aplicada; não depende das de número maior, nem elas dela.
+- **Depois:** regere a ACL do corte (Etapa 4): entra `public.brizu_vender_pacote` só para `authenticated`.
+- **Voltar atrás:** volte o app ANTES e rode
+  `docs/deploy/rollback/20261124003157-desfaz-venda-de-pacote-com-receita.sql` (devolve o INSERT direto à gestão). As vendas e receitas gravadas
+  ficam; as colunas novas só saem se estiverem vazias (com dado, guardam o pedido e a ligação da receita com o
+  pacote, e o app anterior não as cita).
+
+### 1.81 Conta bloqueada para de entrar na hora (migração 003381)
+
+Bloquear uma conta impedia renovar o acesso, mas o token já emitido seguia valendo até expirar. `brizu_sessao_viva()`
+passa a recusar conta com bloqueio vigente ou excluída. Vale na API, no Storage, em inscrição nova no Realtime e nas
+funções do servidor. Bloqueio vencido ou retirado volta a valer sozinho, sem novo login.
+
+- **Ordem:** depois das migrações 002830, 003080 e 003085; app antes ou depois. Com o app novo, a pessoa bloqueada vê
+  "Sua sessão expirou" e vai para o login; com o anterior, ela só vai para o login quando o token expira.
+- **Antes do push:** pré-voo, passo 81. `le_auth_users` = true; a outra coluna diz quantas contas param de entrar.
+- **Depois:** pós-voo, passo 81.
+- **Prova no ar:** entre com uma conta de teste, bloqueie essa conta em `/platform/users` por outra janela e abra outra tela
+  na primeira: **esperado** o login. Reative e entre de novo: **esperado** entrar.
+- **Limite:** a conexão do Realtime aberta ANTES do bloqueio não é cortada. Ela segue recebendo até o token expirar, no
+  máximo os 600 s da etapa 0.6 (com o JWT no padrão de 3600 s, até uma hora). Reconectar já é recusado.
+- **Se toda chamada logada passar a responder erro:** rode o rollback. Nenhum dado muda.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003381-desfaz-sessao-de-conta-bloqueada.sql` REABRE a falha. O app não
+  precisa voltar.
+
+### 1.63 Suspender, ocultar e revogar valem de verdade (migração 003333, R64)
+
+Falha alta fechada: suspender gravava a situação do plano, que a Stripe regravava na cobrança seguinte; ocultar da vitrine
+usava a mesma coluna da dona, que voltava ao salvar Configurações; revogar uma concessão deixava o plano concedido; e a
+equipe lia motivo, valor e autor da concessão. Agora a suspensão e a ocultação têm coluna própria, só do servidor, e
+revogar devolve o estabelecimento ao que ele paga de fato.
+
+- **Ordem:** banco primeiro, app em seguida. Com o app antigo, suspender, ocultar e a tela de Cobrança seguem como antes ou
+  dão erro; nada do atendimento muda.
+- **Muda também:** plano concedido vale até o prazo dele, mesmo com a cobrança cancelada ou vencida; bloqueio da plataforma
+  vale mesmo com a cobrança em dia; e a rotina de cobrança encerra a concessão vencida, voltando ao plano pago.
+- **Antes do push:** o passo 43 do `pre-voo-migracoes.sql` lista, com o motivo, quem pode ter sido suspenso à mão e quem muda
+  de acesso por causa de uma concessão. Decida cada um; não bloqueia.
+- **Depois da migração:** o passo 14 do `pos-voo-migracoes.sql` responde "ok". Suspenda de novo, com motivo, quem o passo
+  43 mostrou e deve continuar suspenso.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003333-desfaz-suspensao-e-concessao-da-plataforma.sql` REABRE as falhas e
+  recusa enquanto houver estabelecimento suspenso ou oculto. Volte o app antes.
+
+### 1.105 O limite de profissionais vale em todo caminho (migração 003335, R64)
+
+Falha alta fechada: o banco só conferia o limite do plano ao cadastrar. Cadastrar, desativar, cadastrar outro e reativar
+todos passava do limite; cadastro em lote e pedidos simultâneos também. Agora um gatilho confere toda ativação, com uma
+trava por estabelecimento, e a tela explica o limite e leva aos planos.
+
+- **Ordem:** banco primeiro, app em seguida. Com o app antigo, a recusa aparece como "Não foi possível salvar o
+  profissional"; com o app novo sem a migração, a tela Licenças e Planos da plataforma dá erro.
+- **Ninguém é desativado:** quem está acima do limite continua com todos e edita nome, foto e horários; só não ativa mais.
+- **Antes do push:** o passo 105 do `pre-voo-migracoes.sql` lista quem está acima do limite ou com plano sem limite
+  cadastrado. Não bloqueia.
+- **Depois da migração:** o passo 105 do `pos-voo-migracoes.sql` responde "ok".
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003335-desfaz-teto-de-profissionais.sql` REABRE a falha. Volte o app antes.
+
+### 1.75 Entrada na equipe só com aceite, e fotos só da gestão (migração 003370)
+
+- **O que muda:** a API não inclui nem troca membro (a dona só remove). Quem é convidado, tendo conta ou não, recebe um
+  e-mail e só entra ao aceitar com o mesmo e-mail; o convite vale 7 dias. Ao sair do último estabelecimento (remoção,
+  troca de dona ou estabelecimento excluído), a pessoa perde o papel global de equipe, que travava a exclusão da conta. Fotos, logotipo e capa: só dona, administração e
+  gerência gravam.
+- **Depende de:** envio de e-mail funcionando (sem ele, ninguém novo entra na equipe) e confirmação automática de
+  e-mail desligada no Auth: o aceite exige o endereço confirmado.
+- **Muda dado:** apaga de `user_roles` os papéis de equipe que nenhum vínculo sustenta. Antes, veja quantos são:
+
+  ```sql
+  select r.role, count(*) from public.user_roles r
+   where r.role::text in ('owner', 'admin', 'manager', 'reception')
+     and not exists (select 1 from public.shop_members m where m.user_id = r.user_id and m.role::text = r.role::text)
+     and not (r.role::text = 'owner' and exists (select 1 from public.shops s where s.owner_id = r.user_id))
+   group by r.role;
+  ```
+
+- **Ordem:** banco e app na mesma janela. O app antigo com o banco novo ainda inclui direto pelo servidor quem já tem
+  conta; o app novo com o banco antigo não convida ninguém (falta a rotina) e avisa que não deu certo.
+- **Depois da migração:** o passo 75 do `pos-voo-migracoes.sql` responde "ok". Convide um e-mail de teste, aceite e
+  confira que a pessoa só aparece na equipe depois do aceite.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003370-desfaz-equipe-so-com-aceite.sql`.
+  **Reabre as brechas** e apaga os convites pendentes. Os papéis retirados não voltam: quem estiver na equipe recebe o
+  seu de novo quando o vínculo for regravado, e o papel sozinho não abre nada.
+
+---
+
+### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
+
+A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou
+convidado usando a ficha de outra pessoa, alguém lia um pagamento que não fez. Agora, na conta, só quem fez o
+agendamento logada (`appointments.agendado_por`) lê; um gatilho preenche esse campo quando a pessoa logada cria na
+própria ficha. Estorno pendente sai como "Devolução em andamento"; todos os pagamentos aparecem.
+
+- **Ordem:** a migração JUNTO do app novo (o formato da resposta mudou).
+- **Antes do push:** nada a conferir. Atendimentos antigos sem `agendado_por` não mostram comprovante na conta
+  (pede-se ao estabelecimento).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003272-desfaz-comprovante-so-de-quem-pagou.sql` (volte o app antes).
+
+### 1.99 Comprovante emitido pela equipe (vai na migração 003272)
+
+Na Agenda e em Comandas, "Comprovante" abre o mesmo documento do cliente, para imprimir ou compartilhar.
+Quem vê é decidido no banco (`brizu_comprovante_pela_equipe`): dona, sócia (papel owner), gerência e recepção do
+estabelecimento; profissional não. Só pagamento pela internet; dinheiro e maquininha não geram comprovante.
+
+- **Ordem:** a migração JUNTO do app novo.
+- **Antes do push:** nada a conferir.
+- **Voltar atrás:** a mesma reversão da 1.91 (volte o app antes).
+
+### 1.94 Comprovante por e-mail (migração 003273, provisória)
+
+Pagamento confirmado e estorno confirmado enviam o comprovante a quem pagou (conta que agendou logada; senão o
+e-mail digitado no pagamento). Só vale para o que acontecer depois da migração: nada antigo é disparado. Envia
+pela rotina `cobranca-cliente-varredura` (a cada minuto).
+
+- **Ordem:** a 003273 antes da 003275 e junto do app novo.
+- **Antes do push:** `EMAIL_FROM` e `RESEND_API_KEY` configurados (sem eles a fila espera até 3 dias e desiste).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003273-desfaz-comprovante-por-email.sql` (volte o app antes; se a
+  003275 estiver aplicada, desfaça-a primeiro).
+
+### 1.96 Telefone do estabelecimento fora das listas públicas (migração 003352, R64)
+
+Com a chave pública, que está em qualquer página, dava para copiar de uma vez o telefone de todos os estabelecimentos por
+`barber_catalog_profiles_scoped` e `marketplace_shops`. As duas visões passam a trazer `phone` sempre nulo. O número sai um
+por vez, só para estabelecimento reivindicado e visível, pela função `brizu_telefone_da_vitrine`, que só o servidor chama,
+com limite de 120 pedidos por IP a cada 5 minutos. A página do estabelecimento, o agendamento e o "Avisar que vou atrasar"
+do cliente seguem mostrando o telefone.
+
+- **Ordem:** o app antes ou junto. Só um dos dois no ar não derruba nada: o telefone some das páginas até o outro subir.
+- **Depois da migração:** o passo 96 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (função nova); o `reconciliar-acl-funcoes.sql` deste commit já a traz.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003352-desfaz-telefone-fora-das-listas.sql`, que
+  REABRE a lista de telefones.
+
+### 1.114 O arquivo enviado é o do pedido gravado (migração 003353, R64)
+
+O consumidor da fila já conferia o texto e a legenda com a mensagem gravada. Agora confere também o nome e o tipo do
+arquivo, com `whatsapp_media_pedidos`: evento trocado não sai. O Atendimento diz que a mensagem não saiu e pede para
+conferir e enviar de novo; o motivo técnico fica na fila. O mesmo acontece se a conta de quem enviou for excluída antes da entrega.
+Resposta só com espaços ou tabulação também termina na primeira tentativa. Áudio vai sem nome nem tipo, e não muda.
+
+- **Antes:** o passo 114 do `pre-voo-migracoes.sql` não deve trazer linhas.
+- **Ordem:** a migração ANTES do app. Com o app novo sem ela, imagem, vídeo e documento do Atendimento não saem.
+- **Depois da migração:** o passo 114 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** não muda (nenhuma função nova).
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003353-desfaz-servidor-confere-arquivo-da-midia.sql`. Nenhum dado se perde.
+
+## Etapa 2 — Abrir a janela
+
+### 2.1 Parar o app antigo
+
+- **Fazer:** avisar as lojas e **parar** a aplicação de produção no Coolify,
+  todas as instâncias.
+- **Comando:** nenhum. É feito no painel do Coolify (Stop).
+- **Esperado:** o site deixa de responder.
+- **Se der diferente:** se alguma instância seguir no ar, não comece as
+  migrações.
+- **Voltar atrás:** **Start** no Coolify, com a mesma versão. Enquanto
+  nenhuma migração tiver rodado, isso desfaz a janela por completo.
+
+### 2.2 Repetir as conferências do R2
+
+- **Fazer:** com o app parado, rodar de novo o passo 1 e o passo 1b de
+  `docs/deploy/pre-voo-migracoes.sql`.
+- **Esperado:**
+  - **Passo 1:** o mesmo resultado já conferido na etapa 1.2.
+  - **Passo 1b:** `ultimo_pix_criado` anterior à parada.
+- **Se der diferente:** um Pix novo nasceu antes da parada. Confira-o na
+  Woovi antes de seguir.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 2.3 Índices da fila antes do push (20261124002670, CONCURRENTLY)
+
+- **Fazer:** antes do `supabase db push`, com o app parado, criar os cinco
+  índices da fila de eventos sem bloquear escrita. O arquivo não tem
+  transação (CONCURRENTLY não roda dentro de `BEGIN`). Depois, a migração
+  20261124002670 só recria a função, porque os índices já existem
+  (`IF NOT EXISTS`).
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pre-voo-indices-20261124002670-concurrently.sql`
+- **Esperado:** cinco `CREATE INDEX`, sem erro. Conferir antes e depois:
+  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname like 'idx_outbox_fila%';`
+  com cinco linhas e `indisvalid = t` em todas.
+- **Se der diferente:** um índice inválido de uma tentativa anterior (com o
+  mesmo nome) faz o `IF NOT EXISTS` pular, e a migração deixaria o índice
+  inválido. Nesse caso: `DROP INDEX CONCURRENTLY` do inválido e rodar este
+  passo de novo. Erro no meio: não seguir para a etapa 3.
+- **Voltar atrás:** `DROP INDEX CONCURRENTLY IF EXISTS` dos cinco nomes
+  (`idx_outbox_fila_msg_imediato`, `idx_outbox_fila_outros_imediato`,
+  `idx_outbox_fila_msg_retentativa`, `idx_outbox_fila_outros_retentativa`,
+  `idx_outbox_fila_recuperacao_campanha`). Se a migração 20261124002670 já
+  tiver rodado, o rollback dela (`docs/deploy/rollback/20261124002670-volta-para-2660.sql`)
+  já remove os índices.
+
+### 2.4 Índices da fila da Sofia antes do push (20261124002960, CONCURRENTLY)
+
+- **Fazer:** antes do `supabase db push`, com o app parado, criar os três
+  índices de `sofia_dispatch_outbox` e o de `integration_logs` (saúde da
+  Sofia) sem bloquear escrita. O arquivo não tem
+  transação. Depois, a migração 20261124002960 não constrói nada (`IF NOT
+EXISTS`).
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pre-voo-indices-20261124002960-concurrently.sql`
+- **Esperado:** quatro `CREATE INDEX`, sem erro; o bloco do fim do arquivo
+  falha se algum índice ficou faltando ou inválido (e a migração também).
+  Conferir depois:
+  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ('sofia_dispatch_outbox_expirada_por_idade_idx', 'sofia_dispatch_outbox_em_processamento_idx', 'sofia_dispatch_outbox_payload_a_zerar_idx', 'integration_logs_sofia_sem_registro_idx');`
+  com quatro linhas e `indisvalid = t` em todas.
+- **Se der diferente:** índice inválido de uma tentativa anterior: `DROP INDEX
+CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
+  a etapa 3.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002960-desfaz-indices-concurrently.sql`
+  (sem transação, `DROP INDEX CONCURRENTLY`). Os índices não atrapalham o app
+  anterior; tirá-los é opcional.
+
+### 2.5 Índice das revisões da Sofia antes do push (20261124002970, CONCURRENTLY)
+
+- **Fazer:** antes do `supabase db push`, com o app parado, criar o índice de
+  `integration_logs` que a saúde da Sofia usa para contar as respostas a
+  conferir, sem bloquear escrita. O arquivo não tem transação. Depois, a
+  migração 20261124002970 não constrói nada (`IF NOT EXISTS`).
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pre-voo-indices-20261124002970-concurrently.sql`
+- **Esperado:** um `CREATE INDEX`, sem erro; o bloco do fim do arquivo falha
+  se o índice ficou faltando ou inválido (e a migração também). Conferir
+  depois:
+  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname = 'integration_logs_sofia_a_revisar_idx';`
+  com uma linha e `indisvalid = t`.
+- **Se der diferente:** índice inválido de uma tentativa anterior: `DROP INDEX
+CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
+  a etapa 3.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002970-desfaz-indices-concurrently.sql`
+  (sem transação, `DROP INDEX CONCURRENTLY`). O índice não atrapalha o app
+  anterior; tirá-lo é opcional.
+
+---
+
+## Etapa 3 — Migrações
+
+### 3.1 Conferir o que vai ser aplicado
+
+- **Fazer:** ligar a CLI do Supabase ao projeto de produção e listar as
+  migrações pendentes sem aplicar nada.
+- **Comando:**
+  - `supabase link --project-ref <ref-do-projeto>`
+  - `supabase db push --dry-run`
+- **Esperado:** a mesma lista de `faltando` do passo 0 do pré-voo, na ordem
+  dos arquivos de `supabase/migrations/`.
+- **Se der diferente:** **BLOQUEADOR**. Descubra a diferença antes de
+  aplicar.
+- **Voltar atrás:** não se aplica, porque nada foi aplicado.
+
+### 3.2 Aplicar as migrações
+
+- **Fazer:** aplicar todas as pendentes, na ordem dos arquivos.
+- **Comando:** `supabase db push`
+- **Esperado:** todas aplicadas, sem erro. Os avisos abaixo são esperados e
+  não param o push:
+  - a 001480 lista as lojas fora do fuso (R9);
+  - a 001490 lista expedientes divergentes, para conferir com a loja.
+
+  Se a etapa 1.5 deu mais que 0, também é esperado que o push **pare na
+  001600**, com as migrações anteriores já aplicadas: siga a etapa 3.3 e
+  depois rode o push de novo.
+
+- **Se der diferente** (o push para na migração que falhou e as anteriores
+  ficam aplicadas):
+  - **001400 falhou por Pix duplicado:** um Pix nasceu no meio. Volte à
+    etapa 1.2 e rode o push de novo.
+  - **001450, 001480, 001490, 001850 ou 001910 falharam por `lock_timeout` ou
+    `statement_timeout`:** uma transação segurava a tabela. Confira
+    `pg_stat_activity` (passo 8 das pré-checagens) e rode o push de novo.
+    Essas migrações são idempotentes e nada foi gravado.
+  - **001450 parou por "vestígio do formato antigo":** **BLOQUEADOR**. Precisa
+    de revisão humana, como diz o comentário da migração.
+  - **001850 parou por vínculo ou política estranha:** volte aos passos 4 e
+    5 do pré-voo.
+  - **001600 parou na trava de aprovação:** ver 3.3.
+  - **002110 falhou por definição do índice:** existe um índice com o mesmo
+    nome e outra definição. Confira-o antes de seguir.
+  - **002020 falhou com `40P01` (deadlock):** colidiu com uma rotina do
+    `pg_cron` ou com a exclusão de uma conta ao mesmo tempo. A migração é
+    idempotente: confira `pg_stat_activity` e rode o push de novo. Não é
+    BLOQUEADOR, a menos que se repita.
+  - **Qualquer outro erro:** **BLOQUEADOR**. Pare, guarde a mensagem e não
+    suba o app.
+- **Voltar atrás:** as migrações só andam para a frente.
+  - **Para continuar:** corrija a causa e rode o push de novo.
+  - **Para desistir:** restaure o backup no ponto anotado na etapa 0.5, e só
+    então religue a versão antiga (2.1).
+  - **Para desfazer uma versão só**, sem restaurar o backup: o rollback dela
+    em `docs/deploy/rollback/` (os arquivos que o ensaio da 0.4b listou, na
+    ordem de `ordem-dos-rollbacks.txt`), da versão mais nova para a mais
+    antiga, depois de desfazer o código que depende dela. O rollback volta o
+    esquema, não o dado; as versões de `sem-rollback-por-desenho.txt` só
+    voltam pelo backup. Nunca religue o app antigo sobre o
+    banco já migrado: as exigências da 001740, da fidelidade e da 002080
+    proíbem.
+
+### 3.3 Só se o push parou na 001600: limpeza aprovada da Woovi
+
+- **Fazer:** com o push parado na 001600 (as migrações anteriores já
+  aplicadas, a ordem dos arquivos preservada), aplicar a 001600 à mão com a
+  aprovação da dona na mesma sessão. A migração apaga de vez as colunas
+  `woovi_*`, e é **irreversível**.
+- **Comando:**
+  1. Aplicar numa sessão própria que **para no primeiro erro**. O `SET` e o
+     arquivo rodam na mesma sessão, na ordem:
+     No terminal **bash** (Git Bash, Linux ou macOS):
+     ```
+     psql -X -v ON_ERROR_STOP=1 -c "SET brizu.aprovacao_limpeza_woovi = 'aprovado-pela-dona'" -f supabase/migrations/20261124001600_brizu_limpa_woovi_conta_loja.sql; echo "saida: $?"
+     ```
+     No **PowerShell**, porque lá o `$?` não é o número da saída:
+     ```
+     psql -X -v ON_ERROR_STOP=1 -c "SET brizu.aprovacao_limpeza_woovi = 'aprovado-pela-dona'" -f supabase/migrations/20261124001600_brizu_limpa_woovi_conta_loja.sql; "saida: $LASTEXITCODE"
+     ```
+     O psql para no primeiro erro e sai com 1 ou mais; sem erro, sai com 0.
+  2. **Só com `saida: 0`**, conferir o resultado (só leitura):
+     ```
+     select count(*) as colunas_woovi_restantes from information_schema.columns where table_schema = 'public' and table_name = 'tenant_payment_accounts' and column_name like 'woovi%';
+     select to_regclass('private.arquivo_woovi_conta_loja') is not null as arquivo_criado;
+     ```
+  3. **Só com `colunas_woovi_restantes = 0` e `arquivo_criado = true`**,
+     registrar a versão:
+     `supabase migration repair --status applied 20261124001600`
+  4. Voltar à etapa 3.2 e rodar `supabase db push` de novo, para as migrações
+     seguintes.
+- **Esperado:** `saida: 0`, as duas conferências certas, o `repair`
+  registrando a versão e o push seguinte começando na migração depois da 001600.
+- **Se der diferente:**
+  - **`saida` diferente de 0, ou conferência errada:** **BLOQUEADOR**.
+    **Não** rode o `repair`. O arquivo roda numa transação só, então um erro
+    não aplica nada. Guarde a mensagem e chame o responsável técnico.
+  - **Esqueceu o `repair`:** o push seguinte tenta a 001600 de novo, para na
+    trava e não apaga nada. Uma segunda execução aprovada também não faz nada,
+    porque as colunas já não existem. Basta rodar o `repair` e seguir.
+- **Voltar atrás:** só pelo backup (etapa 0.5). Os metadados ficam em
+  `private.arquivo_woovi_conta_loja`; a chave Pix cifrada não é guardada.
+
+### 3.4 Conferir o lote de fidelidade
+
+- **Fazer:** confirmar que as cinco versões de 001800 a 001840 estão
+  registradas.
+- **Comando:**
+  `select version from supabase_migrations.schema_migrations where version between '20261124001800' and '20261124001840' order by 1;`
+- **Esperado:** cinco linhas: 001800, 001810, 001820, 001830 e 001840.
+- **Se der diferente:** **BLOQUEADOR**. O lote vai junto. Não suba o app nem
+  libere o resgate.
+- **Voltar atrás:** igual a 3.2.
+
+---
+
+## Etapa 4 — ACL do corte (logo depois das migrações)
+
+- **Fazer:** igualar quem pode executar cada função ao que as migrações
+  definem. É obrigatório **antes** do servidor novo, porque o roteiro já cita
+  a assinatura nova da 002080.
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f scripts/cutover/reconciliar-acl-funcoes.sql`
+- **Esperado:** termina sem erro, numa transação só.
+- **Se der diferente:**
+  - O roteiro falha **sem mudar nada** se faltar o papel `anon`,
+    `authenticated` ou `service_role`, ou se uma função citada não existir.
+  - Função inexistente quer dizer que uma migração não foi aplicada: volte à
+    etapa 3.
+  - Qualquer erro é **BLOQUEADOR**. Não suba o servidor novo.
+- **Voltar atrás:** não precisa. Rodado depois das migrações, o roteiro só
+  repete o que elas já definiram. Se falhar, nada muda.
+
+### 4.1 Esquema do PostgREST e ensaio dos payloads da agenda (2320 e 2370)
+
+As migrações 20261124002320 e 20261124002370 trocaram as assinaturas de
+`book_appointment_admin(_authorized)`, `brizu_agendar_com_pacote` e
+`brizu_mover_atendimento`, e o app novo manda `_confirmar_google` e
+`_confirmar_expediente` sempre (mesmo `false`). O PostgREST resolve cada
+chamada pelo cache de esquema dele: com o cache antigo, a chamada do app novo
+volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
+
+- **Fazer, nesta ordem, antes da etapa 5:**
+  1. Recarregar o cache de esquema do PostgREST:
+     `psql -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema'"`
+  2. Ensaiar os payloads contra a base migrada (só resolve as funções com
+     `EXPLAIN`; nada é executado nem gravado, por isso roda em produção):
+     `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/ensaio-payloads-agenda.sql`
+  3. Conferir que o PostgREST já enxerga a assinatura nova, com a chave
+     pública (a mesma do app no navegador; sem login). O código HTTP sozinho
+     não basta: uma chave errada também dá 401. Mostre o código **e o corpo**:
+     `curl -s -w '\n%{http_code}\n' -X POST "$SUPABASE_URL/rest/v1/rpc/brizu_mover_atendimento" -H "apikey: $CHAVE_PUBLICA" -H "Content-Type: application/json" -d '{"_appointment_id":"00000000-0000-0000-0000-000000000000","_professional_id":"00000000-0000-0000-0000-000000000000","_starts_at":"2030-01-01T00:00:00Z","_confirmar_google":false,"_confirmar_expediente":false}'`
+- **Esperado:**
+  - o passo 2 devolve a linha `ensaio dos payloads da agenda: ok` (e o aviso
+    `10 chamadas resolvidas`);
+  - o passo 3 devolve o corpo com `"code":"42501"` e
+    `permission denied for function brizu_mover_atendimento`, e o código
+    **401**: o PostgREST achou a função com a assinatura nova, e só o anon não
+    a executa. Nada é movido: a chamada nem chega a rodar.
+- **Se der diferente:**
+  - **Passo 2 lista chamadas que não resolvem:** a migração correspondente não
+    foi aplicada (volte à etapa 3) ou foi aplicada outra versão. **BLOQUEADOR**:
+    não suba o servidor novo.
+  - **Passo 3 com 404 e `"code":"PGRST202"`:** o cache ainda é o antigo.
+    Repita o passo 1, espere alguns segundos e confira de novo; se continuar,
+    reinicie o serviço da API (PostgREST) no Supabase. **BLOQUEADOR** até virar
+    401 com `42501`.
+  - **Passo 3 com 401 SEM `42501`** (ex.: corpo `Unauthorized` ou erro de
+    chave/JWT): a chamada foi recusada antes de chegar à função; o teste não
+    provou nada. Confira `$SUPABASE_URL` e a chave pública e repita.
+    **BLOQUEADOR** até o corpo trazer `42501`.
+  - **Passo 3 com resposta 2xx** (200 ou 204): a chave pública conseguiu
+    executar a função, ou seja, a ACL não tirou o `EXECUTE` de `anon`.
+    **BLOQUEADOR de segurança**: pare o deploy e revise a ACL da função
+    (`scripts/cutover/reconciliar-acl-funcoes.sql`) antes de qualquer outro
+    passo.
+- **Voltar atrás:** não se aplica: recarregar o cache e o ensaio não mudam
+  dados.
+
+---
+
+## Etapa 5 — Servidor novo (logo depois da ACL e do 4.1)
+
+**Antes de subir:** o passo 95 do `pre-voo-migracoes.sql` em APROVADO (item 1.95). Sem isso, mensagem em dobro.
+
+- **Fazer:** fazer o deploy da versão nova no Coolify e iniciá-la, só depois
+  do 4.1 sem bloqueador. Uma instância só durante a troca: sem rolling update e
+  sem duas réplicas.
+- **Comando:** nenhum. É feito no painel do Coolify (Deploy).
+- **Esperado:** o build termina e o site volta a responder.
+- **Se der diferente:**
+  - **Build falhou:** o site fica fora do ar. Corrija e faça o deploy de
+    novo. **Não** religue a versão antiga sobre o banco migrado (3.2).
+  - **App sobe mas recusa pedidos:** confira as variáveis da etapa 0.1 nos
+    logs do Coolify.
+- **Voltar atrás:** a versão anterior do app só pode voltar junto com o
+  banco restaurado (3.2). Com o banco migrado, corrija para a frente.
+- **Não religar agora:** a rota `POST /api/push/register-token` continua
+  respondendo 503 de propósito (R16). Ela só volta na segunda fatia do push
+  nativo.
+
+### 5.1 Sofia: as opções (flags) no lançamento
+
+Decisão do orquestrador (2026-12-17; a dona pode mudar): **nenhuma opção da
+Sofia fica ligada no lançamento.** A Sofia responde com o núcleo que roda sem
+opção (intenção, jornada, estado da conversa, hidratação, qualidade). As
+opções que gravam perfil ou relação de cliente são inferência sobre pessoa e
+precisam de base legal e de decisão da dona antes de ligar. O painel de
+qualidade trata "desligada por decisão" como estado bom e avisa se QUALQUER
+opção aparecer ligada (item "Opções no lançamento"; a nota de saúde cai).
+
+- **Fazer:** conferir no Coolify que nenhuma destas variáveis está `true`
+  (ausente vale desligada). Em **homologação**, `SOFIA_TRACE_MODE` pode ficar
+  `true`; em produção não, até revisar o que o rastro guarda.
+- **Esperado:** painel da Sofia com o item "Opções no lançamento" em verde e
+  nota de saúde 100. Em homologação com o diagnóstico ligado o item avisa de
+  propósito: o app não distingue homologação de produção.
+- **Se aparecer ligada:** a coluna "Se ligada" diz o que fazer.
+
+| Opção                                           | O que liga                                                                                       | Lançamento | Se ligada         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------- | ----------------- |
+| `SOFIA_BRIEFING_ENABLED`                        | Monta um resumo estável da loja (dados básicos, profissionais, serviços) e o registra no rastro. | desligada  | **evitar**        |
+| `SOFIA_BRIEFING_INJECT_PROMPT`                  | Entrega esse resumo ao modelo de IA como contexto da conversa.                                   | desligada  | **evitar**        |
+| `SOFIA_BRIEFING_SHADOW_PROMPT`                  | Monta o prompt com o resumo só para comparar, sem enviar ao modelo.                              | desligada  | **evitar**        |
+| `SOFIA_DECISION_HINTS_ENABLED`                  | Gera dicas de decisão (só observação, nunca executa nada).                                       | desligada  | **evitar**        |
+| `SOFIA_PROMPT_GUIDANCE_ENABLED`                 | Gera um bloco de orientação auxiliar a partir das dicas de decisão.                              | desligada  | **evitar**        |
+| `SOFIA_TURN_CACHE`                              | Guarda por pouco tempo dados estáveis da loja entre as mensagens da mesma conversa.              | desligada  | **evitar**        |
+| `SOFIA_TRACE_MODE`                              | Emite eventos de diagnóstico da conversa. Ligar só em homologação.                               | desligada  | só em homologação |
+| `SOFIA_CUSTOMER_PROFILE_PERSISTENCE_ENABLED`    | Calcula e GRAVA um perfil do cliente a partir das conversas.                                     | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_PERSISTENCE_ENABLED`        | GRAVA a saúde da relação com cada cliente.                                                       | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED`   | GRAVA dicas de relacionamento por cliente.                                                       | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_ACTION_PERSISTENCE_ENABLED` | GRAVA ações recomendadas de relacionamento por cliente.                                          | desligada  | **evitar**        |
+| `SOFIA_RETURN_PREDICTION_PERSISTENCE_ENABLED`   | GRAVA a previsão de retorno de cada cliente.                                                     | desligada  | **evitar**        |
+| `SOFIA_MANAGER_SNAPSHOT_PERSISTENCE_ENABLED`    | GRAVA retratos periódicos da carteira de clientes para o painel.                                 | desligada  | **evitar**        |
+| `SOFIA_RELATIONSHIP_ENGINE_ENABLED`             | Calcula a saúde da relação e uma dica por cliente durante a conversa.                            | desligada  | **evitar**        |
+| `SOFIA_OPPORTUNITY_ENGINE_ENABLED`              | Detecta oportunidades comerciais por cliente.                                                    | desligada  | **evitar**        |
+| `SOFIA_SALES_HINTS_ENABLED`                     | Mostra ao modelo uma dica de oportunidade comercial.                                             | desligada  | **evitar**        |
+| `SOFIA_CENTRAL_ADAPTER_ENABLED`                 | Ponte para a Sofia central do DZ23 Beleza (não usada no Brizu).                                  | desligada  | **evitar**        |
+
+---
+
+## Etapa 6 — Depois do deploy
+
+### 6.1 Índices fora das migrações
+
+- **Fazer:** criar os índices que não podem ser criados dentro de uma
+  transação.
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/indices-pos-deploy.sql`
+  - Sem `-1`.
+  - Só pelo psql: o SQL Editor roda tudo numa transação e o comando falha.
+- **Esperado:** sem erro.
+- **Se der diferente:** se falhar no meio, rode
+  `DROP INDEX CONCURRENTLY IF EXISTS <nome>;` para o índice citado no erro e
+  rode o arquivo de novo.
+- **Voltar atrás:** `DROP INDEX CONCURRENTLY IF EXISTS <nome>;`.
+
+### 6.2 Pós-voo das migrações
+
+- **Fazer:** conferir a permissão do `is_super_admin` e se os índices estão
+  válidos.
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pos-voo-migracoes.sql`,
+  e de novo o passo 0b de `docs/deploy/pre-voo-migracoes.sql` (agora com as
+  migrações aplicadas).
+- **Esperado:** sem erro. Todo `certo = true`. O passo 0b vazio (nenhum par
+  pela metade).
+- **Se der diferente:** qualquer `certo = false` ou índice inválido é
+  **BLOQUEADOR**. A coluna `motivo` diz o porquê e como refazer.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 6.3 Rotinas agendadas (trava obrigatória)
+
+- **Fazer:** agendar o que faltar e rodar a trava. **O deploy só está
+  liberado com a trava passando.** O servidor novo já está no ar nesta
+  altura, porque as rotinas chamam as rotas dele. "Liberado" quer dizer: só
+  então avisar as lojas que a manutenção acabou e liberar o resgate de
+  fidelidade (6.9). Se a trava falhar e não houver correção na hora, mantenha
+  o aviso de manutenção às lojas.
+- **Comando:**
+  1. Como `postgres`, cada uma tem de devolver `true` (todas são
+     idempotentes):
+     - `select public.brizu_agendar_faxina_fotos();`
+     - `select public.brizu_agendar_limpeza_fotos_perfil();`
+     - `select public.brizu_agendar_lgpd_arquivos();`
+     - `select public.brizu_agendar_reconciliar_evolution();`
+     - `select public.brizu_agendar_renovacao_google();`
+     - `select public.brizu_agendar_rotina_cobranca();`
+     - `select public.brizu_agendar_conferencia_faltas();`
+     - `select public.brizu_agendar_varredura_cobranca_cliente();`
+     - `select public.brizu_agendar_expiracao_pedidos_de_midia();` (a migração
+       20261124002410 já agenda; chamar de novo não muda nada)
+     - `select public.brizu_agendar_limpeza_sofia();` (a migração
+       20261124002960 já agenda; chamar de novo não muda nada)
+     - as rotinas do app que a migração 20261124002850 já agenda (chamar de
+       novo não muda nada): `select public.brizu_agendar_lembretes();`,
+       `select public.brizu_agendar_pedidos_de_avaliacao();`,
+       `select public.brizu_agendar_rotinas_da_sofia();`,
+       `select public.brizu_agendar_fila_da_sofia();`,
+       `select public.brizu_agendar_blog();` e
+       `select public.brizu_agendar_limpeza_plataforma();`
+  2. A trava:
+     `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/deploy-rotinas-agendadas.sql`
+  3. Para ver rotina por rotina: passo 10 de
+     `scripts/deploy/pre-checagens.sql`.
+- **Esperado:**
+  - A trava mostra `NOTICE: Rotinas agendadas OK`.
+  - O passo 10 mostra `ok` em todas as rotinas. Ele confere, por MD5 do comando,
+    cada rotina: única, ativa, no horário certo e com o comando exato.
+- **Se der diferente:** `DEPLOY BLOQUEADO: falta ...`.
+  - **Segredo inválido ou faltando:** corrija no Vault (0.2) e chame de novo
+    o agendador da rotina.
+  - **Renovação do Google desagendada:** depois de corrigir o segredo, rode
+    `select public.brizu_reparar_rotina_renovacao_google();`. O retorno é
+    `agendada`, `desagendada:<motivo>` ou `sem_rotina:<motivo>`
+    (`docs/deploy/coolify-variaveis.md`).
+  - **`barber-outbox-process` ou uma das rotinas de Contatos do Google
+    faltando ou diferente:** essas são agendadas pelas próprias migrações, não
+    por uma função. Não improvise: pare e chame o responsável técnico.
+  - **"conexoes Google com Contatos sem token criptografado":** peça a
+    reconexão do Google a esses profissionais.
+  - **Agendador fora deste banco:** a trava só enxerga o `cron.job` deste
+    banco. No dz23barber, os lembretes e o blog rodavam por timers systemd do
+    servidor antigo. Antes de liberar, confirme com o responsável técnico que
+    nenhum agendador externo (timer ou crontab do servidor antigo, workflow,
+    outro projeto) ainda chama `/api/public/hooks/` de lembretes, avaliações,
+    Sofia, blog ou faxina. Se chamar junto com a rotina nova, a cliente recebe
+    mensagem em dobro.
+  - **"nenhuma outra rotina chamando as rotas do app":** sobrou uma rotina
+    antiga que chama a rota de lembretes, avaliações, Sofia, blog ou faxina, e
+    ela rodaria junto com a nova (mensagem em dobro). A mensagem traz o nome
+    e o `jobid` de cada sobra. Confira o comando com
+    `select jobid, jobname, schedule, command from cron.job where jobid = <jobid>;`
+    e, com o responsável técnico, desagende com `select cron.unschedule(<jobid>);`.
+- **Voltar atrás:** `select cron.unschedule('<nome>');` desagenda uma rotina.
+  Só faça isso a pedido do responsável técnico, porque a trava volta a
+  bloquear.
+
+Depois de **qualquer** troca de `CRON_SECRET` ou `BARBER_HOOK_BASE_URL`, rode
+esta trava de novo (R12).
+
+### 6.4 Teste de fumaça das rotinas
+
+- **Fazer:** confirmar que o `CRON_SECRET` do Vault é igual ao do app. O
+  banco não enxerga a variável do app: só a chamada à rota prova.
+- **Comando:** depois da próxima execução das rotinas, consultar as respostas
+  dos últimos 15 minutos. No Brizu, o pg_net só é usado pelas rotinas
+  agendadas, que chamam as rotas `/api/public/hooks/*`:
+  `select status_code, timed_out, created from net._http_response where created > now() - interval '15 minutes' order by created desc;`
+  Rotinas que ajudam a conferir rápido:
+  - `brizu-conferencia-faltas`, a cada 10 min;
+  - `brizu-evolution-compensacoes`, a cada 5 min;
+  - `brizu-renovar-canais-google`, no minuto 15 de cada hora;
+  - a varredura da cobrança do cliente, a cada minuto.
+
+  A consulta acima não diz qual rota respondeu (`net._http_response` não
+  guarda a URL, e `public.saude_dos_hooks_de_cron()` só soma as respostas).
+  Para ligar a chamada à resposta de uma rotina, use o método do 6.5: dispare
+  o comando gravado dela, anote o número que volta e leia a resposta por ele.
+  Faça isso com a fila da Sofia e com a faxina da plataforma, que podem rodar
+  de novo sem efeito a mais (a fila só entrega o que está pendente, e a faxina
+  só apaga o que já passou do prazo):
+
+  ```
+  select command from cron.job where jobname = 'brizu-fila-da-sofia' and active limit 1 \gexec
+  select command from cron.job where jobname = 'brizu-limpeza-plataforma' and active limit 1 \gexec
+  ```
+
+  Depois de 1 minuto, para cada número:
+  `select status_code, timed_out, content from net._http_response where id = <número>;`
+  O blog e a faxina passaram a usar o mesmo `CRON_SECRET` das outras rotinas
+  (antes, `BLOG_CRON_SECRET` e `PLATFORM_CLEANUP_SECRET`, que saíram do app).
+  Entre a migração (etapa 3) e o servidor novo (etapa 5), o app está parado
+  (2.1): as rotinas que dispararem nessa janela falham na conexão e não fazem
+  nada, sem chamada em dobro (uma instância só, etapa 5). Nada se perde: os
+  lembretes e os pedidos de avaliação saem na execução seguinte (15 min e 1 h),
+  a fila da Sofia guarda a mensagem até o minuto seguinte, e a faxina e o blog
+  rodam de novo no dia seguinte. Uma resposta antiga nessa janela, sem status
+  ou com erro de conexão, não é falha; o teste acima, feito depois do servidor
+  novo, é o que vale.
+
+- **Esperado:** `200`.
+- **Se der diferente:**
+  - **`401`:** o segredo do Vault difere do app. Iguale os dois (0.1 e 0.2) e
+    rode a trava 6.3 de novo.
+  - **`503`:** o app está sem `CRON_SECRET`.
+  - **`timed_out = true`:** o app não respondeu a tempo. Confira se ele está
+    no ar e consulte de novo na próxima execução.
+- **Voltar atrás:** não se aplica.
+
+### 6.5 Reconciliação do Pix e a Woovi
+
+- **Fazer:** rodar a rotina de cobrança uma vez, fora do horário, em vez de
+  esperar as 09:00. A rota `/api/public/hooks/billing-reconcile` faz três
+  coisas:
+  - invalida na Woovi os QR antigos (`docs/deploy/coolify-variaveis.md`,
+    seção 4);
+  - pergunta à Woovi o estado real dos Pix pendentes, inclusive os pagos
+    durante a janela, cujo aviso pode ter se perdido. Atenção: cada execução
+    confere **no máximo 200**, dentro de 80 s, na ordem do horário da última
+    conferência (`updated_at`, o mais antigo primeiro). Quem foi conferido vai
+    para o fim da fila. Com mais pendências ou com a Woovi lenta, é preciso
+    repetir (item 4 abaixo);
+  - registra os atrasos e manda os lembretes. Cada lembrete sai uma vez só por
+    loja, tipo e vencimento, então rodar de novo não repete.
+
+  Se a etapa 1.2 achou um Pix cancelado que foi pago, é aqui que o pagamento
+  é registrado e o duplicado vai para a fila de estorno.
+
+- **Comando** (como `postgres`): o próprio comando gravado da rotina. O texto
+  dele não contém segredo: a URL e o `CRON_SECRET` são lidos do Vault na hora
+  da chamada, então nada sensível aparece no terminal nem no texto da
+  consulta.
+  1. Logo antes, rodar o passo 10 de `scripts/deploy/pre-checagens.sql`:
+     `brizu-rotina-cobranca` tem de estar `ok`, ou seja, única, ativa e com o
+     comando exato conferido por MD5. Anote a hora (`select now();`): é o
+     início da reconciliação.
+  2. Disparar a chamada uma vez e anotar o número que volta:
+     ```
+     select command from cron.job where jobname = 'brizu-rotina-cobranca' and active limit 1 \gexec
+     ```
+  3. Depois de 1 a 2 minutos, ler a resposta com o número anotado. O conteúdo
+     é o resumo da rotina, sem segredo:
+     ```
+     select status_code, timed_out, content from net._http_response where id = <número>;
+     ```
+  4. Conferir se sobrou Pix pendente sem conferência desde o início anotado.
+     Toda pendência conferida sem mudança tem o horário atualizado, e toda
+     pendência resolvida deixa de estar pendente:
+     ```
+     select count(*) as pendentes_nao_conferidos from public.pix_charges where status = 'pending' and updated_at < '<hora anotada no item 1>';
+     ```
+     Se der mais que 0, repita os itens 2 a 4 até dar 0.
+  5. Conferir o que ainda espera invalidação:
+     ```
+     select id, shop_id from public.pix_charges where invalidar_na_woovi;
+     ```
+- **Esperado:**
+  - `status_code = 200` e `"success":true` em **cada** disparo. O
+    `success:true` só sai com `pix.failed = 0`, e isso importa: uma pendência
+    cuja conferência falhou também recebe horário novo, então a contagem do
+    item 4 sozinha não basta;
+  - `pendentes_nao_conferidos = 0`;
+  - a lista do item 5 **vazia** antes de fechar a etapa. O `success:true` da
+    rota **não** cobre a invalidação: uma falha ao invalidar um QR na Woovi só
+    vai para o log, e a rota responde sucesso mesmo assim. Enquanto houver
+    linha no item 5, um QR antigo pode continuar pagável.
+- **Se der diferente:**
+  - **Passo 10 sem `ok` para a rotina:** **não** dispare. Volte à etapa 6.3.
+  - **Sem linha no item 3:** a chamada ainda não voltou. Espere e consulte de
+    novo.
+  - **`timed_out = true`:** a rotina passou do tempo do pg_net. Siga para o
+    item 4: o que ela não conferiu continua contado ali, e um novo disparo
+    continua de onde parou.
+  - **`pendentes_nao_conferidos` não cai entre dois disparos seguidos:** um
+    Pix está falhando na conferência (por exemplo, sem `correlation_id`).
+    **BLOQUEADOR** desta etapa: chame o responsável técnico com a lista
+    (`select id, shop_id, correlation_id from public.pix_charges where status = 'pending' and updated_at < '<hora>';`).
+  - **`401`:** `CRON_SECRET` do Vault diferente do app (6.4).
+  - **`503` com `pix.failed` maior que 0:** **BLOQUEADOR** desta etapa, mesmo
+    que a contagem do item 4 dê 0. Alguma pendência não foi conferida de
+    verdade. Veja o log do app e chame o responsável técnico.
+  - **`503` por outro motivo:** a resposta diz qual parte falhou (`pixUnavailable`, `pix.failed`,
+    `dunningUnavailable` ou `lembretesIndisponiveis`). Veja o log do app no
+    Coolify e rode de novo quando a causa estiver resolvida.
+  - **Linhas no item 5:** dispare de novo (itens 1 a 3). Cada disparo tenta
+    invalidar de novo.
+    - **Se a linha persistir:** a dona confere aquele QR no painel da Woovi.
+    - **Se o QR não puder mais ser pago:** faça a liberação manual da linha,
+      que está em `coolify-variaveis.md`.
+    - **Se ainda puder ser pago:** é **BLOQUEADOR** desta etapa. Veja no log
+      do app a falha da invalidação (credencial ou rede da Woovi) e chame o
+      responsável técnico.
+    - **Não remova `WOOVI_APP_ID`** enquanto houver linha.
+- **Voltar atrás:** não se aplica. A rotina só aplica o estado que a Woovi
+  informa, o mesmo que o webhook aplicaria.
+
+### 6.5b Pagamentos pela Stripe durante e logo depois da janela (R7)
+
+- **Fazer:** nas 24 h seguintes ao deploy, a dona confere no painel da Stripe
+  os pagamentos de assinatura concluídos desde o início da janela,
+  principalmente os de sessões abertas antes dela, que vieram do código
+  antigo. Para cada um, confirmar que a loja ficou com o plano ativo.
+- **Comando:** no painel da Stripe, Pagamentos e Assinaturas, filtrando pela
+  data do deploy. No banco, para cada loja:
+  `select id, plan, plan_status, plan_expires_at from public.shops where id = '<id da loja>';`
+- **Esperado:** cada pagamento confirmado na Stripe tem a loja com
+  `plan_status = 'active'` e o vencimento novo.
+- **Se der diferente:** o aviso da Stripe pode ter falhado.
+  - No painel da Stripe (Desenvolvedores, Webhooks), reenvie o evento da
+    assinatura dessa loja.
+  - Se continuar sem ativar, registre e chame o responsável técnico. Não ative
+    o plano à mão sem conferir o pagamento.
+- **Voltar atrás:** não se aplica.
+
+### 6.6 Pix pagos, de novo depois da 001530
+
+- **Fazer:** rodar o passo 1d de `docs/deploy/pre-voo-migracoes.sql`. A
+  lista que vale é a de agora: depois da 001530 ninguém mais forja um Pix
+  pago. Conferir **cada** linha na Woovi pelo `correlation_id`.
+- **Esperado:** toda linha existe na Woovi, com o valor certo.
+- **Se der diferente:** cobrança que não existe na Woovi, ou com valor que
+  não bate, é fraude. O plano que ela liberou tem de ser revisto à mão. Isso
+  é **BLOQUEADOR** desta etapa: a dona decide o que fazer com a loja, e o
+  responsável técnico revoga o plano e registra no `PLANO-BRIZU.md` o Pix, a
+  loja e a decisão. Para
+  um Pix **verdadeiro**, conferido na Woovi, o comando que o tira da
+  quarentena é de **escrita** e está em `docs/deploy/pre-voo.md` (passo 1d).
+  Rode-o uma linha por vez, com o id conferido.
+- **Voltar atrás:** o próprio `update` tem guarda: só mexe em Pix ainda em
+  `conferir_manual`.
+
+### 6.7 R9 — Conciliar os fusos
+
+- **Fazer:** para cada loja da etapa 1.3, confirmar o fuso real com a loja.
+  - **A loja está de fato no horário de Brasília:** primeiro guarde o valor
+    atual:
+    `select id, name, timezone from public.shops where id = '<id da loja>';`
+    Depois corrija o fuso para `America/Sao_Paulo` (comando de **escrita**):
+    `update public.shops set timezone = 'America/Sao_Paulo' where id = '<id da loja>' returning id, timezone;`
+  - **A loja está mesmo em outro fuso:** **não** mude nada. O gatilho da
+    001480 só aceita `America/Sao_Paulo` numa alteração. A loja fica
+    divergente, com o aviso, até existir o fuso por loja nas telas
+    (correção 5 do desembaraço). Avise a loja e registre a decisão da dona.
+  - Quando não sobrar loja divergente, **reaplicar a 001480**, que é
+    idempotente. Assim o CHECK de fuso único entra.
+- **Comando:**
+  `psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261124001480_brizu_fuso_unico.sql`
+- **Esperado:** sem WARNING de loja divergente.
+- **Se der diferente:** ainda há loja fora do fuso. Se a loja está mesmo em
+  outro fuso, isso é esperado; senão, repita com a próxima.
+- **Voltar atrás:** o gatilho não deixa voltar um fuso diferente de
+  `America/Sao_Paulo`. Anote o valor antigo antes do `update` e, se a
+  correção estiver errada, fale com o responsável técnico.
+
+### 6.8 Cobrança online do cliente final
+
+- **Fazer:** seguir `docs/deploy/cobranca-cliente-final.md`, seções 3 e 4.
+  - A dona ativa o Pix no painel da Stripe.
+  - Assina os eventos no webhook da **plataforma**
+    (`/webhook/stripe?env=live`), e `account.updated` no webhook do Connect.
+  - Confere a varredura a cada minuto:
+    `select jobname, schedule from cron.job where jobname = 'brizu-varredura-cobranca-cliente';`
+- **Esperado:** uma linha com `* * * * *`.
+- **Se der diferente:** ver a seção 4 do mesmo documento.
+- **Voltar atrás:** desligar o Pix no painel da Stripe.
+
+### 6.9 Conferências manuais e liberação
+
+- **Fazer:**
+  - entrar no painel como dona: login, agenda, um agendamento público pela
+    vitrine;
+  - abrir o console do navegador e conferir se aparece o aviso de
+    `worker-src` (R8);
+  - com o lote de fidelidade conferido (3.4), liberar o resgate de
+    fidelidade e avisar as lojas.
+- **Esperado:** tudo funciona e não aparece erro novo no console.
+- **Se der diferente:** registrar e corrigir para a frente. O banco não volta
+  sem o backup (3.2).
+- **Voltar atrás:** não se aplica.
+
+### 6.9b Cadastro: contas para reconciliar (migrações 002130 e 002150)
+
+- **Fazer:** rodar `docs/deploy/cadastro-pendencias.sql` (só leitura, como
+  postgres) logo depois do deploy e de novo uma semana depois.
+- **Esperado:** a consulta 2 sem linhas "senha mudou depois da falha do
+  desarme" e sem "desarme falhou" parada há mais de um dia. "conta com senha"
+  e "sem prova gravada" de telefone diminuem sozinhas: a próxima entrada por
+  código de cada conta libera a ligação.
+- **Se der diferente:** seguir o que o cabeçalho do relatório diz para cada
+  marca. "senha mudou depois da falha do desarme": confirmar com a pessoa e
+  pedir que entre por código; nunca apagar a senha à mão. "desarme falhou"
+  parada: conferir o passo 6 do pré-voo (privilégios do postgres no schema
+  `auth`).
+- **Voltar atrás:** não se aplica (só leitura).
+
+### 6.9c Financeiro: saneamento das comandas fechadas (R25 item 2 e R27)
+
+- **Fazer:** para cada comanda das listas da etapa 1.9, conferir com a dona da
+  loja a data real do fechamento e o valor recebido (extrato, maquininha, Pix)
+  e corrigir a linha com `UPDATE` pontual por `id`, em transação, com o
+  motivo registrado no `PLANO-BRIZU.md`. Nunca corrigir em massa nem inventar
+  data: sem confirmação da dona, a comanda fica como está e a loja continua
+  vendo "Indisponível".
+- **Esperado:** depois do saneamento, as duas consultas da etapa 1.9 sem
+  linhas.
+- **Depois:** com as duas listas vazias em produção, criar a migração do
+  CHECK `status <> 'closed' OR closed_at IS NOT NULL` em duas etapas
+  (`ADD CONSTRAINT ... NOT VALID` e depois `VALIDATE CONSTRAINT`, que não
+  trava a escrita do caixa). Ela fica fora desta janela (risco R25, item 2).
+- **Voltar atrás:** cada `UPDATE` pontual guarda o valor antigo no registro do
+  `PLANO-BRIZU.md`; para desfazer, regravar o valor antigo pelo mesmo `id`.
+
+### 6.9d Compressão: o app e o Traefik não podem comprimir duas vezes
+
+- **Por quê:** desde o G6 item 9, o próprio app comprime o HTML do SSR e o JSON
+  (`src/lib/infra/compressao-http.ts`, brotli ou gzip com `Vary: Accept-Encoding`).
+  Os arquivos de `/assets` também saem pré-comprimidos (`.br`/`.gz` do
+  Nitro). Se o Traefik do Coolify tiver o middleware `compress` ligado, ele
+  pula as respostas que já trazem `Content-Encoding`. Mesmo assim, é preciso
+  conferir, porque um proxy que descomprime e comprime de novo gasta CPU e pode
+  segurar o streaming do SSR.
+- **Comando:** num computador fora do servidor:
+  `curl -s -o /dev/null -D - -H "Accept-Encoding: br, gzip" https://<domínio>/planos`
+  e o mesmo para um arquivo de `/assets/`.
+- **Esperado:** um único `content-encoding` (`br` ou `gzip`) e `vary`
+  com `Accept-Encoding`. No painel do Coolify, as labels do Traefik desta
+  aplicação sem um segundo `compress` que reprocesse a resposta. A página abre
+  normalmente.
+- **Se der diferente:**
+  - dois `content-encoding` ou página em branco: tirar o middleware
+    `compress` das labels desta aplicação no Coolify e fazer o deploy de novo;
+  - resposta sem compressão: conferir se o proxy remove o `Accept-Encoding`
+    do pedido antes de repassar ao app.
+- **Voltar atrás:** não se aplica (só conferência).
+
+### 6.9d2 Indexação: o domínio principal sem noindex
+
+- **Por quê:** fora de `brizu.com.br`, o servidor responde o HTML com
+  `X-Robots-Tag: noindex, nofollow` (`withNonCanonicalNoindex` em
+  `src/server.ts`). Todo host público do pedido (o `Host` e o
+  `X-Forwarded-Host`) tem de ser `brizu.com.br`; um host interno (o contêiner,
+  IP privado) cede a palavra ao `X-Forwarded-Host`. Se o Traefik entregar ao app
+  um host interno sem repassar o original, o site INTEIRO sai do Google.
+- **Comando:** de fora, num computador que não seja o servidor (o smoke do
+  artefato não substitui este passo: ele não passa pelo Traefik). Um GET de
+  verdade por página (não `-I`: HEAD pode seguir outro caminho), guardando o
+  cabeçalho e o HTML do MESMO pedido, e o robots.txt:
+  `(d=$(mktemp -d); f=; for u in / /planos; do echo "== $u"; c=$(curl -sS --connect-timeout 10 --max-time 30 -D "$d/cab" -o "$d/html" -w '%{http_code}' "https://brizu.com.br$u") || c=000; echo "status $c"; if [ "$c" != 200 ]; then echo "FALHA no GET"; f=1; continue; fi; if grep -i '^x-robots-tag' "$d/cab"; then f=1; fi; tr '\r\n\t' '   ' < "$d/html" | grep -aioE "<meta[[:space:]][^>]*name[[:space:]]*=[[:space:]]*[\"']?(robots|googlebot)[\"'[:space:]>/][^>]*>" > "$d/meta" || :; cat "$d/meta"; if grep -qi noindex "$d/meta" || grep -qiw none "$d/meta"; then f=1; fi; if grep -q '&' "$d/meta"; then echo "ENTIDADE NA META ROBOTS"; f=1; fi; if tr '\r\n\t' '   ' < "$d/html" | grep -aqiE "<meta[[:space:]][^>]*name[[:space:]]*=[[:space:]]*(\"[^\"]*&|'[^']*&|[^\"'[:space:]>]*&)"; then echo "ENTIDADE NO NAME DE UMA META"; f=1; fi; [ -s "$d/meta" ] || echo "(sem meta robots)"; done; echo "== robots.txt"; c=$(curl -sS --connect-timeout 10 --max-time 30 -o "$d/robots" -w '%{http_code}' https://brizu.com.br/robots.txt) || c=000; echo "status $c"; if [ "$c" = 200 ]; then cat "$d/robots"; if awk '{l=tolower($0); sub(/#.*/,"",l); gsub(/[ \t\r]/,"",l)} l==""{next} l~/^user-agent:/{if(!ua)ap=0; ua=1; a=substr(l,12); if(a=="*"||a=="googlebot")ap=1; next} l~/^(allow|disallow):/{ua=0} ap&&l~/^disallow:/{p=substr(l,10); sub(/[*$].*/,"",p); if(p!=""&&(index("/planos",p)==1||p~/%/)){print "REGRA QUE BLOQUEIA: " $0; b=1}} END{exit !b}' "$d/robots"; then f=1; fi; else echo "FALHA no GET"; f=1; fi; rm -rf "$d"; if [ -n "$f" ]; then echo "BLOQUEADOR"; exit 1; fi)`
+- **Esperado:** nas duas páginas, a primeira linha com `200`, nenhuma linha
+  `x-robots-tag` e nenhuma meta `robots` ou `googlebot` com `noindex` ou `none` (qualquer
+  caixa e qualquer aspa); o robots.txt com `200` e nenhuma linha
+  `REGRA QUE BLOQUEIA`. O comando termina com `BLOQUEADOR` e saída 1 se uma
+  página não der 200, se vier `x-robots-tag`, se uma meta robots ou googlebot
+  tiver `noindex` ou `none`, se o robots.txt não der 200 (sem redirecionamento) ou tiver,
+  para `User-agent: *` ou `Googlebot`, um `Disallow` que pegue `/` ou
+  `/planos`; cada GET tem até 30 s, e o tempo esgotado conta como falha. A
+  meta robots ou googlebot com `&` (entidade HTML, como `no&#105;ndex`) também
+  bloqueia, porque o `grep` não decodifica entidades; o mesmo vale para
+  qualquer meta com entidade no `name` (como `name="ro&#98;ots"`), que um
+  `name` legítimo nunca precisa. A
+  checagem do robots.txt é conservadora: pula linhas vazias e de comentário
+  (como o Google, os `User-agent` seguidos formam um grupo até a primeira
+  regra), ignora `Allow`, corta o caminho no
+  primeiro `*` ou `$` e bloqueia qualquer `Disallow` com `%` (escape percentual), então
+  pode bloquear a mais, nunca a menos.
+- **Escopo:** o comando prova os bloqueios explícitos de indexação
+  (cabeçalho, meta robots/googlebot e robots.txt). A canonical de `/` e de
+  `/planos` não é conferida aqui: quem a prova é o e2e
+  `tests/e2e/seo-head.spec.ts`, que roda no CI antes do deploy.
+- **Se der diferente:** **BLOQUEADOR**: não liberar.
+  - `x-robots-tag` presente: o comando mostra o valor. Com `noindex` ou `none`,
+    o domínio sai do Google; com outra diretiva (`noarchive`, `nosnippet`), o
+    domínio fica no índice, mas o principal não deve ter nenhuma, então também
+    bloqueia. Achar a origem antes de mexer em algo: no servidor, pedir ao app direto, sem o Traefik,
+    `curl -s -o /dev/null -D - -H "X-Forwarded-Host: brizu.com.br" http://<contêiner>:3000/planos`.
+    Sem o cabeçalho ali, o app está certo e o host original não chega a ele:
+    configurar o Traefik para repassar o `Host` (o padrão `passHostHeader`) ou
+    o `X-Forwarded-Host`. Com o cabeçalho ali, a origem é outra (uma rota ou
+    camada que o põe): corrigir essa origem. Nos dois casos, deploy de novo e
+    repetir o passo.
+  - status diferente de 200 (redirecionamento, erro): conferir o domínio e o
+    redirect do www antes de seguir.
+  - `REGRA QUE BLOQUEIA` no robots.txt: é `public/robots.txt` (ou quem o
+    serve no lugar dele); tirar a regra e fazer o deploy de novo.
+  - meta robots com `noindex` no HTML: é o `head()` da rota (`seoMeta` em
+    `src/lib/conteudo/seo.ts`); corrigir a rota e fazer o deploy de novo.
+- **Voltar atrás:** não se aplica (só conferência).
+
+### 6.9e Monitor de disponibilidade externo (M09)
+
+- **Antes (decisão da dona, pendente):** o serviço de monitoramento e quem
+  recebe os alertas. Qualquer serviço que faça GET por HTTPS e avise por
+  e-mail ou WhatsApp serve. Sem essa decisão, esta etapa não tem como ser
+  feita: o deploy não para por isso, mas fecha registrado como **sem monitor
+  externo** (6.10), e o site fica sem aviso de queda até a etapa ser feita.
+- **Fazer:** cadastrar o site no monitor escolhido, que roda fora do servidor
+  do Brizu, para saber da queda antes das lojas.
+- **Comando:** no serviço escolhido, criar duas checagens a cada 1 a 5
+  minutos, com alerta para a dona e o responsável técnico:
+  - `GET https://<domínio do Brizu>/api/public/health`, esperando `200`;
+  - `GET https://<domínio do Brizu>/`, esperando `200`.
+- **Esperado:** as duas verdes, e um alerta de teste (pausar e retomar uma
+  checagem, ou o botão de teste do serviço) chega a quem deve receber.
+- **Se der diferente:**
+  - **`/api/public/health` fora do ar com a página inicial no ar:** o app
+    subiu sem conseguir falar com o banco; confira as variáveis (0.1) e o
+    Supabase.
+  - **o alerta de teste não chega:** corrija o contato no serviço antes de
+    fechar o deploy.
+  - **ainda sem serviço escolhido:** registre no fechamento (6.10) que o site
+    está sem monitor externo.
+- **O que o monitor não vê:** `/api/public/health` confere o app e o banco
+  (Supabase), não o Storage. Uma subida de foto quebrada não derruba as duas
+  checagens. Por isso, na liberação (6.9), suba uma foto pelo painel e confira
+  que ela aparece; uma sentinela contínua do Storage (subir, ler e apagar um
+  arquivo pequeno) fica para o monitoramento definitivo (M09).
+- **Voltar atrás:** não se aplica.
+
+### 6.9f Telefone da ficha e da conta: conferências depois (F23)
+
+- **Fazer, como postgres, logo depois do deploy:**
+  1. `SELECT private.brizu_r43_desligar_fichas();` (D2): a segunda rodada do
+     R43 pega as fichas que o app antigo ligou entre o pré-voo e a parada. A
+     função pode rodar de novo sem efeito duplicado (grava cada ficha uma vez
+     em `private.brizu_r43_fichas_desligadas`).
+  2. `docs/deploy/f23-conferencias.sql` (só leitura), com
+     `psql -v ON_ERROR_STOP=1 -f` ou no SQL Editor. A saída da D2a tem ids
+     (dado pessoal pseudonimizado): mesmo cuidado de 1.19.
+- **Esperado:**
+  - a função devolve `desligadas` 0 ou poucas; `ficam` igual à D2a;
+  - D2a: os ids dos vínculos que ficaram, para a dona conferir cada um (a
+    ficha é mesmo da pessoa da conta?);
+  - D2c: pelo menos uma linha com `usename = supabase_auth_admin`;
+  - D3: tudo `false`/`0`;
+  - D4: `gatilho_a01` igual a `O` ou `A` e `fichas_novas_invalidas = 0`
+    (ajustar o intervalo da consulta para "desde o deploy");
+  - D5: `restantes = 0` (nenhuma função com aqueles nomes, em assinatura
+    nenhuma);
+  - D6: `existe`, `indice_valido` e `definicao_certa` iguais a `true` e
+    `grupos_duplicados = 0`.
+- **Se der diferente:**
+  - **D2c sem linha:** fazer um login por SMS de teste e rodar de novo; se
+    continuar sem linha, a prova funcional de 1.19 decide antes de liberar
+    (6.9).
+  - **D5 com `restantes` acima de 0:** uma versão da função com outra
+    assinatura ficou (mudança à mão); conferir quem a usa (D5 de 1.19) e
+    tirá-la com migração nova.
+  - **D3 com algum `true`:** reaplicar a ACL do corte (4) e rodar de novo.
+  - **D4 com fichas novas inválidas:** algum caminho grava fichas com o
+    gatilho desligado (carga em modo réplica); achar o caminho pelo
+    `created_at`/`updated_at` e corrigir para a frente. Gatilho desligado (`D`): religar
+    com o comando abaixo. `A` também serve (dispara até em modo réplica);
+    não rebaixar para `O`. `gatilho_a01` vazio: o gatilho não existe (a 2390
+    não foi aplicada inteira ou alguém o tirou); parar e conferir as
+    migrações.
+
+    ```sql
+    ALTER TABLE public.clients ENABLE TRIGGER a01_brizu_ficha_fone_canonico;
+    ```
+
+  - **D6 com duplicadas ou índice inválido:** parar as gravações de fichas e
+    seguir o passo 8 do pré-voo (conciliação) antes de recriar o índice.
+
+- **Voltar atrás:** a função do R43 não religa (o rollback da 2440 também não);
+  o resto é só leitura.
+
+### 6.9g Bloqueio de IP saiu do app: apagar a chave `blocked_ips` (limpeza, sem migração)
+
+- **Por quê:** a tela "Bloquear IP" da Segurança da plataforma gravava a lista em
+  `platform_settings` (chave `blocked_ips`) e nada a lia: não bloqueava ninguém. A
+  tela e a função saíram do app. Bloqueio de IP é trabalho da borda (CDN ou proxy):
+  configurar lá, se for preciso.
+- **Fazer (só leitura):** `select key, value from public.platform_settings where key = 'blocked_ips';`
+- **Esperado:** nenhuma linha (o Brizu ainda não está em produção).
+- **Se houver linha:** é lixo de uma tela que não protegia. Apagar, uma vez:
+  `delete from public.platform_settings where key = 'blocked_ips';` (tabela genérica; nada
+  lia a chave, então nenhum comportamento muda). Não é migração.
+
+### 6.10 Fechar
+
+- **Fazer:** registrar no `PLANO-BRIZU.md` a data do deploy, o resultado da
+  trava 6.3 e o que ficou pendente. Atualizar os riscos R2, R7 e R9.
+- **Se a 6.9e não foi feita:** registre também "sem monitor externo: o site
+  fica sem aviso de queda até a etapa 6.9e (M09)".
+- **Fazer também:** registrar até onde produção aplicou as migrações, em
+  `docs/deploy/migracoes-em-producao.txt` (sem segredo), num commit no ramo
+  principal. No primeiro deploy, crie o arquivo; nos seguintes, atualize a
+  linha. O conteúdo é uma única linha (comentários com `#` são permitidos):
+  `ultima <versão de 14 dígitos da última migração aplicada>`.
+- **Por quê:** a partir desse arquivo, o job `reversao-das-migracoes` da CI
+  **reprova** quem mudar ou apagar uma migração com versão até a `ultima`
+  (produção não reaplica migração já aplicada: a mudança tem de vir numa
+  migração nova). Sem o arquivo, a mudança só gera aviso. O arquivo só anda
+  para a frente: apagado, recuado, fora do formato ou apontando para uma
+  versão que não existe em `supabase/migrations/` também reprova. Depois de
+  cada deploy, os ramos abertos têm de ser atualizados sobre o principal: um
+  ramo com o arquivo atrás do principal (ou sem ele) reprova.
+- **Esperado:** o plano mostra o deploy como feito, com evidência, e o
+  arquivo traz a última versão aplicada.
+
+---
+
+## Operação: recuperações manuais
+
+Rotinas que ninguém roda sozinho. Só o responsável técnico, como `postgres`,
+depois de ler o passo inteiro.
+
+### Mensagem de agendamento presa (`delivery_uncertain`)
+
+- **Quando:** uma confirmação, lembrete (24 h ou 2 h) ou pedido de avaliação
+  de um agendamento ficou preso: o envio pode ter saído, mas o provedor não
+  confirmou. O app não reenvia sozinho, para não mandar duas vezes.
+- **Fazer:** decidir, com prova independente (o histórico do WhatsApp da loja
+  ou o painel do provedor), se a mensagem saiu ou não, e registrar a decisão.
+  O script não chama o provedor.
+- **Antes (trava):** a mensagem tem de estar parada, não em envio: um envio em
+  curso não trava a linha, e liberá-lo com `confirmed_not_dispatched` mandaria
+  a mensagem duas vezes. O script recusa `processing` com menos de 30 minutos
+  (`appointment_delivery_recovery_claim_recent`); confira antes o estado e a
+  idade da chave, para decidir com a prova certa:
+  `select response_body->>'state' as estado, created_at from public.idempotency_keys where scope = 'barber_appointment_delivery_v1' and key = 'barber-appointment-delivery:v1:<shop_id>:<appointment_id>:<tipo>';`
+- **Comando:** na raiz do checkout do Brizu (o `\i` abaixo procura o arquivo
+  a partir da pasta em que o `psql` foi aberto), numa sessão `psql`, com os
+  valores do caso:
+
+  ```sql
+  set dz23.delivery_shop = '<shop_id>';
+  set dz23.delivery_appointment = '<appointment_id>';
+  set dz23.delivery_kind = 'confirmation'; -- ou review, reminder_24h, reminder_2h
+  set dz23.delivery_channel = ''; -- vazio = WhatsApp; 'push' ou 'email' (só lembrete de 24 h ou 2 h)
+  set dz23.delivery_resolution = 'confirmed_sent'; -- ou confirmed_not_dispatched
+  set dz23.delivery_proof = '<referência curta da prova, sem dado pessoal>';
+  \i docs/deploy/appointment_delivery_recovery.sql
+  ```
+
+  - `confirmed_sent`: marca a mensagem como enviada; nada sai de novo.
+  - `confirmed_not_dispatched`: libera o envio para a próxima execução da
+    rotina que manda esse tipo de mensagem (`brizu-lembretes`, a cada 15 min,
+    ou `brizu-pedidos-de-avaliacao`, de hora em hora). Guarda um recibo da decisão em `idempotency_keys`
+    (escopo `barber_appointment_delivery_recovery_v1`).
+
+- **Esperado:** `DO` sem erro.
+- **Se der diferente:**
+  - **`appointment_delivery_recovery_parameters_invalid`:** falta um valor ou
+    a prova tem caractere fora de `A-Z a-z 0-9 . _ : / -` (até 160).
+  - **`invalid input syntax for type uuid`:** `delivery_shop` ou
+    `delivery_appointment` não é um UUID; confira o valor copiado.
+  - **`appointment_delivery_recovery_appointment_not_found`:** o agendamento
+    não existe nessa loja; confira os dois IDs (nada foi gravado).
+  - **`appointment_delivery_recovery_claim_recent`:** a mensagem está em
+    `processing` há menos de 30 minutos, talvez ainda em envio; espere e
+    confira de novo (nada foi gravado).
+  - **`appointment_delivery_recovery_claim_not_pending`:** não há mensagem
+    presa para esse agendamento e tipo; nada a fazer.
+  - **`appointment_delivery_recovery_cannot_release_acknowledged`:** o
+    provedor já confirmou ou o agendamento já tem a marca de enviado; não
+    libere, use `confirmed_sent`.
+- **Voltar atrás:** não se aplica: a decisão fica registrada de propósito.
+- **Prova do script:** `node scripts/test-appointment-delivery-postgres.mjs`
+  (Postgres descartável em contêiner, sem nuvem e sem provedor).
+
+### Limpeza diária da plataforma (`platform-cleanup`)
+
+- **Situação:** a migração 20261124002850 agenda a rotina
+  `brizu-limpeza-plataforma` (`0 3 * * *`, meia-noite em Brasília, porque o
+  pg_cron usa UTC), com o `BARBER_HOOK_BASE_URL` e o `CRON_SECRET` do Vault
+  (0.2), como as outras rotinas. A migração também desagenda a rotina antiga
+  `platform-cleanup-daily` e qualquer outra que chame a mesma rota. O segredo
+  próprio `PLATFORM_CLEANUP_SECRET` e o script `platform_cleanup_job.sql` não
+  existem mais.
+- **Prova de que rodou:** dispare o comando gravado e leia a resposta pelo
+  número (6.4). A faxina pode rodar de novo sem efeito a mais. `200` traz as
+  contagens por tipo; `503` é uma etapa que falhou (o log do app mostra
+  `[platform-cleanup] ... failed`) ou o app sem `CRON_SECRET`; `401` é o
+  segredo do Vault diferente do app.
+
+---
+
+## Resumo dos bloqueadores
+
+| Etapa | Bloqueia se                                                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                                       |
+| 0.4b  | ensaio da volta das migrações pendentes com saída diferente de 0                                                                                                       |
+| 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                                       |
+| 0.6   | confirmação automática do Auth, SAML ligado ou `saml_enabled` ausente (`conferir-auth.mjs` com saída 1)                                                                |
+| 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                          |
+| 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                                    |
+| 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                          |
+| 1.19  | ficha de teste não ligada pelo cadastro por SMS em staging (B3), `anon` com escrita em `clients` (D3), ou chamada às 4 funções que saem (D5)                           |
+| 2.1   | alguma instância do app antigo ainda no ar                                                                                                                             |
+| 3.1   | lista do `--dry-run` diferente do pré-voo                                                                                                                              |
+| 3.2   | migração falhou por motivo que não é trava, ou a 001450 parou por vestígio do formato antigo                                                                           |
+| 3.4   | lote 001800 a 001840 incompleto                                                                                                                                        |
+| 4     | ACL do corte com erro                                                                                                                                                  |
+| 6.2   | `certo = false` ou índice inválido                                                                                                                                     |
+| 3.3   | 001600 aplicada à mão com saída diferente de 0, ou conferência errada (não rodar o `repair`)                                                                           |
+| 6.3   | `DEPLOY BLOQUEADO` na trava das rotinas                                                                                                                                |
+| 6.5   | Pix pendente que não sai da conferência depois de disparos seguidos, `pix.failed` maior que 0, ou QR marcado para invalidar que ainda pode ser pago na Woovi           |
+| 6.6   | Pix pago que não existe na Woovi ou com valor diferente (fraude)                                                                                                       |
+| 6.9f  | D2c sem linha e sem a prova funcional, D3 com `true`, D4 com ficha nova inválida ou gatilho desligado, D5 com `restantes` > 0, ou D6 com duplicadas ou índice inválido |

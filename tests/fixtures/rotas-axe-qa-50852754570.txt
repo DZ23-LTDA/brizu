@@ -1,0 +1,14 @@
+/admin/comissoes
+/admin/financeiro
+/admin/financeiro/cartoes
+/admin/financeiro/recebimentos
+/admin/growth
+/admin/relatorios
+/admin/satisfacao
+/admin/sofia-impacto
+/agendamento/pagamento
+/blog/artigo-que-nao-existe-axe
+/buscar/df/brasilia
+/checkin/token-que-nao-existe-axe
+/sou-cliente/brasilia
+/sou-cliente/uf/df

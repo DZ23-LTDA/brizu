@@ -1,0 +1,407 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Estoque (preço e custo) e pacotes vendidos (preço pago): dinheiro lido só com inteiros.
+// Antes, o estoque lia "1.234" (sem vírgula) como 1,234 → R$ 1,23, e Math.round(1.005 * 100)
+// perdia o centavo; os pacotes liam "1.234,56" como 1,234 → R$ 1,23.
+
+const mocks = vi.hoisted(() => ({
+  componentes: [] as Array<() => ReactNode>,
+  upsert: vi.fn(),
+  purchase: vi.fn(),
+  consume: vi.fn(),
+  erro: vi.fn(),
+  sucesso: vi.fn(),
+  loja: { id: "shop-a", timezone: "America/Sao_Paulo" },
+  vendidos: [] as unknown[],
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componentes.push(opcoes.component);
+    return opcoes;
+  },
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  // objeto ESTÁVEL, como o do hook real: um novo a cada render reexecutaria o reload sem fim
+  useActiveShop: () => ({ shop: mocks.loja, shopId: "shop-a", loading: false }),
+}));
+vi.mock("sonner", () => ({ toast: { success: mocks.sucesso, error: mocks.erro } }));
+vi.mock("@/lib/loja/inventory-core.functions", () => ({
+  listInventoryItems: () =>
+    Promise.resolve({
+      items: [
+        {
+          id: "prod-1",
+          name: "Pomada",
+          sku: null,
+          price_cents: 123456,
+          cost_cents: 100,
+          stock_qty: 3,
+          min_stock: 1,
+          unit: "un",
+          active: true,
+        },
+      ],
+    }),
+  recordStockMovement: vi.fn(),
+  upsertInventoryItem: (arg: unknown) => mocks.upsert(arg),
+}));
+vi.mock("@/lib/financeiro/packages.functions", () => ({
+  listClientPackages: () => Promise.resolve(mocks.vendidos),
+  listShopPackages: () =>
+    Promise.resolve([{ id: "pkg-1", name: "10 cortes", total_sessions: 10, price_cents: 50000 }]),
+  purchaseClientPackage: (arg: unknown) => mocks.purchase(arg),
+  consumePackageSession: (arg: unknown) => mocks.consume(arg),
+  cancelClientPackage: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: () => {
+      const q = {
+        select: () => q,
+        eq: () => q,
+        filter: () => q,
+        order: () => q,
+        // a busca de cliente (consultarClientes) termina em .limit()
+        limit: () =>
+          Promise.resolve({ data: [{ id: "cli-1", name: "Ana", phone: null }], error: null }),
+      };
+      return q;
+    },
+  },
+}));
+// Select do Radix vira <select> nativo (o jsdom não abre o popover)
+vi.mock("@/components/ui/select", () => {
+  const opcoesDe = (filhos: ReactNode): ReactElement[] => {
+    const saida: ReactElement[] = [];
+    Children.forEach(filhos, (f) => {
+      if (!isValidElement(f)) return;
+      const props = f.props as { value?: string; children?: ReactNode };
+      if (props.value !== undefined && (f.type as { __item?: boolean }).__item) saida.push(f);
+      else saida.push(...opcoesDe(props.children));
+    });
+    return saida;
+  };
+  const Select = ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value?: string;
+    onValueChange?: (v: string) => void;
+    children: ReactNode;
+  }) => (
+    <select value={value ?? ""} onChange={(e) => onValueChange?.(e.target.value)}>
+      <option value="">--</option>
+      {opcoesDe(children).map((o) => {
+        const p = o.props as { value: string; children: ReactNode };
+        return (
+          <option key={p.value} value={p.value}>
+            {p.value}
+          </option>
+        );
+      })}
+    </select>
+  );
+  const SelectItem = Object.assign(() => null, { __item: true });
+  const Passa = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Select,
+    SelectItem,
+    SelectContent: Passa,
+    SelectTrigger: Passa,
+    SelectValue: () => null,
+  };
+});
+
+await import("@/routes/_authenticated/admin/estoque");
+await import("@/routes/_authenticated/admin/pacotes-vendidos");
+const [Estoque, PacotesVendidos] = mocks.componentes as [() => ReactNode, () => ReactNode];
+
+function comQuery(Tela: () => ReactNode) {
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={cliente}>
+      <Tela />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  // a busca de cliente (cmdk) precisa destes dois no jsdom
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
+  mocks.upsert.mockReset().mockResolvedValue({ ok: true });
+  mocks.purchase.mockReset().mockResolvedValue({ ok: true });
+  mocks.consume.mockReset().mockResolvedValue({ ok: true, sessionsLeft: 4 });
+  mocks.erro.mockReset();
+  mocks.sucesso.mockReset();
+  mocks.vendidos = [];
+});
+afterEach(cleanup);
+
+describe("Estoque: preço e custo", () => {
+  it.each([
+    ["1.234,56", 123456],
+    ["1234,56", 123456],
+    ["1234.56", 123456],
+    ["R$ 1.234,56", 123456],
+    ["1.234", 123400],
+    ["1.000.000,00", 100000000],
+    ["1,005", Number.NaN],
+  ])("preço %j → %d centavos", async (digitado, centavos) => {
+    comQuery(Estoque);
+    fireEvent.click(await screen.findByRole("button", { name: /novo produto/i }));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getAllByRole("textbox")[0]!, { target: { value: "Gel" } });
+    fireEvent.change(within(dialogo).getByLabelText("Preço de venda"), {
+      target: { value: digitado },
+    });
+    fireEvent.change(within(dialogo).getByLabelText("Custo"), { target: { value: "1,05" } });
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /salvar|criar/i }));
+    });
+    if (Number.isNaN(centavos)) {
+      await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+      expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/Preço e custo: Use o formato/);
+      expect(mocks.upsert).not.toHaveBeenCalled();
+      return;
+    }
+    await waitFor(() => expect(mocks.upsert).toHaveBeenCalledTimes(1));
+    expect(mocks.upsert.mock.calls[0]![0]).toMatchObject({
+      data: { name: "Gel", priceCents: centavos, costCents: 105 },
+    });
+  });
+
+  it("ao editar, o preço do banco aparece como '1.234,56' e volta igual", async () => {
+    comQuery(Estoque);
+    await screen.findByText("Pomada");
+    // o lápis (editar) é o botão ao lado do "Movimentar estoque" na linha do produto
+    const acoes = screen.getByTitle("Movimentar estoque").parentElement!;
+    const editar = Array.from(acoes.querySelectorAll("button")).find(
+      (b) => b.getAttribute("title") !== "Movimentar estoque",
+    );
+    fireEvent.click(editar!);
+    const dialogo = await screen.findByRole("dialog");
+    const preco = within(dialogo).getByLabelText("Preço de venda") as HTMLInputElement;
+    expect(preco.value).toBe("1.234,56");
+    expect((within(dialogo).getByLabelText("Custo") as HTMLInputElement).value).toBe("1,00");
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /salvar|atualizar/i }));
+    });
+    await waitFor(() => expect(mocks.upsert).toHaveBeenCalledTimes(1));
+    expect(mocks.upsert.mock.calls[0]![0]).toMatchObject({
+      data: { priceCents: 123456, costCents: 100 },
+    });
+  });
+});
+
+describe("Estoque: teto do servidor", () => {
+  it("preço acima de R$ 1.000.000,00 avisa no campo e não salva", async () => {
+    comQuery(Estoque);
+    fireEvent.click(await screen.findByRole("button", { name: /novo produto/i }));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getAllByRole("textbox")[0]!, { target: { value: "Gel" } });
+    fireEvent.change(within(dialogo).getByLabelText("Preço de venda"), {
+      target: { value: "1.000.000,01" },
+    });
+    expect(within(dialogo).getByText("Valor máximo: R$ 1.000.000,00.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /salvar/i }));
+    });
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/no máximo R\$ 1\.000\.000,00/);
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("Estoque: preço vazio", () => {
+  it("preço de venda vazio não cria produto de graça; custo vazio é zero", async () => {
+    comQuery(Estoque);
+    fireEvent.click(await screen.findByRole("button", { name: /novo produto/i }));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getAllByRole("textbox")[0]!, { target: { value: "Gel" } });
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /salvar/i }));
+    });
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/^Informe o preço de venda/);
+    expect(mocks.upsert).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialogo).getByLabelText("Preço de venda"), {
+      target: { value: "0,00" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /salvar/i }));
+    });
+    await waitFor(() => expect(mocks.upsert).toHaveBeenCalledTimes(1));
+    expect(mocks.upsert.mock.calls[0]![0]).toMatchObject({ data: { priceCents: 0, costCents: 0 } });
+  });
+});
+
+describe("Pacotes vendidos: preço pago", () => {
+  async function venderCom(precoDigitado: string, forma: string = "pix") {
+    render(<PacotesVendidos />);
+    fireEvent.click(await screen.findByRole("button", { name: /vender pacote/i }));
+    const dialogo = await screen.findByRole("dialog");
+    // o cliente se ESCOLHE numa busca no servidor (a lista inteira não cabe numa leitura)
+    fireEvent.click(await within(dialogo).findByText("Ana"));
+    const [pacote, formaDePagamento] = within(dialogo)
+      .getAllByRole("combobox")
+      .filter((c) => c.tagName === "SELECT") as HTMLSelectElement[];
+    fireEvent.change(pacote!, { target: { value: "pkg-1" } });
+    if (forma) fireEvent.change(formaDePagamento!, { target: { value: forma } });
+    fireEvent.change(within(dialogo).getByLabelText(/preço pago/i), {
+      target: { value: precoDigitado },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    });
+  }
+
+  it.each([
+    ["1.234,56", 123456],
+    ["1234,56", 123456],
+    ["1234.56", 123456],
+    ["R$ 1.234,56", 123456],
+  ])("%j vende por %d centavos", async (digitado, centavos) => {
+    await venderCom(digitado);
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    expect(mocks.purchase.mock.calls[0]![0]).toMatchObject({
+      data: {
+        packageId: "pkg-1",
+        clientId: "cli-1",
+        pricePaidCents: centavos,
+        paymentMethod: "pix",
+      },
+    });
+    expect(mocks.purchase.mock.calls[0]![0].data.pedidoId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("sem a forma de pagamento não vende e pede a forma", async () => {
+    await venderCom("10,00", "");
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/forma de pagamento/i);
+    expect(mocks.purchase).not.toHaveBeenCalled();
+  });
+
+  it("a nova tentativa depois de uma falha manda o MESMO pedido (o servidor não vende duas vezes)", async () => {
+    mocks.purchase
+      .mockRejectedValueOnce(new Error("rede caiu"))
+      .mockResolvedValueOnce({ vendaAnteriorEntrou: false, jaVendido: true });
+    await venderCom("10,00", "cash");
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    const dialogo = await screen.findByRole("dialog");
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    });
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(2));
+    const [primeira, segunda] = mocks.purchase.mock.calls.map((c) => c[0].data);
+    expect(segunda.paymentMethod).toBe("cash");
+    expect(segunda.pedidoId).toBe(primeira.pedidoId);
+    // a primeira tinha entrado sem a resposta chegar: a tela diz que é uma venda só
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledTimes(1));
+    expect(String(mocks.sucesso.mock.calls[0]?.[0])).toMatch(/uma venda só/);
+  });
+
+  it("mudar a forma de pagamento depois de uma falha mantém o pedido; se a venda já tinha entrado, avisa e não diz 'vendido'", async () => {
+    mocks.purchase
+      .mockRejectedValueOnce(new Error("rede caiu"))
+      .mockResolvedValueOnce({ vendaAnteriorEntrou: true });
+    await venderCom("10,00", "cash");
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    const dialogo = await screen.findByRole("dialog");
+    const forma = within(dialogo)
+      .getAllByRole("combobox")
+      .filter((c) => c.tagName === "SELECT")[1] as HTMLSelectElement;
+    fireEvent.change(forma, { target: { value: "pix" } });
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    });
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(2));
+    const [primeira, segunda] = mocks.purchase.mock.calls.map((c) => c[0].data);
+    expect(segunda.paymentMethod).toBe("pix");
+    expect(segunda.pedidoId).toBe(primeira.pedidoId);
+    // fecha a venda e mostra a lista: a próxima venda é outro pedido
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/já tinha entrado/);
+    expect(mocks.sucesso).not.toHaveBeenCalled();
+    cleanup();
+    await venderCom("10,00", "pix");
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(3));
+    expect(mocks.purchase.mock.calls[2]![0].data.pedidoId).not.toBe(primeira.pedidoId);
+    expect(mocks.sucesso).toHaveBeenCalledWith("Pacote vendido");
+  });
+
+  it("vazio usa o preço padrão do pacote (sem pricePaidCents)", async () => {
+    await venderCom("");
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    expect(mocks.purchase.mock.calls[0]![0].data.pricePaidCents).toBeUndefined();
+  });
+
+  it("ambíguo ('1,234') não vende e explica o formato", async () => {
+    await venderCom("1,234");
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/Preço pago: Use o formato/);
+    expect(mocks.purchase).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pacotes vendidos: baixa manual (20261124001970)", () => {
+  it("duplo clique em 'Usar sessão' dá UMA baixa só", async () => {
+    mocks.vendidos = [
+      {
+        id: "cp-1",
+        status: "active",
+        total_sessions: 5,
+        sessions_used: 0,
+        purchased_at: "2026-12-01T12:00:00Z",
+        expires_at: null,
+        clients: { name: "Ana" },
+        service_packages: { name: "5 cortes" },
+      },
+    ];
+    let soltar: (v: unknown) => void = () => {};
+    mocks.consume.mockImplementation(() => new Promise((ok) => (soltar = ok)));
+    render(<PacotesVendidos />);
+    const botao = await screen.findByRole("button", { name: /usar sessão/i });
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    expect(mocks.consume).toHaveBeenCalledTimes(1);
+    expect(mocks.consume.mock.calls[0]![0]).toEqual({ data: { clientPackageId: "cp-1" } });
+    await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(true));
+    await act(async () => soltar({ ok: true, sessionsLeft: 4 }));
+    await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("a compra e o vencimento são os dias da loja (Manaus)", async () => {
+    mocks.loja = { id: "shop-a", timezone: "America/Manaus" };
+    mocks.vendidos = [
+      {
+        id: "v1",
+        total_sessions: 10,
+        sessions_used: 0,
+        status: "active",
+        purchased_at: "2026-12-02T03:30:00Z",
+        expires_at: "2027-01-01T03:30:00Z",
+        clients: { name: "Ana" },
+        service_packages: { name: "10 cortes" },
+      },
+    ];
+    try {
+      render(<PacotesVendidos />);
+      expect(await screen.findByText(/Comprado em 01\/12\/2026, Vence 31\/12\/2026/)).toBeTruthy();
+    } finally {
+      mocks.loja = { id: "shop-a", timezone: "America/Sao_Paulo" };
+      mocks.vendidos = [];
+    }
+  });
+});
