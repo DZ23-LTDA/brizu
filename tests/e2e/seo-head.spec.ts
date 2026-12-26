@@ -203,9 +203,13 @@ test.describe("D7: head servido", () => {
           ...conferirIndexacao(hidratada, robotsTxt, locs.has(`${CTX.origem}${def.path}`)),
         );
         hidratadas.push(hidratada);
-        // toda meta (robots e description inclusive) igual à do servidor
+        // o código da CSP é a exceção: são duas respostas do servidor, e ele nunca pode se repetir
+        const codigos = [lida.meta.get("csp-nonce"), viva.meta.get("csp-nonce")];
+        if (!codigos[0] || !codigos[1] || codigos[0] === codigos[1])
+          problemas.push(`${def.nome}: código da CSP ausente ou repetido entre duas respostas`);
+        // toda outra meta (robots e description inclusive) igual à do servidor
         for (const chave of new Set([...lida.meta.keys(), ...viva.meta.keys()]))
-          if (lida.meta.get(chave) !== viva.meta.get(chave))
+          if (chave !== "csp-nonce" && lida.meta.get(chave) !== viva.meta.get(chave))
             problemas.push(
               `${def.nome}: meta ${chave} mudou na hidratação (${lida.meta.get(chave)} -> ${viva.meta.get(chave)})`,
             );
