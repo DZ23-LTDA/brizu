@@ -16,7 +16,7 @@ const estado = vi.hoisted(() => ({
   ativar: vi.fn(),
 }));
 
-vi.mock("@/lib/conta/secure-storage", () => ({ platform: async () => estado.plataforma }));
+vi.mock("@/lib/mobile/plataforma", () => ({ platform: async () => estado.plataforma }));
 vi.mock("@/lib/infra/pwa-install", () => ({
   ehIos: () => estado.ios,
   estaInstalado: () => estado.instalado,

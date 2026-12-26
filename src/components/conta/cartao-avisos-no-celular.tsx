@@ -13,7 +13,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EnablePushButton } from "@/components/push/enable-push-button";
 import { Card } from "@/components/ui/card";
-import { platform } from "@/lib/conta/secure-storage";
 import { logger } from "@/lib/infra/logger";
 import {
   getPermission,
@@ -22,6 +21,7 @@ import {
   pushNoServidor,
 } from "@/lib/infra/push-client";
 import { ehIos, estaInstalado } from "@/lib/infra/pwa-install";
+import { platform } from "@/lib/mobile/plataforma";
 
 type Situacao =
   | "verificando"
