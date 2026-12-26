@@ -6,7 +6,11 @@ export type CobrancaDaLoja =
   /** quem pediu não é a dona principal da loja */
   | { situacao: "nao_e_dona" }
   /** a assinatura que cobra a loja foi contratada por outra conta (ex.: a dona anterior) */
-  | { situacao: "de_outra_pessoa" }
+  | {
+      situacao: "de_outra_pessoa";
+      /** já não renova: vale até o fim do período que a dona anterior pagou */
+      acaba: boolean;
+    }
   /** não há cliente no provedor: teste grátis, Pix ou plano liberado pela equipe */
   | { situacao: "sem_cadastro"; origem: string | null }
   /** misturado: o cadastro no provedor também tem dados de outra pessoa, e não abre para nenhuma das duas */
@@ -22,6 +26,7 @@ export type RenovacaoNoCartao =
   | "atrasada"
   | "pausada"
   | "de_outra_pessoa"
+  | "paga_pela_anterior"
   | "nao";
 
 /**
@@ -29,7 +34,9 @@ export type RenovacaoNoCartao =
  * cancelada ou com o primeiro pagamento não feito). Só `renova` promete renovação.
  */
 export function renovacaoNoCartao(cobranca: CobrancaDaLoja | undefined): RenovacaoNoCartao {
-  if (cobranca?.situacao === "de_outra_pessoa") return "de_outra_pessoa";
+  if (cobranca?.situacao === "de_outra_pessoa") {
+    return cobranca.acaba ? "paga_pela_anterior" : "de_outra_pessoa";
+  }
   if (cobranca?.situacao !== "com_cadastro" && cobranca?.situacao !== "cadastro_misturado") {
     return "nao";
   }
@@ -88,6 +95,13 @@ export function conteudoDeCartaoEFaturas(
     case "nao_e_dona":
       return { texto: "Só a dona da empresa pode ver o cartão e as faturas.", abre: false };
     case "de_outra_pessoa":
+      if (cobranca.acaba) {
+        return {
+          texto:
+            "Este plano foi pago pela dona anterior até o vencimento e não será renovado. Para não perder o acesso, assine no seu nome. No mesmo plano, a primeira cobrança fica para o fim do período já pago; em outro plano, ela é feita na hora.",
+          abre: false,
+        };
+      }
       return {
         texto:
           "A assinatura foi contratada por outra pessoa, e só ela vê o cartão e as faturas. Para passar a cobrança para o seu nome, fale com o suporte do Brizu.",

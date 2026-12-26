@@ -1,11 +1,15 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { CobrancaDaLoja } from "@/lib/financeiro/billing/cartao-e-faturas";
-import { STATUS_STRIPE_QUE_COBRA } from "@/lib/financeiro/billing/subscription-state.server";
+import {
+  acabaSozinha,
+  STATUS_STRIPE_QUE_COBRA,
+} from "@/lib/financeiro/billing/subscription-state.server";
 import type { StripeEnv } from "@/lib/financeiro/stripe.server";
 
 type Cadastro =
   | { tipo: "sem_cadastro" }
-  | { tipo: "de_outra_pessoa" }
+  /** acaba: já não renova; vale até o fim do período que a outra pessoa pagou */
+  | { tipo: "de_outra_pessoa"; acaba: boolean }
   | { tipo: "misturado"; assinatura: string; cancelaNoFim: boolean }
   | { tipo: "cadastro"; clienteId: string; assinatura: string; cancelaNoFim: boolean };
 
@@ -14,7 +18,7 @@ type Cadastro =
  * checkout reaproveitava o último cliente da LOJA: depois de uma troca de dona, a nova contratava dentro do
  * cadastro da anterior, com o cartão, o e-mail e as faturas dela. Esses cadastros não servem a ninguém.
  */
-async function clientesMisturados(clientes: string[], userId: string): Promise<Set<string>> {
+export async function clientesMisturados(clientes: string[], userId: string): Promise<Set<string>> {
   if (clientes.length === 0) return new Set();
   const { data, error } = await supabaseAdmin
     .from("stripe_subscriptions")
@@ -70,7 +74,10 @@ export async function cadastroNaStripe(
   const minhas = linhas.filter((linha) => linha.user_id === userId);
   const escolhida = minhas.find(cobra);
   // a cobrança em vigor é de outra pessoa: dizer isso vale mais que mostrar uma assinatura antiga
-  if (!escolhida && linhas.some(cobra)) return { tipo: "de_outra_pessoa" };
+  const alheias = linhas.filter(cobra);
+  if (!escolhida && alheias.length > 0) {
+    return { tipo: "de_outra_pessoa", acaba: alheias.every((l) => acabaSozinha(l, userId)) };
+  }
   if (minhas.length === 0) return { tipo: "sem_cadastro" };
   const misturados = await clientesMisturados(
     minhas.map((linha) => linha.stripe_customer_id),
@@ -100,7 +107,9 @@ export async function lerCobrancaDaLoja(
   if (dona !== true) return { situacao: "nao_e_dona" };
 
   const cadastro = await cadastroNaStripe(shopId, userId, ambiente);
-  if (cadastro.tipo === "de_outra_pessoa") return { situacao: "de_outra_pessoa" };
+  if (cadastro.tipo === "de_outra_pessoa") {
+    return { situacao: "de_outra_pessoa", acaba: cadastro.acaba };
+  }
   if (cadastro.tipo === "cadastro" || cadastro.tipo === "misturado") {
     return {
       situacao: cadastro.tipo === "cadastro" ? "com_cadastro" : "cadastro_misturado",

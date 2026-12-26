@@ -44,6 +44,9 @@ const USUARIO = vi.hoisted(() => ({
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => USUARIO.atual }));
 vi.mock("@/components/perfil/foto-de-perfil", () => ({ FotoDePerfil: () => null }));
 vi.mock("@/components/conta/cartao-excluir-conta", () => ({ CartaoExcluirConta: () => null }));
+vi.mock("@/components/conta/cartao-faturas-anteriores", () => ({
+  CartaoFaturasAnteriores: () => null,
+}));
 vi.mock("@/components/conta/cartao-passkeys", () => ({ CartaoPasskeys: () => null }));
 vi.mock("@/components/conta/cartao-lembretes", () => ({ CartaoLembretes: () => null }));
 vi.mock("@/components/conta/cartao-avisos-e-ofertas", () => ({

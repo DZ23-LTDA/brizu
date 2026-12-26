@@ -72,14 +72,10 @@ interface SubscriptionUpdate {
  */
 export const STATUS_STRIPE_QUE_COBRA = ["active", "trialing", "past_due", "unpaid", "paused"];
 
-type LinhaDoEspelho = {
-  user_id: string;
-  status: string;
-  cancel_at_period_end: boolean | null;
-};
+type LinhaDoEspelho = { user_id: string; status: string; cancel_at_period_end: boolean | null };
 
 /** De quem deixou de ser a dona e já não renova (confirmado na Stripe): vale até o fim do período pago, sem cobrar. */
-const acabaSozinha = (l: LinhaDoEspelho, dona: string) =>
+export const acabaSozinha = (l: LinhaDoEspelho, dona: string) =>
   l.user_id !== dona &&
   l.cancel_at_period_end === true &&
   (l.status === "active" || l.status === "trialing");

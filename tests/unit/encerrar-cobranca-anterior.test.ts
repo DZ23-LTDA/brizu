@@ -15,10 +15,14 @@ const estado = vi.hoisted(() => ({
   virou: false,
   falha: null as null | { em: string; erro: Error },
   erroNoLog: vi.fn(),
+  avisar: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
+}));
+vi.mock("@/lib/financeiro/billing/aviso-a-quem-saiu.server", () => ({
+  avisarQuemSaiu: estado.avisar,
 }));
 vi.mock("@/lib/infra/logger", () => ({
   logger: { error: estado.erroNoLog, warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -111,6 +115,7 @@ function montar({
             id: "p1",
             reserva: "r1",
             shop_id: "loja",
+            nome_da_loja: "Studio Ana",
             anterior: "ana",
             ambiente: "sandbox",
             tipo,
@@ -149,10 +154,26 @@ beforeEach(() => {
   estado.falha = null;
   estado.virou = false;
   estado.erroNoLog.mockClear();
+  estado.avisar.mockClear();
   montar();
 });
 
 describe("assinatura de quem deixou de ser a dona", () => {
+  it("avisa quem saiu, com o nome da hora da troca, só depois da baixa gravada", async () => {
+    await encerrarCobrancasPendentes("loja");
+    expect(estado.avisar).toHaveBeenCalledExactlyOnceWith("ana", "Studio Ana");
+    estado.avisar.mockClear();
+    montar({ baixa: false });
+    await encerrarCobrancasPendentes("loja");
+    expect(estado.avisar).not.toHaveBeenCalled();
+  });
+
+  it("dispensada (a loja voltou para ela): não recebe aviso", async () => {
+    montar({ segue: false });
+    await encerrarCobrancasPendentes("loja");
+    expect(estado.avisar).not.toHaveBeenCalled();
+  });
+
   it("período pago: só deixa de renovar, sem cancelar nem devolver nada", async () => {
     const r = await encerrarCobrancasPendentes("loja");
     expect(estado.chamadas).toEqual(['renovacao sub_1 {"cancel_at_period_end":true}']);

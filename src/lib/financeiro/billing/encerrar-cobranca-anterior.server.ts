@@ -12,6 +12,7 @@
  */
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { avisarQuemSaiu } from "@/lib/financeiro/billing/aviso-a-quem-saiu.server";
 import { createStripeClient, type StripeEnv } from "@/lib/financeiro/stripe.server";
 import { logger } from "@/lib/infra/logger";
 
@@ -19,6 +20,7 @@ type Pendencia = {
   id: string;
   reserva: string;
   shop_id: string;
+  nome_da_loja: string | null;
   anterior: string;
   ambiente: string;
   tipo: string;
@@ -180,6 +182,7 @@ export async function encerrarCobrancasPendentes(shopId?: string): Promise<Resul
     logger.error("[cobranca-anterior] não leu a fila", { codigo: error.code });
     return { ...r, falhou: true };
   }
+  const avisos: Promise<void>[] = [];
   for (const p of data ?? []) {
     let desfecho: Desfecho = {};
     let erro: string | undefined;
@@ -201,6 +204,9 @@ export async function encerrarCobrancasPendentes(shopId?: string): Promise<Resul
     });
     if (!erro && !baixa.error && baixa.data === true) {
       r.encerradas++;
+      if (p.tipo === "assinatura" && !desfecho.dispensar) {
+        avisos.push(avisarQuemSaiu(p.anterior, p.nome_da_loja));
+      }
       continue;
     }
     r.ficaram++;
@@ -220,5 +226,6 @@ export async function encerrarCobrancasPendentes(shopId?: string): Promise<Resul
       logger.warn("[cobranca-anterior] não encerrou; a rotina tenta de novo", detalhes);
     }
   }
+  await Promise.all(avisos);
   return r;
 }

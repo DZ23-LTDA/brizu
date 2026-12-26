@@ -195,7 +195,20 @@ describe("texto e botão de cada estado", () => {
     ["liberado pela equipe", sem("manual"), "FULL", /liberado pela equipe/, false],
     ["vencida e sem cartão", sem("manual"), "RESTRICTED", /não está em dia/, false],
     ["estado não lido", sem("manual"), null, /Não há cartão cadastrado/, false],
-    ["de outra pessoa", { situacao: "de_outra_pessoa" } as const, "FULL", /outra pessoa/, false],
+    [
+      "de outra pessoa",
+      { situacao: "de_outra_pessoa", acaba: false } as const,
+      "FULL",
+      /outra pessoa/,
+      false,
+    ],
+    [
+      "paga pela dona anterior, sem renovar",
+      { situacao: "de_outra_pessoa", acaba: true } as const,
+      "FULL",
+      /assine no seu nome/,
+      false,
+    ],
     [
       "cadastro misturado",
       { situacao: "cadastro_misturado", assinatura: "active", cancelaNoFim: false } as const,
@@ -217,7 +230,12 @@ describe("texto e botão de cada estado", () => {
     expect(renovacaoNoCartao(cadastro("unpaid"))).toBe("atrasada");
     expect(renovacaoNoCartao(cadastro("paused"))).toBe("pausada");
     expect(renovacaoNoCartao(cadastro("canceled"))).toBe("nao");
-    expect(renovacaoNoCartao({ situacao: "de_outra_pessoa" })).toBe("de_outra_pessoa");
+    expect(renovacaoNoCartao({ situacao: "de_outra_pessoa", acaba: false })).toBe(
+      "de_outra_pessoa",
+    );
+    expect(renovacaoNoCartao({ situacao: "de_outra_pessoa", acaba: true })).toBe(
+      "paga_pela_anterior",
+    );
     // o cadastro não abre, mas a cobrança dela continua: a tela não pode dizer que não há renovação
     expect(renovacaoNoCartao({ ...cadastro("active"), situacao: "cadastro_misturado" })).toBe(
       "renova",

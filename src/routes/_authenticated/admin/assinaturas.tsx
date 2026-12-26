@@ -57,6 +57,8 @@ const TEXTO_DA_RENOVACAO: Partial<Record<RenovacaoNoCartao, string>> = {
   termina: "O cancelamento está marcado: a assinatura não será renovada.",
   atrasada: "O último pagamento não foi aprovado. Regularize em Cartão e faturas.",
   pausada: "A assinatura está pausada: não há renovação marcada.",
+  paga_pela_anterior:
+    "Pago pela dona anterior. Depois disso, a assinatura precisa ser no seu nome.",
   de_outra_pessoa: "A renovação é cobrada de quem contratou a assinatura.",
 };
 
