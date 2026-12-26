@@ -11,6 +11,8 @@ import {
   Scissors,
 } from "lucide-react";
 import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
+import { ObservacaoDoCliente } from "@/components/agenda/observacao-do-cliente";
+import { useObservacoesDoCliente } from "@/hooks/use-observacoes-do-cliente";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -274,6 +276,8 @@ function TodayOperationalPage() {
    */
   const checkIn = useRegistrarChegada(shop?.id, () => load());
 
+  const observacoes = useObservacoesDoCliente(appts.map((a) => a.id));
+
   const upcoming = appts.filter((a) => emAberto(a.status));
   const completed = appts.filter((a) => encerrado(a.status));
 
@@ -342,6 +346,7 @@ function TodayOperationalPage() {
                 <ApptOperationalCard
                   key={appt.id}
                   appt={appt}
+                  observacao={observacoes.textos.get(appt.id)}
                   shopId={shop?.id}
                   fuso={fuso}
                   onUpdate={updateStatus}
@@ -367,6 +372,7 @@ function TodayOperationalPage() {
                   <ApptOperationalCard
                     key={appt.id}
                     appt={appt}
+                    observacao={observacoes.textos.get(appt.id)}
                     shopId={shop?.id}
                     fuso={fuso}
                     onUpdate={updateStatus}
@@ -466,8 +472,11 @@ function ApptOperationalCard({
   onUpdate,
   onFaltaValorFinal,
   onCheckIn,
+  observacao,
 }: {
   appt: ApptRow;
+  /** o que o cliente escreveu ao agendar */
+  observacao?: string;
   shopId: string | undefined;
   /** Fuso da loja (shops.timezone) para toda hora do cartão. */
   fuso: string;
@@ -556,6 +565,7 @@ function ApptOperationalCard({
           </div>
         </div>
         <div className="border-t border-border/50 px-4 pb-2">
+          <ObservacaoDoCliente texto={observacao} />
           <HistoricoSobDemanda
             appointmentId={appt.id}
             fuso={fuso}

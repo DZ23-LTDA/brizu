@@ -5891,3 +5891,19 @@ Se o estoque não cobre a venda, a comanda fecha, o estoque para em zero e a ges
   Se houver venda acima do estoque por conferir, a tabela `private.brizu_vendas_sem_estoque` fica no banco, com os dados.
   Sem o app novo, só se lê por SQL: `select * from private.brizu_vendas_sem_estoque where conferida_em is null;`.
   Depois, regere a ACL do corte.
+
+### 1.143 Observação do cliente ao agendar (migração 003405, R62)
+
+Quem agenda pela página pode escrever, se quiser, até 280 caracteres (alergia, preferência). A equipe lê no horário, na
+Agenda. Em "baixar meus dados" o texto sai só para a conta que o escreveu; escrito sem conta, sai apenas o aviso de que
+existe. É apagado na anonimização. A Sofia não o lê.
+
+- **Tratamento e guarda:** apagar. O texto sai 12 meses depois do horário, pela rotina `brizu-descarte-do-que-venceu`
+  (de hora em hora); o horário fica. A tabela não está em `private.lgpd_decisao_por_tabela` porque chega ao cliente só
+  pelo horário, e o teste da lista só aceita coluna de ficha, conta ou contato.
+
+- **Ordem:** depois da 003276, da 003368 e da 003382; antes do app novo.
+- **Depois:** o passo 143 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (uma função nova, só `service_role`).
+- **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003405-desfaz-observacao-do-cliente.sql`, que
+  apaga as observações já escritas.

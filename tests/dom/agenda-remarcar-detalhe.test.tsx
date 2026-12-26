@@ -160,7 +160,14 @@ vi.mock("@/integrations/supabase/client", () => ({
       }));
       const resposta = () => ({
         data:
-          tabela === "appointments" ? [AGENDAMENTO] : tabela === "business_hours" ? EXPEDIENTE : [],
+          tabela === "appointments"
+            ? [AGENDAMENTO]
+            : tabela === "business_hours"
+              ? EXPEDIENTE
+              : // o que o cliente escreveu ao agendar (003405)
+                tabela === "brizu_observacoes_do_cliente"
+                ? [{ appointment_id: AGENDAMENTO.id, texto: "prefiro tesoura" }]
+                : [],
         error: null,
       });
       const q: Record<string, unknown> = {};
@@ -290,6 +297,13 @@ describe("Agenda: observação e ficha no detalhe", () => {
     const detalhe = await abrirDetalhe();
     expect(within(detalhe).getByText("Observação da ficha")).toBeTruthy();
     expect(within(detalhe).getByText("Alergia a esmalte comum")).toBeTruthy();
+  });
+
+  it("mostra o que o cliente escreveu ao agendar", async () => {
+    const detalhe = await abrirDetalhe();
+    expect(
+      (await within(detalhe).findByText("prefiro tesoura", { exact: false })).textContent,
+    ).toBe("Observação do cliente: prefiro tesoura");
   });
 
   it("sem observação não mostra o bloco, mas a ficha abre do mesmo jeito", async () => {

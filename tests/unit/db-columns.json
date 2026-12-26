@@ -645,6 +645,12 @@
 "shop_id",
 "texto"
 ],
+"brizu_observacoes_do_cliente": [
+"appointment_id",
+"criada_em",
+"shop_id",
+"texto"
+],
 "brow_profiles": [
 "allergies",
 "brow_condition",

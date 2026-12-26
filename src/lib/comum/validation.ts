@@ -52,6 +52,8 @@ export function criarBookingClientSchema(opcoes: { exigeDeclaracao: boolean }) {
       paraOutraPessoa: z.boolean().optional(),
       atendidoNome: z.string().max(120).optional(),
       declaracaoAceita: z.boolean().optional(),
+      // para a equipe ler no horário (003405); o banco repete o limite
+      observacao: z.string().trim().max(280, "Use até 280 caracteres").optional(),
     })
     .refine((v) => !v.createAccount || (!!v.email && !!v.password), {
       message: "Preencha e-mail e senha.",

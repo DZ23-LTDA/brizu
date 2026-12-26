@@ -649,6 +649,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_gravar_link_do_resgate(uuid,text) FROM PU
 GRANT EXECUTE ON ROUTINE public.brizu_gravar_link_do_resgate(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_gravar_lista_do_resgate(text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_gravar_lista_do_resgate(text[]) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_gravar_observacao_do_cliente(uuid,text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_gravar_observacao_do_cliente(uuid,text,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_gravar_saldo(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_gravar_saldo(uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_grupo_do_cliente_mesma_loja() FROM PUBLIC, anon, authenticated, service_role;

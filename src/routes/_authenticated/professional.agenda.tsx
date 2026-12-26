@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { HorarioDoAviso } from "@/components/agenda/horario-do-aviso";
 import { lerHorarioDoAviso } from "@/lib/loja/link-para-a-tela";
 import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
+import { ObservacaoDoCliente } from "@/components/agenda/observacao-do-cliente";
+import { useObservacoesDoCliente } from "@/hooks/use-observacoes-do-cliente";
 import { RetornoSugerido } from "@/components/agenda/retorno-sugerido";
 import { AtenderAgora } from "@/components/agenda/atender-agora";
 import { Ausencias } from "@/components/agenda/ausencias";
@@ -155,6 +157,7 @@ function ProAgenda() {
   const [lojaDosDados, setLojaDosDados] = useState<string | null>(null);
   const carregado = !!shop?.id && lojaDosDados === shop.id;
   const [appts, setAppts] = useState<Appt[]>([]);
+  const observacoes = useObservacoesDoCliente(appts.map((a) => a.id));
   const [names, setNames] = useState<Record<string, string>>({});
   // atendimentos cuja falta a gerência já desfez: o banco não deixa o profissional marcar de novo
   const [faltaDesfeita, setFaltaDesfeita] = useState<Set<string>>(() => new Set());
@@ -570,6 +573,7 @@ function ProAgenda() {
                             <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
                           </div>
                         </div>
+                        <ObservacaoDoCliente texto={observacoes.textos.get(a.id)} />
                         <RetornoSugerido
                           appointmentId={a.id}
                           status={a.status}

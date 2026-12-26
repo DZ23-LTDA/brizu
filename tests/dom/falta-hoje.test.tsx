@@ -132,6 +132,12 @@ vi.mock("@/integrations/supabase/client", () => ({
                 },
           ),
         update: () => q,
+        // a observação do cliente (003405), lida numa consulta só
+        in: () =>
+          Promise.resolve({
+            data: [{ appointment_id: "ag-1", texto: "prefiro tesoura" }],
+            error: null,
+          }),
       };
       return q;
     },
@@ -678,5 +684,15 @@ describe("Hoje no fuso da loja", () => {
     tela.rerender(<Tela />);
     expect(await screen.findByText("23:45")).toBeInTheDocument();
     expect(mocks.filtros[0]).toEqual(["gte", "2026-11-30T04:00:00.000Z"]);
+  });
+});
+
+describe("Hoje: observação do cliente", () => {
+  it("o que o cliente escreveu ao agendar aparece no cartão do horário", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />, { wrapper: Consultas });
+    expect((await screen.findByText("prefiro tesoura", { exact: false })).textContent).toBe(
+      "Observação do cliente: prefiro tesoura",
+    );
   });
 });

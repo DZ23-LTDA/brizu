@@ -29,6 +29,8 @@ import {
   ConfirmarConflitoGoogle,
   type MotivoDoAviso,
 } from "@/components/agenda/confirmar-conflito-google";
+import { ObservacaoDoCliente } from "@/components/agenda/observacao-do-cliente";
+import { useObservacoesDoCliente } from "@/hooks/use-observacoes-do-cliente";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -883,6 +885,9 @@ function AgendaPage() {
   const policyFn = useServerFn(applyCancellationPolicy);
   const statusFn = useServerFn(setAppointmentStatusServer);
   const selectedAppointment = rows.find((row) => row.id === selectedAppointmentId) ?? null;
+  const observacaoDoCliente = useObservacoesDoCliente(
+    selectedAppointment ? [selectedAppointment.id] : [],
+  );
   const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
   // a confirmação é da loja em que foi aberta: trocou de loja, ela some E é descartada
   // (voltar para a loja antiga não pode reabrir a confirmação velha sozinha)
@@ -1276,6 +1281,10 @@ function AgendaPage() {
             : undefined
         }
         lojaId={shop?.id}
+      />
+      <ObservacaoDoCliente
+        texto={observacaoDoCliente.textos.get(selectedAppointment.id)}
+        falhou={observacaoDoCliente.falhou}
       />
       {selectedAppointment.client?.observacao && (
         <div className="rounded-lg border border-border p-3 text-sm">

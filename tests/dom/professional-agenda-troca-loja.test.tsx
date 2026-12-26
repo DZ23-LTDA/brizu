@@ -69,7 +69,18 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (mocks.nomesComErro) return Promise.reject(new TypeError("Failed to fetch"));
       return Promise.resolve({ data: [], error: null });
     },
-    from: () => {
+    from: (tabela: string) => {
+      // o que o cliente escreveu ao agendar (003405): só o horário da A tem
+      if (tabela === "brizu_observacoes_do_cliente")
+        return {
+          select: () => ({
+            in: () =>
+              Promise.resolve({
+                data: [{ appointment_id: "ag-pro-a", texto: "prefiro tesoura" }],
+                error: null,
+              }),
+          }),
+        };
       let pro = "";
       const resposta = () => ({
         data: [
@@ -125,6 +136,7 @@ describe("Agenda do profissional na troca de loja", () => {
     const Tela = mocks.componente!;
     const r = render(<Tela />);
     expect(await screen.findByText(/50,00/)).toBeTruthy();
+    expect(await screen.findByText("prefiro tesoura", { exact: false })).toBeTruthy();
 
     mocks.shop = { id: "shop-b" };
     r.rerender(<Tela />);

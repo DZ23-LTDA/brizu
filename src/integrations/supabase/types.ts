@@ -2897,6 +2897,28 @@ export type Database = {
           },
         ]
       }
+      brizu_observacoes_do_cliente: {
+        Row: {
+          appointment_id: string
+          criada_em: string
+          shop_id: string
+          texto: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          criada_em?: string
+          shop_id: string
+          texto: string
+        }
+        Update: {
+          appointment_id?: string
+          criada_em?: string
+          shop_id?: string
+          texto?: string
+        }
+        Relationships: []
+      }
       brizu_rotina_trava: {
         Row: {
           ate: string
@@ -17468,6 +17490,15 @@ export type Database = {
       brizu_aviso_do_atraso: {
         Args: { _horarios: Json }
         Returns: Json
+      }
+      brizu_gravar_observacao_do_cliente: {
+        Args: {
+          _appointment_id: string
+          _chave?: string
+          _texto: string
+          _user_id?: string
+        }
+        Returns: boolean
       }
       brizu_horarios_da_ausencia: {
         Args: { _ausencia_id: string }

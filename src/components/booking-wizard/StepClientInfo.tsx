@@ -18,6 +18,7 @@ import { Slot } from "@/lib/slots";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ID_DO_RESUMO, TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
 import { NUMERO_BLOQUEADO } from "@/lib/atendimento/mensagens-whatsapp";
 import { formatPhone, normalizePhone } from "@/lib/comum/format";
@@ -330,6 +331,7 @@ export function StepClientInfo({
           email: values.email || authedUser?.email || undefined,
         },
         notes: "Agendado via portal público",
+        ...(values.observacao ? { observacao: values.observacao } : {}),
         ...(atendido ? { atendido_nome: atendido } : {}),
         ...(versaoConfirmada ? { declaracao_versao: versaoConfirmada } : {}),
       };
@@ -374,6 +376,7 @@ export function StepClientInfo({
         token?: string | null;
         pagamento?: RespostaDoPagamento | null;
         link_do_horario?: string | null;
+        observacao_sem_confirmacao?: boolean;
         declaracao?: unknown;
         prova?: unknown;
       } | null;
@@ -526,6 +529,12 @@ export function StepClientInfo({
           },
           booked.token,
           chave,
+        );
+      }
+      if (booked.observacao_sem_confirmacao) {
+        toast.warning(
+          "Seu horário está marcado. Não conseguimos confirmar se a observação foi salva. Confira com a equipe no atendimento.",
+          { duration: 30_000 },
         );
       }
       const agendado: BookingConfirmationData = {
@@ -751,6 +760,28 @@ export function StepClientInfo({
                   Esquecer meus dados
                 </Button>
               </div>
+            )}
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="observacao">Observação para o atendimento (opcional)</Label>
+            <Textarea
+              id="observacao"
+              {...register("observacao")}
+              maxLength={280}
+              rows={2}
+              placeholder="Ex.: tenho alergia a um produto, prefiro tesoura"
+              aria-invalid={errors.observacao ? true : undefined}
+              aria-describedby={errors.observacao ? "observacao-erro" : "observacao-ajuda"}
+            />
+            <p id="observacao-ajuda" className="text-xs text-muted-foreground">
+              Até 280 caracteres. Escreva só o necessário: a equipe lê no horário. Não escreva
+              detalhes de saúde aqui; se precisar, conte pessoalmente.
+            </p>
+            {errors.observacao && (
+              <p id="observacao-erro" className="text-xs text-destructive">
+                {errors.observacao.message}
+              </p>
             )}
           </div>
 

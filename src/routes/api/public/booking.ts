@@ -32,6 +32,8 @@ const Body = z.object({
     email: z.string().email().max(254).optional(),
   }),
   notes: z.string().max(500).optional(),
+  // o que o cliente escreveu para a equipe (003405): vale só para este horário
+  observacao: z.string().trim().max(280).optional(),
   // R61: nome ou apelido de quem será atendido (o banco normaliza e confere a regra)
   atendido_nome: z.string().max(120).optional(),
   // R61, fatia 2: a versão do texto que a pessoa confirmou (o banco recusa sem ela
@@ -417,6 +419,37 @@ export const Route = createFileRoute("/api/public/booking")({
         }
 
         /*
+         * O que o cliente escreveu (003405). O banco confere que o horário é desta
+         * conta ou deste pedido. Falha aqui não desfaz o agendamento: a tela avisa.
+         * A porta grava uma vez, então repetir confere o que a resposta perdida deixou.
+         */
+        let observacaoSemConfirmacao = false;
+        const horarioDaObservacao = row.appointment_id;
+        if (horarioDaObservacao && body.observacao) {
+          const gravar = async () => {
+            const { data: gravou, error } = await supabaseAdmin.rpc(
+              "brizu_gravar_observacao_do_cliente",
+              {
+                _appointment_id: horarioDaObservacao,
+                _texto: body.observacao!,
+                _user_id: contaLogada,
+                _chave: idemKey,
+              },
+            );
+            if (error) throw error;
+            return gravou === true;
+          };
+          try {
+            observacaoSemConfirmacao = !(await gravar().catch(gravar));
+          } catch (e) {
+            observacaoSemConfirmacao = true;
+            logger.error("public_booking_observacao_falhou", {
+              code: (e as { code?: string } | null)?.code ?? "unknown",
+            });
+          }
+        }
+
+        /*
          * Link para ver, remarcar ou cancelar sem conta: o mesmo dos lembretes. Sem ele
          * a tela final só prometia confirmação e não dava como mexer no horário. Falha
          * aqui (origem mal configurada, banco) não desfaz o agendamento: a tela só não
@@ -442,6 +475,7 @@ export const Route = createFileRoute("/api/public/booking")({
             appointment_id: row.appointment_id,
             starts_at: body.starts_at,
             ends_at: body.ends_at,
+            ...(observacaoSemConfirmacao ? { observacao_sem_confirmacao: true } : {}),
             // só para a rota de pagamento; nunca vai para URL nem log
             token,
             pagamento,

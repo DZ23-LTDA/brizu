@@ -1763,6 +1763,19 @@ select case
          else ('BLOQUEADOR passo 129: a 20261124003376 não está como esperado em ' || current_database())::int::text
        end as resultado;
 
+-- 143) TRAVA: a observação do cliente é só da equipe e só o servidor grava (20261124003405, roteiro item 1.143)
+select case
+         when to_regclass('public.brizu_observacoes_do_cliente') is not null
+          and not has_table_privilege('anon', 'public.brizu_observacoes_do_cliente', 'SELECT')
+          and not has_table_privilege('authenticated', 'public.brizu_observacoes_do_cliente', 'INSERT')
+          and not has_function_privilege('authenticated', 'public.brizu_gravar_observacao_do_cliente(uuid,text,uuid,text)', 'EXECUTE')
+          and pg_get_functiondef('public.lgpd_anonimizar_ficha(uuid,uuid)'::regprocedure) like '%DELETE FROM public.brizu_observacoes_do_cliente%'
+          and pg_get_functiondef('public.exportar_dados_do_titular(uuid,text,text)'::regprocedure) like '%SELECT o.texto FROM public.brizu_observacoes_do_cliente%'
+          and pg_get_functiondef('private.brizu_descartar_vencidos(integer)'::regprocedure) like '%''public.brizu_observacoes_do_cliente'', ''appointment_id IN%'
+         then 'ok: observação do cliente fechada, exportada, anonimizada e com prazo'
+         else ('BLOQUEADOR passo 143: a 20261124003405 não está como esperado em ' || current_database())::int::text
+       end as resultado;
+
 -- 130) TRAVA: a anonimização alcança o que fica fora da ficha, e a lista de decisão tem a ligação da conta (20261124003368)
 select case
          when fora and lista then 'ok: a anonimização alcança avaliação, aviso, agendado por, faltas e a ligação da conta'
