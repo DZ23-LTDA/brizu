@@ -25,6 +25,8 @@ export async function eventoDaCentral(
       .maybeSingle(),
   ]);
   if (mensagem.error || conversa.error || !mensagem.data || !conversa.data) return null;
+  // sem o id do provedor ou o telefone o evento sairia inválido, depois de gastar a reserva
+  if (!mensagem.data.external_id || !conversa.data.phone) return null;
   return {
     event: "messages.upsert",
     instance: payload.instance,

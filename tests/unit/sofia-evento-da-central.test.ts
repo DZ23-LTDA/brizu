@@ -53,6 +53,14 @@ describe("evento remontado para a central da Sofia", () => {
     expect(filtros).toContain("whatsapp_messages.direction=inbound");
   });
 
+  it.each([
+    ["whatsapp_messages", { body: "oi", external_id: null }],
+    ["whatsapp_conversations", { phone: "", contact_name: "Ana" }],
+  ])("sem id do provedor ou telefone (%s) não há evento", async (tabela, data) => {
+    linhas[tabela] = { data, error: null };
+    await expect(eventoDaCentral(item, guardado)).resolves.toBeNull();
+  });
+
   it.each(["whatsapp_messages", "whatsapp_conversations"])(
     "sem a linha de %s não há evento",
     async (tabela) => {
