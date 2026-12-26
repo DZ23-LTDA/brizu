@@ -1953,6 +1953,17 @@ estabelecimento; profissional não. Só pagamento pela internet; dinheiro e maqu
 - **Antes do push:** nada a conferir.
 - **Voltar atrás:** a mesma reversão da 1.91 (volte o app antes).
 
+### 1.94 Comprovante por e-mail (migração 003273, provisória)
+
+Pagamento confirmado e estorno confirmado enviam o comprovante a quem pagou (conta que agendou logada; senão o
+e-mail digitado no pagamento). Só vale para o que acontecer depois da migração: nada antigo é disparado. Envia
+pela rotina `cobranca-cliente-varredura` (a cada minuto).
+
+- **Ordem:** a 003273 antes da 003275 e junto do app novo.
+- **Antes do push:** `EMAIL_FROM` e `RESEND_API_KEY` configurados (sem eles a fila espera até 3 dias e desiste).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003273-desfaz-comprovante-por-email.sql` (volte o app antes; se a
+  003275 estiver aplicada, desfaça-a primeiro).
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

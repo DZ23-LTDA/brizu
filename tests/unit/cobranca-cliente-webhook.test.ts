@@ -69,6 +69,11 @@ const LOJA = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const SUB = "acct_loja1";
 const SESSAO = "cs_test_1";
 
+const guardar = vi.fn<(a: unknown) => { data: null; error: { code: string } | null }>(() => ({
+  data: null,
+  error: null,
+}));
+
 function linha(extra: Record<string, unknown> = {}) {
   return {
     id: PAG,
@@ -98,7 +103,10 @@ function montar(l: Record<string, unknown> | null = linha(), erros = {}) {
       gravar: true,
       erros,
       unicas: { payment_provider_events: ["provider", "event_id"] },
-      rpc: { brizu_aplicar_estorno: (a) => estado.aplicar!(a as Record<string, unknown>) },
+      rpc: {
+        brizu_aplicar_estorno: (a) => estado.aplicar!(a as Record<string, unknown>),
+        brizu_guardar_email_do_pagador: (a) => guardar(a),
+      },
     },
   );
 }
@@ -302,6 +310,38 @@ describe("B11.2 — pagamento confirmado", () => {
     const r = await enviar("checkout.session.completed", sessao());
     expect(r.status).not.toBe(200);
     expect((await status()).status).toBe("PENDING");
+  });
+});
+
+describe("e-mail do pagador (comprovante por e-mail, 3273)", () => {
+  const comEmail = () => sessao({ customer_details: { email: "pagou@exemplo.com" } });
+
+  it("é guardado antes de fechar o pagamento", async () => {
+    let naHora: unknown;
+    guardar.mockImplementationOnce(() => {
+      naHora = estado.sb!.chamadas.some(
+        (c) => c.tabela === "customer_payments" && c.operacao === "update",
+      );
+      return { data: null, error: null };
+    });
+    expect((await enviar("checkout.session.completed", comEmail())).status).toBe(200);
+    expect(guardar).toHaveBeenCalledWith({ _payment_id: PAG, _email: "pagou@exemplo.com" });
+    expect(naHora).toBe(false);
+  });
+
+  it("falha ao guardar não segura o pagamento; a reentrega guarda de novo", async () => {
+    guardar.mockReturnValueOnce({ data: null, error: { code: "57014" } });
+    const primeira = await enviar("checkout.session.completed", comEmail());
+    expect(primeira.status).toBeGreaterThanOrEqual(400); // não-2xx: a Stripe reenvia
+    expect((await status()).status).toBe("PAID");
+    expect((await enviar("checkout.session.completed", comEmail())).status).toBe(200);
+    expect(guardar).toHaveBeenCalledTimes(2);
+  });
+
+  it("função ausente no banco não pede reenvio", async () => {
+    guardar.mockReturnValueOnce({ data: null, error: { code: "PGRST202" } });
+    expect((await enviar("checkout.session.completed", comEmail())).status).toBe(200);
+    expect((await status()).status).toBe("PAID");
   });
 });
 

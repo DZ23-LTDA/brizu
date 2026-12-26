@@ -109,6 +109,26 @@ async function lerLinha(pagamentoId: string): Promise<Linha | null> {
   return (data as unknown as Linha | null) ?? null;
 }
 
+/**
+ * Guarda o e-mail digitado no pagamento para o comprovante por e-mail (20261124003273). Devolve false quando
+ * falhou e vale a pena a Stripe reenviar. Nunca segura a confirmação: quem chama fecha o pagamento e SÓ
+ * DEPOIS responde erro; na reentrega (linha já PAID) o e-mail é guardado de novo. Função ausente (migração
+ * ainda não aplicada) não pede reenvio.
+ */
+async function guardarEmailDoPagador(
+  pagamentoId: string,
+  email: string | null | undefined,
+): Promise<boolean> {
+  if (!email) return true;
+  const { error } = await supabaseAdmin.rpc("brizu_guardar_email_do_pagador", {
+    _payment_id: pagamentoId,
+    _email: email,
+  });
+  if (!error) return true;
+  logger.warn("[cobranca] e-mail do pagador não guardado", { pagamento: pagamentoId });
+  return error.code === "PGRST202";
+}
+
 /** Gravação condicional ao status lido. 0 linhas = mudou no meio: a Stripe reenvia. */
 async function transicionar(
   linha: Linha,
@@ -290,6 +310,11 @@ export async function tratarEventoCobrancaCliente(
   }
   if (!(PAGAVEIS as readonly string[]).includes(linha.status)) {
     // PAID (repetição) ou já estornado/contestado: nunca regride
+    if (
+      linha.status === "PAID" &&
+      !(await guardarEmailDoPagador(linha.id, sessao.customer_details?.email))
+    )
+      throw new Error("COBRANCA_EMAIL_DO_PAGADOR:" + linha.id);
     return true;
   }
   if (PAGO_COM_ALERTA.has(linha.status)) {
@@ -308,6 +333,8 @@ export async function tratarEventoCobrancaCliente(
   const meioPago = meioInformado(pi);
   if (!meioPago) throw new Error("COBRANCA_MEIO_DESCONHECIDO:" + pi.id);
   const charge = pi.latest_charge && typeof pi.latest_charge !== "string" ? pi.latest_charge : null;
+  // o e-mail que a pessoa digitou ao pagar, para o comprovante: antes de fechar o pagamento
+  const emailGuardado = await guardarEmailDoPagador(linha.id, sessao.customer_details?.email);
   await transicionar(
     linha,
     {
@@ -323,6 +350,8 @@ export async function tratarEventoCobrancaCliente(
     },
     "paga",
   );
+  // o pagamento já está fechado; o erro só pede a reentrega para guardar o e-mail
+  if (!emailGuardado) throw new Error("COBRANCA_EMAIL_DO_PAGADOR:" + linha.id);
   return true;
 }
 

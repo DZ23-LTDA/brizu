@@ -411,6 +411,7 @@ AS $$
     ('private.brizu_f23_telefone_antes', 'client_id', 'apagar'),
     ('private.brizu_canais_de_aviso', 'client_id', 'apagar'),
     ('private.brizu_links_de_saida', 'client_id', 'apagar'),
+    ('private.brizu_comprovantes_por_email', 'client_id', 'apagar'),
     ('private.brizu_r49_antes', 'client_id', 'apagar'),
     -- registro clínico, técnico ou de consentimento: imutável (guard_immutable),
     -- fica como está, ligado à ficha sem identificação (decisão (b) do

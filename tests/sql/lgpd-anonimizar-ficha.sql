@@ -207,6 +207,9 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id, notes)
   VALUES (v_l1, 'PESSOA-ALHEIA', '11966669999', v_p, 'NOTA-ALHEIA') RETURNING id INTO v_fp;
   -- as tabelas cuja linha genérica não passa nas regras delas
+  -- um pagamento por ficha: a fila do comprovante por e-mail é única por pagamento
+  INSERT INTO public.customer_payments (shop_id, client_id, customer_name, service_name, amount_cents, method, status, provider)
+  SELECT v_l1, f, 'prova', 'prova', 100, 'PIX', 'PENDING', 'STRIPE' FROM unnest(ARRAY[v_f1, v_fp]) AS f;
   INSERT INTO public.client_consents (shop_id, client_id, consent_type, document_reference, document_version, status, accepted_at)
   SELECT v_l1, f, 'procedure', 'prova', 'v1', 'accepted', now() FROM unnest(ARRAY[v_f1, v_fp]) AS f;
   INSERT INTO public.referrals (shop_id, referrer_client_id, referred_client_id, code)

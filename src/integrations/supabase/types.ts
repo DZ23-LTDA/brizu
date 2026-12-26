@@ -16742,6 +16742,18 @@ export type Database = {
         Args: { _appointment_id: string };
         Returns: Json;
       };
+      brizu_comprovantes_a_enviar: {
+        Args: { _limite: number };
+        Returns: Json;
+      };
+      brizu_guardar_email_do_pagador: {
+        Args: { _email: string; _payment_id: string };
+        Returns: undefined;
+      };
+      brizu_registrar_envio_do_comprovante: {
+        Args: { _id: string; _mensagem?: Json; _motivo?: string; _resultado: string };
+        Returns: boolean;
+      };
       brizu_comprovante_do_sinal: {
         Args: { _appointment_id: string }
         Returns: Json

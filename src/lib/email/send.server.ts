@@ -20,6 +20,8 @@ interface SendEmailInput {
   tags?: { name: string; value: string }[];
   /** cabeçalhos extras (por exemplo List-Unsubscribe); o Resend os aceita no campo headers */
   headers?: Record<string, string>;
+  /** o provedor não repete o envio com a mesma chave (Resend: vale 24 h; o corpo tem de ser o mesmo) */
+  chaveDeIdempotencia?: string;
 }
 
 interface SendEmailResult {
@@ -71,6 +73,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
+        ...(input.chaveDeIdempotencia ? { "Idempotency-Key": input.chaveDeIdempotencia } : {}),
       },
       body: JSON.stringify(body),
     });

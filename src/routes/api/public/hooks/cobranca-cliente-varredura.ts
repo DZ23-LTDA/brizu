@@ -17,6 +17,14 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
           return new Response("Unauthorized", { status: 401 });
         }
 
+        // comprovantes por e-mail na mesma rotina; falha aqui não para a varredura
+        const comprovantes = await import("@/lib/financeiro/comprovante-por-email.server")
+          .then((m) => m.enviarComprovantesPendentes())
+          .catch((e: unknown) => {
+            logger.error("[comprovante-email] rotina falhou", { erro: (e as Error).message });
+            return null;
+          });
+
         const { stripeDeProducaoBloqueada } =
           await import("@/lib/financeiro/cobranca-cliente.server");
         if (stripeDeProducaoBloqueada()) {
@@ -27,7 +35,7 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
             await import("@/lib/financeiro/cobranca-cliente-varredura.server");
           const resumo = await varrerCobrancasDoCliente({ stripe: clienteStripeDaCobranca() });
           // pendência = algo ficou para o próximo minuto (não é sucesso completo)
-          return Response.json({ ok: resumo.pendencias === 0, ...resumo });
+          return Response.json({ ok: resumo.pendencias === 0, ...resumo, comprovantes });
         } catch (e) {
           logger.error("[cobranca-varredura] falhou", { erro: (e as Error).message });
           return Response.json({ ok: false }, { status: 500 });
