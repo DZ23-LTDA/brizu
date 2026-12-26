@@ -32,6 +32,8 @@ const Resposta = z
 export type ClienteDoArquivo = z.infer<typeof Resposta>["clientes"][number];
 
 const ERRO_AO_EXPORTAR = "Não foi possível gerar o arquivo. Nada foi baixado. Tente de novo.";
+/** O banco pede login dos últimos 15 minutos (migração 20261124003433). */
+export class PrecisaEntrarDeNovo extends Error {}
 export const AVISO_LIMITE_DE_EXPORTACOES =
   "Você já gerou 5 arquivos na última hora. Espere um pouco para gerar outro.";
 
@@ -44,6 +46,7 @@ export async function lerClientesParaExportar(
     _shop_id: shopId,
     _so_ativos: soAtivos,
   });
+  if (error?.message.includes("LOGIN_RECENTE_NECESSARIO")) throw new PrecisaEntrarDeNovo();
   if (error?.message.includes("LIMITE_DE_EXPORTACOES")) {
     throw new Error(AVISO_LIMITE_DE_EXPORTACOES);
   }

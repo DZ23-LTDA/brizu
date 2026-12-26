@@ -1,0 +1,130 @@
+/**
+ * Avisos de segurança por e-mail (20261124003433): o texto diz quem, quando e quantos, sem dado de cliente; a mensagem é
+ * gravada antes de chamar o provedor e repetida igual; recusa definitiva, sem destino ou sem texto encerra.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const estado = vi.hoisted(() => ({
+  fila: [] as unknown[],
+  registros: [] as Array<Record<string, unknown>>,
+  email: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    rpc: async (nome: string, args: Record<string, unknown>) => {
+      if (nome === "brizu_avisos_a_enviar") return { data: estado.fila, error: null };
+      estado.registros.push(args);
+      return { data: true, error: null };
+    },
+  },
+}));
+vi.mock("@/lib/email/send.server", () => ({ sendEmail: (...a: unknown[]) => estado.email(...a) }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+
+const { enviarAvisosPendentes, montarAviso } = await import("@/lib/avisos/avisos-por-email.server");
+
+const DADOS = {
+  estabelecimento: "Estúdio <Lua> www.golpe.example",
+  fuso: "America/Sao_Paulo",
+  quando: "2026-12-26T02:05:00+00:00",
+  quantidade: 2501,
+  com_arquivados: true,
+  quem: "Bia Sócia",
+};
+const item = (extra: Record<string, unknown> = {}) => ({
+  id: "a1",
+  tipo: "clientes.exportados",
+  dados: DADOS,
+  mensagem: null,
+  destino: "dona@exemplo.test",
+  ...extra,
+});
+const resultados = () => estado.registros.map((r) => r._resultado);
+
+beforeEach(() => {
+  estado.fila = [item()];
+  estado.registros = [];
+  estado.email.mockReset().mockResolvedValue({ ok: true, id: "e1" });
+});
+
+describe("aviso de lista de clientes exportada", () => {
+  it("diz quem, quando no relógio da loja e quantos, sem link de cadastro", () => {
+    const texto = montarAviso("clientes.exportados", DADOS)!;
+    expect(texto.text).toContain("Bia Sócia baixou a lista de clientes de Estúdio");
+    expect(texto.text).toContain("em 25/12/2026 às 23:05: 2.501 clientes, com os arquivados.");
+    expect(texto.text).not.toContain("www.golpe.example");
+    expect(texto.html).not.toContain("<Lua>");
+  });
+
+  it("um cliente só, e pessoa sem nome no perfil", () => {
+    const { text } = montarAviso("clientes.exportados", {
+      ...DADOS,
+      quem: null,
+      quantidade: 1,
+      com_arquivados: false,
+    })!;
+    expect(text).toContain("Uma pessoa sem nome no perfil baixou");
+    expect(text).toContain(": 1 cliente.");
+  });
+
+  it("tipo desconhecido ou dado incompleto não vira texto", () => {
+    expect(montarAviso("outro", DADOS)).toBeNull();
+    expect(montarAviso("clientes.exportados", { quantidade: 1 })).toBeNull();
+  });
+});
+
+describe("envio", () => {
+  it("grava a mensagem, envia com a chave do aviso e marca enviado", async () => {
+    await expect(enviarAvisosPendentes()).resolves.toEqual({
+      enviados: 1,
+      desistidos: 0,
+      depois: 0,
+    });
+    expect(resultados()).toEqual(["tentando", "enviado"]);
+    expect(estado.email.mock.calls[0]![0]).toMatchObject({
+      to: "dona@exemplo.test",
+      chaveDeIdempotencia: "aviso/a1",
+      semResposta: true,
+    });
+    expect(estado.registros[0]!._mensagem).toMatchObject({ to: "dona@exemplo.test" });
+  });
+
+  it("a repetição manda o corpo gravado, mesmo que o endereço tenha mudado", async () => {
+    const mensagem = { to: "a@b.test", subject: "s", html: "h", text: "t" };
+    estado.fila = [item({ mensagem, destino: "outro@b.test" })];
+    await enviarAvisosPendentes();
+    expect(estado.email).toHaveBeenCalledWith(expect.objectContaining(mensagem));
+  });
+
+  it.each([undefined, 500, 409, 429, 401])(
+    "resposta incerta (%s): fica para repetir",
+    async (s) => {
+      estado.email.mockResolvedValue({ ok: false, error: "x", status: s });
+      await expect(enviarAvisosPendentes()).resolves.toMatchObject({ depois: 1 });
+      expect(resultados()).toEqual(["tentando"]);
+    },
+  );
+
+  it("recusa definitiva: desiste", async () => {
+    estado.email.mockResolvedValue({ ok: false, error: "x", status: 422 });
+    await enviarAvisosPendentes();
+    expect(resultados()).toEqual(["tentando", "desistido"]);
+  });
+
+  it.each([
+    [{ destino: null }, "sem_destinatario"],
+    [{ tipo: "outro" }, "sem_texto"],
+  ])("não envia e registra o motivo (%o)", async (mudar, motivo) => {
+    estado.fila = [item(mudar)];
+    await enviarAvisosPendentes();
+    expect(estado.email).not.toHaveBeenCalled();
+    expect(estado.registros).toEqual([
+      expect.objectContaining({ _resultado: "desistido", _motivo: motivo }),
+    ]);
+  });
+
+  it("um item malformado não segura os outros", async () => {
+    estado.fila = [{ id: 1 }, item()];
+    await expect(enviarAvisosPendentes()).resolves.toMatchObject({ enviados: 1, depois: 1 });
+  });
+});

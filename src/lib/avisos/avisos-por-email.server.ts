@@ -1,0 +1,152 @@
+/**
+ * Avisos de segurança por e-mail (migração 20261124003433). O banco enfileira na mesma transação do fato; esta rotina
+ * envia. A mensagem é montada uma vez e gravada antes de chamar o provedor: resposta incerta repete o MESMO corpo com a
+ * mesma chave, e a pessoa não recebe dois. Nenhum dado pessoal vai para o log.
+ */
+import { z } from "zod";
+
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { curto, semLink, umaLinha } from "@/lib/avisos/email-de-lembrete";
+import { blocoDeLink, escapeHtml, layoutDoEmail, linhaDeLinkEmTexto } from "@/lib/email/layout";
+import { sendEmail } from "@/lib/email/send.server";
+import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
+import { logger } from "@/lib/infra/logger";
+import { diaNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { dataCurta } from "@/lib/clientes/data-curta";
+
+const POR_VEZ = 10;
+/** Teto da rodada: o que sobrar volta quando a reserva vencer. */
+const TEMPO_DA_RODADA_MS = 20_000;
+
+const Mensagem = z.object({
+  to: z.string(),
+  subject: z.string(),
+  html: z.string(),
+  text: z.string(),
+});
+type Mensagem = z.infer<typeof Mensagem>;
+
+const Item = z.object({
+  id: z.string(),
+  tipo: z.string(),
+  dados: z.unknown(),
+  mensagem: Mensagem.nullable(),
+  destino: z.string().nullable(),
+});
+
+const ClientesExportados = z.object({
+  estabelecimento: z.string(),
+  fuso: z.string(),
+  quando: z.string(),
+  quantidade: z.number().int(),
+  com_arquivados: z.boolean(),
+  quem: z.string().nullable(),
+});
+
+/** O nome vem de cadastro livre: uma linha, curto e sem virar link. */
+const limpo = (v: string) => semLink(curto(umaLinha(v), 80));
+
+type Texto = Omit<Mensagem, "to">;
+
+function montar(titulo: string, frases: string[], link: string, rotulo: string): Texto {
+  return {
+    subject: titulo,
+    html: layoutDoEmail({
+      titulo,
+      corpo: `${frases.map((f) => `<p>${escapeHtml(f)}</p>`).join("\n    ")}
+    ${blocoDeLink(link, rotulo)}`,
+    }),
+    text: [titulo, ...frases, linhaDeLinkEmTexto(link, rotulo)].join("\n\n"),
+  };
+}
+
+/** Um texto por tipo de aviso. Tipo desconhecido ou dado incompleto: null, e o aviso é encerrado com o motivo. */
+export function montarAviso(tipo: string, dados: unknown): Texto | null {
+  if (tipo !== "clientes.exportados") return null;
+  const lido = ClientesExportados.safeParse(dados);
+  if (!lido.success) return null;
+  const d = lido.data;
+  const quem = limpo(d.quem ?? "") || "Uma pessoa sem nome no perfil";
+  const quantos = `${d.quantidade.toLocaleString("pt-BR")} ${d.quantidade === 1 ? "cliente" : "clientes"}`;
+  const dia = dataCurta(diaNaLoja(d.quando, d.fuso), d.fuso);
+  return montar(
+    "A lista de clientes foi exportada",
+    [
+      `${quem} baixou a lista de clientes de ${limpo(d.estabelecimento)} em ${dia} às ${horarioNaLoja(d.quando, d.fuso)}: ${quantos}${d.com_arquivados ? ", com os arquivados" : ""}.`,
+      "Se vocês combinaram, não precisa fazer nada. Se não, confira quem é da equipe e fale com a pessoa.",
+    ],
+    `${PUBLIC_APP_URL}/admin/clientes`,
+    "Ver as últimas exportações",
+  );
+}
+
+async function registrar(
+  id: string,
+  resultado: "tentando" | "enviado" | "desistido",
+  extra: { mensagem?: Mensagem; motivo?: string } = {},
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc("brizu_registrar_envio_do_aviso", {
+    _id: id,
+    _resultado: resultado,
+    _mensagem: extra.mensagem,
+    _motivo: extra.motivo,
+  });
+  if (error) throw new Error("security_notice_record_failed");
+  return data === true;
+}
+
+/** Vale tentar de novo: configuração, limite, pedido em andamento, erro do provedor ou rede. */
+const repete = (status: number | undefined) =>
+  status === undefined || status >= 500 || [401, 403, 409, 429].includes(status);
+
+async function enviarUm(item: z.infer<typeof Item>): Promise<"enviado" | "desistido" | "depois"> {
+  let mensagem = item.mensagem;
+  if (!mensagem) {
+    const texto = item.destino ? montarAviso(item.tipo, item.dados) : null;
+    if (!item.destino || !texto) {
+      await registrar(item.id, "desistido", {
+        motivo: item.destino ? "sem_texto" : "sem_destinatario",
+      });
+      return "desistido";
+    }
+    mensagem = { to: item.destino, ...texto };
+  }
+  if (!(await registrar(item.id, "tentando", { mensagem }))) return "desistido";
+  const r = await sendEmail({
+    ...mensagem,
+    semResposta: true,
+    chaveDeIdempotencia: `aviso/${item.id}`,
+    tags: [{ name: "tipo", value: "aviso_de_seguranca" }],
+  });
+  if (r.ok) {
+    await registrar(item.id, "enviado");
+    return "enviado";
+  }
+  if (r.semEnvio || repete(r.status)) return "depois";
+  await registrar(item.id, "desistido", { motivo: `recusado_${r.status}` });
+  return "desistido";
+}
+
+export async function enviarAvisosPendentes() {
+  const { data, error } = await supabaseAdmin.rpc("brizu_avisos_a_enviar", { _limite: POR_VEZ });
+  if (error || !Array.isArray(data)) throw new Error("security_notice_queue_read_failed");
+  const resumo = { enviados: 0, desistidos: 0, depois: 0 };
+  const limite = Date.now() + TEMPO_DA_RODADA_MS;
+  for (const bruto of data) {
+    if (Date.now() >= limite) {
+      resumo.depois++;
+      continue;
+    }
+    try {
+      const r = await enviarUm(Item.parse(bruto));
+      if (r === "enviado") resumo.enviados++;
+      else if (r === "desistido") resumo.desistidos++;
+      else resumo.depois++;
+    } catch (erro) {
+      // um item com problema não segura os outros; volta quando a reserva vencer
+      logger.error("[avisos] item falhou", { erro: (erro as Error).name });
+      resumo.depois++;
+    }
+  }
+  return resumo;
+}

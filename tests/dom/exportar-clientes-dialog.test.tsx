@@ -2,8 +2,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), baixar: vi.fn(), sucesso: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc } }));
+const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  baixar: vi.fn(),
+  sucesso: vi.fn(),
+  sair: vi.fn(),
+  navegar: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { rpc: mocks.rpc, auth: { signOut: mocks.sair } },
+}));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mocks.navegar,
+  useLocation: () => ({ pathname: "/admin/clientes" }),
+}));
 vi.mock("@/lib/comum/csv", async (original) => ({
   ...(await original<typeof import("@/lib/comum/csv")>()),
   baixarCsv: mocks.baixar,
@@ -83,6 +95,22 @@ describe("exportar clientes", () => {
     exportar = { data: { quantidade: 0, clientes: [] }, error: null };
     baixar();
     expect(await screen.findByText("Não há clientes para exportar com esta escolha.")).toBeTruthy();
+    expect(mocks.baixar).not.toHaveBeenCalled();
+  });
+
+  it("login antigo: pede para entrar de novo, sai só deste aparelho e volta à mesma tela", async () => {
+    exportar = { data: null, error: { code: "P0001", message: "LOGIN_RECENTE_NECESSARIO" } };
+    mocks.sair.mockResolvedValue({ error: null });
+    abrir();
+    baixar();
+    fireEvent.click(await screen.findByRole("button", { name: "Entrar de novo" }));
+    await waitFor(() =>
+      expect(mocks.navegar).toHaveBeenCalledWith({
+        to: "/login",
+        search: { redirect: "/admin/clientes" },
+      }),
+    );
+    expect(mocks.sair).toHaveBeenCalledWith({ scope: "local" });
     expect(mocks.baixar).not.toHaveBeenCalled();
   });
 

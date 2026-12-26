@@ -2611,6 +2611,20 @@ O teto é de 5 arquivos por hora, por pessoa e estabelecimento.
 - **Limite conhecido:** a equipe continua lendo as fichas na tela e pela API. O registro cobre este arquivo, não quem copia a lista.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003324-desfaz-exportar-clientes.sql`. Os registros ficam.
 
+### 1.173 Exportar clientes pede login recente e avisa a dona (migração 003433)
+
+A exportação só sai para quem entrou na conta nos últimos 15 minutos, conferido no banco. Quando quem exporta é a sócia, a dona recebe um
+e-mail com quem, quando e quantos, sem dado de cliente. O aviso entra na fila na mesma transação da lista. Estabelecimento suspenso ou com
+o plano vencido continua exportando.
+
+- **Ordem:** a migração ANTES do app (a rotina dos avisos chama as funções novas). Entre as duas, a tela antiga mostra uma falha comum a
+  quem entrou há mais de 15 minutos; sair e entrar de novo resolve.
+- **Quem envia:** a rotina de um minuto que já existe (`/api/cron/outbox-process`), com o `EMAIL_FROM` e a chave do Resend do servidor.
+- **Depois da migração:** o passo 173 do `pos-voo-migracoes.sql` responde `ok`.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Limite conhecido:** dona sem e-mail verdadeiro na conta não recebe; a exportação aparece na janela "Exportar" de qualquer forma.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003433-desfaz-exportar-com-login-recente.sql`.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

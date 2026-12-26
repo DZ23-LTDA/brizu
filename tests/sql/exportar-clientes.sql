@@ -6,6 +6,7 @@
 --   * 2.500 fichas saem inteiras; ficha anonimizada nunca sai, arquivada só em "todos", e a observação não vai;
 --   * cada saída grava um registro sem dado de cliente; se o registro falha, a lista não volta;
 --   * o sexto pedido na mesma hora é recusado, e volta a valer quando a hora passa;
+--   * login de mais de 15 minutos é recusado, sem registro; a dona é avisada quando a sócia exporta, e só aí (20261124003433);
 --   * funciona com o plano vencido; só dona e sócia leem os registros.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -17,7 +18,9 @@ DECLARE
 BEGIN
   PERFORM set_config('request.jwt.claims',
     CASE WHEN _uid IS NULL THEN json_build_object('role', 'authenticated')
-         ELSE json_build_object('sub', _uid, 'role', 'authenticated') END::text, true);
+         ELSE json_build_object('sub', _uid, 'role', 'authenticated',
+           'amr', json_build_array(json_build_object('method', 'password', 'timestamp',
+                    extract(epoch FROM clock_timestamp())::bigint - coalesce(nullif(current_setting('prova.idade_do_login', true), ''), '0')::int))) END::text, true);
   SET SESSION AUTHORIZATION authenticator;
   SET LOCAL ROLE authenticated;
   BEGIN
@@ -93,6 +96,13 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM public.audit_logs WHERE shop_id = v_loja) THEN RAISE EXCEPTION 'pedido recusado deixou registro'; END IF;
 
+  -- login de 16 minutos atrás: nem a dona exporta, e nada fica registrado; quem não pode continua ouvindo só forbidden
+  PERFORM set_config('prova.idade_do_login', '960', true);
+  IF pg_temp.exporta(v_dona, v_loja, true) ->> 'erro' IS DISTINCT FROM 'LOGIN_RECENTE_NECESSARIO' THEN RAISE EXCEPTION 'exportou com login antigo'; END IF;
+  IF pg_temp.exporta(v_gerente, v_loja, true) ->> 'erro' IS DISTINCT FROM 'forbidden' THEN RAISE EXCEPTION 'a gerente soube mais do que devia'; END IF;
+  IF EXISTS (SELECT 1 FROM public.audit_logs WHERE shop_id = v_loja) THEN RAISE EXCEPTION 'pedido com login antigo deixou registro'; END IF;
+  PERFORM set_config('prova.idade_do_login', '840', true);
+
   -- só ativos: as 2.500, sem corte
   v_res := pg_temp.exporta(v_dona, v_loja, true);
   IF (v_res ->> 'quantidade')::int IS DISTINCT FROM 2500 OR jsonb_array_length(v_res -> 'clientes') <> 2500 THEN
@@ -112,6 +122,14 @@ BEGIN
   v_res := pg_temp.exporta(v_socia, v_loja, false);
   IF (v_res ->> 'quantidade')::int IS DISTINCT FROM 2501 OR v_res::text !~ 'Arquivada' OR v_res::text ~ 'Anonimizada' THEN
     RAISE EXCEPTION 'com as arquivadas esperava 2501, veio %', left(v_res::text, 200);
+  END IF;
+
+  -- a dona exportou: sem aviso. A sócia exportou: um aviso para a dona, sem dado de cliente
+  IF (SELECT count(*) FROM private.brizu_avisos_por_email WHERE user_id = v_dona) <> 1
+     OR (SELECT tipo || (dados ->> 'quantidade') || (dados ->> 'com_arquivados') || (dados ->> 'estabelecimento')
+           FROM private.brizu_avisos_por_email WHERE user_id = v_dona) <> 'clientes.exportados2501trueProva 3324 A'
+     OR (SELECT dados::text FROM private.brizu_avisos_por_email WHERE user_id = v_dona) ~ 'Cliente|@|119' THEN
+    RAISE EXCEPTION 'aviso à dona errado: %', (SELECT jsonb_agg(dados) FROM private.brizu_avisos_por_email WHERE user_id = v_dona);
   END IF;
 
   -- os registros: quem, filtro e quantidade, e nada do cliente

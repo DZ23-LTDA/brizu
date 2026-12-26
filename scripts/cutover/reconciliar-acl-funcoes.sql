@@ -178,6 +178,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_aviso_de_excesso(uuid) FROM PUBLIC, anon,
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_de_excesso(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_do_atendimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_do_atendimento(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_avisos_a_enviar(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_avisos_a_enviar(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_barrar_sessao_revogada() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_barrar_sessao_revogada() TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -585,6 +587,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_registra_historico_status() FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.brizu_registra_historico_status() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,integer,text,timestamp with time zone,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,integer,text,timestamp with time zone,timestamp with time zone,timestamp with time zone) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_registrar_envio_do_aviso(uuid,text,jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_registrar_envio_do_aviso(uuid,text,jsonb,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_envio_do_comprovante(uuid,text,jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_envio_do_comprovante(uuid,text,jsonb,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_estorno_do_painel(text,text,integer,text,integer,text) FROM PUBLIC, anon, authenticated, service_role;

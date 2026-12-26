@@ -17239,6 +17239,11 @@ export type Database = {
         Returns: number
       }
       brizu_whatsapp_de_quem_administra: { Args: { _fone: string }; Returns: boolean }
+      brizu_avisos_a_enviar: { Args: { _limite: number }; Returns: Json }
+      brizu_registrar_envio_do_aviso: {
+        Args: { _id: string; _resultado: string; _mensagem?: Json; _motivo?: string }
+        Returns: boolean
+      }
       brizu_conta_do_whatsapp: { Args: { _fone: string }; Returns: string }
       brizu_pedir_email_da_conta: {
         Args: { _user_id: string; _email: string; _codigo_hash: string }

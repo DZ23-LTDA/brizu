@@ -1713,3 +1713,20 @@ select case when coalesce(f like '%private.brizu_conta_guardada%12 months%' and 
             else ('BLOQUEADOR prazo da conta guardada: fora da lista do descarte (função '
                   || case when f is null then 'ausente' else 'sem as duas linhas' end || ')')::int::text end as resultado
   from (select pg_get_functiondef(to_regprocedure('private.brizu_descartar_vencidos(integer)')) as f) passo172;
+
+-- 173) TRAVA: exportar clientes confere o login recente e avisa a dona (20261124003433). Dá ERRO se a exportação voltou a não
+--      conferir, se a fila dos avisos ficou aberta à API ou se está fora da lista dos prazos.
+select case when coalesce(exporta like '%private.brizu_login_recente()%' and exporta like '%clientes.exportados%', false)
+             and coalesce(prazos like '%private.brizu_avisos_por_email%', false) and abertas = 0 and servidor = 2
+            then 'ok: exportar clientes pede login recente e avisa a dona'
+            else ('BLOQUEADOR exportar com login recente: abertas=' || abertas || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select pg_get_functiondef(to_regprocedure('public.brizu_exportar_clientes(uuid,boolean)')) as exporta,
+           pg_get_functiondef(to_regprocedure('private.brizu_descartar_vencidos(integer)')) as prazos,
+           count(*) filter (where has_function_privilege('anon', n.oid, 'EXECUTE')
+                               or has_function_privilege('authenticated', n.oid, 'EXECUTE')) as abertas,
+           count(*) filter (where has_function_privilege('service_role', n.oid, 'EXECUTE')) as servidor
+      from (values (to_regprocedure('public.brizu_avisos_a_enviar(integer)')),
+                   (to_regprocedure('public.brizu_registrar_envio_do_aviso(uuid,text,jsonb,text)'))) n(oid)
+  ) passo173;

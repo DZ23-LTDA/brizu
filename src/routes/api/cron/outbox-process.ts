@@ -30,6 +30,14 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
           });
         }
 
+        // fila própria, ao lado: falha ou lentidão aqui não segura as mensagens, nem o contrário
+        const envioDosAvisos = import("@/lib/avisos/avisos-por-email.server")
+          .then((m) => m.enviarAvisosPendentes())
+          .catch((e: unknown) => {
+            logger.error("[avisos] rotina falhou", { erro: (e as Error).message });
+            return null;
+          });
+
         try {
           const { processOutboxBatch, getOutboxStats } =
             await import("@/lib/realtime/outbox-consumer.server");
@@ -44,6 +52,7 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
             JSON.stringify({
               ok: true,
               processed,
+              avisos: await envioDosAvisos,
               stats: {
                 pending: stats.pending,
                 processing: stats.processing,
@@ -55,6 +64,7 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
           );
         } catch (err) {
           logger.error("outbox_cron_error", err);
+          await envioDosAvisos;
           return new Response(JSON.stringify({ ok: false, error: "internal_error" }), {
             status: 500,
             headers: json(),
