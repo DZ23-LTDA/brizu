@@ -3,6 +3,8 @@ BEGIN;
 DO $contract$
 DECLARE
   _missing text[];
+  _regra_da_gestao constant text := '((bucket_id = ''shop-assets''::text) AND '
+    || 'is_shop_manager(private.storage_shop_id(bucket_id, name), uid()))';
 BEGIN
   IF private.storage_shop_id('shop-assets', '11111111-1111-4111-8111-111111111111/logo.png')
        IS DISTINCT FROM '11111111-1111-4111-8111-111111111111'::uuid THEN
@@ -94,16 +96,21 @@ BEGIN
     RAISE EXCEPTION 'legacy storage policies remain active';
   END IF;
 
-  -- logotipo, capa e fotos são gravados só pela gestão (20261124003370)
+  -- logotipo, capa e fotos são gravados só pela gestão (20261124003370). A regra é comparada inteira: "true OR gestão" ou
+  -- outra política permissiva ao lado também abririam a pasta.
   SELECT array_agg(p.policyname::text ORDER BY p.policyname)
     INTO _missing
     FROM pg_catalog.pg_policies AS p
    WHERE p.schemaname = 'storage'
      AND p.tablename = 'objects'
-     AND p.policyname LIKE 'Brizu shop-assets gestao %'
-     AND (concat(p.qual, p.with_check) NOT LIKE '%is_shop_manager(%'
-          OR concat(p.qual, p.with_check) LIKE '%is_shop_member(%'
-          OR p.roles::text[] <> ARRAY['authenticated']);
+     AND p.permissive = 'PERMISSIVE'
+     AND p.cmd <> 'SELECT'
+     AND (concat(p.qual, p.with_check) LIKE '%shop-assets%' OR concat(p.qual, p.with_check) NOT LIKE '%bucket_id%')
+     AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false') -- "false" não abre nada
+     AND NOT (p.policyname IN ('Brizu shop-assets gestao insere', 'Brizu shop-assets gestao altera', 'Brizu shop-assets gestao apaga')
+              AND p.roles::text[] = ARRAY['authenticated']
+              AND (p.cmd = 'INSERT' OR pg_catalog.replace(p.qual, 'auth.uid()', 'uid()') = _regra_da_gestao)
+              AND (p.cmd = 'DELETE' OR pg_catalog.replace(p.with_check, 'auth.uid()', 'uid()') = _regra_da_gestao));
 
   IF _missing IS NOT NULL THEN
     RAISE EXCEPTION 'shop-assets write policies are not limited to management: %', _missing;
