@@ -28,8 +28,9 @@ it.each([
   "falha ao gravar = %s: registra o erro %i vez(es) e não derruba a operação",
   async (falha, n) => {
     m.falha = falha;
+    // quem chama fica sabendo se a auditoria foi gravada (003333)
     await expect(logPlatformAudit({ action: "shop.suspend", actor_id: null })).resolves.toBe(
-      undefined,
+      !falha,
     );
     expect(m.erro).toHaveBeenCalledTimes(n);
   },

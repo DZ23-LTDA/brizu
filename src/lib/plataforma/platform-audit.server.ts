@@ -37,7 +37,6 @@ export async function logPlatformAudit(ev: AuditEvent): Promise<boolean> {
     } as never);
     if (!error) return true;
     logger.error("[platform-audit] registro não gravado", { acao: ev.action, erro: error.message });
-    if (error) throw error;
   } catch (err) {
     logger.error("[platform-audit] registro não gravado", err);
   }

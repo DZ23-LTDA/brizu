@@ -276,7 +276,9 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
     platform_audit_log: [],
     profiles: [],
     user_roles: [],
+    plan_entitlements: [],
   };
+  const rpc = { brizu_uso_das_licencas: () => [] };
   const CASOS: Array<[string, unknown, string[], Linha]> = [
     ["Sofia", ops.platformSofiaOverview, ["shops", "sofia_threads", "sofia_actions"], {}],
     [
@@ -294,19 +296,25 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
       {},
     ],
     ["sucesso do cliente", centers.platformCustomerSuccess, ["shops", "appointments"], {}],
-    ["licenças", centers.platformLicenseUsage, ["shops", "professionals", "appointments"], {}],
+    ["licenças", centers.platformLicenseUsage, ["plan_entitlements"], {}],
     ["auditoria", users.platformListAudit, ["platform_audit_log"], {}],
     ["usuários", users.platformListUsers, ["profiles", "user_roles", "shops"], {}],
   ];
 
   it.each(CASOS)("%s", async (_nome, fn, tabelas, data) => {
     paginas = [[{ id: ALVO, email: "a@teste.invalid" }]];
-    banco(TABELAS);
+    banco(TABELAS, { rpc });
     await expect(chamar(fn, data)).resolves.toBeTruthy();
     for (const t of tabelas) {
-      banco(TABELAS, { erros: { [`${t}.select`]: { message: "caiu" } } });
+      banco(TABELAS, { rpc, erros: { [`${t}.select`]: { message: "caiu" } } });
       await expect(chamar(fn, data), t).rejects.toThrow();
     }
+  });
+
+  it("licenças: a contagem do banco falhou", async () => {
+    const caiu = { data: null, error: { message: "caiu" } };
+    banco(TABELAS, { rpc: { brizu_uso_das_licencas: () => caiu } });
+    await expect(chamar(centers.platformLicenseUsage)).rejects.toThrow("caiu");
   });
 
   it("totais da Sofia da plataforma", async () => {

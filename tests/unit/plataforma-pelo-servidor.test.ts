@@ -4,16 +4,9 @@ import { describe, expect, it } from "vitest";
 /*
  * R64 V7: na plataforma, a sessão da pessoa não enxerga nem grava o estabelecimento dos outros (RLS):
  * a leitura volta vazia e a gravação muda zero linhas, sem erro. Depois de assertSuperAdmin, o caminho
- * é a chave de serviço. As exceções abaixo são de outra fatia da R64 e só podem diminuir: quem corrigir
- * tira daqui (exceção que sobra também reprova).
+ * é a chave de serviço. Não há exceção: as duas que existiam foram corrigidas na 003333.
  */
 const PASTA = "src/lib/plataforma";
-const EXCECOES: Record<string, number> = {
-  // cobrança por fora: leituras de shops e stripe_subscriptions, plano por override
-  "billing-override.functions.ts": 6,
-  // leituras: plano anterior na troca de plano, dono em "entrar como dono"
-  "platform-shops.functions.ts": 2,
-};
 
 describe("funções da plataforma usam o servidor depois de conferir o papel", () => {
   const usos = Object.fromEntries(
@@ -28,8 +21,8 @@ describe("funções da plataforma usam o servidor depois de conferir o papel", (
       .filter(([, n]) => n !== 0),
   );
 
-  it("nenhum uso novo da sessão, e nenhuma exceção sobrando", () => {
-    expect(usos).toEqual(EXCECOES);
+  it("nenhum uso da sessão", () => {
+    expect(usos).toEqual({});
   });
 
   it("a Sofia da plataforma conta estabelecimentos e contas pelo servidor", () => {
