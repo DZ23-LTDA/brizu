@@ -257,7 +257,7 @@ describe("teste de voz: um cliente escreve no meio", () => {
     const conversa = e.sb!.tabelas.whatsapp_conversations![0]!.id as string;
     await expect(sofiaBarberReply(LOJA, conversa, "msg-real")).resolves.toMatchObject({ ok: true });
     expect(e.lido.join()).toContain("vocês abrem hoje");
-    expect(e.lido.join()).not.toMatch(/cortar cabelo|Teste da Sofia/);
+    expect(e.lido.join()).not.toMatch(/Quero marcar|Teste da Sofia/);
   });
 
   it("cliente que escreve o rótulo do teste continua sendo cliente", async () => {
@@ -272,7 +272,23 @@ describe("teste de voz: um cliente escreve no meio", () => {
 
   it("no próprio teste, a Sofia lê a fala sem o rótulo", async () => {
     await testar();
-    expect(e.lido.join()).toContain("cortar cabelo");
+    expect(e.lido.join()).toContain("Quero marcar um horário amanhã às 15h");
     expect(e.lido.join()).not.toContain("Teste da Sofia");
+  });
+
+  it("o teste pede um serviço ativo do próprio estabelecimento", async () => {
+    e.sb!.tabelas.services = [
+      { id: "s-0", shop_id: LOJA, name: "Barba", active: false },
+      { id: "s-1", shop_id: "outra-loja", name: "Alongamento", active: true },
+      { id: "s-2", shop_id: LOJA, name: "Pedicure", active: true },
+    ].map((s) => ({ ...s, price: 40, duration_minutes: 45, category: null }));
+    await testar();
+    expect(e.lido.join()).toContain("Quero marcar Pedicure amanhã às 15h");
+  });
+
+  it("serviços não lidos: o teste para antes de criar a conversa", async () => {
+    montar({}, { "services.select": { message: "fora do ar" } });
+    await expect(testar()).rejects.toThrow("ler os serviços");
+    expect(e.sb!.tabelas.whatsapp_conversations).toEqual([]);
   });
 });

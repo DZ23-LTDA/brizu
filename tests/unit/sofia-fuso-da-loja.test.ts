@@ -131,5 +131,8 @@ describe("Sofia no relógio da loja", () => {
       ["loja-m", 0],
       ["loja-b", 1],
     ]);
+    expect(sb.tabelas.sofia_actions!.at(-1)).toMatchObject({
+      payload: { message: "Estamos com horários abertos. Quer marcar o seu?" },
+    });
   });
 });

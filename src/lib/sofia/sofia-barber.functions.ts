@@ -63,13 +63,26 @@ const VoiceTestInput = z.object({
 const LIMITE_DE_TESTES_DE_VOZ_POR_HORA = 10;
 /** Marca da conversa criada pelo teste: só nela o teste escreve de novo. */
 const MARCA_DE_TESTE = "teste_da_sofia";
-const FALA_DO_TESTE = "Quero cortar cabelo amanhã às 15h com Leandro";
 
 const NUMERO_DE_CLIENTE =
   "Esse número já é de um cliente ou tem conversa no estabelecimento. Use outro número para o teste.";
+const NAO_LEU_SERVICOS = "Não foi possível ler os serviços agora. Tente de novo.";
 const NAO_CONFERIU = "Não foi possível conferir o número agora. Tente de novo.";
 
 type Admin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
+
+/** O que o teste finge que o cliente disse: um serviço do próprio estabelecimento, se já houver algum. */
+async function falaDoTeste(admin: Admin, shopId: string): Promise<string> {
+  const { data, error } = await admin
+    .from("services")
+    .select("name")
+    .eq("shop_id", shopId)
+    .eq("active", true)
+    .order("name")
+    .limit(1);
+  if (error) throw new Error(NAO_LEU_SERVICOS);
+  return `Quero marcar ${data[0]?.name.trim() || "um horário"} amanhã às 15h`;
+}
 
 /** Alguém já escreveu de verdade: a mensagem recebida do WhatsApp tem external_id; a do teste, não. */
 async function temMensagemReal(admin: Admin, conversas: string[]): Promise<boolean> {
@@ -92,7 +105,12 @@ async function temMensagemReal(admin: Admin, conversas: string[]): Promise<boole
  * ficha no teste anterior, e isso não a invalida). A conversa nova é inserida, nunca sobrescrita: se um cliente
  * escrever durante a conferência, a chave (loja, telefone) recusa o teste.
  */
-async function conversaDoTeste(admin: Admin, shopId: string, phone: string): Promise<string> {
+async function conversaDoTeste(
+  admin: Admin,
+  shopId: string,
+  phone: string,
+  fala: string,
+): Promise<string> {
   const nacional = telefoneNacional(phone);
   const formas = [...new Set([phone, ...(nacional ? [nacional, `55${nacional}`] : [])])];
   const { data: conversas, error } = await admin
@@ -119,7 +137,7 @@ async function conversaDoTeste(admin: Admin, shopId: string, phone: string): Pro
       phone,
       contact_name: "Teste Sofia",
       tags: [MARCA_DE_TESTE],
-      last_message_preview: FALA_DO_TESTE,
+      last_message_preview: fala,
       last_message_at: new Date().toISOString(),
     })
     .select("id")
@@ -151,9 +169,10 @@ export const sendSofiaWhatsAppVoiceTest = createServerFn({ method: "POST" })
     if (!limite.allowed) throw new Error("Limite de testes por hora atingido. Tente mais tarde.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const conversa = await conversaDoTeste(supabaseAdmin, data.shop_id, phone);
+    const dito = await falaDoTeste(supabaseAdmin, data.shop_id);
+    const conversa = await conversaDoTeste(supabaseAdmin, data.shop_id, phone, dito);
 
-    const body = `${data.simulate_audio ? "🎙️ " : ""}${FALA_DO_TESTE}`;
+    const body = `${data.simulate_audio ? "🎙️ " : ""}${dito}`;
     const fala = crypto.randomUUID();
     const { falaFingida, vigiarTesteDeVoz } = await import("./teste-de-voz.server");
     const { error: erroDaMensagem } = await supabaseAdmin.from("whatsapp_messages").insert({

@@ -96,7 +96,7 @@ beforeEach(() => {
     { gravar: true, rpc: { brizu_dona_da_loja: () => true } },
   );
   admin = makeSupabaseMock(
-    { whatsapp_conversations: [], whatsapp_messages: [] },
+    { whatsapp_conversations: [], whatsapp_messages: [], services: [] },
     { gravar: true, unicas: { whatsapp_conversations: [["shop_id", "phone"]] } },
   );
   m.admin = admin;

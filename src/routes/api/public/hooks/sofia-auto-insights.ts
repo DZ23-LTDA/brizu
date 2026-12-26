@@ -7,6 +7,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
+const FAZ_UM_TEMPO = "Olá! Faz um tempo desde a sua última visita. Quer marcar o próximo horário?";
+
 export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
   server: {
     handlers: {
@@ -76,21 +78,21 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
             suggestions.push({
               kind: "campaign_dormant",
               title: `Reativar ${seg["dormente"]} clientes dormentes`,
-              message: `Olá! Sentimos sua falta. Que tal voltar com 15% off no próximo corte? Agende aqui.`,
+              message: FAZ_UM_TEMPO,
             });
           }
           if ((seg["em_risco"] ?? 0) > 0) {
             suggestions.push({
               kind: "campaign_at_risk",
               title: `${seg["em_risco"]} clientes em risco`,
-              message: `Olá! Notamos que faz um tempo desde sua última visita. Posso te encaixar essa semana?`,
+              message: FAZ_UM_TEMPO,
             });
           }
           if ((future?.length ?? 0) === 0) {
             suggestions.push({
               kind: "campaign_low_occupancy",
               title: "Agenda vazia próximos 30 dias",
-              message: `Estamos com horários abertos! Aproveite e agende seu próximo corte.`,
+              message: "Estamos com horários abertos. Quer marcar o seu?",
             });
           }
 

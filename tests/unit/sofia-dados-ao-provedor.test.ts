@@ -274,7 +274,7 @@ describe("o que vai ao provedor de IA", () => {
     const r = await sofiaBarberReply("loja-1", "conv-1");
     expect(r.ok).toBe(true);
     expect(estado.pedidos).toHaveLength(0);
-    expect(estado.enviados).toEqual([expect.stringContaining("assistente virtual da Studio X")]);
+    expect(estado.enviados).toEqual([expect.stringContaining("assistente virtual de Studio X")]);
     expect(estado.enviados[0]).toContain("não uma pessoa");
   });
 
@@ -415,6 +415,15 @@ describe("texto de fora não vira instrução", () => {
     montar([{ body: ATAQUE }]);
     await sofiaBarberReply("loja-1", "conv-1");
     expect(marca.exec(estado.pedidos[1]!.system as string)![1]).not.toBe(codigo);
+  });
+
+  it("num salão chamado Barbearia do Zé, o nome chega inteiro ao provedor", async () => {
+    montar([{ body: "oi" }], { name: "Barbearia do Zé", ramos: ["salao"] });
+    await sofiaBarberReply("loja-1", "conv-1");
+    const { system } = estado.pedidos[0]! as { system: string };
+    expect(system).toContain("recepcionista de Barbearia do Zé.");
+    expect(system).toContain("Sobre o salão:");
+    expect(system).not.toContain("salão do Zé");
   });
 
   it("nome do estabelecimento não abre linha nova na instrução", async () => {

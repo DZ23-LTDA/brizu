@@ -40,7 +40,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "lib/lgpd/datas.ts": "pedidos LGPD, da plataforma",
     "lib/loja/tem-horario-pagina.ts": "busca em várias lojas: o dia escolhido é o da plataforma",
     "lib/loja/tem-horario.ts": "busca em várias lojas: o dia escolhido é o da plataforma",
-    "lib/sofia/sofia-barber.server.ts": "troca o fuso escrito no texto padrão pelo da loja",
+    "lib/sofia/sofia-texto-base.ts": "troca o fuso escrito no texto padrão pelo da loja",
     "lib/sofia/sofia-relationship-dashboard.functions.ts": "painel da plataforma",
     "lib/plataforma/licencas.server.ts": "contagem de licenças, painel da plataforma",
     "lib/plataforma/licencas.ts": "prazo do excesso, painel da plataforma",

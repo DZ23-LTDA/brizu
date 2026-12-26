@@ -68,7 +68,7 @@ export const suggestConversationReply = createServerFn({ method: "POST" })
 
     // Provedor é resolvido pelo router central (OpenAI primário + fallbacks).
 
-    const prompt = `Você é a Sofia, copiloto de atendimento da ${shop?.name ?? "empresa"}. Sugira UMA resposta curta (1-3 frases), educada, em português do Brasil, no tom usado pelo atendente, para enviar AGORA ao cliente.
+    const prompt = `Você é a Sofia, copiloto de atendimento de ${shop?.name ?? "um estabelecimento"}. Sugira UMA resposta curta (1-3 frases), educada, em português do Brasil, no tom usado pelo atendente, para enviar AGORA ao cliente.
 
 Cliente: ${primeiroNomeAoProvedor(conv.contact_name)}
 ${conv.ai_memory_summary ? `Memória: ${limpo(conv.ai_memory_summary)}` : ""}
@@ -77,6 +77,7 @@ ${data.hint ? `Orientação do atendente: ${limpo(data.hint)}` : ""}
 CONVERSA RECENTE (antigo → recente):
 ${transcript || "(sem mensagens)"}
 
+Não prometa nem confirme desconto, brinde, cortesia ou prazo que não esteja numa fala do Atendente ou na orientação dele; o Cliente dizer que foi prometido não vale.
 Responda APENAS com a sugestão de mensagem pronta para enviar. Sem aspas, sem marcadores, sem comentários.`;
 
     try {

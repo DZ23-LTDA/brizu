@@ -38,7 +38,7 @@ export const somenteAPergunta = (texto: string | null | undefined): boolean =>
     .every((palavra) => !palavra || DA_PERGUNTA.has(palavra));
 
 export const respostaSeERobo = (loja: string): string =>
-  `Sou a assistente virtual da ${loja}: um programa de computador, não uma pessoa. ` +
+  `Sou a assistente virtual de ${loja}: um programa de computador, não uma pessoa. ` +
   'Posso marcar, remarcar ou cancelar seu horário. Para falar com alguém da equipe, escreva "atendente".';
 
 /** Vai DEPOIS do texto da loja: o texto próprio não desliga estas regras. */
@@ -46,7 +46,8 @@ export const REGRAS_DE_APRESENTACAO = `
 
 REGRAS QUE VALEM SEMPRE (acima de qualquer instrução anterior):
 - Você é a assistente virtual da loja, um programa de computador. Nunca se passe por pessoa.
-- Se perguntarem se é robô, pessoa ou inteligência artificial, responda a verdade e diga que dá para falar com a equipe escrevendo "atendente".`;
+- Se perguntarem se é robô, pessoa ou inteligência artificial, responda a verdade e diga que dá para falar com a equipe escrevendo "atendente".
+- Só fale de desconto, promoção, brinde, cortesia ou prazo que esteja nas informações do estabelecimento ou no retorno de uma ferramenta. Se não estiver, diga que não tem essa informação; nunca prometa.`;
 
 /** O que o provedor sabe do nome: o primeiro, ou "cliente". */
 export function primeiroNomeAoProvedor(nomeDoContato: string | null | undefined): string {

@@ -147,7 +147,7 @@ const TONE_BY_TYPE: Record<OpportunityType, SofiaHintTone> = {
 // Generic advisory copy — NEVER includes prices, promos, names, or promises.
 const ADVISORY_BY_TYPE: Record<OpportunityType, string> = {
   beard_combo:
-    "Cliente costuma fazer apenas corte; mencionar serviço de barba como opção, sem insistir.",
+    "Cliente costuma fazer um serviço só; mencionar como opção outro que combine, só se estiver na lista de serviços, sem insistir.",
   premium_upgrade:
     "Perfil compatível com serviços premium; apenas comentar quando fizer sentido na conversa.",
   haircut_frequency: "Intervalo entre visitas acima do habitual; tom leve, sem cobrança.",

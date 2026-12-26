@@ -42,8 +42,10 @@ export type Ramo = {
   /** Nome completo usado no cadastro. */
   descricao: string;
   grupo: GrupoRamo;
-  /** Como chamar o lugar (no singular), para textos do tipo "Esta ___ é sua?". */
+  /** Como a Sofia chama o lugar, com o artigo. */
   lugar: string;
+  /** Como a Sofia chama quem é atendido. Ausente = "cliente". */
+  pessoa?: "paciente" | "aluno";
   /**
    * Pode aparecer como cartão ou chip da vitrine pública? Padrão: sim. `false` tira o
    * ramo só da vitrine (os chips da busca usam `segmentosNaVitrine`; os cartões da home
@@ -82,86 +84,95 @@ export const RAMOS: readonly Ramo[] = [
     nome: "Barbearia",
     descricao: "Barbearia",
     grupo: "beleza",
-    lugar: "barbearia",
+    lugar: "a barbearia",
   },
-  { id: "salao", nome: "Salão", descricao: "Salão (cabelo)", grupo: "beleza", lugar: "salão" },
+  { id: "salao", nome: "Salão", descricao: "Salão (cabelo)", grupo: "beleza", lugar: "o salão" },
   {
     id: "nails",
     nome: "Unhas",
     descricao: "Unhas (manicure e pedicure)",
     grupo: "beleza",
-    lugar: "espaço",
+    lugar: "o espaço",
   },
   {
     id: "cilios",
     nome: "Cílios e sobrancelha",
     descricao: "Cílios e sobrancelha",
     grupo: "beleza",
-    lugar: "estúdio",
+    lugar: "o estúdio",
   },
-  { id: "maquiagem", nome: "Maquiagem", descricao: "Maquiagem", grupo: "beleza", lugar: "estúdio" },
+  {
+    id: "maquiagem",
+    nome: "Maquiagem",
+    descricao: "Maquiagem",
+    grupo: "beleza",
+    lugar: "o estúdio",
+  },
   {
     id: "depilacao",
     nome: "Depilação",
     descricao: "Depilação (cera e laser)",
     grupo: "beleza",
-    lugar: "espaço",
+    lugar: "o espaço",
   },
   {
     id: "micro",
     nome: "Micropigmentação",
     descricao: "Micropigmentação",
     grupo: "beleza",
-    lugar: "estúdio",
+    lugar: "o estúdio",
   },
   {
     id: "bronze",
     nome: "Bronzeamento",
     descricao: "Bronzeamento",
     grupo: "beleza",
-    lugar: "espaço",
+    lugar: "o espaço",
   },
   {
     id: "tattoo",
     nome: "Tattoo e piercing",
     descricao: "Tattoo e piercing",
     grupo: "beleza",
-    lugar: "estúdio",
+    lugar: "o estúdio",
   },
   {
     id: "estetica",
     nome: "Estética e spa",
     descricao: "Estética e spa",
     grupo: "estetica",
-    lugar: "clínica",
+    lugar: "o espaço",
   },
   {
     id: "clinica",
     nome: "Clínica estética",
     descricao: "Harmonização e clínica estética",
     grupo: "estetica",
-    lugar: "clínica",
+    lugar: "a clínica",
+    pessoa: "paciente",
   },
   {
     id: "podologia",
     nome: "Podologia",
     descricao: "Podologia",
     grupo: "estetica",
-    lugar: "consultório",
+    lugar: "o consultório",
+    pessoa: "paciente",
   },
   {
     id: "massagem",
     nome: "Massagem",
     descricao: "Massagem e bem-estar",
     grupo: "corpo",
-    lugar: "espaço",
+    lugar: "o espaço",
   },
   {
     id: "academia",
     nome: "Pilates e personal",
     descricao: "Pilates, personal e treino individual com hora marcada",
     grupo: "corpo",
-    lugar: "academia",
+    lugar: "a academia",
+    pessoa: "aluno",
     naVitrine: false,
   },
   {
@@ -169,7 +180,7 @@ export const RAMOS: readonly Ramo[] = [
     nome: "Terapias integrativas",
     descricao: "Terapias integrativas (reiki, acupuntura)",
     grupo: "corpo",
-    lugar: "espaço",
+    lugar: "o espaço",
   },
 ];
 
@@ -194,6 +205,28 @@ export function ramosDaEmpresa(valor: readonly unknown[] | null | undefined): Ra
 /** Ramo principal, ou `null` se a empresa ainda não tem ramo válido. */
 export function ramoPrincipal(valor: readonly unknown[] | null | undefined): Ramo | null {
   return ramosDaEmpresa(valor)[0] ?? null;
+}
+
+/** A palavra que vale para todos os ramos da empresa; se discordam (ou não há ramo), a neutra. */
+const comum = (palavras: string[], neutra: string): string =>
+  new Set(palavras).size === 1 ? palavras[0]! : neutra;
+
+/** Como chamar o lugar e quem é atendido: um salão que também é barbearia vira "o estabelecimento". */
+export function vocabularioDaEmpresa(valor: readonly unknown[] | null | undefined): {
+  lugar: string;
+  pessoa: string;
+} {
+  const ramos = ramosDaEmpresa(valor);
+  return {
+    lugar: comum(
+      ramos.map((r) => r.lugar),
+      "o estabelecimento",
+    ),
+    pessoa: comum(
+      ramos.map((r) => r.pessoa ?? "cliente"),
+      "cliente",
+    ),
+  };
 }
 
 /** "Salão · Unhas · Pilates e personal" — para mostrar os ramos numa linha. */
