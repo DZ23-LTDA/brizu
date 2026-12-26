@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
   sucesso: vi.fn(),
   aviso: vi.fn(),
   erro: vi.fn(),
-  loja: { id: "shop-a" },
+  loja: { id: "shop-a", timezone: "America/Sao_Paulo" },
 }));
 
 vi.mock("@tanstack/react-router", () => ({

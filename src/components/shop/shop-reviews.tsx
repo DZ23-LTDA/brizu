@@ -220,7 +220,8 @@ function CustomerReplyEditor({
   );
 }
 
-function NotificationsHistory({ reviewId }: { reviewId: string }) {
+/** Só a equipe vê: as horas são as do relógio do estabelecimento (`fuso`). */
+function NotificationsHistory({ reviewId, fuso }: { reviewId: string; fuso: string }) {
   const [open, setOpen] = useState(false);
   const [logs, setLogs] = useState<NotifLog[] | null>(null);
 
@@ -263,9 +264,7 @@ function NotificationsHistory({ reviewId }: { reviewId: string }) {
                 </span>
                 {l.reason && <span>· {l.reason}</span>}
                 {l.recipient && <span>· {l.recipient}</span>}
-                <span className="ml-auto">
-                  {formatDateTimeLocal(l.created_at, FUSO_PLATAFORMA)}
-                </span>
+                <span className="ml-auto">{formatDateTimeLocal(l.created_at, fuso)}</span>
               </div>
             ))
           )}
@@ -307,6 +306,7 @@ export function ShopReviews({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [canReplyAsShop, setCanReplyAsShop] = useState(false);
+  const [fusoDaEquipe, setFusoDaEquipe] = useState<string | null>(null);
   const [mine, setMine] = useState<Review | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -348,9 +348,10 @@ export function ShopReviews({
         .maybeSingle();
       const { data: s } = await supabase
         .from("shops")
-        .select("owner_id")
+        .select("owner_id,timezone")
         .eq("id", shopId)
         .maybeSingle();
+      setFusoDaEquipe(s?.timezone ?? null);
       setCanReplyAsShop(
         s?.owner_id === user.id || ["owner", "admin", "manager"].includes(m?.role ?? ""),
       );
@@ -514,7 +515,9 @@ export function ShopReviews({
                 <CustomerReplyEditor review={r} shopId={shopId} userId={user.id} onSaved={load} />
               )}
             </div>
-            {canReplyAsShop && <NotificationsHistory reviewId={r.id} />}
+            {canReplyAsShop && fusoDaEquipe && (
+              <NotificationsHistory reviewId={r.id} fuso={fusoDaEquipe} />
+            )}
           </Card>
         ))
       )}

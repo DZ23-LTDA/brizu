@@ -77,7 +77,7 @@ export function duracaoDoRascunho(valor: unknown): number | null {
  */
 export function dataEfetivaDoRascunho(
   draft: { date?: unknown; time?: unknown },
-  fusoDaLoja?: string | null,
+  fusoDaLoja: string | null,
 ): Date | null {
   const instante = fusoDaLoja ? instanteDoRascunho(draft.time) : null;
   if (fusoDaLoja && instante) return hojeNoFuso(fusoDaLoja, instante);
@@ -111,7 +111,7 @@ export function rascunhoProntoParaConfirmar(
 export function rascunhoComDataRuim(
   draft: { date?: unknown; time?: unknown },
   diasFechados: readonly number[],
-  fusoDaLoja?: string | null,
+  fusoDaLoja: string | null,
 ): boolean {
   // Com o fuso da loja e um horário válido, o dia que vale é o do instante
   // (dataEfetivaDoRascunho), inclusive para conferir se a loja abre nele.

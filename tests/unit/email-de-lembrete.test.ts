@@ -112,7 +112,6 @@ describe("montarEmailDeLembrete", () => {
       "às 13:00 (horário de Manaus)",
     );
     expect(montarEmailDeLembrete({ ...BASE, fuso: "BRT" }).text).toContain("às 14:00");
-    expect(montarEmailDeLembrete({ ...BASE, fuso: null }).text).toContain("às 14:00");
   });
 
   it("texto malicioso de cadastro: sem HTML, sem quebra de linha, sem virar link", () => {

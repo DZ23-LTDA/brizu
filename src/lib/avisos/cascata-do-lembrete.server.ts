@@ -82,7 +82,7 @@ export type DadosDoEstabelecimento = {
   estabelecimento: string;
   servico: string;
   profissional: string | null;
-  fuso: string | null;
+  fuso: string;
   endereco: string | null;
   telefone: string | null;
 };

@@ -51,6 +51,7 @@ const pessoas = [
 function renderizar(profissionais: typeof pessoas, aoTrocar: (id: string) => void = () => {}) {
   render(
     <QuickBookingDialog
+      fuso="America/Sao_Paulo"
       open
       onOpenChange={() => {}}
       shopId="loja-a"

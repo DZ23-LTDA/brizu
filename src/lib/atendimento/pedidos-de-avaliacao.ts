@@ -29,16 +29,16 @@ export const DESCARTES_POR_ATUALIZACAO = 50;
 export const HORA_DE_ABRIR_O_ENVIO = 9;
 export const HORA_DE_FECHAR_O_ENVIO = 20;
 
-const FUSO_PADRAO = "America/Sao_Paulo";
 const formatadores = new Map<string, Intl.DateTimeFormat | null>();
 
 /**
- * Hora (0 a 23) de um instante no fuso da loja. Fuso AUSENTE usa o de São Paulo (o banco só aceita
- * esse fuso para a loja); fuso INVÁLIDO devolve NaN: o envio não acontece (fecha em erro, em vez de
- * mandar mensagem na hora errada de uma loja que o sistema não sabe onde fica).
+ * Hora (0 a 23) de um instante no fuso da loja. Fuso ausente ou inválido devolve NaN: o envio
+ * não acontece (fecha em erro, em vez de mandar mensagem na hora errada de uma loja que o sistema
+ * não sabe onde fica).
  */
 export function horaNoFusoDaLoja(epoch: number, fuso: string | null | undefined): number {
-  const nome = fuso?.trim() || FUSO_PADRAO;
+  const nome = fuso?.trim();
+  if (!nome) return Number.NaN;
   let formatador = formatadores.get(nome);
   if (formatador === undefined) {
     try {

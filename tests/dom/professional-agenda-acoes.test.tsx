@@ -39,7 +39,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
-    shop: { id: "loja-a" },
+    shop: { id: "loja-a", timezone: "America/Sao_Paulo" },
     shopId: "loja-a",
     loading: false,
     precisaEscolher: false,

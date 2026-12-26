@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  shop: { id: "shop-a" } as { id: string } | null,
+  shop: { id: "shop-a", timezone: "America/Sao_Paulo" } as { id: string } | null,
   precisaEscolher: false,
   // a carga da B fica segurada até o teste soltar
   segurarB: false,

@@ -22,7 +22,14 @@ import { Card } from "@/components/ui/card";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { diaDaSemana, diaNaLoja, hojeNaLoja, horaNaLoja, somarDias } from "@/lib/shop-clock";
+import {
+  diaDaSemana,
+  diaNaLoja,
+  hojeNaLoja,
+  horaNaLoja,
+  somarDias,
+  relogioDaLoja,
+} from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/growth")({
   head: () => ({
@@ -109,6 +116,7 @@ function openMinutesForWeekday(rows: BusinessHourRow[], weekday: number): number
 
 function GrowthAdvisorPage() {
   const { shop } = useActiveShop({ kind: "admin" });
+  const fuso = relogioDaLoja(shop);
   const [loading, setLoading] = useState(true);
   const [appts, setAppts] = useState<Appt[]>([]);
   const [services, setServices] = useState<{ id: string; name: string }[]>([]);
@@ -203,7 +211,7 @@ function GrowthAdvisorPage() {
     const activePros = Math.max(1, pros.filter((p) => p.active).length);
     const usingFallbackHours = hours.length === 0;
     let openMinutes30 = 0;
-    const hoje = hojeNaLoja(new Date(now), shop?.timezone);
+    const hoje = hojeNaLoja(new Date(now), fuso);
     for (let i = 0; i < WINDOW_KPI_DAYS; i++) {
       const wd = diaDaSemana(somarDias(hoje, -i));
       openMinutes30 += usingFallbackHours
@@ -226,8 +234,8 @@ function GrowthAdvisorPage() {
     // Horário mais ocioso (dow+hour com menos agendamentos)
     const slotCount: Record<string, number> = {};
     for (const x of last30) {
-      const dia = diaDaSemana(diaNaLoja(x.starts_at, shop?.timezone));
-      const k = `${dia}-${horaNaLoja(x.starts_at, shop?.timezone)}`;
+      const dia = diaDaSemana(diaNaLoja(x.starts_at, fuso));
+      const k = `${dia}-${horaNaLoja(x.starts_at, fuso)}`;
       slotCount[k] = (slotCount[k] ?? 0) + 1;
     }
     const businessSlots: string[] = [];
@@ -334,7 +342,7 @@ function GrowthAdvisorPage() {
       growthScore,
       completed30: completed30.length,
     };
-  }, [appts, services, pros, reviews, eventos, hours, shop?.timezone]);
+  }, [appts, services, pros, reviews, eventos, hours, fuso]);
 
   const insights: Insight[] = useMemo(() => {
     const out: Insight[] = [];

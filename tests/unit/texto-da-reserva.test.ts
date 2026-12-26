@@ -26,13 +26,13 @@ describe("textoDaReserva", () => {
   });
 
   it("sem reserva ou valor inválido: texto genérico, sem prazo", () => {
-    expect(textoDaReserva(null, AGORA)).toBe(GENERICO);
-    expect(textoDaReserva("não é data", AGORA)).toBe(GENERICO);
+    expect(textoDaReserva(null, AGORA, "America/Sao_Paulo")).toBe(GENERICO);
+    expect(textoDaReserva("não é data", AGORA, "America/Sao_Paulo")).toBe(GENERICO);
   });
 
   it("prazo conhecido que já passou: diz que a reserva acabou, sem prometer nada", () => {
     for (const ate of ["2026-12-09T12:59:00Z", "2026-12-09T13:00:00Z"]) {
-      const texto = textoDaReserva(ate, AGORA);
+      const texto = textoDaReserva(ate, AGORA, "America/Sao_Paulo");
       expect(texto).toMatch(
         /^O prazo da reserva deste horário acabou e ele pode já ter sido ocupado\./,
       );

@@ -28,7 +28,7 @@ import {
 } from "@/lib/agenda-acoes";
 import type { SlotOut } from "@/lib/availability.server";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
-import { FUSO_PLATAFORMA, diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
+import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 
 /**
  * Remarcar pelo detalhe do atendimento (A1 da Agenda, G0 de 2026-12-17): dia e
@@ -47,7 +47,7 @@ export function RemarcarAtendimento({
   onRemarcado,
   onIncerto,
   trocar = false,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
 }: {
   appointmentId: string;
   profissionalId: string | null;
@@ -67,7 +67,7 @@ export function RemarcarAtendimento({
    */
   trocar?: boolean;
   /** Fuso da loja (shops.timezone): o dia que abre, o horário atual e o primeiro dia da lista. */
-  fuso?: string;
+  fuso: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const [dia, setDia] = useState(() => diaNaLoja(inicio, fuso));

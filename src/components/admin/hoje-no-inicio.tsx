@@ -114,7 +114,7 @@ export function HojeNoInicio({
   );
 }
 
-function MarcaDeAgora({ agora, fuso }: { agora: Date; fuso: string | undefined }) {
+function MarcaDeAgora({ agora, fuso }: { agora: Date; fuso: string }) {
   return (
     <li className="flex items-center gap-2 px-4 py-1 text-xs font-bold text-gold-ink">
       <span className="h-px flex-1 bg-gold/60" aria-hidden="true" />
@@ -124,13 +124,7 @@ function MarcaDeAgora({ agora, fuso }: { agora: Date; fuso: string | undefined }
   );
 }
 
-function Linha({
-  atendimento: a,
-  fuso,
-}: {
-  atendimento: AtendimentoDeHoje;
-  fuso: string | undefined;
-}) {
+function Linha({ atendimento: a, fuso }: { atendimento: AtendimentoDeHoje; fuso: string }) {
   const def = getStatusDef(toUiStatus(a.status, a.checked_in_at));
   const Icone = def.icon;
   return (

@@ -120,7 +120,9 @@ describe("período do Início: termina em agora (defeito 3)", () => {
     const j = janelaDoPeriodo(7, "America/Sao_Paulo", agoraNaVirada);
     expect(j.hoje).toBe("2026-12-09");
     expect(j.primeiroDia).toBe("2026-12-03");
-    expect(j.desde.toISOString()).toBe(instanteNaLoja("2026-12-03", "00:00").toISOString());
+    expect(j.desde.toISOString()).toBe(
+      instanteNaLoja("2026-12-03", "00:00", "America/Sao_Paulo").toISOString(),
+    );
     expect(j.ate).toBe(agoraNaVirada);
     // 03:30 UTC de 10/12: em Manaus ainda é 09/12, e o dia de lá começa às 04:00 UTC
     const manaus = janelaDoPeriodo(7, "America/Manaus", new Date("2026-12-10T03:30:00.000Z"));

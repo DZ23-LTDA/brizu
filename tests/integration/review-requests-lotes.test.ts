@@ -285,7 +285,7 @@ describe("fuso da loja", () => {
     );
   });
 
-  it("fuso com espaço nas pontas ou ausente usa o horário da loja normalmente", async () => {
+  it("fuso com espaço nas pontas vale; ausente não envia nem adivinha Brasília", async () => {
     montar([
       atendimento("a-1", "loja-a", 5, {
         shops: { name: "A", slug: "a", timezone: " America/Sao_Paulo " },
@@ -293,7 +293,12 @@ describe("fuso da loja", () => {
       atendimento("b-1", "loja-b", 5, { shops: { name: "B", slug: "b", timezone: null } }),
     ]);
     const { corpo } = await rodarUma();
-    expect(corpo.sent).toBe(2);
+    expect(corpo.sent).toBe(1);
+    expect(linha("b-1").survey_sent_at).toBeNull();
+    expect(state.warn).toHaveBeenCalledWith(
+      expect.stringContaining("fuso da loja"),
+      expect.objectContaining({ shopId: "loja-b" }),
+    );
   });
 });
 

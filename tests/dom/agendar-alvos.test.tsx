@@ -35,7 +35,7 @@ describe("toque nas escolhas", () => {
           professionals={[{ id: "p", name: "Ana" } as never]}
           onPick={() => {}}
         />
-        <StepDate date={null} onPick={() => {}} />
+        <StepDate tz="America/Sao_Paulo" date={null} onPick={() => {}} />
       </>,
     );
     const nomes = [/Corte/, /Sem preferência/, /Ana/];
@@ -65,6 +65,7 @@ describe("botões do agendamento em tela de toque", () => {
   it("'Trocar data' tem 44 px com ponteiro grosso (medido no navegador: 44)", () => {
     render(
       <StepTime
+        tz="America/Sao_Paulo"
         service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
         professional={{ id: "p", name: "Ana" } as never}
         professionals={[]}
@@ -83,6 +84,7 @@ describe("esqueleto da grade", () => {
   it("usa as mesmas colunas e a altura do botão", () => {
     render(
       <StepTime
+        tz="America/Sao_Paulo"
         service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
         professional={{ id: "p", name: "Ana" } as never}
         professionals={[]}

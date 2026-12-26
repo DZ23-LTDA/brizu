@@ -10,7 +10,7 @@ import { bancoDeConversas, type ConversaFalsa } from "../support/conversas-falsa
 // 201ª em diante (a mais antiga sem resposta) não se chegava.
 
 const mocks = vi.hoisted(() => ({
-  loja: { id: "loja-a" },
+  loja: { id: "loja-a", timezone: "America/Sao_Paulo" },
   banco: null as null | ReturnType<typeof import("../support/conversas-falsas").bancoDeConversas>,
 }));
 

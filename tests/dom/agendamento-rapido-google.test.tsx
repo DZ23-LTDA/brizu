@@ -273,6 +273,7 @@ describe("agendamento rápido e a agenda do Google", () => {
     });
     const { rerender } = render(
       <QuickBookingDialog
+        fuso="America/Sao_Paulo"
         open
         onOpenChange={() => {}}
         shopId="shop-a"
@@ -296,8 +297,8 @@ describe("agendamento rápido e a agenda do Google", () => {
       startTime: "11:00",
       onCreated: () => {},
     };
-    rerender(<QuickBookingDialog open={false} {...props} />);
-    rerender(<QuickBookingDialog open {...props} />);
+    rerender(<QuickBookingDialog fuso="America/Sao_Paulo" open={false} {...props} />);
+    rerender(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     // a resposta da abertura anterior chega agora, com conflito do Google
     soltar({ ok: false, appointment_id: null, error: "conflito_google" });
     await new Promise((r) => setTimeout(r, 20));
@@ -317,7 +318,9 @@ describe("agendamento rápido e a agenda do Google", () => {
       professionalId: "prof-1",
       onCreated: () => {},
     };
-    const { rerender } = render(<QuickBookingDialog open startTime="10:00" {...props} />);
+    const { rerender } = render(
+      <QuickBookingDialog fuso="America/Sao_Paulo" open startTime="10:00" {...props} />,
+    );
     await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "+ Cadastrar novo" }));
     fireEvent.change(screen.getByPlaceholderText("Nome completo"), { target: { value: "Bia" } });
@@ -328,8 +331,10 @@ describe("agendamento rápido e a agenda do Google", () => {
     fireEvent.change(selects()[0], { target: { value: "svc-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     // fecha e reabre em outro horário com o cadastro ainda pendente
-    rerender(<QuickBookingDialog open={false} startTime="10:00" {...props} />);
-    rerender(<QuickBookingDialog open startTime="11:00" {...props} />);
+    rerender(
+      <QuickBookingDialog fuso="America/Sao_Paulo" open={false} startTime="10:00" {...props} />,
+    );
+    rerender(<QuickBookingDialog fuso="America/Sao_Paulo" open startTime="11:00" {...props} />);
     soltar({ id: "cli-novo", name: "Bia", reused: false });
     await new Promise((r) => setTimeout(r, 20));
     // o pedido da abertura anterior não seguiu: nada foi ao servidor, nenhum aviso

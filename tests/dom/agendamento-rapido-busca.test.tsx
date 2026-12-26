@@ -103,6 +103,7 @@ clientes.push({ id: "cli-joao", name: "João Último", phone: "21988887777" });
 function dialogo(shopId: string) {
   return (
     <QuickBookingDialog
+      fuso="America/Sao_Paulo"
       open
       onOpenChange={() => {}}
       shopId={shopId}
@@ -285,6 +286,7 @@ describe("agendamento rápido: busca de cliente", () => {
 
 const dialogoFechado = (
   <QuickBookingDialog
+    fuso="America/Sao_Paulo"
     open={false}
     onOpenChange={() => {}}
     shopId="loja-a"
@@ -299,6 +301,7 @@ const dialogoFechado = (
 describe("agendamento rápido aberto com o telefone do alerta", () => {
   const comTelefone = (telefone: string) => (
     <QuickBookingDialog
+      fuso="America/Sao_Paulo"
       open
       onOpenChange={() => {}}
       shopId="loja-a"

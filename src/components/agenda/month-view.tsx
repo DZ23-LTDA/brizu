@@ -1,11 +1,5 @@
 // Sprint 3.1 — Month overview: heatmap of appointments per day.
-import {
-  FUSO_PLATAFORMA,
-  diaDaSemana,
-  diaNaLoja,
-  inicioDoMesSeguinte,
-  somarDias,
-} from "@/lib/shop-clock";
+import { diaDaSemana, diaNaLoja, inicioDoMesSeguinte, somarDias } from "@/lib/shop-clock";
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 
@@ -15,14 +9,14 @@ export function MonthView({
   mesISO,
   appointments,
   onSelectDay,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
 }: {
   /** primeiro dia do mês, como data pura ("2026-12-01") */
   mesISO: string;
   appointments: ApptLite[];
   onSelectDay: (iso: string) => void;
   /** Fuso da loja (shops.timezone): em que dia cai cada agendamento. */
-  fuso?: string;
+  fuso: string;
 }) {
   // células como datas puras ("AAAA-MM-DD"), no mesmo calendário da consulta e
   // do agrupamento (diaNaLoja): com o navegador em outro fuso a grade não

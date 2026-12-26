@@ -38,12 +38,9 @@ export async function consultarPagamentoEReserva(
 /**
  * Texto do prazo da reserva. Sem prazo conhecido (inclusive quando a leitura
  * falhou) não promete reserva nenhuma; com o prazo já vencido, diz que acabou.
+ * `fuso` é o do aparelho de quem paga: é um prazo que corre agora, não a hora do atendimento.
  */
-export function textoDaReserva(
-  reservadoAte: string | null,
-  agoraMs = Date.now(),
-  fuso?: string,
-): string {
+export function textoDaReserva(reservadoAte: string | null, agoraMs: number, fuso: string): string {
   const generico = "Conclua o pagamento para garantir o agendamento.";
   const ate = reservadoAte ? Date.parse(reservadoAte) : NaN;
   if (!Number.isFinite(ate)) return generico;
@@ -54,7 +51,7 @@ export function textoDaReserva(
   const hora = new Date(ate).toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
-    ...(fuso ? { timeZone: fuso } : {}),
+    timeZone: fuso,
   });
   const minutos = Math.max(1, Math.ceil((ate - agoraMs) / 60_000));
   const faltam = minutos === 1 ? "falta 1 minuto" : `faltam ${minutos} minutos`;

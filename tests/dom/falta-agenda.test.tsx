@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  loja: { id: "loja-a", name: "Loja A" },
+  loja: { id: "loja-a", timezone: "America/Sao_Paulo", name: "Loja A" },
   status: vi.fn(),
   registrar: vi.fn(),
   previa: vi.fn(),

@@ -8,6 +8,7 @@ afterEach(cleanup);
 function desenhar(observacao: { texto: string } | null) {
   render(
     <CartaoDeAtendimento
+      fuso="America/Sao_Paulo"
       a={{
         id: "ag-1",
         starts_at: "2026-12-07T12:00:00Z",

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   recusa: null as null | { data: unknown; error: unknown },
   rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   erro: vi.fn(),
-  loja: { id: "shop-a" } as { id: string; timezone?: string },
+  loja: { id: "shop-a", timezone: "America/Sao_Paulo" } as { id: string; timezone?: string },
 }));
 
 vi.mock("@tanstack/react-router", () => ({

@@ -1,7 +1,6 @@
 import { encerrado, ocupaHorario } from "@/lib/estados-agendamento";
 import { primeiroHorarioLivre } from "@/lib/agenda/primeiro-horario-livre";
 import {
-  FUSO_PLATAFORMA,
   dataValida,
   diaDaSemana,
   diaNaLoja,
@@ -10,6 +9,7 @@ import {
   inicioDoMesSeguinte,
   instanteNaLoja,
   somarDias,
+  relogioDaLoja,
 } from "@/lib/shop-clock";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { fetchEntitlements } from "@/lib/financeiro/entitlements";
@@ -294,7 +294,7 @@ function AgendaPage() {
     clubeLido.loja === (shop?.id ?? null) ? clubeLido.ids : new Set<string>();
   const blocksFn = useServerFn(listScheduleBlocks);
   // hoje no relógio da loja (UTC já é o dia seguinte depois das 21h em Brasília)
-  const fuso = shop?.timezone ?? FUSO_PLATAFORMA;
+  const fuso = relogioDaLoja(shop);
   const hoje = hojeNaLoja(new Date(), fuso);
   const [date, setDate] = useState<string>(hoje);
   // o dia que a visão de Dia mostra, normalizado UMA vez (data inválida = hoje

@@ -52,6 +52,7 @@ describe("áreas do profissional e da plataforma", () => {
 const ATALHO = "Ir para os agendamentos do dia";
 const dia = (appointments: React.ComponentProps<typeof TimelineDay>["appointments"]) => (
   <TimelineDay
+    fuso="America/Sao_Paulo"
     date="2026-12-16"
     professionals={[{ id: "p1", name: "Ana" }]}
     appointments={appointments}

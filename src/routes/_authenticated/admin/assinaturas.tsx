@@ -2,7 +2,7 @@ import { formatCents, formatDateBR } from "@/lib/comum/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { diaNaLoja } from "@/lib/shop-clock";
+import { diaNaLoja, relogioDaLoja } from "@/lib/shop-clock";
 import { useVencimentoDoPlano } from "@/hooks/use-vencimento-do-plano";
 import { useEstadoDoPlano } from "@/hooks/use-estado-do-plano";
 import { CartaoEFaturas } from "@/components/assinatura/cartao-e-faturas";
@@ -44,7 +44,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
  * O dia do vencimento no fuso da LOJA (não no do navegador): um vencimento às 22:00 de São Paulo é 01:00 do
  * dia seguinte em UTC, e o navegador de quem viaja diria outro dia. "N/A" se a data não for válida.
  */
-function diaDoVencimento(instante: string, fuso: string | undefined): string {
+function diaDoVencimento(instante: string, fuso: string): string {
   const quando = new Date(instante);
   if (Number.isNaN(quando.getTime())) return "N/A";
   const [ano, mes, dia] = diaNaLoja(quando, fuso).split("-").map(Number);
@@ -220,7 +220,7 @@ function AssinaturasPage() {
                     {carregandoVencimento ? (
                       <Skeleton className="h-7 w-40" />
                     ) : expiresAt ? (
-                      diaDoVencimento(expiresAt, shop?.timezone)
+                      diaDoVencimento(expiresAt, relogioDaLoja(shop))
                     ) : (
                       "N/A"
                     )}
@@ -316,7 +316,7 @@ function AssinaturasPage() {
                       <div className="flex flex-col">
                         <span className="font-medium">PIX {tx.plan_code}</span>
                         <span className="text-xs text-muted-foreground">
-                          {formatDateBR(tx.created_at, shop?.timezone)}
+                          {formatDateBR(tx.created_at, relogioDaLoja(shop))}
                         </span>
                       </div>
                       <div className="flex flex-col items-end">

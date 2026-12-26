@@ -42,19 +42,11 @@ export function tipoDaFalhaDaPrevia(
  * mostrada no fuso da loja (shop-clock), não no do navegador. A RPC não devolve a hora do
  * cálculo: por isso "consultado", e não "calculado".
  */
-export function rotuloDaPrevia(
-  centavos: number,
-  consultadoEm: Date,
-  fuso: string | undefined,
-): string {
+export function rotuloDaPrevia(centavos: number, consultadoEm: Date, fuso: string): string {
   return `Esperado em caixa: ${formatMoney(centavos / 100)}, consultado às ${horarioNaLoja(consultadoEm, fuso)}`;
 }
 
 /** Aviso de que a conta mudou desde a anterior (entrou ou saiu movimento no caixa). */
-export function avisoDeMudancaDaPrevia(
-  antes: number,
-  antesEm: Date,
-  fuso: string | undefined,
-): string {
+export function avisoDeMudancaDaPrevia(antes: number, antesEm: Date, fuso: string): string {
   return `O esperado mudou: era ${formatMoney(antes / 100)} às ${horarioNaLoja(antesEm, fuso)}. Confira a diferença de novo.`;
 }

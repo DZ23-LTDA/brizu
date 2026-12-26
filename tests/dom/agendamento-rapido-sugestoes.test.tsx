@@ -182,6 +182,7 @@ const selects = () => screen.getAllByRole("combobox") as HTMLSelectElement[];
 async function preencher(pacote: boolean) {
   render(
     <QuickBookingDialog
+      fuso="America/Sao_Paulo"
       open
       onOpenChange={() => {}}
       shopId="shop-a"

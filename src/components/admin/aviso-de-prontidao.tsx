@@ -37,7 +37,7 @@ export function AvisoDeProntidao({
 }: {
   shopId: string | undefined;
   /** shops.timezone: o dia em que a carência acaba é o da loja */
-  fuso: string | undefined;
+  fuso: string;
 }) {
   const estadoDoPlano = useEstadoDoPlano(shopId);
   // o vencimento (shops.plan_expires_at) só é lido na CARÊNCIA, para dizer até quando ela vai: o hook da loja

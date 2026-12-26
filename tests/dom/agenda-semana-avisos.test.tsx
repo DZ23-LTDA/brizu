@@ -78,8 +78,8 @@ const DOMINGO = "2026-12-06";
 const SEGUNDA = "2026-12-07";
 const APPT = {
   id: "a1",
-  starts_at: instanteNaLoja(SEGUNDA, "10:00").toISOString(),
-  ends_at: instanteNaLoja(SEGUNDA, "10:30").toISOString(),
+  starts_at: instanteNaLoja(SEGUNDA, "10:00", "America/Sao_Paulo").toISOString(),
+  ends_at: instanteNaLoja(SEGUNDA, "10:30", "America/Sao_Paulo").toISOString(),
   status: "confirmed",
   checked_in_at: null,
   price: 50,
@@ -100,6 +100,7 @@ function montar() {
   const onReload = vi.fn();
   render(
     <WeekView
+      fuso="America/Sao_Paulo"
       appointments={[APPT]}
       weekStartISO={DOMINGO}
       shopId="s1"
@@ -147,7 +148,7 @@ describe("Semana: arrastar com os avisos da equipe", () => {
     expect(primeira).toEqual({
       _appointment_id: "a1",
       _professional_id: "p1",
-      _starts_at: instanteNaLoja(SEGUNDA, "09:00").toISOString(),
+      _starts_at: instanteNaLoja(SEGUNDA, "09:00", "America/Sao_Paulo").toISOString(),
       _confirmar_google: false,
       _confirmar_expediente: false,
     });

@@ -1,6 +1,6 @@
 import type { Database } from "@/integrations/supabase/types";
 import type { PlanoNoBanco } from "@/lib/plataforma/licencas";
-import { hojeNaLoja, inicioDoMes, instanteNaLoja } from "@/lib/shop-clock";
+import { FUSO_PLATAFORMA, hojeNaLoja, inicioDoMes, instanteNaLoja } from "@/lib/shop-clock";
 
 type Uso = Database["public"]["Functions"]["brizu_uso_das_licencas"]["Returns"][number];
 
@@ -10,9 +10,11 @@ type Uso = Database["public"]["Functions"]["brizu_uso_das_licencas"]["Returns"][
  */
 export async function usoDasLicencas(): Promise<{ items: Uso[]; planos: PlanoNoBanco[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // o mês da contagem é um só para todas as lojas: o do relógio da plataforma
+  const mes = inicioDoMes(hojeNaLoja(new Date(), FUSO_PLATAFORMA));
   const [uso, limites] = await Promise.all([
     supabaseAdmin.rpc("brizu_uso_das_licencas", {
-      _desde: instanteNaLoja(inicioDoMes(hojeNaLoja()), "00:00").toISOString(),
+      _desde: instanteNaLoja(mes, "00:00", FUSO_PLATAFORMA).toISOString(),
     }),
     supabaseAdmin
       .from("plan_entitlements")

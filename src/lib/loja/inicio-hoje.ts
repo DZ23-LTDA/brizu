@@ -25,7 +25,7 @@ export type AtendimentoDeHoje = {
 export async function lerAtendimentosDoDia(
   shopId: string,
   dia: string,
-  fuso: string | undefined,
+  fuso: string,
   cliente: typeof supabase = supabase,
 ): Promise<AtendimentoDeHoje[]> {
   const desde = instanteNaLoja(dia, "00:00", fuso).toISOString();

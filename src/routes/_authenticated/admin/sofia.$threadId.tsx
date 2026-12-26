@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/sofia/$threadId")({
   component: PaginaDaConversaDaSofia,
@@ -296,7 +297,7 @@ function SofiaThreadPage() {
                       key={p.nonce}
                       previa={p}
                       shopId={contextShopId}
-                      fuso={shop?.timezone}
+                      fuso={relogioDaLoja(shop)}
                       threadId={threadId}
                     />
                   ))}

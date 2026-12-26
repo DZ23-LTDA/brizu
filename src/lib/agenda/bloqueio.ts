@@ -7,7 +7,6 @@
  * linha por data (`serie_id`), 12 meses à frente.
  */
 import {
-  FUSO_PLATAFORMA,
   dataValida,
   diaDaSemana,
   diaNaLoja,
@@ -202,11 +201,7 @@ export function erroDoTexto(motivo: MotivoDeBloqueio, qual: string, detalhe: str
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 /** "05/01/2027 a 19/01/2027, dia inteiro", "05/01/2027, 12:00 às 13:00"… no relógio da loja. */
-export function rotuloDoPeriodo(
-  startsAt: string,
-  endsAt: string,
-  fuso: string = FUSO_PLATAFORMA,
-): string {
+export function rotuloDoPeriodo(startsAt: string, endsAt: string, fuso: string): string {
   const de = diaNaLoja(startsAt, fuso);
   const horaIni = horarioNaLoja(startsAt, fuso);
   const horaFim = horarioNaLoja(endsAt, fuso);

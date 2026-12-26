@@ -14,7 +14,7 @@ const UM_MINUTO = 60_000;
 export function useAtendimentosDeHoje(
   shopId: string | undefined,
   userId: string | undefined,
-  fuso: string | undefined,
+  fuso: string,
 ) {
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => {

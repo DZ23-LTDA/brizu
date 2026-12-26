@@ -90,7 +90,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
          */
         const fusoDaLinha = (row: {
           id: string;
-          shops: { timezone?: string | null } | null;
+          shops: { timezone: string | null } | null;
         }): string | null => {
           const fuso = row.shops?.timezone;
           if (fuso && fusoValido(fuso) === fuso) return fuso;
@@ -152,7 +152,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           } | null;
           services: { name: string | null } | null;
           professionals: { name: string | null } | null;
-          shops: (LojaDoLembrete & { phone?: string | null; timezone?: string | null }) | null;
+          shops: (LojaDoLembrete & { phone?: string | null; timezone: string | null }) | null;
         };
         // a origem só entra no link de remarcar; mal configurada, o lembrete
         // ainda sai (com "responda esta mensagem") em vez de travar o job

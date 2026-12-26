@@ -4,7 +4,6 @@ import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { Badge } from "@/components/ui/badge";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { formatMoney, formatTimeBR } from "@/lib/comum/format";
-import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 import { cn } from "@/lib/utils";
 
 /** O que a lista precisa de cada atendimento (a linha da Agenda tem mais campos). */
@@ -30,7 +29,7 @@ export function CartaoDeAtendimento({
   a,
   mostrarProfissional,
   destacado = false,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
   onAbrir,
 }: {
   a: AtendimentoDaLista;
@@ -38,7 +37,7 @@ export function CartaoDeAtendimento({
   destacado?: boolean;
   mostrarProfissional: boolean;
   /** o fuso da loja (shops.timezone): o horário escrito no cartão */
-  fuso?: string;
+  fuso: string;
   onAbrir: (id: string) => void;
 }) {
   const situacao = getStatusDef(toUiStatus(a.status, a.checked_in_at));
@@ -99,14 +98,14 @@ export function ListaDoDia({
   atendimentos,
   profissionalId,
   destacadoId = null,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
   onAbrir,
 }: {
   atendimentos: AtendimentoDaLista[];
   destacadoId?: string | null;
   profissionalId: string | null;
   /** o fuso da loja (shops.timezone) */
-  fuso?: string;
+  fuso: string;
   onAbrir: (id: string) => void;
 }) {
   const doDia = atendimentos

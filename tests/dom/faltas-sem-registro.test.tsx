@@ -87,7 +87,7 @@ async function verFaltas() {
 
 describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
   it("consulta a LOJA e mostra uma linha compacta com a contagem; a lista abre com Ver faltas", async () => {
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByText(/2 faltas marcadas estão sem registro/)).toBeTruthy();
     expect(mocks.ler).toHaveBeenCalledWith({ data: { shopId: "loja-a" } });
@@ -105,7 +105,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
   });
 
   it("registrar manda SÓ o id e tira só aquela falta", async () => {
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     await verFaltas();
     const botao = await screen.findByRole("button", { name: /falta de Ana/ });
     await act(async () => {
@@ -127,13 +127,13 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
       .mockResolvedValue(resposta([]));
     const { rerender } = render(
       <main id="conteudo" tabIndex={-1}>
-        <FaltasSemRegistro shopId="loja-a" atualizacao={[1]} />
+        <FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" atualizacao={[1]} />
       </main>,
     );
     await verFaltas();
     rerender(
       <main id="conteudo" tabIndex={-1}>
-        <FaltasSemRegistro shopId="loja-a" atualizacao={[2]} />
+        <FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" atualizacao={[2]} />
       </main>,
     );
     await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
@@ -158,7 +158,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
 
   it("registro que falha de novo (passageiro) mantém o aviso", async () => {
     mocks.registrar.mockResolvedValue({ ok: false, code: "X" });
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     await verFaltas();
     const botao = await screen.findByRole("button", { name: /falta de Ana/ });
     await act(async () => {
@@ -174,7 +174,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
       registrarNoBanco(a);
       return { ok: false, code: "NAO_ESTA_EM_FALTA" };
     });
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     await verFaltas();
     const botao = await screen.findByRole("button", { name: /falta de Ana/ });
     await act(async () => {
@@ -187,7 +187,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
 
   it("leitura que falha NÃO vira 'nada pendente': aviso visível com conferir de novo", async () => {
     mocks.ler.mockRejectedValueOnce(new Error("rede"));
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     expect(await screen.findByText(/Não foi possível conferir/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Conferir de novo" }));
@@ -199,38 +199,40 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
 
   it("sem acesso à loja não mostra nada", async () => {
     mocks.ler.mockResolvedValue({ ok: false, code: "SEM_ACESSO" });
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     await waitFor(() => expect(mocks.ler).toHaveBeenCalled());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("re-renders iguais não leem de novo; nova carga (atualizacao) relê", async () => {
     const carga1 = [{}];
-    const { rerender } = render(<FaltasSemRegistro shopId="loja-a" atualizacao={carga1} />);
+    const { rerender } = render(
+      <FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" atualizacao={carga1} />,
+    );
     await screen.findByRole("alert");
     for (let i = 0; i < 4; i++)
-      rerender(<FaltasSemRegistro shopId="loja-a" atualizacao={carga1} />);
+      rerender(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" atualizacao={carga1} />);
     expect(mocks.ler).toHaveBeenCalledTimes(1);
-    rerender(<FaltasSemRegistro shopId="loja-a" atualizacao={[{}]} />);
+    rerender(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" atualizacao={[{}]} />);
     await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
   });
 
   it("varredura truncada SEM pendência nas recentes ainda avisa (não some calada)", async () => {
     mocks.ler.mockResolvedValue(resposta([], true));
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     expect(await screen.findByText(/nem todas puderam ser conferidas/)).toBeTruthy();
   });
 
   it("varredura truncada avisa que há mais faltas para conferir", async () => {
     mocks.ler.mockResolvedValue(resposta([falta("ag-1", "Ana")], true));
-    render(<FaltasSemRegistro shopId="loja-a" />);
+    render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" />);
     await verFaltas();
     expect(await screen.findByText(/confira também as mais antigas/)).toBeTruthy();
   });
 
   describe("variante chip (a Agenda)", () => {
     it("vira um chip com a contagem no nome, anunciado como status e com alvo de 44 px", async () => {
-      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" variante="chip" />);
       const chip = await screen.findByRole("button", { name: /^2 faltas sem registro/ });
       expect(chip.className).toContain("h-11");
       expect(chip.closest('[role="status"]')).toBeTruthy();
@@ -241,7 +243,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
     });
 
     it("abre a lista numa janela, registra uma falta e o chip segue com as que restam", async () => {
-      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" variante="chip" />);
       const chip = await screen.findByRole("button", { name: /^2 faltas sem registro/ });
       await act(async () => {
         fireEvent.click(chip);
@@ -261,7 +263,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
 
     it("registrar a última falta fecha a janela e o chip some sem erro", async () => {
       servidor([falta("ag-1", "Ana")]);
-      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" variante="chip" />);
       const chip = await screen.findByRole("button", { name: /^1 falta sem registro/ });
       await act(async () => {
         fireEvent.click(chip);
@@ -277,11 +279,13 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
 
     it("com 1 falta, o nome é no singular; sem falta, nada aparece", async () => {
       servidor([falta("ag-1", "Ana")]);
-      const { unmount } = render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      const { unmount } = render(
+        <FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" variante="chip" />,
+      );
       expect(await screen.findByRole("button", { name: /^1 falta sem registro/ })).toBeTruthy();
       unmount();
       mocks.ler.mockResolvedValue(resposta([]));
-      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" variante="chip" />);
       await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
       // a resposta sem faltas já foi aplicada: o chip não volta
       await act(async () => {
@@ -301,13 +305,23 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
         .mockResolvedValue(resposta([]));
       const { rerender } = render(
         <main id="conteudo" tabIndex={-1}>
-          <FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[1]} />
+          <FaltasSemRegistro
+            fuso="America/Sao_Paulo"
+            shopId="loja-a"
+            variante="chip"
+            atualizacao={[1]}
+          />
         </main>,
       );
       const chip = await screen.findByRole("button", { name: /^1 falta sem registro/ });
       rerender(
         <main id="conteudo" tabIndex={-1}>
-          <FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[2]} />
+          <FaltasSemRegistro
+            fuso="America/Sao_Paulo"
+            shopId="loja-a"
+            variante="chip"
+            atualizacao={[2]}
+          />
         </main>,
       );
       await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
@@ -346,10 +360,22 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
         .mockReturnValueOnce(emVoo.promessa)
         .mockResolvedValue(resposta([falta("ag-1", "Ana")]));
       const { rerender } = render(
-        <FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[1]} />,
+        <FaltasSemRegistro
+          fuso="America/Sao_Paulo"
+          shopId="loja-a"
+          variante="chip"
+          atualizacao={[1]}
+        />,
       );
       const chip = await screen.findByRole("button", { name: /^1 falta sem registro/ });
-      rerender(<FaltasSemRegistro shopId="loja-a" variante="chip" atualizacao={[2]} />);
+      rerender(
+        <FaltasSemRegistro
+          fuso="America/Sao_Paulo"
+          shopId="loja-a"
+          variante="chip"
+          atualizacao={[2]}
+        />,
+      );
       await waitFor(() => expect(mocks.ler).toHaveBeenCalledTimes(2));
       await act(async () => {
         fireEvent.click(chip);
@@ -376,7 +402,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
 
     it("não conseguir conferir continua sendo alerta (nunca vira 'nada pendente')", async () => {
       mocks.ler.mockRejectedValue(new Error("falhou"));
-      render(<FaltasSemRegistro shopId="loja-a" variante="chip" />);
+      render(<FaltasSemRegistro fuso="America/Sao_Paulo" shopId="loja-a" variante="chip" />);
       expect(await screen.findByRole("alert")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Conferir de novo" })).toBeTruthy();
     });

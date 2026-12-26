@@ -22,7 +22,7 @@ const { StepDate } = await import("@/components/booking-wizard/BookingWizardStep
 const AGORA_PADRAO = new Date("2026-12-22T15:00:00-03:00");
 /** O dia da loja como a faixa o entende: meia-noite LOCAL do dia (ano-mês-dia) da loja em `agora`. */
 function diaDaLoja(agora: Date, somar = 0): Date {
-  const [a, m, d] = somarDias(hojeNaLoja(agora), somar).split("-").map(Number);
+  const [a, m, d] = somarDias(hojeNaLoja(agora, "America/Sao_Paulo"), somar).split("-").map(Number);
   return new Date(a!, m! - 1, d!);
 }
 
@@ -46,14 +46,14 @@ function dias() {
 
 describe("faixa de datas do agendamento (PH-06)", () => {
   it("sem dia escolhido, nenhum botão está selecionado e nada rola; só hoje é o atual", () => {
-    render(<StepDate date={null} onPick={() => {}} />);
+    render(<StepDate tz="America/Sao_Paulo" date={null} onPick={() => {}} />);
     expect(dias().some((b) => b.getAttribute("aria-pressed") === "true")).toBe(false);
     expect(dias().filter((b) => b.getAttribute("aria-current") === "date")).toHaveLength(1);
     expect(rolagens).toHaveLength(0);
   });
 
   it("dia escolhido diferente de hoje: aria-pressed só nele, aria-current só em hoje, e a faixa rola até ele no centro, sem pular a página", () => {
-    render(<StepDate date={diaDaLoja(AGORA_PADRAO, 5)} onPick={() => {}} />);
+    render(<StepDate tz="America/Sao_Paulo" date={diaDaLoja(AGORA_PADRAO, 5)} onPick={() => {}} />);
     const escolhidos = dias().filter((b) => b.getAttribute("aria-pressed") === "true");
     const atuais = dias().filter((b) => b.getAttribute("aria-current") === "date");
     expect(escolhidos).toHaveLength(1);
@@ -65,7 +65,7 @@ describe("faixa de datas do agendamento (PH-06)", () => {
   });
 
   it("dia escolhido igual a hoje: o mesmo botão é o atual e o selecionado", () => {
-    render(<StepDate date={diaDaLoja(AGORA_PADRAO)} onPick={() => {}} />);
+    render(<StepDate tz="America/Sao_Paulo" date={diaDaLoja(AGORA_PADRAO)} onPick={() => {}} />);
     const escolhidos = dias().filter((b) => b.getAttribute("aria-pressed") === "true");
     expect(escolhidos).toHaveLength(1);
     expect(escolhidos[0]!.getAttribute("aria-current")).toBe("date");
@@ -79,8 +79,10 @@ describe("faixa de datas do agendamento (PH-06)", () => {
     ["03:30 UTC (00:30 do mesmo dia em São Paulo)", "2026-12-23T03:30:00Z", "2026-12-23"],
   ])("hoje é o dia da loja: %s", (_nome, instante, diaEsperado) => {
     vi.setSystemTime(new Date(instante));
-    expect(hojeNaLoja(new Date(instante))).toBe(diaEsperado);
-    render(<StepDate date={diaDaLoja(new Date(instante))} onPick={() => {}} />);
+    expect(hojeNaLoja(new Date(instante), "America/Sao_Paulo")).toBe(diaEsperado);
+    render(
+      <StepDate tz="America/Sao_Paulo" date={diaDaLoja(new Date(instante))} onPick={() => {}} />,
+    );
     const atuais = dias().filter((b) => b.getAttribute("aria-current") === "date");
     expect(atuais).toHaveLength(1);
     // o dia de hoje é o primeiro oferecido, o escolhido e o do número da data da loja
@@ -92,8 +94,8 @@ describe("faixa de datas do agendamento (PH-06)", () => {
   it("ao trocar o dia, rola de novo até o novo e a seleção acompanha", () => {
     const a = diaDaLoja(AGORA_PADRAO, 2);
     const b = diaDaLoja(AGORA_PADRAO, 6);
-    const r = render(<StepDate date={a} onPick={() => {}} />);
-    r.rerender(<StepDate date={b} onPick={() => {}} />);
+    const r = render(<StepDate tz="America/Sao_Paulo" date={a} onPick={() => {}} />);
+    r.rerender(<StepDate tz="America/Sao_Paulo" date={b} onPick={() => {}} />);
     expect(rolagens).toHaveLength(2);
     expect(rolagens[1]!.texto).not.toBe(rolagens[0]!.texto);
     expect(dias().filter((x) => x.getAttribute("aria-pressed") === "true")).toHaveLength(1);

@@ -2,13 +2,7 @@
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
 import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
-import {
-  FUSO_PLATAFORMA,
-  diaNaLoja,
-  instanteNaLojaMinutos,
-  rotuloDia,
-  somarDias,
-} from "@/lib/shop-clock";
+import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
@@ -90,7 +84,7 @@ export function WeekView({
   appointments,
   weekStartISO,
   shopId,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
   startHour = DEFAULT_DAY_START_HOUR,
   endHour = DEFAULT_DAY_END_HOUR,
   onReload,
@@ -106,7 +100,7 @@ export function WeekView({
   weekStartISO: string;
   shopId: string;
   /** o fuso da loja (shops.timezone): a grade, o dia de cada cartão e o horário ao soltar */
-  fuso?: string;
+  fuso: string;
   /** Hora de abertura da grade (0–24). Vem de business_hours, união da semana. */
   startHour?: number;
   /** Hora de fechamento (0–24, 24 = meia-noite do dia seguinte). */

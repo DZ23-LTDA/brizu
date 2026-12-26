@@ -51,7 +51,9 @@ type PedidoNoBanco = {
 };
 
 const mocks = vi.hoisted(() => ({
-  shop: { id: "11111111-1111-4111-8111-111111111111" } as { id: string } | null,
+  shop: { id: "11111111-1111-4111-8111-111111111111", timezone: "America/Sao_Paulo" } as {
+    id: string;
+  } | null,
   convs: [] as Array<Record<string, unknown>>,
   mensagens: [] as Array<Record<string, unknown>>,
   // o pedido de mídia aberto de cada conversa, como o banco guarda
@@ -541,6 +543,7 @@ function ChatComAvisos(p: PropsDaTela) {
   const id = p.selectedConv.id;
   return (
     <ChatWindow
+      fuso="America/Sao_Paulo"
       key={id}
       {...p}
       avisoJaEnviado={avisoDaConversa(avisos, id)}

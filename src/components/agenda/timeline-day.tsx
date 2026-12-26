@@ -10,7 +10,6 @@ import {
 import { useEffect, useId, useMemo, useState, useRef, type KeyboardEvent } from "react";
 import { Cake, Crown, Repeat, StickyNote } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 import { cn } from "@/lib/utils";
 import { STATUS_SHELL, STATUS_TEXT } from "@/components/agenda/estilo-do-status";
 import type { UiAppointmentStatus } from "@/lib/appointment-status";
@@ -93,11 +92,11 @@ export function TimelineDay({
   clubeLigado = false,
   lojaId = null,
   destacadoId = null,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
 }: {
   date: string;
   /** Fuso da loja (shops.timezone): posição dos cartões, dos bloqueios e do "agora". */
-  fuso?: string;
+  fuso: string;
   professionals: Professional[];
   appointments: TimelineAppt[];
   blocks: TimelineBlock[];

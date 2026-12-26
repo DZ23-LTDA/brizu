@@ -17,6 +17,7 @@ import {
   inicioDoMesSeguinte,
   instanteNaLoja,
   somarDias,
+  relogioDaLoja,
 } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/cartoes")({
@@ -35,7 +36,7 @@ function PaymentsPage() {
   // das 21h em Brasília já é o dia seguinte em UTC)
   // um "hoje" só para as duas datas: na virada do mês o período não abrange dois meses
   const [abertura] = useState(() => new Date());
-  const hojeNaAbertura = hojeNaLoja(abertura, shop?.timezone);
+  const hojeNaAbertura = hojeNaLoja(abertura, relogioDaLoja(shop));
   // nulo: a dona não mexeu, e vale o mês da loja (que chega depois da tela)
   const [fromEscolhido, setFrom] = useState<string | null>(null);
   const [toEscolhido, setTo] = useState<string | null>(null);

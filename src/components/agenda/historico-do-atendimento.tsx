@@ -20,7 +20,7 @@ export function HistoricoDoAtendimento({
 }: {
   appointmentId: string;
   /** Fuso da loja (shops.timezone) para a hora de cada linha. */
-  fuso?: string;
+  fuso: string;
 }) {
   const [estado, setEstado] = useState<
     | { id: string; tipo: "lendo" }

@@ -33,6 +33,7 @@ describe("disponibilidade do agendamento", () => {
 
     render(
       <StepTime
+        tz="America/Sao_Paulo"
         service={service}
         professional={professional}
         professionals={[professional]}
@@ -72,6 +73,7 @@ describe("disponibilidade do agendamento", () => {
 
     render(
       <StepTime
+        tz="America/Sao_Paulo"
         service={service}
         professional={professional}
         professionals={[professional]}
@@ -98,6 +100,7 @@ describe("disponibilidade do agendamento", () => {
 
     render(
       <StepTime
+        tz="America/Sao_Paulo"
         service={service}
         professional={professional}
         professionals={[professional]}

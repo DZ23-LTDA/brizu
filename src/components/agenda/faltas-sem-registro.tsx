@@ -56,7 +56,7 @@ export function FaltasSemRegistro({
 }: {
   shopId: string | null;
   /** Fuso da loja (shops.timezone) para a data e a hora de cada falta. */
-  fuso?: string;
+  fuso: string;
   atualizacao?: unknown;
   variante?: "faixa" | "chip";
 }) {

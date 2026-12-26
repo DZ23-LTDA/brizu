@@ -61,7 +61,7 @@ import {
   type PrevisaoDaCobranca,
   type RespostaDoPagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
-import { DEFAULT_TZ, formatQuando } from "@/lib/comum/datetime";
+import { formatQuando, fusoValido } from "@/lib/comum/datetime";
 import { criarTentativa, enderecoDoLogin, LIMITE_DO_ENVIO_MS } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
 import { logger } from "@/lib/infra/logger";
@@ -472,15 +472,15 @@ export function StepClientInfo({
             inicio: slot.start.toISOString(),
             fim: slot.end.toISOString(),
             local: enderecoEscrito(shop),
-            detalhes: `${service.name} com ${professional.name}, ${formatQuando(slot.start, shop.timezone || DEFAULT_TZ)}. Agendado pelo Brizu.`,
-            fuso: shop.timezone || DEFAULT_TZ,
+            detalhes: `${service.name} com ${professional.name}, ${formatQuando(slot.start, fusoValido(shop.timezone))}. Agendado pelo Brizu.`,
+            fuso: fusoValido(shop.timezone),
           },
           booked.token,
           chave,
         );
       }
       const agendado: BookingConfirmationData = {
-        when: formatQuando(slot.start, shop.timezone || DEFAULT_TZ),
+        when: formatQuando(slot.start, fusoValido(shop.timezone)),
         serviceName: service.name,
         profName: professional.name,
         atendidoNome: atendido,

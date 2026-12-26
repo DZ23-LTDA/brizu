@@ -133,6 +133,7 @@ function Agenda() {
         abrir
       </button>
       <QuickBookingDialog
+        fuso="America/Sao_Paulo"
         open={aberto}
         onOpenChange={setAberto}
         shopId="shop-a"

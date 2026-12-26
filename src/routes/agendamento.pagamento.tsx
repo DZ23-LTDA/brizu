@@ -22,6 +22,7 @@ import {
   type MotivoIndisponivel,
   type SituacaoDoPagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
+import { fusoDoAparelho } from "@/lib/cliente/fuso-da-loja";
 import { consultarPagamentoEReserva, textoDaReserva } from "@/lib/financeiro/reserva-do-pagamento";
 
 type Busca = { status?: "ok" | "cancelado" | "pendente"; p?: string; motivo?: string };
@@ -256,7 +257,7 @@ function PagamentoDoAgendamentoPage() {
             <Estado
               icone="alerta"
               titulo={status === "cancelado" ? "Pagamento não concluído" : "Pagamento pendente"}
-              texto={textoDaReserva(reservadoAte, agora)}
+              texto={textoDaReserva(reservadoAte, agora, fusoDoAparelho())}
             />
           )}
 

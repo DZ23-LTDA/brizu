@@ -1,5 +1,5 @@
 import { CartaoDeAtendimento, type AtendimentoDaLista } from "@/components/agenda/lista-do-dia";
-import { FUSO_PLATAFORMA, diaNaLoja, hojeNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
+import { diaNaLoja, hojeNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
 
 /**
  * A Semana no celular: lista agrupada por dia (domingo a sábado, no relógio da loja),
@@ -10,7 +10,7 @@ export function SemanaEmLista({
   atendimentos,
   semanaISO,
   profissionalId,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
   onAbrir,
 }: {
   atendimentos: AtendimentoDaLista[];
@@ -18,7 +18,7 @@ export function SemanaEmLista({
   semanaISO: string;
   profissionalId: string | null;
   /** o fuso da loja (shops.timezone): decide o "hoje" e em que dia cada atendimento cai */
-  fuso?: string;
+  fuso: string;
   onAbrir: (id: string) => void;
 }) {
   const hoje = hojeNaLoja(new Date(), fuso);

@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Button } from "@/components/ui/button";
 import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/checkin-qr/$appointmentId")({
   component: CheckinQrPage,
@@ -93,7 +94,7 @@ function CheckinQrPage() {
   }
 
   const url = `${PUBLIC_APP_URL}/checkin/${apt.check_in_token}`;
-  const when = formatDateTimeLocal(apt.starts_at, shop?.timezone);
+  const when = formatDateTimeLocal(apt.starts_at, relogioDaLoja(shop));
 
   return (
     <>

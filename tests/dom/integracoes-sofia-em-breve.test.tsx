@@ -12,7 +12,11 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: { id: "loja-1" }, loading: false, error: null }),
+  useActiveShop: () => ({
+    shop: { id: "loja-1", timezone: "America/Sao_Paulo" },
+    loading: false,
+    error: null,
+  }),
 }));
 // A função de servidor e o react-start vão inteiros no mock, sem o original: só
 // importá-los custava de 6 a 9 s no contêiner carregado (o zod, então transformado

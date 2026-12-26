@@ -155,7 +155,7 @@ describe("F16: aviso na etapa de horário", () => {
   };
 
   it("mostra o aviso fixo e põe o foco nele quando voltou por horário ocupado", async () => {
-    render(<StepTime {...props} horarioOcupado />);
+    render(<StepTime tz="America/Sao_Paulo" {...props} horarioOcupado />);
     const aviso = screen.getByTestId("aviso-horario-ocupado");
     // o foco faz o leitor de tela ler o aviso; role="alert" junto repetia o anúncio
     expect(aviso).not.toHaveAttribute("role", "alert");
@@ -168,7 +168,7 @@ describe("F16: aviso na etapa de horário", () => {
   });
 
   it("sem conflito, não há aviso", () => {
-    render(<StepTime {...props} />);
+    render(<StepTime tz="America/Sao_Paulo" {...props} />);
     expect(screen.queryByTestId("aviso-horario-ocupado")).toBeNull();
   });
 });

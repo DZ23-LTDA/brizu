@@ -49,6 +49,7 @@ import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
 import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 /** Quanto o resto do Início espera o bloco Hoje antes de aparecer mesmo assim. */
 const ESPERA_MAXIMA_DO_HOJE_MS = 4000;
@@ -115,7 +116,7 @@ function AdminDashboard() {
     lendo ? "..." : error || !stats ? "—" : valor(stats);
 
   // hoje tem leitura própria: trocar o período não recarrega o bloco Hoje
-  const blocoDeHoje = useAtendimentosDeHoje(shop?.id, user?.id, shop?.timezone);
+  const blocoDeHoje = useAtendimentosDeHoje(shop?.id, user?.id, relogioDaLoja(shop));
   const caixaDeHoje = blocoDeHoje.linhas ? receitaConcluida(blocoDeHoje.linhas) : null;
   // o resto da página espera o bloco Hoje (CLS), mas não para sempre: uma leitura pendurada
   // não pode esconder o Acesso rápido, a Saúde do sistema e os indicadores
@@ -218,7 +219,7 @@ function AdminDashboard() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4">
       {/* Header Orientado a Resolução */}
-      <AvisoDeProntidao shopId={shop?.id} fuso={shop?.timezone} />
+      <AvisoDeProntidao shopId={shop?.id} fuso={relogioDaLoja(shop)} />
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

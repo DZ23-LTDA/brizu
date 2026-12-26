@@ -67,14 +67,14 @@ const MOTIVOS: Record<string, string> = {
     "O cancelamento pelo cliente é feito na área do cliente, com a política da loja. Nada foi feito.",
 };
 
-function hora(iso: unknown, fuso: string | undefined): string {
+function hora(iso: unknown, fuso: string): string {
   if (typeof iso !== "string") return "";
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "";
   return formatDateTimeLocal(new Date(t), fuso);
 }
 
-function linhas(p: PreviaAcao, fuso: string | undefined): string[] {
+function linhas(p: PreviaAcao, fuso: string): string[] {
   const r = p.resumo;
   const quando = (iso: unknown) => hora(iso, fuso);
   const txt = (v: unknown) => (typeof v === "string" && v ? v : null);
@@ -109,7 +109,7 @@ export function CartaoPreviaAcao({
   previa: PreviaAcao;
   shopId: string | null;
   /** shops.timezone: quem confirma lê a hora da loja, não a do aparelho */
-  fuso: string | undefined;
+  fuso: string;
   threadId: string;
 }) {
   const confirmar = useServerFn(confirmarAcaoSofia);

@@ -44,7 +44,7 @@ interface ConversationListProps {
   carregandoMais: boolean;
   onCarregarMais: () => void;
   /** shops.timezone: a hora da última mensagem é a da loja */
-  fuso: string | undefined;
+  fuso: string;
 }
 
 export function ConversationList({

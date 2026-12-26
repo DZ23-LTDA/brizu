@@ -10,12 +10,16 @@ vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({ active: { shopId: "shop-1" } }),
 }));
 vi.mock("@/hooks/use-current-shop", () => ({
-  useCurrentShop: () => ({ shop: { id: "shop-1", name: "Studio" }, loading: false, error: null }),
+  useCurrentShop: () => ({
+    shop: { id: "shop-1", timezone: "America/Sao_Paulo", name: "Studio" },
+    loading: false,
+    error: null,
+  }),
 }));
 // as telas migradas resolvem a loja pelo useActiveShop
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
-    shop: { id: "shop-1", name: "Studio" },
+    shop: { id: "shop-1", timezone: "America/Sao_Paulo", name: "Studio" },
     shopId: "shop-1",
     loading: false,
     error: null,

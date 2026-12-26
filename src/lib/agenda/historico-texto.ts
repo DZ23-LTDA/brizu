@@ -1,4 +1,4 @@
-import { FUSO_PLATAFORMA, diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
 
 /** Uma linha do histórico como a função brizu_historico_do_atendimento a devolve (nunca traz o uuid de quem fez). */
 export type LinhaDoHistorico = {
@@ -60,7 +60,7 @@ function oQueAconteceu(l: LinhaDoHistorico): string {
  */
 export function textoDoHistorico(
   l: LinhaDoHistorico,
-  fuso: string = FUSO_PLATAFORMA,
+  fuso: string,
   hoje: string = hojeNaLoja(new Date(), fuso),
 ): string {
   const quem = l.quem ? ` por ${l.quem}${l.quem_e_cliente ? " (cliente)" : ""}` : " pelo sistema";

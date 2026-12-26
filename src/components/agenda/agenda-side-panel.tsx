@@ -28,7 +28,7 @@ export function AgendaSidePanel({
 }: {
   shopId: string | undefined;
   /** Fuso da loja (shops.timezone): o dia da preferência é o dela, não o do aparelho. */
-  fuso?: string;
+  fuso: string;
   date: string;
   setDate: (d: string) => void;
   appointments: TimelineAppt[];

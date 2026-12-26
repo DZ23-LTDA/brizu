@@ -64,7 +64,7 @@ function atendimento(id: string, phone: string | null, horas = 3): Row {
     confirmation_sent_at: null,
     reminder_24h_sent_at: null,
     reminder_2h_sent_at: null,
-    shops: { name: "QA", slug: "qa" },
+    shops: { name: "QA", slug: "qa", timezone: "America/Sao_Paulo" },
     clients: phone === null ? null : { name: "Sintético Teste", phone },
   };
 }

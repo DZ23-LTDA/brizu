@@ -7,8 +7,8 @@ describe("Agendamento: etapa de data", () => {
   it("dias em que a loja não abre aparecem desabilitados e não são escolhidos", () => {
     const onPick = vi.fn();
     // o primeiro dia oferecido é o HOJE da loja (São Paulo), não o do navegador
-    const hoje = hojeNoFuso().getDay();
-    render(<StepDate date={null} onPick={onPick} diasFechados={[hoje]} />);
+    const hoje = hojeNoFuso("America/Sao_Paulo").getDay();
+    render(<StepDate tz="America/Sao_Paulo" date={null} onPick={onPick} diasFechados={[hoje]} />);
 
     const fechados = screen.getAllByRole("button", { name: /fechado/i });
     expect(fechados.length).toBeGreaterThanOrEqual(2); // 14 dias = ao menos 2 iguais
@@ -23,7 +23,7 @@ describe("Agendamento: etapa de data", () => {
   });
 
   it("sem lista de dias fechados, todos os 14 dias ficam disponíveis", () => {
-    render(<StepDate date={null} onPick={() => {}} />);
+    render(<StepDate tz="America/Sao_Paulo" date={null} onPick={() => {}} />);
     expect(screen.getAllByRole("button").every((b) => !(b as HTMLButtonElement).disabled)).toBe(
       true,
     );
@@ -31,7 +31,7 @@ describe("Agendamento: etapa de data", () => {
   });
 
   it("dias fechados não confirmados: todos os dias aparecem, com aviso", () => {
-    render(<StepDate date={null} onPick={() => {}} diasFechadosIncertos />);
+    render(<StepDate tz="America/Sao_Paulo" date={null} onPick={() => {}} diasFechadosIncertos />);
     expect(screen.getByRole("status").textContent).toMatch(
       /não conseguimos confirmar os dias em que a empresa fecha/i,
     );

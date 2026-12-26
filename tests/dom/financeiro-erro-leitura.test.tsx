@@ -27,7 +27,11 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "dona" } }) }));
 vi.mock("@/hooks/use-active-shop", () => ({
-  useActiveShop: () => ({ shop: { id: "shop-a" }, shopId: "shop-a", loading: false }),
+  useActiveShop: () => ({
+    shop: { id: "shop-a", timezone: "America/Sao_Paulo" },
+    shopId: "shop-a",
+    loading: false,
+  }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/ui/tabs", () => {

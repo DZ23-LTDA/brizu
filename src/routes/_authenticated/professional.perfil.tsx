@@ -23,6 +23,7 @@ import {
 } from "@/lib/google/google-calendar.functions";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/perfil")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -204,7 +205,7 @@ function GoogleCalendarCard() {
               <dt className="font-medium text-foreground">Última sincronização</dt>
               <dd>
                 {statusQ.data?.lastSyncedAt
-                  ? formatDateTimeLocal(statusQ.data.lastSyncedAt, shop?.timezone)
+                  ? formatDateTimeLocal(statusQ.data.lastSyncedAt, relogioDaLoja(shop))
                   : "Aguardando primeira sincronização"}
               </dd>
             </div>

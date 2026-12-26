@@ -44,7 +44,7 @@ export function AcoesDoAtendimento({
 }: {
   atendimento: AtendimentoParaAcoes;
   /** Fuso da loja (shops.timezone) para a hora no nome acessível dos botões. */
-  fuso: string | undefined;
+  fuso: string;
   /** confirmar, chegou, concluir, faltou e cancelar; a tela decide o que gravar */
   onAcao: (acao: AcaoDoAtendimento) => void;
   /** desenha uma ação secundária (Remarcar, QR, Desfazer...); `null` a oculta */

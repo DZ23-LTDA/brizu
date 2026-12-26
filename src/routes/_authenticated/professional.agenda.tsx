@@ -30,6 +30,7 @@ import {
   instanteNaLoja,
   rotuloDia,
   somarDias,
+  relogioDaLoja,
 } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/agenda")({
@@ -333,10 +334,10 @@ function ProAgenda() {
   }
 
   // o dia e a hora são os da loja, em qualquer fuso do aparelho
-  const horario = (iso: string) => horarioNaLoja(iso, shop?.timezone);
+  const horario = (iso: string) => horarioNaLoja(iso, relogioDaLoja(shop));
   const grouped: Record<string, Appt[]> = {};
   for (const a of appts) {
-    const k = diaNaLoja(a.starts_at, shop?.timezone);
+    const k = diaNaLoja(a.starts_at, relogioDaLoja(shop));
     (grouped[k] ??= []).push(a);
   }
 
@@ -409,7 +410,7 @@ function ProAgenda() {
                           </span>
                         )}
                         <AcoesDoAtendimento
-                          fuso={shop?.timezone}
+                          fuso={relogioDaLoja(shop)}
                           atendimento={{
                             status: a.status,
                             checked_in_at: a.checked_in_at,
@@ -432,7 +433,7 @@ function ProAgenda() {
                     <HistoricoSobDemanda
                       appointmentId={a.id}
                       descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
-                      fuso={shop?.timezone}
+                      fuso={relogioDaLoja(shop)}
                     />
                   </li>
                 ))}

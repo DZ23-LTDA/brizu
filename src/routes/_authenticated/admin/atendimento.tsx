@@ -53,6 +53,7 @@ import {
 import { useFilaDeConversas } from "@/hooks/use-fila-de-conversas";
 import { useMensagensDaConversa } from "@/hooks/use-mensagens-da-conversa";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   validateSearch: buscaDoAtendimento,
@@ -443,7 +444,7 @@ function AtendimentoPage() {
             onTentar={fila.tentar}
             carregandoMais={fila.carregandoMais}
             onCarregarMais={fila.carregarMais}
-            fuso={shop?.timezone}
+            fuso={relogioDaLoja(shop)}
           />
         </Card>
 
@@ -463,7 +464,7 @@ function AtendimentoPage() {
                 setAvisosDeMidia((m) => definirAvisoDeMidia(m, selected.id, aviso))
               }
               shopId={shop?.id ?? ""}
-              fuso={shop?.timezone}
+              fuso={relogioDaLoja(shop)}
               conferirConversa={(id) =>
                 conversaLiberadaRef.current === id ? null : RECUSA_CONVERSA
               }

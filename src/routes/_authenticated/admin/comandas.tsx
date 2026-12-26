@@ -40,7 +40,7 @@ import {
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { rotulo, TIPO_DE_ITEM } from "@/lib/comum/rotulos";
 import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
-import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/comandas")({
   head: () => ({ meta: [{ title: "Comandas — Brizu" }] }),
@@ -99,7 +99,7 @@ const fmt = (cents: number) =>
 function ComandasPage() {
   const { user } = useAuth();
   const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
-  const fuso = shop?.timezone ?? FUSO_PLATAFORMA;
+  const fuso = relogioDaLoja(shop);
   const { contexts } = useUserContexts();
   // a recepção só lê as comandas fechadas de HOJE no fuso da loja (RLS da
   // migração 20261124002210, PLANO-BRIZU R24): a aba diz isso, para não parecer

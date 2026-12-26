@@ -52,6 +52,7 @@ import {
   tipoDaFalhaDaPrevia,
   type FalhaDaPrevia,
 } from "@/lib/financeiro/previa-do-caixa";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/caixa")({
   component: CaixaPage,
@@ -219,9 +220,9 @@ function CaixaPage() {
                       {s.status === "open" ? "Aberta" : "Fechada"}
                     </Badge>
                     <span className="text-sm text-muted-foreground">
-                      {formatDateTimeLocal(s.opened_at, shop?.timezone)}
+                      {formatDateTimeLocal(s.opened_at, relogioDaLoja(shop))}
                       {s.closed_at
-                        ? ` até ${formatDateTimeLocal(s.closed_at, shop?.timezone)}`
+                        ? ` até ${formatDateTimeLocal(s.closed_at, relogioDaLoja(shop))}`
                         : ""}
                     </span>
                   </div>
@@ -548,7 +549,7 @@ function CloseSessionDialog({
   onSaved,
 }: {
   session: Session;
-  fuso: string | undefined;
+  fuso: string;
   onClose: () => void;
   onSaved: () => void;
 }) {

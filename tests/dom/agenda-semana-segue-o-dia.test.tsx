@@ -12,19 +12,19 @@ import { useWeekStart } from "@/components/agenda/use-week-start";
 
 describe("semana da Agenda segue o dia escolhido", () => {
   it("um domingo leva à semana que começa nele", () => {
-    const { result } = renderHook(() => useWeekStart());
+    const { result } = renderHook(() => useWeekStart("America/Sao_Paulo"));
     act(() => result.current.irPara("2026-12-20"));
     expect(result.current.weekStartISO).toBe("2026-12-20");
   });
 
   it("um sábado leva à semana que começa no domingo anterior", () => {
-    const { result } = renderHook(() => useWeekStart());
+    const { result } = renderHook(() => useWeekStart("America/Sao_Paulo"));
     act(() => result.current.irPara("2026-12-26"));
     expect(result.current.weekStartISO).toBe("2026-12-20");
   });
 
   it("as setas continuam andando a partir da semana escolhida", () => {
-    const { result } = renderHook(() => useWeekStart());
+    const { result } = renderHook(() => useWeekStart("America/Sao_Paulo"));
     act(() => result.current.irPara("2026-12-23"));
     act(() => result.current.next());
     expect(result.current.weekStartISO).toBe("2026-12-27");

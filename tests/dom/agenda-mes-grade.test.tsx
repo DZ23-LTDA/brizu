@@ -15,7 +15,14 @@ function celulas() {
 
 describe("MonthView", () => {
   it("monta o mês pela data pura: coluna do dia 1 e quantidade de dias", () => {
-    render(<MonthView mesISO="2026-12-01" appointments={[]} onSelectDay={() => {}} />);
+    render(
+      <MonthView
+        fuso="America/Sao_Paulo"
+        mesISO="2026-12-01"
+        appointments={[]}
+        onSelectDay={() => {}}
+      />,
+    );
     const todas = celulas();
     // 01/12/2026 é terça: duas células vazias antes (domingo e segunda)
     expect(todas[2].getAttribute("aria-label")).toBe("Dia 1: sem agendamentos");
@@ -25,14 +32,28 @@ describe("MonthView", () => {
   });
 
   it("fevereiro sem bissexto tem 28 dias", () => {
-    render(<MonthView mesISO="2027-02-01" appointments={[]} onSelectDay={() => {}} />);
+    render(
+      <MonthView
+        fuso="America/Sao_Paulo"
+        mesISO="2027-02-01"
+        appointments={[]}
+        onSelectDay={() => {}}
+      />,
+    );
     expect(screen.getAllByRole("button")).toHaveLength(28);
     // 01/02/2027 é segunda
     expect(celulas()[1].getAttribute("aria-label")).toBe("Dia 1: sem agendamentos");
   });
 
   it("mês que começa no domingo: dia 1 na primeira célula, sem semana em branco", () => {
-    render(<MonthView mesISO="2026-02-01" appointments={[]} onSelectDay={() => {}} />);
+    render(
+      <MonthView
+        fuso="America/Sao_Paulo"
+        mesISO="2026-02-01"
+        appointments={[]}
+        onSelectDay={() => {}}
+      />,
+    );
     expect(celulas()[0].getAttribute("aria-label")).toBe("Dia 1: sem agendamentos");
     // 28 dias a partir do domingo: 4 semanas cheias, nenhuma célula vazia
     expect(celulas()).toHaveLength(28);
@@ -42,6 +63,7 @@ describe("MonthView", () => {
     const escolher = vi.fn();
     render(
       <MonthView
+        fuso="America/Sao_Paulo"
         mesISO="2026-12-01"
         appointments={[
           // 31/12 às 22h na loja (São Paulo) = 01/01 01h em UTC

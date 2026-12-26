@@ -237,7 +237,7 @@ describe("lançar bloqueio", () => {
 });
 
 describe("toda semana", () => {
-  const COMECA = somarDias(hojeNaLoja(), 10);
+  const COMECA = somarDias(hojeNaLoja(new Date(), "America/Sao_Paulo"), 10);
   const ACABA = somarDias(COMECA, 60);
   function preencherFolga() {
     clicar("Novo");

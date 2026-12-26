@@ -17,8 +17,8 @@ const DOMINGO = "2026-12-06";
 function appt(extra: Partial<WeekAppt>): WeekAppt {
   return {
     id: "a1",
-    starts_at: instanteNaLoja(SEGUNDA, "10:00").toISOString(),
-    ends_at: instanteNaLoja(SEGUNDA, "10:30").toISOString(),
+    starts_at: instanteNaLoja(SEGUNDA, "10:00", "America/Sao_Paulo").toISOString(),
+    ends_at: instanteNaLoja(SEGUNDA, "10:30", "America/Sao_Paulo").toISOString(),
     status: "confirmed",
     checked_in_at: null,
     price: 50,
@@ -36,6 +36,7 @@ describe("Agenda, visão Semana", () => {
     const onApptClick = vi.fn();
     render(
       <WeekView
+        fuso="America/Sao_Paulo"
         appointments={[appt({})]}
         weekStartISO={DOMINGO}
         shopId="s1"
@@ -54,6 +55,7 @@ describe("Agenda, visão Semana", () => {
     const onSlotClick = vi.fn();
     render(
       <WeekView
+        fuso="America/Sao_Paulo"
         appointments={[]}
         weekStartISO={DOMINGO}
         shopId="s1"
@@ -72,13 +74,14 @@ describe("Agenda, visão Semana", () => {
   it("a situação vai em texto, com as cores do Dia; check-in vira Chegou", () => {
     render(
       <WeekView
+        fuso="America/Sao_Paulo"
         appointments={[
           appt({ id: "a1", checked_in_at: "2026-12-07T13:01:00Z" }),
           appt({
             id: "a2",
             status: "canceled",
-            starts_at: instanteNaLoja(SEGUNDA, "11:00").toISOString(),
-            ends_at: instanteNaLoja(SEGUNDA, "11:30").toISOString(),
+            starts_at: instanteNaLoja(SEGUNDA, "11:00", "America/Sao_Paulo").toISOString(),
+            ends_at: instanteNaLoja(SEGUNDA, "11:30", "America/Sao_Paulo").toISOString(),
             client: { name: "Bia" },
           }),
         ]}
@@ -100,10 +103,11 @@ describe("Agenda, visão Semana", () => {
   it("o quarto de hora ocupado não abre novo agendamento por cima, nem o cortado no meio", () => {
     render(
       <WeekView
+        fuso="America/Sao_Paulo"
         appointments={[
           appt({
-            starts_at: instanteNaLoja(SEGUNDA, "09:07").toISOString(),
-            ends_at: instanteNaLoja(SEGUNDA, "09:40").toISOString(),
+            starts_at: instanteNaLoja(SEGUNDA, "09:07", "America/Sao_Paulo").toISOString(),
+            ends_at: instanteNaLoja(SEGUNDA, "09:40", "America/Sao_Paulo").toISOString(),
           }),
         ]}
         weekStartISO={DOMINGO}
@@ -126,6 +130,7 @@ describe("Agenda, visão Semana", () => {
     const onApptClick = vi.fn();
     render(
       <WeekView
+        fuso="America/Sao_Paulo"
         appointments={[appt({})]}
         weekStartISO={DOMINGO}
         shopId="s1"
@@ -148,6 +153,7 @@ describe("Agenda, visão Semana", () => {
   it("as células vazias ficam fora do Tab (o teclado usa o Novo agendamento do topo)", () => {
     render(
       <WeekView
+        fuso="America/Sao_Paulo"
         appointments={[]}
         weekStartISO={DOMINGO}
         shopId="s1"
@@ -165,6 +171,7 @@ describe("Agenda, visão Semana", () => {
   it("sem quem crie, as células vazias não viram botão", () => {
     render(
       <WeekView
+        fuso="America/Sao_Paulo"
         appointments={[]}
         weekStartISO={DOMINGO}
         shopId="s1"

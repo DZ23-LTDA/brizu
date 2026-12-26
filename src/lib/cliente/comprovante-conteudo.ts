@@ -3,6 +3,7 @@
  * serve a tela e o servidor (e-mail).
  */
 import { formatarCnpj } from "@/lib/comum/cnpj";
+import { fusoValido } from "@/lib/comum/datetime";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
 
@@ -61,16 +62,6 @@ export function rotuloDoTipo(tipo: Comprovante["tipo"]): string {
   return tipo === "sinal" ? "Sinal" : "Pagamento";
 }
 
-/** Fuso que o navegador conhece (um nome fora do padrão derrubaria a formatação da data). */
-function fusoValido(fuso: string): boolean {
-  try {
-    new Intl.DateTimeFormat("pt-BR", { timeZone: fuso });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const ESTADOS = new Set<string>(Object.keys(ROTULO_DO_ESTADO));
 
 const ehTexto = (v: unknown): v is string => typeof v === "string" && v !== "";
@@ -112,7 +103,7 @@ export function lerComprovanteDoBanco(bruto: unknown): Comprovante | null {
     cnpj: ehTexto(j.cnpj) ? j.cnpj : null,
     servico: ehTexto(j.servico) ? j.servico : null,
     horario: j.horario,
-    fuso: ehTexto(j.fuso) && fusoValido(j.fuso) ? j.fuso : "America/Sao_Paulo",
+    fuso: fusoValido(ehTexto(j.fuso) ? j.fuso : null),
   };
 }
 

@@ -30,7 +30,13 @@ vi.mock("@/hooks/use-auth", () => ({
 }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
-    shop: { id: "loja-a", name: "Loja A", marketplace_visible: false, plan_status: "active" },
+    shop: {
+      id: "loja-a",
+      timezone: "America/Sao_Paulo",
+      name: "Loja A",
+      marketplace_visible: false,
+      plan_status: "active",
+    },
     loading: false,
   }),
 }));

@@ -15,6 +15,7 @@ const hora = (h: string) => `2099-07-04T${h}:00.000Z`;
 const montar = () =>
   render(
     <StepTime
+      tz="America/Sao_Paulo"
       service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
       professional={{ id: "p1", name: "Ana" } as never}
       professionals={[]}
@@ -117,6 +118,7 @@ describe("horários ocupados riscados", () => {
 const montarComBusca = (onOutraData: (d: Date) => void) =>
   render(
     <StepTime
+      tz="America/Sao_Paulo"
       service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
       professional={{ id: "p1", name: "Ana" } as never}
       professionals={[]}
@@ -175,6 +177,7 @@ describe("profissional não atende no dia", () => {
     const onOutraData = vi.fn();
     render(
       <StepTime
+        tz="America/Sao_Paulo"
         service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
         professional={null}
         professionals={["a", "b", "c", "d"].map((id) => ({ id, name: id }) as never)}

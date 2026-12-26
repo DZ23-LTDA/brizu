@@ -28,6 +28,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rotulo, LISTA_DE_ESPERA } from "@/lib/comum/rotulos";
 import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/protecao")({
   component: ProtectionPage,
@@ -296,8 +297,8 @@ function ProtectionPage() {
                     {w.client?.name ?? "Cliente"}, {w.service?.name ?? "Qualquer serviço"}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    Janela: {formatDateTimeLocal(w.window_start, shop?.timezone)} até{" "}
-                    {formatDateTimeLocal(w.window_end, shop?.timezone)}
+                    Janela: {formatDateTimeLocal(w.window_start, relogioDaLoja(shop))} até{" "}
+                    {formatDateTimeLocal(w.window_end, relogioDaLoja(shop))}
                   </div>
                 </div>
                 <Badge variant="outline">{rotulo(LISTA_DE_ESPERA, w.status)}</Badge>

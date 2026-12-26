@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  shop: { id: "loja-a" } as { id: string } | null,
+  shop: { id: "loja-a", timezone: "America/Sao_Paulo" } as { id: string } | null,
   lerPagina: vi.fn(),
   contarClientes: vi.fn(),
   contarPorSegmento: vi.fn(),

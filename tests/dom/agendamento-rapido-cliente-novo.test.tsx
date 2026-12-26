@@ -163,7 +163,7 @@ afterEach(cleanup);
 
 describe("busca sem resultado leva ao cadastro", () => {
   it("nome digitado vai para o campo Nome", async () => {
-    render(<QuickBookingDialog open {...props} />);
+    render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     await screen.findByText("Ana Souza");
     expect(screen.queryByRole("button", { name: "Cadastrar novo cliente" })).toBeNull();
     digitar(busca(), "Zeca");
@@ -173,7 +173,7 @@ describe("busca sem resultado leva ao cadastro", () => {
   });
 
   it("telefone digitado vai para o campo Telefone", async () => {
-    render(<QuickBookingDialog open {...props} />);
+    render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     digitar(busca(), "11 98888-7777");
     await clicar("Cadastrar novo cliente");
     expect(campoNome().value).toBe("");
@@ -183,7 +183,7 @@ describe("busca sem resultado leva ao cadastro", () => {
 
 describe("telefone que já é de outra ficha", () => {
   it("não marca sem perguntar; 'Marcar para' marca para a ficha que existe", async () => {
-    render(<QuickBookingDialog open {...props} />);
+    render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     await preencherNovo("Zeca", "(11) 91111-2222");
     await clicar("Salvar");
     expect(await screen.findByText(/Este telefone já é de/)).toBeTruthy();
@@ -195,7 +195,7 @@ describe("telefone que já é de outra ficha", () => {
   });
 
   it("'Corrigir telefone' volta ao campo sem marcar", async () => {
-    render(<QuickBookingDialog open {...props} />);
+    render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     await preencherNovo("Zeca", "(11) 91111-2222");
     await clicar("Salvar");
     await clicar("Corrigir telefone");
@@ -205,7 +205,7 @@ describe("telefone que já é de outra ficha", () => {
   });
 
   it("ficha de OUTRA loja não aparece: cadastra nesta loja e marca", async () => {
-    render(<QuickBookingDialog open {...props} />);
+    render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     await preencherNovo("Zeca", "(11) 93333-4444");
     await clicar("Salvar");
     await waitFor(() => expect(banco.agendados).toHaveLength(1));
@@ -219,11 +219,11 @@ describe("telefone que já é de outra ficha", () => {
 
 describe("campos do cliente novo", () => {
   it("fechar e reabrir começa limpo", async () => {
-    const { rerender } = render(<QuickBookingDialog open {...props} />);
+    const { rerender } = render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     await preencherNovo("Zeca", "(11) 91111-2222");
     await clicar("Salvar");
-    rerender(<QuickBookingDialog open={false} {...props} />);
-    rerender(<QuickBookingDialog open {...props} />);
+    rerender(<QuickBookingDialog fuso="America/Sao_Paulo" open={false} {...props} />);
+    rerender(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     expect(screen.queryByLabelText("Nome")).toBeNull();
     expect(screen.queryByText(/Este telefone já é de/)).toBeNull();
     await clicar("+ Cadastrar novo");
@@ -232,7 +232,7 @@ describe("campos do cliente novo", () => {
   });
 
   it("telefone que o banco recusaria é avisado no próprio campo", async () => {
-    render(<QuickBookingDialog open {...props} />);
+    render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
     await clicar("+ Cadastrar novo");
     digitar(campoTelefone(), "00 91111-2222");
     expect(screen.getByText("Use um telefone do Brasil com DDD.")).toBeTruthy();

@@ -74,6 +74,7 @@ const { QuickBookingDialog } = await import("@/components/agenda/quick-booking-d
 function renderizar() {
   render(
     <QuickBookingDialog
+      fuso="America/Sao_Paulo"
       open
       onOpenChange={() => {}}
       shopId="shop-a"

@@ -56,23 +56,23 @@ describe("data do rascunho de agendamento", () => {
     expect(dataDoRascunho(123)).toBeNull();
     expect(dataDoRascunho({})).toBeNull();
     expect(dataDoRascunho([])).toBeNull();
-    expect(rascunhoComDataRuim({ date: 123 }, [])).toBe(true);
-    expect(rascunhoComDataRuim({ date: 0 }, [])).toBe(true);
-    expect(rascunhoComDataRuim({ date: false }, [])).toBe(true);
-    expect(rascunhoComDataRuim({ date: "" }, [])).toBe(true);
+    expect(rascunhoComDataRuim({ date: 123 }, [], null)).toBe(true);
+    expect(rascunhoComDataRuim({ date: 0 }, [], null)).toBe(true);
+    expect(rascunhoComDataRuim({ date: false }, [], null)).toBe(true);
+    expect(rascunhoComDataRuim({ date: "" }, [], null)).toBe(true);
   });
 });
 
 describe("regra única do rascunho (carregamento e login)", () => {
   // 2026-11-29 é domingo (0).
   it("data inexistente é ruim mesmo sem dia fechado", () => {
-    expect(rascunhoComDataRuim({ date: "2026-02-31" }, [])).toBe(true);
+    expect(rascunhoComDataRuim({ date: "2026-02-31" }, [], null)).toBe(true);
   });
   it("dia fechado é ruim", () => {
-    expect(rascunhoComDataRuim({ date: "2026-11-29" }, [0])).toBe(true);
+    expect(rascunhoComDataRuim({ date: "2026-11-29" }, [0], null)).toBe(true);
   });
   it("dia aberto e válido serve; sem data, nada a recusar", () => {
-    expect(rascunhoComDataRuim({ date: "2026-11-30" }, [0])).toBe(false);
-    expect(rascunhoComDataRuim({ date: null }, [0])).toBe(false);
+    expect(rascunhoComDataRuim({ date: "2026-11-30" }, [0], null)).toBe(false);
+    expect(rascunhoComDataRuim({ date: null }, [0], null)).toBe(false);
   });
 });

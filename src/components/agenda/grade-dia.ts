@@ -4,7 +4,7 @@
  * serem testáveis e para o arquivo do componente só exportar componentes.
  * `fuso` é o da loja (shops.timezone).
  */
-import { FUSO_PLATAFORMA, dataValida, diaNaLoja, instanteNaLoja } from "@/lib/shop-clock";
+import { dataValida, diaNaLoja, instanteNaLoja } from "@/lib/shop-clock";
 
 export const SLOT_MIN = 15;
 export const PX_PER_SLOT = 24; // 1.5 rem ~ 24px → 96px/hour
@@ -19,12 +19,7 @@ function minutesFromStart(iso: string, dateStr: string, startHour: number, fuso:
   return diff - startHour * 60;
 }
 
-export function slotPosition(
-  iso: string,
-  dateStr: string,
-  startHour: number,
-  fuso: string = FUSO_PLATAFORMA,
-) {
+export function slotPosition(iso: string, dateStr: string, startHour: number, fuso: string) {
   const m = minutesFromStart(iso, dateStr, startHour, fuso);
   return (m / SLOT_MIN) * PX_PER_SLOT;
 }
@@ -36,7 +31,7 @@ export function posicaoDoAgora(
   date: string,
   startHour: number,
   endHour: number,
-  fuso: string = FUSO_PLATAFORMA,
+  fuso: string,
 ): number | null {
   if (!dataValida(date) || diaNaLoja(agora.toISOString(), fuso) !== date) return null;
   const minutos = minutesFromStart(agora.toISOString(), date, startHour, fuso);
@@ -54,7 +49,7 @@ export function faixaDoBloqueio(
   date: string,
   startHour: number,
   alturaDaGrade: number,
-  fuso: string = FUSO_PLATAFORMA,
+  fuso: string,
 ): { top: number; height: number } | null {
   const top = Math.max(0, slotPosition(bloqueio.starts_at, date, startHour, fuso));
   const fim = Math.min(alturaDaGrade, slotPosition(bloqueio.ends_at, date, startHour, fuso));
@@ -68,7 +63,7 @@ export function faixaDoIntervalo(
   date: string,
   startHour: number,
   endHour: number,
-  fuso: string = FUSO_PLATAFORMA,
+  fuso: string,
 ): { top: number; height: number } | null {
   if (!intervalo || !dataValida(date)) return null;
   const valido = (v: string) => {

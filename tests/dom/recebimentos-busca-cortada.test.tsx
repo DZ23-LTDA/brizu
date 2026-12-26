@@ -18,7 +18,7 @@ const estado = vi.hoisted(() => ({
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
-    shop: { id: "shop-1", name: "Studio" },
+    shop: { id: "shop-1", timezone: "America/Sao_Paulo", name: "Studio" },
     shopId: "shop-1",
     loading: false,
     error: null,

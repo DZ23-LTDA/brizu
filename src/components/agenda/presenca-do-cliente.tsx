@@ -36,7 +36,7 @@ export function CanceladoPeloCliente({
   motivo: string | null | undefined;
   em: string | null | undefined;
   /** Fuso da loja (shops.timezone). */
-  fuso?: string;
+  fuso: string;
 }) {
   const canal = motivo && Object.hasOwn(CANAL, motivo) ? CANAL[motivo] : undefined;
   if (status !== "canceled" || !canal) return null;
@@ -59,7 +59,7 @@ export function RemarcadoPeloCliente({
   em: string | null | undefined;
   por: string | null | undefined;
   /** Fuso da loja (shops.timezone). */
-  fuso?: string;
+  fuso: string;
 }) {
   if (status === "canceled" || !em || por) return null;
   return (

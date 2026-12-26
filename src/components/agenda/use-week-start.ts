@@ -1,12 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  FUSO_PLATAFORMA,
-  diaDaSemana,
-  hojeNaLoja,
-  instanteNaLoja,
-  rotuloDia,
-  somarDias,
-} from "@/lib/shop-clock";
+import { diaDaSemana, hojeNaLoja, instanteNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
 
 /** Domingo da semana do dia (data pura, relógio da loja). */
 function domingoDe(dataISO: string): string {
@@ -20,7 +13,7 @@ function domingoDe(dataISO: string): string {
  * Extraído do arquivo do componente para satisfazer
  * `react-refresh/only-export-components`.
  */
-export function useWeekStart(fuso: string = FUSO_PLATAFORMA) {
+export function useWeekStart(fuso: string) {
   const [inicio, setInicio] = useState<string>(() => domingoDe(hojeNaLoja(new Date(), fuso)));
   // o fuso chega depois (a loja carrega) ou muda (troca de loja): quem estava na semana de hoje
   // continua na de hoje, agora pelo relógio novo; a semana escolhida à mão não se mexe

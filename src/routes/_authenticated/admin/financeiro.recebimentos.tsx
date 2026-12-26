@@ -1,4 +1,4 @@
-import { hojeNaLoja } from "@/lib/shop-clock";
+import { hojeNaLoja, relogioDaLoja } from "@/lib/shop-clock";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -80,7 +80,7 @@ function AdminRecebimentosPage() {
 
   function exportCsv() {
     baixarCsv(
-      `recebimentos-${hojeNaLoja(new Date(), shop?.timezone)}.csv`,
+      `recebimentos-${hojeNaLoja(new Date(), relogioDaLoja(shop))}.csv`,
       csvDosRecebimentos(visible),
     );
   }
@@ -226,7 +226,7 @@ function AdminRecebimentosPage() {
                       {p.customer ?? "Cliente não identificado"}
                     </div>
                     <div className="text-xs text-muted-foreground truncate">
-                      {formatDateTimeLocal(p.date, shop?.timezone)}
+                      {formatDateTimeLocal(p.date, relogioDaLoja(shop))}
                       {p.paymentMethod ? ` • ${rotuloMetodoPagamento(p.paymentMethod)}` : ""}
                     </div>
                   </div>

@@ -232,7 +232,7 @@ describe("textos do bloqueio", () => {
   });
 
   it("rótulo do período em cada formato", () => {
-    const r = rotuloDoPeriodo;
+    const r = (de: string, ate: string) => rotuloDoPeriodo(de, ate, "America/Sao_Paulo");
     expect(r("2027-01-05T03:00:00Z", "2027-01-20T03:00:00Z")).toBe(
       "05/01/2027 a 19/01/2027, dia inteiro",
     );
@@ -268,13 +268,16 @@ describe("bloqueio na grade do dia", () => {
 
   it("no meio das férias ocupa o dia inteiro da grade, e só ele", () => {
     for (const dia of ["2027-01-05", "2027-01-12", "2027-01-19"]) {
-      expect(faixaDoBloqueio(ferias, dia, 9, ALTURA)).toEqual({ top: 0, height: ALTURA });
+      expect(faixaDoBloqueio(ferias, dia, 9, ALTURA, "America/Sao_Paulo")).toEqual({
+        top: 0,
+        height: ALTURA,
+      });
     }
   });
 
   it("na véspera e no dia da volta não desenha nada", () => {
-    expect(faixaDoBloqueio(ferias, "2027-01-04", 9, ALTURA)).toBeNull();
-    expect(faixaDoBloqueio(ferias, "2027-01-20", 9, ALTURA)).toBeNull();
+    expect(faixaDoBloqueio(ferias, "2027-01-04", 9, ALTURA, "America/Sao_Paulo")).toBeNull();
+    expect(faixaDoBloqueio(ferias, "2027-01-20", 9, ALTURA, "America/Sao_Paulo")).toBeNull();
   });
 
   it("na loja de Manaus a faixa segue o relógio de lá", () => {
@@ -287,7 +290,10 @@ describe("bloqueio na grade do dia", () => {
 
   it("almoço: a posição de sempre", () => {
     const almoco = { starts_at: "2027-01-05T15:00:00Z", ends_at: "2027-01-05T16:00:00Z" };
-    expect(faixaDoBloqueio(almoco, "2027-01-05", 9, ALTURA)).toEqual({ top: 3 * 96, height: 96 });
+    expect(faixaDoBloqueio(almoco, "2027-01-05", 9, ALTURA, "America/Sao_Paulo")).toEqual({
+      top: 3 * 96,
+      height: 96,
+    });
   });
 });
 

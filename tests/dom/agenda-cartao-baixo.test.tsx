@@ -11,6 +11,7 @@ const desenhar = (minutos: number, notes: string | null = null) => {
   const inicio = new Date("2031-11-10T12:00:00.000Z");
   render(
     <TimelineDay
+      fuso="America/Sao_Paulo"
       date="2031-11-10"
       professionals={[{ id: "prof-1", name: "Bia" }]}
       appointments={[

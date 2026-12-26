@@ -10,12 +10,21 @@
  * aritmética de calendário em UTC (data pura → dia da semana, soma de dias),
  * que não dependem do fuso de quem roda o código.
  *
- * Fuso: contrato atual é `America/Sao_Paulo` para toda loja (migração
- * 20261124001480). Onde o fuso da loja já estiver carregado, passe-o.
+ * O fuso é sempre dito por quem chama (não há padrão): o da loja (`shops.timezone`) ou, no que é da
+ * plataforma, FUSO_PLATAFORMA. `tests/unit/fechadura-do-fuso.test.ts` varre o `src` e cobra isso.
  */
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 
 export { DEFAULT_TZ as FUSO_PLATAFORMA };
+
+/**
+ * O relógio da loja da tela. Enquanto a loja carrega (null) não há dado dela para mostrar; as contas de "hoje"
+ * feitas nesse intervalo usam o relógio da plataforma e são refeitas quando ela chega. A coluna é exigida no
+ * tipo: uma leitura que esqueceu de pedir `timezone` não compila.
+ */
+export function relogioDaLoja(shop: { timezone: string } | null | undefined): string {
+  return shop?.timezone ?? DEFAULT_TZ;
+}
 
 const DATA_PURA = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -55,7 +64,7 @@ function partes(dataISO: string): [number, number, number] {
 }
 
 /** Dia de calendário ("2026-11-27") do instante, no fuso dado. */
-export function diaNaLoja(instante: Date | string | number, fuso: string = DEFAULT_TZ): string {
+export function diaNaLoja(instante: Date | string | number, fuso: string): string {
   // por partes: o formato padrão de um locale não é contrato (varia por ICU)
   const p = formatadorCompleto(fuso).formatToParts(new Date(instante));
   const v = (t: string) => p.find((x) => x.type === t)?.value ?? "";
@@ -63,7 +72,7 @@ export function diaNaLoja(instante: Date | string | number, fuso: string = DEFAU
 }
 
 /** Hoje na loja ("2026-11-27"). */
-export function hojeNaLoja(agora: Date = new Date(), fuso: string = DEFAULT_TZ): string {
+export function hojeNaLoja(agora: Date, fuso: string): string {
   return diaNaLoja(agora, fuso);
 }
 
@@ -110,7 +119,7 @@ function deslocamentoMin(instante: number, fuso: string): number {
  * Instante de "dataISO hh:mm" no relógio da loja (ex.: o início do dia na
  * loja, para consultar agendamentos). Não usa o fuso de quem roda o código.
  */
-export function instanteNaLoja(dataISO: string, hhmm: string, fuso: string = DEFAULT_TZ): Date {
+export function instanteNaLoja(dataISO: string, hhmm: string, fuso: string): Date {
   const [a, m, d] = partes(dataISO);
   // hora 0–23 e minuto 0–59 (sem rolar 10:75 para 11:15)
   const hm = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(hhmm);
@@ -127,11 +136,7 @@ export function instanteNaLoja(dataISO: string, hhmm: string, fuso: string = DEF
  * Instante de "dataISO + minutos desde a meia-noite" no relógio da loja (minutos
  * além de 24 h caem no dia seguinte). Usado pela grade da Agenda.
  */
-export function instanteNaLojaMinutos(
-  dataISO: string,
-  minutos: number,
-  fuso: string = DEFAULT_TZ,
-): Date {
+export function instanteNaLojaMinutos(dataISO: string, minutos: number, fuso: string): Date {
   if (!Number.isInteger(minutos)) throw new Error(`minutos inválidos: ${minutos}`);
   const dias = Math.floor(minutos / 1440);
   const resto = minutos - dias * 1440;
@@ -154,7 +159,7 @@ export function rotuloDia(
 }
 
 /** Hora local (0–23) do instante, no fuso dado. */
-export function horaNaLoja(instante: Date | string | number, fuso: string = DEFAULT_TZ): number {
+export function horaNaLoja(instante: Date | string | number, fuso: string): number {
   const parte = formatadorCompleto(fuso)
     .formatToParts(new Date(instante))
     .find((p) => p.type === "hour");
@@ -165,7 +170,7 @@ export function horaNaLoja(instante: Date | string | number, fuso: string = DEFA
 }
 
 /** "HH:MM" (24 h) do instante, no fuso dado. */
-export function horarioNaLoja(instante: Date | string | number, fuso: string = DEFAULT_TZ): string {
+export function horarioNaLoja(instante: Date | string | number, fuso: string): string {
   const p = formatadorCompleto(fuso).formatToParts(new Date(instante));
   const v = (t: string) => p.find((x) => x.type === t)?.value ?? "";
   const h = Number(v("hour"));

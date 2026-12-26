@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
   sync: vi.fn(),
 }));
 const fixos = vi.hoisted(() => ({
-  loja: { id: "loja-a" },
+  loja: { id: "loja-a", timezone: "America/Sao_Paulo" },
   contextos: [{ kind: "admin", shopId: "loja-a", role: "owner", key: "admin:loja-a" }],
 }));
 const ANA = {

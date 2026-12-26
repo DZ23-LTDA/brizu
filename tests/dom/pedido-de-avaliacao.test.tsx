@@ -69,12 +69,19 @@ describe("quem vê o quê", () => {
 
   it("sem marca ou atendimento não concluído, nada aparece", () => {
     const a = render(
-      <PedidoDeAvaliacao appointmentId="ag-1" status="completed" pedidoEm={null} podePedirDeNovo />,
+      <PedidoDeAvaliacao
+        fuso="America/Sao_Paulo"
+        appointmentId="ag-1"
+        status="completed"
+        pedidoEm={null}
+        podePedirDeNovo
+      />,
     );
     expect(a.container.innerHTML).toBe("");
     a.unmount();
     const b = render(
       <PedidoDeAvaliacao
+        fuso="America/Sao_Paulo"
         appointmentId="ag-1"
         status="confirmed"
         pedidoEm={MARCA}

@@ -1,0 +1,229 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+/*
+ * Fechadura do fuso (R62): hora de loja sai no relógio da loja. O `src` é lido pela árvore do TypeScript e cada
+ * jeito de escapar disso só passa nos arquivos listados aqui, com o motivo. Arquivo que deixou de precisar da
+ * exceção também reprova: a lista não envelhece.
+ *
+ * Limite: a leitura é da forma do código. O fuso que vai errado por uma variável é o tsc que barra, porque todo
+ * parâmetro de fuso é `string` obrigatório.
+ */
+const RAIZ = join(__dirname, "../../src");
+
+type Regra =
+  | "relogio-da-plataforma"
+  | "relogio-do-aparelho"
+  | "data-de-calendario"
+  | "fuso-opcional";
+
+const EXCECOES: Record<Regra, Record<string, string>> = {
+  // cita FUSO_PLATAFORMA, DEFAULT_TZ ou "America/Sao_Paulo"
+  "relogio-da-plataforma": {
+    "lib/comum/datetime.ts": "define o fuso da plataforma e a reserva do fuso inválido",
+    "lib/shop-clock.ts": "reexporta, e usa enquanto a loja da tela carrega",
+    "lib/loja/fuso-da-loja.ts": "nomes dos fusos e a comparação com o de Brasília",
+    "components/blog/blog-post-card.tsx": "blog da plataforma",
+    "routes/blog.$slug.tsx": "blog da plataforma",
+    "lib/conteudo/blog.server.ts": "blog da plataforma",
+    "components/shop/shop-reviews.tsx": "data de publicação das avaliações, pública",
+    "lib/conta/passkeys-aviso.server.ts": "aviso de segurança da conta, sem loja",
+    "lib/financeiro/billing/checkout-do-plano.server.ts": "cobrança do plano",
+    "lib/financeiro/billing/lembretes-cobranca.server.ts": "cobrança do plano",
+    "lib/lgpd/datas.ts": "pedidos LGPD, da plataforma",
+    "lib/loja/tem-horario-pagina.ts": "busca em várias lojas: o dia escolhido é o da plataforma",
+    "lib/loja/tem-horario.ts": "busca em várias lojas: o dia escolhido é o da plataforma",
+    "lib/sofia/sofia-barber.server.ts": "troca o fuso escrito no texto padrão pelo da loja",
+    "lib/sofia/sofia-relationship-dashboard.functions.ts": "painel da plataforma",
+    "lib/plataforma/licencas.server.ts": "contagem de licenças, painel da plataforma",
+    "lib/sofia/teto-da-ia.ts": "teto mensal da IA, da plataforma",
+    "routes/_authenticated/platform.remocoes-do-catalogo.tsx": "painel da plataforma",
+    "routes/api/sofia/chat.ts": "conversa da plataforma, sem loja",
+  },
+  // data formatada sem timeZone: sai no relógio de quem olha
+  "relogio-do-aparelho": {
+    "components/platform/emitir-convite.tsx": "painel da plataforma",
+    "components/ui/calendar.tsx": "dia de calendário do seletor",
+    "lib/cliente/fuso-da-loja.ts": "lê o fuso do aparelho",
+    "lib/conta/passkeys-tela.ts": "chaves de acesso da conta, sem loja",
+    "routes/_authenticated/admin/blog.tsx": "blog da plataforma",
+    "routes/_authenticated/platform.barbershops.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.billing.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.customer-success.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.errors.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.health.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.imports.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.notifications.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.security.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.sofia-qualidade.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.sofia-recomendacoes.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.sofia.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.users.tsx": "painel da plataforma",
+    "routes/ativar.$token.tsx": "convite da plataforma",
+    "routes/index.tsx": "novidades publicadas na página inicial",
+  },
+  // getDay(), getDate(), setHours()...: dependem do relógio de quem roda
+  "data-de-calendario": {
+    "components/booking-wizard/BookingWizardSteps.tsx": "dias ao meio-dia (hojeNoFuso)",
+    "components/booking-wizard/decisoes-do-assistente.ts": "dias ao meio-dia (hojeNoFuso)",
+    "components/booking-wizard/horarios-adiantados.ts": "dias ao meio-dia (hojeNoFuso)",
+    "components/public/public-footer.tsx": "ano do rodapé",
+    "lib/comum/data-do-rascunho.ts": "dias ao meio-dia",
+    "lib/comum/datetime.ts": "dias ao meio-dia",
+    "lib/lgpd/arquivo-do-titular.ts": "nome do arquivo baixado, no dia de quem baixa",
+    "routes/agendar.$shopSlug.tsx": "dias ao meio-dia (hojeNoFuso)",
+  },
+  // parâmetro ou propriedade de fuso com padrão ou que dá para esquecer
+  "fuso-opcional": {
+    "routes/api/public/evolution-webhook/$instanceId.ts":
+      "resposta do banco, conferida antes do uso",
+    "lib/comum/datetime.ts": "fusoValido: é quem trata o fuso ausente",
+    "lib/cliente/fuso-da-loja.ts": "loja não lida: vale o relógio do aparelho, nunca Brasília",
+    "lib/comum/data-do-rascunho.ts": "sem fuso, o rascunho não pula para a confirmação",
+    "lib/atendimento/pedidos-de-avaliacao.ts": "sem fuso, o pedido não sai",
+    "lib/availability.server.ts": "omitido, o motor lê a loja; vazio, não oferece horário",
+    "lib/google/google-calendar.server.ts": "evento do Google, conferido antes do uso",
+    "lib/sofia/sofia-briefing-builder.server.ts": "sem fuso, a Sofia não fala de hoje",
+  },
+};
+
+const NOME_DE_FUSO = /^(fuso|fusoDaLoja|tz|timezone|timeZone)$/;
+const PARTES = /^(get|set)(Hours|Minutes|Day|Date|Month|FullYear)$/;
+const OPCOES_DE_DATA = /day|month|year|hour|minute|weekday|dateStyle|timeStyle/;
+
+/** Está na forma de uma resposta lida com `as { ... }`? Ali a coluna pode faltar, e quem lê confere. */
+function lidoComAs(no: ts.Node): boolean {
+  for (let n = no.parent; n; n = n.parent) {
+    if (ts.isAsExpression(n)) return true;
+    if (!ts.isTypeNode(n) && !ts.isPropertySignature(n)) return false;
+  }
+  return false;
+}
+
+/** As regras que um arquivo quebra, com a linha. */
+function infracoes(nome: string, texto: string): Array<{ regra: Regra; linha: number }> {
+  const fonte = ts.createSourceFile(
+    nome,
+    texto,
+    ts.ScriptTarget.Latest,
+    true,
+    nome.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const achadas: Array<{ regra: Regra; linha: number }> = [];
+  const anotar = (regra: Regra, no: ts.Node) =>
+    achadas.push({
+      regra,
+      linha: fonte.getLineAndCharacterOfPosition(no.getStart()).line + 1,
+    });
+  const visitar = (no: ts.Node): void => {
+    if (ts.isImportDeclaration(no)) {
+      // importar com outro nome esconderia o uso
+      const nomes = no.importClause?.namedBindings;
+      if (nomes && ts.isNamedImports(nomes))
+        for (const e of nomes.elements)
+          if (e.propertyName && /^(FUSO_PLATAFORMA|DEFAULT_TZ)$/.test(e.propertyName.getText()))
+            anotar("relogio-da-plataforma", e);
+      return;
+    }
+    if (
+      (ts.isIdentifier(no) && /^(FUSO_PLATAFORMA|DEFAULT_TZ)$/.test(no.text)) ||
+      (ts.isStringLiteralLike(no) && no.text === "America/Sao_Paulo") ||
+      ((ts.isTemplateHead(no) || ts.isTemplateMiddleOrTemplateTail(no)) &&
+        no.text.includes("America/Sao_Paulo"))
+    )
+      anotar("relogio-da-plataforma", no);
+    if (
+      (ts.isParameter(no) || ts.isPropertySignature(no) || ts.isBindingElement(no)) &&
+      ts.isIdentifier(no.name) &&
+      NOME_DE_FUSO.test(no.name.text) &&
+      !lidoComAs(no) &&
+      ((!ts.isBindingElement(no) && no.questionToken) ||
+        (!ts.isBindingElement(no) && /\bundefined\b/.test(no.type?.getText() ?? "")) ||
+        (!ts.isPropertySignature(no) && no.initializer))
+    )
+      anotar("fuso-opcional", no);
+    if (
+      (ts.isCallExpression(no) || ts.isNewExpression(no)) &&
+      ts.isPropertyAccessExpression(no.expression)
+    ) {
+      const metodo = no.expression.name.text;
+      const opcoes = no.arguments?.[1]?.getText() ?? "";
+      const comFuso = /timeZone/.test(no.arguments?.[1] ? opcoes : "");
+      const deData =
+        /^toLocale(Date|Time)String$/.test(metodo) ||
+        metodo === "DateTimeFormat" ||
+        (metodo === "toLocaleString" &&
+          (/new Date\(|\.date$/.test(no.expression.expression.getText()) ||
+            /^date$/.test(no.expression.expression.getText()) ||
+            OPCOES_DE_DATA.test(opcoes) ||
+            // opções vindas de fora da chamada: não dá para ver o fuso
+            (!!no.arguments?.[1] && !ts.isObjectLiteralExpression(no.arguments[1]))));
+      if (deData && !comFuso) anotar("relogio-do-aparelho", no);
+      if (PARTES.test(metodo)) anotar("data-de-calendario", no);
+    }
+    ts.forEachChild(no, visitar);
+  };
+  visitar(fonte);
+  return achadas;
+}
+
+function arquivos(pasta: string): string[] {
+  return readdirSync(pasta, { withFileTypes: true }).flatMap((e) => {
+    const caminho = join(pasta, e.name);
+    if (e.isDirectory()) return arquivos(caminho);
+    return /\.tsx?$/.test(e.name) ? [caminho] : [];
+  });
+}
+
+describe("fechadura do fuso", () => {
+  it("nenhum arquivo do src escapa do relógio da loja fora da lista, e a lista não tem sobra", () => {
+    const usadas = new Set<string>();
+    const fora: string[] = [];
+    for (const caminho of arquivos(RAIZ)) {
+      const nome = relative(RAIZ, caminho).replaceAll("\\", "/");
+      // arquivos gerados
+      if (nome === "integrations/supabase/types.ts" || nome === "routeTree.gen.ts") continue;
+      for (const { regra, linha } of infracoes(nome, readFileSync(caminho, "utf8"))) {
+        if (nome in EXCECOES[regra]) usadas.add(`${regra}: ${nome}`);
+        else fora.push(`${regra}: src/${nome}:${linha}`);
+      }
+    }
+    expect(fora).toEqual([]);
+    const listadas = Object.entries(EXCECOES).flatMap(([regra, lista]) =>
+      Object.keys(lista).map((nome) => `${regra}: ${nome}`),
+    );
+    expect(listadas.filter((l) => !usadas.has(l))).toEqual([]);
+  }, 60_000);
+
+  it.each<[Regra, string]>([
+    ["relogio-da-plataforma", 'const h = horarioNaLoja(i, "America/Sao_Paulo");'],
+    ["relogio-da-plataforma", "const f = shop?.timezone ?? FUSO_PLATAFORMA;"],
+    ["relogio-da-plataforma", "const f = shop.timezone || DEFAULT_TZ;"],
+    ["relogio-do-aparelho", 'new Date(i).toLocaleTimeString("pt-BR");'],
+    ["relogio-do-aparelho", 'new Date(i).toLocaleString("pt-BR", { hour: "2-digit" });'],
+    ["relogio-do-aparelho", 'new Intl.DateTimeFormat("pt-BR", { day: "2-digit" });'],
+    ["data-de-calendario", "const d = new Date(i).getDay();"],
+    ["data-de-calendario", "agora.setHours(0, 0, 0, 0);"],
+    ["fuso-opcional", "function hora(i: string, fuso?: string) {}"],
+    ["fuso-opcional", 'function hora(i: string, tz: string = "UTC") {}'],
+    ["fuso-opcional", "function Tela({ fuso = padrao }: { fuso: string }) {}"],
+    ["fuso-opcional", "type Props = { fuso?: string };"],
+    ["fuso-opcional", "type Props = { fuso: string | undefined };"],
+    ["relogio-da-plataforma", 'import { DEFAULT_TZ as TZ } from "@/lib/comum/datetime";'],
+    ["relogio-do-aparelho", 'i.toLocaleString("pt-BR", OPCOES);'],
+  ])("pega %s em: %s", (regra, codigo) => {
+    expect(infracoes("exemplo.tsx", codigo).map((i) => i.regra)).toEqual([regra]);
+  });
+
+  it.each([
+    "function hora(i: string, fuso: string) {}",
+    'new Date(i).toLocaleDateString("pt-BR", { timeZone: fuso });',
+    'const n = total.toLocaleString("pt-BR");',
+    "const d = data.getUTCDay();",
+    "const f = (loja as { timezone?: string | null } | null)?.timezone;",
+  ])("não acusa: %s", (codigo) => {
+    expect(infracoes("exemplo.ts", codigo)).toEqual([]);
+  });
+});

@@ -117,9 +117,9 @@ async function lerCandidatos(
       if (fora.has(a.shop_id) || cheias.has(a.shop_id)) continue;
       if (!dentroDoHorarioDeEnvio(agora, a.shops?.timezone)) {
         fora.add(a.shop_id);
-        // fuso inválido não pode passar por "fora do horário" sem aviso: ninguém receberia o pedido
+        // sem fuso utilizável, não pode passar por "fora do horário" sem aviso: ninguém receberia o pedido
         if (Number.isNaN(horaNoFusoDaLoja(agora, a.shops?.timezone))) {
-          logger.warn("[review-requests] fuso da loja inválido: o pedido não sai", {
+          logger.warn("[review-requests] fuso da loja inválido ou ausente: o pedido não sai", {
             shopId: a.shop_id,
           });
         }

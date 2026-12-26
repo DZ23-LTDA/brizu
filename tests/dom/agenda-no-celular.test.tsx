@@ -10,7 +10,7 @@ import { hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  loja: { id: "loja-a", name: "Loja A" },
+  loja: { id: "loja-a", timezone: "America/Sao_Paulo", name: "Loja A" },
   status: vi.fn(),
   registrar: vi.fn(),
   previa: vi.fn(),
@@ -25,7 +25,11 @@ const mocks = vi.hoisted(() => ({
 // fuso do processo: com TZ=UTC entre 21h e 24h de Brasília, new Date().setHours(15)
 // caía no dia SEGUINTE da loja e a Semana mostrava "hoje" sem atendimentos.
 function hojeAsQuinzeNaLoja() {
-  const inicio = instanteNaLoja(hojeNaLoja(), "15:00");
+  const inicio = instanteNaLoja(
+    hojeNaLoja(new Date(), "America/Sao_Paulo"),
+    "15:00",
+    "America/Sao_Paulo",
+  );
   return { inicio, fim: new Date(inicio.getTime() + 30 * 60000) };
 }
 const { inicio, fim } = hojeAsQuinzeNaLoja();

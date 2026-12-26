@@ -7,7 +7,7 @@ type Chamada = { fn: string; data: Record<string, unknown> };
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  shop: { id: "shop-a" } as { id: string; timezone?: string } | null,
+  shop: { id: "shop-a", timezone: "America/Sao_Paulo" } as { id: string; timezone?: string } | null,
   espera: [] as unknown[],
   faltas: [] as unknown[],
   chamadas: [] as Chamada[],

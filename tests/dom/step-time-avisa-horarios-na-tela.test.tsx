@@ -25,6 +25,7 @@ const comHorario = {
 function abrir(onHorariosNaTela: () => void) {
   render(
     <StepTime
+      tz="America/Sao_Paulo"
       service={service as never}
       professional={profissional as never}
       professionals={[profissional as never]}

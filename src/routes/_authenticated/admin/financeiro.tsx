@@ -1,3 +1,4 @@
+import { dataPuraBR } from "@/lib/comum/format";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +14,6 @@ import {
   lerMesFinanceiro,
   type PaginaDeLancamentos,
 } from "@/lib/financeiro/livro-do-mes";
-import { formatDateBR } from "@/lib/comum/format";
 import { hojeNaLoja } from "@/lib/shop-clock";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -283,7 +283,7 @@ function FinanceiroGeral() {
             <div className="divide-y divide-border">
               {itens.map((l) => (
                 <div key={l.id} className="flex items-center gap-3 p-3">
-                  <div className="text-xs text-muted-foreground w-24">{formatDateBR(l.dia)}</div>
+                  <div className="text-xs text-muted-foreground w-24">{dataPuraBR(l.dia)}</div>
                   <div className="flex-1">
                     <div className="font-medium">{l.descricao || l.categoria || "—"}</div>
                     <div className="text-xs text-muted-foreground">

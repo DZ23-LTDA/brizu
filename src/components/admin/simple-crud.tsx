@@ -46,6 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 type FieldDef =
   | {
@@ -125,7 +126,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
 }: SimpleCrudProps<T>) {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   // o campo de data e hora e as colunas falam o relógio da loja, não o do aparelho
-  const fuso = shop?.timezone;
+  const fuso = relogioDaLoja(shop);
   // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
   // exibido nem clicável, nem no intervalo antes da carga da B (derivado no render)
   const [carga, setCarga] = useState<{ loja: string | null; linhas: Row[]; total: number }>({
@@ -762,7 +763,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   );
 }
 
-function renderDefault(v: unknown, fuso: string | undefined, campo?: FieldDef): React.ReactNode {
+function renderDefault(v: unknown, fuso: string, campo?: FieldDef): React.ReactNode {
   if (v === null || v === undefined || v === "")
     return <span className="text-muted-foreground">Não informado</span>;
   if (typeof v === "boolean")

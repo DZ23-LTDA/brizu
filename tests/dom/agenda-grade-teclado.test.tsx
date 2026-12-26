@@ -41,7 +41,7 @@ function montar(
     onApptClick: aoClicarAtendimento,
     ...opcoes,
   };
-  const r = render(<TimelineDay {...props} />);
+  const r = render(<TimelineDay fuso="America/Sao_Paulo" {...props} />);
   return { r, props, aoClicarSlot, aoClicarAtendimento };
 }
 
@@ -165,7 +165,14 @@ describe("Grade da agenda por teclado", () => {
     expect(ultima.tabIndex).toBe(0);
     // outro dia, com expediente mais curto (só 2 quartos de hora): o índice 7 não existe mais
     r.rerender(
-      <TimelineDay {...props} date="2031-11-11" startHour={9} endHour={9.5} appointments={[]} />,
+      <TimelineDay
+        fuso="America/Sao_Paulo"
+        {...props}
+        date="2031-11-11"
+        startHour={9}
+        endHour={9.5}
+        appointments={[]}
+      />,
     );
     const comTab = screen.getAllByRole("gridcell").filter((c) => c.tabIndex === 0);
     expect(comTab).toHaveLength(1);
@@ -178,7 +185,14 @@ describe("Grade da agenda por teclado", () => {
     act(() => ultima.focus());
     expect(document.activeElement).toBe(ultima);
     r.rerender(
-      <TimelineDay {...props} date="2031-11-11" startHour={9} endHour={9.5} appointments={[]} />,
+      <TimelineDay
+        fuso="America/Sao_Paulo"
+        {...props}
+        date="2031-11-11"
+        startHour={9}
+        endHour={9.5}
+        appointments={[]}
+      />,
     );
     expect(document.activeElement).toBe(celula("Bia, 09:00, livre"));
   });
@@ -188,7 +202,9 @@ describe("Grade da agenda por teclado", () => {
     const meio = celula("Bia, 10:00, livre");
     act(() => meio.focus());
     expect(meio.getAttribute("aria-selected")).toBe("true");
-    r.rerender(<TimelineDay {...props} date="2031-11-11" appointments={[]} />);
+    r.rerender(
+      <TimelineDay fuso="America/Sao_Paulo" {...props} date="2031-11-11" appointments={[]} />,
+    );
     const comTab = screen.getAllByRole("gridcell").filter((c) => c.tabIndex === 0);
     expect(comTab).toHaveLength(1);
     expect(comTab[0]!.getAttribute("aria-label")).toBe("Bia, 09:00, livre");
@@ -200,6 +216,7 @@ describe("Grade da agenda por teclado", () => {
     const aoClicarAtendimento = vi.fn();
     render(
       <TimelineDay
+        fuso="America/Sao_Paulo"
         date="2031-11-10"
         professionals={[{ id: "prof-1", name: "Bia" }]}
         appointments={[OCUPA_0915]}

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatMoney } from "@/lib/comum/format";
 import { rotulo, TIPO_DE_CUPOM } from "@/lib/comum/rotulos";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/cupons")({
   component: CuponsPage,
@@ -70,7 +71,7 @@ function CuponsPage() {
             if (Number.isNaN(quando.getTime())) return "Data inválida";
             return (
               <span className="inline-flex flex-wrap items-center gap-2">
-                {formatDateTimeLocal(quando, shop?.timezone)}
+                {formatDateTimeLocal(quando, relogioDaLoja(shop))}
                 {quando.getTime() < Date.now() && <Badge variant="outline">Vencido</Badge>}
               </span>
             );

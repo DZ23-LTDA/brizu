@@ -32,6 +32,7 @@ import {
   type IndicadorDoCliente,
   type Segmento,
 } from "@/lib/clientes/clientes-da-loja";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/clientes")({
   component: ClientsPage,
@@ -529,7 +530,7 @@ function ClientsPage() {
                       {l.segment === null && l.ltv === null ? (
                         <SemDado />
                       ) : (
-                        dataCurta(l.lastVisit, shop?.timezone)
+                        dataCurta(l.lastVisit, relogioDaLoja(shop))
                       )}
                     </td>
                     <td className="py-3 pr-4 text-right tabular-nums">
@@ -651,7 +652,7 @@ function ClientsPage() {
                       {l.segment === null && l.ltv === null ? (
                         <SemDado />
                       ) : (
-                        dataCurta(l.lastVisit, shop?.timezone)
+                        dataCurta(l.lastVisit, relogioDaLoja(shop))
                       )}
                     </dd>
                   </dl>

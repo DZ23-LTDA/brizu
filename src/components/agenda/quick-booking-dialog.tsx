@@ -1,5 +1,5 @@
 import { formatMoney } from "@/lib/comum/format";
-import { FUSO_PLATAFORMA, dataValida, instanteNaLoja, rotuloDia } from "@/lib/shop-clock";
+import { dataValida, instanteNaLoja, rotuloDia } from "@/lib/shop-clock";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,7 +86,7 @@ export function QuickBookingDialog({
   professionals,
   onProfessionalChange,
   telefoneInicial,
-  fuso = FUSO_PLATAFORMA,
+  fuso,
 }: {
   open: boolean;
   onOpenChange: (b: boolean) => void;
@@ -104,7 +104,7 @@ export function QuickBookingDialog({
   /** Aberto a partir de um alerta humano: já procura o telefone e, sem ficha, oferece cadastrar. */
   telefoneInicial?: string | null;
   /** Fuso da loja (shops.timezone): o horário digitado é o do relógio dela. */
-  fuso?: string;
+  fuso: string;
 }) {
   const [services, setServices] = useState<ServiceLite[]>([]);
   // o escolhido vem preso à loja em que foi escolhido: em outra ele não existe,

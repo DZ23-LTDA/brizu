@@ -46,6 +46,7 @@ import {
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 /**
  * O pedido de venda leva a mesma chave até o servidor responder que ela terminou, mesmo saindo da tela
@@ -381,8 +382,8 @@ function PacotesVendidosPage() {
                   <div className="font-medium">{s.service_packages?.name ?? "Pacote"}</div>
                   <div className="text-sm text-muted-foreground">
                     Cliente: {s.clients?.name ?? "-"}, Comprado em{" "}
-                    {formatDateBR(s.purchased_at, shop?.timezone)}
-                    {s.expires_at && `, Vence ${formatDateBR(s.expires_at, shop?.timezone)}`}
+                    {formatDateBR(s.purchased_at, relogioDaLoja(shop))}
+                    {s.expires_at && `, Vence ${formatDateBR(s.expires_at, relogioDaLoja(shop))}`}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

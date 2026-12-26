@@ -1,3 +1,4 @@
+import { dataPuraBR } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { formatDateBR } from "@/lib/comum/format";
 import { lerRelatorio } from "@/lib/financeiro/relatorio";
 import {
   dataValida,
@@ -24,6 +24,7 @@ import {
   inicioDoMes,
   inicioDoMesSeguinte,
   somarDias,
+  relogioDaLoja,
 } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/relatorios")({
@@ -47,7 +48,7 @@ function RelatoriosPage() {
   const idAte = useId();
   // enquanto ninguém escolhe as datas, o mês corrente no relógio da loja (que carrega depois da tela)
   const [escolhido, setEscolhido] = useState<{ from: string; to: string } | null>(null);
-  const hoje = hojeNaLoja(new Date(), shop?.timezone);
+  const hoje = hojeNaLoja(new Date(), relogioDaLoja(shop));
   const { from, to } = escolhido ?? {
     from: inicioDoMes(hoje),
     to: somarDias(inicioDoMesSeguinte(hoje), -1),
@@ -79,7 +80,7 @@ function RelatoriosPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {/* o campo de data vazio (apagado) não vira "Invalid Date" */}
-            Desempenho de {from ? formatDateBR(from) : "…"} até {to ? formatDateBR(to) : "…"}
+            Desempenho de {from ? dataPuraBR(from) : "…"} até {to ? dataPuraBR(to) : "…"}
           </p>
         </div>
         <div className="flex gap-2 items-end">

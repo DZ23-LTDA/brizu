@@ -23,12 +23,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { formatDateTimeLocal, fusoValido } from "@/lib/comum/datetime";
+import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { CATALOG, type ProviderRow } from "@/lib/plataforma/integration-hub-catalog";
 import { listProviders } from "@/lib/plataforma/integration-hub.functions";
 import { lerSituacaoDosContatos } from "@/lib/clientes/google-contatos-situacao.functions";
 import type { SituacaoDosContatos } from "@/lib/clientes/google-contatos-situacao";
 import { cn } from "@/lib/utils";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/integracoes")({
   component: IntegrationCenterPage,
@@ -69,10 +70,10 @@ function providerLabel(kind: string, provider: string): string {
   return entries.find((e) => e.provider === provider)?.label ?? provider;
 }
 
-function formatChecked(iso: string | null, fuso: string | undefined): string {
+function formatChecked(iso: string | null, fuso: string): string {
   if (!iso) return "nunca verificada";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "nunca verificada" : formatDateTimeLocal(d, fusoValido(fuso));
+  return Number.isNaN(d.getTime()) ? "nunca verificada" : formatDateTimeLocal(d, fuso);
 }
 
 function IntegrationCenterPage() {
@@ -186,7 +187,7 @@ function IntegrationCenterPage() {
 
       <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
         <IntegrationCard
-          fuso={shop?.timezone}
+          fuso={relogioDaLoja(shop)}
           icon={<QrCode className="h-5 w-5" aria-hidden="true" />}
           name="WhatsApp Unificado"
           description="Envio de lembretes, confirmações e marketing via Evolution ou Meta API."
@@ -194,7 +195,7 @@ function IntegrationCenterPage() {
           action={<Link to="/admin/whatsapp">Painel WhatsApp</Link>}
         />
         <IntegrationCard
-          fuso={shop?.timezone}
+          fuso={relogioDaLoja(shop)}
           icon={<CalendarDays className="h-5 w-5" aria-hidden="true" />}
           name="Google Agenda"
           description="Cada profissional conecta a própria agenda para sincronizar compromissos e bloquear horários."
@@ -202,7 +203,7 @@ function IntegrationCenterPage() {
           action={<Link to="/admin/profissionais">Ver profissionais</Link>}
         />
         <IntegrationCard
-          fuso={shop?.timezone}
+          fuso={relogioDaLoja(shop)}
           icon={<Contact className="h-5 w-5" aria-hidden="true" />}
           name="Google Contatos"
           description="Cada cliente novo vira um contato na conta Google do dono da loja, com nome e telefone."
@@ -210,7 +211,7 @@ function IntegrationCenterPage() {
           action={<Link to="/admin/profissionais">Conectar em Profissionais</Link>}
         />
         <IntegrationCard
-          fuso={shop?.timezone}
+          fuso={relogioDaLoja(shop)}
           icon={<CreditCard className="h-5 w-5" aria-hidden="true" />}
           name="Pagamentos (Stripe)"
           description="Receba por cartão ou Pix pela conta Stripe da sua empresa."
@@ -218,7 +219,7 @@ function IntegrationCenterPage() {
           action={<Link to="/admin/configuracoes/recebimentos">Recebimentos</Link>}
         />
         <IntegrationCard
-          fuso={shop?.timezone}
+          fuso={relogioDaLoja(shop)}
           icon={<Bot className="h-5 w-5" aria-hidden="true" />}
           name="Sofia IA"
           description="Inteligência artificial para atendimento e análise de perfil."
@@ -233,7 +234,7 @@ function IntegrationCenterPage() {
           }
         />
         <IntegrationCard
-          fuso={shop?.timezone}
+          fuso={relogioDaLoja(shop)}
           icon={<Mail className="h-5 w-5" aria-hidden="true" />}
           name="E-mail Transacional"
           description="Notificações de sistema e recuperação de conta."
@@ -395,7 +396,7 @@ function IntegrationCard({
   action,
 }: {
   /** Fuso da loja (shops.timezone) para a data da última verificação. */
-  fuso: string | undefined;
+  fuso: string;
   icon: React.ReactNode;
   name: string;
   description: string;

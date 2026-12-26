@@ -6,6 +6,7 @@
  * ao assunto.
  */
 
+import { fusoValido } from "@/lib/comum/datetime";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
 
 export type TipoDeLembrete = "reminder_24h" | "reminder_2h";
@@ -18,7 +19,7 @@ export type DadosDoLembrete = {
   /** início do atendimento (ISO) */
   inicio: string;
   /** fuso do estabelecimento; fora do padrão cai em São Paulo */
-  fuso?: string | null;
+  fuso: string;
   endereco?: string | null;
   telefone?: string | null;
   /** nome de quem RECEBE, informado por ela (brizu_aviso_do_atendimento); só o primeiro nome vai */
@@ -31,8 +32,6 @@ export type DadosDoLembrete = {
 };
 
 export type EmailMontado = { subject: string; html: string; text: string };
-
-const FUSO_PADRAO = "America/Sao_Paulo";
 
 /** Escapa o que vai para dentro do HTML. */
 export function esc(texto: string): string {
@@ -86,16 +85,6 @@ export function curto(texto: string, maximo: number): string {
   return Array.from(texto).slice(0, maximo).join("").trim();
 }
 
-function fusoValido(fuso: string | null | undefined): string {
-  if (!fuso) return FUSO_PADRAO;
-  try {
-    new Intl.DateTimeFormat("pt-BR", { timeZone: fuso });
-    return fuso;
-  } catch {
-    return FUSO_PADRAO;
-  }
-}
-
 function partes(
   data: Date,
   fuso: string,
@@ -130,11 +119,7 @@ export type Quando = {
 };
 
 /** O mesmo "quando" do e-mail, para o aviso no aparelho (fuso fora do padrão cai em São Paulo). */
-export function quandoDoHorario(
-  inicio: string,
-  agora: Date,
-  fuso: string | null | undefined,
-): Quando {
+export function quandoDoHorario(inicio: string, agora: Date, fuso: string): Quando {
   return calcularQuando(new Date(inicio), agora, fusoValido(fuso));
 }
 

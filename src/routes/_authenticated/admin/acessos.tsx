@@ -40,6 +40,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/acessos")({
   component: AcessosPage,
@@ -198,7 +199,7 @@ function AcessosPage() {
         }
       : {
           titulo: "Remover o acesso desta pessoa?",
-          descricao: `Não foi possível identificar esta pessoa (${papel}, adicionada em ${formatDateBR(m.created_at, shop?.timezone)}). Ela deixa de entrar no painel da empresa.`,
+          descricao: `Não foi possível identificar esta pessoa (${papel}, adicionada em ${formatDateBR(m.created_at, relogioDaLoja(shop))}). Ela deixa de entrar no painel da empresa.`,
         };
   }
 
@@ -305,7 +306,7 @@ function AcessosPage() {
                     <div className="break-all text-sm font-medium">{c.email}</div>
                     <div className="text-xs text-muted-foreground">
                       {prazo > new Date()
-                        ? `Vale até ${prazo.toLocaleDateString("pt-BR")}`
+                        ? `Vale até ${formatDateBR(prazo, relogioDaLoja(shop))}`
                         : "Venceu sem resposta. Para tentar de novo, convide outra vez."}
                     </div>
                   </div>
@@ -349,7 +350,7 @@ function AcessosPage() {
                     <div className="truncate text-sm font-medium">{quem.titulo}</div>
                     <div className="truncate text-xs text-muted-foreground">{quem.contato}</div>
                     <div className="text-xs text-muted-foreground">
-                      Adicionado em {formatDateBR(m.created_at, shop?.timezone)}
+                      Adicionado em {formatDateBR(m.created_at, relogioDaLoja(shop))}
                     </div>
                   </div>
                   <Badge variant="secondary">{ROLE_LABEL[m.role] ?? m.role}</Badge>

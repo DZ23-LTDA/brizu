@@ -19,7 +19,7 @@ type Linha = { metodo: string | null; quantidade: number; liquido_cents: number 
 const mocks = vi.hoisted(() => ({
   // erro devolvido pela RPC (null = sucesso)
   erro: null as null | { code?: string; message: string },
-  loja: { id: "shop-a" } as null | { id: string; timezone?: string },
+  loja: { id: "shop-a", timezone: "America/Sao_Paulo" } as null | { id: string; timezone: string },
   carregandoLoja: false,
   linhas: [] as Array<{ metodo: string | null; quantidade: number; liquido_cents: number }>,
   // quantas comandas fechadas; null = uma por linha contada
@@ -85,7 +85,7 @@ const TRES_METODOS: Linha[] = [
 
 beforeEach(() => {
   mocks.erro = null;
-  mocks.loja = { id: "shop-a" };
+  mocks.loja = { id: "shop-a", timezone: "America/Sao_Paulo" };
   mocks.carregandoLoja = false;
   mocks.linhas = TRES_METODOS;
   mocks.semData = null;
@@ -232,8 +232,8 @@ describe("Pagamentos por método", () => {
     await waitFor(() =>
       expect(mocks.chamadas.at(-1)?.args).toEqual({
         _shop_id: "shop-a",
-        _inicio: instanteNaLoja("2026-11-01", "00:00").toISOString(),
-        _fim: instanteNaLoja("2026-12-01", "00:00").toISOString(),
+        _inicio: instanteNaLoja("2026-11-01", "00:00", "America/Sao_Paulo").toISOString(),
+        _fim: instanteNaLoja("2026-12-01", "00:00", "America/Sao_Paulo").toISOString(),
       }),
     );
   });
@@ -257,7 +257,7 @@ describe("Pagamentos por método", () => {
     fireEvent.change(screen.getByLabelText("Até"), { target: { value: "2027-01-02" } });
     expect(await screen.findByText("Escolha um período de até 1 ano.")).toBeTruthy();
     // nenhuma consulta com o período longo
-    const fimLongo = instanteNaLoja("2027-01-03", "00:00").toISOString();
+    const fimLongo = instanteNaLoja("2027-01-03", "00:00", "America/Sao_Paulo").toISOString();
     expect(mocks.chamadas.some((c) => c.args._fim === fimLongo)).toBe(false);
   });
 
@@ -268,7 +268,7 @@ describe("Pagamentos por método", () => {
     fireEvent.change(screen.getByLabelText("Até"), { target: { value: "2026-12-31" } });
     await waitFor(() =>
       expect(mocks.chamadas.at(-1)?.args._fim).toBe(
-        instanteNaLoja("2027-01-01", "00:00").toISOString(),
+        instanteNaLoja("2027-01-01", "00:00", "America/Sao_Paulo").toISOString(),
       ),
     );
     expect(screen.queryByText("Escolha um período de até 1 ano.")).toBeNull();

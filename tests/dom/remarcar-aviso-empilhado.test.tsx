@@ -42,6 +42,7 @@ describe("aviso do Google empilhado ao diálogo Remarcar", () => {
       .mockResolvedValueOnce({ data: { ok: true }, error: null });
     render(
       <RemarcarAtendimento
+        fuso="America/Sao_Paulo"
         appointmentId="ag-1"
         profissionalId="prof-1"
         lojaId="loja-1"
@@ -67,6 +68,7 @@ describe("aviso do Google empilhado ao diálogo Remarcar", () => {
     mocks.rpc.mockResolvedValue({ data: { ok: false, code: "CONFLITO_GOOGLE" }, error: null });
     render(
       <RemarcarAtendimento
+        fuso="America/Sao_Paulo"
         appointmentId="ag-1"
         profissionalId="prof-1"
         lojaId="loja-1"

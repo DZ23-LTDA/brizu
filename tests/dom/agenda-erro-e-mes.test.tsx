@@ -272,9 +272,13 @@ describe("Agenda: aba Mês", () => {
     });
     await screen.findByText("mapa do mês");
     const ultima = mocks.consultas.at(-1)!;
-    expect(ultima.gte).toBe(instanteNaLoja("2026-12-01", "00:00").toISOString());
+    expect(ultima.gte).toBe(
+      instanteNaLoja("2026-12-01", "00:00", "America/Sao_Paulo").toISOString(),
+    );
     expect(ultima.lte).toBe(
-      new Date(instanteNaLoja("2027-01-01", "00:00").getTime() - 1).toISOString(),
+      new Date(
+        instanteNaLoja("2027-01-01", "00:00", "America/Sao_Paulo").getTime() - 1,
+      ).toISOString(),
     );
     // a grade recebe o mês como data pura, o mesmo calendário da consulta
     expect(mocks.mes).toBe("2026-12-01");
@@ -282,7 +286,9 @@ describe("Agenda: aba Mês", () => {
     // trocar a data na aba Mês troca o mês lido
     fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2027-02-15" } });
     await waitFor(() =>
-      expect(mocks.consultas.at(-1)?.gte).toBe(instanteNaLoja("2027-02-01", "00:00").toISOString()),
+      expect(mocks.consultas.at(-1)?.gte).toBe(
+        instanteNaLoja("2027-02-01", "00:00", "America/Sao_Paulo").toISOString(),
+      ),
     );
     await waitFor(() => expect(mocks.mes).toBe("2027-02-01"));
   });

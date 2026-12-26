@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/comum/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
-import { DEFAULT_TZ, hojeNoFuso } from "@/lib/comum/datetime";
+import { hojeNoFuso } from "@/lib/comum/datetime";
 import { GRADE_DE_HORARIOS, TOQUE, ENTRADA_DA_ETAPA } from "./passos";
 import { porPeriodo } from "./periodos";
 import { AvatarDoProfissional } from "./AvatarDoProfissional";
@@ -124,11 +124,11 @@ export function StepDate({
   onPick,
   diasFechados = [],
   diasFechadosIncertos = false,
-  tz = DEFAULT_TZ,
+  tz,
 }: {
   date: Date | null;
   /** Fuso da loja: os dias oferecidos começam no "hoje" dela. */
-  tz?: string;
+  tz: string;
   onPick: (date: Date) => void;
   /** Dias da semana (0 = domingo) em que a loja não abre: aparecem desabilitados. */
   diasFechados?: readonly number[];
@@ -237,14 +237,14 @@ export function StepTime({
   adiantados,
   onOutraData,
   onHorariosNaTela,
-  tz = DEFAULT_TZ,
+  tz,
   diasFechados = [],
 }: {
   /** Leva para o próximo dia com horário, quando este não tem nenhum livre. */
   onOutraData?: (date: Date) => void;
   /** Avisa que a consulta do dia terminou (com ou sem horários): a banda ficou livre. */
   onHorariosNaTela?: () => void;
-  tz?: string;
+  tz: string;
   diasFechados?: readonly number[];
   adiantados?: HorariosAdiantados<RespostaDeHorarios>;
   service: Service;

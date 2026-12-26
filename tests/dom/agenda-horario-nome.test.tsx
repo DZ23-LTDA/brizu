@@ -28,6 +28,7 @@ describe("TimelineDay: células da grade", () => {
     const aoClicar = vi.fn();
     render(
       <TimelineDay
+        fuso="America/Sao_Paulo"
         date="2031-11-10"
         professionals={[{ id: "prof-1", name: "Bia" }]}
         appointments={[]}
@@ -51,6 +52,7 @@ describe("TimelineDay: células da grade", () => {
     const aoClicarAtendimento = vi.fn();
     render(
       <TimelineDay
+        fuso="America/Sao_Paulo"
         date="2031-11-10"
         professionals={[{ id: "prof-1", name: "Bia" }]}
         appointments={[AGENDAMENTO()]}
@@ -75,6 +77,7 @@ describe("TimelineDay: células da grade", () => {
   it("cancelado não ocupa o horário: a célula volta a ser livre", () => {
     render(
       <TimelineDay
+        fuso="America/Sao_Paulo"
         date="2031-11-10"
         professionals={[{ id: "prof-1", name: "Bia" }]}
         appointments={[AGENDAMENTO({ status: "canceled" })]}
@@ -90,6 +93,7 @@ describe("TimelineDay: células da grade", () => {
   it("sem ação de novo agendamento (só leitura): não há grade nem células anunciadas", () => {
     render(
       <TimelineDay
+        fuso="America/Sao_Paulo"
         date="2031-11-10"
         professionals={[{ id: "prof-1", name: "Bia" }]}
         appointments={[]}
@@ -112,6 +116,7 @@ describe("TimelineDay: células da grade", () => {
     const aoClicarSlot = vi.fn();
     render(
       <TimelineDay
+        fuso="America/Sao_Paulo"
         date="2031-11-10"
         professionals={[{ id: "prof-1", name: "Bia" }]}
         appointments={[

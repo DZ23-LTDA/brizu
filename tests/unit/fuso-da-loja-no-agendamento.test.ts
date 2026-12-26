@@ -65,7 +65,7 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
     expect(rascunhoComDataRuim(antigo, [2], "America/Sao_Paulo")).toBe(true);
     expect(rascunhoComDataRuim(antigo, [3], "America/Sao_Paulo")).toBe(false);
     // sem o fuso da loja (ainda carregando) ou sem horário, vale o dia gravado
-    expect(format(dataEfetivaDoRascunho(antigo)!, "yyyy-MM-dd")).toBe("2026-12-09");
+    expect(format(dataEfetivaDoRascunho(antigo, null)!, "yyyy-MM-dd")).toBe("2026-12-09");
     expect(
       format(dataEfetivaDoRascunho({ date: "2026-12-09" }, "America/Sao_Paulo")!, "yyyy-MM-dd"),
     ).toBe("2026-12-09");

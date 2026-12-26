@@ -6,7 +6,7 @@ type Resposta = { data?: unknown; count?: number | null; error: null | { message
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  shop: { id: "shop-a" } as { id: string } | null,
+  shop: { id: "shop-a", timezone: "America/Sao_Paulo" } as { id: string } | null,
   shopId: undefined as string | null | undefined,
   precisaEscolher: false,
   carregandoLoja: false,

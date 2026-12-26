@@ -48,7 +48,13 @@ const { AgendaSidePanel } = await import("@/components/agenda/agenda-side-panel"
 
 function renderizar() {
   render(
-    <AgendaSidePanel shopId="loja-a" date="2026-12-08" setDate={() => {}} appointments={[]} />,
+    <AgendaSidePanel
+      fuso="America/Sao_Paulo"
+      shopId="loja-a"
+      date="2026-12-08"
+      setDate={() => {}}
+      appointments={[]}
+    />,
   );
 }
 
@@ -69,7 +75,13 @@ describe("Painel lateral da agenda", () => {
     try {
       const setDate = vi.fn();
       const { container } = render(
-        <AgendaSidePanel shopId="loja-a" date="2026-12-08" setDate={setDate} appointments={[]} />,
+        <AgendaSidePanel
+          fuso="America/Sao_Paulo"
+          shopId="loja-a"
+          date="2026-12-08"
+          setDate={setDate}
+          appointments={[]}
+        />,
       );
       const dia = [...container.querySelectorAll("button")].find(
         (b) => b.textContent?.trim() === "15",
@@ -108,7 +120,13 @@ describe("Painel lateral da agenda", () => {
 
   it("sem loja: nada fica em 'Carregando…'", async () => {
     render(
-      <AgendaSidePanel shopId={undefined} date="2026-12-08" setDate={() => {}} appointments={[]} />,
+      <AgendaSidePanel
+        fuso="America/Sao_Paulo"
+        shopId={undefined}
+        date="2026-12-08"
+        setDate={() => {}}
+        appointments={[]}
+      />,
     );
     expect(await screen.findByText("Lista vazia.")).toBeTruthy();
     expect(screen.getByText("Nenhum horário livre.")).toBeTruthy();

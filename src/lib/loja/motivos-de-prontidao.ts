@@ -104,7 +104,7 @@ const TEXTO_DA_CARENCIA_SEM_DATA =
  */
 export function fimDaCarencia(
   planExpiresAt: string | null | undefined,
-  fuso: string | undefined,
+  fuso: string,
 ): string | null {
   if (!planExpiresAt) return null;
   const vencimento = new Date(planExpiresAt);
@@ -136,7 +136,7 @@ export function itensDeProntidao(
   faltas: readonly string[],
   estado: EstadoDoPlano | null | undefined,
   /** shops.timezone, para o dia do fim da carência */
-  fuso: string | undefined,
+  fuso: string,
   /** o vencimento do plano (shops.plan_expires_at), para dizer até quando vai a carência */
   planExpiresAt?: string | null,
 ): ItemDeProntidao[] {

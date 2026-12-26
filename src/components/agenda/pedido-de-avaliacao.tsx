@@ -36,7 +36,7 @@ export function PedidoDeAvaliacao({
   /** survey_sent_at: quando o pedido foi marcado (nulo: ainda não houve) */
   pedidoEm: string | null | undefined;
   podePedirDeNovo: boolean;
-  fuso?: string;
+  fuso: string;
   /** o pedido mudou a marca: a tela relê o atendimento */
   onPedido?: () => void;
 }) {

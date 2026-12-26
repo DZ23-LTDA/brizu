@@ -20,7 +20,7 @@ import { formatTimeBR, formatMoney } from "@/lib/comum/format";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { cn } from "@/lib/utils";
-import { hojeNaLoja, instanteNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
+import { hojeNaLoja, instanteNaLoja, rotuloDia, somarDias, relogioDaLoja } from "@/lib/shop-clock";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@tanstack/react-router";
@@ -73,7 +73,7 @@ const SEM_AGENDAMENTOS: ApptRow[] = [];
 
 function TodayOperationalPage() {
   const { shop } = useActiveShop({ kind: "admin" });
-  const fuso = shop?.timezone;
+  const fuso = relogioDaLoja(shop);
   // o dia é o da loja (não o do navegador nem o de Brasília) e vira sozinho à meia-noite dela:
   // o relógio só redesenha a tela quando o dia muda
   const dia = hojeNaLoja(new Date(), fuso);
@@ -410,7 +410,7 @@ function ApptOperationalCard({
   appt: ApptRow;
   shopId: string | undefined;
   /** Fuso da loja (shops.timezone) para toda hora do cartão. */
-  fuso: string | undefined;
+  fuso: string;
   onUpdate: (id: string, s: AppointmentStatus) => void;
   onCheckIn: (id: string) => void;
 }) {

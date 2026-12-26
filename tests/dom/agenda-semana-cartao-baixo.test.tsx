@@ -10,9 +10,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 afterEach(cleanup);
 
 const desenhar = (minutos: number, notes: string | null = null) => {
-  const inicio = instanteNaLoja("2026-12-07", "09:00");
+  const inicio = instanteNaLoja("2026-12-07", "09:00", "America/Sao_Paulo");
   render(
     <WeekView
+      fuso="America/Sao_Paulo"
       appointments={[
         {
           id: "a1",

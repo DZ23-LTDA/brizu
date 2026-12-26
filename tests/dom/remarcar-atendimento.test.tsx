@@ -77,6 +77,7 @@ const aoRemarcar = vi.fn();
 function montar() {
   return render(
     <RemarcarAtendimento
+      fuso="America/Sao_Paulo"
       appointmentId="ag-1"
       profissionalId="prof-1"
       lojaId="loja-1"
@@ -230,6 +231,7 @@ describe("Remarcar no detalhe", () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } });
     render(
       <RemarcarAtendimento
+        fuso="America/Sao_Paulo"
         appointmentId="ag-1"
         profissionalId="prof-1"
         lojaId="loja-1"
@@ -374,6 +376,7 @@ describe("Remarcar no detalhe", () => {
 function montarTroca() {
   return render(
     <RemarcarAtendimento
+      fuso="America/Sao_Paulo"
       trocar
       appointmentId="ag-1"
       profissionalId="prof-1"

@@ -7,14 +7,13 @@
  * Já aconteceu no worker de lembretes e estava em mais seis lugares que falam
  * direto com o cliente (push, confirmação e remarcação por WhatsApp).
  *
- * `DEFAULT_TZ` vale para 100% das lojas hoje (`shops.timezone` tem esse default
- * e nenhuma loja divergiu). Onde o fuso da loja já estiver carregado, passe-o:
- * o parâmetro existe justamente para não precisar de consulta extra.
+ * O fuso é obrigatório: o da loja (`shops.timezone`) ou, no que é da plataforma
+ * (cobrança do plano, blog), `DEFAULT_TZ` escrito por quem chama.
  */
 export const DEFAULT_TZ = "America/Sao_Paulo";
 
 /** "27/08/2026 14:30" */
-export function formatDateTimeLocal(iso: string | Date, tz: string = DEFAULT_TZ): string {
+export function formatDateTimeLocal(iso: string | Date, tz: string): string {
   return new Date(iso).toLocaleString("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
@@ -23,7 +22,7 @@ export function formatDateTimeLocal(iso: string | Date, tz: string = DEFAULT_TZ)
 }
 
 /** "14:30" */
-export function formatTimeLocal(iso: string | Date, tz: string = DEFAULT_TZ): string {
+export function formatTimeLocal(iso: string | Date, tz: string): string {
   return new Date(iso).toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
@@ -32,7 +31,7 @@ export function formatTimeLocal(iso: string | Date, tz: string = DEFAULT_TZ): st
 }
 
 /** "27/08/2026" */
-export function formatDateLocal(iso: string | Date, tz: string = DEFAULT_TZ): string {
+export function formatDateLocal(iso: string | Date, tz: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { timeZone: tz });
 }
 
@@ -51,7 +50,7 @@ export function fusoValido(tz: string | null | undefined): string {
 }
 
 /** "27/08/2026 às 14:30", no fuso da loja (resumo e confirmação do agendamento). */
-export function formatQuando(iso: string | Date, tz: string = DEFAULT_TZ): string {
+export function formatQuando(iso: string | Date, tz: string): string {
   const fuso = fusoValido(tz);
   return `${formatDateLocal(iso, fuso)} às ${formatTimeLocal(iso, fuso)}`;
 }
@@ -63,7 +62,7 @@ export function formatQuando(iso: string | Date, tz: string = DEFAULT_TZ): strin
  * Sem isso, um navegador em UTC às 23h de São Paulo já começaria pelo dia
  * seguinte da loja (TEC-15).
  */
-export function hojeNoFuso(tz: string = DEFAULT_TZ, agora: Date = new Date()): Date {
+export function hojeNoFuso(tz: string, agora: Date = new Date()): Date {
   // por partes, sem depender do formato que o ICU der a "en-CA"
   const partes = new Intl.DateTimeFormat("en-US", {
     timeZone: fusoValido(tz),

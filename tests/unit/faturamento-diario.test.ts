@@ -8,7 +8,8 @@ import { instanteNaLoja } from "@/lib/shop-clock";
 
 /* Início do painel (F14a, F14b, F27). */
 describe("faturamento por dia (F14b)", () => {
-  const em = (dia: string, hora: string) => instanteNaLoja(dia, hora).toISOString();
+  const em = (dia: string, hora: string) =>
+    instanteNaLoja(dia, hora, "America/Sao_Paulo").toISOString();
 
   it("agrupa pelo dia da loja, não pelo dia UTC", () => {
     // 22:30 em Brasília já é o dia seguinte em UTC

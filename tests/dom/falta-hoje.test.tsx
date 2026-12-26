@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
-  loja: { id: "loja-a" } as { id: string; timezone?: string } | null,
+  loja: { id: "loja-a", timezone: "America/Sao_Paulo" } as { id: string; timezone?: string } | null,
   faltas: [] as unknown[],
   atendimentoEm: null as string | null,
   status: vi.fn(),

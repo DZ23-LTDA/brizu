@@ -16,7 +16,7 @@ export function HistoricoSobDemanda({
   /** "Ana às 10:00 (Corte)": para o nome acessível do botão */
   descricao: string;
   /** Fuso da loja (shops.timezone) para a hora de cada linha. */
-  fuso?: string;
+  fuso: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const idDoPainel = useId();

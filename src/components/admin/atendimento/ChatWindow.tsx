@@ -140,7 +140,7 @@ function fileToBase64(file: File): Promise<string> {
 
 interface ChatWindowProps {
   /** shops.timezone: a hora de cada mensagem é a da loja */
-  fuso: string | undefined;
+  fuso: string;
   selectedConv: Conv;
   /** loja que a tela está operando: vai ao servidor junto com a conversa */
   shopId: string;

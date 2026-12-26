@@ -23,13 +23,7 @@ import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agenda
 import { logger } from "@/lib/infra/logger";
 import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
 import { carregarFontesAdiadas } from "@/lib/fontes-adiadas";
-import {
-  DEFAULT_TZ,
-  diaJaPassou,
-  formatTimeLocal,
-  fusoValido,
-  hojeNoFuso,
-} from "@/lib/comum/datetime";
+import { diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/comum/datetime";
 import { contatosDaLoja, enderecoEscrito } from "@/lib/loja/contato-loja";
 import { veioDoWhatsApp } from "@/lib/atendimento/origem-whatsapp";
 import { type Slot } from "@/lib/slots";
@@ -1356,7 +1350,7 @@ function BookingWizard() {
           professional={professional}
           date={date}
           slot={slot}
-          fuso={shop.timezone || DEFAULT_TZ}
+          fuso={fusoValido(shop.timezone)}
           trocas={trocas}
           bloqueado={enviando}
           profissionalPrimeiro={profissionalPrimeiro}
@@ -1450,7 +1444,7 @@ function BookingWizard() {
         {step === 3 && service && (
           <StepDate
             date={date}
-            tz={shop.timezone || DEFAULT_TZ}
+            tz={fusoValido(shop.timezone)}
             diasFechados={diasFechados}
             diasFechadosIncertos={dadosRota?.diasFechadosIncertos === true}
             onPick={escolherData}
@@ -1467,7 +1461,7 @@ function BookingWizard() {
             adiantados={horariosAdiantados}
             // a etapa de dados (com a validação) desce depois dos horários, sem disputar a banda
             onHorariosNaTela={adiantarPassoDeDadosQuandoOcioso}
-            tz={shop.timezone || DEFAULT_TZ}
+            tz={fusoValido(shop.timezone)}
             diasFechados={diasFechados}
             onOutraData={escolherData}
             onTrocarData={() => {
