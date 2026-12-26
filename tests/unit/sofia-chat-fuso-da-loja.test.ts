@@ -5,6 +5,8 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 // fuso de Brasília é recusado, e sem ler o relógio da loja a conversa não segue.
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  /** a sessão de quem conversa, quando enxerga menos que o servidor */
+  sessao: null as null | object,
   pedidos: [] as Array<{ system: string; tools: Record<string, unknown> }>,
 }));
 
@@ -14,7 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () =>
-    Object.assign(estado.sb!, {
+    Object.assign(estado.sessao ?? estado.sb!, {
       auth: { getUser: async () => ({ data: { user: { id: "u-1" } }, error: null }) },
     }),
 }));
@@ -64,20 +66,22 @@ function montar(timezone: string | null) {
     },
   );
 }
-const conversar = () =>
+const conversar = (context = "owner", threadId?: string) =>
   rota.options.server.handlers.POST({
     request: new Request("http://localhost/api/sofia/chat", {
       method: "POST",
       headers: { authorization: "Bearer x", "content-type": "application/json" },
       body: JSON.stringify({
         messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "oi" }] }],
-        context: "owner",
+        context,
+        threadId,
       }),
     }),
   });
 
 beforeEach(() => {
   estado.pedidos.length = 0;
+  estado.sessao = null;
 });
 
 describe("chat interno da Sofia no relógio da loja", () => {
@@ -101,6 +105,45 @@ describe("chat interno da Sofia no relógio da loja", () => {
       ).toMatchObject(recusa);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("cliente (que não lê shops pela sessão): a conversa segue no fuso da loja dele", async () => {
+    montar("America/Manaus");
+    const servidor = estado.sb!;
+    servidor.tabelas.clients!.push({
+      id: "ficha-1",
+      shop_id: servidor.tabelas.shops![0]!.id,
+      name: "Ana",
+      auth_user_id: "u-1",
+    });
+    servidor.tabelas.shop_members!.length = 0;
+    // a sessão do cliente: a RLS devolve shops vazia, sem erro
+    estado.sessao = {
+      ...servidor,
+      from: (t: string) => (t === "shops" ? makeSupabaseMock({ shops: [] }) : servidor).from(t),
+    };
+    expect((await conversar("customer")).status).toBe(200);
+    expect(estado.pedidos[0]!.system).toContain("no fuso America/Manaus");
+  });
+
+  it("falha de leitura da loja não fica guardada: a tentativa seguinte lê de novo", async () => {
+    vi.stubEnv("SOFIA_TURN_CACHE", "true");
+    try {
+      montar("America/Manaus");
+      const servidor = estado.sb!;
+      const conversa = "33333333-3333-4333-8333-333333333333";
+      const falha = makeSupabaseMock({}, { erros: { "shops.select": { message: "fora do ar" } } });
+      estado.sb = {
+        ...servidor,
+        from: (t: string) => (t === "shops" ? falha : servidor).from(t),
+      };
+      const caiu = await conversar("owner", conversa);
+      expect([caiu.status, await caiu.text()]).toEqual([503, "Shop check unavailable"]);
+      estado.sb = servidor;
+      expect(await (await conversar("owner", conversa)).text()).not.toBe("Shop check unavailable");
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

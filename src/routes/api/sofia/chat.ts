@@ -41,6 +41,7 @@ import {
   visaoDoModelo,
 } from "@/lib/sofia/sofia-chat-visao-do-modelo";
 import { conferirEscopoDaThread } from "@/lib/sofia/sofia-thread-escopo.server";
+import { LojaIndisponivelError, lojaDoContexto } from "@/lib/sofia/loja-do-contexto.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 import { buildSofiaBriefing } from "@/lib/sofia/sofia-briefing-builder.server";
@@ -255,14 +256,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               resource: "shop_basic",
               tracer,
               metrics,
-              loader: async () => {
-                const { data } = await supabase
-                  .from("shops")
-                  .select("name, timezone")
-                  .eq("id", row.shop_id)
-                  .maybeSingle();
-                return data;
-              },
+              loader: () => lojaDoContexto(row.shop_id),
             });
             return {
               context: ctx,
@@ -287,14 +281,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               resource: "shop_basic",
               tracer,
               metrics,
-              loader: async () => {
-                const { data } = await supabase
-                  .from("shops")
-                  .select("name, timezone")
-                  .eq("id", row.shop_id)
-                  .maybeSingle();
-                return data;
-              },
+              loader: () => lojaDoContexto(row.shop_id),
             });
             return {
               context: ctx,
@@ -323,14 +310,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             resource: "shop_basic",
             tracer,
             metrics,
-            loader: async () => {
-              const { data } = await supabase
-                .from("shops")
-                .select("name, timezone")
-                .eq("id", m.shop_id)
-                .maybeSingle();
-              return data;
-            },
+            loader: () => lojaDoContexto(m.shop_id),
           });
           return {
             context: ctx,
@@ -343,7 +323,11 @@ export const Route = createFileRoute("/api/sofia/chat")({
           };
         }
 
-        const resolved = await resolveContext();
+        const resolved = await resolveContext().catch((erro: unknown) => {
+          if (erro instanceof LojaIndisponivelError)
+            return { error: "Shop check unavailable", status: 503 };
+          throw erro;
+        });
         if ("error" in resolved) {
           return new Response(resolved.error, { status: resolved.status });
         }

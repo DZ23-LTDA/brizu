@@ -96,11 +96,7 @@ import {
 } from "@/lib/atendimento/whatsapp-media.functions";
 import { suggestConversationReply } from "@/lib/atendimento/conversation-copilot.functions";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
-import {
-  pauseConversationAi,
-  sendSofiaWhatsAppVoiceTest,
-  testSofiaBarberReply,
-} from "@/lib/sofia/sofia-barber.functions";
+import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia/sofia-barber.functions";
 import { analyzeContactAI } from "@/lib/atendimento/contact-ai.functions";
 import {
   RECUSA_CONFERENCIA,
@@ -234,16 +230,6 @@ const CASOS: Array<[string, unknown, (conversa: string, loja: string) => Record<
       (c, l) => ({ conversationId: c, shopId: l, pedidoId: PEDIDO }),
     ],
     ["sugerir resposta", suggestConversationReply, (c, l) => ({ conversationId: c, shopId: l })],
-    [
-      "pausar a IA",
-      pauseConversationAi,
-      (c, l) => ({ conversation_id: c, shop_id: l, minutes: 30 }),
-    ],
-    [
-      "resposta de teste da Sofia",
-      testSofiaBarberReply,
-      (c, l) => ({ conversation_id: c, shop_id: l }),
-    ],
     [
       "análise do contato pela IA",
       analyzeContactAI,

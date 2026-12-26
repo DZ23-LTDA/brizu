@@ -3,7 +3,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
-import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 import { telefoneNacional } from "@/lib/comum/phone";
 
 const ToggleInput = z.object({
@@ -54,71 +53,11 @@ export const setShopAiAutoReply = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const PauseInput = z.object({
-  conversation_id: z.string().uuid(),
-  // a loja que a tela opera: a conversa tem de ser dela e quem chama, da equipe
-  shop_id: z.string().uuid(),
-  minutes: z
-    .number()
-    .int()
-    .min(0)
-    .max(60 * 24 * 7), // 0 = retomar
-});
-
-export const pauseConversationAi = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => PauseInput.parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    await conversaDaLoja(
-      supabase,
-      context.userId,
-      data.conversation_id,
-      data.shop_id,
-      "id, shop_id",
-    );
-    const until =
-      data.minutes === 0 ? null : new Date(Date.now() + data.minutes * 60_000).toISOString();
-    const { error } = await supabase
-      .from("whatsapp_conversations")
-      .update({ ai_paused_until: until })
-      .eq("id", data.conversation_id)
-      .eq("shop_id", data.shop_id);
-    if (error) throw new Error(error.message);
-    return { ok: true, paused_until: until };
-  });
-
-const TestInput = z.object({
-  conversation_id: z.string().uuid(),
-  // a loja que a tela opera (a Sofia responde com a chave de serviço)
-  shop_id: z.string().uuid(),
-});
-
 const VoiceTestInput = z.object({
   shop_id: z.string().uuid(),
   phone: z.string().min(10).max(20),
   simulate_audio: z.boolean().default(false),
 });
-
-// Gera uma resposta de teste manualmente (útil pra validar configuração da IA).
-export const testSofiaBarberReply = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => TestInput.parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    // a conversa é da loja da tela e quem pede é da equipe dela: a resposta de
-    // teste usa a chave de serviço e envia pelo WhatsApp
-    const c = await conversaDaLoja<{ id: string; shop_id: string }>(
-      supabase,
-      userId,
-      data.conversation_id,
-      data.shop_id,
-      "id, shop_id",
-    );
-
-    const { sofiaBarberReply } = await import("./sofia-barber.server");
-    return sofiaBarberReply(c.shop_id, c.id);
-  });
 
 /** Testes de voz por loja e por hora: cada um envia WhatsApp e gasta IA e voz pagas. */
 const LIMITE_DE_TESTES_DE_VOZ_POR_HORA = 10;
