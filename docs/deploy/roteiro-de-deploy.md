@@ -3281,7 +3281,9 @@ ponto no tempo guarda 7, 14 ou 28 dias, conforme o contratado. Arquivos apagados
 A lista cobre: conta excluída (com as chaves de acesso, sessões e perfil), ficha anonimizada (com a conversa
 dela), mensagem apagada para todos e o prazo de 12 meses. **Ela não fica guardada em lugar nenhum sozinha:** o
 banco volta no tempo, então salve a saída num arquivo fora do banco antes de restaurar. A tela de exclusão não
-promete prazo para os backups; a cópia excluída sai deles quando expiram, no prazo acima.
+promete prazo para os backups; a cópia excluída sai deles quando expiram, no prazo acima. Os identificadores
+da lista ainda apontam para pessoas: guarde o arquivo com acesso só de quem restaura. Conta apagada direto no
+painel do Supabase não entra na lista: exclua sempre pelo app ou por `/platform/exclusoes`.
 
 Se precisar restaurar, **nesta ordem**:
 

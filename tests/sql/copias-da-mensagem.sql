@@ -214,6 +214,16 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM auth.users WHERE id = (SELECT owner_id FROM public.shops ORDER BY created_at LIMIT 1)) THEN
     RAISE EXCEPTION '8: dona de estabelecimento tinha de ficar em falhas (%)', r;
   END IF;
+  -- pedido da lista com o mesmo id e de outra conta: nada se apaga
+  INSERT INTO public.account_deletion_requests (id, user_id, tipo, status, completed_at)
+  VALUES ('00000000-0000-4000-8000-000000003369', gen_random_uuid(), 'imediata', 'concluida', now());
+  r := private.brizu_reaplicar_apagamentos(jsonb_build_object('contas', jsonb_build_array(jsonb_build_object(
+         'pedido_id', '00000000-0000-4000-8000-000000003369', 'tipo', 'imediata',
+         'user_id', current_setting('prova.titular'))), 'mensagens', '[]'::jsonb, 'fichas', '[]'::jsonb));
+  IF r -> 'falhas' -> 0 ->> 'erro' IS DISTINCT FROM 'nao_encontrado'
+     OR NOT EXISTS (SELECT 1 FROM auth.users WHERE id = current_setting('prova.titular')::uuid) THEN
+    RAISE EXCEPTION '8: pedido de outra conta apagou ou não acusou (%)', r;
+  END IF;
   r := private.brizu_reaplicar_apagamentos(current_setting('prova.lista')::jsonb);
   IF EXISTS (SELECT 1 FROM public.whatsapp_messages
               WHERE id IN (current_setting('prova.msg')::uuid, current_setting('prova.msg2')::uuid) AND body ~ 'SEGREDO') THEN

@@ -223,6 +223,8 @@ BEGIN
         INSERT INTO public.account_deletion_requests (id, user_id, tipo)
         VALUES ((_i ->> 'pedido_id')::uuid, _conta, _i ->> 'tipo')
         ON CONFLICT (id) DO UPDATE SET status = 'pendente', completed_at = NULL
+         -- nunca o pedido de outra conta: sem linha, concluir responde 'nao_encontrado' e vira falha
+         WHERE account_deletion_requests.user_id = EXCLUDED.user_id
         RETURNING id INTO _pedido;
       END IF;
       -- as mesmas travas da exclusão pela equipe: dona de loja, assinatura viva ou concessão não saem sozinhas
