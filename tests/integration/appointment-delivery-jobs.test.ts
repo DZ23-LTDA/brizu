@@ -39,6 +39,18 @@ function montar(rows: Row[], reminders: Row[] = []) {
       unicas: { idempotency_keys: ["key"] },
       erros: state.erros,
       vazios: state.vazios,
+      // a escolha do cliente (F4): aqui sempre o padrão, sem conta nem e-mail; a cascata tem teste próprio
+      rpc: {
+        brizu_aviso_do_atendimento: () => ({
+          data: {
+            usuario_id: null,
+            email_destino: null,
+            nome: null,
+            modos: { whatsapp: "padrao", push: "padrao", email: "padrao" },
+          },
+          error: null,
+        }),
+      },
     },
   );
 }
@@ -158,9 +170,15 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       },
     ]);
     const chamadas: unknown[] = [];
+    const avisoPadrao = {
+      usuario_id: null,
+      email_destino: null,
+      nome: null,
+      modos: { whatsapp: "padrao", push: "padrao", email: "padrao" },
+    };
     state.sb!.rpc = vi.fn(async (nome: string, args: unknown) => {
       chamadas.push([nome, args]);
-      return { data: true, error: null };
+      return { data: nome === "brizu_aviso_do_atendimento" ? avisoPadrao : true, error: null };
     }) as never;
     await routes.reminder(request());
     const lembrete = state.send.mock.calls
@@ -384,6 +402,26 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     expect((await routes.review(request())).status).toBe(statusDaRepeticao.review);
     expect(state.send).toHaveBeenCalledOnce();
   });
+  it("reserva do WhatsApp no formato antigo (sem canal) continua valendo: não sai de novo", async () => {
+    montar([
+      {
+        ...appointment("reminder"),
+        starts_at: new Date(Date.now() + 24 * 3600000).toISOString(),
+        confirmation_sent_at: new Date().toISOString(),
+      },
+    ]);
+    reservas().push({
+      key: "barber-appointment-delivery:v1:shop-a:appointment-a:reminder_24h",
+      scope: "barber_appointment_delivery_v1",
+      response_status: 200,
+      response_body: { state: "sent", kind: "reminder_24h" },
+    });
+    expect((await routes.reminder(request())).status).toBe(200);
+    expect(state.send).not.toHaveBeenCalled();
+    expect(linhas()[0]!.reminder_24h_sent_at).toBeTruthy();
+    expect(reservas()).toHaveLength(1);
+  });
+
   it("marca o envio só no agendamento da loja (mesmo id em outra loja fica intacto)", async () => {
     // A linha de shop-b NÃO é elegível de propósito: se fosse, o próprio envio dela
     // a marcaria e o teste não provaria nada. Inelegível, só um UPDATE do marcador

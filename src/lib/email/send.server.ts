@@ -26,6 +26,10 @@ interface SendEmailResult {
   ok: boolean;
   id?: string;
   error?: string;
+  /** resposta HTTP do provedor quando ele recusou */
+  status?: number;
+  /** nada chegou a ser enviado (configuração): pode tentar de novo */
+  semEnvio?: boolean;
 }
 
 function getFrom(override?: string): string {
@@ -43,10 +47,10 @@ function getReplyTo(override?: string): string | undefined {
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const apiKey = lerAmbiente("RESEND_API_KEY");
   if (!apiKey) {
-    return { ok: false, error: "RESEND_API_KEY não configurado" };
+    return { ok: false, error: "RESEND_API_KEY não configurado", semEnvio: true };
   }
   if (!input.html && !input.text) {
-    return { ok: false, error: "html ou text é obrigatório" };
+    return { ok: false, error: "html ou text é obrigatório", semEnvio: true };
   }
 
   const body: Record<string, unknown> = {
@@ -72,7 +76,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     });
     const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     if (!res.ok) {
-      return { ok: false, error: data.message || `HTTP ${res.status}` };
+      return { ok: false, error: data.message || `HTTP ${res.status}`, status: res.status };
     }
     return { ok: true, id: data.id };
   } catch (err) {

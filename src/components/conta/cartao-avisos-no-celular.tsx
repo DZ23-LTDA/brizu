@@ -1,5 +1,5 @@
 /**
- * "Avisos neste aparelho" na conta do cliente (R62, F3 da 3275). O botão já existia só no painel da
+ * "Avisos neste aparelho" na conta do cliente (R62, F3 da 3275; o lembrete entra com a F4). O botão já existia só no painel da
  * equipe; o cliente recebia o aviso de confirmação, remarcação e cancelamento por push mas não tinha onde
  * se inscrever.
  *
@@ -81,8 +81,8 @@ export function CartaoAvisosNoCelular() {
     <Card className="p-5 space-y-3" aria-label="Avisos neste aparelho">
       <h2 className="font-semibold">Avisos neste aparelho</h2>
       <p className="text-sm text-muted-foreground">
-        Receba a confirmação, a remarcação e o cancelamento dos seus horários, mesmo com o Brizu
-        fechado.
+        Receba o lembrete, a confirmação, a remarcação e o cancelamento dos seus horários, mesmo com
+        o Brizu fechado.
       </p>
       {situacao === "oferecer" && (
         <EnablePushButton rotuloSempre aoTerminar={() => void conferir()} />

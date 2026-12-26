@@ -9,7 +9,8 @@ type AppointmentDeliveryKind =
   | "reminder_24h"
   | "reminder_2h"
   | "custom_reminder";
-type AppointmentDeliveryResult = "sent" | "skipped" | "replayed" | "recovery_required";
+export type ResultadoDaEntrega = "sent" | "skipped" | "replayed" | "recovery_required";
+type AppointmentDeliveryResult = ResultadoDaEntrega;
 const scope = "barber_appointment_delivery_v1";
 const noDispatchReasons = new Set([
   "shop_not_found",
@@ -20,6 +21,180 @@ const noDispatchReasons = new Set([
   "envio_bloqueado",
   "portao_indisponivel",
 ]);
+
+/**
+ * A chave da reserva durável de um envio. UM lugar só: um atendimento é um lembrete (chave por
+ * appointment_id). O WhatsApp fica exatamente como sempre (sem canal na chave), para as reservas já
+ * gravadas continuarem valendo; aviso no aparelho e e-mail levam o canal.
+ */
+function chaveDaEntrega(
+  shopId: string,
+  appointmentId: string,
+  discriminator: string,
+  canal?: "push" | "email",
+): string {
+  const base = `barber-appointment-delivery:v1:${shopId}:${appointmentId}:${discriminator}`;
+  return canal ? `${base}:${canal}` : base;
+}
+
+/**
+ * Reserva e envio por um canal além do WhatsApp. `enviar` diz o que aconteceu: "entregue" fecha a reserva;
+ * "nada_saiu" (certeza de que o provedor não recebeu) solta a reserva para tentar de novo; "incerto" a mantém
+ * fechada (nunca reenvia sozinho).
+ */
+export async function entregarPorCanal(input: {
+  shopId: string;
+  appointmentId: string;
+  kind: "reminder_24h" | "reminder_2h";
+  canal: "push" | "email";
+  enviar: () => Promise<"entregue" | "nada_saiu" | "incerto">;
+}): Promise<ResultadoDaEntrega> {
+  const key = chaveDaEntrega(input.shopId, input.appointmentId, input.kind, input.canal);
+  const claim = await supabaseAdmin.from("idempotency_keys").insert({
+    key,
+    scope,
+    expires_at: "infinity",
+    response_status: 202,
+    response_body: { state: "processing", kind: input.kind },
+  });
+  if (claim.error) {
+    if (claim.error.code !== "23505") throw new Error("appointment_delivery_claim_failed");
+    const existing = await supabaseAdmin
+      .from("idempotency_keys")
+      .select("scope,response_status,response_body")
+      .eq("key", key)
+      .maybeSingle();
+    if (existing.error || !existing.data || existing.data.scope !== scope)
+      throw new Error("appointment_delivery_claim_read_failed");
+    const body = existing.data.response_body as { state?: string } | null;
+    return existing.data.response_status === 200 && body?.state === "sent"
+      ? "replayed"
+      : "recovery_required";
+  }
+
+  let desfecho: "entregue" | "nada_saiu" | "incerto";
+  try {
+    desfecho = await input.enviar();
+  } catch {
+    desfecho = "incerto";
+  }
+  if (desfecho === "nada_saiu") {
+    const released = await supabaseAdmin
+      .from("idempotency_keys")
+      .delete()
+      .eq("key", key)
+      .eq("scope", scope)
+      .select("key")
+      .maybeSingle();
+    if (released.error || !released.data) throw new Error("appointment_delivery_release_failed");
+    return "skipped";
+  }
+  const sent = desfecho === "entregue";
+  const result = await supabaseAdmin
+    .from("idempotency_keys")
+    .update({
+      response_status: sent ? 200 : 409,
+      response_body: {
+        state: sent ? "sent" : "delivery_uncertain",
+        kind: input.kind,
+        observed_at: new Date().toISOString(),
+      },
+    })
+    .eq("key", key)
+    .eq("scope", scope)
+    .select("key")
+    .maybeSingle();
+  if (result.error || !result.data) throw new Error("appointment_delivery_receipt_failed");
+  return sent ? "sent" : "recovery_required";
+}
+
+/** A trava dura mais que o orçamento de uma execução (4 min); vencida, outra pode tomar. */
+const VALIDADE_DA_TRAVA_MS = 10 * 60_000;
+
+/**
+ * Uma execução por vez cuida do lembrete de um atendimento: sem isso, duas rodadas sobrepostas poderiam
+ * entregar por canais diferentes. Devolve a função que solta a trava, ou null se outra a segura.
+ */
+export async function travarLembrete(
+  shopId: string,
+  appointmentId: string,
+  kind: "reminder_24h" | "reminder_2h",
+): Promise<(() => Promise<void>) | null> {
+  const key = `${chaveDaEntrega(shopId, appointmentId, kind)}:trava`;
+  // o vencimento identifica quem pegou a trava: só esse solta
+  let vence = "";
+  const tentar = () => {
+    vence = new Date(Date.now() + VALIDADE_DA_TRAVA_MS).toISOString();
+    return supabaseAdmin.from("idempotency_keys").insert({
+      key,
+      scope,
+      expires_at: vence,
+      response_status: 202,
+      response_body: { state: "locked", kind },
+    });
+  };
+  let claim = await tentar();
+  if (claim.error?.code === "23505") {
+    const vencida = await supabaseAdmin
+      .from("idempotency_keys")
+      .delete()
+      .eq("key", key)
+      .eq("scope", scope)
+      .lt("expires_at", new Date().toISOString());
+    if (vencida.error) throw new Error("appointment_delivery_claim_failed");
+    claim = await tentar();
+    if (claim.error?.code === "23505") return null;
+  }
+  if (claim.error) throw new Error("appointment_delivery_claim_failed");
+  return async () => {
+    const solta = await supabaseAdmin
+      .from("idempotency_keys")
+      .delete()
+      .eq("key", key)
+      .eq("scope", scope)
+      .eq("expires_at", vence);
+    if (solta.error) throw new Error("appointment_delivery_release_failed");
+  };
+}
+
+/** Quais canais além do WhatsApp já têm reserva (enviado ou sem confirmação) para este lembrete. */
+export async function canaisJaReservados(
+  shopId: string,
+  appointmentId: string,
+  kind: "reminder_24h" | "reminder_2h",
+): Promise<{ push: boolean; email: boolean }> {
+  const push = chaveDaEntrega(shopId, appointmentId, kind, "push");
+  const email = chaveDaEntrega(shopId, appointmentId, kind, "email");
+  const { data, error } = await supabaseAdmin
+    .from("idempotency_keys")
+    .select("key")
+    .eq("scope", scope)
+    .in("key", [push, email]);
+  if (error) throw new Error("appointment_delivery_claim_read_failed");
+  const chaves = (data ?? []).map((r) => r.key);
+  return { push: chaves.includes(push), email: chaves.includes(email) };
+}
+
+/** Marca o lembrete como enviado (só se ainda não estiver marcado). */
+export async function marcarLembreteEnviado(
+  shopId: string,
+  appointmentId: string,
+  kind: "reminder_24h" | "reminder_2h",
+): Promise<void> {
+  const coluna = kind === "reminder_24h" ? "reminder_24h_sent_at" : "reminder_2h_sent_at";
+  const marked = await supabaseAdmin
+    .from("appointments")
+    .update(
+      coluna === "reminder_24h_sent_at"
+        ? { reminder_24h_sent_at: new Date().toISOString() }
+        : { reminder_2h_sent_at: new Date().toISOString() },
+    )
+    .eq("id", appointmentId)
+    .eq("shop_id", shopId)
+    .is(coluna, null)
+    .select("id");
+  if (marked.error) throw new Error("appointment_delivery_marker_failed");
+}
 
 /** Call only with appointment/shop IDs read by the authenticated server job.
  * A durable unique INSERT owns this delivery. Never expire or auto-reclaim an
@@ -40,7 +215,7 @@ export async function deliverAppointmentMessage(input: {
   }
   const discriminator =
     input.kind === "custom_reminder" ? `${input.kind}:${input.reminderId}` : input.kind;
-  const key = `barber-appointment-delivery:v1:${input.shopId}:${input.appointmentId}:${discriminator}`;
+  const key = chaveDaEntrega(input.shopId, input.appointmentId, discriminator);
   const claim = await supabaseAdmin.from("idempotency_keys").insert({
     key,
     scope,

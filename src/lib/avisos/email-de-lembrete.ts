@@ -118,9 +118,18 @@ function primeiroNome(nome: string | null | undefined): string | null {
   return primeiro === "" ? null : primeiro;
 }
 
-type Quando = { hora: string; dia: string; completo: string; amanha: boolean };
+export type Quando = { hora: string; dia: string; completo: string; amanha: boolean };
 
-function quando(inicio: Date, agora: Date, fuso: string): Quando {
+/** O mesmo "quando" do e-mail, para o aviso no aparelho (fuso fora do padrão cai em São Paulo). */
+export function quandoDoHorario(
+  inicio: string,
+  agora: Date,
+  fuso: string | null | undefined,
+): Quando {
+  return calcularQuando(new Date(inicio), agora, fusoValido(fuso));
+}
+
+function calcularQuando(inicio: Date, agora: Date, fuso: string): Quando {
   const h = partes(inicio, fuso, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const d = partes(inicio, fuso, { weekday: "long", day: "2-digit", month: "2-digit" });
   const hora = `${h.hour}:${h.minute}`;
@@ -142,7 +151,7 @@ export function montarEmailDeLembrete(d: DadosDoLembrete): EmailMontado {
   const endereco = doCadastro(d.endereco, 160);
   const telefone = doCadastro(d.telefone, 30);
   const fuso = fusoValido(d.fuso);
-  const q = quando(new Date(d.inicio), d.agora, fuso);
+  const q = calcularQuando(new Date(d.inicio), d.agora, fuso);
 
   // o assunto aparece na tela bloqueada: nunca traz o serviço (pode ser íntimo)
   const subject =

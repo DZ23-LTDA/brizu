@@ -58,12 +58,12 @@ export type EntradaDoEmailDeLembrete = Omit<DadosDoLembrete, "linkSair" | "linkG
 
 export async function enviarEmailDeLembrete(
   entrada: EntradaDoEmailDeLembrete,
-): Promise<{ ok: boolean; id?: string; error?: string }> {
+): Promise<{ ok: boolean; id?: string; error?: string; status?: number; semEnvio?: boolean }> {
   const { para, token, temConta, appointmentId, ...dados } = entrada;
   const remetente = remetenteDaLoja(dados.estabelecimento, lerAmbiente("EMAIL_FROM"));
   if (!remetente) {
     logger.warn("[lembrete por e-mail] EMAIL_FROM ausente ou inválido: e-mail não enviado");
-    return { ok: false, error: "EMAIL_FROM não configurado" };
+    return { ok: false, error: "EMAIL_FROM não configurado", semEnvio: true };
   }
   const origem = origemDoSite();
   const linkGerir = temConta ? `${origem}/app` : await criarLinkDoHorario(appointmentId, origem);

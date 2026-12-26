@@ -2781,6 +2781,7 @@ depois de ler o passo inteiro.
   set dz23.delivery_shop = '<shop_id>';
   set dz23.delivery_appointment = '<appointment_id>';
   set dz23.delivery_kind = 'confirmation'; -- ou review, reminder_24h, reminder_2h
+  set dz23.delivery_channel = ''; -- vazio = WhatsApp; 'push' ou 'email' (só lembrete de 24 h ou 2 h)
   set dz23.delivery_resolution = 'confirmed_sent'; -- ou confirmed_not_dispatched
   set dz23.delivery_proof = '<referência curta da prova, sem dado pessoal>';
   \i docs/deploy/appointment_delivery_recovery.sql

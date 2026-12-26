@@ -2,6 +2,8 @@
 -- Read the runbook before using this against any real scheduler.
 -- Required session settings: dz23.delivery_shop, dz23.delivery_appointment,
 -- dz23.delivery_kind, dz23.delivery_resolution, dz23.delivery_proof.
+-- dz23.delivery_channel (opcional): vazio = WhatsApp; 'push' ou 'email' = a reserva daquele canal do
+-- lembrete de 24 h ou 2 h (chave com o canal no fim).
 -- Resolution: confirmed_sent OR confirmed_not_dispatched (independent evidence).
 -- One DO statement keeps marker + claim resolution atomic.
 DO $recovery$
@@ -11,6 +13,7 @@ DECLARE
   v_kind text := current_setting('dz23.delivery_kind', true);
   v_resolution text := current_setting('dz23.delivery_resolution', true);
   v_proof text := current_setting('dz23.delivery_proof', true);
+  v_channel text := coalesce(current_setting('dz23.delivery_channel', true), '');
   v_key text;
   v_field text;
   v_state text;
@@ -19,13 +22,16 @@ DECLARE
 BEGIN
   IF v_shop IS NULL OR v_appointment IS NULL OR v_kind IS NULL OR v_resolution IS NULL OR v_proof IS NULL
     OR v_kind NOT IN ('review', 'confirmation', 'reminder_24h', 'reminder_2h')
+    OR v_channel NOT IN ('', 'push', 'email')
+    OR (v_channel <> '' AND v_kind NOT IN ('reminder_24h', 'reminder_2h'))
     OR v_resolution NOT IN ('confirmed_sent', 'confirmed_not_dispatched')
     OR length(v_proof) NOT BETWEEN 1 AND 160 OR v_proof !~ '^[A-Za-z0-9._:/-]+$' THEN
     RAISE EXCEPTION 'appointment_delivery_recovery_parameters_invalid';
   END IF;
   v_field := CASE v_kind WHEN 'review' THEN 'review_request_sent_at' WHEN 'confirmation' THEN 'confirmation_sent_at'
     WHEN 'reminder_24h' THEN 'reminder_24h_sent_at' ELSE 'reminder_2h_sent_at' END;
-  v_key := 'barber-appointment-delivery:v1:' || v_shop || ':' || v_appointment || ':' || v_kind;
+  v_key := 'barber-appointment-delivery:v1:' || v_shop || ':' || v_appointment || ':' || v_kind
+    || CASE WHEN v_channel <> '' THEN ':' || v_channel ELSE '' END;
   SELECT response_body->>'state', created_at INTO v_state, v_claimed_at FROM public.idempotency_keys
     WHERE key = v_key AND scope = 'barber_appointment_delivery_v1' FOR UPDATE;
   IF NOT FOUND OR v_state IS NULL OR v_state NOT IN ('processing', 'delivery_uncertain', 'provider_acknowledged') THEN

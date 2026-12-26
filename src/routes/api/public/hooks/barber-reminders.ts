@@ -9,6 +9,7 @@ import {
   deliverAppointmentMessage,
   deliverSeriesConfirmation,
 } from "@/lib/appointment-delivery.server";
+import { entregarLembrete, lerAviso } from "@/lib/avisos/cascata-do-lembrete.server";
 import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment-pages.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
@@ -129,7 +130,9 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             user_id: string | null;
             auth_user_id: string | null;
           } | null;
-          shops: LojaDoLembrete | null;
+          services: { name: string | null } | null;
+          professionals: { name: string | null } | null;
+          shops: (LojaDoLembrete & { phone?: string | null; timezone?: string | null }) | null;
         };
         // a origem só entra no link de remarcar; mal configurada, o lembrete
         // ainda sai (com "responda esta mensagem") em vez de travar o job
@@ -158,7 +161,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               supabaseAdmin
                 .from("appointments")
                 .select(
-                  "id, shop_id, starts_at, service_id, professional_id, client_confirmed_at, clients(name, phone, user_id, auth_user_id), shops(name, address, neighborhood, city, state, latitude, longitude)",
+                  "id, shop_id, starts_at, service_id, professional_id, client_confirmed_at, clients(name, phone, user_id, auth_user_id), services(name), professionals(name), shops(name, address, neighborhood, city, state, latitude, longitude, phone, timezone)",
                 )
                 .gte("starts_at", start)
                 .lt("starts_at", end)
@@ -166,34 +169,63 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 .is(field, null) as unknown as ConsultaPaginavel<RowLembrete>,
             async (raw) => {
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
-              if (!phone) {
-                skipped++;
-                return;
-              }
-              const text = textoDoLembrete({
-                cliente: raw.clients?.name,
-                loja: raw.shops,
-                quando: label,
-                dataHora: fmt(raw.starts_at),
-                temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
-                origem,
-                pedirConfirmacao: !raw.client_confirmed_at,
-                linkDoHorario: await criarLinkDoHorario(raw.id, origem),
-                deNovo: await linhaDeNovoParaMensagem({
-                  origem,
-                  shopId: raw.shop_id,
-                  servicoId: raw.service_id,
-                  profissionalId: raw.professional_id,
-                  slugs,
-                }),
-              });
-              const result = await deliverAppointmentMessage({
+              const kind = field === "reminder_24h_sent_at" ? "reminder_24h" : "reminder_2h";
+              // o texto (e os links) só são montados se o WhatsApp for mesmo enviar
+              const whatsapp = phone
+                ? async (podeEnviar: () => Promise<boolean>) => {
+                    const text = textoDoLembrete({
+                      cliente: raw.clients?.name,
+                      loja: raw.shops,
+                      quando: label,
+                      dataHora: fmt(raw.starts_at),
+                      temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
+                      origem,
+                      pedirConfirmacao: !raw.client_confirmed_at,
+                      linkDoHorario: await criarLinkDoHorario(raw.id, origem),
+                      deNovo: await linhaDeNovoParaMensagem({
+                        origem,
+                        shopId: raw.shop_id,
+                        servicoId: raw.service_id,
+                        profissionalId: raw.professional_id,
+                        slugs,
+                      }),
+                    });
+                    if (!(await podeEnviar())) return "skipped" as const;
+                    return deliverAppointmentMessage({
+                      appointmentId: raw.id,
+                      shopId: raw.shop_id,
+                      kind,
+                      phone,
+                      text,
+                      finalidade: OPERACIONAL,
+                    });
+                  }
+                : null;
+              const loja = raw.shops;
+              // um atendimento com problema não pode deixar os outros sem lembrete
+              const result = await entregarLembrete({
                 appointmentId: raw.id,
                 shopId: raw.shop_id,
-                kind: field === "reminder_24h_sent_at" ? "reminder_24h" : "reminder_2h",
-                phone,
-                text,
-                finalidade: OPERACIONAL,
+                kind,
+                inicio: raw.starts_at,
+                agora: new Date(),
+                whatsapp,
+                dados: {
+                  estabelecimento: loja?.name?.trim() || "estabelecimento",
+                  servico: raw.services?.name?.trim() || "atendimento",
+                  profissional: raw.professionals?.name ?? null,
+                  fuso: loja?.timezone ?? null,
+                  endereco:
+                    [loja?.address, loja?.neighborhood, loja?.city].filter(Boolean).join(", ") ||
+                    null,
+                  telefone: loja?.phone ?? null,
+                },
+              }).catch((erro: unknown) => {
+                logger.error("[barber-reminders] lembrete de um atendimento falhou", {
+                  appointment_id: raw.id,
+                  erro: erro instanceof Error ? erro.message : "erro",
+                });
+                return "recovery_required" as const;
               });
               if (result === "sent") sent++;
               else if (result === "skipped") skipped++;
@@ -334,6 +366,22 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               async (raw) => {
                 const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
                 if (!phone) {
+                  skipped++;
+                  return;
+                }
+                // quem escolheu não receber lembrete por WhatsApp não recebe o personalizado
+                const aviso = await lerAviso(raw.id).catch((erro: unknown) => {
+                  logger.error("[barber-reminders] escolha do cliente não lida", {
+                    appointment_id: raw.id,
+                    erro: erro instanceof Error ? erro.message : "erro",
+                  });
+                  return undefined;
+                });
+                if (aviso === undefined) {
+                  recoveryRequired++;
+                  return;
+                }
+                if (!aviso || aviso.modos.whatsapp === "nunca") {
                   skipped++;
                   return;
                 }
