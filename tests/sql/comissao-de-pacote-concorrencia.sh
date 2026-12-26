@@ -3,6 +3,7 @@
 #   1. duas conclusões do MESMO pacote: a segunda ESPERA e recebe outro número; só uma leva o resto dos centavos;
 #   2. o pagamento segura; desfazer a conclusão ESPERA e, em vez de cancelar, marca a comissão paga.
 #   3. a mesma baixa de "Usar sessão" enviada duas vezes (20261124003183): a segunda ESPERA e não gasta outra sessão.
+#   4. a baixa sem comissão segura; excluir quem atendeu ESPERA e é recusado, com a sessão no nome da pessoa.
 # Rodar: sh tests/sql/comissao-de-pacote-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -22,6 +23,7 @@ CP=00000000-0000-4000-8000-000000031797
 A1=00000000-0000-4000-8000-000000031798
 A2=00000000-0000-4000-8000-000000031799
 SV=00000000-0000-4000-8000-000000031800
+F2=00000000-0000-4000-8000-000000031801
 SLUG=conc-sessao-pacote-teste
 EMAILS="'conc-sessao-pacote-dona@teste.invalid'"
 
@@ -123,7 +125,7 @@ SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONA', 'conc-sessao-pacote-dona@teste.invalid');
 INSERT INTO public.shops (id, owner_id, name, slug, plan_status, trial_ends_at, timezone)
 VALUES ('$LOJA', '$DONA', 'Conc Sessão', '$SLUG', 'active', now() + interval '10 days', 'America/Sao_Paulo');
-INSERT INTO public.professionals (id, shop_id, name, commission_pct) VALUES ('$F1', '$LOJA', 'Ana', 100);
+INSERT INTO public.professionals (id, shop_id, name, commission_pct) VALUES ('$F1', '$LOJA', 'Ana', 100), ('$F2', '$LOJA', 'Bia', 0);
 INSERT INTO public.clients (id, shop_id, name, phone) VALUES ('$CLI', '$LOJA', 'Cliente', '11955550031');
 INSERT INTO public.services (id, shop_id, name, price, duration_minutes) VALUES ('$SV', '$LOJA', 'Corte', 80, 30);
 WITH p AS (INSERT INTO public.service_packages (shop_id, name, total_sessions, service_ids) VALUES ('$LOJA', 'Dois', 2, ARRAY['$SV'::uuid]) RETURNING id)
@@ -171,5 +173,16 @@ NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_DONA" "$USAR;" "baixa repetida"
 V=$($DB -c "select sessions_used from public.client_packages where id = '$CP'")
 [ "$V" = "3" ] || { echo "FALHOU (baixa repetida): sessões usadas '$V'"; exit 1; }
 echo "  ok: baixa repetida (a segunda esperou ${ESPEROU} ms; uma sessão só)"
+
+# ── 4. sessão sem comissão e exclusão de quem atendeu ─────────────────────────
+segurar "$COMO_DONA" "(SELECT (SELECT u.ok FROM public.brizu_usar_sessao_do_pacote('$CP', '$A2', '$F2', '$SV') u)::text)"
+no_meio "" "DELETE FROM public.professionals WHERE id = '$F2';" "excluir quem atendeu"
+[ "$RA" = "true" ] || { echo "FALHOU (excluir quem atendeu): a baixa não passou ('$RA')"; exit 1; }
+[ "$RCB" != "0" ] && printf '%s\n' "$TUDO" | grep -q 'tem sessões de pacote no histórico' \
+  || { echo "FALHOU (excluir quem atendeu): a exclusão devia ser recusada, veio '$R'"; exit 1; }
+V=$($DB -c "select (select count(*) from private.sessoes_atendidas_do_pacote where client_package_id = '$CP' and professional_id = '$F2')
+  || ' ' || (select count(*) from public.commissions where professional_id = '$F2')")
+[ "$V" = "1 0" ] || { echo "FALHOU (excluir quem atendeu): sessões e comissões '$V'"; exit 1; }
+echo "  ok: excluir quem atendeu (esperou ${ESPEROU} ms e foi recusado; a sessão ficou, sem comissão)"
 
 OK=1

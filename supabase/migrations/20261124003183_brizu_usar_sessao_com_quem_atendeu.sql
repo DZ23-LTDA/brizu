@@ -1,5 +1,6 @@
 -- "Usar sessão", em Pacotes vendidos, passa a dizer quem atendeu, e a sessão gera comissão como a do
 -- atendimento agendado (20261124003179). Sem profissional, a sessão é usada e nenhuma comissão nasce.
+-- Com profissional, a sessão guarda quem atendeu mesmo quando não há comissão (taxa zero ou regra desligada).
 --
 -- 1. brizu_usar_sessao_do_pacote: baixa de uma sessão pela equipe. Usa consume_package_session por dentro (quem pode,
 --    modo leitura, vencido e esgotado continuam sendo decididos lá), dá o número da sessão e cria a comissão. O
@@ -63,7 +64,7 @@ BEGIN
   IF NOT b.ok THEN
     RETURN QUERY SELECT false, 0, b.error, false; RETURN;
   END IF;
-  v_numero := private.brizu_numerar_sessao_do_pacote(_client_package_id, NULL);
+  v_numero := private.brizu_numerar_sessao_do_pacote(_client_package_id, NULL, _professional_id);
   UPDATE private.sessoes_atendidas_do_pacote s SET pedido_id = _pedido_id
    WHERE s.client_package_id = _client_package_id AND s.numero = v_numero;
   PERFORM private.brizu_comissao_da_sessao(_client_package_id, v_numero, _professional_id, _service_id, NULL);

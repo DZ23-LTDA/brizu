@@ -1,14 +1,18 @@
 -- Rollback da 20261124003179 (comissão por sessão de pacote). Volte o app ANTES: a tela de Comissões lê
 -- shops.comissao_em_pacote. As comissões já criadas ficam, com valor e situação; somem a origem ("sessão 2 de 4"),
--- a marca de atendimento desfeito e a escolha de ligada ou desligada. Sessão de pacote volta a não gerar comissão.
+-- quem atendeu cada sessão, a marca de atendimento desfeito e a escolha de ligada ou desligada. Sessão de pacote volta
+-- a não gerar comissão.
 -- Depois, regere a ACL do corte (gerar-reconciliar-acl-funcoes.sql) ou volte o commit.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
+DROP TRIGGER IF EXISTS professionals_06_sessao_de_pacote_nao_se_apaga ON public.professionals;
+DROP FUNCTION IF EXISTS private.brizu_profissional_com_sessao_nao_se_apaga();
 DROP TRIGGER IF EXISTS zz_comissao_da_sessao_de_pacote ON public.appointments;
 DROP FUNCTION IF EXISTS private.brizu_comissao_segue_a_sessao_de_pacote();
 DROP FUNCTION IF EXISTS private.brizu_comissao_da_sessao(uuid, integer, uuid, uuid, uuid);
-DROP FUNCTION IF EXISTS private.brizu_numerar_sessao_do_pacote(uuid, uuid);
+DROP FUNCTION IF EXISTS private.brizu_valor_da_sessao(uuid, integer);
+DROP FUNCTION IF EXISTS private.brizu_numerar_sessao_do_pacote(uuid, uuid, uuid);
 DROP FUNCTION IF EXISTS public.brizu_definir_comissao_em_pacote(uuid, boolean);
 
 CREATE OR REPLACE FUNCTION public.brizu_comissoes_lista(

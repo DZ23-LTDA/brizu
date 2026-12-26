@@ -10,7 +10,9 @@
 --   8) devolução do pacote depois da sessão não tira a comissão;
 --   9) reserva da Sofia dá o mesmo resultado (evento gravado pelo servidor);
 --  10) a chave: dona e sócia mudam; gerente, recepção, profissional, outra dona e anon não; a API não grava a coluna;
---  11) a lista mostra a origem para a dona e para o profissional, sem o nome do cliente.
+--  11) a lista mostra a origem para a dona e para o profissional, sem o nome do cliente;
+--  12) a sessão guarda quem atendeu mesmo sem comissão, e nunca alguém de outro estabelecimento. O valor de cada sessão
+--      é o da comissão, a soma dá o preço pago, e a API não chama a conta.
 -- Roda numa transação e DESFAZ tudo, como supabase_admin (a prova por papel precisa de authenticator).
 BEGIN;
 
@@ -77,6 +79,11 @@ CREATE FUNCTION pg_temp.comissao(_nome text) RETURNS text LANGUAGE sql STABLE AS
                                     trim_scale(c.amount), CASE WHEN c.desfeita_em IS NOT NULL THEN 'desfeita' END)
                      FROM public.commissions c WHERE c.appointment_id = pg_temp.id(_nome)), 'nada')
 $f$;
+CREATE FUNCTION pg_temp.quem(_nome text) RETURNS text LANGUAGE sql STABLE AS $f$
+  SELECT coalesce((SELECT coalesce(pr.name, 'ninguém') FROM private.sessoes_atendidas_do_pacote s
+                     LEFT JOIN public.professionals pr ON pr.id = s.professional_id
+                    WHERE s.appointment_id = pg_temp.id(_nome)), 'sem sessão')
+$f$;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_temp TO PUBLIC;
 
 DO $monta$
@@ -109,6 +116,9 @@ BEGIN
   END LOOP;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Sigilosa', '11955550000') RETURNING id INTO v;
   INSERT INTO ids VALUES ('cliente', v);
+  INSERT INTO public.professionals (shop_id, name, active, commission_pct)
+  SELECT s.id, 'De B', true, 40 FROM public.shops s WHERE s.owner_id = pg_temp.id('dona_b') RETURNING id INTO v;
+  INSERT INTO ids VALUES ('de_b', v);
   SET LOCAL session_replication_role = origin;
 END $monta$;
 
@@ -214,6 +224,22 @@ BEGIN
   DELETE FROM public.appointment_status_history WHERE appointment_id = pg_temp.id('f2') AND evento = 'pacote';
   PERFORM pg_temp.concluir('f1'); PERFORM pg_temp.concluir('f2');
   PERFORM pg_temp.igual('9) Sofia', pg_temp.comissao('f1') || ',' || pg_temp.comissao('f2'), 'pending 1 2500 40 10,nada');
+
+  -- 12) quem atendeu, com e sem comissão; a desfeita não segura ninguém
+  PERFORM pg_temp.igual('12) quem atendeu', concat_ws(',', pg_temp.quem('a1'), pg_temp.quem('d1'), pg_temp.quem('e1'), pg_temp.quem('e2'),
+    pg_temp.quem('e0'), pg_temp.quem('c2')), 'Ana,Ana,Ana,Ana,sem sessão,sem sessão');
+  PERFORM pg_temp.vender('p12', 3, 10000);
+  PERFORM private.brizu_numerar_sessao_do_pacote(pg_temp.id('p12'), NULL, pg_temp.id('de_b'));
+  PERFORM pg_temp.igual('12) de outro estabelecimento', (SELECT count(*) || ' ' || count(s.professional_id)
+    FROM private.sessoes_atendidas_do_pacote s WHERE s.client_package_id = pg_temp.id('p12')), '1 0');
+  PERFORM pg_temp.igual('12) valores', (SELECT string_agg(private.brizu_valor_da_sessao(pg_temp.id('p12'), n)::text, ' ' ORDER BY n)
+    FROM generate_series(1, 3) n), '3333 3333 3334');
+  PERFORM pg_temp.igual('12) a comissão usa o mesmo valor', (SELECT count(*)::text FROM public.commissions c
+    WHERE c.shop_id = pg_temp.id('loja') AND c.sessao_do_pacote IS NOT NULL
+      AND c.base_centavos IS DISTINCT FROM private.brizu_valor_da_sessao(c.client_package_id, c.sessao_do_pacote)), '0');
+  PERFORM pg_temp.igual('12) a API não chama', (SELECT count(*)::text FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) papel
+    WHERE has_function_privilege(papel, 'private.brizu_valor_da_sessao(uuid,integer)', 'EXECUTE')
+       OR has_function_privilege(papel, 'private.brizu_numerar_sessao_do_pacote(uuid,uuid,uuid)', 'EXECUTE')), '0');
 END $prova$;
 
 SET SESSION AUTHORIZATION authenticator;

@@ -2984,7 +2984,9 @@ profissional. A dona e a sócia desligam em Comissões.
 - **Antes do push:** o passo 119 do `pre-voo-migracoes.sql` conta, por estabelecimento, pacotes sem valor registrado e
   horários sem taxa. Nenhum dos dois gera comissão. Não bloqueia.
 - **"Usar sessão" (003183):** a baixa sem agendamento pergunta quem atendeu e o serviço. "Ninguém da equipe" usa a sessão
-  sem comissão. `consume_package_session` sai do navegador; a reserva da Sofia continua usando essa rotina por dentro.
+  sem comissão. Com alguém escolhido, a sessão guarda quem atendeu mesmo sem comissão (taxa zero ou regra desligada), e
+  essa pessoa passa a ser desativada, não excluída. `consume_package_session` sai do navegador; a reserva da Sofia continua
+  usando essa rotina por dentro.
 - **Ordem:** depois das migrações 003146, 003147 e 003157; banco e app na mesma janela. Com o app novo sem as migrações, a
   chave mostra erro de leitura. Com o app antigo depois delas, "Usar sessão" dá erro e nenhuma sessão é gasta.
 - **Depois da migração:** o passo 119 do `pos-voo-migracoes.sql` responde "ok". Conclua um horário de pacote de teste e
@@ -2993,9 +2995,12 @@ profissional. A dona e a sócia desligam em Comissões.
   `authenticated`.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003183-desfaz-usar-sessao-com-quem-atendeu.sql` e
   `docs/deploy/rollback/20261124003179-desfaz-comissao-por-sessao-de-pacote.sql`, nessa ordem. As
-  comissões criadas ficam; somem a origem, a marca de atendimento desfeito e a escolha de ligada ou desligada.
+  comissões criadas ficam; somem a origem, quem atendeu cada sessão, a marca de atendimento desfeito e a escolha
+  de ligada ou desligada.
   Guarde ANTES a origem, para conferir depois o que já foi pago:
   `\copy (select id, appointment_id, client_package_id, sessao_do_pacote, base_centavos, percentual, desfeita_em from public.commissions where client_package_id is not null) to 'comissoes-de-pacote.csv' csv header`
+  e quem atendeu cada sessão:
+  `\copy (select client_package_id, numero, appointment_id, professional_id from private.sessoes_atendidas_do_pacote) to 'sessoes-de-pacote.csv' csv header`
 
 ## Etapa 2 — Abrir a janela
 

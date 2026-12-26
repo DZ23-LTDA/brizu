@@ -5,7 +5,9 @@
 --   3) recusas sem gastar sessão: profissional inativo ou de outro estabelecimento, serviço inativo, ausente ou que o
 --      pacote não cobre, pedido vazio, pacote esgotado; profissional, outra dona e anon não usam;
 --   4) consume_package_session não é mais do navegador;
---   5) a SOFIA segue reservando com pacote pelo servidor, e a sessão dela gera comissão ao ser concluída.
+--   5) a SOFIA segue reservando com pacote pelo servidor, e a sessão dela gera comissão ao ser concluída;
+--   6) taxa zero e regra desligada: a sessão fica com quem atendeu e não gera comissão. Quem só tem essas sessões não é
+--      excluído, e excluir o estabelecimento inteiro continua passando.
 -- Roda numa transação e DESFAZ tudo, como supabase_admin (a prova por papel precisa de authenticator).
 BEGIN;
 
@@ -49,6 +51,12 @@ CREATE FUNCTION pg_temp.pacote(_nome text) RETURNS text LANGUAGE sql STABLE SECU
       FROM public.commissions c WHERE c.client_package_id = cp.id), 'nada')
     FROM public.client_packages cp WHERE cp.id = pg_temp.id(_nome)
 $f$;
+-- quem atendeu cada sessão do pacote
+CREATE FUNCTION pg_temp.quem(_nome text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER AS $f$
+  SELECT string_agg(s.numero || ' ' || coalesce(pr.name, 'ninguém'), ', ' ORDER BY s.numero)
+    FROM private.sessoes_atendidas_do_pacote s LEFT JOIN public.professionals pr ON pr.id = s.professional_id
+   WHERE s.client_package_id = pg_temp.id(_nome)
+$f$;
 CREATE FUNCTION pg_temp.usar(_pacote text, _quem text, _servico text, _pedido uuid DEFAULT gen_random_uuid()) RETURNS text
 LANGUAGE sql AS $f$
   SELECT CASE WHEN r.ok THEN 'ok ' || r.sessions_left || CASE WHEN r.ja_usada THEN ' de novo' ELSE '' END ELSE r.error END
@@ -87,6 +95,9 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Sigilosa', '11955550000') RETURNING id INTO v;
   INSERT INTO ids VALUES ('cliente', v);
   INSERT INTO public.professionals (shop_id, name, active, commission_pct)
+  VALUES (v_loja, 'Bia', true, 40) RETURNING id INTO v;
+  INSERT INTO ids VALUES ('bia', v);
+  INSERT INTO public.professionals (shop_id, name, active, commission_pct)
   VALUES (v_loja, 'Saiu', false, 40) RETURNING id INTO v;
   INSERT INTO ids VALUES ('inativa', v);
   INSERT INTO public.services (shop_id, name, price, duration_minutes, active)
@@ -103,6 +114,7 @@ END $monta$;
 SELECT pg_temp.vender('p', 4, 10001);
 SELECT pg_temp.vender('so_barba', 1, 9000);
 SELECT pg_temp.vender('sofia', 2, 8000);
+SELECT pg_temp.vender('sem_comissao', 3, 9000);
 UPDATE public.service_packages SET service_ids = ARRAY[pg_temp.id('barba')]
  WHERE id = (SELECT package_id FROM public.client_packages WHERE id = pg_temp.id('so_barba'));
 -- estava no pacote vendido e saiu do cardápio depois
@@ -145,6 +157,15 @@ BEGIN
   -- a última sessão já deixa o pacote 'depleted'; quem tenta depois recebe not_active
   PERFORM pg_temp.igual('3) esgotado', pg_temp.usar('p', 'ana', 'corte'), 'not_active');
   PERFORM pg_temp.igual('1) contas, e a recusa não mudou nada', pg_temp.pacote('p'), '4 usadas: 1 2500 40 10, 3 2500 10 2.5, 4 2501 40 10');
+  PERFORM pg_temp.igual('1) quem atendeu', pg_temp.quem('p'), '1 Ana, 2 ninguém, 3 Ana, 4 Ana');
+
+  -- 6)
+  PERFORM pg_temp.igual('6) taxa zero', pg_temp.usar('sem_comissao', 'bia', 'zero'), 'ok 2');
+  PERFORM public.brizu_definir_comissao_em_pacote(pg_temp.id('loja'), false);
+  PERFORM pg_temp.igual('6) regra desligada', pg_temp.usar('sem_comissao', 'bia', 'corte'), 'ok 1');
+  PERFORM public.brizu_definir_comissao_em_pacote(pg_temp.id('loja'), true);
+  PERFORM pg_temp.igual('6) quem atendeu', pg_temp.quem('sem_comissao'), '1 Bia, 2 Bia');
+  PERFORM pg_temp.igual('6) sem comissão', pg_temp.pacote('sem_comissao'), '2 usadas: nada');
 
   -- 4)
   BEGIN
@@ -166,6 +187,24 @@ END $anon$;
 -- 5) a Sofia, como o servidor a chama
 RESET ROLE;
 RESET SESSION AUTHORIZATION;
+DO $exclusao$
+DECLARE v_b uuid := (SELECT s.id FROM public.shops s WHERE s.owner_id = pg_temp.id('dona_b')); v_pacote uuid; v_cliente uuid; v_cp uuid;
+BEGIN
+  BEGIN
+    DELETE FROM public.professionals WHERE id = pg_temp.id('bia');
+    RAISE EXCEPTION 'FALHOU: 6) excluiu quem tem sessão atendida' USING ERRCODE = 'P0002';
+  EXCEPTION WHEN foreign_key_violation THEN
+    PERFORM pg_temp.igual('6) a recusa', SQLERRM, 'Este profissional tem sessões de pacote no histórico. Desative em vez de excluir.');
+  END;
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_b, 'Cliente B', '11955550001') RETURNING id INTO v_cliente;
+  INSERT INTO public.service_packages (shop_id, name, total_sessions) VALUES (v_b, 'Pacote B', 1) RETURNING id INTO v_pacote;
+  INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions, price_paid_cents)
+  VALUES (v_b, v_cliente, v_pacote, 1, 1000) RETURNING id INTO v_cp;
+  PERFORM private.brizu_numerar_sessao_do_pacote(v_cp, NULL, pg_temp.id('de_b'));
+  DELETE FROM public.shops WHERE id = v_b;
+  PERFORM pg_temp.igual('6) estabelecimento excluído inteiro', (SELECT count(*)::text FROM private.sessoes_atendidas_do_pacote s
+    WHERE s.client_package_id = v_cp OR s.professional_id = pg_temp.id('de_b')), '0');
+END $exclusao$;
 UPDATE public.shops SET marketplace_visible = true, city = 'Prova' WHERE id = pg_temp.id('loja');
 UPDATE public.services SET public_visible = true WHERE shop_id = pg_temp.id('loja');
 UPDATE public.client_packages SET expires_at = now() + interval '90 days' WHERE id = pg_temp.id('sofia');

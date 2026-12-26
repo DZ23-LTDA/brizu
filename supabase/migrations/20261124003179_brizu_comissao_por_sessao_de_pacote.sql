@@ -12,7 +12,9 @@
 --    taxa vazia ou zero e regra desligada. O número conta mesmo assim, porque a sessão foi atendida.
 -- 4. Desfazer a conclusão cancela a comissão pendente e devolve o número. A já paga continua paga e ganha
 --    desfeita_em, para a dona acertar com a pessoa. Concluir de novo não cria uma segunda.
--- 5. shops.comissao_em_pacote liga e desliga; é lida na conclusão, então não muda o passado. Só a dona e a
+-- 5. A sessão guarda quem atendeu (professional_id), com ou sem comissão. Quem tem sessão atendida não é excluído, só
+--    desativado, como quem tem atendimento ou comissão (20261124003146).
+-- 6. shops.comissao_em_pacote liga e desliga; é lida na conclusão, então não muda o passado. Só a dona e a
 --    sócia mudam, por brizu_definir_comissao_em_pacote (a coluna não entra no UPDATE da API: 20261124003331).
 --
 -- A receita não muda: entrou inteira na venda. Nenhuma comissão é criada para o que já foi concluído. A
@@ -43,18 +45,22 @@ CREATE TABLE private.sessoes_atendidas_do_pacote (
   client_package_id uuid NOT NULL REFERENCES public.client_packages (id) ON DELETE CASCADE,
   numero integer NOT NULL CHECK (numero > 0),
   appointment_id uuid UNIQUE REFERENCES public.appointments (id) ON DELETE SET NULL,
+  -- quem atendeu. NULL: "ninguém da equipe", ou baixa manual anterior a esta migração, que não registrava
+  professional_id uuid REFERENCES public.professionals (id) ON DELETE SET NULL,
   criada_em timestamp with time zone NOT NULL DEFAULT now(),
   PRIMARY KEY (client_package_id, numero)
 );
 COMMENT ON TABLE private.sessoes_atendidas_do_pacote IS
-  'O número de cada sessão de pacote atendida, para a comissão e o extrato. Só as rotinas do banco leem e gravam.';
+  'O número de cada sessão de pacote atendida e quem atendeu. Só as rotinas do banco leem e gravam.';
 ALTER TABLE private.sessoes_atendidas_do_pacote ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.sessoes_atendidas_do_pacote FROM PUBLIC, anon, authenticated, service_role;
+CREATE INDEX sessoes_atendidas_do_pacote_professional_idx ON private.sessoes_atendidas_do_pacote (professional_id)
+  WHERE professional_id IS NOT NULL;
 
 -- as sessões já usadas: as concluídas e as baixas manuais (usadas sem atendimento ligado). Reserva em
 -- aberto e falta gastam sessão, mas não foram atendidas
 WITH ligados AS (
-  SELECT (h.detalhes ->> 'client_package_id')::uuid AS pacote, a.id, a.status::text AS status, a.starts_at,
+  SELECT (h.detalhes ->> 'client_package_id')::uuid AS pacote, a.id, a.professional_id, a.status::text AS status, a.starts_at,
          EXISTS (SELECT 1 FROM public.appointment_status_history e
                   WHERE e.appointment_id = a.id AND e.evento = 'pacote_estorno'
                     AND (e.detalhes ->> 'devolvida')::boolean) AS devolvida
@@ -62,24 +68,50 @@ WITH ligados AS (
     JOIN public.appointments a ON a.id = h.appointment_id
    WHERE h.evento = 'pacote'
 ), usadas AS (
-  SELECT l.pacote, l.id AS atendimento, l.starts_at FROM ligados l WHERE l.status = 'completed' AND NOT l.devolvida
+  SELECT l.pacote, l.id AS atendimento, l.professional_id, l.starts_at FROM ligados l
+   WHERE l.status = 'completed' AND NOT l.devolvida
   UNION ALL
-  SELECT cp.id, NULL, NULL
+  SELECT cp.id, NULL, NULL, NULL
     FROM public.client_packages cp
    CROSS JOIN LATERAL generate_series(1, cp.sessions_used
          - (SELECT count(*)::integer FROM ligados l WHERE l.pacote = cp.id AND NOT l.devolvida))
 ), numeradas AS (
-  SELECT u.pacote, u.atendimento,
+  SELECT u.pacote, u.atendimento, u.professional_id,
          row_number() OVER (PARTITION BY u.pacote ORDER BY u.starts_at NULLS FIRST, u.atendimento) AS numero
     FROM usadas u
 )
-INSERT INTO private.sessoes_atendidas_do_pacote (client_package_id, numero, appointment_id)
-SELECT n.pacote, n.numero, n.atendimento
+INSERT INTO private.sessoes_atendidas_do_pacote (client_package_id, numero, appointment_id, professional_id)
+SELECT n.pacote, n.numero, n.atendimento, pr.id
   FROM numeradas n
-  JOIN public.client_packages cp ON cp.id = n.pacote AND n.numero <= cp.total_sessions;
+  JOIN public.client_packages cp ON cp.id = n.pacote AND n.numero <= cp.total_sessions
+  LEFT JOIN public.professionals pr ON pr.id = n.professional_id AND pr.shop_id = cp.shop_id;
 
--- quem chama já travou o pacote. NULL se todas as sessões já têm número
-CREATE FUNCTION private.brizu_numerar_sessao_do_pacote(_client_package_id uuid, _appointment_id uuid)
+CREATE FUNCTION private.brizu_profissional_com_sessao_nao_se_apaga() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $$
+BEGIN
+  -- a ficha já está travada aqui: quem grava sessão dela espera (chave estrangeira), e o que confirmou antes aparece
+  -- nesta leitura. Estabelecimento que já não existe: a exclusão é dele inteiro, e o histórico sai junto
+  IF EXISTS (SELECT 1 FROM public.shops s WHERE s.id = OLD.shop_id)
+     AND EXISTS (SELECT 1 FROM private.sessoes_atendidas_do_pacote s WHERE s.professional_id = OLD.id) THEN
+    RAISE EXCEPTION 'Este profissional tem sessões de pacote no histórico. Desative em vez de excluir.'
+      USING ERRCODE = '23503';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.brizu_profissional_com_sessao_nao_se_apaga() FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER professionals_06_sessao_de_pacote_nao_se_apaga
+  BEFORE DELETE ON public.professionals
+  FOR EACH ROW EXECUTE FUNCTION private.brizu_profissional_com_sessao_nao_se_apaga();
+
+-- quem chama já travou o pacote. NULL se todas as sessões já têm número.
+-- Profissional de outro estabelecimento não é gravado
+CREATE FUNCTION private.brizu_numerar_sessao_do_pacote(
+  _client_package_id uuid, _appointment_id uuid, _professional_id uuid
+)
 RETURNS integer
 LANGUAGE plpgsql
 SET search_path TO 'pg_catalog'
@@ -92,8 +124,9 @@ BEGIN
   IF FOUND THEN
     RETURN v_numero;
   END IF;
-  INSERT INTO private.sessoes_atendidas_do_pacote (client_package_id, numero, appointment_id)
-  SELECT cp.id, min(g.n), _appointment_id
+  INSERT INTO private.sessoes_atendidas_do_pacote (client_package_id, numero, appointment_id, professional_id)
+  SELECT cp.id, min(g.n), _appointment_id,
+         (SELECT pr.id FROM public.professionals pr WHERE pr.id = _professional_id AND pr.shop_id = cp.shop_id)
     FROM public.client_packages cp
    CROSS JOIN LATERAL generate_series(1, cp.total_sessions) AS g(n)
    WHERE cp.id = _client_package_id
@@ -103,6 +136,19 @@ BEGIN
   RETURNING numero INTO v_numero;
   RETURN v_numero;
 END;
+$$;
+
+-- quanto vale uma sessão, em centavos (regra 2): a única conta, para a comissão e para quem somar sessões
+CREATE FUNCTION private.brizu_valor_da_sessao(_client_package_id uuid, _numero integer)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SET search_path TO 'pg_catalog'
+AS $$
+  SELECT cp.price_paid_cents / cp.total_sessions
+         + CASE WHEN _numero = cp.total_sessions THEN cp.price_paid_cents % cp.total_sessions ELSE 0 END
+    FROM public.client_packages cp
+   WHERE cp.id = _client_package_id
 $$;
 
 -- a comissão de uma sessão já numerada, ou nada (regra 3)
@@ -119,7 +165,7 @@ DECLARE
   v_base integer;
   v_valor numeric;
 BEGIN
-  SELECT cp.shop_id, cp.price_paid_cents, cp.total_sessions, s.comissao_em_pacote
+  SELECT cp.shop_id, s.comissao_em_pacote
     INTO p
     FROM public.client_packages cp JOIN public.shops s ON s.id = cp.shop_id
    WHERE cp.id = _client_package_id;
@@ -129,8 +175,7 @@ BEGIN
   v_taxa := coalesce(
     (SELECT sv.commission_pct FROM public.services sv WHERE sv.id = _service_id AND sv.shop_id = p.shop_id),
     (SELECT pr.commission_pct FROM public.professionals pr WHERE pr.id = _professional_id AND pr.shop_id = p.shop_id));
-  v_base := p.price_paid_cents / p.total_sessions
-            + CASE WHEN _numero = p.total_sessions THEN p.price_paid_cents % p.total_sessions ELSE 0 END;
+  v_base := private.brizu_valor_da_sessao(_client_package_id, _numero);
   v_valor := round(v_base * v_taxa / 100) / 100;
   IF v_valor IS NULL OR v_valor <= 0 THEN
     RETURN;
@@ -185,7 +230,7 @@ BEGIN
               WHERE h.appointment_id = NEW.id AND h.evento = 'pacote_estorno' AND (h.detalhes ->> 'devolvida')::boolean) THEN
     RETURN NULL;
   END IF;
-  v_numero := private.brizu_numerar_sessao_do_pacote(v_pacote, NEW.id);
+  v_numero := private.brizu_numerar_sessao_do_pacote(v_pacote, NEW.id, NEW.professional_id);
   UPDATE public.commissions c SET desfeita_em = NULL WHERE c.appointment_id = NEW.id AND c.desfeita_em IS NOT NULL;
   -- com preço, a comissão é a do atendimento comum (on_appointment_completed)
   IF coalesce(NEW.price, 0) = 0 THEN
@@ -195,7 +240,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.brizu_numerar_sessao_do_pacote(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.brizu_numerar_sessao_do_pacote(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.brizu_valor_da_sessao(uuid, integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.brizu_comissao_da_sessao(uuid, integer, uuid, uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.brizu_comissao_segue_a_sessao_de_pacote() FROM PUBLIC, anon, authenticated, service_role;
 
