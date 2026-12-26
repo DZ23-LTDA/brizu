@@ -3,7 +3,8 @@
  * atrasado (10 dias ou mais, ainda no prazo) e vencido (o prazo de 15 dias
  * passou; o vencido não conta como atrasado). Sem dado da
  * ficha: a resposta é da loja (controladora); a plataforma cobra a loja.
- * Abaixo, os prazos de retenção da LGPD (F4), que só a dona aprova.
+ * Abaixo, os prazos de retenção da LGPD (F4), que só a dona aprova, e apagar um
+ * e-mail da newsletter a pedido.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,6 +13,7 @@ import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ApagarDaNewsletter } from "@/components/platform/apagar-da-newsletter";
 import { PrazosDeRetencao } from "@/components/platform/prazos-de-retencao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { dataCurta } from "@/lib/lgpd/datas";
@@ -116,6 +118,7 @@ function PlatformPedidosLgpdPage() {
         )}
       </div>
       <PrazosDeRetencao />
+      <ApagarDaNewsletter />
     </div>
   );
 }
