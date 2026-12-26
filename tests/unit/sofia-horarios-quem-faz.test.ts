@@ -125,6 +125,7 @@ function montar(
     },
     {
       rpc: {
+        rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
         brizu_recurso_liberado: () => ({ data: true, error: null }),
         sofia_reservar_por_mensagem: () => ({
           data: [{ ok: true, situacao: "nova", reserva_id: "ag-9", profissional_id: "ana" }],

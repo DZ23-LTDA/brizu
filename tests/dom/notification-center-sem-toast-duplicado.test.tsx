@@ -5,7 +5,7 @@
  * (bug 5 do diagnóstico de desemaranho; correção 7a).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   consultas: [] as Array<{ tabela: string; filtros: string[] }>,
   pedidos: [] as unknown[],
   naoLidas: 0,
+  avisosDoTeto: 0,
   falhar: false,
   loja: "s1",
   falharSino: false,
@@ -73,7 +74,11 @@ vi.mock("@/integrations/supabase/client", () => {
           : m.falharSino && registro.filtros.includes("unread_count")
             ? { count: null, data: null, error: { message: "rede fora" } }
             : {
-                count: registro.filtros.includes("unread_count") ? m.naoLidas : 0,
+                count: registro.filtros.includes("unread_count")
+                  ? m.naoLidas
+                  : tabela === "platform_notifications"
+                    ? m.avisosDoTeto
+                    : 0,
                 data: [],
                 error: null,
               },
@@ -109,6 +114,7 @@ describe("central única de atendimento humano", () => {
     m.consultas.length = 0;
     localStorage.clear();
     m.naoLidas = 0;
+    m.avisosDoTeto = 0;
     m.falhar = false;
     m.loja = "s1";
     m.falharSino = false;
@@ -174,6 +180,14 @@ describe("central única de atendimento humano", () => {
     expect(
       screen.getByTitle("Clientes pedindo para falar com alguém da equipe").textContent,
     ).toContain("1");
+  });
+
+  it("teto do mês da Sofia aparece no sino, com o caminho para a equipe responder", async () => {
+    m.avisosDoTeto = 1;
+    montarPainel();
+    fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+    expect(await screen.findByText("A Sofia atingiu o limite do mês")).toBeTruthy();
+    expect(screen.getByText("As conversas vão para a equipe responder")).toBeTruthy();
   });
 
   it("conversa arquivada com pedido humano não vira alerta", async () => {

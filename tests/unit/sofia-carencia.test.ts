@@ -35,6 +35,7 @@ beforeEach(() => {
     },
     {
       rpc: {
+        rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
         brizu_recurso_liberado: (args) => {
           const v = estado.liberado[(args as { _feature: string })._feature];
           return v === "erro"

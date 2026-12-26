@@ -77,6 +77,7 @@ function montar(opcoes: { erros?: Record<string, { message: string }> } = {}) {
       erros: opcoes.erros,
       padroes: { whatsapp_messages: { created_at: new Date().toISOString() } },
       rpc: {
+        rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
         brizu_recurso_liberado: (args) => ({
           data: estado.liberado[(args as { _feature: string })._feature],
           error: null,

@@ -1,11 +1,12 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Bell, MessageCircle, CalendarDays, Star } from "lucide-react";
+import { AlertTriangle, Bell, Bot, MessageCircle, CalendarDays, Star } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { AVISO_TETO_DO_MES, inicioDoMesDoTeto } from "@/lib/sofia/teto-da-ia";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type Prefs = {
@@ -101,6 +102,23 @@ export function NotificationCenter() {
     },
   });
 
+  // sem preferência para desligar: a partir daqui quem responde é a equipe
+  const tetoDaSofia = useQuery({
+    queryKey: ["notif-teto-sofia", shop?.id],
+    enabled: !!shop?.id,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("platform_notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("source_shop_id", shop!.id)
+        .eq("kind", AVISO_TETO_DO_MES)
+        .gte("created_at", inicioDoMesDoTeto(new Date()));
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    },
+  });
+
   // Pedido de atendente humano NÃO passa por aqui: a central única é a
   // HumanAlertCenter (botão "Atendente", montada ao lado), com toast, som,
   // escalonamento e "Assumir". Antes o mesmo pedido aparecia nas duas, com
@@ -110,12 +128,15 @@ export function NotificationCenter() {
   const unread = prefs.notifyNewMessage && !unreadMsgs.isError ? (unreadMsgs.data ?? 0) : 0;
   const appts = prefs.notifyAppointment && !todayAppts.isError ? (todayAppts.data ?? 0) : 0;
   const reviews = prefs.notifyReview && !recentReviews.isError ? (recentReviews.data ?? 0) : 0;
-  const count = (unread > 0 ? 1 : 0) + (appts > 0 ? 1 : 0) + (reviews > 0 ? 1 : 0);
+  const sofiaNoTeto = tetoDaSofia.data === true;
+  const count =
+    (sofiaNoTeto ? 1 : 0) + (unread > 0 ? 1 : 0) + (appts > 0 ? 1 : 0) + (reviews > 0 ? 1 : 0);
   const comFalha = [
     prefs.notifyNewMessage && unreadMsgs,
     prefs.notifyAppointment && todayAppts,
     prefs.notifyReview && recentReviews,
-  ].filter((c): c is typeof unreadMsgs => !!c && c.isError);
+    tetoDaSofia,
+  ].filter((c) => c && c.isError) as Array<{ refetch: () => unknown }>;
   const falhou = comFalha.length > 0;
   const tentarDeNovo = () => comFalha.forEach((c) => void c.refetch());
 
@@ -174,6 +195,15 @@ export function NotificationCenter() {
                 Tentar de novo
               </button>
             </div>
+          )}
+          {sofiaNoTeto && (
+            <SummaryRow
+              to="/admin/atendimento"
+              icon={<Bot className="h-4 w-4 text-status-aviso-fg" />}
+              title="A Sofia atingiu o limite do mês"
+              hint="As conversas vão para a equipe responder"
+              onClick={() => setOpen(false)}
+            />
           )}
           {unread > 0 && (
             <SummaryRow

@@ -12,7 +12,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mocks compartilhados (preenchidos por teste)
-let mockShop: { id: string } | null = { id: "shop-1" };
+let mockShop: { id: string; ai_auto_reply_enabled?: boolean } | null = { id: "shop-1" };
+let mensagemGravada: { id: string } | null = { id: "msg-1" };
+let dentroDoTeto = true;
+const transcrever = vi.fn(async () => "quero marcar um corte");
+vi.mock("@/lib/atendimento/stt.server", () => ({ transcribeWhatsAppAudio: () => transcrever() }));
 const mockSecret = "test-evolution-secret";
 const rpcCalls: Array<{ name: string; params: Record<string, unknown> }> = [];
 const updateCalls: Array<{ table: string; patch: Record<string, unknown> }> = [];
@@ -85,7 +89,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
         if (table === "shop_secrets")
           return { data: { evolution_webhook_secret: mockSecret }, error: null };
         if (table === "whatsapp_conversations") return { data: { id: "conv-1" }, error: null };
-        if (table === "whatsapp_messages") return { data: { id: "msg-1" }, error: null };
+        if (table === "whatsapp_messages") return { data: mensagemGravada, error: null };
         return { data: null, error: null };
       },
       then: (fn: (v: { data: null; error: null }) => unknown) =>
@@ -100,6 +104,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
         rpcCalls.push({ name, params });
         if (name === "brizu_confirmar_presenca") return presenca;
         if (name === "brizu_sair_das_ofertas") return saida;
+        if (name === "brizu_recurso_liberado") return { data: true, error: null };
         if (name === "persist_whatsapp_message_with_sofia_outbox") {
           return {
             data: persistRpcError
@@ -119,7 +124,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 
 vi.mock("@/lib/infra/rate-limit.server", () => ({
-  checkRateLimit: async () => ({ allowed: true }),
+  checkRateLimit: async (chave: string) =>
+    chave.startsWith("sofia-wa:") ? { allowed: dentroDoTeto, count: 99 } : { allowed: true },
   getClientIp: () => "127.0.0.1",
   tooManyRequests: () => new Response("rate", { status: 429 }),
 }));
@@ -161,6 +167,8 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     sofiaCallCount = 0;
     portaoSofia = new Promise<void>((r) => (liberarSofia = r));
     mockShop = { id: "shop-1" };
+    mensagemGravada = { id: "msg-1" };
+    dentroDoTeto = true;
     rpcCalls.length = 0;
     updateCalls.length = 0;
     eqCalls.length = 0;
@@ -290,6 +298,37 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(saidas()).toEqual([
       expect.objectContaining({ row: expect.objectContaining({ body: texto, status: "sent" }) }),
     ]);
+  });
+
+  describe("áudio recebido", () => {
+    const audio = { message: { audioMessage: { mimetype: "audio/ogg" } } };
+    const corpoGravado = () =>
+      rpcCalls.find((c) => c.name === "persist_whatsapp_message_with_sofia_outbox")!.params.p_body;
+    beforeEach(() => {
+      mockShop = { id: "shop-1", ai_auto_reply_enabled: true };
+      mensagemGravada = null;
+    });
+
+    it("mensagem nova, Sofia ligada e dentro do teto: transcreve antes de gravar", async () => {
+      await receber("", audio);
+      expect(transcrever).toHaveBeenCalledOnce();
+      expect(corpoGravado()).toBe("🎙️ quero marcar um corte");
+    });
+
+    it.each([
+      ["reentrega", () => (mensagemGravada = { id: "msg-1" })],
+      ["Sofia desligada", () => (mockShop = { id: "shop-1", ai_auto_reply_enabled: false })],
+      ["teto atingido", () => (dentroDoTeto = false)],
+    ])(
+      "%s: não paga transcrição, e a mensagem é gravada do mesmo jeito",
+      async (_caso, preparar) => {
+        preparar();
+        await receber("", audio);
+        expect(transcrever).not.toHaveBeenCalled();
+        expect(chaveDaSofia()).toBe("evolution:dz23_shop1:ext-9");
+        expect(corpoGravado()).not.toMatch(/quero marcar/);
+      },
+    );
   });
 
   it("repetida: sem Sofia e sem nova mensagem", async () => {

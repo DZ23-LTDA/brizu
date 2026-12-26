@@ -17,6 +17,7 @@ import { previasAcaoDaConversa } from "@/components/sofia/previa-acao-dados";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { SofiaEmBreve } from "@/components/sofia/sofia-em-breve";
+import { PERSONAS_DA_SOFIA } from "@/lib/sofia/sofia-personas";
 import { TELAS_INTERNAS_DA_SOFIA_LIBERADAS } from "@/lib/sofia/sofia-telas-internas";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -37,15 +38,6 @@ export const Route = createFileRoute("/_authenticated/admin/sofia/$threadId")({
 function PaginaDaConversaDaSofia() {
   return TELAS_INTERNAS_DA_SOFIA_LIBERADAS ? <SofiaThreadPage /> : <SofiaEmBreve />;
 }
-
-const PERSONAS = [
-  { id: "default", label: "Padrão" },
-  { id: "reception", label: "Recepção" },
-  { id: "finance", label: "Financeiro" },
-  { id: "marketing", label: "Marketing" },
-  { id: "growth", label: "Crescimento" },
-  { id: "operations", label: "Operações" },
-];
 
 function SofiaThreadPage() {
   const { threadId } = Route.useParams();
@@ -164,13 +156,17 @@ function SofiaThreadPage() {
           const token = chatRuntimeRef.current.accessToken;
           return token ? { Authorization: `Bearer ${token}` } : {};
         },
-        body: () => {
+        // só a mensagem nova: o servidor lê o histórico do banco
+        prepareSendMessagesRequest: ({ messages: todas }) => {
           const current = chatRuntimeRef.current;
           return {
-            threadId: current.threadId,
-            shopId: current.shopId,
-            persona: current.persona,
-            context: current.context,
+            body: {
+              messages: todas.slice(-1),
+              threadId: current.threadId,
+              shopId: current.shopId,
+              persona: current.persona,
+              context: current.context,
+            },
           };
         },
       }),
@@ -221,7 +217,7 @@ function SofiaThreadPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {PERSONAS.map((p) => (
+            {PERSONAS_DA_SOFIA.map((p) => (
               <SelectItem key={p.id} value={p.id}>
                 {p.label}
               </SelectItem>

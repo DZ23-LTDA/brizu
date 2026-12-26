@@ -20,6 +20,14 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getModelForTask } from "@/lib/sofia/ai/ai-router.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
+import {
+  CORPO_DO_CHAT_MAX_BYTES,
+  historicoDaConversa,
+  mensagemNova,
+} from "@/lib/sofia/sofia-chat-historico.server";
+import { REGRA_DO_DADO_DE_FERRAMENTA } from "@/lib/sofia/sofia-dado-de-fora";
+import { personaDaLista } from "@/lib/sofia/sofia-personas";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { telefoneNacional } from "@/lib/comum/phone";
@@ -49,12 +57,16 @@ import {
 
 type SofiaContext = "customer" | "professional" | "reception" | "owner" | "platform_admin";
 
+/** A pergunta mais longa hoje (agenda, cliente, disponibilidade, prévia) usa 4 ou 5 passos. */
+const CHAT_MAX_PASSOS = 8;
+/** Por passo: cerca de 900 palavras, mais que uma tela de resposta. */
+const CHAT_MAX_TOKENS_DE_SAIDA = 1200;
+
 type ChatBody = {
-  id?: string;
-  messages?: UIMessage[];
+  messages?: unknown;
   threadId?: string;
   shopId?: string | null;
-  persona?: string;
+  persona?: unknown;
   context?: SofiaContext;
 };
 
@@ -101,16 +113,20 @@ export const Route = createFileRoute("/api/sofia/chat")({
         // Provedor de IA é resolvido pelo router central (OPENAI primário + fallbacks).
         // Não precisamos mais validar LOVABLE_API_KEY aqui.
 
-        const body = (await request.json()) as ChatBody;
-        const messages = body.messages ?? [];
+        const bruto = await lerCorpoAte(request, CORPO_DO_CHAT_MAX_BYTES);
+        if (bruto === null) return new Response("Payload too large", { status: 413 });
+        let body: ChatBody;
+        try {
+          body = JSON.parse(bruto) as ChatBody;
+        } catch {
+          return new Response("Invalid JSON", { status: 400 });
+        }
         const threadId = body.threadId;
         const requestedContext = body.context ?? null;
         const requestedShopId = body.shopId ?? null;
-        const persona = body.persona ?? "default";
-
-        if (!Array.isArray(messages) || messages.length === 0) {
-          return new Response("messages required", { status: 400 });
-        }
+        const persona = personaDaLista(body.persona);
+        const nova = mensagemNova(body.messages);
+        if (!nova) return new Response("message required", { status: 400 });
 
         const tracer = createSofiaTracer({
           thread_id: threadId ?? null,
@@ -124,42 +140,9 @@ export const Route = createFileRoute("/api/sofia/chat")({
           persona,
         });
         tracer.emit("message_received", {
-          message_count: messages.length,
           requested_context: requestedContext,
           has_thread: Boolean(threadId),
         });
-
-        // PR-011: Sofia Concierge v1 — observational intent/journey classifier.
-        // Pure metadata: does NOT alter tools, prompts, or final decisions.
-        // PR-012 state computation is deferred until after PR-013 hydration
-        // so it can consume real (briefing + resolved context) data.
-        let pr011Classification: Awaited<
-          ReturnType<typeof import("@/lib/sofia/sofia-intent-classifier.server").classifySofiaTurn>
-        > | null = null;
-        try {
-          const { classifySofiaTurn } = await import("@/lib/sofia/sofia-intent-classifier.server");
-          const classification = classifySofiaTurn(messages, {
-            isFirstTurn: messages.length <= 1,
-            hasIdentifiedClient: requestedContext === "customer",
-            hasRecentBooking: false,
-          });
-          pr011Classification = classification;
-          tracer.emit("intent_classified", {
-            intent: classification.intent,
-            confidence: classification.confidence,
-            signals_count: classification.signals.length,
-            needs_tool: classification.needs_tool,
-            recommended_next_tools: classification.recommended_next_tools,
-            reason_code: classification.reason,
-          });
-          tracer.emit("journey_stage_classified", {
-            journey_stage: classification.journey_stage,
-            intent: classification.intent,
-            confidence: classification.confidence,
-          });
-        } catch {
-          // Classification must never break the request.
-        }
 
         const supabase = buildSupabase(authHeader);
         const { data: userData, error: userErr } = await supabase.auth.getUser();
@@ -393,6 +376,47 @@ export const Route = createFileRoute("/api/sofia/chat")({
             );
           }
         }
+        // histórico do banco, nunca do navegador (que poderia inventar resposta da Sofia,
+        // retorno de ferramenta ou instrução)
+        let messages: UIMessage[];
+        try {
+          messages = [...(threadId ? await historicoDaConversa(supabase, threadId) : []), nova];
+        } catch {
+          return new Response("Thread history unavailable", { status: 503 });
+        }
+
+        // PR-011: Sofia Concierge v1 — observational intent/journey classifier.
+        // Pure metadata: does NOT alter tools, prompts, or final decisions.
+        // PR-012 state computation is deferred until after PR-013 hydration
+        // so it can consume real (briefing + resolved context) data.
+        let pr011Classification: Awaited<
+          ReturnType<typeof import("@/lib/sofia/sofia-intent-classifier.server").classifySofiaTurn>
+        > | null = null;
+        try {
+          const { classifySofiaTurn } = await import("@/lib/sofia/sofia-intent-classifier.server");
+          const classification = classifySofiaTurn(messages, {
+            isFirstTurn: messages.length <= 1,
+            hasIdentifiedClient: requestedContext === "customer",
+            hasRecentBooking: false,
+          });
+          pr011Classification = classification;
+          tracer.emit("intent_classified", {
+            intent: classification.intent,
+            confidence: classification.confidence,
+            signals_count: classification.signals.length,
+            needs_tool: classification.needs_tool,
+            recommended_next_tools: classification.recommended_next_tools,
+            reason_code: classification.reason,
+          });
+          tracer.emit("journey_stage_classified", {
+            journey_stage: classification.journey_stage,
+            intent: classification.intent,
+            confidence: classification.confidence,
+          });
+        } catch {
+          // Classification must never break the request.
+        }
+
         // Plano Vitrine (sem plano pago nem teste ativo): a Sofia e a agenda
         // são do pago. Confere no banco antes de qualquer ferramenta.
         if (shopId) {
@@ -1535,13 +1559,14 @@ export const Route = createFileRoute("/api/sofia/chat")({
           (currentProfessionalId ? `\ncurrent_professional_id: ${currentProfessionalId}` : "") +
           `\nTools disponíveis neste contexto: ${[...allowed].join(", ")}` +
           `\nNUNCA tente acessar dados fora deste contexto. Se o usuário pedir algo fora do escopo, responda educadamente que não está disponível neste perfil.` +
-          REGRAS_DE_PRIVACIDADE_DO_CHAT;
+          REGRAS_DE_PRIVACIDADE_DO_CHAT +
+          REGRA_DO_DADO_DE_FERRAMENTA;
 
         const systemPrompt =
           CONTEXT_PROMPTS[currentContext] +
           `\n\nHoje é ${hojeLoja} no fuso ${fuso}. Amanhã é ${amanhaLoja}.` +
           contextBlock +
-          (persona && persona !== "default" ? `\nPersona UI (hint apenas): ${persona}.` : "") +
+          (persona !== "default" ? `\nPersona UI (hint apenas): ${persona}.` : "") +
           // PR-009: briefing injection (auxiliary context only). Only present
           // when SOFIA_BRIEFING_INJECT_PROMPT=true AND every safety/score
           // gate passed. Always null otherwise → prompt unchanged.
@@ -1554,7 +1579,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
           // visão reduzida mesmo se a conversa veio de outro perfil
           messages: await convertToModelMessages(messages, { tools: allTools as ToolSet }),
           tools,
-          stopWhen: stepCountIs(50),
+          stopWhen: stepCountIs(CHAT_MAX_PASSOS),
+          maxOutputTokens: CHAT_MAX_TOKENS_DE_SAIDA,
           onError: ({ error }) => {
             logger.error("[sofia/chat] stream error", error);
           },

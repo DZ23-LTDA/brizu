@@ -285,18 +285,7 @@ async function processMessagesUpsert(
       throw new InvalidEvolutionWebhookPayloadError("inbound_message_external_id_required");
     }
 
-    // STT: transcreve áudios recebidos (pt-BR via Deepgram) para a Sofia processar como texto.
-    if (direction === "inbound" && media_type === "audio" && msg.key && instanceName) {
-      try {
-        const { transcribeWhatsAppAudio } = await import("@/lib/atendimento/stt.server");
-        const transcript = await transcribeWhatsAppAudio(instanceName, msg.key);
-        if (transcript) body = `🎙️ ${transcript}`;
-      } catch (e) {
-        logger.error("[evolution-webhook] stt falhou", e);
-      }
-    }
-
-    const preview = (body ?? "[mídia]").slice(0, 120);
+    let preview = (body ?? "[mídia]").slice(0, 120);
 
     const { data: conv, error: convErr } = await admin
       .from("whatsapp_conversations")
@@ -315,6 +304,29 @@ async function processMessagesUpsert(
     if (convErr || !conv) {
       logger.error("[evolution-webhook] upsert conv falhou", convErr);
       throw convErr ?? new Error("whatsapp_conversation_upsert_returned_no_row");
+    }
+
+    // STT: transcreve o áudio para a Sofia e a equipe lerem como texto. É pago, então
+    // só depois de conferir repetição, IA ligada e teto (a conversa já existe aqui).
+    if (direction === "inbound" && media_type === "audio" && msg.key && externalId) {
+      try {
+        const { podeTranscreverNaEntrada } = await import("@/lib/sofia/teto-da-ia.server");
+        if (await podeTranscreverNaEntrada(shopId, conv.id, externalId)) {
+          const { transcribeWhatsAppAudio } = await import("@/lib/atendimento/stt.server");
+          const transcript = await transcribeWhatsAppAudio(instanceName, msg.key);
+          if (transcript) {
+            body = `🎙️ ${transcript}`;
+            preview = body.slice(0, 120);
+            const { error } = await admin
+              .from("whatsapp_conversations")
+              .update({ last_message_preview: preview })
+              .eq("id", conv.id);
+            if (error) logger.warn("[evolution-webhook] prévia do áudio não atualizada");
+          }
+        }
+      } catch (e) {
+        logger.error("[evolution-webhook] stt falhou", e);
+      }
     }
 
     // SAIR (F27-9): vale qualquer mensagem do lote, não só a última. Áudio não

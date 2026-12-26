@@ -169,7 +169,10 @@ function montar(
       integration_logs: [],
     },
     {
-      rpc: { brizu_recurso_liberado: () => ({ data: true, error: null }) },
+      rpc: {
+        rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
+        brizu_recurso_liberado: () => ({ data: true, error: null }),
+      },
       gravar: true,
       erros,
     },

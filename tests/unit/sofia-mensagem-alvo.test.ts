@@ -55,7 +55,12 @@ function montar(mensagens: ReturnType<typeof mensagem>[]) {
       ],
       whatsapp_messages: mensagens,
     },
-    { rpc: { brizu_recurso_liberado: () => ({ data: true, error: null }) } },
+    {
+      rpc: {
+        rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
+        brizu_recurso_liberado: () => ({ data: true, error: null }),
+      },
+    },
   );
 }
 

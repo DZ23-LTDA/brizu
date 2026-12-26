@@ -73,8 +73,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("ai", () => ({
   DefaultChatTransport: class {
-    constructor(op: { body: () => Record<string, unknown> }) {
-      mocks.corpoDoChat = op.body;
+    constructor(op: {
+      prepareSendMessagesRequest: (p: { messages: unknown[] }) => { body: Record<string, unknown> };
+    }) {
+      // "antiga" é o histórico da tela: o servidor o lê do banco
+      mocks.corpoDoChat = () =>
+        op.prepareSendMessagesRequest({ messages: ["antiga", "nova"] }).body;
     }
   },
 }));
@@ -132,7 +136,11 @@ describe("Sofia na troca de loja", () => {
     await waitFor(() => expect(mocks.leituras).toBe(1));
     expect(mocks.idsDoChat.at(-1)).toBe("shop-a:thread-1");
     // loja e papel enviados ao chat são os da loja da tela (recepção na A), não os do contexto X
-    expect(mocks.corpoDoChat!()).toMatchObject({ shopId: "shop-a", context: "reception" });
+    expect(mocks.corpoDoChat!()).toMatchObject({
+      messages: ["nova"],
+      shopId: "shop-a",
+      context: "reception",
+    });
 
     fireEvent.change(screen.getByPlaceholderText(/pergunte algo/i), {
       target: { value: "texto digitado na A" },
