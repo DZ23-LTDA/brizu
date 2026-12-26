@@ -38,6 +38,10 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/convite-de-posse-concorrencia.sh", "ok: convite de posse concorrência"],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
+  [
+    "tests/sql/ficha-gravar-anonimizar-concorrencia.sh",
+    "ok: ficha gravar e anonimizar concorrência",
+  ],
   ["tests/sql/profissional-conta-concorrencia.sh", "ok: conta do profissional concorrência"],
   // duas ativações com uma vaga só no plano (20261124003335)
   ["tests/sql/teto-de-profissionais-concorrencia.sh", "ok: teto de profissionais concorrência"],

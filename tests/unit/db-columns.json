@@ -43,9 +43,11 @@
 "client_id",
 "created_at",
 "id",
+"origem",
 "performed_at",
 "performed_by",
-"shop_id"
+"shop_id",
+"versao_formulario"
 ],
 "ai_usage_logs": [
 "completion_tokens",
@@ -1714,8 +1716,10 @@
 "procedure_records": [
 "appointment_id",
 "client_id",
+"corrige_id",
 "created_at",
 "id",
+"motivo_correcao",
 "notes",
 "performed_at",
 "professional_id",

@@ -1392,3 +1392,10 @@ select case when erradas is null then 'ok: o plano vencido devolve ao cliente'
                         'brizu_movimentar_caixa', 'brizu_ficar_com_o_valor']) as f(nome)
      where (select p.prosrc from pg_proc p where p.oid = ('public.' || f.nome)::regproc) !~ 'private\.brizu_pode_encerrar'
   ) passo135;
+
+-- 138) A decisão LGPD tem a linha de ficha_acessos (20261124003400). Dá ERRO se uma migração posterior recriou a
+--      lista sem ela.
+select case when count(*) = 1 then 'ok: ficha_acessos na decisão LGPD'
+            else ('BLOQUEADOR decisão LGPD: ficha_acessos aparece ' || count(*) || ' vez(es)')::int::text end as resultado
+  from private.lgpd_decisao_por_tabela()
+ where tabela = 'public.ficha_acessos' and coluna = 'client_id' and decisao = 'manter';

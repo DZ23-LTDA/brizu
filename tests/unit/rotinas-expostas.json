@@ -381,6 +381,20 @@
       "arquivo": "src/lib/agenda/expediente/feriados.functions.ts"
     }
   },
+  "brizu_ficha_config_gravar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_ficha_config_ler": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
   "brizu_ficar_com_o_valor": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -407,6 +421,27 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/livro-do-mes.ts"
+    }
+  },
+  "brizu_ficha_gravar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_ficha_ler": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_ficha_sinais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
     }
   },
   "brizu_financeiro_pagamentos": {
@@ -604,6 +639,20 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/components/conta/cartao-sair-da-equipe.tsx"
+    }
+  },
+  "brizu_registro_gravar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/registro-atendimento-rpc.ts"
+    }
+  },
+  "brizu_registro_ler": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/registro-atendimento-rpc.ts"
     }
   },
   "brizu_salvar_ficha": {

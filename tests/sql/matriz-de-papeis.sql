@@ -88,7 +88,13 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('cancelar_o_proprio_atendimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao', 'profissional']),
     ('ler_atendidos_da_ficha', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('ver_atendido_no_proprio_horario', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao', 'profissional']),
-    ('gravar_atendido_direto', 16, ARRAY[]::text[])
+    ('gravar_atendido_direto', 16, ARRAY[]::text[]),
+    ('ficha_ler_conteudo', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('ficha_gravar', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('ficha_ver_sinal_de_alerta', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('ficha_liberar_leitura_da_recepcao', 16, ARRAY['dona', 'dona_socia']),
+    ('registro_ler', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('registro_gravar', 16, ARRAY['dona', 'dona_socia', 'admin'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -188,6 +194,9 @@ BEGIN
   INSERT INTO public.convites_de_equipe (shop_id, email, papel, token_hash, criado_por, expira_em)
   VALUES (v_loja, 'convidada@teste.invalid', 'reception', 'matriz-' || v_loja, v_dona, now() + interval '7 days');
 
+  INSERT INTO public.aesthetic_anamnesis (shop_id, client_id, answers)
+  VALUES (v_loja, v_cli, '{"versao_formulario":1,"blocos":{"saude":{"diabetes":true}}}'::jsonb);
+
   INSERT INTO ids VALUES
     ('bloqueio', v_bloqueio), ('serie', v_serie), ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('ex_dona', v_ex), ('sem_papel', v_solto),
@@ -223,7 +232,13 @@ BEGIN
       AND has_function_privilege('authenticated', 'public.brizu_criar_bloqueio_semanal(uuid, integer, text, date, uuid, time, time, text, date)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_encerrar_bloqueio_semanal(uuid)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_salvar_ficha(uuid, timestamptz, text, text, date, text)', 'EXECUTE')
-      AND has_table_privilege('authenticated', 'public.atendidos_da_ficha', 'SELECT')) THEN
+      AND has_table_privilege('authenticated', 'public.atendidos_da_ficha', 'SELECT')
+      AND has_function_privilege('authenticated', 'public.brizu_ficha_ler(uuid, uuid, uuid)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_ficha_gravar(uuid, jsonb)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_ficha_sinais(uuid[])', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_ficha_config_gravar(uuid, boolean)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_registro_ler(uuid, uuid, uuid)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_registro_gravar(uuid, text, jsonb, text, text, text, date, text, uuid, text)', 'EXECUTE')) THEN
     RAISE EXCEPTION 'FALHOU: authenticated sem GRANT numa tabela ou RPC que a matriz mede';
   END IF;
   -- e o que a 20261124003125 tirou de propósito (apagar e gravar o saldo direto
@@ -773,6 +788,42 @@ BEGIN
       VALUES (pg_temp.id('loja'), pg_temp.id('cliente'), 'Intruso')
       RETURNING id INTO novo;
       n := CASE WHEN novo IS NOT NULL THEN 1 ELSE 0 END;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'ficha_ler_conteudo' THEN
+    -- a ficha de saúde com o conteúdo (brizu_ficha_ler): a recepção só recebe o sinal
+    SELECT CASE WHEN r ->> 'conteudo' = 'true' AND r #>> '{ficha,respostas,blocos,saude,diabetes}' = 'true' THEN 1 ELSE 0 END
+      INTO n FROM (SELECT public.brizu_ficha_ler(pg_temp.id('cliente')) AS r) x;
+  WHEN 'ficha_gravar' THEN
+    -- grava uma versão nova e desfaz (a ficha é imutável: o desfazer é a subtransação)
+    BEGIN
+      SELECT CASE WHEN (r ->> 'ok')::boolean THEN 1 ELSE 0 END INTO n
+        FROM (SELECT public.brizu_ficha_gravar(pg_temp.id('cliente'),
+                '{"versao_formulario":1,"blocos":{"saude":{"gestante":true}}}'::jsonb) AS r) x;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'ficha_ver_sinal_de_alerta' THEN
+    -- o ícone do cartão da agenda (brizu_ficha_sinais): só o sim
+    SELECT CASE WHEN r -> 'com_alerta' = jsonb_build_array(pg_temp.id('cliente')) THEN 1 ELSE 0 END
+      INTO n FROM (SELECT public.brizu_ficha_sinais(ARRAY[pg_temp.id('cliente')]) AS r) x;
+  WHEN 'ficha_liberar_leitura_da_recepcao' THEN
+    BEGIN
+      SELECT CASE WHEN (r ->> 'ok')::boolean THEN 1 ELSE 0 END INTO n
+        FROM (SELECT public.brizu_ficha_config_gravar(pg_temp.id('loja'), true) AS r) x;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'registro_ler' THEN
+    -- o registro técnico do atendimento (brizu_registro_ler): a recepção não vê
+    SELECT CASE WHEN r ->> 'ok' = 'true' THEN 1 ELSE 0 END INTO n
+      FROM (SELECT public.brizu_registro_ler(pg_temp.id('cliente')) AS r) x;
+  WHEN 'registro_gravar' THEN
+    -- grava e desfaz (o atendimento "hoje" é do colega: só a gestão que é dona ou administradora grava)
+    BEGIN
+      SELECT CASE WHEN (r ->> 'ok')::boolean THEN 1 ELSE 0 END INTO n
+        FROM (SELECT public.brizu_registro_gravar(pg_temp.id('hoje'), 'Limpeza de pele completa') AS r) x;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;

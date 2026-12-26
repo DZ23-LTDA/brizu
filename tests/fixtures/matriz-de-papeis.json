@@ -535,6 +535,42 @@
       "item": 16,
       "regra": "G0 agendar para outra pessoa (24/12, fatia 1): ninguém grava a lista de atendidos pela API (sem GRANT de escrita para authenticated e anon); as fatias seguintes trazem as funções do servidor da agenda da equipe e de Minha conta, que conferem o papel, a ficha e o limite de 6.",
       "permitido": []
+    },
+    {
+      "acao": "ficha_ler_conteudo",
+      "item": 16,
+      "regra": "Dado de saúde (LGPD art. 11), decisão do orquestrador em 24/12: dona, admin e gerente leem o conteúdo da ficha; a recepção só recebe o sinal (a menos que a dona libere a leitura); o profissional só lê clientes com atendimento com ele. Nesta matriz o profissional não tem atendimento com o cliente, por isso é negado; a prova COM atendimento está em tests/sql/ficha-do-cliente.sql (brizu_ficha_ler, migração 20261124003176).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ficha_gravar",
+      "item": 16,
+      "regra": "As mesmas regras da leitura, e a recepção nunca grava, nem com a leitura liberada (brizu_ficha_gravar, migração 20261124003176).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ficha_ver_sinal_de_alerta",
+      "item": 16,
+      "regra": "O sinal \"tem alerta de saúde\" (só o sim, sem o conteúdo) vai a quem opera a loja, recepção inclusive (brizu_ficha_sinais); o profissional sem atendimento com o cliente não vê.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ficha_liberar_leitura_da_recepcao",
+      "item": 16,
+      "regra": "A configuração é decisão da dona do estabelecimento (dona principal ou membro owner), não do admin nem do gerente (brizu_ficha_config_gravar).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "registro_ler",
+      "item": 16,
+      "regra": "O registro técnico do atendimento (o que foi feito, produtos e lote) é dado de saúde: dona, administradora e gerente leem; o profissional só de clientes com atendimento com ele (nesta matriz o profissional não tem atendimento com o cliente: negado; a prova COM atendimento está em tests/sql/registro-do-atendimento.sql); recepção não vê (brizu_registro_ler, migração 20261124003176).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "registro_gravar",
+      "item": 16,
+      "regra": "Grava o registro do atendimento: dona, administradora e o profissional DO atendimento; gerente só lê e recepção não grava (brizu_registro_gravar). Nesta matriz o atendimento é do colega, então o profissional é negado; a prova do profissional do atendimento está em tests/sql/registro-do-atendimento.sql.",
+      "permitido": ["dona", "dona_socia", "admin"]
     }
   ]
 }

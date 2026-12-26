@@ -169,6 +169,10 @@ const USUARIO = new Map([
   ["tests/sql/profissional-marca-falta.sql", "supabase_admin"],
   // historico-do-atendimento: a RPC do histórico e a leitura direta só dos operadores (20261124003005)
   ["tests/sql/historico-do-atendimento.sql", "supabase_admin"],
+  // ficha-do-cliente: ler e gravar a ficha de saúde por papel, alertas e registro de acesso (20261124003176)
+  ["tests/sql/ficha-do-cliente.sql", "supabase_admin"],
+  // registro-do-atendimento: gravar, corrigir e ler o registro técnico por papel (20261124003176)
+  ["tests/sql/registro-do-atendimento.sql", "supabase_admin"],
   // trocar-profissional: o destino atende o serviço e o histórico diz de quem para quem (20261124003025)
   ["tests/sql/trocar-profissional.sql", "supabase_admin"],
   // horario-do-dia: a regra única do expediente no banco (CHECK da duração e salvar_expediente_cas, 20261124003030)

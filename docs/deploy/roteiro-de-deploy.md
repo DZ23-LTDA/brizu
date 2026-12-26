@@ -2736,6 +2736,62 @@ deixa de poder "Ficar com o valor" de uma devolução que falhou; cancelar e dev
 - **Depois:** passo 135 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003397-desfaz-plano-vencido-devolve-ao-cliente.sql`.
 
+### 1.92 Ficha do cliente por papel e registro do atendimento (migração 003176, bancos A e B da ficha por ramo)
+
+Cria as portas da ficha de saúde (dado sensível, LGPD art. 11) e do registro técnico do atendimento, com a regra de
+papel dentro do banco. Duas colunas novas em `aesthetic_anamnesis` (`origem`, `versao_formulario`; os alertas são
+calculados na leitura, não gravados), duas colunas em `procedure_records` (`corrige_id`, `motivo_correcao`), duas
+tabelas (`ficha_acessos`, o registro de quem leu ou gravou, que também serve à ficha básica; `ficha_config_loja`, a
+decisão da dona sobre a recepção), gatilhos (a linha é da loja do cliente; `procedure_records` vira imutável),
+sete RPCs (`brizu_ficha_ler`, `brizu_ficha_gravar`, `brizu_ficha_sinais`, `brizu_ficha_config_ler`,
+`brizu_ficha_config_gravar`, `brizu_registro_gravar`, `brizu_registro_ler`) e o REVOKE do grant direto de
+`aesthetic_anamnesis`, `procedure_records` e `recommended_returns`. O índice de um registro por atendimento passa a
+valer só para o registro ORIGINAL (as correções são linhas novas). Nenhuma tela chama as RPCs ainda; não muda
+comportamento do app.
+
+A leitura da ficha (50 versões) e a do registro (100 registros) são paginadas: a resposta diz `versoes_tem_mais`
+/ `tem_mais` e devolve o cursor (`versoes_proximo` / `proximo`), que volta em `_versoes_apos_id` / `_apos_id`;
+nada de registro clínico antigo some calado. O "hoje" do retorno recomendado é o dia da loja (`shops.timezone`).
+A linha de `ficha_acessos` na decisão LGPD entra por `private.brizu_lgpd_decisao_ajusta`, que lê a função vigente,
+acrescenta só a linha, falha fechado (âncora ausente ou repetida) e confere que a lista nova é a antiga mais uma
+linha e que dono, `search_path`, SECURITY e permissões saem iguais. As migrações 003276, 003350 e 003368 recriam a
+lista inteira sem ela; por isso a **003400** (item 1.138) a repõe.
+
+**Horário marcado para outra pessoa (003165):** o registro do atendimento é recusado
+(`REGISTRO_DE_OUTRA_PESSOA`) e esse horário não abre ao profissional a ficha de quem marcou.
+
+- **Antes do push (informativo, não bloqueia):** `select count(*) from public.aesthetic_anamnesis;` e
+  `select count(*) from public.procedure_records;`. Esperado 0 nas duas (nenhuma tela as usava). Se houver linhas de
+  antes do formulário por blocos (`answers` sem a chave `blocos`), a recepção as vê como "tem alerta" e a gestão as
+  abre como "ficha antiga", com o conteúdo cru; nada some. Depois, regere a ACL do corte (Etapa 4): as sete rotinas
+  públicas entram em `scripts/cutover/reconciliar-acl-funcoes.sql`.
+- **Se der diferente:** transação única, `lock_timeout` de 10 s; um erro não deixa nada pela metade. Os gatilhos
+  valem só para INSERT novo; fichas antigas de outra loja (se existirem) ficam como estão. Um registro de atendimento
+  que já exista com dois originais do mesmo atendimento impede o índice novo (não esperado: o índice antigo já exigia
+  um só). O registro de acesso (`ficha_acessos`) é "manter" na LGPD e depende de a ficha do cliente nunca ser
+  apagada de fato (a anonimização mantém a linha), como as demais tabelas "reter".
+- **Rollback com dado gravado:** o arquivo para com `ROLLBACK_PERDERIA_DADOS`, sem mudar nada, se houver correção de
+  registro, acesso em `ficha_acessos`, ficha com origem ou versão própria ou decisão gravada sobre a recepção. Para desfazer mesmo
+  assim: backup do banco primeiro e, na mesma sessão do psql, `-c "SET brizu.rollback_apagar_ficha = 'sim'"` antes do
+  `-f` do rollback.
+- **Risco aceito (orquestrador, 25/12):** o banco relê o papel depois de travar o cliente, o vínculo e o
+  profissional. Se o atendimento for cancelado, ou a dona ou o super admin mudarem, entre essa releitura e a
+  gravação (milissegundos), a linha que já estava autorizada no início ainda é gravada, com autor e hora.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003176-desfaz-ficha-do-cliente.sql` apaga as RPCs, as duas
+  tabelas (perde o registro de acesso e a configuração), as colunas novas e as CORREÇÕES de registro (os registros
+  originais ficam), e devolve ao `authenticated` só o grant direto que ele tinha antes. Depois, regere a ACL do corte
+  ou volte o commit.
+
+### 1.138 A linha de `ficha_acessos` volta à decisão LGPD (migração 003400)
+
+Recria `private.lgpd_decisao_por_tabela` com a lista da 003368 mais `ficha_acessos` ("manter"). Aplicar junto da 003176. Não muda tela nem permissão.
+
+- **Conferir:** passo 138 do pós-voo (`docs/deploy/pos-voo-migracoes.sql`) devolve `ok`.
+- **Se der diferente:** a migração para sozinha, sem mudar nada, se a lista vigente tiver linha que a 003368 não
+  traz (outra migração a recriou no meio): a função precisa ser refeita a partir da vigente.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003400-desfaz-ficha-acessos-na-decisao-lgpd.sql`, antes do
+  rollback da 003176.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

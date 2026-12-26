@@ -278,9 +278,11 @@ export type Database = {
           client_id: string
           created_at: string
           id: string
+          origem: string
           performed_at: string
           performed_by: string | null
           shop_id: string
+          versao_formulario: number
         }
         ComputedFields: never
         Insert: {
@@ -288,18 +290,22 @@ export type Database = {
           client_id: string
           created_at?: string
           id?: string
+          origem?: string
           performed_at?: string
           performed_by?: string | null
           shop_id: string
+          versao_formulario?: number
         }
         Update: {
           answers?: NonNullable<Json>
           client_id?: string
           created_at?: string
           id?: string
+          origem?: string
           performed_at?: string
           performed_by?: string | null
           shop_id?: string
+          versao_formulario?: number
         }
         Relationships: [
           {
@@ -6065,6 +6071,155 @@ export type Database = {
           },
         ]
       }
+      ficha_acessos: {
+        Row: {
+          acao: string
+          client_id: string
+          created_at: string
+          id: string
+          papel: string
+          shop_id: string
+          user_id: string
+          versao_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          client_id: string
+          created_at?: string
+          id?: string
+          papel: string
+          shop_id: string
+          user_id: string
+          versao_id?: string | null
+        }
+        Update: {
+          acao?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          papel?: string
+          shop_id?: string
+          user_id?: string
+          versao_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ficha_acessos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "ficha_acessos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      ficha_config_loja: {
+        Row: {
+          recepcao_le: boolean
+          shop_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          recepcao_le?: boolean
+          shop_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          recepcao_le?: boolean
+          shop_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ficha_config_loja_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "ficha_config_loja_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ficha_config_loja_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "ficha_config_loja_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       finance_entries: {
         Row: {
           amount_cents: number
@@ -9611,9 +9766,11 @@ export type Database = {
         Row: {
           appointment_id: string | null
           client_id: string
+          corrige_id: string | null
           created_at: string
           id: string
           metadata: NonNullable<Json>
+          motivo_correcao: string | null
           notes: string | null
           performed_at: string
           professional_id: string | null
@@ -9627,9 +9784,11 @@ export type Database = {
         Insert: {
           appointment_id?: string | null
           client_id: string
+          corrige_id?: string | null
           created_at?: string
           id?: string
           metadata?: NonNullable<Json>
+          motivo_correcao?: string | null
           notes?: string | null
           performed_at?: string
           professional_id?: string | null
@@ -9642,9 +9801,11 @@ export type Database = {
         Update: {
           appointment_id?: string | null
           client_id?: string
+          corrige_id?: string | null
           created_at?: string
           id?: string
           metadata?: NonNullable<Json>
+          motivo_correcao?: string | null
           notes?: string | null
           performed_at?: string
           professional_id?: string | null
@@ -9746,6 +9907,13 @@ export type Database = {
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "procedure_records_corrige_id_fkey"
+            columns: ["corrige_id"]
+            isOneToOne: false
+            referencedRelation: "procedure_records"
+            referencedColumns: ["id"]
+          }
         ]
       }
       products: {
@@ -17405,6 +17573,45 @@ export type Database = {
           _motivo: string
           _valor_cents: number
         }
+        Returns: Json
+      }
+      brizu_ficha_config_gravar: {
+        Args: { _recepcao_le: boolean; _shop_id: string }
+        Returns: Json
+      }
+      brizu_ficha_config_ler: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
+      brizu_ficha_gravar: {
+        Args: { _client_id: string; _respostas: Json }
+        Returns: Json
+      }
+      brizu_ficha_ler: {
+        Args: { _client_id: string; _versao_id?: string; _versoes_apos_id?: string }
+        Returns: Json
+      }
+      brizu_ficha_sinais: {
+        Args: { _client_ids: string[] }
+        Returns: Json
+      }
+      brizu_registro_gravar: {
+        Args: {
+          _appointment_id: string
+          _area?: string
+          _corrige_id?: string
+          _feito: string
+          _motivo_correcao?: string
+          _observacao?: string
+          _parametros?: string
+          _produtos?: Json
+          _retorno_em?: string
+          _retorno_motivo?: string
+        }
+        Returns: Json
+      }
+      brizu_registro_ler: {
+        Args: { _apos_id?: string; _appointment_id?: string; _client_id: string }
         Returns: Json
       }
       brizu_dona_da_loja: {
