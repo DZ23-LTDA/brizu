@@ -146,6 +146,32 @@ test("visitante anônimo carrega o catálogo real da loja", async ({ page }) => 
   await expect(page.getByText(/passo 1 de 4/i)).toBeVisible();
 });
 
+// lerValorDoServico (src/lib/agenda/valor-do-servico.server.ts) conta com isto para "qualquer profissional":
+// o filtro no vínculo só esvazia a lista; se tirasse o serviço, a reserva responderia "serviço inexistente"
+test("a API devolve o serviço com o preço dele quando nenhum vínculo casa com o filtro", async () => {
+  const dona = await sessaoPelaApi(
+    requireE2EEnv("E2E_DONA_EMAIL"),
+    requireE2EEnv("E2E_DONA_SENHA"),
+  );
+  const ler = async (busca: string) => {
+    const r = await fetch(`${urlDoSupabase()}/rest/v1/services?${busca}`, {
+      headers: { apikey: chavePublica(), authorization: `Bearer ${dona.access_token}` },
+    });
+    expect(r.status, "leitura dos serviços pela API").toBe(200);
+    return (await r.json()) as Array<Record<string, unknown>>;
+  };
+  // controle: um serviço que TEM profissional
+  const [comVinculo] = await ler("select=id,price,professional_services!inner(service_id)&limit=1");
+  expect(comVinculo, "a semente tem serviço com profissional").toBeTruthy();
+  expect(
+    await ler(
+      "select=id,price,professional_services(price,duration_minutes)" +
+        `&id=eq.${String(comVinculo.id)}` +
+        "&professional_services.professional_id=eq.00000000-0000-0000-0000-000000000000",
+    ),
+  ).toEqual([{ id: comVinculo.id, price: comVinculo.price, professional_services: [] }]);
+});
+
 test("cliente sem vínculo não vê o horário ocupado, reserva o livre e a dona o reencontra", async ({
   page,
   browser,
