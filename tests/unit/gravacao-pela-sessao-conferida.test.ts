@@ -19,11 +19,7 @@ import { describe, expect, it } from "vitest";
  * nova confere a linha, e quem corrigir uma destas a tira da lista (exceção sobrando também reprova).
  */
 const SEM_CONFERENCIA: Record<string, string[]> = {
-  // Plataforma, em outra fatia da R64: cobrança.
-  "src/lib/plataforma/billing-override.functions.ts": ["update subscription_overrides"],
-
   // Painel do estabelecimento: quem não é dono ou admin, ou plano sem escrita, vê "salvo" sem efeito (V10).
-  "src/components/admin/simple-crud.tsx": ["update table as never", "delete table as never"], // editar e excluir de todas as tabelas dessa tela
   "src/components/shop/ramos-editor.tsx": ["update shops"],
   "src/components/shop/shop-reviews.tsx": [
     "update shop_reviews",
@@ -41,11 +37,8 @@ const SEM_CONFERENCIA: Record<string, string[]> = {
     "update no_show_rules",
     "update shops",
   ],
-  "src/routes/_authenticated/admin/galeria.tsx": ["update shop_photos", "update shops"], // ordem das fotos e localização
-  "src/routes/_authenticated/admin/profissionais.tsx": ["update professionals"], // desativar profissional
   "src/routes/_authenticated/admin/servicos.tsx": ["update services", "update services"],
   "src/lib/loja/professionals-core.functions.ts": ["delete professional_services"], // tirar serviço do profissional
-  "src/lib/sofia/sofia-barber.functions.ts": ["update whatsapp_conversations"], // pausar a Sofia numa conversa
 
   // A própria pessoa na própria linha: a política deixa, o risco é a linha não existir.
   "src/routes/_authenticated/app/perfil.tsx": ["update clients"],

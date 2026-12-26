@@ -177,7 +177,8 @@ describe("mostrar mais resultados", () => {
       [ID(1), ID(2)],
       [ID(3), ID(4)],
     ]);
-    expect(screen.getByText("Com horário primeiro em cada grupo carregado")).toBeTruthy();
+    // o cabeçalho muda um instante depois da lista: o resumo do lote chega por efeito
+    expect(await screen.findByText("Com horário primeiro em cada grupo carregado")).toBeTruthy();
     expect(screen.getByText(/^2 de 4 lojas/)).toBeTruthy();
   });
 
