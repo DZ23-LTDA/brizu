@@ -513,6 +513,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_tomar_ativacao_pix(uuid,uuid) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_tomar_ativacao_pix(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -654,8 +656,6 @@ REVOKE EXECUTE ON ROUTINE public.dz23_close_comanda(uuid,uuid,text,integer,text,
 GRANT EXECUTE ON ROUTINE public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_coupon_discount(text,numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_coupon_discount(text,numeric,integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.dz23_entitlement_limit(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.dz23_entitlement_limit(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_fail_whatsapp_campaign_delivery(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_fail_whatsapp_campaign_delivery(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_finish_whatsapp_campaign(uuid) FROM PUBLIC, anon, authenticated, service_role;

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 const mocks = vi.hoisted(() => ({
   falhaLeitura: false,
+  erroAoGravar: null as null | { message: string; code: string },
   situacao: null as null | {
     servicos: unknown[];
     profissionais: unknown[];
@@ -41,6 +42,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => ({
     options: opcoes,
   }),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/use-active-shop", () => ({
@@ -92,7 +94,12 @@ vi.mock("@/integrations/supabase/client", () => ({
         mocks.atualizacoes.push(v);
         return q;
       };
-      q.single = () => Promise.resolve({ data: { id: "p1" }, error: null });
+      q.single = () =>
+        Promise.resolve(
+          mocks.erroAoGravar
+            ? { data: null, error: mocks.erroAoGravar }
+            : { data: { id: "p1" }, error: null },
+        );
       const dados =
         tabela === "services"
           ? [{ id: "a", name: "Corte", active: true, public_visible: true }]
@@ -111,6 +118,7 @@ const Profissionais = (await import("@/routes/_authenticated/admin/profissionais
 
 beforeEach(() => {
   mocks.falhaLeitura = false;
+  mocks.erroAoGravar = null;
   // Corte só é atendido pela Ana
   mocks.situacao = {
     servicos: [{ id: "a", name: "Corte", active: true, public_visible: true }],
@@ -244,6 +252,35 @@ describe("Profissionais: tirar o último vínculo", () => {
     fireEvent.click(within(d).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.atualizacoes).toHaveLength(0);
+  });
+});
+
+describe("Tela de Profissionais: limite do plano", () => {
+  async function salvar() {
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Ana" }));
+    const caixa = await screen.findByRole("checkbox", { name: /Corte/ });
+    await waitFor(() => expect(caixa).toBeChecked());
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  }
+
+  it("a recusa do banco explica o limite na própria tela e leva aos planos", async () => {
+    mocks.erroAoGravar = { message: "limite_de_profissionais", code: "23514" };
+    await salvar();
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent("Seu plano não permite mais um profissional ativo.");
+    expect(within(aviso).getByRole("link", { name: "Ver planos" })).toHaveAttribute(
+      "href",
+      "/planos",
+    );
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it("outro erro não fala de plano", async () => {
+    mocks.erroAoGravar = { message: "permission denied for table professionals", code: "42501" };
+    await salvar();
+    await waitFor(() => expect(mocks.atualizacoes).toHaveLength(1));
+    expect(screen.queryByRole("link", { name: "Ver planos" })).toBeNull();
   });
 });
 

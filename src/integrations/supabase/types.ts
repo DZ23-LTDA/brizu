@@ -16741,6 +16741,19 @@ export type Database = {
         Returns: string
       }
       brizu_sessao_viva: { Args: never; Returns: boolean }
+      brizu_uso_das_licencas: {
+        Args: { _desde: string }
+        Returns: {
+          agendamentos: number
+          id: string
+          name: string
+          plan: string
+          plan_status: string
+          profissionais_ativos: number
+          profissionais_limite: number | null
+          suspensa_em: string | null
+        }[]
+      }
       brizu_vender_pacote: {
         Args: {
           _client_id: string
@@ -17774,10 +17787,6 @@ export type Database = {
       }
       dz23_coupon_discount: {
         Args: { _kind: string; _subtotal_cents: number; _value: number }
-        Returns: number
-      }
-      dz23_entitlement_limit: {
-        Args: { _feature: string; _shop_id: string }
         Returns: number
       }
       dz23_fail_whatsapp_campaign_delivery: {

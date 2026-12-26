@@ -12,6 +12,7 @@ import { lido, todasAsContas } from "@/lib/plataforma/leitura.server";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { TIERS, mensalidadeCentavos } from "@/lib/financeiro/billing/catalog";
 
 const slugify = (s: string) =>
   s
@@ -48,7 +49,7 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
         owner_name: z.string().min(2).max(120),
         owner_email: z.string().email(),
         owner_phone: z.string().optional().nullable(),
-        plan: z.enum(["starter", "growth", "business", "enterprise"]),
+        plan: z.enum(TIERS),
         plan_cycle: z.enum(["monthly", "sixMonth", "yearly"]).default("monthly"),
         trial_days: z.number().int().min(0).max(90).default(7),
         flags: z.array(z.string()).default(DEFAULT_FLAGS),
@@ -525,15 +526,6 @@ export const platformWhatsAppResetStatus = createServerFn({ method: "POST" })
 /* ============================================================
  * M25 — Platform Analytics
  * ============================================================ */
-const PLAN_PRICES_CENTS: Record<string, number> = {
-  free: 0,
-  starter: 9900,
-  growth: 19900,
-  business: 39900,
-  enterprise: 79900,
-  pro: 19900,
-};
-
 export const platformAnalyticsOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -569,10 +561,7 @@ export const platformAnalyticsOverview = createServerFn({ method: "GET" })
     const canceled = shops.filter((s) => s.plan_status === "canceled");
 
     let mrrCents = 0;
-    for (const s of active) {
-      const price = PLAN_PRICES_CENTS[(s.plan ?? "").toLowerCase()] ?? 0;
-      mrrCents += s.plan_cycle === "yearly" ? Math.round((price * 12) / 12) : price;
-    }
+    for (const s of active) mrrCents += mensalidadeCentavos(s.plan, s.plan_cycle);
     const arrCents = mrrCents * 12;
 
     const new30 = shops.filter(

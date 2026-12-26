@@ -7,6 +7,7 @@
  */
 import type { FeatureKey } from "@/lib/financeiro/entitlements";
 import {
+  PLAN_TIERS,
   STRIPE_CATALOG,
   cycleDiscount,
   priceFor,
@@ -92,16 +93,35 @@ export const FUNCOES_NAO_ANUNCIADAS: Partial<Record<FeatureKey, string>> = {
     "Sofia no WhatsApp só volta à página depois do I1 (WhatsApp da Sofia validado ponta a ponta)",
 };
 
-function plano(
-  id: PlanTier,
-  name: string,
-  professionalRange: string,
-  description: string,
-  capacidade: string,
-): PlanDef {
+/**
+ * Profissionais ativos de cada plano vendido (null = sem limite). O único lugar do app com esses números, porque a
+ * página de preços é pública e não lê o banco. Quem barra é o banco, por `plan_entitlements`; o teste recusa diferença.
+ */
+export const CAPACIDADE: Record<PlanTier, number | null> = {
+  starter: 1,
+  pro: 5,
+  premium: 15,
+  enterprise: null,
+};
+
+function nomeDaFaixa(id: PlanTier): string {
+  const anterior = PLAN_TIERS[PLAN_TIERS.indexOf(id) - 1];
+  const abaixo = anterior ? (CAPACIDADE[anterior] ?? 0) : 0;
+  const ate = CAPACIDADE[id];
+  if (ate === null) return `+${abaixo} Profissionais`;
+  return ate === 1 ? "1 Profissional" : `${abaixo + 1} a ${ate} Profissionais`;
+}
+
+function capacidadeNaAgenda(ate: number | null): string {
+  if (ate === null) return "Profissionais sem limite";
+  return ate === 1 ? "1 profissional na agenda" : `Até ${ate} profissionais na agenda`;
+}
+
+function plano(id: PlanTier, professionalRange: string, description: string): PlanDef {
+  const capacidade = capacidadeNaAgenda(CAPACIDADE[id]);
   return {
     id,
-    name,
+    name: nomeDaFaixa(id),
     professionalRange,
     description,
     monthlyPrice: STRIPE_CATALOG[id].prices.monthly.amountCents / 100,
@@ -118,41 +138,31 @@ function plano(
 export const PLANS: PlanDef[] = [
   plano(
     "starter",
-    "1 Profissional",
     "Pra quem tá começando sozinho",
     "As mesmas funções de todo plano, para o profissional autônomo.",
-    "1 profissional na agenda",
   ),
   plano(
     "pro",
-    "2 a 5 Profissionais",
     "O negócio de bairro que cresceu",
     "As mesmas funções de todo plano, para uma equipe pequena.",
-    "Até 5 profissionais na agenda",
   ),
   plano(
     "premium",
-    "6 a 15 Profissionais",
     "Operação robusta com equipe",
     "As mesmas funções de todo plano, para uma equipe grande.",
-    "Até 15 profissionais na agenda",
   ),
   plano(
     "enterprise",
-    "+15 Profissionais",
     "Equipe grande, sem teto de profissionais",
     "As mesmas funções de todo plano, sem limite de profissionais.",
-    "Profissionais sem limite",
   ),
 ];
 
 /** Capacidade em poucas palavras, para a coluna estreita da tabela comparativa. */
-const CAPACIDADE_CURTA: Partial<Record<PlanTier, string>> = {
-  starter: "1",
-  pro: "Até 5",
-  premium: "Até 15",
-  enterprise: "Ilimitados",
-};
+function capacidadeCurta(ate: number | null): string {
+  if (ate === null) return "Ilimitados";
+  return ate === 1 ? "1" : `Até ${ate}`;
+}
 
 /**
  * Linhas da tabela "Compare os Planos", DERIVADAS de PLANS: a capacidade muda,
@@ -162,12 +172,7 @@ const CAPACIDADE_CURTA: Partial<Record<PlanTier, string>> = {
 export const COMPARACAO_DE_PLANOS: Array<{ label: string; values: Array<string | boolean> }> = [
   {
     label: "Profissionais",
-    values: PLANS.map((p) => {
-      const curta = CAPACIDADE_CURTA[p.id];
-      // plano novo sem capacidade curta falha alto em vez de pôr frase longa na coluna
-      if (!curta) throw new Error(`CAPACIDADE_CURTA sem o plano ${p.id}`);
-      return curta;
-    }),
+    values: PLANS.map((p) => capacidadeCurta(CAPACIDADE[p.id])),
   },
   ...FUNCOES_DE_TODO_PLANO.map((f) => ({
     label: f,

@@ -17,15 +17,13 @@ import {
 import { PedirMotivo, type PedidoDeMotivo } from "@/components/platform/pedir-motivo";
 import { explicacaoDaSuspensao } from "@/components/platform/avisos-das-medidas";
 import { TIERS } from "@/lib/financeiro/billing/catalog";
+import { cartoesDosPlanos, nomeDoPlanoGravado, textoDoLimite } from "@/lib/plataforma/licencas";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/licenses")({
   component: LicensesPage,
 });
-
-/** Planos que podem estar gravados, do menor para o maior ("growth" e "business" são antigos). */
-const PLANOS_GRAVADOS = ["free", "starter", "growth", "pro", "business", "premium", "enterprise"];
 
 function LicensesPage() {
   const qc = useQueryClient();
@@ -101,36 +99,36 @@ function LicensesPage() {
       {aviso}
       <div>
         <h1 className="text-2xl font-bold">Licenças & Planos</h1>
-        <p className="text-sm text-muted-foreground">Limites, consumo e excedentes por empresa.</p>
+        <p className="text-sm text-muted-foreground">
+          Limite de profissionais e uso de cada estabelecimento. O limite já conta teste grátis e
+          concessão.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {PLANOS_GRAVADOS.map((p) => (
-          <Card key={p} className="p-3">
-            <div className="text-xs text-muted-foreground">{p}</div>
-            <div className="text-2xl font-bold">{data.planSummary[p] ?? 0}</div>
-            <div className="text-xs text-muted-foreground">
-              {data.plans[p]?.professionals ?? "—"} prof ·{" "}
-              {data.plans[p]?.appointments_month ?? "—"} agend/mês
-            </div>
+        {cartoesDosPlanos(
+          data.planos,
+          data.items.map((s) => s.plan),
+        ).map((p) => (
+          <Card key={p.chave} className="p-3">
+            <div className="text-xs text-muted-foreground">{p.nome}</div>
+            <div className="text-2xl font-bold">{p.quantos}</div>
+            <div className="text-xs text-muted-foreground">Profissionais: {p.limite}</div>
           </Card>
         ))}
       </div>
 
       <Card className="p-4 divide-y divide-border">
         {data.items.map((s) => {
-          const pPct = s.limits.professionals
-            ? Math.min(100, (s.usage.professionals / s.limits.professionals) * 100)
-            : 0;
-          const aPct = s.limits.appointments_month
-            ? Math.min(100, (s.usage.appointments_month / s.limits.appointments_month) * 100)
-            : 0;
+          const limite = s.profissionais_limite;
+          const plano = nomeDoPlanoGravado(s.plan, data.planos);
+          const excedente = limite === null ? 0 : Math.max(0, s.profissionais_ativos - limite);
           return (
             <div key={s.id} className="py-3 grid md:grid-cols-[1fr_auto] gap-3 items-center">
               <div className="space-y-2 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-medium truncate">{s.name}</span>
-                  <Badge variant="outline">{rotulo(PLANO, s.plan ?? "free")}</Badge>
+                  <Badge variant={plano.conhecido ? "outline" : "destructive"}>{plano.nome}</Badge>
                   <Badge
                     variant={
                       s.plan_status === "active"
@@ -143,34 +141,28 @@ function LicensesPage() {
                     {rotulo(SITUACAO_DO_PLANO, s.plan_status)}
                   </Badge>
                   {s.suspensa_em && <Badge variant="destructive">Suspenso</Badge>}
-                  {(s.over_professionals > 0 || s.over_appointments > 0) && (
-                    <Badge variant="destructive">excedente</Badge>
+                  {excedente > 0 && (
+                    <Badge variant="destructive">{excedente} acima do limite</Badge>
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <div className="flex justify-between">
-                      <span>Profissionais</span>
+                    <div className="flex justify-between gap-2">
+                      <span>Profissionais ativos</span>
                       <span>
-                        {s.usage.professionals}/{s.limits.professionals}
+                        {s.profissionais_ativos} ({textoDoLimite(limite)})
                       </span>
                     </div>
-                    <Progress
-                      value={pPct}
-                      aria-label={`Profissionais de ${s.name} usados do limite`}
-                    />
+                    {limite !== null && limite > 0 && (
+                      <Progress
+                        value={Math.min(100, (s.profissionais_ativos / limite) * 100)}
+                        aria-label={`Profissionais de ${s.name} usados do limite`}
+                      />
+                    )}
                   </div>
-                  <div>
-                    <div className="flex justify-between">
-                      <span>Agend./mês</span>
-                      <span>
-                        {s.usage.appointments_month}/{s.limits.appointments_month}
-                      </span>
-                    </div>
-                    <Progress
-                      value={aPct}
-                      aria-label={`Agendamentos do mês de ${s.name} usados do limite`}
-                    />
+                  <div className="flex justify-between gap-2">
+                    <span>Agendamentos criados no mês</span>
+                    <span>{s.agendamentos}</span>
                   </div>
                 </div>
               </div>

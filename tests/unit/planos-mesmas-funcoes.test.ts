@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { PLANOS_ANTIGOS } from "@/lib/financeiro/billing/catalog";
+import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import {
+  CAPACIDADE,
   COMPARACAO_DE_PLANOS,
   FUNCOES_DA_PROMESSA,
   FUNCOES_DE_TODO_PLANO,
@@ -158,18 +161,25 @@ describe("página de planos: mesmas funções em todo plano pago", () => {
       expect(r.values, r.label).toEqual(PLANS.map(() => true));
   });
 
-  it("os limites de profissionais do banco batem com a capacidade anunciada, nos dois ramos", () => {
-    // \N (NULL) = sem limite: dz23_within_professional_limit libera quando o limite é NULL.
-    const esperado: Record<string, string> = {
-      starter: "1",
-      pro: "5",
-      premium: "15",
-      enterprise: "\\N",
+  it("todo plano vendido tem limite no banco, igual ao da página de preços, nos dois ramos", () => {
+    // \\N (NULL) = sem limite
+    const noBanco = (vertical: string, tier: string) => {
+      const l = linha(vertical, tier, "profissionais_limite");
+      if (!l?.incluida) return "sem limite cadastrado";
+      return l.limite === "\\N" ? null : Number(l.limite);
     };
-    for (const vertical of RAMOS)
-      for (const tier of PAGOS)
-        expect(linha(vertical, tier, "profissionais_limite")?.limite, `${vertical}/${tier}`).toBe(
-          esperado[tier],
-        );
+    for (const vertical of RAMOS) {
+      for (const tier of PLAN_TIERS)
+        expect(noBanco(vertical, tier), `${vertical}/${tier}`).toBe(CAPACIDADE[tier]);
+      // plano antigo vale o mesmo que o vendido que o substituiu
+      for (const [antigo, vendido] of Object.entries(PLANOS_ANTIGOS))
+        expect(noBanco(vertical, antigo), `${vertical}/${antigo}`).toBe(CAPACIDADE[vendido]);
+    }
+  });
+
+  it("o nome do plano na página é o do produto na Stripe", () => {
+    expect(PLANS.map((p) => [p.id, p.name])).toEqual(
+      PLAN_TIERS.map((t) => [t, STRIPE_CATALOG[t].label]),
+    );
   });
 });

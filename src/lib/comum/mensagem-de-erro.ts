@@ -8,6 +8,7 @@
  *    exceções `shop_read_only`, `plano_sem_escrita`…) viram o aviso do modo de
  *    leitura — casa o marcador, nunca a prosa do banco, que muda com a versão e
  *    o idioma (`lc_messages`);
+ *    e a recusa do limite do plano (`limite_de_profissionais`) vira o aviso próprio dela;
  * 2. sessão vencida vira "entre de novo";
  * 3. falta de permissão (42501 ou RLS sem marcador) vira "sem permissão";
  * 4. queda de rede vira "sem conexão";
@@ -32,11 +33,14 @@ const AVISO_LOJA_SEM_ALTERACOES_PUBLICO =
   "A loja não está aceitando agendamentos nem alterações pelo site agora. Fale com a loja.";
 export const AVISO_SESSAO_VENCIDA = "Sua sessão expirou. Entre de novo para continuar.";
 export const AVISO_SEM_PERMISSAO = "Você não tem permissão para fazer isso nesta loja.";
+export const AVISO_LIMITE_DE_PROFISSIONAIS =
+  "Seu plano não permite mais um profissional ativo. Desative alguém ou mude de plano.";
 export const AVISO_SEM_CONEXAO = "Sem conexão com o servidor. Confira a internet e tente de novo.";
 export const ERRO_PADRAO = "Não foi possível concluir. Tente de novo.";
 
 const MARCAS_SO_LEITURA =
   /dz23_write_gate|shop_read_only|shop_is_read_only|plano_sem_escrita|LOJA_SOMENTE_LEITURA/i;
+const MARCAS_LIMITE_DE_PROFISSIONAIS = /\blimite_de_profissionais\b/;
 const MARCAS_DURACAO_ZERO =
   /business_hours_duracao_check|expediente_duracao_zero|(^|\s)BH422(\s|$)/i;
 const MARCAS_SESSAO =
@@ -85,6 +89,7 @@ export function mensagemDeErroParaTela(
   if (MARCAS_DURACAO_ZERO.test(`${codigo} ${tudo}`)) return MENSAGEM_DURACAO_ZERO;
   if (MARCAS_SO_LEITURA.test(`${codigo} ${tudo}`))
     return opcoes.publico ? AVISO_LOJA_SEM_ALTERACOES_PUBLICO : AVISO_CONTA_SO_LEITURA;
+  if (MARCAS_LIMITE_DE_PROFISSIONAIS.test(texto)) return AVISO_LIMITE_DE_PROFISSIONAIS;
   if (MARCAS_SESSAO.test(`${codigo} ${texto}`) || codigo === "PGRST301" || codigo === "PGRST303")
     return AVISO_SESSAO_VENCIDA;
   if (codigo === "42501" || MARCAS_SEM_PERMISSAO.test(tudo)) return AVISO_SEM_PERMISSAO;

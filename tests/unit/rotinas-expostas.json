@@ -662,9 +662,9 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
-      "objeto": "POLICY",
-      "nome": "dz23_professional_limit"
+      "arquivo": "supabase/migrations/20261124001100_brizu_assistente_transacional.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_assistente_equipe"
     }
   },
   "eh_agendamento_do_usuario": {

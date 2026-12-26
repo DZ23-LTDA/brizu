@@ -147,9 +147,9 @@ export async function assertShopOwner(ctx: ApiAuthContext, shopId: string): Prom
  * (produtos no Stripe: "1 Profissional", "2 a 5", "6 a 15", "+15") diferencia por
  * CAPACIDADE, não por recurso. Não reintroduzir sem decisão do proprietário.
  *
- * O que continua valendo, e é aplicado pela RLS (não por esta camada):
+ * O que continua valendo, e é aplicado pelo banco (não por esta camada):
  *  - trial vencido/assinatura cancelada -> loja em modo de leitura (dz23_can_write);
- *  - capacidade contratada de profissionais (dz23_within_professional_limit).
+ *  - capacidade contratada de profissionais (gatilhos teto_de_profissionais_*).
  */
 
 /**

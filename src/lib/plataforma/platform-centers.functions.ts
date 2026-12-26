@@ -360,67 +360,12 @@ export const platformResolveNotification = createServerFn({ method: "POST" })
 /* ============================================================
  * M15 — License Center
  * ============================================================ */
-const PLAN_LIMITS: Record<
-  string,
-  { professionals: number; appointments_month: number; whatsapp: boolean; ai: boolean }
-> = {
-  free: { professionals: 1, appointments_month: 50, whatsapp: false, ai: false },
-  starter: { professionals: 3, appointments_month: 300, whatsapp: true, ai: false },
-  growth: { professionals: 8, appointments_month: 1500, whatsapp: true, ai: true },
-  business: { professionals: 20, appointments_month: 5000, whatsapp: true, ai: true },
-  enterprise: { professionals: 9999, appointments_month: 99999, whatsapp: true, ai: true },
-  pro: { professionals: 8, appointments_month: 1500, whatsapp: true, ai: true },
-};
-
 export const platformLicenseUsage = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
-
-    const [shops, profs, appts] = await Promise.all([
-      supabaseAdmin
-        .from("shops")
-        .select("id,name,plan,plan_status,suspensa_em")
-        .order("created_at", { ascending: false }),
-      supabaseAdmin.from("professionals").select("shop_id").eq("active", true),
-      supabaseAdmin
-        .from("appointments")
-        .select("shop_id,created_at")
-        .gte("created_at", monthStart.toISOString()),
-    ]);
-
-    const profCount = new Map<string, number>();
-    lido(profs, "os profissionais").forEach((p) =>
-      profCount.set(p.shop_id, (profCount.get(p.shop_id) ?? 0) + 1),
-    );
-    const apptCount = new Map<string, number>();
-    lido(appts, "os agendamentos").forEach((a) =>
-      apptCount.set(a.shop_id, (apptCount.get(a.shop_id) ?? 0) + 1),
-    );
-
-    const items = lido(shops, "os estabelecimentos").map((s) => {
-      const limits = PLAN_LIMITS[s.plan ?? "free"] ?? PLAN_LIMITS.free;
-      const pCount = profCount.get(s.id) ?? 0;
-      const aCount = apptCount.get(s.id) ?? 0;
-      return {
-        ...s,
-        limits,
-        usage: { professionals: pCount, appointments_month: aCount },
-        over_professionals: Math.max(0, pCount - limits.professionals),
-        over_appointments: Math.max(0, aCount - limits.appointments_month),
-      };
-    });
-
-    const planSummary: Record<string, number> = {};
-    items.forEach((i) => {
-      planSummary[i.plan ?? "free"] = (planSummary[i.plan ?? "free"] ?? 0) + 1;
-    });
-    return { items, plans: PLAN_LIMITS, planSummary };
+    const { usoDasLicencas } = await import("@/lib/plataforma/licencas.server");
+    return usoDasLicencas();
   });
 
 /* ============================================================

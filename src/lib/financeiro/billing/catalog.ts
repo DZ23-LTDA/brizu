@@ -29,6 +29,16 @@ export const CICLOS_VENDIDOS = ["monthly", "sixMonth", "yearly"] as const;
 /** Para `z.enum(...)` nas entradas dos checkouts. */
 export const TIERS = ["starter", "pro", "premium", "enterprise"] as const;
 
+/** Planos que não se vendem mais, mas podem estar gravados, e o vendido hoje com o mesmo limite no banco. */
+export const PLANOS_ANTIGOS: Record<string, PlanTier> = { growth: "pro", business: "premium" };
+
+/** Plano vendido hoje que corresponde ao gravado; null para gratuito, vazio ou desconhecido. */
+export function planoVendido(gravado: string | null | undefined): PlanTier | null {
+  const p = (gravado ?? "").toLowerCase();
+  if (Object.hasOwn(PLANOS_ANTIGOS, p)) return PLANOS_ANTIGOS[p]!;
+  return TIERS.find((t) => t === p) ?? null;
+}
+
 export function cicloDoCatalogo(c: CicloVendido): BillingCycle {
   return c === "yearly" ? "annual" : c;
 }
@@ -51,6 +61,13 @@ export const DIAS_DO_CICLO: Record<CicloVendido, number> = {
 /** Valor do período em centavos, sempre lido do catálogo (nunca derivado por desconto). */
 export function valorCentavos(tier: PlanTier, ciclo: CicloVendido): number {
   return priceFor(tier, cicloDoCatalogo(ciclo)).amountCents;
+}
+
+/** Receita por mês do plano gravado, pelo preço do ciclo; gratuito, vazio ou desconhecido não soma. */
+export function mensalidadeCentavos(gravado: string | null, ciclo: string | null): number {
+  const tier = planoVendido(gravado);
+  const vendido = CICLOS_VENDIDOS.find((c) => c === ciclo) ?? "monthly";
+  return tier ? Math.round(valorCentavos(tier, vendido) / mesesDoCiclo(vendido)) : 0;
 }
 
 /** Nome comercial do plano ("1 Profissional", "2 a 5 Profissionais"...). */

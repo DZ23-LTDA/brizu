@@ -22,6 +22,8 @@ import {
 } from "@/lib/plataforma/platform-ops.functions";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { PLANO, rotulo } from "@/lib/comum/rotulos";
+import { TIERS } from "@/lib/financeiro/billing/catalog";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({
   component: CreateShopWizardPage,
@@ -46,7 +48,7 @@ function CreateShopWizardPage() {
     owner_name: "",
     owner_email: "",
     owner_phone: "",
-    plan: "starter" as "starter" | "growth" | "business" | "enterprise",
+    plan: "starter" as (typeof TIERS)[number],
     plan_cycle: "monthly" as "monthly" | "sixMonth" | "yearly",
     trial_days: 7,
     flags: [...FLAGS],
@@ -250,10 +252,11 @@ function CreateShopWizardPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="starter">Starter</SelectItem>
-                  <SelectItem value="growth">Growth</SelectItem>
-                  <SelectItem value="business">Business</SelectItem>
-                  <SelectItem value="enterprise">Enterprise</SelectItem>
+                  {TIERS.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {rotulo(PLANO, t)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -311,7 +314,8 @@ function CreateShopWizardPage() {
               <b>Dono:</b> {form.owner_name} — {form.owner_email}
             </div>
             <div>
-              <b>Plano:</b> {form.plan} ({form.plan_cycle}) · trial {form.trial_days}d
+              <b>Plano:</b> {rotulo(PLANO, form.plan)} ({form.plan_cycle}) · trial {form.trial_days}
+              d
             </div>
             <div>
               <b>Módulos:</b> {form.flags.join(", ") || "—"}

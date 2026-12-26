@@ -2045,6 +2045,21 @@ revogar devolve o estabelecimento ao que ele paga de fato.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003333-desfaz-suspensao-e-concessao-da-plataforma.sql` REABRE as falhas e
   recusa enquanto houver estabelecimento suspenso ou oculto. Volte o app antes.
 
+### 1.105 O limite de profissionais vale em todo caminho (migração 003335, R64)
+
+Falha alta fechada: o banco só conferia o limite do plano ao cadastrar. Cadastrar, desativar, cadastrar outro e reativar
+todos passava do limite; cadastro em lote e pedidos simultâneos também. Agora um gatilho confere toda ativação, com uma
+trava por estabelecimento, e a tela explica o limite e leva aos planos.
+
+- **Ordem:** banco primeiro, app em seguida. Com o app antigo, a recusa aparece como "Não foi possível salvar o
+  profissional"; com o app novo sem a migração, a tela Licenças e Planos da plataforma dá erro.
+- **Ninguém é desativado:** quem está acima do limite continua com todos e edita nome, foto e horários; só não ativa mais.
+- **Antes do push:** o passo 105 do `pre-voo-migracoes.sql` lista quem está acima do limite ou com plano sem limite
+  cadastrado. Não bloqueia.
+- **Depois da migração:** o passo 105 do `pos-voo-migracoes.sql` responde "ok".
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003335-desfaz-teto-de-profissionais.sql` REABRE a falha. Volte o app antes.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

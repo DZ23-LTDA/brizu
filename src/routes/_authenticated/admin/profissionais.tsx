@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
@@ -37,7 +37,10 @@ import { syncProfessionalServices } from "@/lib/loja/professionals-core.function
 import { textoAlternativoDaFoto } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
-import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import {
+  AVISO_LIMITE_DE_PROFISSIONAIS,
+  mensagemDeErroParaTela,
+} from "@/lib/comum/mensagem-de-erro";
 import { lerSituacaoDeVinculos } from "@/lib/loja/ler-vinculos-de-servicos";
 import {
   AVISO_DE_CONFERENCIA_FALHOU,
@@ -484,6 +487,8 @@ function ProfessionalForm({
     null,
   );
 
+  const [noLimite, setNoLimite] = useState(false);
+
   async function onSubmit(values: ProfessionalInput) {
     if (!shopId || servicesLoading || servicesError) return;
     // tirar um serviço ou desativar quem atende pode deixar serviço sem ninguém (some do agendamento e da Sofia):
@@ -510,6 +515,7 @@ function ProfessionalForm({
 
   async function gravar(values: ProfessionalInput) {
     if (!shopId) return;
+    setNoLimite(false);
     // O acesso ao painel (conta ligada) NÃO passa por este formulário: ele não lê nem grava user_id, para não
     // soltar um convite feito na seção "Acesso" com um valor antigo.
     const payload = {
@@ -531,7 +537,9 @@ function ProfessionalForm({
           .single()
       : await supabase.from("professionals").insert(payload).select("id").single();
     if (error || !professional) {
-      toast.error(mensagemDeErroParaTela(error, "Não foi possível salvar o profissional."));
+      const mensagem = mensagemDeErroParaTela(error, "Não foi possível salvar o profissional.");
+      if (mensagem === AVISO_LIMITE_DE_PROFISSIONAIS) setNoLimite(true);
+      else toast.error(mensagem);
       return;
     }
     setSavedProfessionalId(professional.id);
@@ -688,6 +696,14 @@ function ProfessionalForm({
         />
       )}
 
+      {noLimite && (
+        <p role="alert" className="text-sm text-destructive">
+          {AVISO_LIMITE_DE_PROFISSIONAIS}{" "}
+          <Link to="/planos" className="font-semibold underline">
+            Ver planos
+          </Link>
+        </p>
+      )}
       <Button type="submit" disabled={isSubmitting || servicesLoading || servicesError}>
         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
         Salvar

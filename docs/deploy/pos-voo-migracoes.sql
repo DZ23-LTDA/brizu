@@ -808,3 +808,28 @@ select case when abertas is null then 'ok: suspensão, ocultação e concessão 
                             where t.tgrelid = 'public.shops'::regclass and t.tgname = g.nome and t.tgenabled = 'O')
       ) o
   ) passo14;
+
+-- 105) TRAVA: o limite de profissionais vale em todo caminho (20261124003335). Dá ERRO e mostra o gatilho que falta, a
+--      função aberta à API ou o plano vendido sem limite cadastrado. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: o limite de profissionais vale em todo caminho'
+            else ('BLOQUEADOR limite de profissionais: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'falta o gatilho ' || g.nome as que
+          from unnest(array['teto_de_profissionais_ao_cadastrar', 'teto_de_profissionais_ao_ativar']) as g(nome)
+         where not exists (select 1 from pg_trigger t
+                            where t.tgrelid = 'public.professionals'::regclass and t.tgname = g.nome and t.tgenabled = 'O')
+        union all
+        select 'brizu_uso_das_licencas para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel)
+         where has_function_privilege(r.papel, 'public.brizu_uso_das_licencas(timestamptz)', 'EXECUTE')
+        union all
+        select 'sem limite cadastrado: ' || v.ramo || '/' || p.plano
+          from unnest(array['BARBER', 'BEAUTY']) as v(ramo),
+               unnest(array['starter', 'pro', 'premium', 'enterprise']) as p(plano)
+         where not exists (select 1 from public.plan_entitlements e
+                            where e.vertical = v.ramo and e.tier = p.plano and e.feature = 'profissionais_limite'
+                              and e.included)
+      ) o
+  ) passo105;

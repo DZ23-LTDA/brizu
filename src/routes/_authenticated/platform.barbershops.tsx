@@ -50,7 +50,7 @@ import {
   explicacaoDaOcultacao,
   explicacaoDaSuspensao,
 } from "@/components/platform/avisos-das-medidas";
-import { TIERS } from "@/lib/financeiro/billing/catalog";
+import { PLANOS_ANTIGOS, TIERS } from "@/lib/financeiro/billing/catalog";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { avisarFeito } from "@/lib/plataforma/avisar-feito";
@@ -82,7 +82,7 @@ type Shop = {
 };
 
 /** os planos que podem estar gravados, para filtrar; só os de TIERS são vendidos e podem ser dados */
-const PLANS = ["free", ...TIERS, "growth", "business"];
+const PLANS = ["free", ...TIERS, ...Object.keys(PLANOS_ANTIGOS)];
 const STATUSES = ["active", "trialing", "past_due", "canceled"];
 
 function BarbershopsPage() {

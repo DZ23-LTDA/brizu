@@ -145,7 +145,7 @@ export const criarServicosIniciais = createServerFn({ method: "POST" })
  * Passo 3: quem atende. A RPC `brizu_assistente_equipe` (transação com lock por
  * loja) cria o dono como profissional uma única vez, as outras pessoas sem
  * acesso ao sistema, e liga todos os profissionais ativos a todos os serviços
- * ativos. O limite de profissionais do plano é aplicado pelo RLS dentro da
+ * ativos. O limite de profissionais do plano é aplicado pelo banco dentro da
  * mesma transação; quem não coube volta em `nao_criados`. Se no fim não houver
  * nenhum vínculo serviço-profissional, o passo FALHA (a loja não ficaria pronta).
  */
