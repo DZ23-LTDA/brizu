@@ -1,6 +1,6 @@
 /**
  * Fonte dos modelos de e-mail do Supabase Auth (confirmação, convite, senha,
- * link mágico com código, troca de e-mail), na mesma casca acessível dos demais
+ * link mágico com código, troca de e-mail, avisos de senha e de telefone alterados), na mesma casca acessível dos demais
  * e-mails do Brizu (src/lib/email/layout.ts).
  *
  * Os arquivos de supabase/templates/ são GERADOS daqui e versionados (o Supabase
@@ -22,7 +22,14 @@ const CODIGO = "{{ .Token }}";
 
 type ModeloDoAuth = {
   /** tipo no config.toml e no painel do Supabase */
-  tipo: "confirmation" | "invite" | "recovery" | "magic_link" | "email_change";
+  tipo:
+    | "confirmation"
+    | "invite"
+    | "recovery"
+    | "magic_link"
+    | "email_change"
+    | "password_changed"
+    | "phone_changed";
   arquivo: string;
   assunto: string;
   html: string;
@@ -34,7 +41,8 @@ type Entrada = {
   assunto: string;
   titulo: string;
   antes: string;
-  rotulo: string;
+  /** sem ele o e-mail é só um aviso, sem link: quem recebe abre o Brizu por conta própria */
+  rotulo?: string;
   /** o código de uso único, depois do botão */
   comCodigo?: boolean;
   depois: string[];
@@ -52,7 +60,12 @@ function montar(m: Entrada): ModeloDoAuth {
     assunto: m.assunto,
     html: `${layoutDoEmail({
       titulo: m.titulo,
-      corpo: [paragrafo(m.antes), blocoDeLink(LINK, m.rotulo), codigo, ...m.depois.map(paragrafo)]
+      corpo: [
+        paragrafo(m.antes),
+        m.rotulo ? blocoDeLink(LINK, m.rotulo) : "",
+        codigo,
+        ...m.depois.map(paragrafo),
+      ]
         .filter(Boolean)
         .join("\n    "),
     })}\n`,
@@ -113,5 +126,29 @@ export const MODELOS_DO_AUTH: ModeloDoAuth[] = [
       "Pediram para trocar o e-mail da sua conta no Brizu de {{ .Email }} para {{ .NewEmail }}.",
     rotulo: "Confirmar o novo e-mail",
     depois: ["Se não foi você, ignore este e-mail e troque sua senha."],
+  }),
+  // avisos: saem para o e-mail da conta mesmo quando a troca foi feita direto no Auth (roteiro 0.6a)
+  montar({
+    tipo: "password_changed",
+    arquivo: "senha-alterada",
+    assunto: "A senha do Brizu foi alterada",
+    titulo: "Sua senha foi alterada",
+    antes: "A senha da sua conta no Brizu acabou de ser alterada.",
+    depois: [
+      "Se foi você, não precisa fazer nada.",
+      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, em Perfil, confira o telefone e as passkeys da conta.",
+    ],
+  }),
+  montar({
+    tipo: "phone_changed",
+    arquivo: "telefone-alterado",
+    assunto: "O telefone da sua conta no Brizu foi alterado",
+    titulo: "Seu telefone foi alterado",
+    antes:
+      "O telefone da sua conta no Brizu acabou de ser alterado. Com ele é possível entrar na conta.",
+    depois: [
+      "Se foi você, não precisa fazer nada.",
+      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, em Perfil, volte o telefone para o seu e confira as passkeys da conta.",
+    ],
   }),
 ];

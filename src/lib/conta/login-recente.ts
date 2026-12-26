@@ -28,6 +28,15 @@ export function conteudoDoToken(accessToken: string): Record<string, unknown> {
   }
 }
 
+/**
+ * A sessão nasceu de link ou de código (recuperação, convite, WhatsApp, passkey)? É a única em que o Auth troca a senha
+ * sem pedir a atual; a que entrou com senha ou pelo Google precisa dela. Medido no GoTrue v2.197.0 (roteiro 0.6a).
+ */
+export function entrouPorLinkOuCodigo(claims: Record<string, unknown>): boolean {
+  const amr = Array.isArray(claims.amr) ? (claims.amr as Array<{ method?: unknown }>) : [];
+  return amr.some((a) => a?.method === "otp");
+}
+
 /** O token traz um login feito nos últimos LOGIN_RECENTE_SEGUNDOS? */
 export function loginRecente(claims: Record<string, unknown>, agoraMs = Date.now()): boolean {
   const login = ultimoLogin(claims);

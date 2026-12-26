@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ComponentType, ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * trocar a senha e ficar com a conta. Agora pede login recente; o link do e-mail continua funcionando.
  */
 const auth = vi.hoisted(() => ({
-  sessao: null as { access_token: string } | null,
+  sessao: null as { access_token: string; user: { email: string } } | null,
   evento: undefined as ((e: string, s: unknown) => void) | undefined,
   updateUser: vi.fn(),
+  pedirLink: vi.fn(),
+  captcha: false,
   signOut: vi.fn(),
   vazada: vi.fn(),
   navegar: vi.fn(),
@@ -29,6 +31,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         return { data: { subscription: { unsubscribe: () => {} } } };
       },
       updateUser: auth.updateUser,
+      resetPasswordForEmail: auth.pedirLink,
       signOut: auth.signOut,
     },
   },
@@ -39,6 +42,27 @@ vi.mock("@/lib/conta/senha-vazada", () => ({
 }));
 vi.mock("@/components/conta/cartao-passkeys", () => ({
   CartaoPasskeys: () => <section aria-label="Passkeys da conta" />,
+}));
+vi.mock("@/components/turnstile-widget", async () => {
+  const { useEffect } = await import("react");
+  return {
+    TurnstileWidget: ({ onAtivo }: { onAtivo: (ativo: boolean) => void }) => {
+      useEffect(() => onAtivo(auth.captcha), [onAtivo]);
+      return null;
+    },
+  };
+});
+vi.mock("@/components/auth/mfa-gate", () => ({
+  MfaGate: ({ children }: { children: ReactNode }) => {
+    const [conferido, conferir] = useState(false);
+    return conferido ? (
+      children
+    ) : (
+      <button type="button" onClick={() => conferir(true)}>
+        Verificar código
+      </button>
+    );
+  },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: auth.erro } }));
 
@@ -51,21 +75,28 @@ function tokenDeLogin(minutosAtras: number, metodo = "password", sessao = "s1") 
     session_id: sessao,
     amr: [{ method: metodo, timestamp: Math.floor(Date.now() / 1000) - minutosAtras * 60 }],
   };
-  return { access_token: `x.${btoa(JSON.stringify(conteudo)).replace(/=+$/, "")}.y` };
+  return {
+    access_token: `x.${btoa(JSON.stringify(conteudo)).replace(/=+$/, "")}.y`,
+    user: { email: "dona@exemplo.test" },
+  };
 }
-async function digitarEEnviar() {
+async function digitarEEnviar(senhaAtual?: string) {
   fireEvent.change(await screen.findByLabelText("Nova senha"), {
     target: { value: "Senha-nova-1" },
   });
   fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
     target: { value: "Senha-nova-1" },
   });
+  if (senhaAtual)
+    fireEvent.change(screen.getByLabelText("Senha atual"), { target: { value: senhaAtual } });
   fireEvent.click(screen.getByRole("button", { name: "Atualizar senha" }));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   auth.sessao = null;
+  auth.captcha = false;
+  auth.pedirLink.mockResolvedValue({ error: null });
   auth.updateUser.mockResolvedValue({ error: null });
   auth.signOut.mockResolvedValue({ error: null });
   auth.vazada.mockResolvedValue(false);
@@ -89,7 +120,7 @@ describe("trocar a senha com a sessão aberta", () => {
     render(<Pagina />);
     await screen.findByLabelText("Nova senha");
     auth.sessao = tokenDeLogin(16);
-    await digitarEEnviar();
+    await digitarEEnviar("Senha-antiga-1");
     expect(await screen.findByRole("button", { name: "Entrar de novo" })).toBeTruthy();
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
@@ -97,9 +128,12 @@ describe("trocar a senha com a sessão aberta", () => {
   it("login recente: troca, sai dos outros aparelhos e mostra as passkeys", async () => {
     auth.sessao = tokenDeLogin(2);
     render(<Pagina />);
-    await digitarEEnviar();
+    await digitarEEnviar("Senha-antiga-1");
     expect(await screen.findByLabelText("Passkeys da conta")).toBeTruthy();
-    expect(auth.updateUser).toHaveBeenCalledWith({ password: "Senha-nova-1" });
+    expect(auth.updateUser).toHaveBeenCalledWith({
+      password: "Senha-nova-1",
+      current_password: "Senha-antiga-1",
+    });
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "others" });
     expect(screen.getByRole("status").textContent).toMatch(/saiu dos outros aparelhos/);
   });
@@ -109,7 +143,82 @@ describe("trocar a senha com a sessão aberta", () => {
     render(<Pagina />);
     auth.evento?.("PASSWORD_RECOVERY", auth.sessao);
     await digitarEEnviar();
-    await waitFor(() => expect(auth.updateUser).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: "Senha-nova-1" }));
+  });
+
+  it("ataque: aparelho com a conta aberta há pouco. Sem a senha atual, ou com ela errada, não troca", async () => {
+    auth.sessao = tokenDeLogin(2);
+    auth.updateUser.mockResolvedValue({ error: { code: "current_password_invalid" } });
+    render(<Pagina />);
+    await digitarEEnviar();
+    await digitarEEnviar("chute");
+    await waitFor(() => expect(auth.erro).toHaveBeenCalledWith("A senha atual não confere."));
+    // só o segundo envio, com a senha errada, chegou ao Auth
+    expect(auth.updateUser).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Senha alterada com sucesso!")).toBeNull();
+  });
+
+  it("entra só pelo Google e nunca criou senha: recebe ali mesmo o link para criar, no e-mail da conta", async () => {
+    auth.sessao = tokenDeLogin(2, "oauth");
+    render(<Pagina />);
+    fireEvent.click(await screen.findByRole("button", { name: /Não tenho ou não lembro/ }));
+    expect(screen.queryByLabelText("Senha atual")).toBeNull();
+    auth.pedirLink.mockResolvedValueOnce({ error: { code: "over_email_send_rate_limit" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar o link por e-mail" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /Já enviamos um e-mail há pouco/,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Enviar o link por e-mail" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/dona@exemplo\.test/);
+    expect(auth.pedirLink).toHaveBeenLastCalledWith("dona@exemplo.test", {
+      redirectTo: expect.stringMatching(/\/reset-password$/),
+      captchaToken: undefined,
+    });
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("conta que só tem WhatsApp: não promete e-mail ao endereço interno, manda entrar pelo código", async () => {
+    auth.sessao = tokenDeLogin(2);
+    auth.sessao.user.email = "wa_5511900000000@dz23.local";
+    render(<Pagina />);
+    fireEvent.click(await screen.findByRole("button", { name: /Não tenho ou não lembro/ }));
+    expect(screen.getByRole("alert").textContent).toMatch(/código do WhatsApp/);
+    expect(screen.queryByRole("button", { name: "Enviar o link por e-mail" })).toBeNull();
+    expect(screen.queryByText(/dz23\.local/)).toBeNull();
+  });
+
+  it("captcha ligado: sem o token o link não é pedido", async () => {
+    auth.captcha = true;
+    auth.sessao = tokenDeLogin(2, "oauth");
+    render(<Pagina />);
+    fireEvent.click(await screen.findByRole("button", { name: /Não tenho ou não lembro/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar o link por e-mail" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/não é um robô/);
+    expect(auth.pedirLink).not.toHaveBeenCalled();
+  });
+
+  it("o Auth pede a senha atual mesmo na sessão de link: o campo aparece", async () => {
+    auth.sessao = tokenDeLogin(2, "otp");
+    auth.updateUser.mockResolvedValue({ error: { code: "current_password_required" } });
+    render(<Pagina />);
+    await screen.findByLabelText("Nova senha");
+    expect(screen.queryByLabelText("Senha atual")).toBeNull();
+    await digitarEEnviar();
+    expect(await screen.findByLabelText("Senha atual")).toBeTruthy();
+  });
+
+  it("conta com segundo fator: pede o código e volta com o que já foi digitado", async () => {
+    auth.sessao = tokenDeLogin(2, "otp");
+    auth.updateUser.mockResolvedValueOnce({ error: { code: "insufficient_aal" } });
+    render(<Pagina />);
+    await digitarEEnviar();
+    fireEvent.click(await screen.findByRole("button", { name: "Verificar código" }));
+    expect(await screen.findByLabelText<HTMLInputElement>("Nova senha")).toHaveProperty(
+      "value",
+      "Senha-nova-1",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Atualizar senha" }));
+    expect(await screen.findByText("Senha alterada com sucesso!")).toBeTruthy();
   });
 
   it("ataque: o link abriu a tela, mas depois outra sessão, antiga, tomou o lugar: não troca", async () => {
@@ -127,7 +236,7 @@ describe("trocar a senha com a sessão aberta", () => {
     auth.sessao = tokenDeLogin(2);
     auth.vazada.mockResolvedValue(true);
     render(<Pagina />);
-    await digitarEEnviar();
+    await digitarEEnviar("Senha-antiga-1");
     await waitFor(() => expect(auth.erro).toHaveBeenCalledWith("vazada"));
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
@@ -136,7 +245,7 @@ describe("trocar a senha com a sessão aberta", () => {
     auth.sessao = tokenDeLogin(2);
     auth.signOut.mockRejectedValue(new Error("sem rede"));
     render(<Pagina />);
-    await digitarEEnviar();
+    await digitarEEnviar("Senha-antiga-1");
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toMatch(/Não conseguimos sair dos outros/),
     );

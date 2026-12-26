@@ -26,12 +26,16 @@ const VARIAVEIS: Record<string, string[]> = {
   recovery: ["ConfirmationURL"],
   magic_link: ["ConfirmationURL", "Token"],
   email_change: ["ConfirmationURL", "Email", "NewEmail"],
+  password_changed: [],
+  phone_changed: [],
 };
+/** Avisos do que já aconteceu: não têm link, e no config.toml ficam em `notification`. */
+const AVISOS = ["password_changed", "phone_changed"];
 
 describe("modelos de e-mail do Auth", () => {
   it("há um modelo por tipo que o app dispara, sem arquivo sobrando", () => {
     expect(MODELOS_DO_AUTH.map((m) => m.tipo).sort()).toEqual(
-      ["confirmation", "email_change", "invite", "magic_link", "recovery"].sort(),
+      ["confirmation", "email_change", "invite", "magic_link", "recovery", ...AVISOS].sort(),
     );
     // só os modelos: o Auth envia apenas HTML, então não há versão em texto
     const modelos = readdirSync(PASTA).filter((f) => f.endsWith(".html"));
@@ -50,6 +54,11 @@ describe("modelos de e-mail do Auth", () => {
         expect(m.html.match(/<h1\b/g)).toHaveLength(1);
         expect(m.html).toContain('name="viewport"');
         expect(m.html).toContain("@media (prefers-color-scheme: dark)");
+        expect(m.html).not.toContain("<img");
+        if (AVISOS.includes(m.tipo)) {
+          expect(m.html).not.toContain("<a ");
+          return;
+        }
         const botao = /<a\b[^>]*>([^<]+)<\/a>/.exec(m.html)!;
         const respiro = Number(/padding:(\d+)px/.exec(botao[0])![1]);
         const linha = Number(/line-height:(\d+)px/.exec(botao[0])![1]);
@@ -58,7 +67,6 @@ describe("modelos de e-mail do Auth", () => {
         expect(botao[1]!.length).toBeGreaterThanOrEqual(8);
         expect(botao[1]).not.toMatch(/^(clique aqui|aqui|link)$/i);
         expect(m.html).toContain("copie este endereço no navegador: {{ .ConfirmationURL }}");
-        expect(m.html).not.toContain("<img");
       });
 
       it("as cores de texto são só as da casca (contraste conferido nos dois modos)", () => {
@@ -79,13 +87,20 @@ describe("modelos de e-mail do Auth", () => {
       });
 
       it("diz o que fazer se não foi a pessoa", () => {
-        expect(m.html).toMatch(/ignore este e-mail/);
+        expect(m.html).toMatch(
+          AVISOS.includes(m.tipo)
+            ? /Se não foi você, abra o Brizu agora, use “Esqueci minha senha”/
+            : /ignore este e-mail/,
+        );
       });
 
       it("está ligado no config.toml com o mesmo assunto", () => {
         const config = ler("supabase/config.toml");
+        const secao = AVISOS.includes(m.tipo)
+          ? `[auth.email.notification.${m.tipo}]\nenabled = true`
+          : `[auth.email.template.${m.tipo}]`;
         expect(config).toContain(
-          `[auth.email.template.${m.tipo}]\nsubject = "${m.assunto}"\ncontent_path = "./${PASTA}/${m.arquivo}.html"`,
+          `${secao}\nsubject = "${m.assunto}"\ncontent_path = "./${PASTA}/${m.arquivo}.html"`,
         );
       });
     });

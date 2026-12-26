@@ -1,20 +1,25 @@
 # E-mails do Supabase Auth (colar no painel de produção)
 
-Os e-mails de confirmação, convite, senha, link de entrada e troca de e-mail
-saem do Supabase Auth, não do app. O Supabase local e o banco do CI leem os
+Os e-mails de confirmação, convite, senha, link de entrada, troca de e-mail e os
+avisos de senha e de telefone alterados saem do Supabase Auth, não do app. O Supabase local e o banco do CI leem os
 modelos pelo `supabase/config.toml`; **em produção é colagem manual** (pendência
 da dona).
 
 Em **Authentication → Email Templates**, para cada linha: escolher o modelo, pôr
 o assunto e colar o **arquivo inteiro** como corpo.
 
-| Modelo no painel     | Assunto                             | Arquivo                                   |
-| -------------------- | ----------------------------------- | ----------------------------------------- |
-| Confirm signup       | Confirme seu e-mail no Brizu        | `supabase/templates/confirmacao.html`     |
-| Invite user          | Você foi convidado para o Brizu     | `supabase/templates/convite.html`         |
-| Reset password       | Redefinir a senha do Brizu          | `supabase/templates/recuperar-senha.html` |
-| Magic Link           | Seu acesso ao Brizu                 | `supabase/templates/link-magico.html`     |
-| Change email address | Confirme a troca de e-mail no Brizu | `supabase/templates/trocar-email.html`    |
+| Modelo no painel     | Assunto                                       | Arquivo                                     |
+| -------------------- | --------------------------------------------- | ------------------------------------------- |
+| Confirm signup       | Confirme seu e-mail no Brizu                  | `supabase/templates/confirmacao.html`       |
+| Invite user          | Você foi convidado para o Brizu               | `supabase/templates/convite.html`           |
+| Reset password       | Redefinir a senha do Brizu                    | `supabase/templates/recuperar-senha.html`   |
+| Magic Link           | Seu acesso ao Brizu                           | `supabase/templates/link-magico.html`       |
+| Change email address | Confirme a troca de e-mail no Brizu           | `supabase/templates/trocar-email.html`      |
+| Password changed     | A senha do Brizu foi alterada                 | `supabase/templates/senha-alterada.html`    |
+| Phone number changed | O telefone da sua conta no Brizu foi alterado | `supabase/templates/telefone-alterado.html` |
+
+Os dois últimos são avisos: além de colar, é preciso **ligar** cada um (etapa 0.6a do
+`roteiro-de-deploy.md`). Não têm link, de propósito: quem recebe abre o Brizu por conta própria.
 
 O **Magic Link** é obrigatório para o cadastro de passkey (traz o código):
 ver a etapa 0.7 do `roteiro-de-deploy.md`.

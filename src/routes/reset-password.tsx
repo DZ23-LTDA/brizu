@@ -7,11 +7,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { MfaGate } from "@/components/auth/mfa-gate";
 import { PasswordInput } from "@/components/auth/password-input";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
+import { LinkParaCriarSenha } from "@/components/conta/link-para-criar-senha";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { conteudoDoToken, loginRecente } from "@/lib/conta/login-recente";
+import { conteudoDoToken, entrouPorLinkOuCodigo, loginRecente } from "@/lib/conta/login-recente";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 export const Route = createFileRoute("/reset-password")({
@@ -23,6 +25,12 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPasswordPage() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
+  const [atual, setAtual] = useState("");
+  // quem entrou com senha ou pelo Google prova que sabe a senha atual; quem confere é o Auth
+  const [pedeAtual, setPedeAtual] = useState(false);
+  const [semAtual, setSemAtual] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
+  const [pedeFator, setPedeFator] = useState(false);
   const [pw1, setPw1] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,6 +64,7 @@ function ResetPasswordPage() {
         if (event === "PASSWORD_RECOVERY") {
           sessaoDoLink.current = conteudoDoToken(session?.access_token ?? "").session_id;
           setEntrarDeNovo(false);
+          setPedeAtual(false);
         }
         if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
       });
@@ -65,6 +74,10 @@ function ResetPasswordPage() {
         .then(({ data }) => {
           if (!vivo || !data.session) return;
           setEntrarDeNovo(!podeTrocar(data.session.access_token));
+          // conta que só tem WhatsApp usa um endereço interno, que não recebe e-mail
+          const endereco = data.session.user?.email;
+          setEmail(endereco && !endereco.endsWith("@dz23.local") ? endereco : null);
+          setPedeAtual(!entrouPorLinkOuCodigo(conteudoDoToken(data.session.access_token)));
           setReady(true);
         })
         // sem conseguir ler a sessão, vale o que o evento disser; senão, o aviso do prazo
@@ -97,11 +110,19 @@ function ResetPasswordPage() {
         toast.error(MENSAGEM_SENHA_VAZADA);
         return;
       }
-      const { error } = await supabase.auth.updateUser({ password: pw1 });
+      const { error } = await supabase.auth.updateUser({
+        password: pw1,
+        ...(pedeAtual && { current_password: atual }),
+      });
       if (error?.code === "reauthentication_needed") {
         setEntrarDeNovo(true);
         return;
       }
+      if (error?.code === "insufficient_aal") {
+        setPedeFator(true);
+        return;
+      }
+      if (error?.code === "current_password_required") setPedeAtual(true);
       if (error) {
         toast.error(
           mensagemDeErroParaTela(error, "Não foi possível trocar a senha. Tente de novo."),
@@ -143,6 +164,14 @@ function ResetPasswordPage() {
     }
   }
 
+  if (pedeFator) {
+    return (
+      <MfaGate>
+        <FatorConferido aoConferir={() => setPedeFator(false)} />
+      </MfaGate>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-muted/30 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-4">
@@ -177,13 +206,16 @@ function ResetPasswordPage() {
           ) : ready && entrarDeNovo ? (
             <div role="alert" className="mt-8 flex flex-col items-center gap-4 text-center">
               <p className="text-sm">
-                Para trocar a senha, entre de novo na sua conta. Se não lembra a senha atual, na
-                próxima tela use “Esqueci minha senha”.
+                {semAtual
+                  ? "Para trocar a senha sem a atual, entre de novo na sua conta com o código do WhatsApp."
+                  : "Para trocar a senha, entre de novo na sua conta. Se não lembra a senha atual, ou nunca criou uma, na próxima tela use “Esqueci minha senha”."}
               </p>
               <Button className="min-h-11" disabled={busy} onClick={() => void sairEEntrar()}>
                 Entrar de novo
               </Button>
             </div>
+          ) : ready && pedeAtual && semAtual && email ? (
+            <LinkParaCriarSenha email={email} aoVoltar={() => setSemAtual(false)} />
           ) : !ready && semLink ? (
             <div role="alert" className="mt-8 flex flex-col items-center gap-4 text-center">
               <p className="text-sm">
@@ -199,6 +231,30 @@ function ResetPasswordPage() {
             </div>
           ) : (
             <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+              {pedeAtual && (
+                <div className="grid gap-2">
+                  <Label htmlFor="senha-atual">Senha atual</Label>
+                  <PasswordInput
+                    id="senha-atual"
+                    autoComplete="current-password"
+                    required
+                    value={atual}
+                    onChange={(e) => setAtual(e.target.value)}
+                    className="h-11"
+                  />
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="min-h-11 justify-self-start px-0"
+                    onClick={() => {
+                      setSemAtual(true);
+                      if (!email) setEntrarDeNovo(true);
+                    }}
+                  >
+                    Não tenho ou não lembro a senha atual
+                  </Button>
+                </div>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="pw1">Nova senha</Label>
                 <PasswordInput
@@ -231,4 +287,10 @@ function ResetPasswordPage() {
       </div>
     </div>
   );
+}
+
+/** O segundo fator foi conferido: volta ao formulário, com o que a pessoa já tinha digitado. */
+function FatorConferido({ aoConferir }: { aoConferir: () => void }) {
+  useEffect(aoConferir, [aoConferir]);
+  return null;
 }

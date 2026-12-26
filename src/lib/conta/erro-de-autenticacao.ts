@@ -10,6 +10,8 @@ const MENSAGENS: Record<string, string> = {
   weak_password:
     "Senha fraca ou já vazada em outros sites. Use outra, maior, com letras e números.",
   same_password: "A senha nova precisa ser diferente da atual.",
+  current_password_required: "Informe a senha atual para trocar a senha.",
+  current_password_invalid: "A senha atual não confere.",
   reauthentication_needed: "Por segurança, entre de novo para trocar a senha.",
   over_request_rate_limit: "Muitas tentativas. Espere um pouco e tente de novo.",
   over_email_send_rate_limit: "Já enviamos um e-mail há pouco. Espere um pouco e tente de novo.",

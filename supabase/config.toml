@@ -31,3 +31,14 @@ content_path = "./supabase/templates/link-magico.html"
 [auth.email.template.email_change]
 subject = "Confirme a troca de e-mail no Brizu"
 content_path = "./supabase/templates/trocar-email.html"
+
+# Avisos do que já mudou na conta (roteiro 0.6a): em produção, ligar no painel.
+[auth.email.notification.password_changed]
+enabled = true
+subject = "A senha do Brizu foi alterada"
+content_path = "./supabase/templates/senha-alterada.html"
+
+[auth.email.notification.phone_changed]
+enabled = true
+subject = "O telefone da sua conta no Brizu foi alterado"
+content_path = "./supabase/templates/telefone-alterado.html"

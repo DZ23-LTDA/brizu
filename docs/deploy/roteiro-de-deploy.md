@@ -341,15 +341,28 @@ descartável do ensaio.
 - **Fazer (a dona, no painel de produção, Authentication):**
   1. **"Secure password change" LIGADO** (`security_update_password_require_reauthentication`). O app já pede login de
      até 15 minutos para trocar a senha, mas só o Auth recusa quem chama a API direto com uma sessão de mais de 24 h.
-  2. **"Require current password" DESLIGADO** (`security_update_password_require_current_password`). O Brizu usa o
-     link de recuperação no fluxo implícito, e nele o Auth não reconhece a sessão como de recuperação: ligado, quem
-     esqueceu a senha não conseguiria criar outra.
+  2. **"Require current password" LIGADO** (`security_update_password_require_current_password`). Sessão que entrou com
+     senha ou pelo Google só troca a senha com a atual, inclusive chamando a API direto. Com ele DESLIGADO o Auth ignora
+     a senha atual que a tela manda: é a opção que fecha a falha, não a tela.
   3. **"Leaked password protection" LIGADO, se o plano for Pro ou maior** (o plano gratuito não tem). O app confere
      por conta própria no cadastro e na troca; no Auth, vale também para quem chama a API direto.
-- **Comando:** nenhum. O `/auth/v1/settings` público não mostra estes três campos: **NÃO PROVADO por script**,
+  4. **Avisos "Password changed" e "Phone number changed" LIGADOS** (Email Templates, parte de segurança;
+     `mailer_notifications_password_changed_enabled` e `mailer_notifications_phone_changed_enabled`), com o assunto e o
+     corpo de `modelos-de-email-do-auth.md`: sem colar, saem em inglês. É como o dono da conta fica sabendo de uma troca
+     feita direto no Auth.
+- **Comando:** nenhum. O `/auth/v1/settings` público não mostra estes campos: **NÃO PROVADO por script**,
   conferir no painel e guardar a captura.
-- **Esperado:** os três como acima. Depois, trocar a senha de uma conta de teste pelo link "Esqueci minha senha".
-- **Se der diferente:** link de recuperação que pede a senha atual = o item 2 está ligado; desligar.
+- **Medido no GoTrue v2.197.0, com 1 e 2 ligados:** sessão de senha ou do Google, sem a atual ou com a atual errada:
+  recusa. Sessão de link ou de código (recuperação, convite, link mágico, WhatsApp, passkey): troca sem a atual, até 24 h
+  depois do login. Conta com segundo fator: só troca com o código conferido. A troca encerra as outras sessões.
+  Com o 4 ligado, o aviso de senha sai em qualquer dessas trocas, menos nas feitas pela administração; o de telefone sai
+  quando a conta já tinha um número, e **não sai** quando ela ganha o primeiro.
+- **Esperado:** os quatro como acima. **BLOQUEADOR** antes de abrir ao público, com uma conta de teste que entra com senha: em
+  `/reset-password`, senha atual errada responde "A senha atual não confere". Se trocar mesmo assim, o item 2 está
+  desligado. Depois, trocar pelo link "Esqueci minha senha", que não pede a atual: o aviso em português chega ao e-mail.
+- **O que sobra:** quem roubar uma sessão aberta por link ou código ainda troca a senha direto no Auth por até 24 h. A tela
+  exige login de até 15 minutos, mas o Auth não; o dono recebe o aviso do item 4. Quem entrou só pelo WhatsApp tem
+  endereço interno (`@dz23.local`): o aviso não chega e volta como erro de entrega. E, sem resposta do serviço de senhas vazadas, a troca segue.
 - **Voltar atrás:** pelo mesmo painel.
 
 ### 0.6b SMS do Auth: Send SMS Hook com a SMS Dev (F23 passo 2)
