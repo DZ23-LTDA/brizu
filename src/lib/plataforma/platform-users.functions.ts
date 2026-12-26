@@ -148,13 +148,19 @@ export const platformResetPassword = createServerFn({ method: "POST" })
     if (linkErr) throw new Error(linkErr.message);
 
     const { logPlatformAudit } = await import("./platform-audit.server");
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "user.password_reset",
       actor_id: userId,
       actor_email: (claims as { email?: string } | null)?.email ?? null,
       target_user_id: data.user_id,
       reason: data.reason ?? null,
     });
+    // o link abre a conta de outra pessoa: sem registro, ele não é entregue
+    if (!registrado) {
+      throw new Error(
+        "O link de nova senha NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
+      );
+    }
     return { ok: true as const, action_link: link.properties?.action_link ?? null };
   });
 
@@ -224,7 +230,7 @@ export const platformBanUser = createServerFn({ method: "POST" })
     }
 
     const { logPlatformAudit } = await import("./platform-audit.server");
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "user.banned",
       actor_id: userId,
       actor_email: (claims as { email?: string } | null)?.email ?? null,
@@ -232,7 +238,7 @@ export const platformBanUser = createServerFn({ method: "POST" })
       reason: data.reason ?? null,
       metadata: { duration },
     });
-    return { ok: true as const };
+    return { ok: true as const, registrado };
   });
 
 export const platformUnbanUser = createServerFn({ method: "POST" })
@@ -251,14 +257,14 @@ export const platformUnbanUser = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     const { logPlatformAudit } = await import("./platform-audit.server");
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "user.unbanned",
       actor_id: userId,
       actor_email: (claims as { email?: string } | null)?.email ?? null,
       target_user_id: data.user_id,
       reason: data.reason ?? null,
     });
-    return { ok: true as const };
+    return { ok: true as const, registrado };
   });
 
 /* ---------------- Change Role ---------------- */
@@ -310,7 +316,7 @@ export const platformImpersonate = createServerFn({ method: "POST" })
     if (linkErr) throw new Error(linkErr.message);
 
     const { logPlatformAudit } = await import("./platform-audit.server");
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "user.impersonated",
       actor_id: userId,
       actor_email: (claims as { email?: string } | null)?.email ?? null,
@@ -318,6 +324,12 @@ export const platformImpersonate = createServerFn({ method: "POST" })
       reason: data.reason,
       metadata: { target_email: u.user.email },
     });
+    // o link abre a conta de outra pessoa: sem registro, ele não é entregue
+    if (!registrado) {
+      throw new Error(
+        "O link de acesso NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
+      );
+    }
 
     return {
       ok: true as const,

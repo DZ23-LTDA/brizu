@@ -11,6 +11,7 @@ import {
   platformWhatsAppResetStatus,
 } from "@/lib/plataforma/platform-ops.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { avisarFeito } from "@/lib/plataforma/avisar-feito";
 
 export const Route = createFileRoute("/_authenticated/platform/whatsapp")({
   component: WhatsAppOpsPage,
@@ -29,8 +30,8 @@ function WhatsAppOpsPage() {
 
   const reset = useMutation({
     mutationFn: (shop_id: string) => resetFn({ data: { shop_id } }),
-    onSuccess: () => {
-      toast.success("Status reconciliado com a Evolution");
+    onSuccess: (r) => {
+      avisarFeito("Situação do WhatsApp conferida no provedor", r.registrado);
       qc.invalidateQueries();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),

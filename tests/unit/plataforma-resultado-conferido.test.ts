@@ -10,7 +10,11 @@ import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-moc
 const LOJA = "11111111-1111-4111-8111-111111111111";
 const ALVO = "33333333-3333-4333-8333-333333333333";
 
-const estado = vi.hoisted(() => ({ admin: null as unknown, auditoria: [] as unknown[] }));
+const estado = vi.hoisted(() => ({
+  admin: null as unknown,
+  auditoria: [] as unknown[],
+  registra: true,
+}));
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -37,7 +41,8 @@ vi.mock("@/lib/plataforma/platform-auth.server", () => ({
 }));
 vi.mock("@/lib/plataforma/platform-audit.server", () => ({
   logPlatformAudit: async (linha: unknown) => {
-    estado.auditoria.push(linha);
+    if (estado.registra) estado.auditoria.push(linha);
+    return estado.registra;
   },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -100,6 +105,7 @@ const evento = (n: number, action: string) => ({
 
 beforeEach(() => {
   estado.auditoria = [];
+  estado.registra = true;
   paginas = [[]];
 });
 

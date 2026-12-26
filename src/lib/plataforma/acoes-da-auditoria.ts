@@ -17,6 +17,7 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "shop.change_owner": { rotulo: "Dono do estabelecimento trocado", sensivel: true },
   "shop.impersonate_owner": { rotulo: "Entrou como dono do estabelecimento", sensivel: true },
   "shop.delete": { rotulo: "Exclusão de estabelecimento", sensivel: true },
+  "shop.delete_failed": { rotulo: "Exclusão de estabelecimento não concluída", sensivel: true },
   "shop.suspend": { rotulo: "Estabelecimento suspenso", sensivel: true },
   "shop.reactivate": { rotulo: "Estabelecimento reativado", sensivel: true },
   "shop.change_plan": { rotulo: "Plano alterado", sensivel: true },

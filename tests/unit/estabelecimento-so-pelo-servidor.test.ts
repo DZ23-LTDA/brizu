@@ -78,6 +78,7 @@ beforeEach(() => {
         { id: "reivindicado", import_id: IMPORTACAO, claim_status: "claimed" },
         { id: "de-outra", import_id: "outra", claim_status: "imported" },
       ],
+      marketplace_imports: [{ id: IMPORTACAO, status: "completed" }],
     },
     { gravar: true, rpc: { has_role: () => true } },
   );
@@ -109,7 +110,7 @@ describe("importação do marketplace", () => {
     const sessao = sessaoDaApi();
     await expect(
       chamar(rollbackMarketplaceImport, sessao, { import_id: IMPORTACAO }),
-    ).resolves.toEqual({ removed: 1 });
+    ).resolves.toEqual({ removed: 1, marcada: true });
     expect(emShops(sessao, "delete")).toEqual([]);
     const { data } = await (admin.from("shops") as unknown as Leitura).select("id");
     expect(data.map((l) => l.id).sort()).toEqual(["de-outra", "reivindicado"]);

@@ -14,6 +14,7 @@ import {
   platformSofiaUpdatePrompt,
 } from "@/lib/plataforma/platform-ops.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { avisarFeito } from "@/lib/plataforma/avisar-feito";
 
 export const Route = createFileRoute("/_authenticated/platform/sofia")({
   component: SofiaOpsPage,
@@ -35,10 +36,11 @@ function SofiaOpsPage() {
     mutationFn: (m: number) => pauseFn({ data: { shop_id: shopId, minutes: m } }),
     onSuccess: (r) => {
       // o horário é o que o banco gravou, não o que a tela pediu
-      toast.success(
+      avisarFeito(
         r.until
           ? `Sofia pausada até ${new Date(r.until).toLocaleString("pt-BR")}`
           : "Sofia retomada: ela volta a responder",
+        r.registrado,
       );
       qc.invalidateQueries();
     },
@@ -56,7 +58,7 @@ function SofiaOpsPage() {
   const [prompt, setPrompt] = useState("");
   const updatePrompt = useMutation({
     mutationFn: () => promptFn({ data: { shop_id: shopId, prompt } }),
-    onSuccess: () => toast.success("Instruções da Sofia salvas"),
+    onSuccess: (r) => avisarFeito("Instruções da Sofia salvas", r.registrado),
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 

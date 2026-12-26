@@ -255,7 +255,7 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
         { onConflict: "user_id,role", ignoreDuplicates: true },
       );
 
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "recovery.recreate_owner",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
@@ -264,6 +264,7 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
     });
     return {
       ok: true,
+      registrado,
       owner_id: ownerId,
       aviso: papel.error
         ? "O estabelecimento já está com o novo dono, mas a função Dono não foi gravada na conta. Abra a pessoa em Usuários e conceda a função Dono."
@@ -295,12 +296,12 @@ export const platformRecoveryResetFlags = createServerFn({ method: "POST" })
         "As opções padrão foram ligadas, mas as outras continuam gravadas. Tente de novo para terminar.",
       );
     }
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "recovery.reset_flags",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
     });
-    return { ok: true };
+    return { ok: true, registrado };
   });
 
 export const platformRecoveryFixRoles = createServerFn({ method: "POST" })
@@ -409,13 +410,13 @@ export const platformSofiaSetPause = createServerFn({ method: "POST" })
         "A Sofia NÃO foi retomada: considere que ela continua pausada. Tente de novo.",
       );
     }
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "sofia.pause",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
       metadata: { minutes: data.minutes },
     });
-    return { ok: true, until: loja.ai_paused_until };
+    return { ok: true, registrado, until: loja.ai_paused_until };
   });
 
 export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
@@ -436,12 +437,12 @@ export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
         "As instruções da Sofia NÃO foram salvas. Valem as anteriores. Tente de novo.",
       );
     }
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "sofia.prompt_update",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
     });
-    return { ok: true };
+    return { ok: true, registrado };
   });
 
 /* ============================================================
@@ -512,13 +513,13 @@ export const platformWhatsAppResetStatus = createServerFn({ method: "POST" })
     if (status.state === "ERROR") {
       throw new Error(status.errorMessage || "Evolution indisponível para reconciliação");
     }
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "whatsapp.reset_status",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
       metadata: { derived_state: status.state, instance_name: status.instanceName },
     });
-    return { ok: true, status };
+    return { ok: true, registrado, status };
   });
 
 /* ============================================================

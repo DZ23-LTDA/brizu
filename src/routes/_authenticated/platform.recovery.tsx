@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/plataforma/platform-ops.functions";
 import { platformListShopsEnriched } from "@/lib/plataforma/platform-centers.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { avisarFeito } from "@/lib/plataforma/avisar-feito";
 import { ROLE_LABEL } from "@/hooks/use-contexts";
 import { PAPEIS, type Papel } from "@/lib/plataforma/papeis";
 
@@ -31,7 +33,10 @@ function RecoveryPage() {
   const resetFlagsFn = useServerFn(platformRecoveryResetFlags);
   const fixRolesFn = useServerFn(platformRecoveryFixRoles);
 
-  const { data } = useQuery({ queryKey: ["recovery-shops"], queryFn: () => listFn({ data: {} }) });
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ["recovery-shops"],
+    queryFn: () => listFn({ data: {} }),
+  });
   const shops = data?.items ?? [];
 
   const [shopId, setShopId] = useState("");
@@ -44,15 +49,17 @@ function RecoveryPage() {
   const recreate = useMutation({
     mutationFn: () => recreateFn({ data: { shop_id: shopId, email: ownerEmail, name: ownerName } }),
     onSuccess: (r) => {
-      if (r.aviso) toast.warning(r.aviso);
-      else toast.success("O estabelecimento está com o novo dono");
+      if (r.aviso) toast.warning(r.aviso, { duration: Infinity });
+      if (!r.aviso || !r.registrado) {
+        avisarFeito("O estabelecimento está com o novo dono", r.registrado);
+      }
       qc.invalidateQueries();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const resetFlags = useMutation({
     mutationFn: () => resetFlagsFn({ data: { shop_id: shopId } }),
-    onSuccess: () => toast.success("Feature flags resetadas"),
+    onSuccess: (r) => avisarFeito("Opções do estabelecimento restauradas", r.registrado),
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const fixRoles = useMutation({
@@ -68,6 +75,14 @@ function RecoveryPage() {
         <h1 className="text-2xl font-bold">Tenant Recovery (M18)</h1>
         <p className="text-sm text-muted-foreground">Recupere qualquer empresa sem SQL manual.</p>
       </header>
+
+      {error && !data && (
+        <AvisoDeErro
+          mensagem={mensagemDeErroParaTela(error)}
+          onTentar={() => void refetch()}
+          tentando={isFetching}
+        />
+      )}
 
       <Card className="p-6 space-y-3">
         <h2 className="font-semibold">Recriar ou trocar o dono</h2>

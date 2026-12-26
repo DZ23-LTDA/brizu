@@ -66,7 +66,7 @@ async function abrirLoja() {
 describe("operação da Sofia", () => {
   it("pausou: mostra até quando, com o horário confirmado pelo servidor", async () => {
     const until = "2030-01-02T15:00:00.000Z";
-    mocks.pausar.mockResolvedValue({ ok: true, until });
+    mocks.pausar.mockResolvedValue({ ok: true, registrado: true, until });
     await abrirLoja();
     fireEvent.click(screen.getByRole("button", { name: "Pausar 1h" }));
     await waitFor(() =>

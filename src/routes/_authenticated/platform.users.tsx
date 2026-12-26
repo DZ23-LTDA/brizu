@@ -64,6 +64,7 @@ import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { ROLE_LABEL } from "@/hooks/use-contexts";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { avisarFeito } from "@/lib/plataforma/avisar-feito";
 import { rotuloDaAcao } from "@/lib/plataforma/acoes-da-auditoria";
 import { PAPEIS, type Papel } from "@/lib/plataforma/papeis";
 
@@ -415,16 +416,16 @@ function UserDetailDialog({
   });
   const banMut = useMutation({
     mutationFn: () => ban({ data: { user_id: user!.id, reason } }),
-    onSuccess: () => {
-      toast.success("Usuário bloqueado");
+    onSuccess: (r) => {
+      avisarFeito("Usuário bloqueado", r.registrado);
       refresh();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const unbanMut = useMutation({
     mutationFn: () => unban({ data: { user_id: user!.id, reason } }),
-    onSuccess: () => {
-      toast.success("Usuário reativado");
+    onSuccess: (r) => {
+      avisarFeito("Usuário reativado", r.registrado);
       refresh();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),

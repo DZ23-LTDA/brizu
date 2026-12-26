@@ -97,7 +97,7 @@ const ServiceSchema = z.object({
 });
 
 async function upsertServicesForShop(
-  supabase: { from: (t: string) => unknown },
+  supabaseAdmin: { from: (t: string) => unknown },
   shopId: string,
   raw: string | null | undefined,
 ): Promise<{ ok: number; errors: string[] }> {
@@ -106,7 +106,7 @@ async function upsertServicesForShop(
   if (!parsed.length) return { ok: 0, errors };
 
   // Load existing names once
-  const sb = supabase as {
+  const admin = supabaseAdmin as {
     from: (t: string) => {
       select: (c: string) => {
         eq: (c: string, v: string) => Promise<{ data: Array<{ id: string; name: string }> | null }>;
@@ -117,7 +117,7 @@ async function upsertServicesForShop(
       insert: (p: Record<string, unknown>[]) => Promise<{ error: { message: string } | null }>;
     };
   };
-  const { data: existing } = await sb.from("services").select("id,name").eq("shop_id", shopId);
+  const { data: existing } = await admin.from("services").select("id,name").eq("shop_id", shopId);
   const byName = new Map<string, string>();
   (existing ?? []).forEach((s) => byName.set(s.name.trim().toLowerCase(), s.id));
 
@@ -144,7 +144,7 @@ async function upsertServicesForShop(
       };
       const existingId = byName.get(s.name.trim().toLowerCase());
       if (existingId) {
-        const { error } = await sb.from("services").update(payload).eq("id", existingId);
+        const { error } = await admin.from("services").update(payload).eq("id", existingId);
         if (error) {
           errors.push(`service[${i}] ${s.name}: ${error.message}`);
           continue;
@@ -160,7 +160,7 @@ async function upsertServicesForShop(
   }
 
   if (toInsert.length) {
-    const { error } = await sb.from("services").insert(toInsert);
+    const { error } = await admin.from("services").insert(toInsert);
     if (error) errors.push(`services insert: ${error.message}`);
   }
 
@@ -168,7 +168,7 @@ async function upsertServicesForShop(
 }
 
 async function upsertHoursForShop(
-  supabase: { from: (t: string) => unknown },
+  supabaseAdmin: { from: (t: string) => unknown },
   shopId: string,
   raw: string | null | undefined,
 ): Promise<{ ok: number; errors: string[]; seedDefault: boolean }> {
@@ -181,7 +181,7 @@ async function upsertHoursForShop(
 
   if (!rows.length) return { ok: 0, errors, seedDefault: true };
 
-  const sb = supabase as {
+  const admin = supabaseAdmin as {
     from: (t: string) => {
       upsert: (
         p: unknown,
@@ -189,7 +189,9 @@ async function upsertHoursForShop(
       ) => Promise<{ error: { message: string } | null }>;
     };
   };
-  const { error } = await sb.from("business_hours").upsert(rows, { onConflict: "shop_id,weekday" });
+  const { error } = await admin
+    .from("business_hours")
+    .upsert(rows, { onConflict: "shop_id,weekday" });
   if (error) errors.push(`business_hours upsert: ${error.message}`);
 
   return { ok: rows.length, errors, seedDefault: false };
@@ -306,6 +308,7 @@ export const previewMarketplaceImport = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
+    const supabaseAdmin = await loadAdmin();
     const mapped = mapRows(data.rows, data.mapping);
 
     const sourceUrls = mapped.map((r) => r.source_url).filter((v): v is string => Boolean(v));
@@ -319,10 +322,16 @@ export const previewMarketplaceImport = createServerFn({ method: "POST" })
       if (sourceUrls.length)
         orParts.push(`source_url.in.(${sourceUrls.map(valorEntreAspas).join(",")})`);
       if (cnpjs.length) orParts.push(`cnpj.in.(${cnpjs.map(valorEntreAspas).join(",")})`);
-      const { data: existing } = await context.supabase
+      // pelo servidor: a sessão só enxerga os estabelecimentos dela e as duplicadas passavam por novas
+      const { data: existing, error } = await supabaseAdmin
         .from("shops")
         .select("source_url,cnpj,name,city,state,claim_status")
         .or(orParts.join(","));
+      if (error) {
+        throw new Error(
+          "Não foi possível conferir as duplicadas. Nada foi importado. Tente de novo.",
+        );
+      }
       (existing ?? []).forEach((e: Record<string, unknown>) => {
         if (e.source_url) dupSet.add(`u:${String(e.source_url)}`);
         if (e.cnpj) dupSet.add(`c:${String(e.cnpj)}`);
@@ -371,7 +380,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
     await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
 
-    const { data: imp, error: impErr } = await context.supabase
+    const { data: imp, error: impErr } = await supabaseAdmin
       .from("marketplace_imports")
       .insert({
         created_by: context.userId,
@@ -433,29 +442,35 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         type ExistingShop = { id: string; claim_status: string | null };
         let existing: ExistingShop | null = null;
         if (r.source_url) {
-          const { data: hit } = await context.supabase
+          const { data: hit, error } = await supabaseAdmin
             .from("shops")
             .select("id, claim_status")
             .eq("source_url", r.source_url)
+            .limit(1)
             .maybeSingle();
+          if (error) throw new Error(`busca de duplicada: ${error.message}`);
           if (hit) existing = hit as unknown as ExistingShop;
         }
         if (!existing && r.cnpj) {
-          const { data: hit } = await context.supabase
+          const { data: hit, error } = await supabaseAdmin
             .from("shops")
             .select("id, claim_status")
             .eq("cnpj", r.cnpj)
+            .limit(1)
             .maybeSingle();
+          if (error) throw new Error(`busca de duplicada: ${error.message}`);
           if (hit) existing = hit as unknown as ExistingShop;
         }
         if (!existing) {
-          const { data: hit } = await context.supabase
+          const { data: hit, error } = await supabaseAdmin
             .from("shops")
             .select("id, claim_status")
             .ilike("name", r.name)
             .eq("city", r.city)
             .eq("state", r.state ?? "")
+            .limit(1)
             .maybeSingle();
+          if (error) throw new Error(`busca de duplicada: ${error.message}`);
           if (hit) existing = hit as unknown as ExistingShop;
         }
 
@@ -478,7 +493,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
             }
           }
           // Still process services / hours so re-imports refresh catalog
-          const sb = context.supabase as unknown as { from: (t: string) => unknown };
+          const sb = supabaseAdmin as unknown as { from: (t: string) => unknown };
           const svc = await upsertServicesForShop(sb, existing.id, r.services_json);
           const hrs = await upsertHoursForShop(sb, existing.id, r.hours_json);
           const rowErrs = [...svc.errors, ...hrs.errors];
@@ -573,10 +588,10 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         const shopId = createdRow.id;
 
         // Seed business hours (per-row validation, never break batch)
-        const sbAny = context.supabase as unknown as { from: (t: string) => unknown };
+        const sbAny = supabaseAdmin as unknown as { from: (t: string) => unknown };
         const hrs = await upsertHoursForShop(sbAny, shopId, r.hours_json);
         if (hrs.seedDefault) {
-          await context.supabase.rpc("seed_default_business_hours", { _shop_id: shopId });
+          await supabaseAdmin.rpc("seed_default_business_hours", { _shop_id: shopId });
         }
         if (hrs.errors.length) errorLog.push({ row: r, error: hrs.errors.join(" | ") });
 
@@ -592,7 +607,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
             sort_order: i,
             category: "ambiente" as const,
           }));
-          await context.supabase.from("shop_photos").insert(photos);
+          await supabaseAdmin.from("shop_photos").insert(photos);
         }
       } catch (e) {
         errors++;
@@ -600,7 +615,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
       }
     }
 
-    await context.supabase
+    const { error: erroFim } = await supabaseAdmin
       .from("marketplace_imports")
       .update({
         success_rows: created,
@@ -612,6 +627,11 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         status: "completed",
       })
       .eq("id", importId);
+    if (erroFim) {
+      throw new Error(
+        `Importação feita (${created} criados, ${updated} atualizados), mas o histórico não foi atualizado e mostra "em andamento". Não importe o arquivo de novo.`,
+      );
+    }
 
     return {
       import_id: importId,
@@ -630,7 +650,8 @@ export const listMarketplaceImports = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
-    const { data, error } = await context.supabase
+    const supabaseAdmin = await loadAdmin();
+    const { data, error } = await supabaseAdmin
       .from("marketplace_imports")
       .select("*")
       .order("created_at", { ascending: false })
@@ -644,19 +665,41 @@ export const rollbackMarketplaceImport = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ import_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
-    // Only remove unclaimed imported shops to avoid wiping any claimed accounts.
     const supabaseAdmin = await loadAdmin();
-    const { error: delErr, count } = await supabaseAdmin
+    // só as que ninguém recebeu nem reivindicou: a conta de um dono nunca é apagada aqui
+    const { count: removidas, error } = await supabaseAdmin
       .from("shops")
       .delete({ count: "exact" })
       .eq("import_id", data.import_id)
       .eq("claim_status", "imported");
-    if (delErr) throw new Error(delErr.message);
-    await context.supabase
+    if (error || removidas === null) {
+      throw new Error("A importação NÃO foi desfeita. Nada foi removido. Tente de novo.");
+    }
+    if (removidas === 0) {
+      const { data: restantes, error: erroRestantes } = await supabaseAdmin
+        .from("shops")
+        .select("id")
+        .eq("import_id", data.import_id)
+        .limit(1);
+      if (erroRestantes) {
+        throw new Error(
+          "Nada foi removido, e não foi possível conferir o que resta desta importação. Tente de novo.",
+        );
+      }
+      // sem nenhum restante, falta só o histórico (uma tentativa anterior removeu e não o gravou)
+      if (restantes.length > 0) {
+        throw new Error(
+          "Nada foi removido: os estabelecimentos desta importação já têm convite ou dono. Revogue o convite ou exclua cada um em Empresas.",
+        );
+      }
+    }
+    const { data: marcada, error: erroMarca } = await supabaseAdmin
       .from("marketplace_imports")
       .update({ status: "rolled_back" })
-      .eq("id", data.import_id);
-    return { removed: count ?? 0 };
+      .eq("id", data.import_id)
+      .select("id")
+      .maybeSingle();
+    return { removed: removidas, marcada: !erroMarca && !!marcada };
   });
 
 /* ---------------- Claim invites ---------------- */

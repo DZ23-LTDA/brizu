@@ -131,7 +131,7 @@ export const platformChangeShopOwner = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { trocarDonaDaLoja } = await import("@/lib/plataforma/trocar-dona.server");
     const { anterior } = await trocarDonaDaLoja(supabaseAdmin, data.shop_id, data.new_owner_id);
-    await logPlatformAudit({
+    const registrado = await logPlatformAudit({
       action: "shop.change_owner",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
@@ -139,7 +139,7 @@ export const platformChangeShopOwner = createServerFn({ method: "POST" })
       reason: data.reason,
       metadata: { from: anterior },
     });
-    return { ok: true };
+    return { ok: true, registrado };
   });
 
 export const platformDeleteShop = createServerFn({ method: "POST" })
@@ -150,30 +150,49 @@ export const platformDeleteShop = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const existente = await supabaseAdmin
+      .from("shops")
+      .select("name")
+      .eq("id", data.shop_id)
+      .maybeSingle();
+    if (existente.error) {
+      throw new Error("O estabelecimento NÃO foi excluído. Nada mudou. Tente de novo.");
+    }
+    if (!existente.data) {
+      throw new Error(
+        "Nenhum estabelecimento foi excluído: ele não existe mais. Atualize a lista.",
+      );
+    }
+    // não tem volta: o registro vem ANTES, e sem ele nada é excluído
+    const registro = {
+      actor_id: context.userId,
+      target_shop_id: data.shop_id,
+      reason: data.reason,
+      metadata: { nome: existente.data.name },
+    };
+    if (!(await logPlatformAudit({ action: "shop.delete", ...registro }))) {
+      throw new Error(
+        "O estabelecimento NÃO foi excluído: não foi possível registrar a exclusão na auditoria. Tente de novo.",
+      );
+    }
     const { data: excluida, error } = await supabaseAdmin
       .from("shops")
       .delete()
       .eq("id", data.shop_id)
       .select("id")
       .maybeSingle();
-    if (error) {
-      throw new Error(
-        error.code === "23503"
+    if (error || !excluida) {
+      const corrigido = await logPlatformAudit({ action: "shop.delete_failed", ...registro });
+      const motivo =
+        error?.code === "23503"
           ? "O estabelecimento NÃO foi excluído: há registros dele que precisam ser guardados. Use Suspender para tirar o acesso."
-          : "O estabelecimento NÃO foi excluído. Nada mudou. Tente de novo.",
-      );
-    }
-    if (!excluida) {
+          : "O estabelecimento NÃO foi excluído. Nada mudou. Tente de novo.";
       throw new Error(
-        "Nenhum estabelecimento foi excluído: ele não existe mais. Atualize a lista.",
+        corrigido
+          ? motivo
+          : `${motivo} Atenção: a auditoria ficou com uma exclusão que não aconteceu. Anote a data e o estabelecimento.`,
       );
     }
-    await logPlatformAudit({
-      action: "shop.delete",
-      actor_id: context.userId,
-      target_shop_id: data.shop_id,
-      reason: data.reason,
-    });
     return { ok: true };
   });
 

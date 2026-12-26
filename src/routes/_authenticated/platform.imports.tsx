@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -415,7 +416,15 @@ function ImportsPage() {
   const rollbackMut = useMutation({
     mutationFn: (id: string) => rollbackFn({ data: { import_id: id } }),
     onSuccess: (d) => {
-      toast.success(`Rollback: ${d.removed} barbearias removidas`);
+      const feito =
+        d.removed === 0
+          ? "Não havia mais estabelecimentos desta importação"
+          : `${d.removed} ${d.removed === 1 ? "estabelecimento removido" : "estabelecimentos removidos"}`;
+      if (d.marcada) toast.success(feito);
+      else
+        toast.warning(
+          `${feito}, mas o histórico ainda mostra a importação como concluída. Desfaça de novo para corrigir.`,
+        );
       qc.invalidateQueries({ queryKey: ["mp-imports"] });
     },
     // sem toast de erro: a confirmação (ConfirmarAcao) mostra a falha dentro do diálogo
@@ -682,6 +691,13 @@ function ImportsPage() {
 
       <Card className="p-6">
         <h2 className="font-semibold mb-3">Histórico</h2>
+        {list.error && (
+          <AvisoDeErro
+            mensagem={mensagemDeErroParaTela(list.error, "O histórico não carregou.")}
+            onTentar={() => void list.refetch()}
+            tentando={list.isFetching}
+          />
+        )}
         <Table rotuloDaRolagem="Histórico de importações">
           <TableHeader>
             <TableRow>

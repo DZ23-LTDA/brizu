@@ -1,0 +1,171 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
+
+/*
+ * R64 V13: o importador do catálogo lia pela sessão, que só enxerga o que é da própria pessoa: a
+ * duplicada de outra conta passava por nova, e desfazer dizia "desfeita" com zero removidas. A sessão
+ * aqui não enxerga nada; o servidor enxerga tudo.
+ */
+const estado = vi.hoisted(() => ({ admin: null as unknown }));
+
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let validar: (d: unknown) => unknown = (d) => d;
+    const b = {
+      middleware: () => b,
+      validator: (v: (d: unknown) => unknown) => {
+        validar = v;
+        return b;
+      },
+      handler:
+        (h: (a: { data: unknown; context: unknown }) => unknown) =>
+        async (a: { data: unknown; context: unknown }) =>
+          h({ data: validar(a.data), context: a.context }),
+    };
+    return b;
+  },
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/plataforma/platform-auth.server", () => ({
+  assertSuperAdmin: async (c: { papel: string }) => {
+    if (c.papel !== "super_admin") throw new Error("Forbidden: super_admin only");
+  },
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return estado.admin;
+  },
+}));
+
+const imp = await import("@/lib/loja/marketplace-import.functions");
+
+type Linha = Record<string, unknown>;
+const IMPORTACAO = "55555555-5555-4555-8555-555555555555";
+const URL_DELA = "https://exemplo.invalid/salao";
+const VAZIO = { shops: [], marketplace_imports: [], business_hours: [], services: [] };
+
+const chamar = (fn: unknown, data: Linha = {}, papel = "super_admin") =>
+  (fn as (a: unknown) => Promise<Linha>)({
+    data,
+    context: {
+      userId: "admin-1",
+      supabase: makeSupabaseMock(VAZIO, {
+        gravar: true,
+        rpc: { seed_default_business_hours: () => null },
+      }),
+      papel,
+    },
+  });
+function banco(shops: Linha[], opcoes: OpcoesSupabaseMock = {}) {
+  estado.admin = makeSupabaseMock(
+    {
+      ...VAZIO,
+      shops,
+      marketplace_imports: [{ id: IMPORTACAO, status: "completed", created_at: "2026-01-01" }],
+    },
+    {
+      gravar: true,
+      rpc: { seed_default_business_hours: () => null },
+      padroes: { marketplace_imports: { id: "importacao-nova" } },
+      ...opcoes,
+    },
+  );
+}
+const ler = async (tabela: string) =>
+  (await (estado.admin as SupabaseClient).from(tabela).select("*")).data as Linha[];
+
+const deOutraConta = {
+  id: "loja-1",
+  owner_id: "outra-pessoa",
+  name: "Salão Prova",
+  city: "Recife",
+  state: "PE",
+  source_url: URL_DELA,
+  cnpj: null,
+  claim_status: "claimed",
+  import_id: null,
+};
+const arquivo = {
+  rows: [{ nome: "Salão Prova", cidade: "Recife", uf: "PE", link: URL_DELA }],
+  mapping: { nome: "name", cidade: "city", uf: "state", link: "source_url" },
+};
+const importar = () =>
+  chamar(imp.runMarketplaceImport, { ...arquivo, filename: "prova.csv", geocode: false });
+const importada = (id: string, claim_status: string) => ({
+  ...deOutraConta,
+  id,
+  claim_status,
+  import_id: IMPORTACAO,
+});
+const desfazer = (papel?: string) =>
+  chamar(imp.rollbackMarketplaceImport, { import_id: IMPORTACAO }, papel);
+const situacao = async () => (await ler("marketplace_imports"))[0].status;
+
+beforeEach(() => banco([{ ...deOutraConta }]));
+
+describe("duplicadas", () => {
+  it("ATAQUE: a prévia reconhece o estabelecimento de outra conta", async () => {
+    await expect(chamar(imp.previewMarketplaceImport, arquivo)).resolves.toMatchObject({
+      duplicates: 1,
+      valid: 0,
+    });
+  });
+
+  it("ATAQUE: importar não cria de novo nem mexe no que já tem dono", async () => {
+    await expect(importar()).resolves.toMatchObject({ created: 0, ignored: 1 });
+    expect(await ler("shops")).toEqual([deOutraConta]);
+  });
+
+  it("busca de duplicada que falhou não vira estabelecimento novo", async () => {
+    banco([{ ...deOutraConta }], { erros: { "shops.select": { message: "caiu" } } });
+    await expect(chamar(imp.previewMarketplaceImport, arquivo)).rejects.toThrow(
+      "Não foi possível conferir as duplicadas",
+    );
+    await expect(importar()).resolves.toMatchObject({ created: 0, errors: 1 });
+  });
+
+  it("novo de verdade é criado pelo servidor e entra no histórico", async () => {
+    banco([]);
+    await expect(importar()).resolves.toMatchObject({ created: 1, errors: 0 });
+    expect(await ler("shops")).toHaveLength(1);
+    const { imports } = (await chamar(imp.listMarketplaceImports)) as { imports: Linha[] };
+    expect(imports).toContainEqual(
+      expect.objectContaining({ filename: "prova.csv", status: "completed", success_rows: 1 }),
+    );
+  });
+});
+
+describe("desfazer", () => {
+  it("remove só o que ninguém recebeu e marca o histórico", async () => {
+    banco([importada("a", "imported"), importada("b", "invited"), importada("c", "claimed")]);
+    await expect(desfazer()).resolves.toEqual({ removed: 1, marcada: true });
+    expect((await ler("shops")).map((s) => s.id)).toEqual(["b", "c"]);
+    expect(await situacao()).toBe("rolled_back");
+  });
+
+  it("ATAQUE: zero removidas não vira 'desfeita'", async () => {
+    banco([importada("c", "claimed")]);
+    await expect(desfazer()).rejects.toThrow("Nada foi removido");
+    expect(await situacao()).toBe("completed");
+  });
+
+  it("removeu, mas o histórico não gravou: diz isso", async () => {
+    banco([importada("a", "imported")], {
+      erros: { "marketplace_imports.update": { message: "caiu" } },
+    });
+    await expect(desfazer()).resolves.toEqual({ removed: 1, marcada: false });
+    expect(await situacao()).toBe("completed");
+
+    // desfazer de novo acerta o histórico: não resta nenhum estabelecimento da importação
+    banco(await ler("shops"));
+    await expect(desfazer()).resolves.toEqual({ removed: 0, marcada: true });
+    expect(await situacao()).toBe("rolled_back");
+  });
+
+  it("quem não é super_admin não remove nada", async () => {
+    banco([importada("a", "imported")]);
+    await expect(desfazer("owner")).rejects.toThrow("Forbidden");
+    expect(await ler("shops")).toHaveLength(1);
+  });
+});

@@ -15,12 +15,16 @@ interface AuditEvent {
   metadata?: Record<string, unknown>;
 }
 
-export async function logPlatformAudit(ev: AuditEvent): Promise<void> {
+/**
+ * Devolve se o registro foi gravado. A falha não derruba a operação (uma pausa de emergência não pode
+ * depender da auditoria), mas quem chama decide e a tela avisa: nunca passa calada (R64 V15).
+ */
+export async function logPlatformAudit(ev: AuditEvent): Promise<boolean> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { ip, navegador } = origemDoPedido();
 
-    await supabaseAdmin.from("platform_audit_log").insert({
+    const { error } = await supabaseAdmin.from("platform_audit_log").insert({
       action: ev.action,
       actor_id: ev.actor_id,
       actor_email: ev.actor_email ?? null,
@@ -31,8 +35,10 @@ export async function logPlatformAudit(ev: AuditEvent): Promise<void> {
       ip_address: ip,
       user_agent: navegador,
     } as never);
+    if (!error) return true;
+    logger.error("[platform-audit] registro não gravado", { acao: ev.action, erro: error.message });
   } catch (err) {
-    // Auditoria nunca pode quebrar a operação principal.
-    logger.error("[platform-audit] failed to log", err);
+    logger.error("[platform-audit] registro não gravado", err);
   }
+  return false;
 }
