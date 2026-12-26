@@ -258,6 +258,9 @@ const USUARIO = new Map([
   // quem-grava-no-livro: a lista comentada das funções que gravam em finance_entries. As guardas do
   // livro confiam em função do banco (20261124003156), então função nova tem de passar por ali
   ["tests/sql/quem-grava-no-livro.sql", "supabase_admin"],
+  // caixa-e-item-conferidos: caixa só pelas funções, item com conta que fecha e preço mudado no
+  // balcão registrado para a gestão (20261124003372)
+  ["tests/sql/caixa-e-item-conferidos.sql", "supabase_admin"],
   // limpeza-baldes-de-horarios: a rotina apaga só os contadores velhos do limite da
   // consulta de horários e é só do servidor (20261124002820)
   ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],

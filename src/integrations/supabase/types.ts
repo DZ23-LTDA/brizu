@@ -4476,8 +4476,10 @@ export type Database = {
           comanda_id: string
           created_at: string
           id: string
+          incluido_por: string | null
           kind: string
           name: string
+          preco_cadastro_cents: number | null
           product_id: string | null
           quantity: number
           service_id: string | null
@@ -4490,8 +4492,10 @@ export type Database = {
           comanda_id: string
           created_at?: string
           id?: string
+          incluido_por?: string | null
           kind: string
           name: string
+          preco_cadastro_cents?: number | null
           product_id?: string | null
           quantity?: number
           service_id?: string | null
@@ -4503,8 +4507,10 @@ export type Database = {
           comanda_id?: string
           created_at?: string
           id?: string
+          incluido_por?: string | null
           kind?: string
           name?: string
+          preco_cadastro_cents?: number | null
           product_id?: string | null
           quantity?: number
           service_id?: string | null
@@ -16480,6 +16486,14 @@ export type Database = {
           ok: boolean
         }[]
       }
+      brizu_abrir_caixa: {
+        Args: {
+          _abertura_cents: number
+          _observacao?: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
       brizu_abrir_comanda_do_atendimento: {
         Args: { _appointment_id: string; _shop_id: string }
         Returns: {
@@ -16883,6 +16897,24 @@ export type Database = {
       brizu_comissoes_resumo: {
         Args: { _shop_id: string }
         Returns: Json
+      }
+      brizu_precos_diferentes: {
+        Args: {
+          _antes_de?: string
+          _antes_id?: string
+          _shop_id: string
+          _tipo?: string
+        }
+        Returns: {
+          cadastro_cents: number | null
+          cobrado_cents: number
+          comanda_id: string
+          item: string
+          item_id: string
+          quando: string
+          quantidade: number
+          quem: string | null
+        }[]
       }
       brizu_previa_do_caixa: {
         Args: { _session_id: string }
@@ -17428,6 +17460,15 @@ export type Database = {
       brizu_marcar_desconectando_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: boolean
+      }
+      brizu_movimentar_caixa: {
+        Args: {
+          _motivo?: string
+          _session_id: string
+          _tipo: string
+          _valor_cents: number
+        }
+        Returns: Json
       }
       brizu_mover_atendimento: {
         Args: {

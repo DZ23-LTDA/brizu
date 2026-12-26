@@ -20,6 +20,7 @@ import {
 } from "@/lib/financeiro/abrir-comanda";
 import { EscolherAtendimento } from "@/components/comandas/escolher-atendimento";
 import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
+import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { rotulo, TIPO_DE_ITEM } from "@/lib/comum/rotulos";
+import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/comandas")({
@@ -76,6 +78,8 @@ type Item = {
   unit_price_cents: number;
   quantity: number;
   total_cents: number;
+  /** o preço do cadastro quando a equipe incluiu; nulo no avulso e no que veio do agendamento */
+  preco_cadastro_cents: number | null;
 };
 
 type Service = { id: string; name: string; price: number | null };
@@ -208,7 +212,7 @@ function ComandasPage() {
 
   return (
     <div className="container max-w-6xl py-6 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold flex items-center gap-2">
             <Receipt className="h-5 w-5" /> Comandas
@@ -217,9 +221,14 @@ function ComandasPage() {
             Abra atendimentos, lance serviços/produtos e feche para gerar receita.
           </p>
         </div>
-        <Button onClick={() => void novaComanda()} disabled={abrindo}>
-          <Plus className="h-4 w-4 mr-1" /> Nova comanda
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {gerenciaALoja(contexts, shop.id) ? (
+            <PrecosDiferentes key={shop.id} shopId={shop.id} fuso={fuso} acesso={acesso} />
+          ) : null}
+          <Button onClick={() => void novaComanda()} disabled={abrindo}>
+            <Plus className="h-4 w-4 mr-1" /> Nova comanda
+          </Button>
+        </div>
       </div>
 
       <Tabs
@@ -384,6 +393,8 @@ function ComandaDetail({
   });
 
   const [serviceId, setServiceId] = useState<string>("");
+  // começa no preço do cadastro; cobrar outro é permitido, e o banco registra a diferença
+  const [servicePrice, setServicePrice] = useState("");
   const [customName, setCustomName] = useState("");
   const [customPrice, setCustomPrice] = useState("");
   const [payment, setPayment] = useState<string>("");
@@ -400,10 +411,18 @@ function ComandaDetail({
   // total_cents já é o líquido (o desconto não é subtraído de novo; R27)
   const valor = comanda ? valorDaComanda(comanda) : 0;
 
+  function escolherServico(id: string) {
+    setServiceId(id);
+    const svc = services.find((s) => s.id === id);
+    setServicePrice(svc ? centavosParaTexto(Math.round((svc.price ?? 0) * 100)) : "");
+  }
+
   async function addService() {
     const svc = services.find((s) => s.id === serviceId);
     if (!svc) return;
-    const price = Math.round((svc.price ?? 0) * 100);
+    const price = centavosDoCampo(servicePrice);
+    if (price !== null && Number.isNaN(price)) return toast.error(AVISO_FORMATO_REAIS);
+    if (price === null || price < 0) return toast.error("Informe o preço do serviço.");
     const { error } = await supabase.from("comanda_items").insert({
       comanda_id: comandaId,
       shop_id: shopId,
@@ -418,7 +437,7 @@ function ComandaDetail({
       console.error("[comandas] incluir item falhou", { shop_id: shopId, motivo: error.message });
       return toast.error(mensagemDoErro("incluir_item", error));
     }
-    setServiceId("");
+    escolherServico("");
     qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
@@ -667,6 +686,9 @@ function ComandaDetail({
                 {cancelada
                   ? `${it.quantity}×, ${rotulo(TIPO_DE_ITEM, it.kind)}`
                   : `${it.quantity}× ${fmt(it.unit_price_cents)}, ${rotulo(TIPO_DE_ITEM, it.kind)}`}
+                {it.preco_cadastro_cents != null && it.preco_cadastro_cents !== it.unit_price_cents
+                  ? ` (no cadastro: ${fmt(it.preco_cadastro_cents)})`
+                  : ""}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -688,8 +710,8 @@ function ComandaDetail({
 
       {isOpen && (
         <>
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto]">
-            <Select value={serviceId} onValueChange={setServiceId}>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_140px_auto]">
+            <Select value={serviceId} onValueChange={escolherServico}>
               <SelectTrigger aria-label="Serviço para adicionar">
                 <SelectValue placeholder="Adicionar serviço…" />
               </SelectTrigger>
@@ -701,6 +723,16 @@ function ComandaDetail({
                 ))}
               </SelectContent>
             </Select>
+            <div>
+              <CampoDeReais
+                id="comanda-servico-preco"
+                placeholder="Preço R$"
+                aria-label="Preço do serviço (R$)"
+                value={servicePrice}
+                onValueChange={setServicePrice}
+                disabled={!serviceId}
+              />
+            </div>
             <Button onClick={addService} disabled={!serviceId}>
               <Plus className="h-4 w-4 mr-1" /> Adicionar
             </Button>

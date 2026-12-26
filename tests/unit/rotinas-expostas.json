@@ -34,6 +34,13 @@
       "arquivo": "src/lib/sofia/sofia-acao-agenda.server.ts"
     }
   },
+  "brizu_abrir_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
+  },
   "brizu_abrir_comanda_do_atendimento": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -455,6 +462,13 @@
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
   },
+  "brizu_movimentar_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
+  },
   "brizu_mover_atendimento": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -495,6 +509,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
+  "brizu_precos_diferentes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/comandas/precos-diferentes.tsx"
     }
   },
   "brizu_prever_recorrencia": {

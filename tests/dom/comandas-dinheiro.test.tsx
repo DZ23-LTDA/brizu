@@ -28,6 +28,9 @@ const mocks = vi.hoisted(() => ({
   sucesso: vi.fn(),
   // erro devolvido pelo INSERT de item (null = sucesso)
   erroDoInsert: null as null | { code?: string; message: string },
+  // serviços do cadastro e o preço de cadastro gravado no item da comanda
+  servicos: [] as Array<{ id: string; name: string; price: number }>,
+  precoDeCadastro: null as number | null,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -153,11 +156,13 @@ vi.mock("@/integrations/supabase/client", () => ({
                 unit_price_cents: 5000,
                 quantity: 1,
                 total_cents: 5000,
+                preco_cadastro_cents: mocks.precoDeCadastro,
               },
             ],
             error: null,
           };
         }
+        if (tabela === "services") return { data: mocks.servicos, error: null };
         return { data: [], error: null };
       };
       const consulta = {
@@ -231,6 +236,8 @@ beforeEach(() => {
   mocks.respostas = {};
   mocks.escritasDiretas = [];
   mocks.erroDoInsert = null;
+  mocks.servicos = [];
+  mocks.precoDeCadastro = null;
   mocks.sucesso.mockReset();
 });
 afterEach(() => {
@@ -515,5 +522,164 @@ describe("Comandas: valor líquido sem descontar duas vezes (R27)", () => {
     await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
     fireEvent.change(screen.getByPlaceholderText("Ex.: VOLTA10"), { target: { value: "volta10" } });
     expect(screen.getByRole("button", { name: /^Fechar comanda$/ })).toBeTruthy();
+  });
+});
+
+describe("Comandas: preço diferente do cadastro", () => {
+  async function escolherOCorte() {
+    mocks.servicos = [{ id: "corte", name: "Corte", price: 50 }];
+    renderizar();
+    const opcao = (await screen.findByRole("option", { name: /^Corte \(/ })) as HTMLOptionElement;
+    fireEvent.change(opcao.closest("select")!, { target: { value: "corte" } });
+    return screen.getByLabelText("Preço do serviço (R$)") as HTMLInputElement;
+  }
+
+  it("o serviço vem com o preço do cadastro, e sem mexer ele vai com esse preço", async () => {
+    const preco = await escolherOCorte();
+    expect(preco.value).toBe("50,00");
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
+    expect(mocks.inserts[0]!.linha).toMatchObject({
+      service_id: "corte",
+      unit_price_cents: 5000,
+      total_cents: 5000,
+    });
+  });
+
+  it("o balcão cobra outro preço, e a tela não escolhe autor nem preço do cadastro", async () => {
+    const preco = await escolherOCorte();
+    fireEvent.change(preco, { target: { value: "35,00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
+    const { linha } = mocks.inserts[0]!;
+    expect(linha).toMatchObject({ unit_price_cents: 3500, total_cents: 3500 });
+    expect(linha).not.toHaveProperty("incluido_por");
+    expect(linha).not.toHaveProperty("preco_cadastro_cents");
+  });
+
+  it("preço apagado ou ilegível não inclui o serviço", async () => {
+    const preco = await escolherOCorte();
+    for (const digitado of ["", "1,234"]) {
+      fireEvent.change(preco, { target: { value: digitado } });
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    }
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalledTimes(2));
+    expect(mocks.inserts).toHaveLength(0);
+  });
+
+  it("o item mostra o preço do cadastro só quando é diferente do cobrado", async () => {
+    mocks.precoDeCadastro = 6000;
+    renderizar();
+    expect(await screen.findByText(/no cadastro: R\$\s60,00/)).toBeTruthy();
+    cleanup();
+    mocks.precoDeCadastro = 5000;
+    renderizar();
+    await screen.findByRole("button", { name: "Remover Corte da comanda" });
+    expect(screen.queryByText(/no cadastro/)).toBeNull();
+  });
+
+  it("a gestão abre a lista com item, valores e quem incluiu", async () => {
+    mocks.respostas.brizu_precos_diferentes = {
+      data: [
+        {
+          item_id: "i1",
+          comanda_id: "comanda-1",
+          quando: "2026-12-25T17:30:00Z",
+          item: "Corte",
+          quantidade: 2,
+          cadastro_cents: 5000,
+          cobrado_cents: 3500,
+          quem: "Rita Prova",
+        },
+      ],
+      error: null,
+    };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Fora do cadastro" }));
+    const janela = await screen.findByRole("dialog");
+    await waitFor(() => expect(janela).toHaveTextContent("Rita Prova, 25/12/2026 às 14:30"));
+    expect(janela).toHaveTextContent(/2× Corte/);
+    expect(janela).toHaveTextContent(/R\$\s35,00Cadastro: R\$\s50,00/);
+  });
+
+  it("o item avulso aparece marcado, com quem adicionou, e o filtro é pedido ao banco", async () => {
+    const avulso = {
+      item_id: "i2",
+      comanda_id: "comanda-1",
+      quando: "2026-12-25T17:30:00Z",
+      item: "Corte por fora",
+      quantidade: 1,
+      cadastro_cents: null,
+      cobrado_cents: 1000,
+      quem: "Rita Prova",
+    };
+    mocks.respostas.brizu_precos_diferentes = { data: [avulso], error: null };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Fora do cadastro" }));
+    const linha = (await screen.findByText("Corte por fora")).closest("li")!;
+    expect(linha).toHaveTextContent(/Rita Prova.*R\$\s10,00Item avulso$/);
+    expect(linha).not.toHaveTextContent("Cadastro:");
+    expect(mocks.rpcs.at(-1)).toEqual({
+      nome: "brizu_precos_diferentes",
+      args: { _shop_id: "shop-a" },
+    });
+
+    for (const [nome, tipo] of [
+      ["Item avulso", "avulso"],
+      ["Preço mudado", "preco"],
+    ] as const) {
+      fireEvent.click(screen.getByRole("button", { name: nome }));
+      await waitFor(() =>
+        expect(mocks.rpcs.at(-1)).toEqual({
+          nome: "brizu_precos_diferentes",
+          args: { _shop_id: "shop-a", _tipo: tipo },
+        }),
+      );
+      expect(screen.getByRole("button", { name: nome })).toHaveAttribute("aria-pressed", "true");
+    }
+    expect(screen.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("página cheia oferece mais, e a seguinte começa depois do último item recebido", async () => {
+    const item = (n: number) => ({
+      item_id: `i${n}`,
+      comanda_id: "comanda-1",
+      quando: `2026-12-25T17:30:00.${String(1000 - n).padStart(6, "0")}+00:00`,
+      item: `Corte ${n}`,
+      quantidade: 1,
+      cadastro_cents: 5000,
+      cobrado_cents: 3500,
+      quem: null,
+    });
+    const pagina = Array.from({ length: 100 }, (_, i) => item(i + 1));
+    mocks.respostas.brizu_precos_diferentes = { data: pagina, error: null };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Fora do cadastro" }));
+    const mais = await screen.findByRole("button", { name: "Mostrar mais" });
+    mocks.respostas.brizu_precos_diferentes = { data: [item(101)], error: null };
+    fireEvent.click(mais);
+    expect(await screen.findByText("Corte 101")).toBeTruthy();
+    expect(screen.getByText("Corte 1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mostrar mais" })).toBeNull();
+    expect(mocks.rpcs.at(-1)).toEqual({
+      nome: "brizu_precos_diferentes",
+      args: { _shop_id: "shop-a", _antes_de: pagina[99]!.quando, _antes_id: "i100" },
+    });
+  });
+
+  it("lista vazia e leitura que falha não se confundem", async () => {
+    mocks.respostas.brizu_precos_diferentes = { data: null, error: { message: "falhou" } };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Fora do cadastro" }));
+    expect(await screen.findByText("Não foi possível carregar a lista.")).toBeTruthy();
+    mocks.respostas.brizu_precos_diferentes = { data: [], error: null };
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Nenhum item fora do cadastro.")).toBeTruthy();
+  });
+
+  it("a recepção cobra outro preço, mas não vê a lista", async () => {
+    mocks.papel = "reception";
+    await escolherOCorte();
+    expect(screen.queryByRole("button", { name: "Fora do cadastro" })).toBeNull();
   });
 });

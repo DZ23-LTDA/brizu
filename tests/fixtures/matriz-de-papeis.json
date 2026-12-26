@@ -80,6 +80,24 @@
       "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
     },
     {
+      "acao": "abrir_e_movimentar_caixa",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/caixa-e-item-conferidos.sql"],
+      "regra": "brizu_abrir_caixa e brizu_movimentar_caixa exigem is_shop_staff (20261124003372). Ninguém grava direto nas tabelas do caixa: autor, data e situação saem do banco.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_precos_diferentes_do_cadastro",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/caixa-e-item-conferidos.sql"],
+      "regra": "Decisão do orquestrador (25/12, reversível): a recepção cobra na comanda um preço diferente do cadastro, e a gestão lê a lista desses itens e dos avulsos, com quem incluiu (brizu_precos_diferentes, is_shop_manager, 20261124003372).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
       "acao": "fechar_caixa",
       "item": 14,
       "rota": "/admin/caixa",

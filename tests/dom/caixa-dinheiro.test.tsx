@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   sessoes: [] as Array<Record<string, unknown>>,
   inserts: [] as Array<{ tabela: string; linha: Record<string, unknown> }>,
+  recusa: null as null | { data: unknown; error: unknown },
   rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   erro: vi.fn(),
   loja: { id: "shop-a" } as { id: string; timezone?: string },
@@ -33,6 +34,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       mocks.rpcs.push({ nome, args });
       // a prévia do esperado vem do servidor (brizu_previa_do_caixa): um número de centavos
       if (nome === "brizu_previa_do_caixa") return Promise.resolve({ data: 10000, error: null });
+      if (mocks.recusa) return Promise.resolve(mocks.recusa);
       return Promise.resolve({
         data: { ok: true, expected_cents: 10000, difference_cents: 0, reason: null },
         error: null,
@@ -82,9 +84,12 @@ beforeEach(() => {
   mocks.sessoes = [];
   mocks.inserts = [];
   mocks.rpcs = [];
+  mocks.recusa = null;
   mocks.erro.mockReset();
 });
 afterEach(cleanup);
+// a tela nunca grava direto nas tabelas do caixa (20261124003372)
+afterEach(() => expect(mocks.inserts).toEqual([]));
 
 const Tela = () => {
   const C = mocks.componente!;
@@ -106,11 +111,15 @@ describe("Caixa: dinheiro digitado", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
     });
-    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
-    expect(mocks.inserts[0]).toMatchObject({
-      tabela: "cash_register_sessions",
-      linha: { opening_amount_cents: centavos },
-    });
+    // só loja, valor e observação: autor, data e situação são do banco
+    await waitFor(() =>
+      expect(mocks.rpcs).toEqual([
+        {
+          nome: "brizu_abrir_caixa",
+          args: { _shop_id: mocks.loja.id, _abertura_cents: centavos, _observacao: "" },
+        },
+      ]),
+    );
   });
 
   it("abertura ambígua ('1,234') trava o botão, explica e não grava", async () => {
@@ -123,7 +132,7 @@ describe("Caixa: dinheiro digitado", () => {
     const abrir = screen.getByRole("button", { name: "Abrir" }) as HTMLButtonElement;
     expect(abrir.disabled).toBe(true);
     fireEvent.click(abrir);
-    expect(mocks.inserts).toHaveLength(0);
+    expect(mocks.rpcs).toHaveLength(0);
   });
 
   it("abertura começa VAZIA: clicar sem digitar não grava; '0,00' escrito abre", async () => {
@@ -135,14 +144,14 @@ describe("Caixa: dinheiro digitado", () => {
     const abrir = screen.getByRole("button", { name: "Abrir" }) as HTMLButtonElement;
     expect(abrir.disabled).toBe(true);
     fireEvent.click(abrir);
-    expect(mocks.inserts).toHaveLength(0);
+    expect(mocks.rpcs).toHaveLength(0);
     fireEvent.change(campo, { target: { value: "0,00" } });
     expect(abrir.disabled).toBe(false);
     await act(async () => {
       fireEvent.click(abrir);
     });
-    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
-    expect(mocks.inserts[0]!.linha).toMatchObject({ opening_amount_cents: 0 });
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
+    expect(mocks.rpcs[0]!.args).toMatchObject({ _abertura_cents: 0 });
   });
 
   it("sangria de '1.234,56' grava 123456 centavos; '1,234' não grava", async () => {
@@ -158,11 +167,51 @@ describe("Caixa: dinheiro digitado", () => {
     await act(async () => {
       fireEvent.click(registrar);
     });
-    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
-    expect(mocks.inserts[0]).toMatchObject({
-      tabela: "cash_movements",
-      linha: { amount_cents: 123456, kind: "sangria" },
+    await waitFor(() =>
+      expect(mocks.rpcs).toEqual([
+        {
+          nome: "brizu_movimentar_caixa",
+          args: {
+            _session_id: "sessao-1",
+            _tipo: "sangria",
+            _valor_cents: 123456,
+            _motivo: "",
+          },
+        },
+      ]),
+    );
+  });
+
+  it("caixa fechado por outra pessoa no meio do lançamento: avisa, fecha a janela e relê a lista", async () => {
+    mocks.sessoes = [ABERTA];
+    mocks.recusa = { data: { ok: false, code: "CAIXA_FECHADO" }, error: null };
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /movimentação/i }));
+    fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "10,00" } });
+    mocks.sessoes = [];
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Registrar" }));
     });
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith("Este caixa já foi fechado. A lista foi atualizada."),
+    );
+    expect(await screen.findByText("Nenhuma sessão registrada ainda.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("abertura recusada sem permissão: frase em português e a janela continua com o que foi digitado", async () => {
+    mocks.recusa = { data: null, error: { code: "42501", message: "forbidden" } };
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /abrir caixa/i }));
+    const campo = (await screen.findByLabelText("Valor de abertura (R$)")) as HTMLInputElement;
+    fireEvent.change(campo, { target: { value: "10,00" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
+    });
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith("Você não tem permissão para fazer isso nesta loja."),
+    );
+    expect(campo.value).toBe("10,00");
   });
 
   it("fechamento: o campo vem vazio; '1.234,56' vai à RPC como 123456", async () => {

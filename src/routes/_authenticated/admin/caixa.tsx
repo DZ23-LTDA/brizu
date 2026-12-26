@@ -12,7 +12,6 @@ import {
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Button } from "@/components/ui/button";
@@ -44,6 +43,7 @@ import {
 } from "@/lib/financeiro/fechamento-de-caixa";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
+import { abrirCaixa, movimentarCaixa } from "@/lib/financeiro/caixa-acoes";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import {
@@ -82,7 +82,6 @@ type DadosDoCaixa = { sessions: Session[]; movements: Record<string, Movement[]>
 const SEM_CAIXA: DadosDoCaixa = { sessions: [], movements: {} };
 
 function CaixaPage() {
-  const { user } = useAuth();
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   // sessões e movimentos presos à loja que os carregou (troca de loja não mostra
@@ -301,20 +300,17 @@ function CaixaPage() {
         </div>
       )}
 
-      {shop && user && (
+      {shop && (
         <OpenSessionDialog
           open={openDialog}
           onOpenChange={setOpenDialog}
           shopId={shop.id}
-          userId={user.id}
           onSaved={reload}
         />
       )}
-      {movDialog && shop && user && (
+      {movDialog && (
         <MovementDialog
           sessionId={movDialog.sessionId}
-          shopId={shop.id}
-          userId={user.id}
           onClose={() => setMovDialog(null)}
           onSaved={reload}
         />
@@ -357,13 +353,11 @@ function OpenSessionDialog({
   open,
   onOpenChange,
   shopId,
-  userId,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   shopId: string;
-  userId: string;
   onSaved: () => void;
 }) {
   // começa VAZIO: abrir sem digitar não grava R$ 0,00 (caixa sem troco é "0,00", escrito)
@@ -386,16 +380,13 @@ function OpenSessionDialog({
     }
     setSaving(true);
     const cents = aberturaCents;
-    const { error } = await supabase.from("cash_register_sessions").insert({
-      shop_id: shopId,
-      opened_by: userId,
-      opening_amount_cents: cents,
-      notes: notes || null,
-      status: "open",
-    });
+    const r = await abrirCaixa(shopId, cents, notes);
     setSaving(false);
-    if (error) {
-      toast.error(mensagemDeErroParaTela(error));
+    if (!r.ok) {
+      toast.error(r.mensagem);
+      if (!r.atualizar) return;
+      onOpenChange(false);
+      onSaved();
       return;
     }
     toast.success("Caixa aberto");
@@ -447,14 +438,10 @@ function OpenSessionDialog({
 
 function MovementDialog({
   sessionId,
-  shopId,
-  userId,
   onClose,
   onSaved,
 }: {
   sessionId: string;
-  shopId: string;
-  userId: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -478,17 +465,13 @@ function MovementDialog({
     }
     const cents = movimentoCents;
     setSaving(true);
-    const { error } = await supabase.from("cash_movements").insert({
-      shop_id: shopId,
-      session_id: sessionId,
-      kind,
-      amount_cents: cents,
-      reason: reason || null,
-      created_by: userId,
-    } as never);
+    const r = await movimentarCaixa(sessionId, kind, cents, reason);
     setSaving(false);
-    if (error) {
-      toast.error(mensagemDeErroParaTela(error));
+    if (!r.ok) {
+      toast.error(r.mensagem);
+      if (!r.atualizar) return;
+      onClose();
+      onSaved();
       return;
     }
     toast.success("Movimentação registrada");

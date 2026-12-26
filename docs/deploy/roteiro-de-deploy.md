@@ -2423,6 +2423,26 @@ com produto ou outro serviço, segue aberta como venda avulsa. A migração já 
   lançamentos ficam: a devolução vira despesa comum da categoria "Devoluções" e o retido segue como receita. A comanda
   que já virou venda avulsa continua avulsa.
 
+---
+
+### 1.71 Caixa sem lançamento forjado e item de comanda conferido (migração 003372)
+
+A equipe gravava no caixa direto pela API, com autor, data e situação livres, e o item da comanda aceitava preço
+negativo e total que não fechava. Agora o caixa abre e movimenta só pelas funções, o item tem a conta conferida pelo
+banco, e a gestão vê o preço mudado no balcão e o item avulso, com quem incluiu (Comandas, "Fora do cadastro"). O nome
+do item do cadastro é o do cadastro. No Financeiro, o lançamento feito pela API não escolhe a sessão do caixa nem a hora
+do registro; o dia continua livre.
+
+- **Antes do push:** rode o passo 71 do pré-voo. Tem de dar 0. Item incoerente em comanda aberta: remova pela tela e
+  inclua de novo. Em comanda fechada: pare e fale com o responsável pelo projeto; não corrija à mão, porque o valor já
+  está no financeiro.
+- **Ordem:** a migração e o app novo na MESMA janela. O app antigo abre e movimenta o caixa por INSERT direto: depois
+  da migração, ele recusa com "sem permissão". Quem ficou com a tela aberta precisa atualizar a página.
+- **Depois:** regere a ACL do corte (Etapa 4): entram `brizu_abrir_caixa`, `brizu_movimentar_caixa` e
+  `brizu_precos_diferentes`.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003372-desfaz-caixa-e-item-conferidos.sql`. O
+  registro de preço do cadastro e de quem incluiu é apagado: exporte antes, se precisar dele.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

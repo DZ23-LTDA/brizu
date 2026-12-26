@@ -118,6 +118,7 @@ describe("matriz de papéis", () => {
     expect(Object.keys(PAPEL_DO_PAINEL).sort()).toEqual([...matriz.papeis].sort());
     // piso: nenhuma ação some da matriz sem este teste mudar junto
     expect(matriz.acoes.map((a) => a.acao).sort()).toEqual([
+      "abrir_e_movimentar_caixa",
       "alterar_sessoes_usadas_direto",
       "analisar_conversa_pela_ia",
       "apagar_estabelecimento_direto",
@@ -185,6 +186,7 @@ describe("matriz de papéis", () => {
       "ver_devolucao_que_falhou",
       "ver_preco_de_hoje",
       "ver_preco_de_outro_dia",
+      "ver_precos_diferentes_do_cadastro",
       "ver_valor_pago_online_de_colega",
       "ver_valor_pago_online_do_proprio",
       "voltar_atendimento_a_pendente",
@@ -210,6 +212,8 @@ describe("matriz de papéis", () => {
       "analisar_conversa_pela_ia",
     ]);
     expect(matriz.acoes.filter((a) => camada(a) === "declarada").map((a) => a.acao)).toEqual([
+      "abrir_e_movimentar_caixa",
+      "ver_precos_diferentes_do_cadastro",
       "confirmar_atendimento_proprio",
       "confirmar_atendimento_de_colega",
       "voltar_atendimento_a_pendente",

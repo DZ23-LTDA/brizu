@@ -21,6 +21,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/bloqueio-semanal-concorrencia.sh", "ok: bloqueio semanal concorrência"],
   ["tests/sql/brizu-feriados-concorrencia.sh", "ok: feriados concorrência"],
   ["tests/sql/cadastro-marca-concorrencia.sh", "ok: marca de cadastro concorrência"],
+  // sangria e fechamento do caixa ao mesmo tempo (20261124003372)
+  ["tests/sql/caixa-concorrencia.sh", "ok: caixa concorrência"],
   ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
   ["tests/sql/cliente-remarca-concorrencia.sh", "ok: remarca concorrência"],
   ["tests/sql/conciliacao-das-fichas-trava.sh", "OK: conciliação das fichas sob concorrência"],
