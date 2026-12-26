@@ -1876,6 +1876,19 @@ O teto de 60 mensagens por minuto por conta (240 por loja) só existia no app; p
 - **ACL do corte:** não muda (mesma assinatura e mesma permissão da função).
 - **Voltar atrás:** `docs/deploy/rollback/20261124003386-desfaz-teto-da-resposta-e-credencial.sql`, antes de voltar o app.
 
+### 1.87 Logo e capa só do próprio estabelecimento (migração 003387, R64)
+
+Logo e capa aceitavam o caminho do arquivo de outro estabelecimento, e o servidor assinava o link: com o caminho em mãos, dava para
+publicar a foto de um estabelecimento oculto. Agora o banco só aceita arquivo da pasta do próprio (ou link externo, ou a foto da
+importação com o slug dele), e o servidor confere de quem é antes de assinar.
+
+- **Antes:** passo 87 do `pre-voo-migracoes.sql`. Esperado `fora_da_pasta = 0`. Os casos listados não travam a migração, mas a foto
+  deixa de aparecer com o app novo: resolva com a dona antes.
+- **Depois da migração:** o passo 87 do `pos-voo-migracoes.sql` responde `ok: logo e capa só da pasta do próprio estabelecimento`.
+- **ACL do corte:** não muda (funções no esquema `private`).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003387-desfaz-logo-e-capa-da-propria-pasta.sql`. O app novo segue sem assinar o
+  arquivo alheio.
+
 ### 1.88 A gerente desativa e reativa profissional (migração 003388, R64)
 
 A escrita em `professionals` é da dona e da sócia. A gerente desativava, nada mudava no banco e a tela dizia que deu certo. Decisão da

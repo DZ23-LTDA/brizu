@@ -7,8 +7,9 @@ import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-deli
  * só são liberados quando o path solicitado é EXATAMENTE igual ao
  * `logo_url`/`cover_url` registrado em `public.shops` para uma loja que está
  * publicamente visível no marketplace (`marketplace_visible = true` e
- * `plan_status = 'active'`). Conhecer um path válido não é suficiente para
- * obter um signed URL — o relacionamento precisa existir no banco.
+ * `plan_status = 'active'`) E o arquivo é DESTA loja. Conhecer um path válido não é
+ * suficiente: o relacionamento precisa existir no banco, e gravar como logo o arquivo
+ * de outra loja (inclusive de uma oculta) não o torna público (R64).
  */
 
 const SIGNED_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -30,6 +31,19 @@ function isSafeRelativePath(path: string): boolean {
   return SAFE_PATH.test(path);
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * O arquivo é da loja? A mesma régua do banco (private.brizu_arquivo_da_loja, 20261124003387):
+ * `<id>/...`, `gallery/<id>/...` ou a foto da importação, em `imports/appbarber/<slug>/`.
+ */
+function arquivoDaLoja(path: string, loja: { id: string; slug: string | null }): boolean {
+  const partes = path.split("/");
+  const dono = partes[0] === "gallery" ? partes[1] : partes[0];
+  if (dono && UUID.test(dono)) return dono.toLowerCase() === loja.id.toLowerCase();
+  return !!loja.slug && path.startsWith(`imports/appbarber/${loja.slug}/`);
+}
+
 function collectPaths(inputs: Array<string | null | undefined>): string[] {
   const paths = new Set<string>();
   for (const value of inputs) {
@@ -43,7 +57,7 @@ function collectPaths(inputs: Array<string | null | undefined>): string[] {
 
 /**
  * Filtra a lista de paths, mantendo apenas os que estão referenciados como
- * logo/cover de uma loja publicamente visível no marketplace.
+ * logo/cover de uma loja publicamente visível no marketplace e que são dela.
  */
 async function filterPubliclyAuthorizedPaths(paths: string[]): Promise<string[]> {
   if (paths.length === 0) return [];
@@ -51,7 +65,7 @@ async function filterPubliclyAuthorizedPaths(paths: string[]): Promise<string[]>
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("shops")
-      .select("logo_url, cover_url")
+      .select("id, slug, logo_url, cover_url")
       .eq("marketplace_visible", true)
       .eq("plan_status", "active")
       .or(
@@ -66,11 +80,10 @@ async function filterPubliclyAuthorizedPaths(paths: string[]): Promise<string[]>
       return [];
     }
     const allowed = new Set<string>();
-    for (const row of data ?? []) {
-      const logo = (row as { logo_url?: string | null }).logo_url;
-      const cover = (row as { cover_url?: string | null }).cover_url;
-      if (logo && paths.includes(logo)) allowed.add(logo);
-      if (cover && paths.includes(cover)) allowed.add(cover);
+    for (const loja of data ?? []) {
+      for (const path of [loja.logo_url, loja.cover_url]) {
+        if (path && paths.includes(path) && arquivoDaLoja(path, loja)) allowed.add(path);
+      }
     }
     return Array.from(allowed);
   } catch (err) {

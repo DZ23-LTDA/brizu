@@ -731,6 +731,16 @@ select case
      where p.oid = 'public.enqueue_whatsapp_reply(uuid,uuid,text,uuid)'::regprocedure
   ) passo86;
 
+-- 87) TRAVA: logo e capa só do próprio estabelecimento (20261124003387). Dá ERRO se o gatilho falta ou está desligado.
+select case
+         when ligado then 'ok: logo e capa só da pasta do próprio estabelecimento'
+         else ('BLOQUEADOR logo e capa: gatilho=' || ligado)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger
+                    where tgrelid = 'public.shops'::regclass and tgname = 'brizu_logo_e_capa_da_propria_loja' and tgenabled = 'O') as ligado
+  ) passo87;
+
 -- 88) TRAVA: a gerente desativa e reativa profissional só pela função (20261124003388). Dá ERRO se a função falta, se a permissão
 --     mudou ou se a gerente ganhou escrita direta em professionals.
 select case
