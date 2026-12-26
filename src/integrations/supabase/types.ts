@@ -18489,6 +18489,10 @@ export type Database = {
         Args: { _ator_id: string; _pedido_id: string }
         Returns: Json
       }
+      lgpd_apagar_da_newsletter: {
+        Args: { _ator_id: string; _email: string; _so_contar: boolean }
+        Returns: number
+      }
       lgpd_arquivos_a_apagar: { Args: { _limite?: number }; Returns: Json }
       lgpd_arquivos_apagados: { Args: { _ids: number[] }; Returns: number }
       lgpd_cancelar_pedido: {

@@ -29,8 +29,10 @@ CREATE TEMP TABLE excecao (
   -- so_id: só o uuid de quem fez; sem a conta, não leva a ninguém (conferido no tipo)
   -- declarada: a exportação avisa que não inclui, na categoria de "prova" (conferido no texto dela)
   -- coberta: o motivo diz que o dado sai pela tabela de "prova" (conferido só que a exportação a lê)
+  -- funcao: a função de "prova" apaga ou troca o dado (conferido que ela tem DELETE ou UPDATE da tabela, ou a tabela na lista do descarte;
+  -- o que sai de verdade é prova de descarte-do-que-venceu.sql)
   -- empresa, prova, interno, lacuna: o banco NÃO confere; vale o motivo escrito, que a revisão lê
-  tipo text NOT NULL CHECK (tipo IN ('anonimizar', 'cascata', 'so_id', 'declarada', 'coberta', 'empresa', 'prova', 'interno', 'lacuna')),
+  tipo text NOT NULL CHECK (tipo IN ('anonimizar', 'cascata', 'so_id', 'declarada', 'coberta', 'funcao', 'empresa', 'prova', 'interno', 'lacuna')),
   prova text,
   motivo text NOT NULL CHECK (length(motivo) > 15),
   PRIMARY KEY (regra, tabela, colunas)
@@ -92,15 +94,14 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   -- prova que fica
   ('apagar', 'public.account_deletion_requests', '{email}', 'prova', NULL, 'concluir o pedido apaga o e-mail e o motivo'),
   ('apagar', 'public.platform_audit_log', '{actor_email,target_user_id}', 'prova', NULL, 'auditoria da plataforma: quem fez e sobre qual conta'),
-  -- sem tratamento hoje
-  ('apagar', 'public.wa_otp_codes', '{phone}', 'lacuna', NULL, 'código de entrada vencido fica com o telefone; nenhuma rotina apaga'),
-  ('apagar', 'public.passkey_challenges', '{email,user_id}', 'lacuna', NULL, 'desafio vencido só sai quando alguém começa a entrar por passkey; sem movimento, fica'),
-  ('apagar', 'public.device_tokens', '{user_id}', 'lacuna', NULL, 'aparelho da conta excluída não cai com ela'),
-  ('apagar', 'public.shop_reviews', '{author_name}', 'lacuna', NULL, 'a avaliação pública mantém o nome depois da conta excluída'),
-  ('apagar', 'public.newsletter_subscribers', '{email}', 'lacuna', NULL, 'assinatura sem prazo e sem saída pelo próprio e-mail'),
+  -- some no prazo, com a conta ou a pedido (20261124003382)
+  ('apagar', 'public.wa_otp_codes', '{phone}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'código de entrada: sai 1 hora depois de vencer'),
+  ('apagar', 'public.passkey_challenges', '{email,user_id}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'desafio de passkey: sai 1 hora depois de vencer, ou com a conta'),
+  ('apagar', 'public.shop_reviews', '{author_name}', 'funcao', 'private.brizu_descartar_dados_da_conta()', 'conta excluída ou ficha anonimizada: o nome vira "Cliente"'),
+  ('apagar', 'public.newsletter_subscribers', '{email}', 'funcao', 'public.lgpd_apagar_da_newsletter(uuid,text,boolean)', 'fica até a pessoa sair, sem prazo (decisão da dona, 26/12/2026); ainda não há envio, e a saída é a pedido'),
   ('apagar', 'public.demo_requests', '{email,phone}', 'lacuna', NULL, 'pedido de demonstração sem prazo; o app não grava mais nela'),
-  ('apagar', 'public.error_logs', '{user_id}', 'lacuna', NULL, 'registro de erro sem prazo; a mensagem pode citar dado'),
-  ('apagar', 'private.brizu_r49_provas_antes', '{user_id}', 'lacuna', NULL, 'cópia do telefone antigo da conta (migração 2880), sem prazo');
+  ('apagar', 'public.error_logs', '{user_id}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'a linha sai com 90 dias; excluir a conta já solta o id'),
+  ('apagar', 'private.brizu_r49_provas_antes', '{user_id}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'cópia do telefone antigo (migração 2880): sai com a conta ou em 30 dias');
 
 -- Toda coluna do catálogo com cara de dado de titular. _sem tira uma linha da lista
 -- (tabela.coluna), para provar que a trava reprova quem a esquecer.
@@ -221,6 +222,9 @@ BEGIN
            WHEN 'coberta' THEN NOT EXISTS (
              SELECT 1 FROM pg_proc AS p WHERE p.oid = 'public.exportar_dados_do_titular(uuid, text, text)'::regprocedure
                 AND p.prosrc ~ ('(FROM|JOIN)\s+' || replace(e.prova, '.', '\.') || '\M'))
+           WHEN 'funcao' THEN NOT EXISTS (
+             SELECT 1 FROM pg_proc AS p WHERE p.oid = to_regprocedure(e.prova)
+                AND p.prosrc ~ ('((DELETE FROM|UPDATE)\s+|\('')' || replace(e.tabela, '.', '\.') || '\M'))
            ELSE false END;
   IF v_erro IS NOT NULL THEN
     RAISE EXCEPTION 'FALHOU: a exceção afirma o que o banco não faz: %', v_erro;

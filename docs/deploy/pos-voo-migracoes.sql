@@ -980,3 +980,32 @@ select case
                              'public.politica_de_cancelamento_do_agendamento(uuid)'::regprocedure)
                and (p.prosrc like '%is_shop_member%' or p.prosrc not like '%brizu_equipe_do_atendimento%')) as abertas
   ) passo77;
+
+-- 116) Descarte do que venceu (20261124003382). Dá "ok" quando nada passou de 2 horas do prazo; senão, a rotina
+--      brizu-descarte-do-que-venceu não está rodando ou uma tabela está falhando (veja lgpd.descarte.falhou na
+--      auditoria da plataforma). Só vale 2 horas ou mais depois da migração.
+select case when codigos + desafios + aparelhos + erros + fichas + contas = 0 then 'ok: nada vencido parado'
+            else 'CONFERIR a rotina brizu-descarte-do-que-venceu: codigos=' || codigos || ' desafios=' || desafios
+                 || ' aparelhos=' || aparelhos || ' erros=' || erros || ' fichas=' || fichas || ' contas=' || contas end as resultado
+  from (
+    select (select count(*) from public.wa_otp_codes where expires_at < now() - interval '3 hours') as codigos,
+           (select count(*) from public.passkey_challenges where expires_at < now() - interval '3 hours') as desafios,
+           (select count(*) from public.device_tokens where not is_active and updated_at < now() - interval '2 hours') as aparelhos,
+           (select count(*) from public.error_logs where created_at < now() - interval '90 days 2 hours') as erros,
+           (select count(*) from private.brizu_r49_antes where gravado_em < now() - interval '30 days 2 hours') as fichas,
+           (select count(*) from private.brizu_r49_provas_antes where gravado_em < now() - interval '30 days 2 hours') as contas
+  ) passo116;
+
+-- 116b) TRAVA: ninguém grava em demo_requests pela API, e só o servidor apaga da newsletter
+select case
+         when not gravam and f is not null and not has_function_privilege('anon', f, 'EXECUTE')
+              and not has_function_privilege('authenticated', f, 'EXECUTE') and has_function_privilege('service_role', f, 'EXECUTE')
+           then 'ok: demonstração e newsletter só pelo servidor'
+         else ('BLOQUEADOR passo 116b: gravam=' || gravam || ' funcao=' || (f is not null))::int::text
+       end as resultado
+  from (
+    select to_regprocedure('public.lgpd_apagar_da_newsletter(uuid,text,boolean)')::oid as f,
+           has_any_column_privilege('anon', 'public.demo_requests', 'INSERT, UPDATE')
+           or has_any_column_privilege('authenticated', 'public.demo_requests', 'INSERT, UPDATE')
+           or has_table_privilege('authenticated', 'public.demo_requests', 'DELETE') as gravam
+  ) passo116b;

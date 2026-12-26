@@ -10,8 +10,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // ─── Device Token Removal ───────────────────────────────────────────────────
 
 /**
- * Desativa o token do aparelho SÓ nas linhas da própria pessoa (logout), pela
- * RPC `desativar_token_aparelho` (migração 20261124002120), que usa a MESMA trava
+ * Apaga o token do aparelho SÓ nas linhas da própria pessoa (logout), pela
+ * RPC `desativar_token_aparelho` (migração 20261124003382), que usa a MESMA trava
  * por token do registro (`registrar_token_aparelho`): um logout e um registro do
  * mesmo aparelho não se cruzam. Linhas de outra pessoa com o mesmo token (tablet
  * compartilhado) não são tocadas: quem as tira é a troca de dono no registro
@@ -38,4 +38,5 @@ export async function unregisterDeviceToken(token: string, userId: string): Prom
 // Quando o envio nativo for escrito: o corpo da notificação NÃO leva dado
 // pessoal (nome do cliente, serviço, telefone) — só appointment_id e o tipo do
 // evento, com título e texto genéricos. A notificação aparece na tela
-// bloqueada e passa pelos logs do provedor.
+// bloqueada e passa pelos logs do provedor. E o token que o provedor recusar
+// (aplicativo desinstalado) tem de ser APAGADO de device_tokens: é dado pessoal (LGPD).

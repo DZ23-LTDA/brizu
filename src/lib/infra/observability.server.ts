@@ -3,14 +3,59 @@
 import { logger as baseLogger } from "@/lib/infra/logger";
 
 const SENSITIVE_KEYS =
-  /^(authorization|cookie|api[_-]?key|secret|token|password|cpf|cnpj|card|cvv|cvc|access_token|refresh_token)$/i;
-const DIGIT_RUN = /\b\d{6,}\b/g;
+  /^(authorization|cookie|api[_-]?key|secret|token|password|cpf|cnpj|card|cvv|cvc|access_token|refresh_token|(client_|customer_|full_)?name|nome|phone|telefone|whatsapp|e?_?mail|birthday|text|texto|body|caption)$/i;
+
+const EMAIL = /[^\s@"'<>()=,;:]+@[^\s@"'<>()=,;:]+\.[^\s@"'<>()=,;:]+/g;
+/** id (fica: diz qual linha falhou) ou número com ou sem pontuação: telefone, CPF, data */
+const ID_OU_NUMERO = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\+?\(?\d[\d() ./-]{4,}\d/gi;
+/** o que o banco e o JSON.parse citam vai até a última aspa ou parêntese: o texto pode ter aspas e linhas dentro */
+const VALOR_CITADO =
+  /(=|contains )\([\s\S]*\)|(:\s*)"[\s\S]*"|()"[\s\S]*"(?=(?:\.\.\.)? is not valid JSON)/g;
+/** texto entre aspas; fica só o nome que vem logo depois do que ele é: column "x", reading 'y' */
+const ENTRE_ASPAS =
+  /(\b(?:column|constraint|index|relation|table|function|policy|type|schema|role|trigger|reading|setting) )?(["'`])((?:(?!\2)[\s\S])*)\2/g;
+const NOME_TECNICO = /^[\w.$-]+$/;
+/** acima disto a busca ficaria lenta, e o corte pode separar a aspa que abre da que fecha */
+const TEXTO_MAXIMO = 4000;
+
+/**
+ * Tira o dado pessoal de um texto de erro. O banco e o JSON.parse citam o valor recusado na mensagem, e ele
+ * pode ser o telefone ou a frase de um cliente. Limite: frase de cliente SEM aspas não tem como ser reconhecida.
+ */
+function mascararTexto(texto: string): string {
+  const curto =
+    texto.length > TEXTO_MAXIMO
+      ? texto.slice(0, TEXTO_MAXIMO).replace(/["'`(][\s\S]*$/, "[texto longo]")
+      : texto;
+  return curto
+    .replace(EMAIL, "[e-mail]")
+    .replace(ID_OU_NUMERO, (m) =>
+      m.length === 36 && /^[0-9a-f-]+$/i.test(m) && m.split("-").length === 5
+        ? m
+        : m.replace(/\D/g, "").length >= 6
+          ? "[número]"
+          : m,
+    )
+    .replace(VALOR_CITADO, (_m, antes = "", doisPontos = "") => `${antes}${doisPontos}[valor]`)
+    .replace(ENTRE_ASPAS, (m, oQueE: string | undefined, aspas, dentro) =>
+      oQueE && NOME_TECNICO.test(dentro) ? m : `${oQueE ?? ""}${aspas}[texto]${aspas}`,
+    );
+}
+
+/** Só as linhas de onde o erro passou: a primeira parte da pilha repete a mensagem. */
+function pilhaSemMensagem(pilha: string): string {
+  return pilha
+    .split("\n")
+    .filter((linha) => /^\s+at\s.+:\d+:\d+\)?$/.test(linha))
+    .map(mascararTexto)
+    .join("\n");
+}
 
 function maskValue(v: unknown): unknown {
   if (v == null) return v;
   if (typeof v === "string") {
     if (v.length > 12 && /^[A-Za-z0-9._-]+$/.test(v)) return `${v.slice(0, 4)}…${v.slice(-2)}`;
-    return v.replace(DIGIT_RUN, (m) => `${m.slice(0, 2)}***${m.slice(-2)}`);
+    return mascararTexto(v);
   }
   if (Array.isArray(v)) return v.map(maskValue);
   if (typeof v === "object") return maskObject(v as Record<string, unknown>);
@@ -37,8 +82,9 @@ export async function reportError(
   err: unknown,
   ctx: ErrorContext = {},
 ): Promise<void> {
-  const message = err instanceof Error ? err.message : String(err);
-  const stack = err instanceof Error ? (err.stack ?? null) : null;
+  // aqui, e não em quem chama: um chamador novo já passa pela máscara, com o limite escrito nela (R64, LGPD)
+  const message = mascararTexto(err instanceof Error ? err.message : String(err));
+  const stack = err instanceof Error && err.stack ? pilhaSemMensagem(err.stack) : null;
   const safeContext = {
     ...(ctx.extra ? maskObject(ctx.extra) : {}),
     ...(ctx.payload !== undefined ? { payload: maskValue(ctx.payload) } : {}),

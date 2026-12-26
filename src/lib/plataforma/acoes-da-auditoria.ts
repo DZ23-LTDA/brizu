@@ -38,6 +38,8 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
     rotulo: "Confirmação de identidade desfeita",
     sensivel: true,
   },
+  "lgpd.descarte.falhou": { rotulo: "Descarte de dados vencidos falhou", sensivel: true },
+  "lgpd.newsletter.apagada": { rotulo: "E-mail apagado da newsletter", sensivel: false },
   "shop.create_wizard": { rotulo: "Estabelecimento criado", sensivel: false },
   "shop.marketplace_publish": { rotulo: "Publicado na vitrine", sensivel: false },
   "shop.marketplace_hide": { rotulo: "Retirado da vitrine", sensivel: false },

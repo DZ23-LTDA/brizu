@@ -252,6 +252,8 @@ const USUARIO = new Map([
   // limpeza-baldes-de-horarios: a rotina apaga só os contadores velhos do limite da
   // consulta de horários e é só do servidor (20261124002820)
   ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],
+  // descarte-do-que-venceu: dado pessoal vencido sai sozinho, e a conta excluída leva o resto (20261124003382)
+  ["tests/sql/descarte-do-que-venceu.sql", "supabase_admin"],
   // sessao-revogada: token de sessão apagada barrado, viva e servidor passam (2830)
   ["tests/sql/sessao-revogada.sql", "supabase_admin"],
   // sessao-revogada-storage: o Storage recusa token de sessão apagada (3080)

@@ -178,6 +178,18 @@ BEGIN
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-lgpd-descarte ativa e correta (chame private.lgpd_agendar_descarte())');
   END IF;
+  -- Dado pessoal vencido (LGPD, migração 20261124003382): sem ela, códigos de
+  -- entrada, aparelhos e registros de erro ficam guardados sem prazo.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-descarte-do-que-venceu'
+         AND active
+         AND schedule = '33 * * * *'
+         AND command = 'SELECT private.brizu_descartar_vencidos();'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-descarte-do-que-venceu ativa e correta (chame private.brizu_agendar_descarte_do_que_venceu())');
+  END IF;
   -- Contadores do limite da consulta de horários (migração 20261124002820):
   -- guardam IP; sem a rotina eles nunca saem da tabela.
   IF to_regclass('cron.job') IS NULL
@@ -321,6 +333,8 @@ BEGIN
       -- folgas que repetem toda semana (20261124003180)
       ('brizu-bloqueios-semanais', '7 5 * * *', 'd40568d2435c44c562479971a9726197'),
       ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
+      -- dado pessoal vencido (20261124003382)
+      ('brizu-descarte-do-que-venceu', '33 * * * *', 'dd4c61b932c1fd6a9180040f3dd4442c'),
       -- compensações pendentes da Evolution (20261124002090)
       ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
       ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),

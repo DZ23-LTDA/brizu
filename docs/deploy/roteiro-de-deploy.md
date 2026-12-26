@@ -2276,6 +2276,25 @@ depois de conferir pessoalmente ou por documento; a confirmação é registrada 
 Fichas já ligadas só por telefone começam restritas. As telas de agendamento, pacote e pontos vêm na 003278.
 Para voltar: `docs/deploy/rollback/20261124003276-desfaz-ficha-herdada.sql`.
 
+### 1.116 Dado pessoal vencido sai sozinho (migração 003382, R64)
+
+A rotina `brizu-descarte-do-que-venceu` apaga de hora em hora: códigos de entrada e desafios de passkey 1 hora depois de
+vencer, aparelhos inativos, registros de erro com 90 dias e o telefone antigo guardado para desfazer a 002880, com 30
+dias. Sair da conta apaga o aparelho. Excluir a conta ou anonimizar a ficha troca o nome da avaliação por "Cliente".
+
+- **Ordem:** a migração ANTES do app novo (a tela "Apagar da newsletter" chama a função dela).
+- **Antes do push:** o passo 116 do pré-voo conta o que vai sair. Não bloqueia, mas não volta: confira a contagem. Se
+  `pedidos_de_demonstracao` for maior que zero, avise a dona: o app não lê essa tabela.
+- **Depois:** o passo 116b do pós-voo na hora; o 116, só 2 horas depois. A trava das rotinas (etapa 6) cobra o
+  agendamento.
+- **Se der diferente:** `select private.brizu_agendar_descarte_do_que_venceu();` tem de devolver true, e
+  `select private.brizu_descartar_vencidos();` mostra o que saiu e o que falhou.
+- **ACL do corte:** muda (uma rotina pública nova, só `service_role`). Regere na Etapa 4.
+- **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003382-desfaz-descarte-do-que-venceu.sql`. O que
+  foi apagado não volta. ATENÇÃO: 30 dias depois do deploy, desfazer a 002880 não devolve mais o telefone antigo.
+- **Newsletter:** o e-mail fica até a pessoa sair, sem prazo automático (decisão da dona, 26/12/2026). O Brizu ainda não
+  envia newsletter; hoje se sai pedindo, e a plataforma apaga em Pedidos LGPD.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

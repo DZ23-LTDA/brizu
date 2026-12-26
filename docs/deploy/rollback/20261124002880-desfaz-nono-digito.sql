@@ -1,6 +1,10 @@
 -- Desfaz a 20261124002880 (nono dígito, R49). Devolve a regra antiga, os
 -- telefones e as provas como estavam e recria o índice.
 --
+-- SÓ ATÉ 30 DIAS depois do deploy: a 20261124003382 apaga a cópia do telefone antigo
+-- (LGPD). Depois disso este rollback devolve a regra, mas NÃO o telefone: ficha e prova
+-- ficam com o número de hoje. Com a 3382 aplicada, desfaça-a antes desta.
+--
 -- DEPOIS, para o próximo push não reaplicar enquanto o arquivo estiver no
 -- repositório (sempre com a versão escrita):
 --   supabase migration repair --status applied 20261124002880

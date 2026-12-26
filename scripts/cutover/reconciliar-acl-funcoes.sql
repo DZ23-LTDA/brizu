@@ -841,6 +841,8 @@ REVOKE EXECUTE ON ROUTINE public.latest_beauty_services_writer(uuid) FROM PUBLIC
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_team_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_anonimizar_ficha(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_anonimizar_ficha(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_apagar_da_newsletter(uuid,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_apagar_da_newsletter(uuid,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_a_apagar(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_arquivos_a_apagar(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) FROM PUBLIC, anon, authenticated, service_role;
