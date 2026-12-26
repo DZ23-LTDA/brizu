@@ -19,8 +19,7 @@ import { describe, expect, it } from "vitest";
  * nova confere a linha, e quem corrigir uma destas a tira da lista (exceção sobrando também reprova).
  */
 const SEM_CONFERENCIA: Record<string, string[]> = {
-  // Plataforma, em outra fatia da R64: resolver aviso; cobrança.
-  "src/lib/plataforma/platform-centers.functions.ts": ["update platform_notifications"],
+  // Plataforma, em outra fatia da R64: cobrança.
   "src/lib/plataforma/billing-override.functions.ts": ["update subscription_overrides"],
 
   // Painel do estabelecimento: quem não é dono ou admin, ou plano sem escrita, vê "salvo" sem efeito (V10).
