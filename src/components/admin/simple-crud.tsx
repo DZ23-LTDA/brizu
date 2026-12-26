@@ -28,6 +28,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { gravacaoRecusada } from "@/lib/loja/gravacao-recusada";
 import {
   Dialog,
   DialogContent,
@@ -358,21 +360,21 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
           .from(table as never)
           .update(payload as never)
           .eq("id", editing.id)
-          .eq("shop_id", shop.id);
+          .eq("shop_id", shop.id)
+          .select("id");
         error = res.error;
+        // a RLS barra a edição sem erro: zero linhas não é "Atualizado"
+        if (!error && !res.data?.length) throw await gravacaoRecusada(shop.id);
       } else {
         const res = await supabase.from(table as never).insert(payload as never);
         error = res.error;
       }
-      if (error) {
-        toast.error("Não foi possível salvar o registro.");
-        return;
-      }
+      if (error) throw await gravacaoRecusada(shop.id, error);
       toast.success(editing ? "Atualizado" : "Criado");
       setOpen(false);
       await load();
-    } catch {
-      toast.error("Não foi possível salvar o registro.");
+    } catch (e) {
+      toast.error(mensagemDeErroParaTela(e, "Não foi possível salvar o registro."));
     } finally {
       setSaving(false);
     }
@@ -382,12 +384,13 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   async function remove(id: string) {
     if (!shop)
       throw new ErroComMensagemPronta("Nenhuma loja ativa. Atualize a página e tente de novo.");
-    const { error } = await supabase
+    const { data: excluidos, error } = await supabase
       .from(table as never)
       .delete()
       .eq("id", id)
-      .eq("shop_id", shop.id);
-    if (error) throw error;
+      .eq("shop_id", shop.id)
+      .select("id");
+    if (error || !excluidos?.length) throw await gravacaoRecusada(shop.id, error ?? undefined);
     toast.success("Excluído");
     await load();
   }

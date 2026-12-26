@@ -179,6 +179,9 @@ const USUARIO = new Map([
   // remove-leituras-onboarding-sem-chamador: saem as três leituras do onboarding sem chamador (20261124003090)
   ["tests/sql/remove-leituras-onboarding-sem-chamador.sql", "supabase_admin"],
   ["tests/sql/fila-worker-prioridade.sql", "supabase_admin"],
+  // gerencia-ativa-profissional: desativar e reativar por papel, plano vencido e limite
+  // do plano (20261124003388), via authenticator
+  ["tests/sql/gerencia-ativa-profissional.sql", "supabase_admin"],
   // cliente-remarca-loja-ativa: o cliente remarca na loja ativa e a loja sem
   // plano o barra (dz23_can_write libera session_user postgres; 20261124002570),
   // via authenticator

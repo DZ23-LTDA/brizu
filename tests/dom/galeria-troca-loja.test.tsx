@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,6 +6,7 @@ type Pick = (g: { lat: number; lng: number }) => void;
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
+  papel: "owner",
   shop: { id: "shop-a" } as { id: string } | null,
   // uma vaga por montagem do autocompletar, sempre com o onPick do último render
   montagens: [] as Array<{ fn: Pick }>,
@@ -21,7 +22,13 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({
+    contexts: ["shop-a", "shop-b"].map((shopId) => ({ kind: "admin", shopId, role: mocks.papel })),
+  }),
+}));
+const avisos = vi.hoisted(() => ({ ok: vi.fn(), erro: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: avisos.ok, error: avisos.erro } }));
 vi.mock("@/lib/loja/shop-photo-url", () => ({ resolveMany: async () => [] }));
 vi.mock("@/components/shop/address-autocomplete", async () => {
   const { useState } = await import("react");
@@ -45,6 +52,8 @@ vi.mock("@/integrations/supabase/client", () => ({
       let loja = "";
       const consulta = {
         select: () => consulta,
+        // o banco barra sem erro: nenhuma linha volta
+        update: () => consulta,
         eq: (_coluna: string, valor: string) => {
           loja = valor;
           return consulta;
@@ -97,6 +106,30 @@ describe("Galeria na troca de loja", () => {
     // já o autocompletar da B funciona
     act(() => mocks.montagens.at(-1)!.fn({ lat: 3.25, lng: 4.5 }));
     expect(latitude().value).toBe("3.250000");
+  });
+
+  it("a gerente vê a localização, mas não edita; a dona edita (R64, V10)", async () => {
+    mocks.shop = { id: "shop-a" };
+    mocks.segurar = {};
+    mocks.coordenadas = { "shop-a": { latitude: -10, longitude: -40 } };
+    const Tela = mocks.componente!;
+    mocks.papel = "manager";
+    const { unmount } = render(<Tela />);
+    await waitFor(() => expect(latitude().value).toBe("-10"));
+    expect(latitude().readOnly).toBe(true);
+    expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+    expect(screen.getByText(/A localização é com a dona ou a sócia/)).toBeInTheDocument();
+    unmount();
+
+    mocks.papel = "owner";
+    render(<Tela />);
+    await waitFor(() => expect(latitude().value).toBe("-10"));
+    expect(latitude().readOnly).toBe(false);
+    // e, se o banco não mudar nenhuma linha, a tela não diz que atualizou
+    avisos.ok.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(avisos.erro).toHaveBeenCalledWith(expect.stringMatching(/dona/)));
+    expect(avisos.ok).not.toHaveBeenCalled();
   });
 
   it("salvar coordenadas fica bloqueado até as coordenadas da loja nova chegarem", async () => {

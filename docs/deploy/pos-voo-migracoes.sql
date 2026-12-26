@@ -711,3 +711,22 @@ select case
       from pg_proc p
      where p.oid = 'public.switch_whatsapp_provider(uuid,text)'::regprocedure
   ) passo85;
+
+-- 88) TRAVA: a gerente desativa e reativa profissional só pela função (20261124003388). Dá ERRO se a função falta, se a permissão
+--     mudou ou se a gerente ganhou escrita direta em professionals.
+select case
+         when existe and not anonimo and not servidor and autenticado and not escrita_direta
+           then 'ok: a gerente ativa e desativa profissional só pela função'
+         else ('BLOQUEADOR ativar profissional: existe=' || existe || ', anon=' || anonimo || ', service_role=' || servidor
+               || ', authenticated=' || autenticado || ', escrita_direta=' || escrita_direta)::int::text
+       end as resultado
+  from (
+    select f.oid is not null as existe,
+           coalesce(has_function_privilege('anon', f.oid, 'EXECUTE'), false) as anonimo,
+           coalesce(has_function_privilege('service_role', f.oid, 'EXECUTE'), false) as servidor,
+           coalesce(has_function_privilege('authenticated', f.oid, 'EXECUTE'), false) as autenticado,
+           exists (select 1 from pg_policies
+                    where schemaname = 'public' and tablename = 'professionals' and permissive = 'PERMISSIVE' and cmd <> 'SELECT'
+                      and coalesce(qual, '') || coalesce(with_check, '') like '%is_shop_manager%') as escrita_direta
+      from (select to_regprocedure('public.brizu_ativar_profissional(uuid,uuid,boolean)')::oid as oid) f
+  ) passo88;

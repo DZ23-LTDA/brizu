@@ -6,7 +6,7 @@ import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +36,7 @@ import { chaveDeVinculos } from "@/hooks/use-servicos-sem-profissional";
 import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
 import { textoAlternativoDaFoto } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { lerSituacaoDeVinculos } from "@/lib/loja/ler-vinculos-de-servicos";
 import {
@@ -95,7 +96,11 @@ function ProfessionalsPage() {
   // papel falhou): não mostra o bloco nem diz "só a dona" à dona. O servidor
   // segue sendo quem decide (403 para quem não pode).
   const papelIndefinido = carregandoPapel || lendoLoja || !shop || Boolean(erroDoPapel);
-  const podeConectarGoogle = papelIndefinido ? null : papel === "owner" || papel === "admin";
+  const donaOuSocia = papel === "owner" || papel === "admin";
+  const podeConectarGoogle = papelIndefinido ? null : donaOuSocia;
+  // cadastrar e editar (nome, comissão, serviços) é da dona e da sócia, como no banco; a gerente só
+  // desativa e reativa. Sem o papel lido, mostra os botões: o banco recusa e a tela diz o motivo.
+  const podeEditar = papelIndefinido || donaOuSocia;
   // profissionais presos à loja que os carregou (troca de loja não mostra os da anterior)
   const {
     dados: rows,
@@ -107,6 +112,8 @@ function ProfessionalsPage() {
     profissional: Professional;
     aviso: string;
   } | null>(null);
+  // id de quem está sendo reativado (trava o botão até a resposta)
+  const [reativando, setReativando] = useState<string | null>(null);
   const cliente = useQueryClient();
   // gravou profissional ou vínculo: o aviso de "serviço sem ninguém" do painel e do Início se refaz
   const refazerAvisos = useCallback(() => {
@@ -196,15 +203,25 @@ function ProfessionalsPage() {
 
   async function desativar(p: Professional) {
     if (!shop) return;
-    const { error } = await supabase
-      .from("professionals")
-      .update({ active: false })
-      .eq("id", p.id)
-      .eq("shop_id", shop.id);
-    if (error) throw error;
+    await mudarAtivo(shop.id, p.id, false);
     toast.success("Profissional desativado");
     refazerAvisos();
     load();
+  }
+
+  async function reativar(p: Professional) {
+    if (!shop || reativando) return;
+    setReativando(p.id);
+    try {
+      await mudarAtivo(shop.id, p.id, true);
+      toast.success("Profissional reativado");
+      refazerAvisos();
+      load();
+    } catch (e) {
+      toast.error(mensagemDeErroParaTela(e, "Não foi possível reativar o profissional."));
+    } finally {
+      setReativando(null);
+    }
   }
 
   return (
@@ -212,7 +229,11 @@ function ProfessionalsPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Profissionais</h1>
-          <p className="text-sm text-muted-foreground">Cadastre quem atende na sua empresa.</p>
+          <p className="text-sm text-muted-foreground">
+            {podeEditar
+              ? "Cadastre quem atende no seu estabelecimento."
+              : "Você pode desativar e reativar profissionais. Cadastrar e editar é com a dona ou a sócia."}
+          </p>
         </div>
         <Dialog
           open={open}
@@ -221,11 +242,13 @@ function ProfessionalsPage() {
             if (!o) setEditing(null);
           }}
         >
-          <DialogTrigger asChild>
-            <Button onClick={() => setEditing(null)}>
-              <Plus className="h-4 w-4 mr-1" /> Novo
-            </Button>
-          </DialogTrigger>
+          {podeEditar && (
+            <DialogTrigger asChild>
+              <Button onClick={() => setEditing(null)}>
+                <Plus className="h-4 w-4 mr-1" /> Novo
+              </Button>
+            </DialogTrigger>
+          )}
           <DialogContent className="max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editing ? "Editar profissional" : "Novo profissional"}</DialogTitle>
@@ -295,26 +318,43 @@ function ProfessionalsPage() {
                   </Badge>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={`Editar ${p.name}`}
-                    onClick={() => {
-                      setEditing(p);
-                      setOpen(true);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={`Desativar ${p.name}`}
-                    onClick={() => void pedirDesativar(p)}
-                    disabled={!p.active}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {podeEditar && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Editar ${p.name}`}
+                      onClick={() => {
+                        setEditing(p);
+                        setOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {p.active ? (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Desativar ${p.name}`}
+                      onClick={() => void pedirDesativar(p)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Reativar ${p.name}`}
+                      onClick={() => void reativar(p)}
+                      disabled={reativando !== null}
+                    >
+                      {reativando === p.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
                 </div>
               </div>
             </Card>
@@ -331,6 +371,24 @@ function ProfessionalsPage() {
       />
     </div>
   );
+}
+
+/**
+ * Muda só a situação do profissional, pela função do banco que aceita a dona, a sócia e a gerente
+ * (migração 20261124003388). Recusa sempre vira erro com o motivo.
+ */
+async function mudarAtivo(shopId: string, professionalId: string, ativo: boolean) {
+  const { error } = await supabase.rpc("brizu_ativar_profissional", {
+    _shop_id: shopId,
+    _professional_id: professionalId,
+    _ativo: ativo,
+  });
+  if (!error) return;
+  if (error.message.includes("LIMITE_DE_PROFISSIONAIS"))
+    throw new ErroComMensagemPronta(
+      "Seu plano já está no limite de profissionais ativos. Desative outro ou escolha um plano maior.",
+    );
+  throw error;
 }
 
 function ProfessionalForm({
@@ -621,19 +679,13 @@ function ProfessionalForm({
         />
       </fieldset>
 
-      {podeConectarGoogle === null || !fuso ? null : podeConectarGoogle ? (
+      {podeConectarGoogle && fuso && (
         <ProfessionalGoogleCalendar
           professionalId={initial?.id ?? null}
           professionalName={initial?.name ?? "Este profissional"}
           hasSystemAccess={hasSystemAccess}
           fuso={fuso}
         />
-      ) : (
-        <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
-          Google Agenda: só a dona ou o admin da loja conecta a agenda de outra pessoa, porque os
-          horários vão com o nome e o telefone dos clientes. O próprio profissional pode conectar a
-          dele no perfil.
-        </p>
       )}
 
       <Button type="submit" disabled={isSubmitting || servicesLoading || servicesError}>

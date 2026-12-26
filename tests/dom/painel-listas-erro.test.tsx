@@ -184,12 +184,12 @@ describe("Profissionais: quem vê o bloco do Google Agenda", () => {
     expect(await screen.findByText("BLOCO-DO-GOOGLE")).toBeTruthy();
   });
 
-  it("gerente: não vê o botão que daria 403, e sim quem pode conectar", async () => {
+  it("gerente: sem cadastro nem bloco de conectar, e a tela diz quem edita", async () => {
     mocks.gerente = true;
     renderizar(<Profissionais />);
     await screen.findByText("Nenhum profissional cadastrado ainda.");
-    fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
-    expect(await screen.findByText(/só a dona ou o admin da loja conecta/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Novo/ })).toBeNull();
+    expect(screen.getByText(/Cadastrar e editar é com a dona ou a sócia/)).toBeTruthy();
     expect(screen.queryByText("BLOCO-DO-GOOGLE")).toBeNull();
   });
 });
@@ -202,7 +202,7 @@ describe("Profissionais: papel ainda carregando", () => {
     fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
     await screen.findByText("Novo profissional");
     expect(screen.queryByText("BLOCO-DO-GOOGLE")).toBeNull();
-    expect(screen.queryByText(/só a dona ou o admin da loja conecta/)).toBeNull();
+    expect(screen.queryByText(/Cadastrar e editar é com a dona ou a sócia/)).toBeNull();
   });
 
   it("a leitura do papel falhou: também não afirma a restrição", async () => {
@@ -213,7 +213,7 @@ describe("Profissionais: papel ainda carregando", () => {
     fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
     await screen.findByText("Novo profissional");
     expect(screen.queryByText("BLOCO-DO-GOOGLE")).toBeNull();
-    expect(screen.queryByText(/só a dona ou o admin da loja conecta/)).toBeNull();
+    expect(screen.queryByText(/Cadastrar e editar é com a dona ou a sócia/)).toBeNull();
   });
 });
 

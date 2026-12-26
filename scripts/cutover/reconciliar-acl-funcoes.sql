@@ -148,6 +148,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_atendimentos_com_falta_desfeita(uuid[]) F
 GRANT EXECUTE ON ROUTINE public.brizu_atendimentos_com_falta_desfeita(uuid[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_atendimentos_no_bloqueio_semanal(uuid,integer,date,uuid,time without time zone,time without time zone,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_atendimentos_no_bloqueio_semanal(uuid,integer,date,uuid,time without time zone,time without time zone,date) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_ativar_profissional(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_ativar_profissional(uuid,uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uuid[],uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uuid[],uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_auth_sms_concluir(text,text) FROM PUBLIC, anon, authenticated, service_role;

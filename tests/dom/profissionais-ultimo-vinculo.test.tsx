@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -16,6 +17,9 @@ const mocks = vi.hoisted(() => ({
     vinculos: unknown[];
   },
   atualizacoes: [] as unknown[],
+  ativacoes: [] as unknown[],
+  recusaDaAtivacao: null as null | { code: string; message: string },
+  ativo: true,
   sync: vi.fn(),
 }));
 const fixos = vi.hoisted(() => ({
@@ -71,11 +75,16 @@ vi.mock("@/lib/loja/ler-vinculos-de-servicos", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: (nome: string) =>
-      Promise.resolve({
-        data: nome === "list_professionals_admin" ? [ANA] : [],
+    rpc: (nome: string, args: unknown) => {
+      if (nome === "brizu_ativar_profissional") {
+        mocks.ativacoes.push(args);
+        return Promise.resolve({ data: null, error: mocks.recusaDaAtivacao });
+      }
+      return Promise.resolve({
+        data: nome === "list_professionals_admin" ? [{ ...ANA, active: mocks.ativo }] : [],
         error: null,
-      }),
+      });
+    },
     from: (tabela: string) => {
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "order", "in"]) q[m] = () => q;
@@ -109,6 +118,12 @@ beforeEach(() => {
     vinculos: [{ service_id: "a", professional_id: "p1" }],
   };
   mocks.atualizacoes = [];
+  mocks.ativacoes = [];
+  mocks.recusaDaAtivacao = null;
+  mocks.ativo = true;
+  fixos.contextos[0]!.role = "owner";
+  vi.mocked(toast.success).mockClear();
+  vi.mocked(toast.error).mockClear();
   mocks.sync.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(() => {
@@ -229,5 +244,50 @@ describe("Profissionais: tirar o último vínculo", () => {
     fireEvent.click(within(d).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.atualizacoes).toHaveLength(0);
+  });
+});
+
+describe("Profissionais: a gerente desativa e reativa, e só isso (R64, V10)", () => {
+  beforeEach(() => {
+    fixos.contextos[0]!.role = "manager";
+  });
+
+  it("não oferece cadastrar nem editar, e desativa pela função do banco", async () => {
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Desativar Ana" }));
+    expect(screen.queryByRole("button", { name: "Editar Ana" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Novo" })).toBeNull();
+    await confirmarNoDialogo("Desativar profissional");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profissional desativado"));
+    expect(mocks.ativacoes).toEqual([
+      { _shop_id: "loja-a", _professional_id: "p1", _ativo: false },
+    ]);
+    // a escrita direta da tabela, que a RLS barrava em silêncio, não é mais usada
+    expect(mocks.atualizacoes).toHaveLength(0);
+  });
+
+  it("recusa do banco: o diálogo mostra o motivo e nada diz 'desativado'", async () => {
+    mocks.recusaDaAtivacao = { code: "42501", message: "LOJA_SOMENTE_LEITURA" };
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Desativar Ana" }));
+    await confirmarNoDialogo("Desativar profissional");
+    expect(await screen.findByRole("alert")).toHaveTextContent("escolha um plano");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("reativa; no limite do plano, diz o que fazer", async () => {
+    mocks.ativo = false;
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Reativar Ana" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profissional reativado"));
+    expect(mocks.ativacoes).toEqual([{ _shop_id: "loja-a", _professional_id: "p1", _ativo: true }]);
+
+    vi.mocked(toast.success).mockClear();
+    mocks.recusaDaAtivacao = { code: "P0001", message: "LIMITE_DE_PROFISSIONAIS" };
+    fireEvent.click(await screen.findByRole("button", { name: "Reativar Ana" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/limite de profissionais/)),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

@@ -1864,6 +1864,18 @@ posse do número`. Quem já está na Meta não muda.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003385-desfaz-troca-para-meta-com-posse.sql` devolve a função antiga; a troca pela
   tela volta a falhar.
 
+### 1.88 A gerente desativa e reativa profissional (migração 003388, R64)
+
+A escrita em `professionals` é da dona e da sócia. A gerente desativava, nada mudava no banco e a tela dizia que deu certo. Decisão da
+dona: a gerente pode desativar e reativar, e só isso. A função `brizu_ativar_profissional` confere o papel naquela loja, recusa loja
+em modo de leitura e, ao reativar, respeita o limite de profissionais do plano. As políticas da tabela não mudam.
+
+- **Ordem:** antes do app novo (a tela chama a função).
+- **Depois da migração:** o passo 88 do `pos-voo-migracoes.sql` responde `ok: a gerente ativa e desativa profissional só pela função`.
+- **ACL do corte:** função nova; `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003388-desfaz-gerencia-ativa-profissional.sql`. Quem foi
+  desativado continua assim.
+
 ### 1.95 Fila de eventos: retomada do que não começou (A3, sem migração)
 
 O app novo devolve à fila o evento reservado (`PROCESSING`) cuja entrega não começou, pela coluna

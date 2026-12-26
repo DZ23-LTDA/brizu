@@ -16477,6 +16477,10 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_ativar_profissional: {
+        Args: { _ativo: boolean; _professional_id: string; _shop_id: string }
+        Returns: undefined
+      }
       brizu_atualizar_grupos_do_cliente: {
         Args: {
           p_client_id: string

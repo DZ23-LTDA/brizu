@@ -37,6 +37,8 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/foto-exclusao-corrida.sh",
     "OK: exclusão durante a primeira reserva esperou a reserva e registrou a limpeza com a pasta criada",
   ],
+  // a gerente que saiu da equipe durante a espera, e a trava que a inclusão direta divide (20261124003388)
+  ["tests/sql/gerencia-ativa-concorrencia.sh", "ok: gerente ativa profissional concorrência"],
   ["tests/sql/google-bloqueio-concorrencia.sh", "ok: google bloqueio concorrência"],
   ["tests/sql/google-contatos-concorrencia.sh", "ok: contatos concorrência"],
   // dois super_admins tiram o papel um do outro ao mesmo tempo (20261124003380)

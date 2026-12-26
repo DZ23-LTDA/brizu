@@ -399,6 +399,13 @@
       "arquivo": "src/components/agenda/remarcar-atendimento.tsx"
     }
   },
+  "brizu_ativar_profissional": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/profissionais.tsx"
+    }
+  },
   "brizu_mudar_status_atendimento": {
     "papeis": ["authenticated"],
     "chamador": {

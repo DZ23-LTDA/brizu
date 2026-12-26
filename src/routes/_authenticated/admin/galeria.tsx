@@ -24,6 +24,7 @@ import { CSS } from "@dnd-kit/utilities";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,7 @@ import { resolveMany } from "@/lib/loja/shop-photo-url";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { gravacaoRecusada } from "@/lib/loja/gravacao-recusada";
 
 // Geocode an address using the same provider as AddressAutocomplete (Nominatim).
 async function geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
@@ -81,9 +83,16 @@ type Photo = {
 };
 
 const SEM_FOTOS: Photo[] = [];
+const SO_A_DONA_MUDA_A_LOCALIZACAO =
+  "A localização é com a dona ou a sócia do estabelecimento. Peça a uma delas para mudar.";
 
 function GaleriaPage() {
   const { shop } = useActiveShop({ kind: "admin" });
+  const { contexts } = useUserContexts();
+  // a localização é da dona e da sócia (política "Shops: owner update"); a gerente vê. Papel ainda não lido:
+  // fica como para a dona, e o banco é quem decide.
+  const papel = contexts.find((c) => c.kind === "admin" && c.shopId === shop?.id)?.role;
+  const soVeALocalizacao = Boolean(papel) && papel !== "owner" && papel !== "admin";
   // fotos presas à loja que as carregou (troca de loja não mostra nem mexe nas da anterior)
   const {
     dados: photos,
@@ -113,11 +122,17 @@ function GaleriaPage() {
         .from("shop_photos")
         .update({ sort_order: p.sort_order })
         .eq("id", p.id)
-        .eq("shop_id", shop.id),
+        .eq("shop_id", shop.id)
+        .select("id"),
     );
     const results = await Promise.all(updates);
-    const failed = results.find((r) => r.error);
-    if (failed?.error) toast.error(mensagemDeErroParaTela(failed.error));
+    const failed = results.find((r) => r.error || !r.data?.length);
+    if (failed) {
+      const motivo = await gravacaoRecusada(shop.id, failed.error ?? undefined);
+      toast.error(motivo.message);
+      // a ordem mostrada não é a gravada: volta à do banco
+      void load();
+    }
   }
 
   const [lat, setLat] = useState("");
@@ -300,12 +315,15 @@ function GaleriaPage() {
       setSavingGeo(false);
       return toast.error("Coordenadas inválidas");
     }
-    const { error } = await supabase
+    const { data: gravada, error } = await supabase
       .from("shops")
       .update({ latitude, longitude })
-      .eq("id", shop.id);
+      .eq("id", shop.id)
+      .select("id");
     setSavingGeo(false);
     if (error) return toast.error(mensagemDeErroParaTela(error));
+    // a RLS barra sem erro quem não é a dona nem a sócia: zero linhas não é "atualizada"
+    if (!gravada?.length) return toast.error(SO_A_DONA_MUDA_A_LOCALIZACAO);
     toast.success("Localização atualizada");
   }
 
@@ -381,19 +399,23 @@ function GaleriaPage() {
         {/* key pela loja: na troca, o componente remonta e some com a lista e as
             buscas em andamento da loja anterior (nada da A é escolhido na B) */}
         {/* desabilitado até as coordenadas desta loja chegarem */}
-        <fieldset disabled={!coordenadasProntas} className="contents">
-          <AddressAutocomplete
-            key={shop?.id ?? "sem-loja"}
-            label="Buscar endereço (preenche lat/lng automaticamente)"
-            onPick={(g) => {
-              // emVigor lê a loja de AGORA (esta função pode ser de um render antigo)
-              if (!shop || !emVigor(shop.id) || !coordenadasProntas) return;
-              setLat(g.lat.toFixed(6));
-              setLng(g.lng.toFixed(6));
-              toast.success("Endereço selecionado. Clique em Salvar");
-            }}
-          />
-        </fieldset>
+        {soVeALocalizacao ? (
+          <p className="text-sm text-muted-foreground">{SO_A_DONA_MUDA_A_LOCALIZACAO}</p>
+        ) : (
+          <fieldset disabled={!coordenadasProntas} className="contents">
+            <AddressAutocomplete
+              key={shop?.id ?? "sem-loja"}
+              label="Buscar endereço (preenche lat/lng automaticamente)"
+              onPick={(g) => {
+                // emVigor lê a loja de AGORA (esta função pode ser de um render antigo)
+                if (!shop || !emVigor(shop.id) || !coordenadasProntas) return;
+                setLat(g.lat.toFixed(6));
+                setLng(g.lng.toFixed(6));
+                toast.success("Endereço selecionado. Clique em Salvar");
+              }}
+            />
+          </fieldset>
+        )}
 
         <div className="grid sm:grid-cols-3 gap-3 items-end">
           <div>
@@ -402,6 +424,7 @@ function GaleriaPage() {
               id="galeria-latitude"
               value={lat}
               onChange={(e) => setLat(e.target.value)}
+              readOnly={soVeALocalizacao}
               placeholder="-15.7942"
             />
           </div>
@@ -411,27 +434,30 @@ function GaleriaPage() {
               id="galeria-longitude"
               value={lng}
               onChange={(e) => setLng(e.target.value)}
+              readOnly={soVeALocalizacao}
               placeholder="-47.8825"
             />
           </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={useCurrentLocation}
-              disabled={checkingGps || !coordenadasProntas}
-            >
-              {checkingGps ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <MapPin className="h-4 w-4 mr-1" />
-              )}
-              Usar a minha
-            </Button>
-            <Button onClick={saveGeo} disabled={savingGeo || !coordenadasProntas}>
-              {savingGeo && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Salvar
-            </Button>
-          </div>
+          {!soVeALocalizacao && (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={useCurrentLocation}
+                disabled={checkingGps || !coordenadasProntas}
+              >
+                {checkingGps ? (
+                  <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                ) : (
+                  <MapPin className="h-4 w-4 mr-1" />
+                )}
+                Usar a minha
+              </Button>
+              <Button onClick={saveGeo} disabled={savingGeo || !coordenadasProntas}>
+                {savingGeo && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Salvar
+              </Button>
+            </div>
+          )}
         </div>
       </Card>
 

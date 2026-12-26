@@ -7,6 +7,8 @@
 -- tabelas (uma leitura, uma alteração e uma inclusão em cada tabela) e as 4
 -- funções (salvar_expediente_cas, dz23_start_club_subscription,
 -- dz23_set_club_subscription_status e redeem_reward_safe, esta pelo servidor).
+-- Desde a 20261124003388 a gerente desativa e reativa profissional pela função brizu_ativar_profissional ('profissional desativar');
+-- a escrita direta em professionals segue só da dona e da sócia ('profissional alterar direto').
 -- Desde a 20261124003144 o navegador não lê mais subscriptions (REVOKE; o selo de assinante vem de
 -- brizu_clientes_com_clube, SECURITY DEFINER): 'subscriptions ler' é erro:42501 para todos.
 -- Desde a 20261124003159 as seis tabelas de registro interno (ai_usage_logs, integration_logs, audit_logs, error_logs,
@@ -152,6 +154,8 @@ INSERT INTO public.shop_reviews (id, shop_id, author_name, rating) VALUES
   ('00000000-0000-4000-8000-0000001730cc', '00000000-0000-4000-8000-0000001730a1', 'Autor 1730', 5);
 INSERT INTO public.suppliers (id, shop_id, name) VALUES
   ('00000000-0000-4000-8000-0000001730cd', '00000000-0000-4000-8000-0000001730a1', 'Fornecedor 1730');
+INSERT INTO public.professionals (id, shop_id, name) VALUES
+  ('00000000-0000-4000-8000-0000001730cf', '00000000-0000-4000-8000-0000001730a1', 'Profissional 1730');
 -- expediente da loja A: o da prova é o dia 1
 INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
 VALUES ('00000000-0000-4000-8000-0000001730a1', 1, '09:00', '18:00', false)
@@ -165,6 +169,8 @@ ALTER TABLE public.service_packages DISABLE TRIGGER service_packages_validate_se
 
 -- As superfícies (A = loja da prova).
 INSERT INTO superficie (ordem, nome, q) VALUES
+  (5, 'profissional desativar',       $q$SELECT public.brizu_ativar_profissional('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-0000001730cf', false)$q$),
+  (6, 'profissional alterar direto',  $q$UPDATE public.professionals SET commission_pct = 10 WHERE id = '00000000-0000-4000-8000-0000001730cf'$q$),
   (10, 'appointment_reminders ler',   $q$SELECT 1 FROM public.appointment_reminders WHERE id = '00000000-0000-4000-8000-0000001730c4'$q$),
   (11, 'appointment_reminders alterar', $q$UPDATE public.appointment_reminders SET name = name || '.' WHERE id = '00000000-0000-4000-8000-0000001730c4'$q$),
   (12, 'appointment_reminders incluir', $q$INSERT INTO public.appointment_reminders (shop_id, name, template) VALUES ('00000000-0000-4000-8000-0000001730a1', 'Novo', 'x')$q$),
@@ -475,6 +481,30 @@ RESET SESSION AUTHORIZATION;
 -- super_recepcao em 'appointment_reminders ler' passaram de ok:0 a ok:1.
 CREATE TEMP TABLE esperado (papel text, nome text, valor text) ON COMMIT DROP;
 INSERT INTO esperado (papel, nome, valor) VALUES
+  ('admin', 'profissional desativar', 'ok:1'),
+  ('cliente', 'profissional desativar', 'erro:42501'),
+  ('dona', 'profissional desativar', 'ok:1'),
+  ('dona_outra', 'profissional desativar', 'erro:42501'),
+  ('gerente', 'profissional desativar', 'ok:1'),
+  ('gerente_outra', 'profissional desativar', 'erro:42501'),
+  ('membro_owner', 'profissional desativar', 'ok:1'),
+  ('profissional', 'profissional desativar', 'erro:42501'),
+  ('recepcao', 'profissional desativar', 'erro:42501'),
+  ('sem_usuario', 'profissional desativar', 'erro:42501'),
+  ('super_admin', 'profissional desativar', 'erro:42501'),
+  ('super_recepcao', 'profissional desativar', 'erro:42501'),
+  ('admin', 'profissional alterar direto', 'ok:1'),
+  ('cliente', 'profissional alterar direto', 'ok:0'),
+  ('dona', 'profissional alterar direto', 'ok:1'),
+  ('dona_outra', 'profissional alterar direto', 'ok:0'),
+  ('gerente', 'profissional alterar direto', 'ok:0'),
+  ('gerente_outra', 'profissional alterar direto', 'ok:0'),
+  ('membro_owner', 'profissional alterar direto', 'ok:1'),
+  ('profissional', 'profissional alterar direto', 'ok:0'),
+  ('recepcao', 'profissional alterar direto', 'ok:0'),
+  ('sem_usuario', 'profissional alterar direto', 'ok:0'),
+  ('super_admin', 'profissional alterar direto', 'ok:0'),
+  ('super_recepcao', 'profissional alterar direto', 'ok:0'),
   ('admin', 'appointment_reminders alterar', 'ok:1'),
   ('cliente', 'appointment_reminders alterar', 'ok:0'),
   ('dona', 'appointment_reminders alterar', 'ok:1'),
@@ -2211,8 +2241,8 @@ DECLARE
   total int;
 BEGIN
   SELECT count(*) INTO total FROM resultado;
-  IF total <> 1729 THEN
-    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1729', total;
+  IF total <> 1753 THEN
+    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1753', total;
   END IF;
   SELECT string_agg(format('%s / %s: obtido %s, esperado %s',
                           coalesce(r.papel, e.papel), coalesce(r.nome, e.nome),

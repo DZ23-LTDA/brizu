@@ -5,6 +5,10 @@ const mocks = vi.hoisted(() => ({
   calls: [] as Array<[string, ...unknown[]]>,
   // valor guardado nas linhas (o de fora da faixa testa o campo intocável)
   precoDasLinhas: 123456 as number | string,
+  // o que a gravação devolve: as linhas mudadas (nenhuma = barrada pela RLS, sem erro)
+  gravacao: { data: [{ id: "row-1" }], error: null } as { data: unknown[]; error: unknown },
+  // null = a consulta do plano falhou
+  podeEscrever: true as boolean | null,
   from: vi.fn(),
 }));
 
@@ -67,7 +71,7 @@ function queryBuilder() {
     ) => {
       const count = search ? 1 : 25;
       const result = mutation
-        ? { data: null, error: null }
+        ? mocks.gravacao
         : { data: makeRows(rangeStart, count), error: null, count };
       return Promise.resolve(result).then(onfulfilled, onrejected);
     },
@@ -76,7 +80,13 @@ function queryBuilder() {
 }
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: mocks.from },
+  supabase: {
+    from: mocks.from,
+    rpc: async () => ({
+      data: mocks.podeEscrever,
+      error: mocks.podeEscrever === null ? { message: "Failed to fetch" } : null,
+    }),
+  },
 }));
 vi.mock("@/hooks/use-auth", () => ({
   useAuth: () => ({ user: { id: "user-a" }, loading: false }),
@@ -93,8 +103,8 @@ vi.mock("@/hooks/use-current-shop", () => ({
     error: null,
   }),
 }));
-const avisos = vi.hoisted(() => ({ erro: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: avisos.erro } }));
+const avisos = vi.hoisted(() => ({ erro: vi.fn(), ok: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: avisos.ok, error: avisos.erro } }));
 
 import { missingRequiredFields, SimpleCrud } from "@/components/admin/simple-crud";
 
@@ -107,6 +117,10 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
   beforeEach(() => {
     mocks.calls.length = 0;
     mocks.precoDasLinhas = 123456;
+    mocks.gravacao = { data: [{ id: "row-1" }], error: null };
+    mocks.podeEscrever = true;
+    avisos.erro.mockClear();
+    avisos.ok.mockClear();
     mocks.from.mockReset().mockImplementation(() => queryBuilder());
   });
 
@@ -183,6 +197,58 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
     await waitFor(() => expect(mocks.calls).toContainEqual(["delete"]));
     expect(mocks.calls).toContainEqual(["eq", "id", "row-1"]);
     expect(mocks.calls).toContainEqual(["eq", "shop_id", "shop-a"]);
+  });
+
+  describe("gravação que muda zero linhas não é sucesso (R64, V10)", () => {
+    const abrirLista = async () => {
+      render(
+        <SimpleCrud
+          title="Cadastros"
+          table="fixture_records"
+          fields={fields}
+          columns={[{ key: "name", label: "Nome" }]}
+        />,
+      );
+      await screen.findByText("Registro 1");
+    };
+
+    it.each([
+      ["plano vencido", false, /modo de leitura — escolha um plano/],
+      ["registro sumiu ou sem permissão", true, /não existe mais ou você não tem permissão/],
+      ["motivo não conferido", null, /não deu para conferir o motivo agora/],
+    ])("editar, %s: mostra a recusa e mantém o formulário aberto", async (_c, pode, texto) => {
+      mocks.gravacao = { data: [], error: null };
+      mocks.podeEscrever = pode;
+      await abrirLista();
+      fireEvent.click(screen.getAllByRole("button", { name: "Editar registro" })[0]!);
+      fireEvent.click(await screen.findByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(avisos.erro).toHaveBeenCalledWith(expect.stringMatching(texto)));
+      expect(avisos.ok).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Salvar" })).toBeInTheDocument();
+    });
+
+    it("excluir com o plano vencido: a recusa aparece no diálogo e nada de 'Excluído'", async () => {
+      mocks.gravacao = { data: [], error: null };
+      mocks.podeEscrever = false;
+      await abrirLista();
+      fireEvent.click(screen.getAllByRole("button", { name: "Excluir registro" })[0]!);
+      fireEvent.click(await screen.findByRole("button", { name: "Excluir" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("escolha um plano");
+      expect(avisos.ok).not.toHaveBeenCalled();
+    });
+
+    it("criar com o plano vencido (a RLS dá erro): diz que é o plano, não um erro genérico", async () => {
+      mocks.gravacao = { data: [], error: { code: "42501", message: "row-level security" } };
+      mocks.podeEscrever = false;
+      await abrirLista();
+      fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+      fireEvent.change(screen.getByLabelText("Nome *"), { target: { value: "Novo" } });
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() =>
+        expect(avisos.erro).toHaveBeenCalledWith(expect.stringMatching(/escolha um plano/)),
+      );
+      expect(avisos.ok).not.toHaveBeenCalled();
+    });
   });
 
   it("preserva defaults do banco ao omitir campos opcionais vazios na criação", async () => {
