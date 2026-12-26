@@ -202,6 +202,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 const fetcher = vi.fn<typeof fetch>();
 const now = "2026-09-30T12:00:00.000Z";
+/** id do atendimento gravado como marca no evento criado pelo Brizu */
+const MARCA = "0a1b2c3d-0000-4000-8000-000000000001";
 const event = (id = "event-1") => ({
   id,
   summary: "Consulta médica privada",
@@ -480,6 +482,59 @@ describe("complete scoped reconciliation", () => {
     );
     expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
     expect(writes()).toHaveLength(0);
+  });
+  const cancelado = (extra: Row = {}): Row => ({
+    id: MARCA,
+    google_event_id: "event-1",
+    status: "canceled",
+    shop_id: "shop-a",
+    professional_id: "pro-a",
+    starts_at: "2026-10-01T10:00:00+00:00",
+    ends_at: "2026-10-01T11:00:00+00:00",
+    ...extra,
+  });
+  const marcado = (id = "event-1") => ({
+    ...event(id),
+    extendedProperties: { private: { brizu_agendamento: MARCA } },
+  });
+  it("atendimento cancelado ainda no Google: não vira bloqueio, e o bloqueio criado antes por engano sai", async () => {
+    db.rows.appointments = [cancelado()];
+    db.rows.barber_schedule_blocks = [block("event-1"), block("pessoal")];
+    fetcher.mockResolvedValueOnce(page([event(), event("pessoal")]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    // o compromisso pessoal de verdade continua ocupando o horário
+    expect(db.rows.barber_schedule_blocks.map((r) => r.reason)).toEqual(["gcal:pessoal"]);
+  });
+  it("evento de atendimento cancelado com OUTRO horário no Google: pode ser pessoal, o bloqueio fica", async () => {
+    db.rows.appointments = [cancelado({ ends_at: "2026-10-01T10:30:00+00:00" })];
+    db.rows.barber_schedule_blocks = [block("event-1")];
+    fetcher.mockResolvedValueOnce(page([event()]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks.map((r) => r.reason)).toEqual(["gcal:event-1"]);
+  });
+  it.each([
+    ["id do evento ainda não gravado", { google_event_id: null, status: "confirmed" }],
+    ["passado a outro profissional", { google_event_id: "novo", professional_id: "pro-b" }],
+  ])("a marca do Brizu reconhece o evento: %s", async (_caso, extra) => {
+    db.rows.appointments = [cancelado(extra)];
+    fetcher.mockResolvedValueOnce(page([marcado()]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(writes()).toHaveLength(0);
+    expect(new URL(String(fetcher.mock.calls[0][0])).searchParams.get("fields")).toContain(
+      "extendedProperties/private",
+    );
+  });
+  it.each([
+    ["de outra loja", { shop_id: "shop-b", google_event_id: "outro" }],
+    [
+      "copiada para outro horário",
+      { google_event_id: "outro", starts_at: "2026-10-02T10:00:00+00:00" },
+    ],
+  ])("marca %s não libera o horário", async (_caso, extra) => {
+    db.rows.appointments = [cancelado(extra)];
+    fetcher.mockResolvedValueOnce(page([marcado()]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks.map((r) => r.reason)).toEqual(["gcal:event-1"]);
   });
   it("preserves one stable primary key on repeat", async () => {
     fetcher.mockResolvedValueOnce(page([event()])).mockResolvedValueOnce(page([event()]));

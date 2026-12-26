@@ -153,6 +153,9 @@ async function assertCanManageAppointment(
   return autorizado;
 }
 
+/** Chamadas por conta e por minuto: cada uma escreve no Google do profissional. */
+const SINCRONIZACOES_POR_MINUTO = 30;
+
 export const syncAppointmentToGoogle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { appointmentId: string }) =>
@@ -164,6 +167,14 @@ export const syncAppointmentToGoogle = createServerFn({ method: "POST" })
       context.userId,
       data.appointmentId,
     );
+    // passou do teto: a fila de eventos do atendimento faz o mesmo trabalho em seguida
+    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
+    const limite = await checkRateLimit(
+      `google:sincronizar:conta:${context.userId}`,
+      SINCRONIZACOES_POR_MINUTO,
+      60,
+    );
+    if (!limite.allowed) return { ok: false, reason: "limite_por_minuto" };
     const { upsertEventForAppointment } = await import("./google-calendar.server");
     return upsertEventForAppointment(data.appointmentId, apt.shop_id);
   });

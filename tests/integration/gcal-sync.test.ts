@@ -136,6 +136,105 @@ describe("Google Calendar Appointment Sync", () => {
     expect(linhaA().google_event_id).toBeNull();
   });
 
+  it("cancelado: o espelho apaga o evento em vez de atualizar, e solta o id", async () => {
+    montar([agendamento({ status: "canceled", google_event_id: "evt-a" }), deOutraLoja()]);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toEqual({ ok: true });
+    expect(chamadasGoogle()).toEqual([[expect.stringContaining("/events/evt-a"), "DELETE"]]);
+    expect(linhaA().google_event_id).toBeNull();
+    expect(linhaB().google_event_id).toBe("evt-da-b");
+  });
+  it.each([404, 410])(
+    "cancelado e o evento já não existe no Google (%i): solta o id",
+    async (st) => {
+      montar([agendamento({ status: "canceled", google_event_id: "evt-a" })]);
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: st }));
+      expect(await upsertEventForAppointment("apt-a", "shop-a")).toEqual({ ok: true });
+      expect(linhaA().google_event_id).toBeNull();
+    },
+  );
+  it("cancelado sem evento: não fala com o Google", async () => {
+    montar([agendamento({ status: "canceled" })]);
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toEqual({ ok: true });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("reativado depois de cancelado: cria o evento de novo, com a marca do atendimento", async () => {
+    montar([agendamento({ status: "canceled", google_event_id: "evt-a" })]);
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "evt-novo" }), { status: 200 }));
+    await upsertEventForAppointment("apt-a", "shop-a");
+    linhaA().status = "confirmed";
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toMatchObject({ ok: true });
+    expect(chamadasGoogle().map(([, m]) => m)).toEqual(["DELETE", "POST"]);
+    expect(linhaA().google_event_id).toBe("evt-novo");
+    const corpo = JSON.parse(String((vi.mocked(fetch).mock.calls[1]![1] as RequestInit).body));
+    expect(corpo).toMatchObject({
+      status: "confirmed",
+      extendedProperties: { private: { brizu_agendamento: "apt-a" } },
+    });
+  });
+  it("cancelado ENQUANTO o evento nascia: o evento recém-criado é apagado", async () => {
+    vi.mocked(fetch)
+      .mockImplementationOnce(async () => {
+        linhaA().status = "canceled";
+        return new Response(JSON.stringify({ id: "evt-novo" }), { status: 200 });
+      })
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toEqual({ ok: true });
+    expect(chamadasGoogle().map(([, m]) => m)).toEqual(["POST", "DELETE"]);
+    expect(linhaA().google_event_id).toBeNull();
+  });
+  it("reativado ENQUANTO o evento era apagado: cria outro", async () => {
+    montar([agendamento({ status: "canceled", google_event_id: "evt-a" })]);
+    vi.mocked(fetch)
+      .mockImplementationOnce(async () => {
+        linhaA().status = "confirmed";
+        return new Response(null, { status: 204 });
+      })
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "evt-novo" }), { status: 200 }));
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toMatchObject({ ok: true });
+    expect(linhaA().google_event_id).toBe("evt-novo");
+  });
+  it.each(["no_show", "completed"])(
+    "%s: mantém o evento que existe e não cria outro",
+    async (st) => {
+      montar([agendamento({ status: st, google_event_id: "evt-a" })]);
+      vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "evt-a" }), { status: 200 }),
+      );
+      expect(await upsertEventForAppointment("apt-a", "shop-a")).toMatchObject({ ok: true });
+      expect(chamadasGoogle().map(([, m]) => m)).toEqual(["PATCH"]);
+      expect(linhaA().google_event_id).toBe("evt-a");
+
+      vi.mocked(fetch).mockClear();
+      montar([agendamento({ status: st })]);
+      expect(await upsertEventForAppointment("apt-a", "shop-a")).toMatchObject({ ok: true });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+  it("evento sumiu do Google com o atendimento de pé: cria outro, uma vez só", async () => {
+    montar([agendamento({ google_event_id: "evt-a" })]);
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "evt-novo" }), { status: 200 }));
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toMatchObject({ ok: true });
+    expect(chamadasGoogle().map(([, m]) => m)).toEqual(["PATCH", "POST"]);
+    expect(linhaA().google_event_id).toBe("evt-novo");
+  });
+  it.each([
+    ["outra exclusão chegou antes", null],
+    ["já reativado, com evento novo", "evt-novo"],
+  ])("exclusões ao mesmo tempo (%s): não fica incerta nem mexe no id atual", async (_n, atual) => {
+    montar([agendamento({ status: "canceled", google_event_id: "evt-a" })]);
+    vi.mocked(fetch).mockImplementationOnce(async () => {
+      linhaA().google_event_id = atual;
+      return new Response(null, { status: 410 });
+    });
+    expect(await deleteEventForAppointment("apt-a", "shop-a")).toEqual({ ok: true });
+    expect(linhaA().google_event_id).toBe(atual);
+  });
+
   it("id de agendamento de OUTRA loja: não acha, não chama o Google, não grava nada", async () => {
     // só existe o apt-a da loja A; quem chama em nome da loja B não o alcança
     montar([agendamento({ google_event_id: "evt-a" })]);
@@ -336,16 +435,14 @@ describe("Google Calendar Appointment Sync", () => {
     expect(linhaA().google_event_id).toBe("google-existing");
   });
 
-  it("apagar quando o evento gravado mudou no meio: o recibo não acha e fica incerto", async () => {
+  it("apagar quando o evento gravado mudou no meio: o antigo saiu, e o novo fica gravado", async () => {
     montar([agendamento({ google_event_id: "google-existing" }), deOutraLoja()]);
     vi.mocked(fetch).mockImplementation(async () => {
       // outro processo gravou um evento novo enquanto o Google apagava o antigo
       linhaA().google_event_id = "google-novo";
       return new Response(null, { status: 204 });
     });
-    await expect(deleteEventForAppointment("apt-a", "shop-a")).rejects.toBeInstanceOf(
-      OutboxDeliveryUncertainError,
-    );
+    expect(await deleteEventForAppointment("apt-a", "shop-a")).toEqual({ ok: true });
     expect(linhaA().google_event_id).toBe("google-novo");
   });
 

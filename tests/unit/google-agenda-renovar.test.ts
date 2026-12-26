@@ -556,7 +556,7 @@ describe("renovação dos canais do Google Agenda", () => {
     ]);
   });
 
-  it("evento que é um agendamento DESTE profissional e loja não vira bloqueio; o de outra loja ou cancelado vira", async () => {
+  it("evento que é um agendamento DESTE profissional e loja não vira bloqueio, nem o cancelado com o mesmo horário; o de outra loja, de outro profissional ou o cancelado que mudou de horário vira", async () => {
     const inicio = new Date(Date.now() + 86400_000).toISOString();
     const fim = new Date(Date.now() + 90000_000).toISOString();
     montar({
@@ -579,6 +579,16 @@ describe("renovação dos canais do Google Agenda", () => {
           professional_id: "p1",
           status: "canceled",
           google_event_id: "ev-cancelado",
+          starts_at: inicio,
+          ends_at: fim,
+        },
+        {
+          shop_id: "s1",
+          professional_id: "p1",
+          status: "canceled",
+          google_event_id: "ev-mudou-no-google",
+          starts_at: fim,
+          ends_at: new Date(Date.parse(fim) + 3600_000).toISOString(),
         },
       ],
     });
@@ -589,7 +599,13 @@ describe("renovação dos canais do Google Agenda", () => {
         etag: "e",
         timeZone: "America/Sao_Paulo",
         nextSyncToken: "s",
-        items: ["ev-meu", "ev-outra-loja", "ev-outro-prof", "ev-cancelado"].map(evento),
+        items: [
+          "ev-meu",
+          "ev-outra-loja",
+          "ev-outro-prof",
+          "ev-cancelado",
+          "ev-mudou-no-google",
+        ].map(evento),
       }),
     );
     const { reconcileCalendarEvents } = await import("@/lib/google/google-calendar.server");
@@ -598,7 +614,11 @@ describe("renovação dos canais do Google Agenda", () => {
       .sb!.chamadasRpc.filter((c) => c.nome === "brizu_aplicar_bloqueio_google")
       .map((c) => (c.args as Linha)._reason)
       .sort();
-    expect(bloqueados).toEqual(["gcal:ev-cancelado", "gcal:ev-outra-loja", "gcal:ev-outro-prof"]);
+    expect(bloqueados).toEqual([
+      "gcal:ev-mudou-no-google",
+      "gcal:ev-outra-loja",
+      "gcal:ev-outro-prof",
+    ]);
   });
 
   it("erro do banco ao reservar lança (a rota responde 503)", async () => {

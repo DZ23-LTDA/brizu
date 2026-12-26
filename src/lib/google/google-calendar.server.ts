@@ -94,18 +94,62 @@ type GCalEvent = {
   end?: { dateTime?: string; date?: string; timeZone?: string };
   startISO?: string;
   endISO?: string;
+  extendedProperties?: { private?: Record<string, unknown> };
 };
 
-// A loja é obrigatória: o agendamento só é lido dentro dela (o id sozinho é
-// global e serviria para alcançar outra loja se um chamador esquecesse a checagem).
+/**
+ * Marca gravada no evento criado pelo Brizu (propriedade privada, visível só na
+ * agenda do profissional): o id do atendimento. É por ela que a releitura
+ * reconhece um evento nosso que o banco ainda não ligou, ou não liga mais, ao
+ * atendimento deste profissional.
+ */
+const MARCA_DO_ATENDIMENTO = "brizu_agendamento";
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
+
+type ResultadoDoEvento = { ok: boolean; eventId?: string; reason?: string };
+
+/** Quantas vezes seguir uma situação que muda no meio antes de devolver à fila. */
+const PASSADAS_DA_SITUACAO = 3;
+const EVENTO_SUMIU = "evento_sumiu_do_google";
+
+/**
+ * Deixa o Google igual ao atendimento: cancelado sai da agenda; os demais são
+ * criados ou atualizados (reativar cria de novo). Falta e conclusão mantêm o
+ * evento, que é o registro do horário usado, e não criam um que não existia.
+ *
+ * A situação é relida depois de cada escrita: um cancelamento gravado enquanto
+ * o evento nascia não acharia o que apagar, e uma reativação durante a exclusão
+ * ficaria sem evento.
+ *
+ * A loja é obrigatória: o agendamento só é lido dentro dela (o id sozinho é
+ * global e serviria para alcançar outra loja se um chamador esquecesse a checagem).
+ */
 export async function upsertEventForAppointment(
   appointmentId: string,
   shopId: string,
-): Promise<{
-  ok: boolean;
-  eventId?: string;
-  reason?: string;
-}> {
+): Promise<ResultadoDoEvento> {
+  for (let passada = 0; passada < PASSADAS_DA_SITUACAO; passada++) {
+    const { cancelado, ...resultado } = await espelharAtendimento(appointmentId, shopId);
+    if (!resultado.ok) return resultado;
+    const agora = await supabaseAdmin
+      .from("appointments")
+      .select("status")
+      .eq("id", appointmentId)
+      .eq("shop_id", shopId)
+      .maybeSingle();
+    // erro comum: a fila repete, e repetir é seguro (PATCH ou exclusão do mesmo evento)
+    if (agora.error || !agora.data) throw new Error("google_upsert_situacao_nao_conferida");
+    if ((agora.data.status === "canceled") === cancelado) return resultado;
+  }
+  throw new Error("google_upsert_situacao_mudou");
+}
+
+async function espelharAtendimento(
+  appointmentId: string,
+  shopId: string,
+  /** false na segunda tentativa, depois de soltar um evento que sumiu do Google */
+  podeRecriar = true,
+): Promise<ResultadoDoEvento & { cancelado?: boolean }> {
   // sem loja, nada: chamador fora do tsc (script, rota nova) não vira "não achou" mudo
   if (!shopId?.trim()) return { ok: false, reason: "missing_shop" };
   const { data: apt, error } = await supabaseAdmin
@@ -118,6 +162,13 @@ export async function upsertEventForAppointment(
     .maybeSingle();
   if (error) return { ok: false, reason: "appointment_read_failed" };
   if (!apt) return { ok: false, reason: "appointment_not_found" };
+
+  const situacao = (apt as { status: string }).status;
+  if (situacao === "canceled")
+    return { ...(await deleteEventForAppointment(appointmentId, shopId)), cancelado: true };
+  const existing = (apt as { google_event_id: string | null }).google_event_id;
+  if (!existing && (situacao === "completed" || situacao === "no_show"))
+    return { ok: true, reason: "encerrado_sem_evento", cancelado: false };
 
   const tok = await getValidToken((apt as { professional_id: string }).professional_id);
   if (!tok) return { ok: false, reason: "no_token" };
@@ -132,9 +183,11 @@ export async function upsertEventForAppointment(
     description: [phone && `Tel: ${phone}`, notes].filter(Boolean).join("\n"),
     start: { dateTime: (apt as { starts_at: string }).starts_at },
     end: { dateTime: (apt as { ends_at: string }).ends_at },
+    // evento apagado no Google que ainda aceita alteração volta a valer
+    status: "confirmed",
+    extendedProperties: { private: { [MARCA_DO_ATENDIMENTO]: appointmentId } },
   };
 
-  const existing = (apt as { google_event_id: string | null }).google_event_id;
   const url = existing
     ? `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events/${encodeURIComponent(existing)}`
     : `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events`;
@@ -143,7 +196,7 @@ export async function upsertEventForAppointment(
   const feito = await operacaoRegistrada(
     (apt as { professional_id: string }).professional_id,
     tok.conexao,
-    async (): Promise<{ ok: boolean; eventId?: string; reason?: string }> => {
+    async (): Promise<ResultadoDoEvento> => {
       const res = await fetch(url, {
         method,
         headers: {
@@ -155,6 +208,8 @@ export async function upsertEventForAppointment(
       }).catch(() => {
         throw new OutboxDeliveryUncertainError("google_upsert_transport_failed");
       });
+      if (existing && (res.status === 404 || res.status === 410))
+        return { ok: false, reason: EVENTO_SUMIU };
       if (!res.ok) {
         logger.error("[gcal] event upsert failed", new Error("provider_request_failed"), {
           extra: { status: res.status },
@@ -239,7 +294,20 @@ export async function upsertEventForAppointment(
     },
   );
   if (feito === NAO_REGISTRADO) return { ok: false, reason: "desconectando" };
-  return feito;
+  if (feito.reason === EVENTO_SUMIU && existing && podeRecriar) {
+    // não existe mais nesta agenda: solta o id (só se ainda for ele) e cria outro
+    const solto = await supabaseAdmin
+      .from("appointments")
+      .update({ google_event_id: null })
+      .eq("id", appointmentId)
+      .eq("shop_id", shopId)
+      .eq("google_event_id", existing)
+      .select("id")
+      .maybeSingle();
+    if (solto.error) throw new Error("google_upsert_evento_sumido_nao_solto");
+    return espelharAtendimento(appointmentId, shopId, false);
+  }
+  return { ...feito, cancelado: false };
 }
 
 export async function deleteEventForAppointment(
@@ -295,8 +363,19 @@ export async function deleteEventForAppointment(
       .eq("google_event_id", eventId)
       .select("id")
       .maybeSingle();
-    if (receipt.error || !receipt.data)
+    if (receipt.error)
       throw new OutboxDeliveryUncertainError("google_delete_receipt_persistence_failed");
+    if (!receipt.data) {
+      // outra execução (a Sofia e a fila, por exemplo) já soltou o id, e pode ter recriado o evento
+      const atual = await supabaseAdmin
+        .from("appointments")
+        .select("google_event_id")
+        .eq("id", appointmentId)
+        .eq("shop_id", apt.shop_id)
+        .maybeSingle();
+      if (atual.error || !atual.data || atual.data.google_event_id === eventId)
+        throw new OutboxDeliveryUncertainError("google_delete_receipt_persistence_failed");
+    }
   } catch {
     throw new OutboxDeliveryUncertainError("google_delete_receipt_persistence_failed");
   }
@@ -610,7 +689,7 @@ async function reconcileComToken(
     showDeleted: "false",
     maxResults: "2500",
     fields:
-      "kind,etag,timeZone,nextSyncToken,nextPageToken,items(id,start,end,status,transparency)",
+      "kind,etag,timeZone,nextSyncToken,nextPageToken,items(id,start,end,status,transparency,extendedProperties/private)",
   });
   const events = new Map<string, GCalEvent>();
   const seenPages = new Set<string>();
@@ -725,21 +804,57 @@ async function reconcileComToken(
       throw new Error("calendar_blocks_ambiguous");
     existing.set(block.reason.slice(prefix.length), block.id);
   }
+  // Evento nosso nunca vira bloqueio "Agenda pessoal". Com atendimento em aberto
+  // ou encerrado neste profissional, o id basta. Nos outros casos (cancelado que
+  // ainda não saiu do Google, atendimento passado a outro profissional, id ainda
+  // não gravado) só vale com o MESMO horário do atendimento: se alguém mudou o
+  // horário no Google, ou copiou o evento, pode ser compromisso de verdade, e o
+  // bloqueio fica. Bloqueio criado antes por engano sai logo abaixo, como todo
+  // bloqueio sem evento pessoal correspondente.
   const ownEvents = new Set<string>();
+  const mesmoHorario = (evento: GCalEvent, apt: { starts_at: string; ends_at: string }) =>
+    evento.startISO !== undefined &&
+    evento.endISO !== undefined &&
+    Date.parse(evento.startISO) === Date.parse(apt.starts_at) &&
+    Date.parse(evento.endISO) === Date.parse(apt.ends_at);
   const eventIds = [...events.keys()];
   for (let offset = 0; offset < eventIds.length; offset += 100) {
+    // um id de evento pode estar em mais de um atendimento (sem índice único): lê com folga
     const result = await supabaseAdmin
       .from("appointments")
-      .select("google_event_id")
+      .select("google_event_id, status, starts_at, ends_at")
       .eq("shop_id", shopId)
       .eq("professional_id", professionalId)
-      .neq("status", "canceled")
       .in("google_event_id", eventIds.slice(offset, offset + 100))
-      .limit(101)
+      .limit(201)
       .abortSignal(sinal());
-    if (result.error || !Array.isArray(result.data) || result.data.length > 100)
+    if (result.error || !Array.isArray(result.data) || result.data.length > 200)
       throw new Error("calendar_appointments_read_failed");
-    for (const row of result.data) if (row.google_event_id) ownEvents.add(row.google_event_id);
+    for (const row of result.data) {
+      const evento = row.google_event_id ? events.get(row.google_event_id) : undefined;
+      if (evento && (row.status !== "canceled" || mesmoHorario(evento, row)))
+        ownEvents.add(evento.id);
+    }
+  }
+  const marcados = new Map<string, GCalEvent[]>();
+  for (const evento of events.values()) {
+    const marca = evento.extendedProperties?.private?.[MARCA_DO_ATENDIMENTO];
+    if (ownEvents.has(evento.id) || typeof marca !== "string" || !UUID.test(marca)) continue;
+    marcados.set(marca, [...(marcados.get(marca) ?? []), evento]);
+  }
+  const marcas = [...marcados.keys()];
+  for (let offset = 0; offset < marcas.length; offset += 100) {
+    const result = await supabaseAdmin
+      .from("appointments")
+      .select("id, starts_at, ends_at")
+      .eq("shop_id", shopId)
+      .in("id", marcas.slice(offset, offset + 100))
+      .abortSignal(sinal());
+    if (result.error || !Array.isArray(result.data))
+      throw new Error("calendar_appointments_read_failed");
+    for (const row of result.data)
+      for (const evento of marcados.get(row.id) ?? [])
+        if (mesmoHorario(evento, row)) ownEvents.add(evento.id);
   }
 
   // All provider and database reads completed before the first write.
