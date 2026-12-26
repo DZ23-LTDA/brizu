@@ -2,7 +2,7 @@
 -- Primeiro o app, depois este SQL: o app novo sem estas funções não marca nada pelo WhatsApp (o "sim" fica sem resposta).
 -- ATENÇÃO: o app anterior deixa o MODELO marcar, remarcar e cancelar sozinho. As propostas abertas se perdem; o cliente
 -- só precisa pedir de novo. As três funções abaixo voltam ao texto das 20261124002990, 20261124003143 e
--- 20261124003275 (a lista da anonimização).
+-- 20261124003276 (a lista da anonimização).
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
@@ -14,7 +14,7 @@ DECLARE
 BEGIN
   SELECT pg_catalog.string_agg(f.nome, ', ') INTO v_outras
     FROM (VALUES ('private.brizu_limpar_sofia_itens()', 'ad52779b4f285f282f7a354a475efee0'),
-                 ('private.lgpd_decisao_por_tabela()', '5e8520447a12549d5a643cfd56095f18'),
+                 ('private.lgpd_decisao_por_tabela()', '866535c679f564d28c313015c8dec100'),
                  ('public.lgpd_anonimizar_ficha(uuid,uuid)', '3eeeb7b92dd6a72be2f9a69d6774682f')) AS f(nome, resumo)
    WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
                       WHERE p.oid = pg_catalog.to_regprocedure(f.nome) AND pg_catalog.md5(p.prosrc) = f.resumo);
@@ -169,6 +169,7 @@ AS $$
     ('private.brizu_canais_de_aviso', 'client_id', 'apagar'),
     ('private.brizu_links_de_saida', 'client_id', 'apagar'),
     ('private.brizu_comprovantes_por_email', 'client_id', 'apagar'),
+    ('private.brizu_ficha_ligada', 'client_id', 'apagar'),
     ('private.brizu_r49_antes', 'client_id', 'apagar'),
     -- registro clínico, técnico ou de consentimento: imutável (guard_immutable),
     -- fica como está, ligado à ficha sem identificação (decisão (b) do
