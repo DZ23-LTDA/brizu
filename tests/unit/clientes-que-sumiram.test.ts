@@ -58,6 +58,36 @@ describe("mensagem de retorno", () => {
   });
 });
 
+describe("número parado (3279)", () => {
+  it("a mensagem sai sem o nome e sem o que se sabe das visitas", () => {
+    const texto = mensagemDeRetorno(cliente({ sem_nome: true }), loja);
+    expect(texto).toBe(
+      `Oi! Aqui é da Barbearia do Zé. Quer marcar um horário? ${buildPublicProfileUrl("do-ze")}\n\n` +
+        "Se preferir não receber mais mensagens, responda SAIR que a gente anota.",
+    );
+    expect(texto).not.toMatch(/Ana|Barba com|Rafa|60 dias/);
+  });
+
+  const duas = () => [cliente({ client_id: "c1" }), cliente({ client_id: "c2" })];
+  it("a leitura marca quem a equipe chama sem o nome", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: duas(), error: null })
+      .mockResolvedValueOnce({ data: ["c2"], error: null });
+    const { clientes } = await lerClientesQueSumiram("loja", null, { rpc } as never);
+    expect(clientes.map((c) => c.sem_nome)).toEqual([false, true]);
+  });
+
+  it("sem resposta sobre quem está parado, ninguém é chamado pelo nome", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: duas(), error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "fora" } });
+    const { clientes } = await lerClientesQueSumiram("loja", null, { rpc } as never);
+    expect(clientes.map((c) => c.sem_nome)).toEqual([true, true]);
+  });
+});
+
 describe("critério à vista", () => {
   it("ciclo próprio", () => {
     expect(criterio(cliente())).toBe("Costuma voltar a cada 30 dias.");

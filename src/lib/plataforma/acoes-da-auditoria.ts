@@ -45,6 +45,7 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "lgpd.pedido.recusado": { rotulo: "Pedido LGPD recusado", sensivel: false },
   "lgpd.pedido.anonimizado": { rotulo: "Ficha anonimizada", sensivel: true },
   "ficha.titular_confirmado": { rotulo: "Identidade da conta confirmada", sensivel: true },
+  "ficha.numero_confirmado": { rotulo: "Cadastro de número parado confirmado", sensivel: true },
   "ficha.titular_confirmacao_desfeita": {
     rotulo: "Confirmação de identidade desfeita",
     sensivel: true,

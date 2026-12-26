@@ -6,6 +6,7 @@
  * O costume é calculado aqui. Ao modelo (e ao provedor de IA) vão só os nomes
  * do serviço e do profissional e os horários novos: nada do histórico.
  */
+import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
@@ -89,6 +90,8 @@ export async function sugerirDeNovo(entrada: {
   // telefone sem ficha ou ambíguo: segue a conversa normal, sem encaminhar
   const { ficha } = await fichaPeloWhatsApp(entrada.shopId, entrada.telefone);
   if (!ficha) return { ok: false, error: "sem_historico" };
+  // número parado (3279): o "de sempre" pode ser de outra pessoa
+  if (await fichaAConferirDesde(ficha.id)) return { ok: false, error: "sem_historico" };
 
   const { data, error } = await supabaseAdmin
     .from("appointments")

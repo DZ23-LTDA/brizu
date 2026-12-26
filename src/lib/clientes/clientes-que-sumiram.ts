@@ -23,6 +23,8 @@ export type ClienteQueSumiu = {
   ultimo_servico: string | null;
   ultimo_profissional: string | null;
   conversa_id: string | null;
+  /** número parado: a mensagem sai sem o nome (3279) */
+  sem_nome?: boolean;
 };
 
 /** Onde a página seguinte começa: a última linha já mostrada. */
@@ -43,7 +45,13 @@ export async function lerClientesQueSumiram(
   });
   if (error) throw new Error("Não foi possível carregar os clientes que sumiram.");
   const lidos = (data ?? []) as ClienteQueSumiu[];
-  const clientes = lidos.slice(0, TAMANHO_DA_PAGINA_DE_SUMIDOS);
+  const pagina = lidos.slice(0, TAMANHO_DA_PAGINA_DE_SUMIDOS);
+  // na falha, todas saem sem o nome: a lista continua, e nenhum nome vai para quem não é
+  const semNome = await cliente.rpc("brizu_fichas_sem_nome_na_mensagem", {
+    _client_ids: pagina.map((c) => c.client_id),
+  });
+  const quais = new Set(semNome.error ? pagina.map((c) => c.client_id) : (semNome.data ?? []));
+  const clientes = pagina.map((c) => ({ ...c, sem_nome: quais.has(c.client_id) }));
   const ultimo = clientes.at(-1);
   return {
     clientes,
@@ -86,6 +94,14 @@ export function mensagemDeRetorno(
   c: ClienteQueSumiu,
   loja: { name: string; slug: string },
 ): string {
+  const sair = "Se preferir não receber mais mensagens, responda SAIR que a gente anota.";
+  // número parado: nem nome, nem o que se sabe das visitas de quem talvez seja outra pessoa
+  if (c.sem_nome) {
+    return (
+      `Oi! Aqui é da ${loja.name}. Quer marcar um horário? ` +
+      `${buildPublicProfileUrl(loja.slug)}\n\n${sair}`
+    );
+  }
   const primeiroNome = c.nome.trim().split(/\s+/)[0];
   const atendimento = ultimoAtendimento(c);
   const detalhe = atendimento ? ` (${atendimento})` : "";
@@ -93,6 +109,6 @@ export function mensagemDeRetorno(
     `Oi, ${primeiroNome}! Aqui é a equipe de ${loja.name}. ` +
     `Faz ${c.dias_desde_ultima} dias desde a sua última visita${detalhe}. ` +
     `Quer marcar o próximo horário? ${buildPublicProfileUrl(loja.slug)}\n\n` +
-    "Se preferir não receber mais mensagens, responda SAIR que a gente anota."
+    sair
   );
 }

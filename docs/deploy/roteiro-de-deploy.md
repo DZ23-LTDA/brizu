@@ -4057,3 +4057,24 @@ Quem marca com mais de 90 dias de antecedência sem conta perde o botão, não o
 - **Ordem:** a migração ANTES do app (o app novo chama duas funções novas; sem elas o lembrete sai sem nome e a Sofia
   não lista horários).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003278-desfaz-horario-de-quem-herdou.sql`.
+
+
+### 1.131 Ficha a conferir: número parado (migrações 003279 e 003407)
+
+Ficha sem movimento pelo número por mais de 90 dias, ou com o telefone trocado, fica "a conferir", tenha ou não conta
+no site (o que a própria conta marca pelo site não conta; no site e no app nada muda): pelo WhatsApp a Sofia não diz o nome, não mostra pontos, pacotes, histórico nem "o de sempre", e não
+consome sessão de pacote; a fila de espera e "clientes que sumiram" saem sem o nome. A pessoa agenda normalmente.
+A equipe confirma em Clientes, na ficha, em "Conferir identidade".
+
+- **Efeito no dia do deploy:** toda ficha antiga já parada entra em "a conferir" de uma vez, e reativar quem sumiu
+  passa a sair sem o nome.
+- **Ordem:** a migração ANTES do app (sem as funções novas o app trata toda ficha como a conferir).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003407-desfaz-anonimizacao-leva-o-numero.sql` e
+  `docs/deploy/rollback/20261124003279-desfaz-ficha-a-conferir.sql`, nesta ordem.
+  A tabela com as confirmações é apagada; os pacotes que não foram descontados continuam como estão.
+
+### 1.145 Anonimização leva o registro do número (migração 003407)
+
+Acrescenta `private.brizu_ficha_numero` à lista do que se apaga na anonimização, sem recriar a lista: falha se o
+trecho esperado não estiver lá ou se alguma linha sumir. Aplicar depois da 003279. Voltar atrás: o rollback dela
+(passo acima), antes do da 003279.

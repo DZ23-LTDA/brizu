@@ -67,6 +67,8 @@ import { TETOS_DA_IA, mesDoTeto } from "@/lib/sofia/teto-da-ia";
 import { contarUsoDaIa, podeTranscreverNaEntrada } from "@/lib/sofia/teto-da-ia.server";
 
 const TELEFONE = "5511988887777";
+/** null = ficha liberada (3279) */
+let paradaDesde: string | null = null;
 const NOME = "Maria Aparecida Souza";
 
 type Msg = { body: string; direction?: string; media_type?: string | null };
@@ -157,6 +159,10 @@ function montar(
     {
       rpc: {
         brizu_recurso_liberado: () => ({ data: true, error: null }),
+        brizu_fichas_a_conferir: () => ({
+          data: paradaDesde ? [{ client_id: "ficha-1", desde: paradaDesde }] : [],
+          error: null,
+        }),
         rate_limit_check: (args) => {
           if (estado.contadorFora) return { data: null, error: { message: "fora do ar" } };
           const { _key, _limit } = args as { _key: string; _limit: number };
@@ -180,6 +186,7 @@ const conversa: Msg[] = [
 ];
 
 beforeEach(() => {
+  paradaDesde = null;
   estado.pedidos.length = 0;
   estado.enviados.length = 0;
   estado.baldes.clear();
@@ -259,6 +266,42 @@ describe("o que vai ao provedor de IA", () => {
     const r = (await tools.get_customer_history!.execute({})) as { appointments: unknown[] };
     ocultos.clear();
     expect(r.appointments).toEqual([]);
+  });
+
+  it("número parado: conversa, horários, saldo e 'o de sempre' de antes não saem", async () => {
+    paradaDesde = "2026-12-02T10:01:00.000Z";
+    montar([
+      { body: "corte de sempre às terças", direction: "outbound" },
+      { body: "oi" },
+      { body: "quantos pontos eu tenho?" },
+    ]);
+    const aberto = estado.sb!.tabelas.appointments!.find((a) => a.id === "aberto")!;
+    aberto.created_at = "2026-08-01T10:00:00Z";
+    await sofiaBarberReply("loja-1", "conv-1");
+    const { system, messages, tools } = estado.pedidos[0]! as {
+      system: string;
+      messages: unknown;
+      tools: Record<string, { execute(a: unknown): unknown }>;
+    };
+    const texto = JSON.stringify({ system, messages });
+    expect(texto).not.toContain("corte de sempre");
+    expect(texto).not.toContain("Aparecida");
+    expect(texto).toContain("quantos pontos");
+    expect(await tools.get_customer_history!.execute({})).toEqual({ ok: true, appointments: [] });
+    expect(await tools.sugerir_de_novo!.execute({})).toEqual({
+      ok: false,
+      error: "sem_historico",
+    });
+    expect(await tools.get_loyalty_points!.execute({})).toEqual({
+      ok: false,
+      error: "saldo_a_confirmar",
+      message: "Para ver isso, preciso que a equipe confirme o seu cadastro. Já avisei por aqui.",
+    });
+    expect(estado.sb!.tabelas.whatsapp_conversations![0]).toMatchObject({
+      human_requested: true,
+      aviso_para_equipe:
+        "Conferir identidade: confirme o cadastro antes de contar pontos ou pacotes.",
+    });
   });
 
   it("o texto próprio da loja não desliga as regras de apresentação", async () => {

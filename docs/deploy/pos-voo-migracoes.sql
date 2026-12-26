@@ -1572,3 +1572,16 @@ select case
       from unnest(array['public.redeem_pre_registration_claim(text, uuid, text[])',
                         'public.redeem_shop_claim_invite(text, uuid, text[])']) r
   ) passo191;
+-- 145) TRAVA: a anonimização leva o registro do número (20261124003279 e 003407, roteiro itens 1.131 e 1.145).
+--      Dá ERRO se a regra do número parado falta, está aberta à API, ou se a tabela saiu da lista. Certo = "ok".
+select case
+         when regra and not api and lista then 'ok: ficha a conferir em vigor e na lista da anonimização'
+         else ('BLOQUEADOR numero: regra=' || regra || ' api=' || api || ' lista=' || lista)::int::text
+       end as resultado
+  from (
+    select to_regprocedure('public.brizu_fichas_a_conferir(uuid[])') is not null as regra,
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_fichas_a_conferir(uuid[])'), 'EXECUTE')
+             or has_function_privilege('authenticated', to_regprocedure('public.brizu_fichas_a_conferir(uuid[])'), 'EXECUTE'),
+             false) as api,
+           exists (select 1 from private.lgpd_decisao_por_tabela() d where d.tabela = 'private.brizu_ficha_numero') as lista
+  ) passo145;

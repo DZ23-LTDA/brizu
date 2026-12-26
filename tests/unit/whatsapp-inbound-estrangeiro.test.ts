@@ -8,6 +8,7 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   ficha: vi.fn(),
+  aConferir: vi.fn(async (_id: string | null): Promise<string | null> => null),
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -20,6 +21,10 @@ vi.mock("@/lib/sofia/sofia-trace.server", () => ({
 }));
 vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", () => ({
   fichaPeloWhatsApp: estado.ficha,
+}));
+
+vi.mock("@/lib/atendimento/ficha-a-conferir.server", () => ({
+  fichaAConferirDesde: estado.aConferir,
 }));
 
 import { processWhatsAppInbound } from "@/lib/atendimento/whatsapp-inbound.server";
@@ -76,6 +81,36 @@ describe("entrada do WhatsApp: remetente com o DDI", () => {
     expect(r).toEqual({ ok: true });
     expect(estado.ficha).toHaveBeenCalledWith(LOJA, "5579991234567");
     expect(conversas()[0]).toMatchObject({ phone: "5579991234567", client_id: "ficha-br-79" });
+  });
+});
+
+describe("entrada do WhatsApp: número parado (3279)", () => {
+  beforeEach(montar);
+  const achada = {
+    ficha: { id: "ficha-br-79", name: "Cliente de Aracaju" },
+    nacional: "79991234567",
+    podeCriar: false,
+    erro: null,
+  };
+  const entrar = () =>
+    processWhatsAppInbound({
+      from: "5579991234567",
+      to: "5511900000000",
+      external_id: "msg-parado",
+      body: "oi",
+    });
+
+  it("ficha liberada: sem nome do WhatsApp, a conversa leva o da ficha", async () => {
+    estado.ficha.mockResolvedValue(achada);
+    await entrar();
+    expect(conversas()[0]).toMatchObject({ contact_name: "Cliente de Aracaju" });
+  });
+
+  it("ficha a conferir: o nome de quem usava o número não vira o da conversa", async () => {
+    estado.ficha.mockResolvedValue(achada);
+    estado.aConferir.mockResolvedValueOnce("2026-12-01T00:00:00Z");
+    await entrar();
+    expect(conversas()[0]).toMatchObject({ contact_name: "5579991234567" });
   });
 });
 

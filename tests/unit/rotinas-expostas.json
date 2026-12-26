@@ -197,6 +197,13 @@
       "arquivo": "src/components/admin/fuso-da-loja.tsx"
     }
   },
+  "brizu_confirmar_numero_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
   "brizu_confirmar_presenca_do_cliente": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -444,6 +451,13 @@
       "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
     }
   },
+  "brizu_fichas_sem_nome_na_mensagem": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
+    }
+  },
   "brizu_financeiro_do_mes": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -628,6 +642,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
+    }
+  },
+  "brizu_numero_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
   },
   "brizu_pago_online_da_comanda": {

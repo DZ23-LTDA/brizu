@@ -1,5 +1,6 @@
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 
@@ -55,6 +56,9 @@ export async function processWhatsAppInbound(payload: {
   // 20261124002390: só 55 + número do Brasil; nada se ambíguo com ficha
   // estrangeira; o motivo de não achar fica registrado sem o número)
   const { ficha: client } = await fichaPeloWhatsApp(shopId, phoneRaw);
+  // número parado: o nome da ficha não vira o nome da conversa (3279)
+  const aConferir = await fichaAConferirDesde(client?.id ?? null);
+  const nomeDaFicha = aConferir ? null : client?.name;
 
   // Idempotent conversation upsert
   const { data: conv, error: convErr } = await supabaseAdmin
@@ -64,7 +68,7 @@ export async function processWhatsAppInbound(payload: {
         shop_id: shopId,
         phone,
         client_id: client?.id ?? null,
-        contact_name: payload.contact_name ?? client?.name ?? phone,
+        contact_name: payload.contact_name ?? nomeDaFicha ?? phone,
         status: "open",
       },
       { onConflict: "shop_id, phone" },

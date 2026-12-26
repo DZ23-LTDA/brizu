@@ -17016,6 +17016,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      brizu_confirmar_numero_da_ficha: { Args: { _client: string }; Returns: Json }
       brizu_criar_bloqueio_semanal: {
         Args: {
           _detalhe?: string
@@ -17085,6 +17086,14 @@ export type Database = {
         Args: { _ficha: string; _telefone: string }
         Returns: undefined
       }
+      brizu_fichas_a_conferir: {
+        Args: { _client_ids: string[] }
+        Returns: {
+          client_id: string
+          desde: string
+        }[]
+      }
+      brizu_fichas_sem_nome_na_mensagem: { Args: { _client_ids: string[] }; Returns: string[] }
       brizu_ja_usei_o_teste_gratis: { Args: never; Returns: boolean }
       brizu_google_sem_acesso: {
         Args: { _shop_id: string }
@@ -17235,6 +17244,7 @@ export type Database = {
           so_contatos: boolean
         }[]
       }
+      brizu_numero_da_ficha: { Args: { _client: string }; Returns: Json }
       brizu_resposta_a_conferir: {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
         Returns: boolean

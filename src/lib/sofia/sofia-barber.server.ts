@@ -42,6 +42,8 @@ import {
 } from "./sofia-proposta.server";
 import { atenderConfirmacao } from "./sofia-proposta-executar.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
+import { saldoSoDepoisDeConferir } from "./sofia-saldo-a-conferir.server";
+import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import {
   comoDado,
   nomeEmLinha,
@@ -303,6 +305,10 @@ export async function sofiaBarberReply(
   // com 55 posto por tamanho); ambíguo, sai e a Sofia segue sem ficha. Todo
   // caminho da Sofia (tela, rota interna, fila) passa por aqui
   c.client_id = await vinculoQueVale(shopId, c.id, c.phone, c.client_id);
+  // número parado (3279): quem escreve pode não ser a pessoa da ficha; nada de antes entra no turno
+  const aConferirDesde = await fichaAConferirDesde(
+    c.client_id ?? (await fichaPeloWhatsApp(shopId, c.phone)).ficha?.id ?? null,
+  );
 
   // 3. Histórico
   const { data: msgsRaw } = await supabaseAdmin
@@ -323,7 +329,15 @@ export async function sofiaBarberReply(
       created_at: string;
     }>,
     mensagemAlvo,
-  ).reverse();
+  )
+    .reverse()
+    // ao provedor não vai a conversa de quem usava o número antes; a mensagem atendida vai sempre
+    .filter(
+      (m, i, todas) =>
+        !aConferirDesde ||
+        i === todas.length - 1 ||
+        Date.parse(m.created_at) >= Date.parse(aConferirDesde),
+    );
   if (msgs.length === 0) return { ok: false, skipped: "no_messages" };
   if (msgs[msgs.length - 1].direction !== "inbound")
     return { ok: false, skipped: "last_not_inbound" };
@@ -791,7 +805,7 @@ export async function sofiaBarberReply(
         }
         const { data: hist } = await supabaseAdmin
           .from("appointments")
-          .select("id, starts_at, status, service_id, professional_id")
+          .select("id, starts_at, status, service_id, professional_id, created_at")
           .eq("client_id", c.client_id)
           .eq("shop_id", shopId)
           .in("status", ["pending", "confirmed"])
@@ -811,9 +825,13 @@ export async function sofiaBarberReply(
               status: string;
               service_id: string | null;
               professional_id: string | null;
+              created_at: string;
             }>
           )
             .filter((h) => !ocultos.has(h.id))
+            .filter(
+              (h) => !aConferirDesde || Date.parse(h.created_at) >= Date.parse(aConferirDesde),
+            )
             .map((h) => ({
               id: h.id,
               when: fmtDateBR(new Date(h.starts_at)),
@@ -833,6 +851,7 @@ export async function sofiaBarberReply(
           clientId = (await fichaPeloWhatsApp(shopId, c.phone)).ficha?.id ?? null;
         }
         if (!clientId) return { ok: true, points: 0, cashback_cents: 0, note: "cliente_novo" };
+        if (aConferirDesde) return saldoSoDepoisDeConferir(shopId, c.id);
         const { data: acc } = await supabaseAdmin
           .from("loyalty_accounts")
           .select("points, cashback_cents")

@@ -4,16 +4,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = {
   candidatos: [] as Array<{
     id: string;
-    clients: { name: string; phone: string } | null;
+    clients: { id: string; name: string; phone: string } | null;
     services: null;
   }>,
   status: new Map<string, string>(),
   enviados: [] as string[],
   textos: [] as string[],
   fuso: "America/Sao_Paulo" as string | null,
+  /** fichas com número parado (3279) */
+  aConferir: [] as string[],
   falharEnvioPara: null as string | null,
 };
 
+vi.mock("@/lib/atendimento/ficha-a-conferir.server", () => ({
+  fichasAConferir: async (ids: string[]) =>
+    new Map(ids.filter((i) => m.aConferir.includes(i)).map((i) => [i, "2026-12-01T00:00:00Z"])),
+}));
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
   sendText: async (a: { externalId: string; text: string }) => {
@@ -84,8 +90,8 @@ const VAGA = {
 describe("oferta da vaga para a lista de espera", () => {
   beforeEach(() => {
     m.candidatos = [
-      { id: "w1", clients: { name: "Ana", phone: "61981000001" }, services: null },
-      { id: "w2", clients: { name: "Bia", phone: "61981000002" }, services: null },
+      { id: "w1", clients: { id: "c1", name: "Ana", phone: "61981000001" }, services: null },
+      { id: "w2", clients: { id: "c2", name: "Bia", phone: "61981000002" }, services: null },
     ];
     m.status = new Map([
       ["w1", "waiting"],
@@ -95,6 +101,15 @@ describe("oferta da vaga para a lista de espera", () => {
     m.textos = [];
     m.fuso = "America/Sao_Paulo";
     m.falharEnvioPara = null;
+    m.aConferir = [];
+  });
+
+  it("número parado: a oferta sai sem o nome; os demais seguem com o nome", async () => {
+    m.aConferir = ["c1"];
+    await oferecerVagaParaListaDeEspera(VAGA);
+    expect(m.textos).toHaveLength(2);
+    expect(m.textos[0]).not.toContain("Ana");
+    expect(m.textos[1]).toContain("Bia");
   });
 
   it("oferece a cada candidato uma vez e marca como oferecido", async () => {

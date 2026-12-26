@@ -45,3 +45,27 @@ export async function minhasConfirmacoes(): Promise<Confirmacao[]> {
       : [];
   });
 }
+
+/** Número parado (3279): a ficha espera a equipe confirmar que o número continua sendo da mesma pessoa. */
+export type NumeroDaFicha = { aConferir: boolean; temPacote: boolean };
+
+export function lerNumero(bruto: unknown): NumeroDaFicha | null {
+  const o = objeto(bruto);
+  if (!o || typeof o.a_conferir !== "boolean") return null;
+  return { aConferir: o.a_conferir, temPacote: o.tem_pacote === true };
+}
+
+/** NULL = quem pergunta não pode editar a ficha (a tela não mostra nada). */
+export async function numeroDaFicha(fichaId: string) {
+  const { data, error } = await supabase.rpc("brizu_numero_da_ficha", { _client: fichaId });
+  if (error) throw error;
+  return lerNumero(data);
+}
+
+export async function confirmarNumeroDaFicha(fichaId: string) {
+  const { data, error } = await supabase.rpc("brizu_confirmar_numero_da_ficha", {
+    _client: fichaId,
+  });
+  if (error) throw error;
+  return lerNumero(data);
+}

@@ -1,5 +1,6 @@
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { logger } from "@/lib/infra/logger";
+import { fichasAConferir } from "@/lib/atendimento/ficha-a-conferir.server";
 import { ofertaDeVaga } from "@/lib/atendimento/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
@@ -27,7 +28,7 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
   const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
   let q = admin
     .from("barber_waiting_list")
-    .select("id, client_id, clients(name, phone), services(name)")
+    .select("id, client_id, clients(id, name, phone), services(name)")
     .eq("shop_id", vaga.shopId)
     .eq("status", "waiting")
     .lte("window_start", vaga.slotStart)
@@ -55,10 +56,16 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
   const { sendText } = await import("./atendimento/whatsapp-hub.server");
   let offered = 0;
   let falhas = 0;
+  // número parado: a oferta sai sem o nome (3279)
+  const semNome = await fichasAConferir(
+    (candidatos as unknown as Array<{ clients: { id: string } | null }>).flatMap((c) =>
+      c.clients ? [c.clients.id] : [],
+    ),
+  );
   for (const c of candidatos) {
     const linha = c as unknown as {
       id: string;
-      clients: { name: string; phone: string } | null;
+      clients: { id: string; name: string; phone: string } | null;
       services: { name: string } | null;
     };
     // a regra única do envio (F23, 20261124002390): ficha fora do padrão não
@@ -96,9 +103,11 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
     }
     if (!reservado) continue;
 
+    const aConferir = !!linha.clients && semNome.has(linha.clients.id);
     const texto = ofertaDeVaga({
-      nome: linha.clients?.name,
-      servico: linha.services?.name,
+      // nem o nome nem o serviço que talvez outra pessoa tenha pedido
+      nome: aConferir ? null : linha.clients?.name,
+      servico: aConferir ? null : linha.services?.name,
       quando,
     });
     try {
