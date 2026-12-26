@@ -2295,7 +2295,7 @@ qual pacote foi debitado: gravado na mesma transação da reserva e com o mesmo 
 Com o plano vencido, o banco recusava até confirmar, remarcar, receber e registrar falta do que já estava marcado: quem sofria
 era o cliente. Agora tudo que já existia pode ser encerrado: chegada, confirmação, falta, conclusão, cobrança, item e
 cancelamento de comanda aberta, sessão de pacote pago, desativar profissional. Remarcar vale para até 30 dias à frente ou até
-a data que já estava marcada, com o mesmo serviço e cliente. Agendar, abrir comanda avulsa e abrir caixa continuam parados.
+a data que já estava marcada, com o mesmo serviço e cliente. Agendar e abrir comanda avulsa continuam parados; o caixa abre a partir do item 1.135.
 Suspenso ou bloqueado pela plataforma não entra nas exceções. A função do item 1.88 passa a aceitar a desativação com o plano vencido;
 reativar continua exigindo plano.
 
@@ -2725,6 +2725,16 @@ vê. Ninguém é desativado sozinho. A plataforma vê o prazo em Licenças e Pla
 - **Ordem:** banco primeiro, app em seguida: o painel chama `brizu_aviso_de_excesso`.
 - **Depois:** passo 115 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003395-desfaz-plano-vencido-nao-comeca-nada.sql`.
+
+### 1.135 Plano vencido devolve o dinheiro do cliente (migração 003397, R64)
+
+Com o plano vencido, a dona não conseguia devolver no balcão, e a devolução em dinheiro ainda exigia um caixa que ela não
+podia abrir. Agora devolve, desfaz, abre e movimenta o caixa. Suspenso ou bloqueado pela plataforma continua sem isso, e
+deixa de poder "Ficar com o valor" de uma devolução que falhou; cancelar e devolver o que foi pago online segue liberado.
+
+- **Ordem:** depois da 003389, da 003156, da 003161 e da 003372. O app pode vir antes ou depois.
+- **Depois:** passo 135 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003397-desfaz-plano-vencido-devolve-ao-cliente.sql`.
 
 ## Etapa 2 — Abrir a janela
 

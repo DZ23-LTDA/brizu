@@ -8,6 +8,7 @@ import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
@@ -60,7 +61,10 @@ export function DevolucoesQueFalharam({
       _estorno_id: estornoId,
     });
     setResolvendo(null);
-    if (error) toast.error("Não foi possível registrar a sua decisão. Tente de novo.");
+    if (error)
+      toast.error(
+        mensagemDeErroParaTela(error, "Não foi possível registrar a sua decisão. Tente de novo."),
+      );
     else if (data) toast.success("Certo: o valor fica com o estabelecimento.");
     else toast.warning("Esta devolução já foi resolvida.");
     if (!error) reler();

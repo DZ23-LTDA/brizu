@@ -1381,3 +1381,14 @@ select case when abertas is null then 'ok: o plano vencido não começa nada'
          where has_function_privilege(r.papel, 'public.brizu_uso_das_licencas(timestamptz)', 'EXECUTE')
       ) o
   ) passo115;
+
+-- 135) TRAVA: com o plano vencido, o dinheiro do cliente volta (20261124003397). Dá ERRO e mostra a função que ainda recusa.
+--      Tudo certo = uma linha "ok".
+select case when erradas is null then 'ok: o plano vencido devolve ao cliente'
+            else ('BLOQUEADOR devolução: ' || erradas)::int::text end as resultado
+  from (
+    select string_agg(f.nome, ', ') as erradas
+      from unnest(array['brizu_devolver_no_balcao', 'brizu_desfazer_devolucao', 'brizu_abrir_caixa',
+                        'brizu_movimentar_caixa', 'brizu_ficar_com_o_valor']) as f(nome)
+     where (select p.prosrc from pg_proc p where p.oid = ('public.' || f.nome)::regproc) !~ 'private\.brizu_pode_encerrar'
+  ) passo135;

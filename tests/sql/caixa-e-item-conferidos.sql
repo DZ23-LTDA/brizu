@@ -99,7 +99,8 @@ DECLARE v uuid;
 BEGIN
   PERFORM pg_temp.igual('profissional não abre', pg_temp.caixa('prof', format('brizu_abrir_caixa(%L, 1000)', pg_temp.id('loja'))), '42501');
   PERFORM pg_temp.igual('recepção não abre em outra loja', pg_temp.caixa('recepcao', format('brizu_abrir_caixa(%L, 1000)', pg_temp.id('loja_b'))), '42501');
-  PERFORM pg_temp.igual('loja somente leitura não abre', pg_temp.caixa('recepcao', format('brizu_abrir_caixa(%L, 1000)', pg_temp.id('ro'))), '42501');
+  UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id('ro');
+  PERFORM pg_temp.igual('loja suspensa não abre', pg_temp.caixa('recepcao', format('brizu_abrir_caixa(%L, 1000)', pg_temp.id('ro'))), '42501');
   PERFORM pg_temp.igual('abertura negativa', pg_temp.caixa('recepcao', format('brizu_abrir_caixa(%L, -1)', pg_temp.id('loja'))), 'VALOR_INVALIDO');
   PERFORM pg_temp.igual('abertura sem valor', pg_temp.caixa('recepcao', format('brizu_abrir_caixa(%L, NULL)', pg_temp.id('loja'))), 'VALOR_INVALIDO');
   PERFORM pg_temp.igual('observação enorme', pg_temp.caixa('recepcao', format('brizu_abrir_caixa(%L, 1, repeat(''x'', 501))', pg_temp.id('loja'))), 'TEXTO_LONGO');
@@ -130,7 +131,7 @@ BEGIN
   PERFORM pg_temp.igual('profissional não movimenta', pg_temp.caixa('prof', format('brizu_movimentar_caixa(%L, ''sangria'', 5)', v)), '42501');
   PERFORM pg_temp.igual('caixa de outra loja', pg_temp.caixa('recepcao', format('brizu_movimentar_caixa(%L, ''sangria'', 5)', pg_temp.id('caixa_b'))), '42501');
   PERFORM pg_temp.igual('caixa que não existe responde igual', pg_temp.caixa('recepcao', format('brizu_movimentar_caixa(%L, ''sangria'', 5)', gen_random_uuid())), '42501');
-  PERFORM pg_temp.igual('loja somente leitura', pg_temp.caixa('recepcao', format('brizu_movimentar_caixa(%L, ''sangria'', 5)', pg_temp.id('caixa_ro'))), '42501');
+  PERFORM pg_temp.igual('loja suspensa', pg_temp.caixa('recepcao', format('brizu_movimentar_caixa(%L, ''sangria'', 5)', pg_temp.id('caixa_ro'))), '42501');
   PERFORM pg_temp.igual('fecha', pg_temp.tenta('recepcao', format('SELECT ok || '':'' || difference_cents FROM public.dz23_close_cash_session(%L, 900, NULL)', v)), 'true:0');
   PERFORM pg_temp.igual('sangria em caixa fechado', pg_temp.caixa('recepcao', format('brizu_movimentar_caixa(%L, ''sangria'', 5)', v)), 'CAIXA_FECHADO');
   PERFORM pg_temp.igual('nada entrou depois', (SELECT count(*)::text FROM public.cash_movements WHERE session_id = v), '2');

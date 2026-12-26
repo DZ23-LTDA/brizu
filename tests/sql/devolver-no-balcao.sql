@@ -360,17 +360,18 @@ BEGIN
   END LOOP;
 END $$;
 
--- 9) plano sem escrita: não devolve nem desfaz
+-- 9) suspenso pela plataforma: não devolve nem desfaz
 DO $$
 DECLARE k uuid := gen_random_uuid();
 BEGIN
-  PERFORM pg_temp.igual('antes do plano vencer', pg_temp.devolve('dona', 'b', 100, 'pix', k), 'ok');
-  UPDATE public.shops SET trial_ends_at = now() - interval '60 days' WHERE id = pg_temp.id('loja');
+  PERFORM pg_temp.igual('antes da suspensão', pg_temp.devolve('dona', 'b', 100, 'pix', k), 'ok');
+  -- o vencido devolve (plano-vencido-devolve-ao-cliente.sql); quem não pode é o suspenso
+  UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id('loja');
   PERFORM pg_temp.igual('a loja ficou só leitura', pg_temp.tenta('dona', format('SELECT public.dz23_can_write(%L)::text', pg_temp.id('loja'))), 'false');
-  PERFORM pg_temp.igual('devolver sem plano', pg_temp.devolve('dona', 'b', 100, 'pix'), '42501:shop_is_read_only');
-  PERFORM pg_temp.igual('desfazer sem plano', pg_temp.desfaz('dona', k), '42501:shop_is_read_only');
+  PERFORM pg_temp.igual('devolver suspenso', pg_temp.devolve('dona', 'b', 100, 'pix'), '42501:shop_is_read_only');
+  PERFORM pg_temp.igual('desfazer suspenso', pg_temp.desfaz('dona', k), '42501:shop_is_read_only');
   PERFORM pg_temp.igual('ler continua', left(pg_temp.ve('dona', 'b'), 5), 'true:');
-  UPDATE public.shops SET trial_ends_at = now() + interval '10 days' WHERE id = pg_temp.id('loja');
+  UPDATE public.shops SET suspensa_em = NULL WHERE id = pg_temp.id('loja');
 END $$;
 
 -- 10) anonimizar a ficha apaga o motivo; apagar a loja leva tudo, sem erro

@@ -130,6 +130,13 @@ describe("aviso de devolução que falhou", () => {
     expect(m.ok).toHaveBeenCalled();
   });
 
+  it("estabelecimento sem permissão de escrita: ficar com o valor diz o motivo", async () => {
+    m.decisao = { data: null, error: { message: "shop_is_read_only" } };
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ficar com o valor de Ana/ }));
+    await waitFor(() => expect(m.erro).toHaveBeenCalledWith(expect.stringContaining("plano")));
+  });
+
   it("a gerência vê o aviso e quem procurar, sem botão que o servidor recusaria", async () => {
     m.falhas = { data: [falha({ pode_devolver: false })], error: null };
     render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
