@@ -204,6 +204,38 @@ describe("inbox: o clique só enfileira", () => {
   });
 });
 
+describe("a mensagem já foi reenviada", () => {
+  it.each([
+    ["por outra pessoa", "user-2", "Esta mensagem já foi reenviada por outra pessoa da equipe."],
+    ["pela própria pessoa", "user-1", "Esta mensagem já foi reenviada."],
+    ["por quem não dá para saber", null, "Esta mensagem já foi reenviada."],
+  ])("%s", async (_caso, sent_by, frase) => {
+    const usuario = makeSupabaseMock(
+      {
+        whatsapp_conversations: [{ id: CONVERSA, shop_id: LOJA }],
+        whatsapp_messages: [
+          { id: MENSAGEM, conversation_id: CONVERSA, shop_id: LOJA, sent_by, body: "Olá!" },
+        ],
+      },
+      {
+        rpc: {
+          enqueue_whatsapp_reply: () => ({
+            data: null,
+            error: { code: "23505", message: "idempotency key conflict" },
+          }),
+          is_shop_staff: () => true,
+        },
+      },
+    );
+    await expect(
+      (sendWhatsAppReply as unknown as (a: unknown) => Promise<unknown>)({
+        data: { conversationId: CONVERSA, shopId: LOJA, clientRequestId: MENSAGEM, body: "Olá!" },
+        context: { supabase: usuario, userId: "user-1" },
+      }),
+    ).rejects.toThrow(new Error(frase));
+  });
+});
+
 describe("outbox: entrega com recibo", () => {
   it("só marca 'sent' com o recibo do provedor, sem retry interno do transporte", async () => {
     montar();

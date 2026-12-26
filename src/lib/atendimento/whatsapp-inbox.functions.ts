@@ -69,8 +69,20 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
     } as never);
     if (queueError) {
       // o id do reenvio é o mesmo para a equipe toda (id-do-reenvio.ts)
-      if (queueError.code === "23505")
-        throw new Error("Esta mensagem já foi reenviada por outra pessoa da equipe.");
+      if (queueError.code === "23505") {
+        const { data: reenviada } = await supabase
+          .from("whatsapp_messages")
+          .select("sent_by")
+          .eq("id", data.clientRequestId)
+          .eq("conversation_id", conv.id)
+          .eq("shop_id", conv.shop_id)
+          .maybeSingle();
+        throw new Error(
+          reenviada?.sent_by && reenviada.sent_by !== userId
+            ? "Esta mensagem já foi reenviada por outra pessoa da equipe."
+            : "Esta mensagem já foi reenviada.",
+        );
+      }
       throw new Error(queueError.message);
     }
 
