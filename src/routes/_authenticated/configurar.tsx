@@ -452,10 +452,10 @@ function PassoServicos({
     .map((r) => r.nome.toLowerCase())
     .join(", ");
   const [lista, setLista] = useState<ServicoEditavel[]>(() =>
-    sugestoesParaRamos(ramos).map((s, i) => ({
+    sugestoesParaRamos(ramos).map((s) => ({
       ...s,
-      marcado: i < 3,
-      precoTexto: centavosParaTexto(Math.round(s.preco * 100)),
+      marcado: false,
+      precoTexto: "",
     })),
   );
   const [salvando, setSalvando] = useState(false);
@@ -522,7 +522,7 @@ function PassoServicos({
         </h1>
         <p className="text-sm text-muted-foreground">
           {nomesRamos
-            ? `Separamos serviços comuns de ${nomesRamos}. Marque os seus e ajuste preço e tempo.`
+            ? `Separamos serviços comuns de ${nomesRamos}. Marque os seus, informe o preço e ajuste o tempo.`
             : "Adicione seus serviços com preço e tempo."}
         </p>
       </div>
@@ -584,17 +584,16 @@ function PassoServicos({
         variant="outline"
         className="w-full"
         onClick={() =>
-          setLista((l) => [
-            ...l,
-            { nome: "", duracao: 60, preco: 0, precoTexto: "", marcado: true },
-          ])
+          setLista((l) => [...l, { nome: "", duracao: 60, precoTexto: "", marcado: true }])
         }
       >
         <Plus className="mr-2 h-4 w-4" /> Adicionar outro serviço
       </Button>
       <Button className="w-full" onClick={salvar} disabled={salvando}>
         {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        Salvar {marcados.length} {marcados.length === 1 ? "serviço" : "serviços"}
+        {marcados.length === 0
+          ? "Salvar serviços"
+          : `Salvar ${marcados.length} ${marcados.length === 1 ? "serviço" : "serviços"}`}
       </Button>
     </section>
   );

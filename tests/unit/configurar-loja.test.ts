@@ -48,7 +48,8 @@ describe("assistente: serviços sugeridos", () => {
       for (const s of lista) {
         expect(s.nome.length).toBeGreaterThanOrEqual(2);
         expect(s.duracao).toBeGreaterThanOrEqual(5);
-        expect(s.preco).toBeGreaterThanOrEqual(0);
+        // preço de mercado inventado por nós não entra na tabela de ninguém
+        expect(Object.keys(s)).toEqual(["nome", "duracao"]);
       }
     }
   });

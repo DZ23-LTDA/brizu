@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // salvar, pelo leitor de dinheiro só com inteiros. A RPC recebe reais (centavos / 100).
 
 const mocks = vi.hoisted(() => ({
+  ramos: [] as string[],
   componente: null as null | (() => ReactNode),
   criar: vi.fn(),
   erro: vi.fn(),
@@ -47,7 +48,7 @@ vi.mock("@/integrations/supabase/client", () => ({
                 id: "shop-a",
                 name: "Loja A",
                 slug: "loja-a",
-                ramos: [],
+                ramos: mocks.ramos,
                 phone: null,
                 address: null,
                 city: null,
@@ -81,21 +82,22 @@ await import("@/routes/_authenticated/configurar");
 beforeEach(() => {
   mocks.criar.mockReset().mockResolvedValue({ ok: true, criados: 1 });
   mocks.erro.mockReset();
+  mocks.ramos = [];
 });
 afterEach(cleanup);
 
-/** Vai ao passo dos serviços, apaga as sugestões e deixa um serviço só com o preço digitado. */
-async function servicoComPreco(digitado: string) {
+async function irAosServicos() {
   const Tela = mocks.componente!;
   render(<Tela />);
   const continuar = await screen.findByRole("button", { name: "Continuar" });
   await waitFor(() => expect((continuar as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(continuar);
   await screen.findByRole("heading", { name: /o que você oferece/i });
-  // desmarca o que vier sugerido e cria um serviço novo
-  for (const caixa of screen.queryAllByRole("checkbox")) {
-    if ((caixa as HTMLInputElement).checked) fireEvent.click(caixa);
-  }
+}
+
+/** Cria um serviço só, com o preço digitado. */
+async function servicoComPreco(digitado: string) {
+  await irAosServicos();
   fireEvent.click(screen.getByRole("button", { name: /adicionar outro serviço/i }));
   const nomes = screen.getAllByLabelText("Nome do serviço");
   fireEvent.change(nomes[nomes.length - 1]!, { target: { value: "Corte" } });
@@ -104,6 +106,34 @@ async function servicoComPreco(digitado: string) {
   fireEvent.change(preco, { target: { value: digitado } });
   return preco;
 }
+
+describe("Assistente: sugestões do ramo", () => {
+  it("nada vem marcado nem com preço: salvar sem escolher não cria serviço", async () => {
+    mocks.ramos = ["nails"];
+    await irAosServicos();
+    const caixas = screen.getAllByRole("checkbox") as HTMLInputElement[];
+    expect(caixas.length).toBeGreaterThan(3);
+    expect(caixas.filter((c) => c.checked)).toEqual([]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Salvar serviços" }));
+    });
+    expect(mocks.erro).toHaveBeenCalledWith("Marque pelo menos um serviço.");
+    expect(mocks.criar).not.toHaveBeenCalled();
+  });
+
+  it("a sugestão marcada traz a duração e pede o preço", async () => {
+    mocks.ramos = ["nails"];
+    await irAosServicos();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Oferecer Manicure" }));
+    expect((screen.getByLabelText("Preço (R$)") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Tempo (min)") as HTMLInputElement).value).toBe("45");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Salvar 1 serviço" }));
+    });
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/^Informe o preço de "Manicure"/);
+    expect(mocks.criar).not.toHaveBeenCalled();
+  });
+});
 
 describe("Assistente: preço dos serviços", () => {
   it.each([

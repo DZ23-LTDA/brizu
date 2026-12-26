@@ -36,7 +36,11 @@ import {
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
 import { lerSituacaoDeVinculos } from "@/lib/loja/ler-vinculos-de-servicos";
-import { exemploDeServicos } from "@/lib/loja/servicos-sugeridos";
+import {
+  exemploDeServicos,
+  sugestoesParaRamos,
+  type ServicoSugerido,
+} from "@/lib/loja/servicos-sugeridos";
 
 export const Route = createFileRoute("/_authenticated/admin/servicos")({
   component: ServicesPage,
@@ -63,6 +67,8 @@ function ServicesPage() {
   const [erroLista, setErroLista] = useState<string | null>(null);
   const listaFalhou = erroLista !== null && erroLista === (shop?.id ?? null);
   const [editing, setEditing] = useState<Service | null>(null);
+  // a sugestão tocada na lista vazia: só preenche o formulário, nada é gravado antes de "Salvar"
+  const [sugestao, setSugestao] = useState<ServicoSugerido | null>(null);
   const [consumptionService, setConsumptionService] = useState<Service | null>(null);
   const [vinculando, setVinculando] = useState<Service | null>(null);
   const [open, setOpen] = useState(false);
@@ -88,6 +94,7 @@ function ServicesPage() {
     setLojaDosDialogos(shop?.id ?? null);
     setOpen(false);
     setEditing(null);
+    setSugestao(null);
     setConsumptionService(null);
     setVinculando(null);
   }
@@ -144,7 +151,10 @@ function ServicesPage() {
           open={open}
           onOpenChange={(o) => {
             setOpen(o);
-            if (!o) setEditing(null);
+            if (!o) {
+              setEditing(null);
+              setSugestao(null);
+            }
           }}
         >
           {canEditServices && (
@@ -162,9 +172,11 @@ function ServicesPage() {
               shopId={shop?.id ?? null}
               ramos={shop?.ramos}
               initial={editing}
+              sugestao={sugestao}
               onSaved={() => {
                 setOpen(false);
                 setEditing(null);
+                setSugestao(null);
                 refazerAvisos();
                 load();
               }}
@@ -188,9 +200,13 @@ function ServicesPage() {
           onTentar={() => void load()}
         />
       ) : rows.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">
-          Nenhum serviço cadastrado.
-        </Card>
+        <SemServicos
+          sugestoes={canEditServices ? sugestoesParaRamos(shop?.ramos ?? []) : []}
+          onEscolher={(s) => {
+            setSugestao(s);
+            setOpen(true);
+          }}
+        />
       ) : (
         <>
           {vinculos.carregando && (
@@ -665,16 +681,53 @@ function ConsumptionTemplateForm({
   );
 }
 
+function SemServicos({
+  sugestoes,
+  onEscolher,
+}: {
+  /** vazias para quem não pode cadastrar */
+  sugestoes: readonly ServicoSugerido[];
+  onEscolher: (s: ServicoSugerido) => void;
+}) {
+  return (
+    <Card className="p-8 text-center text-sm text-muted-foreground">
+      <p>Nenhum serviço cadastrado ainda.</p>
+      {sugestoes.length > 0 && (
+        <>
+          <p className="mt-1">
+            Toque em uma sugestão para preencher o nome e a duração. O preço é você quem define.
+          </p>
+          <ul className="mt-4 flex flex-wrap justify-center gap-2">
+            {sugestoes.map((s) => (
+              <li key={s.nome}>
+                <Button
+                  variant="outline"
+                  className="h-auto min-h-11 whitespace-normal text-foreground"
+                  onClick={() => onEscolher(s)}
+                >
+                  {s.nome} · {s.duracao} min
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}
+
 function ServiceForm({
   shopId,
   ramos,
   initial,
+  sugestao,
   onSaved,
 }: {
   shopId: string | null;
   /** shops.ramos: de onde sai o exemplo da categoria */
   ramos: string[] | null | undefined;
   initial: Service | null;
+  sugestao: ServicoSugerido | null;
   onSaved: () => void;
 }) {
   const {
@@ -684,10 +737,11 @@ function ServiceForm({
   } = useForm<ServiceInput>({
     resolver: zodResolver(serviceSchema),
     defaultValues: {
-      name: initial?.name ?? "",
+      name: initial?.name ?? sugestao?.nome ?? "",
       category: initial?.category ?? "",
-      price: initial?.price ?? 0,
-      duration_minutes: initial?.duration_minutes ?? 30,
+      // vazio no serviço novo: o zero pronto virava serviço grátis para quem não reparasse
+      price: initial?.price,
+      duration_minutes: initial?.duration_minutes ?? sugestao?.duracao ?? 30,
       commission_pct: initial?.commission_pct ?? 0,
       active: initial?.active ?? true,
       public_visible: initial?.public_visible ?? true,
@@ -816,8 +870,15 @@ function ServiceForm({
             id="service-price"
             type="number"
             step="0.01"
+            aria-invalid={Boolean(errors.price)}
+            aria-describedby={errors.price ? "service-price-erro" : undefined}
             {...register("price", { valueAsNumber: true })}
           />
+          {errors.price && (
+            <p id="service-price-erro" className="text-xs text-destructive">
+              {errors.price.message}
+            </p>
+          )}
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="service-duration">Duração (min)</Label>

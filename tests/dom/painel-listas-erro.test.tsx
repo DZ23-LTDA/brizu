@@ -4,7 +4,7 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Profissionais e Serviços (PLANO-BRIZU 2.3b): a lista que não carregava virava
-// "Nenhum profissional cadastrado ainda." / "Nenhum serviço cadastrado." (com só
+// "Nenhum profissional cadastrado ainda." / "Nenhum serviço cadastrado ainda." (com só
 // um aviso passageiro); Serviços dizia "sem permissão" enquanto o papel ainda
 // carregava.
 
@@ -131,7 +131,7 @@ describe.each([
     "Serviços",
     () => Servicos,
     "Não foi possível carregar os serviços.",
-    "Nenhum serviço cadastrado.",
+    "Nenhum serviço cadastrado ainda.",
   ],
 ] as const)("%s", (_nome, tela, mensagemErro, mensagemVazio) => {
   it("lista que não carrega: aviso com Tentar de novo, nunca o estado vazio", async () => {
