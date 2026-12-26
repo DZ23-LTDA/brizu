@@ -261,6 +261,9 @@ const USUARIO = new Map([
   // caixa-e-item-conferidos: caixa só pelas funções, item com conta que fecha e preço mudado no
   // balcão registrado para a gestão (20261124003372)
   ["tests/sql/caixa-e-item-conferidos.sql", "supabase_admin"],
+  // excluir-cadastro-usado-em-comanda: serviço e produto vendidos saem do cadastro sem mudar a venda
+  // (20261124003374)
+  ["tests/sql/excluir-cadastro-usado-em-comanda.sql", "supabase_admin"],
   // limpeza-baldes-de-horarios: a rotina apaga só os contadores velhos do limite da
   // consulta de horários e é só do servidor (20261124002820)
   ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],

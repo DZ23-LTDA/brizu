@@ -2443,6 +2443,18 @@ do registro; o dia continua livre.
 - **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003372-desfaz-caixa-e-item-conferidos.sql`. O
   registro de preço do cadastro e de quem incluiu é apagado: exporte antes, se precisar dele.
 
+### 1.79 Excluir serviço ou produto já vendido (migração 003374)
+
+A dona não conseguia excluir um serviço ou produto que já tinha entrado numa comanda fechada ou cancelada: aparecia um
+erro. Agora a exclusão passa, e a venda fica como foi: nome, preço, total e financeiro não mudam. Serviço que tem
+agendamento continua protegido, como hoje.
+
+- **Antes do push:** nada a conferir.
+- **Ordem:** qualquer uma. O app não muda.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003374-desfaz-excluir-cadastro-usado-em-comanda.sql`. Volta o erro ao
+  excluir; nenhum dado muda.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo
