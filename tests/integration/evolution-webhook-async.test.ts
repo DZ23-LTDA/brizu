@@ -756,6 +756,40 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     });
   });
 
+  it("messages.delete sem o id da mensagem avisa no registro e não apaga nada", async () => {
+    const { logger } = await import("@/lib/infra/logger");
+    const warn = vi.spyOn(logger, "warn");
+    const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
+    const handler = (
+      mod.Route.options as unknown as {
+        server: {
+          handlers: {
+            POST: (ctx: { request: Request; params: { instanceId: string } }) => Promise<Response>;
+          };
+        };
+      }
+    ).server.handlers.POST;
+    const request = new Request("http://localhost/api/public/evolution-webhook/dz23_shop1", {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: mockSecret },
+      body: JSON.stringify({
+        event: "messages.delete",
+        instance: "dz23_shop1",
+        apikey: mockSecret,
+        data: { remoteJid: "5511999999999@s.whatsapp.net", fromMe: false, status: "DELETED" },
+      }),
+    });
+
+    const response = await handler({ request, params: { instanceId: "dz23_shop1" } });
+
+    // reenviar o mesmo corpo não traria o id: responde 200 e deixa o aviso
+    expect(response.status).toBe(200);
+    expect(rpcCalls).toEqual([]);
+    expect(warn).toHaveBeenCalledWith("[evolution-webhook] messages.delete sem id da mensagem", {
+      shopId: "shop-1",
+    });
+  });
+
   it("atualiza entrega quando a Evolution envia keyId no payload real de messages.update", async () => {
     const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
     const handler = (

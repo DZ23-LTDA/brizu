@@ -92,7 +92,8 @@ BEGIN
            jsonb_build_object('version', 1, 'bucket', 'whatsapp-media', 'shopId', v_loja, 'path', v_caminho)::text, 'utf8'),
            'base64'), E'\n', ''), '+/', '-_'), '=')
    WHERE id = m[6];
-  UPDATE public.whatsapp_conversations SET last_message_preview = 'SEGREDO 6', ai_memory_summary = 'com o segredo'
+  -- a prévia da última mensagem nem sempre é o começo do texto (link mascarado, reticências)
+  UPDATE public.whatsapp_conversations SET last_message_preview = 'resumo do SEGREDO 6…', ai_memory_summary = 'com o segredo'
    WHERE id = v_conv;
   IF public.brizu_apagar_mensagem_para_todos(v_loja, 'prova3369-6') <> 1 THEN RAISE EXCEPTION '4: não achou a mensagem'; END IF;
   SELECT * INTO c FROM public.whatsapp_messages WHERE id = m[6];
@@ -116,6 +117,15 @@ BEGIN
   IF public.brizu_apagar_mensagem_para_todos(gen_random_uuid(), 'prova3369-1') <> 0
      OR (SELECT body FROM public.whatsapp_messages WHERE id = m[1]) IS NULL THEN
     RAISE EXCEPTION '4: apagou mensagem de outro estabelecimento';
+  END IF;
+  -- apagada uma antiga, a prévia da mais nova fica
+  INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, body, external_id, created_at)
+  VALUES (v_conv, v_loja, 'outbound', 'SEGREDO velho', 'prova3369-velha', now() - interval '1 hour'),
+         (v_conv, v_loja, 'outbound', 'mensagem nova', 'prova3369-nova', now() + interval '1 minute');
+  UPDATE public.whatsapp_conversations SET last_message_preview = 'mensagem nova' WHERE id = v_conv;
+  PERFORM public.brizu_apagar_mensagem_para_todos(v_loja, 'prova3369-velha');
+  IF (SELECT last_message_preview FROM public.whatsapp_conversations WHERE id = v_conv) <> 'mensagem nova' THEN
+    RAISE EXCEPTION '4: apagar uma antiga mexeu na prévia da mais nova';
   END IF;
 
   v_pedido := pg_temp.envio(v_loja, m[7], 'DEAD_LETTER');
@@ -145,7 +155,9 @@ VALUES (:'conv', :'loja', 'inbound', 'SEGREDO-APAGADA', 'prova3369-exp') RETURNI
 INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, body, external_id)
 VALUES (:'conv', :'loja', 'inbound', 'SEGREDO-DA-FICHA', 'prova3369-ficha') RETURNING id AS msg2 \gset
 SELECT position('SEGREDO-APAGADA' in public.exportar_dados_do_titular(:'titular', '203.0.113.9', 'teste/1.0')::text) AS antes \gset
-SELECT set_config('prova.antes', :'antes', true), set_config('prova.msg', :'msg', true), set_config('prova.msg2', :'msg2', true),
+SELECT gen_random_uuid() AS excluida, gen_random_uuid() AS pedido_conta \gset
+INSERT INTO auth.users (id, email) VALUES (:'excluida', 'prova-3369-' || :'excluida' || '@teste.invalid');
+SELECT set_config('prova.excluida', :'excluida', true), set_config('prova.antes', :'antes', true), set_config('prova.msg', :'msg', true), set_config('prova.msg2', :'msg2', true),
        set_config('prova.ficha', :'ficha', true), set_config('prova.titular', :'titular', true);
 
 SAVEPOINT backup;
@@ -161,6 +173,12 @@ END $$;
 INSERT INTO public.lgpd_pedidos_titular (user_id, shop_id, loja_nome, client_id, prazo_em)
 VALUES (:'titular', :'loja', 'Prova', :'ficha', now() + interval '15 days') RETURNING id AS pedido \gset
 SELECT public.lgpd_anonimizar_ficha(:'dono', :'pedido');
+INSERT INTO public.account_deletion_requests (id, user_id, tipo)
+VALUES (:'pedido_conta', :'excluida', 'imediata');
+SELECT public.excluir_conta_de_cliente(:'excluida', :'pedido_conta');
+-- quem desistiu não entra na lista
+INSERT INTO public.account_deletion_requests (user_id, tipo, status, desistencia, completed_at)
+VALUES (:'titular', 'pendente', 'cancelada', 'desistiu', now());
 SELECT private.brizu_exportar_apagamentos(now() - interval '1 hour')::text AS lista \gset
 ROLLBACK TO SAVEPOINT backup;
 
@@ -172,11 +190,31 @@ BEGIN
   IF (SELECT body FROM public.whatsapp_messages WHERE id = current_setting('prova.msg')::uuid) IS DISTINCT FROM 'SEGREDO-APAGADA' THEN
     RAISE EXCEPTION '8: o "backup" não devolveu o texto; o ensaio não prova nada';
   END IF;
-  IF current_setting('prova.lista') ~ 'SEGREDO|61900003370|Titular' THEN
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = current_setting('prova.excluida')::uuid) THEN
+    RAISE EXCEPTION '8: o "backup" não devolveu a conta; o ensaio não prova nada';
+  END IF;
+  IF current_setting('prova.lista') ~ 'SEGREDO|61900003370|Titular|@teste' THEN
     RAISE EXCEPTION '8: a lista exportada leva dado pessoal';
+  END IF;
+  IF (current_setting('prova.lista')::jsonb -> 'contas')::text ~ current_setting('prova.titular')
+     OR (current_setting('prova.lista')::jsonb -> 'contas')::text !~ current_setting('prova.excluida') THEN
+    RAISE EXCEPTION '8: a lista tem de levar a conta excluída (mesmo a apagada na hora) e não a de quem desistiu';
   END IF;
   r := private.brizu_reaplicar_apagamentos(current_setting('prova.lista')::jsonb);
   IF jsonb_array_length(r -> 'falhas') <> 0 THEN RAISE EXCEPTION '8: reaplicação com falhas: %', r; END IF;
+  IF EXISTS (SELECT 1 FROM auth.users WHERE id = current_setting('prova.excluida')::uuid) THEN
+    RAISE EXCEPTION '8: a conta excluída voltou e continua (%)', r;
+  END IF;
+  -- na cópia antiga a pessoa ainda tinha estabelecimento: não sai sozinha, e a restauração acusa
+  r := private.brizu_reaplicar_apagamentos(jsonb_build_object('contas', jsonb_build_array(jsonb_build_object(
+         'pedido_id', gen_random_uuid(), 'tipo', 'pendente',
+         'user_id', (SELECT owner_id FROM public.shops ORDER BY created_at LIMIT 1))),
+         'mensagens', '[]'::jsonb, 'fichas', '[]'::jsonb));
+  IF r -> 'falhas' -> 0 ->> 'erro' IS DISTINCT FROM 'loja'
+     OR NOT EXISTS (SELECT 1 FROM auth.users WHERE id = (SELECT owner_id FROM public.shops ORDER BY created_at LIMIT 1)) THEN
+    RAISE EXCEPTION '8: dona de estabelecimento tinha de ficar em falhas (%)', r;
+  END IF;
+  r := private.brizu_reaplicar_apagamentos(current_setting('prova.lista')::jsonb);
   IF EXISTS (SELECT 1 FROM public.whatsapp_messages
               WHERE id IN (current_setting('prova.msg')::uuid, current_setting('prova.msg2')::uuid) AND body ~ 'SEGREDO') THEN
     RAISE EXCEPTION '8: o texto continua depois de reaplicar (%)', r;

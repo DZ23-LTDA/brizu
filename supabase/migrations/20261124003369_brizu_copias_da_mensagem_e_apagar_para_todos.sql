@@ -118,7 +118,7 @@ DECLARE
 BEGIN
   IF _shop_id IS NULL OR coalesce(_external_id, '') = '' THEN RETURN 0; END IF;
   FOR _m IN
-    SELECT m.id, m.conversation_id, m.body, m.media_url FROM public.whatsapp_messages m
+    SELECT m.id, m.conversation_id, m.body, m.media_url, m.created_at FROM public.whatsapp_messages m
      WHERE m.shop_id = _shop_id AND m.external_id = _external_id AND m.apagada_em IS NULL
        FOR UPDATE
   LOOP
@@ -141,8 +141,12 @@ BEGIN
     -- a prévia e o resumo da IA podem repetir o texto apagado
     UPDATE public.whatsapp_conversations
        SET ai_memory_summary = NULL,
-           last_message_preview = CASE WHEN _m.body IS NOT NULL AND starts_with(_m.body, rtrim(last_message_preview, '…'))
-                                       THEN 'Mensagem apagada' ELSE last_message_preview END
+           -- na última mensagem a prévia sai sempre: ela nem sempre é o começo do texto
+           last_message_preview = CASE
+             WHEN NOT EXISTS (SELECT 1 FROM public.whatsapp_messages n
+                               WHERE n.conversation_id = _m.conversation_id AND n.created_at > _m.created_at)
+               OR starts_with(_m.body, rtrim(last_message_preview, '…'))
+             THEN 'Mensagem apagada' ELSE last_message_preview END
      WHERE id = _m.conversation_id;
     UPDATE public.whatsapp_message_logs SET payload = '{}', error = NULL WHERE message_id = _m.id;
     _n := _n + 1;
@@ -178,6 +182,9 @@ CREATE FUNCTION private.brizu_exportar_apagamentos(_desde timestamptz) RETURNS j
     AS $$
   SELECT jsonb_build_object(
     'desde', _desde,
+    'contas', coalesce((SELECT jsonb_agg(jsonb_build_object('pedido_id', a.id, 'user_id', a.user_id, 'tipo', a.tipo))
+                          FROM public.account_deletion_requests a
+                         WHERE a.status = 'concluida' AND a.completed_at >= _desde), '[]'),
     'mensagens', coalesce((SELECT jsonb_agg(jsonb_build_object('shop_id', m.shop_id, 'external_id', m.external_id))
                              FROM public.whatsapp_messages m WHERE m.apagada_em >= _desde), '[]'),
     'fichas', coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -197,11 +204,39 @@ DECLARE
   _pedido uuid;
   _ator uuid;
   _loja record;
+  _conta uuid;
+  _resultado text;
+  _contas integer := 0;
   _mensagens integer := 0;
   _fichas integer := 0;
   _vencidas integer;
   _falhas jsonb := '[]';
 BEGIN
+  -- contas primeiro: apagar a conta abre de novo, sozinho, o pedido nas fichas dela
+  FOR _i IN SELECT * FROM jsonb_array_elements(_lista -> 'contas') LOOP
+    _conta := (_i ->> 'user_id')::uuid;
+    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = _conta);
+    BEGIN
+      SELECT a.id INTO _pedido FROM public.account_deletion_requests a
+       WHERE a.user_id = _conta AND a.status = 'pendente';
+      IF _pedido IS NULL THEN
+        INSERT INTO public.account_deletion_requests (id, user_id, tipo)
+        VALUES ((_i ->> 'pedido_id')::uuid, _conta, _i ->> 'tipo')
+        ON CONFLICT (id) DO UPDATE SET status = 'pendente', completed_at = NULL
+        RETURNING id INTO _pedido;
+      END IF;
+      -- as mesmas travas da exclusão pela equipe: dona de loja, assinatura viva ou concessão não saem sozinhas
+      _resultado := public.concluir_pedido_de_exclusao(_pedido, NULL);
+      IF _resultado = 'concluida' THEN
+        _contas := _contas + 1;
+      ELSE
+        _falhas := _falhas || jsonb_build_object('user_id', _conta, 'erro', _resultado);
+      END IF;
+    EXCEPTION WHEN others THEN
+      _falhas := _falhas || jsonb_build_object('user_id', _conta, 'erro', SQLERRM);
+    END;
+  END LOOP;
+
   FOR _i IN SELECT * FROM jsonb_array_elements(_lista -> 'mensagens') LOOP
     _mensagens := _mensagens
       + public.brizu_apagar_mensagem_para_todos((_i ->> 'shop_id')::uuid, _i ->> 'external_id');
@@ -239,7 +274,7 @@ BEGIN
   PERFORM private.brizu_tirar_conteudo(ARRAY(SELECT o.id FROM public.outbox_events o WHERE o.status = 'DELIVERED'));
   PERFORM public.brizu_limpar_conteudo_dos_envios(5000);
 
-  RETURN jsonb_build_object('mensagens', _mensagens, 'fichas', _fichas, 'falhas', _falhas);
+  RETURN jsonb_build_object('contas', _contas, 'mensagens', _mensagens, 'fichas', _fichas, 'falhas', _falhas);
 END;
 $$;
 REVOKE ALL ON FUNCTION private.brizu_reaplicar_apagamentos(jsonb) FROM PUBLIC, anon, authenticated, service_role;

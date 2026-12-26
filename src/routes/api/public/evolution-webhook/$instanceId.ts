@@ -591,7 +591,11 @@ async function processMessagesDelete(admin: AdminClient, shopId: string, payload
   } | null>;
   for (const item of list) {
     const externalId = item?.key?.id ?? item?.keyId ?? item?.id;
-    if (typeof externalId !== "string" || !externalId) continue;
+    if (typeof externalId !== "string" || !externalId) {
+      // reenviar o mesmo corpo não traria o id: fica o aviso, sem telefone nem texto
+      logger.warn("[evolution-webhook] messages.delete sem id da mensagem", { shopId });
+      continue;
+    }
     const { error } = await admin.rpc(
       "brizu_apagar_mensagem_para_todos" as never,
       { _shop_id: shopId, _external_id: externalId } as never,

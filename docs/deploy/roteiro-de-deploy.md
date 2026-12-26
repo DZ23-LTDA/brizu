@@ -3278,6 +3278,11 @@ Não se apaga linha dentro de backup: ele expira sozinho. Prazo do Supabase (con
 confira o plano contratado): backups diários ficam 7 dias no Pro, 14 no Team, até 30 no Enterprise; a restauração para um
 ponto no tempo guarda 7, 14 ou 28 dias, conforme o contratado. Arquivos apagados do Storage não voltam com o backup.
 
+A lista cobre: conta excluída (com as chaves de acesso, sessões e perfil), ficha anonimizada (com a conversa
+dela), mensagem apagada para todos e o prazo de 12 meses. **Ela não fica guardada em lugar nenhum sozinha:** o
+banco volta no tempo, então salve a saída num arquivo fora do banco antes de restaurar. A tela de exclusão não
+promete prazo para os backups; a cópia excluída sai deles quando expiram, no prazo acima.
+
 Se precisar restaurar, **nesta ordem**:
 
 1. Tire o app do ar (ninguém usa, nenhuma rotina roda) e anote a hora do ponto de volta.
@@ -3286,7 +3291,11 @@ Se precisar restaurar, **nesta ordem**:
 3. Restaure.
 4. No banco restaurado, com o app ainda fora do ar:
    `select private.brizu_reaplicar_apagamentos('<saída do passo 2>'::jsonb);`
-5. Só volte o app se `falhas` vier vazio (`[]`). O que falhou traz a ficha e o motivo.
+5. **O sistema não abre ao público com falha pendente.** Só volte o app se `falhas` vier vazio (`[]`). Quem
+   resolve é o administrador da plataforma; depois repita o passo 4. Na conta, o motivo diz o que a cópia
+   antiga ainda tinha: `loja` (transfira ou encerre o estabelecimento), `assinatura` (cancele no Stripe e
+   confira o status no banco), `concessao` (retire a concessão de plano feita por essa conta). O pedido fica
+   na tela `/platform/exclusoes`. Na ficha, o motivo é o erro do banco.
 
 **Sem o banco atual** (perda total) não há como saber o que foi apagado depois do ponto de volta: avise a dona, porque a
 obrigação com o titular continua. O prazo de 12 meses se reaplica sozinho.
