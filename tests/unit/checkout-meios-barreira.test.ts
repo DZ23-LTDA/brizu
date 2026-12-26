@@ -184,6 +184,8 @@ afterEach(() => {
 
 const futuro = () => new Date(Date.now() + 3600_000).toISOString();
 const antigo = () => new Date(Date.now() - 3 * 3600_000).toISOString();
+// dentro do mês pago seja qual for o dia da rodada: data fixa venceu em 26/12/2026 e reprovou o teste
+const PAGO_HA_10_DIAS = new Date(Date.now() - 10 * 86_400_000).toISOString();
 
 describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
   it("Woovi diz PAGO mas a gravação local falha: continua bloqueando, sem cobrança nova", async () => {
@@ -239,7 +241,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         status: "paid",
         plan_code: "pro_monthly",
         correlation_id: "c8",
-        paid_at: "2026-11-25T10:00:00Z",
+        paid_at: PAGO_HA_10_DIAS,
         ativado_em: null,
       },
     ];
@@ -248,7 +250,9 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
     expect(r).toMatchObject({ applied: true, reason: "ativacao_retomada" });
     const gravacao = rpcs.find((c) => c.nome === "brizu_gravar_estado_assinatura");
     // vencimento a partir do pagamento (paid_at), não de "agora": repetir dá o mesmo valor
-    expect(String(gravacao?.args["_fim_periodo"])).toContain("2026-12-26");
+    expect(gravacao?.args["_fim_periodo"]).toBe(
+      new Date(Date.parse(PAGO_HA_10_DIAS) + 31 * 86_400_000).toISOString(),
+    );
     expect(atualizados.some((u) => "ativado_em" in u)).toBe(true);
     // a reserva do meio presa a este Pix é liberada junto
     const libera = rpcs.find((c) => c.nome === "brizu_liberar_meio");
@@ -766,7 +770,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         shop_id: "L",
         status: "paid",
         plan_code: "pro_monthly",
-        paid_at: "2026-11-25T10:00:00Z",
+        paid_at: PAGO_HA_10_DIAS,
         ativado_em: null,
       },
     ];
@@ -783,13 +787,16 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         shop_id: "L",
         status: "paid",
         plan_code: "pro_monthly",
-        paid_at: "2026-11-25T10:00:00Z",
+        paid_at: PAGO_HA_10_DIAS,
         ativado_em: null,
       },
     ];
     const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(false);
-    expect(atualizados.some((u) => "ativado_em" in u)).toBe(true);
+    // ativou mesmo, e não caiu na fila manual por período encerrado
+    expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
+      ativacao_resultado: "aplicado",
+    });
   });
 
   it("marca de ativação não confirmada: segue bloqueando (não libera outro Pix)", async () => {
@@ -799,7 +806,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         shop_id: "L",
         status: "paid",
         plan_code: "pro_monthly",
-        paid_at: "2026-11-25T10:00:00Z",
+        paid_at: PAGO_HA_10_DIAS,
         ativado_em: null,
       },
     ];
