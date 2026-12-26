@@ -137,9 +137,9 @@ aplicar_fixture "$T1"
 # a loja real (nome igual, sem source_url, outra dona) e uma loja com o slug e o
 # source_url de outra execução, criadas DEPOIS da fixture (ela recusaria a segunda)
 psql_db <<SQL >/dev/null
-INSERT INTO auth.users (id, email, aud, role, instance_id)
+INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
 VALUES ('$DONO_REAL', 'prova-remover-real@exemplo.test', 'authenticated', 'authenticated',
-        '00000000-0000-0000-0000-000000000000');
+        '00000000-0000-0000-0000-000000000000', now());
 INSERT INTO public.shops (id, owner_id, name, slug, business_type, city, state)
 VALUES ('$REAL', '$DONO_REAL', 'Barbearia Exemplo', 'prova-remover-barbearia-real', 'barbearia',
         'Brasília', 'DF'),
@@ -194,8 +194,8 @@ echo "ok: sem token, só a loja do ID fixo sai; a fixture recusa loja de captura
 # provar que são desta execução); sem o token, saem; a loja real fica
 CONTAS="('e5c00000-0000-4000-8000-0000000000d1', 'e2e-homolog-dona@exemplo.test'),
         ('e5c00000-0000-4000-8000-0000000000d2', 'e2e-homolog-recepcao@exemplo.test')"
-psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
-  SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'
+psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
+  SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', now()
     FROM (VALUES $CONTAS) v(id, email)" >/dev/null
 [ "$(contar)" = "0 1 0 2" ] || falhou "preparo do caso 5: esperava '0 1 0 2', veio '$(contar)'"
 R=$(remover "$T1" || true)
@@ -206,8 +206,8 @@ R=$(remover "") || falhou "sem a loja, a limpeza sem token falhou" "$R"
 echo "ok: sem a loja, com token recusa; sem token as contas saem e a loja real fica"
 
 # 6. conta da fixture ligada a outra loja (a real): recusa e nada sai
-psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
-  SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'
+psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
+  SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', now()
     FROM (VALUES $CONTAS) v(id, email);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES ('$REAL', 'e5c00000-0000-4000-8000-0000000000d2', 'reception')" >/dev/null
@@ -227,8 +227,8 @@ echo "ok: conta da fixture ligada a outra loja: recusa com e sem token, nada sai
 # NULL): recusa, e o vínculo continua. (Profissional de outra loja exige ser membro
 # dela, pelo gatilho professional_user_must_belong_to_shop: é o caso 6.)
 CLI=e5c0ff00-0000-4000-8000-0000000000c9
-psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
-  SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'
+psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
+  SELECT v.id::uuid, v.email, 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', now()
     FROM (VALUES $CONTAS) v(id, email);
   INSERT INTO public.clients (id, shop_id, name, phone, user_id)
   VALUES ('$CLI', '$REAL', 'Cliente Prova', '61900000199', 'e5c00000-0000-4000-8000-0000000000d1')" >/dev/null

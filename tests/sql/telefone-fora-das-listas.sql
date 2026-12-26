@@ -8,7 +8,7 @@ DO $$
 DECLARE
   v_dona uuid := gen_random_uuid();
 BEGIN
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'telefone-3352@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'telefone-3352@teste.invalid', now());
   -- 'publicado' está nas duas listas; 'importado' só em marketplace_shops, que não separa o reivindicado
   INSERT INTO public.shops (owner_id, name, slug, business_type, address, city, state, phone, plan_status,
                             claim_status, marketplace_visible, bookings_enabled)

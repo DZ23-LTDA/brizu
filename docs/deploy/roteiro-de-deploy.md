@@ -2403,6 +2403,26 @@ mensal da IA, que tem a janela mais longa (32 dias).
 
 ---
 
+### 1.132 Papel só em conta com e-mail verdadeiro, e código do WhatsApp fora do painel (migração 003377, CRÍTICO)
+
+Quem herdava o número de uma dona ou de alguém da equipe pedia o código do WhatsApp e entrava no estabelecimento. Agora:
+
+- o login por código recusa conta com qualquer papel, depois do código certo e antes de mexer na conta. A pessoa lê que entra com
+  e-mail e senha;
+- dona, equipe, ficha de profissional com conta e papel de plataforma só nascem em conta com e-mail verdadeiro e confirmado, por
+  qualquer caminho, inclusive o do servidor. O convite do Auth ainda não aberto continua valendo;
+- o SMS do Auth só sai para trocar de telefone. O Auth mandaria código de login a qualquer número confirmado, e seria a mesma falha.
+
+- **Antes da migração:** o passo 132 do `pre-voo-migracoes.sql` conta quem tem papel sem e-mail e **reprova** se houver alguém.
+- **Ordem:** a migração antes do app. O app novo sem ela recusa todo login por WhatsApp. O app antigo com ela recusa quem administra
+  com uma mensagem genérica.
+- **Depois da migração:** o passo 132 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** uma função pública nova, só do `service_role`; `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003377-desfaz-papel-so-com-email-verdadeiro.sql` **reabre a falha**. Só com o login
+  por WhatsApp desligado (`OTP_WA_INSTANCE` vazia); o arquivo recusa sem `brizu.login_whatsapp_desligado=sim`. Logo
+  depois, rode de novo só a função `private.brizu_cadastro_desarmar_conta` da migração, que não depende do resto. Antes de
+  reaplicar a migração, rode de novo o passo 132 do pré-voo: nesse intervalo o papel pode ter nascido em conta só de telefone.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

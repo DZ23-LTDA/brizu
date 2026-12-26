@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { getClientIp as getTrustedClientIp } from "@/lib/infra/rate-limit.server";
 import { z } from "zod";
+import { AVISO_ENTRE_COM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { telefoneLoginBR } from "@/lib/comum/phone";
 
 const SendInput = z.object({
@@ -25,6 +26,13 @@ const MAX_SENDS_PER_IP_10MIN = 10;
 function syntheticEmail(phone: string) {
   return `wa_${phone}@dz23.local`;
 }
+
+/** Só depois do código certo: antes dele a resposta é a mesma para todos, e ninguém descobre quem administra o quê. */
+const RECUSA_DE_QUEM_ADMINISTRA = {
+  ok: false,
+  code: "CONTA_COM_PAPEL",
+  error: AVISO_ENTRE_COM_EMAIL,
+} as const;
 
 async function hmacCode(code: string, phone: string): Promise<string> {
   const secret = lerAmbiente("OTP_HMAC_SECRET");
@@ -203,6 +211,18 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
       .select("id");
     if (erroConsumo || !consumido?.length) return { ok: false, error: "código inválido" };
 
+    // Quem herda o número não entra na conta de quem administra um estabelecimento. Perguntado antes de tocar na conta;
+    // a decisão que vale é a da confirmação, logo abaixo, com a conta presa no banco
+    const { data: administra, error: erroPapel } = await supabaseAdmin.rpc(
+      "brizu_whatsapp_de_quem_administra",
+      { _fone: phone },
+    );
+    if (erroPapel || typeof administra !== "boolean") {
+      logger.error("[otp] conferência do papel falhou", { codigo: erroPapel?.code });
+      return { ok: false, error: "falha ao criar sessão" };
+    }
+    if (administra) return RECUSA_DE_QUEM_ADMINISTRA;
+
     const email = syntheticEmail(phone);
 
     // Garante usuário de forma idempotente (createUser conflita se já existe).
@@ -234,6 +254,8 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
       "brizu_confirmar_telefone_whatsapp",
       { _user_id: link.user.id, _fone: phone },
     );
+    // ganhou o papel no meio deste login
+    if (prova === "conta_com_papel") return RECUSA_DE_QUEM_ADMINISTRA;
     if (erroProva || !prova || prova === "sem_desarme") {
       logger.error("[otp] prova do telefone falhou", { codigo: erroProva?.code, prova });
       return { ok: false, error: "falha ao criar sessão" };

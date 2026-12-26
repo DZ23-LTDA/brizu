@@ -118,8 +118,8 @@ BEGIN
   -- pronta para agendar, nesta transação (some no ROLLBACK do fim).
   IF v_loja IS NULL THEN
     v_dona := gen_random_uuid();
-    INSERT INTO auth.users (id, email)
-    VALUES (v_dona, 'contrato-projecao-' || v_dona || '@teste.invalid');
+    INSERT INTO auth.users (id, email, email_confirmed_at)
+    VALUES (v_dona, 'contrato-projecao-' || v_dona || '@teste.invalid', now());
     INSERT INTO public.shops
       (owner_id, name, slug, address, city, state, plan_status, marketplace_visible, bookings_enabled)
     VALUES (v_dona, 'Contrato projeção pública',

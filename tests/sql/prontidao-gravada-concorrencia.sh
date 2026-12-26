@@ -117,7 +117,7 @@ DA_VEZ=1
 
 # a loja pronta desta prova (como a semente do CI: loja, profissional, serviço, quem faz, expediente)
 LOJA=$($DB <<SQL | tail -1
-INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL');
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONO', '$EMAIL', now());
 WITH loja AS (
   INSERT INTO public.shops (owner_id, name, slug, business_type, address, city, state, phone,
                             plan_status, marketplace_visible, bookings_enabled)

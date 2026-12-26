@@ -25,6 +25,7 @@ import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { logger } from "@/lib/infra/logger";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { AVISO_CONTA_SEM_EMAIL, temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
 
 /**
  * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:
@@ -88,6 +89,35 @@ function ComecarPage() {
       saiu = true;
     };
   }, []);
+
+  // conta só de telefone: o banco recusaria no fim do formulário, então o caminho aparece antes dele. Sem conseguir ler
+  // a sessão, o formulário abre e quem decide é o banco
+  const [semEmail, setSemEmail] = useState(false);
+  const [saindo, setSaindo] = useState(false);
+  useEffect(() => {
+    let cancelado = false;
+    supabase.auth.getSession().then(
+      ({ data }) => {
+        if (!cancelado && data.session) setSemEmail(!temEmailVerdadeiro(data.session.user));
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  async function cadastrarComEmail() {
+    setSaindo(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      await navigate({ to: "/login", search: { cadastro: true, redirect: "/comecar" } });
+    } catch {
+      toast.error("Não foi possível sair desta conta. Tente de novo.");
+      setSaindo(false);
+    }
+  }
 
   const jaTemLoja = contexts.some((c) => c.kind === "admin");
 
@@ -322,6 +352,34 @@ function ComecarPage() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (semEmail) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+        <Card className="w-full max-w-md p-6 space-y-4 text-center" data-testid="comecar-sem-email">
+          <Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
+          <h1 className="text-2xl font-bold">Falta o seu e-mail</h1>
+          <p className="text-sm">{AVISO_CONTA_SEM_EMAIL}</p>
+          <p className="text-sm text-muted-foreground">
+            Assim o estabelecimento continua seu, mesmo que você troque de número. Você volta para
+            cá depois de confirmar o e-mail. Esta conta, do WhatsApp, continua valendo para os seus
+            agendamentos.
+          </p>
+          <Button className="w-full" disabled={saindo} onClick={() => void cadastrarComEmail()}>
+            {saindo && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            Cadastrar com e-mail
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => void navigate({ to: "/app" })}
+          >
+            Voltar aos meus agendamentos
+          </Button>
+        </Card>
       </div>
     );
   }

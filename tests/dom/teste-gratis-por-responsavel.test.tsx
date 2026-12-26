@@ -20,6 +20,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: m.rpc,
+    auth: { getSession: async () => ({ data: { session: null } }) },
     from: () => {
       const consulta = {
         select: () => consulta,

@@ -116,7 +116,7 @@ DA_VEZ=1
 # nesta conexão)
 LOJA=$(reg_db <<SQL | tail -1
 SET session_replication_role = replica;
-INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL'), ('$GERENTE', '$EMAIL_GER');
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONO', '$EMAIL', now()), ('$GERENTE', '$EMAIL_GER', now());
 INSERT INTO public.shops (owner_id, name, slug, timezone, plan_status, trial_ends_at)
 VALUES ('$DONO', 'Conc Ativar', '$SLUG', 'America/Sao_Paulo', 'active', now() + interval '7 days')
 RETURNING id \gset

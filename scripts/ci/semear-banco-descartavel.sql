@@ -54,11 +54,11 @@ BEGIN
     RAISE EXCEPTION 'recusado: semente parcial ou estranha no banco (ci-semente-*); recrie o banco';
   END IF;
 
-  INSERT INTO auth.users (id, email)
-  VALUES (v_dona_a, 'ci-semente-dona-a@teste.invalid'),
-         (v_dona_b, 'ci-semente-dona-b@teste.invalid'),
-         (v_comum_1, 'ci-semente-comum-1@teste.invalid'),
-         (v_comum_2, 'ci-semente-comum-2@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  VALUES (v_dona_a, 'ci-semente-dona-a@teste.invalid', now()),
+         (v_dona_b, 'ci-semente-dona-b@teste.invalid', now()),
+         (v_comum_1, 'ci-semente-comum-1@teste.invalid', now()),
+         (v_comum_2, 'ci-semente-comum-2@teste.invalid', now());
 
   FOR v_par IN
     SELECT * FROM (VALUES

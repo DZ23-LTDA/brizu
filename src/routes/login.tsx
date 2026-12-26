@@ -248,6 +248,8 @@ function LoginPage() {
   // o aviso é da tentativa que falhou: trocar de tela o descarta
   useEffect(() => descartarAviso(), [isSignup, waMode, descartarAviso]);
   const [waBusy, setWaBusy] = useState(false);
+  // quem administra tentou o código do WhatsApp: fica na tela, com o formulário de e-mail e senha
+  const [avisoDoCodigo, setAvisoDoCodigo] = useState<string | null>(null);
 
   const sendOtp = useServerFn(sendWhatsAppOtp);
   const verifyOtp = useServerFn(verifyWhatsAppOtp);
@@ -492,8 +494,15 @@ function LoginPage() {
     setWaBusy(true);
     try {
       const res = await verifyOtp({ data: { phone: waPhone, code: waCode } });
-      if (!res.ok || !res.access_token || !res.refresh_token) {
-        toast.error(mensagemDeErroParaTela(res.error, "Código inválido."));
+      if ("code" in res && res.code === "CONTA_COM_PAPEL") {
+        setWaCode("");
+        setIsSignup(false);
+        setWaMode("hidden");
+        setAvisoDoCodigo(res.error);
+        return;
+      }
+      if (!res.ok || !("access_token" in res) || !res.access_token || !res.refresh_token) {
+        toast.error(mensagemDeErroParaTela("error" in res ? res.error : null, "Código inválido."));
         return;
       }
       const { error } = await supabase.auth.setSession({
@@ -714,6 +723,14 @@ function LoginPage() {
                 >
                   Não foi possível confirmar sua sessão (sem conexão). Confira a internet e entre de
                   novo; você volta para onde estava.
+                </p>
+              )}
+              {avisoDoCodigo && (
+                <p
+                  role="alert"
+                  className="mt-6 rounded-md border border-border bg-muted p-3 text-sm"
+                >
+                  {avisoDoCodigo}
                 </p>
               )}
               <form

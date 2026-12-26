@@ -82,11 +82,11 @@ BEGIN
   IF v_loja IS NULL OR v_outra IS NULL THEN
     RAISE EXCEPTION 'pré-condição: são precisas duas lojas com dona no banco local';
   END IF;
-  INSERT INTO auth.users (id, email) VALUES
-    ('c1000000-0000-4000-8000-00000000000a', 'midia-a@teste.invalid'),
-    ('c1000000-0000-4000-8000-00000000000b', 'midia-b@teste.invalid'),
-    ('c1000000-0000-4000-8000-00000000000c', 'midia-c@teste.invalid'),
-    ('c1000000-0000-4000-8000-00000000000d', 'midia-estranho@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+    ('c1000000-0000-4000-8000-00000000000a', 'midia-a@teste.invalid', now()),
+    ('c1000000-0000-4000-8000-00000000000b', 'midia-b@teste.invalid', now()),
+    ('c1000000-0000-4000-8000-00000000000c', 'midia-c@teste.invalid', now()),
+    ('c1000000-0000-4000-8000-00000000000d', 'midia-estranho@teste.invalid', now());
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, 'c1000000-0000-4000-8000-00000000000a', 'reception'),
     (v_loja, 'c1000000-0000-4000-8000-00000000000b', 'reception'),

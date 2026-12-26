@@ -5,6 +5,8 @@
  * pública e a reivindicação (redeem_pre_registration_claim, 001360).
  * `tentarDeNovo` marca as falhas passageiras, em que vale tentar de novo.
  */
+import { AVISO_CONTA_SEM_EMAIL, RECUSA_SEM_EMAIL } from "@/lib/conta/email-verdadeiro";
+
 export type MensagemDeAtivacao = {
   texto: string;
   tentarDeNovo: boolean;
@@ -55,6 +57,10 @@ const MENSAGENS: Record<string, MensagemDeAtivacao> = {
     texto:
       "Não foi possível confirmar sua conta para este convite. Tente de novo e entre outra vez.",
     tentarDeNovo: true,
+  },
+  [RECUSA_SEM_EMAIL]: {
+    texto: `${AVISO_CONTA_SEM_EMAIL} Saia desta conta e abra o link do convite de novo: ele continua valendo.`,
+    tentarDeNovo: false,
   },
   invalid_vertical: {
     texto: "Este convite não é deste tipo de negócio. Fale com a equipe do Brizu.",

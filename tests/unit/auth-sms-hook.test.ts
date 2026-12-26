@@ -68,7 +68,14 @@ function assinar(corpo: string, id = "msg_1", ts = Math.floor(AGORA / 1000), cha
 }
 
 function corpoDoAuth(
-  over: { phone?: string; otp?: string; userId?: string; ip?: string | null; uuid?: string } = {},
+  over: {
+    telefoneDaConta?: string | null;
+    phone?: string;
+    otp?: string;
+    userId?: string;
+    ip?: string | null;
+    uuid?: string;
+  } = {},
 ) {
   return JSON.stringify({
     metadata: {
@@ -76,7 +83,10 @@ function corpoDoAuth(
       name: "send-sms",
       ...(over.ip === null ? {} : { ip_address: over.ip ?? IP }),
     },
-    user: { id: over.userId ?? USER_ID, phone: "5561900000000" },
+    user: {
+      id: over.userId ?? USER_ID,
+      phone: over.telefoneDaConta === undefined ? "5561900000000" : over.telefoneDaConta,
+    },
     sms: { otp: over.otp ?? OTP, phone: over.phone ?? DESTINO, sms_type: "phone_change" },
   });
 }
@@ -417,6 +427,28 @@ describe("hook de SMS do Auth: envio", () => {
       entregas: entregasFalsas().entregas,
     });
     expect(fixo.chamadas[0]!.corpo).toMatchObject({ number: "556133334444" });
+  });
+
+  it("código para o número que a conta já tem é login por SMS: nada sai (3377)", async () => {
+    // o corpo é o do login pedido direto ao Auth; o tipo não ajuda, o Auth não o preenche
+    const p = provedor(okDoProvedor);
+    const e = entregasFalsas();
+    const r = await tratar(pedido(corpoDoAuth({ telefoneDaConta: DESTINO })), {
+      fetch: p.fetch,
+      entregas: e.entregas,
+    });
+    expect((await erroNaTela(r))?.message).toBe(MENSAGEM_SMS_INDISPONIVEL);
+    expect(p.chamadas).toHaveLength(0);
+    expect(e.entregas.reservar).not.toHaveBeenCalled();
+  });
+
+  it.each(["", null])("conta sem telefone (%j) cadastra o primeiro: o SMS sai", async (vazio) => {
+    const p = provedor(okDoProvedor);
+    await tratar(pedido(corpoDoAuth({ telefoneDaConta: vazio })), {
+      fetch: p.fetch,
+      entregas: entregasFalsas().entregas,
+    });
+    expect(p.chamadas).toHaveLength(1);
   });
 
   it("sem a chave da SMS Dev: SMS indisponível, sem reserva, sem limite e sem provedor", async () => {

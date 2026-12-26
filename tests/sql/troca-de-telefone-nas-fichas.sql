@@ -93,7 +93,7 @@ DECLARE
   v_fz uuid; v_fadm uuid; v_fp uuid;
   i int;
 BEGIN
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'troca-dona-' || v_dona || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'troca-dona-' || v_dona || '@teste.invalid', now());
   FOR i IN 1..3 LOOP
     INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
     VALUES (v_dona, 'Prova Troca ' || i, 'prova-troca-' || i || '-' || replace(v_dona::text, '-', ''), now() + interval '10 days')

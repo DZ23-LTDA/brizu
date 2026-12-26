@@ -14,7 +14,7 @@ BEGIN
   SELECT s.id, s.owner_id INTO v_loja, v_dona FROM public.shops s
    WHERE s.owner_id IS NOT NULL ORDER BY s.created_at LIMIT 1;
   IF v_loja IS NULL THEN RAISE EXCEPTION 'pré-condição: é precisa uma loja com dona no banco local'; END IF;
-  INSERT INTO auth.users (id, email) VALUES ('c0000000-0000-4000-8000-0000003386aa', 'recepcao-3386@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('c0000000-0000-4000-8000-0000003386aa', 'recepcao-3386@teste.invalid', now());
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, 'c0000000-0000-4000-8000-0000003386aa', 'reception');
   INSERT INTO public.whatsapp_conversations (shop_id, phone, status, pipeline_status, assigned_to)

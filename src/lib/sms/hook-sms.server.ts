@@ -2,7 +2,7 @@
  * Send SMS Hook do Supabase Auth (F23 passo 2, fatia 2; G0-F23-2, R105 a R108).
  *
  * O Auth chama POST /api/public/hooks/auth-sms toda vez que precisa mandar um
- * código por SMS (troca de telefone, login e cadastro por SMS) e espera a
+ * código por SMS (só a troca de telefone é atendida) e espera a
  * resposta, no máximo 5 s no total. O corpo, no padrão Standard Webhooks, traz
  * `metadata.ip_address` (o IP de quem pediu), `user.id` e
  * `sms: { otp, phone, sms_type }`; `sms.phone` é o número que deve receber o
@@ -25,6 +25,7 @@
  *   3. assinatura (auxiliar único, tolerância de 5 min): fora, 401;
  *   4. corpo fora do formato: 400;
  *   5. número fora do Brasil (55 + DDD válido): mensagem, nada enviado (custo);
+ *      e número que a conta já tem: login por SMS, desligado de propósito;
  *   6. chave da SMS Dev ausente: "SMS indisponível";
  *   7. reserva da entrega no banco (decisão do orquestrador): já enviada com
  *      sucesso, 200 sem reenviar; enviando agora, 503 com Retry-After (nunca
@@ -146,7 +147,15 @@ type DependenciasHookSms = {
   entregas?: EntregasSms;
 };
 
-type Corpo = { userId: string; otp: string; destino: string; tipo: string; ip: string | null };
+type Corpo = {
+  userId: string;
+  otp: string;
+  destino: string;
+  /** o número que a conta JÁ tem, só dígitos; vazio na conta sem telefone */
+  telefoneDaConta: string;
+  tipo: string;
+  ip: string | null;
+};
 
 /** Erro que o Auth repassa à tela: 200 com o corpo de erro do hook. */
 function erroParaATela(httpCode: number, mensagem: string): Response {
@@ -216,22 +225,26 @@ function lerCorpo(texto: string): Corpo | null {
   }
   if (typeof bruto !== "object" || bruto === null) return null;
   const { user, sms, metadata } = bruto as {
-    user?: { id?: unknown };
+    user?: { id?: unknown; phone?: unknown };
     sms?: Record<string, unknown>;
     metadata?: { ip_address?: unknown };
   };
   const userId = user?.id;
+  // o Auth sempre manda o campo (vazio na conta sem telefone); ausente, não dá para saber se é login: recusa
+  const telefoneDaConta = user?.phone === null ? "" : user?.phone;
   const otp = sms?.otp;
   const phone = sms?.phone;
   const tipo = sms?.sms_type;
   const ip = metadata?.ip_address;
   if (typeof userId !== "string" || !UUID.test(userId)) return null;
+  if (typeof telefoneDaConta !== "string") return null;
   if (typeof otp !== "string" || !/^\d{4,10}$/.test(otp)) return null;
   if (typeof phone !== "string" || !/^\+?\d{8,15}$/.test(phone)) return null;
   return {
     userId: userId.toLowerCase(),
     otp,
     destino: soDigitos(phone),
+    telefoneDaConta: soDigitos(telefoneDaConta),
     tipo: typeof tipo === "string" && /^[a-z_]{1,30}$/.test(tipo) ? tipo : "desconhecido",
     ip: typeof ip === "string" && /^[0-9a-fA-F:.]{2,45}$/.test(ip) ? ip.toLowerCase() : null,
   };
@@ -295,6 +308,14 @@ export async function tratarHookSms(
   if (!destino) {
     registrar("numero_fora_do_brasil", corpo.tipo, corpo.destino);
     return erroParaATela(422, MENSAGEM_SMS_FORA_DO_BRASIL);
+  }
+
+  // O app só usa SMS para trocar de telefone, e aí o número é outro. Código para o número que a conta já tem é login ou
+  // cadastro por SMS, pedido direto ao Auth: quem herdou o número entraria na conta da pessoa anterior (3377). O tipo não
+  // decide: o Auth não preenche `sms_type` (v2.197)
+  if (corpo.telefoneDaConta === corpo.destino) {
+    registrar("login_por_sms_desligado", corpo.tipo, destino);
+    return erroParaATela(403, MENSAGEM_SMS_INDISPONIVEL);
   }
 
   const chave = lerAmbiente("SMSDEV_API_KEY");

@@ -16,7 +16,7 @@ caso() {
     echo "BEGIN;"
     echo "DELETE FROM public.user_roles WHERE role::text = 'super_admin';"
     echo "CREATE TEMP TABLE pessoa ON COMMIT DROP AS SELECT gen_random_uuid() AS id;"
-    echo "INSERT INTO auth.users (id, instance_id, aud, role, email) SELECT id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', id || '@prova.invalid' FROM pessoa;"
+    echo "INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at) SELECT id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', id || '@prova.invalid', now() FROM pessoa;"
     echo "INSERT INTO public.user_roles (user_id, role) SELECT id, 'super_admin' FROM pessoa;"
     case "$1" in
       pendente) echo "INSERT INTO auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) SELECT gen_random_uuid(), id, 'totp', 'unverified', now(), now() FROM pessoa;" ;;
@@ -38,7 +38,7 @@ echo "$R" | grep -q "ok: 1 super_admin" || { echo "FALHOU: sem a linha de aprova
 R=$({
   echo "BEGIN;"
   echo "CREATE TEMP TABLE pessoa ON COMMIT DROP AS SELECT gen_random_uuid() AS id;"
-  echo "INSERT INTO auth.users (id, instance_id, aud, role, email) SELECT id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', id || '@prova.invalid' FROM pessoa;"
+  echo "INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at) SELECT id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', id || '@prova.invalid', now() FROM pessoa;"
   echo "INSERT INTO public.user_roles (user_id, role) SELECT id, 'super_admin' FROM pessoa;"
   echo "SELECT set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', id, 'aal', 'aal1')::text, true) IS NOT NULL FROM pessoa;"
   # como a API entra: has_role libera a conexão direta do administrador do banco

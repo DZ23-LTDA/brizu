@@ -106,7 +106,7 @@ DECLARE
   c_ru1 uuid; c_br1 uuid; c_ru2 uuid; c_adm uuid; c_br2 uuid; c_ru3 uuid; c_br3 uuid; c_sen uuid;
   c_conf uuid; c_conf2 uuid;
 BEGIN
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'r43-dona-' || v_dona || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'r43-dona-' || v_dona || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
   VALUES (v_dona, 'Prova R43', 'prova-r43-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
@@ -254,7 +254,7 @@ DECLARE
   f1 uuid; f2 uuid; f3 uuid; f4 uuid; f5 uuid; f6 uuid; f7 uuid; f8 uuid;
   r jsonb;
 BEGIN
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'r43d-dona-' || v_dona || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'r43d-dona-' || v_dona || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
   VALUES (v_dona, 'Prova R43 desliga', 'prova-r43d-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;

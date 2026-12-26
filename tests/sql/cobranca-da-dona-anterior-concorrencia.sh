@@ -48,8 +48,8 @@ preparar() {
   $DB <<SQL >/dev/null
 begin;
 set local session_replication_role = replica;
-insert into auth.users (id, email) values
-  ('$ANA', 'cobranca-conc-ana@teste.invalid'), ('$BIA', 'cobranca-conc-bia@teste.invalid');
+insert into auth.users (id, email, email_confirmed_at) values
+  ('$ANA', 'cobranca-conc-ana@teste.invalid', now()), ('$BIA', 'cobranca-conc-bia@teste.invalid', now());
 insert into public.shops (id, owner_id, name, slug) values ('$LOJA', '$ANA', 'Prova Cobrança', 'prova-cobranca-concorrencia');
 insert into public.shop_members (shop_id, user_id, role) values ('$LOJA', '$ANA', 'owner');
 insert into public.brizu_checkout_intencoes (shop_id, user_id, price_id, caminho, ambiente)

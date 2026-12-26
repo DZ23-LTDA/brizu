@@ -154,7 +154,7 @@ DA_VEZ=1
 LOJA=$($DB -c "select id from public.shops where owner_id is not null order by created_at limit 1")
 [ -n "$LOJA" ] || { echo "FALHOU: pré-condição: é precisa uma loja com dona no banco local"; exit 1; }
 $DB >/dev/null <<SQL
-insert into auth.users (id, email) values ('$USU', '$EMAIL');
+insert into auth.users (id, email, email_confirmed_at) values ('$USU', '$EMAIL', now());
 insert into public.shop_members (shop_id, user_id, role) values ('$LOJA', '$USU', 'reception');
 insert into public.whatsapp_conversations (shop_id, phone, status, pipeline_status, assigned_to, contact_name)
 select '$LOJA', '551190000239' || (6 + g), 'open', 'human_active', '$USU', 'corrida-' || g from generate_series(1, 3) g;

@@ -47,7 +47,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   FOREACH n IN ARRAY ARRAY['dona', 'socia', 'gerente', 'recepcao', 'prof', 'dona_b'] LOOP
     v := gen_random_uuid();
-    INSERT INTO auth.users (id, email) VALUES (v, 'prova-caixa-' || v || '@teste.invalid');
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v, 'prova-caixa-' || v || '@teste.invalid', now());
     INSERT INTO ids VALUES (n, v);
   END LOOP;
   INSERT INTO public.profiles (id, full_name) VALUES (pg_temp.id('recepcao'), 'Rita Prova')

@@ -115,8 +115,8 @@ DECLARE
   v_bloqueio uuid; v_serie uuid; v_do_colega uuid; v_do_prof uuid; v_do_atendido uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-matriz-' || u || '@teste.invalid'
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-matriz-' || u || '@teste.invalid', now()
     FROM unnest(ARRAY[v_dona, v_socia, v_admin, v_gerente, v_recep, v_prof, v_colega, v_dona_b, v_prof_b, v_solto, v_ex]) AS u;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
   VALUES (v_ex, 'Prova Matriz A', 'prova-matriz-a-' || replace(v_dona::text, '-', ''),

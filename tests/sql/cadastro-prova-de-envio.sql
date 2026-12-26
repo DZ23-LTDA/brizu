@@ -93,7 +93,7 @@ BEGIN
     RAISE EXCEPTION 'a tabela de provas não pode ser lida por anon, authenticated nem service_role';
   END IF;
 
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-envio-dona-' || v_tag || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'prova-envio-dona-' || v_tag || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona, 'Prova envio', 'prova-envio-' || v_tag) RETURNING id INTO v_loja;
   INSERT INTO public.shops (owner_id, name, slug)
@@ -402,7 +402,7 @@ BEGIN
   EXECUTE $f$CREATE OR REPLACE FUNCTION private.brizu_cadastro_desarmar_conta(_user_id uuid)
     RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
     AS $g$ BEGIN RAISE EXCEPTION 'falha simulada do desarme' USING ERRCODE = '42501'; END $g$ $f$;
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-envio-dona2-' || v_tag || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'prova-envio-dona2-' || v_tag || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona, 'Prova envio 3', 'prova-envio-3-' || v_tag) RETURNING id INTO v_loja;
   INSERT INTO public.clients (shop_id, name, phone)
@@ -432,7 +432,7 @@ BEGIN
   -- ficha do mesmo número criada DEPOIS da falha, noutra loja (o relógio da
   -- transação não anda: o carimbo do banco, que é o corte desde a
   -- 20261124002150, vai um minuto à frente)
-  INSERT INTO auth.users (id, email) VALUES (v_dona2, 'prova-envio-dona4-' || v_tag || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona2, 'prova-envio-dona4-' || v_tag || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona2, 'Prova envio 4', 'prova-envio-4-' || v_tag) RETURNING id INTO v_loja2;
   INSERT INTO public.clients (shop_id, name, phone)

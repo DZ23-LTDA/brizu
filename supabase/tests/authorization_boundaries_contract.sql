@@ -17,12 +17,12 @@ BEGIN
 END;
 $must_fail$;
 
-INSERT INTO auth.users(id, email, raw_user_meta_data) VALUES
-  ('d223a026-0000-4000-8000-000000000001', 'primary-owner@qa.invalid', '{}'),
-  ('d223a026-0000-4000-8000-000000000002', 'admin@qa.invalid', '{}'),
-  ('d223a026-0000-4000-8000-000000000003', 'manager@qa.invalid', '{}'),
-  ('d223a026-0000-4000-8000-000000000004', 'customer@qa.invalid', '{}'),
-  ('d223a026-0000-4000-8000-000000000005', 'foreign@qa.invalid', '{}');
+INSERT INTO auth.users(id, email, raw_user_meta_data, email_confirmed_at) VALUES
+  ('d223a026-0000-4000-8000-000000000001', 'primary-owner@qa.invalid', '{}', now()),
+  ('d223a026-0000-4000-8000-000000000002', 'admin@qa.invalid', '{}', now()),
+  ('d223a026-0000-4000-8000-000000000003', 'manager@qa.invalid', '{}', now()),
+  ('d223a026-0000-4000-8000-000000000004', 'customer@qa.invalid', '{}', now()),
+  ('d223a026-0000-4000-8000-000000000005', 'foreign@qa.invalid', '{}', now());
 
 INSERT INTO public.shops(
   id, owner_id, name, slug, plan_status, marketplace_visible, bookings_enabled

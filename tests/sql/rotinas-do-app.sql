@@ -129,7 +129,7 @@ DECLARE
   v_item uuid;
   v_n int;
 BEGIN
-  INSERT INTO auth.users (id, email) VALUES (v_dono, 'prova-rotinas-do-app-' || v_dono || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dono, 'prova-rotinas-do-app-' || v_dono || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, ai_auto_reply_enabled)
   VALUES (v_dono, 'Prova Rotinas do App', 'prova-rotinas-do-app-' || replace(v_dono::text, '-', ''),
           now() + interval '10 days', true)

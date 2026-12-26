@@ -8,7 +8,7 @@
  *    exceções `shop_read_only`, `plano_sem_escrita`…) viram o aviso do modo de
  *    leitura — casa o marcador, nunca a prosa do banco, que muda com a versão e
  *    o idioma (`lc_messages`);
- *    e a recusa do limite do plano (`limite_de_profissionais`) vira o aviso próprio dela;
+ *    e a recusa do limite do plano (`limite_de_profissionais`) e a da conta sem e-mail viram os avisos próprios delas;
  * 2. sessão vencida vira "entre de novo";
  * 3. falta de permissão (42501 ou RLS sem marcador) vira "sem permissão";
  * 4. queda de rede vira "sem conexão";
@@ -24,6 +24,7 @@
  */
 
 import { MENSAGEM_DURACAO_ZERO } from "@/lib/agenda/expediente/horario-valido";
+import { AVISO_CONTA_SEM_EMAIL, RECUSA_SEM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { mensagemConhecidaDeAuth } from "@/lib/conta/erro-de-autenticacao";
 
 /** vale para a dona e para a equipe: diz o motivo e quem resolve; o botão vem de regularizar-nos-avisos */
@@ -103,6 +104,7 @@ export function mensagemDeErroParaTela(
   if (MARCAS_DURACAO_ZERO.test(`${codigo} ${tudo}`)) return MENSAGEM_DURACAO_ZERO;
   if (MARCAS_SO_LEITURA.test(`${codigo} ${tudo}`))
     return opcoes.publico ? AVISO_LOJA_SEM_ALTERACOES_PUBLICO : AVISO_CONTA_SO_LEITURA;
+  if (texto.includes(RECUSA_SEM_EMAIL)) return AVISO_CONTA_SEM_EMAIL;
   if (MARCAS_LIMITE_DE_PROFISSIONAIS.test(texto)) return AVISO_LIMITE_DE_PROFISSIONAIS;
   if (MARCAS_SESSAO.test(`${codigo} ${texto}`) || codigo === "PGRST301" || codigo === "PGRST303")
     return AVISO_SESSAO_VENCIDA;

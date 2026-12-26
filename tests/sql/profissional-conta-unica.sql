@@ -30,8 +30,8 @@ DECLARE
   v_r jsonb; v_erro text; v_membros integer; v_n integer;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-cu-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_ana, v_adm, v_dona2]) AS u;
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-cu-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_ana, v_adm, v_dona2]) AS u;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova CU', 'prova-cu-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
@@ -131,8 +131,8 @@ BEGIN
   -- 5) o convite numa transação: ligar_conta_ao_profissional
   UPDATE public.professionals SET user_id = NULL WHERE id = v_f2;
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) VALUES (v_novo, 'prova-cu-novo-' || v_novo || '@teste.invalid'),
-    (v_novo2, 'prova-cu-novo2-' || v_novo2 || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_novo, 'prova-cu-novo-' || v_novo || '@teste.invalid', now()),
+    (v_novo2, 'prova-cu-novo2-' || v_novo2 || '@teste.invalid', now());
   SET LOCAL session_replication_role = origin;
   SET LOCAL ROLE service_role;
   v_r := public.ligar_conta_ao_profissional(v_loja, v_f3, v_novo, v_dona);

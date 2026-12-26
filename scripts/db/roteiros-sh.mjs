@@ -36,6 +36,11 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/devolver-no-balcao-concorrencia.sh", "ok: devolver no balcão concorrência"],
   // dois resgates e uma revogação ao mesmo tempo na mesma loja (20261124003321, R64-A)
   ["tests/sql/convite-de-posse-concorrencia.sh", "ok: convite de posse concorrência"],
+  // papel ganho no meio do login por código do WhatsApp (20261124003377)
+  [
+    "tests/sql/papel-durante-o-login-concorrencia.sh",
+    "ok: papel ganho durante o login é visto, e o login recusa",
+  ],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   [

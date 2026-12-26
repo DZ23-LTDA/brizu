@@ -122,7 +122,7 @@ DA_VEZ=1
 # nesta conexão)
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
-INSERT INTO auth.users (id, email) VALUES ('$ADMIN', '$EMAIL');
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$ADMIN', '$EMAIL', now());
 INSERT INTO public.user_roles (user_id, role) VALUES ('$ADMIN', 'super_admin');
 INSERT INTO public.marketplace_imports (created_by, filename, vertical, source)
 VALUES ('$ADMIN', 'conc-reemissao.csv', 'BARBER', 'manual') RETURNING id \gset

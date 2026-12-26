@@ -47,7 +47,7 @@ CREATE FUNCTION pg_temp.ataque(_caso text, _dona uuid) RETURNS text LANGUAGE sql
 $f$;
 
 CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid) ON COMMIT DROP;
-INSERT INTO ids SELECT n, gen_random_uuid() FROM unnest(ARRAY['atacante', 'dona', 'sem_confirmar']) AS n;
+INSERT INTO ids SELECT n, gen_random_uuid() FROM unnest(ARRAY['atacante', 'dona', 'sem_confirmar', 'nova']) AS n;
 DO $$
 BEGIN
   SET LOCAL session_replication_role = replica;
@@ -129,11 +129,11 @@ BEGIN
   PERFORM pg_temp.confere('servidor cria e apaga', n::text, '1');
 END $$;
 
--- 5b) a reivindicação do pré-cadastro cria o estabelecimento com o gatilho ligado
+-- 5b) a reivindicação do pré-cadastro cria o estabelecimento com o gatilho ligado; sem e-mail confirmado é recusada e o convite continua valendo
 DO $$
 DECLARE
   v_admin constant uuid := (SELECT id FROM ids WHERE nome = 'dona');
-  v_quem constant uuid := (SELECT id FROM ids WHERE nome = 'sem_confirmar');
+  v_quem constant uuid := (SELECT id FROM ids WHERE nome = 'nova');
   v_token constant text := encode(sha256(convert_to('prova-3330-' || v_admin, 'UTF8')), 'hex');
   v_import uuid;
   v_cad uuid;
@@ -153,6 +153,12 @@ BEGIN
   SET LOCAL session_replication_role = origin;
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   SET LOCAL ROLE service_role;
+  BEGIN
+    PERFORM public.redeem_pre_registration_claim(v_token, (SELECT id FROM ids WHERE nome = 'sem_confirmar'));
+    RAISE EXCEPTION 'reivindicação sem e-mail confirmado foi aceita';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'CONTA_SEM_EMAIL_CONFIRMADO' THEN RAISE; END IF;
+  END;
   SELECT r.ok, r.shop_id INTO v_ok, v_loja FROM public.redeem_pre_registration_claim(v_token, v_quem) r;
   RESET ROLE;
   PERFORM pg_temp.confere('reivindicação', v_ok || '|' ||

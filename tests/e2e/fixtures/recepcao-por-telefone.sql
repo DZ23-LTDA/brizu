@@ -60,10 +60,10 @@ BEGIN
 
   -- a dona só é owner_id da loja (sem senha); a recepção entra com a senha sorteada
   INSERT INTO auth.users (id, email, instance_id, aud, role, created_at, updated_at,
-                          raw_app_meta_data, raw_user_meta_data)
+                          raw_app_meta_data, raw_user_meta_data, email_confirmed_at)
   VALUES (v_dona, 'e2e-telefone-dona@teste.invalid', '00000000-0000-0000-0000-000000000000',
           'authenticated', 'authenticated', now(), now(),
-          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb);
+          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now());
   PERFORM pg_temp.e2e_login_por_senha(v_recepcao, 'e2e-telefone-recepcao@teste.invalid', v_senha, true);
 
   INSERT INTO public.shops

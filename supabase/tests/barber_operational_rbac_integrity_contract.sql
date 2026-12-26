@@ -13,11 +13,11 @@ BEGIN
 END;
 $must_fail$;
 
-INSERT INTO auth.users(id, email, raw_user_meta_data) VALUES
-  ('d223a028-0000-4000-8000-000000000001', 'rbac-owner@qa.invalid', '{}'),
-  ('d223a028-0000-4000-8000-000000000002', 'rbac-manager@qa.invalid', '{}'),
-  ('d223a028-0000-4000-8000-000000000003', 'rbac-reception@qa.invalid', '{}'),
-  ('d223a028-0000-4000-8000-000000000004', 'rbac-professional@qa.invalid', '{}');
+INSERT INTO auth.users(id, email, raw_user_meta_data, email_confirmed_at) VALUES
+  ('d223a028-0000-4000-8000-000000000001', 'rbac-owner@qa.invalid', '{}', now()),
+  ('d223a028-0000-4000-8000-000000000002', 'rbac-manager@qa.invalid', '{}', now()),
+  ('d223a028-0000-4000-8000-000000000003', 'rbac-reception@qa.invalid', '{}', now()),
+  ('d223a028-0000-4000-8000-000000000004', 'rbac-professional@qa.invalid', '{}', now());
 
 INSERT INTO public.shops(id, owner_id, name, slug, plan_status)
 VALUES (

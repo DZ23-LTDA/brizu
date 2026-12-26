@@ -74,8 +74,8 @@ DECLARE
   v_n bigint;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-2730-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_outra]) AS u;
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-2730-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_outra]) AS u;
   INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova 2730', 'prova-2730-' || replace(v_dona::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo')

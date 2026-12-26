@@ -83,7 +83,7 @@ DECLARE
   v_conversa uuid;
   v_thread uuid;
 BEGIN
-  INSERT INTO auth.users (id, email) VALUES (v_dono, 'prova-r50-' || v_dono || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dono, 'prova-r50-' || v_dono || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, ai_auto_reply_enabled)
   VALUES (v_dono, 'Prova R50', 'prova-r50-' || replace(v_dono::text, '-', ''),
           now() + interval '10 days', true)

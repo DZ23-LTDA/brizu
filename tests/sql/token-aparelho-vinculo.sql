@@ -29,8 +29,8 @@ DECLARE
   v_loja uuid; v_loja_b uuid; v_loja_c uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-vinculo-' || u || '@teste.invalid'
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-vinculo-' || u || '@teste.invalid', now()
     FROM unnest(ARRAY[v_dona, v_cli, v_prof, v_mista, v_dona_b, v_dona_c, v_nova_c]) AS u;
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona, 'Prova vínculo A', 'prova-vinculo-a-' || replace(v_dona::text, '-', ''))

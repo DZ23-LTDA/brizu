@@ -44,7 +44,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   FOREACH v_n IN ARRAY ARRAY['ana', 'bia', 'eva'] LOOP
     INSERT INTO ids VALUES (v_n, gen_random_uuid());
-    INSERT INTO auth.users (id, email) VALUES (pg_temp.id(v_n), 'prova-cobranca-' || pg_temp.id(v_n) || '@teste.invalid');
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (pg_temp.id(v_n), 'prova-cobranca-' || pg_temp.id(v_n) || '@teste.invalid', now());
   END LOOP;
   FOREACH v_n IN ARRAY ARRAY['loja', 'loja2'] LOOP
     INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)

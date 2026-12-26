@@ -44,7 +44,7 @@ BEGIN
     RAISE EXCEPTION 'a confirmação por WhatsApp é só do service_role';
   END IF;
 
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'r48-dona-' || v_tag || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'r48-dona-' || v_tag || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug) VALUES (v_dona, 'R48', 'r48-' || v_tag) RETURNING id INTO v_loja;
   INSERT INTO public.shops (owner_id, name, slug) VALUES (v_dona, 'R48b', 'r48b-' || v_tag) RETURNING id INTO v_loja2;
   INSERT INTO public.shops (owner_id, name, slug) VALUES (v_dona, 'R48c', 'r48c-' || v_tag) RETURNING id INTO v_loja3;

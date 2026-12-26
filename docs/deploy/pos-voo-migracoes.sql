@@ -1423,3 +1423,26 @@ select case when pg_get_functiondef('private.brizu_ficha_papel(uuid,uuid,uuid)':
 select case when rotina is null then 'ok: nada cria serviço pelo estabelecimento'
             else ('BLOQUEADOR, ainda existe: ' || rotina)::int::text end as resultado
   from (select to_regprocedure('public.ensure_shop_defaults(uuid)') as rotina) passo136;
+
+-- 132) TRAVA: papel só nasce em conta com e-mail verdadeiro, e o login por código recusa quem tem papel (20261124003377). Dá ERRO
+--      se falta um dos seis gatilhos, se algum está desligado ou se a pergunta do login ficou aberta à API.
+select case when ligados = 6 and not aberta and confere
+            then 'ok: papel só com e-mail verdadeiro; código do WhatsApp não abre conta de quem administra'
+            else ('BLOQUEADOR papel por telefone: gatilhos=' || ligados || ' aberta=' || aberta || ' confere=' || confere)::int::text
+       end as resultado
+  from (
+    -- pelo nome e pela tabela: um gatilho a mais em outro lugar não cobre o que falta aqui
+    select (select count(*)
+              from (values ('shops_05_dona_com_email_inclusao', 'public.shops'), ('shops_05_dona_com_email_troca', 'public.shops'),
+                           ('shop_members_05_com_email', 'public.shop_members'),
+                           ('professionals_05_com_email_inclusao', 'public.professionals'),
+                           ('professionals_05_com_email_troca', 'public.professionals'),
+                           ('user_roles_05_com_email', 'public.user_roles')) as e(nome, tabela)
+              join pg_trigger t on t.tgname = e.nome and t.tgrelid = to_regclass(e.tabela)
+             where t.tgfoid = to_regprocedure('private.brizu_exigir_email_para_papel()') and t.tgenabled = 'O') as ligados,
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_whatsapp_de_quem_administra(text)'), 'EXECUTE')
+             or has_function_privilege('authenticated', to_regprocedure('public.brizu_whatsapp_de_quem_administra(text)'), 'EXECUTE'),
+             true) as aberta,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_confirmar_telefone_whatsapp(uuid,text)'))
+             like '%brizu_conta_tem_papel%', false) as confere
+  ) passo132;

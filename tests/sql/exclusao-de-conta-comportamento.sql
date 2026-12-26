@@ -24,15 +24,15 @@ BEGIN
   IF v_loja IS NULL THEN RAISE EXCEPTION 'pré-condição: é precisa uma loja no banco local'; END IF;
 
   -- usuários de teste (ids fixos, e-mails .invalid)
-  INSERT INTO auth.users (id, email) VALUES
-    ('a0000000-0000-4000-8000-000000000001', 'cliente-livre@teste.invalid'),
-    ('a0000000-0000-4000-8000-000000000002', 'cliente-com-loja@teste.invalid'),
-    ('a0000000-0000-4000-8000-000000000003', 'cliente-com-assinatura@teste.invalid'),
-    ('a0000000-0000-4000-8000-000000000004', 'cliente-com-concessao@teste.invalid'),
-    ('a0000000-0000-4000-8000-000000000005', 'cliente-membro@teste.invalid'),
-    ('a0000000-0000-4000-8000-000000000006', 'cliente-assinatura-cancelada@teste.invalid'),
-    ('a0000000-0000-4000-8000-000000000007', 'cliente-de-outro-pedido@teste.invalid'),
-    ('a0000000-0000-4000-8000-000000000009', 'admin@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+    ('a0000000-0000-4000-8000-000000000001', 'cliente-livre@teste.invalid', now()),
+    ('a0000000-0000-4000-8000-000000000002', 'cliente-com-loja@teste.invalid', now()),
+    ('a0000000-0000-4000-8000-000000000003', 'cliente-com-assinatura@teste.invalid', now()),
+    ('a0000000-0000-4000-8000-000000000004', 'cliente-com-concessao@teste.invalid', now()),
+    ('a0000000-0000-4000-8000-000000000005', 'cliente-membro@teste.invalid', now()),
+    ('a0000000-0000-4000-8000-000000000006', 'cliente-assinatura-cancelada@teste.invalid', now()),
+    ('a0000000-0000-4000-8000-000000000007', 'cliente-de-outro-pedido@teste.invalid', now()),
+    ('a0000000-0000-4000-8000-000000000009', 'admin@teste.invalid', now());
   -- pedidos pendentes, um por usuário
   INSERT INTO public.account_deletion_requests (id, user_id, tipo, email, motivo)
   SELECT ('b0000000-0000-4000-8000-00000000000' || n)::uuid,

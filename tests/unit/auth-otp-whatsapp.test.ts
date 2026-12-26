@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   chamadas: [] as string[],
   rpc: { data: "confirmado" as string | null, error: null as { code: string } | null },
+  papel: { data: false as boolean | null, error: null as { code: string } | null },
   consumidas: [{ id: "otp-1" }] as { id: string }[],
   reservadas: [{ id: "otp-1" }] as { id: string }[],
   instancia: "plataforma",
@@ -82,6 +83,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
         // o limite de taxa real roda por cima deste simulado
         if (nome === "rate_limit_check")
           return { data: [{ allowed: true, current_count: 1, retry_after: 0 }], error: null };
+        if (nome === "brizu_whatsapp_de_quem_administra") {
+          m.chamadas.push("papel");
+          return m.papel;
+        }
         m.chamadas.push(`rpc:${nome}:${JSON.stringify(args)}`);
         return m.rpc;
       },
@@ -115,6 +120,7 @@ const PROVA = 'rpc:brizu_confirmar_telefone_whatsapp:{"_user_id":"u1","_fone":"5
 beforeEach(() => {
   m.chamadas.length = 0;
   m.rpc = { data: "confirmado", error: null };
+  m.papel = { data: false, error: null };
   m.consumidas = [{ id: "otp-1" }];
   m.reservadas = [{ id: "otp-1" }];
   m.instancia = "plataforma";
@@ -126,7 +132,7 @@ beforeEach(() => {
 describe("entrada por código do WhatsApp", () => {
   it("prova o telefone antes de criar a sessão, sem pôr o número na criação da conta", async () => {
     await expect(verificar()).resolves.toMatchObject({ ok: true, access_token: "a" });
-    expect(m.chamadas).toEqual([PROVA, "sessao"]);
+    expect(m.chamadas).toEqual(["papel", PROVA, "sessao"]);
     expect(m.createUser.mock.calls[0]?.[0]).not.toHaveProperty("phone");
   });
 
@@ -145,6 +151,41 @@ describe("entrada por código do WhatsApp", () => {
     m.rpc = { data, error };
     await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
     expect(m.chamadas).not.toContain("sessao");
+  });
+
+  // R64, crítico: quem herdou o número de quem administra um estabelecimento tem o código certo
+  const RECUSA = {
+    ok: false,
+    code: "CONTA_COM_PAPEL",
+    error: "Por segurança, quem administra um estabelecimento entra com e-mail e senha.",
+  };
+  it("conta de quem administra: recusa antes de tocar na conta, sem link, prova nem sessão", async () => {
+    m.papel = { data: true, error: null };
+    await expect(verificar()).resolves.toEqual(RECUSA);
+    expect(m.chamadas).toEqual(["papel"]);
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+
+  it("papel ganho no meio do login: o banco recusa na confirmação, e não há sessão", async () => {
+    m.rpc = { data: "conta_com_papel", error: null };
+    await expect(verificar()).resolves.toEqual(RECUSA);
+    expect(m.chamadas).toEqual(["papel", PROVA]);
+  });
+
+  it.each([
+    [null, null],
+    [null, { code: "57014" }],
+  ])("sem conseguir conferir o papel, não entra", async (data, error) => {
+    m.papel = { data, error };
+    await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+
+  it("código errado: a resposta não diz se o número é de quem administra", async () => {
+    m.papel = { data: true, error: null };
+    m.reservadas = [];
+    await expect(verificar()).resolves.toEqual({ ok: false, error: "código inválido" });
+    expect(m.chamadas).toEqual([]);
   });
 
   it("código já consumido por outro pedido ao mesmo tempo: sem sessão", async () => {

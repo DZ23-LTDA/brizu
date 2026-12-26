@@ -167,9 +167,9 @@ aplicar_d8 "$T1"
 aplicar_ph10 "$T1"
 [ "$(contas_ph10)" = "4" ] || falhou "preparo: a fixture do PH-10 não criou as quatro contas"
 psql_db <<SQL >/dev/null
-INSERT INTO auth.users (id, email, aud, role, instance_id)
+INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
 VALUES ('$DONO_REAL', 'prova-remover-d8-real@exemplo.test', 'authenticated', 'authenticated',
-        '00000000-0000-0000-0000-000000000000');
+        '00000000-0000-0000-0000-000000000000', now());
 INSERT INTO public.shops (id, owner_id, name, slug, business_type, city, state)
 VALUES ('$REAL', '$DONO_REAL', 'Studio Exemplo Vazio', 'prova-remover-studio-real', 'barbearia',
         'Brasília', 'DF'),
@@ -234,9 +234,9 @@ R=$(remover "") || falhou "a limpeza sem token falhou" "$R"
 echo "ok: sem token, só a loja vazia do ID fixo sai; a fixture recusa loja vazia de outra execução"
 
 # 5. a conta da dona sem a loja: com token recusa; sem token sai
-psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
+psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
   VALUES ('$DONA', 'e2e-homolog-vazia@example.test', 'authenticated', 'authenticated',
-          '00000000-0000-0000-0000-000000000000')" >/dev/null
+          '00000000-0000-0000-0000-000000000000', now())" >/dev/null
 R=$(remover "$T1" || true)
 echo "$R" | grep -q "há a conta da D8 sem a loja vazia" || falhou "sem a loja, o token não foi recusado" "$R"
 [ "$(contar)" = "0 1 0 1 1 0" ] || falhou "sem a loja, com token: algo saiu: '$(contar)'"
@@ -247,9 +247,9 @@ echo "ok: sem a loja, com token recusa; sem token a conta sai e a loja real fica
 # 5b. só uma conta do PH-10 (o cliente da loja vazia, sem vínculo nenhum) e nem a loja
 #     nem a dona: com token recusa (a guarda vale para as cinco contas, não só para a
 #     dona); sem token sai
-psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
+psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
   VALUES ('e5d00000-0000-4000-8000-0000000000d3', 'e2e-homolog-cliente-vazio@example.test',
-          'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000')" >/dev/null
+          'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', now())" >/dev/null
 R=$(remover "$T1" || true)
 echo "$R" | grep -q "há a conta da D8 sem a loja vazia" \
   || falhou "conta do PH-10 sem a loja: o token não foi recusado" "$R"
@@ -261,9 +261,9 @@ echo "ok: só uma conta do PH-10 sem a loja: com token recusa; sem token sai"
 
 # 6. e 7. a conta da dona ligada à loja real (membro; cliente): recusa e o vínculo fica
 for caso in membro cliente; do
-  psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
+  psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
     VALUES ('$DONA', 'e2e-homolog-vazia@example.test', 'authenticated', 'authenticated',
-            '00000000-0000-0000-0000-000000000000')" >/dev/null
+            '00000000-0000-0000-0000-000000000000', now())" >/dev/null
   if [ "$caso" = membro ]; then
     psql_db -c "INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$REAL', '$DONA', 'reception')" >/dev/null
     VINCULO="SELECT count(*) FROM public.shop_members WHERE shop_id = '$REAL' AND user_id = '$DONA'"
@@ -291,9 +291,9 @@ for caso in membro cliente; do
   else
     CONTA=$CLI15A; EMAIL=e2e-homolog-cliente@example.test
   fi
-  psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id)
+  psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
     VALUES ('$CONTA', '$EMAIL', 'authenticated', 'authenticated',
-            '00000000-0000-0000-0000-000000000000')" >/dev/null
+            '00000000-0000-0000-0000-000000000000', now())" >/dev/null
   if [ "$caso" = membro ]; then
     psql_db -c "INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$REAL', '$CONTA', 'reception')" >/dev/null
     VINCULO="SELECT count(*) FROM public.shop_members WHERE shop_id = '$REAL' AND user_id = '$CONTA'"

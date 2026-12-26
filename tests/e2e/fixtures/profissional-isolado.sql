@@ -72,13 +72,13 @@ BEGIN
 
   -- a dona e o colega B existem sem login; só o profissional A entra (senha sorteada)
   INSERT INTO auth.users (id, email, instance_id, aud, role, created_at, updated_at,
-                          raw_app_meta_data, raw_user_meta_data)
+                          raw_app_meta_data, raw_user_meta_data, email_confirmed_at)
   VALUES (v_dona, 'e2e-prof-dona@teste.invalid', '00000000-0000-0000-0000-000000000000',
           'authenticated', 'authenticated', now(), now(),
-          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb),
+          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now()),
          (v_prof_b_usuario, 'e2e-prof-b@teste.invalid', '00000000-0000-0000-0000-000000000000',
           'authenticated', 'authenticated', now(), now(),
-          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb);
+          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now());
   PERFORM pg_temp.e2e_login_por_senha(v_prof_a_usuario, 'e2e-prof-a@teste.invalid', v_senha, true);
 
   INSERT INTO public.shops

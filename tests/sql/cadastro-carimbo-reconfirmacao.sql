@@ -56,7 +56,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  INSERT INTO auth.users (id, email) VALUES (v_dona, 'carimbo-dona-' || v_tag || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'carimbo-dona-' || v_tag || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona, 'Carimbo 1', 'carimbo-1-' || v_tag) RETURNING id INTO v_loja;
   INSERT INTO public.shops (owner_id, name, slug)

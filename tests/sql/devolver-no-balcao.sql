@@ -73,7 +73,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   FOREACH q IN ARRAY ARRAY['dona', 'socia', 'admin', 'gerente', 'recepcao', 'profissional', 'dona2'] LOOP
     INSERT INTO ids VALUES (q, gen_random_uuid());
-    INSERT INTO auth.users (id, email) VALUES (pg_temp.id(q), 'prova-balcao-' || pg_temp.id(q) || '@teste.invalid');
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (pg_temp.id(q), 'prova-balcao-' || pg_temp.id(q) || '@teste.invalid', now());
     INSERT INTO public.profiles (id, full_name) VALUES (pg_temp.id(q), 'Prova ' || q) ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name;
   END LOOP;
   SET LOCAL session_replication_role = origin;

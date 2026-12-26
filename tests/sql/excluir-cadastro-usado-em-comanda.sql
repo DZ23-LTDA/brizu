@@ -39,7 +39,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   FOREACH n IN ARRAY ARRAY['dona', 'recepcao'] LOOP
     v := gen_random_uuid();
-    INSERT INTO auth.users (id, email) VALUES (v, 'prova-cadastro-' || v || '@teste.invalid');
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v, 'prova-cadastro-' || v || '@teste.invalid', now());
     INSERT INTO ids VALUES (n, v);
   END LOOP;
   SET LOCAL session_replication_role = origin;

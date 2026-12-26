@@ -53,7 +53,7 @@ DECLARE
   v_loja uuid; v_cli uuid; v_prof uuid; v_serv uuid; v_caixa uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) SELECT u, 'prova-devolucao-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_ana, v_rec, v_socia, v_ger, v_adm]) AS u;
+  INSERT INTO auth.users (id, email, email_confirmed_at) SELECT u, 'prova-devolucao-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_ana, v_rec, v_socia, v_ger, v_adm]) AS u;
   SET LOCAL session_replication_role = origin;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova Devolução', 'prova-devolucao-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
@@ -483,7 +483,7 @@ DO $$
 DECLARE v_outra uuid; v_dona2 uuid := gen_random_uuid(); v_pag uuid; v_n integer; v_quem text; v_passou text := '';
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) VALUES (v_dona2, 'prova-devolucao-' || v_dona2 || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona2, 'prova-devolucao-' || v_dona2 || '@teste.invalid', now());
   SET LOCAL session_replication_role = origin;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at) VALUES (v_dona2, 'Outra Prova', 'prova-devolucao-' || replace(v_dona2::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_outra;

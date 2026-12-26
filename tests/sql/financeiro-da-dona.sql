@@ -69,12 +69,12 @@ DECLARE
   v_loja uuid; v_loja_b uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) VALUES
-    (v_dona, 'prova-fin-dona-' || v_dona || '@teste.invalid'),
-    (v_recep, 'prova-fin-recep-' || v_recep || '@teste.invalid'),
-    (v_prof, 'prova-fin-prof-' || v_prof || '@teste.invalid'),
-    (v_dona_b, 'prova-fin-donab-' || v_dona_b || '@teste.invalid'),
-    (v_solto, 'prova-fin-solto-' || v_solto || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+    (v_dona, 'prova-fin-dona-' || v_dona || '@teste.invalid', now()),
+    (v_recep, 'prova-fin-recep-' || v_recep || '@teste.invalid', now()),
+    (v_prof, 'prova-fin-prof-' || v_prof || '@teste.invalid', now()),
+    (v_dona_b, 'prova-fin-donab-' || v_dona_b || '@teste.invalid', now()),
+    (v_solto, 'prova-fin-solto-' || v_solto || '@teste.invalid', now());
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
   VALUES (v_dona, 'Prova Fin A', 'prova-fin-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
@@ -410,10 +410,10 @@ DECLARE v_gerente uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid(); v_s
         v_dona uuid := pg_temp.id('dona');
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) VALUES
-    (v_gerente, 'prova-fin-gerente-' || v_gerente || '@teste.invalid'),
-    (v_ex, 'prova-fin-exdona-' || v_ex || '@teste.invalid'),
-    (v_socia, 'prova-fin-socia-' || v_socia || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+    (v_gerente, 'prova-fin-gerente-' || v_gerente || '@teste.invalid', now()),
+    (v_ex, 'prova-fin-exdona-' || v_ex || '@teste.invalid', now()),
+    (v_socia, 'prova-fin-socia-' || v_socia || '@teste.invalid', now());
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (pg_temp.id('loja'), v_gerente, 'manager'), (pg_temp.id('loja'), v_ex, 'owner'), (pg_temp.id('loja'), v_socia, 'owner')
   ON CONFLICT DO NOTHING;

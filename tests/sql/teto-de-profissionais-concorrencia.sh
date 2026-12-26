@@ -110,7 +110,7 @@ DA_VEZ=1
 # a loja da prova: dona, sócia, plano de 1 e duas fichas inativas (gatilhos desligados só nesta conexão)
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
-INSERT INTO auth.users (id, email) VALUES ('$DONA', 'conc-teto-dona@teste.invalid'), ('$SOCIA', 'conc-teto-socia@teste.invalid');
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONA', 'conc-teto-dona@teste.invalid', now()), ('$SOCIA', 'conc-teto-socia@teste.invalid', now());
 INSERT INTO public.shops (id, owner_id, name, slug, plan, plan_status, trial_ends_at, timezone)
 VALUES ('$LOJA', '$DONA', 'Conc Teto', '$SLUG', 'starter', 'active', now() - interval '1 day', 'America/Sao_Paulo');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONA', 'owner'), ('$LOJA', '$SOCIA', 'admin');

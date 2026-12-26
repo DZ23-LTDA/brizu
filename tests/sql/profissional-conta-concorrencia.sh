@@ -113,8 +113,8 @@ DA_VEZ=1
 # nesta conexão)
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
-INSERT INTO auth.users (id, email) VALUES ('$DONA', 'conc-conta-dona@teste.invalid'),
-  ('$ADM', 'conc-conta-adm@teste.invalid'), ('$PROF', 'conc-conta-prof@teste.invalid');
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONA', 'conc-conta-dona@teste.invalid', now()),
+  ('$ADM', 'conc-conta-adm@teste.invalid', now()), ('$PROF', 'conc-conta-prof@teste.invalid', now());
 INSERT INTO public.shops (id, owner_id, name, slug, trial_ends_at, timezone)
 VALUES ('$LOJA', '$DONA', 'Conc Conta', '$SLUG', now() + interval '10 days', 'America/Sao_Paulo');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONA', 'owner'), ('$LOJA', '$ADM', 'admin');

@@ -17044,6 +17044,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      brizu_whatsapp_de_quem_administra: { Args: { _fone: string }; Returns: boolean }
       brizu_nao_chamar_mais: {
         Args: {
           _shop_id: string

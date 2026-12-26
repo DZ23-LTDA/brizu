@@ -53,7 +53,7 @@ DECLARE
   v_loja uuid; v_cli uuid; v_prof uuid; v_serv uuid; v_caixa uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) SELECT u, 'prova-online-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_ana, v_rec]) AS u;
+  INSERT INTO auth.users (id, email, email_confirmed_at) SELECT u, 'prova-online-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_ana, v_rec]) AS u;
   SET LOCAL session_replication_role = origin;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova Online', 'prova-online-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')

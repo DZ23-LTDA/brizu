@@ -55,9 +55,9 @@ DECLARE
   v_loja uuid; v_outra uuid; v_cli uuid; v_prof uuid; v_serv uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) VALUES
-    (v_dona, 'prova-atend-' || v_dona || '@teste.invalid'), (v_ana, 'prova-atend-' || v_ana || '@teste.invalid'),
-    (v_socia, 'prova-atend-' || v_socia || '@teste.invalid'), (v_gerente, 'prova-atend-' || v_gerente || '@teste.invalid');
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+    (v_dona, 'prova-atend-' || v_dona || '@teste.invalid', now()), (v_ana, 'prova-atend-' || v_ana || '@teste.invalid', now()),
+    (v_socia, 'prova-atend-' || v_socia || '@teste.invalid', now()), (v_gerente, 'prova-atend-' || v_gerente || '@teste.invalid', now());
   SET LOCAL session_replication_role = origin;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova Atendimento', 'prova-atend-' || replace(v_dona::text, '-', ''),

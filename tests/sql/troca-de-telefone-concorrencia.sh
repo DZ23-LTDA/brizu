@@ -58,7 +58,7 @@ trap limpar EXIT
 
 limpar >/dev/null
 $DB <<SQL >/dev/null
-insert into auth.users (id, email) values ('$DONA', 'conc-troca-2420-dona@teste.invalid');
+insert into auth.users (id, email, email_confirmed_at) values ('$DONA', 'conc-troca-2420-dona@teste.invalid', now());
 insert into auth.users (id, email, phone, phone_confirmed_at)
 values ('$CONTA', '$EMAIL', '5511977782420', now() - interval '1 day');
 insert into public.shops (id, owner_id, name, slug, trial_ends_at)

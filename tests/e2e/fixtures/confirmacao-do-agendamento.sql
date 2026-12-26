@@ -54,10 +54,10 @@ BEGIN
 
   -- a dona só existe para ser owner_id da loja (sem senha: ninguém entra com ela)
   INSERT INTO auth.users (id, email, instance_id, aud, role, created_at, updated_at,
-                          raw_app_meta_data, raw_user_meta_data)
+                          raw_app_meta_data, raw_user_meta_data, email_confirmed_at)
   VALUES (v_dona, 'e2e-confirmacao-dona@teste.invalid', '00000000-0000-0000-0000-000000000000',
           'authenticated', 'authenticated', now(), now(),
-          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb);
+          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now());
 
   INSERT INTO public.shops
     (id, owner_id, name, slug, business_type, address, city, state, phone,

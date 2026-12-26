@@ -30,8 +30,8 @@ DECLARE
   v_pronta uuid; v_dono_pronta uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-cps-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_adm, v_func, v_dona2, v_nova, v_fk]) AS u;
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-cps-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_adm, v_func, v_dona2, v_nova, v_fk]) AS u;
   INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova CPS', 'prova-cps-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;

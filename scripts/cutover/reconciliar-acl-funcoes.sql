@@ -665,6 +665,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_cancelar(uuid,text,uuid,text) FR
 GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_cancelar(uuid,text,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_concluir_envio(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_concluir_envio(uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_de_quem_administra(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_de_quem_administra(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_iniciar_envio(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_iniciar_envio(uuid,text,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_liberar_envio(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
