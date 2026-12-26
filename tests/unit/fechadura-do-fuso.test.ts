@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
  * exceção também reprova: a lista não envelhece.
  *
  * Limite: a leitura é da forma do código. O fuso que vai errado por uma variável é o tsc que barra, porque todo
- * parâmetro de fuso é `string` obrigatório.
+ * parâmetro de fuso é `string` obrigatório. Nas bibliotecas de data, um instante guardado em variável e formatado
+ * só com o dia, num arquivo já listado, também não aparece aqui.
  */
 const RAIZ = join(__dirname, "../../src");
 
@@ -17,6 +18,8 @@ type Regra =
   | "relogio-da-plataforma"
   | "relogio-do-aparelho"
   | "data-de-calendario"
+  | "biblioteca-de-data"
+  | "outra-biblioteca-de-data"
   | "fuso-opcional";
 
 const EXCECOES: Record<Regra, Record<string, string>> = {
@@ -77,6 +80,17 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "lib/lgpd/arquivo-do-titular.ts": "nome do arquivo baixado, no dia de quem baixa",
     "routes/agendar.$shopSlug.tsx": "dias ao meio-dia (hojeNoFuso)",
   },
+  // import comum do date-fns, que formata e lê no relógio do aparelho
+  "biblioteca-de-data": {
+    "components/agenda/agenda-side-panel.tsx": "dia clicado no calendário",
+    "components/booking-wizard/BookingProgress.tsx": "dia escolhido, ao meio-dia",
+    "components/booking-wizard/BookingWizardSteps.tsx": "dias ao meio-dia (hojeNoFuso)",
+    "components/booking-wizard/horarios-adiantados.ts": "dias ao meio-dia (hojeNoFuso)",
+    "routes/agendar.$shopSlug.tsx": "dias ao meio-dia (hojeNoFuso)",
+    "routes/_authenticated/admin/assinaturas.tsx": "vencimento: data pura, ao meio-dia",
+  },
+  // dayjs, luxon, moment..., ou o date-fns por import(), require() e reexportação: a regra do format() não os alcança
+  "outra-biblioteca-de-data": {},
   // parâmetro ou propriedade de fuso com padrão ou que dá para esquecer
   "fuso-opcional": {
     "routes/api/public/evolution-webhook/$instanceId.ts":
@@ -93,6 +107,10 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
 
 const NOME_DE_FUSO = /^(fuso|fusoDaLoja|tz|timezone|timeZone)$/;
 const PARTES = /^(get|set)(Hours|Minutes|Day|Date|Month|FullYear)$/;
+const BIBLIOTECA_DE_DATA =
+  /^(date-fns(?!\/locale(\/|$))|@date-fns|dayjs|luxon|moment|@js-joda|@js-temporal|@internationalized\/date)(-|\/|$)/;
+// letras de hora e de fuso nos formatos do date-fns
+const FORMATO_COM_HORA = /[abBhHkKmsSpXxOztT]/;
 const OPCOES_DE_DATA = /day|month|year|hour|minute|weekday|dateStyle|timeStyle/;
 
 /** Está na forma de uma resposta lida com `as { ... }`? Ali a coluna pode faltar, e quem lê confere. */
@@ -102,6 +120,31 @@ function lidoComAs(no: ts.Node): boolean {
     if (!ts.isTypeNode(n) && !ts.isPropertySignature(n)) return false;
   }
   return false;
+}
+
+/** Texto do módulo em `import`, `export ... from`, `import x = require()`, `import()` e `require()`. */
+function moduloPedido(no: ts.Node): string | null {
+  let alvo: ts.Node | undefined;
+  if (ts.isImportDeclaration(no) || ts.isExportDeclaration(no)) alvo = no.moduleSpecifier;
+  else if (ts.isExternalModuleReference(no)) alvo = no.expression;
+  else if (
+    ts.isCallExpression(no) &&
+    (no.expression.kind === ts.SyntaxKind.ImportKeyword || no.expression.getText() === "require")
+  )
+    alvo = no.arguments[0];
+  return alvo && ts.isStringLiteralLike(alvo) ? alvo.text : null;
+}
+
+/** format() do date-fns com hora no formato, formato que não dá para ler, ou instante lido ali mesmo. */
+function formataInstante(chamada: ts.CallExpression): boolean {
+  const [data, formato] = chamada.arguments;
+  if (!data || !formato || !ts.isStringLiteralLike(formato)) return true;
+  // o que está entre aspas simples é texto, não formato
+  if (FORMATO_COM_HORA.test(formato.text.replace(/'[^']*'/g, ""))) return true;
+  return (
+    (ts.isNewExpression(data) && (data.arguments?.length ?? 0) < 2) ||
+    /^(\w+\.)?(parseISO|toDate)\(/.test(data.getText())
+  );
 }
 
 /** As regras que um arquivo quebra, com a linha. */
@@ -119,10 +162,27 @@ function infracoes(nome: string, texto: string): Array<{ regra: Regra; linha: nu
       regra,
       linha: fonte.getLineAndCharacterOfPosition(no.getStart()).line + 1,
     });
+  // como o arquivo chama o format() do date-fns
+  const formatadores = new Set<string>();
   const visitar = (no: ts.Node): void => {
+    const modulo = moduloPedido(no) ?? "";
+    const daBiblioteca = BIBLIOTECA_DE_DATA.test(modulo);
+    if (daBiblioteca)
+      anotar(
+        ts.isImportDeclaration(no) && /^date-fns(\/|$)/.test(modulo)
+          ? "biblioteca-de-data"
+          : "outra-biblioteca-de-data",
+        no,
+      );
     if (ts.isImportDeclaration(no)) {
-      // importar com outro nome esconderia o uso
       const nomes = no.importClause?.namedBindings;
+      if (daBiblioteca && nomes) {
+        if (ts.isNamespaceImport(nomes)) formatadores.add(`${nomes.name.text}.format`);
+        else
+          for (const e of nomes.elements)
+            if ((e.propertyName ?? e.name).text === "format") formatadores.add(e.name.text);
+      }
+      // importar com outro nome esconderia o uso
       if (nomes && ts.isNamedImports(nomes))
         for (const e of nomes.elements)
           if (e.propertyName && /^(FUSO_PLATAFORMA|DEFAULT_TZ)$/.test(e.propertyName.getText()))
@@ -146,6 +206,8 @@ function infracoes(nome: string, texto: string): Array<{ regra: Regra; linha: nu
         (!ts.isPropertySignature(no) && no.initializer))
     )
       anotar("fuso-opcional", no);
+    if (ts.isCallExpression(no) && formatadores.has(no.expression.getText()) && formataInstante(no))
+      anotar("relogio-do-aparelho", no);
     if (
       (ts.isCallExpression(no) || ts.isNewExpression(no)) &&
       ts.isPropertyAccessExpression(no.expression)
@@ -215,6 +277,18 @@ describe("fechadura do fuso", () => {
     ["fuso-opcional", "type Props = { fuso: string | undefined };"],
     ["relogio-da-plataforma", 'import { DEFAULT_TZ as TZ } from "@/lib/comum/datetime";'],
     ["relogio-do-aparelho", 'i.toLocaleString("pt-BR", OPCOES);'],
+    ["biblioteca-de-data", 'import { format } from "date-fns";'],
+    ["biblioteca-de-data", 'import { parseISO } from "date-fns/parseISO";'],
+    ["outra-biblioteca-de-data", 'import { formatInTimeZone } from "date-fns-tz";'],
+    ["outra-biblioteca-de-data", 'import { TZDate } from "@date-fns/tz";'],
+    ["outra-biblioteca-de-data", 'import dayjs from "dayjs";'],
+    ["outra-biblioteca-de-data", 'import utc from "dayjs/plugin/utc";'],
+    ["outra-biblioteca-de-data", 'import { DateTime } from "luxon";'],
+    ["outra-biblioteca-de-data", 'import moment from "moment-timezone";'],
+    ["outra-biblioteca-de-data", 'export { format } from "date-fns";'],
+    ["outra-biblioteca-de-data", 'const { format } = await import("date-fns");'],
+    ["outra-biblioteca-de-data", 'const moment = require("moment");'],
+    ["outra-biblioteca-de-data", 'import df = require("date-fns");'],
   ])("pega %s em: %s", (regra, codigo) => {
     expect(infracoes("exemplo.tsx", codigo).map((i) => i.regra)).toEqual([regra]);
   });
@@ -225,7 +299,41 @@ describe("fechadura do fuso", () => {
     'const n = total.toLocaleString("pt-BR");',
     "const d = data.getUTCDay();",
     "const f = (loja as { timezone?: string | null } | null)?.timezone;",
+    'import { ptBR } from "date-fns/locale";',
+    'import { ptBR } from "date-fns/locale/pt-BR";',
+    'import { momentoDaLoja } from "@/lib/moment";',
   ])("não acusa: %s", (codigo) => {
     expect(infracoes("exemplo.ts", codigo)).toEqual([]);
+  });
+
+  // a exceção do arquivo vale para dia de calendário; hora e instante continuam barrados
+  const noArquivoListado = (codigo: string, importacao = "{ format }") =>
+    infracoes("exemplo.ts", `import ${importacao} from "date-fns";\n${codigo}`)
+      .filter((i) => i.regra !== "biblioteca-de-data")
+      .map((i) => i.regra);
+
+  it.each([
+    'format(inicio, "HH:mm");',
+    "format(inicio, \"d 'às' HH:mm\");",
+    'format(inicio, "Pp");',
+    "format(inicio, FORMATO);",
+    'format(new Date(a.starts_at), "dd/MM/yyyy");',
+    'format(new Date(), "yyyy-MM-dd");',
+    'format(parseISO(a.starts_at), "dd/MM/yyyy");',
+  ])("arquivo listado: pega %s", (codigo) => {
+    expect(noArquivoListado(codigo)).toEqual(["relogio-do-aparelho"]);
+  });
+
+  it("arquivo listado: pega o format com outro nome", () => {
+    expect(noArquivoListado('f(i, "HH:mm");', "{ format as f }")).toEqual(["relogio-do-aparelho"]);
+    expect(noArquivoListado('df.format(i, "HH:mm");', "* as df")).toEqual(["relogio-do-aparelho"]);
+  });
+
+  it.each([
+    "format(dia, \"EEEE, d 'de' MMMM\", { locale: ptBR });",
+    "format(dia, \"dd 'de' MMMM, yyyy\");",
+    'format(new Date(ano, mes - 1, dia, 12), "yyyy-MM-dd");',
+  ])("arquivo listado: aceita %s", (codigo) => {
+    expect(noArquivoListado(codigo)).toEqual([]);
   });
 });
