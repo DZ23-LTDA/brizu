@@ -417,3 +417,64 @@ describe("texto de fora não vira instrução", () => {
     expect(estado.enviados).toEqual(["Pague em [link removido] ou veja instagram.com/studiox"]);
   });
 });
+
+describe("consumo de IA do WhatsApp", () => {
+  const usos = () =>
+    estado
+      .sb!.chamadas.filter((c) => c.tabela === "ai_usage_logs")
+      .map((c) => c.dados as Record<string, unknown>);
+  const passo = (pedido: Record<string, unknown>, entrada: number, saida: number) =>
+    (pedido.onStepFinish as (p: object) => void)({
+      usage: { inputTokens: entrada, outputTokens: saida, totalTokens: entrada + saida },
+    });
+
+  it("cada resposta grava uma linha da loja da conversa, com a soma dos passos", async () => {
+    montar(conversa);
+    estado.resposta = (pedido) => {
+      passo(pedido, 100, 10);
+      passo(pedido, 200, 20);
+      return "Certo!";
+    };
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(usos()).toEqual([
+      expect.objectContaining({
+        shop_id: "loja-1",
+        user_id: null,
+        feature: "sofia_whatsapp",
+        prompt_tokens: 300,
+        completion_tokens: 30,
+        total_tokens: 330,
+        status: "ok",
+        error_message: null,
+      }),
+    ]);
+  });
+
+  it("provedor que falha no meio grava erro com o que já gastou, sem a mensagem dele", async () => {
+    montar(conversa);
+    estado.resposta = (pedido) => {
+      passo(pedido, 100, 10);
+      throw new Error("recusado: quero marcar um corte");
+    };
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(usos()).toEqual([
+      expect.objectContaining({ status: "error", total_tokens: 110, error_message: "Error" }),
+    ]);
+  });
+
+  it("resposta vazia também é erro cobrado", async () => {
+    montar(conversa);
+    estado.resposta = "";
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(usos()).toEqual([
+      expect.objectContaining({ status: "error", error_message: "empty_response" }),
+    ]);
+  });
+
+  it("conversa de outra loja: não chama o modelo nem registra", async () => {
+    montar(conversa);
+    await sofiaBarberReply("loja-2", "conv-1");
+    expect(estado.pedidos).toHaveLength(0);
+    expect(usos()).toEqual([]);
+  });
+});

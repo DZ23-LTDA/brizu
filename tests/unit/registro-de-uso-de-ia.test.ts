@@ -1,10 +1,7 @@
 /**
- * Registro do consumo de IA pelo servidor (registrarUsoDeIa) e os dois pontos do chat da Sofia que o usam
- * (/api/sofia/chat). Antes: o chat gravava ai_usage_logs com o cliente da SESSÃO (sem política de INSERT: negado em
- * silêncio, o erro era ignorado), uma segunda gravação usava colunas que a tabela não tem (thread_id, tokens_estimated,
- * context, rate_limited, escondidas por "as never") e a de sucesso gravava tokens fixos em 0 e o "modelo" sofia_chat.
+ * Registro do consumo de IA pelo servidor (registrarUsoDeIa). Quem o chama é provado por comportamento em
+ * sofia-uso-de-ia.test.ts (chat) e sofia-dados-ao-provedor.test.ts (WhatsApp).
  */
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({
@@ -19,7 +16,7 @@ vi.mock("@/lib/infra/logger", () => ({
   logger: { error: (...a: unknown[]) => estado.logErro(...a), info: vi.fn(), warn: vi.fn() },
 }));
 
-import { registrarUsoDeIa } from "@/lib/sofia/registro-de-uso-de-ia.server";
+import { registrarUsoDeIa, tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const PESSOA = "0b8a6f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -91,44 +88,16 @@ describe("registrarUsoDeIa: o servidor grava, com os tokens reais", () => {
   });
 });
 
-describe("/api/sofia/chat registra o uso de IA pelo servidor", () => {
-  const fonte = readFileSync("src/routes/api/sofia/chat.ts", "utf8");
-
-  it("nenhuma gravação de ai_usage_logs pelo cliente da sessão nem com colunas que a tabela não tem", () => {
-    expect(fonte).not.toMatch(/supabase\s*\.from\(\s*["']ai_usage_logs["']/);
-    expect(fonte).not.toMatch(/ai_usage_logs["']\s*as never/);
-    // as colunas que a tabela não tem (a gravação antiga as escondia com "as never" e falhava sempre)
-    expect(fonte).not.toContain("tokens_estimated");
-    expect(fonte).not.toMatch(/rate_limited:\s*(true|false)/);
-  });
-
-  it("a cota estourada e a resposta concluída usam o auxiliar do servidor (duas chamadas, sem linha duplicada)", () => {
-    const chamadas = fonte.match(/await registrarUsoDeIa\(/g) ?? [];
-    expect(chamadas).toHaveLength(2);
-  });
-
-  it("a resposta concluída grava o consumo REAL do SDK e o modelo de verdade", () => {
-    const i = fonte.lastIndexOf("await registrarUsoDeIa(");
-    const bloco = fonte.slice(i, i + 700);
-    expect(fonte).toContain("result.totalUsage");
-    expect(bloco).toMatch(/promptTokens:\s*uso\?\.inputTokens/);
-    expect(bloco).toMatch(/completionTokens:\s*uso\?\.outputTokens/);
-    expect(bloco).toMatch(/totalTokens:\s*uso\?\.totalTokens/);
-    expect(bloco).toMatch(/model:\s*picked\.modelId/);
-    expect(bloco).not.toMatch(/model:\s*["']sofia_chat["']/);
-    expect(bloco).not.toMatch(/Tokens:\s*0\b/);
-  });
-
-  it("o registro corre em paralelo com o salvamento da conversa e é aguardado no fim (também sem thread)", () => {
-    expect(fonte).toContain("const registroDeUso: Promise<void>");
-    expect((fonte.match(/await registroDeUso;/g) ?? []).length).toBe(2);
-  });
-
-  it("a loja e a pessoa vêm da sessão conferida, nunca do corpo do pedido", () => {
-    for (const m of fonte.matchAll(/await registrarUsoDeIa\(\{([\s\S]*?)\}\);/g)) {
-      expect(m[1]).toMatch(/shopId,/);
-      expect(m[1]).toMatch(/userId,/);
-      expect(m[1]).not.toMatch(/body\.|data\.|parsed\./);
-    }
+describe("tipoDoErro: diz o que houve sem levar a mensagem do provedor", () => {
+  it("tipo e código HTTP, também dentro da tentativa esgotada", () => {
+    const erro = Object.assign(new Error("chave sk-123 recusada: quero cortar o cabelo"), {
+      name: "AI_APICallError",
+      statusCode: 401,
+    });
+    expect(tipoDoErro(erro)).toBe("AI_APICallError 401");
+    expect(tipoDoErro(Object.assign(new Error("x"), { lastError: erro }))).toBe(
+      "AI_APICallError 401",
+    );
+    expect(tipoDoErro(undefined)).toBe("Error");
   });
 });

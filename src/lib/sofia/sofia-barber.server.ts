@@ -21,6 +21,11 @@ import { registrarMensagemDaSofia } from "@/lib/sofia/sofia-registro-do-envio.se
 // Consulta agenda real, oferece horários, cria agendamentos. Só passa para humano
 // se o cliente pedir explicitamente (regra também aplicada pelo trigger detect_human_handoff).
 import { generateText, tool, stepCountIs } from "ai";
+import {
+  registrarUsoDeIa,
+  somarConsumo,
+  tipoDoErro,
+} from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
 import {
@@ -1705,6 +1710,7 @@ export async function sofiaBarberReply(
   let fallbackFrom: string | null = null;
   let fallbackReason: string | null = null;
   const attemptErrors: Array<{ provider: string; error: string }> = [];
+  const registrosDeUso: Array<Promise<void>> = [];
 
   // Percorre a cadeia completa de provedores ("fast"): só desiste após esgotar todos.
   const chain = getProviderChain("fast");
@@ -1728,6 +1734,8 @@ export async function sofiaBarberReply(
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), WA_TIMEOUT_MS);
     const attemptStart = Date.now();
+    const { consumo, onStepFinish } = somarConsumo();
+    let falha: string | null = null;
     try {
       const result = await generateText({
         model: picked.model,
@@ -1737,9 +1745,11 @@ export async function sofiaBarberReply(
         stopWhen: stepCountIs(WA_MAX_STEPS),
         maxOutputTokens: WA_MAX_OUTPUT_TOKENS,
         abortSignal: ctrl.signal,
+        onStepFinish,
       });
       const text = semMarcas(result.text || "");
       if (!text) {
+        falha = "empty_response";
         attemptErrors.push({ provider: picked.providerId, error: "empty_response" });
         continue; // tenta próximo provedor
       }
@@ -1755,6 +1765,7 @@ export async function sofiaBarberReply(
       break;
     } catch (e) {
       const errMsg = (e as Error).message;
+      falha = tipoDoErro(e);
       attemptErrors.push({ provider: picked.providerId, error: errMsg });
       logger.warn("[sofia-barber] provider failed, trying next", {
         provider: picked.providerId,
@@ -1765,6 +1776,21 @@ export async function sofiaBarberReply(
       // continua para próximo provedor
     } finally {
       clearTimeout(t);
+      // uma linha por tentativa: a que falhou também foi cobrada. A conversa foi lida com
+      // o filtro desta loja no início (conv_not_found)
+      registrosDeUso.push(
+        registrarUsoDeIa({
+          ...consumo,
+          shopId,
+          userId: null,
+          feature: "sofia_whatsapp",
+          provider: picked.providerId,
+          model: picked.modelId,
+          latencyMs: Date.now() - attemptStart,
+          status: falha ? "error" : "ok",
+          errorMessage: falha,
+        }),
+      );
     }
   }
 
@@ -1812,6 +1838,8 @@ export async function sofiaBarberReply(
       () => {},
       () => {},
     );
+  // começaram antes da telemetria acima: aqui só se espera o que faltar
+  await Promise.all(registrosDeUso);
   if (!replyText) return { ok: false, skipped: "empty_response" };
   // P0 FASE — Sofia transacional: NÃO sobrescrever a resposta da IA com heurísticas.
   // A IA deve responder estritamente a partir do retorno das tools (list_availability,

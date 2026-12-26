@@ -7,11 +7,14 @@
  *
  * Falha ao registrar nunca derruba a resposta: vai ao logger. A cota mensal NÃO sai desta tabela (vem do checkRateLimit).
  */
+import type { LanguageModelUsage } from "ai";
 import { logger } from "@/lib/infra/logger";
 
 export type UsoDeIa = {
-  shopId: string;
-  userId: string;
+  /** null = conversa da plataforma (super_admin), sem loja */
+  shopId: string | null;
+  /** null = quem escreveu foi o cliente pelo WhatsApp, sem conta */
+  userId: string | null;
   /** de onde veio o uso (ex.: "sofia_chat") */
   feature: string;
   provider?: string | null;
@@ -24,6 +27,33 @@ export type UsoDeIa = {
   status: "ok" | "error";
   errorMessage?: string | null;
 };
+
+/**
+ * Soma o consumo passo a passo (passar `onStepFinish` ao SDK). O total do SDK só existe quando a resposta termina bem;
+ * numa falha no meio, os passos já cobrados pelo provedor ficam aqui. Nulo = o provedor não informou.
+ */
+export function somarConsumo() {
+  const consumo: Pick<UsoDeIa, "promptTokens" | "completionTokens" | "totalTokens"> = {};
+  const somar = (campo: keyof typeof consumo, tokens: number | undefined) => {
+    if (tokens !== undefined) consumo[campo] = (consumo[campo] ?? 0) + tokens;
+  };
+  return {
+    consumo,
+    onStepFinish: ({ usage }: { usage: LanguageModelUsage }) => {
+      somar("promptTokens", usage.inputTokens);
+      somar("completionTokens", usage.outputTokens);
+      somar("totalTokens", usage.totalTokens);
+    },
+  };
+}
+
+/** Tipo e código HTTP do erro do provedor. Sem a mensagem, que pode repetir a conversa ou parte da chave. */
+export function tipoDoErro(erro: unknown): string {
+  // tentativas esgotadas: o que interessa é o último erro
+  const ultimo = (erro as { lastError?: unknown } | null | undefined)?.lastError ?? erro;
+  const { name, statusCode } = (ultimo ?? {}) as { name?: string; statusCode?: number };
+  return [name || "Error", statusCode].filter(Boolean).join(" ");
+}
 
 export async function registrarUsoDeIa(uso: UsoDeIa): Promise<void> {
   try {

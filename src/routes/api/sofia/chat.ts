@@ -4,7 +4,11 @@ import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
-import { registrarUsoDeIa } from "@/lib/sofia/registro-de-uso-de-ia.server";
+import {
+  registrarUsoDeIa,
+  somarConsumo,
+  tipoDoErro,
+} from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { horaDoModelo } from "@/lib/sofia/hora-do-modelo";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
 import { createFileRoute } from "@tanstack/react-router";
@@ -1572,6 +1576,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
           // gate passed. Always null otherwise → prompt unchanged.
           (briefingInjectionText ? `\n\n${briefingInjectionText}` : "");
 
+        const { consumo, onStepFinish } = somarConsumo();
+        let falha: string | null = null;
         const result = streamText({
           model,
           system: systemPrompt,
@@ -1581,7 +1587,9 @@ export const Route = createFileRoute("/api/sofia/chat")({
           tools,
           stopWhen: stepCountIs(CHAT_MAX_PASSOS),
           maxOutputTokens: CHAT_MAX_TOKENS_DE_SAIDA,
+          onStepFinish,
           onError: ({ error }) => {
+            falha = tipoDoErro(error);
             logger.error("[sofia/chat] stream error", error);
           },
         });
@@ -1649,26 +1657,20 @@ export const Route = createFileRoute("/api/sofia/chat")({
               // Conversation quality must never break the request.
             }
             // Consumo de IA da conversa: uma linha por resposta, gravada pelo servidor (a tabela não aceita escrita pela
-            // sessão), com o modelo e os tokens REAIS que o SDK devolveu ao terminar. A loja e a pessoa vêm da sessão já
-            // conferida. Falhar aqui vai ao logger e nunca derruba a resposta. O registro corre EM PARALELO com a gravação
+            // sessão), com o modelo e os tokens REAIS dos passos concluídos, também quando o provedor falha. A loja (nula na
+            // conversa da plataforma) e a pessoa vêm da sessão já conferida. Falhar aqui vai ao logger e nunca derruba a resposta. O registro corre EM PARALELO com a gravação
             // das mensagens (um registro lento não atrasa o salvamento da conversa) e é aguardado no fim.
-            const registroDeUso: Promise<void> = shopId
-              ? (async () => {
-                  const uso = await Promise.resolve(result.totalUsage).catch(() => undefined);
-                  await registrarUsoDeIa({
-                    shopId,
-                    userId,
-                    feature: "sofia_chat",
-                    provider: picked.providerId,
-                    model: picked.modelId,
-                    promptTokens: uso?.inputTokens,
-                    completionTokens: uso?.outputTokens,
-                    totalTokens: uso?.totalTokens,
-                    latencyMs: snap.request_total_time_ms,
-                    status: "ok",
-                  });
-                })()
-              : Promise.resolve();
+            const registroDeUso = registrarUsoDeIa({
+              ...consumo,
+              shopId,
+              userId,
+              feature: "sofia_chat",
+              provider: picked.providerId,
+              model: picked.modelId,
+              latencyMs: snap.request_total_time_ms,
+              status: falha ? "error" : "ok",
+              errorMessage: falha,
+            });
             if (!threadId) {
               await registroDeUso;
               return;
