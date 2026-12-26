@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 /* A equipe ouve o áudio na conversa e, sem transcrição, lê o porquê. */
@@ -28,7 +28,7 @@ it("ouvir busca só quando a pessoa pede, toca na página e solta o arquivo ao s
   const tocador = await screen.findByLabelText("Áudio do cliente");
   expect(tocador.getAttribute("src")).toBe("blob:audio-1");
   // teclado e leitor de tela: o foco segue para o tocador, que tem nome e controles
-  expect(document.activeElement).toBe(tocador);
+  await waitFor(() => expect(document.activeElement).toBe(tocador));
   expect(tocador.hasAttribute("controls")).toBe(true);
   // a conversa se atualiza sozinha: o foco não volta para cá depois
   tocador.blur();
