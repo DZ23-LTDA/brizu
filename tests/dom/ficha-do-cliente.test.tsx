@@ -7,11 +7,20 @@ const mocks = vi.hoisted(() => ({
   lerFicha: vi.fn(),
   salvarFicha: vi.fn(),
   lerHistorico: vi.fn(),
+  lerSaude: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { marca: "banco" } }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/clientes/ficha-saude-rpc", () => ({
+  lerFichaDeSaude: mocks.lerSaude,
+  gravarFichaDeSaude: vi.fn(),
+}));
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useBlocker: () => ({ status: "idle" }),
+}));
 vi.mock("@/lib/clientes/ficha-do-cliente", async (original) => ({
   ...(await original<typeof import("@/lib/clientes/ficha-do-cliente")>()),
   lerFicha: mocks.lerFicha,
@@ -314,5 +323,30 @@ describe("histórico na ficha", () => {
     expect(screen.queryByText("Nenhum atendimento ainda.")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText("Nenhum atendimento ainda.")).toBeTruthy();
+  });
+});
+
+describe("aba Saúde dentro da ficha", () => {
+  // cada leitura da ficha de saúde fica registrada no banco: abrir o cliente não pode contar como leitura
+  it("só lê a ficha de saúde quando a aba é aberta", async () => {
+    mocks.lerSaude.mockResolvedValue({ tipo: "so_sinal", temAlerta: false });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <FichaDoClienteDialog
+          fuso="America/Sao_Paulo"
+          shopId="loja-a"
+          ramos={["barbearia"]}
+          fichaId="f1"
+          onOpenChange={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    const aba = await screen.findByRole("tab", { name: "Saúde" });
+    await screen.findByDisplayValue("Ana Lima");
+    expect(mocks.lerSaude).not.toHaveBeenCalled();
+    await userEvent.click(aba);
+    expect(await screen.findByText("Nenhum alerta de saúde.")).toBeTruthy();
+    expect(mocks.lerSaude).toHaveBeenCalledWith("f1");
   });
 });

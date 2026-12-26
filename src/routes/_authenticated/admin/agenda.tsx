@@ -1742,6 +1742,7 @@ function AgendaPage() {
         <FichaDoClienteDialog
           fuso={fuso}
           shopId={fichaAberta.loja}
+          ramos={shop?.ramos}
           fichaId={fichaAberta.id}
           onOpenChange={(aberto) => !aberto && setFichaAberta(null)}
           onSalva={() => void loadRef.current()}

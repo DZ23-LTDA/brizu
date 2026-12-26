@@ -14,6 +14,8 @@ const PORTAS =
   /aesthetic_anamnesis|procedure_records|recommended_returns|ficha_acessos|ficha_config_loja|client_consents|before_after_photos|brizu_ficha_(ler|gravar|sinais|config)|brizu_registro_(ler|gravar)|ficha-saude|registro-atendimento|ficha-blocos/;
 
 const PERMITIDOS = [
+  "src/components/admin/ficha-de-saude.tsx",
+  "src/lib/clientes/ficha-saude-formulario.ts",
   "src/lib/clientes/ficha-saude-rpc.ts",
   "src/lib/clientes/ficha-saude.ts",
   "src/lib/clientes/registro-atendimento-rpc.ts",

@@ -736,6 +736,7 @@ function ClientsPage() {
         <FichaDoClienteDialog
           fuso={shop.timezone}
           shopId={shop.id}
+          ramos={shop.ramos}
           fichaId={fichaAberta && fichaAberta.loja === shop.id ? fichaAberta.id : null}
           onOpenChange={(aberto) => !aberto && setFichaAberta(null)}
         />

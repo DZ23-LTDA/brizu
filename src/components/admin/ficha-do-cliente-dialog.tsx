@@ -1,10 +1,12 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmacaoDoTitular } from "@/components/admin/confirmacao-do-titular";
+import { FichaDeSaude } from "@/components/admin/ficha-de-saude";
 import { Button } from "@/components/ui/button";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import {
   Dialog,
   DialogContent,
@@ -81,6 +83,7 @@ function quando(instante: string, fuso: string): string {
 export function FichaDoClienteDialog({
   shopId,
   fuso,
+  ramos,
   fichaId,
   onOpenChange,
   onSalva,
@@ -88,6 +91,8 @@ export function FichaDoClienteDialog({
   shopId: string;
   /** shops.timezone: o histórico fala o relógio da loja */
   fuso: string;
+  /** shops.ramos: sem nenhum, a aba de saúde não aparece */
+  ramos?: readonly unknown[] | null;
   /** a ficha aberta; `null` fecha */
   fichaId: string | null;
   onOpenChange: (aberto: boolean) => void;
@@ -104,6 +109,15 @@ export function FichaDoClienteDialog({
   const [erros, setErros] = useState<ErrosDaFicha>({});
   const [erroAoSalvar, setErroAoSalvar] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [aba, setAba] = useState("dados");
+  const [saudePendente, setSaudePendente] = useState(false);
+  const [perguntarSaida, setPerguntarSaida] = useState(false);
+  const temSaude = (ramos?.length ?? 0) > 0;
+  const abaVisivel = aba === "saude" && !temSaude ? "dados" : aba;
+  // a ficha de saúde só é lida (e a leitura registrada) quando alguém abre a aba
+  const [saudeAberta, setSaudeAberta] = useState<string | null>(null);
+  if (abaVisivel === "saude" && saudeAberta !== fichaId) setSaudeAberta(fichaId);
+  const marcarPendente = useCallback((p: boolean) => setSaudePendente(p), []);
 
   const ficha = useQuery({
     queryKey: ["ficha-do-cliente", shopId, fichaId],
@@ -133,9 +147,18 @@ export function FichaDoClienteDialog({
     }
   }, [dados, carregada]);
 
-  function fechar(aberto: boolean) {
+  function fechar(aberto: boolean, semPerguntar = false) {
     if (salvando) return;
+    // texto de saúde digitado e não salvo não se perde por um clique fora ou Escape
+    if (!aberto && saudePendente && !semPerguntar) {
+      setPerguntarSaida(true);
+      return;
+    }
     if (!aberto) {
+      setAba("dados");
+      setSaudeAberta(null);
+      setSaudePendente(false);
+      setPerguntarSaida(false);
       setCarregada(null);
       setForm(FORMULARIO_VAZIO);
       setErros({});
@@ -213,9 +236,10 @@ export function FichaDoClienteDialog({
             </Button>
           </div>
         ) : (
-          <Tabs defaultValue="dados">
-            <TabsList className="grid w-full grid-cols-2">
+          <Tabs value={abaVisivel} onValueChange={setAba}>
+            <TabsList className={`grid w-full ${temSaude ? "grid-cols-3" : "grid-cols-2"}`}>
               <TabsTrigger value="dados">Dados</TabsTrigger>
+              {temSaude && <TabsTrigger value="saude">Saúde</TabsTrigger>}
               <TabsTrigger value="historico">Histórico</TabsTrigger>
             </TabsList>
 
@@ -412,6 +436,21 @@ export function FichaDoClienteDialog({
               <ConfirmacaoDoTitular fichaId={dados.id} fuso={fuso} />
             </TabsContent>
 
+            {temSaude && (
+              // continua montada ao trocar de aba: o que se digitou não some
+              <TabsContent value="saude" forceMount className="data-[state=inactive]:hidden">
+                {saudeAberta === fichaId && (
+                  <FichaDeSaude
+                    key={dados.id}
+                    clientId={dados.id}
+                    ramos={ramos ?? []}
+                    fuso={fuso}
+                    onPendente={marcarPendente}
+                  />
+                )}
+              </TabsContent>
+            )}
+
             <TabsContent value="historico">
               {historico.isPending ? (
                 <p role="status" className="text-sm text-muted-foreground">
@@ -465,6 +504,15 @@ export function FichaDoClienteDialog({
             </TabsContent>
           </Tabs>
         )}
+        <ConfirmarAcao
+          aberto={perguntarSaida}
+          onFechar={() => setPerguntarSaida(false)}
+          titulo="Sair sem salvar a ficha de saúde?"
+          descricao="O que você escreveu na aba Saúde será perdido."
+          rotuloConfirmar="Sair sem salvar"
+          rotuloCancelar="Continuar editando"
+          onConfirmar={() => fechar(false, true)}
+        />
       </DialogContent>
     </Dialog>
   );
