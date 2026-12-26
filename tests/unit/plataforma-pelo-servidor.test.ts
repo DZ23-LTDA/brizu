@@ -11,8 +11,6 @@ const PASTA = "src/lib/plataforma";
 const EXCECOES: Record<string, number> = {
   // cobrança por fora: leituras de shops e stripe_subscriptions, plano por override
   "billing-override.functions.ts": 6,
-  // platformResolveNotification
-  "platform-centers.functions.ts": 1,
   // leituras: plano anterior na troca de plano, dono em "entrar como dono"
   "platform-shops.functions.ts": 2,
 };

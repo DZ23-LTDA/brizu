@@ -134,4 +134,7 @@ DROP TRIGGER IF EXISTS a1_brizu_agendado_por_da_conta ON public.appointments;
 DROP FUNCTION IF EXISTS private.brizu_agendado_por_da_conta();
 
 NOTIFY pgrst, 'reload schema';
+COMMENT ON FUNCTION public.brizu_comprovante_do_sinal(uuid) IS
+  'Comprovante do pagamento do sinal de UM agendamento da conta logada (posse por eh_agendamento_do_usuario), sem ids do provedor; NULL para inexistente, de outra conta ou sem pagamento (20261124003270).';
+
 COMMIT;
