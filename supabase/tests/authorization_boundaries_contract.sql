@@ -50,6 +50,11 @@ INSERT INTO public.shop_members(shop_id, user_id, role) VALUES
     'admin'
   ),
   (
+    'd223a026-0000-4000-8000-000000000011',
+    'd223a026-0000-4000-8000-000000000003',
+    'professional'
+  ),
+  (
     'd223a026-0000-4000-8000-000000000012',
     'd223a026-0000-4000-8000-000000000003',
     'manager'
@@ -81,18 +86,28 @@ SELECT 'AUTHZ_CHECK=' || jsonb_build_object(
     )
 )::text;
 
-INSERT INTO public.shop_members(shop_id, user_id, role) VALUES (
-  'd223a026-0000-4000-8000-000000000011',
-  'd223a026-0000-4000-8000-000000000003',
-  'professional'
+-- Ninguém entra na equipe sem aceitar (20261124003370): nem a dona grava membro pela API, só o servidor, no aceite do
+-- convite. Ela vê a equipe e remove quem quiser.
+SELECT pg_temp.must_fail(
+  $$INSERT INTO public.shop_members(shop_id, user_id, role) VALUES (
+      'd223a026-0000-4000-8000-000000000011',
+      'd223a026-0000-4000-8000-000000000005',
+      'professional'
+    )$$,
+  '42501'
 );
-
-SELECT 'AUTHZ_CHECK=' || jsonb_build_object(
-  'name', 'primary_owner_can_manage_members',
-  'confirmed', EXISTS (
-    SELECT 1 FROM public.shop_members
+SELECT pg_temp.must_fail(
+  $$UPDATE public.shop_members SET role = 'admin'
      WHERE shop_id = 'd223a026-0000-4000-8000-000000000011'
-       AND user_id = 'd223a026-0000-4000-8000-000000000003'
+       AND user_id = 'd223a026-0000-4000-8000-000000000003'$$,
+  '42501'
+);
+SELECT 'AUTHZ_CHECK=' || jsonb_build_object(
+  'name', 'primary_owner_cannot_write_members_directly',
+  'confirmed', (
+    SELECT count(*) = 1 FROM public.shop_members
+     WHERE shop_id = 'd223a026-0000-4000-8000-000000000011'
+       AND user_id = 'd223a026-0000-4000-8000-000000000003' AND role = 'professional'
   )
 )::text;
 
@@ -132,9 +147,40 @@ SELECT pg_temp.must_fail(
     )$$,
   '42501'
 );
+DELETE FROM public.shop_members
+ WHERE shop_id = 'd223a026-0000-4000-8000-000000000011'
+   AND user_id = 'd223a026-0000-4000-8000-000000000003';
 SELECT 'AUTHZ_CHECK=' || jsonb_build_object(
-  'name', 'admin_cannot_manage_members', 'confirmed', true
+  'name', 'admin_cannot_manage_members',
+  'confirmed', EXISTS (
+    SELECT 1 FROM public.shop_members
+     WHERE shop_id = 'd223a026-0000-4000-8000-000000000011'
+       AND user_id = 'd223a026-0000-4000-8000-000000000003'
+  )
 )::text;
+
+-- a dona remove (tela Acessos)
+SELECT set_config(
+  'request.jwt.claims',
+  '{"role":"authenticated","sub":"d223a026-0000-4000-8000-000000000001"}',
+  true
+);
+DELETE FROM public.shop_members
+ WHERE shop_id = 'd223a026-0000-4000-8000-000000000011'
+   AND user_id = 'd223a026-0000-4000-8000-000000000003';
+SELECT 'AUTHZ_CHECK=' || jsonb_build_object(
+  'name', 'primary_owner_can_remove_members',
+  'confirmed', NOT EXISTS (
+    SELECT 1 FROM public.shop_members
+     WHERE shop_id = 'd223a026-0000-4000-8000-000000000011'
+       AND user_id = 'd223a026-0000-4000-8000-000000000003'
+  )
+)::text;
+SELECT set_config(
+  'request.jwt.claims',
+  '{"role":"authenticated","sub":"d223a026-0000-4000-8000-000000000002"}',
+  true
+);
 
 UPDATE public.shops
    SET name = 'QA Public Shop Updated By Admin'

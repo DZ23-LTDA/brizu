@@ -48,9 +48,9 @@ BEGIN
     FROM (VALUES
       ('DZ23 shop-assets public read'),
       ('DZ23 shop-assets member read'),
-      ('DZ23 shop-assets member insert'),
-      ('DZ23 shop-assets member update'),
-      ('DZ23 shop-assets member delete'),
+      ('Brizu shop-assets gestao insere'),
+      ('Brizu shop-assets gestao altera'),
+      ('Brizu shop-assets gestao apaga'),
       ('DZ23 before-after member read'),
       ('DZ23 before-after member insert'),
       ('DZ23 before-after member update'),
@@ -81,6 +81,9 @@ BEGIN
          'shop-assets insert',
          'shop-assets update',
          'shop-assets delete',
+         'DZ23 shop-assets member insert',
+         'DZ23 shop-assets member update',
+         'DZ23 shop-assets member delete',
          'Gallery public read',
          'Gallery members upload',
          'Gallery members delete',
@@ -89,6 +92,21 @@ BEGIN
        )
   ) THEN
     RAISE EXCEPTION 'legacy storage policies remain active';
+  END IF;
+
+  -- logotipo, capa e fotos são gravados só pela gestão (20261124003370)
+  SELECT array_agg(p.policyname::text ORDER BY p.policyname)
+    INTO _missing
+    FROM pg_catalog.pg_policies AS p
+   WHERE p.schemaname = 'storage'
+     AND p.tablename = 'objects'
+     AND p.policyname LIKE 'Brizu shop-assets gestao %'
+     AND (concat(p.qual, p.with_check) NOT LIKE '%is_shop_manager(%'
+          OR concat(p.qual, p.with_check) LIKE '%is_shop_member(%'
+          OR p.roles::text[] <> ARRAY['authenticated']);
+
+  IF _missing IS NOT NULL THEN
+    RAISE EXCEPTION 'shop-assets write policies are not limited to management: %', _missing;
   END IF;
 
   SELECT array_agg(required.table_name ORDER BY required.table_name)
