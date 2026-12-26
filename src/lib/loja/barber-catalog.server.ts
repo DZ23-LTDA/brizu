@@ -68,8 +68,8 @@ export type BarberCatalogProfile = {
   /*
    * Formas de pagamento do salão — a coluna JÁ EXISTE em
    * `barber_catalog_profiles_scoped` (conferido em information_schema: 30 colunas,
-   * entre elas payment_methods) e o handler usa `.select("*")`, então o dado
-   * chega. Faltava só DECLARAR aqui.
+   * entre elas payment_methods), e o handler a pede em COLUNAS_DO_PERFIL.
+   * Faltava só DECLARAR aqui.
    *
    * Enquanto o tipo não declarava, o TypeScript escondia o campo do render: a
    * página /barbearia/<slug> nunca mostrava as formas de pagamento que o dono
@@ -81,7 +81,7 @@ export type BarberCatalogProfile = {
   payment_methods: string[] | null;
   /** Ramos da empresa (migração 20261124000700); pré-cadastro do catálogo = barbearia. */
   ramos?: string[] | null;
-  /** Já vêm no SELECT * da view (usados nos dados estruturados para Google/IAs). */
+  /** Usados nos dados estruturados para Google/IAs. */
   latitude?: number | null;
   longitude?: number | null;
   instagram_url?: string | null;
@@ -89,6 +89,13 @@ export type BarberCatalogProfile = {
   tiktok_url?: string | null;
   website_url?: string | null;
 };
+
+/*
+ * As colunas que a página do estabelecimento usa, pelo nome: coluna nova na visão não sai na
+ * resposta só por existir. O corte do perfil não reivindicado (só nome, endereço e ramo) é da visão.
+ */
+const COLUNAS_DO_PERFIL =
+  "profile_id,pre_registration_id,shop_id,slug,name,description,address,neighborhood,city,state,phone,services,opening_hours,image_path,claim_state,published,booking_enabled,seo_indexable,source_kind,updated_at,latitude,longitude,professionals,payment_methods,amenities,social_links,instagram_url,facebook_url,tiktok_url,website_url,ramos";
 
 export type JsonValue =
   | string
@@ -208,7 +215,7 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
     // um dos dois escolhido ao acaso (mesma regra de brizu_vitrine_da_loja).
     const { data: rows, error } = await supabase
       .from("barber_catalog_profiles_scoped")
-      .select("*")
+      .select(COLUNAS_DO_PERFIL)
       .eq("slug", data.slug)
       .eq("published", true)
       .limit(2);

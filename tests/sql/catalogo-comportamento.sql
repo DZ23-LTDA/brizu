@@ -174,6 +174,24 @@ BEGIN
   IF (current_setting('brizu_teste.pre_oculto') = ANY (ids)) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'a busca devolveu um perfil fora do catálogo';
   END IF;
+  -- política §5: a API entrega ao visitante, do perfil não reivindicado, só nome, endereço e ramo.
+  -- Por lista do que PODE vir preenchido: coluna nova com dado reprova
+  DECLARE v_sobra text;
+  BEGIN
+    SELECT string_agg(c.key, ', ') INTO v_sobra
+      FROM public.barber_catalog_profiles_scoped p, jsonb_each(to_jsonb(p)) c
+     WHERE p.pre_registration_id = v_visivel::uuid
+       AND c.value NOT IN ('null'::jsonb, '[]'::jsonb, '{}'::jsonb, '""'::jsonb)
+       AND c.key NOT IN ('profile_id', 'pre_registration_id', 'slug', 'name', 'address', 'neighborhood',
+                         'city', 'state', 'ramos', 'claim_state', 'published', 'booking_enabled',
+                         'seo_indexable', 'source_kind', 'updated_at', 'cidade_busca', 'bairro_busca');
+    IF v_sobra IS NOT NULL THEN
+      RAISE EXCEPTION 'a API entregou do perfil não reivindicado mais que nome, endereço e ramo: %', v_sobra;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.barber_catalog_profiles_scoped WHERE pre_registration_id = v_visivel::uuid) THEN
+      RAISE EXCEPTION 'o perfil não reivindicado sumiu da API';
+    END IF;
+  END;
   -- G4: o item do perfil não reivindicado na resposta da busca (lida como anon)
   -- também só traz nome, endereço comercial e ramo
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i
