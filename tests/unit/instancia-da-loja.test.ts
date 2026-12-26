@@ -72,7 +72,12 @@ function lojaCom(nome: string | null) {
         }),
         claim_evolution_instance_operation: () => ({ claimed: false, reason: "lease_denied" }),
         evolution_compensacoes_pendentes: () => [
-          { shop_id: LOJA, instance_name: nome, criada_em: new Date().toISOString(), tentativas: 0 },
+          {
+            shop_id: LOJA,
+            instance_name: nome,
+            criada_em: new Date().toISOString(),
+            tentativas: 0,
+          },
         ],
         evolution_compensacao_iniciar_reconciliacao: () => ({
           iniciada: true,
