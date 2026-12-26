@@ -16,3 +16,7 @@ export function temEmailVerdadeiro(
   const email = conta?.email?.trim() ?? "";
   return email !== "" && !/@dz23\.local$/i.test(email) && Boolean(conta?.email_confirmed_at);
 }
+
+/** Vai só para a caixa do e-mail, nunca para a tela de quem pediu. */
+export const AVISO_EMAIL_JA_TEM_CONTA =
+  "Alguém pediu para usar este e-mail numa conta que entra pelo WhatsApp, mas ele já tem uma conta. As duas não se juntam: para usar a que já existe, entre com e-mail e senha.";

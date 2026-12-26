@@ -50,6 +50,11 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
     rotulo: "Confirmação de identidade desfeita",
     sensivel: true,
   },
+  "conta.guardada_por_numero_parado": {
+    rotulo: "Conta guardada por número parado",
+    sensivel: true,
+  },
+  "conta.guardada_devolvida": { rotulo: "Conta guardada devolvida", sensivel: true },
   "lgpd.descarte.falhou": { rotulo: "Descarte de dados vencidos falhou", sensivel: true },
   "lgpd.newsletter.apagada": { rotulo: "E-mail apagado da newsletter", sensivel: false },
   "shop.create_wizard": { rotulo: "Estabelecimento criado", sensivel: false },

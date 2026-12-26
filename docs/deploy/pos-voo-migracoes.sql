@@ -1518,6 +1518,27 @@ select case when ligados = 6 and not aberta and confere
              like '%brizu_conta_tem_papel%', false) as confere
   ) passo132;
 
+-- 134) TRAVA: conta parada é guardada no login por código, e o e-mail entra na conta do WhatsApp (20261124003378). Dá ERRO se uma
+--      das funções falta ou ficou aberta à API, ou se a confirmação do número e a ligação da ficha seguem a regra antiga.
+select case when faltam = 0 and abertas = 0 and confirma and liga
+            then 'ok: conta parada fica guardada e a ficha parada não se liga sozinha'
+            else ('BLOQUEADOR conta parada: faltam=' || faltam || ' abertas=' || abertas || ' confirma=' || confirma
+                  || ' liga=' || liga)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where n.oid is null) as faltam,
+           count(*) filter (where has_function_privilege('anon', n.oid, 'EXECUTE')
+                               or has_function_privilege('authenticated', n.oid, 'EXECUTE')) as abertas,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_confirmar_telefone_whatsapp(uuid,text)'))
+             like '%brizu_conta_da_entrada_whatsapp%', false) as confirma,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_ficha_liga_sozinha(uuid,uuid)'))
+             like '%brizu_ficha_a_conferir_desde%', false) as liga
+      from (values (to_regprocedure('public.brizu_conta_do_whatsapp(text)')),
+                   (to_regprocedure('public.brizu_pedir_email_da_conta(uuid,text,text)')),
+                   (to_regprocedure('public.brizu_conferir_email_da_conta(uuid,text)')),
+                   (to_regprocedure('private.brizu_devolver_conta_guardada(uuid,text)'))) n(oid)
+  ) passo134;
+
 -- 147) TRAVA: a lista de clientes só sai pela função que registra (20261124003324). Dá ERRO se uma das duas funções falta ou
 --      se outro papel além de authenticated pode chamá-las.
 select case
@@ -1685,3 +1706,10 @@ select case when not aberta and servidor and faltam is null
                and a.attname <> 'notes'
                and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT')) as faltam
   ) passo200;
+
+-- 172) TRAVA: o telefone guardado e o pedido de e-mail estão na lista única dos prazos (20261124003432)
+select case when coalesce(f like '%private.brizu_conta_guardada%12 months%' and f like '%private.brizu_email_a_confirmar%', false)
+            then 'ok: o que a conta guardada e o pedido de e-mail guardam tem prazo'
+            else ('BLOQUEADOR prazo da conta guardada: fora da lista do descarte (função '
+                  || case when f is null then 'ausente' else 'sem as duas linhas' end || ')')::int::text end as resultado
+  from (select pg_get_functiondef(to_regprocedure('private.brizu_descartar_vencidos(integer)')) as f) passo172;

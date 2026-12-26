@@ -360,13 +360,24 @@ function ComecarPage() {
           <h1 className="text-2xl font-bold">Falta o seu e-mail</h1>
           <p className="text-sm">{AVISO_CONTA_SEM_EMAIL}</p>
           <p className="text-sm text-muted-foreground">
-            Assim o estabelecimento continua seu, mesmo que você troque de número. Você volta para
-            cá depois de confirmar o e-mail. Esta conta, do WhatsApp, continua valendo para os seus
-            agendamentos.
+            Assim o estabelecimento continua seu, mesmo que você troque de número. Você pode colocar
+            e-mail e senha nesta conta, que guarda os seus agendamentos, ou usar outra só para o
+            estabelecimento.
           </p>
-          <Button className="w-full" disabled={saindo} onClick={() => void cadastrarComEmail()}>
+          <Button
+            className="w-full"
+            onClick={() => void navigate({ to: "/app/perfil", hash: "email-da-conta" })}
+          >
+            Colocar e-mail nesta conta
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={saindo}
+            onClick={() => void cadastrarComEmail()}
+          >
             {saindo && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            Cadastrar com e-mail
+            Usar outra conta
           </Button>
           <Button
             variant="outline"

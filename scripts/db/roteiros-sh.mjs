@@ -43,6 +43,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/papel-durante-o-login-concorrencia.sh",
     "ok: papel ganho durante o login é visto, e o login recusa",
   ],
+  // dois códigos do mesmo número parado ao mesmo tempo (20261124003378)
+  [
+    "tests/sql/conta-parada-concorrencia.sh",
+    "ok: dois códigos ao mesmo tempo guardam a conta parada uma vez só",
+  ],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   [

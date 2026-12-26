@@ -3,6 +3,7 @@ import { CartaoAvisosEOfertas } from "@/components/conta/cartao-avisos-e-ofertas
 import { CartaoAvisosNoCelular } from "@/components/conta/cartao-avisos-no-celular";
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoDadosNasLojas } from "@/components/conta/cartao-dados-nas-lojas";
+import { CartaoEmailDaConta } from "@/components/conta/cartao-email-da-conta";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoLembretes } from "@/components/conta/cartao-lembretes";
 import { CartaoFaturasAnteriores } from "@/components/conta/cartao-faturas-anteriores";
@@ -252,6 +253,7 @@ function ProfilePage() {
           />
         </Card>
       )}
+      <CartaoEmailDaConta />
       <CartaoAvisosEOfertas />
       <CartaoLembretes />
       <CartaoAvisosNoCelular />

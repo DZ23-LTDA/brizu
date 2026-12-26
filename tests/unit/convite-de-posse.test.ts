@@ -139,12 +139,21 @@ describe("convite de posse da loja", () => {
     expect((await abrir({ data: { token }, context: {} })).error).toBe("invite_inactive");
   });
 
-  it("em todo o src, só o código do WhatsApp cria conta já confirmada (e-mail interno, não digitado)", () => {
+  it("em todo o src, só o código do WhatsApp cria conta já confirmada, e o e-mail digitado só entra provado por código", () => {
     const comConfirmacao = readdirSync("src", { recursive: true, encoding: "utf8" })
       .filter((f) => /\.tsx?$/.test(f))
       .filter((f) => /email_confirm\s*:/.test(readFileSync(join("src", f), "utf8")))
       .map((f) => f.replaceAll("\\", "/"));
-    expect(comConfirmacao).toEqual(["lib/conta/auth-otp.functions.ts"]);
+    expect(comConfirmacao).toEqual([
+      "lib/conta/auth-otp.functions.ts",
+      "lib/conta/email-da-conta.functions.ts",
+    ]);
+    // o segundo não cria conta, e confere o código enviado àquela caixa antes de confirmar
+    const doEmail = readFileSync("src/lib/conta/email-da-conta.functions.ts", "utf8");
+    expect(doEmail).not.toContain("createUser");
+    const conferencia = doEmail.indexOf("brizu_conferir_email_da_conta");
+    expect(conferencia).toBeGreaterThan(0);
+    expect(conferencia).toBeLessThan(doEmail.search(/email_confirm\s*:/));
   }, 30_000);
 });
 

@@ -4,6 +4,7 @@ import { logger } from "@/lib/infra/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { novoCodigo, resumoDoCodigo } from "@/lib/conta/codigo-com-segredo.server";
 import { getClientIp as getTrustedClientIp } from "@/lib/infra/rate-limit.server";
 import { z } from "zod";
 import { AVISO_ENTRE_COM_EMAIL } from "@/lib/conta/email-verdadeiro";
@@ -33,24 +34,6 @@ const RECUSA_DE_QUEM_ADMINISTRA = {
   code: "CONTA_COM_PAPEL",
   error: AVISO_ENTRE_COM_EMAIL,
 } as const;
-
-async function hmacCode(code: string, phone: string): Promise<string> {
-  const secret = lerAmbiente("OTP_HMAC_SECRET");
-  if (!secret || secret.length < 16) {
-    throw new Error("OTP_HMAC_SECRET ausente ou fraco");
-  }
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${phone}:${code}`));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 async function rateLimit(key: string, limit: number, windowSeconds: number) {
   try {
@@ -113,10 +96,8 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       return { ok: false, error: "serviço de OTP indisponível" };
     }
 
-    const rand = new Uint32Array(1);
-    crypto.getRandomValues(rand);
-    const code = String(100000 + (rand[0]! % 900000)).padStart(6, "0");
-    const code_hash = await hmacCode(code, phone);
+    const code = novoCodigo();
+    const code_hash = await resumoDoCodigo(code, phone);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -165,7 +146,7 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
       return { ok: false, error: "muitas tentativas, aguarde" };
     }
 
-    const code_hash = await hmacCode(data.code, phone);
+    const code_hash = await resumoDoCodigo(data.code, phone);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Busca o OTP mais recente ainda válido para o telefone (independente do código),
@@ -223,19 +204,29 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
     }
     if (administra) return RECUSA_DE_QUEM_ADMINISTRA;
 
-    const email = syntheticEmail(phone);
-
-    // Garante usuário de forma idempotente (createUser conflita se já existe).
-    const created = await supabaseAdmin.auth.admin.createUser({
-      email,
-      email_confirm: true,
-      // sem `phone` aqui: se outra conta segurar o número, a criação falharia; o
-      // banco grava o telefone junto com a prova, logo abaixo
-      user_metadata: { phone, source: "whatsapp_otp" },
+    // Número parado há mais de 90 dias pode ser de outra pessoa agora: o banco guarda a conta antiga e devolve o
+    // endereço de uma nova. Senão, devolve o da conta de sempre, que pode já ter e-mail verdadeiro
+    const { data: email, error: erroConta } = await supabaseAdmin.rpc("brizu_conta_do_whatsapp", {
+      _fone: phone,
     });
-    if (created.error && !/already|exists|registered/i.test(created.error.message)) {
-      logger.error("[otp] createUser falhou", created.error);
+    if (erroConta || !email) {
+      logger.error("[otp] escolha da conta falhou", { codigo: erroConta?.code });
       return { ok: false, error: "falha ao criar sessão" };
+    }
+
+    if (email === syntheticEmail(phone)) {
+      // Garante usuário de forma idempotente (createUser conflita se já existe).
+      const created = await supabaseAdmin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+        // sem `phone` aqui: se outra conta segurar o número, a criação falharia; o
+        // banco grava o telefone junto com a prova, logo abaixo
+        user_metadata: { phone, source: "whatsapp_otp" },
+      });
+      if (created.error && !/already|exists|registered/i.test(created.error.message)) {
+        logger.error("[otp] createUser falhou", created.error);
+        return { ok: false, error: "falha ao criar sessão" };
+      }
     }
 
     const { data: link, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({

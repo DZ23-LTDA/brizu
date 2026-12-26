@@ -1,7 +1,7 @@
 -- O código do WhatsApp prova o telefone (migração 20261124002870, R48):
 --   * só a conta wa_<fone>@dz23.local, e só o service_role;
 --   * grava telefone confirmado + prova de origem 'whatsapp' e liga a ficha;
---   * ficha sem atividade há mais de 12 meses NÃO liga sozinha (número
+--   * ficha sem atividade há mais de 90 dias NÃO liga sozinha (número
 --     reciclado), nem pela rotina; a regra não vale para prova por SMS;
 --   * conta registrada antes por outra pessoa é desarmada antes da sessão;
 --   * número preso em conta não confirmada é liberado; confirmado em outra
@@ -21,11 +21,13 @@ CREATE FUNCTION pg_temp.ficha(_loja uuid, _fone text, _idade interval DEFAULT '0
 $s$ DECLARE v uuid; BEGIN
   INSERT INTO public.clients (shop_id, name, phone) VALUES (_loja, 'F ' || _fone, _fone) RETURNING id INTO v;
   UPDATE private.brizu_ficha_criada SET criado_em = now() - _idade WHERE client_id = v;
+  UPDATE public.clients SET created_at = now() - _idade WHERE id = v;
   RETURN v;
 END $s$;
 
 DO $$
 DECLARE
+  v_prof uuid; v_serv uuid;
   v_dona constant uuid := gen_random_uuid();
   v_loja uuid; v_loja2 uuid; v_loja3 uuid;
   v_novo uuid; v_cnovo uuid; v_cvelha uuid; v_cvisita uuid;
@@ -49,12 +51,16 @@ BEGIN
   INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], v_dona, 'R48b', 'r48b-' || v_tag) RETURNING id INTO v_loja2;
   INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], v_dona, 'R48c', 'r48c-' || v_tag) RETURNING id INTO v_loja3;
 
-  -- ficha recente liga; a de 13 meses sem visita não; a antiga COM visita liga
+  -- ficha recente liga; a de 13 meses sem visita não; a antiga sem intervalo de mais de 90 dias liga (20261124003378)
   v_cnovo := pg_temp.ficha(v_loja, '11977770001');
   v_cvelha := pg_temp.ficha(v_loja2, '11977770001', '13 months');
-  v_cvisita := pg_temp.ficha(v_loja3, '11977770001', '30 months');
-  INSERT INTO public.comandas (shop_id, client_id, opened_by, status, closed_at)
-  VALUES (v_loja3, v_cvisita, v_dona, 'closed', now() - interval '2 months');
+  v_cvisita := pg_temp.ficha(v_loja3, '11977770001', '150 days');
+  INSERT INTO public.professionals (shop_id, name) VALUES (v_loja3, 'Pro') RETURNING id INTO v_prof;
+  INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja3, 'Corte', 50, 30) RETURNING id INTO v_serv;
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, created_at)
+  VALUES (v_loja3, v_prof, v_serv, v_cvisita, now() - interval '70 days', now() - interval '69 days 23 hours', 'completed', 50, now() - interval '75 days');
+  SET LOCAL session_replication_role = origin;
   v_novo := pg_temp.conta('5511977770001');
   v_r := public.brizu_confirmar_telefone_whatsapp(v_novo, '5511977770001');
   IF v_r <> 'confirmado' THEN RAISE EXCEPTION 'esperava confirmado, veio %', v_r; END IF;
@@ -153,7 +159,7 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
 
-  -- a regra dos 12 meses vale também para a prova por SMS (20261124002930,
+  -- a regra da ficha parada vale também para a prova por SMS (20261124002930,
   -- decisão Q3 do orquestrador): ficha parada há 13 meses não liga sozinha
   INSERT INTO auth.users (id, phone, phone_confirmed_at) VALUES (v_sms, '5511977770006', now());
   v_csms := pg_temp.ficha(v_loja2, '11977770006', '13 months');

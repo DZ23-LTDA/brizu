@@ -7,7 +7,7 @@
 --      liga; pela conexão do Auth, prova e liga;
 --   B4 a pendência de desarme com o telefone da conta ilegível fica marcada
 --      para conferência à mão (não some);
---   B5 a prova por SMS não liga sozinha ficha parada há mais de 12 meses;
+--   B5 a prova por SMS não liga sozinha ficha parada há mais de 90 dias;
 --   B8 o comentário da função do gatilho a00 diz por que o servidor tira a marca.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -151,7 +151,8 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone) VALUES (pg_temp.id('loja'), 'B3 admin', '11922223004') RETURNING id INTO v_cadm;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (pg_temp.id('loja'), 'B3 auth', '11922223005') RETURNING id INTO v_cauth;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (pg_temp.id('loja'), 'B5 parada', '11922223008') RETURNING id INTO v_cpar;
-  UPDATE private.brizu_ficha_criada SET criado_em = now() - interval '13 months' WHERE client_id = v_cpar;
+  UPDATE private.brizu_ficha_criada SET criado_em = now() - interval '91 days' WHERE client_id = v_cpar;
+  UPDATE public.clients SET created_at = now() - interval '91 days' WHERE id = v_cpar;
   INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data) VALUES
     (v_adm, '5511922223004', now() - interval '1 minute', '{"provider":"phone"}'),
     (v_auth, '5511922223005', now() - interval '1 minute', '{"provider":"phone"}'),
@@ -169,7 +170,7 @@ BEGIN
     'B3: o cadastro por telefone pela conexão do Auth não provou ou não ligou');
   PERFORM pg_temp.confere(pg_temp.prova(v_par) IS NOT DISTINCT FROM '11922223008'
                           AND pg_temp.ligado(v_cpar) IS NULL,
-    'B5: a prova por SMS ligou sozinha a ficha parada há mais de 12 meses');
+    'B5: a prova por SMS ligou sozinha a ficha parada há mais de 90 dias');
 END $$;
 
 -- B4. pendência de desarme com o telefone da conta ilegível fica marcada

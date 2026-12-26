@@ -914,7 +914,7 @@ API direta.
 
 Entrar por WhatsApp passa a confirmar o telefone e a ligar a ficha da loja com o
 mesmo número. Ficha sem atividade há mais de 12 meses não liga sozinha (número
-que mudou de dono); a equipe liga à mão.
+que mudou de dono; 90 dias desde a 003378, item 1.134); a equipe liga à mão.
 
 - **Ordem:** migração ANTES do app. O app novo chama
   `brizu_confirmar_telefone_whatsapp`; sem a função, ninguém entra por WhatsApp.
@@ -2567,6 +2567,38 @@ Quem herdava o número de uma dona ou de alguém da equipe pedia o código do Wh
   depois, rode de novo só a função `private.brizu_cadastro_desarmar_conta` da migração, que não depende do resto. Antes de
   reaplicar a migração, rode de novo o passo 132 do pré-voo: nesse intervalo o papel pode ter nascido em conta só de telefone.
 
+### 1.134 Número parado não abre a conta, e a conta do WhatsApp ganha e-mail e senha (migração 003378)
+
+- Conta sem uso há **mais de 90 dias** é guardada quando alguém entra com o código do número dela: quem entrou começa numa conta nova.
+  Uso é entrar, manter a sessão ou marcar pela própria conta. Horário marcado por fora com o número não conta.
+- Nada se apaga: a ficha, os pontos e os pacotes seguem no estabelecimento, sem conta ligada.
+- No perfil, quem entra só pelo WhatsApp põe e-mail e senha na mesma conta. O código do WhatsApp continua abrindo essa conta enquanto o
+  número estiver em uso.
+- A ficha parada também não se liga mais sozinha à conta: eram 12 meses, agora são 90 dias, ou o estabelecimento confirma o número.
+
+- **Ordem:** depois da 003279 e da 003377, e antes do app novo. O app novo sem ela recusa todo login por WhatsApp. O app antigo com ela
+  continua abrindo a conta parada: suba o app logo em seguida.
+- **Precisa de:** envio de e-mail funcionando. Sem ele, o cartão do perfil diz que não conseguiu enviar.
+- **Depois da migração:** o passo 134 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** três funções públicas novas, só do `service_role`; `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Pessoa pede a conta antiga de volta:** só depois de provar quem é por outro meio que não o número. No SQL, pela plataforma:
+  `select private.brizu_devolver_conta_guardada('<conta>', '<motivo e como provou>');`. Volta só a ficha que continua sem dono, e o
+  pedido fica em `platform_audit_log`. O número não volta: ela entra por e-mail. Se a conta só tinha o número
+  (`wa_guardada_…@dz23.local`), troque antes o e-mail dela no painel do Auth pelo que ela provou ser seu; ela escolhe a senha em
+  "Esqueci a senha".
+- **Prazo:** o telefone guardado sai em 12 meses (item 1.172), ou antes, se uma das fichas for anonimizada.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003378-desfaz-conta-parada-e-email-na-conta.sql`. **Reabre a
+  falha**: só com o login por WhatsApp desligado, como no item 1.132.
+
+### 1.172 Prazo do telefone guardado (migração 003432)
+
+Põe na lista única do descarte o que a 003378 guarda: o telefone de quem perdeu o número (12 meses) e o pedido de e-mail (1 hora depois de
+vencer). É uma migração à parte porque a lista nasce na 003382.
+
+- **Ordem:** depois da 003378 e da 003382. Não depende do app.
+- **Depois da migração:** o passo 172 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** `docs/deploy/rollback/20261124003432-desfaz-prazo-da-conta-guardada.sql`, antes da reversão da 003378.
+
 ### 1.147 A dona exporta os clientes, com registro (migração 003324)
 
 A dona e a sócia baixam a lista de clientes em CSV. A função `brizu_exportar_clientes` confere quem pede, grava o registro em
@@ -4210,7 +4242,6 @@ Quem marca com mais de 90 dias de antecedência sem conta perde o botão, não o
 - **Ordem:** a migração ANTES do app (o app novo chama duas funções novas; sem elas o lembrete sai sem nome e a Sofia
   não lista horários).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003278-desfaz-horario-de-quem-herdou.sql`.
-
 
 ### 1.131 Ficha a conferir: número parado (migrações 003279 e 003407)
 

@@ -365,6 +365,8 @@ const USUARIO = new Map([
   ["tests/sql/servicos-padrao-nao-voltam.sql", "supabase_admin"],
   // papel-so-com-email-verdadeiro: número herdado não abre conta de quem administra (20261124003377); grava em auth
   ["tests/sql/papel-so-com-email-verdadeiro.sql", "supabase_admin"],
+  // conta-parada-e-email-na-conta: número parado não abre conta, e o e-mail entra sem perder nada (20261124003378); grava em auth
+  ["tests/sql/conta-parada-e-email-na-conta.sql", "supabase_admin"],
   // exportar-clientes: a lista inteira só para dona e sócia, com registro e teto por hora (20261124003324), via authenticator
   ["tests/sql/exportar-clientes.sql", "supabase_admin"],
   // ramo-por-papel: quem muda e quem confirma o ramo, nos nove papéis (20261124003451), via authenticator

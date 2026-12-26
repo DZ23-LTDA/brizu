@@ -55,10 +55,18 @@ describe("criar estabelecimento com conta só de telefone", () => {
     expect(screen.queryByText("Crie sua empresa")).toBeNull();
   });
 
+  it("o primeiro caminho é pôr o e-mail nesta conta", async () => {
+    mocks.sessao = conta("wa_5511977770001@dz23.local");
+    render(<Pagina />);
+    fireEvent.click(await screen.findByRole("button", { name: "Colocar e-mail nesta conta" }));
+    expect(mocks.navegar).toHaveBeenCalledWith({ to: "/app/perfil", hash: "email-da-conta" });
+    expect(mocks.sair).not.toHaveBeenCalled();
+  });
+
   it("o botão sai desta conta e leva ao cadastro, guardando a volta", async () => {
     mocks.sessao = conta("wa_5511977770001@dz23.local");
     render(<Pagina />);
-    fireEvent.click(await screen.findByRole("button", { name: "Cadastrar com e-mail" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Usar outra conta" }));
     await waitFor(() =>
       expect(mocks.navegar).toHaveBeenCalledWith({
         to: "/login",
@@ -72,7 +80,7 @@ describe("criar estabelecimento com conta só de telefone", () => {
     mocks.sessao = conta("wa_5511977770001@dz23.local");
     mocks.sair.mockResolvedValueOnce({ error: new Error("rede") });
     render(<Pagina />);
-    const botao = await screen.findByRole("button", { name: "Cadastrar com e-mail" });
+    const botao = await screen.findByRole("button", { name: "Usar outra conta" });
     fireEvent.click(botao);
     await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(false));
     expect(mocks.navegar).not.toHaveBeenCalled();

@@ -244,6 +244,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_concluir_encerramento_google(uuid,uuid,te
 GRANT EXECUTE ON ROUTINE public.brizu_concluir_encerramento_google(uuid,uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_concluir_envio_do_convite(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_concluir_envio_do_convite(uuid,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_conferir_email_da_conta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_conferir_email_da_conta(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_fuso_da_loja(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -260,6 +262,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_telefone_whatsapp(uuid,text) FR
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_telefone_whatsapp(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_titular_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_titular_da_ficha(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_conta_do_whatsapp(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_conta_do_whatsapp(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_conta_por_email(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_conta_por_email(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -533,6 +537,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_passkey_conta_por_email(text) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_passkey_conta_por_email(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pedido_humano_regra() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pedido_humano_regra() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_pedir_email_da_conta(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_pedir_email_da_conta(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pedir_remocao_do_catalogo(text,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pedir_remocao_do_catalogo(text,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pix_cobre_hoje(uuid) FROM PUBLIC, anon, authenticated, service_role;

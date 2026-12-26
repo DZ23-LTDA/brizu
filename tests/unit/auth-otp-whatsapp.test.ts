@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   chamadas: [] as string[],
   rpc: { data: "confirmado" as string | null, error: null as { code: string } | null },
   papel: { data: false as boolean | null, error: null as { code: string } | null },
+  conta: { data: null as string | null, error: null as { code: string } | null },
   consumidas: [{ id: "otp-1" }] as { id: string }[],
   reservadas: [{ id: "otp-1" }] as { id: string }[],
   instancia: "plataforma",
@@ -15,6 +16,7 @@ const m = vi.hoisted(() => ({
   sendText: vi.fn(),
   gravados: [] as string[],
   tabelas: [] as string[],
+  links: [] as string[],
   codigoGuardado: null as string | null,
 }));
 
@@ -90,16 +92,23 @@ vi.mock("@/integrations/supabase/client.server", () => {
           m.chamadas.push("papel");
           return m.papel;
         }
+        if (nome === "brizu_conta_do_whatsapp") {
+          m.chamadas.push("conta");
+          return m.conta;
+        }
         m.chamadas.push(`rpc:${nome}:${JSON.stringify(args)}`);
         return m.rpc;
       },
       auth: {
         admin: {
           createUser: m.createUser,
-          generateLink: async () => ({
-            data: { user: { id: "u1" }, properties: { hashed_token: "t" } },
-            error: null,
-          }),
+          generateLink: async ({ email }: { email: string }) => {
+            m.links.push(email);
+            return {
+              data: { user: { id: "u1" }, properties: { hashed_token: "t" } },
+              error: null,
+            };
+          },
         },
       },
     },
@@ -124,6 +133,7 @@ beforeEach(() => {
   m.chamadas.length = 0;
   m.rpc = { data: "confirmado", error: null };
   m.papel = { data: false, error: null };
+  m.conta = { data: "wa_5511977770001@dz23.local", error: null };
   m.consumidas = [{ id: "otp-1" }];
   m.reservadas = [{ id: "otp-1" }];
   m.instancia = "plataforma";
@@ -131,13 +141,14 @@ beforeEach(() => {
   m.sendText.mockReset();
   m.gravados.length = 0;
   m.tabelas.length = 0;
+  m.links.length = 0;
   m.codigoGuardado = null;
 });
 
 describe("entrada por código do WhatsApp", () => {
   it("prova o telefone antes de criar a sessão, sem pôr o número na criação da conta", async () => {
     await expect(verificar()).resolves.toMatchObject({ ok: true, access_token: "a" });
-    expect(m.chamadas).toEqual(["papel", PROVA, "sessao"]);
+    expect(m.chamadas).toEqual(["papel", "conta", PROVA, "sessao"]);
     expect(m.createUser.mock.calls[0]?.[0]).not.toHaveProperty("phone");
   });
 
@@ -174,7 +185,7 @@ describe("entrada por código do WhatsApp", () => {
   it("papel ganho no meio do login: o banco recusa na confirmação, e não há sessão", async () => {
     m.rpc = { data: "conta_com_papel", error: null };
     await expect(verificar()).resolves.toEqual(RECUSA);
-    expect(m.chamadas).toEqual(["papel", PROVA]);
+    expect(m.chamadas).toEqual(["papel", "conta", PROVA]);
   });
 
   it.each([
@@ -184,6 +195,24 @@ describe("entrada por código do WhatsApp", () => {
     m.papel = { data, error };
     await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
     expect(m.createUser).not.toHaveBeenCalled();
+  });
+
+  // 3378: a conta que já trocou o endereço interno pelo e-mail verdadeiro continua sendo a mesma
+  it("conta com e-mail verdadeiro: abre ela, sem criar outra", async () => {
+    m.conta = { data: "ana@exemplo.test", error: null };
+    await expect(verificar()).resolves.toMatchObject({ ok: true });
+    expect(m.createUser).not.toHaveBeenCalled();
+    expect(m.links).toEqual(["ana@exemplo.test"]);
+  });
+
+  it.each([
+    [null, null],
+    [null, { code: "57014" }],
+  ])("sem saber qual conta abrir, não entra nem cria", async (data, error) => {
+    m.conta = { data, error };
+    await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
+    expect(m.createUser).not.toHaveBeenCalled();
+    expect(m.links).toEqual([]);
   });
 
   it("código errado: a resposta não diz se o número é de quem administra", async () => {
