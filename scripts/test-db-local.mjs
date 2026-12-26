@@ -328,6 +328,8 @@ const USUARIO = new Map([
   // convite-de-posse: conta sem e-mail provado e loja já reivindicada não resgatam, e revogar não a reabre
   // (20261124003321, R64-A)
   ["tests/sql/convite-de-posse.sql", "supabase_admin"],
+  // plano-vencido-nao-comeca-nada: o vencido não cria nem envia; excesso de profissionais tem prazo (20261124003395, R64)
+  ["tests/sql/plano-vencido-nao-comeca-nada.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

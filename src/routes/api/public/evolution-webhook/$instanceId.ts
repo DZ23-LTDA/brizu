@@ -487,6 +487,16 @@ async function processMessagesUpsert(
           () => {},
           (error) => logger.error("[evolution-webhook] falha ao marcar handoff", error),
         );
+      // sem o WhatsApp no plano ninguém consegue responder por aqui: prometer atendente seria falso
+      const plano = await admin.rpc("brizu_recurso_liberado", {
+        _shop_id: shopId,
+        _feature: "whatsapp",
+      });
+      if (plano.error) logger.error("[evolution-webhook] plano não conferido", plano.error);
+      if (plano.data === false) {
+        await notifyHumanHandoff(admin, { shopId, conversationId: conv.id });
+        continue;
+      }
       try {
         const { sendTextForShop } = await import("@/lib/atendimento/evolution.server");
         const sent = await sendTextForShop(shopId, phone, confirmation, {

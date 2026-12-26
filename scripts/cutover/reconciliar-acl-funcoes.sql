@@ -172,6 +172,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_auth_sms_reservar(text) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_auth_sms_reservar(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_aviso_de_excesso(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_aviso_de_excesso(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_do_atendimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_do_atendimento(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_barrar_sessao_revogada() FROM PUBLIC, anon, authenticated, service_role;

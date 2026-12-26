@@ -5,6 +5,7 @@
 // pedido aberto por (conversa, pessoa); enviar sobe o arquivo no caminho do
 // pedido e o põe na fila de saída; descartar cancela no banco antes de apagar
 // o arquivo. A tela nunca gera nem guarda a chave: ela pergunta ao banco.
+import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -159,6 +160,7 @@ export const openWhatsAppMediaRequest = createServerFn({ method: "POST" })
       _de_novo: data.deNovo ?? false,
     });
     if (codigoDe(error) === "55000") throw new Error(MIDIA_SEM_POSSE);
+    if (error?.message.includes("shop_is_read_only")) throw new Error(AVISO_CONTA_SO_LEITURA);
     const linha = linhas?.[0];
     if (error || !linha) {
       throw new Error("Não foi possível preparar o envio agora. Tente de novo.");
@@ -332,6 +334,7 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
         if ((await cancelarPedido(supabase, conv, pedido.id)) === "enfileirado") return enviado;
         throw new Error(MIDIA_SEM_POSSE);
       }
+      if (filaErro.message.includes("shop_is_read_only")) throw new Error(AVISO_CONTA_SO_LEITURA);
       if (codigo === "42501") throw new Error(MIDIA_PEDIDO_AUSENTE);
       // recusa definitiva da fila (22023, 23505): repetir não muda nada. Cancela
       // o pedido no banco (como o "Descartar") e só então o arquivo sai; se a

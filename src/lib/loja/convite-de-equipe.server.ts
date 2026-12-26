@@ -6,6 +6,7 @@
  * Reenviar não perde o convite que a pessoa já tem: ele só deixa de valer quando o provedor aceita o e-mail do novo
  * (20261124003375).
  */
+import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
 import type { Database } from "@/integrations/supabase/types";
 import { origemDoSite } from "@/lib/config/publico";
 import { blocoDeLink, escapeHtml, layoutDoEmail, linhaDeLinkEmTexto } from "@/lib/email/layout";
@@ -95,6 +96,7 @@ export async function emitirConviteDeEquipe(pedido: PedidoDeConvite): Promise<Re
     _expira_em: new Date(Date.now() + VALIDADE_DIAS * 86_400_000).toISOString(),
     _ator: pedido.ator,
   });
+  if (error?.message.includes("shop_is_read_only")) throw new Error(AVISO_CONTA_SO_LEITURA);
   if (error) {
     logger.error("[convite-de-equipe] emissão falhou", { codigo: error.code });
     throw new Error("Não foi possível enviar o convite.");

@@ -6,7 +6,12 @@ import {
   AVISO_LIMITE_DE_PROFISSIONAIS,
   mensagemDeErroParaTela,
 } from "@/lib/comum/mensagem-de-erro";
-import { cartoesDosPlanos, nomeDoPlanoGravado, textoDoLimite } from "@/lib/plataforma/licencas";
+import {
+  cartoesDosPlanos,
+  nomeDoPlanoGravado,
+  prazoDoExcesso,
+  textoDoLimite,
+} from "@/lib/plataforma/licencas";
 
 // R64: a tela da plataforma tinha a própria lista de limites (3, 8, 20), diferente do banco (1, 5, 15), sem o Premium.
 // O número do limite mora em plan_entitlements; o app só o repete em CAPACIDADE (página de preços, pública), e
@@ -115,6 +120,15 @@ describe("Licenças e Planos", () => {
     expect(nomeDoPlanoGravado(" ", planos).conhecido).toBe(false);
     expect(nomeDoPlanoGravado("constructor", planos).conhecido).toBe(false);
     expect(textoDoLimite(0)).toBe("não inclui profissionais");
+  });
+
+  it("a plataforma lê o prazo de quem passou do limite: ainda não visto, correndo e vencido", () => {
+    const ate = "2027-01-25T15:00:00Z";
+    expect(prazoDoExcesso(null)).toBe("a dona ainda não viu o aviso");
+    expect(prazoDoExcesso(ate, new Date("2027-01-10T15:00:00Z"))).toBe("prazo até 25/01/2027");
+    expect(prazoDoExcesso(ate, new Date("2027-02-10T15:00:00Z"))).toBe(
+      "prazo vencido em 25/01/2027",
+    );
   });
 });
 

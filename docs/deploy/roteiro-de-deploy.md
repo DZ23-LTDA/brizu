@@ -2713,6 +2713,19 @@ Ordem: depois da 003156. O app antigo segue certo com ela, e o app novo segue ce
 - **Voltar atrás:** `docs/deploy/rollback/20261124003162-desfaz-devolucoes-separadas.sql`, antes ou depois do app. Se for
   desfazer também a 003156, rode este primeiro.
 
+### 1.115 Plano vencido não começa nada novo (migração 003395, R64)
+
+Com o plano vencido ainda passavam a resposta livre e a mídia no WhatsApp, o cadastro da equipe, o convite, o expediente,
+a configuração, a promoção e a troca de provedor. Agora param. Apagar e desligar continuam, e a mensagem do cliente continua
+chegando. O convite já enviado não se perde: volta a valer com o plano em dia, se ainda não venceu.
+
+Quem tem mais profissionais ativos do que o plano permite vê um aviso com data: 30 dias a partir da primeira vez que a dona o
+vê. Ninguém é desativado sozinho. A plataforma vê o prazo em Licenças e Planos.
+
+- **Ordem:** banco primeiro, app em seguida: o painel chama `brizu_aviso_de_excesso`.
+- **Depois:** passo 115 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003395-desfaz-plano-vencido-nao-comeca-nada.sql`.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

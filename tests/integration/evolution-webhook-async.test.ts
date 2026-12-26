@@ -26,6 +26,7 @@ const eqCalls: Array<{ table: string; column: string; value: unknown }> = [];
 const writeCalls: Array<{ table: string; op: string; row: unknown }> = [];
 let persistRpcError: string | null = null;
 let presenca: { data: unknown; error: unknown } = { data: null, error: null };
+let planoComWhatsApp = true;
 const enviar = vi.fn(async (_loja: string, _fone: string, _texto: string) => ({
   sent: true,
   externalId: "resp-1",
@@ -111,7 +112,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
             ? { data: null, error: { message: "caiu" } }
             : { data: aConferir, error: null };
         if (name === "brizu_sair_das_ofertas") return saida;
-        if (name === "brizu_recurso_liberado") return { data: true, error: null };
+        if (name === "brizu_recurso_liberado") return { data: planoComWhatsApp, error: null };
         if (name === "persist_whatsapp_message_with_sofia_outbox") {
           return {
             data: persistRpcError
@@ -183,6 +184,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     eqCalls.length = 0;
     writeCalls.length = 0;
     persistRpcError = null;
+    planoComWhatsApp = true;
     presenca = { data: { resultado: "nada" }, error: null };
     enviar.mockClear();
     persistRpcResult = [
@@ -452,6 +454,20 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     )!.params;
     expect(guardado.p_sofia_payload).not.toBeNull();
     expect(JSON.stringify(writeCalls)).not.toContain("chamando alguém");
+  });
+
+  it.each([
+    ["em dia: confirma e chama a equipe", true, 1],
+    ["vencido (20261124003395): chama a equipe e não promete atendente ao cliente", false, 0],
+  ])("quero falar com atendente, com o plano %s", async (_caso, comPlano, respostas) => {
+    planoComWhatsApp = comPlano;
+    await receber("quero falar com um atendente");
+    expect(rpcCalls.map((c) => c.name)).toContain("persist_whatsapp_message_with_sofia_outbox");
+    expect(enviar).toHaveBeenCalledTimes(respostas);
+    expect(updateCalls).toContainEqual({
+      table: "whatsapp_conversations",
+      patch: expect.objectContaining({ human_requested: true }),
+    });
   });
 
   const saiu = {

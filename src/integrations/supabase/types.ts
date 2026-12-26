@@ -11963,6 +11963,7 @@ export type Database = {
           created_at: string
           description: string | null
           email: string | null
+          excesso_avisado_em: string | null
           facebook_url: string | null
           fuso_confirmado_em: string | null
           fuso_escolhido: string | null
@@ -12048,6 +12049,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           email?: string | null
+          excesso_avisado_em?: string | null
           facebook_url?: string | null
           fuso_confirmado_em?: string | null
           fuso_escolhido?: string | null
@@ -12132,6 +12134,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           email?: string | null
+          excesso_avisado_em?: string | null
           facebook_url?: string | null
           fuso_confirmado_em?: string | null
           fuso_escolhido?: string | null
@@ -17181,6 +17184,7 @@ export type Database = {
         Args: { _desde: string }
         Returns: {
           agendamentos: number
+          excesso_ate: string | null
           id: string
           name: string
           plan: string
@@ -17277,6 +17281,15 @@ export type Database = {
       brizu_comprovante_do_sinal: {
         Args: { _appointment_id: string }
         Returns: Json
+      }
+      brizu_aviso_de_excesso: {
+        Args: { _shop_id: string }
+        Returns: {
+          ativos: number
+          limite: number
+          prazo: string
+          vencido: boolean
+        }[]
       }
       brizu_aviso_do_atendimento: {
         Args: { _appointment_id: string }

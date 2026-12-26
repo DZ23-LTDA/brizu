@@ -592,6 +592,19 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
       expect(estado.enviarAoProvedor).not.toHaveBeenCalled();
     });
 
+    it("plano vencido na fila: diz o motivo, e o arquivo fica para quando o plano voltar", async () => {
+      const sb = bancoComPosse("human_active", USUARIO);
+      estado.upload.mockResolvedValue({ error: null });
+      estado.fila.mockImplementation(() => ({
+        data: null,
+        error: { code: "42501", message: "shop_is_read_only" },
+      }));
+      await expect(chamar(sendWhatsAppMedia, pedidoMidia, sb)).rejects.toThrow(
+        "O plano precisa ser regularizado pela dona.",
+      );
+      expect(estado.remover).not.toHaveBeenCalled();
+    });
+
     it("posse perdida na fila, mas uma repetição concorrente já enfileirou: o arquivo fica", async () => {
       const sb = bancoComPosse("human_active", USUARIO);
       estado.upload.mockResolvedValue({ error: null });
@@ -757,6 +770,17 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
         const sb = bancoComPosse("human_active", USUARIO);
         await chamar(openWhatsAppMediaRequest, { ...abrir, deNovo: true }, sb);
         expect(estado.abrir.mock.calls[0]![0]).toMatchObject({ _de_novo: true });
+      });
+
+      it("plano vencido: diz o motivo em vez de mandar tentar de novo", async () => {
+        const sb = bancoComPosse("human_active", USUARIO);
+        estado.abrir.mockImplementation(() => ({
+          data: null,
+          error: { code: "42501", message: "shop_is_read_only" },
+        }));
+        await expect(chamar(openWhatsAppMediaRequest, abrir, sb)).rejects.toThrow(
+          "O plano precisa ser regularizado pela dona.",
+        );
       });
 
       it("sem a posse: recusa definitiva", async () => {

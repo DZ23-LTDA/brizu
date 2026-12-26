@@ -17,7 +17,12 @@ import {
 import { PedirMotivo, type PedidoDeMotivo } from "@/components/platform/pedir-motivo";
 import { explicacaoDaSuspensao } from "@/components/platform/avisos-das-medidas";
 import { TIERS } from "@/lib/financeiro/billing/catalog";
-import { cartoesDosPlanos, nomeDoPlanoGravado, textoDoLimite } from "@/lib/plataforma/licencas";
+import {
+  cartoesDosPlanos,
+  nomeDoPlanoGravado,
+  prazoDoExcesso,
+  textoDoLimite,
+} from "@/lib/plataforma/licencas";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -142,7 +147,9 @@ function LicensesPage() {
                   </Badge>
                   {s.suspensa_em && <Badge variant="destructive">Suspenso</Badge>}
                   {excedente > 0 && (
-                    <Badge variant="destructive">{excedente} acima do limite</Badge>
+                    <Badge variant="destructive">
+                      {excedente} acima do limite, {prazoDoExcesso(s.excesso_ate)}
+                    </Badge>
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">

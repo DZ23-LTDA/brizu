@@ -51,6 +51,7 @@ import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conte
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { AvisoForaDoAr } from "@/components/aviso-fora-do-ar";
+import { AvisoDeExcesso } from "@/components/admin/aviso-de-excesso";
 import { TrialBanner } from "@/components/trial-banner";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
 
@@ -218,6 +219,7 @@ function AdminLayout() {
   // selo pelo estado que o banco resolve (cancelado, inadimplente, teste...)
   const estadoDoPlano = useEstadoDoPlano(shop?.id);
   const seloPlano = rotuloDoPlano(estadoDoPlano);
+  const donaOuSocia = contextualRoles.some((papel) => papel === "owner" || papel === "admin");
   const podeEscolherPlano = contextualRoles.some(
     (papel) => papel === "owner" || papel === "manager",
   );
@@ -363,13 +365,9 @@ function AdminLayout() {
 
           <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
             <div className="p-4 pb-24 md:p-6 max-w-7xl mx-auto w-full">
-              <AvisoForaDoAr
-                shopId={shop?.id}
-                falaComOSuporte={contextualRoles.some(
-                  (papel) => papel === "owner" || papel === "admin",
-                )}
-              >
+              <AvisoForaDoAr shopId={shop?.id} falaComOSuporte={donaOuSocia}>
                 <TrialBanner shopId={shop?.id} podeEscolherPlano={podeEscolherPlano} />
+                {donaOuSocia && shop && <AvisoDeExcesso shopId={shop.id} fuso={shop.timezone} />}
                 {podeEscolherPlano && estadoDoPlano?.access === "RESTRICTED" && (
                   <Suspense fallback={null}>
                     <RegularizarNosAvisos />

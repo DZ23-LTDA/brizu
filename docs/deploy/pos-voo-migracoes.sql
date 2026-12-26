@@ -1348,3 +1348,36 @@ select case when count(*) = 0 then 'ok: nenhum contador vencido parado na tabela
   from public.rate_limit_buckets
  where expira_em < now() - interval '2 hours'
     or (expira_em is null and updated_at < now() - interval '33 days 2 hours');
+
+-- 115) TRAVA: com o plano vencido nada novo começa (20261124003395). Dá ERRO e mostra o gatilho que falta ou a função aberta.
+--      Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: o plano vencido não começa nada'
+            else ('BLOQUEADOR plano vencido: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'falta o gatilho em ' || t.nome as que
+          from unnest(array['business_hours', 'professional_services',
+                            'shop_news', 'service_categories', 'service_packages',
+                            'subscription_plans', 'suppliers', 'equipment', 'coupons', 'client_groups', 'professionals',
+                            'barber_waiting_list', 'whatsapp_media_pedidos', 'shops', 'outbox_events',
+                            'convites_de_equipe']) as t(nome)
+         where not exists (select 1 from pg_trigger g where g.tgrelid = ('public.' || t.nome)::regclass
+                              and g.tgname = 'a0_exige_plano' and g.tgenabled = 'O')
+        union all
+        select 'falta o gatilho da troca de provedor'
+         where not exists (select 1 from pg_trigger g where g.tgrelid = 'public.shops'::regclass
+                              and g.tgname = 'a1_exige_plano' and g.tgenabled = 'O')
+        union all
+        select f.nome || ' não confere o plano'
+          from (values ('public.brizu_aceitar_convite_de_equipe', 'brizu_loja_aceita_escrita')) as f(nome, regra)
+         where position(f.regra in (select p.prosrc from pg_proc p where p.oid = f.nome::regproc)) = 0
+        union all
+        select 'brizu_aviso_de_excesso para anon'
+         where has_function_privilege('anon', 'public.brizu_aviso_de_excesso(uuid)', 'EXECUTE')
+        union all
+        select 'brizu_uso_das_licencas para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel)
+         where has_function_privilege(r.papel, 'public.brizu_uso_das_licencas(timestamptz)', 'EXECUTE')
+      ) o
+  ) passo115;

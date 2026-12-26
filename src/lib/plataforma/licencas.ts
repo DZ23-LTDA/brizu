@@ -1,3 +1,4 @@
+import { DEFAULT_TZ, formatDateLocal } from "@/lib/comum/datetime";
 import { PLANO, rotulo } from "@/lib/comum/rotulos";
 
 /** Uma linha de plan_entitlements (por plano e ramo): null = sem limite; 0 = não inclui profissionais. */
@@ -45,4 +46,12 @@ export function cartoesDosPlanos(
     .filter(([chave]) => !limites.has(chave))
     .map(([nome, n]) => ({ chave: nome, nome, limite: "não ativa profissionais", quantos: n }));
   return [...doBanco, ...estranhos];
+}
+
+/** O prazo conta da primeira vez que a dona vê o aviso; antes disso não há data. */
+export function prazoDoExcesso(ate: string | null, agora = new Date()): string {
+  if (!ate) return "a dona ainda não viu o aviso";
+  return new Date(ate) > agora
+    ? `prazo até ${formatDateLocal(ate, DEFAULT_TZ)}`
+    : `prazo vencido em ${formatDateLocal(ate, DEFAULT_TZ)}`;
 }

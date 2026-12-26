@@ -42,6 +42,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "lib/sofia/sofia-barber.server.ts": "troca o fuso escrito no texto padrão pelo da loja",
     "lib/sofia/sofia-relationship-dashboard.functions.ts": "painel da plataforma",
     "lib/plataforma/licencas.server.ts": "contagem de licenças, painel da plataforma",
+    "lib/plataforma/licencas.ts": "prazo do excesso, painel da plataforma",
     "lib/sofia/teto-da-ia.ts": "teto mensal da IA, da plataforma",
     "routes/_authenticated/platform.remocoes-do-catalogo.tsx": "painel da plataforma",
     "routes/api/sofia/chat.ts": "conversa da plataforma, sem loja",

@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { professionalSchema, type ProfessionalInput } from "@/lib/comum/validation";
 import type { Professional } from "@/integrations/supabase/types-helpers";
+import { chaveDoExcesso } from "@/hooks/use-excesso-de-profissionais";
 import { chaveDeVinculos } from "@/hooks/use-servicos-sem-profissional";
 import { syncProfessionalServices } from "@/lib/loja/professionals-core.functions";
 import { textoAlternativoDaFoto } from "@/lib/conta/foto-de-perfil";
@@ -124,6 +125,7 @@ function ProfessionalsPage() {
   const refazerAvisos = useCallback(() => {
     void cliente.invalidateQueries({ queryKey: chaveDeVinculos(shop?.id) });
     void cliente.invalidateQueries({ queryKey: ["shop-readiness", shop?.id] });
+    void cliente.invalidateQueries({ queryKey: chaveDoExcesso(shop?.id) });
   }, [cliente, shop?.id]);
   const [loading, setLoading] = useState(true);
   // loja cuja lista não carregou (vale só para a loja em vigor)

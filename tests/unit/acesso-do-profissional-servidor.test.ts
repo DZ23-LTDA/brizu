@@ -20,6 +20,7 @@ const banco = vi.hoisted(() => ({
   rpcs: [] as Array<{ nome: string; args: unknown }>,
   rpcDados: { soltou: true, removeu_membro: true } as unknown,
   rpcErro: false,
+  rpcTexto: "boom",
   cancelou: true,
   anteriorVale: false,
   encerrado: false,
@@ -113,7 +114,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         return Promise.resolve({ data: banco.cancelou, error: null });
       return Promise.resolve(
         banco.rpcErro
-          ? { data: null, error: { message: "boom", code: banco.rpcCodigo } }
+          ? { data: null, error: { message: banco.rpcTexto, code: banco.rpcCodigo } }
           : { data: banco.rpcDados, error: null },
       );
     },
@@ -204,6 +205,7 @@ beforeEach(() => {
   banco.rpcs = [];
   banco.rpcDados = { soltou: true, removeu_membro: true };
   banco.rpcErro = false;
+  banco.rpcTexto = "boom";
   banco.rpcCodigo = "";
 });
 
@@ -297,6 +299,13 @@ describe("convidarProfissional", () => {
   it("erro do banco vira a frase genérica, sem vazar o texto técnico", async () => {
     banco.rpcErro = true;
     await expect(convidar()).rejects.toThrow("Não foi possível enviar o convite.");
+  });
+
+  it("plano vencido: a dona lê o motivo, e nenhum e-mail sai", async () => {
+    banco.rpcErro = true;
+    banco.rpcTexto = "shop_is_read_only";
+    await expect(convidar()).rejects.toThrow("O plano precisa ser regularizado pela dona.");
+    expect(banco.emails).toEqual([]);
   });
 
   it("e-mail que não saiu: só o convite novo é desfeito e a tela sabe que falhou", async () => {

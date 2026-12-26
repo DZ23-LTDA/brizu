@@ -104,6 +104,13 @@
       "arquivo": "src/components/admin/client-groups-dialog.tsx"
     }
   },
+  "brizu_aviso_de_excesso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/hooks/use-excesso-de-profissionais.ts"
+    }
+  },
   "brizu_barrar_sessao_revogada": {
     "papeis": ["anon", "authenticated"],
     "chamador": {

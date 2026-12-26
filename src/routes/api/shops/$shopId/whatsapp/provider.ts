@@ -9,6 +9,7 @@ import {
   ApiError,
   assertShopOwner,
   badRequest,
+  forbidden,
   requireApiAuth,
   withApiError,
   withIdempotency,
@@ -46,6 +47,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/provider")({
                 body: { ok: false, error: { code: "NOT_CONFIGURED", message: msg } },
               };
             }
+            if (msg.includes("shop_is_read_only")) throw forbidden("shop_is_read_only");
             throw e;
           }
         });
