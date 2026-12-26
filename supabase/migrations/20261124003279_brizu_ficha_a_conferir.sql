@@ -74,6 +74,9 @@ BEGIN
       FROM public.whatsapp_conversations w
       JOIN public.whatsapp_messages m ON m.conversation_id = w.id AND m.direction = 'inbound'
      WHERE w.shop_id = v_ficha.shop_id
+       -- mensagem de antes de a ficha existir não é atividade dela (a ficha aberta hoje para um número
+       -- antigo não nasce "a conferir")
+       AND m.created_at >= v_ficha.created_at
        AND (w.client_id = _client
             OR private.brizu_cadastro_fone_nacional(w.phone) = private.brizu_cadastro_fone_nacional(v_ficha.phone))
     UNION ALL

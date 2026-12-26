@@ -17249,6 +17249,26 @@ export type Database = {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
         Returns: boolean
       }
+      brizu_ficha_aberta_no_atendimento: {
+        Args: { _client: string }
+        Returns: boolean
+      }
+      brizu_ficha_mostra: {
+        Args: { _client: string; _desde: string }
+        Returns: boolean
+      }
+      brizu_horario_mostra: {
+        Args: { _appointment_id: string }
+        Returns: boolean
+      }
+      brizu_minhas_fichas: {
+        Args: never
+        Returns: {
+          aberta: boolean
+          id: string
+          shop_id: string
+        }[]
+      }
       brizu_link_para_horarios: { Args: { _hash: string }; Returns: Json }
       brizu_link_remarcar: {
         Args: { _hash: string; _starts_at: string }

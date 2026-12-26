@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { fichasDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
 
 export const Route = createFileRoute("/_authenticated/app/perfil")({
   component: ProfilePage,
@@ -40,6 +41,8 @@ function ProfilePage() {
   const [avisoTroca, setAvisoTroca] = useState("");
   const [avisoVinculo, setAvisoVinculo] = useState("");
   const [erroAoCarregar, setErroAoCarregar] = useState(false);
+  // há cadastro ligado que a conta ainda não lê (3336): não é o mesmo que não ter cadastro
+  const [aConferir, setAConferir] = useState(false);
   // pelo id: o Auth renova a sessão (e troca o objeto do usuário) sem recarregar a página
   const userId = user?.id;
 
@@ -71,6 +74,8 @@ function ProfilePage() {
         setPhone(c.phone);
       } else {
         setClientId(null);
+        const { fichas } = await fichasDeClienteDoUsuario(userId);
+        setAConferir(fichas.some((f) => !f.aberta));
       }
       setLoading(false);
       return c;
@@ -108,6 +113,7 @@ function ProfilePage() {
    */
   async function cadastrosVinculados(nacional: string) {
     let fichas: { phone: string | null }[] | null = null;
+    let fechada = false;
     try {
       const ficha = await load(true);
       if (ficha) setName((atual) => atual || ficha.name);
@@ -117,11 +123,13 @@ function ProfilePage() {
           .select("phone")
           .eq("auth_user_id", userId);
         if (!error) fichas = (data as { phone: string | null }[] | null) ?? [];
+        const minhas = await fichasDeClienteDoUsuario(userId);
+        fechada = minhas.fichas.some((f) => !f.aberta);
       }
     } catch {
       fichas = null; // rede caiu: "não conseguimos conferir"
     }
-    setAvisoVinculo(avisoDepoisDeVincular(fichas, nacional));
+    setAvisoVinculo(avisoDepoisDeVincular(fichas, nacional, fechada));
   }
 
   // conta sem telefone (entrou pelo e-mail): o caminho para ligar as fichas
@@ -205,7 +213,9 @@ function ProfilePage() {
         </Card>
       ) : (
         <Card className="p-6 text-center text-sm text-muted-foreground">
-          Nenhum cadastro de cliente vinculado à sua conta ainda.
+          {aConferir
+            ? "Seu cadastro aparece aqui depois que o estabelecimento confirmar que é seu."
+            : "Nenhum cadastro de cliente vinculado à sua conta ainda."}
         </Card>
       )}
 

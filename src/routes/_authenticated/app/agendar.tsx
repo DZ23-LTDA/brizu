@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { fichasDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,19 +41,10 @@ function BookFromApp() {
     const vale = () => ultima.current === minha;
     setEstado({ tipo: "carregando" });
     try {
-      const fichas = await supabase
-        .from("clients")
-        .select("shop_id")
-        .or(`auth_user_id.eq.${uid},user_id.eq.${uid}`);
-      if (fichas.error || !Array.isArray(fichas.data)) throw fichas.error ?? new Error("sem lista");
+      const { fichas, erro } = await fichasDeClienteDoUsuario(uid);
+      if (erro) throw new Error("sem lista");
       // ids nulos não vão ao filtro; cada loja uma vez só
-      const ids = [
-        ...new Set(
-          (fichas.data as Array<{ shop_id: string | null }>)
-            .map((f) => f.shop_id)
-            .filter((id): id is string => !!id),
-        ),
-      ];
+      const ids = [...new Set(fichas.map((f) => f.shop_id).filter((id) => !!id))];
       if (ids.length === 0) {
         if (vale()) setEstado({ tipo: "sem_ficha" });
         return;

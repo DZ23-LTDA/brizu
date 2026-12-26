@@ -43,7 +43,8 @@ export function ConfirmacaoDoTitular({ fichaId, fuso }: { fichaId: string; fuso:
           <p className="text-muted-foreground">
             Um número pode mudar de dono. Por isso esta conta ainda não recebe o que entrou na ficha
             antes da ligação. Confirme só depois de conferir pessoalmente ou por documento, nunca só
-            por mensagem vinda deste mesmo número.
+            por mensagem vinda deste mesmo número. Vale para o app e o site; o WhatsApp se confere à
+            parte.
           </p>
           <label className="flex min-h-11 items-center gap-2">
             <input

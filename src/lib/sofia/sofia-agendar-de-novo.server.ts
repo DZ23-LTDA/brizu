@@ -9,6 +9,7 @@
 import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
+import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { logger } from "@/lib/infra/logger";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, horarioNaLoja, somarDias } from "@/lib/shop-clock";
 
@@ -95,7 +96,7 @@ export async function sugerirDeNovo(entrada: {
 
   const { data, error } = await supabaseAdmin
     .from("appointments")
-    .select("starts_at, service_id, professional_id")
+    .select("id, starts_at, service_id, professional_id")
     .eq("shop_id", entrada.shopId)
     .eq("client_id", ficha.id)
     // só o que a loja deu como feito: reserva vencida sem baixa não é atendimento
@@ -108,7 +109,10 @@ export async function sugerirDeNovo(entrada: {
     logger.warn("[sofia] agendar de novo: histórico não lido", { shopId: entrada.shopId });
     return { ok: false, error: "falha" };
   }
-  const historico = (data ?? []) as Atendimento[];
+  // o que é de quem usava o número antes não vira sugestão (3336)
+  const lidos = (data ?? []) as (Atendimento & { id: string })[];
+  const ocultos = await horariosAConferir(lidos.map((a) => a.id));
+  const historico = lidos.filter((a) => !ocultos.has(a.id));
   const ultimo = historico[0];
   if (!ultimo) return { ok: false, error: "sem_historico" };
 

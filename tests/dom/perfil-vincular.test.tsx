@@ -13,6 +13,8 @@ const estado = vi.hoisted(() => ({
   // todas as fichas da conta, lidas depois do código (null = a leitura falhou)
   fichas: null as Array<{ phone: string | null }> | null,
   vincularCom: "61987654321",
+  // fichas da conta segundo brizu_minhas_fichas (3336)
+  minhas: [] as Array<{ id: string; shop_id: string; aberta: boolean }>,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -34,7 +36,10 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: () => ({ ...leitura, update: () => ({ eq: async () => ({ error: null }) }) }),
-      rpc: async () => ({ data: 0, error: null }),
+      rpc: async (nome: string) =>
+        nome === "brizu_minhas_fichas"
+          ? { data: estado.minhas, error: null }
+          : { data: 0, error: null },
     },
   };
 });
@@ -84,7 +89,11 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { Route } from "@/routes/_authenticated/app/perfil";
-import { AVISO_VINCULO_NENHUM, AVISO_VINCULO_SEM_CONFERIR } from "@/lib/conta/trocar-telefone";
+import {
+  AVISO_VINCULO_A_CONFIRMAR,
+  AVISO_VINCULO_NENHUM,
+  AVISO_VINCULO_SEM_CONFERIR,
+} from "@/lib/conta/trocar-telefone";
 
 function renderizar() {
   const Pagina = (Route as unknown as { component: () => React.ReactElement }).component;
@@ -101,6 +110,7 @@ beforeEach(() => {
   estado.fichaPrincipal = [];
   estado.fichas = [];
   estado.vincularCom = "61987654321";
+  estado.minhas = [];
 });
 afterEach(cleanup);
 
@@ -154,6 +164,23 @@ describe("/app/perfil: vincular cadastros pelo telefone (R031)", () => {
     renderizar();
     fireEvent.click(await screen.findByRole("button", { name: "Vincular meus cadastros" }));
     await waitFor(() => expect(aviso()).toBe(AVISO_VINCULO_NENHUM));
+  });
+
+  it("ligada e esperando a confirmação: não diz que não há cadastro", async () => {
+    estado.fichas = [];
+    // o id da conta tem de ser UUID para as fichas serem lidas
+    const antes = USUARIO.atual;
+    USUARIO.atual = { user: { id: "3f1c1a2e-1111-4222-8333-444455556666", phone: "" } };
+    estado.minhas = [{ id: "c1", shop_id: "s1", aberta: false }];
+    renderizar();
+    expect(
+      await screen.findByText(
+        "Seu cadastro aparece aqui depois que o estabelecimento confirmar que é seu.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Vincular meus cadastros" }));
+    await waitFor(() => expect(aviso()).toBe(AVISO_VINCULO_A_CONFIRMAR));
+    USUARIO.atual = antes;
   });
 
   it("ficha antiga com outro número não conta como ligada pelo número novo", async () => {

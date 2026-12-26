@@ -8,6 +8,8 @@ import { Calendar, Clock, Gift, History, LogOut, Package, Scissors, User } from 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ContextSwitcher } from "@/components/context-switcher";
+import { CadastroAConferir } from "@/components/app/cadastro-a-conferir";
+import { useAuth } from "@/hooks/use-auth";
 
 import { type AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { guardaDePapel } from "@/lib/conta/route-role-guard";
@@ -43,6 +45,7 @@ const NAV = [
 function ClientAppLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -90,6 +93,7 @@ function ClientAppLayout() {
         tabIndex={-1}
         className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-[calc(11rem+env(safe-area-inset-bottom))] outline-none"
       >
+        <CadastroAConferir userId={user?.id} />
         <Outlet />
       </main>
       <nav

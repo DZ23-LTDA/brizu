@@ -74,6 +74,24 @@ BEGIN
     FROM unnest(ARRAY[interval '140 days', interval '70 days', interval '1 day']) d;
   SET LOCAL session_replication_role = origin;
 
+  -- o número já escrevia há 200 dias; a ficha foi aberta hoje: não há o que esconder nem o que conferir
+  INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name)
+  VALUES (v_loja, '5511955550007', 'x') RETURNING id INTO v_conversa;
+  INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, body, status, created_at)
+  VALUES (v_conversa, v_loja, 'inbound', 'oi', 'delivered', now() - interval '200 days');
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'DE HOJE', '11955550007') RETURNING id INTO v_ficha;
+  PERFORM pg_temp.confere('ficha de hoje, número com mensagem antiga', v_ficha, false);
+  -- o contrário: ficha antiga com conversa antiga segue "a conferir", e a mensagem de antes dela não a libera
+  INSERT INTO public.clients (shop_id, name, phone, created_at)
+  VALUES (v_loja, 'ANTIGA COM CONVERSA', '11955550008', now() - interval '200 days') RETURNING id INTO v_ficha;
+  INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name, client_id)
+  VALUES (v_loja, '5511955550008', 'x', v_ficha) RETURNING id INTO v_conversa;
+  INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, body, status, created_at)
+  VALUES (v_conversa, v_loja, 'inbound', 'oi', 'delivered', now() - interval '250 days'),
+         (v_conversa, v_loja, 'inbound', 'oi', 'delivered', now() - interval '150 days');
+  PERFORM pg_temp.confere('ficha antiga com conversa antiga', v_ficha, true);
+  SELECT c.id INTO v_ficha FROM public.clients c WHERE c.shop_id = v_loja AND c.name = 'PARADA';
+
   PERFORM pg_temp.confere('parada há 91 dias', v_ficha, true);
   PERFORM pg_temp.confere('ficha nova', v_nova, false);
   PERFORM pg_temp.confere('atividade a cada 65 dias', v_frequente, false);

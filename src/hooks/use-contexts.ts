@@ -98,7 +98,8 @@ export function useUserContexts() {
           supabase.from("user_roles").select("role").eq("user_id", uid),
           supabase.from("shop_members").select("shop_id, role").eq("user_id", uid),
           supabase.rpc("my_professional_records"),
-          supabase.from("clients").select("id, shop_id").eq("auth_user_id", uid),
+          // inclusive a ficha que espera confirmação: o contexto de cliente continua (3336)
+          supabase.rpc("brizu_minhas_fichas"),
         ]);
         if (cancelled) return;
 

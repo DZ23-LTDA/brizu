@@ -4078,3 +4078,15 @@ A equipe confirma em Clientes, na ficha, em "Conferir identidade".
 Acrescenta `private.brizu_ficha_numero` à lista do que se apaga na anonimização, sem recriar a lista: falha se o
 trecho esperado não estiver lá ou se alguma linha sumir. Aplicar depois da 003279. Voltar atrás: o rollback dela
 (passo acima), antes do da 003279.
+
+### 1.115 Telas de quem herdou o número (migração 003336)
+
+Conta ligada só pelo telefone e sem confirmação do estabelecimento não lê o que é anterior à ligação: cadastro (nome,
+e-mail, nascimento), pontos, pacotes, assinatura e histórico. Horário em aberto marcado até 90 dias antes aparece e pode
+ser remarcado. O app mostra "Há registros anteriores que ainda não aparecem", sem dizer quantos; a confirmação é a da
+ficha do cliente (1.106).
+
+- **Ordem:** a migração ANTES do app (o app novo lê as fichas por `brizu_minhas_fichas`; sem ela as telas do cliente
+  avisam falha).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003336-desfaz-telas-de-quem-herdou.sql`, que
+  REABRE o cadastro e o histórico à conta ligada só pelo telefone.

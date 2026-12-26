@@ -451,6 +451,15 @@
       "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
     }
   },
+  "brizu_ficha_mostra": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003336_brizu_telas_de_quem_herdou.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_minhas_fichas"
+    }
+  },
   "brizu_fichas_sem_nome_na_mensagem": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -535,6 +544,15 @@
       "arquivo": "src/components/agenda/historico-do-atendimento.tsx"
     }
   },
+  "brizu_horario_mostra": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003336_brizu_telas_de_quem_herdou.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own appointments"
+    }
+  },
   "brizu_inicio_do_dia_da_loja": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -607,6 +625,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_minhas_fichas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/ids-de-cliente-do-usuario.ts"
     }
   },
   "brizu_movimentar_caixa": {

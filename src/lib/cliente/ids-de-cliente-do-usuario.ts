@@ -3,7 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_SEGURO = /^[0-9A-Za-z-]+$/;
 
-type FichaDeCliente = { id: string; shop_id: string };
+type FichaDeCliente = {
+  id: string;
+  shop_id: string;
+  /** falso: ligada só pelo telefone e ainda sem confirmação; a conta não lê o cadastro */
+  aberta: boolean;
+};
 
 /**
  * Fichas de cliente do usuário logado, pelos DOIS vínculos: auth_user_id (o que
@@ -11,20 +16,18 @@ type FichaDeCliente = { id: string; shop_id: string };
  * de eh_cliente_do_usuario no banco. Procurar só por user_id deixava o
  * histórico e a fidelidade vazios para quem foi vinculado pelo auth_user_id.
  *
+ * Vem de brizu_minhas_fichas (3336) e não da tabela: a ficha que espera
+ * confirmação não se lê, mas o id dela ainda lista os horários da própria conta.
+ *
  * `erro` verdadeiro = a leitura falhou; a tela deve avisar, não mostrar lista vazia.
  */
 export async function fichasDeClienteDoUsuario(
   userId: string,
 ): Promise<{ fichas: FichaDeCliente[]; erro: boolean }> {
-  // O id entra cru no filtro .or(): só aceita UUID, para nenhuma vírgula ou
-  // parêntese mudar a expressão.
   if (!UUID.test(userId)) return { fichas: [], erro: true };
-  const { data, error } = await supabase
-    .from("clients")
-    .select("id, shop_id")
-    .or(`auth_user_id.eq.${userId},user_id.eq.${userId}`);
-  if (error) return { fichas: [], erro: true };
-  return { fichas: (data ?? []) as FichaDeCliente[], erro: false };
+  const { data, error } = await supabase.rpc("brizu_minhas_fichas");
+  if (error || !Array.isArray(data)) return { fichas: [], erro: true };
+  return { fichas: data as FichaDeCliente[], erro: false };
 }
 
 /**

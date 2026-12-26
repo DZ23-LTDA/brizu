@@ -37,11 +37,12 @@ vi.mock("@/integrations/supabase/client", () => ({
           { shop_id: "beauty-1", role: "owner" },
         ]);
       }
-      if (table === "clients") return queryResult([{ id: "client-1", shop_id: "beauty-1" }]);
       if (table === "shops") return queryResult([{ id: "barber-1", name: "Barber QA" }]);
       throw new Error(`unexpected table: ${table}`);
     },
     rpc: (name: string) => {
+      if (name === "brizu_minhas_fichas")
+        return Promise.resolve({ data: [{ id: "client-1", shop_id: "beauty-1" }], error: null });
       if (name !== "my_professional_records") throw new Error(`unexpected RPC: ${name}`);
       return Promise.resolve({
         data: [

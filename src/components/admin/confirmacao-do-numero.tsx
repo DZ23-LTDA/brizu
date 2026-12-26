@@ -38,7 +38,7 @@ export function ConfirmacaoDoNumero({ fichaId }: { fichaId: string }) {
       <p className="text-muted-foreground">
         Este número ficou mais de 90 dias sem movimento ou foi trocado, e pode ser de outra pessoa.
         Até confirmar, o atendimento automático não diz o nome nem mostra pontos, pacotes ou
-        histórico.
+        histórico. Vale para o WhatsApp; o que aparece no app do cliente não muda.
       </p>
       {numero.data.temPacote && (
         <p className="text-muted-foreground">

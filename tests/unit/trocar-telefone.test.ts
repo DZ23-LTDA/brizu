@@ -7,6 +7,7 @@ import {
   AVISO_CONFLITO,
   AVISO_SEM_CONFERIR,
   AVISO_TROCADO,
+  AVISO_VINCULO_A_CONFIRMAR,
   AVISO_VINCULO_NENHUM,
   AVISO_VINCULO_SEM_CONFERIR,
   MENSAGEM_NUMERO_NAO_PODE,
@@ -219,6 +220,8 @@ describe("vincular os cadastros pelo telefone (R031)", () => {
 
   it("nenhuma ficha com o número (só de outro número, ou nenhuma): manda falar com a loja", () => {
     expect(avisoDepoisDeVincular([], "61987654321")).toBe(AVISO_VINCULO_NENHUM);
+    // ligado e ainda sem confirmação do estabelecimento: não diz que nada foi ligado
+    expect(avisoDepoisDeVincular([], "61987654321", true)).toBe(AVISO_VINCULO_A_CONFIRMAR);
     expect(avisoDepoisDeVincular([{ phone: "61911112222" }], "61987654321")).toBe(
       AVISO_VINCULO_NENHUM,
     );

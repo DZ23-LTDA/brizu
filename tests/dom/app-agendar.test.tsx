@@ -10,7 +10,6 @@ const banco = vi.hoisted(() => ({
   fichas: [] as Resposta[],
   vitrine: [] as Resposta[],
   tabelas: [] as string[],
-  filtros: [] as string[],
   pedidas: [] as string[][],
 }));
 
@@ -19,20 +18,17 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 // um objeto de usuário novo a cada render, de propósito: a tela não pode
 // recarregar sem parar por causa da referência (depende só do id)
-vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u-1" } }) }));
+vi.mock("@/hooks/use-auth", () => ({
+  useAuth: () => ({ user: { id: "11111111-2222-4333-8444-555555555555" } }),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: (nome: string) => {
+      banco.tabelas.push(nome);
+      return Promise.resolve(banco.fichas.shift() ?? { data: [], error: null });
+    },
     from: (tabela: string) => {
       banco.tabelas.push(tabela);
-      if (tabela === "clients")
-        return {
-          select: () => ({
-            or: (filtro: string) => {
-              banco.filtros.push(filtro);
-              return Promise.resolve(banco.fichas.shift() ?? { data: [], error: null });
-            },
-          }),
-        };
       if (tabela === "marketplace_shops")
         return {
           select: () => ({
@@ -56,7 +52,6 @@ afterEach(() => {
   banco.fichas = [];
   banco.vitrine = [];
   banco.tabelas = [];
-  banco.filtros = [];
   banco.pedidas = [];
   vi.restoreAllMocks();
 });
@@ -73,9 +68,8 @@ describe("/app/agendar", () => {
     expect(banco.tabelas).not.toContain("shops");
     // uma leitura das fichas e uma da vitrine, sem recarregar em laço
     await new Promise((ok) => setTimeout(ok, 30));
-    expect(banco.tabelas).toEqual(["clients", "marketplace_shops"]);
-    // as duas formas de vínculo da ficha; a vitrine só é consultada pelas lojas das fichas
-    expect(banco.filtros).toEqual(["auth_user_id.eq.u-1,user_id.eq.u-1"]);
+    expect(banco.tabelas).toEqual(["brizu_minhas_fichas", "marketplace_shops"]);
+    // a vitrine só é consultada pelas lojas das fichas
     expect(banco.pedidas).toEqual([["s1"]]);
   });
 
@@ -126,7 +120,7 @@ describe("/app/agendar", () => {
   it("falha na leitura: aviso com Tentar de novo (nunca 'não vinculada'); tentar de novo carrega", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     banco.fichas = [
-      { data: null, error: { message: "permission denied for table clients" } },
+      { data: null, error: { message: "permission denied for function brizu_minhas_fichas" } },
       { data: [{ shop_id: "s1" }], error: null },
     ];
     banco.vitrine = [

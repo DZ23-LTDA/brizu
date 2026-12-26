@@ -40,6 +40,8 @@ export const MENSAGEM_VINCULO_SEM_CODIGO =
 /** Avisos de /app/perfil depois de vincular os cadastros pelo telefone (R031). */
 export const AVISO_VINCULO_NENHUM =
   "Telefone confirmado, mas nenhum cadastro com este número foi ligado. Se você é cliente de uma loja, peça para ela conferir o seu cadastro.";
+export const AVISO_VINCULO_A_CONFIRMAR =
+  "Telefone confirmado. O seu cadastro aparece aqui depois que o estabelecimento confirmar que é seu.";
 export const AVISO_VINCULO_SEM_CONFERIR =
   "Telefone confirmado. Não conseguimos conferir os seus cadastros agora; recarregue a página daqui a pouco.";
 
@@ -157,10 +159,12 @@ export function avisoDepoisDaTroca(
 export function avisoDepoisDeVincular(
   fichas: ReadonlyArray<{ phone: string | null }> | null,
   nacional: string,
+  // ligado mas ainda fechado (3336): a ficha não se lê, e "nenhum" não seria verdade
+  aConfirmar = false,
 ): string {
   if (!fichas) return AVISO_VINCULO_SEM_CONFERIR;
   const ligadas = fichas.filter((f) => telefoneNacional(f.phone) === nacional).length;
-  if (ligadas === 0) return AVISO_VINCULO_NENHUM;
+  if (ligadas === 0) return aConfirmar ? AVISO_VINCULO_A_CONFIRMAR : AVISO_VINCULO_NENHUM;
   return ligadas === 1
     ? "Pronto: 1 cadastro com este número está na sua conta."
     : `Pronto: ${ligadas} cadastros com este número estão na sua conta.`;

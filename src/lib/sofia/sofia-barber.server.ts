@@ -852,6 +852,12 @@ export async function sofiaBarberReply(
         }
         if (!clientId) return { ok: true, points: 0, cashback_cents: 0, note: "cliente_novo" };
         if (aConferirDesde) return saldoSoDepoisDeConferir(shopId, c.id);
+        // conta ligada só pelo telefone e sem confirmação (3336): o saldo pode ser de quem usava o número antes
+        const aberta = await supabaseAdmin.rpc("brizu_ficha_aberta_no_atendimento", {
+          _client: clientId,
+        });
+        if (aberta.error) return { ok: false, error: "saldo_indisponivel" };
+        if (aberta.data !== true) return saldoSoDepoisDeConferir(shopId, c.id);
         const { data: acc } = await supabaseAdmin
           .from("loyalty_accounts")
           .select("points, cashback_cents")
