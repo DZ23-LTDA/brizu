@@ -213,6 +213,20 @@ describe("ai-router :: aiChat", () => {
     ]);
   });
 
+  it("a recusa e a queda do provedor ficam registradas sem o texto dele", async () => {
+    process.env.OPENAI_API_KEY = "sk";
+    process.env.GEMINI_API_KEY = "gem";
+    let n = 0;
+    globalThis.fetch = async () => {
+      if (n++) throw new TypeError("falhou ao mandar: moro na rua tal");
+      return jsonResponse(500, { error: { message: "não entendi: moro na rua tal" } });
+    };
+    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
+    const res = await aiChat(params);
+    expect(usos().map((u) => u.error_message)).toEqual(["[openai] http_500", "[gemini] TypeError"]);
+    expect(JSON.stringify([res, usos()])).not.toContain("rua tal");
+  });
+
   it("não inclui Lovable na cadeia quando AI_ALLOW_LOVABLE_FALLBACK=false", async () => {
     process.env.OPENAI_API_KEY = "sk";
     process.env.LOVABLE_API_KEY = "lov";

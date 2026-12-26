@@ -110,8 +110,14 @@ describe("Sofia local speech gateway", () => {
 
     await transcribeAudioBase64(btoa("audio"), "audio/ogg");
     await fetchWhatsAppMediaBase64("conexao", { id: "m-1" });
+    await generateSpeechBase64("Resposta");
     const tudo = JSON.stringify(linhas);
-    for (const codigo of ["stt_lovable_recusou", "stt_deepgram_recusou", "stt_midia_recusada"])
+    for (const codigo of [
+      "stt_lovable_recusou",
+      "stt_deepgram_recusou",
+      "stt_midia_recusada",
+      "tts_lovable_recusou",
+    ])
       expect(tudo).toContain(codigo);
     expect(tudo).toContain("400");
     expect(tudo).not.toContain("rua tal");
@@ -138,8 +144,19 @@ describe("Sofia local speech gateway", () => {
     });
   });
 
+  it("a voz da resposta não vai à Lovable só com a chave, sem a permissão", async () => {
+    process.env.LOVABLE_API_KEY = "lovable-test";
+    delete process.env.AI_ALLOW_LOVABLE_FALLBACK;
+    const fetchMock = vi.fn(async (_url: string) => new Response("fora", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateSpeechBase64("Ana, seu corte é às 14h")).resolves.toBeNull();
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url).host)).toEqual(["dz23-speech:8090"]);
+  });
+
   it("falls back to Lovable TTS when local synthesis fails", async () => {
     process.env.LOVABLE_API_KEY = "lovable-test";
+    process.env.AI_ALLOW_LOVABLE_FALLBACK = "true";
     const audio = new Uint8Array([0x49, 0x44, 0x33]);
     const fetchMock = vi
       .fn()

@@ -104,6 +104,13 @@ describe("AI_USAGE_STATUS — o registro de uso de IA fala a língua do banco", 
     expect(src).not.toMatch(/status:\s*"success"\s*\|/);
   });
 
+  it("a capa do blog registra o erro sem o texto do provedor", () => {
+    const src = read("src/lib/sofia/sofia-content.server.ts");
+    const geracao = src.slice(src.indexOf("Images API"), src.indexOf("Default editorial local"));
+    expect(geracao).toContain("error: tipoDoErro(e)");
+    expect(geracao).not.toMatch(/\.text\(\)|\be\.message\b|String\(e\)/);
+  });
+
   it("nenhuma escrita em ai_usage_logs usa 'success' ou 'blocked'", () => {
     for (const arquivo of [
       "src/lib/sofia/sofia-content.server.ts",

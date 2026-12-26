@@ -20,6 +20,7 @@ import {
   type NomeDoAmbiente,
 } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
+import { tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
 
 type TaskType = "fast" | "primary" | "reasoning" | "image";
 type ProviderId = "ollama" | "openai" | "gemini" | "groq" | "deepseek" | "lovable";
@@ -282,8 +283,8 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
       const latencyMs = Date.now() - startedAt;
 
       if (!res.ok) {
-        const errBody = (await res.text()).slice(0, 500);
-        lastError = `[${p.id}] ${res.status}: ${errBody}`;
+        // sem o corpo: ele pode repetir a conversa ou parte da chave
+        lastError = `[${p.id}] http_${res.status}`;
         if (!firstTriedProvider) firstTriedProvider = p.id;
         await logUsage({
           shop_id: params.shopId ?? null,
@@ -345,8 +346,7 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
       };
     } catch (e) {
       const latencyMs = Date.now() - startedAt;
-      const msg = e instanceof Error ? e.message : String(e);
-      lastError = `[${p.id}] ${msg}`;
+      lastError = `[${p.id}] ${tipoDoErro(e)}`;
       if (!firstTriedProvider) firstTriedProvider = p.id;
       await logUsage({
         shop_id: params.shopId ?? null,

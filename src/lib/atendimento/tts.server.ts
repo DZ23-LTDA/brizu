@@ -1,5 +1,5 @@
 import { logger } from "@/lib/infra/logger";
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Text-to-Speech via Lovable AI Gateway (openai/gpt-4o-mini-tts).
 // Retorna o áudio MP3 em base64 — pronto para enviar via Evolution sendWhatsAppAudio.
 
@@ -73,8 +73,10 @@ export async function generateSpeechBase64(
   if (localSpeech) return localSpeech;
 
   const key = lerAmbiente("LOVABLE_API_KEY");
-  if (!key) {
-    logger.warn("[tts] nenhum provedor de voz disponível");
+  if (!key || !gatewayDaLovablePermitido()) {
+    logger.warn("[tts] nenhum provedor de voz disponível", {
+      codigo: key ? "tts_lovable_sem_permissao" : "tts_sem_provedor",
+    });
     return null;
   }
 
@@ -96,9 +98,7 @@ export async function generateSpeechBase64(
       }),
     });
     if (!res.ok) {
-      logger.warn("[tts] falhou", `status: ${res.status}`, {
-        extra: { text: (await res.text().catch(() => "")).slice(0, 300) },
-      });
+      logger.warn("[tts] falhou", { codigo: "tts_lovable_recusou", status: res.status });
       return null;
     }
     return {

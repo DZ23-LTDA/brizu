@@ -1,4 +1,5 @@
 import { logger } from "@/lib/infra/logger";
+import { tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   imageExtensionForMime,
@@ -220,7 +221,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
           model: openaiModel,
           status: "error",
           latency,
-          error: `${res.status} ${await res.text().catch(() => "")}`.slice(0, 500),
+          error: openaiFailReason,
         });
       }
     } catch (e) {
@@ -230,7 +231,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
         model: openaiModel,
         status: "error",
         latency: Date.now() - t0,
-        error: e instanceof Error ? e.message : String(e),
+        error: tipoDoErro(e),
       });
     }
   } else if (provider === "openai" && !openaiKey) {
@@ -288,7 +289,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
           model: "google/gemini-2.5-flash-image-preview",
           status: "error",
           latency: Date.now() - t0,
-          error: e instanceof Error ? e.message : String(e),
+          error: tipoDoErro(e),
           fallback_from: "openai",
           fallback_reason: openaiFailReason ?? "openai_disabled",
         });
