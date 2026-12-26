@@ -133,7 +133,7 @@ DO $$ DECLARE l text; c uuid; r record; v text; BEGIN FOREACH l IN ARRAY array['
   c:=(r.j->>'comanda_id')::uuid; v:=v||'comanda '||r.j::text||'; ';
   SELECT to_jsonb(x) AS j INTO r FROM public.dz23_close_comanda(pg_temp.v(l||'_loja'),c,'cash') x;
   v:=v||'fechou '||r.j::text||'; ';
-  SELECT to_jsonb(x) AS j INTO r FROM public.consume_package_session(pg_temp.v(l||'_pacote_c')) x;
+  SELECT to_jsonb(x) AS j INTO r FROM public.brizu_usar_sessao_do_pacote(pg_temp.v(l||'_pacote_c'), gen_random_uuid()) x;
   v:=v||'pacote '||r.j::text;
   RAISE EXCEPTION USING ERRCODE='ZZ998', MESSAGE=v;
  EXCEPTION WHEN SQLSTATE 'ZZ998' THEN v:=SQLERRM; WHEN OTHERS THEN v:=v||'ERRO '||SQLSTATE||' '||SQLERRM; END;

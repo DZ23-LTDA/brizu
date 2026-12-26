@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   upsert: vi.fn(),
   purchase: vi.fn(),
   consume: vi.fn(),
+  opcoes: vi.fn(),
   erro: vi.fn(),
   sucesso: vi.fn(),
   loja: { id: "shop-a", timezone: "America/Sao_Paulo" },
@@ -56,6 +57,7 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
     Promise.resolve([{ id: "pkg-1", name: "10 cortes", total_sessions: 10, price_cents: 50000 }]),
   purchaseClientPackage: (arg: unknown) => mocks.purchase(arg),
   consumePackageSession: (arg: unknown) => mocks.consume(arg),
+  listSessionOptions: () => mocks.opcoes(),
   cancelClientPackage: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -391,31 +393,29 @@ describe("Pacotes vendidos: preço pago", () => {
   });
 });
 
-describe("Pacotes vendidos: baixa manual (20261124001970)", () => {
-  it("duplo clique em 'Usar sessão' dá UMA baixa só", async () => {
+describe("Pacotes vendidos: a lista", () => {
+  it("'Usar sessão' abre a pergunta e não gasta nada; sem valor registrado, diz que não gera comissão", async () => {
+    mocks.opcoes.mockResolvedValue({ profissionais: [], servicos: [] });
     mocks.vendidos = [
       {
         id: "cp-1",
         status: "active",
         total_sessions: 5,
         sessions_used: 0,
+        price_paid_cents: 0,
         purchased_at: "2026-12-01T12:00:00Z",
         expires_at: null,
         clients: { name: "Ana" },
-        service_packages: { name: "5 cortes" },
+        service_packages: { name: "5 cortes", service_ids: [] },
       },
     ];
-    let soltar: (v: unknown) => void = () => {};
-    mocks.consume.mockImplementation(() => new Promise((ok) => (soltar = ok)));
     render(<PacotesVendidos />);
-    const botao = await screen.findByRole("button", { name: /usar sessão/i });
-    fireEvent.click(botao);
-    fireEvent.click(botao);
-    expect(mocks.consume).toHaveBeenCalledTimes(1);
-    expect(mocks.consume.mock.calls[0]![0]).toEqual({ data: { clientPackageId: "cp-1" } });
-    await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(true));
-    await act(async () => soltar({ ok: true, sessionsLeft: 4 }));
-    await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(false));
+    expect(await screen.findByText("Sem valor registrado: não gera comissão.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usar sessão" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent("5 cortes, de Ana.");
+    expect(await within(dialogo).findByText("Quem atendeu?")).toBeInTheDocument();
+    expect(mocks.consume).not.toHaveBeenCalled();
   });
 
   it("a compra e o vencimento são os dias da loja (Manaus)", async () => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Baixa manual de sessão de pacote (Pacotes vendidos): consume_package_session pela
-// SESSÃO do usuário (migração 20261124001970); quem decide é o banco (operadores
+// Baixa de sessão de pacote sem agendamento (Pacotes vendidos): brizu_usar_sessao_do_pacote pela
+// SESSÃO do usuário (migração 20261124003183); quem decide é o banco (operadores
 // da agenda, loja que pode escrever). Aqui: a chamada certa e cada recusa em texto.
 
 const estado = vi.hoisted(() => ({
@@ -37,6 +37,9 @@ const { consumePackageSession, mensagemDaBaixaDePacote } =
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const PACOTE = "11111111-1111-4111-8111-111111111111";
+const PEDIDO = "22222222-2222-4222-8222-222222222222";
+const ANA = "33333333-3333-4333-8333-333333333333";
+const CORTE = "44444444-4444-4444-8444-444444444444";
 const contexto = {
   userId: "u1",
   supabase: {
@@ -46,9 +49,9 @@ const contexto = {
     },
   },
 };
-const baixa = () =>
+const baixa = (atendimento: unknown = null) =>
   (consumePackageSession as unknown as Fn)({
-    data: { clientPackageId: PACOTE },
+    data: { clientPackageId: PACOTE, pedidoId: PEDIDO, atendimento },
     context: contexto,
   });
 
@@ -60,11 +63,28 @@ beforeEach(() => {
 
 describe("consumePackageSession (baixa manual)", () => {
   it("chama a função do banco pela sessão e devolve as sessões restantes", async () => {
-    estado.resposta = [{ ok: true, sessions_left: 3, error: null }];
-    expect(await baixa()).toEqual({ ok: true, sessionsLeft: 3 });
+    estado.resposta = [{ ok: true, sessions_left: 3, error: null, ja_usada: false }];
+    expect(await baixa({ professionalId: ANA, serviceId: CORTE })).toEqual({
+      sessionsLeft: 3,
+      jaUsada: false,
+    });
+    await baixa();
+    const pedido = { _client_package_id: PACOTE, _pedido_id: PEDIDO };
     expect(estado.rpcs).toEqual([
-      { nome: "consume_package_session", args: { _client_package_id: PACOTE } },
+      {
+        nome: "brizu_usar_sessao_do_pacote",
+        args: { ...pedido, _professional_id: ANA, _service_id: CORTE },
+      },
+      {
+        nome: "brizu_usar_sessao_do_pacote",
+        args: { ...pedido, _professional_id: undefined, _service_id: undefined },
+      },
     ]);
+  });
+
+  it("profissional sem serviço nem chega ao banco", async () => {
+    await expect(async () => baixa({ professionalId: ANA })).rejects.toThrow();
+    expect(estado.rpcs).toEqual([]);
   });
 
   it("sem permissão (42501): texto de quem pode, não 'permission denied'", async () => {
@@ -77,6 +97,8 @@ describe("consumePackageSession (baixa manual)", () => {
     ["depleted", /não tem mais sessões/],
     ["expired", /venceu/],
     ["not_active", /não está ativo/],
+    ["profissional_invalido", /não está mais ativo/],
+    ["servico_invalido", /serviço que o pacote cobre/],
   ])("recusa %s vira texto", async (code, texto) => {
     estado.resposta = [{ ok: false, sessions_left: 0, error: code }];
     await expect(baixa()).rejects.toThrow(texto);

@@ -160,20 +160,56 @@ export function mensagemDaVendaDePacote(code: string): string {
   }
 }
 
+/** Quem pode ter atendido e os serviços ativos, para a baixa de uma sessão sem agendamento. */
+export const listSessionOptions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const [profissionais, servicos] = await Promise.all(
+      (["professionals", "services"] as const).map((tabela) =>
+        context.supabase
+          .from(tabela)
+          .select("id, name")
+          .eq("shop_id", data.shopId)
+          .eq("active", true)
+          .order("name", { ascending: true }),
+      ),
+    );
+    if (profissionais!.error) throw profissionais!.error;
+    if (servicos!.error) throw servicos!.error;
+    return { profissionais: profissionais!.data, servicos: servicos!.data };
+  });
+
 export const consumePackageSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { clientPackageId: string }) =>
-    z.object({ clientPackageId: z.string().uuid() }).parse(d),
+  .validator(
+    (d: {
+      clientPackageId: string;
+      pedidoId: string;
+      /** sem profissional, a sessão é usada e não gera comissão */
+      atendimento: { professionalId: string; serviceId: string } | null;
+    }) =>
+      z
+        .object({
+          clientPackageId: z.string().uuid(),
+          pedidoId: z.string().uuid(),
+          atendimento: z
+            .object({ professionalId: z.string().uuid(), serviceId: z.string().uuid() })
+            .nullable(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     /*
-     * Baixa manual de 1 sessão (Pacotes vendidos). consume_package_session passou a
-     * ter EXECUTE para a sessão (migração 20261124001970): só operadores da agenda
-     * (dona, owner/admin/manager, recepção) e loja que pode escrever; quem decide é
-     * o banco. Antes dava "permission denied" para todo mundo.
+     * Baixa de 1 sessão sem agendamento (Pacotes vendidos), pela brizu_usar_sessao_do_pacote
+     * (migração 20261124003183). Quem pode (dona, administração, gerência, recepção) e se a loja
+     * pode escrever, quem decide é o banco. O mesmo pedidoId não gasta duas sessões.
      */
-    const { data: rows, error } = await context.supabase.rpc("consume_package_session", {
+    const { data: rows, error } = await context.supabase.rpc("brizu_usar_sessao_do_pacote", {
       _client_package_id: data.clientPackageId,
+      _pedido_id: data.pedidoId,
+      _professional_id: data.atendimento?.professionalId,
+      _service_id: data.atendimento?.serviceId,
     });
     if (error) {
       if (error.code === "42501") throw new Error(mensagemDaBaixaDePacote("forbidden"));
@@ -182,10 +218,10 @@ export const consumePackageSession = createServerFn({ method: "POST" })
     const r = Array.isArray(rows) ? rows[0] : rows;
     if (!r) throw new Error(mensagemDaBaixaDePacote("internal_error"));
     if (!r.ok) throw new Error(mensagemDaBaixaDePacote(r.error ?? "internal_error"));
-    return { ok: true as const, sessionsLeft: r.sessions_left as number };
+    return { sessionsLeft: r.sessions_left, jaUsada: r.ja_usada };
   });
 
-/** Texto para cada recusa da baixa manual de sessão (consume_package_session). */
+/** Texto para cada recusa da baixa manual de sessão (brizu_usar_sessao_do_pacote). */
 export function mensagemDaBaixaDePacote(code: string): string {
   switch (code) {
     case "forbidden":
@@ -200,6 +236,10 @@ export function mensagemDaBaixaDePacote(code: string): string {
       return "Este pacote venceu.";
     case "depleted":
       return "Este pacote não tem mais sessões.";
+    case "profissional_invalido":
+      return "Esse profissional não está mais ativo. Atualize a página e escolha de novo.";
+    case "servico_invalido":
+      return "Escolha um serviço que o pacote cobre.";
     default:
       return "Não foi possível dar baixa na sessão.";
   }

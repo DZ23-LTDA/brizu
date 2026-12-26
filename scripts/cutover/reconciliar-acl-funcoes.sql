@@ -661,6 +661,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_tomar_ativacao_pix(uuid,uuid) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_tomar_ativacao_pix(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_usar_sessao_do_pacote(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_usar_sessao_do_pacote(uuid,uuid,uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -766,7 +768,7 @@ GRANT EXECUTE ON ROUTINE public.concluir_pedido_de_exclusao(uuid,uuid,text,boole
 REVOKE EXECUTE ON ROUTINE public.confirm_appointment(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.confirm_appointment(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.consume_package_session(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.consume_package_session(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.consume_package_session(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.create_beauty_shop_with_owner(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.create_beauty_shop_with_owner(text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.create_shop_with_owner(text,text,text) FROM PUBLIC, anon, authenticated, service_role;

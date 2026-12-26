@@ -2,6 +2,7 @@
 # Concorrência REAL da comissão por sessão de pacote (migração 20261124003179), com duas conexões:
 #   1. duas conclusões do MESMO pacote: a segunda ESPERA e recebe outro número; só uma leva o resto dos centavos;
 #   2. o pagamento segura; desfazer a conclusão ESPERA e, em vez de cancelar, marca a comissão paga.
+#   3. a mesma baixa de "Usar sessão" enviada duas vezes (20261124003183): a segunda ESPERA e não gasta outra sessão.
 # Rodar: sh tests/sql/comissao-de-pacote-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -160,5 +161,15 @@ NO_MEIO_EXIGE_SUCESSO=1 no_meio "$SERVIDOR" "WITH u AS (UPDATE public.appointmen
 V=$(comissoes)
 [ "$V" = "1:5000:paid:t 2:5001:pending:f" ] || { echo "FALHOU (pagar e desfazer): veio '$V'"; exit 1; }
 echo "  ok: pagar e desfazer (esperou ${ESPEROU} ms; a paga ficou paga e marcada)"
+
+# ── 3. a mesma baixa, enviada duas vezes ──────────────────────────────────────
+$DB -c "update public.client_packages set total_sessions = 4, status = 'active' where id = '$CP'" >/dev/null
+USAR="SELECT (SELECT u.ok || ' ' || u.sessions_left || ' ' || u.ja_usada FROM public.brizu_usar_sessao_do_pacote('$CP', '$A1') u)"
+segurar "$COMO_DONA" "($USAR)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_DONA" "$USAR;" "baixa repetida"
+[ "$R" = "true 1 true" ] || { echo "FALHOU (baixa repetida): a segunda devia dizer que já tinha entrado, veio '$R'"; exit 1; }
+V=$($DB -c "select sessions_used from public.client_packages where id = '$CP'")
+[ "$V" = "3" ] || { echo "FALHOU (baixa repetida): sessões usadas '$V'"; exit 1; }
+echo "  ok: baixa repetida (a segunda esperou ${ESPEROU} ms; uma sessão só)"
 
 OK=1

@@ -158,6 +158,8 @@ const USUARIO = new Map([
   ["tests/sql/comissoes-somadas-no-banco.sql", "supabase_admin"],
   // comissao-por-sessao-de-pacote: a chave e a lista por papel (20261124003179), via authenticator
   ["tests/sql/comissao-por-sessao-de-pacote.sql", "supabase_admin"],
+  // usar-sessao-com-quem-atendeu: baixa sem agendamento por papel e reserva da Sofia (20261124003183), via authenticator
+  ["tests/sql/usar-sessao-com-quem-atendeu.sql", "supabase_admin"],
   // checkin-janela-e-desfazer-chegada: desfazer chegada por papel e loja em modo
   // leitura (dz23_can_write libera session_user postgres), via authenticator
   ["tests/sql/checkin-janela-e-desfazer-chegada.sql", "supabase_admin"],

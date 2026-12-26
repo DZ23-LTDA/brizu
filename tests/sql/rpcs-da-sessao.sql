@@ -2,7 +2,7 @@
 -- `authenticated` (migração 20261124001970), pela API de verdade: sessão
 -- authenticator com o papel e o JWT de cada pessoa (por isso roda como
 -- supabase_admin; ver scripts/test-db-local.mjs).
---   consume_package_session (baixa manual): recepção e gerente dão baixa;
+--   brizu_usar_sessao_do_pacote (baixa manual, 20261124003183): recepção e gerente dão baixa;
 --     profissional e outra loja não (42501); loja em modo leitura: read_only;
 --     o servidor (service_role) segue podendo.
 --   seed_default_business_hours: dona cria os dias que faltam; recepção e loja em
@@ -115,7 +115,7 @@ DECLARE r record; p record;
 BEGIN
   FOR p IN SELECT * FROM (VALUES ('recep'), ('gerente')) AS t(quem) LOOP
     PERFORM pg_temp.como(pg_temp.id(p.quem));
-    SELECT * INTO r FROM public.consume_package_session(pg_temp.id('pacote'));
+    SELECT * INTO r FROM public.brizu_usar_sessao_do_pacote(pg_temp.id('pacote'), gen_random_uuid());
     RESET ROLE;
     PERFORM pg_temp.confere(r.ok, p.quem || ' deveria dar baixa, veio ' || coalesce(r.error, '?'));
   END LOOP;
@@ -123,7 +123,7 @@ BEGIN
   FOR p IN SELECT * FROM (VALUES ('prof'), ('dona_b')) AS t(quem) LOOP
     PERFORM pg_temp.como(pg_temp.id(p.quem));
     BEGIN
-      PERFORM public.consume_package_session(pg_temp.id('pacote'));
+      PERFORM public.brizu_usar_sessao_do_pacote(pg_temp.id('pacote'), gen_random_uuid());
       RESET ROLE;
       RAISE EXCEPTION 'FALHOU: % deu baixa no pacote', p.quem;
     EXCEPTION WHEN insufficient_privilege THEN
@@ -133,12 +133,12 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.usadas('pacote') = 2, 'quem não pode não pode gastar sessão');
   -- pacote que não existe: not_found (não "sem permissão")
   PERFORM pg_temp.como(pg_temp.id('recep'));
-  SELECT * INTO r FROM public.consume_package_session(gen_random_uuid());
+  SELECT * INTO r FROM public.brizu_usar_sessao_do_pacote(gen_random_uuid(), gen_random_uuid());
   RESET ROLE;
   PERFORM pg_temp.confere(NOT r.ok AND r.error = 'not_found', 'pacote inexistente: not_found, veio ' || coalesce(r.error, 'ok'));
   -- loja em modo leitura
   PERFORM pg_temp.como(pg_temp.id('dona_r'));
-  SELECT * INTO r FROM public.consume_package_session(pg_temp.id('pacote_r'));
+  SELECT * INTO r FROM public.brizu_usar_sessao_do_pacote(pg_temp.id('pacote_r'), gen_random_uuid());
   RESET ROLE;
   PERFORM pg_temp.confere(NOT r.ok AND r.error = 'read_only', 'loja em modo leitura: read_only, veio ' || coalesce(r.error, 'ok'));
   PERFORM pg_temp.confere(pg_temp.usadas('pacote_r') = 0, 'loja em modo leitura não pode gastar sessão');
@@ -149,9 +149,9 @@ BEGIN
   PERFORM pg_temp.confere(r.ok AND pg_temp.usadas('pacote') = 3, 'o servidor deveria dar baixa');
   -- pacote vencido e pacote esgotado: recusados, sem gastar sessão
   PERFORM pg_temp.como(pg_temp.id('recep'));
-  SELECT * INTO r FROM public.consume_package_session(pg_temp.id('pacote_vencido'));
+  SELECT * INTO r FROM public.brizu_usar_sessao_do_pacote(pg_temp.id('pacote_vencido'), gen_random_uuid());
   PERFORM pg_temp.confere(NOT r.ok AND r.error = 'expired', 'pacote vencido: expired, veio ' || coalesce(r.error, 'ok'));
-  SELECT * INTO r FROM public.consume_package_session(pg_temp.id('pacote_cheio'));
+  SELECT * INTO r FROM public.brizu_usar_sessao_do_pacote(pg_temp.id('pacote_cheio'), gen_random_uuid());
   RESET ROLE;
   PERFORM pg_temp.confere(NOT r.ok AND r.error = 'depleted', 'pacote esgotado: depleted, veio ' || coalesce(r.error, 'ok'));
   PERFORM pg_temp.confere(pg_temp.usadas('pacote_vencido') = 0 AND pg_temp.usadas('pacote_cheio') = 5,
@@ -245,7 +245,7 @@ BEGIN
   PERFORM pg_temp.confere(session_user = 'supabase_admin', 'a prova precisa de session_user supabase_admin');
   PERFORM pg_temp.como(pg_temp.id('dona_b'));
   BEGIN
-    PERFORM public.consume_package_session(pg_temp.id('pacote'));
+    PERFORM public.brizu_usar_sessao_do_pacote(pg_temp.id('pacote'), gen_random_uuid());
     RESET ROLE;
     RAISE EXCEPTION 'FALHOU: JWT de usuário de outra loja passou como servidor na baixa';
   EXCEPTION WHEN insufficient_privilege THEN
@@ -281,12 +281,18 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'public.consume_package_session(uuid)',
     'public.seed_default_business_hours(uuid)'] LOOP
     PERFORM pg_temp.confere(NOT has_function_privilege('anon', f, 'EXECUTE'), 'anon não pode executar ' || f);
     PERFORM pg_temp.confere(has_function_privilege('authenticated', f, 'EXECUTE')
       AND has_function_privilege('service_role', f, 'EXECUTE'), 'authenticated e service_role executam ' || f);
   END LOOP;
+  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.consume_package_session(uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.consume_package_session(uuid)', 'EXECUTE')
+    AND has_function_privilege('service_role', 'public.consume_package_session(uuid)', 'EXECUTE'),
+    'consume_package_session: só o servidor executa (20261124003183)');
+  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_usar_sessao_do_pacote(uuid,uuid,uuid,uuid)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.brizu_usar_sessao_do_pacote(uuid,uuid,uuid,uuid)', 'EXECUTE'),
+    'brizu_usar_sessao_do_pacote: a equipe logada executa');
   PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)', 'EXECUTE')
     AND has_function_privilege('service_role', 'public.check_slot_conflict(uuid,uuid,timestamptz,timestamptz,uuid)', 'EXECUTE'),

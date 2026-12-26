@@ -17404,6 +17404,20 @@ export type Database = {
           sem_acesso: number
         }[]
       }
+      brizu_usar_sessao_do_pacote: {
+        Args: {
+          _client_package_id: string
+          _pedido_id: string
+          _professional_id?: string
+          _service_id?: string
+        }
+        Returns: {
+          error: string
+          ja_usada: boolean
+          ok: boolean
+          sessions_left: number
+        }[]
+      }
       brizu_uso_das_licencas: {
         Args: { _desde: string }
         Returns: {

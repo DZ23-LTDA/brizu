@@ -1,9 +1,10 @@
 import { formatCents, formatDateBR } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
+import { UsarSessao } from "@/components/pacotes/usar-sessao";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
@@ -40,7 +41,6 @@ import {
   listShopPackages,
   listClientPackages,
   purchaseClientPackage,
-  consumePackageSession,
   cancelClientPackage,
 } from "@/lib/financeiro/packages.functions";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
@@ -89,7 +89,7 @@ type Sold = {
   expires_at: string | null;
   status: string;
   price_paid_cents: number;
-  service_packages: { name: string } | null;
+  service_packages: { name: string; service_ids: string[] | null } | null;
   clients: { name: string } | null;
 };
 
@@ -103,7 +103,6 @@ function PacotesVendidosPage() {
   const list = useServerFn(listClientPackages);
   const listPkgs = useServerFn(listShopPackages);
   const purchase = useServerFn(purchaseClientPackage);
-  const consume = useServerFn(consumePackageSession);
   const cancel = useServerFn(cancelClientPackage);
 
   // vendidos, pacotes e clientes presos à loja que os carregou
@@ -124,9 +123,8 @@ function PacotesVendidosPage() {
   const busca = useBuscaDeClientes(open, shop?.id, releitura);
   const [saving, setSaving] = useState(false);
   const [falhou, setFalhou] = useState(false);
-  const [consumindo, setConsumindo] = useState<string | null>(null);
+  const [paraUsar, setParaUsar] = useState<Sold | null>(null);
   const [paraCancelar, setParaCancelar] = useState<Sold | null>(null);
-  const consumindoRef = useRef<string | null>(null);
 
   // troca de loja: fecha a venda em andamento (cliente e pacote eram da anterior)
   const [lojaDoForm, setLojaDoForm] = useState(shop?.id ?? null);
@@ -136,6 +134,7 @@ function PacotesVendidosPage() {
       setOpen(false);
       setForm(formVazio());
       setClienteEscolhido(null);
+      setParaUsar(null);
     }
     setLojaDoForm(shop.id);
   }
@@ -220,24 +219,6 @@ function PacotesVendidosPage() {
     }
   }
 
-  async function handleConsume(id: string) {
-    // um clique, uma baixa: o duplo clique não gasta 2 sessões (auditoria, 001970);
-    // a ref segura antes de a tela redesenhar, o estado desliga o botão
-    if (consumindoRef.current) return;
-    consumindoRef.current = id;
-    setConsumindo(id);
-    try {
-      const r = await consume({ data: { clientPackageId: id } });
-      toast.success(`Sessão usada: ${r.sessionsLeft} restantes`);
-      reload();
-    } catch (e) {
-      toast.error(mensagemDeErroParaTela(e));
-    } finally {
-      consumindoRef.current = null;
-      setConsumindo(null);
-    }
-  }
-
   // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
   async function handleCancel(id: string) {
     await cancel({ data: { clientPackageId: id } });
@@ -256,8 +237,7 @@ function PacotesVendidosPage() {
             Registre vendas de pacotes e consuma sessões dos clientes.
           </p>
           <p className="text-muted-foreground text-sm">
-            “Usar sessão” não gera comissão. Para gerar, agende com o pacote e conclua o
-            atendimento.
+            A sessão usada gera comissão para quem atendeu, com a regra que está em Comissões.
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
@@ -401,12 +381,7 @@ function PacotesVendidosPage() {
                   </Badge>
                   <Badge variant="outline">{rotulo(PACOTE_VENDIDO, s.status)}</Badge>
                   {active && left > 0 && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={consumindo !== null}
-                      onClick={() => handleConsume(s.id)}
-                    >
+                    <Button size="sm" variant="outline" onClick={() => setParaUsar(s)}>
                       <CheckCircle2 className="h-4 w-4 mr-1" /> Usar sessão
                     </Button>
                   )}
@@ -420,6 +395,21 @@ function PacotesVendidosPage() {
             );
           })}
         </div>
+      )}
+      {shop && paraUsar && (
+        <UsarSessao
+          key={paraUsar.id}
+          loja={shop.id}
+          pacote={{
+            id: paraUsar.id,
+            nome: paraUsar.service_packages?.name ?? "Pacote",
+            cliente: paraUsar.clients?.name ?? "cliente",
+            servicos: paraUsar.service_packages?.service_ids ?? [],
+            semValor: paraUsar.price_paid_cents === 0,
+          }}
+          onFechar={() => setParaUsar(null)}
+          onUsada={() => void reload()}
+        />
       )}
       <ConfirmarAcao
         aberto={paraCancelar !== null}

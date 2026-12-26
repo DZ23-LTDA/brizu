@@ -2973,6 +2973,8 @@ véspera: num estabelecimento aberto das 18h às 2h, a grade oferecia 00:30 e a 
 
 ### 1.119 Sessão de pacote gera comissão (migração 003179)
 
+### 1.119 Sessão de pacote gera comissão (migrações 003179 e 003183)
+
 Defeito fechado: o atendimento de pacote tem preço 0, e a comissão só nascia com preço. Quem atendia pacote recebia zero.
 Agora cada sessão concluída conta o valor pago dividido pelas sessões, com a taxa do serviço ou, sem ela, a do
 profissional. A dona e a sócia desligam em Comissões.
@@ -2981,13 +2983,19 @@ profissional. A dona e a sócia desligam em Comissões.
 - **Nada retroativo:** o que já foi concluído fica como está. Horário já marcado e concluído depois gera.
 - **Antes do push:** o passo 119 do `pre-voo-migracoes.sql` conta, por estabelecimento, pacotes sem valor registrado e
   horários sem taxa. Nenhum dos dois gera comissão. Não bloqueia.
-- **Ordem:** depois das migrações 003146, 003147 e 003157; banco primeiro, app em seguida. Com o app novo sem a migração, a
-  chave mostra erro de leitura.
+- **"Usar sessão" (003183):** a baixa sem agendamento pergunta quem atendeu e o serviço. "Ninguém da equipe" usa a sessão
+  sem comissão. `consume_package_session` sai do navegador; a reserva da Sofia continua usando essa rotina por dentro.
+- **Ordem:** depois das migrações 003146, 003147 e 003157; banco e app na mesma janela. Com o app novo sem as migrações, a
+  chave mostra erro de leitura. Com o app antigo depois delas, "Usar sessão" dá erro e nenhuma sessão é gasta.
 - **Depois da migração:** o passo 119 do `pos-voo-migracoes.sql` responde "ok". Conclua um horário de pacote de teste e
   confira em Comissões a linha "Sessão 1 de N".
-- **ACL do corte:** entra `brizu_definir_comissao_em_pacote`.
-- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003179-desfaz-comissao-por-sessao-de-pacote.sql`. As
+- **ACL do corte:** entram `brizu_definir_comissao_em_pacote` e `brizu_usar_sessao_do_pacote`; `consume_package_session` perde
+  `authenticated`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003183-desfaz-usar-sessao-com-quem-atendeu.sql` e
+  `docs/deploy/rollback/20261124003179-desfaz-comissao-por-sessao-de-pacote.sql`, nessa ordem. As
   comissões criadas ficam; somem a origem, a marca de atendimento desfeito e a escolha de ligada ou desligada.
+  Guarde ANTES a origem, para conferir depois o que já foi pago:
+  `\copy (select id, appointment_id, client_package_id, sessao_do_pacote, base_centavos, percentual, desfeita_em from public.commissions where client_package_id is not null) to 'comissoes-de-pacote.csv' csv header`
 
 ## Etapa 2 — Abrir a janela
 
