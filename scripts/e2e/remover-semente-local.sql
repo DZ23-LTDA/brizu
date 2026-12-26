@@ -42,6 +42,9 @@ BEGIN
     SET LOCAL session_replication_role = origin;
     DELETE FROM public.shops WHERE id = ANY (v_lojas);
   END IF;
+  -- os pré-cadastros do e2e de "Mostrar mais resultados", se o teste parou no meio
+  DELETE FROM public.pre_registered_businesses WHERE slug LIKE 'ci-semente-lote-%';
+  DELETE FROM public.marketplace_imports WHERE filename = 'ci-semente-lotes.csv';
   DELETE FROM auth.users
    WHERE id = ANY (v_ids) AND email LIKE 'ci-semente-%@teste.invalid';
   RAISE NOTICE 'semente do CI removida do banco local';

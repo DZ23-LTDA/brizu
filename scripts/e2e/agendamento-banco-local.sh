@@ -463,6 +463,17 @@ no_grupo 2 && $PW test tests/e2e/seo-head.spec.ts --project=desktop-chromium --r
 # shellcheck disable=SC2086
 no_grupo 2 && $PW test tests/e2e/busca-por-cidade.spec.ts --project=desktop-chromium --retries=0
 
+# R58 F0.3: "Mostrar mais resultados", três lotes numa cidade só deste teste, e a volta de um
+# estabelecimento para a lista. Só lê; a cidade entra antes e sai depois, para não aparecer nos
+# outros specs. Custo em segundos: NOT_VERIFIED (e2e não roda no PC); sai da primeira qa/.
+if no_grupo 2; then psql_db < "$RAIZ/tests/e2e/fixtures/busca-com-muitas-lojas.sql" > /dev/null; fi
+# shellcheck disable=SC2086
+no_grupo 2 && $PW test tests/e2e/mostrar-mais-resultados.spec.ts --project=desktop-chromium --retries=0
+if no_grupo 2; then
+  psql_db -c "DELETE FROM public.pre_registered_businesses WHERE slug LIKE 'ci-semente-lote-%'" > /dev/null
+  psql_db -c "DELETE FROM public.marketplace_imports WHERE filename = 'ci-semente-lotes.csv'" > /dev/null
+fi
+
 # GRUPO 3, acessibilidade (dimensão 6, fatia 2): os estados abertos que o axe de página não vê
 # (cadastro, exclusão e menu do celular), abertos pelo teclado, percorridos com Tab, com foco
 # visível medido (3:1 e 2 px) e varridos pelo axe, nos dois temas. A dona de teste e a semente.
