@@ -1816,6 +1816,21 @@ tela: nada atendia pelo domínio digitado.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003331-desfaz-colunas-do-estabelecimento-pela-api.sql` REABRE a falha no
   banco. É preciso rodá-lo só para voltar ao app anterior.
 
+### 1.62 A fila de eventos é só do servidor (migração 003332, R64)
+
+Falha alta fechada: qualquer pessoa da equipe podia pôr uma mensagem direto na fila do WhatsApp pela API, com destino,
+texto e lugar na fila à escolha, e ler o telefone e o texto das mensagens dos clientes. `outbox_events` e as duas cópias
+do mesmo dado, `domain_events` e `dead_letter_events`, ficam sem nenhum acesso pela API. O consumidor passa a tirar o
+destino da conversa gravada e só envia o texto ou a legenda se forem os da mensagem gravada.
+
+- **Ordem:** tanto faz: nenhuma tela usa essas tabelas pela API.
+- **Antes do push:** o passo 42 do `pre-voo-migracoes.sql` lista respostas postas na fila por fora do sistema.
+  Esperado: nenhuma linha. Não bloqueia.
+- **Depois da migração:** o passo 13 do `pos-voo-migracoes.sql` responde "ok".
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003332-desfaz-fila-de-eventos-so-pelo-servidor.sql` REABRE a falha. Voltar
+  o app não exige rodá-lo.
+
 ---
 
 ## Etapa 2 — Abrir a janela

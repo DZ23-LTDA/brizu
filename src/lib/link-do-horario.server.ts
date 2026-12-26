@@ -12,6 +12,11 @@ export function hashDoToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/** O texto como o banco guarda a mensagem: a mesma troca do gatilho brizu_esconder_codigo_do_link (20261124002540). */
+export function comCodigoEscondido(texto: string): string {
+  return texto.replace(/(\/horario#t=)[A-Za-z0-9_-]+/g, "$1…");
+}
+
 /** Endereço pronto; null quando não deu para criar (a mensagem sai sem ele). */
 export async function criarLinkDoHorario(
   appointmentId: string,

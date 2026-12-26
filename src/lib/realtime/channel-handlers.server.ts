@@ -21,6 +21,7 @@ import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { origemDoSite } from "@/lib/config/publico";
+import { comCodigoEscondido } from "@/lib/link-do-horario.server";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/infra/titulos-de-push";
 import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/atendimento/mensagens-whatsapp";
@@ -376,6 +377,19 @@ registerChannelHandler("push", async (event) => {
 // O envio real existe em `whatsapp-hub.server.ts` (`sendText`), que roteia para
 // o provedor ativo da loja (Evolution ou Meta).
 
+/** O destino sai da conversa gravada, não do evento: quem escrevesse na fila escolheria para quem o estabelecimento manda. */
+async function telefoneDaConversa(conversationId: string, shopId: string): Promise<string> {
+  const { data, error } = await supabaseAdmin
+    .from("whatsapp_conversations")
+    .select("phone")
+    .eq("id", conversationId)
+    .eq("shop_id", shopId)
+    .maybeSingle();
+  if (error) throw new Error("whatsapp_conversation_read_failed");
+  if (!data?.phone) throw new Error("whatsapp_conversation_not_found");
+  return data.phone;
+}
+
 /**
  * Mídia enfileirada pelo atendimento. Lê a MENSAGEM (fonte da referência do
  * arquivo; o evento não carrega URL), pula o que já saiu, gera a URL assinada
@@ -388,7 +402,6 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
     shop_id?: unknown;
     conversation_id?: unknown;
     message_id?: unknown;
-    to?: unknown;
     media_type?: unknown;
     mime_type?: unknown;
     file_name?: unknown;
@@ -398,13 +411,11 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
   const shopId = texto(payload.shop_id);
   const conversationId = texto(payload.conversation_id);
   const messageId = texto(payload.message_id);
-  const to = texto(payload.to);
   const mediaType = payload.media_type;
   if (
     !shopId ||
     !conversationId ||
     !messageId ||
-    !to ||
     (mediaType !== "image" &&
       mediaType !== "video" &&
       mediaType !== "document" &&
@@ -423,7 +434,7 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
 
   const { data: queued, error: queuedError } = await supabaseAdmin
     .from("whatsapp_messages")
-    .select("id, status, media_url, media_type")
+    .select("id, status, body, media_url, media_type")
     .eq("id", messageId)
     .eq("conversation_id", conversationId)
     .eq("shop_id", event.tenant_id)
@@ -433,6 +444,7 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
   if (!queued) throw new Error("whatsapp_media_not_found");
   const mensagem = queued as {
     status: string;
+    body: string | null;
     media_url: string | null;
     media_type: string | null;
   };
@@ -442,6 +454,11 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
     return;
   if (mensagem.media_type !== mediaType || !mensagem.media_url) {
     throw new Error("whatsapp_media_payload_mismatch");
+  }
+  // a mesma conferência do texto: a legenda inteira só está no evento, e só vale se for a da mensagem gravada
+  const legenda = texto(payload.caption);
+  if ((legenda && comCodigoEscondido(legenda)) !== texto(mensagem.body)) {
+    throw new Error("whatsapp_media_caption_mismatch");
   }
 
   // URL assinada de curta duração, só para este envio; nunca gravada
@@ -454,7 +471,7 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
 
   const { sendMedia } = await import("@/lib/atendimento/whatsapp-hub.server");
   const result = await sendMedia({
-    to,
+    to: await telefoneDaConversa(conversationId, event.tenant_id),
     shopId: event.tenant_id,
     externalId: event.event_id,
     url,
@@ -466,7 +483,7 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
             kind: mediaType,
             fileName: fileName!,
             mimetype: mimeType!,
-            caption: texto(payload.caption) ?? undefined,
+            caption: legenda ?? undefined,
           },
   });
   if (result.status !== "sent" || !result.id) {
@@ -508,7 +525,6 @@ registerChannelHandler("whatsapp", async (event) => {
     status?: string;
     conversation_id?: string;
     message_id?: string;
-    to?: string;
     text?: string;
   };
 
@@ -534,8 +550,8 @@ registerChannelHandler("whatsapp", async (event) => {
       !payload.shop_id ||
       !payload.conversation_id ||
       !payload.message_id ||
-      !payload.to ||
-      !payload.text
+      typeof payload.text !== "string" ||
+      !payload.text.trim()
     ) {
       throw new Error("whatsapp_reply_payload_invalid");
     }
@@ -545,7 +561,7 @@ registerChannelHandler("whatsapp", async (event) => {
 
     const { data: queued, error: queuedError } = await supabaseAdmin
       .from("whatsapp_messages")
-      .select("id, status")
+      .select("id, status, body")
       .eq("id", payload.message_id)
       .eq("conversation_id", payload.conversation_id)
       .eq("shop_id", event.tenant_id)
@@ -553,13 +569,19 @@ registerChannelHandler("whatsapp", async (event) => {
       .maybeSingle();
     if (queuedError) throw new Error("whatsapp_reply_read_failed");
     if (!queued) throw new Error("whatsapp_reply_not_found");
-    if ((queued as { status: string }).status === "sent") return;
+    // já saiu: não envia de novo nem regride o status
+    if (["sent", "delivered", "read"].includes(queued.status)) return;
+    // o banco guarda a mensagem com o código do link do horário escondido: o texto inteiro só está no evento, e só
+    // vale se for o da mensagem gravada
+    if (comCodigoEscondido(payload.text) !== queued.body) {
+      throw new Error("whatsapp_reply_text_mismatch");
+    }
 
     const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
     const result = await sendText({
-      to: payload.to,
+      to: await telefoneDaConversa(payload.conversation_id, event.tenant_id),
       text: payload.text,
-      shopId: payload.shop_id,
+      shopId: event.tenant_id,
       externalId: event.event_id,
       deliveryRetries: 0,
       finalidade: OPERACIONAL,

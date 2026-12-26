@@ -599,3 +599,21 @@ select case
          where a.attrelid = 'public.shops'::regclass and a.attnum > 0 and not a.attisdropped
       ) c
   ) passo11;
+
+-- 13) TRAVA: a fila de eventos é só do servidor (20261124003332). Dá ERRO e mostra as tabelas em que a API ainda tem
+--     acesso, que ainda têm política ou em que o servidor perdeu acesso. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: a fila de eventos é só do servidor'
+            else ('BLOQUEADOR fila de eventos: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(t.tabela::text, ', ') as abertas
+      from unnest(array['public.outbox_events', 'public.domain_events',
+                        'public.dead_letter_events']::regclass[]) as t(tabela)
+     where exists (select 1 from unnest(array['anon', 'authenticated']) as r(papel)
+                    where has_any_column_privilege(r.papel, t.tabela, 'SELECT, INSERT, UPDATE')
+                       or has_table_privilege(r.papel, t.tabela, 'DELETE, TRUNCATE'))
+        or exists (select 1 from pg_policy p where p.polrelid = t.tabela)
+        or not (has_table_privilege('service_role', t.tabela, 'SELECT')
+                and has_table_privilege('service_role', t.tabela, 'INSERT')
+                and has_table_privilege('service_role', t.tabela, 'UPDATE')
+                and has_table_privilege('service_role', t.tabela, 'DELETE'))
+  ) passo13;

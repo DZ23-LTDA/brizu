@@ -7,6 +7,7 @@
  * texto de tests/unit/whatsapp-human-operations.test.ts sobre
  * whatsapp-inbox.functions.ts, channel-handlers.server.ts e outbox-consumer.server.ts.
  */
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -59,6 +60,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
 }));
 
 import { sendWhatsAppReply } from "@/lib/atendimento/whatsapp-inbox.functions";
+import { comCodigoEscondido } from "@/lib/link-do-horario.server";
 import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
 import "@/lib/realtime/channel-handlers.server";
 
@@ -97,11 +99,13 @@ function montar(statusMensagem = "queued", erros = {}) {
           conversation_id: CONVERSA,
           shop_id: LOJA,
           direction: "outbound",
+          body: "Olá!",
           status: statusMensagem,
           external_id: null,
           error: null,
         },
       ],
+      whatsapp_conversations: [{ id: CONVERSA, shop_id: LOJA, phone: "+5511999999999" }],
       outbox_events: [{ id: "outbox-1", tenant_id: LOJA, status: "PROCESSING" }],
       whatsapp_message_logs: [],
       dead_letter_events: [],
@@ -208,8 +212,57 @@ describe("outbox: entrega com recibo", () => {
     ]);
   });
 
-  it("já enviada: não reenvia", async () => {
-    montar("sent");
+  it("destino trocado no evento: vai para o telefone da conversa", async () => {
+    montar();
+    const original = evento();
+    estado.lote = [{ ...original, payload: { ...original.payload, to: "+5511888888888" } }];
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(estado.sendText).toHaveBeenCalledTimes(1);
+    expect(estado.sendText).toHaveBeenCalledWith(expect.objectContaining({ to: "+5511999999999" }));
+  });
+
+  it("texto trocado no evento: não envia", async () => {
+    montar();
+    const original = evento();
+    estado.lote = [{ ...original, payload: { ...original.payload, text: "golpe" } }];
+    await processOutboxBatch();
+    expect(estado.sendText).not.toHaveBeenCalled();
+    expect(outbox()).toMatchObject({ last_error: "whatsapp_reply_text_mismatch" });
+  });
+
+  it("link do horário: a mensagem guarda o código escondido e o cliente recebe o link inteiro", async () => {
+    montar();
+    const texto = "Seu horário: https://brizu.test/horario#t=Abc_1-9 até já";
+    mensagem().body = "Seu horário: https://brizu.test/horario#t=… até já";
+    const original = evento();
+    estado.lote = [{ ...original, payload: { ...original.payload, text: texto } }];
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(estado.sendText).toHaveBeenCalledWith(expect.objectContaining({ text: texto }));
+  });
+
+  it("o código é escondido aqui como o gatilho do banco esconde", () => {
+    const sql = readFileSync(
+      "supabase/migrations/20261124002540_brizu_link_do_horario.sql",
+      "utf8",
+    );
+    expect(sql).toContain(
+      String.raw`NEW.body := regexp_replace(NEW.body, '(/horario#t=)[A-Za-z0-9_-]+', '\1…', 'g')`,
+    );
+    expect(comCodigoEscondido("a /horario#t=x_-9, b /horario#t=Y c")).toBe(
+      "a /horario#t=…, b /horario#t=… c",
+    );
+  });
+
+  it("conversa que não é do estabelecimento do evento: não envia", async () => {
+    montar();
+    estado.sb!.tabelas.whatsapp_conversations![0]!.shop_id = "outra-loja";
+    await processOutboxBatch();
+    expect(estado.sendText).not.toHaveBeenCalled();
+    expect(outbox()).toMatchObject({ last_error: "whatsapp_conversation_not_found" });
+  });
+
+  it.each(["sent", "delivered", "read"])("mensagem %s: não reenvia", async (status) => {
+    montar(status);
     await expect(processOutboxBatch()).resolves.toBe(1);
     expect(estado.sendText).not.toHaveBeenCalled();
     // controle positivo: o evento foi consumido e concluído

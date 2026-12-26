@@ -68,7 +68,9 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('encerrar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('criar_estabelecimento_direto', 64, ARRAY[]::text[]),
     ('apagar_estabelecimento_direto', 64, ARRAY[]::text[]),
-    ('apontar_conexao_do_whatsapp_direto', 64, ARRAY[]::text[])
+    ('apontar_conexao_do_whatsapp_direto', 64, ARRAY[]::text[]),
+    ('ler_fila_de_eventos', 64, ARRAY[]::text[]),
+    ('por_mensagem_na_fila_direto', 64, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -208,6 +210,15 @@ BEGIN
         OR has_table_privilege(r.papel, 'public.shops', 'DELETE, TRUNCATE')
   ) THEN
     RAISE EXCEPTION 'FALHOU: authenticated ou anon insere ou apaga em public.shops';
+  END IF;
+  -- a fila de eventos é só do servidor (20261124003332)
+  IF EXISTS (
+    SELECT 1 FROM unnest(ARRAY['authenticated', 'anon']) AS r(papel),
+                  unnest(ARRAY['public.outbox_events', 'public.domain_events', 'public.dead_letter_events']) AS t(tabela)
+     WHERE has_any_column_privilege(r.papel, t.tabela, 'SELECT, INSERT, UPDATE')
+        OR has_table_privilege(r.papel, t.tabela, 'DELETE, TRUNCATE')
+  ) THEN
+    RAISE EXCEPTION 'FALHOU: authenticated ou anon tem acesso à fila de eventos';
   END IF;
   -- a conexão do WhatsApp só é gravada pelo servidor (20261124003331)
   IF EXISTS (
@@ -400,6 +411,17 @@ BEGIN
   WHEN 'apontar_conexao_do_whatsapp_direto' THEN
     BEGIN
       UPDATE public.shops SET whatsapp_instance_name = 'conexao-alheia' WHERE id = pg_temp.id('loja');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'ler_fila_de_eventos' THEN
+    SELECT count(*) INTO n FROM (SELECT 1 FROM public.outbox_events UNION ALL SELECT 1 FROM public.domain_events
+                                 UNION ALL SELECT 1 FROM public.dead_letter_events) AS fila;
+  WHEN 'por_mensagem_na_fila_direto' THEN
+    BEGIN
+      INSERT INTO public.outbox_events (tenant_id, event_id, event_type, aggregate_id, channel)
+      VALUES (pg_temp.id('loja'), gen_random_uuid(), 'WHATSAPP_REPLY_REQUESTED', gen_random_uuid(), 'whatsapp');
       GET DIAGNOSTICS n = ROW_COUNT;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;

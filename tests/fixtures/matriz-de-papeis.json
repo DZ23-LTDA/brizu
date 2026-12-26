@@ -361,6 +361,18 @@
       "item": 64,
       "regra": "Pedido da dona (25/12, R64, A1): pela API ninguém aponta a conexão de WhatsApp do estabelecimento; o nome da conexão vale como autorização na Evolution e só o servidor grava. Migração 20261124003331.",
       "permitido": []
+    },
+    {
+      "acao": "ler_fila_de_eventos",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A2): a fila de eventos guarda telefone e texto dos clientes e manda mensagem em nome do estabelecimento; pela API ninguém lê nem escreve, só o servidor. Migração 20261124003332.",
+      "permitido": []
+    },
+    {
+      "acao": "por_mensagem_na_fila_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A2): a fila de eventos guarda telefone e texto dos clientes e manda mensagem em nome do estabelecimento; pela API ninguém lê nem escreve, só o servidor. Migração 20261124003332.",
+      "permitido": []
     }
   ]
 }

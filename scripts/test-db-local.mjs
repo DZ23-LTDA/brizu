@@ -278,6 +278,9 @@ const USUARIO = new Map([
   // colunas-do-estabelecimento-pela-api: a API só altera em shops o que uma tela grava, nunca a conexão do
   // WhatsApp nem a cobrança (20261124003331, R64), via authenticator
   ["tests/sql/colunas-do-estabelecimento-pela-api.sql", "supabase_admin"],
+  // fila-de-eventos-so-pelo-servidor: ninguém da equipe lê nem escreve em outbox_events, domain_events e
+  // dead_letter_events pela API (20261124003332, R64), via authenticator
+  ["tests/sql/fila-de-eventos-so-pelo-servidor.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

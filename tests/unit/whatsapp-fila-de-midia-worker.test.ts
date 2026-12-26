@@ -94,6 +94,7 @@ function montar(opcoes: { status?: string; payload?: Record<string, unknown> } =
           error: null,
         },
       ],
+      whatsapp_conversations: [{ id: CONVERSA, shop_id: LOJA, phone: "+5511999999999" }],
       outbox_events: [{ id: "outbox-1", tenant_id: LOJA, status: "PROCESSING" }],
       whatsapp_message_logs: [],
       dead_letter_events: [],
@@ -118,6 +119,34 @@ beforeEach(() => {
 });
 
 describe("worker da mídia: recibo, URL assinada na hora e trava", () => {
+  it("destino trocado no evento: o arquivo vai para o telefone da conversa", async () => {
+    montar({ payload: payloadDeMidia({ to: "+5511888888888" }) });
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(estado.sendMedia).toHaveBeenCalledTimes(1);
+    expect(estado.sendMedia).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "+5511999999999" }),
+    );
+  });
+
+  it("legenda trocada no evento: não envia", async () => {
+    montar({ payload: payloadDeMidia({ caption: "golpe" }) });
+    await processOutboxBatch();
+    expect(estado.sendMedia).not.toHaveBeenCalled();
+    expect(estado.sb!.tabelas.outbox_events![0]).toMatchObject({
+      last_error: "whatsapp_media_caption_mismatch",
+    });
+  });
+
+  it("legenda com link do horário: o cliente recebe o link inteiro", async () => {
+    const legenda = "https://brizu.test/horario#t=Abc_1-9";
+    montar({ payload: payloadDeMidia({ caption: legenda }) });
+    mensagem().body = "https://brizu.test/horario#t=…";
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(estado.sendMedia).toHaveBeenCalledWith(
+      expect.objectContaining({ midia: expect.objectContaining({ caption: legenda }) }),
+    );
+  });
+
   it("assina o arquivo da MENSAGEM na hora e envia pelo hub com a trava (event_id)", async () => {
     montar();
     await expect(processOutboxBatch()).resolves.toBe(1);
@@ -202,7 +231,7 @@ describe("worker da mídia: recibo, URL assinada na hora e trava", () => {
         conversation_id: CONVERSA,
         message_id: MENSAGEM,
         to: "+5511999999999",
-        text: "Olá!",
+        text: "segue o contrato",
       },
     });
     await expect(processOutboxBatch()).resolves.toBe(1);
