@@ -2,7 +2,9 @@ import { linkWhatsApp } from "@/lib/comum/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -88,9 +90,21 @@ function List({ rows }: { rows: Row[] }) {
 
 function CSPage() {
   const fn = useServerFn(platformCustomerSuccess);
-  const { data, isLoading } = useQuery({ queryKey: ["cs-feed"], queryFn: () => fn() });
+  const { data, error, isFetching, isLoading, refetch } = useQuery({
+    queryKey: ["cs-feed"],
+    queryFn: () => fn(),
+  });
 
   if (isLoading) return <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>;
+  // com dados de uma leitura anterior, a tela os mantém e avisa que a atualização falhou
+  const aviso = error && (
+    <AvisoDeErro
+      mensagem={mensagemDeErroParaTela(error)}
+      onTentar={() => void refetch()}
+      tentando={isFetching}
+    />
+  );
+  if (aviso && !data) return aviso;
   if (!data) return null;
 
   const counts = {
@@ -103,6 +117,7 @@ function CSPage() {
 
   return (
     <div className="space-y-6">
+      {aviso}
       <div>
         <h1 className="text-2xl font-bold">Customer Success</h1>
         <p className="text-sm text-muted-foreground">

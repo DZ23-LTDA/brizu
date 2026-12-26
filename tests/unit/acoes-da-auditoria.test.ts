@@ -1,0 +1,87 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  ACOES_DA_AUDITORIA,
+  ACOES_SENSIVEIS,
+  rotuloDaAcao,
+} from "@/lib/plataforma/acoes-da-auditoria";
+
+/*
+ * R64 V16: o painel de segurança procurava "user.ban" e "user.impersonate", mas o que se grava é
+ * "user.banned" e "user.impersonated": banir e entrar na conta de alguém nunca apareciam. Aqui os
+ * nomes são tirados das gravações DE VERDADE, no código e nas migrações, e comparados com a lista.
+ */
+function arquivos(pasta: string, termina: RegExp): string[] {
+  return readdirSync(pasta, { recursive: true, encoding: "utf8" })
+    .filter((f) => termina.test(f))
+    .map((f) => join(pasta, f));
+}
+
+/** o texto da chamada, do nome até o parêntese que a fecha */
+function chamadas(texto: string, nome: string): string[] {
+  const achadas: string[] = [];
+  for (let i = texto.indexOf(`${nome}(`); i >= 0; i = texto.indexOf(`${nome}(`, i + 1)) {
+    let fundo = 0;
+    let j = i + nome.length;
+    do {
+      if (texto[j] === "(") fundo++;
+      if (texto[j] === ")") fundo--;
+      j++;
+    } while (fundo > 0 && j < texto.length);
+    achadas.push(texto.slice(i, j));
+  }
+  return achadas;
+}
+
+const NOME = /["']([a-z_]+(?:\.[a-z_]+)+)["']/g;
+const nomes = (texto: string) => [...texto.matchAll(NOME)].map((m) => m[1]);
+
+function gravadas(): Set<string> {
+  const achadas = new Set<string>();
+  for (const f of arquivos("src", /\.tsx?$/)) {
+    const texto = readFileSync(f, "utf8");
+    if (!texto.includes("logPlatformAudit")) continue;
+    // auditar(): o atalho de platform-exclusoes.functions.ts, que recebe a ação como argumento
+    for (const c of [...chamadas(texto, "logPlatformAudit"), ...chamadas(texto, "auditar")]) {
+      nomes(c).forEach((n) => achadas.add(n));
+    }
+  }
+  for (const f of arquivos("supabase/migrations", /\.sql$/)) {
+    const sql = readFileSync(f, "utf8");
+    for (const [insert] of sql.matchAll(/INSERT INTO public\.platform_audit_log\b[^;]*;/g)) {
+      nomes(insert).forEach((n) => achadas.add(n));
+      // 'catalogo_remocao_' || _decisao, com _decisao em ('manter', 'restaurar') na mesma função
+      if (insert.includes("'catalogo_remocao_' || _decisao")) {
+        achadas.add("catalogo_remocao_manter").add("catalogo_remocao_restaurar");
+      }
+    }
+  }
+  return achadas;
+}
+
+describe("ações da auditoria", () => {
+  const reais = gravadas();
+
+  it("a varredura acha as gravações do código e do banco", () => {
+    expect(reais).toContain("shop.suspend");
+    expect(reais).toContain("account_deletion.canceled");
+    expect(reais).toContain("shop.create_wizard");
+  });
+
+  it("toda ação gravada está classificada (e tem nome para a tela)", () => {
+    expect([...reais].filter((a) => !(a in ACOES_DA_AUDITORIA)).sort()).toEqual([]);
+  });
+
+  it("nenhum nome da lista é inventado: todos são gravados por alguém", () => {
+    expect(Object.keys(ACOES_DA_AUDITORIA).filter((a) => !reais.has(a))).toEqual([]);
+  });
+
+  it("banir, entrar na conta de alguém e mexer em funções são sensíveis", () => {
+    for (const a of ["user.banned", "user.impersonated", "user.role_granted", "sofia.pause"]) {
+      expect(ACOES_SENSIVEIS).toContain(a);
+    }
+    expect(rotuloDaAcao("user.banned")).toBe("Conta bloqueada");
+    expect(rotuloDaAcao("acao.antiga")).toBe("acao.antiga");
+  });
+});

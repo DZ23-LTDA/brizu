@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { platformAnalyticsOverview } from "@/lib/plataforma/platform-ops.functions";
 import { MARCA } from "@/lib/infra/marca";
 
@@ -15,7 +17,10 @@ const brl = (cents: number) =>
 
 function PlatformDashboard() {
   const fn = useServerFn(platformAnalyticsOverview);
-  const { data } = useQuery({ queryKey: ["platform-analytics-mini"], queryFn: () => fn() });
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ["platform-analytics-mini"],
+    queryFn: () => fn(),
+  });
 
   const stats = [
     { label: "MRR", value: data ? brl(data.mrr_cents) : "—" },
@@ -37,6 +42,14 @@ function PlatformDashboard() {
           </Link>
         </div>
       </header>
+
+      {error && (
+        <AvisoDeErro
+          mensagem={mensagemDeErroParaTela(error)}
+          onTentar={() => void refetch()}
+          tentando={isFetching}
+        />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((s) => (

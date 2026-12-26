@@ -169,6 +169,12 @@ function toBackendError(httpStatus: number, serverCode?: string): BackendError {
         code: "ERROR",
         message: "A escolha do calendário não foi salva. Tente de novo.",
       };
+    case "MODE_NOT_SAVED":
+      return {
+        ok: false,
+        code: "ERROR",
+        message: "O modo da agenda não foi salvo. Tente de novo.",
+      };
     case "SYNC_STATE_UNCONFIRMED":
       return {
         ok: false,

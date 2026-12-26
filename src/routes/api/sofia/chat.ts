@@ -1477,19 +1477,11 @@ export const Route = createFileRoute("/api/sofia/chat")({
             inputSchema: z.object({}),
             execute: audited("platform_overview", async () => {
               if (currentContext !== "platform_admin") return { error: "forbidden" };
-              const [shops, profsAgg, users] = await Promise.all([
-                supabase.from("shops").select("id", { count: "exact", head: true }),
-                supabase
-                  .from("professionals")
-                  .select("id", { count: "exact", head: true })
-                  .eq("active", true),
-                supabase.from("profiles").select("id", { count: "exact", head: true }),
-              ]);
-              return {
-                shops_total: shops.count ?? 0,
-                professionals_active: profsAgg.count ?? 0,
-                users_total: users.count ?? 0,
-              };
+              // o contexto platform_admin já conferiu o papel com o segundo fator; a sessão não lê
+              // estabelecimentos e contas dos outros (RLS) e devolveria total errado
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { totaisDaPlataforma } = await import("@/lib/plataforma/leitura.server");
+              return totaisDaPlataforma(supabaseAdmin);
             }),
           }),
         };

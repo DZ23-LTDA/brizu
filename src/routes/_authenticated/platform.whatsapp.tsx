@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,10 @@ function WhatsAppOpsPage() {
   const overviewFn = useServerFn(platformWhatsAppOverview);
   const resetFn = useServerFn(platformWhatsAppResetStatus);
 
-  const { data, isLoading } = useQuery({ queryKey: ["wa-ops"], queryFn: () => overviewFn() });
+  const { data, error, isFetching, isLoading, refetch } = useQuery({
+    queryKey: ["wa-ops"],
+    queryFn: () => overviewFn(),
+  });
   const items = data?.items ?? [];
 
   const reset = useMutation({
@@ -39,9 +43,17 @@ function WhatsAppOpsPage() {
         <p className="text-sm text-muted-foreground">Instâncias, conversas e falhas por loja.</p>
       </header>
 
+      {error && (
+        <AvisoDeErro
+          mensagem={mensagemDeErroParaTela(error)}
+          onTentar={() => void refetch()}
+          tentando={isFetching}
+        />
+      )}
+
       {isLoading ? (
         <div className="text-sm">Carregando...</div>
-      ) : (
+      ) : !data ? null : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {items.map((s) => (
             <Card key={s.id} className="p-4 space-y-2">

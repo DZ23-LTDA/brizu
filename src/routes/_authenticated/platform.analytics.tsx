@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { platformAnalyticsOverview } from "@/lib/plataforma/platform-ops.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/analytics")({
@@ -13,9 +15,21 @@ const brl = (cents: number) =>
 
 function AnalyticsPage() {
   const fn = useServerFn(platformAnalyticsOverview);
-  const { data, isLoading } = useQuery({ queryKey: ["platform-analytics"], queryFn: () => fn() });
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ["platform-analytics"],
+    queryFn: () => fn(),
+  });
 
-  if (isLoading || !data) return <div className="text-sm">Carregando métricas...</div>;
+  // com dados de uma leitura anterior, a tela os mantém e avisa que a atualização falhou
+  const aviso = error && (
+    <AvisoDeErro
+      mensagem={mensagemDeErroParaTela(error)}
+      onTentar={() => void refetch()}
+      tentando={isFetching}
+    />
+  );
+  if (aviso && !data) return aviso;
+  if (!data) return <div className="text-sm">Carregando métricas...</div>;
 
   const cards = [
     { label: "MRR", value: brl(data.mrr_cents) },
@@ -30,6 +44,7 @@ function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
+      {aviso}
       <header>
         <h1 className="text-2xl font-bold">Platform Analytics (M25)</h1>
         <p className="text-sm text-muted-foreground">Métricas executivas em tempo real.</p>

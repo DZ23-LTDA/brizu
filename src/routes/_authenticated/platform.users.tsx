@@ -63,6 +63,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { ROLE_LABEL } from "@/hooks/use-contexts";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { rotuloDaAcao } from "@/lib/plataforma/acoes-da-auditoria";
 import { PAPEIS, type Papel } from "@/lib/plataforma/papeis";
 
 export const Route = createFileRoute("/_authenticated/platform/users")({
@@ -157,10 +159,19 @@ function PlatformUsersPage() {
               <CardTitle className="text-sm">
                 {usersQuery.isLoading
                   ? "Carregando..."
-                  : `${usersQuery.data?.users.length ?? 0} usuário(s)`}
+                  : usersQuery.data
+                    ? `${usersQuery.data.users.length} usuário(s)`
+                    : "Usuários"}
               </CardTitle>
             </CardHeader>
             <CardContent>
+              {usersQuery.error && (
+                <AvisoDeErro
+                  mensagem={mensagemDeErroParaTela(usersQuery.error)}
+                  onTentar={() => void usersQuery.refetch()}
+                  tentando={usersQuery.isFetching}
+                />
+              )}
               <ScrollArea className="max-h-[600px]">
                 <Table rotuloDaRolagem="Usuários">
                   <TableHeader>
@@ -299,6 +310,13 @@ function PlatformUsersPage() {
               <CardTitle className="text-sm">Últimas 200 ações</CardTitle>
             </CardHeader>
             <CardContent>
+              {auditQuery.error && (
+                <AvisoDeErro
+                  mensagem={mensagemDeErroParaTela(auditQuery.error)}
+                  onTentar={() => void auditQuery.refetch()}
+                  tentando={auditQuery.isFetching}
+                />
+              )}
               <ScrollArea className="max-h-[600px]">
                 <Table rotuloDaRolagem="Últimas ações registradas">
                   <TableHeader>
@@ -319,7 +337,7 @@ function PlatformUsersPage() {
                         </TableCell>
                         <TableCell>
                           <Badge variant="secondary" className="text-xs">
-                            {row.action}
+                            {rotuloDaAcao(row.action)}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs">
@@ -616,6 +634,13 @@ function UserAuditMini({ userId }: { userId: string }) {
         aria-label="Histórico do usuário"
         className="mt-2 max-h-40 overflow-y-auto space-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
+        {q.error && (
+          <AvisoDeErro
+            mensagem={mensagemDeErroParaTela(q.error)}
+            onTentar={() => void q.refetch()}
+            tentando={q.isFetching}
+          />
+        )}
         {q.data?.items.length === 0 && (
           <p className="text-xs text-muted-foreground">Sem registros.</p>
         )}
@@ -626,7 +651,7 @@ function UserAuditMini({ userId }: { userId: string }) {
           >
             <span>
               <Badge variant="secondary" className="text-xs mr-1">
-                {r.action}
+                {rotuloDaAcao(r.action)}
               </Badge>
               {r.reason ?? ""}
             </span>

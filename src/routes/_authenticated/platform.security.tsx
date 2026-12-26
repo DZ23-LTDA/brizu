@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { rotuloDaAcao } from "@/lib/plataforma/acoes-da-auditoria";
 import { platformSecurityOverview } from "@/lib/plataforma/platform-ops.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/security")({
@@ -11,12 +14,25 @@ export const Route = createFileRoute("/_authenticated/platform/security")({
 
 function SecurityPage() {
   const fn = useServerFn(platformSecurityOverview);
-  const { data, isLoading } = useQuery({ queryKey: ["platform-security"], queryFn: () => fn() });
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ["platform-security"],
+    queryFn: () => fn(),
+  });
 
-  if (isLoading || !data) return <div className="text-sm">Carregando...</div>;
+  // com dados de uma leitura anterior, a tela os mantém e avisa que a atualização falhou
+  const aviso = error && (
+    <AvisoDeErro
+      mensagem={mensagemDeErroParaTela(error)}
+      onTentar={() => void refetch()}
+      tentando={isFetching}
+    />
+  );
+  if (aviso && !data) return aviso;
+  if (!data) return <div className="text-sm">Carregando...</div>;
 
   return (
     <div className="space-y-6">
+      {aviso}
       <header>
         <h1 className="text-2xl font-bold">Security Center (M26)</h1>
         <p className="text-sm text-muted-foreground">
@@ -91,7 +107,7 @@ function SecurityPage() {
         >
           {data.sensitive.map((e) => (
             <div key={e.id} className="border-b py-1 flex items-center gap-2">
-              <Badge variant="outline">{e.action}</Badge>
+              <Badge variant="outline">{rotuloDaAcao(e.action)}</Badge>
               <span className="text-muted-foreground">
                 {new Date(e.created_at).toLocaleString()}
               </span>

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { lido } from "@/lib/plataforma/leitura.server";
 import { PAPEIS } from "@/lib/plataforma/papeis";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
@@ -61,7 +62,7 @@ export const platformListUsers = createServerFn({ method: "POST" })
     ]);
 
     const profByid = new Map(
-      (profilesRes.data ?? []).map((p) => [
+      lido(profilesRes, "os perfis").map((p) => [
         p.id,
         p as {
           id: string;
@@ -72,7 +73,7 @@ export const platformListUsers = createServerFn({ method: "POST" })
       ]),
     );
     const rolesByUser = new Map<string, string[]>();
-    for (const r of (rolesRes.data ?? []) as Array<{ user_id: string; role: string }>) {
+    for (const r of lido(rolesRes, "as funções") as Array<{ user_id: string; role: string }>) {
       const arr = rolesByUser.get(r.user_id) ?? [];
       arr.push(r.role);
       rolesByUser.set(r.user_id, arr);
@@ -81,7 +82,7 @@ export const platformListUsers = createServerFn({ method: "POST" })
       string,
       Array<{ id: string; name: string; plan: string | null; plan_status: string | null }>
     >();
-    for (const s of (shopsRes.data ?? []) as Array<{
+    for (const s of lido(shopsRes, "os estabelecimentos") as Array<{
       id: string;
       name: string;
       plan: string | null;
@@ -354,10 +355,10 @@ export const platformListAudit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => auditSchema.parse(d ?? {}))
   .handler(async ({ data, context }): Promise<{ items: AuditLogRow[] }> => {
-    const { supabase } = context;
     await assertSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    let q = supabase
+    let q = supabaseAdmin
       .from("platform_audit_log")
       .select(
         "id, action, actor_id, actor_email, target_user_id, target_shop_id, reason, metadata, ip_address, user_agent, created_at",
@@ -370,7 +371,5 @@ export const platformListAudit = createServerFn({ method: "POST" })
     if (data.actor_id) q = q.eq("actor_id", data.actor_id);
     if (data.action) q = q.eq("action", data.action);
 
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    return { items: (rows ?? []) as unknown as AuditLogRow[] };
+    return { items: lido(await q, "a auditoria") as unknown as AuditLogRow[] };
   });

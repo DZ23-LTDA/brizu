@@ -10,6 +10,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
 
 import {
+  ApiError,
   assertPodeConectarGoogleDoProfissional,
   badRequest,
   requireApiAuth,
@@ -35,12 +36,17 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
 
         return withIdempotency(ctx, request, `gcal:mode:${params.professionalId}`, async () => {
           const gcal = await import("@/lib/quest/google-calendar-api.server");
-          await supabaseAdmin
+          const { data: conexoes, error } = await supabaseAdmin
             .from("professional_calendar_tokens")
             .update({ mode: parsed.data.mode, updated_at: new Date().toISOString() })
             .eq("professional_id", params.professionalId)
-            .eq("provider", "google");
-          // Modo DZ23_ONLY dispensa conexão; o status reflete o estado real.
+            .eq("provider", "google")
+            .select("id");
+          if (error) throw new ApiError(503, "MODE_NOT_SAVED");
+          // DZ23_ONLY dispensa conexão; os outros modos sem conta conectada não gravam nada
+          if (conexoes.length === 0 && parsed.data.mode !== "DZ23_ONLY") {
+            throw new ApiError(409, "NOT_CONFIGURED");
+          }
           return {
             status: 200,
             body: { ok: true, data: await gcal.getGoogleCalendarStatus(params.professionalId) },

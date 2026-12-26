@@ -7,6 +7,8 @@ import { cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PAPEIS } from "@/lib/plataforma/papeis";
+import { ACOES_SENSIVEIS } from "@/lib/plataforma/acoes-da-auditoria";
+import { lido, todasAsContas } from "@/lib/plataforma/leitura.server";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
@@ -275,10 +277,24 @@ export const platformRecoveryResetFlags = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("feature_flags").delete().eq("shop_id", data.shop_id);
-    await supabaseAdmin
+    // liga as padrão primeiro: se algo falhar no meio, o estabelecimento nunca fica sem opção nenhuma
+    const ligadas = await supabaseAdmin.from("feature_flags").upsert(
+      DEFAULT_FLAGS.map((f) => ({ shop_id: data.shop_id, flag_key: f, enabled: true })),
+      { onConflict: "shop_id,flag_key" },
+    );
+    if (ligadas.error) {
+      throw new Error("As opções NÃO foram restauradas. Nada mudou. Tente de novo.");
+    }
+    const outras = await supabaseAdmin
       .from("feature_flags")
-      .insert(DEFAULT_FLAGS.map((f) => ({ shop_id: data.shop_id, flag_key: f, enabled: true })));
+      .delete()
+      .eq("shop_id", data.shop_id)
+      .not("flag_key", "in", `(${DEFAULT_FLAGS.join(",")})`);
+    if (outras.error) {
+      throw new Error(
+        "As opções padrão foram ligadas, mas as outras continuam gravadas. Tente de novo para terminar.",
+      );
+    }
     await logPlatformAudit({
       action: "recovery.reset_flags",
       actor_id: context.userId,
@@ -346,18 +362,14 @@ export const platformSofiaOverview = createServerFn({ method: "POST" })
         .limit(500),
     ]);
 
-    const failed = (actions.data ?? []).filter(
-      (a) => a.status === "failed" || a.status === "error",
-    ).length;
+    const acoes = lido(actions, "as ações da Sofia");
+    const conversas = lido(threads, "as conversas da Sofia");
+    const failed = acoes.filter((a) => a.status === "failed" || a.status === "error").length;
     return {
-      shops: shops.data ?? [],
-      threads: threads.data ?? [],
-      actions: actions.data ?? [],
-      stats: {
-        threads: threads.data?.length ?? 0,
-        actions: actions.data?.length ?? 0,
-        failed,
-      },
+      shops: lido(shops, "os estabelecimentos"),
+      threads: conversas,
+      actions: acoes,
+      stats: { threads: conversas.length, actions: acoes.length, failed },
     };
   });
 
@@ -380,14 +392,30 @@ export const platformSofiaSetPause = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const until =
       data.minutes > 0 ? new Date(Date.now() + data.minutes * 60_000).toISOString() : null;
-    await supabaseAdmin.from("shops").update({ ai_paused_until: until }).eq("id", data.shop_id);
+    const { data: loja, error } = await supabaseAdmin
+      .from("shops")
+      .update({ ai_paused_until: until })
+      .eq("id", data.shop_id)
+      .select("ai_paused_until")
+      .maybeSingle();
+    // pausa de emergência: só diz ok com a linha gravada de volta na mão
+    if (error || !loja) {
+      if (until) {
+        throw new Error(
+          "A Sofia NÃO foi pausada: considere que ela continua respondendo. Tente de novo; se repetir, peça ao estabelecimento para desligar a resposta automática no painel dele.",
+        );
+      }
+      throw new Error(
+        "A Sofia NÃO foi retomada: considere que ela continua pausada. Tente de novo.",
+      );
+    }
     await logPlatformAudit({
       action: "sofia.pause",
       actor_id: context.userId,
       target_shop_id: data.shop_id,
       metadata: { minutes: data.minutes },
     });
-    return { ok: true, until };
+    return { ok: true, until: loja.ai_paused_until };
   });
 
 export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
@@ -398,12 +426,16 @@ export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("shop_secrets").upsert(
-      { shop_id: data.shop_id, ai_system_prompt: data.prompt },
-      {
-        onConflict: "shop_id",
-      },
-    );
+    const { data: gravada, error } = await supabaseAdmin
+      .from("shop_secrets")
+      .upsert({ shop_id: data.shop_id, ai_system_prompt: data.prompt }, { onConflict: "shop_id" })
+      .select("shop_id")
+      .maybeSingle();
+    if (error || !gravada) {
+      throw new Error(
+        "As instruções da Sofia NÃO foram salvas. Valem as anteriores. Tente de novo.",
+      );
+    }
     await logPlatformAudit({
       action: "sofia.prompt_update",
       actor_id: context.userId,
@@ -445,17 +477,17 @@ export const platformWhatsAppOverview = createServerFn({ method: "GET" })
     // (evolution-webhook/$instanceId.ts). Pedindo `status` o PostgREST devolvia
     // 400 e o painel mostrava 0 falhas para toda loja, sempre.
     type LogRow = { shop_id: string; level: string | null };
-    for (const l of (logs.data ?? []) as unknown as LogRow[]) {
+    for (const l of lido(logs, "as falhas de envio") as unknown as LogRow[]) {
       if (l.level === "error") {
         failedByShop.set(l.shop_id, (failedByShop.get(l.shop_id) ?? 0) + 1);
       }
     }
     const convByShop = new Map<string, number>();
-    for (const c of convs.data ?? []) {
+    for (const c of lido(convs, "as conversas")) {
       convByShop.set(c.shop_id, (convByShop.get(c.shop_id) ?? 0) + 1);
     }
     return {
-      items: (shops.data ?? []).map((s) => ({
+      items: lido(shops, "os estabelecimentos").map((s) => ({
         ...s,
         conversations: convByShop.get(s.id) ?? 0,
         failed_messages: failedByShop.get(s.id) ?? 0,
@@ -528,7 +560,8 @@ export const platformAnalyticsOverview = createServerFn({ method: "GET" })
         .limit(5000),
     ]);
 
-    const shops = shopsR.data ?? [];
+    const shops = lido(shopsR, "os estabelecimentos");
+    const cancelados30d = lido(canceledR, "os cancelamentos").length;
     const active = shops.filter((s) => s.plan_status === "active");
     const trialing = shops.filter((s) => s.plan_status === "trialing");
     const past_due = shops.filter((s) => s.plan_status === "past_due");
@@ -559,12 +592,12 @@ export const platformAnalyticsOverview = createServerFn({ method: "GET" })
     const trialConversionRate = trialEnded > 0 ? (trialConverted / trialEnded) * 100 : 0;
 
     const churnRate =
-      active.length + (canceledR.data?.length ?? 0) > 0
-        ? ((canceledR.data?.length ?? 0) / (active.length + (canceledR.data?.length ?? 0))) * 100
+      active.length + cancelados30d > 0
+        ? (cancelados30d / (active.length + cancelados30d)) * 100
         : 0;
 
     // GMV (volume processado pelas barbearias nos últimos 30d)
-    const gmvCents = (financeR.data ?? [])
+    const gmvCents = lido(financeR, "os lançamentos")
       .filter((r) => r.kind === "income")
       .reduce((s, r) => s + (r.amount_cents ?? 0), 0);
 
@@ -601,31 +634,25 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const sensitive = [
-      "shop.delete",
-      "shop.change_owner",
-      "shop.suspend",
-      "recovery.recreate_owner",
-      "recovery.fix_roles",
-      "user.ban",
-      "user.impersonate",
-      "sofia.pause",
-      "shop.impersonate_owner",
-    ];
-
-    const [auditR, usersR] = await Promise.all([
+    const [auditR, sensiveisR, users] = await Promise.all([
       supabaseAdmin
         .from("platform_audit_log")
-        .select(
-          "id,actor_id,actor_email,action,target_user_id,target_shop_id,ip_address,user_agent,created_at,metadata",
-        )
+        .select("ip_address", { count: "exact" })
         .order("created_at", { ascending: false })
         .limit(300),
-      supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      // consulta própria: um evento sensível não some atrás de 300 eventos comuns
+      supabaseAdmin
+        .from("platform_audit_log")
+        // só o que a tela mostra: o que houve, quando, quem fez e de que IP
+        .select("id,action,created_at,actor_id,actor_email,ip_address", { count: "exact" })
+        .in("action", ACOES_SENSIVEIS)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      todasAsContas(supabaseAdmin),
     ]);
 
-    const audit = auditR.data ?? [];
-    const sensitiveEvents = audit.filter((a) => sensitive.includes(a.action));
+    const audit = lido(auditR, "a auditoria");
+    const sensiveis = lido(sensiveisR, "os eventos sensíveis");
 
     // Agrupa IPs com muitas ações
     const ipCount = new Map<string, number>();
@@ -638,16 +665,18 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
       .sort((a, b) => b.count - a.count)
       .slice(0, 20);
 
-    const users = usersR.data?.users ?? [];
     const banned = users.filter(
       (u) => u.banned_until && new Date(u.banned_until).getTime() > Date.now(),
     );
 
     return {
-      recent: audit.slice(0, 100),
-      sensitive: sensitiveEvents.slice(0, 100),
+      sensitive: sensiveis,
       suspicious_ips: suspiciousIps,
       banned_users: banned.map((u) => ({ id: u.id, email: u.email, banned_until: u.banned_until })),
-      totals: { events: audit.length, banned: banned.length, sensitive: sensitiveEvents.length },
+      totals: {
+        events: auditR.count ?? audit.length,
+        banned: banned.length,
+        sensitive: sensiveisR.count ?? sensiveis.length,
+      },
     };
   });

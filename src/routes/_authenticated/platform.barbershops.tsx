@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Table } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -87,7 +88,7 @@ function BarbershopsPage() {
 
   const [filters, setFilters] = useState({ search: "", plan: "", status: "", city: "", state: "" });
   const queryKey = useMemo(() => ["platform-shops", filters], [filters]);
-  const { data, isLoading } = useQuery({
+  const { data, error, isFetching, isLoading, refetch } = useQuery({
     queryKey,
     queryFn: () =>
       listFn({
@@ -160,7 +161,7 @@ function BarbershopsPage() {
   const mDel = useMutation({
     mutationFn: (p: { shop_id: string; reason: string }) => deleteFn({ data: p }),
     onSuccess: () => {
-      toast.success("Excluída");
+      toast.success("Estabelecimento excluído");
       setDelDlg(null);
       setDelReason("");
       invalidate();
@@ -253,9 +254,17 @@ function BarbershopsPage() {
         />
       </Card>
 
+      {error && (
+        <AvisoDeErro
+          mensagem={mensagemDeErroParaTela(error)}
+          onTentar={() => void refetch()}
+          tentando={isFetching}
+        />
+      )}
+
       {isLoading ? (
         <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>
-      ) : !shops.length ? (
+      ) : !data ? null : !shops.length ? (
         <Card className="p-6 text-sm text-muted-foreground">Nenhuma loja encontrada.</Card>
       ) : (
         <Card>

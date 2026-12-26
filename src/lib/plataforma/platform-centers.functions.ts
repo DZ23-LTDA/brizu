@@ -4,6 +4,7 @@ import { z } from "zod";
 import { logger } from "@/lib/infra/logger";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
+import { lido, todasAsContas } from "@/lib/plataforma/leitura.server";
 import { filtroContemTexto } from "@/lib/comum/busca-segura";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
@@ -67,17 +68,17 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
         .select("shop_id,amount_cents,kind")
         .in("shop_id", ids)
         .eq("kind", "income"),
-      ownerIds.length
-        ? supabaseAdmin.auth.admin
-            .listUsers({ page: 1, perPage: 1000 })
-            .then((r) => r.data?.users ?? [])
-        : Promise.resolve([]),
+      ownerIds.length ? todasAsContas(supabaseAdmin) : Promise.resolve([]),
     ]);
+    const profissionais = lido(profs, "os profissionais");
+    const clientes = lido(clients, "os clientes");
+    const agendamentos = lido(appts, "os agendamentos");
+    const receitas = lido(revenue, "os lançamentos");
 
-    const count = (rows: ReadonlyArray<{ shop_id: string }> | null | undefined, sid: string) =>
-      (rows ?? []).filter((r) => r.shop_id === sid).length;
+    const count = (rows: ReadonlyArray<{ shop_id: string }>, sid: string) =>
+      rows.filter((r) => r.shop_id === sid).length;
     const revSum = (sid: string) =>
-      (revenue.data ?? [])
+      receitas
         .filter((r) => r.shop_id === sid)
         .reduce((s: number, r) => s + (r.amount_cents || 0), 0);
 
@@ -90,9 +91,9 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
         ...s,
         owner_email: s.owner_id ? (ownerMap.get(s.owner_id)?.email ?? null) : null,
         owner_last_sign_in: s.owner_id ? (ownerMap.get(s.owner_id)?.last_sign_in_at ?? null) : null,
-        professionals_count: count(profs.data, s.id),
-        clients_count: count(clients.data, s.id),
-        appointments_count: count(appts.data, s.id),
+        professionals_count: count(profissionais, s.id),
+        clients_count: count(clientes, s.id),
+        appointments_count: count(agendamentos, s.id),
         revenue_cents: revSum(s.id),
       })),
     };
@@ -149,8 +150,24 @@ export const platformDeleteShop = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("shops").delete().eq("id", data.shop_id);
-    if (error) throw new Error(error.message);
+    const { data: excluida, error } = await supabaseAdmin
+      .from("shops")
+      .delete()
+      .eq("id", data.shop_id)
+      .select("id")
+      .maybeSingle();
+    if (error) {
+      throw new Error(
+        error.code === "23503"
+          ? "O estabelecimento NÃO foi excluído: há registros dele que precisam ser guardados. Use Suspender para tirar o acesso."
+          : "O estabelecimento NÃO foi excluído. Nada mudou. Tente de novo.",
+      );
+    }
+    if (!excluida) {
+      throw new Error(
+        "Nenhum estabelecimento foi excluído: ele não existe mais. Atualize a lista.",
+      );
+    }
     await logPlatformAudit({
       action: "shop.delete",
       actor_id: context.userId,
@@ -173,20 +190,17 @@ export const platformCustomerSuccess = createServerFn({ method: "GET" })
     const in7d = new Date(now.getTime() + 7 * 86400000).toISOString();
     const days30Ago = new Date(now.getTime() - 30 * 86400000).toISOString();
 
-    const [shopsR, usersR, apptsR] = await Promise.all([
+    const [shopsR, users, apptsR] = await Promise.all([
       supabaseAdmin
         .from("shops")
         .select("id,name,slug,plan,plan_status,owner_id,trial_ends_at,created_at"),
-      supabaseAdmin.auth.admin
-        .listUsers({ page: 1, perPage: 1000 })
-        .then((r) => r.data?.users ?? []),
+      todasAsContas(supabaseAdmin),
       supabaseAdmin.from("appointments").select("shop_id,created_at").gte("created_at", days30Ago),
     ]);
 
-    const shops = shopsR.data ?? [];
-    const users = usersR;
+    const shops = lido(shopsR, "os estabelecimentos");
     const apptsByShop = new Map<string, number>();
-    (apptsR.data ?? []).forEach((a) =>
+    lido(apptsR, "os agendamentos").forEach((a) =>
       apptsByShop.set(a.shop_id, (apptsByShop.get(a.shop_id) ?? 0) + 1),
     );
     const userMap = new Map(users.map((u) => [u.id, u]));
@@ -350,15 +364,15 @@ export const platformLicenseUsage = createServerFn({ method: "GET" })
     ]);
 
     const profCount = new Map<string, number>();
-    (profs.data ?? []).forEach((p) =>
+    lido(profs, "os profissionais").forEach((p) =>
       profCount.set(p.shop_id, (profCount.get(p.shop_id) ?? 0) + 1),
     );
     const apptCount = new Map<string, number>();
-    (appts.data ?? []).forEach((a) =>
+    lido(appts, "os agendamentos").forEach((a) =>
       apptCount.set(a.shop_id, (apptCount.get(a.shop_id) ?? 0) + 1),
     );
 
-    const items = (shops.data ?? []).map((s) => {
+    const items = lido(shops, "os estabelecimentos").map((s) => {
       const limits = PLAN_LIMITS[s.plan ?? "free"] ?? PLAN_LIMITS.free;
       const pCount = profCount.get(s.id) ?? 0;
       const aCount = apptCount.get(s.id) ?? 0;

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,30 +26,45 @@ function SofiaOpsPage() {
   const promptFn = useServerFn(platformSofiaUpdatePrompt);
 
   const [shopId, setShopId] = useState("");
-  const { data, isLoading } = useQuery({
+  const { data, error, isFetching, isLoading, refetch } = useQuery({
     queryKey: ["sofia-ops", shopId],
     queryFn: () => overviewFn({ data: shopId ? { shop_id: shopId } : {} }),
   });
 
   const pause = useMutation({
     mutationFn: (m: number) => pauseFn({ data: { shop_id: shopId, minutes: m } }),
-    onSuccess: () => {
-      toast.success("IA atualizada");
+    onSuccess: (r) => {
+      // o horário é o que o banco gravou, não o que a tela pediu
+      toast.success(
+        r.until
+          ? `Sofia pausada até ${new Date(r.until).toLocaleString("pt-BR")}`
+          : "Sofia retomada: ela volta a responder",
+      );
       qc.invalidateQueries();
     },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
+    // fica na tela até a pessoa fechar: é a pausa de emergência
+    onError: (e: Error) =>
+      toast.error(
+        mensagemDeErroParaTela(
+          e,
+          "A mudança NÃO foi confirmada: considere que a Sofia continua como estava. Tente de novo.",
+        ),
+        { duration: Infinity },
+      ),
   });
 
   const [prompt, setPrompt] = useState("");
   const updatePrompt = useMutation({
     mutationFn: () => promptFn({ data: { shop_id: shopId, prompt } }),
-    onSuccess: () => toast.success("Prompt atualizado"),
+    onSuccess: () => toast.success("Instruções da Sofia salvas"),
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const shops = data?.shops ?? [];
   const actions = data?.actions ?? [];
   const threads = data?.threads ?? [];
+  const pausadaAte = shops.find((s) => s.id === shopId)?.ai_paused_until;
+  const estaPausada = !!pausadaAte && new Date(pausadaAte) > new Date();
 
   return (
     <div className="space-y-6">
@@ -57,23 +73,31 @@ function SofiaOpsPage() {
         <p className="text-sm text-muted-foreground">Threads, ações e controle de IA por loja.</p>
       </header>
 
+      {error && (
+        <AvisoDeErro
+          mensagem={mensagemDeErroParaTela(error)}
+          onTentar={() => void refetch()}
+          tentando={isFetching}
+        />
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">Threads</div>
-          <div className="text-2xl font-bold">{data?.stats?.threads ?? 0}</div>
+          <div className="text-2xl font-bold">{data?.stats.threads ?? "—"}</div>
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">Ações</div>
-          <div className="text-2xl font-bold">{data?.stats?.actions ?? 0}</div>
+          <div className="text-2xl font-bold">{data?.stats.actions ?? "—"}</div>
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">Falhas</div>
-          <div className="text-2xl font-bold text-destructive">{data?.stats?.failed ?? 0}</div>
+          <div className="text-2xl font-bold text-destructive">{data?.stats.failed ?? "—"}</div>
         </Card>
       </div>
 
       <Card className="p-4 space-y-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <select
             aria-label="Loja"
             className="rounded-md border border-input bg-background px-3 py-2 text-sm any-pointer-coarse:min-h-11"
@@ -89,15 +113,32 @@ function SofiaOpsPage() {
           </select>
           {shopId && (
             <>
-              <Button size="sm" variant="outline" onClick={() => pause.mutate(60)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => pause.mutate(60)}
+                disabled={pause.isPending}
+              >
                 Pausar 1h
               </Button>
-              <Button size="sm" variant="outline" onClick={() => pause.mutate(60 * 24)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => pause.mutate(60 * 24)}
+                disabled={pause.isPending}
+              >
                 Pausar 24h
               </Button>
-              <Button size="sm" onClick={() => pause.mutate(0)}>
+              <Button size="sm" onClick={() => pause.mutate(0)} disabled={pause.isPending}>
                 Retomar
               </Button>
+              {data && (
+                <span role="status" className="text-sm text-muted-foreground">
+                  {estaPausada
+                    ? `Pausada até ${new Date(pausadaAte).toLocaleString("pt-BR")}`
+                    : "Sem pausa agora"}
+                </span>
+              )}
             </>
           )}
         </div>
@@ -143,7 +184,7 @@ function SofiaOpsPage() {
                   </Badge>
                 </li>
               ))}
-              {!actions.length && <li className="text-muted-foreground">Sem ações.</li>}
+              {data && !actions.length && <li className="text-muted-foreground">Sem ações.</li>}
             </ul>
           )}
         </Card>
@@ -159,7 +200,7 @@ function SofiaOpsPage() {
                 {t.title || t.id.slice(0, 8)} · {new Date(t.updated_at).toLocaleString()}
               </li>
             ))}
-            {!threads.length && <li className="text-muted-foreground">Sem threads.</li>}
+            {data && !threads.length && <li className="text-muted-foreground">Sem threads.</li>}
           </ul>
         </Card>
       </div>

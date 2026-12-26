@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,10 @@ function LicensesPage() {
   const suspendFn = useServerFn(platformSuspendShop);
   const reactivateFn = useServerFn(platformReactivateShop);
 
-  const { data, isLoading } = useQuery({ queryKey: ["licenses"], queryFn: () => fn() });
+  const { data, error, isFetching, isLoading, refetch } = useQuery({
+    queryKey: ["licenses"],
+    queryFn: () => fn(),
+  });
   const invalidate = () => qc.invalidateQueries({ queryKey: ["licenses"] });
 
   const change = useMutation({
@@ -65,6 +69,15 @@ function LicensesPage() {
   });
 
   if (isLoading) return <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>;
+  // com dados de uma leitura anterior, a tela os mantém e avisa que a atualização falhou
+  const aviso = error && (
+    <AvisoDeErro
+      mensagem={mensagemDeErroParaTela(error)}
+      onTentar={() => void refetch()}
+      tentando={isFetching}
+    />
+  );
+  if (aviso && !data) return aviso;
   if (!data) return null;
 
   /**
@@ -91,6 +104,7 @@ function LicensesPage() {
 
   return (
     <div className="space-y-6">
+      {aviso}
       <div>
         <h1 className="text-2xl font-bold">Licenças & Planos</h1>
         <p className="text-sm text-muted-foreground">Limites, consumo e excedentes por empresa.</p>
