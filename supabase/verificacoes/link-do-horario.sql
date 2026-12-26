@@ -295,8 +295,7 @@ SELECT m.shop_id, m.conversation_id, m.id, 'verif-link-1',
   FROM public.whatsapp_messages m WHERE m.conversation_id = pg_temp.id(400);
 DO $escondido$
 BEGIN
-  IF (SELECT payload->>'data' FROM public.sofia_dispatch_outbox WHERE idempotency_key = 'verif-link-1')
-     <> 'x https://brizu.app/horario#t=… "y"' THEN
+  IF (SELECT payload::text FROM public.sofia_dispatch_outbox WHERE idempotency_key = 'verif-link-1') ~ 'SEGREDO' THEN
     RAISE EXCEPTION 'FALHOU: o código ficou na fila da Sofia';
   END IF;
   IF (SELECT body FROM public.whatsapp_messages WHERE conversation_id = pg_temp.id(400))

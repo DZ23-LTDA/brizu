@@ -642,7 +642,8 @@ select case
              where has_any_column_privilege('authenticated', c.oid, 'INSERT, UPDATE, REFERENCES')
                 or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
                 or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
-                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as privilegios_errados
+                or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+                or not has_any_column_privilege('authenticated', c.oid, 'SELECT')) as privilegios_errados
       from pg_class c
      where c.relnamespace = 'public'::regnamespace
        and c.relkind in ('r', 'p')
@@ -661,6 +662,21 @@ select case
                and (coalesce(s.qual, '') || coalesce(s.with_check, '')) like '%whatsapp-media%') as midia_aberta,
            (select count(*) from storage.buckets b where b.id = 'whatsapp-media' and not b.public) as bucket_privado
   ) passo74b;
+
+-- 127) TRAVA: o aviso de "pediu atendente" não guarda dado do cliente e a fila da Sofia encerrada não guarda texto (20261124003361)
+select case
+         when avisos = 0 and fila = 0 and gatilho = 1 then 'ok: avisos e fila sem dado de cliente'
+         else ('BLOQUEADOR cópias de dado de cliente: avisos=' || avisos || ' fila=' || fila || ' gatilho=' || gatilho)::int::text
+       end as resultado
+  from (
+    select (select count(*) from public.platform_notifications n
+             where n.kind = 'whatsapp.human_handoff' and n.metadata - 'conversation_id' <> '{}'::jsonb) as avisos,
+           (select count(*) from public.sofia_dispatch_outbox o
+             where o.status in ('succeeded', 'dead') and o.payload ? 'confirmacao_pendente') as fila,
+           (select count(*) from pg_trigger g
+             where g.tgrelid = 'public.sofia_dispatch_outbox'::regclass
+               and g.tgname = 'trg_sofia_fila_encerrada_sem_texto' and g.tgenabled <> 'D') as gatilho
+  ) passo127;
 
 -- 80) TRAVA: papéis de conta mudados pela plataforma (20261124003380). Dá ERRO se a função não existir, se o navegador
 --    (anon, authenticated) puder executá-la ou se o servidor não puder.
@@ -1036,3 +1052,15 @@ select case
 -- 118) TRAVA: a tabela de pedidos de demonstração saiu (20261124003384)
 select case when to_regclass('public.demo_requests') is null then 'ok: sem tabela de pedidos de demonstração'
             else ('BLOQUEADOR passo 118: ainda existe ' || to_regclass('public.demo_requests')::text)::int::text end as resultado;
+
+-- 128) TRAVA: apagamento das conversas por prazo só pelo servidor (20261124003367)
+select case
+         when f is not null and not anonimo and not logado and servidor then 'ok: só o servidor apaga conversas por prazo'
+         else ('BLOQUEADOR retenção de conversas: existe=' || (f is not null) || ', anon=' || coalesce(anonimo::text, '-')
+               || ', authenticated=' || coalesce(logado::text, '-') || ', service_role=' || coalesce(servidor::text, '-'))::int::text
+       end as resultado
+  from (
+    select f, has_function_privilege('anon', f, 'EXECUTE') as anonimo, has_function_privilege('authenticated', f, 'EXECUTE') as logado,
+           has_function_privilege('service_role', f, 'EXECUTE') as servidor
+      from (select to_regprocedure('public.brizu_apagar_conversas_vencidas(integer)') as f) x
+  ) passo128;

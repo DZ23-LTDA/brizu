@@ -76,6 +76,8 @@ export const SH_PERMITIDOS = new Map([
   ],
   ["tests/sql/sofia-confirmacao-concorrencia.sh", "ok: confirmação da Sofia concorrência"],
   ["tests/sql/sofia-reserva-concorrencia.sh", "ok: reserva da Sofia concorrência"],
+  // o cliente escreve enquanto o apagamento por prazo roda (20261124003367)
+  ["tests/sql/retencao-das-conversas-concorrencia.sh", "ok: retenção das conversas concorrência"],
   // os 14 prazos de retenção da Sofia, o passo 29 do pré-voo e o roteiro em lotes (R50 lote 4)
   [
     "tests/sql/retencao-da-sofia-ligada.sh",

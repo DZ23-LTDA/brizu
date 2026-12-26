@@ -18,7 +18,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 function montar(
-  t: { idempotency_keys?: Row[]; payment_provider_events?: Row[]; whatsapp_audit_logs?: Row[] },
+  t: {
+    idempotency_keys?: Row[];
+    payment_provider_events?: Row[];
+    whatsapp_audit_logs?: Row[];
+    whatsapp_message_logs?: Row[];
+  },
   erros: OpcoesSupabaseMock["erros"] = {},
 ): void {
   estado.sb = makeSupabaseMock(
@@ -26,6 +31,7 @@ function montar(
       idempotency_keys: t.idempotency_keys ?? [],
       payment_provider_events: t.payment_provider_events ?? [],
       whatsapp_audit_logs: t.whatsapp_audit_logs ?? [],
+      whatsapp_message_logs: t.whatsapp_message_logs ?? [],
     },
     { gravar: true, erros },
   );
@@ -197,6 +203,46 @@ it("auditoria do WhatsApp: só o que passou de 180 dias sai", async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ ok: true, data: { whatsappAuditLogs: 1 } });
   expect(tabela("whatsapp_audit_logs").map((r) => r.id)).toEqual(["no-prazo"]);
+});
+
+it("registros do WhatsApp: passados 30 dias saem", async () => {
+  process.env.CRON_SECRET = "qa-synthetic-token";
+  montar({
+    whatsapp_message_logs: [
+      { id: "velho", created_at: daysAgo(31) },
+      { id: "no-prazo", created_at: daysAgo(29) },
+    ],
+  });
+
+  const response = await post({ request: autorizado() });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ ok: true, data: { whatsappMessageLogs: 1 } });
+  expect(tabela("whatsapp_message_logs").map((r) => r.id)).toEqual(["no-prazo"]);
+});
+
+it("conversas vencidas: chama a função em lotes até acabar e soma", async () => {
+  process.env.CRON_SECRET = "qa-synthetic-token";
+  montar({});
+  const lotes = [1000, 3];
+  const chamadas: unknown[] = [];
+  estado.sb!.rpc = vi.fn(async (_nome: string, args: unknown) => {
+    chamadas.push(args);
+    return { data: { mensagens: lotes.shift() ?? 0 }, error: null };
+  }) as never;
+
+  const response = await post({ request: autorizado() });
+
+  expect(await response.json()).toMatchObject({ ok: true, data: { expiredMessages: 1003 } });
+  expect(chamadas).toEqual([{ _limite: 1000 }, { _limite: 1000 }]);
+});
+
+it("conversas vencidas: erro da função responde 503", async () => {
+  process.env.CRON_SECRET = "qa-synthetic-token";
+  montar({});
+  estado.sb!.rpc = vi.fn(async () => ({ data: null, error: { message: "fora" } })) as never;
+
+  expect((await post({ request: autorizado() })).status).toBe(503);
 });
 
 it("segredo errado não toca no banco", async () => {

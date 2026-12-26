@@ -2320,6 +2320,33 @@ dias. Sair da conta apaga o aparelho. Excluir a conta ou anonimizar a ficha troc
 - **Voltar atrás:** `docs/deploy/rollback/20261124003384-recria-pedidos-de-demonstracao.sql` recria a tabela vazia, com a
   gravação pela API fechada. Rode antes do rollback da 003382.
 
+### 1.127 Avisos e cópias sem dado do cliente (migração 003361, parte 1, R64-C)
+
+O aviso "pediu atendente" guardava telefone, nome e o texto da mensagem, sem prazo. Agora guarda só a referência à conversa. A
+migração também LIMPA o que já estava gravado em avisos, registros do WhatsApp (`whatsapp_message_logs`) e fila da Sofia, e a
+fila encerrada deixa de guardar o texto da confirmação. A rotina de limpeza da plataforma passa a apagar
+`whatsapp_message_logs` com mais de 30 dias (não tinha prazo).
+
+- **Antes do push:** nada a conferir. **O texto apagado não volta.** A limpeza reescreve registros e fila numa transação só:
+  rodar com o app parado (como as demais migrações da janela).
+- **Depois da migração:** o passo 127 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003361-desfaz-avisos-sem-dado-pessoal.sql` volta o gatilho antigo e REABRE a
+  cópia do dado no aviso; não recupera o que foi apagado.
+
+### 1.128 Conversas do WhatsApp por 12 meses, contados de cada mensagem (migração 003367, R64-C)
+
+A rotina diária de limpeza passa a apagar cada mensagem 12 meses depois de enviada ou recebida, o arquivo dela e o aviso antigo;
+a conversa sem mensagem fica só com o telefone. `whatsapp_conversations.segurar_ate` segura uma conversa até a data indicada (quem preenche é a 003310).
+
+- **Ordem:** a migração antes do app (o app chama a função nova).
+- **Antes (obrigatório):** passo 128 do `pre-voo-migracoes.sql` e guarde o resultado: mensagens, conversas e arquivos que a
+  primeira rodada alcança, por estabelecimento. Confira o backup da 0.5 (recente e restaurável) ANTES de aplicar.
+- **Atenção:** na primeira rodada some TODO o histórico com mais de 12 meses, inclusive o que veio do corte. Não volta.
+- **Se a limpeza avisar "arquivo sem rastro"** (aviso da plataforma e log): a mensagem saiu e o arquivo não foi identificado;
+  o aviso traz a contagem e até 20 ids de mensagem.
+- **Depois da migração:** o passo 128 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003367-desfaz-doze-meses-por-mensagem.sql` para o apagamento; o que saiu não volta.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

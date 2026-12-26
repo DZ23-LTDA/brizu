@@ -9,6 +9,8 @@
  * - idempotency_keys processadas > 30 dias
  * - payment_provider_events processados/skipped > 90 dias
  * - whatsapp_audit_logs > 180 dias
+ * - whatsapp_message_logs > 30 dias (registro técnico; R64-C)
+ * - mensagens do WhatsApp > 12 meses, cada uma (função do banco, em lotes; 003367)
  * Observável: retorna contagens por categoria; sem secrets em log (§47).
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -95,12 +97,58 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
         if (e3)
           logger.warn("[platform-cleanup] whatsapp audit cleanup failed", { error: e3.message });
 
+        // 4) Registros técnicos das mensagens: 30 dias.
+        const cutoffLogs = daysAgo(30);
+        const { count: wml, error: c4 } = await supabaseAdmin
+          .from("whatsapp_message_logs")
+          .select("id", { count: "exact", head: true })
+          .lt("created_at", cutoffLogs);
+        const { error: e4 } = await supabaseAdmin
+          .from("whatsapp_message_logs")
+          .delete()
+          .lt("created_at", cutoffLogs);
+        if (e4)
+          logger.warn("[platform-cleanup] whatsapp message logs cleanup failed", {
+            error: e4.message,
+          });
+
+        // 5) Conversas: 12 meses contados de cada mensagem. Lotes até acabar, com teto por rodada.
+        let mensagensVencidas = 0;
+        let arquivosSemRastro = 0;
+        let restaram = false;
+        let e5: { message: string } | null = null;
+        for (let lote = 0; lote < 20; lote++) {
+          const { data, error } = await supabaseAdmin.rpc(
+            "brizu_apagar_conversas_vencidas" as never,
+            { _limite: 1000 } as never,
+          );
+          e5 = error;
+          const apagadas = Number((data as { mensagens?: number } | null)?.mensagens ?? 0);
+          mensagensVencidas += apagadas;
+          arquivosSemRastro += Number(
+            (data as { arquivos_sem_rastro?: number } | null)?.arquivos_sem_rastro ?? 0,
+          );
+          restaram = !error && apagadas >= 1000;
+          if (!restaram) break;
+        }
+        if (arquivosSemRastro > 0)
+          logger.warn("[platform-cleanup] expired messages with unidentified file", {
+            total: arquivosSemRastro,
+          });
+        if (restaram)
+          logger.warn("[platform-cleanup] conversation retention backlog left for next run");
+        if (e5)
+          logger.warn("[platform-cleanup] conversation retention failed", { error: e5.message });
+
         const result = {
-          ok: !c1 && !c2 && !c3 && !e1 && !e2 && !e3,
+          ok: !e5 && !c1 && !c2 && !c3 && !c4 && !e1 && !e2 && !e3 && !e4,
           removed: {
             idempotencyKeys: idem ?? 0,
             providerEvents: evts ?? 0,
             whatsappAuditLogs: wal ?? 0,
+            whatsappMessageLogs: wml ?? 0,
+            expiredMessages: mensagensVencidas,
+            unidentifiedFiles: arquivosSemRastro,
           },
         };
         logger.info("[platform-cleanup] done", result);

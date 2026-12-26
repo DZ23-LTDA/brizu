@@ -132,6 +132,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_rotinas_da_sofia() FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_rotinas_da_sofia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_apagar_conversas_vencidas(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_apagar_conversas_vencidas(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_bloqueio_google(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aplicar_bloqueio_google(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_estorno(uuid,text,text,integer,text,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -499,6 +501,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sofia_emitir_confirmacao_acao(uuid,uuid,u
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_emitir_confirmacao_acao(uuid,uuid,uuid,text,text,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_emitir_confirmacao_envio(uuid,uuid,uuid,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_emitir_confirmacao_envio(uuid,uuid,uuid,text,text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_fila_encerrada_sem_texto() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_fila_encerrada_sem_texto() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_hash_conteudo_envio(text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_hash_conteudo_envio(text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_hash_pedido_acao(text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
