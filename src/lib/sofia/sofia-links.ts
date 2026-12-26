@@ -33,7 +33,7 @@ type Endereco = { host: string; caminho: string };
 function ler(bruto: string): Endereco | null {
   try {
     const url = new URL(/^https?:\/\//i.test(bruto) ? bruto : `https://${bruto}`);
-    // "https://brizu.com.br@golpe.com" abre golpe.com
+    // o que vem antes da arroba é usuário: o link abre o site escrito depois dela
     if (url.username || url.password) return null;
     return {
       host: url.hostname.replace(/^www\./, ""),
