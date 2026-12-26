@@ -1418,3 +1418,8 @@ select case when count(*) = 1 then 'ok: ficha_acessos na decisão LGPD'
 select case when pg_get_functiondef('private.brizu_ficha_papel(uuid,uuid,uuid)'::regprocedure) ~ 'days => 90'
             then 'ok: profissional com prazo de 90 dias na ficha'
             else ('BLOQUEADOR ficha: profissional sem prazo de leitura')::int::text end as resultado;
+
+-- 136) TRAVA: a função que criava "Corte" e "Barba" de graça saiu (20261124003398, roteiro item 1.136). Tudo certo = "ok".
+select case when rotina is null then 'ok: nada cria serviço pelo estabelecimento'
+            else ('BLOQUEADOR, ainda existe: ' || rotina)::int::text end as resultado
+  from (select to_regprocedure('public.ensure_shop_defaults(uuid)') as rotina) passo136;

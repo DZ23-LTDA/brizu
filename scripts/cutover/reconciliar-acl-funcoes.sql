@@ -863,8 +863,6 @@ REVOKE EXECUTE ON ROUTINE public.enqueue_whatsapp_media(uuid,text,text,text) FRO
 GRANT EXECUTE ON ROUTINE public.enqueue_whatsapp_media(uuid,text,text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.evolution_compensacao_concluir(uuid,uuid,bigint,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.evolution_compensacao_concluir(uuid,uuid,bigint,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.evolution_compensacao_iniciar_reconciliacao(uuid,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;

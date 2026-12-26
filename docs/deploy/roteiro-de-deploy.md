@@ -2812,6 +2812,16 @@ e gerente não mudam. Aplicar depois da 003176; não muda tela nem permissão.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003444-desfaz-ficha-prazo-do-profissional.sql`, antes do
   rollback da 003176.
 
+### 1.136 A função dos serviços prontos sai (migração 003398, R62)
+
+`ensure_shop_defaults` criava "Corte" e "Barba" a R$ 0,00 e um "Profissional da casa", em qualquer ramo. Nada a chama.
+
+- **Ordem:** tanto faz antes ou depois do app novo.
+- **Antes do push:** nada a conferir. Se alguma função ou rotina do banco ainda a chamar, a migração para e diz qual.
+- **Depois:** o passo 136 do pós-voo tem de dar "ok".
+- **ACL do corte:** `reconciliar-acl-funcoes.sql` já vem sem ela.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003398-recria-servicos-padrao.sql` recria a função, só para o servidor.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

@@ -18870,7 +18870,6 @@ export type Database = {
           message_id: string
         }[]
       }
-      ensure_shop_defaults: { Args: { _shop_id: string }; Returns: Json }
       evolution_compensacao_concluir: {
         Args: {
           _abandonar?: boolean
