@@ -1,6 +1,6 @@
 -- R64 (migração 20261124003335): o limite de profissionais do plano vale em todo caminho.
---   * a dona não passa do limite cadastrando, reativando, reativando em lote, trocando de estabelecimento, pela
---     save_professional_with_services nem pelo servidor;
+--   * a dona não passa do limite cadastrando, reativando, reativando em lote, trocando de estabelecimento nem pelo
+--     servidor (save_professional_with_services saiu da API na 20261124003145);
 --   * quem caiu de plano não perde ninguém e edita quem já está ativo, mas não ativa mais ninguém;
 --   * plano gratuito e plano desconhecido não ativam; teste grátis e plano sem limite ativam;
 --   * o assistente inicial cadastra até o limite e devolve o nome de quem não coube;
@@ -103,14 +103,8 @@ BEGIN
   PERFORM pg_temp.confere('lote de reativação', pg_temp.pede('authenticated', pg_temp.id('dona'), format(
     'UPDATE public.professionals SET active = true WHERE shop_id = %L RETURNING ''gravou''', pg_temp.id('loja'))), recusa);
 
-  -- 3) por funções que gravam por cima da RLS, e pelo servidor
+  -- 3) pelo servidor
   PERFORM pg_temp.confere('ativa a primeira', pg_temp.muda('dona', 'ana', 'active = true'), 'gravou');
-  PERFORM pg_temp.confere('save_professional cadastra', pg_temp.pede('authenticated', pg_temp.id('dona'), format(
-    'SELECT services_count FROM public.save_professional_with_services(%L, NULL, ''Caio'', NULL, NULL, 0, true, NULL, NULL)',
-    pg_temp.id('loja'))), recusa);
-  PERFORM pg_temp.confere('save_professional reativa', pg_temp.pede('authenticated', pg_temp.id('dona'), format(
-    'SELECT services_count FROM public.save_professional_with_services(%L, %L, ''Bia'', NULL, NULL, 0, true, NULL, NULL)',
-    pg_temp.id('loja'), pg_temp.id('bia'))), recusa);
   PERFORM pg_temp.confere('servidor reativa', pg_temp.pede('service_role', NULL, format(
     'UPDATE public.professionals SET active = true WHERE id = %L RETURNING ''gravou''', pg_temp.id('bia'))), recusa);
 
