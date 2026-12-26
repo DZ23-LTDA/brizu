@@ -2,13 +2,14 @@
  * Server functions para gerenciar inscrições de Web Push e disparar notificações.
  */
 import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE } from "@/lib/infra/titulos-de-push";
+import { enderecoDePushAceito } from "@/lib/infra/push-endereco";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 
 const SubscribeSchema = z.object({
-  endpoint: z.string().url().max(1024),
+  endpoint: z.string().max(1024).refine(enderecoDePushAceito, "endereço de push não aceito"),
   p256dh: z.string().min(1).max(256),
   auth: z.string().min(1).max(256),
   userAgent: z.string().max(512).optional(),

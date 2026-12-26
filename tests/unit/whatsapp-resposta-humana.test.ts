@@ -85,6 +85,7 @@ function evento(parcial: Record<string, unknown> = {}) {
     },
     attempt_count: 0,
     max_attempts: 5,
+    claim_token: "vez-1",
     ...parcial,
   };
 }
@@ -106,7 +107,15 @@ function montar(statusMensagem = "queued", erros = {}) {
         },
       ],
       whatsapp_conversations: [{ id: CONVERSA, shop_id: LOJA, phone: "+5511999999999" }],
-      outbox_events: [{ id: "outbox-1", tenant_id: LOJA, status: "PROCESSING" }],
+      outbox_events: [
+        {
+          id: "outbox-1",
+          tenant_id: LOJA,
+          status: "PROCESSING",
+          claim_token: "vez-1",
+          delivery_started_at: null,
+        },
+      ],
       whatsapp_message_logs: [],
       dead_letter_events: [],
     },

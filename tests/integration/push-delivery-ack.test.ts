@@ -48,7 +48,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 const subscription = {
   id: "sub-a",
   user_id: "user-a",
-  endpoint: "https://push.invalid/endpoint-secret",
+  endpoint: "https://fcm.googleapis.com/fcm/send/endpoint-secret",
   p256dh: "synthetic",
   auth: "synthetic",
 };
@@ -100,6 +100,38 @@ describe("push provider and persistence receipts", () => {
       sent: 0,
     });
     expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("endereço gravado direto na tabela fora dos serviços de push: nenhuma conexão, linha removida", async () => {
+    montar([
+      { ...subscription, id: "interna", endpoint: "https://10.0.0.5/admin" },
+      { ...subscription, id: "porta", endpoint: "https://fcm.googleapis.com:8443/x" },
+      subscription,
+    ]);
+    const { sendPushToUser } = await import("@/lib/infra/push.server");
+    await expect(sendPushToUser("user-a", { title: "QA" })).resolves.toMatchObject({ sent: 1 });
+    expect(state.send.mock.calls.map(([s]) => s.endpoint)).toEqual([subscription.endpoint]);
+    expect(ids()).toEqual(["sub-a"]);
+  });
+
+  it("serviço que nunca responde: termina no prazo e derruba a conexão", async () => {
+    vi.useFakeTimers();
+    try {
+      state.send.mockReturnValue(new Promise(() => {}));
+      const { sendPushToUser, PRAZO_DO_ENVIO_MS } = await import("@/lib/infra/push.server");
+      const envio = expect(sendPushToUser("user-a", { title: "QA" })).rejects.toThrow(
+        "outbox_delivery_uncertain",
+      );
+      await vi.waitFor(() => expect(state.send).toHaveBeenCalledOnce());
+      const { agent, timeout } = state.send.mock.calls[0]![2];
+      const derrubar = vi.spyOn(agent, "destroy");
+      expect(timeout).toBe(PRAZO_DO_ENVIO_MS);
+      await vi.advanceTimersByTimeAsync(PRAZO_DO_ENVIO_MS);
+      await envio;
+      expect(derrubar).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps partial delivery uncertain without exposing endpoint/provider error", async () => {

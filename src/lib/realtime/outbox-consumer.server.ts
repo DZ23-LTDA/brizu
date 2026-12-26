@@ -2,7 +2,8 @@
  * DZ23 Realtime Orchestration — Transactional Outbox Consumer/Worker
  *
  * Claims PENDING outbox events and delivers to external channels.
- * Uncertain PROCESSING events require reconciliation before another attempt.
+ * Uncertain PROCESSING events require reconciliation before another attempt;
+ * the ones whose delivery never started go back to PENDING (devolverNaoIniciados).
  * Implements: retry, exponential backoff, jitter, max attempts, dead-letter.
  *
  * Channels: realtime, google_sync, push, whatsapp, payment
@@ -178,6 +179,77 @@ async function markLinkedWhatsAppMessageUncertain(row: OutboxRow, error: string)
 }
 
 /**
+ * Prazo de um evento. Acima do pior envio normal (mídia no WhatsApp, 30 s, mais
+ * as leituras) e abaixo da reserva (2 min): um destino mudo não prende o lote.
+ */
+export const PRAZO_DO_EVENTO_MS = 90_000;
+
+/** Os eventos de campanha marcam o início e voltam à fila pelas RPCs deles. */
+const EVENTO_DE_CAMPANHA = "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED";
+const ehCampanha = (row: OutboxRow) => row.event_type === EVENTO_DE_CAMPANHA;
+
+/** Quem volta para a fila sem ter entregado pode começar de novo. */
+const deVoltaAFila = (row: OutboxRow) =>
+  ehCampanha(row)
+    ? { status: "PENDING" as const }
+    : { status: "PENDING" as const, delivery_started_at: null };
+
+/**
+ * Marca que a entrega começou, só se a linha ainda é desta reserva. É o que deixa
+ * devolver à fila, sem risco de mensagem em dobro, a linha que ninguém começou.
+ */
+async function comecarEntrega(row: OutboxRow): Promise<boolean> {
+  if (ehCampanha(row)) return true;
+  const { data, error } = await supabaseAdmin
+    .from("outbox_events")
+    .update({ delivery_started_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .eq("tenant_id", row.tenant_id)
+    .eq("status", "PROCESSING")
+    .eq("claim_token", row.claim_token ?? "")
+    .is("delivery_started_at", null)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error("outbox_start_persistence_failed");
+  return data !== null;
+}
+
+/**
+ * Devolve à fila os eventos reservados por um processador que caiu ou se atrasou
+ * antes de começar a entrega. Falha aqui não impede o lote.
+ */
+async function devolverNaoIniciados(): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from("outbox_events")
+    .update({ status: "PENDING", claim_token: null, claimed_at: null, lease_expires_at: null })
+    .eq("status", "PROCESSING")
+    .neq("event_type", EVENTO_DE_CAMPANHA)
+    .is("delivery_started_at", null)
+    .lt("lease_expires_at", new Date().toISOString())
+    .select("id");
+  if (error) logError("outbox_resume_failed", new Error("outbox_resume_failed"));
+  else if (data.length > 0) logEvent("outbox_resumed", { count: data.length });
+}
+
+/** Vencido o prazo, não se sabe se o provedor agiu: fica para reconciliar, sem reenvio. */
+async function comPrazo(entrega: Promise<void>): Promise<void> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      entrega,
+      new Promise<never>((_, reject) => {
+        relogio = setTimeout(
+          () => reject(new OutboxDeliveryUncertainError("event_deadline_exceeded")),
+          PRAZO_DO_EVENTO_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
+/**
  * Process a single outbox event through its channel handler.
  * On failure: increments attempt_count, sets next_attempt_at with backoff,
  * or moves to DEAD_LETTER if max_attempts exceeded.
@@ -185,6 +257,11 @@ async function markLinkedWhatsAppMessageUncertain(row: OutboxRow, error: string)
 async function processEvent(row: OutboxRow): Promise<void> {
   const channel = row.channel as OutboxChannel;
   const handler = channelHandlers.get(channel);
+
+  if (!(await comecarEntrega(row))) {
+    logEvent("outbox_claim_lost", { event_id: row.event_id, channel });
+    return;
+  }
 
   if (!handler) {
     // Canal sem handler NÃO é entrega. Antes isto marcava DELIVERED "no-op",
@@ -220,15 +297,17 @@ async function processEvent(row: OutboxRow): Promise<void> {
   }
 
   try {
-    await handler({
-      id: row.id,
-      tenant_id: row.tenant_id,
-      event_id: row.event_id,
-      event_type: row.event_type,
-      aggregate_id: row.aggregate_id,
-      payload: row.payload,
-      claim_token: row.claim_token ?? null,
-    });
+    await comPrazo(
+      handler({
+        id: row.id,
+        tenant_id: row.tenant_id,
+        event_id: row.event_id,
+        event_type: row.event_type,
+        aggregate_id: row.aggregate_id,
+        payload: row.payload,
+        claim_token: row.claim_token ?? null,
+      }),
+    );
   } catch (err) {
     // The provider may already have acted. A new delivery attempt is unsafe.
     if (err instanceof OutboxDeliveryUncertainError) throw err;
@@ -239,7 +318,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
     if (err instanceof OutboxEstacionarError) {
       const nextAttempt = new Date(Date.now() + err.atrasoMinimoMs).toISOString();
       await saveState(row, {
-        status: "PENDING",
+        ...deVoltaAFila(row),
         next_attempt_at: nextAttempt,
         last_error: errorMsg,
       });
@@ -326,7 +405,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
       const nextAttempt = new Date(Date.now() + delay).toISOString();
 
       await saveState(row, {
-        status: "PENDING",
+        ...deVoltaAFila(row),
         attempt_count: newAttempt,
         next_attempt_at: nextAttempt,
         last_error: errorMsg,
@@ -388,6 +467,7 @@ async function reconciliarCampanhas(): Promise<void> {
 
 export async function processOutboxBatch(batchSize: number = 10): Promise<number> {
   await reconciliarCampanhas();
+  await devolverNaoIniciados();
   const batch = await claimBatch(batchSize);
   if (batch.length === 0) return 0;
 

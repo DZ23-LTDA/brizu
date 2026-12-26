@@ -31,6 +31,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
 
 import {
   getOutboxStats,
+  PRAZO_DO_EVENTO_MS,
   processOutboxBatch,
   registerChannelHandler,
 } from "@/lib/realtime/outbox-consumer.server";
@@ -52,6 +53,9 @@ const row = (id = "outbox-a", changes: Linha = {}): Linha => ({
   attempt_count: 0,
   max_attempts: 5,
   status: "PROCESSING",
+  claim_token: "vez-1",
+  lease_expires_at: "2099-01-01T00:00:00Z",
+  delivery_started_at: null,
   ...changes,
 });
 /** mesmo id, OUTRA loja: nunca pode ser marcado pelo recibo da tenant-a */
@@ -78,6 +82,14 @@ function montar(fila: Linha[], extra: Extra = {}) {
 const fila = () => m.sb!.tabelas.outbox_events!;
 const daLoja = (id: string) => fila().find((l) => l.id === id && l.tenant_id === "tenant-a")!;
 const mortos = () => m.sb!.tabelas.dead_letter_events!;
+/** gravações do que aconteceu DEPOIS da marca de entrega começada */
+const gravadoDepois = () =>
+  m.sb!.chamadas.filter(
+    (c) => c.operacao !== "select" && !("delivery_started_at" in (c.dados as Linha)),
+  );
+const RETOMADA = expect.objectContaining({
+  dados: expect.objectContaining({ status: "PENDING", claim_token: null }),
+});
 const handler = vi.fn<Parameters<typeof registerChannelHandler>[1]>();
 
 beforeEach(() => {
@@ -99,8 +111,8 @@ describe("outbox persistence acknowledgements", () => {
       handler.mockRejectedValue(new OutboxDeliveryUncertainError("google_receipt_failed"));
       await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
       expect(handler).toHaveBeenCalledOnce();
-      // nada gravado: a linha segue reservada para a reconciliação
-      expect(m.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+      // só a retomada (que não achou nada) e a marca: a linha segue reservada para a reconciliação
+      expect(gravadoDepois()).toEqual([RETOMADA]);
       expect(daLoja("outbox-a").status).toBe("PROCESSING");
       expect(mortos()).toEqual([]);
       expect(telemetry.metricCounter).not.toHaveBeenCalled();
@@ -116,7 +128,7 @@ describe("outbox persistence acknowledgements", () => {
     m.erroReserva = { message: "unavailable" };
     await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
     expect(handler).not.toHaveBeenCalled();
-    expect(m.sb!.chamadas).toEqual([]);
+    expect(m.sb!.chamadas).toEqual([RETOMADA]);
   });
 
   it("registers the database error code when the claim fails (diagnosable in the log)", async () => {
@@ -167,8 +179,11 @@ describe("outbox persistence acknowledgements", () => {
   });
 
   it("does not turn a failed delivery acknowledgement into a resend (database error)", async () => {
-    montar([row(), deOutraLoja()], {
-      erros: { "outbox_events.update": { message: "connection lost" } },
+    const erros: Record<string, { message: string }> = {};
+    montar([row(), deOutraLoja()], { erros });
+    // o banco cai depois da entrega: só o recibo falha
+    handler.mockImplementation(async () => {
+      erros["outbox_events.update"] = { message: "connection lost" };
     });
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
     expect(handler).toHaveBeenCalledOnce();
@@ -183,8 +198,10 @@ describe("outbox persistence acknowledgements", () => {
   });
 
   it("does not turn an acknowledgement that found no reserved row into a resend", async () => {
-    // outro processo já tirou a linha de PROCESSING: o recibo não acha nada
-    montar([row("outbox-a", { status: "DELIVERED" }), deOutraLoja()]);
+    // outro processo tira a linha de PROCESSING durante a entrega: o recibo não acha nada
+    handler.mockImplementation(async () => {
+      daLoja("outbox-a").status = "DELIVERED";
+    });
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
     expect(handler).toHaveBeenCalledOnce();
     // a linha continua entregue: nada a reabre para PENDING (que causaria reenvio)
@@ -198,9 +215,12 @@ describe("outbox persistence acknowledgements", () => {
   });
 
   it("finishes the other claimed rows before rejecting a partly persisted batch", async () => {
-    // a 1ª linha já saiu de PROCESSING (recibo não acha nada); a 2ª está reservada
+    // a 1ª linha sai de PROCESSING durante a entrega (recibo não acha nada); a 2ª está reservada
     m.reservados = [row(), row("outbox-b")];
-    montar([row("outbox-a", { status: "DELIVERED" }), row("outbox-b"), deOutraLoja("outbox-b")]);
+    montar([row(), row("outbox-b"), deOutraLoja("outbox-b")]);
+    handler.mockImplementationOnce(async () => {
+      daLoja("outbox-a").status = "DELIVERED";
+    });
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
     expect(handler).toHaveBeenCalledTimes(2);
     expect(daLoja("outbox-b").status).toBe("DELIVERED");
@@ -333,9 +353,11 @@ describe("outbox persistence acknowledgements", () => {
   });
 
   it("does not announce a retry whose write failed", async () => {
-    handler.mockRejectedValue(new Error("provider unavailable"));
-    montar([row(), deOutraLoja()], {
-      erros: { "outbox_events.update": { message: "database unavailable" } },
+    const erros: Record<string, { message: string }> = {};
+    montar([row(), deOutraLoja()], { erros });
+    handler.mockImplementation(async () => {
+      erros["outbox_events.update"] = { message: "database unavailable" };
+      throw new Error("provider unavailable");
     });
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
     expect(daLoja("outbox-a").status).toBe("PROCESSING");
@@ -357,9 +379,7 @@ describe("outbox persistence acknowledgements", () => {
       await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
       // sem o registro na fila de mortos, a linha NÃO vira terminal
       expect(daLoja("outbox-a").status).toBe("PROCESSING");
-      expect(
-        m.sb!.chamadas.filter((c) => c.tabela === "outbox_events" && c.operacao === "update"),
-      ).toEqual([]);
+      expect(gravadoDepois().filter((c) => c.tabela === "outbox_events")).toEqual([RETOMADA]);
       expect(telemetry.metricCounter).not.toHaveBeenCalled();
     },
   );
@@ -377,10 +397,12 @@ describe("outbox persistence acknowledgements", () => {
 
   it("requires both dead-letter receipt and terminal state acknowledgement", async () => {
     m.reservados = [row("outbox-a", { attempt_count: 4 })];
-    montar([row("outbox-a", { attempt_count: 4 }), deOutraLoja()], {
-      erros: { "outbox_events.update": { message: "database unavailable" } },
+    const erros: Record<string, { message: string }> = {};
+    montar([row("outbox-a", { attempt_count: 4 }), deOutraLoja()], { erros });
+    handler.mockImplementation(async () => {
+      erros["outbox_events.update"] = { message: "database unavailable" };
+      throw new Error("permanent failure");
     });
-    handler.mockRejectedValue(new Error("permanent failure"));
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
     // a fila de mortos recebeu, mas o estado terminal não gravou: sem métrica
     expect(mortos()).toHaveLength(1);
@@ -481,5 +503,61 @@ describe("outbox health counts", () => {
       failed: 3,
       dead_letter: 1,
     });
+  });
+});
+
+describe("um destino mudo ou um processador que caiu não prendem a fila", () => {
+  it("entrega que nunca responde termina no prazo, fica para reconciliar, e o evento seguinte sai", async () => {
+    m.reservados = [row("mudo"), row("seguinte")];
+    montar([row("mudo"), row("seguinte")]);
+    handler.mockImplementationOnce(() => new Promise(() => {}));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const lote = expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
+      await vi.advanceTimersByTimeAsync(PRAZO_DO_EVENTO_MS);
+      await lote;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(daLoja("seguinte").status).toBe("DELIVERED");
+    // pode ter chegado: não volta sozinho para a fila
+    expect(daLoja("mudo")).toMatchObject({ status: "PROCESSING" });
+    expect(daLoja("mudo").delivery_started_at).not.toBeNull();
+  });
+
+  it("reserva vencida volta à fila só se a entrega não começou", async () => {
+    const vencida = { lease_expires_at: "2020-01-01T00:00:00Z" };
+    m.reservados = [];
+    montar([
+      row("nao-comecou", vencida),
+      row("comecou", { ...vencida, delivery_started_at: "2020-01-01T00:00:00Z" }),
+      row("em-dia"),
+      row("campanha", { ...vencida, event_type: "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED" }),
+    ]);
+    await processOutboxBatch();
+    expect(daLoja("nao-comecou")).toMatchObject({ status: "PENDING", claim_token: null });
+    for (const id of ["comecou", "em-dia", "campanha"])
+      expect(daLoja(id).status).toBe("PROCESSING");
+  });
+
+  it("linha que já é de outra reserva: não entrega (sem mensagem em dobro)", async () => {
+    m.reservados = [row()];
+    montar([row("outbox-a", { claim_token: "vez-2" })]);
+    await processOutboxBatch();
+    expect(handler).not.toHaveBeenCalled();
+    expect(daLoja("outbox-a")).toMatchObject({ status: "PROCESSING", claim_token: "vez-2" });
+  });
+
+  it("sem conseguir gravar a marca, não entrega: a linha volta quando a reserva vencer", async () => {
+    montar([row()], { erros: { "outbox_events.update": { message: "fora do ar" } } });
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
+    expect(handler).not.toHaveBeenCalled();
+    expect(daLoja("outbox-a")).toMatchObject({ status: "PROCESSING", delivery_started_at: null });
+  });
+
+  it("nova tentativa volta à fila sem a marca de entrega começada", async () => {
+    handler.mockRejectedValueOnce(new Error("rede fora"));
+    await processOutboxBatch();
+    expect(daLoja("outbox-a")).toMatchObject({ status: "PENDING", delivery_started_at: null });
   });
 });

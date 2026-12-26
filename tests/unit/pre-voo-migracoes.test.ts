@@ -162,4 +162,19 @@ describe("pré-voo do deploy", () => {
     expect(migracao).toContain("'public.read_beauty_onboarding_team(uuid)'::regprocedure");
     expect(migracao).not.toMatch(/p\.proname\s+NOT IN/);
   });
+
+  it("o portão da fila de eventos (passo 95) reprova exatamente as linhas que o item 1.95 marca", () => {
+    const limpo = (t: string) => t.replace(/\s+/g, " ");
+    const doPortao = limpo(preVoo.split("$portao95$")[1] ?? "");
+    const roteiro = readFileSync("docs/deploy/roteiro-de-deploy.md", "utf8");
+    const item = limpo(roteiro.split("### 1.95 ")[1]?.split("\n---")[0] ?? "");
+    const presas =
+      "WHERE status = 'PROCESSING' AND delivery_started_at IS NULL AND event_type <> 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED'";
+    expect(doPortao).toContain(presas);
+    expect(item).toContain(presas);
+    expect(doPortao).toContain("RAISE EXCEPTION 'REPROVADO (passo 95)");
+    expect(doPortao).not.toMatch(/\b(delete|update|insert|drop)\b(?! do item)/i);
+    // a etapa que sobe o servidor cobra o portão
+    expect(roteiro.split("## Etapa 5 ")[1]?.slice(0, 400)).toContain("passo 95");
+  });
 });

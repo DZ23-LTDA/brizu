@@ -10,6 +10,8 @@ import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.
  */
 import webpush from "web-push";
 import { createECDH } from "node:crypto";
+import { Agent } from "node:https";
+import { enderecoDePushAceito } from "./push-endereco";
 
 /** base64url ou base64 padrão (com ou sem "=") para bytes; null se não for base64. */
 function bytesDeBase64Url(valor: string): Buffer | null {
@@ -113,8 +115,34 @@ interface PushSubscriptionRow {
   auth: string;
 }
 
+/** O web-push não tem prazo próprio, e o `timeout` dele só mede silêncio do socket. */
+export const PRAZO_DO_ENVIO_MS = 10_000;
+
+/** Um envio com prazo TOTAL: vencido, a conexão é derrubada e a promessa rejeita. */
+async function enviarComPrazo(s: PushSubscriptionRow, body: string): Promise<void> {
+  const agent = new Agent();
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        body,
+        { TTL: 60 * 60 * 24, timeout: PRAZO_DO_ENVIO_MS, agent },
+      ),
+      new Promise((_, reject) => {
+        relogio = setTimeout(() => reject(new Error("push_prazo_vencido")), PRAZO_DO_ENVIO_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(relogio);
+    agent.destroy();
+  }
+}
+
 /**
- * Envia para uma lista de inscrições. Remove inscrições inválidas (404/410).
+ * Envia para uma lista de inscrições. Remove as inválidas (404/410) e as de
+ * endereço fora dos serviços de push (gravadas direto na tabela): essas nem abrem
+ * conexão.
  */
 async function sendPushBatch(
   subs: PushSubscriptionRow[],
@@ -130,12 +158,13 @@ async function sendPushBatch(
 
   await Promise.all(
     subs.map(async (s) => {
+      if (!enderecoDePushAceito(s.endpoint)) {
+        removed.push(s.id);
+        logger.warn("[push] inscrição com endereço não aceito removida");
+        return;
+      }
       try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          body,
-          { TTL: 60 * 60 * 24 },
-        );
+        await enviarComPrazo(s, body);
         sent++;
       } catch (err: unknown) {
         const status = (err as { statusCode?: number } | null)?.statusCode;

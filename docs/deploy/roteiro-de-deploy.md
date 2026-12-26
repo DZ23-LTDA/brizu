@@ -1831,6 +1831,27 @@ destino da conversa gravada e só envia o texto ou a legenda se forem os da mens
 - **Voltar atrás:** `docs/deploy/rollback/20261124003332-desfaz-fila-de-eventos-so-pelo-servidor.sql` REABRE a falha. Voltar
   o app não exige rodá-lo.
 
+### 1.95 Fila de eventos: retomada do que não começou (A3, sem migração)
+
+O app novo devolve à fila o evento reservado (`PROCESSING`) cuja entrega não começou, pela coluna
+`delivery_started_at`. O app antigo não preenchia essa coluna fora das campanhas, então as linhas presas por ele
+pareceriam "não começadas".
+
+- **Se for esquecido:** o app novo reenvia o que o antigo já tinha enviado, e o cliente recebe a mensagem em dobro.
+- **Fazer:** com o app antigo PARADO (2.1) e antes de subir o novo (etapa 5), rodar uma vez:
+
+  ```sql
+  UPDATE public.outbox_events
+     SET delivery_started_at = coalesce(claimed_at, created_at)
+   WHERE status = 'PROCESSING' AND delivery_started_at IS NULL
+     AND event_type <> 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED';
+  ```
+
+- **Esperado:** `UPDATE` com o número de linhas presas (0 em banco novo). Elas seguem para conferência manual, como hoje.
+- **Trava:** logo depois, o passo 95 do `pre-voo-migracoes.sql` tem de terminar com APROVADO. Com REPROVADO, não suba o
+  app novo. Com o app antigo ainda ligado ele pode reprovar por uma entrega em andamento: só vale com ele parado.
+- **Voltar atrás:** nada a desfazer; o app antigo ignora a coluna.
+
 ---
 
 ## Etapa 2 — Abrir a janela
@@ -2100,6 +2121,8 @@ volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
 ---
 
 ## Etapa 5 — Servidor novo (logo depois da ACL e do 4.1)
+
+**Antes de subir:** o passo 95 do `pre-voo-migracoes.sql` em APROVADO (item 1.95). Sem isso, mensagem em dobro.
 
 - **Fazer:** fazer o deploy da versão nova no Coolify e iniciá-la, só depois
   do 4.1 sem bloqueador. Uma instância só durante a troca: sem rolling update e

@@ -1275,6 +1275,27 @@ select o.tenant_id, o.id, o.status, o.created_at,
                           '(/horario#t=)[A-Za-z0-9_-]+', '\1…', 'g') is distinct from coalesce(m.body, ''))
  order by o.created_at;
 
+-- 95) Portão da retomada da fila de eventos (R64 A3, sem migração; item 1.95 do roteiro): REPROVA (erro) se houver
+--     evento PROCESSING, fora das campanhas, sem delivery_started_at. O app novo entende essa linha como "não começou"
+--     e a envia de novo: se foi o app antigo que a deixou, o cliente recebe em dobro. SOMENTE LEITURA. Rode com o app
+--     antigo PARADO, depois do UPDATE do item 1.95 e antes de subir o app novo; com ele ligado, uma entrega em andamento
+--     também reprova. Rode com ON_ERROR_STOP ligado (psql -v ON_ERROR_STOP=1).
+DO $portao95$
+DECLARE
+  v_presos bigint;
+BEGIN
+  SELECT count(*) INTO v_presos
+    FROM public.outbox_events
+   WHERE status = 'PROCESSING' AND delivery_started_at IS NULL
+     AND event_type <> 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED';
+  IF v_presos > 0 THEN
+    RAISE EXCEPTION 'REPROVADO (passo 95): % evento(s) reservado(s) sem início de entrega. Rode o UPDATE do item 1.95 do roteiro antes de subir o app novo.',
+      v_presos;
+  END IF;
+  RAISE NOTICE 'APROVADO (passo 95): nenhum evento reservado sem início de entrega.';
+END
+$portao95$;
+
 -- 99) R64: cliente da Stripe ligado a mais de uma pessoa. SOMENTE LEITURA, não bloqueia. Até a R64, o checkout
 --     reaproveitava o último cliente da LOJA: depois de uma troca de dona, a nova contratava dentro do cadastro da
 --     anterior e abria o cartão, o e-mail e as faturas dela. O app novo não abre esses cadastros para ninguém.
