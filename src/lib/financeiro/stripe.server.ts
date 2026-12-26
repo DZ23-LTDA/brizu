@@ -6,6 +6,8 @@ import {
   type DestinoDaStripe,
 } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
+import { semDadoPessoal } from "@/lib/infra/erro-para-o-navegador";
+import { logger } from "@/lib/infra/logger";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 
 /** Segredo do webhook BYTE A BYTE (sem aparar); vazio ou só espaços = não configurado. */
@@ -201,12 +203,56 @@ function destinoDaStripe(env: StripeEnv): DestinoDaStripe {
   return destino;
 }
 
+/** Motivo conhecido da Stripe (`decline_code` ou `code`) na frase que a equipe lê. */
+const FRASE_DO_MOTIVO: Record<string, string> = {
+  card_declined: "O banco recusou o cartão. O cliente pode falar com o banco ou usar outro cartão.",
+  insufficient_funds: "O cartão está sem saldo ou sem limite.",
+  expired_card: "O cartão está vencido. Peça outro cartão ao cliente.",
+  authentication_required: "O banco pede que o próprio cliente confirme a compra.",
+  payment_intent_authentication_failure:
+    "O banco não confirmou que era o cliente. Ele pode tentar de novo ou usar outro cartão.",
+  incorrect_cvc: "O código de segurança do cartão está errado.",
+  incorrect_number: "O número do cartão está errado.",
+  processing_error: "O banco não conseguiu processar o cartão agora. Tente de novo mais tarde.",
+};
+const MESMO_MOTIVO: Record<string, string> = {
+  invalid_cvc: "incorrect_cvc",
+  invalid_number: "incorrect_number",
+};
+/** Falha de rede, da Stripe ou de excesso de pedidos: a mesma tentativa pode dar certo daqui a pouco. */
+const PASSAGEIRO = new Set(["StripeConnectionError", "StripeAPIError", "StripeRateLimitError"]);
+
+/**
+ * O que a equipe lê quando a Stripe recusa: frase nossa pelo motivo, nunca o texto dela, que vem em inglês e pode
+ * trazer dado do cadastro. O original fica no log, com máscara.
+ */
 export function getStripeErrorMessage(error: unknown): string {
-  if (error && typeof error === "object") {
-    const e = error as { message?: string; raw?: { message?: string } };
-    return e.raw?.message ?? e.message ?? "Stripe request failed";
+  const e = (error && typeof error === "object" ? error : {}) as {
+    type?: string;
+    message?: unknown;
+    code?: string;
+    decline_code?: string;
+    raw?: { message?: unknown; code?: string; decline_code?: string };
+  };
+  const motivos = [e.decline_code, e.raw?.decline_code, e.code, e.raw?.code].filter(
+    (m): m is string => typeof m === "string",
+  );
+  const conhecido = motivos
+    .map((m) => (Object.hasOwn(MESMO_MOTIVO, m) ? MESMO_MOTIVO[m]! : m))
+    .find((m) => Object.hasOwn(FRASE_DO_MOTIVO, m));
+  const registro = {
+    tipo: e.type,
+    motivos: motivos.map(semDadoPessoal),
+    mensagem: semDadoPessoal(String(e.raw?.message ?? e.message ?? "")),
+  };
+  if (conhecido) {
+    logger.warn("[stripe] recusa conhecida", registro);
+    return FRASE_DO_MOTIVO[conhecido]!;
   }
-  return "Stripe request failed";
+  logger.error("[stripe] erro trocado pela frase da equipe", registro);
+  return PASSAGEIRO.has(e.type ?? "")
+    ? "A Stripe não respondeu agora. Tente de novo em instantes."
+    : "A Stripe não aceitou o pedido. Avise o suporte.";
 }
 
 export const STRIPE_WEBHOOK_MAX_BYTES = 512 * 1024;

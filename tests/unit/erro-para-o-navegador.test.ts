@@ -326,6 +326,40 @@ describe("máscara do log", () => {
     ["chave sb_secret_abc-DEF_123 recusada", "chave ••• recusada"],
     [`${"x ".repeat(495)}${EMAIL}`, `${"x ".repeat(495)}•••@•••`],
     ["código 42501, tentativa 3", "código 42501, tentativa 3"],
+    // o corte do texto pode deixar a aspa aberta
+    [
+      'invalid input syntax for type json: "Maria Souza',
+      'invalid input syntax for type json: "•••"',
+    ],
+    // onde o banco repete o que a pessoa escreveu
+    ["Failing row contains (7f1c, Maria (Lia) Souza, null).", "Failing row contains (•••)"],
+    [
+      'invalid input syntax for type uuid: "Maria "Lia" Souza"',
+      'invalid input syntax for type uuid: "•••"',
+    ],
+    [
+      'invalid input value for enum appointment_status: "Maria Souza"',
+      'invalid input value for enum appointment_status: "•••"',
+    ],
+    [
+      'value "Maria" is out of range for type integer',
+      'value "•••" is out of range for type integer',
+    ],
+    ['Token "Maria" is invalid.', 'Token "•••" is invalid.'],
+    [`Unexpected token 'M', "Maria Souza" is not valid JSON`, `Unexpected token 'M', "•••"`],
+    [
+      'value "Maria "Lia" Souza" is out of range for type integer',
+      'value "•••" is out of range for type integer',
+    ],
+    [
+      'invalid input value for enum "public"."situação-cadastro": "Maria Souza"',
+      'invalid input value for enum "public"."situação-cadastro": "•••"',
+    ],
+    // nome de tabela, coluna e regra fica: é o que explica o erro
+    [
+      'null value in column "name" of relation "clients" violates not-null constraint',
+      'null value in column "name" of relation "clients" violates not-null constraint',
+    ],
   ])("%s", (texto, esperado) => {
     expect(semDadoPessoal(texto)).toBe(esperado);
   });

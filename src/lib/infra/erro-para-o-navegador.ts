@@ -55,12 +55,28 @@ function fraseDaValidacao(mensagem: string): string | null {
 }
 
 /**
- * Tira do texto o que dá para reconhecer: valor de coluna, e-mail, número comprido, chave e token. Nome de pessoa
- * solto no texto não dá: o log do servidor continua sendo lugar restrito.
+ * Onde o banco e o leitor de JSON repetem o que a pessoa escreveu, nome inclusive: a linha recusada, o valor que não
+ * serve para o tipo e o trecho que não é JSON. Corta até o fim: o texto da pessoa pode ter aspas no meio.
+ */
+const VALOR_REPETIDO_NO_ERRO: Array<[RegExp, string]> = [
+  [/(failing row contains )\(.*/is, "$1(•••)"],
+  [
+    /((?:input syntax|input value|out of range|malformed)\b[^"]{0,80}(?:"[^"]+"\.?)*: )".*/is,
+    '$1"•••"',
+  ],
+  [/((?:value|token) )".*"( is (?:out of range|invalid))/is, '$1"•••"$2'],
+  [/(unexpected [^"]{0,40}, )(?:\.\.\.)?".*/is, '$1"•••"'],
+];
+
+/**
+ * Tira do texto o que dá para reconhecer: valor de coluna, o que o banco repete da pessoa, e-mail, número comprido,
+ * chave e token. Nome solto numa frase não dá: o log do servidor continua sendo lugar restrito.
  */
 export function semDadoPessoal(texto: string): string {
-  return texto
-    .slice(0, 2000)
+  return VALOR_REPETIDO_NO_ERRO.reduce(
+    (t, [achar, por]) => t.replace(achar, por),
+    texto.slice(0, 2000),
+  )
     .replace(/\)=\((.*\)|.*)/s, ")=(•••)")
     .replace(/\b(sk|rk|pk|whsec|sb_secret)_[\w-]+|\beyJ[\w.-]+|\bbearer\s+\S+/gi, "•••")
     .replace(/[^\s"'<>(),;:]+@[^\s"'<>(),;:]+/g, "•••@•••")
