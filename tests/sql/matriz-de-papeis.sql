@@ -81,7 +81,11 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('gravar_fotos_do_estabelecimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('gravar_no_bucket_de_fotos', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('gravar_tabela_interna', 64, ARRAY[]::text[]),
-    ('ler_tabela_interna', 64, ARRAY[]::text[])
+    ('ler_tabela_interna', 64, ARRAY[]::text[]),
+    ('ler_percentual_de_comissao_do_colega', 64, ARRAY['dona', 'dona_socia', 'admin']),
+    ('ler_a_propria_comissao', 64, ARRAY['dona', 'dona_socia', 'admin', 'profissional']),
+    ('cancelar_atendimento_do_colega', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
+    ('cancelar_o_proprio_atendimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao', 'profissional'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -99,7 +103,7 @@ DECLARE
   v_solto uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_srv uuid; v_cli uuid; v_ficha_prof uuid; v_ficha_colega uuid;
   v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_comissao uuid; v_ini timestamptz;
-  v_bloqueio uuid; v_serie uuid;
+  v_bloqueio uuid; v_serie uuid; v_do_colega uuid; v_do_prof uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
@@ -138,6 +142,15 @@ BEGIN
   VALUES (v_loja, v_ficha_colega, v_srv, v_cli, v_ini + interval '10 hours', v_ini + interval '11 hours',
           'completed', 50)
   RETURNING id INTO v_hoje;
+  -- marcados para daqui a dias: um do colega e um do profissional
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  VALUES (v_loja, v_ficha_colega, v_srv, v_cli, v_ini + interval '30 days 10 hours', v_ini + interval '30 days 11 hours',
+          'confirmed', 50)
+  RETURNING id INTO v_do_colega;
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  VALUES (v_loja, v_ficha_prof, v_srv, v_cli, v_ini + interval '30 days 12 hours', v_ini + interval '30 days 13 hours',
+          'confirmed', 50)
+  RETURNING id INTO v_do_prof;
   -- comissão do colega; falta registrada no atendimento antigo
   INSERT INTO public.commissions (shop_id, professional_id, appointment_id, amount, status)
   VALUES (v_loja, v_ficha_colega, v_ontem, 30, 'pending') RETURNING id INTO v_comissao;
@@ -171,7 +184,8 @@ BEGIN
     ('bloqueio', v_bloqueio), ('serie', v_serie), ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('ex_dona', v_ex), ('sem_papel', v_solto),
     ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
-    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli);
+    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli),
+    ('ficha_prof', v_ficha_prof), ('do_colega', v_do_colega), ('do_prof', v_do_prof);
   INSERT INTO public.user_roles (user_id, role) VALUES (v_ex, 'owner') ON CONFLICT DO NOTHING;
   SET LOCAL session_replication_role = origin;
   -- a loja troca de dona com os gatilhos ligados: a ex-dona sai da equipe (20261124003158)
@@ -561,6 +575,28 @@ BEGIN
       format('INSERT INTO storage.objects (bucket_id, name) VALUES (''shop-assets'', %L)', pg_temp.id('loja') || '/capa.webp'),
       'UPDATE storage.objects SET metadata = ''{}''',
       'DELETE FROM storage.objects']);
+  WHEN 'ler_percentual_de_comissao_do_colega' THEN
+    -- pela tabela a coluna não sai para ninguém
+    IF pg_temp.portas_abertas(ARRAY['professionals'], ARRAY['SELECT max(commission_pct) FROM public.%1$I']) > 0 THEN
+      RAISE EXCEPTION 'FALHOU: a API lê commission_pct direto da tabela';
+    END IF;
+    SELECT count(*) INTO n FROM public.brizu_comissao_dos_profissionais(pg_temp.id('loja')) AS c
+     WHERE c.professional_id = pg_temp.id('ficha_colega') AND c.commission_pct IS NOT NULL;
+  WHEN 'ler_a_propria_comissao' THEN
+    SELECT count(*) INTO n FROM public.brizu_comissao_dos_profissionais(pg_temp.id('loja')) AS c
+     WHERE c.professional_id = pg_temp.id('ficha_prof') AND c.commission_pct IS NOT NULL;
+  WHEN 'cancelar_atendimento_do_colega', 'cancelar_o_proprio_atendimento' THEN
+    -- a multa e o cancelamento têm de aceitar as mesmas pessoas
+    BEGIN
+      novo := pg_temp.id(CASE _acao WHEN 'cancelar_atendimento_do_colega' THEN 'do_colega' ELSE 'do_prof' END);
+      SELECT count(*) INTO depois FROM public.politica_de_cancelamento_do_agendamento(novo);
+      SELECT count(*) INTO n FROM public.cancel_appointment(novo) AS r WHERE r.ok AND r.error IS NULL;
+      IF n IS DISTINCT FROM depois THEN
+        RAISE EXCEPTION 'FALHOU: cancelar (%) e ver a multa (%) aceitam pessoas diferentes', n, depois;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
   WHEN 'gravar_tabela_interna' THEN
     -- as fechadas e as que a sessão só lê (ou em que só o privilégio sobrava)
     n := pg_temp.portas_abertas(pg_temp.internas() || ARRAY[

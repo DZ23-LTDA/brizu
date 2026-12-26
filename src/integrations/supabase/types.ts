@@ -16777,6 +16777,13 @@ export type Database = {
         Args: { _client_id: string; _shop_id: string }
         Returns: boolean
       }
+      brizu_comissao_dos_profissionais: {
+        Args: { _shop_id: string }
+        Returns: {
+          commission_pct: number
+          professional_id: string
+        }[]
+      }
       brizu_comissoes_lista: {
         Args: {
           _antes_de?: string

@@ -439,6 +439,30 @@
       "item": 64,
       "regra": "Pedido da dona (25/12, R64): tabela que nenhuma tela lê com a sessão da pessoa também não é lida pela API (cobrança, segredo, posse, registro da Sofia). Migração 20261124003371.",
       "permitido": []
+    },
+    {
+      "acao": "ler_percentual_de_comissao_do_colega",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o percentual de comissão de um profissional só aparece para dona e administração (tela Profissionais) e para ele mesmo; pela tabela, para ninguém. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin"]
+    },
+    {
+      "acao": "ler_a_propria_comissao",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o profissional vê o próprio percentual de comissão. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin", "profissional"]
+    },
+    {
+      "acao": "cancelar_atendimento_do_colega",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o profissional não cancela atendimento de colega nem vê a multa dele; gestão e recepção cancelam qualquer um. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "cancelar_o_proprio_atendimento",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o profissional cancela o próprio atendimento. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
     }
   ]
 }

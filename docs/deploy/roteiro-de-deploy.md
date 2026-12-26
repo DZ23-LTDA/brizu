@@ -2191,6 +2191,19 @@ alguém o reivindica: importar um CNPJ não gasta o teste de quem é dono dele.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003371-desfaz-escrita-sem-uso-fechada.sql`. **Reabre as brechas.** Não
   precisa voltar o app.
 
+### 1.77 Comissão e cancelamento só do próprio profissional (migração 003373)
+
+- **O que muda:** a API não lê mais o percentual de comissão em `professionals`; dona e administração o veem na tela
+  Profissionais, e o profissional só o dele, pela Sofia. O profissional cancela só os próprios atendimentos; gestão e
+  recepção, qualquer um. Nenhum dado muda.
+- **Ordem:** banco e app na mesma janela. O app antigo com o banco novo perde a lista de profissionais na Sofia; o app
+  novo com o banco antigo lista sem a comissão.
+- **Depois da migração:** o passo 77 do `pos-voo-migracoes.sql` responde "ok".
+- **Daqui para a frente:** coluna nova em `professionals` nasce sem leitura pela API; a migração dela dá
+  `GRANT SELECT (coluna)` se alguma tela a ler. `SELECT *` em `professionals` pela sessão falha.
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003373-desfaz-comissao-e-cancelamento-do-proprio.sql`. **Reabre as duas brechas.**
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

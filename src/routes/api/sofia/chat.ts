@@ -1150,13 +1150,26 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 tracer,
                 metrics,
                 loader: async () => {
-                  const { data } = await supabase
-                    .from("professionals")
-                    .select("id, name, active, commission_pct")
-                    .eq("shop_id", shopId)
-                    .eq("active", true)
-                    .order("name");
-                  return { count: (data ?? []).length, professionals: data ?? [] };
+                  const [{ data }, { data: comissoes, error: erroComissao }] = await Promise.all([
+                    supabase
+                      .from("professionals")
+                      .select("id, name, active")
+                      .eq("shop_id", shopId)
+                      .eq("active", true)
+                      .order("name"),
+                    // todas para dona e administração; para o profissional, só a dele
+                    supabase.rpc("brizu_comissao_dos_profissionais", { _shop_id: shopId }),
+                  ]);
+                  // sem a comissão a lista ainda serve; a falha fica no registro
+                  if (erroComissao)
+                    logger.error("[sofia] comissão não lida", { codigo: erroComissao.code });
+                  const comissao = new Map(
+                    (comissoes ?? []).map((c) => [c.professional_id, c.commission_pct]),
+                  );
+                  const professionals = (data ?? []).map((p) =>
+                    comissao.has(p.id) ? { ...p, commission_pct: comissao.get(p.id) } : p,
+                  );
+                  return { count: professionals.length, professionals };
                 },
               });
             }),

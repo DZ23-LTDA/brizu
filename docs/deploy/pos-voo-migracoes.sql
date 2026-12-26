@@ -962,3 +962,21 @@ select case
         'sofia_return_predictions', 'whatsapp_campaign_recipients']) with ordinality as t(nome, ordem)
      cross join unnest(array['anon', 'authenticated']) as r(papel)
   ) passo76;
+
+-- 77) TRAVA: comissão e cancelamento só do próprio (20261124003373, roteiro item 1.77). Dá ERRO se a API lê
+--     commission_pct de professionals, se a equipe perdeu a leitura do nome, ou se uma das duas rotinas do
+--     cancelamento ainda aceita qualquer pessoa da equipe. Tudo certo = uma linha "ok".
+select case
+         when not le_comissao and le_nome and abertas = 0 then 'ok: comissão e cancelamento só do próprio profissional'
+         else ('BLOQUEADOR comissão e cancelamento: le_comissao=' || le_comissao || ' le_nome=' || le_nome
+               || ' rotinas_abertas=' || abertas)::int::text
+       end as resultado
+  from (
+    select has_column_privilege('authenticated', 'public.professionals', 'commission_pct', 'SELECT')
+             or has_column_privilege('anon', 'public.professionals', 'commission_pct', 'SELECT') as le_comissao,
+           has_column_privilege('authenticated', 'public.professionals', 'name', 'SELECT') as le_nome,
+           (select count(*) from pg_proc p
+             where p.oid in ('public.cancel_appointment(uuid, text)'::regprocedure,
+                             'public.politica_de_cancelamento_do_agendamento(uuid)'::regprocedure)
+               and (p.prosrc like '%is_shop_member%' or p.prosrc not like '%brizu_equipe_do_atendimento%')) as abertas
+  ) passo77;

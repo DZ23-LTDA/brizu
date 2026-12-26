@@ -318,6 +318,9 @@ const USUARIO = new Map([
   // pacote-e-cupom-do-catalogo: cupom não aceita uso escolhido por quem grava, e pacote
   // não se vende por INSERT direto (20261124003371), via authenticator
   ["tests/sql/pacote-e-cupom-do-catalogo.sql", "supabase_admin"],
+  // comissao-e-cancelamento-do-proprio: o profissional vê só a própria comissão e cancela só
+  // o próprio atendimento (20261124003373), via authenticator
+  ["tests/sql/comissao-e-cancelamento-do-proprio.sql", "supabase_admin"],
   // telefone-canonico: forma canônica do telefone da ficha, migração que
   // normaliza sem fundir e agendamento em qualquer formato (20261124002390)
   ["tests/sql/telefone-canonico.sql", "supabase_admin"],
