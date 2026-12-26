@@ -481,12 +481,7 @@ export function QuickBookingDialog({
         const { notifyBookingForConversion } =
           await import("@/lib/sofia/sofia-sales-conversion.functions");
         void notifyBookingForConversion({
-          data: {
-            shopId: p.loja,
-            customerId: p.cliente,
-            bookingCreatedAtIso: new Date().toISOString(),
-            source: "admin_quick_booking",
-          },
+          data: { shopId: p.loja, appointmentId: createdId },
         }).catch(() => {});
       } catch {
         /* ignore */

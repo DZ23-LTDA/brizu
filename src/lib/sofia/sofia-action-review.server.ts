@@ -10,7 +10,7 @@
 //  - NEVER executes the recommendation. Pure administrative update.
 //  - NEVER sends WhatsApp / campaigns / notifications to customers.
 //  - All authorization is server-side.
-//  - Reviewers: shop owner, shop staff member, or super_admin.
+//  - Reviewers: shop owner, management or reception (is_shop_staff), or super_admin.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types-helpers";
@@ -160,9 +160,10 @@ export async function reviewRecommendation(
     const previousStatus = rec.status as SofiaRecommendationStatus;
     if (!isStatus(previousStatus)) return fail("invalid_status", previousStatus);
 
-    // 2) Authorize — shop member or super_admin via caller's RLS client.
-    const [{ data: isMember }, { data: isAdmin }] = await Promise.all([
-      input.authClient.rpc("is_shop_member", {
+    // 2) Quem encerra recomendação da loja: a dona, a gestão ou a recepção (is_shop_staff), ou o
+    // super_admin. O profissional é membro, mas não decide pela loja inteira (R64, V19).
+    const [{ data: isStaff }, { data: isAdmin }] = await Promise.all([
+      input.authClient.rpc("is_shop_staff", {
         _shop_id: rec.shop_id,
         _user_id: input.reviewerUserId,
       }),
@@ -173,7 +174,7 @@ export async function reviewRecommendation(
     ]);
     // super_admin só conta com o segundo fator (REQ-TOTP-05)
     const superAdminComMfa = isAdmin === true && temSegundoFator(input.reviewerClaims);
-    if (!isMember && !superAdminComMfa) return fail("forbidden", previousStatus);
+    if (isStaff !== true && !superAdminComMfa) return fail("forbidden", previousStatus);
 
     // 3) Validate transition.
     const allowed = VALID_TRANSITIONS[previousStatus] ?? [];

@@ -198,7 +198,7 @@ describe("revisão de recomendação da Sofia: super_admin só com o segundo fat
       // não é da loja; é super_admin
       authClient: makeSupabaseMock(
         {},
-        { rpc: { is_shop_member: () => false, has_role: () => true } },
+        { rpc: { is_shop_staff: () => false, has_role: () => true } },
       ) as unknown as TypedSupabase,
       reviewerClaims: claims,
     });

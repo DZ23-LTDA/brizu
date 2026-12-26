@@ -78,10 +78,12 @@ const NotifyAppointmentSchema = z.object({
 /**
  * Dispara push para os membros da loja após criar/remarcar/cancelar agendamento.
  *
- * Segurança: o caller precisa ser membro da loja OU o cliente dono do próprio
- * agendamento. O conteúdo da notificação é montado a partir do registro real no
- * banco (nunca de strings enviadas pelo cliente), evitando injeção de texto
- * arbitrário em notificações de lojas de terceiros.
+ * Segurança: só quem é da equipe da loja, incluído o profissional. O tipo do aviso vem de
+ * quem chama: o cliente dono do agendamento avisava à equipe um "cancelado" que não
+ * aconteceu (R64, V23), e nenhum fluxo do cliente chama esta função. Da equipe também só
+ * sai "cancelado" se o agendamento está cancelado.
+ * O conteúdo é montado a partir do registro real no banco (nunca de texto enviado por
+ * quem chama).
  */
 export const notifyAppointmentFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -92,9 +94,7 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
     // 1) Agendamento precisa existir na loja informada e ser visível ao caller (RLS).
     const { data: appointment, error: erroLeitura } = await supabase
       .from("appointments")
-      .select(
-        "id, shop_id, starts_at, client:clients(name, auth_user_id, user_id), service:services(name)",
-      )
+      .select("id, shop_id, status, starts_at, client:clients(name), service:services(name)")
       .eq("id", data.appointmentId)
       .eq("shop_id", data.shopId)
       .maybeSingle();
@@ -104,33 +104,17 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
     if (erroLeitura) return { ok: false as const, error: "read_failed", repetivel: true };
     if (!appointment) return { ok: false as const, error: "forbidden" };
 
-    // 2) Autorização: membro da loja ou dono do agendamento.
+    // 2) Autorização: só a equipe da loja.
     const { data: isMember } = await supabase.rpc("is_shop_member", {
       _shop_id: data.shopId,
       _user_id: userId,
     });
 
-    const client =
-      (
-        appointment as {
-          client?: {
-            name?: string | null;
-            auth_user_id?: string | null;
-            user_id?: string | null;
-          } | null;
-        }
-      ).client ?? null;
-    // dono da ficha. Quem só agendou logado (agendado_por, 20261124002330) NÃO
-    // dispara aviso à equipe por aqui: nenhum fluxo do cliente chama esta função
-    // (só o agendamento rápido da equipe), e liberá-la deixaria quem agendou
-    // mandar "cancelado"/"remarcado" falso à loja (achado do Codex, rodada 6).
-    // (nulo nunca casa com nulo: sem conta de um lado, não é dono)
-    const isOwner = !!userId && (client?.auth_user_id === userId || client?.user_id === userId);
+    if (isMember !== true) return { ok: false as const, error: "forbidden" };
+    if ((data.kind === "cancelled") !== (appointment.status === "canceled"))
+      return { ok: false as const, error: "situacao_diferente" };
 
-    if (!isMember && !isOwner) {
-      return { ok: false as const, error: "forbidden" };
-    }
-
+    const client = (appointment as { client?: { name?: string | null } | null }).client ?? null;
     const service = (appointment as { service?: { name?: string | null } | null }).service ?? null;
     const startsAt = (appointment as { starts_at?: string | null }).starts_at ?? null;
 
@@ -141,7 +125,7 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
     if (!porPessoa.allowed)
       return { ok: false as const, error: "limite", sent: 0, failed: 0, repetivel: true };
 
-    // a equipe lê a hora da loja; quem dispara pode ser o cliente, que não lê shops
+    // a equipe lê a hora da loja
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: loja, error: erroLoja } = await supabaseAdmin
       .from("shops")

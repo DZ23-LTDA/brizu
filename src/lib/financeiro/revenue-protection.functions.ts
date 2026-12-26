@@ -8,11 +8,47 @@ import { logger } from "@/lib/infra/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 async function loadAdmin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
+
+/**
+ * De quais atendimentos da loja a pessoa trata a falta: a dona, a gestão e a recepção
+ * (`is_shop_staff`), de todos; o profissional, só dos dele. Devolve `null` a quem não é
+ * da loja. Conferir só `is_shop_member` deixava o profissional ver o nome dos clientes
+ * dos colegas e registrar a falta deles (R64, V12).
+ */
+async function alcanceDasFaltas(
+  sessao: Pick<TypedSupabase, "rpc">,
+  admin: Awaited<ReturnType<typeof loadAdmin>>,
+  shopId: string,
+  userId: string,
+): Promise<{ profissionais: string[] | "todos" } | null> {
+  const quem = { _shop_id: shopId, _user_id: userId };
+  const equipe = await sessao.rpc("is_shop_staff", quem);
+  if (equipe.error) throw new Error("Não foi possível conferir o acesso.");
+  if (equipe.data === true) return { profissionais: "todos" };
+  const membro = await sessao.rpc("is_shop_member", quem);
+  if (membro.error) throw new Error("Não foi possível conferir o acesso.");
+  if (membro.data !== true) return null;
+  const fichas = await admin
+    .from("professionals")
+    .select("id")
+    .eq("shop_id", shopId)
+    .eq("user_id", userId);
+  if (fichas.error) throw new Error("Não foi possível conferir o acesso.");
+  return { profissionais: (fichas.data ?? []).map((f) => f.id) };
+}
+
+const alcanca = (
+  alcance: Awaited<ReturnType<typeof alcanceDasFaltas>>,
+  professionalId: string,
+): boolean =>
+  alcance !== null &&
+  (alcance.profissionais === "todos" || alcance.profissionais.includes(professionalId));
 
 // ---------------- Cancellation Policy ----------------
 
@@ -188,20 +224,17 @@ export const previaDaFalta = createServerFn({ method: "POST" })
     const admin = await loadAdmin();
     const { data: apt, error: aptErr } = await admin
       .from("appointments")
-      .select("id, shop_id, price")
+      .select("id, shop_id, professional_id, price")
       .eq("id", data.appointmentId)
       .eq("shop_id", data.shopId)
       .maybeSingle();
     if (aptErr) throw new Error("Não foi possível ler o atendimento.");
     if (!apt) return { ok: false as const, code: "NOT_FOUND" as const };
 
-    // mesma conferência do recordNoShow: só membro da loja do atendimento
-    const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {
-      _shop_id: apt.shop_id,
-      _user_id: context.userId,
-    });
-    if (memberErr) throw new Error("Não foi possível conferir o acesso.");
-    if (!isMember) return { ok: false as const, code: "NOT_FOUND" as const };
+    // mesma conferência do recordNoShow; sem alcance responde como se não existisse
+    const alcance = await alcanceDasFaltas(context.supabase, admin, apt.shop_id, context.userId);
+    if (!alcanca(alcance, apt.professional_id))
+      return { ok: false as const, code: "NOT_FOUND" as const };
 
     const [{ data: policy, error: polErr }, { data: jaExiste, error: evtErr }] = await Promise.all([
       admin
@@ -238,27 +271,27 @@ const MAX_FALTAS_VARRIDAS = 500;
  * `barber_no_show_events`. SÓ LEITURA. Existe porque o registro é o passo 2 da falta: se
  * ele falhar e a página recarregar, o aviso em memória some; esta varredura independe da
  * grade carregada (dia não revisitado, carga da grade que falhou) e mantém a pendência
- * visível até alguém registrar. Sem acesso à loja: `{ ok: false }` (não é erro de rede).
+ * visível até alguém registrar. O profissional recebe só as dele. Sem acesso à loja:
+ * `{ ok: false }` (não é erro de rede).
  */
 export const faltasSemRegistro = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {
-      _shop_id: data.shopId,
-      _user_id: context.userId,
-    });
-    if (memberErr) throw new Error("Não foi possível conferir o acesso.");
-    if (!isMember) return { ok: false as const, code: "SEM_ACESSO" as const };
+    const admin = await loadAdmin();
+    const alcance = await alcanceDasFaltas(context.supabase, admin, data.shopId, context.userId);
+    if (!alcance) return { ok: false as const, code: "SEM_ACESSO" as const };
 
     const desde = new Date(Date.now() - JANELA_FALTAS_SEM_REGISTRO_DIAS * 86_400_000);
-    const admin = await loadAdmin();
-    const { data: faltas, error: aptErr } = await admin
+    let consulta = admin
       .from("appointments")
       .select("id, starts_at, client:clients(name)")
       .eq("shop_id", data.shopId)
       .eq("status", "no_show")
-      .gte("starts_at", desde.toISOString())
+      .gte("starts_at", desde.toISOString());
+    if (alcance.profissionais !== "todos")
+      consulta = consulta.in("professional_id", alcance.profissionais);
+    const { data: faltas, error: aptErr } = await consulta
       .order("starts_at", { ascending: false })
       // teto + 1: sobrar uma linha é o que prova que há mais (500 exatas não é truncado)
       .limit(MAX_FALTAS_VARRIDAS + 1);
@@ -350,20 +383,15 @@ export const recordNoShow = createServerFn({ method: "POST" })
     const admin = await loadAdmin();
     const { data: apt, error: aptErr } = await admin
       .from("appointments")
-      .select("id, shop_id")
+      .select("id, shop_id, professional_id")
       .eq("id", data.appointmentId)
       .single();
     if (aptErr || !apt) throw new Error("appointment not found");
 
-    // SECURITY: caller must be a member of the appointment's shop before any
-    // admin write — otherwise any authenticated user could fabricate no-show
-    // events and inflate any client's reliability counter.
-    const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {
-      _shop_id: apt.shop_id,
-      _user_id: context.userId,
-    });
-    if (memberErr) throw new Error("Não foi possível conferir o acesso.");
-    if (!isMember) throw new Error("forbidden");
+    // antes de qualquer escrita com a chave do servidor: a equipe da loja, ou o profissional
+    // no atendimento dele. Sem isso, qualquer conta fabricaria faltas de qualquer cliente.
+    const alcance = await alcanceDasFaltas(context.supabase, admin, apt.shop_id, context.userId);
+    if (!alcanca(alcance, apt.professional_id)) throw new Error("forbidden");
 
     // Valor decidido AQUI (servidor), com a mesma regra da prévia; a tela não manda valor.
     // O banco confere, com a trava, que o preço e a política ainda são os lidos aqui
