@@ -2,6 +2,8 @@
 -- profissional, outro estabelecimento, cliente e anônimo não. Atendimento sem pagamento: lista vazia.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
+-- Contraprova: com "professional" na lista de papéis, sem o filtro m.shop_id = s.id, ou com EXECUTE para anon,
+-- este arquivo REPROVA.
 BEGIN;
 
 CREATE FUNCTION pg_temp.como(_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$

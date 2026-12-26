@@ -126,10 +126,12 @@ async function enviarPush(e: EntradaDoLembrete, usuarioId: string): Promise<Resu
         });
         return r.configured && r.sent > 0 ? "entregue" : "nada_saiu";
       } catch (erro) {
-        logger.warn("[lembrete] aviso no aparelho falhou", {
+        const desfecho = erro instanceof NadaSaiuError ? "nada_saiu" : "incerto";
+        logger.warn("[lembrete] erro no aviso no aparelho", {
+          desfecho,
           erro: erro instanceof Error ? erro.message : "erro",
         });
-        return erro instanceof NadaSaiuError ? "nada_saiu" : "incerto";
+        return desfecho;
       }
     },
   });
