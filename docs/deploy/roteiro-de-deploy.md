@@ -2283,8 +2283,7 @@ vencer, aparelhos inativos, registros de erro com 90 dias e o telefone antigo gu
 dias. Sair da conta apaga o aparelho. Excluir a conta ou anonimizar a ficha troca o nome da avaliação por "Cliente".
 
 - **Ordem:** a migração ANTES do app novo (a tela "Apagar da newsletter" chama a função dela).
-- **Antes do push:** o passo 116 do pré-voo conta o que vai sair. Não bloqueia, mas não volta: confira a contagem. Se
-  `pedidos_de_demonstracao` for maior que zero, avise a dona: o app não lê essa tabela.
+- **Antes do push:** o passo 116 do pré-voo conta o que vai sair. Não bloqueia, mas não volta: confira a contagem.
 - **Depois:** o passo 116b do pós-voo na hora; o 116, só 2 horas depois. A trava das rotinas (etapa 6) cobra o
   agendamento.
 - **Se der diferente:** `select private.brizu_agendar_descarte_do_que_venceu();` tem de devolver true, e
@@ -2294,6 +2293,19 @@ dias. Sair da conta apaga o aparelho. Excluir a conta ou anonimizar a ficha troc
   foi apagado não volta. ATENÇÃO: 30 dias depois do deploy, desfazer a 002880 não devolve mais o telefone antigo.
 - **Newsletter:** o e-mail fica até a pessoa sair, sem prazo automático (decisão da dona, 26/12/2026). O Brizu ainda não
   envia newsletter; hoje se sai pedindo, e a plataforma apaga em Pedidos LGPD.
+
+### 1.118 A tabela de pedidos de demonstração sai (migração 003384, R64)
+
+`demo_requests` guardava nome, telefone e e-mail, e nada no app a lê ou grava.
+
+- **Ordem:** depois da 003382. Tanto faz antes ou depois do app novo.
+- **Antes do push:** o passo 118 do pré-voo tem de dizer "APROVADO". Se disser "REPROVADO", há pedido de alguém na
+  tabela: PARE, mostre à dona pelo painel do Supabase e só siga quando ela disser o que fazer com as linhas. A migração
+  também para, sem apagar nada.
+- **Depois:** o passo 118 do pós-voo tem de dar "ok".
+- **ACL do corte:** não muda (nenhuma função).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003384-recria-pedidos-de-demonstracao.sql` recria a tabela vazia, com a
+  gravação pela API fechada. Rode antes do rollback da 003382.
 
 ## Etapa 2 — Abrir a janela
 

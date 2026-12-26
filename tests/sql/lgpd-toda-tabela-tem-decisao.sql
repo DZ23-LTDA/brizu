@@ -99,7 +99,6 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'public.passkey_challenges', '{email,user_id}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'desafio de passkey: sai 1 hora depois de vencer, ou com a conta'),
   ('apagar', 'public.shop_reviews', '{author_name}', 'funcao', 'private.brizu_descartar_dados_da_conta()', 'conta excluída ou ficha anonimizada: o nome vira "Cliente"'),
   ('apagar', 'public.newsletter_subscribers', '{email}', 'funcao', 'public.lgpd_apagar_da_newsletter(uuid,text,boolean)', 'fica até a pessoa sair, sem prazo (decisão da dona, 26/12/2026); ainda não há envio, e a saída é a pedido'),
-  ('apagar', 'public.demo_requests', '{email,phone}', 'lacuna', NULL, 'pedido de demonstração sem prazo; o app não grava mais nela'),
   ('apagar', 'public.error_logs', '{user_id}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'a linha sai com 90 dias; excluir a conta já solta o id'),
   ('apagar', 'private.brizu_r49_provas_antes', '{user_id}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'cópia do telefone antigo (migração 2880): sai com a conta ou em 30 dias');
 

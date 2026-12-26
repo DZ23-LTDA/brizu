@@ -996,16 +996,15 @@ select case when codigos + desafios + aparelhos + erros + fichas + contas = 0 th
            (select count(*) from private.brizu_r49_provas_antes where gravado_em < now() - interval '30 days 2 hours') as contas
   ) passo116;
 
--- 116b) TRAVA: ninguém grava em demo_requests pela API, e só o servidor apaga da newsletter
+-- 116b) TRAVA: só o servidor apaga da newsletter
 select case
-         when not gravam and f is not null and not has_function_privilege('anon', f, 'EXECUTE')
+         when f is not null and not has_function_privilege('anon', f, 'EXECUTE')
               and not has_function_privilege('authenticated', f, 'EXECUTE') and has_function_privilege('service_role', f, 'EXECUTE')
-           then 'ok: demonstração e newsletter só pelo servidor'
-         else ('BLOQUEADOR passo 116b: gravam=' || gravam || ' funcao=' || (f is not null))::int::text
+           then 'ok: newsletter só pelo servidor'
+         else ('BLOQUEADOR passo 116b: funcao=' || (f is not null))::int::text
        end as resultado
-  from (
-    select to_regprocedure('public.lgpd_apagar_da_newsletter(uuid,text,boolean)')::oid as f,
-           has_any_column_privilege('anon', 'public.demo_requests', 'INSERT, UPDATE')
-           or has_any_column_privilege('authenticated', 'public.demo_requests', 'INSERT, UPDATE')
-           or has_table_privilege('authenticated', 'public.demo_requests', 'DELETE') as gravam
-  ) passo116b;
+  from (select to_regprocedure('public.lgpd_apagar_da_newsletter(uuid,text,boolean)')::oid as f) passo116b;
+
+-- 118) TRAVA: a tabela de pedidos de demonstração saiu (20261124003384)
+select case when to_regclass('public.demo_requests') is null then 'ok: sem tabela de pedidos de demonstração'
+            else ('BLOQUEADOR passo 118: ainda existe ' || to_regclass('public.demo_requests')::text)::int::text end as resultado;

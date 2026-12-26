@@ -86,6 +86,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/excecoes-de-agenda-removidas.sh",
     "ok: exceções de agenda removidas (migração, rollback e passo 30 do pré-voo)",
   ],
+  // o mesmo para a tabela de pedidos de demonstração (20261124003384, passo 118)
+  [
+    "tests/sql/pedidos-de-demonstracao-removidos.sh",
+    "ok: pedidos de demonstração removidos (migração, rollback e passo 118 do pré-voo)",
+  ],
   ["tests/sql/whatsapp-reserva-concorrencia.sh", "ok: reserva WhatsApp concorrência"],
   ["tests/sql/whatsapp-fila-de-midia-concorrencia.sh", "ok: fila de mídia concorrência"],
   [

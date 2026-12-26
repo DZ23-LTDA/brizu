@@ -5404,43 +5404,6 @@ export type Database = {
           },
         ]
       }
-      demo_requests: {
-        Row: {
-          created_at: string
-          email: string | null
-          id: string
-          message: string | null
-          name: string
-          phone: string
-          shop_size: string | null
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          email?: string | null
-          id?: string
-          message?: string | null
-          name: string
-          phone: string
-          shop_size?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          email?: string | null
-          id?: string
-          message?: string | null
-          name?: string
-          phone?: string
-          shop_size?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       device_tokens: {
         Row: {
           created_at: string

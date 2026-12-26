@@ -4,7 +4,7 @@
 --   * sair apaga o aparelho; excluir a conta leva aparelhos, desafios, cópia do telefone,
 --     a conta nos registros de erro e o nome da avaliação, também pelo serviço de Auth;
 --   * anonimizar a ficha tira o nome só da avaliação daquele estabelecimento;
---   * demo_requests não aceita gravação pela API;
+--   * as rotinas não são chamadas pela API;
 --   * apagar da newsletter: só super_admin, conta antes, zero quando não acha.
 -- Roda como supabase_admin, numa transação, e DESFAZ tudo (ROLLBACK):
 --   npm run test:db-local
@@ -135,18 +135,11 @@ BEGIN
   PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.device_tokens WHERE id = pg_temp.id(47)), 'o aparelho de outra conta fica');
 END $$;
 
--- 7. ninguém grava em demo_requests nem chama as rotinas pela API
+-- 7. ninguém chama as rotinas pela API
 DO $$
 DECLARE v_papel text;
 BEGIN
   FOREACH v_papel IN ARRAY ARRAY['anon', 'authenticated'] LOOP
-    BEGIN
-      EXECUTE format('SET LOCAL ROLE %I', v_papel);
-      INSERT INTO public.demo_requests (name, phone) VALUES ('Robô', '61900000000');
-      RAISE EXCEPTION 'FALHOU: % gravou em demo_requests', v_papel;
-    EXCEPTION WHEN insufficient_privilege THEN NULL;
-    END;
-    RESET ROLE;
     PERFORM pg_temp.confere(NOT has_function_privilege(v_papel, 'public.lgpd_apagar_da_newsletter(uuid, text, boolean)', 'EXECUTE')
       AND NOT has_function_privilege(v_papel, 'private.brizu_descartar_vencidos(integer)', 'EXECUTE'), v_papel || ' não executa as rotinas');
   END LOOP;

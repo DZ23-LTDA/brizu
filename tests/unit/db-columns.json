@@ -982,17 +982,6 @@
 "payload",
 "tenant_id"
 ],
-"demo_requests": [
-"created_at",
-"email",
-"id",
-"message",
-"name",
-"phone",
-"shop_size",
-"status",
-"updated_at"
-],
 "device_tokens": [
 "created_at",
 "id",
