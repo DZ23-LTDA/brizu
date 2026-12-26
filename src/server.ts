@@ -234,6 +234,8 @@ export function withHtmlSecurityHeaders(response: Response): Response {
     "frame-src https://accounts.google.com https://challenges.cloudflare.com",
     `img-src 'self' data: blob: https://img.logo.dev https://lh3.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com${supabase ? ` ${supabase}` : ""}`,
     `connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://challenges.cloudflare.com https://ssl.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com${supabase ? ` ${supabase} ${supabase.replace(/^http/, "ws")}` : ""}`,
+    // o áudio recebido no WhatsApp toca de um blob montado na própria página
+    "media-src 'self' blob:",
     "manifest-src 'self'",
     "worker-src 'self'",
     // so quando o Supabase e https: em ambiente local (http://localhost) esta

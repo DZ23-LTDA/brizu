@@ -122,6 +122,14 @@ describe("security boundaries", () => {
     expect(fontes.filter((f) => f.includes("*"))).toEqual(["https://*.google-analytics.com"]);
   });
 
+  it("mídia: só da própria página, o blob do áudio recebido incluído", async () => {
+    const { withHtmlSecurityHeaders } = await import("@/server");
+    const csp = withHtmlSecurityHeaders(
+      new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+    ).headers.get("content-security-policy")!;
+    expect(/media-src ([^;]*)/.exec(csp)![1]).toBe("'self' blob:");
+  });
+
   it("limits detailed plan state to members of the requested shop", () => {
     // Antes: texto da migração legada 20261008233500_plan_state_membership_privacy.
     // Agora: corpo final de dz23_plan_state e permissões finais de get_effective_plan.

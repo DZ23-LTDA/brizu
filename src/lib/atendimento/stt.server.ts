@@ -1,3 +1,4 @@
+import { lerBytesAte } from "@/lib/infra/corpo-limitado";
 import { logger } from "@/lib/infra/logger";
 import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Speech-to-Text via Lovable AI Gateway (pt-BR), com fallback Deepgram.
@@ -23,18 +24,27 @@ async function evolutionFetch(path: string, init: RequestInit = {}): Promise<Res
   });
 }
 
-/** Baixa mídia (áudio, imagem ou documento) de uma mensagem como base64 via Evolution.
- *  Reutilizado pelo pipeline multimodal da Sofia (Bloco 01 — Fase 106). */
-export async function fetchWhatsAppMediaBase64(
+type MidiaBaixada =
+  | { ok: true; base64: string; mimetype: string }
+  /**
+   * "nao_entregue": o provedor respondeu sem o arquivo. A Evolution dá 400 para mídia expirada,
+   * apagada ou não achada, sem dizer qual; "falha": o resto.
+   */
+  | { ok: false; motivo: "nao_entregue" | "falha" };
+
+/** Baixa mídia de uma mensagem via Evolution. `limite`: prazo e tamanho da resposta, para quem espera na tela. */
+export async function baixarMidiaDoWhatsApp(
   instance: string,
   key: MessageKey,
-  fallbackMime = "application/octet-stream",
-): Promise<{ base64: string; mimetype: string } | null> {
+  fallbackMime: string,
+  limite?: { ms: number; bytes: number },
+): Promise<MidiaBaixada> {
   try {
     const res = await evolutionFetch(
       `/chat/getBase64FromMediaMessage/${encodeURIComponent(instance)}`,
       {
         method: "POST",
+        signal: limite && AbortSignal.timeout(limite.ms),
         body: JSON.stringify({ message: { key }, convertToMp4: false }),
       },
     );
@@ -43,15 +53,31 @@ export async function fetchWhatsAppMediaBase64(
         codigo: "stt_midia_recusada",
         status: res.status,
       });
-      return null;
+      return { ok: false, motivo: res.status === 400 ? "nao_entregue" : "falha" };
     }
-    const data = (await res.json()) as { base64?: string; mimetype?: string };
-    if (!data.base64) return null;
-    return { base64: data.base64, mimetype: data.mimetype ?? fallbackMime };
+    const corpo = await lerBytesAte(res, limite?.bytes ?? Infinity);
+    if (!corpo) return { ok: false, motivo: "falha" };
+    const data = JSON.parse(new TextDecoder().decode(corpo)) as {
+      base64?: string;
+      mimetype?: string;
+    };
+    if (!data.base64) return { ok: false, motivo: "nao_entregue" };
+    return { ok: true, base64: data.base64, mimetype: data.mimetype ?? fallbackMime };
   } catch (e) {
     logger.error("[stt] fetchWhatsAppMediaBase64 erro", e);
-    return null;
+    return { ok: false, motivo: "falha" };
   }
+}
+
+/** Baixa mídia (áudio, imagem ou documento) de uma mensagem como base64 via Evolution.
+ *  Reutilizado pelo pipeline multimodal da Sofia (Bloco 01 — Fase 106). */
+export async function fetchWhatsAppMediaBase64(
+  instance: string,
+  key: MessageKey,
+  fallbackMime = "application/octet-stream",
+): Promise<{ base64: string; mimetype: string } | null> {
+  const midia = await baixarMidiaDoWhatsApp(instance, key, fallbackMime);
+  return midia.ok ? { base64: midia.base64, mimetype: midia.mimetype } : null;
 }
 
 /** Alias retrocompatível (áudio). */

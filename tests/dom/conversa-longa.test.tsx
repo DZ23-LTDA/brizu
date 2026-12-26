@@ -67,6 +67,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
+vi.mock("@/lib/atendimento/audio-recebido.functions", () => ({ buscarAudioRecebido: vi.fn() }));
 vi.mock("@/lib/atendimento/whatsapp-media.functions", () => ({
   cancelWhatsAppMediaRequest: vi.fn(),
   openWhatsAppMediaRequest: vi.fn(),
@@ -235,6 +236,17 @@ describe("a janela da conversa com anteriores", () => {
       onAvisoDeMidia={() => {}}
     />
   );
+
+  it("o áudio recebido se ouve na conversa; o enviado, não", () => {
+    const audio = { ...msg(1), media_type: "audio", body: "[áudio]" } as Message;
+    const { rerender } = render(janela([audio]));
+    expect(screen.getByRole("button", { name: "Ouvir áudio" })).toBeTruthy();
+    expect(screen.getByText(/Sem transcrição/)).toBeTruthy();
+    rerender(janela([{ ...audio, body: "🎙️ quero um corte" }]));
+    expect(screen.queryByText(/Sem transcrição/)).toBeNull();
+    rerender(janela([{ ...audio, direction: "outbound" }]));
+    expect(screen.queryByRole("button", { name: "Ouvir áudio" })).toBeNull();
+  });
 
   it("o botão carrega, trava enquanto carrega, avisa a falha e some no começo da conversa", () => {
     const { rerender } = render(janela([msg(5)]));

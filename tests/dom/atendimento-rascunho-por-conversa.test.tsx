@@ -99,6 +99,7 @@ vi.mock("@/lib/atendimento/conversation-handoff.functions", () => ({
 vi.mock("@/lib/atendimento/conversation-copilot.functions", () => ({
   suggestConversationReply: { __impl: (...a: unknown[]) => mocks.suggest(...a) },
 }));
+vi.mock("@/lib/atendimento/audio-recebido.functions", () => ({ buscarAudioRecebido: vi.fn() }));
 vi.mock("@/lib/atendimento/whatsapp-media.functions", () => ({
   MIDIA_SEM_POSSE: "Assuma a conversa para enviar arquivos.",
   MIDIA_CANCELADA: "Este envio foi descartado. Anexe o arquivo de novo para enviar.",

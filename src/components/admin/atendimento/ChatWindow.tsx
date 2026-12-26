@@ -20,6 +20,7 @@ import {
 } from "@/lib/atendimento/whatsapp-media.functions";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
+import { AudioRecebido } from "./audio-recebido";
 import { NomeDoArquivo } from "./nome-de-arquivo";
 import type { AvisoDeMidia } from "./avisos-de-midia";
 import {
@@ -644,6 +645,14 @@ export function ChatWindow({
               )}
             >
               {msg.body ?? (msg.media_type ? mediaLabel(msg.media_type) : "")}
+              {msg.direction === "inbound" && msg.media_type === "audio" ? (
+                <AudioRecebido
+                  shopId={shopId}
+                  conversationId={selectedConv.id}
+                  messageId={msg.id}
+                  transcrito={!!msg.body?.startsWith("🎙️")}
+                />
+              ) : null}
               <div
                 className={cn(
                   "text-xs mt-1 flex items-center justify-end gap-1",

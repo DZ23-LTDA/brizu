@@ -3,6 +3,7 @@
  * plataforma, que envia os códigos de login, ou o de outra loja) é tratado como "sem conexão": nenhuma operação chega
  * ao provedor, mesmo que o nome esteja gravado no banco.
  */
+import { globSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -193,4 +194,27 @@ it("contraprova: com o nome da própria loja, a consulta chega ao provedor", asy
   provedor.mockClear();
   await hub.reconciliarCompensacoesPendentes();
   expect(provedor).toHaveBeenCalledWith(expect.stringContaining(DA_LOJA), expect.anything());
+});
+
+/** Lê o nome gravado sem passar por instanciaDaLoja: `x.whatsapp_instance_name` ou desestruturado. */
+const leDireto = (codigo: string) =>
+  /[.\]]\s*whatsapp_instance_name\b|\[\s*["'`]whatsapp_instance_name["'`]\s*\]|\{[^{}"'`]*\bwhatsapp_instance_name\b[^{}"'`]*\}\s*=[^=>]/.test(
+    codigo
+      .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "")
+      .replace(/instanciaDaLoja\([^;]*?whatsapp_instance_name\s*,?\s*\)/g, ""),
+  );
+
+it("o servidor só usa o nome gravado por instanciaDaLoja", () => {
+  // a prova da prova: as formas de ler direto são reconhecidas, e a certa não
+  for (const ruim of [
+    "const c = loja.data?.whatsapp_instance_name;",
+    'const c = loja["whatsapp_instance_name"];',
+    "const { whatsapp_instance_name: c } = loja;",
+  ])
+    expect(leDireto(ruim), ruim).toBe(true);
+  expect(leDireto("instanciaDaLoja(id, loja.data?.whatsapp_instance_name)")).toBe(false);
+
+  const arquivos = globSync("src/{lib,routes/api}/**/*.ts");
+  expect(arquivos.length).toBeGreaterThan(300);
+  expect(arquivos.filter((a) => leDireto(readFileSync(a, "utf8")))).toEqual([]);
 });

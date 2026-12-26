@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+/* A equipe ouve o áudio na conversa e, sem transcrição, lê o porquê. */
+const buscar = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/lib/atendimento/audio-recebido.functions", () => ({ buscarAudioRecebido: buscar }));
+
+import { AudioRecebido } from "@/components/admin/atendimento/audio-recebido";
+
+const montar = (transcrito = false) =>
+  render(<AudioRecebido shopId="l" conversationId="c" messageId="m" transcrito={transcrito} />);
+const criar = vi.fn((_b: Blob) => "blob:audio-1");
+const soltar = vi.fn();
+beforeEach(() => {
+  buscar.mockReset().mockResolvedValue({ base64: "T2dnUw==", mimeType: "audio/ogg" });
+  criar.mockClear();
+  soltar.mockClear();
+  Object.assign(URL, { createObjectURL: criar, revokeObjectURL: soltar });
+});
+afterEach(cleanup);
+
+it("ouvir busca só quando a pessoa pede, toca na página e solta o arquivo ao sair", async () => {
+  const { unmount, rerender } = montar();
+  expect(buscar).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+  const tocador = await screen.findByLabelText("Áudio do cliente");
+  expect(tocador.getAttribute("src")).toBe("blob:audio-1");
+  // teclado e leitor de tela: o foco segue para o tocador, que tem nome e controles
+  expect(document.activeElement).toBe(tocador);
+  expect(tocador.hasAttribute("controls")).toBe(true);
+  // a conversa se atualiza sozinha: o foco não volta para cá depois
+  tocador.blur();
+  rerender(<AudioRecebido shopId="l" conversationId="c" messageId="m" transcrito />);
+  expect(document.activeElement).not.toBe(tocador);
+  expect(buscar).toHaveBeenCalledWith({
+    data: { shopId: "l", conversationId: "c", messageId: "m" },
+  });
+  expect(criar.mock.calls[0]![0]).toMatchObject({ type: "audio/ogg", size: 4 });
+  unmount();
+  expect(soltar).toHaveBeenCalledWith("blob:audio-1");
+});
+
+it("conversa trocada durante a busca: o áudio que chega depois não fica na memória", async () => {
+  let entregar = (_a: unknown) => {};
+  buscar.mockReturnValue(new Promise((r) => (entregar = r)));
+  const { unmount } = montar();
+  fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+  unmount();
+  await act(async () => entregar({ base64: "T2dnUw==", mimeType: "audio/ogg" }));
+  expect(criar).not.toHaveBeenCalled();
+});
+
+it("falhou: a mensagem aparece e dá para tentar de novo", async () => {
+  buscar.mockRejectedValueOnce(new Error("Não foi possível buscar este áudio."));
+  montar();
+  fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/buscar este áudio/);
+  fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+  await screen.findByLabelText("Áudio do cliente");
+});
+
+it("diz por que não há transcrição só quando não há", () => {
+  montar();
+  expect(
+    screen.getByText(/Sem transcrição. Acontece com a Sofia desligada ou pausada/),
+  ).toBeTruthy();
+  cleanup();
+  montar(true);
+  expect(screen.queryByText(/Sem transcrição/)).toBeNull();
+});
