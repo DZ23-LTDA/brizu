@@ -270,20 +270,28 @@ R=$($DB -c "select set_config('request.jwt.claims', '{\"role\":\"service_role\"}
 PAI=$(echo "$R" | sed -n 's/^t\(rue\)\{0,1\}|\([0-9a-f-]\{36\}\)|$/\2/p')
 [ -n "$PAI" ] || { echo "FALHOU: o atendimento pai da recorrência não foi criado ($R)"; exit 1; }
 
-# espera a sessão de fundo $1 cumprir a condição $2 em pg_stat_activity
+# espera a sessão de fundo $1 cumprir a condição $2 em pg_stat_activity: os mesmos 60 s, numa conexão só (cada
+# docker exec chega a custar 10 s com a máquina cheia, e um por volta levava a prova a 40 minutos)
 esperar_sessao() {
-  for _ in $(seq 1 120); do
-    N=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta) and state='active' and $2")
-    [ "$N" = "1" ] && return 0
-    sleep 0.5
-  done
+  $DB >/dev/null <<SQL && return 0
+DO \$espera\$
+BEGIN
+  FOR i IN 1..120 LOOP
+    PERFORM pg_stat_clear_snapshot();
+    IF (select count(*) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta) and state='active' and $2) = 1 THEN
+      RETURN;
+    END IF;
+    PERFORM pg_sleep(0.5);
+  END LOOP;
+  RAISE EXCEPTION 'a sessão % não chegou ao ponto de espera', '$RUN-$1';
+END \$espera\$;
+SQL
   echo "FALHOU: a conexão de fundo ($1) não chegou ao ponto de espera"; exit 1
 }
 # solta o porteiro $1 (só a sessão registrada desta execução)
 soltar_porteiro() {
-  V=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta) and wait_event='PgSleep'")
+  V=$($DB -c "select count(pg_terminate_backend(pid)) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta) and wait_event='PgSleep'")
   [ "$V" = "1" ] || { echo "FALHOU: o porteiro $1 não estava segurando ($V)"; exit 1; }
-  $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta)" >/dev/null
 }
 COMO_DONA="SET ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{\"sub\":\"$DONO\",\"role\":\"authenticated\"}', false) \\g /dev/null"
@@ -473,15 +481,18 @@ grep -Eq '^f\|HORARIO_OCUPADO$' "$PROVA_TMP/criar-mover-B" \
 # seguram P1 e P2: A espera P1, B espera P2; soltos juntos, cada um pega o seu
 # primeiro. Exigido: os dois recusam com slot_taken, sem impasse.
 CHAVE() { echo "hashtextextended('booking-professional:' || '$1', 0)"; }
-PRIMEIRO_COM() { # $1 = semente: quem a consulta da função sorteia primeiro
-  $DB -c "select setseed($1)" -c "select p.id from public.professionals p
-            where p.shop_id = '$LOJA' and p.active = true order by random() limit 1"
-}
+SEMENTES="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 -0.1 -0.2 -0.3 -0.4 -0.5"
+# uma linha por semente, na ordem: quem a consulta da função sorteia primeiro
+SORTEADOS=$(for S in $SEMENTES; do
+  printf 'select setseed(%s) \\g /dev/null\n' "$S"
+  echo "select p.id from public.professionals p where p.shop_id = '$LOJA' and p.active = true order by random() limit 1;"
+done | $DB)
 SEM_P1=""; SEM_P2=""
-for S in 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 -0.1 -0.2 -0.3 -0.4 -0.5; do
-  Q=$(PRIMEIRO_COM "$S" | tail -1)
-  [ -z "$SEM_P1" ] && [ "$Q" = "$PROF" ] && SEM_P1=$S
-  [ -z "$SEM_P2" ] && [ "$Q" = "$PROF2" ] && SEM_P2=$S
+set -- $SEMENTES
+for Q in $SORTEADOS; do
+  [ -z "$SEM_P1" ] && [ "$Q" = "$PROF" ] && SEM_P1=$1
+  [ -z "$SEM_P2" ] && [ "$Q" = "$PROF2" ] && SEM_P2=$1
+  shift
 done
 [ -n "$SEM_P1" ] && [ -n "$SEM_P2" ] \
   || { echo "FALHOU: qualquer-profissional, não achei sementes para as duas ordens ($SEM_P1/$SEM_P2)"; exit 1; }
@@ -505,9 +516,8 @@ POR_PORTEIRO() { # $1 = porteiro que tem de estar entre os bloqueadores
 esperar_sessao qualquer-A "$(POR_PORTEIRO porteiro-q1)"
 esperar_sessao qualquer-B "$(POR_PORTEIRO porteiro-q2)"
 # solta os dois porteiros no mesmo comando
-V=$($DB -c "select count(*) from pg_stat_activity where application_name in ('$RUN-porteiro-q1', '$RUN-porteiro-q2') and $(registrada_desta) and wait_event='PgSleep'")
+V=$($DB -c "select count(pg_terminate_backend(pid)) from pg_stat_activity where application_name in ('$RUN-porteiro-q1', '$RUN-porteiro-q2') and $(registrada_desta) and wait_event='PgSleep'")
 [ "$V" = "2" ] || { echo "FALHOU: qualquer-profissional, os porteiros não estavam segurando ($V)"; exit 1; }
-$DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name in ('$RUN-porteiro-q1', '$RUN-porteiro-q2') and $(registrada_desta)" >/dev/null
 SA=0; wait $PA || SA=$?
 SB=0; wait $PB || SB=$?
 if grep -qiE 'deadlock|try_again|internal_error' "$PROVA_TMP/qualquer-A" "$PROVA_TMP/qualquer-B"; then
