@@ -128,7 +128,7 @@ BEGIN
          plan_expires_at = now() + interval '30 days' WHERE id = v_loja;
   UPDATE public.professionals SET active = false WHERE id = v_ana;
   SET LOCAL session_replication_role = origin;
-  v_limite := public.dz23_entitlement_limit(v_loja, 'profissionais_limite');
+  v_limite := private.brizu_teto_de_profissionais(v_loja);
   IF v_limite IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'arranjo errado: o limite devia ser 1, é %', v_limite; END IF;
   v_res := pg_temp.muda_como(v_gerente, v_loja, v_ana, true);
   IF v_res <> 'LIMITE_DE_PROFISSIONAIS' OR (SELECT active FROM public.professionals WHERE id = v_ana) THEN
