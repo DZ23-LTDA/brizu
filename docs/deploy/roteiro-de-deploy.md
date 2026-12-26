@@ -1888,6 +1888,16 @@ própria ficha. Estorno pendente sai como "Devolução em andamento"; todos os p
   (pede-se ao estabelecimento).
 - **Voltar atrás:** `docs/deploy/rollback/20261124003272-desfaz-comprovante-so-de-quem-pagou.sql` (volte o app antes).
 
+### 1.99 Comprovante emitido pela equipe (vai na migração 003272)
+
+Na Agenda e em Comandas, "Comprovante" abre o mesmo documento do cliente, para imprimir ou compartilhar.
+Quem vê é decidido no banco (`brizu_comprovante_pela_equipe`): dona, sócia (papel owner), gerência e recepção do
+estabelecimento; profissional não. Só pagamento pela internet; dinheiro e maquininha não geram comprovante.
+
+- **Ordem:** a migração JUNTO do app novo.
+- **Antes do push:** nada a conferir.
+- **Voltar atrás:** a mesma reversão da 1.91 (volte o app antes).
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

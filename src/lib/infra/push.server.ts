@@ -1,7 +1,10 @@
 import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
 import { MARCA } from "@/lib/infra/marca";
 import { logger } from "@/lib/infra/logger";
-import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
+import {
+  NadaSaiuError,
+  OutboxDeliveryUncertainError,
+} from "@/lib/realtime/delivery-uncertain.server";
 /**
  * Web Push server-side helper (server-only).
  *
@@ -215,7 +218,7 @@ export async function sendPushToUser(
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth")
     .eq("user_id", userId);
-  if (error || !data) throw new Error("push_subscriptions_read_failed");
+  if (error || !data) throw new NadaSaiuError("push_subscriptions_read_failed");
   if (data.length === 0) {
     return { configured: true, subscriptions: 0, sent: 0, failed: 0 };
   }

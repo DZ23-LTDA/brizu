@@ -29,6 +29,8 @@ vi.mock("@/lib/avisos/email-de-lembrete.server", () => ({
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 const { entregarLembrete } = await import("@/lib/avisos/cascata-do-lembrete.server");
+const { NadaSaiuError, OutboxDeliveryUncertainError } =
+  await import("@/lib/realtime/delivery-uncertain.server");
 
 const INICIO = "2026-12-30T17:00:00.000Z";
 const AGORA = new Date("2026-12-29T17:00:00Z");
@@ -286,8 +288,17 @@ describe("incerteza, mudança no meio e repetição", () => {
     expect(reservas()).toHaveLength(0);
   });
 
+  it("falha ao ler os aparelhos (nada saiu): solta a reserva do aviso e vai o e-mail", async () => {
+    estado.push.mockRejectedValue(new NadaSaiuError("push_subscriptions_read_failed"));
+    await expect(entregar(null)).resolves.toBe("sent");
+    expect(estado.email).toHaveBeenCalledTimes(1);
+    expect(reservas().map((r) => r.key)).toEqual([`${CHAVE}:email`]);
+  });
+
   it("aviso no aparelho sem confirmação: incerto, e o e-mail não vai", async () => {
-    estado.push.mockRejectedValue(new Error("push_delivery_partial_or_unknown"));
+    estado.push.mockRejectedValue(
+      new OutboxDeliveryUncertainError("push_delivery_partial_or_unknown"),
+    );
     await expect(entregar(null)).resolves.toBe("recovery_required");
     expect(estado.email).not.toHaveBeenCalled();
   });

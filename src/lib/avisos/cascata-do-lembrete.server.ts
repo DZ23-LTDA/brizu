@@ -24,6 +24,7 @@ import { curto, quandoDoHorario, umaLinha } from "@/lib/avisos/email-de-lembrete
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { sendPushToUser } from "@/lib/infra/push.server";
 import { logger } from "@/lib/infra/logger";
+import { NadaSaiuError } from "@/lib/realtime/delivery-uncertain.server";
 
 export type ModoDoCanal = "padrao" | "sempre" | "nunca";
 
@@ -125,10 +126,10 @@ async function enviarPush(e: EntradaDoLembrete, usuarioId: string): Promise<Resu
         });
         return r.configured && r.sent > 0 ? "entregue" : "nada_saiu";
       } catch (erro) {
-        logger.warn("[lembrete] aviso no aparelho sem confirmação", {
+        logger.warn("[lembrete] aviso no aparelho falhou", {
           erro: erro instanceof Error ? erro.message : "erro",
         });
-        return "incerto";
+        return erro instanceof NadaSaiuError ? "nada_saiu" : "incerto";
       }
     },
   });

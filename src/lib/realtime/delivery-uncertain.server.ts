@@ -8,3 +8,6 @@ export class OutboxDeliveryUncertainError extends Error {
     this.name = "OutboxDeliveryUncertainError";
   }
 }
+
+/** Falha ANTES de qualquer envio (ex.: não deu para ler os destinatários): pode tentar outro caminho. */
+export class NadaSaiuError extends Error {}
