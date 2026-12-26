@@ -2552,6 +2552,16 @@ A anonimização passa a trocar o nome nas avaliações por "Cliente", tirar e-m
 - **Depois da migração:** o passo 130 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003368-desfaz-anonimizar-fora-da-ficha.sql`; o que foi anonimizado não volta.
 
+### 1.142 Cliente só ganha ficha pelo servidor (migração 003404, R64)
+
+Sai a política que deixava uma conta logada criar a própria ficha direto pela API. O caminho já estava barrado por um gatilho e
+uma trava da 002250; sem a política, continua fechado mesmo que uma mudança futura mexa neles. Nada muda para cliente, equipe
+ou Sofia.
+
+- **Ordem:** qualquer (o app não usa a política).
+- **Depois da migração:** o passo 142 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003404-desfaz-ficha-so-pelo-servidor.sql`.
+
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
 
 Devolver um pagamento online não mudava o Financeiro, e o sinal que ficava na falta ou no cancelamento não aparecia.

@@ -1323,6 +1323,19 @@ select case
       from pg_proc where oid = 'public.lgpd_anonimizar_ficha(uuid,uuid)'::regprocedure
   ) passo130;
 
+-- 142) TRAVA: só a equipe cria ficha direto pela API (20261124003404). Dá ERRO e mostra a política a mais, ou se a da equipe falta ou a RLS está desligada
+select case
+         when a_mais is null and equipe and rls then 'ok: só a equipe cria ficha direto pela API'
+         else ('BLOQUEADOR ficha pela API: a_mais=' || coalesce(a_mais, 'nenhuma') || ', equipe=' || equipe || ', rls=' || rls)::int::text
+       end as resultado
+  from (
+    select string_agg(polname::text, ', ') filter (where polname <> 'Cli: staff write') as a_mais,
+           coalesce(bool_or(polname = 'Cli: staff write'), false) as equipe,
+           (select relrowsecurity from pg_class where oid = 'public.clients'::regclass) as rls
+      from pg_policy
+     where polrelid = 'public.clients'::regclass and polpermissive and polcmd in ('a', '*')
+  ) passo142;
+
 -- 125) TRAVA: reenviar convite não perde o anterior (20261124003375, roteiro item 1.125). Dá ERRO se a rotina que conclui
 --      o envio falta ou é da API, ou se os índices ainda proíbem dois convites da mesma pessoa durante o envio.
 --      Tudo certo = uma linha "ok".

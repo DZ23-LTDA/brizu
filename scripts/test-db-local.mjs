@@ -342,6 +342,9 @@ const USUARIO = new Map([
   // ficha-telefone-e-conta: cliente salva o nome, não troca telefone nem conta
   // (20261124002250, R4), via authenticator
   ["tests/sql/ficha-telefone-e-conta.sql", "supabase_admin"],
+  // ficha-nao-revela-telefone: criar ou mudar ficha não diz se o telefone é cliente da loja
+  // (20261124003404, R64), via authenticator
+  ["tests/sql/ficha-nao-revela-telefone.sql", "supabase_admin"],
   // observacao-da-equipe: observação só da equipe; e-mail da equipe não liga a ficha
   // a conta (20261124003143, R62), via authenticator
   ["tests/sql/observacao-da-equipe.sql", "supabase_admin"],
