@@ -141,6 +141,7 @@ describe("matriz de papéis", () => {
       "editar_catalogo_de_pacotes",
       "encerrar_bloqueio_semanal",
       "fechar_caixa",
+      "ficar_com_o_valor_que_falhou",
       "gravar_fotos_do_estabelecimento",
       "gravar_no_bucket_de_fotos",
       "gravar_tabela_interna",
@@ -181,6 +182,7 @@ describe("matriz de papéis", () => {
       "trocar_papel_direto",
       "vender_pacote",
       "ver_atendido_no_proprio_horario",
+      "ver_devolucao_que_falhou",
       "ver_preco_de_hoje",
       "ver_preco_de_outro_dia",
       "ver_valor_pago_online_de_colega",
@@ -214,6 +216,8 @@ describe("matriz de papéis", () => {
       "marcar_falta_do_proprio",
       "marcar_falta_de_colega",
       "devolver_valor_pago_online",
+      "ver_devolucao_que_falhou",
+      "ficar_com_o_valor_que_falhou",
     ]);
   });
 

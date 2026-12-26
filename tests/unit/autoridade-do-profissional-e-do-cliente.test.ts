@@ -121,6 +121,7 @@ beforeEach(() => {
           charge_amount: 40,
           charge_percent: 50,
         }),
+        brizu_sinal_do_atendimento: () => 0,
       },
     },
   );

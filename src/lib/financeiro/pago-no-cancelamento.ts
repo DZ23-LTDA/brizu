@@ -9,7 +9,7 @@ import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
 /** O que a equipe vê: só quem pode estornar recebe o id do pagamento. */
 export type PagoDoAtendimento = {
   saldoCentavos: number;
-  /** presente só para a dona principal, a única que a rota de estorno aceita */
+  /** presente só para a dona e a sócia, que são quem a rota de estorno aceita */
   pagamentoId: string | null;
 };
 
@@ -20,7 +20,7 @@ export const TEXTOS_DO_PAGO = {
   pergunta: (centavos: number) =>
     `Este atendimento tem ${formatarReais(centavos)} pagos online. O que fazer com esse valor?`,
   soADonaDevolve: (centavos: number) =>
-    `Este atendimento tem ${formatarReais(centavos)} pagos online. Cancelar não devolve o valor. Só a pessoa responsável pelo estabelecimento pode devolver. Avise essa pessoa.`,
+    `Este atendimento tem ${formatarReais(centavos)} pagos online. Cancelar não devolve o valor. Só a pessoa responsável pelo estabelecimento pode devolver. Peça a quem é responsável.`,
   cancelarEDevolver: "Cancelar e devolver",
   cancelarEManter: "Cancelar e manter o valor",
   devolvido: "Atendimento cancelado e valor devolvido pelo mesmo meio de pagamento.",
@@ -30,6 +30,10 @@ export const TEXTOS_DO_PAGO = {
     "Atendimento cancelado, mas a devolução não foi confirmada. Abra o atendimento na Agenda e confira em Estornar.",
   cancelamentoIncerto:
     "Não foi possível confirmar o cancelamento nem a devolução. Confira o atendimento e o pagamento na Agenda.",
+  valorMudou:
+    "O valor pago online mudou. Nada foi cancelado nem devolvido: confira o pagamento e tente de novo.",
+  devolucaoJaPedida:
+    "Já houve um pedido de devolução para este cancelamento. Nada foi cancelado agora: na Agenda, abra o atendimento, use Estornar e depois cancele.",
   jaEstavaCancelado:
     "Este atendimento já estava cancelado. Nada foi devolvido agora: confira o pagamento na Agenda.",
   cliente: (centavos: number) =>

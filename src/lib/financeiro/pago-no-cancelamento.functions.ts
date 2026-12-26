@@ -7,9 +7,9 @@ const uuid = z.string().uuid();
 
 /**
  * Antes de a EQUIPE cancelar: há valor pago online e não devolvido? customer_payments só é
- * lido pela dona principal (RLS), então a recepção cancelava sem saber. Responde a quem
+ * lido pela dona e pela sócia (RLS), então a recepção cancelava sem saber. Responde a quem
  * opera a agenda e ao profissional do próprio atendimento; o id do pagamento vai só para
- * quem a rota de estorno aceita (a dona principal).
+ * quem a rota de estorno aceita (a dona ou a sócia).
  */
 export const pagoDoAtendimento = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -43,7 +43,7 @@ export const pagoDoAtendimento = createServerFn({ method: "POST" })
       const { pagoComSaldo } = await import("@/lib/financeiro/pago-no-cancelamento.server");
       const pago = await pagoComSaldo(supabaseAdmin, data.shopId, data.appointmentId);
       if (!pago) return { ok: true, pago: null };
-      const { data: dona, error: erroDona } = await context.supabase.rpc("is_shop_primary_owner", {
+      const { data: dona, error: erroDona } = await context.supabase.rpc("brizu_dona_da_loja", {
         _shop_id: data.shopId,
         _user_id: context.userId,
       });

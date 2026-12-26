@@ -3,6 +3,9 @@
 # ordens a segunda conexão ESPERA a trava da linha do atendimento, não há impasse, e fica uma receita
 # só, a da comanda. Duas aberturas simultâneas devolvem a mesma comanda. E fechar e devolver o sinal ao
 # mesmo tempo (20261124003149) se enfileiram: a comanda nunca desconta um valor que está voltando.
+# Cancelar e devolver (20261124003156) ao mesmo tempo que outra pessoa cancela, que alguém usa Estornar ou
+# que a Stripe confirma um estorno: uma devolução só, no máximo uma linha no livro, e nenhum impasse.
+# Cancelar com a comanda aberta enquanto alguém a fecha ou inclui um item: o serviço cancelado não é cobrado.
 # Rodar: sh tests/sql/receita-do-atendimento-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -26,6 +29,12 @@ AG4=00000000-0000-4000-8000-0000000031b4
 AG5=00000000-0000-4000-8000-0000000031b5
 PAG4=00000000-0000-4000-8000-0000000031c4
 PAG5=00000000-0000-4000-8000-0000000031c5
+# os dos cancelamentos: o atendimento ...31bN e o pagamento ...31cN, de 6 a 9, a e b
+ag() { echo "00000000-0000-4000-8000-0000000031b$1"; }
+pag() { echo "00000000-0000-4000-8000-0000000031c$1"; }
+AGS="'$AG1','$AG2','$AG3','$AG4','$AG5'"
+PAGS="'$PAG4','$PAG5'"
+for N in 6 7 8 9 a b; do AGS="$AGS,'$(ag $N)'"; PAGS="$PAGS,'$(pag $N)'"; done
 SLUG=conc-atend-receita-teste
 EMAIL=conc-atend-receita@teste.invalid
 
@@ -37,14 +46,14 @@ EMAIL=conc-atend-receita@teste.invalid
 SESSOES_DA_PROVA="application_name ~ '^conc-atendrec-[0-9a-f]{12}(-|\$)'"
 CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
   + (select count(*) from auth.users where id='$DONO' and email='$EMAIL')
-  + (select count(*) from public.outbox_events where aggregate_id in ('$AG1','$AG2','$AG3','$AG4','$AG5'))"
+  + (select count(*) from public.outbox_events where aggregate_id in ($AGS))"
 apagar_sobras() {
   ALHEIO=$($DB -c "select count(*) from auth.users where id='$DONO' and coalesce(email, '') <> '$EMAIL'")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona desta prova é de outro usuário; nada apagado"; return 1; }
-  # a fila de eventos não sai com a loja: as linhas dos cinco atendimentos saem pelo id; a devolução
+  # a fila de eventos não sai com a loja: as linhas dos atendimentos saem pelo id; a devolução
   # segura o pagamento (RESTRICT), então sai antes da loja
-  apagar_e_conferir "delete from public.outbox_events where aggregate_id in ('$AG1','$AG2','$AG3','$AG4','$AG5');
-    delete from public.customer_payment_refunds where payment_id in ('$PAG4','$PAG5');
+  apagar_e_conferir "delete from public.outbox_events where aggregate_id in ($AGS);
+    delete from public.customer_payment_refunds where payment_id in ($PAGS);
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
     delete from auth.users where id='$DONO' and email='$EMAIL'
       and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
@@ -132,7 +141,7 @@ apagar_sobras || { echo "FALHOU: não consegui limpar as sobras de execução an
 registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
 DA_VEZ=1
 
-# cinco atendimentos de R$ 50; os dois últimos com R$ 20 pagos online
+# atendimentos de R$ 50; do quarto em diante, com R$ 20 pagos online. Os de cancelar são de amanhã
 LOJA=$($DB <<SQL | tail -1
 INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
 VALUES ('$DONO','00000000-0000-0000-0000-000000000000','authenticated','authenticated','$EMAIL',now(),now(),now());
@@ -152,6 +161,15 @@ INSERT INTO public.customer_payments
   (id, shop_id, appointment_id, client_id, amount_cents, deposit_amount_cents, refunded_cents, method, status, provider, provider_payment_id)
 SELECT p::uuid, :'loja', ag::uuid, '$CLI', 2000, 0, 0, 'CARD', 'PAID', 'STRIPE', 'pi_prova' || replace(p, '-', '')
   FROM (VALUES ('$PAG4', '$AG4'), ('$PAG5', '$AG5')) AS x(p, ag);
+INSERT INTO public.appointments (id, shop_id, client_id, professional_id, service_id, starts_at, ends_at, price, status)
+SELECT ('00000000-0000-4000-8000-0000000031b' || n)::uuid, :'loja', '$CLI', '$PROF', '$SERV', d, d + interval '30 minutes', 50, 'confirmed'
+  FROM (SELECT n, date_trunc('day', now()) + interval '1 day 12 hours' + o * interval '1 hour' AS d
+          FROM unnest(ARRAY['6','7','8','9','a','b']) WITH ORDINALITY AS u(n, o)) AS x;
+INSERT INTO public.customer_payments
+  (id, shop_id, appointment_id, client_id, amount_cents, deposit_amount_cents, refunded_cents, method, status, provider, provider_payment_id)
+SELECT ('00000000-0000-4000-8000-0000000031c' || n)::uuid, :'loja', ('00000000-0000-4000-8000-0000000031b' || n)::uuid, '$CLI',
+       2000, 0, 0, 'CARD', 'PAID', 'STRIPE', 'pi_provacancela' || n
+  FROM unnest(ARRAY['6','7','8','9','a','b']) AS n;
 SELECT :'loja';
 SQL
 )
@@ -214,6 +232,123 @@ no_meio "" "$(devolver $PAG5);" "devolver durante o fechamento"
 [ "$R" = "RESERVED" ] || { echo "FALHOU: devolver durante o fechamento devolveu '$R'"; exit 1; }
 N=$($DB -c "select pago_online_cents from public.finance_entries where comanda_id = '$C5'")
 [ "$N" = "2000" ] || { echo "FALHOU: a receita devia ter 2000 online; tem '$N'"; exit 1; }
+
+cancelar_e_devolver() { printf "SELECT coalesce(r->>'code', r->>'ok') FROM public.brizu_cancelar_e_devolver('%s', '%s', %s) AS r" "$(ag $1)" "$(pag $1)" "$2"; }
+reservar_parte() { $DB -q -c "SELECT id FROM public.brizu_reservar_estorno('$(pag $1)', $2, 'prova-parte-$1-$2', '$DONO', true)" | tail -1; }
+estorno_do_cancelamento() { $DB -c "select id from public.customer_payment_refunds where payment_id = '$(pag $1)' and idempotency_key like '%:cancelamento:%'"; }
+confirmar() { printf "SELECT public.brizu_aplicar_estorno('%s', 're_prova_%s', 'succeeded', NULL, NULL, 'pi_provacancela%s')" "$1" "$(printf '%s' "$1" | tr -d -)" "$2"; }
+# situação do atendimento | devoluções e soma | devolvido | linhas do livro
+retrato() {
+  $DB -c "select a.status || '|' || (select count(*) || ':' || coalesce(sum(r.amount_cents), 0) from public.customer_payment_refunds r where r.payment_id = p.id)
+      || '|' || p.refunded_cents || '|' || coalesce((select string_agg(f.kind || ':' || f.amount_cents, ',' order by f.kind)
+        from public.finance_entries f where f.appointment_id = a.id
+          or f.devolve_receita_id in (select i.id from public.finance_entries i where i.appointment_id = a.id)), 'nada')
+    from public.appointments a join public.customer_payments p on p.appointment_id = a.id where a.id = '$(ag $1)'"
+}
+espera_retrato() {
+  L=$(retrato "$1")
+  [ "$L" = "$2" ] || { echo "FALHOU ($3): devia ser $2; tem $L"; exit 1; }
+}
+espera_r() { [ "$R" = "$1" ] || { echo "FALHOU ($2): a segunda devolveu '$R'; devia ser '$1'"; exit 1; }; }
+
+# 6) duas pessoas em "Cancelar e devolver": a segunda espera e não devolve de novo; e a confirmação que chega
+#    pela resposta e pelo aviso da Stripe ao mesmo tempo conta uma vez
+segurar "$DONA" "$(cancelar_e_devolver 6 2000)" instrucao
+no_meio "$DONA" "$(cancelar_e_devolver 6 2000);" "dois cancelar e devolver"
+espera_r JA_CANCELADO "dois cancelar e devolver"
+espera_retrato 6 "canceled|1:2000|0|nada" "dois cancelar e devolver"
+E6=$(estorno_do_cancelamento 6)
+segurar "" "$(confirmar "$E6" 6)" instrucao
+no_meio "" "$(confirmar "$E6" 6);" "a mesma confirmação duas vezes"
+espera_r SUCCEEDED "a mesma confirmação duas vezes"
+espera_retrato 6 "canceled|1:2000|2000|nada" "a mesma confirmação duas vezes"
+
+# 7) cancelar e devolver, e outra pessoa no botão Estornar: o Estornar espera e recusa (sem saldo)
+segurar "$DONA" "$(cancelar_e_devolver 7 2000)" instrucao
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "" "$(devolver "$(pag 7)");" "estornar durante o cancelar e devolver"
+NO_MEIO_EXIGE_SUCESSO=1
+case "$TUDO" in *"INVALID_REFUND_AMOUNT"*) ;; *) echo "FALHOU: estornar durante o cancelar e devolver devia recusar por falta de saldo; veio '$TUDO'"; exit 1 ;; esac
+espera_retrato 7 "canceled|1:2000|0|nada" "estornar durante o cancelar e devolver"
+
+# 8) na outra ordem: o valor que a dona leu já está voltando, e nada é cancelado
+segurar "" "$(devolver "$(pag 8)")" instrucao
+no_meio "$DONA" "$(cancelar_e_devolver 8 2000);" "cancelar e devolver durante o estorno"
+espera_r VALOR_MUDOU "cancelar e devolver durante o estorno"
+espera_retrato 8 "confirmed|1:2000|0|nada" "cancelar e devolver durante o estorno"
+
+# 9) cancelar e devolver o resto enquanto a Stripe confirma um estorno parcial, nas duas ordens
+E9=$(reservar_parte 9 500)
+segurar "$DONA" "$(cancelar_e_devolver 9 1500)" instrucao
+no_meio "" "$(confirmar "$E9" 9);" "confirmação durante o cancelar e devolver"
+espera_r SUCCEEDED "confirmação durante o cancelar e devolver"
+espera_retrato 9 "canceled|2:2000|500|nada" "confirmação durante o cancelar e devolver"
+E8=$($DB -c "select id from public.customer_payment_refunds where payment_id = '$(pag 8)'")
+$DB -q -c "SELECT public.brizu_aplicar_estorno('$E8', NULL, 'nao_criado', NULL, NULL, NULL)" >/dev/null
+E8=$(reservar_parte 8 500)
+segurar "" "$(confirmar "$E8" 8)" instrucao
+no_meio "$DONA" "$(cancelar_e_devolver 8 1500);" "cancelar e devolver durante a confirmação"
+espera_r true "cancelar e devolver durante a confirmação"
+espera_retrato 8 "canceled|3:4000|500|nada" "cancelar e devolver durante a confirmação"
+
+# 10) cancelar MANTENDO o valor enquanto o estorno parcial confirma: o livro fica com o que ficou. Depois, o
+#     resto devolvido e confirmado duas vezes ao mesmo tempo é uma linha só
+EA=$(reservar_parte a 500)
+segurar "$DONA" "SELECT ok FROM public.cancel_appointment('$(ag a)', 'cancelado pela equipe')" instrucao
+no_meio "" "$(confirmar "$EA" a);" "confirmação durante o cancelar mantendo"
+espera_r SUCCEEDED "confirmação durante o cancelar mantendo"
+espera_retrato a "canceled|1:500|500|income:1500" "confirmação durante o cancelar mantendo"
+EA=$(reservar_parte a 1500)
+segurar "" "$(confirmar "$EA" a)" instrucao
+no_meio "" "$(confirmar "$EA" a);" "devolver o retido, confirmado duas vezes"
+espera_retrato a "canceled|2:2000|2000|expense:1500,income:1500" "devolver o retido, confirmado duas vezes"
+
+# 11) a comanda fechou com a devolução em andamento, ela falhou, e duas pessoas decidem ficar com o valor: uma
+#     receita só. E ficar com o valor enquanto a Stripe confirma que ele saiu: a confirmação compensa
+printf '%s\n%s;\n' "$DONA" "SELECT ok FROM public.dz23_close_comanda('$LOJA', '$C4', 'pix', 0, NULL, NULL, 0)" | $DB -q >/dev/null
+E4=$($DB -c "select id from public.customer_payment_refunds where payment_id = '$PAG4'")
+$DB -q -c "SELECT public.brizu_aplicar_estorno('$E4', NULL, 'nao_criado', NULL, NULL, NULL)" >/dev/null
+ficar() { printf "SELECT public.brizu_ficar_com_o_valor('%s')" "$E4"; }
+mantido() {
+  M=$($DB -c "select (select coalesce(string_agg(f.amount_cents::text, ','), 'nada') from public.finance_entries f where f.external_ref = 'ficou:$E4')
+    || '|' || (select coalesce(string_agg(d.amount_cents::text, ','), 'nada') from public.finance_entries d
+      join public.finance_entries i on i.id = d.devolve_receita_id where i.appointment_id = '$AG4')")
+  [ "$M" = "$1" ] || { echo "FALHOU ($2): devia ser $1; tem $M"; exit 1; }
+}
+segurar "$DONA" "$(ficar)" instrucao
+no_meio "$DONA" "$(ficar);" "duas decisões de ficar com o valor"
+espera_r f "duas decisões de ficar com o valor"
+mantido "2000|nada" "duas decisões de ficar com o valor"
+$DB -q -c "UPDATE public.customer_payment_refunds SET conferida_em = NULL WHERE id = '$E4'; DELETE FROM public.finance_entries WHERE external_ref = 'ficou:$E4'" >/dev/null
+segurar "$DONA" "$(ficar)" instrucao
+no_meio "" "SELECT public.brizu_aplicar_estorno('$E4', 're_prova_tarde', 'succeeded', NULL, NULL, (SELECT provider_payment_id FROM public.customer_payments WHERE id = '$PAG4'));" "confirmação tardia durante a decisão"
+espera_r SUCCEEDED "confirmação tardia durante a decisão"
+mantido "2000|2000" "confirmação tardia durante a decisão"
+
+# 12) cancelar com a comanda aberta, e alguém fechando com o sinal que a tela mostrou: espera e recusa. O que sobrou
+#     é venda avulsa, fecha sem o sinal, e o retido continua inteiro
+CB=$(printf '%s\n%s;\n' "$DONA" "$(abrir "$(ag b)")" | $DB -q | tail -1)
+incluir() { printf "INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents) VALUES ('%s', '%s', 'product', 'Pomada', 700, 1, 700) RETURNING total_cents" "$1" "$LOJA"; }
+printf '%s\n%s;\n' "$DONA" "$(incluir "$CB")" | $DB -q >/dev/null
+cancelar() { printf "SELECT ok FROM public.cancel_appointment('%s', 'cancelado pela equipe')" "$1"; }
+segurar "$DONA" "$(cancelar "$(ag b)")" instrucao
+no_meio "$DONA" "$(fechar_com_sinal "$CB");" "fechar durante o cancelamento"
+espera_r "false:pago_online_mudou:0" "fechar durante o cancelamento"
+R=$(printf '%s\n%s;\n' "$DONA" "$(fechar "$CB")" | $DB -q | tail -1)
+[ "$R" = "true:200" ] || { echo "FALHOU: a comanda do cancelado devia cobrar só o produto (700 menos 500); veio '$R'"; exit 1; }
+espera_retrato b "canceled|0:0|0|income:2000" "o retido depois de fechar a comanda"
+L=$($DB -c "select (c.appointment_id is null) || ':' || f.amount_cents || ':' || f.pago_online_cents || ':' || (f.appointment_id is null)
+  from public.comandas c join public.finance_entries f on f.comanda_id = c.id where c.id = '$CB'")
+[ "$L" = "true:200:0:true" ] || { echo "FALHOU: a venda avulsa devia ser outra receita; tem '$L'"; exit 1; }
+
+# 13) cancelar, e alguém incluindo um item: espera, e a comanda que saiu com o atendimento não recebe mais nada
+segurar "$DONA" "$(cancelar $AG3)" instrucao
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "$DONA" "$(incluir "$C3");" "incluir durante o cancelamento"
+NO_MEIO_EXIGE_SUCESSO=1
+case "$TUDO" in *"comanda is not open"*) ;; *) echo "FALHOU: incluir numa comanda cancelada devia ser recusado; veio '$TUDO'"; exit 1 ;; esac
+L=$($DB -c "select c.status || ':' || (select count(*) from public.comanda_items i where i.comanda_id = c.id) from public.comandas c where c.id = '$C3'")
+[ "$L" = "canceled:0" ] || { echo "FALHOU: a comanda devia sair vazia com o atendimento; tem '$L'"; exit 1; }
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

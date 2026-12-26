@@ -192,7 +192,8 @@ function chargePercentFor(
 
 /**
  * Quanto uma falta cobra: o preço do atendimento (reais) × `no_show_percent` da política
- * da loja, se a política estiver ligada. Uma regra só, usada pelo `recordNoShow` (que é
+ * da loja, se a política estiver ligada, SEM descontar o sinal retido (quem desconta é o banco, com a
+ * trava, e a prévia mostra a conta). Uma regra só, usada pelo `recordNoShow` (que é
  * quem DECIDE e grava o valor) e pela prévia da tela (que só informa).
  */
 export function valorDaFalta(
@@ -250,11 +251,21 @@ export const previaDaFalta = createServerFn({ method: "POST" })
     ]);
     if (polErr || evtErr) throw new Error("Não foi possível ler a política de faltas.");
 
-    const { percent, amount } = valorDaFalta(apt.price, policy);
+    // a mesma leitura do registro (brizu_gravar_evento_de_falta): o que já ficou retido desconta
+    const { data: retidoCentavos, error: retidoErr } = await admin.rpc(
+      "brizu_sinal_do_atendimento",
+      { _appointment_id: apt.id },
+    );
+    if (retidoErr || typeof retidoCentavos !== "number")
+      throw new Error("Não foi possível ler o valor pago online.");
+
+    const { percent, amount: valor } = valorDaFalta(apt.price, policy);
     return {
       ok: true as const,
       percent,
-      amount,
+      valor,
+      retido: retidoCentavos / 100,
+      amount: Math.max(0, Math.round(valor * 100) - retidoCentavos) / 100,
       precoDoAtendimento: Number(apt.price ?? 0),
       // falta desfeita não conta: marcar de novo reabre a cobrança
       jaRegistrada: Boolean(jaExiste && !jaExiste.desfeita_em),

@@ -2398,6 +2398,31 @@ A anonimização passa a trocar o nome nas avaliações por "Cliente", tirar e-m
 - **Depois da migração:** o passo 130 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003368-desfaz-anonimizar-fora-da-ficha.sql`; o que foi anonimizado não volta.
 
+### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
+
+Devolver um pagamento online não mudava o Financeiro, e o sinal que ficava na falta ou no cancelamento não aparecia.
+Agora a devolução confirmada é uma despesa no dia em que saiu, ligada à receita por `devolve_receita_id`; o valor
+retido vira receita do dia, sem comissão nem pontos; a cobrança da falta desconta o que já ficou. A dona e a sócia
+devolvem, e as duas passam a ler `customer_payments` e `customer_payment_refunds`. Devolução que falha aparece em
+"Hoje" para a gestão até a dona ou a sócia devolver de novo ou ficar com o valor.
+
+Cancelar ou marcar falta com a comanda aberta tira dela o serviço do atendimento: sem mais nada, a comanda é cancelada;
+com produto ou outro serviço, segue aberta como venda avulsa. A migração já faz isso com as que estiverem abertas.
+
+- **Ainda fora:** estorno feito direto no painel da Stripe não muda o livro, só gera alerta interno (003310). Não
+  devolva por lá até ela entrar. Pagamento registrado no estabelecimento (LOCAL) não é devolvido pelo Brizu até a
+  003161: a rota responde 409 e não grava nada.
+- **Antes do push:** rode o passo 70 do pré-voo. Ele lista devoluções e sinais retidos antigos, que a migração não
+  corrige. Exige a 003149.
+- **Ordem:** a migração ANTES do app novo: a tela chama `brizu_cancelar_e_devolver` e `brizu_sinal_do_atendimento`. O
+  app antigo segue funcionando: cancela, lança o retido e compensa quando a devolução confirma.
+- **Depois:** regere a ACL do corte (Etapa 4): entram `brizu_cancelar_e_devolver`,
+  `brizu_devolucoes_que_falharam`, `brizu_ficar_com_o_valor` e `brizu_sinal_do_atendimento`.
+- **Voltar atrás:** espere as devoluções abertas concluírem (a varredura antiga fecha a reserva sem resposta em vez de
+  pedir de novo), volte o app e rode `docs/deploy/rollback/20261124003156-desfaz-devolucao-e-valor-retido.sql`. Os
+  lançamentos ficam: a devolução vira despesa comum da categoria "Devoluções" e o retido segue como receita. A comanda
+  que já virou venda avulsa continua avulsa.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

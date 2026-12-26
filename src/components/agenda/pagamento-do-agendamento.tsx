@@ -24,7 +24,7 @@ import { paymentsClient } from "@/lib/financeiro/payments-api";
 
 /*
  * B11.4 — status do pagamento online no agendamento (painel da loja).
- * Lê customer_payments do agendamento; a RLS só deixa o dono principal ver, então
+ * Lê customer_payments do agendamento; a RLS só deixa a dona e a sócia verem, então
  * para a equipe o selo simplesmente não aparece. Pix gerado e não compensado
  * aparece como "aguardando", nunca como pago.
  *
@@ -62,7 +62,19 @@ const MENSAGEM_DO_ERRO: Record<string, string> = {
   idempotency_key_reused: "Já existe um pedido de estorno diferente em andamento.",
 };
 
-export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: string }) {
+export function PagamentoDoAgendamento({
+  appointmentId,
+  pagamentoId,
+  situacao,
+  aoEstornar,
+}: {
+  appointmentId: string;
+  /** Só este pagamento (o aviso de devolução que falhou); sem ele, o que vale para o atendimento. */
+  pagamentoId?: string;
+  /** A do atendimento. Na falta, a cobrança já calculada não aumenta, e quem devolve lê isso antes. */
+  situacao?: string | null;
+  aoEstornar?: () => void;
+}) {
   const [linha, setLinha] = useState<Linha | null>(null);
   // o cliente vê todos os pagamentos recebidos: a loja também tem os números de todos
   const [numeros, setNumeros] = useState<string[]>([]);
@@ -112,7 +124,7 @@ export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: strin
     void supabase
       .from("customer_payments")
       .select("id, status, amount_cents, refunded_cents, method, created_at")
-      .eq("appointment_id", appointmentId)
+      .eq(pagamentoId ? "id" : "appointment_id", pagamentoId ?? appointmentId)
       // o mesmo conjunto que o cliente vê (só a cobrança online da Stripe)
       .eq("provider", "STRIPE")
       .then(({ data, error }) => {
@@ -135,7 +147,7 @@ export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: strin
     return () => {
       vivo = false;
     };
-  }, [appointmentId, rodada]);
+  }, [appointmentId, pagamentoId, rodada]);
 
   // a MESMA chave em toda repetição deste pedido (resposta perdida, erro de rede):
   // só um estorno confirmado libera uma chave nova
@@ -159,6 +171,7 @@ export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: strin
       // nos dois casos o botão some até a releitura mostrar o saldo atualizado
       setPedidoPendente(true);
       setConfirmando(false);
+      aoEstornar?.();
       setRodada((n) => n + 1);
     } catch (e) {
       if (atual.current !== alvo) return;
@@ -210,6 +223,9 @@ export function PagamentoDoAgendamento({ appointmentId }: { appointmentId: strin
             <AlertDialogDescription>
               O valor volta para o cliente pelo mesmo meio de pagamento. O estorno não pode ser
               desfeito e o agendamento não é cancelado automaticamente.
+              {situacao === "no_show"
+                ? " O cliente faltou: se houver cobrança da falta, ela continua com o valor já calculado e não aumenta com esta devolução."
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

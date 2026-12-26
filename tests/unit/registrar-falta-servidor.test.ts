@@ -27,6 +27,7 @@ const estado = vi.hoisted(() => ({
   rpcs: [] as Array<{ nome: string; args: unknown }>,
   rpcsAdmin: [] as Array<{ nome: string; args: unknown }>,
   erroGravar: null as null | { message: string },
+  retido: 0 as number | null,
   valorMudouVezes: 0,
   respostaDesfazer: { ok: true, ja_desfeita: false, status: "confirmed" } as unknown,
   // o que a releitura do evento devolve depois de uma corrida perdida
@@ -110,6 +111,7 @@ function consulta(tabela: string) {
     });
   };
   if (tabela === "appointments") {
+    q.maybeSingle = devolve({ data: { id: AG, shop_id: LOJA, price: 80 }, error: null });
     q.single = devolve({
       data: {
         id: AG,
@@ -157,6 +159,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     // e a de concorrência rodam a função de verdade no banco local)
     rpc: async (nome: string, args: Record<string, unknown>) => {
       estado.rpcsAdmin.push({ nome, args });
+      if (nome === "brizu_sinal_do_atendimento") return { data: estado.retido, error: null };
       if (estado.erroGravar) return { data: null, error: estado.erroGravar };
       if (estado.valorMudouVezes > 0) {
         estado.valorMudouVezes -= 1;
@@ -217,7 +220,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-const { recordNoShow, faltasSemRegistro, desfazerFalta } =
+const { recordNoShow, previaDaFalta, faltasSemRegistro, desfazerFalta } =
   await import("@/lib/financeiro/revenue-protection.functions");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
@@ -234,6 +237,7 @@ const registrar = () =>
 
 beforeEach(() => {
   estado.status = "no_show";
+  estado.retido = 0;
   estado.membro = true;
   estado.erroMembro = null;
   estado.evento = null;
@@ -453,5 +457,34 @@ describe("recordNoShow (servidor decide e grava a cobrança da falta)", () => {
     estado.erroMembro = { message: "fora" };
     await expect(registrar()).rejects.toThrow(/conferir o acesso/);
     expect(estado.inseridos).toHaveLength(0);
+  });
+});
+
+describe("previaDaFalta: a conta com o valor já pago online", () => {
+  const ver = () =>
+    (previaDaFalta as unknown as Fn)({
+      data: { shopId: LOJA, appointmentId: AG },
+      context: {
+        userId: "usuario-1",
+        supabase: { rpc: async () => ({ data: true, error: null }) },
+      },
+    });
+
+  it.each([
+    ["sem sinal", 0, 0, 40],
+    ["o sinal cobre parte", 1550, 15.5, 24.5],
+    ["o sinal cobre tudo", 5000, 50, 0],
+  ])("%s", async (_caso, centavos, retido, amount) => {
+    estado.retido = centavos;
+    expect(await ver()).toMatchObject({ ok: true, percent: 50, valor: 40, retido, amount });
+    expect(estado.rpcsAdmin).toContainEqual({
+      nome: "brizu_sinal_do_atendimento",
+      args: { _appointment_id: AG },
+    });
+  });
+
+  it("sem conseguir ler o pago online, não inventa zero", async () => {
+    estado.retido = null;
+    await expect(ver()).rejects.toThrow("Não foi possível ler o valor pago online.");
   });
 });

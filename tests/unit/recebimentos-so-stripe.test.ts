@@ -10,8 +10,9 @@
  *    idempotência exige o mesmo corpo);
  *  - estorno de linha antiga WOOVI é recusado sem tocar no banco (antes virava
  *    "estorno pendente" sem nada ter sido pedido a ninguém);
+ *  - o LOCAL é recusado do mesmo jeito, até a 20261124003161;
  *  - estorno Stripe exige a chave do pedido (a reserva e a Stripe: B11.5, em
- *    estorno-stripe.test.ts); o LOCAL respeita o saldo e a corrida;
+ *    estorno-stripe.test.ts; a rota inteira, em rota-de-estorno.test.ts);
  *  - a chave Pix da subconta não é mais gravada.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,8 +25,6 @@ type Chamada = { tabela: string; op: string; args: unknown[] };
 const banco = {
   linhas: {} as Record<string, Record<string, unknown> | null>,
   chamadas: [] as Chamada[],
-  /** linhas que um UPDATE condicional encontra (0 = perdeu a corrida) */
-  linhasAtualizadas: 1,
   /** erro devolvido pelo maybeSingle (falha de leitura do banco) */
   erroLeitura: null as { message: string } | null,
 };
@@ -46,7 +45,7 @@ function construtor(tabela: string) {
       banco.erroLeitura
         ? { data: null, error: banco.erroLeitura }
         : {
-            data: Array.from({ length: banco.linhasAtualizadas }, () => ({ id: "x" })),
+            data: [{ id: "x" }],
             error: null,
           },
     ).then(ok, erro);
@@ -85,7 +84,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   banco.linhas = {};
   banco.chamadas = [];
-  banco.linhasAtualizadas = 1;
   banco.erroLeitura = null;
   process.env.STRIPE_SECRET_KEY = "sk_test_simulado";
   stripe.accountLinks.create.mockResolvedValue({ url: "https://connect.stripe.com/setup/e/x" });
@@ -245,7 +243,7 @@ describe("Estorno de linha antiga WOOVI", () => {
     expect(stripe.refunds.create).not.toHaveBeenCalled();
   });
 
-  it("estorno LOCAL continua registrado como devolvido", async () => {
+  it("LOCAL também, até a 20261124003161: devolver sem lançar no livro deixaria a receita a mais", async () => {
     banco.linhas.customer_payments = {
       id: PAGAMENTO,
       shop_id: LOJA,
@@ -257,75 +255,34 @@ describe("Estorno de linha antiga WOOVI", () => {
       created_at: "2026-11-01T10:00:00Z",
     };
     const { requestRefund } = await import("@/lib/financeiro/payments.server");
-    expect(await requestRefund(PAGAMENTO, undefined)).toEqual({ status: "REFUNDED" });
-    const upd = banco.chamadas.find((c) => c.tabela === "customer_payments" && c.op === "update");
-    expect(upd?.args[0]).toMatchObject({ refunded_cents: 5000, status: "REFUNDED" });
-  });
-
-  it("trava o saldo: a gravação é condicional ao valor já devolvido que foi lido", async () => {
-    banco.linhas.customer_payments = {
-      id: PAGAMENTO,
-      shop_id: LOJA,
-      amount_cents: 5000,
-      refunded_cents: 0,
-      status: "PAID",
-      provider: "LOCAL",
-      method: "LOCAL",
-      created_at: "2026-11-01T10:00:00Z",
-    };
-    const { requestRefund } = await import("@/lib/financeiro/payments.server");
-    await requestRefund(PAGAMENTO, 1000);
-    const i = banco.chamadas.findIndex(
-      (c) => c.tabela === "customer_payments" && c.op === "update",
-    );
-    expect(banco.chamadas[i + 2]).toMatchObject({ op: "eq", args: ["refunded_cents", 0] });
+    const pedido = { chave: "k1", requestedBy: "dona-1" };
+    for (const valor of [undefined, 1000])
+      await expect(requestRefund(PAGAMENTO, valor, pedido)).rejects.toThrow(
+        "PAYMENT_PROVIDER_NOT_SUPPORTED",
+      );
+    expect(banco.chamadas.filter((c) => c.op === "update" || c.op === "upsert")).toEqual([]);
+    expect(stripe.refunds.create).not.toHaveBeenCalled();
   });
 });
 
-describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
-  const linha = (extra: Record<string, unknown> = {}) => ({
-    id: PAGAMENTO,
-    shop_id: LOJA,
-    amount_cents: 5000,
-    refunded_cents: 3000,
-    status: "PARTIALLY_REFUNDED",
-    provider: "LOCAL",
-    method: "LOCAL",
-    created_at: "2026-11-01T10:00:00Z",
-    ...extra,
-  });
-
+describe("Estorno: Stripe sem chave e falhas de leitura", () => {
   it("Stripe sem chave do pedido: recusado antes de reservar ou chamar a Stripe", async () => {
     // o estorno Stripe com reserva (B11.5) é provado em estorno-stripe.test.ts
-    banco.linhas.customer_payments = linha({ provider: "STRIPE", provider_payment_id: "pi_1" });
+    banco.linhas.customer_payments = {
+      id: PAGAMENTO,
+      shop_id: LOJA,
+      amount_cents: 5000,
+      refunded_cents: 3000,
+      status: "PARTIALLY_REFUNDED",
+      provider: "STRIPE",
+      provider_payment_id: "pi_1",
+      method: "CARD",
+      created_at: "2026-11-01T10:00:00Z",
+    };
     const { requestRefund } = await import("@/lib/financeiro/payments.server");
     await expect(requestRefund(PAGAMENTO, 1000)).rejects.toThrow("IDEMPOTENCY_KEY_REQUIRED");
     expect(stripe.refunds.create).not.toHaveBeenCalled();
     expect(banco.chamadas.filter((c) => c.op === "update" || c.op === "upsert")).toEqual([]);
-  });
-
-  it("pedido acima do SALDO (não do valor cheio) é recusado", async () => {
-    banco.linhas.customer_payments = linha();
-    const { requestRefund } = await import("@/lib/financeiro/payments.server");
-    await expect(requestRefund(PAGAMENTO, 2500)).rejects.toThrow("INVALID_REFUND_AMOUNT");
-    expect(banco.chamadas.filter((c) => c.op === "update")).toEqual([]);
-  });
-
-  it("sem valor: registra o saldo restante e fecha como devolvido", async () => {
-    banco.linhas.customer_payments = linha();
-    const { requestRefund } = await import("@/lib/financeiro/payments.server");
-    expect(await requestRefund(PAGAMENTO, undefined)).toEqual({ status: "REFUNDED" });
-    const upd = banco.chamadas.find((c) => c.tabela === "customer_payments" && c.op === "update");
-    expect(upd?.args[0]).toMatchObject({ refunded_cents: 5000, status: "REFUNDED" });
-  });
-
-  it("outro registro gravou no meio: falha alto em vez de somar por cima", async () => {
-    banco.linhas.customer_payments = linha();
-    banco.linhasAtualizadas = 0;
-    const { requestRefund } = await import("@/lib/financeiro/payments.server");
-    await expect(requestRefund(PAGAMENTO, 1000)).rejects.toThrow(
-      "REFUND_PERSIST_FAILED:concurrent_refund",
-    );
   });
 
   it("falha de LEITURA do banco não vira 'pagamento inexistente'", async () => {
@@ -352,15 +309,6 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
     banco.erroLeitura = { message: "schema cache" };
     const { listPayments } = await import("@/lib/financeiro/payments.server");
     await expect(listPayments(LOJA, {})).rejects.toThrow("PAYMENT_LIST_READ_FAILED");
-  });
-
-  it("a rota responde 409 com código estável para provedor sem estorno", () => {
-    const rota = readFileSync(
-      resolve(process.cwd(), "src/routes/api/payments/$paymentId/refund.ts"),
-      "utf8",
-    );
-    expect(rota).toContain('msg === "PAYMENT_PROVIDER_NOT_SUPPORTED"');
-    expect(rota).toContain("refund_provider_not_supported");
   });
 });
 

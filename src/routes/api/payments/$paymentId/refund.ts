@@ -7,7 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-  assertShopOwner,
+  assertDonaDaLoja,
   badRequest,
   notFound,
   requireApiAuth,
@@ -28,10 +28,10 @@ export const Route = createFileRoute("/api/payments/$paymentId/refund")({
         const payments = await import("@/lib/financeiro/payments.server");
         const found = await payments.getPaymentRaw(params.paymentId);
         if (!found) throw notFound("payment_not_found");
-        // Reembolso mexe em dinheiro real: a RLS de payment_refunds e a RPC
-        // request_refund exigem o DONO. Antes, um membro `professional` conseguia
-        // criar reembolso + lançamento no ledger (reproduzido em transação revertida).
-        await assertShopOwner(ctx, found.shopId);
+        // Reembolso mexe em dinheiro real: só a dona ou a sócia (decisão da dona, 25/12).
+        // Antes, um membro `professional` conseguia criar reembolso + lançamento no
+        // ledger (reproduzido em transação revertida).
+        await assertDonaDaLoja(ctx, found.shopId);
 
         const body = await request
           .clone()

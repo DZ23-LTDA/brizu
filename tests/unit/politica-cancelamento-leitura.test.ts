@@ -158,6 +158,8 @@ describe("getCancellationPolicy é só leitura", () => {
       "20261124003035_brizu_duracao_zero_no_motor.sql",
       // recria as funções da agenda para o plano vencido encerrar o que existe; a tabela não muda
       "20261124003389_brizu_plano_vencido_encerra_o_que_existe.sql",
+      // recria brizu_gravar_evento_de_falta, que lê a política: DEFAULT de parâmetro e de sinal_retido_cents
+      "20261124003156_brizu_devolucao_e_valor_retido.sql",
       // enabled passa a nascer desligado
       A_2710,
     ];

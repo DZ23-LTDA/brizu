@@ -71,3 +71,42 @@ describe("ConfirmarFalta: prévia buscada uma vez por atendimento", () => {
     expect(previa.mock.calls[1]![0]).toEqual({ data: { shopId: "loja-a", appointmentId: "ag-2" } });
   });
 });
+
+describe("ConfirmarFalta: a conta com o valor já pago online", () => {
+  const abrir = (p: Record<string, unknown>) => {
+    previa.mockReset().mockResolvedValue({ ok: true, percent: 50, jaRegistrada: false, ...p });
+    render(
+      <ConfirmarFalta
+        alvo={{ shopId: "loja-a", appointmentId: "ag-1", descricao: "Ana" }}
+        onCancelar={() => {}}
+        onConfirmar={() => {}}
+      />,
+    );
+  };
+  const conta = () =>
+    [...document.querySelectorAll("dl > div")].map((d) =>
+      (d.textContent ?? "").replace(/\u00a0/g, " "),
+    );
+
+  it("mostra valor da falta, já pago e a cobrar", async () => {
+    abrir({ valor: 40, retido: 15.5, amount: 24.5 });
+    await screen.findByText(/A cobrança é feita depois/);
+    expect(conta()).toEqual([
+      "Valor da falta (50% do atendimento)R$ 40,00",
+      "Já pago online, fica com o estabelecimentoR$ 15,50",
+      "A cobrarR$ 24,50",
+    ]);
+  });
+
+  it("o sinal cobre a falta: diz que não há cobrança", async () => {
+    abrir({ valor: 40, retido: 50, amount: 0 });
+    await screen.findByText("O valor já pago cobre a falta: não há cobrança.");
+    expect(conta()[2]).toBe("A cobrarR$ 0,00");
+  });
+
+  it("política sem cobrança: diz que o valor pago fica", async () => {
+    abrir({ percent: 0, valor: 0, retido: 20, amount: 0 });
+    await screen.findByText(/Sem cobrança.*20,00 pagos online ficam com o estabelecimento/);
+    expect(conta()).toEqual([]);
+  });
+});

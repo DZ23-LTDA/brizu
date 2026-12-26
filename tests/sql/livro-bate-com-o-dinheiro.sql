@@ -1,0 +1,374 @@
+-- O livro bate com o dinheiro (migração 20261124003156). A regra, em QUALQUER ordem de passos:
+--
+--   receitas menos devoluções = o que ficou online + o que entrou no balcão
+--
+-- Sorteia sequências de pagar online, abrir a comanda, incluir, cancelar, faltar, desfazer a falta, reativar, concluir,
+-- fechar (com desconto), devolver online (confirma, falha, falha depois de confirmar) e ficar com o valor, pelas
+-- funções de verdade e com os papéis de verdade. A semente é fixa: a mesma rodada sempre sorteia o mesmo.
+-- Depois de CADA passo compara o livro com uma conta feita aqui, só com o que a pessoa fez; no fim, todo valor pendente
+-- recebe uma decisão, e a regra acima vale sem exceção. Quando reprova, diz a semente e os passos.
+--
+-- Pendente é o online que ainda não é receita de ninguém: o sinal de um atendimento em aberto, o que passou do preço (a
+-- devolver) e o que chegou depois de concluir ou cobrar, até a dona decidir.
+-- Fora do sorteio: pagamento que chega depois de cancelado ou de falta (20261124003310).
+-- Roda como supabase_admin, numa transação, e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
+BEGIN;
+
+CREATE FUNCTION pg_temp.como(_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', _uid, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL SESSION AUTHORIZATION authenticator';
+  EXECUTE 'SET LOCAL ROLE authenticated';
+END $f$;
+CREATE FUNCTION pg_temp.servidor() RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  EXECUTE 'SET LOCAL ROLE service_role';
+END $f$;
+CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid) ON COMMIT DROP;
+GRANT SELECT ON ids TO PUBLIC;
+CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$ SELECT id FROM ids WHERE nome = _n $f$;
+-- 0 a _n - 1, sempre o mesmo para a mesma chave
+CREATE FUNCTION pg_temp.sorteia(_chave text, _n integer) RETURNS integer LANGUAGE sql IMMUTABLE AS $f$
+  SELECT ((hashtextextended(_chave, 3156) & 2147483647) % _n)::integer
+$f$;
+CREATE FUNCTION pg_temp.livro() RETURNS integer LANGUAGE sql STABLE AS $f$
+  SELECT coalesce(sum(CASE f.kind WHEN 'income' THEN f.amount_cents ELSE -f.amount_cents END), 0)::integer
+    FROM public.finance_entries AS f WHERE f.shop_id = pg_temp.id('loja')
+$f$;
+CREATE TEMP TABLE feitos (passo text) ON COMMIT DROP;
+
+DO $$
+DECLARE
+  n text; v uuid; v_loja uuid;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  FOREACH n IN ARRAY ARRAY['dona', 'recepcao'] LOOP
+    v := gen_random_uuid();
+    INSERT INTO auth.users (id, email) VALUES (v, 'prova-livro-' || v || '@teste.invalid');
+    INSERT INTO ids VALUES (n, v);
+  END LOOP;
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (pg_temp.id('dona'), 'Prova Livro', 'prova-livro-' || gen_random_uuid(), now() + interval '10 days', 'America/Sao_Paulo')
+  RETURNING id INTO v_loja;
+  INSERT INTO ids VALUES ('loja', v_loja);
+  INSERT INTO public.shop_members (shop_id, user_id, role)
+  VALUES (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('recepcao'), 'reception') ON CONFLICT DO NOTHING;
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Prova', '61900000078') RETURNING id INTO v;
+  INSERT INTO ids VALUES ('cliente', v);
+  INSERT INTO public.professionals (shop_id, name) VALUES (v_loja, 'Ana Prova') RETURNING id INTO v;
+  INSERT INTO ids VALUES ('prof', v);
+  INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte Prova', 50, 30) RETURNING id INTO v;
+  INSERT INTO ids VALUES ('corte', v);
+  INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Barba Prova', 13, 30) RETURNING id INTO v;
+  INSERT INTO ids VALUES ('barba', v);
+  INSERT INTO public.products (shop_id, name, price_cents) VALUES (v_loja, 'Pomada Prova', 700) RETURNING id INTO v;
+  INSERT INTO ids VALUES ('pomada', v);
+  INSERT INTO public.cash_register_sessions (shop_id, opened_by, opening_amount_cents, status)
+  VALUES (v_loja, pg_temp.id('dona'), 1000, 'open');
+END $$;
+
+-- _roteiro: os passos na ordem dada (caso fixo). Sem ele, sorteia pela semente
+CREATE FUNCTION pg_temp.sequencia(_semente integer, _roteiro text[] DEFAULT NULL) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+  -- o que a pessoa fez, sem olhar o livro
+  v_situacao text := 'confirmed';      -- do atendimento
+  v_online integer := 0;               -- pago online menos devolvido
+  v_voltando integer := 0;             -- devoluções pedidas e sem resposta
+  v_balcao integer := 0;               -- cobrado no balcão pelo atendimento
+  v_avulso integer := 0;               -- vendas da comanda que não são o atendimento
+  -- a receita do atendimento: nenhuma, retido, conclusao, comanda ou mantido (só o que a dona decidiu manter)
+  v_receita text := 'nenhuma';
+  v_teto integer := 0;                 -- online que já foi reconhecido como receita
+  v_reconhecido integer := 0;          -- o mesmo, menos o que foi devolvido
+  v_cobrado boolean := false;          -- a comanda do atendimento já fechou (mesmo com 100% de desconto)
+  v_comanda text := 'nenhuma';         -- nenhuma, do_atendimento ou avulsa (só as abertas)
+  v_itens integer := 0; v_servico integer := 0; v_barbas integer := 0;
+  --
+  c_preco constant integer := 5000;
+  v_base integer := pg_temp.livro();
+  v_atend uuid := gen_random_uuid(); v_comanda_id uuid; v_pag uuid; v_id uuid;
+  v_inicio timestamptz := now() - interval '1 hour' - _semente * interval '2 minutes';
+  v_feito text := ''; v_passo text; v_arg integer; v_i integer := 0; v_total_passos integer;
+  v_valor integer; v_fora integer; v_total integer; v_saldo integer; v_falta_no_balcao integer; v_ok boolean; v_txt text;
+  r record; v_devido integer; v_acertando boolean := false; v_deu text;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.appointments (id, shop_id, client_id, professional_id, service_id, starts_at, ends_at, price, status)
+  VALUES (v_atend, pg_temp.id('loja'), pg_temp.id('cliente'), pg_temp.id('prof'), pg_temp.id('corte'),
+          v_inicio, v_inicio + interval '1 minute', c_preco / 100, 'confirmed');
+  SET LOCAL session_replication_role = origin;
+  v_total_passos := coalesce(cardinality(_roteiro), 8 + pg_temp.sorteia(_semente || ':quantos', 16));
+
+  LOOP
+    v_i := v_i + 1;
+    v_deu := NULL;
+    EXIT WHEN v_i > 60;
+    v_arg := pg_temp.sorteia(_semente || ':' || v_i || ':valor', 1000);
+    IF v_i <= v_total_passos THEN
+      v_passo := coalesce(split_part(_roteiro[v_i], ' ', 1), (ARRAY[
+        'pagar', 'pagar', 'abrir', 'abrir', 'produto', 'barba', 'cancelar', 'faltar', 'desfazer', 'reativar', 'reativar',
+        'concluir', 'fechar', 'fechar', 'produto', 'devolver', 'devolver', 'confirma', 'confirma', 'falha', 'falha', 'desfaz_devolucao',
+        'desfaz_devolucao', 'ficar', 'ficar', 'cancelar_e_devolver', 'cancelar_e_devolver'])[1 + pg_temp.sorteia(_semente || ':' || v_i, 27)]);
+      -- a devolução desfeita pela Stripe depois de confirmada é rara no sorteio: metade das confirmadas passa por ela
+      IF _roteiro IS NULL AND _semente % 2 = 0 AND v_feito LIKE '%confirma%' AND v_feito NOT LIKE '%desfaz_devolucao%' THEN
+        v_passo := 'desfaz_devolucao';
+      END IF;
+      IF split_part(_roteiro[v_i], ' ', 2) <> '' THEN v_arg := split_part(_roteiro[v_i], ' ', 2)::integer; END IF;
+    ELSE
+      -- o acerto: cada valor pendente recebe uma decisão, até não sobrar nenhum
+      v_acertando := true;
+      IF v_voltando > 0 THEN
+        v_passo := CASE WHEN v_arg % 2 = 0 THEN 'falha' ELSE 'confirma' END;
+      ELSIF EXISTS (SELECT 1 FROM public.customer_payment_refunds e JOIN public.customer_payments p ON p.id = e.payment_id
+                     WHERE p.appointment_id = v_atend AND e.status IN ('FAILED', 'CANCELED') AND e.conferida_em IS NULL) THEN
+        v_passo := 'ficar';
+      ELSIF v_situacao = 'confirmed' AND NOT v_cobrado THEN
+        v_passo := CASE WHEN v_arg % 2 = 0 THEN 'cancelar' ELSE 'concluir' END;
+      ELSIF v_comanda = 'avulsa' AND v_itens > 0 THEN
+        v_passo := 'fechar';
+      ELSIF v_online > v_reconhecido THEN
+        v_passo := 'devolver'; v_arg := 999;
+      ELSE
+        EXIT;
+      END IF;
+    END IF;
+
+    CASE v_passo
+    WHEN 'pagar' THEN
+      CONTINUE WHEN v_situacao IN ('canceled', 'no_show');
+      -- 1 a 60 reais: abaixo, igual e acima do preço
+      v_valor := CASE WHEN _roteiro IS NOT NULL THEN v_arg WHEN v_arg % 5 = 0 THEN c_preco ELSE 100 + v_arg * 6 END;
+      INSERT INTO public.customer_payments
+        (shop_id, appointment_id, client_id, amount_cents, deposit_amount_cents, method, status, provider, provider_payment_id)
+      VALUES (pg_temp.id('loja'), v_atend, pg_temp.id('cliente'), v_valor, 0, 'CARD', 'PAID', 'STRIPE',
+              'pi_prova' || replace(gen_random_uuid()::text, '-', ''));
+      v_online := v_online + v_valor;
+      v_deu := v_valor::text;
+
+    WHEN 'abrir' THEN
+      PERFORM pg_temp.como(pg_temp.id('recepcao'));
+      SELECT * INTO r FROM public.brizu_abrir_comanda_do_atendimento(pg_temp.id('loja'), v_atend);
+      RESET SESSION AUTHORIZATION;
+      CONTINUE WHEN r.situacao IS DISTINCT FROM 'nova';
+      -- uma aberta por vez: a avulsa que ficou para trás fecha antes, na conta do sorteio
+      IF v_comanda = 'avulsa' THEN
+        PERFORM pg_temp.como(pg_temp.id('recepcao'));
+        SELECT * INTO r FROM (SELECT f.ok, f.reason, r.comanda_id FROM public.dz23_close_comanda(pg_temp.id('loja'), v_comanda_id, 'pix', 0, NULL, NULL, 0) AS f) AS f;
+        RESET SESSION AUTHORIZATION;
+        IF r.ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: semente %: a avulsa não fechou (%) %', _semente, r.reason, v_feito; END IF;
+        v_avulso := v_avulso + v_itens;
+      END IF;
+      v_comanda := 'do_atendimento'; v_comanda_id := r.comanda_id;
+      v_itens := c_preco; v_servico := c_preco; v_barbas := 0;
+      v_deu := 'ok';
+
+    WHEN 'produto', 'barba' THEN
+      CONTINUE WHEN v_comanda = 'nenhuma';
+      PERFORM pg_temp.como(pg_temp.id('recepcao'));
+      INSERT INTO public.comanda_items (comanda_id, shop_id, kind, product_id, service_id, name, unit_price_cents, quantity, total_cents)
+      SELECT v_comanda_id, pg_temp.id('loja'), CASE v_passo WHEN 'barba' THEN 'service' ELSE 'product' END,
+             CASE v_passo WHEN 'barba' THEN NULL ELSE pg_temp.id('pomada') END,
+             CASE v_passo WHEN 'barba' THEN pg_temp.id('barba') END,
+             CASE v_passo WHEN 'barba' THEN 'Barba Prova' ELSE 'Pomada Prova' END, x, 1, x
+        FROM (SELECT CASE v_passo WHEN 'barba' THEN 1300 ELSE 700 END AS x) AS x;
+      RESET SESSION AUTHORIZATION;
+      v_itens := v_itens + CASE v_passo WHEN 'barba' THEN 1300 ELSE 700 END;
+      IF v_passo = 'barba' THEN v_barbas := v_barbas + 1; END IF;
+      v_deu := 'ok';
+
+    WHEN 'cancelar', 'faltar', 'cancelar_e_devolver' THEN
+      CONTINUE WHEN v_situacao <> 'confirmed';
+      IF v_passo = 'cancelar' THEN
+        PERFORM pg_temp.como(pg_temp.id('recepcao'));
+        SELECT x.ok INTO v_ok FROM public.cancel_appointment(v_atend, 'prova') AS x;
+      ELSIF v_passo = 'faltar' THEN
+        PERFORM pg_temp.como(pg_temp.id('recepcao'));
+        v_ok := (public.brizu_mudar_status_atendimento(v_atend, 'no_show') ->> 'ok')::boolean;
+      ELSE
+        SELECT p.id, p.amount_cents - p.refunded_cents INTO v_pag, v_valor FROM public.customer_payments AS p
+         WHERE p.appointment_id = v_atend AND p.amount_cents > p.refunded_cents
+           AND NOT EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id)
+         ORDER BY p.provider_payment_id LIMIT 1;
+        CONTINUE WHEN v_pag IS NULL;
+        PERFORM pg_temp.como(pg_temp.id('dona'));
+        v_ok := (public.brizu_cancelar_e_devolver(v_atend, v_pag, v_valor) ->> 'ok')::boolean;
+        IF v_ok THEN v_voltando := v_voltando + v_valor; END IF;
+        v_pag := NULL;
+      END IF;
+      RESET SESSION AUTHORIZATION;
+      IF v_ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: semente %: % recusado depois de %', _semente, v_passo, v_feito; END IF;
+      v_situacao := CASE v_passo WHEN 'faltar' THEN 'no_show' ELSE 'canceled' END;
+      -- o serviço do atendimento sai da comanda; o resto vira venda avulsa
+      IF v_comanda = 'do_atendimento' THEN
+        v_itens := v_itens - v_servico; v_servico := 0;
+        v_comanda := CASE WHEN v_itens > 0 THEN 'avulsa' ELSE 'nenhuma' END;
+      END IF;
+      -- o que ficou com a loja é receita
+      IF v_receita = 'nenhuma' AND v_online > v_voltando THEN
+        v_receita := 'retido'; v_teto := v_online - v_voltando; v_reconhecido := v_teto;
+      END IF;
+      v_deu := 'ok';
+
+    WHEN 'desfazer', 'reativar' THEN
+      CONTINUE WHEN v_situacao <> CASE v_passo WHEN 'desfazer' THEN 'no_show' ELSE 'canceled' END;
+      IF v_passo = 'desfazer' THEN
+        PERFORM pg_temp.como(pg_temp.id('dona'));
+        v_txt := public.brizu_desfazer_falta(v_atend, 'marcada por engano') ->> 'code';
+        RESET SESSION AUTHORIZATION;
+        IF v_txt IS NOT NULL THEN RAISE EXCEPTION 'FALHOU: semente %: desfazer recusado (%) depois de %', _semente, v_txt, v_feito; END IF;
+      ELSE
+        UPDATE public.appointments SET status = 'confirmed' WHERE id = v_atend;
+      END IF;
+      v_situacao := 'confirmed';
+      IF v_receita = 'retido' THEN v_receita := 'nenhuma'; v_teto := 0; v_reconhecido := 0; END IF;
+      v_deu := 'ok';
+
+    WHEN 'concluir' THEN
+      CONTINUE WHEN v_situacao <> 'confirmed';
+      PERFORM pg_temp.servidor();
+      PERFORM public.complete_appointment_with_consumption(v_atend, pg_temp.id('dona'));
+      RESET ROLE;
+      v_situacao := 'completed';
+      IF NOT v_cobrado THEN
+        v_receita := 'conclusao';
+        v_teto := least(v_online - v_voltando, c_preco); v_reconhecido := v_teto;
+        v_balcao := c_preco - v_teto;
+      END IF;
+      v_deu := 'ok';
+
+    WHEN 'fechar' THEN
+      CONTINUE WHEN v_comanda = 'nenhuma';
+      -- nada, uma parte, quase tudo ou tudo de desconto
+      v_valor := CASE WHEN _roteiro IS NOT NULL THEN v_arg
+        ELSE (ARRAY[0, 0, v_itens / 3, v_itens - 300, v_itens])[1 + v_arg % 5] END;
+      v_saldo := CASE WHEN v_comanda = 'do_atendimento' AND v_servico + v_barbas > 0 THEN v_online - v_voltando ELSE 0 END;
+      PERFORM pg_temp.como(pg_temp.id('recepcao'));
+      -- a tela manda o que leu, não o que esta conta espera
+      SELECT * INTO r FROM public.dz23_close_comanda(pg_temp.id('loja'), v_comanda_id, 'pix', v_valor, NULL, NULL,
+        coalesce((SELECT x.pago_cents FROM public.brizu_pago_online_da_comanda(pg_temp.id('loja'), v_comanda_id) AS x), 0));
+      RESET SESSION AUTHORIZATION;
+      IF r.ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: semente %: fechar recusado (%) depois de %', _semente, r.reason, v_feito; END IF;
+      v_total := v_itens - v_valor;
+      IF v_comanda = 'do_atendimento' THEN
+        -- a comanda assume a receita do atendimento: vale o que ela cobrou, e o online até esse total
+        v_teto := least(v_saldo, v_total); v_reconhecido := v_teto;
+        v_balcao := v_total - v_teto;
+        v_receita := CASE WHEN v_total > 0 THEN 'comanda' ELSE 'nenhuma' END;
+        v_cobrado := true;
+      ELSE
+        v_avulso := v_avulso + v_total;
+      END IF;
+      v_comanda := 'nenhuma'; v_itens := 0; v_servico := 0; v_barbas := 0;
+      v_deu := v_valor::text;
+
+    WHEN 'devolver' THEN
+      SELECT p.id, p.amount_cents - p.refunded_cents - coalesce((SELECT sum(e.amount_cents) FROM public.customer_payment_refunds e
+               WHERE e.payment_id = p.id AND e.status IN ('RESERVED', 'PENDING')), 0) AS saldo
+        INTO r FROM public.customer_payments AS p WHERE p.appointment_id = v_atend
+       ORDER BY 2 DESC, p.provider_payment_id LIMIT 1;
+      CONTINUE WHEN r.saldo IS NULL OR r.saldo <= 0;
+      v_valor := CASE WHEN _roteiro IS NOT NULL AND NOT v_acertando THEN v_arg WHEN v_arg % 3 = 0 THEN r.saldo
+        ELSE greatest(1, r.saldo * v_arg / 1000) END;
+      PERFORM pg_temp.servidor();
+      PERFORM public.brizu_reservar_estorno(r.id, v_valor, 'prova-livro-' || gen_random_uuid(), pg_temp.id('dona'), true);
+      RESET ROLE;
+      v_voltando := v_voltando + v_valor;
+      -- no acerto, a Stripe recusa: é o caso em que alguém precisa decidir
+      v_deu := v_valor::text;
+
+    WHEN 'confirma', 'falha', 'desfaz_devolucao' THEN
+      SELECT e.id, e.amount_cents, e.stripe_refund_id, p.provider_payment_id INTO r
+        FROM public.customer_payment_refunds AS e JOIN public.customer_payments AS p ON p.id = e.payment_id
+       WHERE p.appointment_id = v_atend
+         AND e.status = CASE v_passo WHEN 'desfaz_devolucao' THEN 'SUCCEEDED' ELSE 'RESERVED' END
+       ORDER BY e.amount_cents, e.idempotency_key LIMIT 1;
+      CONTINUE WHEN NOT FOUND;
+      v_txt := CASE v_passo WHEN 'confirma' THEN 'succeeded' WHEN 'falha' THEN 'nao_criado' ELSE 'failed' END;
+      PERFORM pg_temp.servidor();
+      PERFORM public.brizu_aplicar_estorno(r.id, CASE WHEN v_passo <> 'falha' THEN 're_' || replace(r.id::text, '-', '') END,
+        v_txt, NULL, NULL, CASE WHEN v_passo <> 'falha' THEN r.provider_payment_id END);
+      RESET ROLE;
+      IF v_passo = 'desfaz_devolucao' THEN
+        v_online := v_online + r.amount_cents;
+      ELSE
+        v_voltando := v_voltando - r.amount_cents;
+        IF v_passo = 'confirma' THEN v_online := v_online - r.amount_cents; END IF;
+      END IF;
+      v_devido := 0;
+      IF v_receita <> 'nenhuma' THEN v_reconhecido := least(v_teto, v_online); v_devido := v_teto - v_reconhecido; END IF;
+      -- não saiu, num cancelado ou falta: ficou com a loja, é receita
+      IF v_passo <> 'confirma' AND v_situacao IN ('canceled', 'no_show') AND v_receita IN ('nenhuma', 'retido')
+         AND v_online - v_voltando + v_devido > v_teto THEN
+        v_receita := 'retido'; v_teto := v_online - v_voltando + v_devido; v_reconhecido := v_teto - v_devido;
+      END IF;
+      v_deu := r.amount_cents::text;
+
+    WHEN 'ficar' THEN
+      SELECT e.id, e.amount_cents INTO r
+        FROM public.customer_payment_refunds AS e JOIN public.customer_payments AS p ON p.id = e.payment_id
+       WHERE p.appointment_id = v_atend AND e.status IN ('FAILED', 'CANCELED') AND e.conferida_em IS NULL
+       ORDER BY e.amount_cents, e.idempotency_key LIMIT 1;
+      CONTINUE WHEN NOT FOUND;
+      PERFORM pg_temp.como(pg_temp.id('dona'));
+      SELECT public.brizu_ficar_com_o_valor(r.id) INTO v_ok;
+      RESET SESSION AUTHORIZATION;
+      IF v_ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: semente %: ficar recusado depois de %', _semente, v_feito; END IF;
+      -- o sinal de um atendimento em aberto continua sinal; o resto que ninguém reconheceu vira receita
+      IF v_receita <> 'nenhuma' OR v_cobrado THEN
+        v_fora := greatest(least(r.amount_cents, v_online - v_voltando - v_reconhecido), 0);
+        IF v_fora > 0 AND v_receita = 'nenhuma' THEN v_receita := 'mantido'; END IF;
+        v_teto := v_teto + v_fora; v_reconhecido := v_reconhecido + v_fora;
+        -- concluído sem comanda: o preço foi pago online, e não no balcão como o livro supunha
+        IF v_receita = 'conclusao' THEN v_balcao := v_balcao - least(v_fora, v_balcao); END IF;
+      END IF;
+      v_deu := r.amount_cents::text;
+    END CASE;
+
+    v_feito := v_feito || v_passo || ' ' || coalesce(v_deu, '-') || ', ';
+    INSERT INTO feitos VALUES (v_passo);
+    IF pg_temp.livro() - v_base <> v_balcao + v_avulso + v_reconhecido THEN
+      RAISE EXCEPTION 'FALHOU: semente %, depois de: %o livro tem %, e o esperado é % (balcão % + avulso % + online %; pendente %)',
+        _semente, v_feito, pg_temp.livro() - v_base, v_balcao + v_avulso + v_reconhecido, v_balcao, v_avulso, v_reconhecido,
+        v_online - v_reconhecido;
+    END IF;
+  END LOOP;
+
+  -- a regra inteira, sem o que esta prova sabe sobre reconhecer: só o dinheiro
+  IF v_i > 60 THEN RAISE EXCEPTION 'FALHOU: semente %: o acerto não terminou: %', _semente, v_feito; END IF;
+  SELECT coalesce(sum(p.amount_cents - p.refunded_cents), 0) INTO v_online FROM public.customer_payments AS p WHERE p.appointment_id = v_atend;
+  IF pg_temp.livro() - v_base <> v_online + v_balcao + v_avulso THEN
+    RAISE EXCEPTION 'FALHOU: semente %, acertado tudo (%): o livro tem %, ficou online % e entrou no balcão %',
+      _semente, v_feito, pg_temp.livro() - v_base, v_online, v_balcao + v_avulso;
+  END IF;
+END $f$;
+
+-- os dois casos do ataque de 26/12, na ordem em que foram achados
+DO $$
+BEGIN
+  PERFORM pg_temp.sequencia(100001, ARRAY['pagar 2000', 'abrir', 'produto', 'cancelar', 'fechar 700']);
+  PERFORM pg_temp.sequencia(100002, ARRAY['pagar 2000', 'abrir', 'produto', 'cancelar', 'fechar 400']);
+  PERFORM pg_temp.sequencia(100003, ARRAY['pagar 2000', 'abrir', 'barba', 'faltar', 'fechar 1300']);
+  PERFORM pg_temp.sequencia(100004, ARRAY['concluir', 'pagar 5000', 'devolver 5000', 'falha', 'ficar']);
+  PERFORM pg_temp.sequencia(100005, ARRAY['pagar 2000', 'abrir', 'fechar 5000', 'devolver 2000', 'falha', 'ficar']);
+END $$;
+
+DO $$
+DECLARE v_pouco text;
+BEGIN
+  FOR i IN 1..150 LOOP
+    PERFORM pg_temp.sequencia(i);
+  END LOOP;
+  RAISE NOTICE 'passos: %', (SELECT string_agg(passo || '=' || n, ' ' ORDER BY passo) FROM (SELECT passo, count(*) AS n FROM feitos GROUP BY passo) AS x);
+  -- a prova só vale se cada passo aconteceu de verdade (nenhum foi sempre pulado)
+  SELECT string_agg(p || '=' || (SELECT count(*) FROM feitos WHERE passo = p), ' ') INTO v_pouco
+    FROM unnest(ARRAY['pagar', 'abrir', 'produto', 'barba', 'cancelar', 'faltar', 'desfazer', 'reativar', 'concluir', 'fechar',
+                      'devolver', 'confirma', 'falha', 'desfaz_devolucao', 'ficar', 'cancelar_e_devolver']) AS p
+   WHERE (SELECT count(*) FROM feitos WHERE passo = p) < 5;
+  IF v_pouco IS NOT NULL THEN
+    RAISE EXCEPTION 'FALHOU: o sorteio quase não passou por: %', v_pouco;
+  END IF;
+END $$;
+
+ROLLBACK;

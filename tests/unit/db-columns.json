@@ -292,6 +292,7 @@
 "service_id",
 "service_value",
 "shop_id",
+"sinal_retido_cents",
 "stripe_error",
 "stripe_payment_intent_id",
 "updated_at"
@@ -1082,6 +1083,7 @@
 "created_at",
 "created_by",
 "description",
+"devolve_receita_id",
 "entry_date",
 "id",
 "kind",

@@ -276,15 +276,15 @@
       "item": 1,
       "rodada": 2,
       "prova": "servidor",
-      "regra": "Devolver o valor pago online junto com o cancelamento, num pedido só (setAppointmentStatusServer com devolver): só a dona principal, como na rota de estorno. Os demais são recusados antes de cancelar.",
-      "permitido": ["dona"]
+      "regra": "Devolver o valor pago online junto com o cancelamento, num pedido só (setAppointmentStatusServer com devolver, brizu_cancelar_e_devolver): a dona e a sócia (brizu_dona_da_loja), como na rota de estorno. Os demais são recusados antes de cancelar.",
+      "permitido": ["dona", "dona_socia"]
     },
     {
       "acao": "ver_valor_pago_online_do_proprio",
       "item": 1,
       "rodada": 2,
       "prova": "servidor",
-      "regra": "Quem cancela precisa saber se há valor pago online: a gestão, a recepção e o profissional no próprio atendimento leem só o saldo (pagoDoAtendimento, src/lib/financeiro/pago-no-cancelamento.functions.ts). O id do pagamento vai só para a dona principal.",
+      "regra": "Quem cancela precisa saber se há valor pago online: a gestão, a recepção e o profissional no próprio atendimento leem só o saldo (pagoDoAtendimento, src/lib/financeiro/pago-no-cancelamento.functions.ts). O id do pagamento vai só para a dona e a sócia, que podem devolver.",
       "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
     },
     {
@@ -300,9 +300,27 @@
       "item": 1,
       "rodada": 2,
       "prova": "declarada",
-      "provado_em": ["tests/unit/payments-authz.test.ts"],
-      "regra": "Regra vigente da rota de estorno (assertShopOwner, is_shop_primary_owner), declarada sem mudança: só a dona principal devolve. A caixa de cancelar só oferece 'Cancelar e devolver' a ela.",
-      "permitido": ["dona"]
+      "provado_em": ["tests/unit/payments-authz.test.ts", "tests/sql/devolucao-e-valor-retido.sql"],
+      "regra": "A rota de estorno (assertDonaDaLoja, brizu_dona_da_loja): a dona e a sócia devolvem (decisão da dona, 25/12). Admin, gerente, recepção, profissional e ex-dona não. A caixa de cancelar só oferece 'Cancelar e devolver' às duas.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_devolucao_que_falhou",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolucao-e-valor-retido.sql"],
+      "regra": "O aviso de devolução online que falhou, com o dinheiro ainda no estabelecimento (brizu_devolucoes_que_falharam, is_shop_manager): a gestão. A recepção e o profissional não veem.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ficar_com_o_valor_que_falhou",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolucao-e-valor-retido.sql"],
+      "regra": "Decidir não refazer uma devolução que falhou (brizu_ficar_com_o_valor, brizu_dona_da_loja): as mesmas duas que devolvem, a dona e a sócia.",
+      "permitido": ["dona", "dona_socia"]
     },
     {
       "acao": "marcar_conversa_como_lida",

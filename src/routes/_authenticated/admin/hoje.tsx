@@ -46,7 +46,9 @@ import {
   avisarComandaAberta,
 } from "@/lib/financeiro/devolver-no-cancelamento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
+import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
+import { DevolucoesQueFalharam } from "@/components/agenda/devolucoes-que-falharam";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_SESSAO_VENCIDA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -258,6 +260,7 @@ function TodayOperationalPage() {
 
       {/* varredura da LOJA (não só de hoje nem depende da lista ter carregado) */}
       <FaltasSemRegistro shopId={shop?.id ?? null} fuso={fuso} atualizacao={appts} />
+      <DevolucoesQueFalharam shopId={shop?.id ?? null} fuso={fuso} atualizacao={appts} />
 
       {falhou ? (
         <AvisoDeErro
@@ -390,7 +393,11 @@ function mensagemDoStatus(code: string): string {
               ? MENSAGEM_CLIENTE_JA_CHEGOU
               : code === "SESSION_EXPIRED"
                 ? MENSAGEM_SESSAO_EXPIRADA
-                : "Não foi possível atualizar o atendimento.";
+                : code === "PAYMENT_CHANGED"
+                  ? TEXTOS_DO_PAGO.valorMudou
+                  : code === "REFUND_ALREADY_REQUESTED"
+                    ? TEXTOS_DO_PAGO.devolucaoJaPedida
+                    : "Não foi possível atualizar o atendimento.";
 }
 
 function ApptOperationalCard({

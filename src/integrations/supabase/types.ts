@@ -1202,6 +1202,7 @@ export type Database = {
           service_id: string | null
           service_value: number
           shop_id: string
+          sinal_retido_cents: number
           stripe_error: string | null
           stripe_payment_intent_id: string | null
           updated_at: string
@@ -1228,6 +1229,7 @@ export type Database = {
           service_id?: string | null
           service_value?: number
           shop_id: string
+          sinal_retido_cents?: number
           stripe_error?: string | null
           stripe_payment_intent_id?: string | null
           updated_at?: string
@@ -1253,6 +1255,7 @@ export type Database = {
           service_id?: string | null
           service_value?: number
           shop_id?: string
+          sinal_retido_cents?: number
           stripe_error?: string | null
           stripe_payment_intent_id?: string | null
           updated_at?: string
@@ -5227,6 +5230,8 @@ export type Database = {
       customer_payment_refunds: {
         Row: {
           amount_cents: number
+          conferida_em: string | null
+          conferida_por: string | null
           created_at: string
           failure_reason: string | null
           id: string
@@ -5242,6 +5247,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_cents: number
+          conferida_em?: string | null
+          conferida_por?: string | null
           created_at?: string
           failure_reason?: string | null
           id?: string
@@ -5256,6 +5263,8 @@ export type Database = {
         }
         Update: {
           amount_cents?: number
+          conferida_em?: string | null
+          conferida_por?: string | null
           created_at?: string
           failure_reason?: string | null
           id?: string
@@ -6058,6 +6067,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string | null
+          devolve_receita_id: string | null
           entry_date: string
           external_ref: string | null
           id: string
@@ -6078,6 +6088,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          devolve_receita_id?: string | null
           entry_date?: string
           external_ref?: string | null
           id?: string
@@ -6097,6 +6108,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          devolve_receita_id?: string | null
           entry_date?: string
           external_ref?: string | null
           id?: string
@@ -6112,6 +6124,13 @@ export type Database = {
             columns: ["client_package_id"]
             isOneToOne: false
             referencedRelation: "client_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_entries_devolve_receita_id_fkey"
+            columns: ["devolve_receita_id"]
+            isOneToOne: false
+            referencedRelation: "finance_entries"
             referencedColumns: ["id"]
           },
           {
@@ -16629,6 +16648,14 @@ export type Database = {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
       }
+      brizu_cancelar_e_devolver: {
+        Args: {
+          _appointment_id: string
+          _payment_id: string
+          _saldo_cents: number
+        }
+        Returns: Json
+      }
       brizu_cancelar_pelo_checkin: {
         Args: { _token: string }
         Returns: string
@@ -16707,6 +16734,10 @@ export type Database = {
           _serie_id: string
         }
         Returns: Json
+      }
+      brizu_ficar_com_o_valor: {
+        Args: { _estorno_id: string }
+        Returns: boolean
       }
       brizu_ficha_corrigir_telefone: {
         Args: { _ficha: string; _telefone: string }
@@ -17080,6 +17111,20 @@ export type Database = {
         Args: { _appointment_id: string; _motivo: string }
         Returns: Json
       }
+      brizu_devolucoes_que_falharam: {
+        Args: { _shop_id: string }
+        Returns: {
+          atendimento_id: string | null
+          cliente: string | null
+          estorno_id: string
+          fora_do_livro_cents: number
+          inicio: string | null
+          pagamento_id: string
+          pode_devolver: boolean
+          situacao: string | null
+          valor_cents: number
+        }[]
+      }
       brizu_devolver_ao_ar: {
         Args: { _medida: string; _shop_id: string }
         Returns: undefined
@@ -17206,6 +17251,10 @@ export type Database = {
         Returns: number
       }
       brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
+      brizu_sinal_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: number
+      }
       brizu_sitemap_do_marketplace: {
         Args: {
           _maximo_de_lugares: number

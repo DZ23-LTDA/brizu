@@ -1,25 +1,17 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import type { Devolucao, SituacaoDaDevolucao } from "@/lib/financeiro/devolver-no-cancelamento";
 import { logger } from "@/lib/infra/logger";
-import { pagoComSaldo } from "@/lib/financeiro/pago-no-cancelamento.server";
 
 /**
- * Segunda metade de "Cancelar e devolver", no MESMO pedido que cancelou: fechar a aba não perde a
- * devolução. Quem chama já conferiu a dona principal e acabou de cancelar. O pagamento tem de ser o
- * deste atendimento, nunca o id que o navegador mandou sem conferir. A chave é do atendimento com o
- * pagamento: pedido repetido cai na mesma reserva e não devolve duas vezes. Falha não desfaz o
- * cancelamento: fica no log com o atendimento, e o botão Estornar continua lá.
- * Residual: o servidor cair entre o cancelamento e a reserva do estorno.
+ * Pede à Stripe a devolução que brizu_cancelar_e_devolver (20261124003156) já reservou junto com o
+ * cancelamento. A chave é a MESMA que o banco grava (`<pagamento>:cancelamento:<atendimento>:<pagamento>`,
+ * com o prefixo posto por estornoStripe): cai na mesma reserva e não devolve duas vezes. Sem resposta, a
+ * reserva fica aberta e a varredura conclui (conciliarReservasAbertas).
  */
 export async function devolverDoCancelado(
-  admin: SupabaseClient<Database>,
   alvo: { shopId: string; appointmentId: string; userId: string },
   devolucao: Devolucao,
 ): Promise<SituacaoDaDevolucao> {
   try {
-    const pago = await pagoComSaldo(admin, alvo.shopId, alvo.appointmentId);
-    if (pago?.id !== devolucao.pagamentoId) throw new Error("PAYMENT_NOT_REFUNDABLE");
     const { requestRefund } = await import("@/lib/financeiro/payments.server");
     const r = await requestRefund(devolucao.pagamentoId, devolucao.saldoCentavos, {
       chave: `cancelamento:${alvo.appointmentId}:${devolucao.pagamentoId}`,

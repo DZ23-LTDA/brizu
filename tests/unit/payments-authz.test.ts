@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { origemDoSite } from "@/lib/config/publico";
+import { assertDonaDaLoja } from "@/lib/conta/auth-api.server";
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), "utf8");
 
@@ -18,8 +19,9 @@ const OWNER_ONLY_PAYMENT_ROUTES = [
   "src/routes/api/shops/$shopId/payments/settings.ts",
   "src/routes/api/shops/$shopId/payments/stripe/onboarding.ts",
   "src/routes/api/payments/$paymentId.ts",
-  "src/routes/api/payments/$paymentId/refund.ts",
 ];
+/** Devolver é da dona ou da sócia (assertDonaDaLoja; decisão da dona, 25/12); nunca por membresia. */
+const ROTA_DE_ESTORNO = "src/routes/api/payments/$paymentId/refund.ts";
 
 describe("PAYMENTS_AUTHZ — recebimentos são OWNER-only", () => {
   it("nenhuma rota de recebimento autoriza por membresia", () => {
@@ -30,16 +32,18 @@ describe("PAYMENTS_AUTHZ — recebimentos são OWNER-only", () => {
         /await assertShopMember/,
       );
     }
+    expect(read(ROTA_DE_ESTORNO)).not.toMatch(/assertShopMember/);
   });
 
   it("IDOR=0 — detalhe e estorno autorizam contra a loja DA LINHA", () => {
-    for (const route of [
-      "src/routes/api/payments/$paymentId.ts",
-      "src/routes/api/payments/$paymentId/refund.ts",
-    ]) {
+    const regua = {
+      "src/routes/api/payments/$paymentId.ts": /assertShopOwner\(ctx, found\.shopId\)/,
+      [ROTA_DE_ESTORNO]: /assertDonaDaLoja\(ctx, found\.shopId\)/,
+    };
+    for (const [route, esperada] of Object.entries(regua)) {
       const src = read(route);
       expect(src).toMatch(/getPaymentRaw\(params\.paymentId\)/);
-      expect(src).toMatch(/assertShopOwner\(ctx, found\.shopId\)/);
+      expect(src).toMatch(esperada);
     }
   });
 });
@@ -162,5 +166,40 @@ describe("NO_SHOW — a falta é um fato que acontece uma vez", () => {
 
   it("cobrança feita e estado não gravado falha ALTO, não em silêncio", () => {
     expect(cobranca).toContain("NO_SHOW_STATE_PERSIST_FAILED");
+  });
+});
+
+describe("devolver dinheiro ao cliente: a dona ou a sócia", () => {
+  const LOJA = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const ctx = (resposta: { data: unknown; error: unknown }) => {
+    const rpc = vi.fn(async () => resposta);
+    return {
+      rpc,
+      ctx: { userId: "u-1", supabase: { rpc } } as unknown as Parameters<
+        typeof assertDonaDaLoja
+      >[0],
+    };
+  };
+
+  it("pergunta ao banco pela régua da dona ou sócia, com a pessoa da sessão", async () => {
+    const c = ctx({ data: true, error: null });
+    await expect(assertDonaDaLoja(c.ctx, LOJA)).resolves.toBeUndefined();
+    expect(c.rpc).toHaveBeenCalledWith("brizu_dona_da_loja", { _shop_id: LOJA, _user_id: "u-1" });
+  });
+
+  it.each([
+    ["não é", { data: false, error: null }],
+    ["sem resposta", { data: null, error: null }],
+    ["banco falhou", { data: true, error: { message: "x" } }],
+  ])("%s: recusa", async (_caso, resposta) => {
+    await expect(assertDonaDaLoja(ctx(resposta).ctx, LOJA)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("a rota de estorno confere antes de ler o pedido e de chamar a Stripe", () => {
+    const rota = read(ROTA_DE_ESTORNO);
+    const conferencia = rota.indexOf("await assertDonaDaLoja(ctx, found.shopId)");
+    expect(conferencia).toBeGreaterThan(0);
+    expect(conferencia).toBeLessThan(rota.indexOf("payments.requestRefund("));
+    expect(rota).not.toContain("assertShopOwner");
   });
 });

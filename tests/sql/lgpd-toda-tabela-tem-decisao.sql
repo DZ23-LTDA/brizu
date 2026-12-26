@@ -70,7 +70,7 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'public.brizu_historico_do_livro', '{feito_por}', 'so_id', NULL, 'histórico do caixa: quem fez'),
   ('apagar', 'public.cash_register_sessions', '{closed_by,opened_by}', 'so_id', NULL, 'caixa: quem abriu e fechou'),
   ('apagar', 'public.catalog_removal_requests', '{resolvido_por}', 'so_id', NULL, 'quem da plataforma resolveu; o contato do pedido vence em 6 meses'),
-  ('apagar', 'public.customer_payment_refunds', '{requested_by}', 'so_id', NULL, 'financeiro: quem pediu o estorno'),
+  ('apagar', 'public.customer_payment_refunds', '{conferida_por,requested_by}', 'so_id', NULL, 'financeiro: quem pediu o estorno e quem ficou com o valor'),
   ('apagar', 'public.financial_ledger_entries', '{recorded_by}', 'so_id', NULL, 'financeiro: quem registrou'),
   ('apagar', 'public.google_connect_invites', '{created_by}', 'so_id', NULL, 'convite de agenda: quem criou'),
   ('apagar', 'public.integration_providers', '{phone_ownership_verified_by}', 'so_id', NULL, 'integração do estabelecimento: quem conferiu'),

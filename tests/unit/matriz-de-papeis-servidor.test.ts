@@ -51,6 +51,8 @@ const estado = vi.hoisted(() => ({
   erroDosPagamentos: null as null | { message: string },
   logErro: vi.fn(),
   jaCancelado: false,
+  /** a chave do cancelamento já tinha uma reserva (criado = false) */
+  reservaAntiga: false,
   // a reserva do estorno por chave, como brizu_reservar_estorno: a mesma chave não devolve de novo
   devolvidos: new Map<string, number>(),
   estornoLanca: null as null | Error,
@@ -261,6 +263,22 @@ function sessao(papel: string) {
         estado.jaCancelado = true;
         return { data: [{ ok: true, error: ja ? "already_canceled" : null }], error: null };
       }
+      // brizu_cancelar_e_devolver com a MESMA regra do banco (a prova é tests/sql/devolucao-e-valor-retido.sql)
+      if (nome === "brizu_cancelar_e_devolver") {
+        if (args._appointment_id !== AP_PROPRIO || !DONA.has(papel))
+          return { data: { ok: false, code: "NAO_ENCONTRADO" }, error: null };
+        if (estado.jaCancelado) return { data: { ok: true, code: "JA_CANCELADO" }, error: null };
+        if (estado.reservaAntiga)
+          return { data: { ok: false, code: "DEVOLUCAO_JA_PEDIDA" }, error: null };
+        const pago = estado.pagamentos.find((p) => p.id === args._payment_id) as
+          | typeof PAGO
+          | undefined;
+        if (!pago || pago.amount_cents - pago.refunded_cents !== args._saldo_cents)
+          return { data: { ok: false, code: "VALOR_MUDOU" }, error: null };
+        estado.jaCancelado = true;
+        estado.efeitos.push("cancelou");
+        return { data: { ok: true }, error: null };
+      }
       if (nome === "dz23_can_write" || nome === "brizu_pode_encerrar")
         return { data: estado.podeEscrever, error: null };
       if (nome === "brizu_dona_da_loja")
@@ -273,8 +291,6 @@ function sessao(papel: string) {
           data: args._shop_id === LOJA && args._user_id === uid && EQUIPE.has(papel),
           error: null,
         };
-      if (nome === "is_shop_primary_owner")
-        return { data: args._shop_id === LOJA && args._user_id === USUARIO.dona, error: null };
       // o cliente do agendamento é a conta sem papel na loja
       if (nome === "eh_agendamento_do_usuario")
         return { data: args._client_id === "cli-1" && papel === "sem_papel", error: null };
@@ -496,6 +512,7 @@ beforeEach(() => {
   estado.envioLanca = false;
   estado.devolucaoFalha = false;
   estado.jaCancelado = false;
+  estado.reservaAntiga = false;
   estado.devolvidos.clear();
   estado.estornoLanca = null;
   estado.segurarEstorno = null;
@@ -734,10 +751,23 @@ describe("cancelar e devolver num pedido só", () => {
     );
   });
 
-  it("pagamento que não é deste atendimento não é devolvido", async () => {
+  it("pagamento de outro atendimento, ou valor diferente do que a pessoa leu: não cancela nem devolve", async () => {
     const outro = "77777777-7777-4777-8777-777777777777";
-    expect(await cancelarEDevolver("dona", outro)).toMatchObject({ devolucao: "falhou" });
-    expect(estado.efeitos).toEqual(["cancelou"]);
+    expect(await cancelarEDevolver("dona", outro)).toEqual({ ok: false, code: "PAYMENT_CHANGED" });
+    estado.pagamentos = [
+      { ...PAGO, id: PAGAMENTO, status: "PARTIALLY_REFUNDED", refunded_cents: 400 },
+    ];
+    expect(await cancelarEDevolver("dona_socia")).toEqual({ ok: false, code: "PAYMENT_CHANGED" });
+    expect(estado.efeitos).toEqual([]);
+  });
+
+  it("a reserva deste cancelamento já existia: não cancela, não pede à Stripe e diz por quê", async () => {
+    estado.reservaAntiga = true;
+    expect(await cancelarEDevolver("dona")).toEqual({
+      ok: false,
+      code: "REFUND_ALREADY_REQUESTED",
+    });
+    expect(estado.efeitos).toEqual([]);
   });
 
   it("diz se sobrou comanda aberta; a leitura que falha não esconde o cancelamento", async () => {
@@ -773,7 +803,7 @@ describe("cancelar e devolver num pedido só", () => {
 describe("valor pago online antes de cancelar", () => {
   const pedido = { shopId: LOJA, appointmentId: AP_PROPRIO };
 
-  it("o id do pagamento, que serve para estornar, vai só para a dona principal", async () => {
+  it("o id do pagamento, que serve para estornar, vai só para a dona e a sócia", async () => {
     estado.pagamentos = [PAGO];
     for (const papel of ["admin", "gerente", "recepcao", "profissional"]) {
       expect(await chamar(pagoDoAtendimento, pedido, papel), papel).toEqual({
@@ -781,10 +811,12 @@ describe("valor pago online antes de cancelar", () => {
         pago: { saldoCentavos: 1500, pagamentoId: null },
       });
     }
-    expect(await chamar(pagoDoAtendimento, pedido, "dona")).toEqual({
-      ok: true,
-      pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
-    });
+    for (const papel of ["dona", "dona_socia"]) {
+      expect(await chamar(pagoDoAtendimento, pedido, papel), papel).toEqual({
+        ok: true,
+        pago: { saldoCentavos: 1500, pagamentoId: "pag-1" },
+      });
+    }
   });
 
   it("o valor é o saldo ainda não devolvido; sem saldo não há pergunta", async () => {

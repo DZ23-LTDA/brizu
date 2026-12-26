@@ -105,6 +105,7 @@ import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
 import { RemarcarAtendimento } from "@/components/agenda/remarcar-atendimento";
 import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
+import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { HistoricoDoAtendimento } from "@/components/agenda/historico-do-atendimento";
 import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
 import { AbrirComanda } from "@/components/comandas/abrir-comanda";
@@ -951,7 +952,11 @@ function AgendaPage() {
                     ? MENSAGEM_CLIENTE_JA_CHEGOU
                     : result.code === "SESSION_EXPIRED"
                       ? MENSAGEM_SESSAO_EXPIRADA
-                      : "Não foi possível atualizar o atendimento.";
+                      : result.code === "PAYMENT_CHANGED"
+                        ? TEXTOS_DO_PAGO.valorMudou
+                        : result.code === "REFUND_ALREADY_REQUESTED"
+                          ? TEXTOS_DO_PAGO.devolucaoJaPedida
+                          : "Não foi possível atualizar o atendimento.";
       toast.error(message);
       focoAposAcaoRef.current = id;
       void load({ silencioso: true });
@@ -1849,7 +1854,7 @@ function ApptCard({
           ) : null}
           {mostrarPagamento ? (
             <div className="mt-2">
-              <PagamentoDoAgendamento appointmentId={a.id} />
+              <PagamentoDoAgendamento appointmentId={a.id} situacao={a.status} />
               <ComprovanteDaEquipe key={a.id} appointmentId={a.id} />
             </div>
           ) : null}

@@ -73,9 +73,9 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     expect(read("src/lib/atendimento/evolution.functions.ts")).toMatch(
       /requireOwner \? "is_shop_primary_owner" : "is_shop_manager"/,
     );
-    // estorno: só o proprietário real (assertShopOwner -> is_shop_primary_owner)
+    // estorno: só a dona ou a sócia (assertDonaDaLoja -> brizu_dona_da_loja, sem admin; decisão de 25/12)
     expect(read("src/routes/api/payments/$paymentId/refund.ts")).toMatch(
-      /await assertShopOwner\(ctx, found\.shopId\)/,
+      /await assertDonaDaLoja\(ctx, found\.shopId\)/,
     );
   });
 

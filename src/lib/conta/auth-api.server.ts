@@ -141,6 +141,16 @@ export async function assertShopOwner(ctx: ApiAuthContext, shopId: string): Prom
   if (!isOwner) throw forbidden();
 }
 
+/** Quem devolve dinheiro ao cliente: a dona ou a sócia (brizu_dona_da_loja). O resto do dinheiro segue assertShopOwner. */
+export async function assertDonaDaLoja(ctx: ApiAuthContext, shopId: string): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(shopId)) throw badRequest("invalid_shop_id");
+  const { data: ehDona, error } = await ctx.supabase.rpc("brizu_dona_da_loja", {
+    _shop_id: shopId,
+    _user_id: ctx.userId,
+  });
+  if (error || ehDona !== true) throw forbidden();
+}
+
 /*
  * assertEntitlement() foi REMOVIDA. Ela aplicava uma matriz de features por plano
  * que eu havia inventado a partir dos bullets da landing; o modelo comercial real

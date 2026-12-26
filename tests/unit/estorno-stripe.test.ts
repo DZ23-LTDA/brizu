@@ -58,7 +58,11 @@ function montar(reservas: Array<Record<string, unknown>> = []) {
           created_at: "2026-11-27T10:00:00Z",
         },
       ],
-      customer_payment_refunds: reservas,
+      // a chave é obrigatória no banco; o padrão é a de um pedido pela rota
+      customer_payment_refunds: reservas.map((r) => ({
+        idempotency_key: `${PAG}:pedido:k0`,
+        ...r,
+      })),
     },
     {
       gravar: true,
@@ -407,6 +411,124 @@ describe("B11.5 — conciliação de reservas sem resposta", () => {
     expect(chamadasRpc("brizu_aplicar_estorno")[0]).toMatchObject({
       _refund_id: "r-velha",
       _stripe_status: "nao_criado",
+    });
+  });
+
+  describe("devolução decidida junto com o cancelamento (brizu_cancelar_e_devolver)", () => {
+    const daDecisao = (created_at: string) => ({
+      id: "r-cancelado",
+      payment_id: PAG,
+      amount_cents: 2000,
+      status: "RESERVED",
+      stripe_refund_id: null,
+      created_at,
+      updated_at: velha,
+      idempotency_key: `${PAG}:cancelamento:ag-1:${PAG}`,
+    });
+    const varrer = async () =>
+      (await import("@/lib/financeiro/payments.server")).conciliarEstornosAbertos(10);
+
+    it("o servidor caiu antes de pedir: a varredura pede à Stripe, com a chave da reserva", async () => {
+      montar([daDecisao(velha)]);
+      expect(await varrer()).toEqual({ conciliados: 1, falhas: 0 });
+      expect(stripe.refunds.create).toHaveBeenCalledTimes(1);
+      expect(stripe.refunds.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payment_intent: "pi_1",
+          amount: 2000,
+          reverse_transfer: true,
+          refund_application_fee: true,
+          metadata: { brizu_estorno: "r-cancelado", brizu_pagamento: PAG },
+        }),
+        { idempotencyKey: "dz23_estorno_r-cancelado" },
+      );
+      expect(chamadasRpc("brizu_aplicar_estorno")).toMatchObject([
+        { _refund_id: "r-cancelado", _stripe_status: "succeeded" },
+      ]);
+    });
+
+    it("pedido recente ainda pode estar em voo: não repete", async () => {
+      montar([daDecisao(recente)]);
+      await varrer();
+      expect(stripe.refunds.create).not.toHaveBeenCalled();
+      expect(chamadasRpc("brizu_aplicar_estorno")).toEqual([]);
+    });
+
+    it("sem resposta: continua aberta para a próxima passada", async () => {
+      montar([daDecisao(velha)]);
+      stripe.refunds.create.mockRejectedValue(
+        Object.assign(new Error("ECONNRESET"), { type: "StripeConnectionError" }),
+      );
+      expect(await varrer()).toEqual({ conciliados: 0, falhas: 1 });
+      expect(chamadasRpc("brizu_aplicar_estorno")).toEqual([]);
+    });
+
+    it("a Stripe recusa: fecha, e o banco lança o valor que ficou", async () => {
+      montar([daDecisao(velha)]);
+      stripe.refunds.create.mockRejectedValue(
+        Object.assign(new Error("x"), { type: "StripeInvalidRequestError", statusCode: 400 }),
+      );
+      await varrer();
+      expect(stripe.refunds.list).toHaveBeenCalledTimes(2);
+      expect(chamadasRpc("brizu_aplicar_estorno")).toMatchObject([
+        { _refund_id: "r-cancelado", _stripe_status: "nao_criado", _failure_reason: "x" },
+      ]);
+    });
+
+    // a recusa não prova que nada saiu: o pedido pode ter chegado por outro caminho entre a lista e ele
+    describe("a Stripe recusa, e a lista é relida antes de fechar", () => {
+      const recusar = (releitura: Array<Record<string, unknown>> | Error) => {
+        montar([daDecisao(velha)]);
+        stripe.refunds.create.mockRejectedValue(
+          Object.assign(new Error("charge_already_refunded"), {
+            type: "StripeInvalidRequestError",
+            statusCode: 400,
+          }),
+        );
+        stripe.refunds.list.mockReturnValueOnce(listaStripe([])).mockImplementationOnce(() => {
+          if (releitura instanceof Error) throw releitura;
+          return listaStripe(releitura);
+        });
+      };
+
+      it("o estorno desta reserva está lá: aplica o que saiu, e nada vira valor retido", async () => {
+        recusar([
+          {
+            id: "re_x",
+            status: "succeeded",
+            amount: 2000,
+            payment_intent: "pi_1",
+            metadata: { brizu_estorno: "r-cancelado" },
+          },
+        ]);
+        await varrer();
+        expect(chamadasRpc("brizu_aplicar_estorno")).toMatchObject([
+          { _refund_id: "r-cancelado", _stripe_refund_id: "re_x", _stripe_status: "succeeded" },
+        ]);
+      });
+
+      it("há um estorno sem marca de mesmo valor: fica aberta, com alerta", async () => {
+        recusar([
+          { id: "re_y", status: "succeeded", amount: 2000, created: Math.floor(Date.now() / 1000) },
+        ]);
+        await varrer();
+        expect(chamadasRpc("brizu_aplicar_estorno")).toEqual([]);
+      });
+
+      it("a releitura falha: fica aberta para a próxima passada", async () => {
+        recusar(new Error("ECONNRESET"));
+        expect(await varrer()).toEqual({ conciliados: 0, falhas: 1 });
+        expect(chamadasRpc("brizu_aplicar_estorno")).toEqual([]);
+      });
+    });
+
+    it("o estorno automático do pago em cancelado tem outra chave e segue como antes", async () => {
+      montar([{ ...daDecisao(velha), idempotency_key: `${PAG}:auto:cancelamento:ag-1` }]);
+      await varrer();
+      expect(stripe.refunds.create).not.toHaveBeenCalled();
+      expect(chamadasRpc("brizu_aplicar_estorno")).toMatchObject([
+        { _refund_id: "r-cancelado", _stripe_status: "nao_criado" },
+      ]);
     });
   });
 

@@ -104,6 +104,13 @@
       "arquivo": "supabase/migrations/20261124002830_brizu_barrar_sessao_revogada.sql"
     }
   },
+  "brizu_cancelar_e_devolver": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
   "brizu_catalogo_atende_no_dia": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
@@ -295,6 +302,13 @@
       "arquivo": "src/lib/financeiro/comissoes.ts"
     }
   },
+  "brizu_devolucoes_que_falharam": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/devolucoes-que-falharam.tsx"
+    }
+  },
   "brizu_dona_da_loja": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -316,6 +330,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/agenda/expediente/feriados.functions.ts"
+    }
+  },
+  "brizu_ficar_com_o_valor": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/devolucoes-que-falharam.tsx"
     }
   },
   "brizu_ficha_corrigir_telefone": {

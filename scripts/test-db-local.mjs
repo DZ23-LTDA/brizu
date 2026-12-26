@@ -249,6 +249,15 @@ const USUARIO = new Map([
   ["tests/sql/receita-do-atendimento.sql", "supabase_admin"],
   // pago-online-na-comanda: o sinal desconta na comanda e fica fora do caixa (20261124003149)
   ["tests/sql/pago-online-na-comanda.sql", "supabase_admin"],
+  // devolucao-e-valor-retido: a devolução é despesa ligada à receita, e o que fica na falta ou no
+  // cancelamento vira receita (20261124003156)
+  ["tests/sql/devolucao-e-valor-retido.sql", "supabase_admin"],
+  // livro-bate-com-o-dinheiro: sequências sorteadas (semente fixa) de pagar, cobrar, cancelar, faltar,
+  // devolver e ficar com o valor; receitas menos devoluções = online que ficou + balcão (20261124003156)
+  ["tests/sql/livro-bate-com-o-dinheiro.sql", "supabase_admin"],
+  // quem-grava-no-livro: a lista comentada das funções que gravam em finance_entries. As guardas do
+  // livro confiam em função do banco (20261124003156), então função nova tem de passar por ali
+  ["tests/sql/quem-grava-no-livro.sql", "supabase_admin"],
   // limpeza-baldes-de-horarios: a rotina apaga só os contadores velhos do limite da
   // consulta de horários e é só do servidor (20261124002820)
   ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],

@@ -456,83 +456,13 @@ export async function requestRefund(
     throw new Error("PAYMENT_NOT_REFUNDABLE");
   }
 
-  if (transaction.provider === "STRIPE") {
-    if (!pedido?.chave) throw new Error("IDEMPOTENCY_KEY_REQUIRED");
-    return estornoStripe(paymentId, amountCents, pedido);
-  }
-  if (transaction.provider !== "LOCAL") {
-    /*
-     * Qualquer outro provedor (a Woovi saiu dos recebimentos em 2026-11-27) NÃO
-     * tem integração de estorno. Antes a linha WOOVI era marcada como estorno
-     * pendente sem nada ter sido pedido a ninguém, e cair no ramo LOCAL a marcaria
-     * como devolvida. Recusar: devolução fora daqui, feita à mão.
-     */
-    throw new Error("PAYMENT_PROVIDER_NOT_SUPPORTED");
-  }
-
   /*
-   * LOCAL: devolução registrada pelo estabelecimento, sem gateway. O limite é o
-   * SALDO não devolvido, não o valor cheio, e a gravação é condicional ao saldo
-   * lido: dois registros simultâneos não somam por cima um do outro.
+   * Só a Stripe devolve por aqui. A Woovi saiu dos recebimentos (2026-11-27), e o LOCAL fica fechado
+   * até a 20261124003161: marcar como devolvido sem lançar no livro deixaria a receita a mais.
    */
-  const ledger = await readRefundLedger(paymentId);
-  if (!ledger) throw new Error("PAYMENT_NOT_FOUND");
-  const saldo = ledger.amountCents - ledger.refundedCents;
-  if (saldo <= 0) throw new Error("PAYMENT_NOT_REFUNDABLE");
-  const refundCents = amountCents ?? saldo;
-  if (!Number.isInteger(refundCents) || refundCents <= 0 || refundCents > saldo) {
-    throw new Error("INVALID_REFUND_AMOUNT");
-  }
-  await markRefund(paymentId, ledger, refundCents);
-  return { status: "REFUNDED" };
-}
-
-type RefundLedger = {
-  amountCents: number;
-  refundedCents: number;
-};
-
-async function readRefundLedger(paymentId: string): Promise<RefundLedger | null> {
-  const { data, error } = await supabaseAdmin
-    .from("customer_payments")
-    .select("amount_cents, refunded_cents")
-    .eq("id", paymentId)
-    .maybeSingle();
-  // Falha de leitura NÃO é "pagamento inexistente": o operador concluiria que o
-  // recebimento sumiu.
-  if (error) throw new Error(`REFUND_LEDGER_READ_FAILED:${error.message}`);
-  if (!data) return null;
-  // refunded_cents é NOT NULL DEFAULT 0 no schema; o ?? 0 é só defesa.
-  const row = data as { amount_cents: number; refunded_cents: number | null };
-  return { amountCents: row.amount_cents, refundedCents: row.refunded_cents ?? 0 };
-}
-
-async function markRefund(
-  paymentId: string,
-  lido: RefundLedger,
-  refundCents: number,
-): Promise<void> {
-  const total = lido.refundedCents + refundCents;
-  const finalStatus = total >= lido.amountCents ? "REFUNDED" : "PARTIALLY_REFUNDED";
-  // Gravação CONDICIONAL ao saldo lido: quem perde a corrida falha alto.
-  const { data, error } = await supabaseAdmin
-    .from("customer_payments")
-    .update({ refunded_cents: total, status: finalStatus, updated_at: new Date().toISOString() })
-    .eq("id", paymentId)
-    .eq("refunded_cents", lido.refundedCents)
-    .select("id");
-  if (error) {
-    logger.error("[quest.payments] markRefund failed", error, { paymentId, refundCents });
-    throw new Error(`REFUND_PERSIST_FAILED:${error.message}`);
-  }
-  if (!data || (data as unknown[]).length === 0) {
-    logger.error("[quest.payments] markRefund perdeu a corrida: saldo mudou no meio", undefined, {
-      paymentId,
-      refundCents,
-      refundedLido: lido.refundedCents,
-    });
-    throw new Error("REFUND_PERSIST_FAILED:concurrent_refund");
-  }
+  if (transaction.provider !== "STRIPE") throw new Error("PAYMENT_PROVIDER_NOT_SUPPORTED");
+  if (!pedido?.chave) throw new Error("IDEMPOTENCY_KEY_REQUIRED");
+  return estornoStripe(paymentId, amountCents, pedido);
 }
 
 /* ----------------------- estorno Stripe (B11.5) ------------------------- */
@@ -550,7 +480,8 @@ async function markRefund(
  *     quando a Stripe confirma, uma vez; o webhook refund.* concilia o resto.
  * Reserva que ficou sem resposta da Stripe é conciliada antes da próxima: pela
  * lista de estornos do PaymentIntent (metadata.brizu_estorno); se a Stripe não
- * tem o estorno depois de ESTORNO_SEM_RESPOSTA_MS, a reserva fecha e libera o saldo.
+ * tem o estorno depois de ESTORNO_SEM_RESPOSTA_MS, a reserva fecha e libera o saldo
+ * (a de "Cancelar e devolver" é pedida de novo: a decisão já está gravada).
  */
 const ESTORNO_SEM_RESPOSTA_MS = 10 * 60 * 1000;
 
@@ -643,11 +574,31 @@ async function listarEstornos(
   return { porReserva, semMarca };
 }
 
-async function estornosNaStripe(
-  stripe: Stripe,
-  paymentIntent: string,
-): Promise<Map<string, Stripe.Refund>> {
-  return (await listarEstornos(stripe, paymentIntent)).porReserva;
+/**
+ * A Stripe recusou o pedido (400): a recusa sozinha não prova que nada saiu (ex.: "charge already
+ * refunded"). Relê a lista; sem ela, nada fecha.
+ */
+async function relerDepoisDaRecusa(stripe: Stripe, paymentIntent: string) {
+  try {
+    return await listarEstornos(stripe, paymentIntent);
+  } catch {
+    throw new Error("REFUND_PROVIDER_UNAVAILABLE");
+  }
+}
+
+/**
+ * Estorno SEM a marca do Brizu, de mesmo valor e criado depois da reserva (metadata apagada no
+ * painel): o dinheiro pode ter saído por ela.
+ */
+function suspeitoDaReserva(semMarca: Stripe.Refund[], a: ReservaAberta) {
+  return semMarca.find(
+    (x) =>
+      x.amount === a.amount_cents &&
+      x.status !== "failed" &&
+      x.status !== "canceled" &&
+      // criado no mesmo segundo da reserva ou depois (a Stripe grava em segundos)
+      x.created >= Math.floor(Date.parse(a.created_at) / 1000),
+  );
 }
 
 type ReservaAberta = {
@@ -656,7 +607,27 @@ type ReservaAberta = {
   status: string;
   stripe_refund_id: string | null;
   created_at: string;
+  idempotency_key: string;
 };
+
+/** Cria o estorno na Stripe para uma reserva. Repetir com a mesma reserva nunca cria outro. */
+function criarEstornoDaReserva(
+  stripe: Stripe,
+  reserva: { id: string; amount_cents: number },
+  paymentId: string,
+  paymentIntent: string,
+): Promise<Stripe.Refund> {
+  return stripe.refunds.create(
+    {
+      payment_intent: paymentIntent,
+      amount: reserva.amount_cents,
+      reverse_transfer: true,
+      refund_application_fee: true,
+      metadata: { brizu_estorno: reserva.id, brizu_pagamento: paymentId },
+    },
+    { idempotencyKey: `dz23_estorno_${reserva.id}` },
+  );
+}
 
 /**
  * Concilia reservas abertas do pagamento com o que a Stripe tem de fato.
@@ -671,7 +642,7 @@ async function conciliarReservasAbertas(
   const suspeitas = new Set<string>();
   const { data, error } = await supabaseAdmin
     .from("customer_payment_refunds")
-    .select("id, amount_cents, status, stripe_refund_id, created_at")
+    .select("id, amount_cents, status, stripe_refund_id, created_at, idempotency_key")
     .eq("payment_id", paymentId)
     .in("status", ["RESERVED", "PENDING"]);
   if (error) throw new Error(`REFUND_READ_FAILED:${error.message}`);
@@ -717,17 +688,38 @@ async function conciliarReservasAbertas(
       !a.stripe_refund_id &&
       Date.now() - Date.parse(a.created_at) > ESTORNO_SEM_RESPOSTA_MS
     ) {
-      // Ausência na lista só prova algo se não houver estorno SEM a marca do Brizu
-      // de mesmo valor criado depois da reserva (metadata apagada no painel): nesse
-      // caso o dinheiro pode ter saído por esta reserva. Fica aberta, com alerta.
-      const suspeito = semMarca.find(
-        (x) =>
-          x.amount === a.amount_cents &&
-          x.status !== "failed" &&
-          x.status !== "canceled" &&
-          // criado no mesmo segundo da reserva ou depois (a Stripe grava em segundos)
-          x.created >= Math.floor(Date.parse(a.created_at) / 1000),
-      );
+      // Ausência na lista só prova algo se não houver estorno suspeito: nesse caso, fica aberta, com alerta
+      let suspeito = suspeitoDaReserva(semMarca, a);
+      let motivo = "nao_criado_na_stripe";
+      if (!suspeito && a.idempotency_key.startsWith(`${paymentId}:cancelamento:`)) {
+        // "Cancelar e devolver" já é decisão gravada com o cancelamento (brizu_cancelar_e_devolver): conclui,
+        // não libera. Só a recusa da Stripe a este pedido fecha a reserva; sem resposta, a próxima passada tenta
+        try {
+          const criado = await criarEstornoDaReserva(stripe, a, paymentId, paymentIntent);
+          await aplicarEstadoDoEstorno(a.id, estadoDoRefund(criado));
+          continue;
+        } catch (e) {
+          if (!recusaDaStripe(e)) {
+            logger.error("[quest.payments] devolução de um cancelado sem resposta da Stripe", e, {
+              paymentId,
+              reserva: a.id,
+            });
+            throw new Error("REFUND_PROVIDER_UNAVAILABLE");
+          }
+          logger.error("[quest.payments] ALERTA: a Stripe recusou a devolução de um cancelado", e, {
+            paymentId,
+            reserva: a.id,
+          });
+          motivo = motivoDaRecusa(e);
+        }
+        const relida = await relerDepoisDaRecusa(stripe, paymentIntent);
+        const saiu = relida.porReserva.get(a.id);
+        if (saiu) {
+          await aplicarEstadoDoEstorno(a.id, estadoDoRefund(saiu));
+          continue;
+        }
+        suspeito = suspeitoDaReserva(relida.semMarca, a);
+      }
       if (suspeito) {
         logger.error(
           "[quest.payments] ALERTA: reserva sem resposta e estorno sem marca de mesmo valor",
@@ -742,7 +734,7 @@ async function conciliarReservasAbertas(
         stripeRefundId: null,
         status: "nao_criado",
         amountCents: null,
-        motivo: "nao_criado_na_stripe",
+        motivo,
         paymentIntent: null,
       });
     }
@@ -758,6 +750,9 @@ function recusaDaStripe(e: unknown): boolean {
   // desconhecidos ficam abertos: corrigida a causa, o mesmo pedido conclui.
   return erro.type === "StripeInvalidRequestError" && erro.statusCode === 400;
 }
+
+const motivoDaRecusa = (e: unknown) =>
+  (e as Error).message?.slice(0, 300) ?? "recusado_pela_stripe";
 
 async function estornoStripe(
   paymentId: string,
@@ -801,27 +796,14 @@ async function estornoStripe(
 
   let refund: Stripe.Refund;
   try {
-    refund = await stripe.refunds.create(
-      {
-        payment_intent: paymentIntent,
-        amount: reserva.amount_cents,
-        reverse_transfer: true,
-        refund_application_fee: true,
-        metadata: { brizu_estorno: reserva.id, brizu_pagamento: paymentId },
-      },
-      { idempotencyKey: `dz23_estorno_${reserva.id}` },
-    );
+    refund = await criarEstornoDaReserva(stripe, reserva, paymentId, paymentIntent);
   } catch (e) {
     if (recusaDaStripe(e)) {
       // a Stripe recusou o pedido: só fecha a reserva depois de CONFERIR que ela
       // não tem estorno desta reserva (a recusa sozinha não prova que nada saiu)
-      let naStripe: Map<string, Stripe.Refund>;
-      try {
-        naStripe = await estornosNaStripe(stripe, paymentIntent);
-      } catch {
-        throw new Error("REFUND_PROVIDER_UNAVAILABLE");
-      }
-      const existente = naStripe.get(reserva.id);
+      const existente = (await relerDepoisDaRecusa(stripe, paymentIntent)).porReserva.get(
+        reserva.id,
+      );
       if (existente) {
         return resultadoDoEstorno(
           await aplicarComRetentativa(reserva.id, estadoDoRefund(existente), paymentId),
@@ -833,7 +815,7 @@ async function estornoStripe(
           stripeRefundId: null,
           status: "nao_criado",
           amountCents: null,
-          motivo: (e as Error).message?.slice(0, 300) ?? "recusado_pela_stripe",
+          motivo: motivoDaRecusa(e),
           paymentIntent: null,
         },
         paymentId,

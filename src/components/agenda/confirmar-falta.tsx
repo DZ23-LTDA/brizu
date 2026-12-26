@@ -25,13 +25,65 @@ export type AlvoDaFalta = {
 
 type Previa =
   | { estado: "lendo" }
-  | { estado: "pronta"; percent: number; amount: number; jaRegistrada: boolean }
+  | {
+      estado: "pronta";
+      percent: number;
+      /** preço × política, antes de descontar o retido */
+      valor: number;
+      retido: number;
+      /** o que ainda se cobra */
+      amount: number;
+      jaRegistrada: boolean;
+    }
   | { estado: "indisponivel" };
 
 type Pago =
   | { estado: "lendo" }
   | { estado: "pronto"; pago: PagoDoAtendimento | null }
   | { estado: "indisponivel" };
+
+function textoSemRetido(p: { percent: number; amount: number; retido: number }): string {
+  if (p.amount > 0)
+    return `Cobrança prevista: ${formatMoney(p.amount)} (${p.percent}% do atendimento), feita depois pela gerência.`;
+  const motivo =
+    p.percent > 0
+      ? `Sem cobrança: a política cobra ${p.percent}%, mas este atendimento está sem preço.`
+      : "Sem cobrança: a política de faltas do estabelecimento não cobra este atendimento.";
+  return p.retido > 0
+    ? `${motivo} Os ${formatMoney(p.retido)} pagos online ficam com o estabelecimento.`
+    : motivo;
+}
+
+/** A conta, quando há valor pago online: o que já ficou desconta da cobrança. */
+function ContaDaFalta(p: { percent: number; valor: number; retido: number; amount: number }) {
+  const linhas = [
+    [`Valor da falta (${p.percent}% do atendimento)`, p.valor],
+    ["Já pago online, fica com o estabelecimento", p.retido],
+    ["A cobrar", p.amount],
+  ] as const;
+  return (
+    <>
+      <dl className="space-y-1">
+        {linhas.map(([rotulo, valor], i) => (
+          <div
+            key={rotulo}
+            className={
+              i === 2 ? "flex justify-between gap-3 font-medium" : "flex justify-between gap-3"
+            }
+          >
+            <dt>{rotulo}</dt>
+            <dd className="shrink-0 tabular-nums">{formatMoney(valor)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2">
+        {p.amount > 0
+          ? "A cobrança é feita depois, pela gerência."
+          : "O valor já pago cobre a falta: não há cobrança."}
+      </p>
+    </>
+  );
+}
 
 /**
  * Confirmação de ação destrutiva: a MESMA caixa para marcar falta e para cancelar (A4-5), com o nome do
@@ -42,8 +94,8 @@ type Pago =
  * que a política da loja vai cobrar, mas é SÓ INFORMATIVA: quem calcula e grava o valor é
  * o servidor (recordNoShow), e nada do que esta tela mostra é enviado.
  *
- * Cancelamento com valor pago online: a caixa diz quanto foi pago e pede a decisão. A dona
- * escolhe devolver ou manter; os demais leem que cancelar não devolve. O cancelamento só é
+ * Cancelamento com valor pago online: a caixa diz quanto foi pago e pede a decisão. A dona ou
+ * a sócia escolhe devolver ou manter; os demais leem que cancelar não devolve. O cancelamento só é
  * liberado depois da conferência (ou do aviso de que ela falhou).
  */
 export function ConfirmarFalta({
@@ -95,6 +147,8 @@ export function ConfirmarFalta({
             ? {
                 estado: "pronta",
                 percent: r.percent,
+                valor: r.valor,
+                retido: r.retido,
                 amount: r.amount,
                 jaRegistrada: r.jaRegistrada,
               }
@@ -157,13 +211,13 @@ export function ConfirmarFalta({
             {atual.estado === "indisponivel" &&
               "Não foi possível calcular a prévia. O valor, se houver, é calculado pelo servidor ao registrar."}
             {atual.estado === "pronta" &&
-              (atual.jaRegistrada
-                ? "Esta falta já está registrada para cobrança."
-                : atual.amount > 0
-                  ? `Cobrança prevista: ${formatMoney(atual.amount)} (${atual.percent}% do atendimento), feita depois pela gerência.`
-                  : atual.percent > 0
-                    ? `Sem cobrança: a política cobra ${atual.percent}%, mas este atendimento está sem preço.`
-                    : "Sem cobrança: a política de faltas da loja não cobra este atendimento.")}
+              (atual.jaRegistrada ? (
+                "Esta falta já está registrada para cobrança."
+              ) : atual.retido > 0 && atual.valor > 0 ? (
+                <ContaDaFalta {...atual} />
+              ) : (
+                textoSemRetido(atual)
+              ))}
           </div>
         ) : (
           <div

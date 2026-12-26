@@ -69,6 +69,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     // o histórico do atendimento só é lido quando alguém abre "Ver histórico"
     rpc: (nome: string, args: unknown) => {
+      // o aviso de devolução que falhou tem o teste dele
+      if (nome === "brizu_devolucoes_que_falharam")
+        return Promise.resolve({ data: [], error: null });
       mocks.rpcs.push([nome, args]);
       if (nome === "brizu_abrir_comanda_do_atendimento")
         return Promise.resolve(mocks.respostaDaComanda);

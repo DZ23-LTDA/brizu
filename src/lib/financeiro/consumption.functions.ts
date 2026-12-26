@@ -170,14 +170,64 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
     // cancelar passa pelo RPC atômico (trava a linha; só pending/confirmed
     // cancelam; concluído ou falta não são sobrescritos) — o mesmo do app e da Sofia
     if (data.status === "canceled") {
-      // devolver é só da dona principal, como na rota de estorno: confere ANTES de cancelar
+      /*
+       * "Cancelar e devolver": o banco confere quem devolve (a dona ou a sócia) e o valor lido na tela, e grava
+       * o cancelamento com a reserva da devolução, na mesma transação. Aqui só se pede à Stripe o que já ficou
+       * decidido; se o servidor cair no meio, a varredura conclui.
+       */
       if (data.devolver) {
-        const { data: dona, error: erroDona } = await context.supabase.rpc(
-          "is_shop_primary_owner",
-          { _shop_id: appointment.shop_id, _user_id: context.userId },
+        const { data: raw, error: erroDevolver } = await context.supabase.rpc(
+          "brizu_cancelar_e_devolver",
+          {
+            _appointment_id: data.appointmentId,
+            _payment_id: data.devolver.pagamentoId,
+            _saldo_cents: data.devolver.saldoCentavos,
+          },
         );
-        if (erroDona) throw erroDona;
-        if (dona !== true) return { ok: false as const, code: "NOT_FOUND" as const };
+        if (erroDevolver) throw erroDevolver;
+        const feito = raw as
+          | { ok: true; code?: "JA_CANCELADO" }
+          | {
+              ok: false;
+              code: "NAO_ENCONTRADO" | "ESTADO_INVALIDO" | "VALOR_MUDOU" | "DEVOLUCAO_JA_PEDIDA";
+            };
+        if (!feito.ok) {
+          if (feito.code === "VALOR_MUDOU")
+            return { ok: false as const, code: "PAYMENT_CHANGED" as const };
+          if (feito.code === "DEVOLUCAO_JA_PEDIDA")
+            return { ok: false as const, code: "REFUND_ALREADY_REQUESTED" as const };
+          return {
+            ok: false as const,
+            code:
+              feito.code === "ESTADO_INVALIDO"
+                ? ("INVALID_STATE" as const)
+                : ("NOT_FOUND" as const),
+          };
+        }
+        const jaCancelado = feito.code === "JA_CANCELADO";
+        let devolucao: SituacaoDaDevolucao | undefined;
+        if (!jaCancelado) {
+          const { devolverDoCancelado } =
+            await import("@/lib/financeiro/cancelar-e-devolver.server");
+          devolucao = await devolverDoCancelado(
+            {
+              shopId: appointment.shop_id,
+              appointmentId: data.appointmentId,
+              userId: context.userId,
+            },
+            data.devolver,
+          );
+        }
+        return {
+          ok: true as const,
+          code: "STATUS_UPDATED" as const,
+          status: data.status,
+          idempotentHit: jaCancelado,
+          consumptionsCreated: 0,
+          stockMovementsCreated: 0,
+          ...(devolucao ? { devolucao } : {}),
+          comandaAberta: await temComandaAberta(context.supabase, data.appointmentId),
+        };
       }
       const { data: rpc, error } = await context.supabase.rpc("cancel_appointment", {
         _appointment_id: data.appointmentId,
@@ -197,30 +247,13 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
           return { ok: false as const, code: "NOT_FOUND" as const };
         throw new Error(row.error ?? "cancel_failed");
       }
-      const jaCancelado = row.error === "already_canceled";
-      // só um cancelamento feito AGORA devolve; o resto do pedido segue mesmo com a aba fechada
-      let devolucao: SituacaoDaDevolucao | undefined;
-      if (data.devolver && !jaCancelado) {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { devolverDoCancelado } = await import("@/lib/financeiro/cancelar-e-devolver.server");
-        devolucao = await devolverDoCancelado(
-          supabaseAdmin,
-          {
-            shopId: appointment.shop_id,
-            appointmentId: data.appointmentId,
-            userId: context.userId,
-          },
-          data.devolver,
-        );
-      }
       return {
         ok: true as const,
         code: "STATUS_UPDATED" as const,
         status: data.status,
-        idempotentHit: jaCancelado,
+        idempotentHit: row.error === "already_canceled",
         consumptionsCreated: 0,
         stockMovementsCreated: 0,
-        ...(devolucao ? { devolucao } : {}),
         comandaAberta: await temComandaAberta(context.supabase, data.appointmentId),
       };
     }
