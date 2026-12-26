@@ -80,6 +80,10 @@ export const acabaSozinha = (l: LinhaDoEspelho, dona: string) =>
   l.cancel_at_period_end === true &&
   (l.status === "active" || l.status === "trialing");
 
+/** A de quem saiu, sem renovação marcada e com o pagamento desfeito: não cobra ninguém nem dá acesso. */
+const deQuemSaiuSemValor = (l: LinhaDoEspelho, dona: string) =>
+  l.user_id !== dona && l.cancel_at_period_end === true && l.status === "unpaid";
+
 /** Alguma destas assinaturas impede uma compra nova? A de quem saiu, com o fim confirmado, não impede. */
 async function algumaImpede(shopId: string, linhas: LinhaDoEspelho[]): Promise<boolean> {
   if (!linhas.some((l) => l.cancel_at_period_end)) return linhas.length > 0;
@@ -89,7 +93,9 @@ async function algumaImpede(shopId: string, linhas: LinhaDoEspelho[]): Promise<b
     .eq("id", shopId)
     .maybeSingle();
   if (error || !data) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
-  return linhas.some((l) => !acabaSozinha(l, data.owner_id));
+  return linhas.some(
+    (l) => !acabaSozinha(l, data.owner_id) && !deQuemSaiuSemValor(l, data.owner_id),
+  );
 }
 
 /**

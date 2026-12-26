@@ -18,6 +18,7 @@ const estado = vi.hoisted(() => ({
   cobrancas: [] as Array<Record<string, string>>,
 }));
 const applyWooviWebhook = vi.hoisted(() => vi.fn());
+const conferirEstornoDoPix = vi.hoisted(() => vi.fn());
 
 function tabelaChaves() {
   const filtros: Array<(l: Linha) => boolean> = [];
@@ -153,6 +154,7 @@ vi.mock("@/lib/infra/logger", () => ({
 }));
 vi.mock("@/lib/financeiro/billing.server", () => ({
   applyWooviWebhook: (...a: unknown[]) => applyWooviWebhook(...a),
+  conferirEstornoDoPix,
 }));
 
 import { CLAIM_PARADO_MS, Route } from "@/routes/api/public/hooks/woovi-webhook";
@@ -165,12 +167,12 @@ const post = (
 
 const CHAVE = "woovi-webhook:pix:pix-1:COMPLETED";
 
-function entrega() {
+function entrega(corpo: unknown = { charge: { correlationID: "c1", status: "COMPLETED" } }) {
   return post({
     request: new Request("http://x", {
       method: "POST",
       headers: { authorization: "Bearer woovi-secret" },
-      body: JSON.stringify({ charge: { correlationID: "c1", status: "COMPLETED" } }),
+      body: JSON.stringify(corpo),
     }),
   });
 }
@@ -182,6 +184,7 @@ describe("webhook da Woovi: deduplicação atômica", () => {
     estado.falharInsert = null;
     estado.cobrancas = [{ id: "pix-1", correlation_id: "c1", gateway_charge_id: "g1" }];
     applyWooviWebhook.mockReset();
+    conferirEstornoDoPix.mockReset();
     applyWooviWebhook.mockResolvedValue({ applied: true });
   });
 
@@ -190,6 +193,43 @@ describe("webhook da Woovi: deduplicação atômica", () => {
     expect(r.status).toBe(200);
     expect(applyWooviWebhook).toHaveBeenCalledTimes(1);
     expect(estado.chaves.get(CHAVE)?.response_status).toBe(200);
+  });
+
+  describe("aviso de devolução, em que a cobrança ainda vem como paga", () => {
+    const devolucao = {
+      event: "OPENPIX:TRANSACTION_REFUND_RECEIVED",
+      charge: { correlationID: "c1", status: "COMPLETED" },
+      pix: { value: 9900, partial: false },
+    };
+
+    it("depois do pagamento concluído, não é descartado como repetição", async () => {
+      await entrega();
+      conferirEstornoDoPix.mockResolvedValue("total");
+      expect((await entrega(devolucao)).status).toBe(200);
+      expect(conferirEstornoDoPix).toHaveBeenCalledExactlyOnceWith("pix-1");
+      expect(applyWooviWebhook).toHaveBeenCalledTimes(1);
+    });
+
+    it("chega antes do aviso de pagamento: não ocupa o lugar dele", async () => {
+      conferirEstornoDoPix.mockResolvedValue("nenhum");
+      await entrega(devolucao);
+      expect(estado.chaves.size).toBe(0);
+      expect((await entrega()).status).toBe(200);
+      expect(applyWooviWebhook).toHaveBeenCalledTimes(1);
+    });
+
+    it("ainda em andamento ou sem resposta da Woovi: pede nova tentativa", async () => {
+      conferirEstornoDoPix.mockResolvedValueOnce("em_andamento");
+      expect((await entrega(devolucao)).status).toBe(500);
+      conferirEstornoDoPix.mockRejectedValueOnce(new Error("fora do ar"));
+      expect((await entrega(devolucao)).status).toBe(500);
+    });
+
+    it("sem dizer de qual cobrança é: aceita, e a conferência diária acha", async () => {
+      const novo = { event: "PIX_TRANSACTION_REFUND_SENT_CONFIRMED", refundTransaction: {} };
+      expect((await entrega(novo)).status).toBe(200);
+      expect(conferirEstornoDoPix).not.toHaveBeenCalled();
+    });
   });
 
   it("repetição de evento concluído → 200 sem reprocessar", async () => {

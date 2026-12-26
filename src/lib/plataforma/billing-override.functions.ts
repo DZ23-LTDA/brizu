@@ -70,6 +70,52 @@ export const cobrancasDeQuemSaiu = createServerFn({ method: "GET" })
     return { items: data ?? [] };
   });
 
+/** Pagamentos de plano que voltaram para quem pagou, nos últimos 90 dias, e o que isso mudou no estabelecimento. */
+export const listPlanosDesfeitos = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { REGISTRO_DO_DESFEITO, textoDaPerda } =
+      await import("@/lib/financeiro/billing/aviso-pagamento-desfeito.server");
+    const { data, error } = await supabaseAdmin
+      .from("payment_provider_events")
+      .select(
+        "id, event_id, event_type, shop_id, processing_status, processing_error, received_at, raw_payload",
+      )
+      .eq("provider", REGISTRO_DO_DESFEITO)
+      .neq("processing_status", "skipped")
+      .gte("received_at", new Date(Date.now() - 90 * 86_400_000).toISOString())
+      .order("received_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    const ids = [...new Set(data.map((e) => e.shop_id).filter((id) => id !== null))];
+    const { data: lojas, error: erroLojas } = await supabaseAdmin
+      .from("shops")
+      .select("id, name, plan_status")
+      .in("id", ids);
+    if (erroLojas) throw new Error(erroLojas.message);
+    const porId = new Map(lojas.map((l) => [l.id, l]));
+    return {
+      items: data.map((e) => {
+        const loja = e.shop_id ? porId.get(e.shop_id) : undefined;
+        const { perda } = e.raw_payload as { perda?: Parameters<typeof textoDaPerda>[0] };
+        return {
+          id: e.id,
+          shopId: loja?.id ?? null,
+          loja: loja?.name ?? null,
+          semPlano: !!loja && ["unpaid", "canceled"].includes(loja.plan_status),
+          motivo: e.event_type ?? "",
+          perda: perda ? textoDaPerda(perda) : null,
+          assinatura: e.event_id.split(":")[0]!,
+          cancelamentoPendente: e.processing_status === "failed",
+          erro: e.processing_error,
+          em: e.received_at,
+        };
+      }),
+    };
+  });
+
 export const createOverride = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>

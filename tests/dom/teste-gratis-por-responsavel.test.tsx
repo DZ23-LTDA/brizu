@@ -41,6 +41,7 @@ vi.mock("@/lib/clientes/lookup.functions", () => ({ lookupCep: vi.fn(), lookupCn
 vi.mock("@/components/public/whatsapp-humano", () => ({ WhatsappHumano: () => null }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/plataforma/billing-override.functions", () => ({
+  listPlanosDesfeitos: async () => ({ items: [] }),
   listCasosDoTesteGratis: m.casos,
   cobrancasDeQuemSaiu: vi.fn(async () => ({ items: [] })),
   listOverrides: vi.fn(async () => ({ items: [] })),

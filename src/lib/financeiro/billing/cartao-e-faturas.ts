@@ -63,8 +63,9 @@ function comCadastro(assinatura: string, cancelaNoFim: boolean): string {
       return cancelaNoFim
         ? "O cancelamento está marcado e a assinatura não será renovada. Você ainda pode ver as faturas e a forma de pagamento."
         : "Troque o cartão, baixe as faturas ou cancele a assinatura.";
-    case "past_due":
     case "unpaid":
+      return "O plano está pausado porque o último pagamento não está confirmado. Veja as faturas e a forma de pagamento. Se elas estiverem em dia, fale com a equipe do Brizu.";
+    case "past_due":
       return "O último pagamento não foi aprovado. Atualize o cartão ou pague a fatura em aberto para regularizar o plano.";
     case "paused":
       return "A assinatura no cartão está pausada. Veja as faturas e a forma de pagamento.";

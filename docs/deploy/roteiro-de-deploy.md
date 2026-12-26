@@ -3368,6 +3368,38 @@ esta trava de novo (R12).
 - **Se der diferente:** ver a seção 4 do mesmo documento.
 - **Voltar atrás:** desligar o Pix no painel da Stripe.
 
+### 6.8.1 Estorno e contestação da assinatura do plano
+
+- **Fazer:**
+  1. No webhook da **plataforma** na Stripe (`/webhook/stripe?env=live`), além dos
+     eventos de estorno da etapa 6.8, marcar `charge.dispute.created`,
+     `charge.dispute.updated`, `charge.dispute.closed`,
+     `charge.dispute.funds_withdrawn` e `charge.dispute.funds_reinstated`.
+  2. No painel da Woovi, marcar também os eventos de devolução
+     (`OPENPIX:TRANSACTION_REFUND_RECEIVED`, `OPENPIX:REFUND_CREATED` e, se existirem
+     na conta, os `PIX_TRANSACTION_REFUND_*`), no mesmo endereço e com a mesma
+     autorização do pagamento.
+- **Esperado:** a resposta da rotina de cobrança (etapa 6.5) traz `assinaturas` e
+  `estornosPix` com `falhas` e `pendentes` em 0.
+- **Regra:** contestação perdida de um período anterior não cancela a assinatura, nem com a
+  renovação ainda em processamento; se o débito falhar, vale a cobrança em atraso. O valor
+  fica em Plataforma > Cobrança, e a equipe recebe um e-mail.
+- **HIPÓTESE, ainda não provada com aviso real:** pela documentação, o aviso de
+  devolução da Woovi traz a cobrança ainda como `COMPLETED`, a lista de devoluções
+  vem de `GET /api/v1/charge/{correlationID}/refund` com `status` e `value`, e o valor
+  é em centavos. Para conferir, quando houver conta de teste da Woovi:
+  1. o Brizu não cria mais Pix de plano na Woovi: num banco de teste, criar a cobrança na
+     conta de teste, gravar a linha dela em `pix_charges` (mesmo código e valor) e pagar;
+  2. devolver **metade** no painel da Woovi: o plano tem de continuar;
+  3. devolver o resto: em até um dia, o plano acaba e a cobrança fica `refunded`:
+     `select status, ativacao_resultado from public.pix_charges where correlation_id = '<código>';`
+     tem de dar `refunded` e `estornado`;
+  4. se não der, rodar a etapa 6.5 e ler `estornosPix` na resposta. Com `falhas`
+     maior que 0, a consulta não é como a documentação diz: não siga com o Pix.
+- **Se der diferente:** sem os eventos, o corte só acontece na conferência diária, às
+  09:00 e às 10:00.
+- **Voltar atrás:** desmarcar os eventos. A conferência diária continua valendo.
+
 ### 6.9 Conferências manuais e liberação
 
 - **Fazer:**

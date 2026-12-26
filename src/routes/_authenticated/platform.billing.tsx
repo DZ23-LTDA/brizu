@@ -32,6 +32,7 @@ import {
   revokeOverride,
   billingDashboard,
   cobrancasDeQuemSaiu,
+  listPlanosDesfeitos,
 } from "@/lib/plataforma/billing-override.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/billing")({
@@ -42,6 +43,14 @@ const MOTIVO_DO_CASO: Record<string, string> = {
   sem_teste: "Criado sem teste: a mesma conta ou o mesmo e-mail já usou",
   documento: "Teste encurtado para 3 dias: CNPJ ou CPF já usado em outro teste",
   telefone: "Teste liberado, mas o telefone já foi usado em outro: vale conferir",
+};
+
+const MOTIVO_DO_DESFEITO: Record<string, string> = {
+  estorno_total: "Pagamento do cartão devolvido por inteiro",
+  contestacao_aberta: "Contestação aberta no banco emissor",
+  contestacao_perdida: "Contestação perdida",
+  pix_estornado: "Pix devolvido por inteiro",
+  perda_de_periodo_anterior: "Contestação perdida de um período anterior",
 };
 
 function fmtCents(c: number) {
@@ -65,6 +74,11 @@ function BillingPage() {
   const casos = useQuery({ queryKey: ["billing-casos-do-teste"], queryFn: () => casosFn() });
   const presasFn = useServerFn(cobrancasDeQuemSaiu);
   const presas = useQuery({ queryKey: ["billing-quem-saiu"], queryFn: () => presasFn() });
+  const desfeitosFn = useServerFn(listPlanosDesfeitos);
+  const desfeitos = useQuery({
+    queryKey: ["billing-planos-desfeitos"],
+    queryFn: () => desfeitosFn(),
+  });
   const { data: shops } = useQuery({ queryKey: ["billing-shops"], queryFn: () => shopsFn() });
 
   const create = useMutation({
@@ -208,6 +222,66 @@ function BillingPage() {
                 {` · ${p.tentativas} ${p.tentativas === 1 ? "tentativa" : "tentativas"} desde `}
                 {new Date(p.criada_em).toLocaleString("pt-BR")}
                 {p.ultimo_erro && ` · último erro: ${p.ultimo_erro}`}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {desfeitos.isError && (
+        <Card role="alert" className="p-4 text-sm">
+          Não foi possível conferir os pagamentos devolvidos ou contestados. Recarregue a página.
+        </Card>
+      )}
+      {!!desfeitos.data?.items.length && (
+        <Card className="p-4 space-y-3">
+          <div>
+            <h2 className="font-semibold">Pagamento do plano devolvido ou contestado</h2>
+            <p className="text-sm text-muted-foreground">
+              Quando é o período atual, o acesso cai na hora, e nenhum dado é apagado. Se a
+              devolução foi uma cortesia, conceda um plano para o estabelecimento continuar. De
+              período anterior, nada muda para o estabelecimento.
+            </p>
+          </div>
+          <ul className="divide-y divide-border">
+            {desfeitos.data.items.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 text-sm">
+                  <div className="font-medium">{d.loja ?? "Estabelecimento apagado"}</div>
+                  <div>
+                    {MOTIVO_DO_DESFEITO[d.motivo] ?? d.motivo}
+                    {d.semPlano ? " · sem plano agora" : " · com plano agora"}
+                  </div>
+                  {d.perda && <div>{d.perda}</div>}
+                  {d.cancelamentoPendente && (
+                    <div role="alert" className="break-words text-destructive">
+                      A Stripe não confirmou o cancelamento de <code>{d.assinatura}</code>, e o
+                      cartão ainda pode ser cobrado. O sistema tenta de novo todo dia. Se não puder
+                      esperar, cancele a assinatura na Stripe.
+                      {d.erro && ` Último erro: ${d.erro}`}
+                    </div>
+                  )}
+                  <div className="text-xs text-muted-foreground">
+                    {new Date(d.em).toLocaleString("pt-BR")}
+                  </div>
+                </div>
+                {d.shopId && d.semPlano && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Conceder plano a ${d.loja}`}
+                    onClick={() =>
+                      openPreset({
+                        shop_id: d.shopId!,
+                        action: "courtesy",
+                        source: "partner",
+                        reason: "Cortesia depois de devolver o pagamento",
+                      })
+                    }
+                  >
+                    Conceder plano
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

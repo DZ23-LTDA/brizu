@@ -832,7 +832,9 @@ export async function applyWooviWebhook(
   const status = mapWooviStatus(payload.status);
   const base = supabaseAdmin
     .from("pix_charges")
-    .select("id, status, shop_id, plan_code, paid_at, ativado_em, paid_at_confirmado")
+    .select(
+      "id, status, shop_id, plan_code, paid_at, ativado_em, paid_at_confirmado, ativacao_resultado",
+    )
     .limit(1);
   const selector = payload.correlationID
     ? base.eq("correlation_id", payload.correlationID)
@@ -852,9 +854,16 @@ export async function applyWooviWebhook(
         paid_at: string | null;
         ativado_em: string | null;
         paid_at_confirmado?: boolean | null;
+        ativacao_resultado?: string | null;
       }
     | undefined;
   if (!existing) return { applied: false, reason: "unknown_charge" };
+  if (status === "refunded" && existing.status === "refunded") {
+    if (existing.ativacao_resultado === PIX_ESTORNADO)
+      return { applied: false, reason: "no_change" };
+    await encerrarPeriodoDoPix(existing);
+    return { applied: true, reason: "estorno_retomado" };
+  }
   if (existing.status === status) {
     // pago mas a ativação falhou antes: tenta de novo (idempotente por paid_at)
     // data provisória (relógio local) corrigida pela data real da Woovi ANTES
@@ -993,6 +1002,7 @@ export async function applyWooviWebhook(
   if (status === "paid") {
     await ativarPixPago({ ...existing, paid_at: pagoEm });
   }
+  if (status === "refunded") await encerrarPeriodoDoPix(existing);
   // o Pix saiu de "pendente" (pago, vencido, falhou, estornado): não há mais o
   // que pagar nele — desfaz a reserva do meio (dono = o próprio Pix)
   if (status !== "pending") {
@@ -1027,12 +1037,14 @@ function transicaoPermitida(de: string, para: string): boolean {
  * sai de paid_at (não de "agora"), então repetir depois de uma falha dá o
  * mesmo resultado.
  */
-async function ativarPixPago(c: {
-  id: string;
-  shop_id: string;
-  plan_code: string;
-  paid_at: string | null;
-}): Promise<void> {
+async function ativarPixPago(c: PixDaLoja): Promise<void> {
+  await comTravaDaLoja(c, (garantirTrava) => ativarPixPagoSemTrava(c, garantirTrava));
+}
+
+async function comTravaDaLoja(
+  c: { id: string; shop_id: string },
+  fazer: (garantirTrava: () => Promise<void>) => Promise<void>,
+): Promise<void> {
   // uma ativação por loja de cada vez (a decisão aplicado/duplicado depende do
   // plano que a anterior gravou)
   const dono = crypto.randomUUID();
@@ -1054,7 +1066,7 @@ async function ativarPixPago(c: {
     if (ainda !== true) throw new Error("PIX_ATIVACAO_EM_ANDAMENTO");
   };
   try {
-    await ativarPixPagoSemTrava(c, garantirTrava);
+    await fazer(garantirTrava);
   } finally {
     const { error: erroSolta } = await supabaseAdmin.rpc("brizu_soltar_ativacao_pix", {
       _shop_id: c.shop_id,
@@ -1065,15 +1077,143 @@ async function ativarPixPago(c: {
   }
 }
 
+type PixDaLoja = { id: string; shop_id: string; plan_code: string; paid_at: string | null };
+
+/** Marca do Pix devolvido cujo período já foi encerrado. */
+const PIX_ESTORNADO = "estornado";
+/** Resultados em que o Pix deu (ou já tinha dado) período ao plano. */
+const PIX_QUE_CONCEDEU = ["aplicado", "ja_coberto"];
+
+/** Sem resultado, mas com o vencimento calculado: o plano pode ter sido gravado antes de a marca falhar. */
+const pixConcedeu = (p: { ativacao_resultado: string | null; ativa_ate: string | null }) =>
+  p.ativacao_resultado ? PIX_QUE_CONCEDEU.includes(p.ativacao_resultado) : !!p.ativa_ate;
+
+/**
+ * O Pix foi devolvido por inteiro: o período que ele deu acaba agora. O vencimento é refeito só com os outros Pix
+ * pagos; sem nenhum que cubra hoje, o acesso fica restrito. Plano pago no cartão ou concedido pela plataforma não muda.
+ */
+async function encerrarPeriodoDoPix(c: PixDaLoja): Promise<void> {
+  await comTravaDaLoja(c, async (garantirTrava) => {
+    const { data: linha, error } = await supabaseAdmin
+      .from("pix_charges")
+      .select("status, ativacao_resultado, ativa_ate")
+      .eq("id", c.id)
+      .maybeSingle();
+    if (error || !linha) throw new Error("PIX_STATUS_UNAVAILABLE");
+    if (linha.status !== "refunded" || linha.ativacao_resultado === PIX_ESTORNADO) return;
+    const concedeu = pixConcedeu(linha);
+    const acessoCaiu = concedeu && (await recalcularPlanoPorPix(c.shop_id, garantirTrava));
+    if (concedeu) {
+      const { registrarPagamentoDesfeito } =
+        await import("@/lib/financeiro/billing/aviso-pagamento-desfeito.server");
+      await registrarPagamentoDesfeito({
+        shopId: c.shop_id,
+        assinatura: "pix",
+        desfeito: { motivo: "pix_estornado", referencia: c.id },
+        acessoCaiu,
+      });
+    }
+    await garantirTrava();
+    const { error: erroMarca } = await supabaseAdmin
+      .from("pix_charges")
+      .update({ ativacao_resultado: PIX_ESTORNADO })
+      .eq("id", c.id)
+      .eq("status", "refunded");
+    if (erroMarca) throw new Error("PIX_CHARGE_UPDATE_FAILED");
+  });
+}
+
+/** Refaz o plano com os Pix que seguem pagos. Devolve true se o estabelecimento ficou sem plano. */
+async function recalcularPlanoPorPix(
+  shopId: string,
+  garantirTrava: () => Promise<void>,
+): Promise<boolean> {
+  const { data: pagos, error } = await supabaseAdmin
+    .from("pix_charges")
+    .select("id, plan_code, paid_at, ativa_ate, ativacao_resultado")
+    .eq("shop_id", shopId)
+    .eq("status", "paid")
+    .not("paid_at", "is", null)
+    .order("paid_at", { ascending: true });
+  if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
+  let fim = 0;
+  let codigo: string | null = null;
+  for (const p of pagos.filter(pixConcedeu)) {
+    let ciclo: CicloVendido;
+    try {
+      ciclo = parsePlanCode(p.plan_code).cycle;
+    } catch {
+      continue;
+    }
+    const alvo = fimDoPeriodo(Date.parse(p.paid_at!), fim, ciclo);
+    // o fim da concessão da plataforma volta a este valor (brizu_revogar_concessao): tem de ser o refeito
+    if (Date.parse(p.ativa_ate ?? "") !== alvo) {
+      await garantirTrava();
+      const { error: erroFim } = await supabaseAdmin
+        .from("pix_charges")
+        .update({ ativa_ate: new Date(alvo).toISOString() })
+        .eq("id", p.id);
+      if (erroFim) throw new Error("PIX_CHARGE_UPDATE_FAILED");
+    }
+    if (alvo >= fim) {
+      fim = alvo;
+      codigo = p.plan_code;
+    }
+  }
+
+  const loja = await lerPlanoDaLoja(shopId);
+  // já encerrado por uma tentativa que caiu antes de marcar o Pix
+  if (loja.origem === "woovi" && loja.status === "unpaid") return true;
+  if (loja.origem !== "woovi" || !["active", "trialing", "past_due"].includes(loja.status ?? "")) {
+    return false;
+  }
+  const cobre = fim > Date.now() && codigo !== null;
+  // vencimento que não veio de Pix (ajuste da plataforma) nunca é esticado aqui
+  if (cobre && loja.vence && Date.parse(loja.vence) <= fim) return false;
+  await garantirTrava();
+  const { data: atual, error: erroPlano } = await supabaseAdmin
+    .from("shops")
+    .select("plan, plan_cycle")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (erroPlano || !atual) throw new Error("PIX_STATUS_UNAVAILABLE");
+  const { updateSubscriptionState, toBillingCycle } =
+    await import("@/lib/financeiro/billing/subscription-state.server");
+  const plano = cobre
+    ? parsePlanCode(codigo!)
+    : { tier: atual.plan, cycle: toBillingCycle(atual.plan_cycle) };
+  const vencimento = new Date(cobre ? fim : Date.now()).toISOString();
+  const r = await updateSubscriptionState({
+    shopId,
+    status: cobre ? "active" : "unpaid",
+    plan: plano.tier,
+    cycle: plano.cycle,
+    gateway: "woovi",
+    expiresAt: null,
+    metadata: { source: "pix", motivo: "pix_estornado" },
+    atomico: {
+      inicioPeriodo: vencimento,
+      fimPeriodo: vencimento,
+      ...(loja.vence ? { esperado: { status: loja.status!, vencimento: loja.vence } } : {}),
+    },
+  });
+  // o plano mudou entre a leitura e a escrita: a próxima entrega refaz com o estado novo
+  if ("skipped" in r) throw new Error("PIX_ATIVACAO_EM_ANDAMENTO");
+  return !cobre;
+}
+
 async function ativarPixPagoSemTrava(
-  c: {
-    id: string;
-    shop_id: string;
-    plan_code: string;
-    paid_at: string | null;
-  },
+  c: PixDaLoja,
   garantirTrava: () => Promise<void>,
 ): Promise<void> {
+  // a cobrança foi lida antes da trava: se o Pix foi devolvido nesse meio-tempo, não concede nada
+  const { data: agora, error: erroAgora } = await supabaseAdmin
+    .from("pix_charges")
+    .select("status")
+    .eq("id", c.id)
+    .maybeSingle();
+  if (erroAgora) throw new Error("PIX_STATUS_UNAVAILABLE");
+  if (agora?.status === "refunded") return;
   let plano: { tier: PlanTier; cycle: CicloVendido };
   try {
     plano = parsePlanCode(c.plan_code);
@@ -1259,6 +1399,17 @@ async function lerPlanoDaLoja(
 }
 
 /**
+ * Fim do período que um Pix dá. Renovação antecipada soma ao vencimento anterior; mas só quando ESTE pagamento
+ * é a renovação dele (vencimento dentro da janela de renovação + validade do QR). Pix antigo retomado depois não
+ * empilha sobre um plano renovado por outro pagamento — conta a partir do próprio pagamento (e não encurta nada).
+ */
+function fimDoPeriodo(pago: number, fimAnterior: number, ciclo: CicloVendido): number {
+  const renova =
+    fimAnterior > 0 && fimAnterior <= pago + JANELA_RENOVACAO_MS + DIA_MS + FOLGA_PIX_MS;
+  return Math.max(pago, renova ? fimAnterior : 0) + DIAS_DO_CICLO[ciclo] * DIA_MS;
+}
+
+/**
  * Vencimento que este Pix dá ao plano: max(pagamento, vencimento atual do plano
  * por Pix) + dias do ciclo. Calculado UMA vez e gravado no Pix (ativa_ate):
  * qualquer repetição usa o mesmo valor.
@@ -1279,7 +1430,6 @@ async function vencimentoDoPix(
   };
   const gravado = await ler();
   if (gravado) return gravado;
-  const dias = DIAS_DO_CICLO[ciclo];
   const pago = c.paid_at ? Date.parse(c.paid_at) : Date.now();
   const loja = await lerPlanoDaLoja(c.shop_id);
   const fimAtual =
@@ -1288,12 +1438,7 @@ async function vencimentoDoPix(
     loja.vence
       ? Date.parse(loja.vence)
       : 0;
-  // renovação antecipada soma ao vencimento atual; mas só quando ESTE pagamento
-  // é a renovação dele (vencimento dentro da janela de renovação + validade do
-  // QR). Pix antigo retomado depois não empilha sobre um plano renovado por outro
-  // pagamento — conta a partir do próprio pagamento (e não encurta nada)
-  const renovaEste = fimAtual > 0 && fimAtual <= pago + JANELA_RENOVACAO_MS + DIA_MS + FOLGA_PIX_MS;
-  const alvo = new Date(Math.max(pago, renovaEste ? fimAtual : 0) + dias * DIA_MS).toISOString();
+  const alvo = new Date(fimDoPeriodo(pago, fimAtual, ciclo)).toISOString();
   await garantirTrava();
   const { error } = await supabaseAdmin
     .from("pix_charges")
@@ -1328,6 +1473,126 @@ async function activateShopFromPixCharge(
     expiresAt: ativaAte,
     metadata: { source: "pix", planCode },
   });
+}
+
+type SituacaoDoEstorno = "total" | "parcial" | "em_andamento" | "nenhum";
+
+/** O Banco Central aceita devolver um Pix por até 90 dias; a folga cobre o fim de semana e a hora do aviso. */
+const DEVOLUCAO_DIAS = 95;
+const ESTORNO_ORCAMENTO_MS = 30_000;
+const ESTORNO_EM_PARALELO = 5;
+
+/**
+ * Pergunta à Woovi quanto deste Pix foi devolvido e, se foi tudo, encerra o período que ele deu. O aviso de estorno
+ * traz a cobrança ainda como paga, então o valor devolvido só vale vindo desta consulta. Falha é erro, nunca estorno.
+ */
+export async function conferirEstornoDoPix(id: string): Promise<SituacaoDoEstorno> {
+  const { data: pix, error } = await supabaseAdmin
+    .from("pix_charges")
+    .select("correlation_id, gateway_charge_id, amount_cents")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error("PIX_CHARGE_LOOKUP_FAILED");
+  const ref = pix?.correlation_id ?? pix?.gateway_charge_id;
+  if (!pix || !ref) return "nenhum";
+  const res = await fetch(`https://api.woovi.com/api/v1/charge/${encodeURIComponent(ref)}/refund`, {
+    headers: { Authorization: wooviConfig().appId },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 404) return "nenhum";
+  if (!res.ok) throw new Error("PIX_ESTORNO_NAO_CONFERIDO");
+  const corpo = (await res.json().catch(() => null)) as {
+    refunds?: Array<{ status?: string; value?: number }>;
+  } | null;
+  if (!Array.isArray(corpo?.refunds)) throw new Error("PIX_ESTORNO_NAO_CONFERIDO");
+  const soma = (situacoes: string[]) =>
+    corpo
+      .refunds!.filter((d) => situacoes.includes((d.status ?? "").toUpperCase()))
+      .reduce((t, d) => t + (d.value ?? 0), 0);
+  const devolvido = soma(["CONFIRMED"]);
+  if (devolvido >= pix.amount_cents) {
+    await applyWooviWebhook({
+      correlationID: pix.correlation_id ?? undefined,
+      chargeID: pix.correlation_id ? undefined : (pix.gateway_charge_id ?? undefined),
+      status: "REFUNDED",
+    });
+    return "total";
+  }
+  if (devolvido + soma(["IN_PROCESSING", "PROCESSING"]) >= pix.amount_cents) return "em_andamento";
+  return devolvido > 0 ? "parcial" : "nenhum";
+}
+
+/** Conferência diária dos Pix que ainda podem ter sido devolvidos, para o aviso que se perdeu. */
+export async function conferirEstornosDoPix(): Promise<{
+  conferidos: number;
+  estornados: number;
+  falhas: number;
+  pendentes: number;
+}> {
+  const r = { conferidos: 0, estornados: 0, falhas: 0, pendentes: 0 };
+  const limite = Date.now() + ESTORNO_ORCAMENTO_MS;
+  const desde = new Date(Date.now() - DEVOLUCAO_DIAS * DIA_MS).toISOString();
+  // devolvido e já gravado, mas o processo caiu antes de encerrar o período
+  const porEncerrar: PixDaLoja[] = [];
+  for (let pagina = 0; ; pagina++) {
+    const { data, error } = await supabaseAdmin
+      .from("pix_charges")
+      .select("id, shop_id, plan_code, paid_at")
+      .eq("status", "refunded")
+      .or(`ativacao_resultado.is.null,ativacao_resultado.neq.${PIX_ESTORNADO}`)
+      .order("id")
+      .range(pagina * 500, pagina * 500 + 499);
+    if (error) throw new Error("PIX_RECONCILE_QUERY_FAILED");
+    porEncerrar.push(...data);
+    if (data.length < 500) break;
+  }
+  for (const p of porEncerrar) {
+    if (Date.now() > limite) {
+      r.pendentes++;
+      continue;
+    }
+    try {
+      await encerrarPeriodoDoPix(p);
+      r.estornados++;
+    } catch {
+      r.falhas++;
+      logger.error("[quest.billing] período do Pix devolvido não encerrado", { id: p.id });
+    }
+  }
+  const pagos: Array<{ id: string }> = [];
+  for (let pagina = 0; ; pagina++) {
+    const { data, error } = await supabaseAdmin
+      .from("pix_charges")
+      .select("id")
+      .eq("status", "paid")
+      .gte("paid_at", desde)
+      .order("id")
+      .range(pagina * 500, pagina * 500 + 499);
+    if (error) throw new Error("PIX_RECONCILE_QUERY_FAILED");
+    pagos.push(...data);
+    if (data.length < 500) break;
+  }
+  // ordem sorteada: quando não couber tudo no tempo, nenhum Pix fica sempre para o fim
+  const fila = pagos
+    .map((p) => ({ id: p.id, ordem: Math.random() }))
+    .sort((a, b) => a.ordem - b.ordem);
+  const trabalhar = async () => {
+    for (let p = fila.pop(); p; p = fila.pop()) {
+      if (Date.now() > limite) {
+        r.pendentes++;
+        continue;
+      }
+      try {
+        r.conferidos++;
+        if ((await conferirEstornoDoPix(p.id)) === "total") r.estornados++;
+      } catch {
+        r.falhas++;
+        logger.error("[quest.billing] estorno de Pix não conferido", { id: p.id });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: ESTORNO_EM_PARALELO }, trabalhar));
+  return r;
 }
 
 /**

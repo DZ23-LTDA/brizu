@@ -46,6 +46,8 @@ vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
   ...(await orig<typeof import("@/lib/financeiro/stripe.server")>()),
   verifyWebhook: async () => estado.evento,
   createStripeClient: () => ({
+    // estorno e contestação têm teste próprio (plano-com-pagamento-desfeito.test.ts)
+    charges: { list: () => [] },
     subscriptions: {
       retrieve: async (id: string, opts?: unknown) => {
         estado.retrieves.push({ id, opts });
@@ -121,6 +123,7 @@ function montarBanco(extra: TableFixtures = {}, erros = {}) {
     {
       shops: [{ id: LOJA, owner_id: DONO, plan: "pro", plan_cycle: "monthly" }],
       stripe_subscriptions: [],
+      payment_provider_events: [],
       ...extra,
     },
     {

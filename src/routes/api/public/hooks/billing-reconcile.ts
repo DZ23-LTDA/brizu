@@ -54,7 +54,28 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           logger.error("[billing-reconcile] concessoes vencidas indisponiveis");
         }
 
-        // 4. Expiration Logic (Dunning)
+        // 4. Aviso que se perdeu: assinaturas, estornos e contestações, antes do atraso. Falhar aqui não corta ninguém.
+        let assinaturas = { conferidas: 0, sincronizadas: 0, falhas: 0, pendentes: 0 };
+        let assinaturasIndisponiveis = false;
+        try {
+          const { conferirAssinaturas } =
+            await import("@/lib/financeiro/billing/conferencia-assinaturas.server");
+          assinaturas = await conferirAssinaturas();
+        } catch {
+          assinaturasIndisponiveis = true;
+          logger.error("[billing-reconcile] conferencia das assinaturas indisponivel");
+        }
+        let estornosPix = { conferidos: 0, estornados: 0, falhas: 0, pendentes: 0 };
+        let estornosPixIndisponiveis = false;
+        try {
+          const { conferirEstornosDoPix } = await import("@/lib/financeiro/billing.server");
+          estornosPix = await conferirEstornosDoPix();
+        } catch {
+          estornosPixIndisponiveis = true;
+          logger.error("[billing-reconcile] conferencia dos estornos de Pix indisponivel");
+        }
+
+        // 5. Expiration Logic (Dunning)
         const now = new Date().toISOString();
         const { data: expiredShops, error: shopsError } = await supabaseAdmin
           .from("shops")
@@ -97,7 +118,7 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           }
         }
 
-        // 5. Lembretes ao dono: 2 dias antes do vencimento e nos 3 dias de carência
+        // 6. Lembretes ao dono: 2 dias antes do vencimento e nos 3 dias de carência
         let lembretes = { verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 };
         let lembretesIndisponiveis = false;
         try {
@@ -116,6 +137,12 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           !pix.invalidacaoFalhou &&
           !concessoesIndisponiveis &&
           concessoes.falhas === 0 &&
+          !assinaturasIndisponiveis &&
+          assinaturas.falhas === 0 &&
+          assinaturas.pendentes === 0 &&
+          !estornosPixIndisponiveis &&
+          estornosPix.falhas === 0 &&
+          estornosPix.pendentes === 0 &&
           !shopsError &&
           dunning.failed === 0 &&
           !lembretesIndisponiveis &&
@@ -125,10 +152,14 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
             success,
             pix,
             concessoes,
+            assinaturas,
+            estornosPix,
             dunning,
             lembretes,
             pixUnavailable,
             concessoesIndisponiveis,
+            assinaturasIndisponiveis,
+            estornosPixIndisponiveis,
             dunningUnavailable: Boolean(shopsError),
             lembretesIndisponiveis,
           },

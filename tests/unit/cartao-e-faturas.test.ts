@@ -185,7 +185,7 @@ describe("texto e botão de cada estado", () => {
     ["pagando", cadastro("active"), "FULL", /Troque o cartão, baixe as faturas/, true],
     ["cancelamento marcado", cadastro("active", true), "FULL", /não será renovada/, true],
     ["atrasada", cadastro("past_due"), "GRACE", /não foi aprovado/, true],
-    ["sem pagar", cadastro("unpaid"), "RESTRICTED", /não foi aprovado/, true],
+    ["sem pagar", cadastro("unpaid"), "RESTRICTED", /não está confirmado/, true],
     ["cancelada", cadastro("canceled"), "RESTRICTED", /foi cancelada/, true],
     ["1º pagamento não feito", cadastro("incomplete_expired"), "TRIAL", /primeiro pagamento/, true],
     ["pausada", cadastro("paused"), "RESTRICTED", /está pausada/, true],

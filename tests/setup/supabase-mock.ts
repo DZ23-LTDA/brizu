@@ -811,6 +811,8 @@ const DEFAULTS_DO_BANCO: Record<string, Record<string, () => unknown>> = {
   // id uuid DEFAULT gen_random_uuid(): a saída gravada antes do envio é
   // atualizada pelo id (sofia-entrada-sem-agendamento.server.ts)
   whatsapp_messages: { id: () => randomUUID() },
+  // id uuid DEFAULT gen_random_uuid(): o aviso é marcado pelo id (aviso-pagamento-desfeito.server.ts)
+  payment_provider_events: { id: () => randomUUID() },
 };
 function defaultsDoBanco(table: string): Row {
   const d = DEFAULTS_DO_BANCO[table];

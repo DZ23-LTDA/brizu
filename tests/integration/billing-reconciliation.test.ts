@@ -53,6 +53,9 @@ vi.mock("@/lib/financeiro/billing/lembretes-cobranca.server", () => ({
     .fn()
     .mockResolvedValue({ verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 }),
 }));
+// a conferência com a Stripe tem teste próprio (tests/unit/plano-com-pagamento-desfeito.test.ts)
+const conferirAssinaturas = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/financeiro/billing/conferencia-assinaturas.server", () => ({ conferirAssinaturas }));
 import { reconcilePendingPixCharges } from "@/lib/financeiro/billing.server";
 import { Route } from "@/routes/api/public/hooks/billing-reconcile";
 const post = (
@@ -76,6 +79,9 @@ beforeEach(() => {
   state.shops = [];
   state.update.mockReset().mockResolvedValue({ success: true });
   state.fetch.mockReset();
+  conferirAssinaturas
+    .mockReset()
+    .mockResolvedValue({ conferidas: 0, sincronizadas: 0, falhas: 0, pendentes: 0 });
   vi.stubGlobal("fetch", state.fetch);
   vi.stubEnv("CRON_SECRET", "synthetic-cron");
   vi.stubEnv("WOOVI_APP_ID", "synthetic-provider");
@@ -86,6 +92,23 @@ afterEach(() => {
 });
 
 describe("reconciliação autenticada sem falso sucesso", () => {
+  it("conferência com a Stripe incompleta ou fora do ar não é sucesso, e o resto da rotina roda", async () => {
+    conferirAssinaturas.mockResolvedValueOnce({
+      conferidas: 9,
+      sincronizadas: 0,
+      falhas: 0,
+      pendentes: 1,
+    });
+    expect((await run()).status).toBe(503);
+    conferirAssinaturas.mockRejectedValueOnce(new Error("rede"));
+    const r = await run();
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({
+      assinaturasIndisponiveis: true,
+      lembretesIndisponiveis: false,
+    });
+  });
+
   it("recusa segredo inválido antes do provedor e do dunning", async () => {
     expect((await run("wrong")).status).toBe(401);
     expect(state.fetch).not.toHaveBeenCalled();

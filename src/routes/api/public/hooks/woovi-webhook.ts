@@ -105,6 +105,34 @@ async function claimExistente(
   return (tomada ?? []).length > 0 ? "retomado" : "em_andamento";
 }
 
+async function estornoAvisado(raw: Record<string, unknown>): Promise<Response> {
+  const cobrancaDe = (x: unknown) =>
+    (x as { charge?: { correlationID?: string; chargeID?: string } } | undefined)?.charge;
+  const charge = cobrancaDe(raw) ?? cobrancaDe(raw.pix);
+  if (!charge?.correlationID && !charge?.chargeID) {
+    // o formato novo não diz de qual cobrança é: a conferência diária acha pelo valor devolvido
+    logger.warn("[woovi-webhook] devolução sem cobrança identificada", {
+      evento: String(raw.event),
+    });
+    return new Response("OK", { status: 200 });
+  }
+  const id = await cobrancaCanonica(charge);
+  if (id === "erro") return new Response("Retry", { status: 500 });
+  if (id === null) return new Response("OK", { status: 200 });
+  try {
+    const { conferirEstornoDoPix } = await import("@/lib/financeiro/billing.server");
+    const situacao = await conferirEstornoDoPix(id);
+    // ainda não confirmada: a Woovi tenta de novo, e a próxima entrega confere outra vez
+    if (situacao === "em_andamento") return new Response("Em processamento", { status: 500 });
+    return new Response("OK", { status: 200 });
+  } catch (erro) {
+    logger.error("[woovi-webhook] devolução não conferida", {
+      erro: erro instanceof Error ? erro.message : String(erro),
+    });
+    return new Response("Retry", { status: 500 });
+  }
+}
+
 export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
   server: {
     handlers: {
@@ -142,6 +170,9 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
         if ((raw as { evento?: string }).evento === "teste_webhook") {
           return new Response("OK", { status: 200 });
         }
+        // Aviso de devolução: a cobrança vem ainda como paga, e o valor devolvido vem em `pix`. Não passa pela
+        // deduplicação do pagamento; o que vale é o que a Woovi responde, e conferir de novo não muda nada.
+        if (/REFUND/i.test(String(raw.event ?? ""))) return estornoAvisado(raw);
         if (!charge.correlationID && !charge.chargeID) {
           return new Response("Missing charge identifier", { status: 400 });
         }
