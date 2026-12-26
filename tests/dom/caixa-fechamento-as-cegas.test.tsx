@@ -4,7 +4,7 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Caixa: o fechamento é contagem às cegas (o esperado só aparece depois de digitar) e a
-// aba "Sessão de Caixa" do Financeiro é um atalho para /admin/caixa. A prévia do esperado vem
+// aba "Abrir e fechar caixa" do Financeiro é um atalho para /admin/caixa. A prévia do esperado vem
 // do SERVIDOR (brizu_previa_do_caixa, R59 item 14): a tela não lê lançamentos nem soma nada.
 const mocks = vi.hoisted(() => ({
   segurarPrevia: false,
@@ -240,7 +240,7 @@ describe("prévia do servidor que não responde ou recusa", () => {
   });
 });
 
-describe("Financeiro: aba Sessão de Caixa", () => {
+describe("Financeiro: aba Abrir e fechar caixa", () => {
   it("é um atalho para /admin/caixa, sem abrir nem fechar caixa ali", () => {
     const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const Tela = Financeiro.options.component as ComponentType;
@@ -249,7 +249,7 @@ describe("Financeiro: aba Sessão de Caixa", () => {
         <Tela />
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("link", { name: "Sessão de Caixa" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Abrir e fechar caixa" }).getAttribute("href")).toBe(
       "/admin/caixa",
     );
     expect(screen.queryByLabelText("Valor abertura (R$)")).toBeNull();

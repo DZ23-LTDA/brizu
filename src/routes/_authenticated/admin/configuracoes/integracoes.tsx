@@ -216,7 +216,7 @@ function IntegrationCenterPage() {
           name="Pagamentos (Stripe)"
           description="Receba por cartão ou Pix pela conta Stripe da sua empresa."
           state={payments}
-          action={<Link to="/admin/configuracoes/recebimentos">Recebimentos</Link>}
+          action={<Link to="/admin/configuracoes/recebimentos">Como receber</Link>}
         />
         <IntegrationCard
           fuso={relogioDaLoja(shop)}

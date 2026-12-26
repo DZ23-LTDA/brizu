@@ -33,7 +33,7 @@ import { baixarCsv, gerarCsv } from "@/lib/comum/csv";
 import { listCustomerReceipts, type CustomerReceipt } from "@/lib/financeiro/receivables.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/recebimentos")({
-  head: () => ({ meta: [{ title: "Financeiro — Recebimentos" }] }),
+  head: () => ({ meta: [{ title: "Pagamentos dos clientes — Brizu" }] }),
   component: AdminRecebimentosPage,
 });
 
@@ -92,7 +92,7 @@ function AdminRecebimentosPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <DollarSign className="h-6 w-6 text-primary" aria-hidden="true" />
-          <h1 className="text-2xl font-bold">Recebimentos dos Clientes</h1>
+          <h1 className="text-2xl font-bold">Pagamentos dos clientes</h1>
         </div>
         <Button
           variant="outline"

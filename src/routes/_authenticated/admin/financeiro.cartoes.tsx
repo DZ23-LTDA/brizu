@@ -21,7 +21,7 @@ import {
 } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/cartoes")({
-  head: () => ({ meta: [{ title: "Pagamentos — Brizu" }] }),
+  head: () => ({ meta: [{ title: "Total por forma de pagamento — Brizu" }] }),
   component: PaymentsPage,
 });
 
@@ -137,7 +137,7 @@ function PaymentsPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-semibold flex items-center gap-2">
-            <CreditCard className="h-6 w-6" /> Pagamentos
+            <CreditCard className="h-6 w-6" /> Total por forma de pagamento
           </h1>
           <p className="text-sm text-muted-foreground">Comandas fechadas por método</p>
         </div>

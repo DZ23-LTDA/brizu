@@ -16,9 +16,9 @@ import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 
 // o título de cada tela prova que a medida é da tela pedida
 const TELAS = [
-  { caminho: "/admin/financeiro", titulo: /^Financeiro/ },
-  { caminho: "/admin/financeiro/cartoes", titulo: /^Pagamentos/ },
-  { caminho: "/admin/financeiro/recebimentos", titulo: /^Recebimentos/ },
+  { caminho: "/admin/financeiro", titulo: /^Entradas e saídas/ },
+  { caminho: "/admin/financeiro/cartoes", titulo: /^Total por forma de pagamento/ },
+  { caminho: "/admin/financeiro/recebimentos", titulo: /^Pagamentos dos clientes/ },
   { caminho: "/admin/comissoes", titulo: /^Comissões/ },
   { caminho: "/admin/relatorios", titulo: /^Relatórios/ },
   // Satisfação não tem título próprio: o cartão "Promotores" a identifica

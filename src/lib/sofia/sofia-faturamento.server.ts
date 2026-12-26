@@ -24,7 +24,7 @@ export const FATURAMENTO_SO_DA_DONA = "O faturamento é só da dona da loja.";
 export const FATURAMENTO_INDISPONIVEL =
   "Não consegui consultar o faturamento agora. Tente de novo em instantes.";
 export const PAGAMENTOS_COM_COMANDA_SEM_DATA =
-  "O total de pagamentos está indisponível: há comanda fechada sem data de fechamento. Confira em Financeiro > Pagamentos.";
+  "O total de pagamentos está indisponível: há comanda fechada sem data de fechamento. Confira em Financeiro > Formas de pagamento.";
 
 type Cliente = SupabaseClient<Database>;
 type ErroDoBanco = { code?: string | null; message: string };

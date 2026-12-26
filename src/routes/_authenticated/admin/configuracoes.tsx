@@ -859,7 +859,7 @@ function ConfiguracoesGerais() {
           <TabsTrigger value="identidade">Identidade</TabsTrigger>
           <TabsTrigger value="contato">Contato & Endereço</TabsTrigger>
           <TabsTrigger value="recebimentos" asChild>
-            <Link to="/admin/configuracoes/recebimentos">Recebimentos</Link>
+            <Link to="/admin/configuracoes/recebimentos">Como receber</Link>
           </TabsTrigger>
           <TabsTrigger value="redes">Redes</TabsTrigger>
           <TabsTrigger value="horarios">Horários</TabsTrigger>
@@ -1090,13 +1090,13 @@ function ConfiguracoesGerais() {
             <div className="space-y-4 pt-4 border-t">
               <div className="flex items-center justify-between">
                 <div>
-                  <Label>Recebimentos e Pagamentos</Label>
+                  <Label>Como receber</Label>
                   <p className="text-xs text-muted-foreground mt-1">
                     Gerencie como você recebe dos seus clientes (Cartão, PIX, Presencial).
                   </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
-                  <Link to="/admin/configuracoes/recebimentos">Configurar Recebimentos</Link>
+                  <Link to="/admin/configuracoes/recebimentos">Configurar como receber</Link>
                 </Button>
               </div>
             </div>

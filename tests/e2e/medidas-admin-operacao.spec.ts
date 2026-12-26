@@ -22,7 +22,7 @@ const TELAS = [
   { caminho: "/admin/atendimento", titulo: /Central de Atendimento/, dado: null },
   { caminho: "/admin/comandas", titulo: /^Comandas/, dado: null },
   { caminho: "/admin/fila", titulo: /Lista de espera/, dado: null },
-  { caminho: "/admin/caixa", titulo: /Sessões de caixa/, dado: null },
+  { caminho: "/admin/caixa", titulo: /Abrir e fechar caixa/, dado: null },
 ];
 
 for (const tema of TEMAS)

@@ -78,8 +78,8 @@ com 0) é configuração ambígua e bloqueia a cobrança de propósito.
 ## 5. O que não é automático (de propósito)
 
 - Cancelamento pela loja ou pelo cliente depois de pagar, e o no-show: **não**
-  estornam sozinhos. Reter ou devolver o sinal é decisão da loja, pelo estorno
-  manual em Recebimentos.
+  estornam sozinhos. Reter ou devolver o sinal é decisão da loja, pelo botão
+  Estornar do atendimento, na Agenda.
 - Pago que chega depois do fim do agendamento (a varredura liberou o horário,
   ou o pagamento é posterior ao cancelamento): estorna sozinho, uma única vez,
   pelo motivo `agendamento_cancelado:<agendamento>:<pagamento>` (uma chave por pagamento).

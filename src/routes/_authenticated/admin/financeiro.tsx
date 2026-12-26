@@ -34,7 +34,7 @@ import {
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro")({
-  head: () => ({ meta: [{ title: "Financeiro — Brizu" }] }),
+  head: () => ({ meta: [{ title: "Entradas e saídas — Brizu" }] }),
   component: FinancePage,
 });
 
@@ -175,7 +175,7 @@ function FinanceiroGeral() {
     <div className="space-y-6">
       <div className="flex items-center gap-2">
         <DollarSign className="h-6 w-6 text-primary" />
-        <h1 className="text-2xl font-bold">Financeiro</h1>
+        <h1 className="text-2xl font-bold">Entradas e saídas</h1>
         <span className="text-sm text-muted-foreground">(mês atual)</span>
       </div>
 
@@ -225,11 +225,11 @@ function FinanceiroGeral() {
         <TabsList className="flex flex-wrap h-auto gap-1">
           <TabsTrigger value="caixa">Fluxo de Caixa</TabsTrigger>
           <TabsTrigger value="recebimentos" asChild>
-            <Link to="/admin/financeiro/recebimentos">Recebimentos Clientes</Link>
+            <Link to="/admin/financeiro/recebimentos">Pagamentos dos clientes</Link>
           </TabsTrigger>
           {/* o caixa mora numa tela só (/admin/caixa); a aba é o atalho */}
           <TabsTrigger value="sessao" asChild>
-            <Link to="/admin/caixa">Sessão de Caixa</Link>
+            <Link to="/admin/caixa">Abrir e fechar caixa</Link>
           </TabsTrigger>
           <TabsTrigger value="dre">Resultado (DRE)</TabsTrigger>
           <TabsTrigger value="categorias">Categorias</TabsTrigger>

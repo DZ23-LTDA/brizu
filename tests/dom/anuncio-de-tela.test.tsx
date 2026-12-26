@@ -44,7 +44,7 @@ describe("nome da tela pelo endereço", () => {
 
   it("o mais específico vence, o dinâmico herda e o desconhecido é Painel", () => {
     expect(rotuloDaTela("/admin/")).toBe("Visão geral");
-    expect(rotuloDaTela("/admin/financeiro/cartoes")).toBe("Cartões / Pagamentos");
+    expect(rotuloDaTela("/admin/financeiro/cartoes")).toBe("Formas de pagamento");
     expect(rotuloDaTela("/admin/clientes/abc")).toBe("Clientes");
     expect(rotuloDaTela("/admin/nada")).toBe("Painel");
     expect(rotuloDaTela("/admin/checkin-qr/abc")).toBe("Check-in por QR");

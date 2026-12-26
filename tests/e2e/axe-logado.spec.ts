@@ -221,7 +221,7 @@ for (const l of LARGURAS)
         await conferirAxe(page, `/admin ${l.nome} ${tema}`);
         if (l.celular) await page.getByRole("button", { name: "Abrir menu de navegação" }).click();
         await page.getByRole("button", { name: "Financeiro", exact: true }).click();
-        const item = page.getByRole("link", { name: "Recebimentos dos Clientes" });
+        const item = page.getByRole("link", { name: "Pagamentos dos clientes" });
         await expect(item).toBeVisible();
         for (const texto of [
           item.locator("span"),

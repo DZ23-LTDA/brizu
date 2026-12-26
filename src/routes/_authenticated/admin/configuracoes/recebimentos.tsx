@@ -21,7 +21,7 @@ import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/recebimentos")({
-  head: () => ({ meta: [{ title: "Recebimentos — Configurações" }] }),
+  head: () => ({ meta: [{ title: "Como receber — Configurações" }] }),
   component: RecebimentosPage,
 });
 
@@ -131,7 +131,7 @@ function RecebimentosPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto p-4 md:p-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Recebimentos</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Como receber</h1>
         <p className="text-muted-foreground mt-1">
           Os pagamentos dos seus clientes caem na conta Stripe da sua empresa, por cartão ou Pix. O
           valor, o destino e a comissão são sempre definidos pelo servidor, nunca pelo navegador.

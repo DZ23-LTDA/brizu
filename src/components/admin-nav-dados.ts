@@ -88,7 +88,7 @@ export const NAV_DADOS: NavEntryDados[] = [
     icone: "ClipboardList",
     children: [
       { to: "/admin/comandas", label: "Comandas", icone: "ClipboardList" },
-      { to: "/admin/caixa", label: "Sessões de caixa", icone: "Banknote" },
+      { to: "/admin/caixa", label: "Abrir e fechar caixa", icone: "Banknote" },
       { to: "/admin/fila", label: "Lista de espera", icone: "ListOrdered" },
       { to: "/admin/funcionamento", label: "Horário de funcionamento", icone: "Clock" },
       { to: "/admin/automacoes", label: "Automações", icone: "Bot" },
@@ -99,15 +99,14 @@ export const NAV_DADOS: NavEntryDados[] = [
     label: "Financeiro",
     icone: "DollarSign",
     children: [
-      { to: "/admin/financeiro", label: "Caixa & Lançamentos", icone: "Receipt" },
-      { to: "/admin/financeiro/cartoes", label: "Cartões / Pagamentos", icone: "CreditCard" },
-      // Recebimentos dos CLIENTES: os registros de pagamento que entraram.
-      // NAO confundir com /admin/configuracoes/recebimentos, que configura COMO o
-      // salao recebe (provedores). Sao dois assuntos distintos com nomes parecidos:
-      // aquele usa listProviders, este usa listCustomerReceipts. Cada um no seu grupo.
+      { to: "/admin/financeiro", label: "Entradas e saídas", icone: "Receipt" },
+      // o título da tela é "Total por forma de pagamento": inteiro, quebraria em duas linhas aqui
+      { to: "/admin/financeiro/cartoes", label: "Formas de pagamento", icone: "CreditCard" },
+      // As comandas pagas, pendentes e canceladas. COMO o estabelecimento recebe é outra tela:
+      // /admin/configuracoes/recebimentos, no grupo Configurações.
       {
         to: "/admin/financeiro/recebimentos",
-        label: "Recebimentos dos Clientes",
+        label: "Pagamentos dos clientes",
         icone: "Banknote",
       },
       { to: "/admin/comissoes", label: "Comissões", icone: "Percent" },
@@ -184,11 +183,8 @@ export const NAV_DADOS: NavEntryDados[] = [
     children: [
       { to: "/admin/configuracoes", label: "Geral", icone: "Settings" },
       { to: "/admin/configuracoes/integracoes", label: "Integrações", icone: "Sparkles" },
-      // Recebimentos do salao: COMO o salao recebe (provedores de pagamento).
-      // Usa listProviders. NAO e a mesma tela de /admin/financeiro/recebimentos,
-      // que lista os recebimentos dos clientes (listCustomerReceipts) e fica no
-      // grupo Financeiro. Nomes parecidos, assuntos diferentes.
-      { to: "/admin/configuracoes/recebimentos", label: "Recebimentos", icone: "Wallet" },
+      // A conta que recebe (Stripe). O que os clientes pagaram está em /admin/financeiro/recebimentos.
+      { to: "/admin/configuracoes/recebimentos", label: "Como receber", icone: "Wallet" },
       // WhatsApp é CONFIGURAÇÃO do salão, não comunicação: conectar número,
       // escanear QR, conferir número ativo, mensagem de teste e templates.
       // Antes estava dividido -- "WhatsApp Unificado" em Comunicação e

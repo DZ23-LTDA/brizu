@@ -172,7 +172,7 @@ function CaixaPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Sessões de caixa</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">Abrir e fechar caixa</h1>
           <p className="text-sm text-muted-foreground">
             Abertura, sangrias, suprimentos e fechamento do caixa.
           </p>

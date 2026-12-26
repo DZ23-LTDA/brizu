@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NAV_DADOS } from "@/components/admin-nav-dados";
 import {
   FATURAMENTO_INDISPONIVEL,
   FATURAMENTO_SO_DA_DONA,
@@ -204,6 +205,14 @@ describe("query_payments (resumoDosPagamentos)", () => {
     expect(await resumoDosPagamentos(cliente, LOJA, 30, AGORA)).toEqual({
       info: FATURAMENTO_SO_DA_DONA,
     });
+  });
+
+  it("o caminho que a Sofia manda conferir existe no menu, com o mesmo nome", () => {
+    const [, grupo, tela] = /Confira em (.+) > (.+)\.$/.exec(PAGAMENTOS_COM_COMANDA_SEM_DATA)!;
+    const doMenu = NAV_DADOS.flatMap((e) =>
+      "children" in e && e.label === grupo ? e.children.filter((c) => c.label === tela) : [],
+    );
+    expect(doMenu.map((c) => c.to)).toEqual(["/admin/financeiro/cartoes"]);
   });
 
   it("comanda fechada sem data: não dá total menor que o real", async () => {

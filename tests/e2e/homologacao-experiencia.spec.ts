@@ -220,7 +220,7 @@ for (const tema of TEMAS)
         });
         await capturarD8(page, l, tema, "clientes", "vazio");
 
-        await carregarTela(page, "/admin/financeiro", /^Financeiro/, tema);
+        await carregarTela(page, "/admin/financeiro", /^Entradas e saídas/, tema);
         await expect(visivel(page, "Nenhum lançamento neste mês.")).toBeVisible({
           timeout: 30_000,
         });
@@ -320,7 +320,7 @@ for (const tema of TEMAS)
         await expect(visivel(page, "Cliente Exemplo 08")).toHaveCount(0);
         await capturarD8(page, l, tema, "clientes", "busca-no-servidor");
 
-        await carregarTela(page, "/admin/financeiro", /^Financeiro/, tema);
+        await carregarTela(page, "/admin/financeiro", /^Entradas e saídas/, tema);
         await expect(visivel(page, "Corte Exemplo — Ana Exemplo")).toBeVisible({
           timeout: 30_000,
         });
