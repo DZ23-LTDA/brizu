@@ -50,13 +50,8 @@ export async function exigirLimiteDeConvites(convite: {
   // um de cada vez: quem já passou do próprio limite não gasta o do endereço dos outros
   const permitido =
     (await checkRateLimit(`convite:de:${quemConvida}`, POR_PESSOA_NA_HORA, 3600)).allowed &&
-    (
-      await checkRateLimit(
-        chaves.doEstabelecimento,
-        POR_ESTABELECIMENTO_E_ENDERECO_NO_DIA,
-        86_400,
-      )
-    ).allowed &&
+    (await checkRateLimit(chaves.doEstabelecimento, POR_ESTABELECIMENTO_E_ENDERECO_NO_DIA, 86_400))
+      .allowed &&
     (await checkRateLimit(chaves.deTodos, POR_ENDERECO_NO_DIA, 86_400)).allowed;
   if (!permitido) throw new Error("Muitos convites em pouco tempo. Tente de novo mais tarde.");
 }

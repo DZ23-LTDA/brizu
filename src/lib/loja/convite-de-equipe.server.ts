@@ -11,7 +11,10 @@ import { origemDoSite } from "@/lib/config/publico";
 import { blocoDeLink, escapeHtml, layoutDoEmail, linhaDeLinkEmTexto } from "@/lib/email/layout";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
-import { devolverVezDoEndereco, exigirLimiteDeConvites } from "@/lib/loja/limite-de-convites.server";
+import {
+  devolverVezDoEndereco,
+  exigirLimiteDeConvites,
+} from "@/lib/loja/limite-de-convites.server";
 import { sha256Hex, tokenAleatorioHex } from "@/lib/seguranca/hash-de-token";
 
 const VALIDADE_DIAS = 7;

@@ -86,7 +86,6 @@ export function umConvitePorPessoa<T extends { email: string; enviado_em: string
   convites: T[],
 ): T[] {
   const porEmail = new Map<string, T>();
-  for (const c of convites)
-    if (c.enviado_em || !porEmail.has(c.email)) porEmail.set(c.email, c);
+  for (const c of convites) if (c.enviado_em || !porEmail.has(c.email)) porEmail.set(c.email, c);
   return [...porEmail.values()];
 }
