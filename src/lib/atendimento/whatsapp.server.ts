@@ -982,12 +982,20 @@ async function reconciliarCompensacaoPendente(shopId: string): Promise<Resultado
   }
 
   const evolution = await import("@/lib/atendimento/evolution.server");
-  let existe: boolean | null;
-  try {
-    await evolution.getConnectionState(instanceName);
-    existe = true;
-  } catch (error) {
-    existe = evolution.isEvolutionInstanceMissing(error) ? false : null;
+  let existe: boolean | null = null;
+  if (instanciaDaLoja(shopId, instanceName)) {
+    try {
+      await evolution.getConnectionState(instanceName);
+      existe = true;
+    } catch (error) {
+      existe = evolution.isEvolutionInstanceMissing(error) ? false : null;
+    }
+  } else {
+    logger.error(
+      "[quest.whatsapp] compensação pendente com nome que não é da loja: nada pedido ao provedor",
+      undefined,
+      { shopId },
+    );
   }
 
   if (existe === false) {

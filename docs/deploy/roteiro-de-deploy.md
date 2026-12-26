@@ -1793,11 +1793,20 @@ todos. O UPDATE de `public.shops` passa a valer só para 28 colunas, e coluna no
 conexão com o nome derivado do próprio estabelecimento, sem depender do banco.
 
 O campo "WhatsApp de contato" de Configurações passa a gravar em `shops.whatsapp`; o número já digitado é copiado para
-lá e a coluna antiga não é apagada. O campo "Domínio customizado" sai da tela: nada atendia pelo domínio digitado.
+lá, onde a equipe do estabelecimento passa a vê-lo, e a coluna antiga não é apagada. O campo "Domínio customizado" sai da
+tela: nada atendia pelo domínio digitado.
 
 - **Ordem:** app e banco juntos, app primeiro. O app antigo com o banco novo não salva Configurações.
-- **Antes do push:** preencha e rode o passo 41 do `pre-voo-migracoes.sql`. "conexão da plataforma" ou "de outro
-  estabelecimento": investigue antes de seguir. "nome antigo": avise a dona de que ela vai precisar ler o QR de novo.
+- **Antes do push:** preencha e rode o passo 41 do `pre-voo-migracoes.sql`. Ele só lista; quem decide é uma pessoa. O nome
+  da conexão sai de `select id, whatsapp_instance_name from public.shops where id = '<id>'`:
+  - "nome antigo": avise a dona de que ela vai precisar ler o QR de novo e anote o nome da conexão, que o QR novo troca.
+    Depois de subir o app, apague essa conexão na Evolution: o app já não a enxerga, e a sessão antiga segue ligada ao
+    WhatsApp do estabelecimento mesmo depois do QR novo. Antes de apagar, confira no painel que o número ligado é o dele.
+  - "conexão da plataforma": NÃO apague na Evolution, ou o login por WhatsApp para para todos. Descubra quem gravou o
+    nome, trate como possível abuso e troque a chave da Evolution se houver sinal de uso. O app novo já ignora o nome.
+  - "conexão de outro estabelecimento": NÃO apague na Evolution, ou o outro fica sem atendimento. Descubra quem gravou o
+    nome e avise o estabelecimento dono da conexão se houver sinal de uso. O app novo já ignora o nome.
+  - "contato fora do formato": nada a apagar; confira o texto à mão e peça o número certo à dona.
 - **Depois da migração:** o passo 12 do `pos-voo-migracoes.sql` responde "ok".
 - **Nome da conexão dos códigos de login:** `OTP_WA_INSTANCE` não pode ter o formato reservado aos estabelecimentos, `dz23_`
   seguido só de letras e números, com ou sem `_r` e um número no fim (`_r2`, `_r10`). Use, por exemplo, `plataforma-otp`.

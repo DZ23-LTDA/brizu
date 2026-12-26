@@ -70,6 +70,16 @@ function lojaCom(nome: string | null) {
           lease_active: false,
         }),
         claim_evolution_instance_operation: () => ({ claimed: false, reason: "lease_denied" }),
+        evolution_compensacoes_pendentes: () => [
+          { shop_id: LOJA, instance_name: nome, criada_em: new Date().toISOString(), tentativas: 0 },
+        ],
+        evolution_compensacao_iniciar_reconciliacao: () => ({
+          iniciada: true,
+          generation: 1,
+          instance_name: nome,
+          expirada: false,
+        }),
+        release_evolution_instance_operation: () => true,
       },
     },
   );
@@ -86,6 +96,11 @@ describe("nome da conexão", () => {
     expect(instanceNameForShop(LOJA)).toBe(DA_LOJA);
     for (const nome of [DA_LOJA, `${DA_LOJA}_r2`, `${DA_LOJA}_r10`, `  ${DA_LOJA} `])
       expect(instanciaDaLoja(LOJA, nome)).toBe(nome.trim());
+  });
+
+  it("id em maiúsculas é a mesma loja: o nome gravado em minúsculas continua valendo", () => {
+    expect(instanceNameForShop(LOJA.toUpperCase())).toBe(DA_LOJA);
+    expect(instanciaDaLoja(LOJA.toUpperCase(), `${DA_LOJA}_r2`)).toBe(`${DA_LOJA}_r2`);
   });
 
   it.each([
@@ -147,6 +162,19 @@ describe.each(["plataforma-otp", "dz23_11111111111141118111111111"])(
       ).not.toContain(nome);
     });
 
+    it("a rotina de compensações solta o lease sem consultar nem apagar", async () => {
+      await expect(hub.reconciliarCompensacoesPendentes()).resolves.toMatchObject({
+        concluidas: 0,
+        ficaram: 1,
+      });
+      expect(provedor).not.toHaveBeenCalled();
+      expect(rpcs()).toEqual([
+        "evolution_compensacao_iniciar_reconciliacao",
+        "evolution_compensacoes_pendentes",
+        "release_evolution_instance_operation",
+      ]);
+    });
+
     it("enviar não sai pela conexão alheia", async () => {
       const { sendTextForShop } = await import("@/lib/atendimento/evolution.server");
       const { OPERACIONAL } = await import("@/lib/atendimento/finalidade-do-envio");
@@ -161,5 +189,8 @@ describe.each(["plataforma-otp", "dz23_11111111111141118111111111"])(
 it("contraprova: com o nome da própria loja, a consulta chega ao provedor", async () => {
   lojaCom(DA_LOJA);
   await hub.getEvolutionStatus(LOJA);
+  expect(provedor).toHaveBeenCalledWith(expect.stringContaining(DA_LOJA), expect.anything());
+  provedor.mockClear();
+  await hub.reconciliarCompensacoesPendentes();
   expect(provedor).toHaveBeenCalledWith(expect.stringContaining(DA_LOJA), expect.anything());
 });
