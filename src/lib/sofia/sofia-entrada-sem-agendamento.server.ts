@@ -99,6 +99,10 @@ async function reservarConversa(
   }
 }
 
+/** O que a equipe lê no Atendimento, na mensagem que não saiu porque a vez do item venceu. */
+export const NINGUEM_RESPONDEU =
+  "Esta mensagem não foi enviada, e o cliente está sem resposta. Assuma a conversa e responda.";
+
 /**
  * Responde na entrada à loja sem agendamento: reserva a conversa (que passa para
  * a equipe e aparece no Atendimento) e envia a frase neutra, no máximo uma vez a
@@ -167,7 +171,14 @@ export async function responderLojaSemAgendamento(
   }
 
   const { sendTextForShop } = await import("../atendimento/evolution.server");
-  const envio = await sendTextForShop(shopId, telefone, texto, { finalidade: OPERACIONAL });
+  const envio = await sendTextForShop(shopId, telefone, texto, {
+    finalidade: OPERACIONAL,
+    // de novo, colado ao POST: a vez ainda é deste item (ou ninguém escreveu durante o teste de voz).
+    // Erro na conferência também é "não sai": lançar daqui deixaria a frase "Na fila" para sempre
+    antesDoPost: noPrazo
+      ? async () => ((await noPrazo("confirmar").catch(() => false)) ? null : PULO_FORA_DO_PRAZO)
+      : undefined,
+  });
   // 'send_error' é INCERTO (o pedido saiu, sem confirmação de recebimento): a
   // linha fica 'queued' com a marca que o Atendimento mostra como "Confirmação
   // pendente", e conta na janela. Só a falha comprovada ANTES do envio
@@ -180,7 +191,13 @@ export async function responderLojaSemAgendamento(
         ? { status: "sent", external_id: envio.externalId ?? null }
         : incerto
           ? { error: "delivery_confirmation_pending:send_error" }
-          : { status: "failed", error: envio.skipped ?? "send_failed" },
+          : {
+              status: "failed",
+              error:
+                envio.skipped === PULO_FORA_DO_PRAZO
+                  ? NINGUEM_RESPONDEU
+                  : (envio.skipped ?? "send_failed"),
+            },
     )
     .eq("id", idSaida)
     .eq("shop_id", shopId);

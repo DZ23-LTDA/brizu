@@ -187,7 +187,7 @@ describe("V21: teste de voz da Sofia", () => {
         external_id: "wamid-1",
       }),
     );
-    await expect(testar()).rejects.toThrow(/já é de um cliente/);
+    await expect(testar()).rejects.toThrow(/escreveu para esse número durante o teste/);
     expect(admin.tabelas.whatsapp_messages!.slice(antes).map((l) => l.id)).toEqual(["msg-real"]);
     expect(m.sofia).toHaveBeenCalledTimes(1);
   });
@@ -207,6 +207,10 @@ describe("V21: teste de voz da Sofia", () => {
       LOJA,
       conversas()[0]!.id,
       admin.tabelas.whatsapp_messages![0]!.id,
+      expect.any(Function),
+      undefined,
+      undefined,
+      expect.any(Function),
     );
     // a Sofia pode ter criado a ficha no primeiro teste: a conversa marcada continua valendo
     m.ficha.mockResolvedValue({ ficha: { id: "f-1", name: "Teste" }, ambiguo: false, erro: null });

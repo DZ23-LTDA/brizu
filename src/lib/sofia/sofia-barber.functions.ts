@@ -155,25 +155,36 @@ export const sendSofiaWhatsAppVoiceTest = createServerFn({ method: "POST" })
 
     const body = `${data.simulate_audio ? "🎙️ " : ""}${FALA_DO_TESTE}`;
     const fala = crypto.randomUUID();
+    const { falaFingida, vigiarTesteDeVoz } = await import("./teste-de-voz.server");
     const { error: erroDaMensagem } = await supabaseAdmin.from("whatsapp_messages").insert({
-      id: fala,
+      ...falaFingida(fala, body),
       conversation_id: conversa,
       shop_id: data.shop_id,
       direction: "inbound",
-      body,
       media_type: data.simulate_audio ? "audio" : null,
       status: "delivered",
     });
     if (erroDaMensagem) throw new Error(erroDaMensagem.message);
 
-    // um cliente pode ter escrito depois da conferência: a fala do teste sai, e a Sofia não responde a ela
-    if (await temMensagemReal(supabaseAdmin, [conversa])) {
-      const { error } = await supabaseAdmin.from("whatsapp_messages").delete().eq("id", fala);
-      if (error) throw new Error(error.message);
-      throw new Error(NUMERO_DE_CLIENTE);
-    }
-
+    // um cliente pode escrever a qualquer momento daqui em diante: a vigia confere antes de chamar a Sofia, antes
+    // de cada ação dela na agenda e colado a cada envio
+    const vigia = vigiarTesteDeVoz(supabaseAdmin, conversa, fala);
+    const pararSeAlguemEscreveu = () => {
+      const motivo = vigia.motivoDaParada();
+      if (motivo) throw new Error(motivo);
+    };
+    await vigia.livre();
+    pararSeAlguemEscreveu();
     const { sofiaBarberReply } = await import("./sofia-barber.server");
-    // com a fala como alvo: se um cliente escrever agora, a última recebida é outra e a Sofia não responde
-    return sofiaBarberReply(data.shop_id, conversa, fala);
+    const resposta = await sofiaBarberReply(
+      data.shop_id,
+      conversa,
+      fala,
+      vigia.noPrazo,
+      undefined,
+      undefined,
+      vigia.reservarEnvio,
+    );
+    pararSeAlguemEscreveu();
+    return resposta;
   });

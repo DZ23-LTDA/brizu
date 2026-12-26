@@ -48,6 +48,7 @@ import {
   semMarcas,
 } from "./sofia-dado-de-fora";
 import { soLinksPermitidos } from "./sofia-links";
+import { semFalasDeTeste } from "./teste-de-voz.server";
 import { contarUsoDaIa } from "./teto-da-ia.server";
 import {
   REGRAS_DE_APRESENTACAO,
@@ -363,7 +364,7 @@ export async function sofiaBarberReply(
     // desempate igual ao da RPC ((created_at, id)): a mesma "mais recente"
     .order("id", { ascending: false })
     .limit(15);
-  const msgs = (
+  const msgs = semFalasDeTeste(
     (msgsRaw ?? []) as Array<{
       id: string;
       direction: string;
@@ -371,7 +372,8 @@ export async function sofiaBarberReply(
       media_type: string | null;
       external_id: string | null;
       created_at: string;
-    }>
+    }>,
+    mensagemAlvo,
   ).reverse();
   if (msgs.length === 0) return { ok: false, skipped: "no_messages" };
   if (msgs[msgs.length - 1].direction !== "inbound")

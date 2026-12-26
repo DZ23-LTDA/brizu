@@ -28,13 +28,22 @@ vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   }),
 }));
 vi.mock("@/lib/atendimento/evolution.server", () => ({
-  sendTextForShop: vi.fn(async (shopId: string, para: string, texto: string) => {
-    estado.envios.push({ shopId, para, texto });
-    if (estado.envioIncerto) return { sent: false, skipped: "send_error" };
-    return estado.envioFalha
-      ? { sent: false, skipped: "provider_not_configured" }
-      : { sent: true, externalId: `ext-${estado.envios.length}` };
-  }),
+  sendTextForShop: vi.fn(
+    async (
+      shopId: string,
+      para: string,
+      texto: string,
+      opcoes?: { antesDoPost?: () => Promise<string | null> },
+    ) => {
+      const pulo = await opcoes?.antesDoPost?.();
+      if (pulo) return { sent: false, skipped: pulo };
+      estado.envios.push({ shopId, para, texto });
+      if (estado.envioIncerto) return { sent: false, skipped: "send_error" };
+      return estado.envioFalha
+        ? { sent: false, skipped: "provider_not_configured" }
+        : { sent: true, externalId: `ext-${estado.envios.length}` };
+    },
+  ),
 }));
 
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
@@ -42,6 +51,7 @@ import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 import { PULO_FORA_DO_PRAZO } from "@/lib/sofia/sofia-prazo";
 import {
   JANELA_DO_AVISO_MS,
+  NINGUEM_RESPONDEU,
   PULO_CONFERENCIA_FALHOU,
   PULO_JA_AVISADA,
   PULO_SEM_REGISTRO,
@@ -262,6 +272,34 @@ describe("loja sem agendamento, com WhatsApp no plano", () => {
     expect(viaSofia).toEqual({ ok: false, skipped: PULO_FORA_DO_PRAZO });
     expect(estado.envios).toEqual([]);
   });
+
+  it.each([
+    ["a vez do item vence", async (modo?: string) => modo !== "confirmar"],
+    [
+      "a conferência do prazo dá erro",
+      async (modo?: string) => {
+        if (modo === "confirmar") throw new Error("banco fora");
+        return true;
+      },
+    ],
+  ])(
+    "%s antes do POST: nada sai, a equipe vê que ninguém respondeu, e não há reenvio",
+    async (_caso, noPrazo) => {
+      const mensagem = chegou("oi");
+      const r = await sofiaBarberReply("loja-1", "conv-1", mensagem, noPrazo);
+      expect(r).toMatchObject({ ok: false, skipped: PULO_FORA_DO_PRAZO });
+      expect(estado.envios).toEqual([]);
+      // na fila da equipe, com a frase marcada como não enviada
+      expect(conversa()).toMatchObject({ human_requested: true });
+      expect(
+        estado.sb!.tabelas.whatsapp_messages!.filter((m) => m.direction === "outbound"),
+      ).toMatchObject([{ status: "failed", error: NINGUEM_RESPONDEU }]);
+      // a próxima passada do mesmo item termina (pulo terminal da fila), sem enviar
+      const deNovo = await sofiaBarberReply("loja-1", "conv-1", mensagem);
+      expect(deNovo).toEqual({ ok: false, skipped: "human_requested" });
+      expect(estado.envios).toEqual([]);
+    },
+  );
 
   it("sem conseguir reservar a conversa, não envia (a fila tenta de novo)", async () => {
     montar({ erros: { "whatsapp_conversations.update": { message: "caiu" } } });
