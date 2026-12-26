@@ -1727,7 +1727,7 @@ export async function sofiaBarberReply(
     try {
       picked = getModelForTask("fast", target.id);
     } catch (e) {
-      attemptErrors.push({ provider: target.id, error: (e as Error).message });
+      attemptErrors.push({ provider: target.id, error: tipoDoErro(e) });
       continue;
     }
     modelId = `${picked.providerId}:${picked.modelId}`;
@@ -1764,14 +1764,14 @@ export async function sofiaBarberReply(
       aiError = null;
       break;
     } catch (e) {
-      const errMsg = (e as Error).message;
+      // só o tipo do erro: a mensagem do provedor pode repetir a conversa
       falha = tipoDoErro(e);
-      attemptErrors.push({ provider: picked.providerId, error: errMsg });
+      attemptErrors.push({ provider: picked.providerId, error: falha });
       logger.warn("[sofia-barber] provider failed, trying next", {
         provider: picked.providerId,
         modelId,
         latency_ms: Date.now() - attemptStart,
-        error: errMsg,
+        error: falha,
       });
       // continua para próximo provedor
     } finally {
@@ -1998,7 +1998,7 @@ export async function sofiaBarberReply(
       if (!textoSaiu)
         return textoIncerto
           ? { ok: false, skipped: "send_error", text: finalText }
-          : { ok: false, error: (e as Error).message, text: finalText };
+          : { ok: false, error: tipoDoErro(e), text: finalText };
       audioDispensado = true;
     }
   }

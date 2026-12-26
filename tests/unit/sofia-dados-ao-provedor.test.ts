@@ -460,6 +460,9 @@ describe("consumo de IA do WhatsApp", () => {
     expect(usos()).toEqual([
       expect.objectContaining({ status: "error", total_tokens: 110, error_message: "Error" }),
     ]);
+    // nem em registro nenhum: o erro do provedor pode citar a conversa (R64-C)
+    expect(estado.sb!.chamadas.map((c) => c.tabela)).toContain("whatsapp_message_logs");
+    expect(JSON.stringify(estado.sb!.chamadas)).not.toContain("recusado:");
   });
 
   it("resposta vazia também é erro cobrado", async () => {
