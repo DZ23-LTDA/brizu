@@ -5,6 +5,7 @@ import {
   inspectImageBytes,
   type SupportedImageMimeType,
 } from "./image-security";
+import { limparMetadados } from "./limpar-metadados";
 
 type PreparedBrowserImage = ImageInspection & {
   file: File;
@@ -53,9 +54,11 @@ async function compressToWebpIfUseful(
 ): Promise<File> {
   // Encoding happens only in the browser, after the header was bounded. Server
   // validation still runs after transport and does not trust this conversion.
+  // AVIF sempre vira WebP: não sabemos tirar os metadados dele sem recodificar.
+  const avif = info.mime === "image/avif";
   if (
-    (targetBytes ? file.size <= targetBytes : file.size < 1_000_000) ||
-    !["image/jpeg", "image/png"].includes(info.mime) ||
+    (!avif && (targetBytes ? file.size <= targetBytes : file.size < 1_000_000)) ||
+    !["image/jpeg", "image/png", "image/avif"].includes(info.mime) ||
     typeof createImageBitmap !== "function" ||
     typeof document === "undefined"
   ) {
@@ -66,7 +69,7 @@ async function compressToWebpIfUseful(
   try {
     bitmap = await createImageBitmap(file);
     const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d", { alpha: false });
+    const context = canvas.getContext("2d", { alpha: info.mime !== "image/jpeg" });
     if (!context) return file;
     let best: Blob | null = null;
     for (const attempt of WEBP_ATTEMPTS) {
@@ -81,7 +84,7 @@ async function compressToWebpIfUseful(
       if (!best || blob.size < best.size) best = blob;
       if (blob.size <= (targetBytes ?? Number.POSITIVE_INFINITY)) break;
     }
-    if (!best || best.size >= file.size) return file;
+    if (!best || (!avif && best.size >= file.size)) return file;
     const stem = file.name.replace(/\.[^.]+$/, "") || "imagem";
     return new File([best], `${stem}.webp`, {
       type: "image/webp",
@@ -96,7 +99,10 @@ async function compressToWebpIfUseful(
   }
 }
 
-/** Validates browser bytes and uses WebP only when the platform can encode it safely. */
+/**
+ * Validates browser bytes and uses WebP only when the platform can encode it safely. Toda foto sai sem metadados
+ * (localização, aparelho, miniatura), tenha sido convertida ou não.
+ */
 export async function prepareBrowserImage(
   file: File,
   options: BrowserImagePreparationOptions,
@@ -107,12 +113,24 @@ export async function prepareBrowserImage(
   }
   const initialBytes = new Uint8Array(await file.arrayBuffer());
   const initial = inspectImageBytes(initialBytes, file.type, limitsFor(options));
-  const prepared = options.compressToWebp
+  const converted = options.compressToWebp
     ? await compressToWebpIfUseful(file, initial, options.targetBytes)
     : file;
-  const bytes = prepared === file ? initialBytes : new Uint8Array(await prepared.arrayBuffer());
-  const inspection =
-    prepared === file ? initial : inspectImageBytes(bytes, prepared.type, limitsFor(options));
+  const compressed = converted !== file;
+  const bytes = compressed ? new Uint8Array(await converted.arrayBuffer()) : initialBytes;
+  const inspection = compressed
+    ? inspectImageBytes(bytes, converted.type, limitsFor(options))
+    : initial;
+  let limpos: Uint8Array<ArrayBuffer>;
+  try {
+    limpos = limparMetadados(bytes);
+  } catch {
+    throw new ImageValidationError("image_header_invalid");
+  }
+  const prepared = new File([limpos], converted.name, {
+    type: inspection.mime,
+    lastModified: converted.lastModified,
+  });
   if (
     prepared.size <= 0 ||
     prepared.size > options.maxBytes ||
@@ -120,5 +138,5 @@ export async function prepareBrowserImage(
   ) {
     throw new ImageValidationError("image_dimensions_invalid");
   }
-  return { ...inspection, file: prepared, compressed: prepared !== file };
+  return { ...inspection, file: prepared, compressed };
 }

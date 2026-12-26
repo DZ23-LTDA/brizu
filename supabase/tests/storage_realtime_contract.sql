@@ -3,8 +3,6 @@ BEGIN;
 DO $contract$
 DECLARE
   _missing text[];
-  _regra_da_gestao constant text := '((bucket_id = ''shop-assets''::text) AND '
-    || 'is_shop_manager(private.storage_shop_id(bucket_id, name), uid()))';
 BEGIN
   IF private.storage_shop_id('shop-assets', '11111111-1111-4111-8111-111111111111/logo.png')
        IS DISTINCT FROM '11111111-1111-4111-8111-111111111111'::uuid THEN
@@ -50,9 +48,6 @@ BEGIN
     FROM (VALUES
       ('DZ23 shop-assets public read'),
       ('DZ23 shop-assets member read'),
-      ('Brizu shop-assets gestao insere'),
-      ('Brizu shop-assets gestao altera'),
-      ('Brizu shop-assets gestao apaga'),
       ('DZ23 before-after member read'),
       ('DZ23 before-after member insert'),
       ('DZ23 before-after member update'),
@@ -96,8 +91,8 @@ BEGIN
     RAISE EXCEPTION 'legacy storage policies remain active';
   END IF;
 
-  -- logotipo, capa e fotos são gravados só pela gestão (20261124003370). A regra é comparada inteira: "true OR gestão" ou
-  -- outra política permissiva ao lado também abririam a pasta. São as únicas de escrita do Storage: política nova entra aqui.
+  -- nenhuma sessão grava no Storage: só o servidor, que tira a localização das fotos (20261124003438). Política de escrita
+  -- nova entra aqui.
   SELECT array_agg(p.policyname::text ORDER BY p.policyname)
     INTO _missing
     FROM pg_catalog.pg_policies AS p
@@ -105,14 +100,10 @@ BEGIN
      AND p.tablename = 'objects'
      AND p.permissive = 'PERMISSIVE'
      AND p.cmd <> 'SELECT'
-     AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false') -- "false" não abre nada
-     AND NOT (p.policyname IN ('Brizu shop-assets gestao insere', 'Brizu shop-assets gestao altera', 'Brizu shop-assets gestao apaga')
-              AND p.roles::text[] = ARRAY['authenticated']
-              AND (p.cmd = 'INSERT' OR pg_catalog.replace(p.qual, 'auth.uid()', 'uid()') = _regra_da_gestao)
-              AND (p.cmd = 'DELETE' OR pg_catalog.replace(p.with_check, 'auth.uid()', 'uid()') = _regra_da_gestao));
+     AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false'); -- "false" não abre nada
 
   IF _missing IS NOT NULL THEN
-    RAISE EXCEPTION 'shop-assets write policies are not limited to management: %', _missing;
+    RAISE EXCEPTION 'storage write policies open to the API: %', _missing;
   END IF;
 
   SELECT array_agg(required.table_name ORDER BY required.table_name)

@@ -12,12 +12,14 @@ import {
   cancelWhatsAppMediaRequest,
   impressaoSha256,
   MIDIA_CANCELADA,
+  MIDIA_FOTO_RECUSADA,
   MIDIA_OUTRO_ARQUIVO,
   MIDIA_PEDIDO_AUSENTE,
   MIDIA_SEM_POSSE,
   openWhatsAppMediaRequest,
   sendWhatsAppMedia,
 } from "@/lib/atendimento/whatsapp-media.functions";
+import { arquivoEmBase64 } from "@/lib/media/arquivo-em-base64";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { AVISO_DE_ENVIO_INCERTO, avisoDeEnvio } from "@/lib/atendimento/aviso-de-envio";
 import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
@@ -121,23 +123,11 @@ function recusaDefinitiva(mensagem: string): boolean {
   return [
     MIDIA_SEM_POSSE,
     MIDIA_CANCELADA,
+    MIDIA_FOTO_RECUSADA,
     MIDIA_PEDIDO_AUSENTE,
     MIDIA_OUTRO_ARQUIVO,
     MIDIA_RECUSADA_PELA_FILA,
   ].some((r) => mensagem.includes(r));
-}
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Falha ao ler o arquivo"));
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      const comma = result.indexOf(",");
-      resolve(comma >= 0 ? result.slice(comma + 1) : result);
-    };
-    reader.readAsDataURL(file);
-  });
 }
 
 interface ChatWindowProps {
@@ -521,7 +511,7 @@ export function ChatWindow({
         pedidoId,
         fileName: outboundFile.name,
         mimeType: outboundFile.type as WhatsAppMediaMimeType,
-        dataBase64: await fileToBase64(outboundFile),
+        dataBase64: await arquivoEmBase64(outboundFile),
         // A legenda (capturada no clique) vai junto quando já existe texto.
         caption: legenda.trim() ? legenda.trim() : undefined,
         legenda,

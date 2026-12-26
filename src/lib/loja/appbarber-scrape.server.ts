@@ -11,6 +11,7 @@ import {
   MEDIA_BUCKET_UPLOAD_LIMIT_BYTES,
   validateImageUploadBytes,
 } from "@/lib/media/image-upload-boundary";
+import { limparMetadados } from "@/lib/media/limpar-metadados";
 
 const UA = "Mozilla/5.0 (compatible; DZ23-Import/1.0; +https://brizu.com.br)";
 const MAX_IMAGES = 6;
@@ -101,13 +102,15 @@ export async function scrapeAndUploadAppBarberPhotos(opts: {
     const img = await baixar(url, 6000, MAX_BYTES);
     if (!img?.bytes.byteLength) continue;
     let inspected;
+    let foto: Uint8Array;
     try {
       inspected = validateImageUploadBytes(img.bytes, { maxBytes: MAX_BYTES });
+      foto = limparMetadados(img.bytes);
     } catch {
       continue;
     }
     const path = `imports/appbarber/${opts.slug}/${i}.${imageExtensionForMime(inspected.mime)}`;
-    const { error } = await supabaseAdmin.storage.from("shop-assets").upload(path, img.bytes, {
+    const { error } = await supabaseAdmin.storage.from("shop-assets").upload(path, foto, {
       contentType: inspected.mime,
       upsert: true,
     });

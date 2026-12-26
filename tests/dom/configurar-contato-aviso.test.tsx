@@ -33,6 +33,7 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: mocks.erro, warning: vi.fn() },
 }));
 vi.mock("@/components/admin/EvolutionConnector", () => ({ EvolutionConnector: () => null }));
+vi.mock("@/lib/loja/foto-da-loja.functions", () => ({ enviarFotoDaLoja: vi.fn() }));
 vi.mock("@/lib/loja/onboarding.functions", () => ({ getOnboardingState: vi.fn() }));
 vi.mock("@/lib/loja/configurar-loja.functions", () => ({
   aplicarModeloExpediente: vi.fn(),

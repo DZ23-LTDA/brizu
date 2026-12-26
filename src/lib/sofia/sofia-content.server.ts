@@ -17,6 +17,7 @@ import {
   MEDIA_BUCKET_UPLOAD_LIMIT_BYTES,
   validateImageUploadBytes,
 } from "@/lib/media/image-upload-boundary";
+import { limparMetadados } from "@/lib/media/limpar-metadados";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
 // SERVER-ONLY: Sofia content generator (plain helper, no RPC).
 const TEMAS_GERAIS = [
@@ -130,16 +131,18 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
 
   async function uploadCover(bytes: Uint8Array): Promise<string | null> {
     let inspected;
+    let foto: Uint8Array;
     try {
       inspected = validateImageUploadBytes(bytes, {
         maxBytes: MEDIA_BUCKET_UPLOAD_LIMIT_BYTES["blog-covers"],
       });
+      foto = limparMetadados(bytes);
     } catch {
       logger.warn("[sofia-content] capa de imagem rejeitada pela fronteira de mídia");
       return null;
     }
     const path = `${slug}-${Date.now()}.${imageExtensionForMime(inspected.mime)}`;
-    const { error: upErr } = await supabaseAdmin.storage.from("blog-covers").upload(path, bytes, {
+    const { error: upErr } = await supabaseAdmin.storage.from("blog-covers").upload(path, foto, {
       contentType: inspected.mime,
       cacheControl: "31536000",
       upsert: false,

@@ -601,8 +601,8 @@
     {
       "acao": "gravar_no_bucket_de_fotos",
       "item": 64,
-      "regra": "Pedido da dona (25/12, R64): logotipo, capa e fotos no bucket shop-assets: só a gestão envia e troca. Migração 20261124003370.",
-      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+      "regra": "Logotipo, capa e fotos: a gestão envia pelo app, e só o servidor grava no bucket shop-assets, porque é ele que tira a localização da foto. Pela API, ninguém. Migração 20261124003438.",
+      "permitido": []
     },
     {
       "acao": "gravar_tabela_interna",

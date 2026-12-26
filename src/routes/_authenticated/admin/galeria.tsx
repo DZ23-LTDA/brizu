@@ -10,7 +10,6 @@ import {
   GripVertical,
 } from "lucide-react";
 import { toast } from "sonner";
-import { logger } from "@/lib/infra/logger";
 import {
   DndContext,
   closestCenter,
@@ -32,8 +31,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddressAutocomplete } from "@/components/shop/address-autocomplete";
-import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
-import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
+import { enviarFotoDaLoja, removerFotoDaGaleria } from "@/lib/loja/foto-da-loja.functions";
+import { FOTO_NAO_ACEITA, prepararFotoDaLoja } from "@/lib/loja/preparar-foto-da-loja";
 import { resolveMany } from "@/lib/loja/shop-photo-url";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
@@ -242,34 +241,24 @@ function GaleriaPage() {
     if (!file || !shop || !fotosCarregadas) return;
     setUploading(true);
     try {
-      const prepared = await prepareBrowserImage(file, {
-        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/avif"],
-        maxInputBytes: 10 * 1024 * 1024,
-        maxBytes: MEDIA_BUCKET_UPLOAD_LIMIT_BYTES["shop-assets"],
-        targetBytes: 200 * 1024,
-        compressToWebp: true,
+      const { fotoBase64, otimizada } = await prepararFotoDaLoja(file);
+      await enviarFotoDaLoja({
+        data: {
+          shopId: shop.id,
+          destino: "galeria",
+          fotoBase64,
+          legenda: caption,
+          ordem: photos.length,
+        },
       });
-      const ext = prepared.file.name.split(".").pop()?.toLowerCase() || "webp";
-      const path = `gallery/${shop.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("shop-assets")
-        .upload(path, prepared.file, { cacheControl: "3600", upsert: false });
-      if (upErr) throw upErr;
-      const { error: insErr } = await supabase.from("shop_photos").insert({
-        shop_id: shop.id,
-        storage_path: path,
-        caption: caption.trim() || null,
-        sort_order: photos.length,
-      });
-      if (insErr) throw insErr;
       setCaption("");
-      toast.success(prepared.compressed ? "Foto otimizada e enviada" : "Foto enviada");
+      toast.success(otimizada ? "Foto otimizada e enviada" : "Foto enviada");
       load();
     } catch (err) {
       toast.error(
         err instanceof Error && err.name !== "ImageValidationError"
           ? mensagemDeErroParaTela(err, "Não conseguimos enviar a foto. Tente de novo.")
-          : "Envie uma imagem JPEG, PNG, WebP ou AVIF válida, que possa ser otimizada para até 200 KB.",
+          : FOTO_NAO_ACEITA,
       );
     } finally {
       setUploading(false);
@@ -281,30 +270,11 @@ function GaleriaPage() {
     if (!shop || !fotosCarregadas) {
       throw new ErroComMensagemPronta("A lista mudou de estabelecimento. Confira e tente de novo.");
     }
-    // apaga a linha só se ela for da loja em vigor (o id pode ser de uma lista
-    // antiga); o arquivo só sai depois, e só se a linha era mesmo desta loja
-    const { data: apagadas, error } = await supabase
-      .from("shop_photos")
-      .delete()
-      .eq("id", p.id)
-      .eq("shop_id", shop.id)
-      .select("id");
-    if (error) throw error;
-    if (!apagadas?.length)
-      throw new ErroComMensagemPronta("A lista mudou de estabelecimento. Confira e tente de novo.");
-    if (p.storage_path) {
-      const { error: erroArquivo } = await supabase.storage
-        .from("shop-assets")
-        .remove([p.storage_path]);
-      if (erroArquivo) {
-        // a foto já saiu da galeria; só o arquivo ficou no armazenamento
-        logger.warn("[galeria] foto removida, mas o arquivo ficou no armazenamento", {
-          caminho: p.storage_path,
-          erro: erroArquivo.message,
-        });
-        toast.warning("Foto removida da galeria. O arquivo não pôde ser apagado agora.");
-      }
-    }
+    const { arquivoApagado } = await removerFotoDaGaleria({
+      data: { shopId: shop.id, fotoId: p.id },
+    });
+    if (!arquivoApagado)
+      toast.warning("Foto removida da galeria. O arquivo não pôde ser apagado agora.");
     load();
   }
 

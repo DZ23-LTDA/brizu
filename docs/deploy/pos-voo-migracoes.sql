@@ -1693,6 +1693,19 @@ select case
                and indexdef like '%enviado_em IS NOT NULL%') as indices
       from (select to_regprocedure('public.brizu_concluir_envio_do_convite(uuid, boolean)') as rotina) as r
   ) passo125;
+
+-- 178) TRAVA: foto só entra pelo servidor, que tira a localização (20261124003438, roteiro item 1.178). Dá ERRO se alguma
+--      política ainda deixa a API gravar ou apagar em shop-assets. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: as fotos do estabelecimento só são gravadas pelo servidor'
+            else ('BLOQUEADOR fotos: a API ainda grava por ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(policyname, ', ') as abertas
+      from pg_policies
+     where schemaname = 'storage' and tablename = 'objects' and permissive = 'PERMISSIVE' and cmd <> 'SELECT'
+       -- a que cita shop-assets, e também a que não se prende a balde nenhum
+       and (concat(qual, with_check) like '%shop-assets%' or concat(qual, with_check) not like '%bucket_id = %')
+  ) passo178;
+
 -- 102) Contadores de limite vencidos (20261124003322). Dá "ok" quando nenhum contador passou de 2 horas do vencimento;
 --      senão, a rotina brizu-limpeza-baldes-vencidos não está rodando. A folga é de 2 horas
 --      porque ela roda de hora em hora. Só vale 2 horas ou mais depois da migração.

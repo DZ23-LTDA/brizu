@@ -86,7 +86,7 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('remover_membro', 64, ARRAY['dona']),
     ('ler_convites_de_equipe', 64, ARRAY[]::text[]),
     ('gravar_fotos_do_estabelecimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
-    ('gravar_no_bucket_de_fotos', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('gravar_no_bucket_de_fotos', 64, ARRAY[]::text[]),
     ('gravar_tabela_interna', 64, ARRAY[]::text[]),
     ('ler_tabela_interna', 64, ARRAY[]::text[]),
     ('ler_percentual_de_comissao_do_colega', 64, ARRAY['dona', 'dona_socia', 'admin']),

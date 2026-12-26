@@ -36,9 +36,9 @@ import { sugestoesParaRamos, type ServicoSugerido } from "@/lib/loja/servicos-su
 import { ramosDaEmpresa } from "@/lib/loja/ramos";
 import { googleCalendarApi } from "@/lib/contracts/google-calendar.contract";
 import { buildPublicProfileUrl } from "@/lib/infra/public-url";
-import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
-import { extensaoDaFoto } from "@/lib/loja/fotos-assistente";
-import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
+import { enviarFotoDaLoja } from "@/lib/loja/foto-da-loja.functions";
+import { avisoDeFotoVencida } from "@/lib/loja/fotos-assistente";
+import { prepararFotoDaLoja } from "@/lib/loja/preparar-foto-da-loja";
 import { getOnboardingState } from "@/lib/loja/onboarding.functions";
 import {
   aplicarModeloExpediente,
@@ -771,19 +771,10 @@ function PassoFotos({
     const minha = ++geracao.current[tipo];
     setEnviando(tipo);
     try {
-      const pronto = await prepareBrowserImage(file, {
-        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/avif"],
-        maxInputBytes: 10 * 1024 * 1024,
-        maxBytes: MEDIA_BUCKET_UPLOAD_LIMIT_BYTES["shop-assets"],
-        targetBytes: 200 * 1024,
-        compressToWebp: true,
+      const { fotoBase64 } = await prepararFotoDaLoja(file);
+      const { caminho } = await enviarFotoDaLoja({
+        data: { shopId: shop.id, destino: tipo, fotoBase64 },
       });
-      const ext = extensaoDaFoto(pronto.file.type);
-      const caminho = `${shop.id}/assistente/${tipo}-${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage
-        .from("shop-assets")
-        .upload(caminho, pronto.file, { upsert: false, contentType: pronto.file.type });
-      if (error) throw error;
       if (minha !== geracao.current[tipo]) return; // houve escolha mais nova
       if (tipo === "logo") setLogo(caminho);
       else setCapa(caminho);
@@ -844,9 +835,8 @@ function PassoFotos({
     setSalvando(false);
     if (error) {
       toast.error(
-        error.message.includes("foto_do_assistente_expirada")
-          ? "Essa foto foi enviada há muito tempo. Envie a foto de novo, por favor."
-          : mensagemDeErroParaTela(error, "Não foi possível salvar. Tente de novo."),
+        avisoDeFotoVencida(error.message) ??
+          mensagemDeErroParaTela(error, "Não foi possível salvar. Tente de novo."),
       );
       return;
     }

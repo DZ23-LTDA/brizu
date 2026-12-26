@@ -20,6 +20,7 @@ import {
   type WhatsAppMediaMimeType,
 } from "@/lib/atendimento/whatsapp-media-content";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
+import { limparMetadados } from "@/lib/media/limpar-metadados";
 import {
   ehRecusaPermanenteDaFila,
   MIDIA_RECUSADA_PELA_FILA,
@@ -40,6 +41,8 @@ export const MIDIA_PEDIDO_AUSENTE = "Este envio não existe mais. Anexe o arquiv
 /** O arquivo não é o deste envio (outro tipo, ou outro conteúdo já subido). */
 export const MIDIA_OUTRO_ARQUIVO =
   "Este não é o arquivo deste envio. Escolha o mesmo arquivo ou descarte o envio.";
+export const MIDIA_FOTO_RECUSADA =
+  "Não conseguimos usar esta foto. Escolha outra, em JPEG, PNG ou WebP.";
 const MIDIA_SEM_CONFIRMACAO = "Não foi possível confirmar o envio do arquivo agora. Tente de novo.";
 
 /** Tipo da mensagem como o provedor manda (o "audio" da tela fica áudio). */
@@ -258,11 +261,19 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
     const kind = pedido.media_type as WhatsAppMediaKind;
     const { mimeType } = data;
     if (tipoDaMensagem(kind, mimeType) !== kind) throw new Error(MIDIA_OUTRO_ARQUIVO);
-    const buffer = decodeWhatsAppMediaBase64(data.dataBase64);
+    let buffer = decodeWhatsAppMediaBase64(data.dataBase64);
     if (buffer.length > MAX_BINARY_BYTES) {
       throw new Error(`file_too_large: ${buffer.length} > ${MAX_BINARY_BYTES}`);
     }
     assertWhatsAppMediaContent({ bytes: buffer, mimeType, kind });
+    // a foto sai sem localização nem aparelho
+    if (mimeType.startsWith("image/")) {
+      try {
+        buffer = limparMetadados(buffer);
+      } catch {
+        throw new Error(MIDIA_FOTO_RECUSADA);
+      }
+    }
 
     let upErrMsg: string | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {

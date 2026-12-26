@@ -3445,6 +3445,22 @@ Se precisar restaurar, **nesta ordem**:
 
 **Sem o banco atual** (perda total) não há como saber o que foi apagado depois do ponto de volta: avise a dona, porque a
 obrigação com o titular continua. O prazo de 12 meses se reaplica sozinho.
+### 1.178 Fotos sem localização nem aparelho (migração 003438)
+
+Foto pequena era guardada como saiu do celular, com o lugar onde foi tirada dentro do arquivo. Na galeria, no logotipo e na
+capa, qualquer pessoa podia ler: para quem atende em casa, era o endereço. Agora o servidor corta esses dados de toda
+foto antes de guardar, e a migração impede o envio direto ao Storage, que passaria por fora.
+
+- **Ordem:** na janela, com o app parado, como as outras. Fora dela, app novo antes: com a migração e o app antigo, o envio
+  de foto falha.
+- **Abas antigas:** quem estiver com o painel aberto desde antes precisa recarregar a página para enviar foto.
+- **Depois da migração:** o passo 178 do `pos-voo-migracoes.sql` responde `ok`.
+- **Fotos que já existem, uma vez só, depois da migração:** com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no ambiente e um
+  backup recente do Storage, rode `node scripts/cutover/limpar-fotos-antigas.mjs` (só mostra) e, conferida a lista, de novo com
+  `--aplicar`. As linhas `SEM USO` são fotos que nenhum estabelecimento usa mais: ele limpa, mas não apaga.
+  Cada linha `NÃO LIMPA` (AVIF, arquivo danificado) pede enviar a foto de novo ou apagar. Rode outra vez: tem de dizer
+  `0 com metadados`. Cópias em cache somem quando o prazo delas vence.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003438-desfaz-fotos-so-pelo-servidor.sql`. As fotos limpas continuam limpas.
 
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
 

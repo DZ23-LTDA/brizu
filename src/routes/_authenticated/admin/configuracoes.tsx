@@ -45,8 +45,9 @@ import {
   handleShopBannerError,
   handleShopLogoError,
 } from "@/lib/conteudo/default-images";
-import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
-import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
+import { enviarFotoDaLoja } from "@/lib/loja/foto-da-loja.functions";
+import { avisoDeFotoVencida } from "@/lib/loja/fotos-assistente";
+import { FOTO_NAO_ACEITA, prepararFotoDaLoja } from "@/lib/loja/preparar-foto-da-loja";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
 import { HorarioDaSemana } from "@/components/admin/horario-da-semana";
 import { erroDoDia, type DiaEditavel } from "@/lib/agenda/expediente/expediente-da-semana";
@@ -484,28 +485,20 @@ function ConfiguracoesGerais() {
 
   async function uploadAsset(file: File, kind: "logo" | "cover") {
     if (!shop || !formularioPronto()) return;
-    let prepared: Awaited<ReturnType<typeof prepareBrowserImage>>;
+    let fotoBase64: string;
     try {
-      prepared = await prepareBrowserImage(file, {
-        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/avif"],
-        maxInputBytes: 10 * 1024 * 1024,
-        maxBytes: MEDIA_BUCKET_UPLOAD_LIMIT_BYTES["shop-assets"],
-        targetBytes: 200 * 1024,
-        compressToWebp: true,
-      });
+      ({ fotoBase64 } = await prepararFotoDaLoja(file));
     } catch {
-      toast.error(
-        "Envie uma imagem JPEG, PNG, WebP ou AVIF válida, que possa ser otimizada para até 200 KB.",
-      );
+      toast.error(FOTO_NAO_ACEITA);
       return;
     }
-    const ext = prepared.file.name.split(".").pop() ?? "webp";
-    const path = `${shop.id}/${kind}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage
-      .from("shop-assets")
-      .upload(path, prepared.file, { upsert: true, contentType: prepared.file.type });
-    if (error) {
-      toast.error(mensagemDeErroParaTela(error));
+    let path: string;
+    try {
+      ({ caminho: path } = await enviarFotoDaLoja({
+        data: { shopId: shop.id, destino: kind, fotoBase64 },
+      }));
+    } catch (e) {
+      toast.error(mensagemDeErroParaTela(e));
       return;
     }
     const signed = await resolveSigned(path);
@@ -694,7 +687,7 @@ function ConfiguracoesGerais() {
     }
 
     setSaving(false);
-    if (error) toast.error(mensagemDeErroParaTela(error));
+    if (error) toast.error(avisoDeFotoVencida(error.message) ?? mensagemDeErroParaTela(error));
     else {
       /*
        * Sincroniza o switch com o que a regra GRAVOU.

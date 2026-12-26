@@ -359,9 +359,4 @@ describe("fotos do assistente: extensão sempre minúscula pelo tipo", () => {
       expect(caminhoDoAssistente(`${loja}/assistente/logo-${uuid}.${ext}`)).toBe(true);
     }
   });
-  it("a tela usa o tipo do arquivo, não o nome", () => {
-    const tela = readFileSync("src/routes/_authenticated/configurar.tsx", "utf8");
-    expect(tela).toContain("extensaoDaFoto(pronto.file.type)");
-    expect(tela).not.toContain('pronto.file.name.split(".")');
-  });
 });
