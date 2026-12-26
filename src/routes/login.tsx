@@ -27,6 +27,13 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/comum/phone";
 import { mensagemDeErroDeAuth } from "@/lib/conta/erro-de-autenticacao";
+import {
+  AVISO_DA_SENHA_NOVA,
+  AVISO_DO_CADASTRO,
+  AVISO_DO_LINK_DE_ACESSO,
+  entradaRecusada,
+  erroNaoDependeDaConta,
+} from "@/lib/conta/resposta-igual";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 import { PRAZO_DA_CONFIRMACAO_MS, resultadoDoErroDeSessao } from "@/lib/conta/erro-de-sessao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -326,12 +333,13 @@ function LoginPage() {
           password: values.password,
           options: { emailRedirectTo: buildAuthCallbackUrl(next), captchaToken },
         });
-        if (error) {
+        // cadastro desligado também é dito antes de o Auth olhar o e-mail, mas só aqui: no link de acesso ele denuncia
+        if (error && (error.code === "signup_disabled" || erroNaoDependeDaConta(error))) {
           avisarErroAuth(error);
           return;
         }
         if (!data.session) {
-          toast.success("Conta criada. Confirme seu e-mail para continuar.");
+          toast.success(AVISO_DO_CADASTRO, { duration: 15_000 });
           return;
         }
         toast.success("Conta criada com sucesso!");
@@ -353,10 +361,9 @@ function LoginPage() {
         options: { captchaToken },
       });
       if (error) {
-        if (error.code === "invalid_credentials" && estaTentativa === tentativa.current) {
-          setSenhaRecusada(true);
-        }
-        avisarErroAuth(error);
+        const recusada = entradaRecusada(error.code);
+        if (recusada && estaTentativa === tentativa.current) setSenhaRecusada(true);
+        avisarErroAuth(recusada ? { message: "", code: "invalid_credentials" } : error);
         return;
       }
       if (!data?.user) {
@@ -398,11 +405,11 @@ function LoginPage() {
         redirectTo: `${getAuthRedirectBase()}/reset-password`,
         captchaToken: captcha ?? undefined,
       });
-      if (error) {
+      if (error && erroNaoDependeDaConta(error)) {
         avisarErroAuth(error);
         return;
       }
-      toast.success("Instruções enviadas para seu e-mail.");
+      toast.success(AVISO_DA_SENHA_NOVA, { duration: 15_000 });
     } finally {
       captchaRef.current?.reset();
     }
@@ -424,11 +431,11 @@ function LoginPage() {
           captchaToken: captcha ?? undefined,
         },
       });
-      if (error) {
+      if (error && erroNaoDependeDaConta(error)) {
         avisarErroAuth(error);
         return;
       }
-      toast.success("Link mágico enviado! Confira seu e-mail.");
+      toast.success(AVISO_DO_LINK_DE_ACESSO, { duration: 15_000 });
     } finally {
       captchaRef.current?.reset();
       setMagicSending(false);
@@ -836,7 +843,7 @@ function LoginPage() {
                       {senhaRecusada && !isSignup && (
                         <p>
                           Confirmou o cadastro em outro aparelho? Por segurança, a senha pode ter
-                          sido redefinida.
+                          sido redefinida. Se a senha nova também não entrar, fale com o suporte.
                         </p>
                       )}
                     </div>

@@ -421,6 +421,27 @@ descartável do ensaio.
   `EMAIL_FROM`.
 - **Voltar atrás:** e-mail legítimo caindo no spam por causa do DMARC: voltar para `p=none` e corrigir a origem.
 
+### 0.6e O que o Auth ainda conta sobre a existência da conta
+
+As telas de entrada, cadastro, senha nova, link de acesso e código do WhatsApp dão a mesma resposta para quem tem e para quem não
+tem conta (`src/lib/conta/resposta-igual.ts`, com teste). O corpo da resposta do próprio Supabase Auth ainda difere nos casos
+abaixo, para quem abre a rede do navegador ou chama o Auth direto. O nosso código não alcança essa resposta (lido no GoTrue
+v2.197.0):
+
+| Caminho                        | Diferença                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| `/signup`                      | conta que já existe volta com `identities` vazio                                      |
+| `/recover` e `/otp`            | segundo pedido em menos de 60 s: 429 só se a conta existe                             |
+| `/otp` com `create_user` falso | `otp_disabled` se a conta não existe                                                  |
+| `/token` com senha             | conta suspensa: `user_banned`, sem conferir a senha; e a conta que existe demora mais |
+
+- **Configuração que contém isso (toda obrigatória):** captcha do Auth ligado (0.6c); confirmação de e-mail ligada, porque sem ela
+  o `/signup` responde "já existe" (o `conferir-auth.mjs` do 0.6 reprova); Authentication > Rate Limits nos valores padrão: 30
+  pedidos a cada 5 minutos por IP em cadastro, link e senha nova, e 150 no `/token`.
+- **Intervalo entre e-mails:** manter 60 s. Baixar tiraria o 429, mas deixaria encher a caixa de entrada de alguém.
+- **Tempo de resposta do `/token`:** no computador de desenvolvimento, em carga, mediana de 369 ms com conta e 89 ms sem conta (25
+  pedidos de cada). É o custo de conferir a senha, dentro do Auth.
+
 ### 0.7 Supabase Auth: modelo "Magic Link" com o código (R111, junto da D8)
 
 - **Fazer:** com o provedor de e-mail da D8 já configurado no Auth, no painel do

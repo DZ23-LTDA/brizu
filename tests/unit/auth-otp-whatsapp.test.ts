@@ -14,6 +14,8 @@ const m = vi.hoisted(() => ({
   createUser: vi.fn(),
   sendText: vi.fn(),
   gravados: [] as string[],
+  tabelas: [] as string[],
+  codigoGuardado: null as string | null,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -44,6 +46,7 @@ const hash = createHmac("sha256", "segredo-de-teste-com-32-caracteres")
 
 vi.mock("@/integrations/supabase/client.server", () => {
   const consulta = (tabela: string) => {
+    m.tabelas.push(tabela);
     let consumo = false;
     let reserva = false;
     const q: Record<string, unknown> = {};
@@ -62,7 +65,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       data: {
         id: "otp-1",
         attempts: 0,
-        code_hash: hash,
+        code_hash: m.codigoGuardado ?? hash,
         expires_at: new Date(Date.now() + 60_000).toISOString(),
       },
       error: null,
@@ -127,6 +130,8 @@ beforeEach(() => {
   m.createUser.mockReset().mockResolvedValue({ data: {}, error: null });
   m.sendText.mockReset();
   m.gravados.length = 0;
+  m.tabelas.length = 0;
+  m.codigoGuardado = null;
 });
 
 describe("entrada por código do WhatsApp", () => {
@@ -221,4 +226,26 @@ describe("envio do código", () => {
       expect(m.chamadas).toEqual([]);
     },
   );
+});
+
+// Item 1 da lista da dona: a resposta não conta se o número tem conta. Quem não provou o número só recebe o que sai da
+// tabela dos códigos; perguntar por conta, ficha ou papel antes disso já seria um jeito de a resposta diferir.
+describe("resposta igual com e sem conta", () => {
+  it("pedir o código não consulta conta nenhuma", async () => {
+    await expect(sendWhatsAppOtp({ data: { phone: "11977770001" } })).resolves.toEqual({
+      ok: true,
+    });
+    expect(new Set(m.tabelas)).toEqual(new Set(["wa_otp_codes"]));
+    expect(m.chamadas).toEqual([]);
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+
+  it("código errado não consulta conta nenhuma, nem a de quem administra", async () => {
+    m.papel = { data: true, error: null };
+    m.codigoGuardado = "outro";
+    await expect(verificar()).resolves.toEqual({ ok: false, error: "código inválido" });
+    expect(new Set(m.tabelas)).toEqual(new Set(["wa_otp_codes"]));
+    expect(m.chamadas).toEqual([]);
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
 });
