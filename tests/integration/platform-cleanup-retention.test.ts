@@ -25,6 +25,7 @@ function montar(
     whatsapp_message_logs?: Row[];
   },
   erros: OpcoesSupabaseMock["erros"] = {},
+  conversas: () => unknown = () => ({ mensagens: 0 }),
 ): void {
   estado.sb = makeSupabaseMock(
     {
@@ -33,7 +34,7 @@ function montar(
       whatsapp_audit_logs: t.whatsapp_audit_logs ?? [],
       whatsapp_message_logs: t.whatsapp_message_logs ?? [],
     },
-    { gravar: true, erros },
+    { gravar: true, erros, rpc: { brizu_apagar_conversas_vencidas: conversas } },
   );
 }
 const tabela = (nome: string) => estado.sb!.tabelas[nome]!;
@@ -221,28 +222,41 @@ it("registros do WhatsApp: passados 30 dias saem", async () => {
   expect(tabela("whatsapp_message_logs").map((r) => r.id)).toEqual(["no-prazo"]);
 });
 
+const chamadasDasConversas = () =>
+  estado.sb!.chamadasRpc.filter((c) => c.nome === "brizu_apagar_conversas_vencidas");
+
 it("conversas vencidas: chama a função em lotes até acabar e soma", async () => {
   process.env.CRON_SECRET = "qa-synthetic-token";
-  montar({});
   const lotes = [1000, 3];
-  const chamadas: unknown[] = [];
-  estado.sb!.rpc = vi.fn(async (_nome: string, args: unknown) => {
-    chamadas.push(args);
-    return { data: { mensagens: lotes.shift() ?? 0 }, error: null };
-  }) as never;
+  montar({}, {}, () => ({ mensagens: lotes.shift() ?? 0 }));
 
   const response = await post({ request: autorizado() });
 
   expect(await response.json()).toMatchObject({ ok: true, data: { expiredMessages: 1003 } });
-  expect(chamadas).toEqual([{ _limite: 1000 }, { _limite: 1000 }]);
+  expect(chamadasDasConversas().map((c) => c.args)).toEqual([{ _limite: 1000 }, { _limite: 1000 }]);
 });
 
-it("conversas vencidas: erro da função responde 503", async () => {
+it("conversas vencidas: se a função falha, responde 503, não repete e as outras limpezas valem", async () => {
   process.env.CRON_SECRET = "qa-synthetic-token";
-  montar({});
-  estado.sb!.rpc = vi.fn(async () => ({ data: null, error: { message: "fora" } })) as never;
+  montar(
+    {
+      idempotency_keys: [
+        { key: "x", created_at: daysAgo(40), expires_at: daysAgo(1), response_status: 200 },
+      ],
+    },
+    {},
+    () => ({ data: null, error: { message: "fora" } }),
+  );
 
-  expect((await post({ request: autorizado() })).status).toBe(503);
+  const response = await post({ request: autorizado() });
+
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({
+    ok: false,
+    data: { idempotencyKeys: 1, expiredMessages: 0 },
+  });
+  expect(chamadasDasConversas()).toHaveLength(1);
+  expect(tabela("idempotency_keys")).toEqual([]);
 });
 
 it("segredo errado não toca no banco", async () => {
