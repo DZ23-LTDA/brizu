@@ -59,7 +59,9 @@ BEGIN
     RAISE EXCEPTION 'FALHOU: a mensagem recusada deixou rastro na conversa ou na fila';
   END IF;
   -- a janela acabou: volta a enviar
-  UPDATE public.rate_limit_buckets SET window_start = now() - interval '2 minutes' WHERE key LIKE 'wa:fila:%';
+  UPDATE public.rate_limit_buckets
+     SET window_start = now() - interval '2 minutes', expira_em = now() - interval '1 minute'
+   WHERE key LIKE 'wa:fila:%';
 END $$;
 SET LOCAL ROLE authenticated;
 SELECT public.enqueue_whatsapp_reply(current_setting('brizu_teste.conv')::uuid,

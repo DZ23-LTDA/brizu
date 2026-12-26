@@ -12,7 +12,7 @@
 --   select public.brizu_agendar_retencao_remocoes();   -- tem de devolver true
 --   select private.brizu_agendar_retencao_telefone_antes();   -- tem de devolver true
 --   select private.lgpd_agendar_descarte();   -- tem de devolver true
---   select public.brizu_agendar_limpeza_baldes_de_horarios(); -- tem de devolver true
+--   select public.brizu_agendar_limpeza_baldes_vencidos(); -- tem de devolver true
 --   select public.brizu_agendar_reavaliacao_prontidao(); -- tem de devolver true
 --   select public.brizu_agendar_limpeza_sofia();   -- tem de devolver true
 --   select public.brizu_agendar_bloqueios_semanais(); -- tem de devolver true
@@ -190,17 +190,16 @@ BEGIN
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-descarte-do-que-venceu ativa e correta (chame private.brizu_agendar_descarte_do_que_venceu())');
   END IF;
-  -- Contadores do limite da consulta de horários (migração 20261124002820):
-  -- guardam IP; sem a rotina eles nunca saem da tabela.
+  -- Os contadores de limite (migração 20261124003322): muitos guardam IP; sem a rotina os vencidos nunca saem da tabela.
   IF to_regclass('cron.job') IS NULL
      OR NOT EXISTS (
        SELECT 1 FROM cron.job
-       WHERE jobname = 'brizu-limpeza-baldes-de-horarios'
+       WHERE jobname = 'brizu-limpeza-baldes-vencidos'
          AND active
-         AND schedule = '23 * * * *'
-         AND command = 'SELECT public.brizu_limpar_baldes_de_horarios();'
+         AND schedule = '53 * * * *'
+         AND command = 'SELECT public.brizu_limpar_baldes_vencidos();'
      ) THEN
-    v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-baldes-de-horarios ativa e correta (chame brizu_agendar_limpeza_baldes_de_horarios())');
+    v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-baldes-vencidos ativa e correta (chame brizu_agendar_limpeza_baldes_vencidos())');
   END IF;
   -- Prontidão gravada (migração 20261124003150): sem a rotina, a linha de uma loja
   -- que vence (fim de teste, de plano, de carência) não é regravada e a vitrine
@@ -343,8 +342,8 @@ BEGIN
       ('brizu-lgpd-arquivos', '*/10 * * * *', 'a7b27ff55a8a8b323f4f25db722c6976'),
       -- descarte depois do prazo aprovado (20261124002780)
       ('brizu-lgpd-descarte', '47 4 * * *', '9101d39365e574ac38c4dde3bfafe4d9'),
-      -- contadores do limite da consulta de horários (20261124002820)
-      ('brizu-limpeza-baldes-de-horarios', '23 * * * *', '04b7696928c93027ab0fb8f5cf711677'),
+      -- todo contador de limite vencido (20261124003322)
+      ('brizu-limpeza-baldes-vencidos', '53 * * * *', '108b430fc01631ef3d6b1a25065a9d21'),
       ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
       -- limpeza diária da Sofia (20261124002960)
       ('brizu-limpeza-sofia', '30 3 * * *', 'b1c1cadce2ba2200085e9cce89e20cea'),

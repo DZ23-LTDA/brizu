@@ -1226,3 +1226,11 @@ select case
                and indexdef like '%enviado_em IS NOT NULL%') as indices
       from (select to_regprocedure('public.brizu_concluir_envio_do_convite(uuid, boolean)') as rotina) as r
   ) passo125;
+-- 102) Contadores de limite vencidos (20261124003322). Dá "ok" quando nenhum contador passou de 2 horas do vencimento;
+--      senão, a rotina brizu-limpeza-baldes-vencidos não está rodando. A folga é de 2 horas
+--      porque ela roda de hora em hora. Só vale 2 horas ou mais depois da migração.
+select case when count(*) = 0 then 'ok: nenhum contador vencido parado na tabela'
+            else 'CONFERIR a rotina brizu-limpeza-baldes-vencidos: ' || count(*) || ' contador(es) vencido(s)' end as resultado
+  from public.rate_limit_buckets
+ where expira_em < now() - interval '2 hours'
+    or (expira_em is null and updated_at < now() - interval '33 days 2 hours');

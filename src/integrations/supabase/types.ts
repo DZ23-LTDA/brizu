@@ -10518,6 +10518,7 @@ export type Database = {
       rate_limit_buckets: {
         Row: {
           count: number
+          expira_em: string | null
           key: string
           updated_at: string
           window_start: string
@@ -10525,12 +10526,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           count?: number
+          expira_em?: string | null
           key: string
           updated_at?: string
           window_start?: string
         }
         Update: {
           count?: number
+          expira_em?: string | null
           key?: string
           updated_at?: string
           window_start?: string
@@ -16544,6 +16547,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_limpeza_baldes_vencidos: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_limpeza_fotos_perfil: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -16762,6 +16769,10 @@ export type Database = {
         Returns: undefined
       }
       brizu_ja_usei_o_teste_gratis: { Args: never; Returns: boolean }
+      brizu_limpar_baldes_vencidos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       brizu_nao_chamar_mais: {
         Args: {
           _shop_id: string

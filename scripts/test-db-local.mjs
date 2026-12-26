@@ -267,9 +267,8 @@ const USUARIO = new Map([
   // excluir-cadastro-usado-em-comanda: serviço e produto vendidos saem do cadastro sem mudar a venda
   // (20261124003374)
   ["tests/sql/excluir-cadastro-usado-em-comanda.sql", "supabase_admin"],
-  // limpeza-baldes-de-horarios: a rotina apaga só os contadores velhos do limite da
-  // consulta de horários e é só do servidor (20261124002820)
-  ["tests/sql/limpeza-baldes-de-horarios.sql", "supabase_admin"],
+  // limpeza-dos-baldes-vencidos: todo contador vencido sai, e esperar a limpeza não dá cota nova (20261124003322)
+  ["tests/sql/limpeza-dos-baldes-vencidos.sql", "supabase_admin"],
   // descarte-do-que-venceu: dado pessoal vencido sai sozinho, e a conta excluída leva o resto (20261124003382)
   ["tests/sql/descarte-do-que-venceu.sql", "supabase_admin"],
   // sessao-revogada: token de sessão apagada barrado, viva e servidor passam (2830)

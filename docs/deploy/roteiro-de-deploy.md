@@ -753,8 +753,7 @@ vier errado, o limite ou não vale nada ou barra clientes de verdade.
   MESMO balde e nenhuma chave contém `198.51.100.77`.
 - **Se der diferente:** não anunciar o limite como proteção; conferir o proxy.
   Chave `horarios:ip-desconhecido` = o cabeçalho configurado não está chegando.
-- **Rotina:** `select public.brizu_agendar_limpeza_baldes_de_horarios();` devolve
-  true (ver 002820 em `supabase/verificacoes/deploy-rotinas-agendadas.sql`).
+- **Rotina:** a limpeza destes contadores é a de todos os limites (1.102).
 - **Voltar atrás:** primeiro o app sem o limite, depois
   `docs/deploy/rollback/20261124002820-desfaz-limpeza-dos-baldes-de-horarios.sql`.
 
@@ -2371,6 +2370,23 @@ Realtime já aberta, que a 003381 deixava recebendo até o token vencer. O token
 - **O que sobra:** token já emitido em serviço que não confere sessão (o próprio Auth) vale até vencer.
 - **ACL do corte:** muda (uma rotina nova). Regere na Etapa 4.
 - **Voltar atrás:** o app ANTES, depois `docs/deploy/rollback/20261124003320-desfaz-conta-banida-sai-na-hora.sql`.
+
+### 1.102 Contadores de limite vencidos saem sozinhos (migração 003322, R64)
+
+`rate_limit_buckets` guarda um contador por chave, muitas com o IP de quem pediu, e só três rotas eram limpas. Cada
+contador passa a dizer quando vence, e a rotina `brizu-limpeza-baldes-vencidos` apaga de hora em hora os vencidos, de
+qualquer rota. A rotina antiga, só dos horários, sai junto. Contador vencido já recomeçaria do zero no pedido seguinte: apagá-lo não dá cota a ninguém, nem no teto
+mensal da IA, que tem a janela mais longa (32 dias).
+
+- **Ordem:** tanto faz: o app não muda.
+- **Antes do push:** o passo 102 do `pre-voo-migracoes.sql` mostra quantos há. Não bloqueia.
+- **2 horas depois da migração:** o passo 102 do `pos-voo-migracoes.sql` responde "ok". Antes disso ele pode mandar
+  conferir a rotina só porque ela ainda não rodou. A trava das rotinas (etapa 6) cobra o
+  agendamento. Contador anterior à migração sai 33 dias depois do último uso.
+- **Se der diferente:** `select public.brizu_agendar_limpeza_baldes_vencidos();` tem de devolver true.
+- **ACL do corte:** muda (duas rotinas novas, só `service_role`). Regere na Etapa 4.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003322-desfaz-limpeza-dos-baldes-vencidos.sql`. Volta a limpeza só dos
+  contadores de horários; os das outras rotas voltam a ficar sem prazo.
 
 ---
 
