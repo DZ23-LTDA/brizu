@@ -4,6 +4,15 @@
 --   npm run test:db-local
 BEGIN;
 
+-- quem barra SVG (que pode levar script) é o balde, no envio: só foto entra
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'shop-assets' AND NOT public
+                    AND allowed_mime_types <@ ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif']) THEN
+    RAISE EXCEPTION 'FALHOU: o balde shop-assets é público ou aceita arquivo que não é foto';
+  END IF;
+END $$;
+
 DO $$
 DECLARE
   v_a uuid;
@@ -38,7 +47,14 @@ DECLARE
 BEGIN
   -- o ataque: o caminho do outro estabelecimento, em cada pasta, como logo e como capa
   FOREACH v_caminho IN ARRAY ARRAY[v_b || '/logo-1.webp', 'gallery/' || v_b || '/1.webp',
-                                   'imports/appbarber/' || v_slug || '-outra/0.webp', 'solta.webp'] LOOP
+                                   'imports/appbarber/' || v_slug || '-outra/0.webp', 'solta.webp',
+                                   -- começa na própria pasta e sai dela
+                                   v_a::text || '/../' || v_b || '/logo-1.webp',
+                                   'gallery/' || v_a::text || '/../' || v_b || '/1.webp',
+                                   'imports/appbarber/' || v_slug || '/../../../' || v_b || '/1.webp',
+                                   v_a::text || '/./logo.webp', v_a::text || '//logo.webp',
+                                   v_a::text || '/..%2F' || v_b || '%2Flogo-1.webp',
+                                   v_a::text || '/..\' || v_b || '\logo-1.webp'] LOOP
     BEGIN
       UPDATE public.shops SET logo_url = v_caminho WHERE id = v_a;
       RAISE EXCEPTION 'FALHOU: aceitou como logo %', v_caminho;
@@ -54,6 +70,15 @@ BEGIN
       IF v_msg <> 'foto_de_outra_loja' THEN RAISE; END IF;
     END;
   END LOOP;
+
+  -- a foto antiga só vale no campo em que já estava: copiá-la para o outro é referência nova
+  BEGIN
+    UPDATE public.shops SET cover_url = 'antiga/logo.webp' WHERE id = v_a;
+    RAISE EXCEPTION 'FALHOU: o logo antigo fora do padrão virou capa';
+  EXCEPTION WHEN insufficient_privilege THEN
+    GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT;
+    IF v_msg <> 'foto_de_outra_loja' THEN RAISE; END IF;
+  END;
 
   -- a foto antiga não trava: a tela regrava logo e capa juntas ao salvar
   UPDATE public.shops SET logo_url = 'antiga/logo.webp', cover_url = v_a::text || '/capa-1.webp' WHERE id = v_a;

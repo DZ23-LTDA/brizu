@@ -251,6 +251,27 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
     });
   });
 
+  it("erro que não é de permissão não vira 'modo de leitura', mesmo com o plano vencido", async () => {
+    mocks.gravacao = { data: [], error: { code: "", message: "TypeError: Failed to fetch" } };
+    mocks.podeEscrever = false;
+    render(
+      <SimpleCrud
+        title="Cadastros"
+        table="fixture_records"
+        fields={fields}
+        columns={[{ key: "name", label: "Nome" }]}
+      />,
+    );
+    await screen.findByText("Registro 1");
+    fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+    fireEvent.change(screen.getByLabelText("Nome *"), { target: { value: "Novo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(avisos.erro).toHaveBeenCalledWith(expect.stringMatching(/Sem conexão/)),
+    );
+    expect(avisos.erro).not.toHaveBeenCalledWith(expect.stringMatching(/modo de leitura/));
+  });
+
   it("preserva defaults do banco ao omitir campos opcionais vazios na criação", async () => {
     render(
       <SimpleCrud

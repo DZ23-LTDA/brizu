@@ -16,8 +16,8 @@ const SIGNED_TTL_SECONDS = 60 * 60 * 24 * 7;
 const BUCKET = "shop-assets";
 const MAX_PATHS_PER_REQUEST = 100;
 const MAX_PATH_LENGTH = 512;
-// Mesma regra defensiva do wrapper client-safe (sem ".." / barra inicial / etc.).
-const SAFE_PATH = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9._-]+)+$/;
+// Caminho simples, como no banco (20261124003387): nenhuma pasta "." ou "..", sem barra dupla nem codificada.
+const SAFE_PATH = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$/;
 
 function isFullUrl(value: string | null | undefined): value is string {
   return !!value && /^https?:\/\//i.test(value);
@@ -128,8 +128,7 @@ export async function resolveShopAssetsForRows<
   T extends { logo_url?: string | null; cover_url?: string | null },
 >(rows: T[]): Promise<T[]> {
   const paths = collectPaths(rows.flatMap((row) => [row.logo_url, row.cover_url]));
-  if (paths.length === 0) return rows;
-
+  // sem nenhum caminho aceito, o recusado também sai vazio: nunca vai cru para o navegador
   const map = await signShopAssetPaths(paths);
   return rows.map((row) => ({
     ...row,

@@ -7,8 +7,10 @@
 -- O gatilho novo confere toda referência NOVA (inclusão ou mudança):
 --   * link externo (http ou https) segue aceito: não passa pelo balde;
 --   * arquivo na pasta do estabelecimento (<id>/... ou gallery/<id>/..., a mesma régua das políticas do balde);
---   * imports/appbarber/<slug>/...: a foto que o servidor traz na importação, só com o slug do próprio.
--- O valor que já estava gravado não é tocado: salvar outro campo não trava quem tem foto fora do padrão. Só que o
+--   * imports/appbarber/<slug>/...: a foto que o servidor traz na importação, só com o slug do próprio;
+--   * o caminho é simples: sem "." ou ".." como pasta, sem barra dupla, invertida ou codificada (%2F). A dona é o
+--     primeiro trecho, e "<id>/../<outro>/x" levaria a outra pasta.
+-- O valor que já estava gravado naquele campo não é tocado: salvar outro campo não trava quem tem foto fora do padrão. Só que o
 -- servidor deixa de assinar essa foto (shop-asset-url.server.ts): o passo 87 do pré-voo lista esses casos ANTES.
 -- Roteiro: item 1.87. Rollback: docs/deploy/rollback/20261124003387-desfaz-logo-e-capa-da-propria-pasta.sql.
 BEGIN;
@@ -23,8 +25,9 @@ SET search_path = ''
 AS $$
   SELECT coalesce(
     _caminho ~* '^https?://'
-    OR private.storage_shop_id('shop-assets', _caminho) = _shop_id
-    OR (_slug <> '' AND pg_catalog.starts_with(_caminho, 'imports/appbarber/' || _slug || '/')),
+    OR (_caminho ~ '^[A-Za-z0-9_-]+(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$' AND _caminho !~ '[.][.]'
+        AND (private.storage_shop_id('shop-assets', _caminho) = _shop_id
+             OR (_slug <> '' AND pg_catalog.starts_with(_caminho, 'imports/appbarber/' || _slug || '/')))),
     false)
 $$;
 REVOKE ALL ON FUNCTION private.brizu_arquivo_da_loja(uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -36,12 +39,15 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+  v_novas text[] := ARRAY[NEW.logo_url, NEW.cover_url];
   v_caminho text;
 BEGIN
-  FOREACH v_caminho IN ARRAY ARRAY[NEW.logo_url, NEW.cover_url] LOOP
+  -- cada campo só com o próprio valor antigo: a capa antiga de outra loja não entra como logo
+  IF TG_OP = 'UPDATE' AND NEW.id = OLD.id THEN
+    v_novas := ARRAY[nullif(NEW.logo_url, OLD.logo_url), nullif(NEW.cover_url, OLD.cover_url)];
+  END IF;
+  FOREACH v_caminho IN ARRAY v_novas LOOP
     CONTINUE WHEN v_caminho IS NULL OR v_caminho = '';
-    CONTINUE WHEN TG_OP = 'UPDATE' AND NEW.id = OLD.id
-              AND (v_caminho IS NOT DISTINCT FROM OLD.logo_url OR v_caminho IS NOT DISTINCT FROM OLD.cover_url);
     IF NOT private.brizu_arquivo_da_loja(NEW.id, NEW.slug, v_caminho) THEN
       RAISE EXCEPTION 'foto_de_outra_loja' USING ERRCODE = '42501';
     END IF;
@@ -70,7 +76,8 @@ BEGIN
      OR private.brizu_arquivo_da_loja(a, 'loja-a', 'gallery/' || b || '/1.webp')
      OR private.brizu_arquivo_da_loja(a, 'loja-a', 'imports/appbarber/loja-b/0.webp')
      OR private.brizu_arquivo_da_loja(a, NULL, 'imports/appbarber/loja-b/0.webp')
-     OR private.brizu_arquivo_da_loja(a, 'loja-a', 'solto.webp') THEN
+     OR private.brizu_arquivo_da_loja(a, 'loja-a', 'solto.webp')
+     OR private.brizu_arquivo_da_loja(a, 'loja-a', a::text || '/../' || b || '/logo-1.webp') THEN
     RAISE EXCEPTION 'R64-F: a régua do arquivo próprio não é a esperada';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.shops'::regclass

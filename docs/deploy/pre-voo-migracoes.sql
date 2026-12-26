@@ -1327,19 +1327,20 @@ select (select count(distinct u.id) from auth.users u join auth.sessions s on s.
 
 -- 87) R64: logo ou capa fora da pasta do próprio estabelecimento (20261124003387). SOMENTE LEITURA, não bloqueia. Esperado:
 --     fora_da_pasta = 0. Cada caso é um caminho do balde que não é <id>/..., gallery/<id>/... nem a importação com o
---     slug dele: a migração não mexe no que está gravado, mas o app novo deixa de mostrar essa foto. Antes do push, peça
+--     slug dele, ou que sai da pasta ("..", barra dupla ou codificada): a migração não mexe no que está gravado, mas o app novo deixa de mostrar essa foto. Antes do push, peça
 --     à dona para reenviar a foto (ou copie o arquivo para a pasta dela, se for dela de verdade). de_outro = o caminho
 --     aponta para a pasta de outro estabelecimento: trate como uso indevido e confirme. Só ids e a coluna, sem o caminho.
 select count(*) as fora_da_pasta,
-       count(*) filter (where dono is not null) as de_outro,
+       count(*) filter (where dono <> id) as de_outro,
        coalesce(string_agg(id || '/' || coluna, ', '), '') as estabelecimentos
   from (
     select s.id, f.coluna, private.storage_shop_id('shop-assets', f.caminho) as dono
       from public.shops s
       cross join lateral (values ('logo_url', s.logo_url), ('cover_url', s.cover_url)) as f(coluna, caminho)
      where f.caminho <> '' and f.caminho !~* '^https?://'
-       and private.storage_shop_id('shop-assets', f.caminho) is distinct from s.id
-       and not coalesce(starts_with(f.caminho, 'imports/appbarber/' || s.slug || '/'), false)
+       and not coalesce(f.caminho ~ '^[A-Za-z0-9_-]+(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$' and f.caminho !~ '[.][.]'
+                        and (private.storage_shop_id('shop-assets', f.caminho) = s.id
+                             or (s.slug <> '' and starts_with(f.caminho, 'imports/appbarber/' || s.slug || '/'))), false)
   ) fora;
 
 -- 43) R64: quem a 20261124003333 pede que uma pessoa olhe. SOMENTE LEITURA, não bloqueia. Só ids. Motivos:

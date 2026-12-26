@@ -51,6 +51,9 @@ describe("logo e capa: só o arquivo do próprio estabelecimento é assinado", (
     ["galeria do outro", `gallery/${B}/1.webp`],
     ["importação do outro", "imports/appbarber/loja-b/0.webp"],
     ["pasta sem dono", "antiga/logo.webp"],
+    ["saída da própria pasta", `${A}/../${B}/logo-1.webp`],
+    ["pasta com ponto", `${A}/./logo-1.webp`],
+    ["barra codificada", `${A}/..%2F${B}%2Flogo-1.webp`],
   ])("%s gravada como logo de A: não assina", async (_n, alheio) => {
     montar(loja(A, "loja-a", alheio, `${A}/capa-1.webp`), loja(B, "loja-b", alheio, null, false));
     expect(Object.keys(await signShopAssetPaths([alheio, `${A}/capa-1.webp`]))).toEqual([
