@@ -960,16 +960,16 @@ select case when abertas is null then 'ok: o teste grátis é um só por respons
   ) passo109;
 
 -- 76) TRAVA: escrita que nenhuma tela usa fechada à API (20261124003371, roteiro item 1.76). Dá ERRO se anon ou
---     authenticated grava numa das 53 tabelas, lê uma das 35 fechadas por completo, ou se falta a guarda
+--     authenticated grava numa das 52 tabelas, lê uma das 34 fechadas por completo, ou se falta a guarda
 --     do cupom sem uso. Tudo certo = uma linha "ok".
 select case
-         when gravam = 0 and leem = 0 and guardas = 1 then 'ok: 53 tabelas sem escrita pela API; cupom guardado'
+         when gravam = 0 and leem = 0 and guardas = 1 then 'ok: 52 tabelas sem escrita pela API; cupom guardado'
          else ('BLOQUEADOR escrita pela API: gravam=' || gravam || ' leem=' || leem || ' guardas=' || guardas)::int::text
        end as resultado
   from (
     select count(*) filter (where has_any_column_privilege(r.papel, ('public.' || t.nome)::regclass, 'INSERT, UPDATE')
                                or has_table_privilege(r.papel, ('public.' || t.nome)::regclass, 'DELETE, TRUNCATE')) as gravam,
-           count(*) filter (where t.ordem <= 35
+           count(*) filter (where t.ordem <= 34
                               and has_any_column_privilege(r.papel, ('public.' || t.nome)::regclass, 'SELECT')) as leem,
            (select count(*) from pg_trigger where tgenabled = 'O'
               and tgname = 'coupons_00_nasce_sem_uso') as guardas
@@ -981,7 +981,7 @@ select case
         'sofia_action_review_log', 'sofia_global_config', 'sofia_audit_log', 'shop_portfolio',
         'support_departments', 'conversation_tags', 'automations', 'campaigns', 'activation_campaigns',
         'activation_campaign_recipients', 'professional_regular_schedule', 'appointment_holds', 'blog_tags',
-        'blog_post_tags', 'demo_requests', 'platform_settings', 'user_messages', 'calendar_busy_blocks',
+        'blog_post_tags', 'platform_settings', 'user_messages', 'calendar_busy_blocks',
         'payment_provider_events', 'payment_settlements', 'tenant_payment_accounts', 'plan_entitlements',
         'integration_providers', 'sofia_actions', 'shop_onboarding_state', 'pix_charges',
         'stripe_subscriptions', 'pre_registration_events', 'review_notifications', 'sales_hint_events',

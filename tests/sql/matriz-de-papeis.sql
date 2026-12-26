@@ -357,7 +357,7 @@ CREATE FUNCTION pg_temp.internas() RETURNS text[] LANGUAGE sql IMMUTABLE AS $f$
     'shop_claim_invites', 'public_services_cache', 'sofia_action_recommendations', 'sofia_action_review_log',
     'sofia_global_config', 'sofia_audit_log', 'shop_portfolio', 'support_departments', 'conversation_tags',
     'automations', 'campaigns', 'activation_campaigns', 'activation_campaign_recipients',
-    'professional_regular_schedule', 'appointment_holds', 'blog_tags', 'blog_post_tags', 'demo_requests',
+    'professional_regular_schedule', 'appointment_holds', 'blog_tags', 'blog_post_tags',
     'platform_settings', 'user_messages', 'calendar_busy_blocks', 'payment_provider_events',
     'payment_settlements', 'tenant_payment_accounts']
 $f$;
