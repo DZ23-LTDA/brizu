@@ -2,7 +2,7 @@
  * Dimensão 6 (acessibilidade), fatia 3b: as telas LOGADAS que ainda não tinham varredura, com a dona
  * da semente (sessaoDaDona), nos dois temas, em 390 e 1280 px, WCAG 2.2 AA (axe):
  *   /configurar (1º passo e o passo do Google), /conta/excluir (só abre a tela; não exclui),
- *   /checkout (só abre a tela; não vai à Stripe),
+ *   /conta/segundo-fator (o convite; não cadastra o fator), /checkout (só abre; não vai à Stripe),
  *   /admin/pedidos-lgpd, /admin/checkin-qr/<agendamento da semente> e a conversa da
  *   Sofia, que hoje mostra "em breve" (I1/F2).
  * A tela de escolha de contexto e /admin/blog (só o super_admin abre) seguem em PENDENTES
@@ -22,6 +22,8 @@ const TELAS = [
   { caminho: "/configurar", titulo: /Quando você atende\?/ },
   { caminho: "/configurar?passo=google", titulo: /Agenda e contatos do Google/ },
   { caminho: "/conta/excluir", titulo: /^Excluir minha conta$/ },
+  // a dona da semente não tem fator: abre no convite, que não grava nada até o clique
+  { caminho: "/conta/segundo-fator", titulo: /^Proteja o painel com o segundo fator$/ },
   // a dona tem uma empresa só: o plano e o ciclo vêm do padrão; a tela só abre (não vai à Stripe)
   { caminho: "/checkout", titulo: /^Assinar / },
   { caminho: "/admin/pedidos-lgpd", titulo: /^Pedidos LGPD$/ },

@@ -64,7 +64,7 @@ DO $$ DECLARE l text; BEGIN FOREACH l IN ARRAY array['teste','plano','ativa','su
   PERFORM pg_temp.tenta(l,'continua','servidor','servidor remarca','SELECT ok::text||coalesce('' ''||error,'''') FROM public.reschedule_appointment_safe({ag_fut},{prof},date_trunc(''day'',now())+interval ''5 days 15 hours'',date_trunc(''day'',now())+interval ''5 days 15 hours 30 min'')');
   PERFORM pg_temp.tenta(l,'continua','cliente','cliente confirma presença','SELECT (public.brizu_confirmar_presenca_do_cliente({ag_fut})=''confirmada'')::text');
   PERFORM pg_temp.tenta(l,'continua','dona','cobrar atendimento marcado','SELECT ok::text FROM public.brizu_abrir_comanda_do_atendimento({loja},{ag_ja})');
-  PERFORM pg_temp.tenta(l,'continua','dona','pôr item em comanda aberta','INSERT INTO public.comanda_items(comanda_id,shop_id,kind,name,unit_price_cents,quantity,total_cents) VALUES({comanda},{loja},''service'',''Barba'',3000,1,3000)');
+  PERFORM pg_temp.tenta(l,'continua','dona','pôr item em comanda aberta','INSERT INTO public.comanda_items(comanda_id,shop_id,kind,service_id,name,unit_price_cents,quantity,total_cents) VALUES({comanda},{loja},''service'',{serv},''Corte'',3000,1,3000)');
   PERFORM pg_temp.tenta(l,'continua','dona','tirar item','SELECT ok::text FROM public.dz23_remove_comanda_item({loja},(SELECT i.id FROM public.comanda_items i WHERE i.comanda_id={comanda}))');
   PERFORM pg_temp.tenta(l,'continua','dona','cancelar comanda','SELECT ok::text FROM public.dz23_cancel_comanda({loja},{comanda})');
   PERFORM pg_temp.tenta(l,'continua','dona','desativar profissional','UPDATE public.professionals SET active=false WHERE id={prof}');

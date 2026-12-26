@@ -197,7 +197,7 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
           <ShieldCheck className="mx-auto h-10 w-10 text-gold-ink" aria-hidden="true" />
           <h1 className="mt-3 text-xl font-bold">Proteja o painel com o segundo fator</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            O control plane da plataforma pede um código de 6 dígitos do seu autenticador (Google
+            O painel da plataforma pede um código de 6 dígitos do seu autenticador (Google
             Authenticator, 1Password, Authy) além da senha.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
@@ -277,8 +277,8 @@ function TelaCadastro({
         <ShieldCheck className="h-9 w-9 text-gold-ink" />
         <h1 className="mt-3 text-xl font-bold">Ative o segundo fator</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          O acesso ao control plane exige um código de 6 dígitos além da senha. Escaneie o código
-          com o Google Authenticator, 1Password, Authy ou equivalente.
+          O acesso ao painel da plataforma exige um código de 6 dígitos além da senha. Escaneie o
+          código com o Google Authenticator, 1Password, Authy ou equivalente.
         </p>
 
         {estado.qr ? (
