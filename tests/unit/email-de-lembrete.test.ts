@@ -197,6 +197,7 @@ describe("enviarEmailDeLembrete", () => {
     agora: BASE.agora,
     para: "maria@exemplo.com",
     token: TOKEN,
+    fuso: "America/Sao_Paulo",
     temConta: true,
     appointmentId: "ag-1",
   };
