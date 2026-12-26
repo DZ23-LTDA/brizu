@@ -892,6 +892,7 @@
 "criado_em",
 "criado_por",
 "email",
+"enviado_em",
 "expira_em",
 "id",
 "papel",

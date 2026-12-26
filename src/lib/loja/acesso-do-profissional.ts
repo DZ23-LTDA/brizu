@@ -2,6 +2,11 @@
  * Acesso do profissional ao painel (conta ligada à ficha dele). Regras puras: o estado que a ficha mostra, o
  * limite de reenvio e quando revogar também remove o membro da loja.
  */
+import { AVISO_ESTABELECIMENTO_SUSPENSO } from "@/lib/loja/loja-somente-leitura";
+
+/** Reenvio cujo e-mail não saiu: a pessoa não perdeu o convite que já tinha. */
+export const AVISO_CONVITE_ANTERIOR_VALE =
+  "O e-mail não saiu. O convite enviado antes continua valendo.";
 
 /**
  * Mensagens que o servidor de acesso lança e que a tela pode mostrar como estão (frases já escritas para a
@@ -19,6 +24,8 @@ export const MENSAGENS_DO_ACESSO: readonly string[] = [
   "Este profissional já tem um acesso. Revogue antes de trocar.",
   "Não é possível ligar a sua própria conta a um profissional.",
   "Não foi possível enviar o convite.",
+  AVISO_CONVITE_ANTERIOR_VALE,
+  AVISO_ESTABELECIMENTO_SUSPENSO,
   "Esta conta já está ligada a outro profissional desta empresa.",
   "Este profissional não tem convite para reenviar.",
   "Este convite já foi aceito.",

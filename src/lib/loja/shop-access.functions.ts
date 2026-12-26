@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { umConvitePorPessoa } from "@/lib/loja/membros-de-acesso";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 const INVITABLE_ROLES = ["admin", "manager", "reception", "professional"] as const;
@@ -46,6 +47,8 @@ export const inviteShopMember = createServerFn({ method: "POST" })
       papel: data.role,
       ator: context.userId,
     });
+    if (r.situacao === "estabelecimento_suspenso") return { status: "suspended" as const };
+    if (r.situacao === "email_nao_saiu") return { status: "previous_kept" as const };
     return {
       status: r.situacao === "emitido" ? ("invited" as const) : ("already_member" as const),
     };
@@ -60,12 +63,12 @@ export const convitesDaEquipe = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: convites, error } = await supabaseAdmin
       .from("convites_de_equipe")
-      .select("id, email, papel, expira_em")
+      .select("id, email, papel, expira_em, enviado_em")
       .eq("shop_id", data.shopId)
       .is("professional_id", null)
       .order("criado_em", { ascending: true });
     if (error) throw new Error("Não foi possível ler os convites.");
-    return convites;
+    return umConvitePorPessoa(convites);
   });
 
 export const cancelarConvite = createServerFn({ method: "POST" })

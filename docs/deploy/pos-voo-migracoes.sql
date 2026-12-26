@@ -1208,3 +1208,21 @@ select case
              and exists (select 1 from private.lgpd_decisao_por_tabela() d where d.tabela = 'public.atendidos_da_ficha') as lista
       from pg_proc where oid = 'public.lgpd_anonimizar_ficha(uuid,uuid)'::regprocedure
   ) passo130;
+
+-- 125) TRAVA: reenviar convite não perde o anterior (20261124003375, roteiro item 1.125). Dá ERRO se a rotina que conclui
+--      o envio falta ou é da API, ou se os índices ainda proíbem dois convites da mesma pessoa durante o envio.
+--      Tudo certo = uma linha "ok".
+select case
+         when servidor and not api and indices = 2 then 'ok: o convite anterior só cai quando o e-mail do novo é aceito'
+         else ('BLOQUEADOR convite: servidor=' || coalesce(servidor::text, 'sem rotina') || ' api='
+               || coalesce(api::text, 'sem rotina') || ' indices=' || indices)::int::text
+       end as resultado
+  from (
+    select has_function_privilege('service_role', r.rotina, 'EXECUTE') as servidor,
+           has_function_privilege('anon', r.rotina, 'EXECUTE')
+             or has_function_privilege('authenticated', r.rotina, 'EXECUTE') as api,
+           (select count(*) from pg_indexes
+             where schemaname = 'public' and indexname in ('convites_de_equipe_um_por_email', 'convites_de_equipe_um_por_ficha')
+               and indexdef like '%enviado_em IS NOT NULL%') as indices
+      from (select to_regprocedure('public.brizu_concluir_envio_do_convite(uuid, boolean)') as rotina) as r
+  ) passo125;

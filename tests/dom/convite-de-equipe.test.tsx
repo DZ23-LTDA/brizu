@@ -86,6 +86,8 @@ describe("página do convite de equipe", () => {
     ["outra_conta", /enviado para outro e-mail/],
     ["email_nao_confirmado", /não tem e-mail confirmado.*continua valendo/],
     ["ficha_indisponivel", /Peça à empresa que envie outro/],
+    // estabelecimento suspenso: a pessoa convidada não fica sabendo do motivo
+    ["indisponivel_agora", /^Este convite não pode ser aceito agora\. Fale com o estabelecimento/],
   ])("recusa %s: explica e continua na página", async (erro, frase) => {
     m.sessao = { user: { email: "carla@gmail.com" } };
     m.aceitar.mockResolvedValue({ ok: false, erro });

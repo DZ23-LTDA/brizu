@@ -14,11 +14,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 import {
+  AVISO_CONVITE_ANTERIOR_VALE,
   estadoDoAcesso,
   normalizarEmailDoConvite,
   segundosParaReenviar,
   type EstadoDoAcesso,
 } from "@/lib/loja/acesso-do-profissional";
+import { AVISO_ESTABELECIMENTO_SUSPENSO } from "@/lib/loja/loja-somente-leitura";
 
 const entrada = z.object({ shopId: z.string().uuid(), professionalId: z.string().uuid() });
 
@@ -66,6 +68,9 @@ async function conviteDaFicha(shopId: string, professionalId: string) {
     .select("id, email, criado_em, expira_em")
     .eq("shop_id", shopId)
     .eq("professional_id", professionalId)
+    // o que já foi enviado antes de um envio em curso
+    .order("enviado_em", { ascending: false, nullsFirst: false })
+    .limit(1)
     .maybeSingle();
   if (error) throw new Error("Não foi possível ler o acesso do profissional.");
   return data;
@@ -120,6 +125,8 @@ async function convidar(shopId: string, professionalId: string, email: string, a
     throw new Error("Não é possível ligar a sua própria conta a um profissional.");
   if (r.situacao === "conta_em_outra_ficha")
     throw new Error("Esta conta já está ligada a outro profissional desta empresa.");
+  if (r.situacao === "estabelecimento_suspenso") throw new Error(AVISO_ESTABELECIMENTO_SUSPENSO);
+  if (r.situacao === "email_nao_saiu") throw new Error(AVISO_CONVITE_ANTERIOR_VALE);
   // a ficha ganhou conta ou foi desativada entre a leitura e aqui
   if (r.situacao !== "emitido")
     throw new Error("Este profissional já tem um acesso. Revogue antes de trocar.");
@@ -142,7 +149,7 @@ export const convidarProfissional = createServerFn({ method: "POST" })
     return { ok: true as const, estado: "convite-enviado" as const };
   });
 
-/** Reenviar troca o convite por outro, com link e prazo novos: o link antigo deixa de valer. */
+/** Reenviar troca o convite por outro, com link e prazo novos: o antigo deixa de valer quando o e-mail novo sai. */
 export const reenviarConviteDoProfissional = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => entrada.parse(d))

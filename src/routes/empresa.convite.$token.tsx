@@ -33,6 +33,8 @@ const MENSAGENS: Record<string, string> = {
     "Este convite não vale mais. Ele pode já ter sido aceito, cancelado ou trocado por outro mais novo.",
   convite_vencido: "Este convite venceu. Peça à empresa que envie outro.",
   ficha_indisponivel: "Este convite não pode ser aceito agora. Peça à empresa que envie outro.",
+  indisponivel_agora:
+    "Este convite não pode ser aceito agora. Fale com o estabelecimento que convidou você.",
   email_nao_confirmado:
     "Esta conta não tem e-mail confirmado. Abra a mensagem que enviamos e volte a este convite. Ele continua valendo.",
   outra_conta: "O convite foi enviado para outro e-mail. Use a conta desse endereço para aceitar.",

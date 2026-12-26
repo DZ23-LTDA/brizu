@@ -216,6 +216,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_comprovantes_a_enviar(integer) FROM PUBLI
 GRANT EXECUTE ON ROUTINE public.brizu_comprovantes_a_enviar(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_conciliacao_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_conciliacao_da_loja(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_concluir_envio_do_convite(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_concluir_envio_do_convite(uuid,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_fuso_da_loja(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -273,6 +275,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_devolver_ao_ar(uuid,text) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_ao_ar(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_devolver_tentativa(text[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_devolver_tentativa(text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_dona_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_dona_da_loja(uuid,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_emitir_convite_de_equipe(uuid,text,public.member_role,uuid,text,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;

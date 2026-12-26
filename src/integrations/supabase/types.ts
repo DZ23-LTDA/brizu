@@ -4876,6 +4876,7 @@ export type Database = {
           criado_em: string
           criado_por: string
           email: string
+          enviado_em: string | null
           expira_em: string
           id: string
           papel: Database["public"]["Enums"]["member_role"]
@@ -4888,6 +4889,7 @@ export type Database = {
           criado_em?: string
           criado_por: string
           email: string
+          enviado_em?: string | null
           expira_em: string
           id?: string
           papel: Database["public"]["Enums"]["member_role"]
@@ -4899,6 +4901,7 @@ export type Database = {
           criado_em?: string
           criado_por?: string
           email?: string
+          enviado_em?: string | null
           expira_em?: string
           id?: string
           papel?: Database["public"]["Enums"]["member_role"]
@@ -16773,6 +16776,10 @@ export type Database = {
           tipo: string
         }[]
       }
+      brizu_concluir_envio_do_convite: {
+        Args: { _convite_id: string; _enviado: boolean }
+        Returns: boolean
+      }
       brizu_confirmar_agendamento_pago: {
         Args: { p_appointment_id: string }
         Returns: string
@@ -16781,6 +16788,10 @@ export type Database = {
         Args: { _passo: string; _shop_id: string };
         Returns: undefined;
       };
+      brizu_devolver_tentativa: {
+        Args: { _chaves: string[] }
+        Returns: undefined
+      }
       brizu_medicao_de_retorno: {
         Args: { _dias?: number; _shop_id: string };
         Returns: Json;

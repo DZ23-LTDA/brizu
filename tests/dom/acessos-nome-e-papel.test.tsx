@@ -242,6 +242,42 @@ describe("Acessos: convites pendentes", () => {
     expect(document.body).not.toHaveTextContent(/concedido na hora/);
   });
 
+  it("reenvio cujo e-mail não saiu: diz que o convite anterior vale e não perde o endereço digitado", async () => {
+    mocks.convidar.mockResolvedValue({ status: "previous_kept" });
+    mocks.lerConvites.mockResolvedValue([pendente]);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByText("nova@pessoa.com");
+    const campo = screen.getByLabelText("E-mail da pessoa");
+    fireEvent.change(campo, { target: { value: "nova@pessoa.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Convidar" }));
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith(
+        "O e-mail não saiu. O convite enviado antes continua valendo.",
+      ),
+    );
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(campo).toHaveValue("nova@pessoa.com");
+    expect(screen.getByText("nova@pessoa.com")).toBeInTheDocument();
+  });
+
+  it("estabelecimento suspenso: diz o motivo, e não que a pessoa já tem acesso", async () => {
+    mocks.convidar.mockResolvedValue({ status: "suspended" });
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByText("Ana Souza");
+    fireEvent.change(screen.getByLabelText("E-mail da pessoa"), {
+      target: { value: "nova@pessoa.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Convidar" }));
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith(
+        "Este estabelecimento está suspenso pelo Brizu",
+      ),
+    );
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+
   it("mostra só o e-mail digitado, a função e o prazo; vencido é dito", async () => {
     mocks.lerConvites.mockResolvedValue([
       pendente,

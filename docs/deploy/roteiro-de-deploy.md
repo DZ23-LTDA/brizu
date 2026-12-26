@@ -2259,6 +2259,19 @@ alguém o reivindica: importar um CNPJ não gasta o teste de quem é dono dele.
 - **Voltar atrás:** primeiro o app, depois
   `docs/deploy/rollback/20261124003373-desfaz-comissao-e-cancelamento-do-proprio.sql`. **Reabre as duas brechas.**
 
+### 1.125 Reenviar convite de equipe não perde o anterior (migração 003375, R64)
+
+- **O que muda:** o convite que a pessoa já tem só deixa de valer quando o provedor aceita o e-mail do novo. Se o e-mail
+  não sai, a tela avisa e o convite anterior continua na lista. Cancelar ou aceitar encerra também o reenvio em curso.
+  Falha do provedor não gasta a vez do endereço no limite diário.
+  Estabelecimento suspenso não convida nem recebe ninguém; o convite pendente volta a valer se a suspensão acabar no prazo.
+- **Muda dado:** só preenche `enviado_em` nos convites que já existem.
+- **Ordem:** primeiro o banco, depois o app. O app antigo com o banco novo convida, mas o reenvio não aposenta o link
+  anterior, e a ficha do profissional com dois convites não abre a seção de acesso até o app novo entrar. O app novo com o banco antigo
+  não lê os convites pendentes (falta a coluna) e avisa que não carregou.
+- **Depois da migração:** o passo 125 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003375-desfaz-reenvio-nao-perde-convite.sql`.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

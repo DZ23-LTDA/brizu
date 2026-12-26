@@ -21,6 +21,8 @@ const banco = vi.hoisted(() => ({
   rpcDados: { soltou: true, removeu_membro: true } as unknown,
   rpcErro: false,
   cancelou: true,
+  anteriorVale: false,
+  encerrado: false,
   rpcCodigo: "",
   updates: {} as Record<string, number>,
   limites: {} as Record<string, number>,
@@ -98,6 +100,15 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       banco.rpcs.push({ nome, args });
       if (nome === "brizu_emitir_convite_de_equipe" && !banco.rpcErro)
         return Promise.resolve({ data: banco.situacao, error: null });
+      if (nome === "brizu_concluir_envio_do_convite")
+        return Promise.resolve({
+          data: !banco.encerrado && (!banco.emailFalha || banco.anteriorVale),
+          error: null,
+        });
+      if (nome === "brizu_devolver_tentativa") {
+        for (const chave of (args as { _chaves: string[] })._chaves) banco.limites[chave]!--;
+        return Promise.resolve({ data: null, error: null });
+      }
       if (nome === "brizu_cancelar_convite_de_equipe")
         return Promise.resolve({ data: banco.cancelou, error: null });
       return Promise.resolve(
@@ -134,6 +145,10 @@ import {
   convitesDaEquipe,
   inviteShopMember,
 } from "@/lib/loja/shop-access.functions";
+import {
+  AVISO_CONVITE_ANTERIOR_VALE,
+  MENSAGENS_DO_ACESSO,
+} from "@/lib/loja/acesso-do-profissional";
 import { montarConviteDeEquipe } from "@/lib/loja/convite-de-equipe.server";
 import { caminhoSemToken } from "@/lib/infra/lovable-error-reporting";
 
@@ -181,6 +196,8 @@ beforeEach(() => {
   banco.emailFalha = false;
   banco.situacao = { situacao: "emitido", convite_id: "convite-1" };
   banco.cancelou = true;
+  banco.anteriorVale = false;
+  banco.encerrado = false;
   banco.dono = true;
   banco.gere = false;
   banco.donoPrimario = true;
@@ -191,6 +208,10 @@ beforeEach(() => {
 });
 
 const emissoes = () => banco.rpcs.filter((r) => r.nome === "brizu_emitir_convite_de_equipe");
+const conclusao = (enviado: boolean) => ({
+  nome: "brizu_concluir_envio_do_convite",
+  args: { _convite_id: "convite-1", _enviado: enviado },
+});
 const convitePendente = (mais: Linha = {}) => ({
   id: "convite-1",
   shop_id: LOJA,
@@ -266,6 +287,7 @@ describe("convidarProfissional", () => {
     ["propria_conta", /própria conta/],
     ["conta_em_outra_ficha", /outro profissional/],
     ["ficha_indisponivel", /já tem um acesso/],
+    ["estabelecimento_suspenso", /suspenso pelo Brizu/],
   ])("o banco recusa (%s): a frase certa, sem e-mail", async (situacao, frase) => {
     banco.situacao = { situacao };
     await expect(convidar()).rejects.toThrow(frase);
@@ -277,13 +299,11 @@ describe("convidarProfissional", () => {
     await expect(convidar()).rejects.toThrow("Não foi possível enviar o convite.");
   });
 
-  it("e-mail que não saiu: o convite é cancelado e a tela sabe que falhou", async () => {
+  it("e-mail que não saiu: só o convite novo é desfeito e a tela sabe que falhou", async () => {
     banco.emailFalha = true;
     await expect(convidar()).rejects.toThrow("Não foi possível enviar o convite.");
-    expect(banco.rpcs.at(-1)).toEqual({
-      nome: "brizu_cancelar_convite_de_equipe",
-      args: { _shop_id: LOJA, _convite_id: "convite-1", _ator: EU },
-    });
+    expect(banco.rpcs.at(-1)).toEqual(conclusao(false));
+    expect(banco.rpcs.map((r) => r.nome)).not.toContain("brizu_cancelar_convite_de_equipe");
   });
 });
 
@@ -296,6 +316,17 @@ describe("reenviarConviteDoProfissional", () => {
     expect(await reenviar()).toEqual({ ok: true });
     expect(emissoes()[0]!.args).toMatchObject({ _email: "ana@x.com", _professional_id: PRO });
     expect(banco.emails).toHaveLength(1);
+    // só depois do e-mail aceito o novo passa a valer no lugar do anterior
+    expect(banco.rpcs.at(-1)).toEqual(conclusao(true));
+  });
+
+  it("o e-mail não sai: a tela diz que o convite anterior continua valendo", async () => {
+    banco.tabelas.convites_de_equipe = [convitePendente()];
+    banco.anteriorVale = true;
+    banco.emailFalha = true;
+    await expect(reenviar()).rejects.toThrow(AVISO_CONVITE_ANTERIOR_VALE);
+    expect(banco.rpcs.at(-1)).toEqual(conclusao(false));
+    expect(MENSAGENS_DO_ACESSO).toContain(AVISO_CONVITE_ANTERIOR_VALE);
   });
 
   it("menos de um minuto depois: espera; sem convite ou já aceito: explica", async () => {
@@ -484,6 +515,35 @@ describe("tela Acessos: convidar, listar e cancelar", () => {
     expect(banco.escritas).toEqual([]);
   });
 
+  it("estabelecimento suspenso: não convida nem manda e-mail", async () => {
+    banco.situacao = { situacao: "estabelecimento_suspenso" };
+    expect(await convidar()).toEqual({ status: "suspended" });
+    expect(banco.emails).toEqual([]);
+  });
+
+  it("reenvio cujo e-mail não sai: a resposta diz que o convite anterior foi mantido", async () => {
+    banco.anteriorVale = true;
+    banco.emailFalha = true;
+    expect(await convidar()).toEqual({ status: "previous_kept" });
+    expect(banco.rpcs.at(-1)).toEqual(conclusao(false));
+  });
+
+  it("convite encerrado enquanto o e-mail saía: não diz que foi enviado", async () => {
+    banco.encerrado = true;
+    await expect(convidar()).rejects.toThrow("Não foi possível enviar o convite.");
+  });
+
+  it("durante um reenvio, a lista mostra a pessoa uma vez, com o convite já enviado", async () => {
+    const daTela = { professional_id: null, papel: "manager" };
+    banco.tabelas.convites_de_equipe = [
+      convitePendente({ ...daTela, id: "novo", enviado_em: null }),
+      convitePendente({ ...daTela, id: "enviado", enviado_em: "2026-12-20T10:00:00Z" }),
+      convitePendente({ ...daTela, id: "primeiro", email: "bia@x.com", enviado_em: null }),
+    ];
+    const lista = await chamar<Linha[]>(convitesDaEquipe, { shopId: LOJA });
+    expect(lista.map((c) => c.id)).toEqual(["enviado", "primeiro"]);
+  });
+
   it("papel de proprietário é recusado na entrada", async () => {
     await expect(convidar({ role: "owner" })).rejects.toThrow();
     expect(emissoes()).toEqual([]);
@@ -585,6 +645,16 @@ describe("limite dos convites (R64-A)", () => {
     await chamar(convidarProfissional, { shopId: LOJA, professionalId: PRO, email: "ana@x.com" });
     expect(Object.keys(banco.limites)).toContain("convite:de:dona-da-loja");
     expect(JSON.stringify(banco.limites)).not.toContain(EU);
+  });
+
+  it("falha do provedor não gasta a vez do endereço, mas conta no limite por hora", async () => {
+    banco.emailFalha = true;
+    for (let i = 0; i < 19; i++) await convidar("ana@x.com").catch(() => {});
+    banco.emailFalha = false;
+    await convidar("ana@x.com");
+    expect(banco.emails).toHaveLength(1);
+    await expect(convidar("ana@x.com")).rejects.toThrow(/Muitos convites/);
+    expect(banco.limites["convite:de:dona-da-loja"]).toBe(21);
   });
 
   it("o endereço convidado não aparece na chave do limite", async () => {

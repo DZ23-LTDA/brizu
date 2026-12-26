@@ -130,20 +130,111 @@ SELECT pg_temp.igual('ficha para a gerente', pg_temp.emitir('dona', pg_temp.emai
 SELECT pg_temp.igual('gerente aceita', pg_temp.aceitar('h-ger', 'gerente'), 'ok');
 SELECT pg_temp.igual('gerente segue gerente', pg_temp.papel('gerente'), 'manager');
 
--- 6) convite novo troca o antigo; cancelado e vencido não valem
+-- 6) o convite anterior só cai quando o e-mail do novo é aceito pelo provedor (20261124003375). 'outra_conta' = o link
+--    vale, mas não para quem tentou; 'convite_invalido' = o link não vale mais
+CREATE FUNCTION pg_temp.concluir(_hash text, _enviado boolean) RETURNS text LANGUAGE plpgsql AS $f$
+DECLARE v boolean; v_id uuid;
+BEGIN
+  SELECT id INTO v_id FROM public.convites_de_equipe WHERE token_hash = _hash;
+  SET LOCAL ROLE service_role;
+  v := public.brizu_concluir_envio_do_convite(coalesce(v_id, gen_random_uuid()), _enviado);
+  RESET ROLE;
+  RETURN v::text;
+END $f$;
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'manager', NULL, 'h-caio-0');
+SELECT pg_temp.igual('primeiro convite, e-mail não saiu', pg_temp.concluir('h-caio-0', false), 'false');
+SELECT pg_temp.igual('nada fica pendente', pg_temp.aceitar('h-caio-0', 'intrusa'), 'convite_invalido');
 SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'manager', NULL, 'h-caio-1');
+SELECT pg_temp.igual('enviado', pg_temp.concluir('h-caio-1', true), 'true');
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-falha');
+SELECT pg_temp.igual('o e-mail não saiu, e há anterior valendo', pg_temp.concluir('h-caio-falha', false), 'true');
+SELECT pg_temp.igual('o e-mail não saiu: o link novo não vale', pg_temp.aceitar('h-caio-falha', 'intrusa'), 'convite_invalido');
+SELECT pg_temp.igual('o e-mail não saiu: o antigo vale', pg_temp.aceitar('h-caio-1', 'intrusa'), 'outra_conta');
+SELECT pg_temp.concluir('h-caio-1', false);
+SELECT pg_temp.igual('a conclusão de falha não apaga convite enviado', pg_temp.aceitar('h-caio-1', 'intrusa'), 'outra_conta');
+-- dois reenvios ao mesmo tempo: o primeiro conclui, o segundo falha
 SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-2');
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-2b');
+SELECT pg_temp.igual('antes de concluir, o antigo vale', pg_temp.aceitar('h-caio-1', 'intrusa'), 'outra_conta');
+SELECT pg_temp.igual('o novo saiu', pg_temp.concluir('h-caio-2', true), 'true');
 SELECT pg_temp.igual('o link antigo', pg_temp.aceitar('h-caio-1', 'caio'), 'convite_invalido');
+SELECT pg_temp.concluir('h-caio-2b', false);
+SELECT pg_temp.igual('o que saiu continua valendo', pg_temp.aceitar('h-caio-2', 'intrusa'), 'outra_conta');
+-- um envio antigo que ficou sem conclusão não sobrevive ao reenvio seguinte; e os dois concluem: fica o último
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-orfao');
+UPDATE public.convites_de_equipe SET criado_em = now() - interval '1 hour' WHERE token_hash = 'h-caio-orfao';
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-2c');
+SELECT pg_temp.concluir('h-caio-2c', true);
+SELECT pg_temp.igual('fica um convite enviado',
+  (SELECT string_agg(token_hash, ',') FROM public.convites_de_equipe WHERE email = pg_temp.email('caio')), 'h-caio-2c');
+UPDATE public.convites_de_equipe SET token_hash = 'h-caio-2' WHERE token_hash = 'h-caio-2c';
+-- vencido não conta como anterior; a ficha segue a mesma regra, até com outro e-mail, sem tocar no convite da tela Acessos
+UPDATE public.convites_de_equipe SET expira_em = now() - interval '1 day' WHERE token_hash = 'h-caio-2';
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-venc');
+SELECT pg_temp.igual('anterior vencido não conta', pg_temp.concluir('h-caio-venc', false), 'false');
+UPDATE public.convites_de_equipe SET expira_em = now() + interval '1 day' WHERE token_hash = 'h-caio-2';
+UPDATE public.professionals SET user_id = NULL WHERE id = pg_temp.id('ficha_2');
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'professional', 'ficha_2', 'h-ficha-1');
+SELECT pg_temp.concluir('h-ficha-1', true);
+SELECT pg_temp.emitir('dona', pg_temp.email('intrusa'), 'professional', 'ficha_2', 'h-ficha-2');
+SELECT pg_temp.concluir('h-ficha-2', true);
+SELECT pg_temp.igual('o anterior da ficha caiu', pg_temp.aceitar('h-ficha-1', 'caio'), 'convite_invalido');
+SELECT pg_temp.igual('o da tela Acessos ficou', pg_temp.aceitar('h-caio-2', 'intrusa'), 'outra_conta');
+-- aceitar encerra os dois links da pessoa, mesmo com um reenvio em curso
+SELECT pg_temp.emitir('dona', pg_temp.email('intrusa'), 'professional', 'ficha_2', 'h-ficha-3');
+SELECT pg_temp.igual('aceita com um reenvio em curso', pg_temp.aceitar('h-ficha-2', 'intrusa'), 'ok');
+SELECT pg_temp.igual('o reenvio não conclui', pg_temp.concluir('h-ficha-3', true), 'false');
+SELECT pg_temp.igual('e o link dele não vale', pg_temp.aceitar('h-ficha-3', 'intrusa'), 'convite_invalido');
+UPDATE public.professionals SET user_id = NULL WHERE id = pg_temp.id('ficha_2');
+DELETE FROM public.shop_members WHERE shop_id = pg_temp.id('loja') AND user_id = pg_temp.id('intrusa');
+
+-- cancelado e vencido não valem. O app anterior desfaz o reenvio que falhou cancelando só ele: o enviado fica.
+-- Cancelar o enviado encerra também o reenvio em curso
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-antigo');
+SELECT pg_temp.igual('app anterior desfaz o que falhou', pg_temp.cancelar('dona', 'h-caio-antigo'), 'true');
+SELECT pg_temp.igual('o enviado ficou', pg_temp.aceitar('h-caio-2', 'intrusa'), 'outra_conta');
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-curso');
 SELECT pg_temp.igual('admin não cancela convite da dona', pg_temp.cancelar('admin', 'h-caio-2'), 'false');
 SELECT pg_temp.igual('de fora não cancela', pg_temp.cancelar('dona_b', 'h-caio-2'), '42501');
 SELECT pg_temp.igual('dona cancela', pg_temp.cancelar('dona', 'h-caio-2'), 'true');
 SELECT pg_temp.igual('cancelado', pg_temp.aceitar('h-caio-2', 'caio'), 'convite_invalido');
+SELECT pg_temp.igual('o reenvio em curso caiu junto', pg_temp.aceitar('h-caio-curso', 'caio'), 'convite_invalido');
 SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-caio-3', '-1 second');
 SELECT pg_temp.igual('vencido', pg_temp.aceitar('h-caio-3', 'caio'), 'convite_vencido');
 UPDATE public.convites_de_equipe SET expira_em = now() - interval '31 days' WHERE token_hash = 'h-caio-3';
 SELECT pg_temp.emitir('dona', 'outra@teste.invalid', 'reception', NULL, 'h-outra');
 SELECT pg_temp.igual('vencido há 31 dias é apagado',
   (SELECT count(*)::text FROM public.convites_de_equipe WHERE token_hash = 'h-caio-3'), '0');
+
+-- 6b) estabelecimento suspenso pela plataforma (20261124003333): não convida nem recebe ninguém, e o convite não se gasta
+SELECT pg_temp.emitir('dona', pg_temp.email('caio'), 'reception', NULL, 'h-susp');
+SELECT pg_temp.concluir('h-susp', true);
+SET LOCAL ROLE service_role;
+SELECT public.brizu_tirar_do_ar(pg_temp.id('loja'), 'suspensao', 'prova');
+RESET ROLE;
+SELECT pg_temp.igual('suspenso não convida para a equipe', pg_temp.emitir('dona', 'nova@teste.invalid', 'manager', NULL, 'h-susp-2'), 'estabelecimento_suspenso');
+SELECT pg_temp.igual('nem para uma ficha', pg_temp.emitir('admin', 'nova@teste.invalid', 'professional', 'ficha_2', 'h-susp-2'), 'estabelecimento_suspenso');
+SELECT pg_temp.igual('quem não pode convidar não fica sabendo', pg_temp.emitir('gerente', 'nova@teste.invalid', 'manager', NULL, 'h-susp-2'), '42501');
+SELECT pg_temp.igual('nada foi gravado', (SELECT count(*)::text FROM public.convites_de_equipe WHERE token_hash = 'h-susp-2'), '0');
+SELECT pg_temp.igual('suspenso não aceita', pg_temp.aceitar('h-susp', 'caio'), 'indisponivel_agora');
+SELECT pg_temp.igual('Caio ficou de fora', pg_temp.papel('caio'), NULL);
+SELECT pg_temp.igual('outra conta não fica sabendo', pg_temp.aceitar('h-susp', 'intrusa'), 'outra_conta');
+SET LOCAL ROLE service_role;
+SELECT public.brizu_devolver_ao_ar(pg_temp.id('loja'), 'suspensao');
+RESET ROLE;
+SELECT pg_temp.igual('suspensão retirada: o mesmo convite aceita', pg_temp.aceitar('h-susp', 'caio'), 'ok');
+SELECT pg_temp.igual('Caio entrou', pg_temp.papel('caio'), 'reception');
+DELETE FROM public.shop_members WHERE shop_id = pg_temp.id('loja') AND user_id = pg_temp.id('caio');
+
+-- 6c) a tentativa devolvida some do limite, sem mexer nos outros nem passar de zero
+SELECT public.rate_limit_check(c, 2, 86400) FROM unnest(ARRAY['prova-a', 'prova-a', 'prova-b', 'prova-c']) AS c;
+SET LOCAL ROLE service_role;
+SELECT public.brizu_devolver_tentativa(ARRAY['prova-a', 'prova-b']);
+SELECT public.brizu_devolver_tentativa(ARRAY['prova-b']);
+RESET ROLE;
+SELECT pg_temp.igual('tentativa devolvida', (SELECT string_agg(key || '=' || count, ' ' ORDER BY key)
+  FROM public.rate_limit_buckets WHERE key LIKE 'prova-_'), 'prova-a=1 prova-b=0 prova-c=1');
+SELECT pg_temp.igual('a vez volta a valer', (SELECT allowed::text FROM public.rate_limit_check('prova-a', 2, 86400)), 'true');
 
 -- 7) o convite de quem perdeu o cargo não vale (a administração rebaixada não deixa porta aberta)
 UPDATE public.professionals SET user_id = NULL WHERE id = pg_temp.id('ficha_2');
@@ -254,6 +345,7 @@ BEGIN
   SELECT string_agg(p.proname, ', ') INTO v
     FROM pg_proc p CROSS JOIN unnest(ARRAY['anon', 'authenticated']) AS r(papel)
    WHERE p.proname IN ('brizu_emitir_convite_de_equipe', 'brizu_aceitar_convite_de_equipe', 'brizu_cancelar_convite_de_equipe',
+                       'brizu_concluir_envio_do_convite', 'brizu_travar_convites_da_pessoa',
                        'brizu_pode_convidar', 'brizu_retirar_papel_de_equipe', 'brizu_saida_da_equipe',
                        'brizu_deixou_de_ser_dona')
      AND has_function_privilege(r.papel, p.oid, 'EXECUTE');

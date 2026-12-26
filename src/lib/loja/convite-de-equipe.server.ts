@@ -2,13 +2,16 @@
  * Convite de equipe (20261124003370), o mesmo caminho para a tela Acessos e para a ficha do profissional: grava o
  * convite, manda o e-mail com o link e não diz a ninguém se o endereço tem conta no Brizu. Nenhuma conta é criada
  * nem alterada aqui; a pessoa entra na equipe quando aceita, com a conta dela.
+ *
+ * Reenviar não perde o convite que a pessoa já tem: ele só deixa de valer quando o provedor aceita o e-mail do novo
+ * (20261124003375).
  */
 import type { Database } from "@/integrations/supabase/types";
 import { origemDoSite } from "@/lib/config/publico";
 import { blocoDeLink, escapeHtml, layoutDoEmail, linhaDeLinkEmTexto } from "@/lib/email/layout";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
-import { exigirLimiteDeConvites } from "@/lib/loja/limite-de-convites.server";
+import { devolverVezDoEndereco, exigirLimiteDeConvites } from "@/lib/loja/limite-de-convites.server";
 import { sha256Hex, tokenAleatorioHex } from "@/lib/seguranca/hash-de-token";
 
 const VALIDADE_DIAS = 7;
@@ -27,7 +30,13 @@ type PedidoDeConvite = {
 type RespostaDaEmissao =
   | { situacao: "emitido"; convite_id: string }
   | { situacao: "ja_e_da_equipe"; papel: string }
-  | { situacao: "propria_conta" | "ficha_indisponivel" | "conta_em_outra_ficha" };
+  | {
+      situacao:
+        | "propria_conta"
+        | "ficha_indisponivel"
+        | "conta_em_outra_ficha"
+        | "estabelecimento_suspenso";
+    };
 
 /** Assunto, texto e HTML do convite (puro: testado sem envio). */
 export function montarConviteDeEquipe(nomeDaEmpresa: string | null, link: string) {
@@ -56,7 +65,10 @@ export function montarConviteDeEquipe(nomeDaEmpresa: string | null, link: string
   };
 }
 
-export async function emitirConviteDeEquipe(pedido: PedidoDeConvite): Promise<RespostaDaEmissao> {
+/** "email_nao_saiu": o provedor recusou o e-mail, e o convite anterior da mesma pessoa continua valendo. */
+type ResultadoDoConvite = RespostaDaEmissao | { situacao: "email_nao_saiu" };
+
+export async function emitirConviteDeEquipe(pedido: PedidoDeConvite): Promise<ResultadoDoConvite> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: loja } = await supabaseAdmin
     .from("shops")
@@ -94,13 +106,19 @@ export async function emitirConviteDeEquipe(pedido: PedidoDeConvite): Promise<Re
     text: mensagem.texto,
     html: mensagem.html,
   });
-  if (!envio.ok) {
-    // o convite que ninguém recebeu não fica pendente na tela
-    logger.error("[convite-de-equipe] e-mail não enviado", { motivo: envio.error });
-    await cancelarConviteDeEquipe(pedido.shopId, resposta.convite_id, pedido.ator);
-    throw new Error("Não foi possível enviar o convite.");
-  }
-  return resposta;
+  if (!envio.ok) logger.error("[convite-de-equipe] e-mail não enviado", { motivo: envio.error });
+  const { data: temConviteValendo, error: erroAoConcluir } = await supabaseAdmin.rpc(
+    "brizu_concluir_envio_do_convite",
+    { _convite_id: resposta.convite_id, _enviado: envio.ok },
+  );
+  // sem concluir, o link novo e o anterior valem os dois; cancelar ou aceitar encerra ambos
+  if (erroAoConcluir)
+    logger.error("[convite-de-equipe] envio não concluído", { codigo: erroAoConcluir.code });
+  if (!envio.ok) await devolverVezDoEndereco(pedido.shopId, pedido.email);
+  if (envio.ok && (erroAoConcluir || temConviteValendo)) return resposta;
+  if (!envio.ok && temConviteValendo) return { situacao: "email_nao_saiu" };
+  // sem convite valendo: o primeiro não saiu, ou tudo foi cancelado ou aceito durante o envio
+  throw new Error("Não foi possível enviar o convite.");
 }
 
 /** true = cancelado; false = o convite já tinha sido aceito, trocado ou cancelado. */

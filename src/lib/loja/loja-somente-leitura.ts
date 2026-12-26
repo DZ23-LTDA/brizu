@@ -9,3 +9,6 @@ export const MENSAGEM_LOJA_SOMENTE_LEITURA = AVISO_CONTA_SO_LEITURA;
 // recusa JA_CHEGOU (mesma migração) e o servidor devolve ARRIVED.
 export const MENSAGEM_CLIENTE_JA_CHEGOU =
   "O cliente já chegou: este atendimento não pode virar falta nem voltar a pendente. Conclua ou cancele.";
+
+/** Suspenso pela plataforma (20261124003333): o título do aviso do painel e a recusa de convidar para a equipe. */
+export const AVISO_ESTABELECIMENTO_SUSPENSO = "Este estabelecimento está suspenso pelo Brizu";

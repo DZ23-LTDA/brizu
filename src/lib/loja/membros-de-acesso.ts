@@ -80,3 +80,13 @@ export function apresentarMembro(
     iniciais: p.email?.trim() ? p.email.trim()[0]!.toUpperCase() : "#",
   };
 }
+
+/** Um convite por pessoa: durante um reenvio, o que já foi enviado; o novo só o substitui quando o e-mail sai. */
+export function umConvitePorPessoa<T extends { email: string; enviado_em: string | null }>(
+  convites: T[],
+): T[] {
+  const porEmail = new Map<string, T>();
+  for (const c of convites)
+    if (c.enviado_em || !porEmail.has(c.email)) porEmail.set(c.email, c);
+  return [...porEmail.values()];
+}

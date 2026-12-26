@@ -12,6 +12,8 @@ import {
   convitesDaEquipe,
   inviteShopMember,
 } from "@/lib/loja/shop-access.functions";
+import { AVISO_CONVITE_ANTERIOR_VALE } from "@/lib/loja/acesso-do-profissional";
+import { AVISO_ESTABELECIMENTO_SUSPENSO } from "@/lib/loja/loja-somente-leitura";
 import { contatosDosMembros } from "@/lib/loja/membros-da-loja.functions";
 import {
   apresentarMembro,
@@ -162,6 +164,13 @@ function AcessosPage() {
       });
       if (r.status === "already_member") {
         toast.info("Esta pessoa já tem acesso à empresa. O papel dela não foi alterado.");
+      } else if (r.status === "suspended") {
+        toast.error(AVISO_ESTABELECIMENTO_SUSPENSO);
+        return;
+      } else if (r.status === "previous_kept") {
+        // o endereço fica no campo, para tentar de novo
+        toast.error(AVISO_CONVITE_ANTERIOR_VALE);
+        return;
       } else {
         toast.success("Convite enviado. A pessoa entra na equipe quando aceitar.");
       }

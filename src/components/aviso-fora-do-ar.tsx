@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { linkWhatsappHumano } from "@/lib/atendimento/whatsapp-humano";
 import { useForaDoAr } from "@/lib/loja/fora-do-ar";
+import { AVISO_ESTABELECIMENTO_SUSPENSO } from "@/lib/loja/loja-somente-leitura";
 
 /**
  * Estabelecimento suspenso ou oculto pela plataforma. Suspenso, o aviso toma o lugar do aviso do plano (children):
@@ -34,7 +35,7 @@ export function AvisoForaDoAr({
           <div className="min-w-0 space-y-1 text-sm">
             <p className="font-semibold">
               {suspensa
-                ? "Este estabelecimento está suspenso pelo Brizu"
+                ? AVISO_ESTABELECIMENTO_SUSPENSO
                 : "Este estabelecimento está oculto da vitrine pelo Brizu"}
             </p>
             {motivo && <p className="break-words">Motivo: {motivo}</p>}
