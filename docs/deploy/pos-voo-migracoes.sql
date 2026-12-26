@@ -1503,3 +1503,21 @@ select case
      where (n.nspname, p.proname) in (('private', 'brizu_janelas_do_dia'), ('private', 'brizu_no_expediente'),
                                       ('private', 'brizu_remarcar_nucleo'), ('public', 'dz23_validate_public_booking'))
   ) passo108;
+
+-- 119) TRAVA: comissão por sessão de pacote (20261124003179, roteiro item 1.119). Dá ERRO se o gatilho não está ligado, se
+--      a API grava a chave ou lê a numeração, ou se algum pacote tem mais sessões numeradas que usadas. Tudo certo = "ok".
+select case
+         when gatilho and not api and sobras = 0 then 'ok: sessão de pacote gera comissão'
+         else ('BLOQUEADOR comissão de pacote: gatilho=' || gatilho || ' api=' || api || ' sobras=' || sobras)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger where tgname = 'zz_comissao_da_sessao_de_pacote' and tgenabled in ('O', 'A')
+                      and tgrelid = 'public.appointments'::regclass) as gatilho,
+           bool_or(has_column_privilege(papel, 'public.shops', 'comissao_em_pacote', 'UPDATE')
+                   or has_table_privilege(papel, 'private.sessoes_atendidas_do_pacote',
+                                          'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')) as api,
+           (select count(*) from public.client_packages cp
+             where cp.sessions_used < (select count(*) from private.sessoes_atendidas_do_pacote s
+                                        where s.client_package_id = cp.id)) as sobras
+      from unnest(array['anon', 'authenticated']) papel
+  ) passo119;

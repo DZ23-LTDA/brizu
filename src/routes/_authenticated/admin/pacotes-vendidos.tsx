@@ -255,6 +255,10 @@ function PacotesVendidosPage() {
           <p className="text-muted-foreground text-sm">
             Registre vendas de pacotes e consuma sessões dos clientes.
           </p>
+          <p className="text-muted-foreground text-sm">
+            “Usar sessão” não gera comissão. Para gerar, agende com o pacote e conclua o
+            atendimento.
+          </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
@@ -385,6 +389,11 @@ function PacotesVendidosPage() {
                     {formatDateBR(s.purchased_at, relogioDaLoja(shop))}
                     {s.expires_at && `, Vence ${formatDateBR(s.expires_at, relogioDaLoja(shop))}`}
                   </div>
+                  {s.price_paid_cents === 0 && (
+                    <div className="text-sm text-muted-foreground">
+                      Sem valor registrado: não gera comissão.
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge variant={active ? "default" : "secondary"}>

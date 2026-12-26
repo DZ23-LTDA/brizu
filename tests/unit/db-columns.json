@@ -875,10 +875,15 @@
 "commissions": [
 "amount",
 "appointment_id",
+"base_centavos",
+"client_package_id",
 "created_at",
+"desfeita_em",
 "id",
 "paid_at",
+"percentual",
 "professional_id",
+"sessao_do_pacote",
 "shop_id",
 "status",
 "updated_at"
@@ -2144,6 +2149,7 @@
 "claimed_at",
 "cnpj",
 "codigo_ibge",
+"comissao_em_pacote",
 "cover_url",
 "created_at",
 "description",

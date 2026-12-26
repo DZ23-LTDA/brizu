@@ -276,6 +276,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,times
 GRANT EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_canal_de_aviso(text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_canal_de_aviso(text,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_definir_comissao_em_pacote(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_definir_comissao_em_pacote(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_dias_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_dias_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;

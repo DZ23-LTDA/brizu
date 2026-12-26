@@ -2971,6 +2971,24 @@ véspera: num estabelecimento aberto das 18h às 2h, a grade oferecia 00:30 e a 
 - **Voltar atrás:** `docs/deploy/rollback/20261124003256-desfaz-uma-regua-do-expediente.sql`, sempre depois de
   desfazer a 003389, que também mexe na remarcação. A recusa da madrugada volta.
 
+### 1.119 Sessão de pacote gera comissão (migração 003179)
+
+Defeito fechado: o atendimento de pacote tem preço 0, e a comissão só nascia com preço. Quem atendia pacote recebia zero.
+Agora cada sessão concluída conta o valor pago dividido pelas sessões, com a taxa do serviço ou, sem ela, a do
+profissional. A dona e a sócia desligam em Comissões.
+
+- **Ligado por padrão:** a partir da migração, o estabelecimento passa a dever comissão nas sessões concluídas. Avise antes.
+- **Nada retroativo:** o que já foi concluído fica como está. Horário já marcado e concluído depois gera.
+- **Antes do push:** o passo 119 do `pre-voo-migracoes.sql` conta, por estabelecimento, pacotes sem valor registrado e
+  horários sem taxa. Nenhum dos dois gera comissão. Não bloqueia.
+- **Ordem:** depois das migrações 003146, 003147 e 003157; banco primeiro, app em seguida. Com o app novo sem a migração, a
+  chave mostra erro de leitura.
+- **Depois da migração:** o passo 119 do `pos-voo-migracoes.sql` responde "ok". Conclua um horário de pacote de teste e
+  confira em Comissões a linha "Sessão 1 de N".
+- **ACL do corte:** entra `brizu_definir_comissao_em_pacote`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003179-desfaz-comissao-por-sessao-de-pacote.sql`. As
+  comissões criadas ficam; somem a origem, a marca de atendimento desfeito e a escolha de ligada ou desligada.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

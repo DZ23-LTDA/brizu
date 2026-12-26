@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { ChaveDoPacote } from "@/components/comissoes/chave-do-pacote";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
+import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -144,6 +146,8 @@ function ComissoesPage() {
         </p>
       </div>
 
+      {loja && <ChaveDoPacote key={loja} loja={loja} />}
+
       {lendoLoja || (loja && !atual) ? (
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -254,12 +258,15 @@ function ListaDoProfissional({
       {lista.itens.map((c) => (
         <div
           key={c.id}
-          className="flex items-center justify-between text-sm py-1 border-b border-border last:border-0"
+          className="flex items-center justify-between gap-3 text-sm py-1 border-b border-border last:border-0"
         >
-          <span className="text-muted-foreground">
-            {/* só o dia: a hora vem junto, no relógio da loja */}
-            {(situacao === "paid" ? c.paga_em : c.criada_em)?.slice(0, 10) ?? "—"}
-          </span>
+          <div>
+            <span className="text-muted-foreground">
+              {/* só o dia: a hora vem junto, no relógio da loja */}
+              {(situacao === "paid" ? c.paga_em : c.criada_em)?.slice(0, 10) ?? "—"}
+            </span>
+            <OrigemDaComissao comissao={c} />
+          </div>
           <div className="flex items-center gap-3">
             <span className="font-medium">{formatCents(c.centavos)}</span>
             {situacao === "pending" ? (

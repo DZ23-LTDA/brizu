@@ -2,7 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Linha = { id: string; centavos: number; situacao: "pending" | "paid" };
+type Linha = {
+  id: string;
+  centavos: number;
+  situacao: "pending" | "paid";
+  pacote?: unknown;
+  desfeita?: boolean;
+};
 
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
@@ -13,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   // troca a resposta das próximas chamadas de uma rotina
   responder: {} as Record<string, Array<() => unknown>>,
   from: vi.fn(),
+  chave: { data: null, error: null } as { data: unknown; error: unknown },
   toastOk: vi.fn(),
   toastErro: vi.fn(),
   toastInfo: vi.fn(),
@@ -89,12 +96,13 @@ function banco(nome: string, args: Record<string, unknown>) {
     for (const l of pendentes) l.situacao = "paid";
     return { data: { pagas: pendentes.length }, error: null };
   }
+  if (nome === "brizu_definir_comissao_em_pacote") return { data: args._ligada, error: null };
   throw new Error(`rotina inesperada: ${nome}`);
 }
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    // a tela não lê nem grava a tabela: só as rotinas
+    // a tela não lê nem grava comissões na tabela: só pelas rotinas
     from: mocks.from,
     rpc: async (nome: string, args: Record<string, unknown>) => {
       mocks.pedidos.push({ nome, args });
@@ -131,6 +139,12 @@ describe("pagamento de comissões", () => {
     mocks.pedidos = [];
     mocks.responder = {};
     mocks.from.mockReset();
+    // a única leitura direta da tela: a chave da comissão em pacote
+    mocks.from.mockImplementation(() => {
+      const q = { select: () => q, eq: () => q, single: async () => mocks.chave };
+      return q;
+    });
+    mocks.chave = { data: { comissao_em_pacote: true }, error: null };
     mocks.toastOk.mockReset();
     mocks.toastErro.mockReset();
     mocks.toastInfo.mockReset();
@@ -164,7 +178,7 @@ describe("pagamento de comissões", () => {
       },
     ]);
     expect(await screen.findByText("Sem pendências.")).toBeInTheDocument();
-    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.from.mock.calls).toEqual([["shops"]]);
   });
 
   it("conta que mudou: nada é pago, o diálogo mostra o total novo e a nova confirmação paga", async () => {
@@ -339,5 +353,54 @@ describe("pagamento de comissões", () => {
     rerender(<Tela />);
     expect(screen.queryByText("Ana da A")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pagar/ })).not.toBeInTheDocument();
+  });
+
+  it("a sessão de pacote mostra a origem, e a paga desfeita fica marcada", async () => {
+    const pacote = { nome: "Corte", sessao: 2, sessoes: 4, base_centavos: 5000, percentual: 40 };
+    mocks.lojas["shop-b"].linhas = [
+      { id: "p1", centavos: 2000, situacao: "pending", pacote },
+      { id: "c1", centavos: 3000, situacao: "pending", pacote: null, desfeita: false },
+      { id: "p2", centavos: 2000, situacao: "paid", pacote, desfeita: true },
+    ];
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(
+      await screen.findAllByText(/Sessão 2 de 4 do pacote Corte: 40% de R\$\s50,00/),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/Atendimento desfeito/)).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Pagas (1)" }), { button: 0 });
+    expect(await screen.findByText("Atendimento desfeito depois do pagamento")).toBeInTheDocument();
+  });
+
+  it("a chave liga e desliga a comissão em pacote; recusada, volta ao que estava", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const chave = await screen.findByRole("switch", { name: "Comissão em sessão de pacote" });
+    await waitFor(() => expect(chave).toBeEnabled());
+    expect(chave).toBeChecked();
+    fireEvent.click(chave);
+    await waitFor(() => expect(chave).not.toBeChecked());
+    expect(chamadas("brizu_definir_comissao_em_pacote").map((c) => c.args)).toEqual([
+      { _shop_id: "shop-b", _ligada: false },
+    ]);
+    mocks.responder["brizu_definir_comissao_em_pacote"] = [
+      () => ({ data: null, error: { code: "42501", message: "shop_read_only" } }),
+    ];
+    await waitFor(() => expect(chave).toBeEnabled());
+    fireEvent.click(chave);
+    await waitFor(() => expect(mocks.toastErro).toHaveBeenCalledTimes(1));
+    expect(chave).not.toBeChecked();
+  });
+
+  it("sem conseguir ler a chave, avisa e tenta de novo, e as comissões seguem na tela", async () => {
+    mocks.chave = { data: null, error: { message: "fora" } };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByText(/regra de comissão dos pacotes/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Pagar tudo/ })).toBeEnabled();
+    mocks.chave = { data: { comissao_em_pacote: false }, error: null };
+    fireEvent.click(screen.getByRole("button", { name: /Tentar/ }));
+    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    expect(screen.getByRole("switch")).not.toBeChecked();
   });
 });

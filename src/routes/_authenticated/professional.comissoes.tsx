@@ -8,6 +8,7 @@ import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
+import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { formatCents } from "@/lib/comum/format";
 import { lerMinhasComissoes, type MinhasComissoes } from "@/lib/financeiro/comissoes";
@@ -160,7 +161,7 @@ function Historico({ loja }: { loja: string }) {
     <>
       <ul className="divide-y">
         {lista.itens.map((c) => (
-          <li key={c.id} className="px-5 py-3 flex items-center justify-between">
+          <li key={c.id} className="px-5 py-3 flex items-center justify-between gap-3">
             <div className="text-sm">
               <div>{c.criada_em}</div>
               {c.atendimento && (
@@ -168,6 +169,7 @@ function Historico({ loja }: { loja: string }) {
                   Atendimento {c.atendimento.slice(0, 8)}
                 </div>
               )}
+              <OrigemDaComissao comissao={c} />
             </div>
             <div className="flex items-center gap-3">
               <span className="font-medium">{formatCents(c.centavos)}</span>

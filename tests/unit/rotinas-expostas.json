@@ -253,6 +253,13 @@
       "arquivo": "src/lib/cliente/canais-de-aviso.ts"
     }
   },
+  "brizu_definir_comissao_em_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
   "brizu_definir_dias_fechados": {
     "papeis": ["authenticated"],
     "chamador": {

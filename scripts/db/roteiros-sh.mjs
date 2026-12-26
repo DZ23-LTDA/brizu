@@ -31,6 +31,8 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/cobranca-da-dona-anterior-concorrencia.sh",
     "ok: cobrança da dona anterior concorrência",
   ],
+  // duas conclusões do mesmo pacote; pagar e desfazer juntos (20261124003179)
+  ["tests/sql/comissao-de-pacote-concorrencia.sh", "ok: comissão de pacote concorrência"],
   ["tests/sql/comissoes-pagar-concorrencia.sh", "ok: comissões concorrência"],
   // devolver no balcão, desfazer, fechar o caixa e reabrir a comanda ao mesmo tempo (20261124003161)
   ["tests/sql/devolver-no-balcao-concorrencia.sh", "ok: devolver no balcão concorrência"],

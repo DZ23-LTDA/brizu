@@ -34,6 +34,17 @@ export type Comissao = {
   /** "DD/MM/AAAA HH:MM" no relógio da loja */
   criada_em: string;
   paga_em: string | null;
+  /** só na comissão de sessão de pacote: de onde veio o valor. Nome e sessões somem se o pacote for apagado */
+  pacote: {
+    nome: string | null;
+    /** a ordem entre as sessões atendidas */
+    sessao: number;
+    sessoes: number | null;
+    base_centavos: number;
+    percentual: number;
+  } | null;
+  /** já paga, e o atendimento deixou de estar concluído depois */
+  desfeita: boolean;
 };
 
 export type CursorDeComissoes = { antes_de: string; antes_id: string };
@@ -49,6 +60,26 @@ export async function lerMinhasComissoes(loja: string): Promise<MinhasComissoes>
   const { data, error } = await supabase.rpc("brizu_comissoes_minhas", { _shop_id: loja });
   if (error) throw error;
   return data as unknown as MinhasComissoes;
+}
+
+/** Se a sessão de pacote atendida gera comissão neste estabelecimento. */
+export async function lerComissaoEmPacote(loja: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("shops")
+    .select("comissao_em_pacote")
+    .eq("id", loja)
+    .single();
+  if (error) throw error;
+  return data.comissao_em_pacote;
+}
+
+/** Só a dona e a sócia. Vale para os próximos atendimentos concluídos. */
+export async function definirComissaoEmPacote(loja: string, ligada: boolean): Promise<void> {
+  const { error } = await supabase.rpc("brizu_definir_comissao_em_pacote", {
+    _shop_id: loja,
+    _ligada: ligada,
+  });
+  if (error) throw error;
 }
 
 /** Uma página, da mais nova para a mais antiga. Sem `profissional`, as próprias de quem pede. */

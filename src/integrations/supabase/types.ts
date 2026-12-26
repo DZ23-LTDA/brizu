@@ -4740,10 +4740,15 @@ export type Database = {
         Row: {
           amount: number
           appointment_id: string | null
+          base_centavos: number | null
+          client_package_id: string | null
           created_at: string
+          desfeita_em: string | null
           id: string
           paid_at: string | null
+          percentual: number | null
           professional_id: string
+          sessao_do_pacote: number | null
           shop_id: string
           status: string
           updated_at: string
@@ -4752,10 +4757,15 @@ export type Database = {
         Insert: {
           amount?: number
           appointment_id?: string | null
+          base_centavos?: number | null
+          client_package_id?: string | null
           created_at?: string
+          desfeita_em?: string | null
           id?: string
           paid_at?: string | null
+          percentual?: number | null
           professional_id: string
+          sessao_do_pacote?: number | null
           shop_id: string
           status?: string
           updated_at?: string
@@ -4763,10 +4773,15 @@ export type Database = {
         Update: {
           amount?: number
           appointment_id?: string | null
+          base_centavos?: number | null
+          client_package_id?: string | null
           created_at?: string
+          desfeita_em?: string | null
           id?: string
           paid_at?: string | null
+          percentual?: number | null
           professional_id?: string
+          sessao_do_pacote?: number | null
           shop_id?: string
           status?: string
           updated_at?: string
@@ -4777,6 +4792,13 @@ export type Database = {
             columns: ["appointment_id"]
             isOneToOne: false
             referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_client_package_id_fkey"
+            columns: ["client_package_id"]
+            isOneToOne: false
+            referencedRelation: "client_packages"
             referencedColumns: ["id"]
           },
           {
@@ -12139,6 +12161,7 @@ export type Database = {
           claimed_at: string | null
           cnpj: string | null
           codigo_ibge: number | null
+          comissao_em_pacote: boolean
           cover_url: string | null
           created_at: string
           description: string | null
@@ -12225,6 +12248,7 @@ export type Database = {
           claimed_at?: string | null
           cnpj?: string | null
           codigo_ibge?: number | null
+          comissao_em_pacote?: boolean
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -12310,6 +12334,7 @@ export type Database = {
           claimed_at?: string | null
           cnpj?: string | null
           codigo_ibge?: number | null
+          comissao_em_pacote?: boolean
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -17549,6 +17574,10 @@ export type Database = {
           _parent_id: string
         }
         Returns: Json
+      }
+      brizu_definir_comissao_em_pacote: {
+        Args: { _ligada: boolean; _shop_id: string }
+        Returns: boolean
       }
       brizu_definir_feriados_fechados: {
         Args: { _fechado: boolean; _itens: Json; _shop_id: string }
