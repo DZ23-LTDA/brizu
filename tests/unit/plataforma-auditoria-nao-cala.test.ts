@@ -98,8 +98,6 @@ function banco(opcoes: OpcoesSupabaseMock = {}) {
 }
 const ler = async (tabela: string) =>
   (await (estado.admin as SupabaseClient).from(tabela).select("*")).data as Linha[];
-const acoes = async () => (await ler("platform_audit_log")).map((l) => l.action);
-const excluir = () => chamar(centers.platformDeleteShop, { shop_id: LOJA, reason: "encerrou" });
 
 beforeEach(() => {
   banco();
@@ -118,38 +116,6 @@ describe("o que não tem volta ou abre a conta de alguém exige o registro", () 
     });
     banco(RECUSA);
     await expect(chamar(fn, dados)).rejects.toThrow("NÃO foi entregue");
-  });
-
-  it("ATAQUE: exclusão sem registro não exclui", async () => {
-    banco(RECUSA);
-    await expect(excluir()).rejects.toThrow("não foi possível registrar a exclusão");
-    expect(await ler("shops")).toHaveLength(1);
-  });
-
-  it("exclusão registra antes, com o nome; se não excluir, registra que não concluiu", async () => {
-    await expect(excluir()).resolves.toMatchObject({ ok: true });
-    expect(await ler("platform_audit_log")).toEqual([
-      expect.objectContaining({
-        action: "shop.delete",
-        reason: "encerrou",
-        metadata: { nome: "Loja Prova" },
-      }),
-    ]);
-    banco({ erros: { "shops.delete": { message: "caiu" } } });
-    await expect(excluir()).rejects.toThrow("NÃO foi excluído");
-    expect(await acoes()).toEqual(["shop.delete", "shop.delete_failed"]);
-  });
-
-  it("ATAQUE: não excluiu e nem isso ficou registrado — a tela diz que a auditoria está errada", async () => {
-    banco({ erros: { "shops.delete": { message: "caiu" } } });
-    const admin = estado.admin as SupabaseClient;
-    const from = admin.from.bind(admin);
-    let gravacoes = 0;
-    admin.from = ((tabela: string) => {
-      if (tabela === "platform_audit_log" && ++gravacoes > 1) throw new Error("caiu");
-      return from(tabela);
-    }) as typeof admin.from;
-    await expect(excluir()).rejects.toThrow("uma exclusão que não aconteceu");
   });
 });
 

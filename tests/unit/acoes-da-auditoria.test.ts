@@ -78,7 +78,10 @@ describe("ações da auditoria", () => {
   });
 
   it("nenhum nome da lista é inventado: todos são gravados por alguém", () => {
-    expect(Object.keys(ACOES_DA_AUDITORIA).filter((a) => !reais.has(a))).toEqual([]);
+    // a exclusão pela plataforma saiu (R64-G), mas os registros antigos continuam na tela de segurança
+    const antigas = ["shop.delete", "shop.delete_failed"];
+    expect(Object.keys(ACOES_DA_AUDITORIA).filter((a) => !reais.has(a))).toEqual(antigas);
+    antigas.forEach((a) => expect(ACOES_SENSIVEIS).toContain(a));
   });
 
   it("banir, entrar na conta de alguém e mexer em funções são sensíveis", () => {

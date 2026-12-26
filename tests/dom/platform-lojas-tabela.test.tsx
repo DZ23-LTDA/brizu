@@ -41,7 +41,6 @@ vi.mock("@/lib/plataforma/platform-centers.functions", () => ({
   platformListShopsEnriched: async () => ({ items: LOJAS }),
   platformToggleMarketplace: vi.fn(async () => ({ ok: true })),
   platformChangeShopOwner: vi.fn(),
-  platformDeleteShop: vi.fn(),
 }));
 vi.mock("@/lib/plataforma/platform-shops.functions", () => ({
   platformSuspendShop: vi.fn(),

@@ -142,6 +142,6 @@ it("nenhum código do app insere ou apaga em shops com a sessão da pessoa", () 
       ),
     ].map((m) => ({ arquivo: f.replaceAll("\\", "/"), cliente: m[1], operacao: m[2] })),
   );
-  expect(gravacoes.length).toBeGreaterThanOrEqual(4);
+  expect(gravacoes.length).toBeGreaterThanOrEqual(3);
   expect(gravacoes.filter((g) => g.cliente !== "supabaseAdmin")).toEqual([]);
 });

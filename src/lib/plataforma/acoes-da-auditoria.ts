@@ -26,6 +26,7 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
     rotulo: "Entrada como dono não concluída",
     sensivel: true,
   },
+  // só em registros antigos: a exclusão pela plataforma saiu, e o que já aconteceu continua aparecendo
   "shop.delete": { rotulo: "Exclusão de estabelecimento", sensivel: true },
   "shop.delete_failed": { rotulo: "Exclusão de estabelecimento não concluída", sensivel: true },
   "shop.suspend": { rotulo: "Estabelecimento suspenso", sensivel: true },

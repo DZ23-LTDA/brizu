@@ -188,28 +188,6 @@ describe("gravações só dizem ok com o resultado conferido", () => {
     banco(FLAGS(), { erros: { "feature_flags.delete": { message: "caiu" } } });
     await expect(restaurar()).rejects.toThrow("as outras continuam gravadas");
   });
-
-  it.each([
-    ["ela não existe mais", [], {}, "Nenhum estabelecimento foi excluído"],
-    [
-      "há registro que a segura",
-      [loja()],
-      { erros: { "shops.delete": { message: "violates", code: "23503" } } },
-      "Use Suspender",
-    ],
-    [
-      "o banco caiu",
-      [loja()],
-      { erros: { "shops.delete": { message: "caiu" } } },
-      "NÃO foi excluído",
-    ],
-  ])("excluir estabelecimento: %s", async (_nome, shops, opcoes, texto) => {
-    banco({ shops }, opcoes);
-    await expect(
-      chamar(centers.platformDeleteShop, { shop_id: LOJA, reason: "teste" }),
-    ).rejects.toThrow(texto);
-    expect(await ler("shops")).toHaveLength(shops.length);
-  });
 });
 
 describe("a auditoria e a segurança mostram o que aconteceu", () => {

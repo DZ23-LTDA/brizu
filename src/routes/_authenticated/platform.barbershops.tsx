@@ -31,13 +31,12 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { ExternalLink, Store, MoreVertical, Trash2 } from "lucide-react";
+import { ExternalLink, Store, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import {
   platformListShopsEnriched,
   platformToggleMarketplace,
   platformChangeShopOwner,
-  platformDeleteShop,
 } from "@/lib/plataforma/platform-centers.functions";
 import {
   platformSuspendShop,
@@ -90,7 +89,6 @@ function BarbershopsPage() {
   const listFn = useServerFn(platformListShopsEnriched);
   const toggleMpFn = useServerFn(platformToggleMarketplace);
   const changeOwnerFn = useServerFn(platformChangeShopOwner);
-  const deleteFn = useServerFn(platformDeleteShop);
   const suspendFn = useServerFn(platformSuspendShop);
   const reactivateFn = useServerFn(platformReactivateShop);
   const changePlanFn = useServerFn(platformChangeShopPlan);
@@ -166,19 +164,6 @@ function BarbershopsPage() {
       avisarFeito("Dono do estabelecimento trocado", r.registrado);
       setOwnerDlg(null);
       setOwnerForm({ new_owner_id: "", reason: "" });
-      invalidate();
-    },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
-  });
-
-  const [delDlg, setDelDlg] = useState<Shop | null>(null);
-  const [delReason, setDelReason] = useState("");
-  const mDel = useMutation({
-    mutationFn: (p: { shop_id: string; reason: string }) => deleteFn({ data: p }),
-    onSuccess: () => {
-      toast.success("Estabelecimento excluído");
-      setDelDlg(null);
-      setDelReason("");
       invalidate();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -416,13 +401,6 @@ function BarbershopsPage() {
                           <DropdownMenuItem onClick={() => setImperDlg(s)}>
                             Abrir contexto owner…
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => setDelDlg(s)}
-                            className="text-destructive"
-                          >
-                            <Trash2 className="w-3 h-3 mr-1" /> Excluir…
-                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
@@ -559,38 +537,6 @@ function BarbershopsPage() {
               }
             >
               Gerar link
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete */}
-      <Dialog open={!!delDlg} onOpenChange={(o) => !o && setDelDlg(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Excluir empresa — {delDlg?.name}</DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-destructive">
-            Esta ação remove a loja e dados relacionados (cascade). Não pode ser desfeita.
-          </p>
-          <Label htmlFor="excluir-motivo">Motivo (obrigatório)</Label>
-          <Input
-            id="excluir-motivo"
-            value={delReason}
-            onChange={(e) => setDelReason(e.target.value)}
-          />
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDelDlg(null)}>
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={mDel.isPending || delReason.trim().length < 3}
-              onClick={() =>
-                delDlg && mDel.mutate({ shop_id: delDlg.id, reason: delReason.trim() })
-              }
-            >
-              Excluir definitivamente
             </Button>
           </DialogFooter>
         </DialogContent>
