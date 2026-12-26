@@ -1,4 +1,5 @@
 import { rotuloDoPeriodo } from "@/lib/agenda/bloqueio";
+import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
 import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
@@ -829,6 +830,10 @@ export async function sofiaBarberReply(
           .gte("ends_at", new Date().toISOString())
           .order("starts_at", { ascending: true })
           .limit(10);
+        // o que pode ser de quem usava o número antes não aparece (3278)
+        const ocultos = await horariosAConferir(
+          ((hist ?? []) as Array<{ id: string }>).map((h) => h.id),
+        );
         return {
           ok: true,
           appointments: (
@@ -839,13 +844,15 @@ export async function sofiaBarberReply(
               service_id: string | null;
               professional_id: string | null;
             }>
-          ).map((h) => ({
-            id: h.id,
-            when: fmtDateBR(new Date(h.starts_at)),
-            status: h.status,
-            service: svcs.find((x) => x.id === h.service_id)?.name ?? null,
-            professional: pros.find((x) => x.id === h.professional_id)?.name ?? null,
-          })),
+          )
+            .filter((h) => !ocultos.has(h.id))
+            .map((h) => ({
+              id: h.id,
+              when: fmtDateBR(new Date(h.starts_at)),
+              status: h.status,
+              service: svcs.find((x) => x.id === h.service_id)?.name ?? null,
+              professional: pros.find((x) => x.id === h.professional_id)?.name ?? null,
+            })),
         };
       },
     }),

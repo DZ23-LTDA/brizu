@@ -17,6 +17,7 @@ import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
 import { avisoDoFuso, outroRelogio } from "@/lib/loja/fuso-da-loja";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { criarLinkDoHorario } from "@/lib/link-do-horario.server";
+import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -197,8 +198,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               // o texto (e os links) só são montados se o WhatsApp for mesmo enviar
               const whatsapp = phone
                 ? async (podeEnviar: () => Promise<boolean>) => {
+                    // quem herdou o número não vê o nome da ficha nem ganha o link (3278)
+                    const aConferir = (await horariosAConferir([raw.id])).has(raw.id);
                     const text = textoDoLembrete({
                       cliente: raw.clients?.name,
+                      aConferir,
                       loja: raw.shops,
                       quando: label,
                       // a frase já põe isto entre parênteses: o relógio entra depois de uma vírgula

@@ -16,6 +16,12 @@ const estado = vi.hoisted(() => ({
   transcrever: vi.fn(async () => "quero marcar um corte"),
 }));
 
+// horários que podem ser de quem usava o número antes (3278): o que o teste puser aqui some
+const ocultos = vi.hoisted(() => new Set<string>());
+vi.mock("@/lib/horario/horario-a-conferir.server", () => ({
+  horariosAConferir: async () => ocultos,
+}));
+
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return estado.sb;
@@ -243,6 +249,16 @@ describe("o que vai ao provedor de IA", () => {
     };
     expect(r.appointments.map((a) => a.id)).toEqual(["aberto"]);
     expect(JSON.stringify(r)).not.toMatch(/price|ficha-1|90/);
+  });
+
+  it("histórico: horário de quem usava o número antes não vai ao provedor", async () => {
+    ocultos.add("aberto");
+    montar(conversa);
+    await sofiaBarberReply("loja-1", "conv-1");
+    const tools = estado.pedidos[0]!.tools as Record<string, { execute(a: unknown): unknown }>;
+    const r = (await tools.get_customer_history!.execute({})) as { appointments: unknown[] };
+    ocultos.clear();
+    expect(r.appointments).toEqual([]);
   });
 
   it("o texto próprio da loja não desliga as regras de apresentação", async () => {

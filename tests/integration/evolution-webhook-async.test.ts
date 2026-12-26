@@ -35,6 +35,8 @@ vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
   sendTextForShop: (loja: string, fone: string, texto: string) => enviar(loja, fone, texto),
 }));
 let saida: { data: unknown; error: unknown } = { data: null, error: null };
+let aConferir = false;
+let erroAoConferir = false;
 const enviarPeloHub = vi.fn(async (_entrada: unknown) => ({ id: "prov-1", status: "sent" }));
 vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
   sendText: (entrada: unknown) => enviarPeloHub(entrada),
@@ -104,6 +106,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
       rpc: async (name: string, params: Record<string, unknown>) => {
         rpcCalls.push({ name, params });
         if (name === "brizu_confirmar_presenca") return presenca;
+        if (name === "brizu_resposta_a_conferir")
+          return erroAoConferir
+            ? { data: null, error: { message: "caiu" } }
+            : { data: aConferir, error: null };
         if (name === "brizu_sair_das_ofertas") return saida;
         if (name === "brizu_recurso_liberado") return { data: true, error: null };
         if (name === "persist_whatsapp_message_with_sofia_outbox") {
@@ -291,7 +297,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
   it("resposta ao lembrete: confirma, responde uma linha e não chama a Sofia", async () => {
     presenca = confirmado;
     await receber("1");
-    expect(rpcCalls[0]).toEqual({
+    expect(rpcCalls.find((c) => c.name === "brizu_confirmar_presenca")).toEqual({
       name: "brizu_confirmar_presenca",
       params: { _shop_id: "shop-1", _telefone: "5561999990000" },
     });
@@ -301,6 +307,29 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(saidas()).toEqual([
       expect.objectContaining({ row: expect.objectContaining({ body: texto, status: "sent" }) }),
     ]);
+  });
+
+  it("resposta de quem pode ter herdado o número: sem presença, sem Sofia, vai para a equipe", async () => {
+    aConferir = true;
+    presenca = confirmado;
+    await receber("1");
+    aConferir = false;
+    expect(rpcCalls.map((c) => c.name)).not.toContain("brizu_confirmar_presenca");
+    expect(enviar).not.toHaveBeenCalled();
+    expect(
+      rpcCalls.find((c) => c.name === "persist_whatsapp_message_with_sofia_outbox")!.params
+        .p_sofia_idempotency_key,
+    ).toBeNull();
+  });
+
+  it("sem a resposta do banco sobre quem herdou o número, a entrega é recusada e nada vai à Sofia", async () => {
+    erroAoConferir = true;
+    presenca = confirmado;
+    await receber("1", {}, 500);
+    erroAoConferir = false;
+    const nomes = rpcCalls.map((c) => c.name);
+    expect(nomes).not.toContain("persist_whatsapp_message_with_sofia_outbox");
+    expect(nomes).not.toContain("brizu_confirmar_presenca");
   });
 
   describe("áudio recebido", () => {

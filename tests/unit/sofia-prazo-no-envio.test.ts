@@ -22,6 +22,12 @@ const estado = vi.hoisted(() => ({
   semVoz: false,
 }));
 
+// horários que podem ser de quem usava o número antes (3278): o que o teste puser aqui some
+const ocultos = vi.hoisted(() => new Set<string>());
+vi.mock("@/lib/horario/horario-a-conferir.server", () => ({
+  horariosAConferir: async () => ocultos,
+}));
+
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return estado.sb;

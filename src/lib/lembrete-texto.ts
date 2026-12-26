@@ -25,6 +25,8 @@ export type LojaDoLembrete = {
 
 export function textoDoLembrete(entrada: {
   cliente: string | null | undefined;
+  /** pode ser de quem usava o número antes (3278): sem nome, sem link e sem o app */
+  aConferir?: boolean;
   loja: LojaDoLembrete | null | undefined;
   /** "amanhã" ou "em ~2h" */
   quando: string;
@@ -42,7 +44,7 @@ export function textoDoLembrete(entrada: {
   deNovo?: string | null;
 }): string {
   const nomeLoja = entrada.loja?.name?.trim() || "empresa";
-  const cliente = entrada.cliente?.trim();
+  const cliente = entrada.aConferir ? "" : entrada.cliente?.trim();
   const origem = entrada.origem?.replace(/\/+$/, "") || null;
   const linhas = [
     `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: você tem horário na ${nomeLoja} ${entrada.quando} (${entrada.dataHora}).`,
@@ -52,7 +54,9 @@ export function textoDoLembrete(entrada: {
   if (rota) linhas.push(`Como chegar: ${rota}`);
   // perto do horário a política da loja pode não deixar remarcar (a tela manda
   // falar com a loja): por isso responder a mensagem vale sempre
-  if (entrada.linkDoHorario) {
+  if (entrada.aConferir) {
+    linhas.push("Para remarcar ou cancelar, responda esta mensagem.");
+  } else if (entrada.linkDoHorario) {
     linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
     linhas.push(
       entrada.temConta && origem
@@ -66,7 +70,7 @@ export function textoDoLembrete(entrada: {
         : "Precisa remarcar ou cancelar? Responda esta mensagem.",
     );
   }
-  if (entrada.deNovo) linhas.push(entrada.deNovo);
+  if (entrada.deNovo && !entrada.aConferir) linhas.push(entrada.deNovo);
   linhas.push("Te esperamos!");
   return linhas.join("\n");
 }

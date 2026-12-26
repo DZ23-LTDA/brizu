@@ -95,3 +95,21 @@ describe("lembrete com o link do horário", () => {
     expect(linhas[i + 1]).toBe(segunda);
   });
 });
+
+describe("lembrete de quem pode ter herdado o número (3278)", () => {
+  it("sem nome, sem link, sem app e sem 'agendar de novo'; o lembrete continua", () => {
+    const texto = textoDoLembrete({
+      ...base,
+      cliente: "Maria Antiga",
+      loja: null,
+      aConferir: true,
+      temConta: true,
+      origem: "https://brizu.teste",
+      linkDoHorario: "https://brizu.teste/horario#t=abc",
+      deNovo: "Agendar de novo: https://brizu.teste/x",
+    });
+    expect(texto).toMatch(/^Olá! Lembrete: você tem horário na /);
+    expect(texto).toContain("responda esta mensagem");
+    expect(texto).not.toMatch(/Maria|#t=|\/app|Agendar de novo/);
+  });
+});

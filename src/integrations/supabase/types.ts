@@ -16789,6 +16789,14 @@ export type Database = {
         Args: { _hash: string }
         Returns: Json
       }
+      brizu_horarios_a_conferir: {
+        Args: { _appointment_ids: string[] }
+        Returns: string[]
+      }
+      brizu_resposta_a_conferir: {
+        Args: { _conversation_id: string; _shop_id: string; _telefone: string }
+        Returns: boolean
+      }
       brizu_link_para_horarios: { Args: { _hash: string }; Returns: Json }
       brizu_link_remarcar: {
         Args: { _hash: string; _starts_at: string }

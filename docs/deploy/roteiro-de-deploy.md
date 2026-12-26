@@ -3354,3 +3354,15 @@ depois de ler o passo inteiro.
 | 6.5   | Pix pendente que não sai da conferência depois de disparos seguidos, `pix.failed` maior que 0, ou QR marcado para invalidar que ainda pode ser pago na Woovi           |
 | 6.6   | Pix pago que não existe na Woovi ou com valor diferente (fraude)                                                                                                       |
 | 6.9f  | D2c sem linha e sem a prova funcional, D3 com `true`, D4 com ficha nova inválida ou gatilho desligado, D5 com `restantes` > 0, ou D6 com duplicadas ou índice inválido |
+
+### 1.113 Horário de quem herdou o número (migração 003278)
+
+Horário marcado há mais de 90 dias numa ficha sem conta, ou mais de 90 dias antes de uma ligação só pelo telefone,
+pode ser de quem usava o número antes: o lembrete sai sem nome e sem link (o link já enviado deixa de abrir), o "1"
+não confirma, a Sofia não mostra nem mexe, e a resposta vai para a equipe com o aviso "Conferir identidade".
+Quem marca com mais de 90 dias de antecedência sem conta perde o botão, não o lembrete.
+
+- **Ordem:** a migração ANTES do app (o app novo chama duas funções novas; sem elas o lembrete sai sem nome e a Sofia
+  não lista horários).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003278-desfaz-horario-de-quem-herdou.sql`.
+

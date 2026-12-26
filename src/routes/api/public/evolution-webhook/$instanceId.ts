@@ -249,6 +249,29 @@ async function registrarPedidoDeSair(shopId: string, phone: string) {
   }
 }
 
+/**
+ * Resposta ao lembrete de um horário que pode ser de quem usava o número antes
+ * (3278): vai para a equipe, sem "1" e sem Sofia. Sem a resposta do banco a
+ * entrega é recusada e a Evolution manda de novo: seguir daria a mensagem à Sofia.
+ */
+async function pedeConferencia(
+  admin: AdminClient,
+  shopId: string,
+  phone: string,
+  conversaId: string,
+): Promise<boolean> {
+  const { data, error } = await callAdminRpc<boolean>(admin, "brizu_resposta_a_conferir", {
+    _shop_id: shopId,
+    _telefone: phone,
+    _conversation_id: conversaId,
+  });
+  if (error) {
+    logger.error("[evolution-webhook] resposta a conferir não lida", error);
+    throw new Error("resposta_a_conferir_nao_lida");
+  }
+  return data === true;
+}
+
 async function processMessagesUpsert(
   admin: AdminClient,
   shopId: string,
@@ -353,7 +376,12 @@ async function processMessagesUpsert(
       }
     }
     const handoffRequested = direction === "inbound" && isHumanHandoffRequest(body);
+    const aConferir =
+      direction === "inbound" &&
+      lastInboundByPhone.get(phone) === msg &&
+      (await pedeConferencia(admin, shopId, phone, conv.id));
     const respondeuAoLembrete =
+      !aConferir &&
       direction === "inbound" &&
       !media_type &&
       lastInboundByPhone.get(phone) === msg &&
@@ -362,6 +390,7 @@ async function processMessagesUpsert(
     const shouldEnqueueSofia =
       direction === "inbound" &&
       !handoffRequested &&
+      !aConferir &&
       !presenca &&
       !pedidoDeSaida &&
       lastInboundByPhone.get(phone) === msg;

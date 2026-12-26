@@ -41,6 +41,12 @@ const estado = vi.hoisted(() => ({
   cancelados: [] as unknown[],
 }));
 
+// horários que podem ser de quem usava o número antes (3278): o que o teste puser aqui some
+const ocultos = vi.hoisted(() => new Set<string>());
+vi.mock("@/lib/horario/horario-a-conferir.server", () => ({
+  horariosAConferir: async () => ocultos,
+}));
+
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return estado.sb;
@@ -451,6 +457,17 @@ describe("ATAQUE: o modelo chama a ferramenta sem o 'sim'", () => {
     ]);
     expect(estado.proposta).toBeNull();
     expect(estado.enviados).toEqual(["Não achei."]);
+  });
+
+  it("o horário de quem usava o número antes responde como o de outra pessoa", async () => {
+    ocultos.add(AG);
+    montar([{ body: "cancela meu horário" }]);
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG } }];
+    estado.textoDoModelo = "Não achei.";
+    await responder();
+    ocultos.clear();
+    expect(estado.retornos).toEqual([{ ok: false, error: "appointment_not_found" }]);
+    expect(estado.proposta).toBeNull();
   });
 });
 

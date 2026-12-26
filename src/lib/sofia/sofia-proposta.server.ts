@@ -7,6 +7,7 @@
  * (sofia-proposta-executar.server.ts).
  */
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
+import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { formatDateLocal, formatTimeLocal } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 import { diaNaLoja } from "@/lib/shop-clock";
@@ -250,6 +251,8 @@ export async function lerHorarioDaFicha(
     .eq("client_id", ctx.conversa.client_id)
     .maybeSingle();
   if (error) throw new Error("sofia_proposta_horario_nao_lido");
+  // alheio, inexistente e "de quem usava o número antes" respondem igual (3278)
+  if (data && (await horariosAConferir([data.id])).has(data.id)) return null;
   return data;
 }
 
