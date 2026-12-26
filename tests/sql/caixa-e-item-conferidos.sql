@@ -45,7 +45,7 @@ DECLARE
   v_loja uuid; v_loja_b uuid; v_ro uuid; v uuid; n text;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  FOREACH n IN ARRAY ARRAY['dona', 'socia', 'gerente', 'recepcao', 'prof', 'dona_b'] LOOP
+  FOREACH n IN ARRAY ARRAY['dona', 'socia', 'admin', 'gerente', 'recepcao', 'prof', 'cliente', 'estranho', 'ex_gerente', 'dona_b', 'gerente_b'] LOOP
     v := gen_random_uuid();
     INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v, 'prova-caixa-' || v || '@teste.invalid', now());
     INSERT INTO ids VALUES (n, v);
@@ -61,7 +61,12 @@ BEGIN
   VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Caixa RO', 'prova-caixa-ro-' || gen_random_uuid(), now() - interval '60 days') RETURNING id INTO v_ro;
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('gerente'), 'manager'), (v_loja, pg_temp.id('recepcao'), 'reception'), (v_loja, pg_temp.id('prof'), 'professional'),
+         (v_loja, pg_temp.id('admin'), 'admin'), (v_loja, pg_temp.id('ex_gerente'), 'manager'), (v_loja_b, pg_temp.id('gerente_b'), 'manager'),
          (v_ro, pg_temp.id('recepcao'), 'reception');
+  DELETE FROM public.shop_members WHERE shop_id = v_loja AND user_id = pg_temp.id('ex_gerente');
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (v_loja, 'Cliente Prova', '11900003442', pg_temp.id('cliente'));
+  SET LOCAL session_replication_role = origin;
   INSERT INTO ids VALUES ('loja', v_loja), ('loja_b', v_loja_b), ('ro', v_ro);
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte Prova', 50, 30) RETURNING id INTO v;
   INSERT INTO ids VALUES ('corte', v);
@@ -209,11 +214,11 @@ BEGIN
     'Corte Prova:5000:5000:recepcao:true,Corte Prova:3500:5000:recepcao:true,Pomada Prova:3500:3000:gerente:true,avulso:1000:-:recepcao:true,Corte Prova:0:5000:recepcao:true');
 END $$;
 
--- 4) a gestão vê a diferença; a recepção e a outra loja não leem a lista
+-- 4) a gestão vê a diferença; ninguém mais lê a lista
 DO $$
 DECLARE q text; v_lista text := 'SELECT string_agg(item || '':'' || quantidade || '':'' || coalesce(cadastro_cents::text, ''avulso'') || ''>'' || cobrado_cents || '':'' || coalesce(quem, ''-''), '','' ORDER BY cobrado_cents DESC, quantidade DESC) FROM public.brizu_precos_diferentes(%L, _tipo => %L)';
 BEGIN
-  FOREACH q IN ARRAY ARRAY['dona', 'gerente'] LOOP
+  FOREACH q IN ARRAY ARRAY['dona', 'socia', 'admin', 'gerente'] LOOP
     PERFORM pg_temp.igual(q || ' vê as diferenças', pg_temp.tenta(q, format(v_lista, pg_temp.id('loja'), NULL)),
       'Corte Prova:2:5000>3500:Rita Prova,Pomada Prova:1:3000>3500:-,avulso:1:avulso>1000:Rita Prova,Corte Prova:1:5000>0:Rita Prova');
   END LOOP;
@@ -221,15 +226,47 @@ BEGIN
   PERFORM pg_temp.igual('só os preços mudados', pg_temp.tenta('dona', format(v_lista, pg_temp.id('loja'), 'preco')),
     'Corte Prova:2:5000>3500:Rita Prova,Pomada Prova:1:3000>3500:-,Corte Prova:1:5000>0:Rita Prova');
   PERFORM pg_temp.igual('filtro que não existe', pg_temp.tenta('dona', format(v_lista, pg_temp.id('loja'), 'x')), '22023');
-  FOREACH q IN ARRAY ARRAY['recepcao', 'prof', 'dona_b'] LOOP
+  FOREACH q IN ARRAY ARRAY['recepcao', 'prof', 'cliente', 'estranho', 'ex_gerente', 'dona_b', 'gerente_b'] LOOP
     PERFORM pg_temp.igual(q || ' não lê a lista', pg_temp.tenta(q, format(v_lista, pg_temp.id('loja'), NULL)), '42501');
   END LOOP;
+  PERFORM pg_temp.igual('quem não entrou não chama a lista',
+    has_function_privilege('anon', 'public.brizu_precos_diferentes(uuid, timestamptz, uuid, text)', 'EXECUTE')::text, 'false');
   -- mudar o cadastro depois não reescreve o que foi registrado
   UPDATE public.services SET price = 35 WHERE id = pg_temp.id('corte');
   PERFORM pg_temp.igual('o cadastro daquela hora', (SELECT preco_cadastro_cents::text FROM public.comanda_items WHERE service_id IS NOT NULL AND unit_price_cents = 3500
     AND comanda_id = pg_temp.id('comanda')), '5000');
   PERFORM pg_temp.igual('cancela', pg_temp.tenta('recepcao', format('SELECT ok::text FROM public.dz23_cancel_comanda(%L, %L)', pg_temp.id('loja'), pg_temp.id('comanda'))), 'true');
   PERFORM pg_temp.igual('comanda cancelada não cobrou nada', pg_temp.tenta('dona', format(v_lista, pg_temp.id('loja'), NULL)), 'passou');
+END $$;
+
+-- 4b) serviço sem preço fixo, ou com o preço do profissional da comanda, não é preço mudado (20261124003442)
+DO $$
+DECLARE v uuid; v_partir uuid; v_combinar uuid;
+BEGIN
+  INSERT INTO public.services (shop_id, name, price, duration_minutes, preco_tipo)
+  VALUES (pg_temp.id('loja'), 'Mechas Prova', 200, 30, 'a_partir_de') RETURNING id INTO v_partir;
+  INSERT INTO public.services (shop_id, name, price, duration_minutes, preco_tipo)
+  VALUES (pg_temp.id('loja'), 'Noiva Prova', 0, 30, 'a_combinar') RETURNING id INTO v_combinar;
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id, price)
+  VALUES (pg_temp.id('loja'), pg_temp.id('ana'), pg_temp.id('corte'), 90), (pg_temp.id('loja'), pg_temp.id('ana'), v_partir, 250);
+  PERFORM pg_temp.como(pg_temp.id('recepcao'));
+  SELECT id INTO v FROM public.dz23_open_comanda(pg_temp.id('loja'));
+  RESET SESSION AUTHORIZATION;
+  UPDATE ids SET id = v WHERE nome = 'comanda';
+  -- sem profissional na comanda
+  PERFORM pg_temp.igual('a combinar', pg_temp.item('recepcao', 'x', 70000, 1, 70000, v_combinar), 'passou');
+  PERFORM pg_temp.igual('do mínimo', pg_temp.item('recepcao', 'x', 20000, 1, 20000, v_partir), 'passou');
+  PERFORM pg_temp.igual('acima do mínimo', pg_temp.item('recepcao', 'x', 31000, 1, 31000, v_partir), 'passou');
+  PERFORM pg_temp.igual('abaixo do mínimo', pg_temp.item('recepcao', 'x', 19900, 1, 19900, v_partir), 'passou');
+  PERFORM pg_temp.igual('fixo com o preço de quem não atende', pg_temp.item('recepcao', 'x', 9000, 1, 9000, pg_temp.id('corte')), 'passou');
+  -- com a Ana na comanda, vale o dela
+  UPDATE public.comandas SET professional_id = pg_temp.id('ana') WHERE id = v;
+  PERFORM pg_temp.igual('preço da Ana', pg_temp.item('recepcao', 'x', 9000, 2, 18000, pg_temp.id('corte')), 'passou');
+  PERFORM pg_temp.igual('abaixo do mínimo da Ana', pg_temp.item('recepcao', 'x', 24000, 1, 24000, v_partir), 'passou');
+  PERFORM pg_temp.igual('só o que saiu do anunciado aparece', pg_temp.tenta('dona', format(
+    'SELECT string_agg(item || '':'' || quantidade || '':'' || cadastro_cents || ''>'' || cobrado_cents, '','' ORDER BY cobrado_cents DESC) FROM public.brizu_precos_diferentes(%L)', pg_temp.id('loja'))),
+    'Mechas Prova:1:25000>24000,Mechas Prova:1:20000>19900,Corte Prova:1:3500>9000');
+  PERFORM pg_temp.igual('cancela a 4b', pg_temp.tenta('recepcao', format('SELECT ok::text FROM public.dz23_cancel_comanda(%L, %L)', pg_temp.id('loja'), v)), 'true');
 END $$;
 
 -- 5) o preço combinado no agendamento não é mudança do balcão

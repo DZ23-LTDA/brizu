@@ -1706,6 +1706,12 @@ select case when abertas is null then 'ok: as fotos do estabelecimento só são 
        and (concat(qual, with_check) like '%shop-assets%' or concat(qual, with_check) not like '%bucket_id = %')
   ) passo178;
 
+-- 182) TRAVA: serviço sem preço fixo na comanda não vira aviso falso (20261124003442, roteiro item 1.182). Tudo certo = "ok".
+select case when prosrc like '%a_combinar%' and prosrc like '%v_do_profissional%'
+              then 'ok: preços diferentes só mostra o que saiu do anunciado'
+            else ('BLOQUEADOR: a função da 20261124003372 continua em uso, tamanho=' || length(prosrc))::int::text end as resultado
+  from pg_proc where oid = 'private.brizu_item_da_comanda_registra()'::regprocedure;
+
 -- 102) Contadores de limite vencidos (20261124003322). Dá "ok" quando nenhum contador passou de 2 horas do vencimento;
 --      senão, a rotina brizu-limpeza-baldes-vencidos não está rodando. A folga é de 2 horas
 --      porque ela roda de hora em hora. Só vale 2 horas ou mais depois da migração.

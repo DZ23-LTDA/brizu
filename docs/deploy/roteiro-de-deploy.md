@@ -3474,6 +3474,16 @@ foto antes de guardar, e a migração impede o envio direto ao Storage, que pass
   carregava essas imagens. O app antigo não mostra a foto de profissional enviada pelo app novo.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003438-desfaz-fotos-so-pelo-servidor.sql`. As fotos limpas continuam limpas.
 
+### 1.182 "Preços diferentes" sem aviso falso (migração 003442)
+
+Serviço "a combinar" ou "a partir de" posto direto na comanda aparecia para a dona como preço mudado no balcão, e o preço próprio
+do profissional também. Agora a lista mostra só o que saiu do anunciado: preço fixo diferente e "a partir de" abaixo do mínimo.
+Serviço "a combinar" nunca entra, porque não há valor para comparar.
+
+- **Ordem:** qualquer, o app não muda. Depende da 003200 e da 003372.
+- **Depois da migração:** o passo 182 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003442-desfaz-preco-sem-valor-fixo-nao-e-diferenca.sql`.
+
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
 
 Devolver um pagamento online não mudava o Financeiro, e o sinal que ficava na falta ou no cancelamento não aparecia.
