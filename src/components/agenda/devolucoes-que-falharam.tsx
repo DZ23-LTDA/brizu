@@ -66,7 +66,7 @@ export function DevolucoesQueFalharam({
         mensagemDeErroParaTela(error, "Não foi possível registrar a sua decisão. Tente de novo."),
       );
     else if (data) toast.success("Certo: o valor fica com o estabelecimento.");
-    else toast.warning("Esta devolução já foi resolvida.");
+    else toast.warning("Esta devolução mudou. Confira como ela está agora.");
     if (!error) reler();
   }
 
@@ -98,14 +98,25 @@ export function DevolucoesQueFalharam({
                   ? ` ${formatarReais(f.fora_do_livro_cents)} não estão no Financeiro: se ficar com o valor, entram como receita de hoje.`
                   : ""}
               </p>
-              {f.pode_devolver ? (
+              {f.contestacao === "aberta" ? (
+                <p className="text-muted-foreground">
+                  Aguarde: o cliente contestou este pagamento no banco. Você decide aqui quando o
+                  banco responder.
+                </p>
+              ) : f.pode_devolver ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <PagamentoDoAgendamento
-                    appointmentId={f.atendimento_id ?? f.pagamento_id}
-                    pagamentoId={f.pagamento_id}
-                    situacao={f.situacao}
-                    aoEstornar={reler}
-                  />
+                  {f.contestacao === "perdida" ? (
+                    <p className="w-full">
+                      O banco já devolveu este valor ao cliente. Não é preciso devolver de novo.
+                    </p>
+                  ) : (
+                    <PagamentoDoAgendamento
+                      appointmentId={f.atendimento_id ?? f.pagamento_id}
+                      pagamentoId={f.pagamento_id}
+                      situacao={f.situacao}
+                      aoEstornar={reler}
+                    />
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

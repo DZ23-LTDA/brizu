@@ -2,7 +2,7 @@
 -- supabase_admin; ver scripts/test-db-local.mjs).
 --   sinal de 20 num serviço de 50: a receita é 50 numa linha só, com 20 online, nas duas ordens, e o caixa
 --     espera 30 em dinheiro;
---   devolvido, devolução pedida e contestado não descontam; pagar no local não conta; dois pagamentos somam;
+--   devolvido e devolução pedida não descontam; contestado desconta e avisa; pagar no local não conta; dois pagamentos somam;
 --   pago todo online: fecha sem escolher a forma, vira 'online' e não entra na sessão do caixa;
 --   pago a mais e desconto de 100%: a sobra volta no retorno e nunca vira receita;
 --   valor diferente do que a tela mostrou, ou tela antiga que não o manda: recusa, sem fechar nem gastar o cupom;
@@ -168,9 +168,9 @@ BEGIN
   VALUES (v_pag, pg_temp.id('loja'), 1500, 'RESERVED', 'prova-' || v_pag), (v_pag, pg_temp.id('loja'), 300, 'FAILED', 'prova2-' || v_pag);
   PERFORM pg_temp.igual(pg_temp.tela('b1'), '1100:false', 'a devolução pedida já não vale; a que falhou volta a valer');
   UPDATE public.customer_payments SET status = 'CHARGEBACK' WHERE id = v_pag;
-  PERFORM pg_temp.igual(pg_temp.tela('b1'), '600:true', 'contestado vale zero e avisa');
-  PERFORM pg_temp.igual(pg_temp.fecha('b1', 'credit'), 'false:0:600:0:pago_online_mudou', 'a tela antiga, que mostrou o total cheio, não fecha');
-  PERFORM pg_temp.igual(pg_temp.fecha('b1', 'credit', 0, 600), 'true:5000:600:0:-', 'fecha com o que ainda vale');
+  PERFORM pg_temp.igual(pg_temp.tela('b1'), '1100:true', 'contestado continua valendo e avisa (20261124003310)');
+  PERFORM pg_temp.igual(pg_temp.fecha('b1', 'credit'), 'false:0:1100:0:pago_online_mudou', 'a tela antiga, que mostrou o total cheio, não fecha');
+  PERFORM pg_temp.igual(pg_temp.fecha('b1', 'credit', 0, 1100), 'true:5000:1100:0:-', 'fecha com o que ainda vale');
 END $$;
 
 -- 4) pago todo online: sem forma, fora do caixa; e a conclusão sozinha
@@ -298,7 +298,7 @@ BEGIN
   RESET ROLE;
   PERFORM pg_temp.igual((SELECT string_agg((l ->> 'metodo') || ':' || (l ->> 'quantidade') || ':' || (l ->> 'liquido_cents'), ',' ORDER BY l ->> 'metodo')
       FROM jsonb_array_elements(v_j -> 'linhas') AS l WHERE l ->> 'metodo' IS NOT NULL),
-    'cash:2:5500,credit:1:4400,online:6:16600,pix:2:7500', 'cada parte na sua forma');
+    'cash:2:5500,credit:1:3900,online:6:17100,pix:2:7500', 'cada parte na sua forma');
   PERFORM pg_temp.igual(v_j ->> 'comandas', '8', 'comandas fechadas');
 END $$;
 

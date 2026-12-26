@@ -59,6 +59,22 @@ describe("painel: pagamento do agendamento", () => {
     expect(await screen.findByText("Pago online")).toBeTruthy();
   }, 180_000);
 
+  it("contestado: sem Estornar, e a tela diz por quê", async () => {
+    banco.linhas = [
+      {
+        id: "11111111-2222-4333-8444-555555555555",
+        status: "CHARGEBACK",
+        amount_cents: 3000,
+        method: "CARD",
+        created_at: "2026-11-28T10:00:00Z",
+      },
+    ];
+    await montar();
+    expect(await screen.findByText("Pagamento contestado")).toBeTruthy();
+    expect(screen.getByText(/Não é possível estornar um pagamento contestado/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
+  }, 180_000);
+
   it("sem cobrança (ou equipe sem permissão de leitura): nada aparece", async () => {
     banco.erro = { message: "permission denied" };
     await montar();

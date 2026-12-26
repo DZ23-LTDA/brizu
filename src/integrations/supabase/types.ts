@@ -5267,6 +5267,94 @@ export type Database = {
           },
         ]
       }
+      customer_payment_disputes: {
+        Row: {
+          aberta_em: string
+          amount_cents: number
+          conferir_em: string
+          created_at: string
+          encerrada_em: string | null
+          id: string
+          lida_em: string
+          payment_id: string
+          prazo: string | null
+          shop_id: string
+          situacao: string
+          stripe_dispute_id: string
+          stripe_status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aberta_em: string
+          amount_cents: number
+          conferir_em: string
+          created_at?: string
+          encerrada_em?: string | null
+          id?: string
+          lida_em: string
+          payment_id: string
+          prazo?: string | null
+          shop_id: string
+          situacao: string
+          stripe_dispute_id: string
+          stripe_status: string
+          updated_at?: string
+        }
+        Update: {
+          aberta_em?: string
+          amount_cents?: number
+          conferir_em?: string
+          created_at?: string
+          encerrada_em?: string | null
+          id?: string
+          lida_em?: string
+          payment_id?: string
+          prazo?: string | null
+          shop_id?: string
+          situacao?: string
+          stripe_dispute_id?: string
+          stripe_status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_payment_disputes_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_payment_disputes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customer_payment_disputes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_payment_disputes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customer_payment_disputes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_payment_refunds: {
         Row: {
           amount_cents: number
@@ -17673,11 +17761,29 @@ export type Database = {
         Args: { _comanda_id: string }
         Returns: Json
       }
+      brizu_contestacoes_a_conferir: {
+        Args: { _limite: number }
+        Returns: string[]
+      }
+      brizu_contestacoes_da_loja: {
+        Args: { _shop_id: string }
+        Returns: {
+          atendimento_id: string | null
+          cliente: string | null
+          contestacao_id: string
+          inicio: string | null
+          pede_provas: boolean
+          provas_ate: string | null
+          situacao: string
+          valor_cents: number
+        }[]
+      }
       brizu_devolucoes_que_falharam: {
         Args: { _shop_id: string }
         Returns: {
           atendimento_id: string | null
           cliente: string | null
+          contestacao: string | null
           estorno_id: string
           fora_do_livro_cents: number
           inicio: string | null
@@ -17904,6 +18010,23 @@ export type Database = {
         Returns: number
       }
       brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
+      brizu_registrar_contestacao: {
+        Args: {
+          _aberta_em: string
+          _amount_cents: number
+          _charge: string
+          _lida_em: string
+          _payment_intent: string
+          _prazo: string
+          _stripe_dispute_id: string
+          _stripe_status: string
+        }
+        Returns: {
+          loja_id: string
+          pagamento_id: string
+          situacao: string
+        }[]
+      }
       brizu_sinal_do_atendimento: {
         Args: { _appointment_id: string }
         Returns: number

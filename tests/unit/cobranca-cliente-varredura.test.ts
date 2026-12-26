@@ -177,6 +177,10 @@ function montar(tabelas: {
   contas?: Linha[];
   liberar?: string;
   travaOcupada?: boolean;
+  /** contestações que o banco manda reler agora (3310) */
+  aConferir?: string[];
+  /** a busca por contestações novas já foi feita nesta hora */
+  buscaFeita?: boolean;
   perdeTrava?: boolean;
   estornosRegistrados?: Linha[];
   erros?: Record<string, { message: string }>;
@@ -193,7 +197,16 @@ function montar(tabelas: {
       gravar: true,
       erros: tabelas.erros,
       rpc: {
-        brizu_tentar_trava: () => (tabelas.travaOcupada ? null : "dono-1"),
+        brizu_tentar_trava: (args) => {
+          const nome = (args as { p_nome: string }).p_nome;
+          if (nome === "contestacoes-novas") return tabelas.buscaFeita ? null : "dono-busca";
+          return tabelas.travaOcupada ? null : "dono-1";
+        },
+        brizu_contestacoes_a_conferir: () => tabelas.aConferir ?? [],
+        brizu_registrar_contestacao: (args) => {
+          rpcs.push({ nome: "contestacao", args });
+          return [{ pagamento_id: "pag-1", loja_id: "loja-1", situacao: "ganha" }];
+        },
         brizu_renovar_trava: () => !tabelas.perdeTrava,
         brizu_soltar_trava: (args) => {
           rpcs.push({ nome: "soltar", args });
@@ -214,7 +227,14 @@ function montar(tabelas: {
 }
 
 function stripeFalso(
-  opcoes: { status?: string; pi?: string; falhaConsulta?: boolean; pago?: boolean } = {},
+  opcoes: {
+    status?: string;
+    pi?: string;
+    falhaConsulta?: boolean;
+    pago?: boolean;
+    contestacoes?: Array<Record<string, unknown>>;
+    falhaNaBusca?: boolean;
+  } = {},
 ) {
   const retrieve = vi.fn(async (id: string) => {
     if (opcoes.falhaConsulta) throw new Error("stripe fora");
@@ -227,8 +247,22 @@ function stripeFalso(
   });
   const expire = vi.fn(async (id: string) => ({ id, status: "expired" }));
   const create = vi.fn();
+  const disputes = {
+    list: vi.fn(() => ({
+      async *[Symbol.asyncIterator]() {
+        if (opcoes.falhaNaBusca) throw new Error("stripe fora");
+        yield* opcoes.contestacoes ?? [];
+      },
+    })),
+    retrieve: vi.fn(async (id: string) => {
+      const d = (opcoes.contestacoes ?? []).find((x) => x.id === id);
+      if (!d) throw new Error("stripe fora");
+      return d;
+    }),
+  };
   return {
-    stripe: { checkout: { sessions: { retrieve, expire, create } } } as never,
+    stripe: { checkout: { sessions: { retrieve, expire, create } }, disputes } as never,
+    disputes,
     retrieve,
     expire,
   };
@@ -690,5 +724,70 @@ describe("varredura da cobrança do cliente final", () => {
     expect(expire).not.toHaveBeenCalled();
     expect(rpcs.filter((c) => c.nome === "liberar")).toEqual([]);
     expect(r.pendencias).toBeGreaterThan(0);
+  });
+});
+
+describe("varredura: contestações (3310)", () => {
+  const dp = (id: string) => ({
+    id,
+    amount: 5000,
+    charge: "ch_1",
+    payment_intent: "pi_1",
+    status: "won",
+    created: 1_765_100_000,
+    evidence_details: { due_by: null },
+  });
+  const gravadas = () =>
+    rpcs
+      .filter((c) => c.nome === "contestacao")
+      .map((c) => (c.args as { _stripe_dispute_id: string })._stripe_dispute_id);
+
+  it("aviso perdido: acha as novas na lista da Stripe e relê as que o banco pede", async () => {
+    montar({ aConferir: ["dp_velha"] });
+    const s = stripeFalso({ contestacoes: [dp("dp_velha")] });
+    s.disputes.list.mockImplementationOnce(() => ({
+      async *[Symbol.asyncIterator]() {
+        yield dp("dp_nova");
+      },
+    }));
+    const r = await varrer(s.stripe);
+    expect(gravadas()).toEqual(["dp_nova", "dp_velha"]);
+    expect(r.contestacoesConferidas).toBe(2);
+    expect(r.pendencias).toBe(0);
+    // as dos últimos 30 dias, que ainda podem estar no prazo de resposta
+    expect(s.disputes.list).toHaveBeenCalledWith({
+      created: { gte: Math.floor(AGORA / 1000) - 30 * 86_400 },
+      limit: 100,
+    });
+    // a busca segura a hora: não solta a trava dela
+    expect(rpcs).not.toContainEqual({
+      nome: "soltar",
+      args: { p_nome: "contestacoes-novas", p_dono: "dono-busca" },
+    });
+  });
+
+  it("a busca já foi feita nesta hora: não pede a lista de novo", async () => {
+    montar({ buscaFeita: true });
+    const s = stripeFalso();
+    await varrer(s.stripe);
+    expect(s.disputes.list).not.toHaveBeenCalled();
+  });
+
+  it("a busca falhou: conta como pendência e solta a trava, para tentar no próximo minuto", async () => {
+    montar({});
+    const r = await varrer(stripeFalso({ falhaNaBusca: true }).stripe);
+    expect(r.pendencias).toBe(1);
+    expect(rpcs).toContainEqual({
+      nome: "soltar",
+      args: { p_nome: "contestacoes-novas", p_dono: "dono-busca" },
+    });
+  });
+
+  it("uma que falha não impede as outras", async () => {
+    montar({ aConferir: ["dp_some", "dp_boa"], buscaFeita: true });
+    const r = await varrer(stripeFalso({ contestacoes: [dp("dp_boa")] }).stripe);
+    expect(gravadas()).toEqual(["dp_boa"]);
+    expect(r.contestacoesConferidas).toBe(1);
+    expect(r.pendencias).toBe(1);
   });
 });

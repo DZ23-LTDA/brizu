@@ -60,8 +60,8 @@ function idDe(ref: string | { id: string } | null | undefined): string | null {
   return typeof ref === "string" ? ref : ref.id;
 }
 
-async function alertar(
-  evento: Stripe.Event,
+export async function alertar(
+  evento: Pick<Stripe.Event, "id" | "type"> | { id: string; type: string },
   motivo: string,
   dados: {
     shopId?: string | null;

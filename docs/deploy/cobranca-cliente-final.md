@@ -58,6 +58,8 @@ com 0) é configuração ambígua e bloqueia a cobrança de propósito.
    - `checkout.session.async_payment_failed`
    - `checkout.session.expired`
    - `charge.refunded`, `charge.refund.updated`, `refund.created`, `refund.updated`, `refund.failed` (B11.5)
+   - `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`,
+     `charge.dispute.funds_reinstated` (contestação, roteiro 1.115)
 3. **Chaves de teste antes de produção:** gere `sk_test_`/`pk_test_` e o segredo do
    webhook de teste, e faça o fluxo completo com `STRIPE_ENV=sandbox`. Hoje o
    `.env.local` só tem a chave de produção, então nada disso foi provado contra a

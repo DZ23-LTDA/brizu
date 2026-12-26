@@ -287,6 +287,9 @@ const USUARIO = new Map([
   ["tests/sql/limpeza-dos-baldes-vencidos.sql", "supabase_admin"],
   // descarte-do-que-venceu: dado pessoal vencido sai sozinho, e a conta excluída leva o resto (20261124003382)
   ["tests/sql/descarte-do-que-venceu.sql", "supabase_admin"],
+  // contestacao-de-pagamento: uma linha por contestação, o status do pagamento acompanha, o livro não
+  // muda, e Estornar e "Ficar com o valor" travam enquanto o banco decide (20261124003310)
+  ["tests/sql/contestacao-de-pagamento.sql", "supabase_admin"],
   // sessao-revogada: token de sessão apagada barrado, viva e servidor passam (2830)
   ["tests/sql/sessao-revogada.sql", "supabase_admin"],
   // sessao-revogada-storage: o Storage recusa token de sessão apagada (3080)

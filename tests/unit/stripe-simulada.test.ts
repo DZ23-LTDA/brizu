@@ -385,6 +385,33 @@ describe("Stripe simulada: o contrato mínimo do webhook", () => {
     }
   });
 
+  it("contestações: a lista (vazia quando o estado não tem nenhuma) e uma pelo id", async () => {
+    const ids = async () => {
+      const vistas: string[] = [];
+      for await (const d of cliente().disputes.list({ created: { gte: 10 }, limit: 100 }))
+        vistas.push(d.id);
+      return vistas;
+    };
+    expect(await ids()).toEqual([]);
+    try {
+      writeFileSync(
+        join(pasta, "estado.json"),
+        JSON.stringify({
+          ...ESTADO,
+          disputes: {
+            dp_antiga: { id: "dp_antiga", object: "dispute", created: 9 },
+            dp_nova: { id: "dp_nova", object: "dispute", created: 11, status: "needs_response" },
+          },
+        }),
+      );
+      expect(await ids()).toEqual(["dp_nova"]);
+      expect((await cliente().disputes.retrieve("dp_nova")).status).toBe("needs_response");
+      await expect(cliente().disputes.retrieve("dp_x")).rejects.toMatchObject({ statusCode: 404 });
+    } finally {
+      writeFileSync(join(pasta, "estado.json"), JSON.stringify(ESTADO));
+    }
+  });
+
   it("o registro guarda só método, caminho, status e se veio a chave (nada de chave nem consulta)", () => {
     const texto = readFileSync(join(pasta, "log.jsonl"), "utf8");
     expect(texto).not.toContain(CHAVE);

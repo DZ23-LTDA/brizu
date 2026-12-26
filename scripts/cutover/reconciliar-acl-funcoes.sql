@@ -266,6 +266,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_contato_das_minhas_lojas() FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.brizu_contato_das_minhas_lojas() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contatos_do_encerramento_google(uuid,uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contatos_do_encerramento_google(uuid,uuid,text[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_contestacoes_a_conferir(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_contestacoes_a_conferir(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_contestacoes_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_contestacoes_da_loja(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_bloqueio_semanal(uuid,integer,text,date,uuid,time without time zone,time without time zone,text,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_criar_bloqueio_semanal(uuid,integer,text,date,uuid,time without time zone,time without time zone,text,date) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) FROM PUBLIC, anon, authenticated, service_role;
@@ -553,6 +557,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_referencia_externa_so_servidor() FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_referencia_externa_so_servidor() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registra_historico_status() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registra_historico_status() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,integer,text,timestamp with time zone,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,integer,text,timestamp with time zone,timestamp with time zone,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_envio_do_comprovante(uuid,text,jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_envio_do_comprovante(uuid,text,jsonb,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_tentativa_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;

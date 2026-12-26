@@ -60,6 +60,7 @@ const falha = (extra: Record<string, unknown> = {}) => ({
   valor_cents: 2000,
   fora_do_livro_cents: 0,
   pode_devolver: true,
+  contestacao: null,
   ...extra,
 });
 const leituras = () => m.rpcs.filter(([n]) => n === "brizu_devolucoes_que_falharam").length;
@@ -142,6 +143,21 @@ describe("aviso de devolução que falhou", () => {
     render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     expect(await screen.findByText(/Só a pessoa responsável pelo estabelecimento/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("contestação aberta: explica por que não dá para decidir agora, sem botão", async () => {
+    m.falhas = { data: [falha({ contestacao: "aberta" })], error: null };
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
+    expect(await screen.findByText(/o cliente contestou este pagamento no banco/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("contestação perdida: o banco já devolveu, então só resta ficar com o valor", async () => {
+    m.falhas = { data: [falha({ contestacao: "perdida" })], error: null };
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
+    expect(await screen.findByText(/O banco já devolveu este valor ao cliente/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ficar com o valor de Ana/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
   });
 
   it("nenhuma: nada na tela. Leitura que falha nunca parece 'nenhuma'", async () => {

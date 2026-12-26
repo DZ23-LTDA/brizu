@@ -10,7 +10,8 @@
  * 2. rodada aberta que já não vale (agendamento encerrado, reserva vencida,
  *    subconta trocada ou inativa, meio desligado, preço, política ou taxa mudados)
  *    → expira na Stripe e cancela; rodada antiga (sessão já morta) → encerra;
- * 3. reserva vencida sem pagamento → libera o horário (o banco ainda confere).
+ * 3. reserva vencida sem pagamento → libera o horário (o banco ainda confere);
+ * 4. contestação cujo aviso se perdeu → acha e relê na Stripe (contestacao.server.ts).
  *
  * A lista de trabalho vem do banco POR ESTADO (brizu_cobranca_pendencias), não
  * por janela de tempo: nada que precise de ação fica de fora para sempre. Uma
@@ -30,7 +31,7 @@ import {
   type RodadaDeCobranca,
 } from "@/lib/financeiro/cobranca-cliente.server";
 
-type ClienteStripe = Pick<Stripe, "checkout" | "paymentIntents" | "refunds">;
+type ClienteStripe = Pick<Stripe, "checkout" | "paymentIntents" | "refunds" | "disputes">;
 
 /**
  * O mesmo cliente da plataforma que cria as sessões (B11.4) e o Connect: uma
@@ -74,6 +75,7 @@ type ResumoVarredura = {
   confirmados: number;
   estornados: number;
   estornosConciliados: number;
+  contestacoesConferidas: number;
   rodadasEncerradas: number;
   pagamentosConciliados: number;
   reservasLiberadas: number;
@@ -379,6 +381,14 @@ async function executar(
     else if (data === "liberado") resumo.reservasLiberadas++;
     else if (data === "rodada_aberta" || data === "pagamento_existente") resumo.pendencias++;
   }
+
+  if (!(await manter(true))) return void resumo.pendencias++;
+
+  // 4. contestações: por último, para a leitura delas nunca atrasar uma reserva
+  const { conferirContestacoes } = await import("@/lib/financeiro/contestacao.server");
+  const c = await conferirContestacoes(stripe, agora, manter);
+  resumo.contestacoesConferidas += c.conferidas;
+  resumo.pendencias += c.falhas;
 }
 
 export async function varrerCobrancasDoCliente(deps: {
@@ -391,6 +401,7 @@ export async function varrerCobrancasDoCliente(deps: {
     confirmados: 0,
     estornados: 0,
     estornosConciliados: 0,
+    contestacoesConferidas: 0,
     rodadasEncerradas: 0,
     pagamentosConciliados: 0,
     reservasLiberadas: 0,

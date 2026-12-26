@@ -11,6 +11,8 @@
  *   GET /v1/refunds?charge=<ch>         a lista dos refunds desse charge (ou
  *       ?payment_intent=<pi>            desse PaymentIntent), paginada como a da
  *                                       Stripe (limit, starting_after)
+ *   GET /v1/disputes/:id                a contestação do estado
+ *   GET /v1/disputes                    a lista delas (created[gte]), numa página só
  *   POST /v1/refunds                    cria o refund (o botão "Estornar" do
  *                                       painel): exige Idempotency-Key, um
  *                                       PaymentIntent do estado e valor no saldo.
@@ -30,7 +32,7 @@
  * trocar entre os passos (relido a cada pedido; o executor grava num arquivo
  * temporário e renomeia, para um pedido nunca ler o arquivo pela metade):
  *   { "payment_intents": { "<id>": {…} }, "charges": { "<id>": {…} },
- *     "refunds": { "<id>": {…} } }
+ *     "refunds": { "<id>": {…} }, "disputes": { "<id>": {…} } }
  * Cada pedido (menos o /health) vira uma linha JSON em STRIPE_SIMULADA_LOG, também
  * os que dão 500: hora, método, caminho (sem a consulta), status e se veio a chave
  * de idempotência (só sim ou não). Não guarda cabeçalho, chave nem corpo.
@@ -71,6 +73,7 @@ function estado() {
     payment_intents: lido.payment_intents ?? {},
     charges: lido.charges ?? {},
     refunds: lido.refunds ?? {},
+    disputes: lido.disputes ?? {},
     // só o executor do e2e escreve: força a resposta do POST de refunds (fatia 4c)
     forcar: lido.forcar_post_refunds ?? null,
   };
@@ -333,6 +336,19 @@ function tratar(req, res, corpo) {
       has_more: inicio + limite < todos.length,
       url: "/v1/refunds",
     });
+  }
+
+  const contestacao = caminho.match(/^\/v1\/disputes\/([^/]+)$/);
+  if (contestacao) {
+    const id = decodificar(contestacao[1]);
+    if (id === null) return fim(400, naoAchado("dispute (id malformado)"));
+    const objeto = proprio(estado().disputes, id);
+    return objeto ? fim(200, objeto) : fim(404, naoAchado(`dispute: '${id}'`));
+  }
+  if (caminho === "/v1/disputes") {
+    const desde = Number(url.searchParams.get("created[gte]") ?? 0);
+    const data = Object.values(estado().disputes).filter((d) => Number(d.created ?? 0) >= desde);
+    return fim(200, { object: "list", data, has_more: false, url: "/v1/disputes" });
   }
 
   return fim(404, naoAchado("route (fora do contrato da Stripe simulada)"));

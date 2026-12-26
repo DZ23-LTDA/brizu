@@ -376,6 +376,15 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "ver_pagamento_contestado",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/contestacao-de-pagamento.sql"],
+      "regra": "O aviso de pagamento contestado no banco, com valor, prazo e resultado (brizu_contestacoes_da_loja, brizu_dona_da_loja): a dona e a sócia. Os outros recebem lista vazia, e a tabela ninguém lê pela API.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
       "acao": "marcar_conversa_como_lida",
       "item": 10,
       "rodada": 2,

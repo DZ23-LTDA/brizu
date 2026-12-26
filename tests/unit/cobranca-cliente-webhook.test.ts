@@ -24,6 +24,9 @@ const estado = vi.hoisted(() => ({
   refunds: new Map<string, Record<string, unknown>>(),
   refundsDaCobranca: [] as Array<Record<string, unknown>>,
   aplicar: null as null | ((args: Record<string, unknown>) => unknown),
+  // contestação na Stripe agora (3310) e o que o banco responde ao registro
+  contestacao: null as null | Record<string, unknown>,
+  registrar: null as null | ((args: Record<string, unknown>) => unknown),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -59,6 +62,12 @@ vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
           yield* estado.refundsDaCobranca;
         },
       }),
+    },
+    disputes: {
+      retrieve: async (id: string) => {
+        if (!estado.contestacao || estado.contestacao.id !== id) throw new Error("No such dispute");
+        return estado.contestacao;
+      },
     },
   }),
 }));
@@ -106,6 +115,7 @@ function montar(l: Record<string, unknown> | null = linha(), erros = {}) {
       rpc: {
         brizu_aplicar_estorno: (a) => estado.aplicar!(a as Record<string, unknown>),
         brizu_guardar_email_do_pagador: (a) => guardar(a),
+        brizu_registrar_contestacao: (a) => estado.registrar!(a as Record<string, unknown>),
       },
     },
   );
@@ -209,6 +219,8 @@ beforeEach(() => {
   estado.refunds = new Map();
   estado.refundsDaCobranca = [];
   estado.aplicar = (a) => (a._stripe_status === "succeeded" ? "SUCCEEDED" : "PENDING");
+  estado.contestacao = null;
+  estado.registrar = () => [];
   montar();
 });
 
@@ -632,5 +644,108 @@ describe("B11.5 — eventos de estorno conciliam pela reserva", () => {
     const r = await enviar("refund.updated", estorno(), { conta: SUB });
     expect(r.status).toBe(200);
     expect(aplicadas()).toEqual([]);
+  });
+});
+
+describe("3310 — contestação de pagamento", () => {
+  const contestacao = (extra: Record<string, unknown> = {}) => ({
+    id: "dp_1",
+    object: "dispute",
+    amount: 5000,
+    currency: "brl",
+    charge: "ch_1",
+    payment_intent: "pi_1",
+    status: "needs_response",
+    reason: "fraudulent",
+    created: 1_765_100_000,
+    evidence_details: { due_by: 1_765_900_000 },
+    payment_method_details: { type: "card", card: { brand: "visa", network_reason_code: "10.4" } },
+    ...extra,
+  });
+  const doBrizu = (situacao: string) => () => [{ pagamento_id: PAG, loja_id: LOJA, situacao }];
+  const registros = () =>
+    estado
+      .sb!.chamadasRpc.filter((c) => c.nome === "brizu_registrar_contestacao")
+      .map((c) => c.args as Record<string, unknown>);
+
+  it.each([
+    "charge.dispute.created",
+    "charge.dispute.updated",
+    "charge.dispute.closed",
+    "charge.dispute.funds_withdrawn",
+    "charge.dispute.funds_reinstated",
+  ])("%s: grava a situação ATUAL da Stripe, não a do evento", async (tipo) => {
+    estado.contestacao = contestacao({ status: "under_review" });
+    estado.registrar = doBrizu("aberta");
+    const antes = Date.now();
+    const r = await enviar(tipo, contestacao());
+    expect(r.status).toBe(200);
+    expect(registros()).toEqual([
+      {
+        _stripe_dispute_id: "dp_1",
+        _payment_intent: "pi_1",
+        _charge: "ch_1",
+        _amount_cents: 5000,
+        _stripe_status: "under_review",
+        _prazo: new Date(1_765_900_000 * 1000).toISOString(),
+        _aberta_em: new Date(1_765_100_000 * 1000).toISOString(),
+        _lida_em: expect.any(String),
+      },
+    ]);
+    expect(Date.parse(String(registros()[0]._lida_em))).toBeGreaterThanOrEqual(antes);
+  });
+
+  it("aberta: alerta interno uma vez por situação, sem motivo do banco nem dado de cartão", async () => {
+    estado.contestacao = contestacao();
+    estado.registrar = doBrizu("aberta");
+    await enviar("charge.dispute.created", contestacao());
+    await enviar("charge.dispute.funds_withdrawn", contestacao(), { id: "evt_2" });
+    // o segundo evento conflita na chave única: um alerta só fica gravado
+    expect(alertas().map((c) => (c.dados as { event_id: string }).event_id)).toEqual([
+      "dp_1:contestacao_aberta",
+      "dp_1:contestacao_aberta",
+    ]);
+    expect(alertas()[0].dados).toMatchObject({
+      shop_id: LOJA,
+      processing_error: "contestacao_aberta",
+    });
+    expect(JSON.stringify(alertas()[0].dados)).not.toMatch(/fraudulent|10\.4|visa/);
+  });
+
+  it("ganha: grava e não alerta", async () => {
+    estado.contestacao = contestacao({ status: "won" });
+    estado.registrar = doBrizu("ganha");
+    expect((await enviar("charge.dispute.closed", contestacao())).status).toBe(200);
+    expect(alertas()).toEqual([]);
+  });
+
+  it("sem prazo (Pix) e sem PaymentIntent: manda nulo, sem inventar data", async () => {
+    estado.contestacao = contestacao({ payment_intent: null, evidence_details: { due_by: null } });
+    estado.registrar = doBrizu("perdida");
+    await enviar("charge.dispute.created", contestacao());
+    expect(registros()[0]).toMatchObject({ _payment_intent: null, _prazo: null });
+  });
+
+  it("cobrança que não é do Brizu (ex.: assinatura): 200 e nenhum alerta", async () => {
+    estado.contestacao = contestacao();
+    estado.pi = pi({ metadata: {} });
+    expect((await enviar("charge.dispute.created", contestacao())).status).toBe(200);
+    expect(alertas()).toEqual([]);
+  });
+
+  it("é do Brizu, mas o pagamento ainda não foi confirmado aqui: não-2xx, a Stripe reenvia", async () => {
+    estado.contestacao = contestacao();
+    expect((await enviar("charge.dispute.created", contestacao())).status).not.toBe(200);
+    estado.registrar = () => ({ data: null, error: { message: "DISPUTE_PAYMENT_NOT_PAID" } });
+    expect(
+      (await enviar("charge.dispute.created", contestacao(), { id: "evt_2" })).status,
+    ).not.toBe(200);
+  });
+
+  it("evento de subconta: ignorado (na cobrança de destino a contestação é da plataforma)", async () => {
+    estado.contestacao = contestacao();
+    const r = await enviar("charge.dispute.created", contestacao(), { conta: SUB });
+    expect(r.status).toBe(200);
+    expect(registros()).toEqual([]);
   });
 });

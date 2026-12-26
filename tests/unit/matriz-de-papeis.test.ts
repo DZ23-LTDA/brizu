@@ -194,6 +194,7 @@ describe("matriz de papéis", () => {
       "ver_devolucao_que_falhou",
       "ver_devolucoes_da_comanda",
       "ver_e_definir_metas_da_equipe",
+      "ver_pagamento_contestado",
       "ver_preco_de_hoje",
       "ver_preco_de_outro_dia",
       "ver_precos_diferentes_do_cadastro",
@@ -236,6 +237,7 @@ describe("matriz de papéis", () => {
       "ver_devolucoes_da_comanda",
       "ver_devolucao_que_falhou",
       "ficar_com_o_valor_que_falhou",
+      "ver_pagamento_contestado",
     ]);
   });
 

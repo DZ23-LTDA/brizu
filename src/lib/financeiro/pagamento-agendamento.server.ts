@@ -100,7 +100,7 @@ export async function previsaoDaCobranca(
 
 /* ------------------------------- situação -------------------------------- */
 
-// CHARGEBACK NÃO é "pago": o dinheiro foi retirado da loja pela contestação
+// CHARGEBACK NÃO é "pago" para o cliente: ele contestou no banco. O repasse segue com o estabelecimento até ser revertido
 const PAGO = ["PAID", "PARTIALLY_REFUNDED"];
 
 /** Situação do pagamento online do agendamento, pela posse provada. */

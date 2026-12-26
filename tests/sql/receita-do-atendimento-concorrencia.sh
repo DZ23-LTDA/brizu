@@ -6,6 +6,7 @@
 # Cancelar e devolver (20261124003156) ao mesmo tempo que outra pessoa cancela, que alguém usa Estornar ou
 # que a Stripe confirma um estorno: uma devolução só, no máximo uma linha no livro, e nenhum impasse.
 # Cancelar com a comanda aberta enquanto alguém a fecha ou inclui um item: o serviço cancelado não é cobrado.
+# Contestação gravada ao mesmo tempo que outra, que Estornar ou que ficar com o valor (20261124003310).
 # Rodar: sh tests/sql/receita-do-atendimento-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -54,6 +55,7 @@ apagar_sobras() {
   # segura o pagamento (RESTRICT), então sai antes da loja
   apagar_e_conferir "delete from public.outbox_events where aggregate_id in ($AGS);
     delete from public.customer_payment_refunds where payment_id in ($PAGS);
+    delete from public.customer_payment_disputes where payment_id in ($PAGS);
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
     delete from auth.users where id='$DONO' and email='$EMAIL'
       and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
@@ -349,6 +351,31 @@ NO_MEIO_EXIGE_SUCESSO=1
 case "$TUDO" in *"comanda is not open"*) ;; *) echo "FALHOU: incluir numa comanda cancelada devia ser recusado; veio '$TUDO'"; exit 1 ;; esac
 L=$($DB -c "select c.status || ':' || (select count(*) from public.comanda_items i where i.comanda_id = c.id) from public.comandas c where c.id = '$C3'")
 [ "$L" = "canceled:0" ] || { echo "FALHOU: a comanda devia sair vazia com o atendimento; tem '$L'"; exit 1; }
+
+# 14) contestação (20261124003310): dois avisos da Stripe ao mesmo tempo, o mais novo gravando primeiro: o velho espera e
+#     não apaga o resultado. E Estornar ou ficar com o valor enquanto ela é gravada: esperam e são recusados
+contestar() { printf "SELECT situacao FROM public.brizu_registrar_contestacao('%s', (SELECT provider_payment_id FROM public.customer_payments WHERE id = '%s'), NULL, 2000, '%s', NULL, now(), timestamptz '2026-12-26 12:00:00+00' + interval '%s seconds')" "$1" "$2" "$3" "$4"; }
+situacao() {
+  R=$($DB -c "select p.status || ':' || (select count(*) || ':' || max(d.situacao) from public.customer_payment_disputes d where d.payment_id = p.id) from public.customer_payments p where p.id = '$1'")
+  [ "$R" = "$2" ] || { echo "FALHOU ($3): devia ser $2; tem $R"; exit 1; }
+}
+segurar "" "$(contestar dp_prova_b "$(pag b)" won 10)" instrucao
+no_meio "" "$(contestar dp_prova_b "$(pag b)" needs_response 5);" "aviso velho da contestação"
+espera_r ganha "aviso velho da contestação"
+situacao "$(pag b)" "PAID:1:ganha" "aviso velho da contestação"
+segurar "" "$(contestar dp_prova_b2 "$(pag b)" needs_response 20)" instrucao
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "" "SELECT id FROM public.brizu_reservar_estorno('$(pag b)', 2000, 'prova-contestado', '$DONO', true);" "estornar durante a contestação"
+NO_MEIO_EXIGE_SUCESSO=1
+case "$TUDO" in *PAYMENT_NOT_REFUNDABLE*) ;; *) echo "FALHOU: estornar o contestado devia ser recusado; veio '$TUDO'"; exit 1 ;; esac
+situacao "$(pag b)" "CHARGEBACK:2:ganha" "estornar durante a contestação"
+$DB -q -c "$(contestar dp_prova_b2 "$(pag b)" won 30)" >/dev/null
+E4=$($DB -c "select id from public.brizu_reservar_estorno('$(pag b)', 2000, 'prova-contestado-2', '$DONO', true)")
+$DB -q -c "SELECT public.brizu_aplicar_estorno('$E4', NULL, 'nao_criado', NULL, NULL, NULL)" >/dev/null
+segurar "" "$(contestar dp_prova_b2 "$(pag b)" needs_response 40)" instrucao
+no_meio "$DONA" "$(ficar);" "ficar com o valor durante a contestação"
+espera_r f "ficar com o valor durante a contestação"
+espera_retrato b "canceled|1:2000|0|income:2000" "o livro depois das contestações"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

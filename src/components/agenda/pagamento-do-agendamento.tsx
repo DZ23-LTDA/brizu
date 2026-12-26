@@ -208,6 +208,11 @@ export function PagamentoDoAgendamento({
       {pedidoPendente && saldo > 0 && (
         <span className="text-muted-foreground">Estorno em processamento</span>
       )}
+      {linha.status === "CHARGEBACK" && (
+        <span className="text-muted-foreground">
+          Não é possível estornar um pagamento contestado: quem decide é o banco.
+        </span>
+      )}
       {saldo > 0 && !pedidoPendente && (
         <Button type="button" variant="outline" size="sm" onClick={abrirConfirmacao}>
           Estornar

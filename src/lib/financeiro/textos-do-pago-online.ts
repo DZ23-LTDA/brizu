@@ -5,7 +5,8 @@ export const TEXTOS_DO_ONLINE = {
   naoConferido:
     "Não foi possível conferir se já há pagamento online. Tente de novo antes de fechar a comanda.",
   mudou: "O pagamento online deste atendimento mudou. Confira o novo valor e feche de novo.",
-  contestado: "Há um pagamento online contestado neste atendimento. Ele não desconta aqui.",
+  contestado:
+    "Há um pagamento online contestado neste atendimento. Ele continua descontado: o valor segue com o estabelecimento durante a análise do banco.",
   descontaAoFechar: (centavos: number) =>
     `${formatarReais(centavos)} já pagos online serão descontados ao fechar.`,
   sobra: (centavos: number) =>

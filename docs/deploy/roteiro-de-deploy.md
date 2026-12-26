@@ -2601,6 +2601,26 @@ Resposta só com espaços ou tabulação também termina na primeira tentativa. 
 - **Voltar atrás:** primeiro o app, depois
   `docs/deploy/rollback/20261124003353-desfaz-servidor-confere-arquivo-da-midia.sql`. Nenhum dado se perde.
 
+### 1.115 Contestação de pagamento registrada e avisada (migração 003310)
+
+O cliente pode contestar no banco um pagamento online. Até aqui o Brizu não tratava esse aviso da Stripe. Agora o
+pagamento fica "contestado", "Estornar" e "Ficar com o valor" travam até o banco decidir, e a dona e a sócia veem em
+"Hoje" o valor, o prazo das provas e o resultado. O Financeiro não muda: o repasse continua com o estabelecimento
+até ser revertido (003396). Pelo mesmo motivo, a comanda passa a descontar o pagamento contestado.
+
+- **Na Stripe, ANTES de cobrar cliente real:** ligue no webhook da PLATAFORMA os cinco eventos `charge.dispute.*`
+  (`docs/deploy/cobranca-cliente-final.md`, seção 3). Sem eles, só a busca da varredura acha a contestação, em até 1 hora.
+- **Não ligue** o Workflow pronto da Stripe que reverte o repasse sozinho: ele tiraria o dinheiro do estabelecimento sem o
+  Brizu saber.
+- **Quem responde ao banco é a plataforma**, pelo painel da Stripe. O alerta interno sai em `payment_provider_events`
+  (`stripe_cliente_alerta`, motivos `contestacao_consulta`, `contestacao_aberta` e `contestacao_perdida`).
+- **Antes:** o passo 115 do pré-voo deve dar zero. Exige a 003156.
+- **Ordem:** a migração ANTES do app novo. O app antigo segue funcionando com ela.
+- **ACL do corte:** já regerada; entram `brizu_registrar_contestacao`, `brizu_contestacoes_a_conferir` e
+  `brizu_contestacoes_da_loja`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003310-desfaz-contestacao-registrada.sql`. O
+  registro das contestações se perde (na Stripe continua), e os pagamentos contestados voltam a aparecer como pagos.
+
 ### 1.106 Ficha herdada: quem liga só pelo telefone não recebe o que é anterior (migração 003276)
 
 No "Baixar meus dados", conta ligada à ficha só pelo telefone recebe apenas o que é posterior à ligação (e o que
