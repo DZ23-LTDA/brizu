@@ -22,9 +22,10 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 SELECT pg_temp.id(n), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
        'f274-' || n || '@teste.invalid', now(), now(), now()
   FROM generate_series(1, 2) n;
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'Sofia F274', 'verif-f274', 'active', 'America/Sao_Paulo'),
-  (pg_temp.id(200), pg_temp.id(2), 'Sofia sem plano', 'verif-f274b', 'canceled', 'America/Sao_Paulo');
+-- a 200 está suspensa: só vencida, o cliente cancela (20261124003389, provado em plano-vencido-encerra-o-que-existe.sql)
+INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone, suspensa_em) VALUES
+  (pg_temp.id(100), pg_temp.id(1), 'Sofia F274', 'verif-f274', 'active', 'America/Sao_Paulo', NULL),
+  (pg_temp.id(200), pg_temp.id(2), 'Sofia suspensa', 'verif-f274b', 'active', 'America/Sao_Paulo', now());
 INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
 SELECT pg_temp.id(s), d, '08:00', '20:00', false
   FROM unnest(ARRAY[100, 200]) s, generate_series(0, 6) d
@@ -136,7 +137,7 @@ BEGIN
     END IF;
   END LOOP;
   r := public.brizu_whatsapp_cancelar(pg_temp.id(200), eu, pg_temp.id(3008));
-  IF r <> 'loja_indisponivel' THEN RAISE EXCEPTION 'FALHOU: loja sem plano = %', r; END IF;
+  IF r <> 'loja_indisponivel' THEN RAISE EXCEPTION 'FALHOU: suspenso = %', r; END IF;
   r := public.brizu_whatsapp_remarcar(pg_temp.id(100), eu, pg_temp.id(3007), pg_temp.t(9, 6));
   IF r <> 'outside_business_hours' THEN RAISE EXCEPTION 'FALHOU: fora do expediente = %', r; END IF;
   r := public.brizu_whatsapp_remarcar(pg_temp.id(100), eu, pg_temp.id(3007), pg_temp.t(9, 9));
