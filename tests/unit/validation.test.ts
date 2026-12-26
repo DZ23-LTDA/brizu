@@ -3,9 +3,19 @@ import {
   signupSchema,
   loginSchema,
   bookingClientSchema,
+  criarBookingClientSchema,
+  atendidoDoEnvio,
+  declaracaoDoEnvio,
+  MENSAGEM_ATENDIDO_VAZIO,
+  MENSAGEM_ATENDIDO_INVALIDO,
+  MENSAGEM_DECLARACAO,
   professionalSchema,
   serviceSchema,
 } from "@/lib/comum/validation";
+import {
+  DECLARACAO_DO_RESPONSAVEL,
+  textoDaDeclaracao,
+} from "@/lib/atendimento/declaracao-do-responsavel";
 
 describe("validation schemas (Zod)", () => {
   it("signupSchema aceita payload válido e rejeita inválidos", () => {
@@ -148,5 +158,112 @@ describe("validation schemas (Zod)", () => {
         public_visible: true,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("bookingClientSchema: para outra pessoa (R61)", () => {
+  const base = { name: "João", phone: "11988887777", paymentMethod: "LOCAL" as const };
+  function erroDo(r: ReturnType<typeof bookingClientSchema.safeParse>, campo: string) {
+    return r.success ? undefined : r.error.issues.find((i) => i.path[0] === campo)?.message;
+  }
+
+  it("para mim: o nome de quem seria atendido é ignorado", () => {
+    expect(bookingClientSchema.safeParse({ ...base, atendidoNome: "Pedro 2" }).success).toBe(true);
+    expect(atendidoDoEnvio({ paraOutraPessoa: false, atendidoNome: "Pedro" })).toBeNull();
+  });
+
+  it("para outra pessoa: exige o nome, na regra do banco", () => {
+    const vazio = bookingClientSchema.safeParse({
+      ...base,
+      paraOutraPessoa: true,
+      atendidoNome: "  ",
+    });
+    expect(erroDo(vazio, "atendidoNome")).toBe(MENSAGEM_ATENDIDO_VAZIO);
+    const comNumero = bookingClientSchema.safeParse({
+      ...base,
+      paraOutraPessoa: true,
+      atendidoNome: "Pedro 2",
+    });
+    expect(erroDo(comNumero, "atendidoNome")).toBe(MENSAGEM_ATENDIDO_INVALIDO);
+    expect(
+      bookingClientSchema.safeParse({
+        ...base,
+        paraOutraPessoa: true,
+        atendidoNome: " Ana   Maria ",
+        declaracaoAceita: true,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("o envio leva o nome normalizado (o mesmo que o banco grava)", () => {
+    expect(atendidoDoEnvio({ paraOutraPessoa: true, atendidoNome: " D’Ávila " })).toBe("D'Ávila");
+  });
+
+  it("a caixa decidida vale no formulário público: sem marcar, não envia", () => {
+    const r = bookingClientSchema.safeParse({
+      ...base,
+      paraOutraPessoa: true,
+      atendidoNome: "Pedro",
+    });
+    expect(erroDo(r, "declaracaoAceita")).toBe(MENSAGEM_DECLARACAO);
+    expect(MENSAGEM_DECLARACAO).toBe("Marque a confirmação para agendar para outra pessoa.");
+  });
+
+  it("sem nome, o erro é o do nome (a caixa ainda não apareceu)", () => {
+    const r = bookingClientSchema.safeParse({ ...base, paraOutraPessoa: true, atendidoNome: " " });
+    expect(erroDo(r, "atendidoNome")).toBe(MENSAGEM_ATENDIDO_VAZIO);
+    expect(erroDo(r, "declaracaoAceita")).toBeUndefined();
+  });
+
+  it("a versão que vai é a do texto que a página mostra", () => {
+    const marcado = { paraOutraPessoa: true, atendidoNome: "Pedro", declaracaoAceita: true };
+    expect(declaracaoDoEnvio(marcado, { versao: "r61-v2", exigeConfirmacao: true })).toBe("r61-v2");
+    // só com o aviso (sem caixa), a versão do aviso vai mesmo sem marcar
+    const semMarca = { ...marcado, declaracaoAceita: false };
+    expect(declaracaoDoEnvio(semMarca, { versao: "r61-v2", exigeConfirmacao: false })).toBe(
+      "r61-v2",
+    );
+    expect(declaracaoDoEnvio(semMarca, { versao: "r61-v2", exigeConfirmacao: true })).toBeNull();
+  });
+
+  it("o texto vigente que o servidor devolve só é aceito inteiro", () => {
+    expect(textoDaDeclaracao({ declaracao: { texto: "Novo", versao: "r61-v2" } })).toEqual({
+      texto: "Novo",
+      versao: "r61-v2",
+      exigeConfirmacao: true,
+    });
+    for (const ruim of [
+      null,
+      {},
+      { texto: "Novo" },
+      { texto: " ", versao: "v" },
+      { texto: 1, versao: "v" },
+    ]) {
+      expect(textoDaDeclaracao({ declaracao: ruim })).toBeNull();
+    }
+    expect(textoDaDeclaracao(null)).toBeNull();
+  });
+
+  it("a versão do texto só vai com o horário para outra pessoa e a caixa marcada", () => {
+    const marcado = { paraOutraPessoa: true, atendidoNome: "Pedro", declaracaoAceita: true };
+    expect(declaracaoDoEnvio(marcado)).toBe(DECLARACAO_DO_RESPONSAVEL.versao);
+    expect(declaracaoDoEnvio({ ...marcado, declaracaoAceita: false })).toBeNull();
+    expect(declaracaoDoEnvio({ ...marcado, paraOutraPessoa: false })).toBeNull();
+    expect(declaracaoDoEnvio({ ...marcado, atendidoNome: "  " })).toBeNull();
+  });
+
+  it("com a caixa decidida, só envia com ela marcada (e só para outra pessoa)", () => {
+    const comCaixa = criarBookingClientSchema({ exigeDeclaracao: true });
+    const semMarca = comCaixa.safeParse({ ...base, paraOutraPessoa: true, atendidoNome: "Pedro" });
+    expect(erroDo(semMarca, "declaracaoAceita")).toBe(MENSAGEM_DECLARACAO);
+    expect(
+      comCaixa.safeParse({
+        ...base,
+        paraOutraPessoa: true,
+        atendidoNome: "Pedro",
+        declaracaoAceita: true,
+      }).success,
+    ).toBe(true);
+    expect(comCaixa.safeParse(base).success).toBe(true);
   });
 });

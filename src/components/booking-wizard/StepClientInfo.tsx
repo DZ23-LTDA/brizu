@@ -19,7 +19,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ID_DO_RESUMO, TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/comum/format";
-import { bookingClientSchema, type BookingClientInput } from "@/lib/comum/validation";
+import { normalizarApelido } from "@/lib/comum/apelido";
+import {
+  atendidoDoEnvio,
+  declaracaoDoEnvio,
+  bookingClientSchema,
+  MENSAGEM_DECLARACAO,
+  MENSAGEM_DECLARACAO_MUDOU,
+  type BookingClientInput,
+} from "@/lib/comum/validation";
+import {
+  DECLARACAO_DO_RESPONSAVEL,
+  escolherParaQuem,
+  textoDaDeclaracao,
+  type DeclaracaoDoResponsavel,
+} from "@/lib/atendimento/declaracao-do-responsavel";
+import { ParaQuemEOHorario } from "./ParaQuemEOHorario";
 import {
   esquecerTentativa,
   guardarTentativa,
@@ -100,6 +115,15 @@ export function StepClientInfo({
   // "não sou robô": um token por tentativa (o servidor confere e ele só vale uma vez)
   // avisos que ficam na tela (um toast some e a pessoa não sabe o que fazer)
   const [telefoneComConta, setTelefoneComConta] = useState(false);
+  // R61, fatia 2: o texto da confirmação desta página; se o servidor disser que
+  // mudou, passa a ser o que ele mandou (e a caixa volta desmarcada)
+  const [declaracao, setDeclaracao] = useState<DeclaracaoDoResponsavel>(DECLARACAO_DO_RESPONSAVEL);
+  // recusa do servidor: o foco vai à caixa depois que a tela mostra o texto vigente
+  // (o setError com shouldFocus não alcança a caixa de marcar do react-hook-form)
+  const [focarDeclaracao, setFocarDeclaracao] = useState(0);
+  useEffect(() => {
+    if (focarDeclaracao) document.getElementById("declaracao-aceita")?.focus();
+  }, [focarDeclaracao]);
   const [semResposta, setSemResposta] = useState(false);
   const [erroAoSair, setErroAoSair] = useState(false);
   // o pedido que ficou sem resposta: "Tentar de novo" reenvia ESTE, mesmo se a pessoa editou os
@@ -134,6 +158,9 @@ export function StepClientInfo({
     handleSubmit,
     setValue,
     getValues,
+    watch,
+    clearErrors,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<BookingClientInput>({
     resolver: zodResolver(bookingClientSchema),
@@ -142,8 +169,24 @@ export function StepClientInfo({
       phone: dadosIniciais?.phone,
       email: dadosIniciais?.email || authedUser?.email || undefined,
       paymentMethod: "LOCAL",
+      paraOutraPessoa: dadosIniciais?.paraOutraPessoa ?? false,
+      atendidoNome: dadosIniciais?.atendidoNome ?? "",
     },
   });
+  const paraOutraPessoa = watch("paraOutraPessoa") === true;
+  const atendidoAtual = normalizarApelido(watch("atendidoNome"));
+  const atendidoPreenchido = atendidoAtual !== null;
+  // a confirmação é sobre a pessoa digitada: trocado ou apagado o nome, ela volta
+  // desmarcada (apagado, a caixa também some). Espaços a mais não contam como troca.
+  const atendidoConfirmado = useRef(atendidoAtual);
+  useEffect(() => {
+    if (atendidoConfirmado.current === atendidoAtual) return;
+    atendidoConfirmado.current = atendidoAtual;
+    if (getValues("declaracaoAceita")) {
+      setValue("declaracaoAceita", false);
+      clearErrors("declaracaoAceita");
+    }
+  }, [atendidoAtual, getValues, setValue, clearErrors]);
   // Quem entrou na conta não digita de novo o que a conta já sabe: nome e telefone
   // vêm da ficha dela. São os dados DA PRÓPRIA conta logada (a sessão prova quem
   // é), nunca os de outra pessoa; em aparelho compartilhado, quem não está
@@ -258,6 +301,9 @@ export function StepClientInfo({
       controle = onEnvio?.() ?? null;
       emCurso.current = controle;
       const phone = normalizePhone(values.phone);
+      // R61: o nome de quem será atendido vai já normalizado; sem ele, o pedido é o de sempre
+      const atendido = atendidoDoEnvio(values);
+      const versaoConfirmada = declaracaoDoEnvio(values, declaracao);
 
       const payload = {
         shop_id: shop.id,
@@ -271,6 +317,8 @@ export function StepClientInfo({
           email: values.email || authedUser?.email || undefined,
         },
         notes: "Agendado via portal público",
+        ...(atendido ? { atendido_nome: atendido } : {}),
+        ...(versaoConfirmada ? { declaracao_versao: versaoConfirmada } : {}),
       };
       // a chave sobrevive à página recarregada (com um resumo do pedido, sem dado pessoal):
       // se a rede cair depois de o servidor criar a reserva, repetir devolve a mesma reserva
@@ -311,6 +359,7 @@ export function StepClientInfo({
         token?: string | null;
         pagamento?: RespostaDoPagamento | null;
         link_do_horario?: string | null;
+        declaracao?: unknown;
       } | null;
       // a resposta chegou inteira: erro daqui em diante (ex.: ao lembrar os dados) não é "sem resposta"
       requisicaoEnviada = false;
@@ -339,6 +388,34 @@ export function StepClientInfo({
           setTelefoneComConta(true);
           return;
         }
+        if (
+          booked?.code === "DECLARACAO_DESATUALIZADA" ||
+          booked?.code === "DECLARACAO_OBRIGATORIA"
+        ) {
+          // nada foi criado: a confirmação vale para o texto vigente, que a página
+          // passa a mostrar; a pessoa lê e marca de novo
+          esquecerTentativa(shop.id, chaveDesteEnvio);
+          if (bookingAttempt.current?.key === chaveDesteEnvio) bookingAttempt.current = null;
+          const vigente = textoDaDeclaracao(booked);
+          // o servidor recusou a versão e não mandou outra (ou mandou a mesma: app e
+          // banco fora de passo, ver roteiro 1.73): pedir de novo só faria a pessoa
+          // rodar em círculo
+          if (
+            booked.code === "DECLARACAO_DESATUALIZADA" &&
+            (!vigente || vigente.versao === declaracao.versao)
+          ) {
+            throw new Error(
+              "Não foi possível concluir o agendamento agora. Tente novamente mais tarde.",
+            );
+          }
+          if (vigente) setDeclaracao(vigente);
+          setValue("declaracaoAceita", false);
+          setError("declaracaoAceita", {
+            message: vigente ? MENSAGEM_DECLARACAO_MUDOU : MENSAGEM_DECLARACAO,
+          });
+          setFocarDeclaracao((n) => n + 1);
+          return;
+        }
         if (booked?.code === "TRY_AGAIN") {
           toast.error("Não foi possível concluir agora. Tente de novo em instantes.");
           return;
@@ -353,7 +430,13 @@ export function StepClientInfo({
           (resp.status === 409 && booked?.code !== "IDEMPOTENCY_CONFLICT")
         ) {
           // o aviso fica na etapa de horário (não some como um toast)
-          onHorarioOcupado({ name: values.name, phone: values.phone, email: values.email });
+          onHorarioOcupado({
+            name: values.name,
+            phone: values.phone,
+            email: values.email,
+            paraOutraPessoa: values.paraOutraPessoa,
+            atendidoNome: values.atendidoNome,
+          });
           return;
         }
         throw new Error("Não foi possível concluir o agendamento. Tente novamente.");
@@ -400,6 +483,7 @@ export function StepClientInfo({
         when: formatQuando(slot.start, shop.timezone || DEFAULT_TZ),
         serviceName: service.name,
         profName: professional.name,
+        atendidoNome: atendido,
         price: service.price,
         paymentMethod: values.paymentMethod,
         paymentStatus: "PENDING",
@@ -509,8 +593,16 @@ export function StepClientInfo({
           {isSubmitting ? "Confirmando agendamento…" : ""}
         </p>
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" aria-busy={isSubmitting}>
+          <ParaQuemEOHorario
+            paraOutraPessoa={paraOutraPessoa}
+            aoEscolher={(paraOutra) => escolherParaQuem({ setValue, clearErrors }, paraOutra)}
+            register={register}
+            errors={errors}
+            declaracao={declaracao}
+            atendidoPreenchido={atendidoPreenchido}
+          />
           <div className="grid gap-1.5">
-            <Label htmlFor="name">Nome</Label>
+            <Label htmlFor="name">{paraOutraPessoa ? "Seu nome" : "Nome"}</Label>
             <Input
               id="name"
               {...register("name")}
@@ -735,6 +827,12 @@ export function StepClientInfo({
                     setValue("name", antes.name);
                     setValue("phone", antes.phone);
                     setValue("email", antes.email ?? "");
+                    // R61: o mesmo "para quem" e o mesmo nome, senão a chave muda
+                    setValue("paraOutraPessoa", antes.paraOutraPessoa ?? false);
+                    // o nome volta junto com a confirmação dele: não conta como troca
+                    atendidoConfirmado.current = normalizarApelido(antes.atendidoNome);
+                    setValue("atendidoNome", antes.atendidoNome ?? "");
+                    setValue("declaracaoAceita", antes.declaracaoAceita ?? false);
                   }
                   void handleSubmit(onSubmit)();
                 }}

@@ -16,6 +16,7 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-l
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { belongsToVertical } from "@/lib/marketplace/verticals";
 import { origemDoSite } from "@/lib/config/publico";
+import { DECLARACAO_DO_RESPONSAVEL } from "@/lib/atendimento/declaracao-do-responsavel";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -29,6 +30,11 @@ const Body = z.object({
     email: z.string().email().max(254).optional(),
   }),
   notes: z.string().max(500).optional(),
+  // R61: nome ou apelido de quem será atendido (o banco normaliza e confere a regra)
+  atendido_nome: z.string().max(120).optional(),
+  // R61, fatia 2: a versão do texto que a pessoa confirmou (o banco recusa sem ela
+  // quando há atendido, e recusa versão que não é a vigente)
+  declaracao_versao: z.string().max(40).optional(),
 });
 
 const IDEM_KEY = /^[A-Za-z0-9_-]{8,128}$/;
@@ -50,6 +56,7 @@ function mapError(error: string): { status: number; code: string } {
     case "booking_too_far_ahead":
     case "guest_name_invalid":
     case "guest_phone_invalid":
+    case "atendido_nome_invalid":
     case "professional_required":
     case "professional_service_mismatch":
     case "outside_business_hours":
@@ -63,6 +70,12 @@ function mapError(error: string): { status: number; code: string } {
     // duas fichas novas com o mesmo telefone ao mesmo tempo: tentar de novo
     case "client_conflict":
       return { status: 409, code: "TRY_AGAIN" };
+    // R61, fatia 2: sem a confirmação de quem agenda para outra pessoa
+    case "declaracao_obrigatoria":
+      return { status: 400, code: "DECLARACAO_OBRIGATORIA" };
+    // a página estava com um texto da confirmação que não vale mais
+    case "declaracao_desatualizada":
+      return { status: 409, code: "DECLARACAO_DESATUALIZADA" };
     default:
       return { status: 502, code: "BACKEND_DEPENDENCY_ERROR" };
   }
@@ -183,6 +196,8 @@ export const Route = createFileRoute("/api/public/booking")({
           _notes: body.notes ?? undefined,
           _idempotency_key: idemKey,
           _auth_user_id: contaLogada,
+          _atendido_nome: body.atendido_nome ?? undefined,
+          _declaracao_versao: body.declaracao_versao ?? undefined,
         };
         // chamada direta (não guardar o método numa variável: perde o this do cliente)
         const { data, error } = await (
@@ -223,7 +238,13 @@ export const Route = createFileRoute("/api/public/booking")({
         if (!row.ok) {
           const mapped = mapError(row.error ?? "unknown");
           logger.info("public_booking_rejected", { code: mapped.code });
-          return new Response(JSON.stringify({ ok: false, code: mapped.code }), {
+          // texto desatualizado: a resposta leva o texto vigente, para a página
+          // aberta com o antigo mostrar o novo e pedir a confirmação de novo
+          const extra =
+            mapped.code === "DECLARACAO_DESATUALIZADA"
+              ? { declaracao: DECLARACAO_DO_RESPONSAVEL }
+              : {};
+          return new Response(JSON.stringify({ ok: false, code: mapped.code, ...extra }), {
             status: mapped.status,
             headers: json(new Headers()),
           });

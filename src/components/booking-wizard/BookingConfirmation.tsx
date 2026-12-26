@@ -25,6 +25,8 @@ interface ConfirmationScreenProps {
   when: string;
   serviceName: string;
   profName: string;
+  /** R61: nome ou apelido de quem será atendido, quando o horário é para outra pessoa */
+  atendidoNome?: string | null;
   price: number;
   paymentStatus?: TransactionStatus;
   paymentMethod?: "CARD" | "PIX" | "LOCAL";
@@ -49,6 +51,8 @@ export type BookingConfirmationData = {
   when: string;
   serviceName: string;
   profName: string;
+  /** R61: nome ou apelido de quem será atendido, quando o horário é para outra pessoa */
+  atendidoNome?: string | null;
   price: number;
   paymentStatus?: TransactionStatus;
   paymentMethod?: "CARD" | "PIX" | "LOCAL";
@@ -64,6 +68,7 @@ export function ConfirmationScreen({
   when,
   serviceName,
   profName,
+  atendidoNome,
   price,
   paymentStatus = "PENDING",
   paymentMethod = "LOCAL",
@@ -77,6 +82,8 @@ export function ConfirmationScreen({
   linkDoHorario,
 }: ConfirmationScreenProps) {
   const outro = outroRelogio(agendamento.inicio, fuso);
+  // "Corte para Pedro": o calendário de quem agendou diz de quem é o horário
+  const servicoPara = atendidoNome ? `${serviceName} para ${atendidoNome}` : serviceName;
   const isPixPending = paymentMethod === "PIX" && paymentStatus === "PENDING";
   const isLocalPending = paymentMethod === "LOCAL" && paymentStatus === "PENDING";
   const isProcessing = paymentStatus === "PROCESSING";
@@ -89,11 +96,11 @@ export function ConfirmationScreen({
       ? null
       : {
           id: agendamento.id,
-          titulo: `${serviceName} com ${profName} — ${shopName}`,
+          titulo: `${servicoPara} com ${profName} — ${shopName}`,
           inicio: new Date(agendamento.inicio),
           fim: new Date(agendamento.fim),
           local,
-          detalhes: `${serviceName} com ${profName}, ${when}. Agendado pelo Brizu.`,
+          detalhes: `${servicoPara} com ${profName}, ${when}. Agendado pelo Brizu.`,
           fuso,
         };
   // o formulário some: o foco vai ao título para o leitor de tela dizer o resultado
@@ -170,6 +177,7 @@ export function ConfirmationScreen({
         <div className="mt-6 text-left space-y-2 text-sm border-t pt-4">
           <Row label="Estabelecimento" value={shopName} />
           <Row label="Serviço" value={serviceName} />
+          {atendidoNome ? <Row label="Para" value={atendidoNome} /> : null}
           <Row label="Profissional" value={profName} />
           <Row label="Quando" value={outro ? `${when}, ${outro.daLoja}` : when} />
           {outro && <Row label="No seu aparelho" value={outro.noAparelho} />}

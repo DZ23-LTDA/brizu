@@ -585,7 +585,14 @@ export function StepTime({
 }
 
 /** Nome, telefone e e-mail digitados, guardados só na memória da página (F16). */
-export type DadosDigitados = { name: string; phone: string; email?: string };
+export type DadosDigitados = {
+  name: string;
+  phone: string;
+  email?: string;
+  /** R61: o horário era para outra pessoa, e o nome dela */
+  paraOutraPessoa?: boolean;
+  atendidoNome?: string;
+};
 
 /** Um envio em curso, visto por quem controla as etapas (TEC-23). */
 export type EnvioEmCurso = {
