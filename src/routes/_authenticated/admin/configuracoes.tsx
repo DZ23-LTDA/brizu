@@ -29,7 +29,6 @@ import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia/sofia-barber.functions";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { useServerFn } from "@tanstack/react-start";
-import type { NoShowRule } from "@/integrations/supabase/types-helpers";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { RamosEditor } from "@/components/shop/ramos-editor";
@@ -158,7 +157,7 @@ function ConfiguracoesGerais() {
   const [lojaDoFormulario, setLojaDoFormulario] = useState<string | null>(null);
   const formularioDaLoja = !!shop && lojaDoFormulario === shop.id;
   // a carga do formulário desta loja falhou: o "Salvar tudo" fica desabilitado e
-  // diz que é preciso recarregar (sem a regra de no-show, gravar a sobrescreveria)
+  // diz que é preciso recarregar (sem a leitura completa, gravar sobrescreveria o que está no banco)
   const [falhaNaCarga, setFalhaNaCarga] = useState<string | null>(null);
   /** gravar só com o formulário desta loja já carregado; senão avisa */
   function formularioPronto(): boolean {
@@ -345,13 +344,7 @@ function ConfiguracoesGerais() {
   });
   const [branding, setBranding] = useState<Branding>(DEFAULT_BRANDING);
 
-  // No-show
-  const [rule, setRule] = useState<NoShowRule | null>(null);
-  const [penalty, setPenalty] = useState(0);
-  const [hours, setHours] = useState(24);
-
   const [saving, setSaving] = useState(false);
-  const [savingRule, setSavingRule] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Voz Sofia
@@ -391,9 +384,6 @@ function ConfiguracoesGerais() {
     setLojaDoFormulario(null);
     setFalhaNaCarga(null);
     setSensiveisDaLoja(null);
-    setRule(null);
-    setPenalty(0);
-    setHours(24);
     setLogoUrl(null);
     setCoverUrl(null);
     setCepError(null);
@@ -437,18 +427,15 @@ function ConfiguracoesGerais() {
 
     (async () => {
       try {
-        const [signedLogo, signedCover, ruleRes, sensRes] = await Promise.all([
+        const [signedLogo, signedCover, sensRes] = await Promise.all([
           resolveSigned((s.logo_url as string) ?? null),
           resolveSigned((s.cover_url as string) ?? null),
-          supabase.from("no_show_rules").select("*").eq("shop_id", shop.id).maybeSingle(),
           // Owner/admin-only sensitive fields (email, cnpj, legal_name, mp_preapproval_id). Returns rows only when caller
           // passes the `is_shop_owner` check inside the RPC.
           supabase.rpc("get_shop_sensitive_settings", { _shop_id: shop.id }),
         ]);
         // trocou de loja enquanto lia: a resposta é da anterior, descarta
         if (cancelado) return;
-        // sem saber a regra de no-show atual, salvar criaria outra por cima: falha
-        if (ruleRes.error) throw ruleRes.error;
         // a RPC só abre para a dona principal: "forbidden" (42501) para gerente/admin
         // é esperado — a tela segue e a gravação omite os campos sensíveis. Outro
         // erro (rede etc.) bloqueia como os demais.
@@ -456,12 +443,6 @@ function ConfiguracoesGerais() {
         if (erroSensiveis && erroSensiveis.code !== "42501") throw erroSensiveis;
         setLogoUrl(signedLogo);
         setCoverUrl(signedCover);
-        const r = ruleRes.data as unknown as NoShowRule | null;
-        if (r) {
-          setRule(r);
-          setPenalty(r.penalty_pct);
-          setHours(r.hours_notice_required);
-        }
         const sensRows = (sensRes as { data?: unknown }).data as
           | Array<{
               cnpj?: string | null;
@@ -475,12 +456,12 @@ function ConfiguracoesGerais() {
           setLegalName(sens.legal_name ?? "");
           setSensiveisDaLoja(shop.id);
         }
-        // só agora o formulário inteiro é desta loja (regra, sensíveis e imagens
+        // só agora o formulário inteiro é desta loja (sensíveis e imagens
         // incluídos): as gravações conferem isso
         setLojaDoFormulario(shop.id);
       } catch {
         // sem a carga completa as gravações continuam bloqueadas: liberar aqui
-        // gravaria valores padrão por cima da regra de no-show de verdade
+        // gravaria valores vazios por cima dos campos sensíveis de verdade
         if (cancelado) return;
         setFalhaNaCarga(shop.id);
         toast.error("Não foi possível carregar as configurações desta loja. Recarregue a página.");
@@ -761,23 +742,6 @@ function ConfiguracoesGerais() {
     }
   }
 
-  async function saveRule() {
-    if (!shop || !formularioPronto()) return;
-    setSavingRule(true);
-    const payload = {
-      shop_id: shop.id,
-      penalty_pct: penalty,
-      hours_notice_required: hours,
-    };
-    const q = rule
-      ? supabase.from("no_show_rules").update(payload).eq("id", rule.id).eq("shop_id", shop.id)
-      : supabase.from("no_show_rules").insert(payload);
-    const { error } = await q;
-    setSavingRule(false);
-    if (error) toast.error(mensagemDeErroParaTela(error));
-    else toast.success("Regras de no-show salvas");
-  }
-
   async function playPreview() {
     setPreviewing(true);
     try {
@@ -901,7 +865,6 @@ function ConfiguracoesGerais() {
           <TabsTrigger value="horarios">Horários</TabsTrigger>
           <TabsTrigger value="branding">Branding</TabsTrigger>
           <TabsTrigger value="dominio">Domínio</TabsTrigger>
-          {/* Aba No-show removida — gerenciado em "Proteção". */}
           <TabsTrigger value="voz">Voz Sofia</TabsTrigger>
         </TabsList>
 
@@ -1322,39 +1285,6 @@ function ConfiguracoesGerais() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="noshow" className="space-y-4 pt-4">
-          <Card className="p-6 space-y-4">
-            <h2 className="font-semibold">Regras de no-show</h2>
-            <div className="grid gap-1.5">
-              <Label>Penalidade (%)</Label>
-              <div className="flex gap-2 flex-wrap">
-                {[0, 20, 50, 100].map((v) => (
-                  <Button
-                    key={v}
-                    type="button"
-                    variant={penalty === v ? "default" : "outline"}
-                    onClick={() => setPenalty(v)}
-                  >
-                    {v}%
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="cfg-campo-14">Antecedência mínima para cancelamento (horas)</Label>
-              <Input
-                id="cfg-campo-14"
-                type="number"
-                value={hours}
-                onChange={(e) => setHours(Number(e.target.value))}
-              />
-            </div>
-            <Button onClick={saveRule} disabled={savingRule}>
-              {savingRule && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Salvar regras
-            </Button>
-          </Card>
-        </TabsContent>
         <TabsContent value="voz" className="space-y-4 pt-4">
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Voz da Sofia</h2>

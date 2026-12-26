@@ -23,4 +23,3 @@ export type Shop = Tables<"shops">;
 export type Appointment = Tables<"appointments">;
 export type Client = Tables<"clients">;
 export type AppointmentStatus = Enums<"appointment_status">;
-export type NoShowRule = Tables<"no_show_rules">;

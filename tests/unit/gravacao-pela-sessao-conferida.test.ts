@@ -32,11 +32,7 @@ const SEM_CONFERENCIA: Record<string, string[]> = {
     "update blog_posts",
     "delete blog_categories",
   ],
-  "src/routes/_authenticated/admin/configuracoes.tsx": [
-    "update shops",
-    "update no_show_rules",
-    "update shops",
-  ],
+  "src/routes/_authenticated/admin/configuracoes.tsx": ["update shops", "update shops"],
   "src/routes/_authenticated/admin/servicos.tsx": ["update services", "update services"],
   "src/lib/loja/professionals-core.functions.ts": ["delete professional_services"], // tirar serviço do profissional
 

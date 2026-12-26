@@ -15,7 +15,7 @@ type Resposta = { data: unknown; error: unknown };
 
 const m = vi.hoisted(() => ({
   shop: null as null | Loja,
-  regras: [] as Array<Promise<Resposta>>,
+  sensiveis: [] as Array<Promise<Resposta>>,
   updates: [] as unknown[],
   // leituras da loja depois do Salvar tudo, na ordem; vazia: resposta nula
   releituras: [] as Array<Promise<Resposta>>,
@@ -62,15 +62,20 @@ vi.mock("@/lib/media/storage-image-delivery", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     storage: {},
-    rpc: (nome: string) =>
-      Promise.resolve(
-        nome === "brizu_fora_do_ar"
-          ? m.foraDoAr
-          : {
-              data: nome === "brizu_confirmar_fuso_da_loja" ? "2026-12-24T17:32:00Z" : [],
-              error: null,
-            },
-      ),
+    rpc: (nome: string) => {
+      const pendente = nome === "get_shop_sensitive_settings" ? m.sensiveis.shift() : undefined;
+      return (
+        pendente ??
+        Promise.resolve(
+          nome === "brizu_fora_do_ar"
+            ? m.foraDoAr
+            : {
+                data: nome === "brizu_confirmar_fuso_da_loja" ? "2026-12-24T17:32:00Z" : [],
+                error: null,
+              },
+        )
+      );
+    },
     from: (tabela: string) => {
       const q = {
         select: () => q,
@@ -82,8 +87,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           return q;
         },
         maybeSingle: () => {
-          const fila =
-            tabela === "no_show_rules" ? m.regras : tabela === "shops" ? m.releituras : [];
+          const fila = tabela === "shops" ? m.releituras : [];
           if (tabela === "shops") m.leiturasDaLoja += 1;
           return fila.shift() ?? Promise.resolve({ data: null, error: null });
         },
@@ -99,16 +103,16 @@ const { Route } = await import("@/routes/_authenticated/admin/configuracoes");
 const Pagina = (Route as unknown as { options: { component: ComponentType } }).options.component;
 
 const loja = (id: string): Loja => ({ id, name: `Loja ${id}`, phone: null, slug: id });
-/** a leitura da regra de no-show da carga fica pendente até `liberar` */
+/** a leitura dos campos sensíveis da carga fica pendente até `liberar` */
 function cargaPendente() {
   let liberar!: (r: Resposta) => void;
-  m.regras.push(new Promise<Resposta>((ok) => (liberar = ok)));
+  m.sensiveis.push(new Promise<Resposta>((ok) => (liberar = ok)));
   return (r: Resposta = { data: null, error: null }) => act(async () => liberar(r));
 }
 const salvar = () => screen.getByRole("button", { name: /salvar tudo/i }) as HTMLButtonElement;
 
 beforeEach(() => {
-  m.regras = [];
+  m.sensiveis = [];
   m.updates = [];
   m.releituras = [];
   m.leiturasDaLoja = 0;
