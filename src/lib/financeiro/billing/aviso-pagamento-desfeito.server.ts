@@ -5,7 +5,8 @@
  *  - failed: o dinheiro voltou de vez e a Stripe ainda não confirmou o cancelamento (a conferência diária tenta de novo);
  *  - processed: assinatura cancelada, confirmada pela Stripe, ou Pix estornado;
  *  - skipped: a contestação foi ganha e o plano voltou.
- * A contestação perdida de um período anterior também fica aqui, com valor e período, e quem é avisada é a plataforma.
+ * A contestação perdida de um período anterior e o Pix que a Woovi devolve com outro código ou valor também ficam aqui,
+ * e quem é avisada é a plataforma.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { origemDoSite } from "@/lib/config/publico";
@@ -23,12 +24,15 @@ import { logger } from "@/lib/infra/logger";
 export const REGISTRO_DO_DESFEITO = "plano_desfeito";
 export type MotivoDoRegistro = MotivoDoDesfazimento | "pix_estornado";
 export const PERDA_ANTERIOR = "perda_de_periodo_anterior";
+const PIX_DIVERGENTE = "pix_divergente";
 type Detalhe = {
-  motivo: MotivoDoRegistro | typeof PERDA_ANTERIOR;
+  motivo: MotivoDoRegistro | typeof PERDA_ANTERIOR | typeof PIX_DIVERGENTE;
   acessoCaiu: boolean;
   aviso?: string;
   /** só na perda de período anterior; valor em centavos */
   perda?: Pick<PerdaAnterior, "valor" | "inicio" | "fim">;
+  /** só no Pix que não confere; em centavos */
+  divergencia?: { esperado: number; recebido: number | null };
 };
 
 const SEM_CAIXA = "@dz23.local";
@@ -110,10 +114,26 @@ export function textoDaPerda(p: Pick<PerdaAnterior, "valor" | "inicio" | "fim">)
   return `${formatBRLCents(p.valor)}, período de ${dia(p.inicio)} a ${dia(p.fim)}`;
 }
 
-async function avisarPlataforma(
-  shopId: string,
-  perda: NonNullable<Detalhe["perda"]>,
-): Promise<boolean> {
+/** O que a Woovi respondeu, em uma linha, para o painel e o e-mail da plataforma. */
+export function textoDaDivergencia(d: NonNullable<Detalhe["divergencia"]>): string {
+  if (d.recebido === d.esperado) return "o código da cobrança não é o nosso";
+  const recebido = d.recebido === null ? "sem valor" : formatBRLCents(d.recebido);
+  return `esperado ${formatBRLCents(d.esperado)}, recebido ${recebido}`;
+}
+
+function textoParaPlataforma({ perda, divergencia }: Detalhe, loja: string) {
+  if (divergencia)
+    return {
+      assunto: "Pix de plano que não confere",
+      mensagem: `A Woovi respondeu sobre um Pix do plano de ${loja} com dados diferentes dos nossos: ${textoDaDivergencia(divergencia)}. Nada mudou no plano. Confira a cobrança no painel da Woovi. Quando este Pix perder a validade, o estabelecimento pode pagar por outro meio.`,
+    };
+  return {
+    assunto: "Contestação perdida de um período anterior",
+    mensagem: `A contestação de um pagamento antigo do plano de ${loja} foi perdida: ${textoDaPerda(perda!)}. Ela não é do período atual, então a assinatura não foi cancelada.`,
+  };
+}
+
+async function avisarPlataforma(shopId: string, detalhe: Detalhe): Promise<boolean> {
   const { data: equipe, error } = await supabaseAdmin
     .from("user_roles")
     .select("user_id")
@@ -124,8 +144,9 @@ async function avisarPlataforma(
     .select("name")
     .eq("id", shopId)
     .maybeSingle();
+  const { assunto, mensagem } = textoParaPlataforma(detalhe, loja?.name ?? "um estabelecimento");
   const { html, text } = renderTemplate("billing-notice", {
-    message: `A contestação de um pagamento antigo do plano de ${loja?.name ?? "um estabelecimento"} foi perdida: ${textoDaPerda(perda)}. Ela não é do período atual, então a assinatura não foi cancelada.`,
+    message: mensagem,
     link: `${origemDoSite()}/platform/billing`,
   });
   let entregou = false;
@@ -135,10 +156,10 @@ async function avisarPlataforma(
     if (!email || email.endsWith(SEM_CAIXA)) continue;
     const envio = await sendEmail({
       to: email,
-      subject: "Contestação perdida de um período anterior",
+      subject: assunto,
       html,
       text,
-      tags: [{ name: "tipo", value: "perda_de_periodo_anterior" }],
+      tags: [{ name: "tipo", value: detalhe.motivo }],
     });
     entregou ||= envio.ok;
   }
@@ -150,7 +171,8 @@ type Registro = { id: string; shop_id: string | null; raw_payload: unknown };
 /** Um envio por registro, mesmo com duas rodadas juntas: quem marca primeiro envia; se falhar, a marca sai. */
 async function avisarUmaVez(r: Registro): Promise<void> {
   const detalhe = r.raw_payload as Detalhe;
-  if (!r.shop_id || !(detalhe.acessoCaiu || detalhe.perda)) return;
+  const paraPlataforma = !!(detalhe.perda || detalhe.divergencia);
+  if (!r.shop_id || !(detalhe.acessoCaiu || paraPlataforma)) return;
   const parado =
     !!detalhe.aviso &&
     detalhe.aviso !== "enviado" &&
@@ -170,10 +192,9 @@ async function avisarUmaVez(r: Registro): Promise<void> {
   if (error || !data?.length) return;
   let saiu = false;
   try {
-    saiu =
-      detalhe.motivo === PERDA_ANTERIOR
-        ? await avisarPlataforma(r.shop_id, detalhe.perda!)
-        : await avisarResponsavel(r.shop_id, detalhe.motivo);
+    saiu = paraPlataforma
+      ? await avisarPlataforma(r.shop_id, detalhe)
+      : await avisarResponsavel(r.shop_id, detalhe.motivo as MotivoDoRegistro);
   } catch {
     saiu = false;
   }
@@ -208,6 +229,20 @@ export async function registrarPerdaAnterior(
     shopId,
     chave(assinatura, referencia),
     { motivo: PERDA_ANTERIOR, acessoCaiu: false, perda },
+    "processed",
+  );
+}
+
+/** A Woovi respondeu com outro código ou valor: nada muda no plano, e a plataforma fica sabendo uma vez. */
+export async function registrarCobrancaDivergente(
+  shopId: string,
+  pix: string,
+  divergencia: NonNullable<Detalhe["divergencia"]>,
+): Promise<void> {
+  await registrar(
+    shopId,
+    chave("pix-divergente", pix),
+    { motivo: PIX_DIVERGENTE, acessoCaiu: false, divergencia },
     "processed",
   );
 }

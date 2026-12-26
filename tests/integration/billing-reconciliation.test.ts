@@ -71,6 +71,15 @@ const run = (secret = "synthetic-cron") =>
     }),
   });
 
+const pendente = () => ({
+  id: "charge-a",
+  shop_id: "shop-a",
+  correlation_id: "dz23-a",
+  amount_cents: 9900,
+  status: "pending",
+});
+const ativa = (correlationID: string) => ({ correlationID, value: 9900, status: "ACTIVE" });
+
 beforeEach(() => {
   state.gravar = false;
   state.pixError = false;
@@ -136,7 +145,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
   it.each(["http", "invalid", "network"])(
     "contabiliza falha %s sem retry nem dado privado na resposta",
     async (failure) => {
-      state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a", status: "pending" }];
+      state.pending = [pendente()];
       if (failure === "network")
         state.fetch.mockRejectedValue(new Error("private-provider-details"));
       else
@@ -255,8 +264,8 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     expect(await r.json()).toMatchObject({ lembretesIndisponiveis: true });
   });
   it("aceita status ACTIVE confirmado sem criar cobrança nem mudar o plano", async () => {
-    state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a", status: "pending" }];
-    state.fetch.mockResolvedValue(new Response(JSON.stringify({ charge: { status: "ACTIVE" } })));
+    state.pending = [pendente()];
+    state.fetch.mockResolvedValue(new Response(JSON.stringify({ charge: ativa("dz23-a") })));
     const response = await run();
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -264,7 +273,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
       pix: { checked: 1, updated: 0, failed: 0 },
     });
     expect(state.fetch).toHaveBeenCalledWith(
-      "https://api.woovi.com/api/v1/charge/provider-a",
+      "https://api.woovi.com/api/v1/charge/dz23-a",
       expect.objectContaining({ headers: { Authorization: "synthetic-provider" } }),
     );
     expect(state.fetch.mock.calls[0][1]).not.toHaveProperty("method", "POST");
@@ -278,6 +287,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     status: "cancelled",
     invalidar_na_woovi: true,
     correlation_id: "dz23-qr-antigo",
+    amount_cents: 9900,
     gateway_charge_id: null,
     updated_at: "2020-01-01T00:00:00Z",
   });
@@ -285,7 +295,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     Promise.resolve(
       init?.method === "DELETE"
         ? new Response("{}", { status: apagar })
-        : new Response(JSON.stringify({ charge: { status: "ACTIVE" } }), { status: 200 }),
+        : Response.json({ charge: ativa("dz23-qr-antigo") }),
     );
   it("QR substituído invalidado na Woovi: a rotina tira a marca e responde sucesso", async () => {
     // modo estrito: a própria rotina grava invalidar_na_woovi = false
@@ -343,7 +353,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
   });
 
   it("não trata status desconhecido do provedor como pendente confirmado", async () => {
-    state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a", status: "pending" }];
+    state.pending = [pendente()];
     state.fetch.mockResolvedValue(new Response(JSON.stringify({ charge: { status: "UNKNOWN" } })));
     expect((await run()).status).toBe(503);
   });

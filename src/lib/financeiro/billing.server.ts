@@ -243,6 +243,8 @@ function wooviConfig(): { appId: string } {
 interface WooviChargeResponse {
   charge?: {
     correlationID?: string;
+    /** centavos; a cobrança Pix é sempre em reais, e a Woovi não manda campo de moeda */
+    value?: number;
     globalID?: string;
     id?: string;
     qrCodeImage?: string;
@@ -268,21 +270,58 @@ function vencimentoDaCobranca(charge: { expiresDate?: string; expiresIn?: number
   return Date.now() + 60 * 60 * 1000;
 }
 
-function mapWooviStatus(status: string | undefined): PaymentStatus {
-  switch ((status ?? "").toUpperCase()) {
-    case "COMPLETED":
-      return "paid";
-    case "ACTIVE":
-      return "pending";
-    case "EXPIRED":
-      return "cancelled";
-    case "FAILED":
-      return "failed";
-    case "REFUNDED":
-      return "refunded";
-    default:
-      return "pending";
+const SITUACAO_DA_WOOVI = {
+  COMPLETED: "paid",
+  ACTIVE: "pending",
+  EXPIRED: "cancelled",
+  FAILED: "failed",
+  REFUNDED: "refunded",
+} as const satisfies Record<string, PaymentStatus>;
+type SituacaoNaWoovi = keyof typeof SITUACAO_DA_WOOVI;
+
+type PixConsultado = {
+  id: string;
+  shop_id: string;
+  correlation_id: string;
+  amount_cents: number;
+};
+type CobrancaDaWoovi = NonNullable<WooviChargeResponse["charge"]> & { status: SituacaoNaWoovi };
+
+const enderecoNaWoovi = (codigo: string) =>
+  `https://api.woovi.com/api/v1/charge/${encodeURIComponent(codigo)}`;
+
+/**
+ * Único lugar que lê a situação de um Pix. Só vale a resposta da Woovi com o nosso código e o nosso valor: o aviso do
+ * webhook e qualquer cobrança diferente não mudam nada. Woovi fora do ar ou resposta incompleta é erro.
+ */
+async function consultarNaWoovi(
+  pix: PixConsultado,
+  limite = Infinity,
+): Promise<CobrancaDaWoovi | "inexistente" | "divergente"> {
+  const res = await fetch(enderecoNaWoovi(pix.correlation_id), {
+    headers: { Authorization: wooviConfig().appId },
+    signal: AbortSignal.timeout(tempoRestante(limite, 15_000)),
+  });
+  if (res.status === 404) return "inexistente";
+  if (!res.ok) throw new Error("PIX_WOOVI_NAO_CONFERIDO");
+  const charge = ((await res.json().catch(() => null)) as WooviChargeResponse | null)?.charge;
+  const status = (charge?.status ?? "").toUpperCase();
+  if (!charge || !Object.hasOwn(SITUACAO_DA_WOOVI, status)) {
+    throw new Error("PIX_WOOVI_NAO_CONFERIDO");
   }
+  if (charge.correlationID !== pix.correlation_id || charge.value !== pix.amount_cents) {
+    logger.error("[quest.billing] a Woovi devolveu cobrança com código ou valor diferente", {
+      id: pix.id,
+    });
+    const { registrarCobrancaDivergente } =
+      await import("@/lib/financeiro/billing/aviso-pagamento-desfeito.server");
+    await registrarCobrancaDivergente(pix.shop_id, pix.id, {
+      esperado: pix.amount_cents,
+      recebido: charge.value ?? null,
+    });
+    return "divergente";
+  }
+  return { ...charge, status: status as SituacaoNaWoovi };
 }
 
 /**
@@ -344,54 +383,23 @@ async function encerrarRegistro(id: string): Promise<void> {
  * true = não pode mais ser pago sem registro.
  */
 async function invalidarUmQr(
-  l: { gateway_charge_id: string | null; correlation_id: string | null },
-  ref: string,
-  appId: string,
+  l: PixConsultado & { expires_at: string | null; created_at: string },
   limite: number,
 ): Promise<boolean> {
-  const url = (id: string) => `https://api.woovi.com/api/v1/charge/${encodeURIComponent(id)}`;
-  const consultar = async (id: string) => {
-    const res = await fetch(url(id), {
-      headers: { Authorization: appId },
-      signal: AbortSignal.timeout(tempoRestante(limite, 8000)),
-    });
-    if (res.status === 404) return { inexistente: true as const };
-    if (!res.ok) return null;
-    const charge = ((await res.json().catch(() => null)) as WooviChargeResponse | null)?.charge;
-    return { inexistente: false as const, charge };
-  };
-  let estado = await consultar(ref);
-  // o id gravado pode não ser o que a Woovi aceita: confirma pelo correlationID
-  // id que a Woovi reconhece (o gravado pode não ser): é com ele que se apaga
-  let idValido = ref;
-  if (estado?.inexistente && l.correlation_id && l.correlation_id !== ref) {
-    estado = await consultar(l.correlation_id);
-    idValido = l.correlation_id;
-  }
-  if (!estado) return false;
-  if (estado.inexistente) return true;
-  const s = (estado.charge?.status ?? "").toUpperCase();
-  if (s === "COMPLETED") {
-    // pelo correlationID (sempre gravado por nós): o id da Woovi gravado pode
-    // ser justamente o que ela não reconhece
-    const r = await applyWooviWebhook(
-      {
-        correlationID: l.correlation_id ?? undefined,
-        chargeID: l.correlation_id ? undefined : (l.gateway_charge_id ?? undefined),
-        status: s,
-        paidAt: estado.charge?.paidAt,
-      },
-      // já estamos invalidando: não dispara outra invalidação (sem recursão)
-      { semInvalidar: true, limite },
-    );
+  const cobranca = await consultarNaWoovi(l, Math.min(limite, Date.now() + 8000));
+  if (cobranca === "inexistente") return true;
+  // o que não confere só deixa de prender a loja quando ninguém mais pode pagar o QR
+  if (cobranca === "divergente") return pareceVencido(l);
+  if (cobranca.status === "COMPLETED") {
+    // já estamos invalidando: não dispara outra invalidação (sem recursão)
+    const r = await aplicarRespostaDaWoovi(l.id, cobranca, { semInvalidar: true });
     // só está resolvido se a linha local foi achada (pagamento registrado)
-    return r.reason !== "unknown_charge" && r.reason !== "missing_identifier";
+    return r.reason !== "unknown_charge";
   }
-  if (s === "EXPIRED" || s === "FAILED" || s === "REFUNDED") return true;
-  if (s !== "ACTIVE") return false;
-  const del = await fetch(url(idValido), {
+  if (cobranca.status !== "ACTIVE") return true;
+  const del = await fetch(enderecoNaWoovi(l.correlation_id), {
     method: "DELETE",
-    headers: { Authorization: appId },
+    headers: { Authorization: wooviConfig().appId },
     signal: AbortSignal.timeout(tempoRestante(limite, 8000)),
   });
   return del.ok;
@@ -400,7 +408,7 @@ async function invalidarUmQr(
 export async function invalidarQrsSubstituidos(shopId?: string): Promise<number> {
   let consulta = supabaseAdmin
     .from("pix_charges")
-    .select("id, shop_id, correlation_id, gateway_charge_id, expires_at, created_at")
+    .select("id, shop_id, correlation_id, amount_cents, expires_at, created_at")
     .eq("invalidar_na_woovi", true);
   if (shopId) consulta = consulta.eq("shop_id", shopId);
   // no checkout de uma loja, lote curto (a requisição do cliente espera);
@@ -409,22 +417,8 @@ export async function invalidarQrsSubstituidos(shopId?: string): Promise<number>
   // as menos tentadas primeiro (quem falha vai para o fim)
   const { data, error } = await consulta.order("updated_at", { ascending: true }).limit(LOTE);
   if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
-  const linhas = (data ?? []) as unknown as Array<{
-    id: string;
-    correlation_id: string | null;
-    gateway_charge_id: string | null;
-    expires_at: string | null;
-    created_at: string | null;
-  }>;
+  const linhas = data ?? [];
   if (!linhas.length) return 0;
-  // sem a Woovi configurada não dá para apagar — mas o bloqueio tem prazo: o
-  // QR só bloqueia enquanto ainda pode ser pago (ver jaNaoPagavel)
-  let appId: string | null = null;
-  try {
-    appId = wooviConfig().appId;
-  } catch {
-    appId = null;
-  }
   let restam = 0;
   // orçamento de tempo: no checkout a pessoa espera; na varredura, o cron.
   // O que não couber continua marcado (e bloqueando) para a próxima vez.
@@ -434,19 +428,14 @@ export async function invalidarQrsSubstituidos(shopId?: string): Promise<number>
       restam += linhas.length - n;
       break;
     }
-    // nosso correlationID primeiro: sempre gravado e aceito pela Woovi (o id
-    // dela gravado pode não ser o que a consulta aceita)
-    const ref = l.correlation_id ?? l.gateway_charge_id;
     // só a Woovi libera um QR substituído: sem a Woovi configurada ele segue
     // marcado (e bloqueando) — a liberação manual, depois de conferir no painel
     // da Woovi, é zerar invalidar_na_woovi da linha
     let resolvido = false;
-    if (!resolvido && ref && appId) {
-      try {
-        resolvido = await invalidarUmQr(l, ref, appId, limite);
-      } catch {
-        resolvido = false;
-      }
+    try {
+      resolvido = await invalidarUmQr(l, limite);
+    } catch {
+      resolvido = false;
     }
     if (resolvido) {
       const { error: erroMarca } = await supabaseAdmin
@@ -517,6 +506,8 @@ async function pixPendenteDaLoja(shopId: string): Promise<PixPendente | null> {
   // sem QR (resposta perdida) ou aparentemente vencido: só a Woovi decide
   const estado = await confirmarPelaWoovi(linha);
   if (estado === "paid") throw new Error("PIX_JA_PAGO");
+  // não confere e já perdeu a validade: a plataforma foi avisada, e a loja pode pagar por outro meio
+  if (estado === "divergente" && pareceVencido(linha)) return null;
   const depois = await ler();
   if (depois && !depois.br_code) throw new Error("PIX_EM_CRIACAO");
   // a conferência pode ter gravado "pago" e a ativação falhado depois: a
@@ -531,8 +522,8 @@ async function pixPendenteDaLoja(shopId: string): Promise<PixPendente | null> {
 }
 
 type PixRegistro = PixPendente & {
-  shop_id?: string;
-  correlation_id?: string;
+  shop_id: string;
+  correlation_id: string;
   created_at?: string;
 };
 
@@ -554,61 +545,22 @@ function pareceVencido(l: { expires_at: string | null; created_at?: string }): b
  * Registro recente nascido de resposta incerta fica (a Woovi pode ainda não
  * enxergar a cobrança) — não encerra antes de 10 min. true = encerrou.
  */
-async function cobrancaInexistente(
-  l: {
-    id: string;
-    br_code?: string | null;
-    shop_id?: string;
-    created_at?: string;
-    correlation_id?: string | null;
-    gateway_charge_id?: string | null;
-  },
-  limite = Infinity,
-): Promise<boolean> {
+async function cobrancaInexistente(l: {
+  id: string;
+  br_code?: string | null;
+  shop_id: string;
+  created_at?: string;
+}): Promise<boolean> {
   // um 404 pode ser atraso de propagação na Woovi: nada é encerrado antes de
   // 1 h, com ou sem QR gravado (sem QR, o cliente nunca recebeu o código Pix:
-  // a tela só mostra o QR depois de gravá-lo), e sempre confirmando também pelo
-  // correlationID (o id gravado pode ser outro)
+  // a tela só mostra o QR depois de gravá-lo)
   if (criadoHaMenosDe(l, 60 * 60 * 1000)) return false;
-  // o id gravado pode não ser o que a Woovi aceita: confirma SEMPRE pelo
-  // correlationID (com ou sem QR gravado) e aplica o estado real se ela achar
-  if (l.gateway_charge_id && l.correlation_id && l.gateway_charge_id !== l.correlation_id) {
-    try {
-      const res = await fetch(
-        `https://api.woovi.com/api/v1/charge/${encodeURIComponent(l.correlation_id)}`,
-        {
-          headers: { Authorization: wooviConfig().appId },
-          signal: AbortSignal.timeout(tempoRestante(limite, 8000)),
-        },
-      );
-      if (res.status !== 404) {
-        if (res.ok) {
-          const charge = ((await res.json().catch(() => null)) as WooviChargeResponse | null)
-            ?.charge;
-          const st = (charge?.status ?? "").toUpperCase();
-          if (st === "ACTIVE") await aplicarAtivoDaWoovi(l, charge, l.correlation_id);
-          else if (["COMPLETED", "EXPIRED", "FAILED", "REFUNDED"].includes(st)) {
-            await applyWooviWebhook({
-              correlationID: l.correlation_id,
-              status: st,
-              paidAt: charge?.paidAt,
-            });
-          }
-        }
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
   if (l.br_code) {
     logger.error("[quest.billing] Woovi não conhece um Pix com QR: encerrado", { id: l.id });
   }
   await encerrarRegistro(l.id);
-  if (l.shop_id) {
-    const { liberarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
-    await liberarMeio(l.shop_id, l.id);
-  }
+  const { liberarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
+  await liberarMeio(l.shop_id, l.id);
   return true;
 }
 
@@ -642,15 +594,14 @@ async function estenderReservaDoPix(
 
 async function aplicarAtivoDaWoovi(
   l: { id: string; br_code?: string | null; shop_id?: string },
-  charge: NonNullable<WooviChargeResponse["charge"]> | undefined,
-  ref: string,
+  charge: CobrancaDaWoovi,
 ): Promise<void> {
-  if (!l.br_code && charge?.brCode) {
+  if (!l.br_code && charge.brCode) {
     // a cobrança existe e ainda vale: grava o QR que se perdeu
     const { error: erroQr } = await supabaseAdmin
       .from("pix_charges")
       .update({
-        gateway_charge_id: charge.globalID ?? charge.correlationID ?? charge.id ?? ref,
+        gateway_charge_id: charge.globalID ?? charge.correlationID,
         br_code: charge.brCode,
         qr_code_image: charge.qrCodeImage ?? null,
         expires_at: new Date(vencimentoDaCobranca(charge)).toISOString(),
@@ -668,7 +619,7 @@ async function aplicarAtivoDaWoovi(
     // ainda vale na Woovi: o vencimento local estava atrasado — usa o dela
     // (expiresDate; na falta, expiresIn). Sem vencimento novo (ou com data já
     // passada, contraditória com ACTIVE), vale por mais 1 h e é reconferido
-    const vence = Math.max(vencimentoDaCobranca(charge ?? {}), Date.now() + 60 * 60 * 1000);
+    const vence = Math.max(vencimentoDaCobranca(charge), Date.now() + 60 * 60 * 1000);
     if (Number.isFinite(vence) && vence > Date.now()) {
       const { error: erroVence } = await supabaseAdmin
         .from("pix_charges")
@@ -691,43 +642,22 @@ async function aplicarAtivoDaWoovi(
  * - 404: a cobrança não existe no provedor → encerra o registro e libera o meio;
  * - ativa sem QR gravado (resposta perdida) → grava o QR;
  * - qualquer falha → mantém pendente (bloqueando), com alerta.
- * Devolve o status local resultante, ou null se nada mudou.
+ * Devolve o status local resultante, "divergente" se a resposta não é deste Pix, ou null se nada mudou.
  */
 async function confirmarPelaWoovi(l: PixRegistro): Promise<string | null> {
-  // nosso correlationID primeiro (sempre gravado e aceito pela Woovi)
-  const ref = l.correlation_id ?? l.gateway_charge_id;
-  if (!ref) return null;
   try {
-    const { appId } = wooviConfig();
-    const res = await fetch(`https://api.woovi.com/api/v1/charge/${encodeURIComponent(ref)}`, {
-      headers: { Authorization: appId },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (res.status === 404) return (await cobrancaInexistente(l)) ? "cancelled" : null;
-    if (!res.ok) {
-      logger.error("[quest.billing] Woovi não confirmou um Pix pendente", { status: res.status });
-      return null;
-    }
-    const data = (await res.json().catch(() => null)) as WooviChargeResponse | null;
-    const charge = data?.charge;
-    const status = charge?.status?.toUpperCase();
-    if (!status || !["COMPLETED", "ACTIVE", "EXPIRED", "FAILED", "REFUNDED"].includes(status)) {
-      return null;
-    }
-    if (status === "ACTIVE") {
-      await aplicarAtivoDaWoovi(l, charge, ref);
+    const cobranca = await consultarNaWoovi(l);
+    if (cobranca === "divergente") return cobranca;
+    if (cobranca === "inexistente") return (await cobrancaInexistente(l)) ? "cancelled" : null;
+    if (cobranca.status === "ACTIVE") {
+      await aplicarAtivoDaWoovi(l, cobranca);
       return "pending";
     }
     // o que vale é a resposta da Woovi: se a gravação local falhar, o webhook
     // ou a varredura de reconciliação aplicam depois — mas esta chamada já sabe
     // o estado real (ex.: pago) e não pode tratar a loja como "sem pendência"
     try {
-      await applyWooviWebhook({
-        correlationID: l.correlation_id ?? undefined,
-        chargeID: l.correlation_id ? undefined : (l.gateway_charge_id ?? undefined),
-        status,
-        paidAt: charge?.paidAt,
-      });
+      await aplicarRespostaDaWoovi(l.id, cobranca);
     } catch {
       // sem gravar, o estado local (plano, "Pix em dia") ainda não reflete o
       // pagamento: devolver "pago" liberaria a Stripe com o plano desatualizado.
@@ -736,7 +666,7 @@ async function confirmarPelaWoovi(l: PixRegistro): Promise<string | null> {
       logger.error("[quest.billing] Woovi confirmou o Pix mas a gravação local falhou");
       return null;
     }
-    return mapWooviStatus(status);
+    return SITUACAO_DA_WOOVI[cobranca.status];
   } catch {
     logger.error("[quest.billing] não confirmou na Woovi um Pix pendente");
     return null;
@@ -785,65 +715,53 @@ function paidAtValido(paidAt: string | undefined): string | null {
   if (Number.isFinite(t) && t <= Date.now() + 5 * 60 * 1000) return new Date(t).toISOString();
   return null;
 }
-async function dataDoPagamento(
-  payload: {
-    paidAt?: string;
-    chargeID?: string;
-    correlationID?: string;
-  },
-  limite = Infinity,
-): Promise<{ em: string; confirmada: boolean }> {
-  const direto = paidAtValido(payload.paidAt);
-  if (direto) return { em: direto, confirmada: true };
-  // o evento não trouxe a data: pergunta à Woovi antes de usar o relógio local
-  // nosso correlationID primeiro (sempre gravado e aceito pela Woovi)
-  const ref = payload.correlationID ?? payload.chargeID;
-  if (ref) {
-    try {
-      const res = await fetch(`https://api.woovi.com/api/v1/charge/${encodeURIComponent(ref)}`, {
-        headers: { Authorization: wooviConfig().appId },
-        signal: AbortSignal.timeout(tempoRestante(limite, 10000)),
-      });
-      if (res.ok) {
-        const pa = ((await res.json().catch(() => null)) as WooviChargeResponse | null)?.charge
-          ?.paidAt;
-        const v = paidAtValido(pa);
-        if (v) return { em: v, confirmada: true };
-      }
-    } catch {
-      // cai no relógio local, marcado como não confirmado
-    }
-  }
+function dataDoPagamento(paidAt: string | undefined): { em: string; confirmada: boolean } {
+  const em = paidAtValido(paidAt);
+  if (em) return { em, confirmada: true };
   logger.error("[quest.billing] Pix pago sem data da Woovi: usando o horário do processamento");
   return { em: new Date().toISOString(), confirmada: false };
 }
 
-/** Aplica uma atualização de status vinda do webhook Woovi (autenticado). */
-export async function applyWooviWebhook(
-  payload: {
-    correlationID?: string;
-    chargeID?: string;
-    status?: string;
-    /** quando a Woovi diz que foi pago (data econômica do pagamento) */
-    paidAt?: string;
-  },
-  opcoes: { semInvalidar?: boolean; limite?: number } = {},
-): Promise<{ applied: boolean; reason?: string }> {
-  const status = mapWooviStatus(payload.status);
+/** O aviso da Woovi só diz qual Pix conferir: a situação, o valor e a data saem da consulta. */
+export async function applyWooviWebhook(aviso: {
+  correlationID?: string;
+  chargeID?: string;
+}): Promise<{ applied: boolean; reason?: string; situacao?: SituacaoNaWoovi }> {
   const base = supabaseAdmin
+    .from("pix_charges")
+    .select("id, shop_id, correlation_id, amount_cents")
+    .order("created_at", { ascending: true })
+    .limit(1);
+  const selector = aviso.correlationID
+    ? base.eq("correlation_id", aviso.correlationID)
+    : aviso.chargeID
+      ? base.eq("gateway_charge_id", aviso.chargeID)
+      : null;
+  if (!selector) return { applied: false, reason: "missing_identifier" };
+  const { data, error } = await selector;
+  if (error) throw new Error("PIX_CHARGE_LOOKUP_FAILED");
+  const pix = data[0];
+  if (!pix) return { applied: false, reason: "unknown_charge" };
+  const cobranca = await consultarNaWoovi(pix);
+  if (cobranca === "inexistente") return { applied: false, reason: "inexistente_na_woovi" };
+  if (cobranca === "divergente") return { applied: false, reason: "cobranca_divergente" };
+  return { ...(await aplicarRespostaDaWoovi(pix.id, cobranca)), situacao: cobranca.status };
+}
+
+/** Aplica ao Pix a situação que a Woovi respondeu (consultarNaWoovi ou a lista de devoluções). */
+async function aplicarRespostaDaWoovi(
+  id: string,
+  resposta: { status: SituacaoNaWoovi; paidAt?: string },
+  opcoes: { semInvalidar?: boolean } = {},
+): Promise<{ applied: boolean; reason?: string }> {
+  const status = SITUACAO_DA_WOOVI[resposta.status];
+  const { data: rows, error: lookupError } = await supabaseAdmin
     .from("pix_charges")
     .select(
       "id, status, shop_id, plan_code, paid_at, ativado_em, paid_at_confirmado, ativacao_resultado",
     )
+    .eq("id", id)
     .limit(1);
-  const selector = payload.correlationID
-    ? base.eq("correlation_id", payload.correlationID)
-    : payload.chargeID
-      ? base.eq("gateway_charge_id", payload.chargeID)
-      : null;
-  if (!selector) return { applied: false, reason: "missing_identifier" };
-
-  const { data: rows, error: lookupError } = await selector;
   if (lookupError) throw new Error("PIX_CHARGE_LOOKUP_FAILED");
   const existing = (rows ?? [])[0] as unknown as
     | {
@@ -868,11 +786,7 @@ export async function applyWooviWebhook(
     // pago mas a ativação falhou antes: tenta de novo (idempotente por paid_at)
     // data provisória (relógio local) corrigida pela data real da Woovi ANTES
     // da ativação definitiva; depois de ativado, só registra a divergência
-    let real = status === "paid" ? paidAtValido(payload.paidAt) : null;
-    if (!real && status === "paid" && !existing.paid_at_confirmado && !existing.ativado_em) {
-      const d = await dataDoPagamento(payload, opcoes.limite);
-      if (d.confirmada) real = d.em;
-    }
+    const real = status === "paid" ? paidAtValido(resposta.paidAt) : null;
     if (real && !existing.paid_at_confirmado && real !== existing.paid_at) {
       if (!existing.ativado_em) {
         const { data: corrigiu, error: erroData } = await supabaseAdmin
@@ -946,7 +860,7 @@ export async function applyWooviWebhook(
     return { applied: false, reason: "transicao_ignorada" };
   }
 
-  const pago = status === "paid" ? await dataDoPagamento(payload, opcoes.limite) : null;
+  const pago = status === "paid" ? dataDoPagamento(resposta.paidAt) : null;
   const pagoEm = pago?.em ?? null;
   const { data: updatedCharge, error: chargeErr } = await supabaseAdmin
     .from("pix_charges")
@@ -1489,13 +1403,12 @@ const ESTORNO_EM_PARALELO = 5;
 export async function conferirEstornoDoPix(id: string): Promise<SituacaoDoEstorno> {
   const { data: pix, error } = await supabaseAdmin
     .from("pix_charges")
-    .select("correlation_id, gateway_charge_id, amount_cents")
+    .select("correlation_id, amount_cents")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error("PIX_CHARGE_LOOKUP_FAILED");
-  const ref = pix?.correlation_id ?? pix?.gateway_charge_id;
-  if (!pix || !ref) return "nenhum";
-  const res = await fetch(`https://api.woovi.com/api/v1/charge/${encodeURIComponent(ref)}/refund`, {
+  if (!pix) return "nenhum";
+  const res = await fetch(`${enderecoNaWoovi(pix.correlation_id)}/refund`, {
     headers: { Authorization: wooviConfig().appId },
     signal: AbortSignal.timeout(10_000),
   });
@@ -1511,11 +1424,7 @@ export async function conferirEstornoDoPix(id: string): Promise<SituacaoDoEstorn
       .reduce((t, d) => t + (d.value ?? 0), 0);
   const devolvido = soma(["CONFIRMED"]);
   if (devolvido >= pix.amount_cents) {
-    await applyWooviWebhook({
-      correlationID: pix.correlation_id ?? undefined,
-      chargeID: pix.correlation_id ? undefined : (pix.gateway_charge_id ?? undefined),
-      status: "REFUNDED",
-    });
+    await aplicarRespostaDaWoovi(id, { status: "REFUNDED" });
     return "total";
   }
   if (devolvido + soma(["IN_PROCESSING", "PROCESSING"]) >= pix.amount_cents) return "em_andamento";
@@ -1609,7 +1518,7 @@ export async function reconcilePendingPixCharges(): Promise<{
   /** A invalidação nem rodou (leitura do banco falhou). */
   invalidacaoFalhou: boolean;
 }> {
-  const { appId } = wooviConfig();
+  wooviConfig();
   // orçamento de tempo da rotina INTEIRA (invalidação, pendências e retomadas):
   // a rota de cron não pode estourar o tempo da plataforma; o que sobrar fica
   // para a próxima execução
@@ -1630,62 +1539,28 @@ export async function reconcilePendingPixCharges(): Promise<{
   // antigas primeiro; 404 encerra e libera, e o lote anda a cada execução.
   const { data: pending, error: pendingError } = await supabaseAdmin
     .from("pix_charges")
-    .select("id, shop_id, br_code, created_at, correlation_id, gateway_charge_id")
+    .select("id, shop_id, br_code, created_at, correlation_id, amount_cents")
     .eq("status", "pending")
     .order("updated_at", { ascending: true })
     .limit(200);
   if (pendingError) throw new Error("PIX_RECONCILE_QUERY_FAILED");
 
-  const rows = (pending ?? []) as Array<{
-    id: string;
-    shop_id?: string;
-    br_code?: string | null;
-    created_at?: string;
-    correlation_id: string | null;
-    gateway_charge_id: string | null;
-  }>;
+  const rows = pending ?? [];
 
   let updated = 0;
   let failed = 0;
   for (const row of rows) {
     if (Date.now() + 2000 > limite) break;
-    // nosso correlationID primeiro (sempre gravado e aceito pela Woovi)
-    const ref = row.correlation_id ?? row.gateway_charge_id;
-    if (!ref) {
-      failed++;
-      continue;
-    }
     try {
-      const res = await fetch(`https://api.woovi.com/api/v1/charge/${encodeURIComponent(ref)}`, {
-        headers: { Authorization: appId },
-        signal: AbortSignal.timeout(tempoRestante(limite, 15000)),
-      });
-      if (res.status === 404) {
-        if (await cobrancaInexistente(row, limite)) updated++;
+      const cobranca = await consultarNaWoovi(row, limite);
+      if (cobranca === "divergente") throw new Error("PIX_WOOVI_NAO_CONFERIDO");
+      if (cobranca === "inexistente") {
+        if (await cobrancaInexistente(row)) updated++;
         continue;
       }
-      if (!res.ok) throw new Error("PIX_RECONCILE_PROVIDER_FAILED");
-      const data = (await res.json().catch(() => null)) as WooviChargeResponse | null;
-      const status = data?.charge?.status;
-      if (
-        !status ||
-        !["COMPLETED", "ACTIVE", "EXPIRED", "FAILED", "REFUNDED"].includes(status.toUpperCase())
-      ) {
-        throw new Error("PIX_RECONCILE_PROVIDER_RESPONSE_INVALID");
-      }
-      if (status.toUpperCase() === "ACTIVE") {
-        // ainda vale: vencimento e reserva pelo da Woovi (mesmo caminho da conferência)
-        await aplicarAtivoDaWoovi(row, data?.charge, ref);
-      }
-      const applied = await applyWooviWebhook(
-        {
-          correlationID: row.correlation_id ?? undefined,
-          chargeID: row.correlation_id ? undefined : (row.gateway_charge_id ?? undefined),
-          status,
-          paidAt: data?.charge?.paidAt,
-        },
-        { limite },
-      );
+      // ainda vale: vencimento e reserva pelo da Woovi (mesmo caminho da conferência)
+      if (cobranca.status === "ACTIVE") await aplicarAtivoDaWoovi(row, cobranca);
+      const applied = await aplicarRespostaDaWoovi(row.id, cobranca);
       if (applied.applied) updated++;
       else if (applied.reason !== "no_change") failed++;
       if (!applied.applied) {

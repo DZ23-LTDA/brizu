@@ -882,8 +882,11 @@ describe("Pix devolvido", () => {
         }),
       ],
     });
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ charge: { correlationID: "dz23-a", status: "COMPLETED", value: 9900 } }),
+    );
     const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "dz23-a", status: "COMPLETED" });
+    await applyWooviWebhook({ correlationID: "dz23-a" });
     expect(loja().plan_expires_at).toBe(em(-60));
     expect(cobrancaPix("a").status).toBe("refunded");
   });

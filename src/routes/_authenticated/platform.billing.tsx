@@ -51,6 +51,7 @@ const MOTIVO_DO_DESFEITO: Record<string, string> = {
   contestacao_perdida: "Contestação perdida",
   pix_estornado: "Pix devolvido por inteiro",
   perda_de_periodo_anterior: "Contestação perdida de um período anterior",
+  pix_divergente: "Pix que não confere com a Woovi",
 };
 
 function fmtCents(c: number) {
@@ -252,7 +253,7 @@ function BillingPage() {
                     {MOTIVO_DO_DESFEITO[d.motivo] ?? d.motivo}
                     {d.semPlano ? " · sem plano agora" : " · com plano agora"}
                   </div>
-                  {d.perda && <div>{d.perda}</div>}
+                  {d.detalhe && <div>{d.detalhe}</div>}
                   {d.cancelamentoPendente && (
                     <div role="alert" className="break-words text-destructive">
                       A Stripe não confirmou o cancelamento de <code>{d.assinatura}</code>, e o

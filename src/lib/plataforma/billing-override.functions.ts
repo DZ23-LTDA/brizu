@@ -76,7 +76,7 @@ export const listPlanosDesfeitos = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { REGISTRO_DO_DESFEITO, textoDaPerda } =
+    const { REGISTRO_DO_DESFEITO, textoDaDivergencia, textoDaPerda } =
       await import("@/lib/financeiro/billing/aviso-pagamento-desfeito.server");
     const { data, error } = await supabaseAdmin
       .from("payment_provider_events")
@@ -99,14 +99,21 @@ export const listPlanosDesfeitos = createServerFn({ method: "GET" })
     return {
       items: data.map((e) => {
         const loja = e.shop_id ? porId.get(e.shop_id) : undefined;
-        const { perda } = e.raw_payload as { perda?: Parameters<typeof textoDaPerda>[0] };
+        const { perda, divergencia } = e.raw_payload as {
+          perda?: Parameters<typeof textoDaPerda>[0];
+          divergencia?: Parameters<typeof textoDaDivergencia>[0];
+        };
         return {
           id: e.id,
           shopId: loja?.id ?? null,
           loja: loja?.name ?? null,
           semPlano: !!loja && ["unpaid", "canceled"].includes(loja.plan_status),
           motivo: e.event_type ?? "",
-          perda: perda ? textoDaPerda(perda) : null,
+          detalhe: perda
+            ? textoDaPerda(perda)
+            : divergencia
+              ? textoDaDivergencia(divergencia)
+              : null,
           assinatura: e.event_id.split(":")[0]!,
           cancelamentoPendente: e.processing_status === "failed",
           erro: e.processing_error,

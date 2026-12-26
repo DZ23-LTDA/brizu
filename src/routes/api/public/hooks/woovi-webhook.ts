@@ -2,8 +2,8 @@
  * Webhook Woovi/OpenPix (§16) — hardening Quest:
  * - Autenticação por Bearer WOOVI_WEBHOOK_AUTHORIZATION (timing-safe).
  * - Rate limit, dedup por (charge, status) e audit de rejeições.
- * - Status de cobrança PIX só muda por aqui ou pela reconciliação — nunca
- *   pelo retorno do browser.
+ * - O aviso só dispara a consulta: a situação, o valor e a data do Pix saem
+ *   da resposta da Woovi, nunca do corpo do aviso nem do retorno do browser.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -165,7 +165,6 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
           correlationID?: string;
           chargeID?: string;
           status?: string;
-          paidAt?: string;
         };
         if ((raw as { evento?: string }).evento === "teste_webhook") {
           return new Response("OK", { status: 200 });
@@ -284,8 +283,6 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
           const result = await billing.applyWooviWebhook({
             correlationID: charge.correlationID,
             chargeID: charge.chargeID,
-            status: charge.status,
-            paidAt: typeof charge.paidAt === "string" ? charge.paidAt : undefined,
           });
           const { error: auditErr } = await supabaseAdmin
             .from("payment_provider_events")
@@ -301,6 +298,17 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
               eventRef,
               erro: auditErr.message,
             });
+          }
+          const avisada = (charge.status ?? "").toUpperCase();
+          const naoConfere = result.reason === "cobranca_divergente";
+          if (naoConfere || (result.situacao && result.situacao !== avisada)) {
+            // a chave é da situação avisada, e a Woovi disse outra: concluir calaria o aviso verdadeiro que vier depois
+            await devolverClaim("aviso_diferente_da_consulta");
+            // aviso de fim com a cobrança ainda aberta pode ser só atraso da consulta: a Woovi tenta de novo
+            const atraso = result.situacao === "ACTIVE" && avisada !== "";
+            return atraso
+              ? new Response("Retry", { status: 500 })
+              : new Response("OK", { status: 200 });
           }
           if (!result.applied) {
             logger.warn("[woovi-webhook] update skipped", {

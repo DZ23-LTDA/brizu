@@ -19,6 +19,12 @@ const inseridos: Linha[] = [];
 const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
 
 function construtor(tabela: string) {
+  // colunas NOT NULL do banco que a maioria dos cenários não precisa dizer
+  if (tabela === "pix_charges")
+    for (const l of tabelas[tabela] ?? []) {
+      l["correlation_id"] ??= `c-${l["id"]}`;
+      l["amount_cents"] ??= 9900;
+    }
   let linhas = [...(tabelas[tabela] ?? [])];
   let resultado: { data: unknown; error: unknown } | null = null;
   let inserido: Linha | null = null;
@@ -163,7 +169,7 @@ beforeEach(() => {
   apagadosWoovi = 0;
   process.env["CHECKOUT_GATEWAY"] = "woovi";
   process.env["WOOVI_APP_ID"] = "app-teste";
-  globalThis.fetch = (async (_u: unknown, init?: RequestInit) => {
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     if (init?.method === "POST") {
       chamadasWoovi++;
       return respostaPost();
@@ -173,7 +179,12 @@ beforeEach(() => {
       return respostaDelete();
     }
     consultasWoovi++;
-    return respostaGet();
+    const resposta = respostaGet();
+    if (!resposta.ok) return resposta;
+    // a Woovi devolve o código consultado e o valor cobrado
+    const { charge } = (await resposta.json()) as { charge: Linha };
+    const correlationID = decodeURIComponent(String(url).split("/").pop()!);
+    return Response.json({ charge: { correlationID, value: 9900, ...charge } });
   }) as typeof fetch;
 });
 afterEach(() => {
@@ -181,6 +192,13 @@ afterEach(() => {
   delete process.env["CHECKOUT_GATEWAY"];
   delete process.env["WOOVI_APP_ID"];
 });
+
+/** Aviso da Woovi sobre um Pix que ela confirma nesta situação. */
+async function avisoConfirmado(correlationID: string, status: string, paidAt?: string) {
+  respostaGet = () => Response.json({ charge: { status, paidAt } });
+  const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
+  return applyWooviWebhook({ correlationID });
+}
 
 const futuro = () => new Date(Date.now() + 3600_000).toISOString();
 const antigo = () => new Date(Date.now() - 3 * 3600_000).toISOString();
@@ -221,11 +239,10 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: "2026-11-25T10:00:00Z",
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    expect(await applyWooviWebhook({ correlationID: "c9", status: "ACTIVE" })).toMatchObject({
+    expect(await avisoConfirmado("c9", "ACTIVE")).toMatchObject({
       applied: false,
     });
-    expect(await applyWooviWebhook({ correlationID: "c9", status: "EXPIRED" })).toMatchObject({
+    expect(await avisoConfirmado("c9", "EXPIRED")).toMatchObject({
       applied: false,
       reason: "transicao_ignorada",
     });
@@ -245,8 +262,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    const r = await applyWooviWebhook({ correlationID: "c8", status: "COMPLETED" });
+    const r = await avisoConfirmado("c8", "COMPLETED");
     expect(r).toMatchObject({ applied: true, reason: "ativacao_retomada" });
     const gravacao = rpcs.find((c) => c.nome === "brizu_gravar_estado_assinatura");
     // vencimento a partir do pagamento (paid_at), não de "agora": repetir dá o mesmo valor
@@ -271,8 +287,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c9", status: "COMPLETED" });
+    await avisoConfirmado("c9", "COMPLETED");
     // nada concedido, e a loja não fica bloqueada para sempre: fila manual explícita
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
       ativacao_resultado: "plano_invalido_manual",
@@ -292,8 +307,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c10", status: "COMPLETED" });
+    await avisoConfirmado("c10", "COMPLETED");
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     // marcado com evidência: fila de tratamento manual
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
@@ -324,8 +338,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c12", status: "COMPLETED" });
+    await avisoConfirmado("c12", "COMPLETED");
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
       ativacao_resultado: "ja_coberto",
@@ -354,8 +367,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c13", status: "COMPLETED" });
+    await avisoConfirmado("c13", "COMPLETED");
     const gravacao = rpcs.find((c) => c.nome === "brizu_gravar_estado_assinatura");
     const fim = Date.parse(String(gravacao?.args["_fim_periodo"]));
     expect(Math.abs(fim - (vence + 31 * 86_400_000))).toBeLessThan(60_000);
@@ -478,10 +490,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await expect(applyWooviWebhook({ correlationID: "c30", status: "COMPLETED" })).rejects.toThrow(
-      "PIX_ATIVACAO_EM_ANDAMENTO",
-    );
+    await expect(avisoConfirmado("c30", "COMPLETED")).rejects.toThrow("PIX_ATIVACAO_EM_ANDAMENTO");
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.some((u) => "ativado_em" in u)).toBe(false);
   });
@@ -499,10 +508,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await expect(
-      applyWooviWebhook({ correlationID: "c31", status: "COMPLETED" }),
-    ).rejects.toThrow();
+    await expect(avisoConfirmado("c31", "COMPLETED")).rejects.toThrow();
     const tomou = rpcs.find((c) => c.nome === "brizu_tomar_ativacao_pix");
     const soltou = rpcs.find((c) => c.nome === "brizu_soltar_ativacao_pix");
     expect(soltou?.args["_dono"]).toBe(tomou?.args["_dono"]);
@@ -521,10 +527,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await expect(applyWooviWebhook({ correlationID: "c40", status: "COMPLETED" })).rejects.toThrow(
-      "PIX_ATIVACAO_EM_ANDAMENTO",
-    );
+    await expect(avisoConfirmado("c40", "COMPLETED")).rejects.toThrow("PIX_ATIVACAO_EM_ANDAMENTO");
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.some((u) => "ativado_em" in u)).toBe(false);
   });
@@ -541,8 +544,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c41", status: "COMPLETED", paidAt: pagoEm });
+    await avisoConfirmado("c41", "COMPLETED", pagoEm);
     expect(atualizados.find((u) => u["status"] === "paid")?.["paid_at"]).toBe(pagoEm);
   });
 
@@ -567,8 +569,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c42", status: "COMPLETED" });
+    await avisoConfirmado("c42", "COMPLETED");
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
       ativacao_resultado: "duplicado_manual",
     });
@@ -595,8 +596,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c44", status: "COMPLETED" });
+    await avisoConfirmado("c44", "COMPLETED");
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
       ativacao_resultado: "conferir_manual",
     });
@@ -640,10 +640,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await expect(
-      applyWooviWebhook({ correlationID: "c50", status: "COMPLETED", paidAt: real }),
-    ).rejects.toThrow();
+    await expect(avisoConfirmado("c50", "COMPLETED", real)).rejects.toThrow();
     expect(tabelas["pix_charges"]?.[0]).toMatchObject({ paid_at: real, paid_at_confirmado: true });
   });
 
@@ -663,8 +660,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativacao_resultado: "conferir_manual",
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c70", status: "COMPLETED", paidAt: real });
+    await avisoConfirmado("c70", "COMPLETED", real);
     expect(tabelas["pix_charges"]?.[0]).toMatchObject({
       paid_at: real,
       paid_at_confirmado: true,
@@ -705,8 +701,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c24", status: "COMPLETED" });
+    await avisoConfirmado("c24", "COMPLETED");
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
       ativacao_resultado: "duplicado_manual",
@@ -756,8 +751,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
-    await applyWooviWebhook({ correlationID: "c11", status: "COMPLETED" });
+    await avisoConfirmado("c11", "COMPLETED");
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.some((u) => "ativado_em" in u)).toBe(true);
   });

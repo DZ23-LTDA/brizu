@@ -46,7 +46,7 @@ describe("Plataforma: pagamento do plano devolvido ou contestado", () => {
     loja: "Salão da Bia",
     semPlano: true,
     motivo: "estorno_total",
-    perda: null,
+    detalhe: null,
     assinatura: "sub_123",
     cancelamentoPendente: false,
     erro: null,
@@ -64,12 +64,12 @@ describe("Plataforma: pagamento do plano devolvido ou contestado", () => {
 
   it("perda de período anterior mostra valor e período, sem oferecer concessão a quem tem plano", async () => {
     presas.mockResolvedValue({ items: [] });
-    const perda = "R$ 99,00, período de 01/10/2026 a 01/11/2026";
+    const detalhe = "R$ 99,00, período de 01/10/2026 a 01/11/2026";
     desfeitos.mockResolvedValueOnce({
-      items: [{ ...caso, semPlano: false, motivo: "perda_de_periodo_anterior", perda }],
+      items: [{ ...caso, semPlano: false, motivo: "perda_de_periodo_anterior", detalhe }],
     });
     abrir();
-    expect(await screen.findByText(perda)).toBeTruthy();
+    expect(await screen.findByText(detalhe)).toBeTruthy();
     expect(screen.getByText(/período anterior · com plano agora/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Conceder plano a/ })).toBeNull();
   });
