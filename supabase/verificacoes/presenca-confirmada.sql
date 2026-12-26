@@ -126,7 +126,7 @@ RESET ROLE;
 DO $gravado$
 DECLARE obtido int[];
 BEGIN
-  SELECT array_agg(right(id::text, 4)::int ORDER BY 1) INTO obtido
+  SELECT array_agg(right(id::text, 4)::int ORDER BY right(id::text, 4)::int) INTO obtido
     FROM public.appointments
    WHERE shop_id IN (pg_temp.id(100), pg_temp.id(200)) AND client_confirmed_at IS NOT NULL;
   IF obtido IS DISTINCT FROM ARRAY[3001, 3005, 3007] THEN
