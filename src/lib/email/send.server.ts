@@ -76,6 +76,8 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
         ...(input.chaveDeIdempotencia ? { "Idempotency-Key": input.chaveDeIdempotencia } : {}),
       },
       body: JSON.stringify(body),
+      // com chave de repetição dá para desistir de esperar: a próxima tentativa não duplica
+      ...(input.chaveDeIdempotencia ? { signal: AbortSignal.timeout(10_000) } : {}),
     });
     const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     if (!res.ok) {

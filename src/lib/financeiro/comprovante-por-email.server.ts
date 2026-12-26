@@ -18,6 +18,8 @@ import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
 
 const POR_VEZ = 10;
+/** Teto da rodada: o que sobrar volta quando a reserva vencer (a rota não pode morrer no meio). */
+const TEMPO_DA_RODADA_MS = 20_000;
 
 type Mensagem = { to: string; from: string; subject: string; html: string; text: string };
 type Item = {
@@ -106,7 +108,12 @@ export async function enviarComprovantesPendentes() {
   });
   if (error || !Array.isArray(data)) throw new Error("receipt_email_queue_read_failed");
   const resumo = { enviados: 0, desistidos: 0, depois: 0 };
+  const limite = Date.now() + TEMPO_DA_RODADA_MS;
   for (const item of data as unknown as Item[]) {
+    if (Date.now() >= limite) {
+      resumo.depois++;
+      continue;
+    }
     try {
       const r = await enviarUm(item);
       if (r === "enviado") resumo.enviados++;

@@ -27,9 +27,8 @@ vi.mock("@/lib/config/ambiente.server", () => ({
 vi.mock("@/lib/link-do-horario.server", () => ({ criarLinkDoHorario: vi.fn() }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-const { enviarComprovantesPendentes } = await import(
-  "@/lib/financeiro/comprovante-por-email.server"
-);
+const { enviarComprovantesPendentes } =
+  await import("@/lib/financeiro/comprovante-por-email.server");
 
 const COMPROVANTE = {
   numero: "C0FFEE12",
@@ -62,6 +61,18 @@ beforeEach(() => {
 });
 
 describe("comprovante por e-mail", () => {
+  it("provedor lento: a rodada para no teto e o resto fica para a próxima", async () => {
+    const agora = vi.spyOn(Date, "now");
+    agora.mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(20_000);
+    estado.fila = [item(), item({ id: "f2" })];
+    await expect(enviarComprovantesPendentes()).resolves.toEqual({
+      enviados: 1,
+      desistidos: 0,
+      depois: 1,
+    });
+    agora.mockRestore();
+  });
+
   it("grava a mensagem, envia com a chave do item e marca enviado; sem descadastro nem link", async () => {
     await expect(enviarComprovantesPendentes()).resolves.toEqual({
       enviados: 1,
