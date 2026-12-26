@@ -2,7 +2,7 @@
 --   brizu_ficha_ler / brizu_ficha_gravar / brizu_ficha_sinais / brizu_ficha_config_*:
 --     dona, admin e gerente leem e gravam; a recepção só recebe "tem_alerta" (nunca o conteúdo, nem qual
 --     alerta) e nunca grava, mesmo com a leitura liberada pela dona; o profissional só dos clientes com
---     atendimento com ele (passado, ou nos próximos 7 dias; cancelado não conta; sai da loja = perde);
+--     atendimento com ele (últimos 90 dias, ou próximos 7; cancelado e falta não contam; sai da loja = perde);
 --     super_admin, conta de cliente, gente de outra loja e quem não tem papel recebem NAO_ENCONTRADO, iguais;
 --     anon não executa. Alertas são calculados no banco; validação recusa bloco que o ramo não tem,
 --     campo desconhecido, tipo errado, texto grande, versão desconhecida; toda leitura/gravação de conteúdo
@@ -51,16 +51,16 @@ DECLARE
   v_dona uuid := gen_random_uuid(); v_admin uuid := gen_random_uuid(); v_gerente uuid := gen_random_uuid();
   v_recep uuid := gen_random_uuid(); v_prof_hoje uuid := gen_random_uuid(); v_prof_sem uuid := gen_random_uuid();
   v_prof_cancel uuid := gen_random_uuid(); v_prof_6d uuid := gen_random_uuid(); v_prof_8d uuid := gen_random_uuid();
-  v_prof_passado uuid := gen_random_uuid(); v_super uuid := gen_random_uuid(); v_conta_cli uuid := gen_random_uuid();
+  v_prof_passado uuid := gen_random_uuid(); v_prof_89d uuid := gen_random_uuid(); v_prof_falta uuid := gen_random_uuid(); v_super uuid := gen_random_uuid(); v_conta_cli uuid := gen_random_uuid();
   v_dona_b uuid := gen_random_uuid(); v_dona_r uuid := gen_random_uuid(); v_solto uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_loja_r uuid; v_serv uuid; v_cli uuid; v_cli_b uuid; v_cli_arq uuid; v_cli_anon uuid;
-  v_cli_r uuid; v_versao_b uuid; v_p_hoje uuid; v_p_sem uuid; v_p_cancel uuid; v_p_6d uuid; v_p_8d uuid; v_p_passado uuid;
+  v_cli_r uuid; v_versao_b uuid; v_p_hoje uuid; v_p_sem uuid; v_p_cancel uuid; v_p_6d uuid; v_p_8d uuid; v_p_passado uuid; v_p_89d uuid; v_p_falta uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT x, 'prova-ficha-' || x || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_admin, v_gerente, v_recep, v_prof_hoje, v_prof_sem, v_prof_cancel, v_prof_6d,
-                      v_prof_8d, v_prof_passado, v_super, v_conta_cli, v_dona_b, v_dona_r, v_solto]) AS x;
+                      v_prof_8d, v_prof_passado, v_prof_89d, v_prof_falta, v_super, v_conta_cli, v_dona_b, v_dona_r, v_solto]) AS x;
   INSERT INTO public.profiles (id, full_name) VALUES (v_dona, 'Dona Prova'), (v_gerente, 'Gerente Prova')
     ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
   INSERT INTO public.user_roles (user_id, role) VALUES (v_super, 'super_admin');
@@ -81,33 +81,38 @@ BEGIN
     (v_loja, v_dona, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
     (v_loja, v_recep, 'reception'), (v_loja, v_prof_hoje, 'professional'), (v_loja, v_prof_sem, 'professional'),
     (v_loja, v_prof_cancel, 'professional'), (v_loja, v_prof_6d, 'professional'), (v_loja, v_prof_8d, 'professional'),
-    (v_loja, v_prof_passado, 'professional'), (v_loja_b, v_dona_b, 'owner'), (v_loja_r, v_dona_r, 'owner');
+    (v_loja, v_prof_passado, 'professional'), (v_loja, v_prof_89d, 'professional'),
+    (v_loja, v_prof_falta, 'professional'), (v_loja_b, v_dona_b, 'owner'), (v_loja_r, v_dona_r, 'owner');
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Hoje', v_prof_hoje, true) RETURNING id INTO v_p_hoje;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Sem', v_prof_sem, true) RETURNING id INTO v_p_sem;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Cancelado', v_prof_cancel, true) RETURNING id INTO v_p_cancel;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Seis dias', v_prof_6d, true) RETURNING id INTO v_p_6d;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Oito dias', v_prof_8d, true) RETURNING id INTO v_p_8d;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Passado', v_prof_passado, true) RETURNING id INTO v_p_passado;
+  INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, '89 dias', v_prof_89d, true) RETURNING id INTO v_p_89d;
+  INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Falta', v_prof_falta, true) RETURNING id INTO v_p_falta;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Limpeza', 80, 60) RETURNING id INTO v_serv;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (v_loja, 'Cliente A', '11900000501', v_conta_cli) RETURNING id INTO v_cli;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja_b, 'Cliente B', '11900000502') RETURNING id INTO v_cli_b;
   INSERT INTO public.clients (shop_id, name, phone, archived_at) VALUES (v_loja, 'Cliente arquivada', '11900000503', now()) RETURNING id INTO v_cli_arq;
   INSERT INTO public.clients (shop_id, name, phone, anonimizada_em) VALUES (v_loja, 'Cliente anonimizada', '11900000504', now()) RETURNING id INTO v_cli_anon;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja_r, 'Cliente R', '11900000505') RETURNING id INTO v_cli_r;
-  -- atendimentos da cliente A: hoje (v_p_hoje), cancelado (v_p_cancel), +6 dias, +8 dias, e -100 dias (passado)
+  -- atendimentos da cliente A: hoje (v_p_hoje), cancelado (v_p_cancel), +6 dias, +8 dias, -100 dias (passado), -89 dias e falta de ontem
   INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price) VALUES
     (v_loja, v_p_hoje, v_serv, v_cli, now() + interval '1 hour', now() + interval '2 hours', 'confirmed', 80),
     (v_loja, v_p_cancel, v_serv, v_cli, now() + interval '1 day', now() + interval '1 day 1 hour', 'canceled', 80),
     (v_loja, v_p_6d, v_serv, v_cli, now() + interval '6 days', now() + interval '6 days 1 hour', 'confirmed', 80),
     (v_loja, v_p_8d, v_serv, v_cli, now() + interval '8 days', now() + interval '8 days 1 hour', 'confirmed', 80),
-    (v_loja, v_p_passado, v_serv, v_cli, now() - interval '100 days', now() - interval '100 days' + interval '1 hour', 'completed', 80);
+    (v_loja, v_p_passado, v_serv, v_cli, now() - interval '100 days', now() - interval '100 days' + interval '1 hour', 'completed', 80),
+    (v_loja, v_p_89d, v_serv, v_cli, now() - interval '89 days', now() - interval '89 days' + interval '1 hour', 'completed', 80),
+    (v_loja, v_p_falta, v_serv, v_cli, now() - interval '1 day', now() - interval '1 day' + interval '1 hour', 'no_show', 80);
 
   INSERT INTO public.aesthetic_anamnesis (shop_id, client_id, answers) VALUES (v_loja_b, v_cli_b, '{}'::jsonb)
     RETURNING id INTO v_versao_b;
   INSERT INTO ids VALUES
     ('versao_b', v_versao_b), ('dona', v_dona), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('prof_hoje', v_prof_hoje), ('prof_sem', v_prof_sem), ('prof_cancel', v_prof_cancel), ('prof_6d', v_prof_6d),
-    ('prof_8d', v_prof_8d), ('prof_passado', v_prof_passado), ('super', v_super), ('conta_cli', v_conta_cli),
+    ('prof_8d', v_prof_8d), ('prof_passado', v_prof_passado), ('prof_89d', v_prof_89d), ('prof_falta', v_prof_falta), ('super', v_super), ('conta_cli', v_conta_cli),
     ('dona_b', v_dona_b), ('dona_r', v_dona_r), ('solto', v_solto),
     ('loja', v_loja), ('loja_b', v_loja_b), ('loja_r', v_loja_r), ('cli', v_cli), ('cli_b', v_cli_b),
     ('cli_arq', v_cli_arq), ('cli_anon', v_cli_anon), ('cli_r', v_cli_r);
@@ -258,8 +263,8 @@ END $$;
 DO $$
 DECLARE r jsonb; papel text; esperado text;
 BEGIN
-  -- com atendimento hoje, daqui a 6 dias ou no passado: lê e grava
-  FOREACH papel IN ARRAY ARRAY['prof_hoje', 'prof_6d', 'prof_passado'] LOOP
+  -- com atendimento hoje, daqui a 6 dias ou há 89 dias: lê e grava
+  FOREACH papel IN ARRAY ARRAY['prof_hoje', 'prof_6d', 'prof_89d'] LOOP
     PERFORM pg_temp.como(pg_temp.id(papel));
     r := public.brizu_ficha_ler(pg_temp.id('cli'));
     RESET ROLE;
@@ -269,8 +274,8 @@ BEGIN
     RESET ROLE;
     PERFORM pg_temp.confere((r ->> 'ok')::boolean AND r -> 'alertas' = '["gestante"]'::jsonb, papel || ' deveria gravar: ' || r::text);
   END LOOP;
-  -- sem atendimento, com atendimento cancelado, ou a 8 dias: nada (e a resposta é igual à de cliente inexistente)
-  FOREACH papel IN ARRAY ARRAY['prof_sem', 'prof_cancel', 'prof_8d'] LOOP
+  -- sem atendimento, cancelado, falta, o último há 100 dias, ou só a 8 dias: nada (e a resposta é igual à de cliente inexistente)
+  FOREACH papel IN ARRAY ARRAY['prof_sem', 'prof_cancel', 'prof_falta', 'prof_passado', 'prof_8d'] LOOP
     PERFORM pg_temp.como(pg_temp.id(papel));
     r := public.brizu_ficha_ler(pg_temp.id('cli'));
     RESET ROLE;

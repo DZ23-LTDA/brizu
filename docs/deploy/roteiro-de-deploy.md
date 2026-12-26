@@ -2802,6 +2802,16 @@ Recria `private.lgpd_decisao_por_tabela` com a lista da 003368 mais `ficha_acess
 - **Voltar atrás:** `docs/deploy/rollback/20261124003400-desfaz-ficha-acessos-na-decisao-lgpd.sql`, antes do
   rollback da 003176.
 
+### 1.184 Ficha de saúde: o profissional lê até 90 dias depois do último atendimento (migração 003444)
+
+Antes, um atendimento de anos atrás mantinha a leitura da ficha. Agora vale até 90 dias depois do último atendimento
+do profissional com a pessoa (cancelado e falta não contam) ou com horário nos próximos 7 dias. Dona, administradora
+e gerente não mudam. Aplicar depois da 003176; não muda tela nem permissão.
+
+- **Conferir:** passo 184 do pós-voo (`docs/deploy/pos-voo-migracoes.sql`) devolve `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003444-desfaz-ficha-prazo-do-profissional.sql`, antes do
+  rollback da 003176.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

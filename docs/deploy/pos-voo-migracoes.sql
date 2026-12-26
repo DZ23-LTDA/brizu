@@ -1412,3 +1412,9 @@ select case when count(*) = 1 then 'ok: ficha_acessos na decisão LGPD'
             else ('BLOQUEADOR decisão LGPD: ficha_acessos aparece ' || count(*) || ' vez(es)')::int::text end as resultado
   from private.lgpd_decisao_por_tabela()
  where tabela = 'public.ficha_acessos' and coluna = 'client_id' and decisao = 'manter';
+
+-- 184) A leitura da ficha pelo profissional tem prazo (20261124003444). Dá ERRO se uma migração posterior
+--      recriou a função do papel sem os 90 dias.
+select case when pg_get_functiondef('private.brizu_ficha_papel(uuid,uuid,uuid)'::regprocedure) ~ 'days => 90'
+            then 'ok: profissional com prazo de 90 dias na ficha'
+            else ('BLOQUEADOR ficha: profissional sem prazo de leitura')::int::text end as resultado;
