@@ -92,9 +92,17 @@ const chamar = (fn: unknown, data: unknown) => {
   const f = fn as Fn;
   return f.executar({ data: f.validar(data), context: { userId: "u-1" } });
 };
-/** Repete até a rota recusar; devolve quantas passaram. */
-async function ateRecusar(uma: () => Promise<boolean>, maximo = 400) {
-  for (let i = 0; i < maximo; i++) if (!(await uma())) return i;
+/**
+ * Repete até a rota recusar; devolve quantas passaram. O teste que estoura o tempo não para sozinho: sem o sinal, as
+ * chamadas dele entrariam na contagem do teste seguinte.
+ */
+async function ateRecusar(signal: AbortSignal, uma: () => Promise<boolean>, maximo = 400) {
+  for (let i = 0; i < maximo; i++) {
+    signal.throwIfAborted();
+    const seguiu = await uma();
+    signal.throwIfAborted();
+    if (!seguiu) return i;
+  }
   return Infinity;
 }
 const passou = (p: Promise<unknown>) =>
@@ -104,10 +112,12 @@ const passou = (p: Promise<unknown>) =>
   );
 
 describe("limites", () => {
-  it("busca do catálogo: 300 por IP, mesmo trocando o 1º salto do cabeçalho a cada pedido", async () => {
+  it("busca do catálogo: 300 por IP, mesmo trocando o 1º salto do cabeçalho a cada pedido", async ({
+    signal,
+  }) => {
     const { searchBarberCatalog } = await import("@/lib/loja/barber-catalog.server");
     const uma = () => passou(chamar(searchBarberCatalog, { city: "Curitiba", state: "PR" }));
-    expect(await ateRecusar(uma)).toBe(300);
+    expect(await ateRecusar(signal, uma)).toBe(300);
     expect(estado.sb!.chamadasRpc).toHaveLength(300);
     // "Mostrar mais resultados" (R58 F0.3) gasta o mesmo limite, conferido antes de ir ao banco
     await expect(
@@ -120,22 +130,26 @@ describe("limites", () => {
     estado.ip = "203.0.113.7";
   });
 
-  it("perto de mim: 30 por IP, com ou sem cursor, e a recusada não gasta o teto do site", async () => {
+  it("perto de mim: 30 por IP, com ou sem cursor, e a recusada não gasta o teto do site", async ({
+    signal,
+  }) => {
     const { buscarCatalogoPerto } = await import("@/lib/loja/catalogo-perto.functions");
     let n = 0;
     const uma = () => {
       const cursor = n++ ? `c${n}` : undefined;
       return passou(chamar(buscarCatalogoPerto, { latitude: -25.4, longitude: -49.2, cursor }));
     };
-    expect(await ateRecusar(uma)).toBe(30);
+    expect(await ateRecusar(signal, uma)).toBe(30);
     expect(estado.sb!.chamadasRpc).toHaveLength(30);
     expect(estado.usados.get("catalogo-perto:global")).toBe(30);
   });
 
-  it("CEP e CNPJ: só para quem entrou, 60 por hora somados, sem chamar o provedor depois", async () => {
+  it("CEP e CNPJ: só para quem entrou, 60 por hora somados, sem chamar o provedor depois", async ({
+    signal,
+  }) => {
     const { lookupCep, lookupCnpj } = await import("@/lib/clientes/lookup.functions");
     for (const fn of [lookupCep, lookupCnpj]) expect((fn as unknown as Fn).protegida).toBe(true);
-    expect(await ateRecusar(() => passou(chamar(lookupCep, { cep: "80010000" })))).toBe(60);
+    expect(await ateRecusar(signal, () => passou(chamar(lookupCep, { cep: "80010000" })))).toBe(60);
     expect(await passou(chamar(lookupCnpj, { cnpj: "11.222.333/0001-81" }))).toBe(false);
     expect(buscar).toHaveBeenCalledTimes(60);
   });
@@ -148,9 +162,9 @@ describe("limites", () => {
     expect(estado.sb!.chamadas).toEqual([]);
   });
 
-  it.each(["rss", "sitemap"])(
+  it.for(["rss", "sitemap"])(
     "blog %s: o balde é o IP do proxy, não o escrito por quem chama",
-    async (r) => {
+    async (r, { signal }) => {
       const { Route } =
         r === "rss"
           ? await import("@/routes/api/public/blog/rss.xml")
@@ -163,7 +177,7 @@ describe("limites", () => {
         }
       ).options.server.handlers;
       const uma = async () => (await GET({ request: pedido() })).status === 200;
-      expect(await ateRecusar(uma)).toBe(60);
+      expect(await ateRecusar(signal, uma)).toBe(60);
     },
   );
 
@@ -202,11 +216,11 @@ describe("newsletter do blog", () => {
     expect(linhas()).toEqual(antes);
   });
 
-  it("e-mail inválido e repetição em massa são recusados sem gravar", async () => {
+  it("e-mail inválido e repetição em massa são recusados sem gravar", async ({ signal }) => {
     await expect(inscrever("sem-arroba")).rejects.toThrow();
     let n = 0;
     const uma = async () => ((await inscrever(`p${n++}@exemplo.com`)) as { ok: boolean }).ok;
-    expect(await ateRecusar(uma)).toBe(20);
+    expect(await ateRecusar(signal, uma)).toBe(20);
     expect(linhas()).toHaveLength(21);
   });
 });
