@@ -64,7 +64,7 @@ export function umaLinha(texto: string): string {
 }
 
 /**
- * Texto de terceiros não vira link: o leitor de e-mail transforma "site.com", "http://…" e "a@b.co"
+ * Texto de terceiros não vira link: o leitor de e-mail transforma "site.com", "http://…" e endereço de e-mail
  * em link sozinho. Um caractere invisível de largura zero depois do ponto e nas barras/arroba impede.
  */
 export function semLink(texto: string): string {
