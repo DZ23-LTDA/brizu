@@ -873,6 +873,17 @@
 "shop_id",
 "updated_at"
 ],
+"convites_de_equipe": [
+"criado_em",
+"criado_por",
+"email",
+"expira_em",
+"id",
+"papel",
+"professional_id",
+"shop_id",
+"token_hash"
+],
 "coupon_redemptions": [
 "appointment_id",
 "client_id",

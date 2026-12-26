@@ -391,6 +391,42 @@
       "item": 64,
       "regra": "Pedido da dona (25/12, R64, A19 e V1): suspender, ocultar e conceder plano é só da plataforma, pelo servidor; a equipe não lê motivo, valor nem autor da concessão, e ninguém grava pela API.",
       "permitido": []
+    },
+    {
+      "acao": "incluir_membro_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): ninguém inclui conta na equipe pela API; a pessoa entra quando aceita o convite, pelo servidor. Migração 20261124003370.",
+      "permitido": []
+    },
+    {
+      "acao": "trocar_papel_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): ninguém troca o papel de um membro pela API, nem a dona. Migração 20261124003370.",
+      "permitido": []
+    },
+    {
+      "acao": "remover_membro",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): só a dona principal remove alguém da equipe pela tela Acessos. Migração 20261124003370.",
+      "permitido": ["dona"]
+    },
+    {
+      "acao": "ler_convites_de_equipe",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): convite pendente, com o e-mail digitado e o hash do link, só pelo servidor. Migração 20261124003370.",
+      "permitido": []
+    },
+    {
+      "acao": "gravar_fotos_do_estabelecimento",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): incluir, alterar e apagar foto da galeria é da gestão; recepção e profissional não. Migração 20261124003370.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "gravar_no_bucket_de_fotos",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): logotipo, capa e fotos no bucket shop-assets: só a gestão envia e troca. Migração 20261124003370.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
     }
   ]
 }

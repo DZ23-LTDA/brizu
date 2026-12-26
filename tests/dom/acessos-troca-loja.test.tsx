@@ -16,8 +16,12 @@ vi.mock("@tanstack/react-router", () => ({
     return opcoes;
   },
 }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
-vi.mock("@/lib/loja/shop-access.functions", () => ({ inviteShopMember: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn(async () => []) }));
+vi.mock("@/lib/loja/shop-access.functions", () => ({
+  inviteShopMember: vi.fn(),
+  convitesDaEquipe: vi.fn(),
+  cancelarConvite: vi.fn(),
+}));
 vi.mock("@/lib/loja/membros-da-loja.functions", () => ({ contatosDosMembros: vi.fn() }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

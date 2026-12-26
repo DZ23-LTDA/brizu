@@ -4801,6 +4801,86 @@ export type Database = {
           },
         ]
       }
+      convites_de_equipe: {
+        Row: {
+          criado_em: string
+          criado_por: string
+          email: string
+          expira_em: string
+          id: string
+          papel: Database["public"]["Enums"]["member_role"]
+          professional_id: string | null
+          shop_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          criado_por: string
+          email: string
+          expira_em: string
+          id?: string
+          papel: Database["public"]["Enums"]["member_role"]
+          professional_id?: string | null
+          shop_id: string
+          token_hash: string
+        }
+        Update: {
+          criado_em?: string
+          criado_por?: string
+          email?: string
+          expira_em?: string
+          id?: string
+          papel?: Database["public"]["Enums"]["member_role"]
+          professional_id?: string | null
+          shop_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "convites_de_equipe_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "convites_de_equipe_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "convites_de_equipe_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "convites_de_equipe_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "convites_de_equipe_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "convites_de_equipe_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       coupon_redemptions: {
         Row: {
           appointment_id: string | null
@@ -16358,6 +16438,10 @@ export type Database = {
           situacao: string
         }[]
       }
+      brizu_aceitar_convite_de_equipe: {
+        Args: { _token_hash: string; _user_id: string }
+        Returns: Json
+      }
       brizu_aceitar_convite_google: {
         Args: { p_nonce: string; p_professional: string; p_token_hash: string }
         Returns: string
@@ -16505,6 +16589,10 @@ export type Database = {
         Returns: string
       }
       brizu_barrar_sessao_revogada: { Args: never; Returns: undefined }
+      brizu_cancelar_convite_de_equipe: {
+        Args: { _ator: string; _convite_id: string; _shop_id: string }
+        Returns: boolean
+      }
       brizu_cancelar_desconexao_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
@@ -16969,6 +17057,18 @@ export type Database = {
       }
       brizu_plataforma_iniciar_loja: {
         Args: { _ator: string; _chave: string; _dados: Json }
+        Returns: Json
+      }
+      brizu_emitir_convite_de_equipe: {
+        Args: {
+          _ator: string
+          _email: string
+          _expira_em: string
+          _papel: Database["public"]["Enums"]["member_role"]
+          _professional_id: string
+          _shop_id: string
+          _token_hash: string
+        }
         Returns: Json
       }
       brizu_plataforma_mudar_papeis: {

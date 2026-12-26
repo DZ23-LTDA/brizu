@@ -11,9 +11,12 @@ const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   ler: vi.fn(),
   criadoEm: "2026-12-01T12:00:00Z",
+  convidar: vi.fn(),
+  lerConvites: vi.fn(),
+  cancelar: vi.fn(),
   exclusoes: [] as Array<Record<string, unknown>>,
   linhasApagadas: [{ id: "m1" }] as unknown[],
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   // a mesma loja em todo render (objeto novo a cada render refaria o carregamento sem parar)
   shop: { id: "shop-a", timezone: "America/Sao_Paulo" },
 }));
@@ -25,9 +28,19 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("@tanstack/react-start", () => ({
-  useServerFn: (fn: unknown) => (fn === "contatos" ? mocks.ler : vi.fn()),
+  useServerFn: (fn: string) =>
+    ({
+      contatos: mocks.ler,
+      convidar: mocks.convidar,
+      convites: mocks.lerConvites,
+      cancelar: mocks.cancelar,
+    })[fn],
 }));
-vi.mock("@/lib/loja/shop-access.functions", () => ({ inviteShopMember: vi.fn() }));
+vi.mock("@/lib/loja/shop-access.functions", () => ({
+  inviteShopMember: "convidar",
+  convitesDaEquipe: "convites",
+  cancelarConvite: "cancelar",
+}));
 vi.mock("@/lib/loja/membros-da-loja.functions", () => ({ contatosDosMembros: "contatos" }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
@@ -71,6 +84,9 @@ beforeEach(() => {
   mocks.linhasApagadas = [{ id: "m1" }];
   mocks.toast.success.mockReset();
   mocks.toast.error.mockReset();
+  mocks.convidar.mockReset().mockResolvedValue({ status: "invited" });
+  mocks.cancelar.mockReset().mockResolvedValue({ cancelado: true });
+  mocks.lerConvites.mockReset().mockResolvedValue([]);
   mocks.ler.mockReset().mockResolvedValue({
     pessoas: {
       u1: { nome: "Ana Souza", email: "ana@loja.com", telefone: null },
@@ -199,5 +215,65 @@ describe("Acessos: nome, contato e papel", () => {
       mocks.criadoEm = "2026-12-01T12:00:00Z";
       mocks.shop = { id: "shop-a", timezone: "America/Sao_Paulo" };
     }
+  });
+});
+
+describe("Acessos: convites pendentes", () => {
+  const pendente = {
+    id: "c1",
+    email: "nova@pessoa.com",
+    papel: "reception",
+    expira_em: "2099-01-05T12:00:00Z",
+  };
+
+  it("convidar diz que a pessoa entra quando aceitar, e nunca que o acesso já foi dado", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByText("Ana Souza");
+    fireEvent.change(screen.getByLabelText("E-mail da pessoa"), {
+      target: { value: "nova@pessoa.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Convidar" }));
+    await waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "Convite enviado. A pessoa entra na equipe quando aceitar.",
+      ),
+    );
+    expect(document.body).not.toHaveTextContent(/concedido na hora/);
+  });
+
+  it("mostra só o e-mail digitado, a função e o prazo; vencido é dito", async () => {
+    mocks.lerConvites.mockResolvedValue([
+      pendente,
+      { ...pendente, id: "c2", email: "velha@pessoa.com", expira_em: "2026-01-01T12:00:00Z" },
+    ]);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const nova = (await screen.findByText("nova@pessoa.com")).closest("li")!;
+    expect(nova).toHaveTextContent("Vale até 05/01/2099");
+    expect(nova).toHaveTextContent("Recepção");
+    expect(screen.getByText("velha@pessoa.com").closest("li")).toHaveTextContent("Venceu");
+  });
+
+  it("cancelar pergunta antes; aceito nesse meio-tempo não vira 'cancelado'", async () => {
+    mocks.lerConvites.mockResolvedValue([pendente]);
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const abrir = { name: "Cancelar o convite de nova@pessoa.com" };
+    fireEvent.click(await screen.findByRole("button", abrir));
+    expect(mocks.cancelar).not.toHaveBeenCalled();
+    mocks.cancelar.mockResolvedValue({ cancelado: false });
+    fireEvent.click(within(await dialogo()).getByRole("button", { name: "Cancelar convite" }));
+    expect(await within(await dialogo()).findByText(/não está mais pendente/)).toBeInTheDocument();
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(mocks.cancelar).toHaveBeenCalledWith({ data: { shopId: "shop-a", conviteId: "c1" } });
+  });
+
+  it("leitura que falha: diz que não carregou, nunca que não há convites", async () => {
+    mocks.lerConvites.mockRejectedValue(new Error("rede"));
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("convites pendentes");
+    expect(screen.getByText("Ana Souza")).toBeInTheDocument();
   });
 });

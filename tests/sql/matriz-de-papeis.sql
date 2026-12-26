@@ -73,7 +73,13 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('por_mensagem_na_fila_direto', 64, ARRAY[]::text[]),
     ('ler_concessao_de_plano', 64, ARRAY[]::text[]),
     ('conceder_plano_direto', 64, ARRAY[]::text[]),
-    ('desfazer_suspensao_direto', 64, ARRAY[]::text[])
+    ('desfazer_suspensao_direto', 64, ARRAY[]::text[]),
+    ('incluir_membro_direto', 64, ARRAY[]::text[]),
+    ('trocar_papel_direto', 64, ARRAY[]::text[]),
+    ('remover_membro', 64, ARRAY['dona']),
+    ('ler_convites_de_equipe', 64, ARRAY[]::text[]),
+    ('gravar_fotos_do_estabelecimento', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('gravar_no_bucket_de_fotos', 64, ARRAY['dona', 'dona_socia', 'admin', 'gerente'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -153,6 +159,11 @@ BEGIN
   VALUES (v_loja, v_ficha_colega, v_ini + interval '20 days', v_ini + interval '21 days') RETURNING id INTO v_bloqueio;
   INSERT INTO public.brizu_bloqueios_semanais (shop_id, professional_id, dia_da_semana, titulo, vale_de)
   VALUES (v_loja, v_ficha_colega, 3, 'Folga', v_ini::date) RETURNING id INTO v_serie;
+
+  INSERT INTO public.shop_photos (shop_id, url, sort_order) VALUES (v_loja, 'https://exemplo.invalid/foto.webp', 0);
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('shop-assets', v_loja || '/logotipo.webp');
+  INSERT INTO public.convites_de_equipe (shop_id, email, papel, token_hash, criado_por, expira_em)
+  VALUES (v_loja, 'convidada@teste.invalid', 'reception', 'matriz-' || v_loja, v_dona, now() + interval '7 days');
 
   INSERT INTO ids VALUES
     ('bloqueio', v_bloqueio), ('serie', v_serie), ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
@@ -276,6 +287,27 @@ BEGIN
   RETURN sign(aceitou);
 END $f$;
 GRANT EXECUTE ON FUNCTION pg_temp.aceitas(text[]) TO PUBLIC;
+-- gravações da mesma regra: 1 se todas gravam, 0 se nenhuma; divergir é falha. Cada uma é desfeita na hora
+CREATE FUNCTION pg_temp.gravacoes(_comandos text[]) RETURNS int LANGUAGE plpgsql AS $f$
+DECLARE q text; linhas int; gravou int := 0;
+BEGIN
+  FOREACH q IN ARRAY _comandos LOOP
+    linhas := 0;
+    BEGIN
+      EXECUTE q;
+      GET DIAGNOSTICS linhas = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+              WHEN insufficient_privilege THEN linhas := 0;
+    END;
+    gravou := gravou + (linhas > 0)::int;
+  END LOOP;
+  IF gravou NOT IN (0, cardinality(_comandos)) THEN
+    RAISE EXCEPTION 'FALHOU: % de % gravações da mesma regra passaram: %', gravou, cardinality(_comandos), _comandos;
+  END IF;
+  RETURN sign(gravou);
+END $f$;
+GRANT EXECUTE ON FUNCTION pg_temp.gravacoes(text[]) TO PUBLIC;
 CREATE FUNCTION pg_temp.medir(_acao text) RETURNS boolean LANGUAGE plpgsql AS $f$
 DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text; novo uuid;
 BEGIN
@@ -449,6 +481,46 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;
+
+  WHEN 'incluir_membro_direto' THEN
+    -- o ataque: pôr na equipe, sem ela saber, a conta de uma pessoa qualquer
+    BEGIN
+      INSERT INTO public.shop_members (shop_id, user_id, role)
+      VALUES (pg_temp.id('loja'), pg_temp.id('sem_papel'), 'professional');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'trocar_papel_direto' THEN
+    -- sem WHERE: com ele, uma leitura fechada esconderia a gravação aberta
+    BEGIN
+      UPDATE public.shop_members SET role = 'admin';
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'remover_membro' THEN
+    BEGIN
+      DELETE FROM public.shop_members WHERE shop_id = pg_temp.id('loja') AND user_id = pg_temp.id('recepcao');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'ler_convites_de_equipe' THEN
+    SELECT count(*) INTO n FROM public.convites_de_equipe;
+  WHEN 'gravar_fotos_do_estabelecimento' THEN
+    -- incluir, alterar e apagar têm de aceitar as mesmas pessoas
+    n := pg_temp.gravacoes(ARRAY[
+      format('INSERT INTO public.shop_photos (shop_id, url, sort_order) VALUES (%L, ''https://exemplo.invalid/b.webp'', 1)', pg_temp.id('loja')),
+      'UPDATE public.shop_photos SET sort_order = 9',
+      'DELETE FROM public.shop_photos']);
+  WHEN 'gravar_no_bucket_de_fotos' THEN
+    -- o gatilho do Storage recusa DELETE em SQL; a API dele liga esta marca antes de apagar
+    PERFORM set_config('storage.allow_delete_query', 'true', true);
+    n := pg_temp.gravacoes(ARRAY[
+      format('INSERT INTO storage.objects (bucket_id, name) VALUES (''shop-assets'', %L)', pg_temp.id('loja') || '/capa.webp'),
+      'UPDATE storage.objects SET metadata = ''{}''',
+      'DELETE FROM storage.objects']);
   WHEN 'ler_recebimentos' THEN
     -- as três rotinas de Recebimentos e Pagamentos têm de aceitar e barrar as mesmas pessoas
     n := pg_temp.aceitas(ARRAY[

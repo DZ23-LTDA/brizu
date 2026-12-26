@@ -873,3 +873,32 @@ select case
      cross join lateral (select a.attname in ('id', 'shop_id', 'conversation_id', 'file_name', 'mime_type')) c(conferida)
      where a.attrelid = 'public.whatsapp_media_pedidos'::regclass and a.attnum > 0 and not a.attisdropped
   ) passo114;
+
+-- 75) TRAVA: ninguém entra na equipe sem aceitar, e fotos só da gestão (20261124003370, roteiro item 1.75). Dá ERRO se
+--     a API ainda grava em shop_members ou enxerga convite, se sobrou papel global sem vínculo, ou se a gravação em
+--     shop_photos e shop-assets ainda aceita a equipe inteira. Tudo certo = uma linha "ok".
+select case
+         when not grava_membro and not ve_convite and papeis_sobrando = 0 and fotos_abertas = 0 and dona_remove
+           then 'ok: entrada na equipe só com aceite; fotos só da gestão'
+         else ('BLOQUEADOR equipe: grava_membro=' || grava_membro || ' ve_convite=' || ve_convite || ' papeis_sobrando='
+               || papeis_sobrando || ' fotos_abertas=' || fotos_abertas || ' dona_remove=' || dona_remove)::int::text
+       end as resultado
+  from (
+    select has_any_column_privilege('anon', 'public.shop_members', 'INSERT, UPDATE')
+             or has_any_column_privilege('authenticated', 'public.shop_members', 'INSERT, UPDATE') as grava_membro,
+           has_any_column_privilege('anon', 'public.convites_de_equipe', 'SELECT, INSERT, UPDATE')
+             or has_any_column_privilege('authenticated', 'public.convites_de_equipe', 'SELECT, INSERT, UPDATE')
+             or has_table_privilege('authenticated', 'public.convites_de_equipe', 'DELETE') as ve_convite,
+           (select count(*) from public.user_roles r
+             where r.role::text in ('owner', 'admin', 'manager', 'reception')
+               and not exists (select 1 from public.shop_members m
+                                where m.user_id = r.user_id and m.role::text = r.role::text)
+               and not (r.role::text = 'owner'
+                        and exists (select 1 from public.shops s where s.owner_id = r.user_id))) as papeis_sobrando,
+           (select count(*) from pg_policies
+             where permissive = 'PERMISSIVE' and cmd <> 'SELECT' and concat(qual, with_check) like '%is_shop_member%'
+               and ((schemaname = 'public' and tablename = 'shop_photos')
+                 or (schemaname = 'storage' and tablename = 'objects'
+                     and concat(qual, with_check) like '%shop-assets%'))) as fotos_abertas,
+           has_table_privilege('authenticated', 'public.shop_members', 'DELETE') as dona_remove
+  ) passo75;

@@ -8,33 +8,14 @@ import {
 } from "@/lib/loja/acesso-do-profissional";
 
 describe("estadoDoAcesso", () => {
-  it("sem conta ligada: sem acesso", () => {
-    expect(estadoDoAcesso({ userId: null, membroDesde: null, ultimoLoginEm: null })).toBe(
-      "sem-acesso",
-    );
-  });
-  it("ligada mas ainda sem login depois de virar membro: convite enviado", () => {
-    expect(
-      estadoDoAcesso({ userId: "u", membroDesde: "2026-12-10T10:00:00Z", ultimoLoginEm: null }),
-    ).toBe("convite-enviado");
-  });
-  it("conta que já existia (login ANTERIOR ao vínculo) não aparece como 'com acesso': não revela quem tem conta", () => {
-    expect(
-      estadoDoAcesso({
-        userId: "u",
-        membroDesde: "2026-12-10T10:00:00Z",
-        ultimoLoginEm: "2026-11-01T10:00:00Z",
-      }),
-    ).toBe("convite-enviado");
-  });
-  it("login depois de virar membro: com acesso", () => {
-    expect(
-      estadoDoAcesso({
-        userId: "u",
-        membroDesde: "2026-12-10T10:00:00Z",
-        ultimoLoginEm: "2026-12-11T09:00:00Z",
-      }),
-    ).toBe("com-acesso");
+  const agora = Date.parse("2026-12-25T12:00:00Z");
+  it.each([
+    ["sem-acesso", null, null],
+    ["convite-enviado", null, "2026-12-26T00:00:00Z"],
+    ["convite-vencido", null, "2026-12-25T12:00:00Z"],
+    ["com-acesso", "u", null],
+  ] as const)("%s", (estado, userId, conviteExpiraEm) => {
+    expect(estadoDoAcesso({ userId, conviteExpiraEm }, agora)).toBe(estado);
   });
 });
 

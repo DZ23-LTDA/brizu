@@ -1,14 +1,11 @@
 /**
  * Acesso do profissional ao painel: convidar, reenviar, revogar e ler o estado, tudo pelo servidor.
  *
- * Sem migração: reaproveita o convite de Acessos (GoTrue + shop_members) e grava `professionals.user_id`.
  * - Só dono e administrador (is_shop_owner) convidam, reenviam e revogam; o gerente só lê o estado.
+ * - Convidar manda um convite (convite-de-equipe.server.ts): a conta só é ligada à ficha quando a pessoa aceita.
  * - Ninguém liga a PRÓPRIA conta a um profissional por aqui, e uma conta já ligada a um profissional da loja
- *   não é ligada a outro. Que a conta seja membro da loja o gatilho do banco também exige.
- * - Convidar nunca troca o papel de quem já é membro da loja.
+ *   não é ligada a outro. Aceitar nunca troca o papel de quem já é membro da loja.
  * - A resposta é a mesma para e-mail que já tem conta e para e-mail novo (não revela quem tem conta no Brizu).
- * Limite aceito: dono/administrador ainda gravam `user_id` direto pela API (RLS "owner write"); eles já veem
- * todas as agendas, então não ganham nada que não tenham.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -60,28 +57,21 @@ async function profissionalDaLoja(shopId: string, professionalId: string) {
   return data;
 }
 
-async function acharContaPorEmail(email: string): Promise<{ id: string } | null> {
+async function conviteDaFicha(shopId: string, professionalId: string) {
   const db = await admin();
-  const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
-  const id = await contaPorEmail(db, email);
-  return id ? { id } : null;
-}
-
-/** Último envio por profissional (por instância do servidor: freio contra repetição, não garantia global). */
-const ultimoEnvio = new Map<string, number>();
-
-function registrarEnvio(professionalId: string) {
-  const agora = Date.now();
-  // poda o que já passou do limite (o mapa não cresce sem fim)
-  for (const [id, quando] of ultimoEnvio) {
-    if (segundosParaReenviar(quando, agora) === 0) ultimoEnvio.delete(id);
-  }
-  ultimoEnvio.set(professionalId, agora);
+  const { data, error } = await db
+    .from("convites_de_equipe")
+    .select("id, email, criado_em, expira_em")
+    .eq("shop_id", shopId)
+    .eq("professional_id", professionalId)
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível ler o acesso do profissional.");
+  return data;
 }
 
 type SituacaoDoAcesso = {
   estado: EstadoDoAcesso;
-  /** e-mail da conta ligada; só quem pode agir o vê (o gerente vê o estado sem o endereço) */
+  /** e-mail da conta ligada ou o digitado no convite; só quem pode agir o vê (o gerente vê o estado sem o endereço) */
   email: string | null;
   podeAgir: boolean;
 };
@@ -92,26 +82,19 @@ async function situacao(
   podeAgir: boolean,
 ): Promise<SituacaoDoAcesso> {
   const prof = await profissionalDaLoja(shopId, professionalId);
-  if (!prof.user_id) return { estado: "sem-acesso", email: null, podeAgir };
-  const db = await admin();
-  const [{ data: membro, error: erroMembro }, { data: conta, error: erroConta }] =
-    await Promise.all([
-      db
-        .from("shop_members")
-        .select("created_at")
-        .eq("shop_id", shopId)
-        .eq("user_id", prof.user_id)
-        .maybeSingle(),
-      db.auth.admin.getUserById(prof.user_id),
-    ]);
-  // leitura que falha é erro, nunca "convite enviado" por engano
-  if (erroMembro || erroConta) throw new Error("Não foi possível ler o acesso do profissional.");
-  const estado = estadoDoAcesso({
-    userId: prof.user_id,
-    membroDesde: membro?.created_at ?? null,
-    ultimoLoginEm: conta?.user?.last_sign_in_at ?? null,
-  });
-  return { estado, email: podeAgir ? (conta?.user?.email ?? null) : null, podeAgir };
+  const convite = prof.user_id ? null : await conviteDaFicha(shopId, professionalId);
+  const estado = estadoDoAcesso(
+    { userId: prof.user_id, conviteExpiraEm: convite?.expira_em ?? null },
+    Date.now(),
+  );
+  let email = convite?.email ?? null;
+  if (prof.user_id && podeAgir) {
+    const db = await admin();
+    const { data: conta, error } = await db.auth.admin.getUserById(prof.user_id);
+    if (error) throw new Error("Não foi possível ler o acesso do profissional.");
+    email = conta?.user?.email ?? null;
+  }
+  return { estado, email: podeAgir ? email : null, podeAgir };
 }
 
 export const situacaoDoAcessoDoProfissional = createServerFn({ method: "POST" })
@@ -121,6 +104,24 @@ export const situacaoDoAcessoDoProfissional = createServerFn({ method: "POST" })
     const nivel = await autorizar(context, data.shopId, "ver");
     return situacao(data.shopId, data.professionalId, nivel === "agir");
   });
+
+async function convidar(shopId: string, professionalId: string, email: string, ator: string) {
+  const { emitirConviteDeEquipe } = await import("@/lib/loja/convite-de-equipe.server");
+  const r = await emitirConviteDeEquipe({
+    shopId,
+    email,
+    papel: "professional",
+    professionalId,
+    ator,
+  });
+  if (r.situacao === "propria_conta")
+    throw new Error("Não é possível ligar a sua própria conta a um profissional.");
+  if (r.situacao === "conta_em_outra_ficha")
+    throw new Error("Esta conta já está ligada a outro profissional desta empresa.");
+  // a ficha ganhou conta ou foi desativada entre a leitura e aqui
+  if (r.situacao !== "emitido")
+    throw new Error("Este profissional já tem um acesso. Revogue antes de trocar.");
+}
 
 const entradaConvite = entrada.extend({ email: z.string().max(254) });
 
@@ -135,73 +136,24 @@ export const convidarProfissional = createServerFn({ method: "POST" })
     if (!prof.active) throw new Error("Reative o profissional antes de convidar.");
     if (prof.user_id)
       throw new Error("Este profissional já tem um acesso. Revogue antes de trocar.");
-    const db = await admin();
-
-    let conta = await acharContaPorEmail(email);
-    if (conta && conta.id === context.userId) {
-      throw new Error("Não é possível ligar a sua própria conta a um profissional.");
-    }
-    let criouConta = false;
-    if (!conta) {
-      const { data: convite, error } = await db.auth.admin.inviteUserByEmail(email, {
-        data: { full_name: prof.name },
-      });
-      if (error || !convite?.user) throw new Error("Não foi possível enviar o convite.");
-      conta = convite.user;
-      criouConta = true;
-    }
-
-    // convite numa transação só no banco: membro (sem trocar o papel de quem já é) + ligação, ou nada.
-    // a função recusa a conta que outra ficha da loja já tem (23505) e a transação toda volta.
-    const { error: erroLigar } = await db.rpc("ligar_conta_ao_profissional", {
-      _shop_id: data.shopId,
-      _professional_id: prof.id,
-      _user_id: conta.id,
-      _ator: context.userId,
-    });
-    if (erroLigar) {
-      // A conta nova (se esta chamada a criou) FICA: sem membro e sem ficha ela não dá acesso a nada, e apagá-la
-      // poderia derrubar a conta que um convite simultâneo de outra loja acabou de usar (a conta é global).
-      if (criouConta) console.error("[acesso-profissional] conta nova sem vínculo", prof.id);
-      console.error(
-        "[acesso-profissional] ligar falhou",
-        prof.id,
-        erroLigar.code,
-        erroLigar.message,
-      );
-      if (erroLigar.code === "23505") {
-        throw new Error("Esta conta já está ligada a outro profissional desta empresa.");
-      }
-      if (erroLigar.code === "55000") {
-        throw new Error("Este profissional já tem um acesso. Revogue antes de trocar.");
-      }
-      throw new Error("Não foi possível ligar a conta ao profissional.");
-    }
-    registrarEnvio(prof.id);
-    // mesma resposta para e-mail novo e para e-mail que já tinha conta
+    await convidar(data.shopId, prof.id, email, context.userId);
     return { ok: true as const, estado: "convite-enviado" as const };
   });
 
+/** Reenviar troca o convite por outro, com link e prazo novos: o link antigo deixa de valer. */
 export const reenviarConviteDoProfissional = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => entrada.parse(d))
   .handler(async ({ data, context }) => {
     await autorizar(context, data.shopId, "agir");
     const prof = await profissionalDaLoja(data.shopId, data.professionalId);
-    if (!prof.user_id) throw new Error("Este profissional não tem convite para reenviar.");
-    const espera = segundosParaReenviar(ultimoEnvio.get(prof.id), Date.now());
+    if (prof.user_id) throw new Error("Este convite já foi aceito.");
+    if (!prof.active) throw new Error("Reative o profissional antes de convidar.");
+    const convite = await conviteDaFicha(data.shopId, data.professionalId);
+    if (!convite) throw new Error("Este profissional não tem convite para reenviar.");
+    const espera = segundosParaReenviar(Date.parse(convite.criado_em), Date.now());
     if (espera > 0) throw new Error(`rate_limited:${espera}`);
-    const atual = await situacao(data.shopId, data.professionalId, true);
-    if (atual.estado !== "convite-enviado" || !atual.email) {
-      throw new Error("Este convite já foi aceito.");
-    }
-    const db = await admin();
-    // conta que já existia não recebe outro e-mail do convite: o erro é ignorado de propósito e a resposta é igual
-    const { error: erroEnvio } = await db.auth.admin.inviteUserByEmail(atual.email, {
-      data: { full_name: prof.name },
-    });
-    // a resposta é a mesma; mas um envio que o provedor recusou não gasta o limite de reenvio
-    if (!erroEnvio) registrarEnvio(prof.id);
+    await convidar(data.shopId, prof.id, convite.email, context.userId);
     return { ok: true as const };
   });
 
@@ -211,7 +163,15 @@ export const revogarAcessoDoProfissional = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await autorizar(context, data.shopId, "agir");
     const prof = await profissionalDaLoja(data.shopId, data.professionalId);
-    if (!prof.user_id) return { ok: true as const, removeuDaEmpresa: false };
+    if (!prof.user_id) {
+      const convite = await conviteDaFicha(data.shopId, data.professionalId);
+      if (!convite) return { ok: true as const, removeuDaEmpresa: false, eraConvite: false };
+      const { cancelarConviteDeEquipe } = await import("@/lib/loja/convite-de-equipe.server");
+      // a pessoa aceitou enquanto a dona cancelava: há acesso a revogar, e a tela tem de mostrar
+      if (!(await cancelarConviteDeEquipe(data.shopId, convite.id, context.userId)))
+        throw new Error("O acesso desta ficha mudou enquanto você revogava. Atualize e confira.");
+      return { ok: true as const, removeuDaEmpresa: false, eraConvite: true };
+    }
     const db = await admin();
     // numa transação só no banco (travas nas linhas): solta a conta e remove o membro apenas-professional
     const { data: resultado, error } = await db.rpc("revogar_acesso_do_profissional", {
@@ -231,6 +191,5 @@ export const revogarAcessoDoProfissional = createServerFn({ method: "POST" })
     }
     const removeuDaEmpresa =
       (resultado as { removeu_membro?: boolean } | null)?.removeu_membro === true;
-    ultimoEnvio.delete(prof.id);
-    return { ok: true as const, removeuDaEmpresa };
+    return { ok: true as const, removeuDaEmpresa, eraConvite: false };
   });

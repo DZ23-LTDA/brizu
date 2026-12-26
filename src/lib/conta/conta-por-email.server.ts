@@ -6,8 +6,8 @@
  * quem chama NÃO pode seguir como se a conta não existisse (convidaria de novo, criaria um dono novo no
  * lugar do que já existe ou criaria uma conta duplicada).
  *
- * Quem chama devolve a diferença "existe / não existe" só a gestão da loja (convite de acesso e do
- * profissional), à plataforma (recuperação do dono) ou ao portador do convite de reivindicação; o teste
+ * Quem chama devolve a diferença "existe / não existe" só à plataforma (recuperação do dono). O convite de
+ * equipe não pergunta (convite-de-equipe.server.ts). O teste
  * dos chamadores (tests/unit/conta-por-email-chamadores.test.ts) prova que a autorização vem antes.
  */
 import { logger } from "@/lib/infra/logger";

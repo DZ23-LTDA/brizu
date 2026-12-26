@@ -18,13 +18,18 @@ declare global {
   }
 }
 
+/** O caminho sem os tokens de convite e de link (trechos longos com número): o relato vai para fora. */
+export function caminhoSemToken(caminho: string): string {
+  return caminho.replace(/\/(?=[^/]*\d)[\w-]{20,}(?=\/|$)/g, "/[oculto]");
+}
+
 export function reportLovableError(error: unknown, context: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
   window.__lovableEvents?.captureException?.(
     error,
     {
       source: "react_error_boundary",
-      route: window.location.pathname,
+      route: caminhoSemToken(window.location.pathname),
       ...context,
     },
     {

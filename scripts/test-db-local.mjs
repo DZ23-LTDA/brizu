@@ -306,6 +306,9 @@ const USUARIO = new Map([
   // bloqueio-semanal: folga que repete toda semana e bloqueio pela gerência
   // (20261124003180, R62), via authenticator
   ["tests/sql/bloqueio-semanal.sql", "supabase_admin"],
+  // convite-de-equipe: ninguém entra na equipe sem aceitar, e o papel global sai com o
+  // último vínculo (20261124003370); grava em auth.users
+  ["tests/sql/convite-de-equipe.sql", "supabase_admin"],
   // telefone-canonico: forma canônica do telefone da ficha, migração que
   // normaliza sem fundir e agendamento em qualquer formato (20261124002390)
   ["tests/sql/telefone-canonico.sql", "supabase_admin"],

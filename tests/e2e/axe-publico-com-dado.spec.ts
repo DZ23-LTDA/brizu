@@ -26,6 +26,8 @@ const TELAS = [
   { caminho: "/blog/post-de-teste-axe", titulo: /^Post de teste do axe$/ },
   // convite de reivindicação que não existe: a tela de recusa, sem dizer se há loja com esse nome
   { caminho: "/reivindicar/convite/token-que-nao-existe-axe", titulo: /Convite inválido/ },
+  // convite de equipe que não existe: a mesma recusa, sem dizer de que empresa seria
+  { caminho: "/empresa/convite/token-que-nao-existe-axe", titulo: /Convite indisponível/ },
 ];
 
 test.describe.configure({ timeout: 120_000 });

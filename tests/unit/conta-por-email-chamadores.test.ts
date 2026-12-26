@@ -11,7 +11,6 @@ const banco = vi.hoisted(() => ({
   contas: [] as Array<{ id: string; email: string }>,
   rpcs: [] as string[],
   erroNaConta: false,
-  donaDaLoja: true,
   superAdmin: true,
   convites: [] as string[],
   criadas: [] as string[],
@@ -120,22 +119,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 const { contaPorEmail } = await import("@/lib/conta/conta-por-email.server");
-const { inviteShopMember } = await import("@/lib/loja/shop-access.functions");
 const { redeemShopClaimInvite } = await import("@/lib/loja/shop-claim.functions");
 const { platformRecoveryRecreateOwner } = await import("@/lib/plataforma/platform-ops.functions");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
 const LOJA = "11111111-2222-4333-8444-555555555555";
-const dono = {
-  userId: "dono-1",
-  supabase: {
-    rpc: (nome: string) =>
-      Promise.resolve({
-        data: nome === "is_shop_primary_owner" ? banco.donaDaLoja : null,
-        error: null,
-      }),
-  },
-};
 
 beforeEach(() => {
   banco.contas = Array.from({ length: 1500 }, (_, i) => ({
@@ -144,7 +132,6 @@ beforeEach(() => {
   }));
   banco.rpcs = [];
   banco.erroNaConta = false;
-  banco.donaDaLoja = true;
   banco.superAdmin = true;
   banco.convites = [];
   banco.criadas = [];
@@ -166,42 +153,6 @@ describe("contaPorEmail", () => {
     await expect(contaPorEmail(db, "pessoa1@exemplo.com")).rejects.toThrow(
       "Não foi possível conferir a conta.",
     );
-  });
-});
-
-describe("acesso à loja (inviteShopMember)", () => {
-  const convidar = (email: string) =>
-    (inviteShopMember as unknown as Fn)({
-      data: { shopId: LOJA, email, role: "reception" },
-      context: dono,
-    });
-
-  it("quem NÃO é a dona é recusado antes de qualquer pergunta sobre a conta", async () => {
-    banco.donaDaLoja = false;
-    await expect(convidar("pessoa1200@exemplo.com")).rejects.toThrow(/forbidden/);
-    expect(banco.rpcs).not.toContain("brizu_conta_por_email");
-    expect(banco.convites).toEqual([]);
-  });
-
-  it("conta existente (a 1.200): reaproveita, sem novo convite", async () => {
-    const r = await convidar("pessoa1200@exemplo.com");
-    expect(r.status).toBe("added");
-    expect(banco.convites).toEqual([]);
-  });
-
-  it("e-mail sem conta: convida", async () => {
-    const r = await convidar("nova@exemplo.com");
-    expect(r.status).toBe("invited");
-    expect(banco.convites).toEqual(["nova@exemplo.com"]);
-  });
-
-  it("erro ao conferir a conta: para, sem convidar nem dar acesso", async () => {
-    banco.erroNaConta = true;
-    await expect(convidar("pessoa1200@exemplo.com")).rejects.toThrow(
-      "Não foi possível conferir a conta.",
-    );
-    expect(banco.convites).toEqual([]);
-    expect(banco.escritas).toEqual([]);
   });
 });
 

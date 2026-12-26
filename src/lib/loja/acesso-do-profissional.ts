@@ -14,41 +14,36 @@ export const MENSAGENS_DO_ACESSO: readonly string[] = [
   "Não foi possível conferir a permissão.",
   "Não foi possível ler o profissional.",
   "Profissional não encontrado nesta empresa.",
-  "Não foi possível conferir a conta.",
   "Informe um e-mail válido.",
   "Reative o profissional antes de convidar.",
   "Este profissional já tem um acesso. Revogue antes de trocar.",
   "Não é possível ligar a sua própria conta a um profissional.",
   "Não foi possível enviar o convite.",
   "Esta conta já está ligada a outro profissional desta empresa.",
-  "Não foi possível dar acesso à empresa.",
-  "Não foi possível ligar a conta ao profissional.",
   "Este profissional não tem convite para reenviar.",
   "Este convite já foi aceito.",
   "Não foi possível revogar o acesso.",
-  "Acesso solto, mas não foi possível remover da empresa.",
+  "Não foi possível cancelar o convite.",
+  "Muitos convites em pouco tempo. Tente de novo mais tarde.",
 ];
 
-export type EstadoDoAcesso = "sem-acesso" | "convite-enviado" | "com-acesso";
+export type EstadoDoAcesso = "sem-acesso" | "convite-enviado" | "convite-vencido" | "com-acesso";
 
 export const ROTULO_DO_ESTADO: Record<EstadoDoAcesso, string> = {
   "sem-acesso": "Sem acesso ao painel",
-  "convite-enviado": "Convite enviado, aguardando o primeiro acesso",
+  "convite-enviado": "Convite enviado, aguardando a pessoa aceitar",
+  "convite-vencido": "Convite vencido sem resposta",
   "com-acesso": "Com acesso ao painel",
 };
 
-/**
- * O estado sai do vínculo e do primeiro acesso DEPOIS de a pessoa virar membro desta loja. Contar só o último
- * login da conta revelaria quem já tem conta no Brizu (a resposta tem de ser a mesma nos dois casos).
- */
-export function estadoDoAcesso(a: {
-  userId: string | null;
-  membroDesde: string | null;
-  ultimoLoginEm: string | null;
-}): EstadoDoAcesso {
-  if (!a.userId) return "sem-acesso";
-  if (!a.membroDesde || !a.ultimoLoginEm) return "convite-enviado";
-  return Date.parse(a.ultimoLoginEm) > Date.parse(a.membroDesde) ? "com-acesso" : "convite-enviado";
+/** Conta ligada à ficha = a pessoa aceitou. Sem conta, vale o convite pendente, se houver. */
+export function estadoDoAcesso(
+  a: { userId: string | null; conviteExpiraEm: string | null },
+  agora: number,
+): EstadoDoAcesso {
+  if (a.userId) return "com-acesso";
+  if (!a.conviteExpiraEm) return "sem-acesso";
+  return Date.parse(a.conviteExpiraEm) > agora ? "convite-enviado" : "convite-vencido";
 }
 
 export const LIMITE_DE_REENVIO_MS = 60_000;

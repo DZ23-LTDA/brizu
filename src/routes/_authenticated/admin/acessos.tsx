@@ -7,7 +7,11 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
-import { inviteShopMember } from "@/lib/loja/shop-access.functions";
+import {
+  cancelarConvite,
+  convitesDaEquipe,
+  inviteShopMember,
+} from "@/lib/loja/shop-access.functions";
 import { contatosDosMembros } from "@/lib/loja/membros-da-loja.functions";
 import {
   apresentarMembro,
@@ -18,6 +22,7 @@ import {
 import { ROLE_LABEL } from "@/hooks/use-contexts";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +53,12 @@ type Member = {
   motivoSemLeitura?: MotivoSemLeitura;
 };
 
-const SEM_MEMBROS: Member[] = [];
+type Convite = { id: string; email: string; papel: string; expira_em: string };
+
+/** `convites` null: a leitura falhou (a tela diz, em vez de parecer que não há nenhum) */
+type Equipe = { membros: Member[]; convites: Convite[] | null };
+
+const EQUIPE_VAZIA: Equipe = { membros: [], convites: [] };
 
 const ROLES = ["owner", "admin", "manager", "reception", "professional"] as const;
 
@@ -57,21 +67,25 @@ function AcessosPage() {
   // membros presos à loja que os carregou: na troca de loja os da anterior
   // somem na hora e uma resposta atrasada não volta
   const {
-    dados: members,
+    dados: { membros: members, convites },
     iniciar,
     emVigor,
-  } = useDadosDaLoja<Member[]>(shop?.id ?? null, SEM_MEMBROS);
+  } = useDadosDaLoja<Equipe>(shop?.id ?? null, EQUIPE_VAZIA);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("professional");
   const [busy, setBusy] = useState(false);
   // a pessoa cuja remoção está perguntando (ConfirmarAcao, no lugar do confirm() do navegador)
   const [aRemover, setARemover] = useState<Member | null>(null);
+  const [aCancelar, setACancelar] = useState<Convite | null>(null);
 
   // numa ref: a função da lista não entra nas dependências do carregamento (não recarrega a cada render)
   const fnContatos = useServerFn(contatosDosMembros);
   const lerContatos = useRef(fnContatos);
   lerContatos.current = fnContatos;
+  const fnConvites = useServerFn(convitesDaEquipe);
+  const lerConvites = useRef(fnConvites);
+  lerConvites.current = fnConvites;
   const load = useCallback(async () => {
     if (!shop) {
       setLoading(false);
@@ -89,7 +103,7 @@ function AcessosPage() {
     if (!carga.vale()) return;
     if (error) {
       toast.error(mensagemDeErroParaTela(error));
-      carga.gravar([]);
+      carga.gravar(EQUIPE_VAZIA);
       setLoading(false);
       return;
     }
@@ -107,14 +121,21 @@ function AcessosPage() {
     } catch {
       pessoas = {};
     }
+    let pendentes: Convite[] | null = null;
+    try {
+      pendentes = await lerConvites.current({ data: { shopId: shop.id } });
+    } catch {
+      // a tela diz que não leu
+    }
     if (!carga.vale()) return;
-    carga.gravar(
-      rows.map((r) => ({
+    carga.gravar({
+      membros: rows.map((r) => ({
         ...r,
         pessoa: pessoas[r.user_id] ?? null,
         motivoSemLeitura: motivo,
-      })) as Member[],
-    );
+      })),
+      convites: pendentes,
+    });
     setLoading(false);
   }, [shop, iniciar, emVigor]);
   useEffect(() => {
@@ -122,6 +143,7 @@ function AcessosPage() {
   }, [load]);
 
   const runInvite = useServerFn(inviteShopMember);
+  const runCancelar = useServerFn(cancelarConvite);
 
   async function invite() {
     if (!shop || !email) return;
@@ -141,11 +163,7 @@ function AcessosPage() {
       if (r.status === "already_member") {
         toast.info("Esta pessoa já tem acesso à empresa. O papel dela não foi alterado.");
       } else {
-        toast.success(
-          r.status === "invited"
-            ? "Convite enviado por e-mail. A pessoa define a senha e já entra com o acesso."
-            : "Acesso concedido. A pessoa já pode entrar com a conta dela.",
-        );
+        toast.success("Convite enviado. A pessoa entra na equipe quando aceitar.");
       }
       setEmail("");
       await load();
@@ -153,7 +171,7 @@ function AcessosPage() {
       toast.error(
         (e as Error).message?.includes("forbidden")
           ? "Apenas o dono da loja pode conceder acesso."
-          : mensagemDeErroParaTela(e, "Não foi possível conceder o acesso."),
+          : mensagemDeErroParaTela(e, "Não foi possível enviar o convite."),
       );
     } finally {
       setBusy(false);
@@ -194,6 +212,19 @@ function AcessosPage() {
     }
     toast.success("Acesso removido.");
     await load();
+  }
+
+  async function cancelar(c: Convite) {
+    if (!shop) return;
+    const r = await runCancelar({ data: { shopId: shop.id, conviteId: c.id } });
+    await load();
+    // aceito enquanto a pergunta estava aberta: a pessoa já é membro, e "cancelado" seria mentira
+    if (!r.cancelado) {
+      throw new ErroComMensagemPronta(
+        "Este convite não está mais pendente. Se a pessoa já aceitou, ela aparece em Membros.",
+      );
+    }
+    toast.success("Convite cancelado.");
   }
 
   return (
@@ -238,14 +269,52 @@ function AcessosPage() {
             ) : (
               <UserPlus className="h-4 w-4 mr-2" />
             )}
-            Adicionar
+            Convidar
           </Button>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Informe o e-mail. Se a pessoa ainda não tiver conta, ela recebe um convite por e-mail para
-          definir a senha; se já tiver, o acesso é concedido na hora.
+          A pessoa recebe um convite por e-mail e só entra na equipe quando aceitar. Até lá, você vê
+          aqui apenas o e-mail que digitou.
         </p>
       </Card>
+
+      {convites === null ? (
+        <AvisoDeErro
+          mensagem="Não foi possível carregar os convites pendentes."
+          onTentar={() => void load()}
+          tentando={loading}
+        />
+      ) : convites.length > 0 ? (
+        <Card>
+          <h2 className="border-b border-border p-4 font-semibold">Convites pendentes</h2>
+          <ul className="divide-y divide-border">
+            {convites.map((c) => {
+              const prazo = new Date(c.expira_em);
+              return (
+                <li key={c.id} className="flex items-center gap-3 p-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="break-all text-sm font-medium">{c.email}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {prazo > new Date()
+                        ? `Vale até ${prazo.toLocaleDateString("pt-BR")}`
+                        : "Venceu sem resposta. Para tentar de novo, convide outra vez."}
+                    </div>
+                  </div>
+                  <Badge variant="secondary">{ROLE_LABEL[c.papel] ?? c.papel}</Badge>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Cancelar o convite de ${c.email}`}
+                    onClick={() => setACancelar(c)}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : null}
 
       <Card>
         <div className="border-b border-border p-4 font-semibold">Membros</div>
@@ -296,6 +365,14 @@ function AcessosPage() {
         descricao={aRemover ? perguntaDeRemover(aRemover).descricao : ""}
         rotuloConfirmar="Remover acesso"
         onConfirmar={() => removerMembro(aRemover!)}
+      />
+      <ConfirmarAcao
+        aberto={aCancelar !== null}
+        onFechar={() => setACancelar(null)}
+        titulo={`Cancelar o convite de ${aCancelar?.email ?? ""}?`}
+        descricao="O link que a pessoa recebeu deixa de valer."
+        rotuloConfirmar="Cancelar convite"
+        onConfirmar={() => cancelar(aCancelar!)}
       />
     </div>
   );

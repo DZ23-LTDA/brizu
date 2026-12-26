@@ -26,6 +26,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 const COR: Record<EstadoDoAcesso, string> = {
   "sem-acesso": "w-fit text-muted-foreground",
   "convite-enviado": "w-fit border-status-aviso/60 text-foreground",
+  "convite-vencido": "w-fit border-status-aviso/60 text-foreground",
   "com-acesso": "w-fit border-status-sucesso/30 bg-status-sucesso-bg text-status-sucesso-fg",
 };
 
@@ -77,7 +78,7 @@ export function AcessoDoProfissional({
   });
   const dados = consulta.data;
   useEffect(() => {
-    if (dados) onTemConta?.(dados.estado !== "sem-acesso");
+    if (dados) onTemConta?.(dados.estado === "com-acesso");
   }, [dados, onTemConta]);
 
   /** true quando a ação deu certo (o campo de e-mail só se limpa nesse caso) */
@@ -125,6 +126,9 @@ export function AcessoDoProfissional({
     );
   }
 
+  const convitePendente = dados.estado === "convite-enviado" || dados.estado === "convite-vencido";
+  const rotuloRevogar = convitePendente ? "Cancelar convite" : "Revogar acesso";
+
   return (
     <div className="grid gap-3">
       <Badge variant="outline" className={COR[dados.estado]}>
@@ -132,7 +136,8 @@ export function AcessoDoProfissional({
       </Badge>
       {dados.email && (
         <p className="text-sm">
-          Conta: <span className="font-medium">{dados.email}</span>
+          {convitePendente ? "Convite para" : "Conta"}:{" "}
+          <span className="font-medium">{dados.email}</span>
         </p>
       )}
       {!dados.podeAgir ? (
@@ -167,12 +172,13 @@ export function AcessoDoProfissional({
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            A pessoa entra com este e-mail e passa a ver só a agenda dela.
+            A pessoa recebe um convite. Quando aceitar, com uma conta neste e-mail, passa a ver só a
+            agenda dela.
           </p>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {dados.estado === "convite-enviado" && (
+          {convitePendente && (
             <Button
               type="button"
               variant="outline"
@@ -180,8 +186,7 @@ export function AcessoDoProfissional({
               onClick={() =>
                 void executar(
                   () => reenviar({ data: { shopId: shopId!, professionalId } }),
-                  () =>
-                    "Reenvio solicitado. Se o e-mail não chegar, a pessoa pode entrar com a conta que já tem neste endereço.",
+                  () => "Convite reenviado. Vale o link do e-mail novo.",
                 )
               }
             >
@@ -194,7 +199,7 @@ export function AcessoDoProfissional({
             disabled={ocupado}
             onClick={() => setPedido("revogar")}
           >
-            Revogar acesso
+            {rotuloRevogar}
           </Button>
         </div>
       )}
@@ -202,15 +207,13 @@ export function AcessoDoProfissional({
         aberto={pedido === "convidar"}
         onFechar={() => setPedido(null)}
         titulo={`Convidar ${email.trim()}?`}
-        descricao={`Convidar ${email.trim()} para acessar o painel como ${professionalName}. Confira o endereço: conta que já existe entra na hora, e quem entrar com ele passa a ver a agenda deste profissional.`}
+        descricao={`Convidar ${email.trim()} para acessar o painel como ${professionalName}. Confira o endereço: quem aceitar o convite com ele passa a ver a agenda deste profissional.`}
         rotuloConfirmar="Convidar"
         destrutiva={false}
         mensagemDoErro={mensagemDoErro}
         onConfirmar={async () => {
           await convidar({ data: { shopId: shopId!, professionalId, email } });
-          toast.success(
-            "Convite registrado. Quando a pessoa entrar com este e-mail, a agenda dela aparece.",
-          );
+          toast.success("Convite enviado. A pessoa passa a ver a agenda dela quando aceitar.");
           setEmail("");
           await cliente.invalidateQueries({ queryKey: chave });
           onMudou();
@@ -219,16 +222,26 @@ export function AcessoDoProfissional({
       <ConfirmarAcao
         aberto={pedido === "revogar"}
         onFechar={() => setPedido(null)}
-        titulo={`Revogar o acesso de ${professionalName}?`}
-        descricao={`${dados.email ? `Conta: ${dados.email}. ` : ""}Ela deixa de ver a agenda deste profissional. Se só tinha acesso por esta ficha, deixa de entrar no painel; se também é da equipe com outro papel, continua com esse papel. O profissional e o histórico continuam.`}
-        rotuloConfirmar="Revogar acesso"
+        titulo={
+          convitePendente
+            ? `Cancelar o convite de ${professionalName}?`
+            : `Revogar o acesso de ${professionalName}?`
+        }
+        descricao={
+          convitePendente
+            ? "O link que a pessoa recebeu deixa de valer."
+            : `${dados.email ? `Conta: ${dados.email}. ` : ""}Ela deixa de ver a agenda deste profissional. Se só tinha acesso por esta ficha, deixa de entrar no painel; se também é da equipe com outro papel, continua com esse papel. O profissional e o histórico continuam.`
+        }
+        rotuloConfirmar={rotuloRevogar}
         mensagemDoErro={mensagemDoErro}
         onConfirmar={async () => {
           const r = await revogar({ data: { shopId: shopId!, professionalId } });
           toast.success(
-            r.removeuDaEmpresa
-              ? "Acesso revogado. A pessoa deixou de entrar no painel."
-              : "Acesso à ficha revogado. A pessoa continua na equipe com o papel que já tinha.",
+            r.eraConvite
+              ? "Convite cancelado."
+              : r.removeuDaEmpresa
+                ? "Acesso revogado. A pessoa deixou de entrar no painel."
+                : "Acesso à ficha revogado. A pessoa continua na equipe com o papel que já tinha.",
           );
           await cliente.invalidateQueries({ queryKey: chave });
           onMudou();

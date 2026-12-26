@@ -136,11 +136,26 @@ describe("Seção Acesso da ficha do profissional", () => {
     });
     abrir();
     expect(
-      await screen.findByText("Convite enviado, aguardando o primeiro acesso"),
+      await screen.findByText("Convite enviado, aguardando a pessoa aceitar"),
     ).toBeInTheDocument();
     expect(screen.getByText("ana@loja.com")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reenviar convite" }));
     await waitFor(() => expect(mocks.reenviar).toHaveBeenCalledTimes(1));
+  });
+
+  it("convite pendente: cancelar diz que o link deixa de valer, sem falar em agenda", async () => {
+    mocks.ler.mockResolvedValue({
+      estado: "convite-vencido",
+      email: "ana@loja.com",
+      podeAgir: true,
+    });
+    mocks.revogar.mockResolvedValue({ ok: true, removeuDaEmpresa: false, eraConvite: true });
+    abrir();
+    expect(await screen.findByText("Convite vencido sem resposta")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar convite" }));
+    expect(await dialogo()).toHaveTextContent("O link que a pessoa recebeu deixa de valer.");
+    await confirmarNoDialogo("Cancelar convite");
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith("Convite cancelado."));
   });
 
   it("reenvio barrado pelo limite: diz quantos segundos esperar", async () => {

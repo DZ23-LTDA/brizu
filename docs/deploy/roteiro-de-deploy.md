@@ -2079,6 +2079,32 @@ trava por estabelecimento, e a tela explica o limite e leva aos planos.
 - **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003335-desfaz-teto-de-profissionais.sql` REABRE a falha. Volte o app antes.
 
+### 1.75 Entrada na equipe só com aceite, e fotos só da gestão (migração 003370)
+
+- **O que muda:** a API não inclui nem troca membro (a dona só remove). Quem é convidado, tendo conta ou não, recebe um
+  e-mail e só entra ao aceitar com o mesmo e-mail; o convite vale 7 dias. Ao sair do último estabelecimento (remoção,
+  troca de dona ou estabelecimento excluído), a pessoa perde o papel global de equipe, que travava a exclusão da conta. Fotos, logotipo e capa: só dona, administração e
+  gerência gravam.
+- **Depende de:** envio de e-mail funcionando (sem ele, ninguém novo entra na equipe) e confirmação automática de
+  e-mail desligada no Auth: o aceite exige o endereço confirmado.
+- **Muda dado:** apaga de `user_roles` os papéis de equipe que nenhum vínculo sustenta. Antes, veja quantos são:
+
+  ```sql
+  select r.role, count(*) from public.user_roles r
+   where r.role::text in ('owner', 'admin', 'manager', 'reception')
+     and not exists (select 1 from public.shop_members m where m.user_id = r.user_id and m.role::text = r.role::text)
+     and not (r.role::text = 'owner' and exists (select 1 from public.shops s where s.owner_id = r.user_id))
+   group by r.role;
+  ```
+
+- **Ordem:** banco e app na mesma janela. O app antigo com o banco novo ainda inclui direto pelo servidor quem já tem
+  conta; o app novo com o banco antigo não convida ninguém (falta a rotina) e avisa que não deu certo.
+- **Depois da migração:** o passo 75 do `pos-voo-migracoes.sql` responde "ok". Convide um e-mail de teste, aceite e
+  confira que a pessoa só aparece na equipe depois do aceite.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003370-desfaz-equipe-so-com-aceite.sql`.
+  **Reabre as brechas** e apaga os convites pendentes. Os papéis retirados não voltam: quem estiver na equipe recebe o
+  seu de novo quando o vínculo for regravado, e o papel sozinho não abre nada.
+
 ---
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)

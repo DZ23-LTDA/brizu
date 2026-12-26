@@ -152,6 +152,7 @@ import { Route as ApiWhatsappBookingRouteImport } from './routes/api/whatsapp/bo
 import { Route as AuthCallbackGoogleCalendarRouteImport } from './routes/auth/callback/google-calendar'
 import { Route as BuscarUfCidadeRouteImport } from './routes/buscar.$uf.$cidade'
 import { Route as LembretesSairTokenRouteImport } from './routes/lembretes.sair.$token'
+import { Route as EmpresaConviteTokenRouteImport } from './routes/empresa.convite.$token'
 import { Route as ReivindicarConviteTokenRouteImport } from './routes/reivindicar.convite.$token'
 import { Route as SouClienteUfUfRouteImport } from './routes/sou-cliente.uf.$uf'
 import { Route as AuthenticatedAdminCheckinQrAppointmentIdRouteImport } from './routes/_authenticated/admin/checkin-qr.$appointmentId'
@@ -1019,6 +1020,11 @@ const LembretesSairTokenRoute = LembretesSairTokenRouteImport.update({
   path: '/lembretes/sair/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmpresaConviteTokenRoute = EmpresaConviteTokenRouteImport.update({
+  id: '/empresa/convite/$token',
+  path: '/empresa/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReivindicarConviteTokenRoute = ReivindicarConviteTokenRouteImport.update({
   id: '/reivindicar/convite/$token',
   path: '/reivindicar/convite/$token',
@@ -1635,6 +1641,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
   '/lembretes/sair/$token': typeof LembretesSairTokenRoute
+  '/empresa/convite/$token': typeof EmpresaConviteTokenRoute
   '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
@@ -1855,6 +1862,7 @@ export interface FileRoutesByTo {
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
   '/lembretes/sair/$token': typeof LembretesSairTokenRoute
+  '/empresa/convite/$token': typeof EmpresaConviteTokenRoute
   '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
@@ -2083,6 +2091,7 @@ export interface FileRoutesById {
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
   '/lembretes/sair/$token': typeof LembretesSairTokenRoute
+  '/empresa/convite/$token': typeof EmpresaConviteTokenRoute
   '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
@@ -2311,6 +2320,7 @@ export interface FileRouteTypes {
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
     | '/lembretes/sair/$token'
+    | '/empresa/convite/$token'
     | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/admin/'
@@ -2531,6 +2541,7 @@ export interface FileRouteTypes {
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
     | '/lembretes/sair/$token'
+    | '/empresa/convite/$token'
     | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/admin'
@@ -2758,6 +2769,7 @@ export interface FileRouteTypes {
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
     | '/lembretes/sair/$token'
+    | '/empresa/convite/$token'
     | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/_authenticated/admin/'
@@ -2902,6 +2914,7 @@ export interface RootRouteChildren {
   ApiWhatsappBookingRoute: typeof ApiWhatsappBookingRoute
   AuthCallbackGoogleCalendarRoute: typeof AuthCallbackGoogleCalendarRoute
   LembretesSairTokenRoute: typeof LembretesSairTokenRoute
+  EmpresaConviteTokenRoute: typeof EmpresaConviteTokenRoute
   ReivindicarConviteTokenRoute: typeof ReivindicarConviteTokenRoute
   ApiAdminBlogIdRoute: typeof ApiAdminBlogIdRouteWithChildren
   ApiGoogleCalendarInvitesInviteIdRoute: typeof ApiGoogleCalendarInvitesInviteIdRoute
@@ -3976,6 +3989,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LembretesSairTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/empresa/convite/$token': {
+      id: '/empresa/convite/$token'
+      path: '/empresa/convite/$token'
+      fullPath: '/empresa/convite/$token'
+      preLoaderRoute: typeof EmpresaConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reivindicar/convite/$token': {
       id: '/reivindicar/convite/$token'
       path: '/reivindicar/convite/$token'
@@ -4967,6 +4987,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWhatsappBookingRoute: ApiWhatsappBookingRoute,
   AuthCallbackGoogleCalendarRoute: AuthCallbackGoogleCalendarRoute,
   LembretesSairTokenRoute: LembretesSairTokenRoute,
+  EmpresaConviteTokenRoute: EmpresaConviteTokenRoute,
   ReivindicarConviteTokenRoute: ReivindicarConviteTokenRoute,
   ApiAdminBlogIdRoute: ApiAdminBlogIdRouteWithChildren,
   ApiGoogleCalendarInvitesInviteIdRoute: ApiGoogleCalendarInvitesInviteIdRoute,
