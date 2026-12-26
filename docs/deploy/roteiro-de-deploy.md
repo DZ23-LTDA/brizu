@@ -2958,6 +2958,17 @@ e gerente não mudam. Aplicar depois da 003176; não muda tela nem permissão.
 - **ACL do corte:** `reconciliar-acl-funcoes.sql` já vem sem ela.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003398-recria-servicos-padrao.sql` recria a função, só para o servidor.
 
+### 1.108 Uma régua só para o expediente (migração 003256)
+
+A regra "cabe no expediente" estava copiada nas funções do banco. Agora `private.brizu_janelas_do_dia` decide, e a
+equipe, a Sofia e a remarcação perguntam a ela. Nenhum resultado muda.
+
+- **Ordem:** tanto faz: o app não muda. Depende da 003200, e a 003389, que recria a remarcação do cliente, já pergunta à régua.
+- **Depois da migração:** o passo 108 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** não muda (a função nova é de `private`).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003256-desfaz-uma-regua-do-expediente.sql`, sempre depois de
+  desfazer a 003389, que também mexe na remarcação.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

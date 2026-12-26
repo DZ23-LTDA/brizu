@@ -722,14 +722,6 @@ DECLARE
   _ends timestamptz;
   _p record;
   _horas numeric;
-  _tz text;
-  _dia date;
-  _bh record;
-  _abre timestamptz;
-  _fecha timestamptz;
-  _pi timestamptz;
-  _pf timestamptz;
-  _no_expediente boolean := false;
 BEGIN
   -- ORDEM DAS TRAVAS (F26, etapa 3a): a trava do profissional ANTES da linha
   -- do atendimento, como na remarcação da Sofia (reschedule_appointment_safe)
@@ -796,57 +788,8 @@ BEGIN
     RETURN QUERY SELECT false, 'prazo_maximo'::text; RETURN;
   END IF;
 
-  -- expediente da loja (20261124002030): a MESMA regra do motor de
-  -- disponibilidade; o cliente não remarca para fora dele
-  SELECT nullif(btrim(s.timezone), '') INTO _tz FROM public.shops AS s WHERE s.id = _apt.shop_id;
-  IF _tz IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names AS z WHERE z.name = _tz) THEN
-    RETURN QUERY SELECT false, 'outside_business_hours'::text; RETURN;
-  END IF;
-  -- o dia local do início e o anterior (expediente que passa da meia-noite)
-  FOR _dia IN SELECT (_starts_at AT TIME ZONE _tz)::date - k FROM generate_series(0, 1) AS k LOOP
-    SELECT h.opens_at, h.closes_at, h.break_start, h.break_end INTO _bh
-      FROM public.business_hours AS h
-     WHERE h.shop_id = _apt.shop_id
-       AND h.weekday = extract(dow FROM _dia)::int
-       AND h.closed = false
-       AND h.opens_at IS NOT NULL
-       AND h.closes_at IS NOT NULL
-       AND NOT (floor(extract(epoch FROM h.closes_at) / 60) = floor(extract(epoch FROM h.opens_at) / 60)
-            AND floor(extract(epoch FROM h.closes_at) / 60) <> 0);   -- uma linha por loja e dia (business_hours_shop_id_weekday_key)
-    CONTINUE WHEN NOT FOUND;
-    -- horário de parede que não existe no fuso (salto do horário de verão):
-    -- o dia não vale, como no motor (zonedLocalEpoch devolve null). Hoje o
-    -- fuso é único e sem horário de verão (shops_timezone_unico_chk); a regra
-    -- fica igual dos dois lados mesmo assim (auditoria 002030, rodada 1)
-    CONTINUE WHEN EXISTS (
-      SELECT 1
-        FROM (VALUES (_dia + _bh.opens_at), (_dia + _bh.closes_at), (_dia + 1 + _bh.closes_at),
-                     (_dia + coalesce(_bh.break_start, _bh.opens_at)), (_dia + 1 + coalesce(_bh.break_start, _bh.opens_at)),
-                     (_dia + coalesce(_bh.break_end, _bh.opens_at)), (_dia + 1 + coalesce(_bh.break_end, _bh.opens_at)),
-                     ((_dia + 1)::timestamp)) AS t(parede)
-       WHERE (t.parede AT TIME ZONE _tz) AT TIME ZONE _tz IS DISTINCT FROM t.parede
-    );
-    _abre := (_dia + _bh.opens_at) AT TIME ZONE _tz;
-    _fecha := (_dia + _bh.closes_at) AT TIME ZONE _tz;
-    IF _fecha <= _abre THEN
-      _fecha := (_dia + 1 + _bh.closes_at) AT TIME ZONE _tz;
-    END IF;
-    CONTINUE WHEN _starts_at < _abre OR _ends > _fecha;
-    IF _bh.break_start IS NOT NULL AND _bh.break_end IS NOT NULL THEN
-      _pi := (_dia + _bh.break_start) AT TIME ZONE _tz;
-      IF _fecha > ((_dia + 1)::timestamp AT TIME ZONE _tz) AND _pi < _abre THEN
-        _pi := (_dia + 1 + _bh.break_start) AT TIME ZONE _tz;
-      END IF;
-      _pf := (_dia + _bh.break_end) AT TIME ZONE _tz;
-      IF _pf <= _pi THEN
-        _pf := (_dia + 1 + _bh.break_end) AT TIME ZONE _tz;
-      END IF;
-      CONTINUE WHEN tstzrange(_pi, _pf, '[)') && tstzrange(_starts_at, _ends, '[)');
-    END IF;
-    _no_expediente := true;
-    EXIT;
-  END LOOP;
-  IF NOT _no_expediente THEN
+  -- expediente: a régua única (20261124003256); o cliente não remarca para fora dele
+  IF NOT private.brizu_no_expediente(_apt.shop_id, _starts_at, _ends) THEN
     RETURN QUERY SELECT false, 'outside_business_hours'::text; RETURN;
   END IF;
   -- mesmo horário: nada muda (DEPOIS do expediente: a regra vale para todo

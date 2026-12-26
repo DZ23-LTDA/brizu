@@ -181,6 +181,8 @@ const USUARIO = new Map([
   ["tests/sql/horario-do-dia.sql", "supabase_admin"],
   // horario-duracao-zero-no-motor: private.brizu_no_expediente trata abertura igual ao fechamento como sem expediente (20261124003035)
   ["tests/sql/horario-duracao-zero-no-motor.sql", "supabase_admin"],
+  // expediente-uma-regua: os caminhos da equipe, da Sofia e da remarcação respondem como a régua única, nos dois lados da meia-noite (20261124003256)
+  ["tests/sql/expediente-uma-regua.sql", "supabase_admin"],
   // remove-sync-beauty-onboarding-schedule: saem as funções de onboarding de horário sem chamador (20261124003050)
   ["tests/sql/remove-sync-beauty-onboarding-schedule.sql", "supabase_admin"],
   // remove-onboarding-sem-chamador: saem read_..._schedule_v2 e sync_..._services/team, sem chamador (20261124003070)
