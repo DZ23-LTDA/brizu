@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   falhar: false,
   loja: null as null | { id: string; timezone: string },
   pedidos: [] as Array<{ nome: string; args: unknown }>,
+  livro: {} as { devolucoes_centavos?: number },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -36,7 +37,10 @@ vi.mock("@/integrations/supabase/client", () => ({
       return Promise.resolve(
         mocks.falhar
           ? { data: null, error: { message: "caiu" } }
-          : { data: RELATORIO, error: null },
+          : {
+              data: { ...RELATORIO, livro: { ...RELATORIO.livro, ...mocks.livro } },
+              error: null,
+            },
       );
     },
   },
@@ -82,6 +86,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-10T15:00:00.000Z"));
   mocks.falhar = false;
+  mocks.livro = {};
   mocks.loja = { id: "loja-a", timezone: "America/Sao_Paulo" };
   mocks.pedidos = [];
 });
@@ -209,6 +214,33 @@ describe("Relatórios", () => {
     tela.redesenhar();
     expect(await screen.findByText("Desempenho de 15/12/2026 até 31/12/2026")).toBeTruthy();
   });
+
+  it("devolução: aparece abaixo de Receitas, sai de Despesas e entra na conta explicada", async () => {
+    mocks.livro = { devolucoes_centavos: 50 };
+    abrir();
+    const linha = await screen.findByText("Devoluções");
+    expect(linha.textContent).toBe("Devoluções − menos R$ 0,50");
+    expect(linha.parentElement!.textContent).toContain("R$ 110.000,00");
+    expect(within(linha).getByText("−").getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByText("R$ 40.000,00")).toBeTruthy(); // 40.000,50 com a devolução
+    expect(screen.getAllByText("R$ 69.999,50")).toHaveLength(2);
+    expect(screen.getByText(/simplificado/).textContent).toContain(
+      "simplificado: Receitas − Devoluções − Despesas no período. A receita",
+    );
+  });
+
+  it.each([{ devolucoes_centavos: 0 }, {}])(
+    "sem devolução, ou com o banco ainda sem o campo (%j): a tela de antes",
+    async (livro) => {
+      mocks.livro = livro;
+      abrir();
+      expect(await screen.findByText("R$ 40.000,50")).toBeTruthy();
+      expect(screen.queryByText(/Devoluções/)).toBeNull();
+      expect(screen.getByText(/simplificado/).textContent).toContain(
+        "simplificado: Receitas − Despesas no período selecionado. A receita",
+      );
+    },
+  );
 
   it("o cartão do resultado explica por que as duas receitas podem ser diferentes", async () => {
     abrir();

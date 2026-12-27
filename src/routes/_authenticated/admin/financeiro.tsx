@@ -14,9 +14,11 @@ import {
   lerMesFinanceiro,
   type PaginaDeLancamentos,
 } from "@/lib/financeiro/livro-do-mes";
+import { separarDevolucoes } from "@/lib/financeiro/devolucoes";
 import { hojeNaLoja } from "@/lib/shop-clock";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { CampoDeReais } from "@/components/campo-de-reais";
+import { MenosReais } from "@/components/financeiro/menos-reais";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -150,8 +152,20 @@ function FinanceiroGeral() {
   });
 
   const receitas = mes.data?.receitas_centavos ?? 0;
-  const despesas = mes.data?.despesas_centavos ?? 0;
-  const resultado = receitas - despesas;
+  const { devolucoes, despesas, resultado } = separarDevolucoes(
+    mes.data ?? { receitas_centavos: 0, despesas_centavos: 0 },
+  );
+  // no DRE, a devolução tem linha própria: em cada categoria fica só o que não é devolução
+  const categorias = (mes.data?.categorias ?? [])
+    .map((c) => ({ ...c, total_centavos: c.total_centavos - (c.devolucoes_centavos ?? 0) }))
+    .filter((c) => c.total_centavos > 0);
+  const linhasDoDre = devolucoes
+    ? [
+        ...categorias.filter((c) => c.tipo === "income"),
+        "devolucoes" as const,
+        ...categorias.filter((c) => c.tipo === "expense"),
+      ]
+    : categorias;
 
   // Sem a leitura do mês não há total: mostra "—", nunca um R$ 0,00 que
   // a dona leria como mês zerado (PLANO-BRIZU 2.3).
@@ -172,6 +186,11 @@ function FinanceiroGeral() {
           <div>
             <div className="text-sm text-muted-foreground">Receitas</div>
             <div className="text-2xl font-bold">{kpi(receitas)}</div>
+            {devolucoes > 0 && (
+              <div className="text-sm text-muted-foreground">
+                Devoluções <MenosReais>{brl(devolucoes)}</MenosReais>
+              </div>
+            )}
           </div>
         </Card>
         <Card className="p-5 flex items-start gap-3">
@@ -345,26 +364,30 @@ function FinanceiroGeral() {
                 <div className="text-sm text-muted-foreground">Sem dados.</div>
               )
             )}
-            {mes.data?.categorias.map((d) => (
-              <div
-                key={`${d.tipo} ${d.categoria}`}
-                className="flex items-center justify-between py-1.5 border-b border-border last:border-0"
-              >
-                <div className="flex items-center gap-2">
-                  {d.tipo === "income" ? (
-                    <TrendingUp className="h-4 w-4 text-status-sucesso-fg" />
-                  ) : (
-                    <TrendingDown className="h-4 w-4 text-status-faltou-fg" />
-                  )}
-                  <span>{d.nome ?? "Sem categoria"}</span>
-                </div>
-                <span
-                  className={`font-semibold ${d.tipo === "income" ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
+            {linhasDoDre.map((d) => {
+              const devolucao = d === "devolucoes";
+              const entra = !devolucao && d.tipo === "income";
+              return (
+                <div
+                  key={devolucao ? d : `${d.tipo} ${d.categoria}`}
+                  className="flex items-center justify-between py-1.5 border-b border-border last:border-0"
                 >
-                  {brl(d.total_centavos)}
-                </span>
-              </div>
-            ))}
+                  <div className="flex items-center gap-2">
+                    {entra ? (
+                      <TrendingUp className="h-4 w-4 text-status-sucesso-fg" />
+                    ) : (
+                      <TrendingDown className="h-4 w-4 text-status-faltou-fg" />
+                    )}
+                    <span>{devolucao ? "Devoluções" : (d.nome ?? "Sem categoria")}</span>
+                  </div>
+                  <span
+                    className={`font-semibold ${entra ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
+                  >
+                    {devolucao ? <MenosReais>{brl(devolucoes)}</MenosReais> : brl(d.total_centavos)}
+                  </span>
+                </div>
+              );
+            })}
             <div className="pt-3 mt-3 border-t border-border flex justify-between font-bold">
               <span>Resultado</span>
               <span

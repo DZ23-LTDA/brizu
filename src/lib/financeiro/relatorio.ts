@@ -15,8 +15,11 @@ export type RelatorioDaLoja = {
     faltas: number;
     concluidos_centavos: number;
   };
-  /** finance_entries do período */
-  livro: { receitas_centavos: number; despesas_centavos: number };
+  /**
+   * finance_entries do período. `despesas_centavos` traz as devoluções dentro; `devolucoes_centavos`
+   * é a parte dela (ausente = banco sem a 20261124003162)
+   */
+  livro: { receitas_centavos: number; despesas_centavos: number; devolucoes_centavos?: number };
   /** os 5 maiores do período */
   servicos: LinhaDoRanking[];
   /** os 10 maiores do período */

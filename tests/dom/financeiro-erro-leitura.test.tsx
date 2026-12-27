@@ -13,7 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   falharMes: false,
   falharLista: false,
-  mes: { receitas_centavos: 0, despesas_centavos: 0, categorias: [] as unknown[] },
+  mes: { receitas_centavos: 0, despesas_centavos: 0, categorias: [] as unknown[] } as {
+    receitas_centavos: number;
+    despesas_centavos: number;
+    devolucoes_centavos?: number;
+    categorias: unknown[];
+  },
   paginas: [] as Array<{ itens: unknown[]; proximo: unknown }>,
   chamadas: [] as Array<{ nome: string; args: Record<string, unknown> }>,
 }));
@@ -146,6 +151,93 @@ describe("Financeiro: leitura que falha", () => {
     expect(screen.getByText("R$ 600,00")).toBeTruthy();
     expect(screen.getByText("R$ 400,00")).toBeTruthy();
   });
+
+  it("devolução: linha própria abaixo das receitas, fora das despesas, e o resultado não muda", async () => {
+    mocks.mes = {
+      receitas_centavos: 100_000,
+      despesas_centavos: 28_000,
+      devolucoes_centavos: 5_000,
+      categorias: [
+        { categoria: null, nome: null, tipo: "income", total_centavos: 100_000 },
+        { categoria: "c1", nome: "Aluguel", tipo: "expense", total_centavos: 20_000 },
+        // 30,00 lançados à mão na mesma categoria: seguem como despesa
+        {
+          categoria: "c2",
+          nome: "Devoluções",
+          tipo: "expense",
+          total_centavos: 8_000,
+          devolucoes_centavos: 5_000,
+        },
+      ],
+    };
+    renderizar();
+    const linhas = await screen.findAllByText("Devoluções");
+    // o cartão de Receitas, a linha do DRE e a categoria com o que foi lançado à mão
+    const textos = linhas.map((l) => (l.closest(".justify-between") ?? l).textContent);
+    expect(textos).toEqual([
+      "Devoluções − menos R$ 50,00",
+      "Devoluções− menos R$ 50,00",
+      "DevoluçõesR$ 30,00",
+    ]);
+    // o leitor de tela diz "menos"; o sinal é só para os olhos
+    for (const sinal of screen.getAllByText("−"))
+      expect(sinal.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getAllByText("menos")).toHaveLength(2);
+    const cartao = (rotulo: string) =>
+      screen.getAllByText(rotulo)[0].parentElement!.children[1].textContent;
+    expect(cartao("Receitas")).toBe("R$ 1.000,00");
+    expect(cartao("Despesas")).toBe("R$ 230,00");
+    expect(cartao("Resultado líquido")).toBe("R$ 720,00");
+    const dre = [...document.querySelectorAll(".justify-between > div > span")];
+    expect(dre.map((s) => s.textContent)).toEqual([
+      "Sem categoria",
+      "Devoluções",
+      "Aluguel",
+      "Devoluções",
+    ]);
+  });
+
+  it("só devolução na categoria: ela não se repete entre as despesas", async () => {
+    mocks.mes = {
+      receitas_centavos: 0,
+      despesas_centavos: 5_000,
+      devolucoes_centavos: 5_000,
+      categorias: [
+        {
+          categoria: "c2",
+          nome: "Devoluções",
+          tipo: "expense",
+          total_centavos: 5_000,
+          devolucoes_centavos: 5_000,
+        },
+      ],
+    };
+    renderizar();
+    expect(await screen.findAllByText("Devoluções")).toHaveLength(2);
+    expect(screen.getAllByText("R$ -50,00")).toHaveLength(2); // o resultado, no cartão e no DRE
+    expect(screen.queryByText("Sem dados.")).toBeNull();
+  });
+
+  it.each([{ devolucoes_centavos: 0 }, {}])(
+    "sem devolução, ou com o banco ainda sem o campo (%j): a tela de antes, na ordem de antes",
+    async (campo) => {
+      mocks.mes = {
+        receitas_centavos: 1_000,
+        despesas_centavos: 7_000,
+        ...campo,
+        categorias: [
+          { categoria: "c1", nome: "Aluguel", tipo: "expense", total_centavos: 7_000 },
+          { categoria: null, nome: null, tipo: "income", total_centavos: 1_000 },
+        ],
+      };
+      renderizar();
+      await screen.findByText("Aluguel");
+      expect(screen.queryByText("Devoluções")).toBeNull();
+      const dre = [...document.querySelectorAll(".justify-between > div > span")];
+      expect(dre.map((s) => s.textContent)).toEqual(["Aluguel", "Sem categoria"]);
+      expect(screen.getAllByText("R$ -60,00")).toHaveLength(2);
+    },
+  );
 
   it("'Ver mais' pede a próxima página pelo cursor e junta; a falha dela não apaga a lista", async () => {
     const cursor = { antes_do_dia: "2026-12-08", antes_de: "2026-12-08T10:00:00Z", antes_id: "1" };

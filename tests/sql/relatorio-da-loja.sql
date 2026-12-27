@@ -49,7 +49,7 @@ DECLARE
   n text; v_loja uuid; v_loja_b uuid; v_loja_c uuid; v_servico_c uuid; v_prof_c uuid; v_at uuid; v_comanda uuid; v_servicos uuid[]; v_profs uuid[]; v_clientes uuid[]; v_cliente_b uuid; v_servico_b uuid; v_prof_b uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  FOREACH n IN ARRAY ARRAY['dona','socia','dona_b','dona_c','admin','gerente','recepcao','profissional','plataforma','solto'] LOOP
+  FOREACH n IN ARRAY ARRAY['dona','socia','dona_b','dona_c','admin','gerente','recepcao','profissional','cliente','exmembro','plataforma','solto'] LOOP
     INSERT INTO ids VALUES (n, gen_random_uuid());
   END LOOP;
   INSERT INTO auth.users (id, email) SELECT i.id, 'prova-relatorio-' || i.id || '@teste.invalid' FROM ids i;
@@ -65,6 +65,9 @@ BEGIN
     (v_loja, pg_temp.id('gerente'), 'manager'), (v_loja, pg_temp.id('recepcao'), 'reception'),
     (v_loja, pg_temp.id('profissional'), 'professional'), (v_loja_b, pg_temp.id('dona_b'), 'owner')
   ON CONFLICT DO NOTHING;
+  -- foi sócia e saiu
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, pg_temp.id('exmembro'), 'owner');
+  DELETE FROM public.shop_members WHERE shop_id = v_loja AND user_id = pg_temp.id('exmembro');
   -- 7 serviços e 12 profissionais: os rankings mostram 5 e 10
   WITH s AS (INSERT INTO public.services (shop_id, name) SELECT v_loja, 'Serviço ' || g FROM generate_series(1, 7) g RETURNING id, name)
   SELECT array_agg(s.id ORDER BY s.name) INTO v_servicos FROM s;
@@ -79,6 +82,7 @@ BEGIN
   SELECT array_agg(c.id ORDER BY c.name) INTO v_clientes FROM c;
   INSERT INTO public.services (shop_id, name) VALUES (v_loja_b, 'De B') RETURNING id INTO v_servico_b;
   INSERT INTO public.professionals (shop_id, name) VALUES (v_loja_b, 'De B') RETURNING id INTO v_prof_b;
+  UPDATE public.clients SET auth_user_id = pg_temp.id('cliente') WHERE id = v_clientes[1];
   INSERT INTO public.clients (shop_id, name, phone, created_at) VALUES (v_loja_b, 'De B', '+5511900099999', '2025-03-10 12:00:00+00') RETURNING id INTO v_cliente_b;
 
   -- 3.200 concluídos no período, de 1.200 clientes, com preço de centavos quebrados
@@ -151,7 +155,7 @@ BEGIN
            'concluidos_centavos', (SELECT sum(4000 + g) FROM generate_series(1, 3200) g) + 1111)
   UNION ALL
   SELECT 'livro', jsonb_build_object('receitas_centavos', (SELECT sum(1000 + g) FROM generate_series(1, 1100) g),
-           'despesas_centavos', (SELECT sum(300 + g) FROM generate_series(1, 1050) g))
+           'despesas_centavos', (SELECT sum(300 + g) FROM generate_series(1, 1050) g), 'devolucoes_centavos', 0)
   UNION ALL
   SELECT 'servicos', jsonb_agg(jsonb_build_object('nome', 'Serviço ' || x.s, 'quantidade', x.q, 'centavos', x.c) ORDER BY x.c DESC)
     FROM (SELECT t.s, count(*) AS q, sum(t.c) AS c
@@ -204,7 +208,7 @@ BEGIN
   r := public.brizu_relatorio_da_loja(pg_temp.id('loja'), '2019-01-01', '2019-01-31');
   PERFORM pg_temp.igual('período vazio: atendimentos', r->'atendimentos',
     '{"total": 0, "concluidos": 0, "cancelados": 0, "faltas": 0, "concluidos_centavos": 0}');
-  PERFORM pg_temp.igual('período vazio: livro', r->'livro', '{"receitas_centavos": 0, "despesas_centavos": 0}');
+  PERFORM pg_temp.igual('período vazio: livro', r->'livro', '{"receitas_centavos": 0, "despesas_centavos": 0, "devolucoes_centavos": 0}');
   PERFORM pg_temp.igual('período vazio: rankings', r->'servicos' || (r->'profissionais'), '[]');
   -- o histórico da loja não depende do período
   PERFORM pg_temp.igual('período vazio: total de clientes', r->'clientes'->'total', '1500');
@@ -240,7 +244,12 @@ END $c$;
 DO $papeis$
 DECLARE quem text;
 BEGIN
-  FOREACH quem IN ARRAY ARRAY['admin','gerente','recepcao','profissional','dona_b','dona_c','plataforma','solto'] LOOP
+  -- a dona e a sócia leem: a recusa seria um erro aqui
+  FOREACH quem IN ARRAY ARRAY['dona','socia'] LOOP
+    PERFORM pg_temp.sou(quem);
+    PERFORM public.brizu_relatorio_da_loja(pg_temp.id('loja'), current_date, current_date);
+  END LOOP;
+  FOREACH quem IN ARRAY ARRAY['admin','gerente','recepcao','profissional','cliente','exmembro','dona_b','dona_c','plataforma','solto'] LOOP
     PERFORM pg_temp.sou(quem);
     PERFORM pg_temp.recusa(format('SELECT public.brizu_relatorio_da_loja(%L, %L, %L)', pg_temp.id('loja'), '2025-03-01', '2025-03-31'),
       '42501', 'relatorio:%');

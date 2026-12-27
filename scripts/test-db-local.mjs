@@ -241,6 +241,8 @@ const USUARIO = new Map([
   ["tests/sql/financeiro-somado-no-banco.sql", "supabase_admin"],
   // relatorio-da-loja: as contas de Relatórios por papel (20261124003154), via authenticator
   ["tests/sql/relatorio-da-loja.sql", "supabase_admin"],
+  // devolucoes-separadas: a parte das despesas que é devolução, nas duas telas (20261124003162)
+  ["tests/sql/devolucoes-separadas.sql", "supabase_admin"],
   // receita-da-comanda: uma comanda fechada gera uma receita, com caixa aberto e
   // fechado, e comanda fechada imutável (20261124002790), via authenticator
   ["tests/sql/receita-da-comanda.sql", "supabase_admin"],

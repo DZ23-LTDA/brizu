@@ -53,7 +53,7 @@ DECLARE
   v_ultimo date := (v_mes + interval '1 month' - interval '1 day')::date;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  FOREACH n IN ARRAY ARRAY['dona','socia','dona_b','admin','gerente','recepcao','profissional','plataforma','solto'] LOOP
+  FOREACH n IN ARRAY ARRAY['dona','socia','dona_b','admin','gerente','recepcao','profissional','cliente','exmembro','plataforma','solto'] LOOP
     INSERT INTO ids VALUES (n, gen_random_uuid());
   END LOOP;
   INSERT INTO auth.users (id, email) SELECT i.id, 'prova-financeiro-' || i.id || '@teste.invalid' FROM ids i;
@@ -69,6 +69,11 @@ BEGIN
     (v_loja, pg_temp.id('gerente'), 'manager'), (v_loja, pg_temp.id('recepcao'), 'reception'),
     (v_loja, pg_temp.id('profissional'), 'professional'), (v_loja_b, pg_temp.id('dona_b'), 'owner')
   ON CONFLICT DO NOTHING;
+  INSERT INTO public.clients (shop_id, name, phone, auth_user_id, created_at)
+  VALUES (v_loja, 'Cliente com conta', '+5511900098162', pg_temp.id('cliente'), '2020-01-01');
+  -- foi sócia e saiu
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, pg_temp.id('exmembro'), 'owner');
+  DELETE FROM public.shop_members WHERE shop_id = v_loja AND user_id = pg_temp.id('exmembro');
   INSERT INTO public.finance_categories (shop_id, name, kind) VALUES (v_loja, 'Serviços Prova', 'income') RETURNING id INTO v_servicos;
   INSERT INTO public.finance_categories (shop_id, name, kind) VALUES (v_loja, 'Mista', 'expense') RETURNING id INTO v_mista;
   -- valores todos diferentes: uma linha a menos muda a soma. Grupos de 7 com dia e instante iguais
@@ -182,7 +187,13 @@ END $b$;
 DO $papeis$
 DECLARE quem text;
 BEGIN
-  FOREACH quem IN ARRAY ARRAY['admin','gerente','recepcao','profissional','dona_b','plataforma','solto'] LOOP
+  -- a dona e a sócia leem: a recusa seria um erro aqui
+  FOREACH quem IN ARRAY ARRAY['dona','socia'] LOOP
+    PERFORM pg_temp.sou(quem);
+    PERFORM public.brizu_financeiro_do_mes(pg_temp.id('loja'));
+    PERFORM public.brizu_financeiro_lancamentos(pg_temp.id('loja'));
+  END LOOP;
+  FOREACH quem IN ARRAY ARRAY['admin','gerente','recepcao','profissional','cliente','exmembro','dona_b','plataforma','solto'] LOOP
     PERFORM pg_temp.sou(quem);
     PERFORM pg_temp.recusa(format('SELECT public.brizu_financeiro_do_mes(%L)', pg_temp.id('loja')), '42501', 'financeiro:%');
     PERFORM pg_temp.recusa(format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja')), '42501', 'financeiro:%');
@@ -204,7 +215,7 @@ SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.sou('dona');
 SELECT pg_temp.igual('mês vazio', public.brizu_financeiro_do_mes(pg_temp.id('loja')),
-  '{"receitas_centavos": 0, "despesas_centavos": 0, "categorias": []}'::jsonb);
+  '{"receitas_centavos": 0, "despesas_centavos": 0, "devolucoes_centavos": 0, "categorias": []}'::jsonb);
 SELECT pg_temp.igual('lista vazia', public.brizu_financeiro_lancamentos(pg_temp.id('loja')), '{"itens": [], "proximo": null}'::jsonb);
 RESET ROLE;
 RESET SESSION AUTHORIZATION;

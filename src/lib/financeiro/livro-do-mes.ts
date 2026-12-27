@@ -1,18 +1,22 @@
 /**
- * O mês do Financeiro lido por rotinas do banco (R63, migração 20261124003153). A tela não soma
+ * O mês do Financeiro lido por rotinas do banco (R63, migrações 20261124003153 e 003162). A tela não soma
  * lançamentos: a API corta qualquer lista em 1.000, e o total saía menor sem aviso.
  */
 import { supabase } from "@/integrations/supabase/client";
 
 export type MesFinanceiro = {
   receitas_centavos: number;
+  /** com as devoluções dentro */
   despesas_centavos: number;
+  /** a parte das despesas que é devolução ao cliente; ausente = banco sem a 20261124003162 */
+  devolucoes_centavos?: number;
   /** maior total primeiro; `categoria` e `nome` nulos são os lançamentos sem categoria */
   categorias: {
     categoria: string | null;
     nome: string | null;
     tipo: "income" | "expense";
     total_centavos: number;
+    devolucoes_centavos?: number;
   }[];
 };
 
@@ -32,7 +36,7 @@ export type PaginaDeLancamentos = {
   proximo: CursorDeLancamentos | null;
 };
 
-/** Receitas, despesas e total por categoria do mês corrente no relógio da loja. */
+/** Receitas, despesas, devoluções e total por categoria do mês corrente no relógio da loja. */
 export async function lerMesFinanceiro(loja: string): Promise<MesFinanceiro> {
   const { data, error } = await supabase.rpc("brizu_financeiro_do_mes", { _shop_id: loja });
   if (error) throw error;

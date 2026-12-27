@@ -2687,6 +2687,20 @@ confirma. A primeira tentativa é uma hora depois.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003391-desfaz-apagar-na-stripe-e-no-google.sql`, que PARA
   se ainda houver algo na fila.
 
+### 1.100 "Devoluções" separada no Financeiro e em Relatórios (migração 003162, R63)
+
+Refaz `brizu_financeiro_do_mes` e `brizu_relatorio_da_loja` com um campo a mais, `devolucoes_centavos`: a parte das
+despesas que é devolução ao cliente. O total de despesas da resposta não muda. Não muda tabela, índice, GRANT nem dado.
+
+Ordem: depois da 003156. O app antigo segue certo com ela, e o app novo segue certo sem ela.
+
+- **Antes do push:** passo 100 do `pre-voo-migracoes.sql` (só informa). A ACL do corte não muda.
+- **O que a dona vai notar:** com devolução no período, "Devoluções" aparece abaixo de Receitas, e Despesas diminui o
+  mesmo valor. O resultado é o mesmo. Sem devolução, nada muda.
+- **Se der diferente:** a migração é uma transação só; um erro não deixa nada pela metade.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003162-desfaz-devolucoes-separadas.sql`, antes ou depois do app. Se for
+  desfazer também a 003156, rode este primeiro.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

@@ -17,6 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { MenosReais } from "@/components/financeiro/menos-reais";
+import { separarDevolucoes } from "@/lib/financeiro/devolucoes";
 import { lerRelatorio } from "@/lib/financeiro/relatorio";
 import {
   dataValida,
@@ -63,7 +65,9 @@ function RelatoriosPage() {
     queryFn: () => lerRelatorio(shop!.id, from, to),
   });
 
-  const resultado = data ? data.livro.receitas_centavos - data.livro.despesas_centavos : 0;
+  const { devolucoes, despesas, resultado } = separarDevolucoes(
+    data?.livro ?? { receitas_centavos: 0, despesas_centavos: 0 },
+  );
   const ticketMedio = data?.atendimentos.concluidos
     ? Math.round(data.atendimentos.concluidos_centavos / data.atendimentos.concluidos)
     : 0;
@@ -312,13 +316,18 @@ function RelatoriosPage() {
                   <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
                     {brl(data.livro.receitas_centavos)}
                   </div>
+                  {devolucoes > 0 && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                      Devoluções <MenosReais>{brl(devolucoes)}</MenosReais>
+                    </div>
+                  )}
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
                     <TrendingDown className="h-3 w-3 text-status-erro-fg" /> Despesas
                   </div>
                   <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
-                    {brl(data.livro.despesas_centavos)}
+                    {brl(despesas)}
                   </div>
                 </Card>
                 <Card className="p-4">
@@ -331,10 +340,13 @@ function RelatoriosPage() {
                 </Card>
               </div>
               <Card className="p-4 text-xs text-muted-foreground">
-                DRE (Demonstração do Resultado) simplificado: Receitas − Despesas no período
-                selecionado. A receita de serviços ({brl(data.atendimentos.concluidos_centavos)}) é
-                a soma dos preços dos atendimentos concluídos no período. Ela pode ser diferente de
-                Receitas, que segue o que foi cobrado, no dia em que entrou no Financeiro.
+                DRE (Demonstração do Resultado) simplificado:{" "}
+                {devolucoes > 0
+                  ? "Receitas − Devoluções − Despesas no período"
+                  : "Receitas − Despesas no período selecionado"}
+                . A receita de serviços ({brl(data.atendimentos.concluidos_centavos)}) é a soma dos
+                preços dos atendimentos concluídos no período. Ela pode ser diferente de Receitas,
+                que segue o que foi cobrado, no dia em que entrou no Financeiro.
               </Card>
             </TabsContent>
           </Tabs>
