@@ -535,10 +535,10 @@ echo "  corrida qualquer-profissional: ordens opostas (sementes $SEM_P1 e $SEM_P
 # Um porteiro segura a trava do profissional; a remarcação (R,
 # reschedule_appointment_safe) e a marcação (M, book_appointment_admin, o marcar
 # da Sofia) passam pela loja ainda em teste e param na fila da trava. Com as
-# duas paradas, o plano vence e a loja é suspensa (somente leitura); solto o
-# porteiro, as duas têm de recusar com 'shop_read_only' — R pela conferência
-# com a linha presa, M pelo gatilho do plano no INSERT, que o WHEN OTHERS não
-# pode mais engolir como internal_error — e nada é gravado. É a última corrida:
+# duas paradas, a loja é suspensa, e só isso muda: o teste grátis segue em dia.
+# Solto o porteiro, as duas têm de recusar com 'shop_read_only' — R pela
+# conferência com a linha presa, M pelo gatilho de escrita no INSERT, que o
+# WHEN OTHERS não pode mais engolir como internal_error — e nada é gravado. É a última corrida:
 # a loja fica somente leitura.
 printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$(CHAVE "$PROF")" | fundo porteiro-suspensa >/dev/null 2>&1 &
 esperar_sessao porteiro-suspensa "wait_event='PgSleep'"
@@ -552,10 +552,13 @@ printf "%s\nSELECT ok, error FROM public.book_appointment_admin('%s', '%s', '%s'
   "$COMO_SERVICO" "$LOJA" "$PROF" "$SERV" "$CLI1" "$H_M" "$H_M" | fundo suspensa-M > "$PROVA_TMP/suspensa-M" 2>&1 &
 PM=$!
 esperar_sessao suspensa-M "$(POR_PORTEIRO porteiro-suspensa)"
+# antes, a loja aceita escrita: a recusa que vier é da suspensão
+[ "$($DB -c "select private.brizu_loja_aceita_escrita('$LOJA')::text")" = "true" ] \
+  || { echo "FALHOU: loja-suspensa, a loja já não aceitava escrita antes da suspensão"; exit 1; }
 # a suspensão entra com as duas na fila (gatilhos da loja fora só nesta escrita)
 $DB >/dev/null <<SQL
 SET session_replication_role = replica;
-UPDATE public.shops SET plan_status = 'canceled', trial_ends_at = now() - interval '1 day', suspensa_em = now() WHERE id = '$LOJA';
+UPDATE public.shops SET suspensa_em = now() WHERE id = '$LOJA';
 SET session_replication_role = origin;
 SQL
 [ "$($DB -c "select private.brizu_recurso_liberado('$LOJA', 'agenda')::text")" = "false" ] \
