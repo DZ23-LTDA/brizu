@@ -16,6 +16,7 @@ import { ClientesPossiveisDuplicadas } from "@/components/admin/clientes-possive
 import { CorrigirTelefoneDialog } from "@/components/admin/corrigir-telefone-dialog";
 import { ExportarClientesDialog } from "@/components/admin/exportar-clientes-dialog";
 import { FichaDoClienteDialog } from "@/components/admin/ficha-do-cliente-dialog";
+import { ImportarClientesDialog } from "@/components/admin/importar-clientes-dialog";
 import { NewClientDialog } from "@/components/admin/new-client-dialog";
 import { telefoneInvalido, useQuantasDuplicadas } from "@/lib/clientes/conciliacao-de-telefones";
 import { dataCurta } from "@/lib/clientes/data-curta";
@@ -296,6 +297,14 @@ function ClientsPage() {
         </div>
         {shop && (
           <div className="flex flex-wrap gap-2">
+            {gerencia && (
+              <ImportarClientesDialog
+                key={`importar-${shop.id}`}
+                shopId={shop.id}
+                fuso={shop.timezone}
+                onMudou={recarregarTudo}
+              />
+            )}
             {donaDaLoja(contexts, shop.id) && (
               <ExportarClientesDialog key={shop.id} shopId={shop.id} fuso={shop.timezone} />
             )}

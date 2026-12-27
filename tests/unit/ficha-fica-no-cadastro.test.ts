@@ -1,5 +1,6 @@
 // A ficha de saúde e o registro de leitura ficam presos à ficha do cliente. Hoje nada junta cadastros
-// repetidos (a conciliação, 002840, só corrige o telefone) e nada apaga a linha de clients. Quem criar um
+// repetidos (a conciliação, 002840, só corrige o telefone), e só o desfazer da importação (003325) apaga a linha
+// de clients, e só da ficha sem linha em nenhuma tabela que aponte para ela. Quem criar outro
 // desses caminhos tem de levar junto TODAS as versões e o registro de acesso, sem misturar respostas: este
 // teste para a mudança até isso existir.
 import { readdirSync, readFileSync } from "node:fs";
@@ -22,8 +23,17 @@ describe("a ficha de saúde não se separa do cadastro", () => {
     expect(com(/CREATE TABLE public\.ficha_acessos/)).toHaveLength(1);
   });
 
-  it("nenhuma migração apaga a linha de um cliente", () => {
-    expect(com(/DELETE\s+FROM\s+(ONLY\s+)?(public\.)?clients\b/i)).toEqual([]);
+  it("só o desfazer da importação apaga a linha de um cliente, e depois de procurar uso", () => {
+    const apaga = /DELETE\s+FROM\s+(ONLY\s+)?(public\.)?clients\b/gi;
+    expect(com(new RegExp(apaga.source, "i"))).toEqual([
+      "20261124003325_brizu_importar_clientes.sql",
+    ]);
+    // a prova de que ficha de saúde e registro de leitura prendem o cadastro: tests/sql/importar-clientes.sql
+    const { sql } = migracoes.find((m) => m.nome.startsWith("20261124003325"))!;
+    expect(sql.match(apaga)).toHaveLength(1);
+    expect(sql).toContain("DELETE FROM public.clients c WHERE c.id = ANY (v_livres)");
+    expect(sql.indexOf("k.confrelid = 'public.clients'::regclass")).toBeGreaterThan(0);
+    expect(sql.indexOf("k.confrelid = 'public.clients'::regclass")).toBeLessThan(sql.search(apaga));
   });
 
   it("nenhuma migração troca de cliente uma versão da ficha, um registro ou o registro de acesso", () => {
