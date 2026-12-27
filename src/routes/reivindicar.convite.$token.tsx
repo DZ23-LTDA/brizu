@@ -14,7 +14,9 @@ import { ERRO_SEM_RAMO } from "@/lib/loja/ramos-escolhidos";
 import { supabase } from "@/integrations/supabase/client";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { aceitarTermos, lerMeusTermos } from "@/lib/conta/aceite-dos-termos";
 import { logoutWithLocalCleanup } from "@/lib/conta/logout";
+import { logger } from "@/lib/infra/logger";
 import { setActiveContextKey } from "@/lib/loja/active-context";
 import {
   CONTINUAR_CONVITE,
@@ -80,6 +82,8 @@ function ClaimPage() {
   const [token, setToken] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [ramos, setRamos] = useState<RamoId[]>([]);
+  /** a versão do link; null = não lida, e aí o aceite fica para a primeira tela logada */
+  const [versaoDosTermos, setVersaoDosTermos] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -125,6 +129,18 @@ function ClaimPage() {
       cancelado = true;
     };
   }, [inspectFn, daUrl]);
+
+  const comConta = Boolean(state.conta);
+  useEffect(() => {
+    if (!comConta) return;
+    let cancelado = false;
+    lerMeusTermos()
+      .then((t) => !cancelado && setVersaoDosTermos(t?.versao ?? null))
+      .catch((falha: unknown) => logger.warn("[termos] versão não lida", falha));
+    return () => {
+      cancelado = true;
+    };
+  }, [comConta]);
 
   // a conta nasce no cadastro normal, que confirma o e-mail e devolve a pessoa a este convite
   function irParaLogin(cadastro: boolean) {
@@ -177,7 +193,12 @@ function ClaimPage() {
     setSubmitting(true);
     setErro(null);
     try {
-      await claimAuthedFn({ data: { token, ramos } });
+      const { shop_id: loja } = await claimAuthedFn({ data: { token, ramos } });
+      // o negócio já é da pessoa: se o aceite não gravar, a primeira tela logada pede de novo
+      if (versaoDosTermos)
+        await aceitarTermos(versaoDosTermos, "posse", [loja]).catch((falha: unknown) =>
+          logger.warn("[termos] aceite da posse não gravado", falha),
+        );
       esquecerConvite("posse");
       toast.success("Negócio reivindicado com sucesso!");
       navigate({ to: "/escolher-contexto" });
@@ -288,7 +309,7 @@ function ClaimPage() {
                 Li e aceito os{" "}
                 <a
                   className="underline text-foreground"
-                  href="/termos"
+                  href={versaoDosTermos ? `/termos?versao=${versaoDosTermos}` : "/termos"}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

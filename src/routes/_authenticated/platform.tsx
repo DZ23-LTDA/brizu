@@ -37,6 +37,7 @@ export const Route = createFileRoute("/_authenticated/platform")({
           { to: "/platform/licenses", label: "Licenças" },
           { to: "/platform/recovery", label: "Recuperação de acesso" },
           { to: "/platform/resgates", label: "Resgate de conta" },
+          { to: "/platform/termos", label: "Termos de uso" },
           { to: "/platform/sofia", label: "Operação da Sofia" },
           { to: "/platform/sofia-qualidade", label: "Sofia Qualidade" },
           { to: "/platform/sofia-recomendacoes", label: "Sofia Recomendações" },

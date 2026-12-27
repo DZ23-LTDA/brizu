@@ -1,4 +1,4 @@
--- Aceite dos termos com versão (20261124003449).
+-- Aceite dos termos com versão (20261124003449) e as telas que o pedem (20261124003477).
 --
 -- Prova:
 --   * versão publicada e aceite não mudam nem saem, nem pelo dono do banco; só a super administração publica, com segundo fator e
@@ -13,15 +13,13 @@ BEGIN;
 
 DO $$
 BEGIN
-  IF has_function_privilege('authenticated', 'public.brizu_aceitar_termos(integer,text,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.brizu_meus_termos()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.brizu_publicar_termos(timestamptz,text,text,boolean,boolean)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'função dos termos aberta ao navegador antes da tela que a chama';
+  IF (SELECT count(*) FROM (VALUES ('public.brizu_aceitar_termos(integer,text,uuid)'), ('public.brizu_meus_termos()'),
+                                   ('public.brizu_publicar_termos(timestamptz,text,text,boolean,boolean)')) f (nome)
+       WHERE has_function_privilege('authenticated', f.nome, 'EXECUTE')
+         AND NOT has_function_privilege('anon', f.nome, 'EXECUTE') AND NOT has_function_privilege('service_role', f.nome, 'EXECUTE')) <> 3 THEN
+    RAISE EXCEPTION 'as funções dos termos são só de quem está logado';
   END IF;
 END $$;
--- como ficarão quando as telas entrarem: a regra de cada uma tem de segurar sozinha
-GRANT EXECUTE ON FUNCTION public.brizu_aceitar_termos(integer, text, uuid), public.brizu_meus_termos(),
-  public.brizu_publicar_termos(timestamptz, text, text, boolean, boolean) TO authenticated;
 
 CREATE FUNCTION pg_temp.como(_uid uuid, _sessao uuid, _sql text, _aal text DEFAULT 'aal1', _idade integer DEFAULT 60) RETURNS jsonb
 LANGUAGE plpgsql AS $f$
@@ -91,7 +89,7 @@ BEGIN
   IF (SELECT count(*) FROM public.brizu_termos_versoes) <> 1 THEN RAISE EXCEPTION 'visitante não lê os termos'; END IF;
   RESET ROLE;
   v_j := pg_temp.como(v_dona, s_dona, 'SELECT public.brizu_meus_termos()');
-  IF NOT (v_j ->> 'falta_eu')::boolean OR v_j -> 'faltam_lojas' -> 0 ->> 'id' <> v_loja::text OR jsonb_array_length(v_j -> 'faltam_lojas') <> 1 THEN RAISE EXCEPTION 'pendência da dona: %', v_j; END IF;
+  IF NOT (v_j ->> 'falta_eu')::boolean OR (v_j ->> 'ja_aceitou')::boolean OR v_j -> 'faltam_lojas' -> 0 ->> 'id' <> v_loja::text OR jsonb_array_length(v_j -> 'faltam_lojas') <> 1 THEN RAISE EXCEPTION 'pendência da dona: %', v_j; END IF;
   -- a sócia aceita por ela, e a tela não pede a loja a ela
   v_j := pg_temp.como(v_socia, s_socia, 'SELECT public.brizu_meus_termos()');
   IF NOT (v_j ->> 'falta_eu')::boolean OR v_j -> 'faltam_lojas' <> '[]'::jsonb THEN RAISE EXCEPTION 'pendência da sócia: %', v_j; END IF;
@@ -126,6 +124,7 @@ BEGIN
   END IF;
   v_j := pg_temp.como(v_dona, s_dona, 'SELECT public.brizu_meus_termos()');
   IF (v_j ->> 'falta_eu')::boolean OR v_j -> 'faltam_lojas' <> '[]'::jsonb THEN RAISE EXCEPTION 'quem aceitou ainda vê o pedido: %', v_j; END IF;
+  IF NOT (v_j ->> 'ja_aceitou')::boolean THEN RAISE EXCEPTION 'o aceite anterior não aparece'; END IF;
   PERFORM pg_temp.quer('sócia por ela', pg_temp.aceita(v_socia, s_socia, 1), 'ok');
   IF (public.exportar_dados_do_titular(v_dona, NULL, NULL))::text NOT LIKE '%termos_aceitos%primeira_entrada%' THEN RAISE EXCEPTION 'a exportação não traz o aceite'; END IF;
 
@@ -163,7 +162,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   UPDATE public.brizu_termos_versoes SET exige_novo_aceite = true, clausula_contestacao = true WHERE numero = 2;
   SET LOCAL session_replication_role = origin;
-  IF NOT (pg_temp.como(v_socia, s_socia, 'SELECT public.brizu_meus_termos()') ->> 'falta_eu')::boolean THEN RAISE EXCEPTION 'a versão nova não pediu aceite'; END IF;
+  v_j := pg_temp.como(v_socia, s_socia, 'SELECT public.brizu_meus_termos()');
+  IF NOT (v_j ->> 'falta_eu')::boolean OR NOT (v_j ->> 'ja_aceitou')::boolean THEN RAISE EXCEPTION 'a versão nova não pediu aceite: %', v_j; END IF;
   PERFORM pg_temp.quer('versão que já não vale', pg_temp.aceita(v_socia, s_socia, 1), '%versão antiga%');
 
   -- ── a dona nova não herda o aceite da antiga

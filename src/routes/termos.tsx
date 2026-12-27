@@ -1,9 +1,32 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
+import { TextoDosTermos } from "@/components/public/texto-dos-termos";
+import { formatDateLocal } from "@/lib/comum/datetime";
 import { seoMeta } from "@/lib/conteudo/seo";
+import { lerTermos, type TermosLidos } from "@/lib/conteudo/termos";
+import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 
+const dia = (iso: string) => formatDateLocal(iso, FUSO_PLATAFORMA);
+
+/** `?versao=N` abre uma versão exata: é o link de quem vai aceitar e o de quem quer reler o que aceitou. */
 export const Route = createFileRoute("/termos")({
+  validateSearch: (busca: Record<string, unknown>): { versao?: number } => {
+    const n = Number(busca.versao);
+    return Number.isInteger(n) && n > 0 && n < 100_000 ? { versao: n } : {};
+  },
+  loaderDeps: ({ search }) => ({ versao: search.versao }),
+  loader: async ({ deps }): Promise<{ termos: TermosLidos | null; falhou: boolean }> => {
+    try {
+      return { termos: await lerTermos(deps.versao), falhou: false };
+    } catch (erro) {
+      console.error("[termos] leitura falhou", erro);
+      return { termos: null, falhou: true };
+    }
+  },
   head: () =>
     seoMeta({
       title: "Termos de Uso — Brizu",
@@ -14,58 +37,76 @@ export const Route = createFileRoute("/termos")({
   component: TermsPage,
 });
 
+function situacao({ versao, versoes, emVigor }: TermosLidos): string {
+  if (versao.numero === emVigor)
+    return `Versão ${versao.numero}, em vigor desde ${dia(versao.vale_desde)}.`;
+  if (versao.numero > emVigor)
+    return `Versão ${versao.numero}, já publicada. Passa a valer em ${dia(versao.vale_desde)}.`;
+  const seguinte = versoes.find((v) => v.numero === versao.numero + 1);
+  return `Versão ${versao.numero}, antiga. Valeu de ${dia(versao.vale_desde)}${seguinte ? ` a ${dia(seguinte.vale_desde)}` : ""}.`;
+}
+
 function TermsPage() {
+  const { termos, falhou } = Route.useLoaderData();
+  const router = useRouter();
+  const [tentando, setTentando] = useState(false);
+
+  async function tentar() {
+    setTentando(true);
+    try {
+      await router.invalidate();
+    } finally {
+      setTentando(false);
+    }
+  }
+
+  if (!termos) {
+    return (
+      <PublicLayout title="Termos de Uso">
+        {falhou ? (
+          <AvisoDeErro
+            mensagem="Não foi possível carregar os termos agora."
+            onTentar={() => void tentar()}
+            tentando={tentando}
+          />
+        ) : (
+          <p>
+            Esta versão dos termos não existe.{" "}
+            <Link to="/termos" className="underline">
+              Ler a que está em vigor
+            </Link>
+          </p>
+        )}
+      </PublicLayout>
+    );
+  }
+
+  const outras = termos.versoes.filter((v) => v.numero !== termos.versao.numero);
   return (
-    <PublicLayout title="Termos de Uso" subtitle="Última atualização: 21 de junho de 2026.">
+    <PublicLayout title="Termos de Uso" subtitle={situacao(termos)}>
       <div className="texto-de-leitura">
+        {termos.versao.numero !== termos.emVigor && (
+          <p>
+            <Link to="/termos">Ler a versão {termos.emVigor}, que está em vigor</Link>
+          </p>
+        )}
         <ControladorDados />
-        <h2>1. Aceitação</h2>
-        <p>
-          Ao criar uma conta no Brizu você concorda com estes Termos de Uso e com a nossa Política
-          de Privacidade.
-        </p>
-
-        <h2>2. Cadastro e conta</h2>
-        <p>
-          Você é responsável por manter a confidencialidade das credenciais de acesso e por todas as
-          atividades realizadas em sua conta.
-        </p>
-
-        <h2>3. Planos e pagamentos</h2>
-        <p>
-          Oferecemos planos mensais e anuais com renovação automática. O cancelamento pode ser feito
-          a qualquer momento direto pelo painel, sem multa.
-        </p>
-
-        <h2>4. Uso aceitável</h2>
-        <p>
-          É proibido utilizar a plataforma para envio de spam, conteúdo ilegal, violação de direitos
-          de terceiros ou qualquer atividade que comprometa a segurança do serviço.
-        </p>
-
-        <h2>5. Disponibilidade</h2>
-        <p>
-          Trabalhamos para manter o serviço disponível 24/7, mas podem ocorrer interrupções para
-          manutenção programada.
-        </p>
-
-        <h2>6. Limitação de responsabilidade</h2>
-        <p>
-          O Brizu não se responsabiliza por perdas indiretas decorrentes do uso ou indisponibilidade
-          temporária do serviço.
-        </p>
-
-        <h2>7. Alterações</h2>
-        <p>
-          Estes termos podem ser atualizados a qualquer momento. A versão vigente estará sempre
-          publicada nesta página.
-        </p>
-
-        <h2>8. Foro</h2>
-        <p>
-          Fica eleito o foro da comarca de Águas Lindas de Goiás, GO, para dirimir quaisquer
-          controvérsias.
-        </p>
+        <TextoDosTermos texto={termos.texto} />
+        {outras.length > 0 && (
+          <>
+            <h2>Outras versões</h2>
+            <ul>
+              {outras.map((v) => (
+                <li key={v.numero}>
+                  <Link to="/termos" search={{ versao: v.numero }}>
+                    Versão {v.numero}, de {dia(v.vale_desde)}
+                  </Link>
+                  : {v.resumo}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </PublicLayout>
   );

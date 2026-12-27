@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   abrir: vi.fn(),
   reivindicar: vi.fn(),
   sair: vi.fn(),
+  rpc: vi.fn(),
   daUrl: "abc123abc123",
 }));
 vi.mock("@tanstack/react-router", async (orig) => ({
@@ -28,6 +29,7 @@ vi.mock("@/lib/loja/shop-claim.functions", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: m.rpc,
     auth: {
       getSession: async () => {
         if (m.semSessaoLegivel) throw new Error("sem rede");
@@ -73,6 +75,7 @@ beforeEach(() => {
   });
   m.reivindicar.mockResolvedValue({ ok: true, shop_id: "loja-1" });
   m.sair.mockResolvedValue({ error: null });
+  m.rpc.mockResolvedValue({ data: { versao: 3 }, error: null });
 });
 
 const guardar = (ate: number) =>
@@ -133,6 +136,30 @@ describe("página do convite de posse", () => {
       expect(m.reivindicar).toHaveBeenCalledWith({
         data: { token: "abc123abc123", ramos: ["tattoo"] },
       }),
+    );
+  });
+
+  it("o aceite marcado vira prova: a versão do link, em nome do negócio, e só depois da posse", async () => {
+    m.sessao = { user: { email: "ana@exemplo.com" } };
+    abrirTela();
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Termos de Uso" }).getAttribute("href")).toBe(
+        "/termos?versao=3",
+      ),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Aceitar termos" }));
+    expect(m.rpc).toHaveBeenCalledTimes(1);
+    // o aceite que não grava não desfaz a posse: a primeira tela logada pede de novo
+    m.rpc.mockResolvedValue({ data: null, error: { message: "fora" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reivindicar meu negócio" }));
+    await waitFor(() => expect(m.navegar).toHaveBeenCalledWith({ to: "/escolher-contexto" }));
+    expect(m.rpc).toHaveBeenLastCalledWith("brizu_aceitar_termos", {
+      _versao: 3,
+      _tela: "posse",
+      _shop_id: "loja-1",
+    });
+    expect(m.reivindicar.mock.invocationCallOrder[0]!).toBeLessThan(
+      m.rpc.mock.invocationCallOrder[1]!,
     );
   });
 

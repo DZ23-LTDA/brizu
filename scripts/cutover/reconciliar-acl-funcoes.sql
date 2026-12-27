@@ -93,6 +93,7 @@ GRANT EXECUTE ON ROUTINE public.brizu_aceitar_convite_de_equipe(text,uuid) TO se
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_termos(integer,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_aceitar_termos(integer,text,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendamentos_com_comprovante(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendamentos_com_comprovante(uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_apagar_fora() FROM PUBLIC, anon, authenticated, service_role;
@@ -564,6 +565,7 @@ GRANT EXECUTE ON ROUTINE public.brizu_meus_pacotes() TO authenticated, service_r
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_recibos(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meus_recibos(uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_termos() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_meus_termos() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_minha_meta(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_minha_meta(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_minha_sessao(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -632,6 +634,7 @@ GRANT EXECUTE ON ROUTINE public.brizu_profissional_do_atendimento(uuid,uuid) TO 
 REVOKE EXECUTE ON ROUTINE public.brizu_profissional_espera_feriados() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_profissional_espera_feriados() TO PUBLIC, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_publicar_termos(timestamp with time zone,text,text,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_publicar_termos(timestamp with time zone,text,text,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_ramos_texto(text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ramos_texto(text[]) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reabrir_cobranca_a_encerrar(uuid,uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;

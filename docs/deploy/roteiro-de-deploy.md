@@ -2738,11 +2738,24 @@ aceita pelo estabelecimento. Esta parte é só banco: nenhuma tela muda, ningué
 - **Ordem:** depois das migrações 003414 e 003445. E depois da 003396, se ela já estiver na pasta: a 003396 cria a
   função que esta completa, e falha se vier em seguida.
 - **Depois da migração:** o passo 189 do `pos-voo-migracoes.sql` responde `ok`.
-- **Publicar outra versão:** só com o texto aprovado pela dona e pelo advogado. A tela de publicar ainda não existe.
+- **Publicar outra versão:** só com o texto aprovado pela dona e pelo advogado, pela tela do item 1.218.
 - **Decisão pendente:** por quanto tempo guardar o aceite depois que a conta é excluída. Até lá, ele fica, só com o identificador da conta.
 - **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
 - **Voltar atrás:** guarde antes uma cópia dos aceites (os comandos estão no arquivo) e use
   `docs/deploy/rollback/20261124003449-desfaz-aceite-dos-termos.sql`.
+
+### 1.218 Telas dos termos (migração 003477)
+
+Na primeira tela depois de entrar, quem ainda não aceitou vê o pedido, com a caixa desmarcada e o link do texto. A dona aceita por ela e pelo
+estabelecimento de uma vez. Nada é bloqueado para quem não aceita. A página `/termos` passa a ler o texto do banco, e a super administração
+publica versão nova em `/platform/termos`.
+
+- **Ordem:** depois da 003449. A migração ANTES do app: sem ela, `/termos` não tem de onde ler o texto.
+- **Depois da migração:** o passo 218 do `pos-voo-migracoes.sql` responde `ok`.
+- **Depois do app:** abra `/termos` sem estar logada e confira "Versão 1, em vigor desde 21/06/2026".
+- **No dia da virada:** toda conta que já existe vê o pedido na primeira entrada. É o esperado: ninguém tem aceite gravado.
+- **Versão 2:** só a dona publica, com o texto aprovado pelo advogado. Depois de publicada, não dá para apagar nem corrigir.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003477-desfaz-telas-dos-termos.sql`. Os aceites gravados ficam.
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 

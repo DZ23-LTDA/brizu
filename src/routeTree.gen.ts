@@ -137,6 +137,7 @@ import { Route as AuthenticatedPlatformSecurityRouteImport } from './routes/_aut
 import { Route as AuthenticatedPlatformSofiaRouteImport } from './routes/_authenticated/platform.sofia'
 import { Route as AuthenticatedPlatformSofiaQualidadeRouteImport } from './routes/_authenticated/platform.sofia-qualidade'
 import { Route as AuthenticatedPlatformSofiaRecomendacoesRouteImport } from './routes/_authenticated/platform.sofia-recomendacoes'
+import { Route as AuthenticatedPlatformTermosRouteImport } from './routes/_authenticated/platform.termos'
 import { Route as AuthenticatedPlatformUsersRouteImport } from './routes/_authenticated/platform.users'
 import { Route as AuthenticatedPlatformWhatsappRouteImport } from './routes/_authenticated/platform.whatsapp'
 import { Route as AuthenticatedProfessionalIndexRouteImport } from './routes/_authenticated/professional.index'
@@ -950,6 +951,12 @@ const AuthenticatedPlatformSofiaRecomendacoesRoute =
     path: '/sofia-recomendacoes',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
+const AuthenticatedPlatformTermosRoute =
+  AuthenticatedPlatformTermosRouteImport.update({
+    id: '/termos',
+    path: '/termos',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
 const AuthenticatedPlatformUsersRoute =
   AuthenticatedPlatformUsersRouteImport.update({
     id: '/users',
@@ -1699,6 +1706,7 @@ export interface FileRoutesByFullPath {
   '/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
   '/platform/sofia-recomendacoes': typeof AuthenticatedPlatformSofiaRecomendacoesRoute
+  '/platform/termos': typeof AuthenticatedPlatformTermosRoute
   '/platform/users': typeof AuthenticatedPlatformUsersRoute
   '/platform/whatsapp': typeof AuthenticatedPlatformWhatsappRoute
   '/professional/agenda': typeof AuthenticatedProfessionalAgendaRoute
@@ -1931,6 +1939,7 @@ export interface FileRoutesByTo {
   '/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
   '/platform/sofia-recomendacoes': typeof AuthenticatedPlatformSofiaRecomendacoesRoute
+  '/platform/termos': typeof AuthenticatedPlatformTermosRoute
   '/platform/users': typeof AuthenticatedPlatformUsersRoute
   '/platform/whatsapp': typeof AuthenticatedPlatformWhatsappRoute
   '/professional/agenda': typeof AuthenticatedProfessionalAgendaRoute
@@ -2171,6 +2180,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/_authenticated/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
   '/_authenticated/platform/sofia-recomendacoes': typeof AuthenticatedPlatformSofiaRecomendacoesRoute
+  '/_authenticated/platform/termos': typeof AuthenticatedPlatformTermosRoute
   '/_authenticated/platform/users': typeof AuthenticatedPlatformUsersRoute
   '/_authenticated/platform/whatsapp': typeof AuthenticatedPlatformWhatsappRoute
   '/_authenticated/professional/agenda': typeof AuthenticatedProfessionalAgendaRoute
@@ -2411,6 +2421,7 @@ export interface FileRouteTypes {
     | '/platform/sofia'
     | '/platform/sofia-qualidade'
     | '/platform/sofia-recomendacoes'
+    | '/platform/termos'
     | '/platform/users'
     | '/platform/whatsapp'
     | '/professional/agenda'
@@ -2643,6 +2654,7 @@ export interface FileRouteTypes {
     | '/platform/sofia'
     | '/platform/sofia-qualidade'
     | '/platform/sofia-recomendacoes'
+    | '/platform/termos'
     | '/platform/users'
     | '/platform/whatsapp'
     | '/professional/agenda'
@@ -2882,6 +2894,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/sofia'
     | '/_authenticated/platform/sofia-qualidade'
     | '/_authenticated/platform/sofia-recomendacoes'
+    | '/_authenticated/platform/termos'
     | '/_authenticated/platform/users'
     | '/_authenticated/platform/whatsapp'
     | '/_authenticated/professional/agenda'
@@ -4029,6 +4042,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatformSofiaRecomendacoesRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
+    '/_authenticated/platform/termos': {
+      id: '/_authenticated/platform/termos'
+      path: '/termos'
+      fullPath: '/platform/termos'
+      preLoaderRoute: typeof AuthenticatedPlatformTermosRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
     '/_authenticated/platform/users': {
       id: '/_authenticated/platform/users'
       path: '/users'
@@ -5006,6 +5026,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformSofiaRoute: typeof AuthenticatedPlatformSofiaRoute
   AuthenticatedPlatformSofiaQualidadeRoute: typeof AuthenticatedPlatformSofiaQualidadeRoute
   AuthenticatedPlatformSofiaRecomendacoesRoute: typeof AuthenticatedPlatformSofiaRecomendacoesRoute
+  AuthenticatedPlatformTermosRoute: typeof AuthenticatedPlatformTermosRoute
   AuthenticatedPlatformUsersRoute: typeof AuthenticatedPlatformUsersRoute
   AuthenticatedPlatformWhatsappRoute: typeof AuthenticatedPlatformWhatsappRoute
   AuthenticatedPlatformIndexRoute: typeof AuthenticatedPlatformIndexRoute
@@ -5039,6 +5060,7 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
     AuthenticatedPlatformSofiaQualidadeRoute,
   AuthenticatedPlatformSofiaRecomendacoesRoute:
     AuthenticatedPlatformSofiaRecomendacoesRoute,
+  AuthenticatedPlatformTermosRoute: AuthenticatedPlatformTermosRoute,
   AuthenticatedPlatformUsersRoute: AuthenticatedPlatformUsersRoute,
   AuthenticatedPlatformWhatsappRoute: AuthenticatedPlatformWhatsappRoute,
   AuthenticatedPlatformIndexRoute: AuthenticatedPlatformIndexRoute,

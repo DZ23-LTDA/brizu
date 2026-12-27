@@ -2736,6 +2736,36 @@ export type Database = {
         }
         Relationships: []
       }
+      brizu_termos_versoes: {
+        Row: {
+          clausula_contestacao: boolean
+          exige_novo_aceite: boolean
+          numero: number
+          publicada_em: string
+          resumo: string
+          texto: string
+          vale_desde: string
+        }
+        Insert: {
+          clausula_contestacao?: boolean
+          exige_novo_aceite: boolean
+          numero: number
+          publicada_em?: string
+          resumo: string
+          texto: string
+          vale_desde: string
+        }
+        Update: {
+          clausula_contestacao?: boolean
+          exige_novo_aceite?: boolean
+          numero?: number
+          publicada_em?: string
+          resumo?: string
+          texto?: string
+          vale_desde?: string
+        }
+        Relationships: []
+      }
       brow_mappings: {
         Row: {
           client_id: string

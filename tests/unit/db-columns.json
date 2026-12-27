@@ -575,6 +575,15 @@
 "nome_normalizado",
 "uf"
 ],
+"brizu_termos_versoes": [
+"clausula_contestacao",
+"exige_novo_aceite",
+"numero",
+"publicada_em",
+"resumo",
+"texto",
+"vale_desde"
+],
 "brow_mappings": [
 "client_id",
 "cloned_from",

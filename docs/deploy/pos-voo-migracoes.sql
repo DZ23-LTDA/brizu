@@ -1845,7 +1845,17 @@ select case when versao = 1 and travas = 2 and contestacao and abertas = 0
            (select count(*) from pg_trigger where tgname = 'brizu_termos_nao_mudam' and tgenabled in ('O', 'A')
              and tgrelid in ('public.brizu_termos_versoes'::regclass, 'private.brizu_termos_aceites'::regclass)) as travas,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_termos_aceitos(uuid,timestamp with time zone)')) like '%brizu_termos_aceites%', false) as contestacao,
-           (select count(*) from pg_proc p cross join (values ('anon'), ('authenticated'), ('service_role')) as r (papel)
+           (select count(*) from pg_proc p cross join (values ('anon'), ('service_role')) as r (papel)
              where p.pronamespace = 'public'::regnamespace and p.proname in ('brizu_aceitar_termos', 'brizu_meus_termos', 'brizu_publicar_termos')
                and has_function_privilege(r.papel, p.oid, 'EXECUTE')) as abertas
   ) passo189;
+
+-- 218) TRAVA: telas dos termos (20261124003477). Dá ERRO se o app não puder perguntar, aceitar ou publicar, ou se a pergunta ainda é a antiga.
+select case when abertas = 3 and pergunta then 'ok: o app pede o aceite dos termos'
+            else ('BLOQUEADOR telas dos termos: abertas=' || abertas || ' pergunta=' || pergunta)::int::text end as resultado
+  from (
+    select (select count(*) from pg_proc p
+             where p.pronamespace = 'public'::regnamespace and p.proname in ('brizu_aceitar_termos', 'brizu_meus_termos', 'brizu_publicar_termos')
+               and has_function_privilege('authenticated', p.oid, 'EXECUTE')) as abertas,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meus_termos()')) like '%ja_aceitou%', false) as pergunta
+  ) passo218;

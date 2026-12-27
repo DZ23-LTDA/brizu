@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AvisoSenhaRedefinida } from "@/components/aviso-senha-redefinida";
+import { AceiteDosTermos } from "@/components/conta/aceite-dos-termos";
 import { ConfirmeQueEVoce } from "@/components/conta/confirme-que-e-voce";
 import { FaixaDeResgate } from "@/components/conta/faixa-de-resgate";
 import { FaixaDoNumero } from "@/components/conta/faixa-do-numero";
@@ -59,6 +60,19 @@ function AuthenticatedLayout() {
       <AvisoSenhaRedefinida userId={user.id} />
       <FaixaDeResgate userId={user.id} />
       <FaixaDoNumero userId={user.id} />
+      <AceiteDosTermos
+        userId={user.id}
+        lojas={
+          ctxLoading
+            ? null
+            : contexts
+                .filter((c) => c.role === "owner")
+                .map((c) => c.shopId)
+                // a mesma lista em outra ordem não é estabelecimento novo
+                .sort()
+                .join()
+        }
+      />
       {ctxErro ? (
         // o aviso fica durante a releitura, com o botão desabilitado
         <AvisoDeErro

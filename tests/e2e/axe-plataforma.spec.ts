@@ -46,6 +46,7 @@ const TELAS = [
   "/platform/licenses",
   "/platform/recovery",
   "/platform/resgates",
+  "/platform/termos",
   "/platform/sofia",
   "/platform/sofia-qualidade",
   "/platform/sofia-recomendacoes",

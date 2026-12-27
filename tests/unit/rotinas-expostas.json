@@ -1395,5 +1395,26 @@
       "tipo": "app",
       "arquivo": "src/components/conta/faixa-do-numero.tsx"
     }
+  },
+  "brizu_meus_termos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/aceite-dos-termos.ts"
+    }
+  },
+  "brizu_aceitar_termos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/aceite-dos-termos.ts"
+    }
+  },
+  "brizu_publicar_termos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/termos/publicar-termos.tsx"
+    }
   }
 }
