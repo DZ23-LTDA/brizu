@@ -686,11 +686,25 @@
       "arquivo": "src/lib/clientes/exportar-clientes.ts"
     }
   },
+  "brizu_exportacoes_para_o_contador": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/exportar-para-o-contador.ts"
+    }
+  },
   "brizu_exportar_clientes": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/exportar-clientes.ts"
+    }
+  },
+  "brizu_exportar_para_o_contador": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/exportar-para-o-contador.ts"
     }
   },
   "brizu_feriados_nacionais": {

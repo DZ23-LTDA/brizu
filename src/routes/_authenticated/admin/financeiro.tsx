@@ -31,6 +31,7 @@ import {
   somarDias,
   relogioDaLoja,
 } from "@/lib/shop-clock";
+import { ExportarParaOContadorDialog } from "@/components/admin/exportar-para-o-contador-dialog";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { LancamentosMudados } from "@/components/financeiro/lancamentos-mudados";
 import { MenosReais } from "@/components/financeiro/menos-reais";
@@ -216,6 +217,11 @@ function FinanceiroGeral() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
+        {shop && (
+          <div className="w-full sm:ml-auto sm:w-auto">
+            <ExportarParaOContadorDialog shopId={shop.id} fuso={shop.timezone} />
+          </div>
+        )}
       </div>
 
       {/* KPIs */}

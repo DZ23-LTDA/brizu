@@ -1,0 +1,167 @@
+import Papa from "papaparse";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc } }));
+
+import {
+  PrecisaEntrarDeNovo,
+  csvDoContador,
+  esteMes,
+  lerParaOContador,
+  mesPassado,
+  problemaNoPeriodo,
+  type ArquivoDoContador,
+} from "@/lib/financeiro/exportar-para-o-contador";
+
+const lancamento = (
+  resto: Partial<ArquivoDoContador["lancamentos"][number]>,
+): ArquivoDoContador["lancamentos"][number] => ({
+  dia: "2026-11-01",
+  tipo: "receita",
+  categoria: null,
+  descricao: null,
+  forma: null,
+  centavos: 100,
+  atendimento: null,
+  comanda: null,
+  ...resto,
+});
+
+const ARQUIVO: ArquivoDoContador = {
+  lancamentos: [
+    lancamento({ centavos: 123456, forma: "pix", categoria: "Serviços", atendimento: "aaaa1111" }),
+    lancamento({
+      dia: "2026-11-05",
+      tipo: "devolucao",
+      centavos: 3000,
+      forma: "online",
+      comanda: "cccc3333",
+    }),
+    lancamento({ dia: "2026-11-06", tipo: "contestacao", centavos: 2000, forma: "online" }),
+    lancamento({ dia: "2026-11-30", tipo: "despesa", centavos: 50001, descricao: "=2+2" }),
+  ],
+  comissoes: [
+    {
+      dia: "2026-11-01",
+      profissional: "Bia",
+      centavos: 4050,
+      paga: true,
+      paga_em: "2026-12-05",
+      atendimento: "aaaa1111",
+    },
+    {
+      dia: "2026-11-02",
+      profissional: null,
+      centavos: 1000,
+      paga: false,
+      paga_em: null,
+      atendimento: null,
+    },
+  ],
+  totais: {
+    receitas_centavos: 123456,
+    despesas_centavos: 55001,
+    devolucoes_centavos: 5000,
+    comissoes_centavos: 5050,
+  },
+};
+const NOVEMBRO = { de: "2026-11-01", ate: "2026-11-30" };
+const responde = (data: unknown, error: unknown = null) =>
+  mocks.rpc.mockResolvedValue({ data, error });
+
+const lido = (csv: string) =>
+  Papa.parse<Record<string, string>>(csv.replace(/^\uFEFF/, ""), {
+    header: true,
+    delimiter: ";",
+    skipEmptyLines: true,
+  }).data;
+const coluna = (linhas: Record<string, string>[], nome: string) =>
+  linhas.reduce((t, l) => t + Math.round(Number(l[nome]!.replace(",", ".")) * 100), 0);
+
+beforeEach(() => mocks.rpc.mockReset());
+
+describe("arquivo do contador", () => {
+  it("as colunas somam os totais do Financeiro, com a comissão à parte", () => {
+    const linhas = lido(csvDoContador(ARQUIVO));
+    expect(linhas).toHaveLength(6);
+    expect(coluna(linhas, "Entrada (R$)")).toBe(ARQUIVO.totais.receitas_centavos);
+    expect(coluna(linhas, "Saída (R$)")).toBe(ARQUIVO.totais.despesas_centavos);
+    expect(coluna(linhas, "Comissão (R$)")).toBe(ARQUIVO.totais.comissoes_centavos);
+  });
+
+  it("devolução e contestação aparecem uma vez, com nome próprio", () => {
+    const tipos = lido(csvDoContador(ARQUIVO)).map((l) => l["Tipo"]);
+    expect(tipos).toEqual([
+      "Receita",
+      "Comissão",
+      "Comissão",
+      "Devolução",
+      "Contestação perdida",
+      "Despesa",
+    ]);
+  });
+
+  it("dia, valor, forma, código, profissional e situação saem legíveis", () => {
+    const [receita, comissao, aPagar, devolucao, , despesa] = lido(csvDoContador(ARQUIVO));
+    expect(receita).toMatchObject({
+      Data: "01/11/2026",
+      Categoria: "Serviços",
+      "Forma de pagamento": "PIX",
+      "Entrada (R$)": "1234,56",
+      "Atendimento ou comanda": "Atendimento aaaa1111",
+    });
+    expect(comissao).toMatchObject({
+      Profissional: "Bia",
+      "Comissão (R$)": "40,50",
+      "Situação da comissão": "Paga em 05/12/2026",
+    });
+    expect(aPagar).toMatchObject({
+      Profissional: "Profissional sem nome",
+      "Situação da comissão": "A pagar",
+    });
+    expect(devolucao!["Atendimento ou comanda"]).toBe("Comanda cccc3333");
+    // texto que parece fórmula não vira fórmula
+    expect(despesa!["Descrição"]).toBe("'=2+2");
+  });
+
+  it("linhas que não fecham com os totais não viram arquivo", async () => {
+    responde(ARQUIVO);
+    await expect(lerParaOContador("loja", NOVEMBRO)).resolves.toEqual(ARQUIVO);
+    for (const total of Object.keys(ARQUIVO.totais)) {
+      responde({ ...ARQUIVO, totais: { ...ARQUIVO.totais, [total]: 1 } });
+      await expect(lerParaOContador("loja", NOVEMBRO)).rejects.toThrow(/Nada foi baixado/);
+    }
+  });
+
+  it("login antigo, limite e período recusado têm mensagem própria", async () => {
+    responde(null, { code: "P0001", message: "LOGIN_RECENTE_NECESSARIO" });
+    await expect(lerParaOContador("loja", NOVEMBRO)).rejects.toBeInstanceOf(PrecisaEntrarDeNovo);
+    responde(null, { code: "P0001", message: "LIMITE_DE_EXPORTACOES" });
+    await expect(lerParaOContador("loja", NOVEMBRO)).rejects.toThrow(/5 arquivos na última hora/);
+    responde(null, { code: "22023", message: "PERIODO_LONGO" });
+    await expect(lerParaOContador("loja", NOVEMBRO)).rejects.toThrow(/até um ano/);
+  });
+});
+
+describe("período do arquivo", () => {
+  // 1º de dezembro às 2h em UTC ainda é 30 de novembro em São Paulo
+  const VIRADA = new Date("2026-12-01T02:00:00Z");
+
+  it("o mês é o do relógio do estabelecimento, não o UTC", () => {
+    expect(mesPassado(VIRADA, "America/Sao_Paulo")).toEqual({
+      de: "2026-10-01",
+      ate: "2026-10-31",
+    });
+    expect(esteMes(VIRADA, "America/Sao_Paulo")).toEqual(NOVEMBRO);
+    expect(mesPassado(VIRADA, "UTC")).toEqual(NOVEMBRO);
+  });
+
+  it("recusa data vazia, invertida e mais de um ano", () => {
+    expect(problemaNoPeriodo(NOVEMBRO)).toBeNull();
+    expect(problemaNoPeriodo({ de: "2026-01-01", ate: "2026-12-31" })).toBeNull();
+    expect(problemaNoPeriodo({ de: "", ate: "2026-11-30" })).toMatch(/duas datas/);
+    expect(problemaNoPeriodo({ de: "2026-11-30", ate: "2026-11-01" })).toMatch(/antes do fim/);
+    expect(problemaNoPeriodo({ de: "2025-11-01", ate: "2026-11-02" })).toMatch(/até um ano/);
+  });
+});

@@ -17933,8 +17933,23 @@ export type Database = {
           quem: string | null
         }[]
       }
+      brizu_exportacoes_para_o_contador: {
+        Args: { _shop_id: string }
+        Returns: {
+          ate: string
+          de: string
+          id: string
+          quando: string
+          quantidade: number
+          quem: string | null
+        }[]
+      }
       brizu_exportar_clientes: {
         Args: { _shop_id: string; _so_ativos: boolean }
+        Returns: Json
+      }
+      brizu_exportar_para_o_contador: {
+        Args: { _ate: string; _de: string; _shop_id: string }
         Returns: Json
       }
       brizu_ficha_corrigir_telefone: {

@@ -1,0 +1,194 @@
+import { z } from "zod";
+
+import { supabase } from "@/integrations/supabase/client";
+import { gerarCsv, type CelulaCsv } from "@/lib/comum/csv";
+import { dataPuraBR } from "@/lib/comum/format";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
+import { dataValida, hojeNaLoja, inicioDoMes, somarDias } from "@/lib/shop-clock";
+
+/**
+ * O arquivo do contador. O banco (migração 20261124003495) confere quem pede, grava o registro e devolve linhas e totais
+ * do mesmo instante. Os totais seguem a régua dos Relatórios; se a soma das linhas não fechar com eles, não há arquivo.
+ * Nenhum nome, telefone ou e-mail de cliente vem do banco.
+ */
+const Lancamento = z.object({
+  dia: z.string(),
+  tipo: z.enum(["receita", "despesa", "devolucao", "contestacao"]),
+  categoria: z.string().nullable(),
+  descricao: z.string().nullable(),
+  forma: z.string().nullable(),
+  centavos: z.number().int(),
+  atendimento: z.string().nullable(),
+  comanda: z.string().nullable(),
+});
+const Comissao = z.object({
+  dia: z.string(),
+  profissional: z.string().nullable(),
+  centavos: z.number().int(),
+  paga: z.boolean(),
+  paga_em: z.string().nullable(),
+  atendimento: z.string().nullable(),
+});
+
+const soma = (linhas: readonly { centavos: number }[]) =>
+  linhas.reduce((total, l) => total + l.centavos, 0);
+
+const Resposta = z
+  .object({
+    lancamentos: z.array(Lancamento),
+    comissoes: z.array(Comissao),
+    totais: z.object({
+      receitas_centavos: z.number().int(),
+      /** com as devoluções dentro, como no Financeiro */
+      despesas_centavos: z.number().int(),
+      devolucoes_centavos: z.number().int(),
+      comissoes_centavos: z.number().int(),
+    }),
+  })
+  .refine(({ lancamentos, comissoes, totais }) => {
+    const de = (...tipos: string[]) => soma(lancamentos.filter((l) => tipos.includes(l.tipo)));
+    return (
+      de("receita") === totais.receitas_centavos &&
+      de("devolucao", "contestacao") === totais.devolucoes_centavos &&
+      de("despesa", "devolucao", "contestacao") === totais.despesas_centavos &&
+      soma(comissoes) === totais.comissoes_centavos
+    );
+  });
+
+export type ArquivoDoContador = z.infer<typeof Resposta>;
+export type Periodo = { de: string; ate: string };
+
+const ERRO_AO_EXPORTAR = "Não foi possível gerar o arquivo. Nada foi baixado. Tente de novo.";
+const ERROS_DO_BANCO: Record<string, string> = {
+  LIMITE_DE_EXPORTACOES:
+    "Você já gerou 5 arquivos na última hora. Espere um pouco para gerar outro.",
+  PERIODO_LONGO: "Escolha um período de até um ano.",
+  PERIODO_INVALIDO: "Confira as datas: o começo tem de vir antes do fim.",
+};
+
+/** O banco pede login dos últimos 15 minutos (migração 20261124003433). */
+export class PrecisaEntrarDeNovo extends Error {}
+
+/** O mês passado inteiro, no relógio do estabelecimento: é o que o contador costuma pedir. */
+export function mesPassado(agora: Date, fuso: string): Periodo {
+  const ate = somarDias(inicioDoMes(hojeNaLoja(agora, fuso)), -1);
+  return { de: inicioDoMes(ate), ate };
+}
+
+export function esteMes(agora: Date, fuso: string): Periodo {
+  const ate = hojeNaLoja(agora, fuso);
+  return { de: inicioDoMes(ate), ate };
+}
+
+/** O que falta acertar no período, ou null se ele serve. O banco confere de novo. */
+export function problemaNoPeriodo({ de, ate }: Periodo): string | null {
+  if (!dataValida(de) || !dataValida(ate)) return "Preencha as duas datas.";
+  if (de > ate) return ERROS_DO_BANCO.PERIODO_INVALIDO!;
+  if (somarDias(de, 365) < ate) return ERROS_DO_BANCO.PERIODO_LONGO!;
+  return null;
+}
+
+/** Tudo do período. Lança a mensagem que vai para a tela. */
+export async function lerParaOContador(shopId: string, p: Periodo): Promise<ArquivoDoContador> {
+  const { data, error } = await supabase.rpc("brizu_exportar_para_o_contador", {
+    _shop_id: shopId,
+    _de: p.de,
+    _ate: p.ate,
+  });
+  if (error?.message.includes("LOGIN_RECENTE_NECESSARIO")) throw new PrecisaEntrarDeNovo();
+  if (error) {
+    const conhecido = Object.keys(ERROS_DO_BANCO).find((c) => error.message.includes(c));
+    throw new Error(
+      conhecido ? ERROS_DO_BANCO[conhecido] : mensagemDeErroParaTela(error, ERRO_AO_EXPORTAR),
+    );
+  }
+  const lida = Resposta.safeParse(data);
+  if (!lida.success) throw new Error(ERRO_AO_EXPORTAR);
+  return lida.data;
+}
+
+const TIPOS: Record<ArquivoDoContador["lancamentos"][number]["tipo"], string> = {
+  receita: "Receita",
+  despesa: "Despesa",
+  devolucao: "Devolução",
+  contestacao: "Contestação perdida",
+};
+
+/** 123456 vira "1234,56": sem ponto de milhar, a planilha em português lê como número. */
+const reais = (centavos: number) => (centavos / 100).toFixed(2).replace(".", ",");
+
+function codigo(atendimento: string | null, comanda: string | null): string {
+  if (comanda) return `Comanda ${comanda}`;
+  return atendimento ? `Atendimento ${atendimento}` : "";
+}
+
+/**
+ * Uma linha por lançamento. A comissão tem coluna própria: ela não é lançada no livro, e somada às saídas o arquivo
+ * deixaria de fechar com o Financeiro.
+ */
+export function csvDoContador({ lancamentos, comissoes }: ArquivoDoContador): string {
+  const linhas: { dia: string; celulas: CelulaCsv[] }[] = [
+    ...lancamentos.map((l) => ({
+      dia: l.dia,
+      celulas: [
+        dataPuraBR(l.dia),
+        TIPOS[l.tipo],
+        l.categoria ?? "Sem categoria",
+        l.descricao,
+        rotuloMetodoPagamento(l.forma),
+        l.tipo === "receita" ? reais(l.centavos) : "",
+        l.tipo === "receita" ? "" : reais(l.centavos),
+        "",
+        codigo(l.atendimento, l.comanda),
+        "",
+        "",
+      ],
+    })),
+    ...comissoes.map((c) => ({
+      dia: c.dia,
+      celulas: [
+        dataPuraBR(c.dia),
+        "Comissão",
+        "",
+        "",
+        "",
+        "",
+        "",
+        reais(c.centavos),
+        codigo(c.atendimento, null),
+        c.profissional ?? "Profissional sem nome",
+        c.paga ? (c.paga_em ? `Paga em ${dataPuraBR(c.paga_em)}` : "Paga") : "A pagar",
+      ],
+    })),
+  ];
+  // a ordenação é estável: no mesmo dia, os lançamentos do livro vêm antes das comissões
+  linhas.sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0));
+  return gerarCsv([
+    [
+      "Data",
+      "Tipo",
+      "Categoria",
+      "Descrição",
+      "Forma de pagamento",
+      "Entrada (R$)",
+      "Saída (R$)",
+      "Comissão (R$)",
+      "Atendimento ou comanda",
+      "Profissional",
+      "Situação da comissão",
+    ],
+    ...linhas.map((l) => l.celulas),
+  ]);
+}
+
+export const nomeDoArquivoDoContador = ({ de, ate }: Periodo) => `contador-${de}-a-${ate}.csv`;
+
+/** As 20 últimas exportações: quem, quando e qual período. */
+export async function lerExportacoesDoContador(shopId: string) {
+  const { data, error } = await supabase.rpc("brizu_exportacoes_para_o_contador", {
+    _shop_id: shopId,
+  });
+  if (error) throw error;
+  return data;
+}

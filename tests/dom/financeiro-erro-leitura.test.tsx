@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
   useChildMatches: () => [],
+  useNavigate: () => vi.fn(),
   Outlet: () => null,
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
