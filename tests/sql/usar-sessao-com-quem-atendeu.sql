@@ -197,7 +197,11 @@ BEGIN
     PERFORM pg_temp.igual('6) a recusa', SQLERRM, 'Este profissional tem sessões de pacote no histórico. Desative em vez de excluir.');
   END;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_b, 'Cliente B', '11955550001') RETURNING id INTO v_cliente;
-  INSERT INTO public.service_packages (shop_id, name, total_sessions) VALUES (v_b, 'Pacote B', 1) RETURNING id INTO v_pacote;
+  -- a loja nasce sem serviços e o pacote exige um
+  WITH s AS (INSERT INTO public.services (shop_id, name, price, duration_minutes)
+             VALUES (v_b, 'Corte B', 40, 30) RETURNING id)
+  INSERT INTO public.service_packages (shop_id, name, total_sessions, service_ids)
+  SELECT v_b, 'Pacote B', 1, array_agg(s.id) FROM s RETURNING id INTO v_pacote;
   INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions, price_paid_cents)
   VALUES (v_b, v_cliente, v_pacote, 1, 1000) RETURNING id INTO v_cp;
   PERFORM private.brizu_numerar_sessao_do_pacote(v_cp, NULL, pg_temp.id('de_b'));
