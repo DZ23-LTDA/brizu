@@ -32,6 +32,8 @@ DECLARE
     -- 003156: a devolução confirmada, o valor que ficou e a correção com histórico. Só de dentro do banco
     'private.brizu_acertar_devolucoes(uuid,uuid) ninguém',
     'private.brizu_reter_pago_online(uuid) ninguém',
+    -- 003396: o repasse que saiu por contestação perdida, ou que voltou; o valor é o do movimento que a Stripe confirmou
+    'private.brizu_lancar_contestacao(uuid,uuid) ninguém',
     'private.brizu_tirar_do_livro(uuid,uuid,uuid,integer,text) ninguém'
   ];
   v_banco text[];

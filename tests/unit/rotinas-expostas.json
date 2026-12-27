@@ -806,6 +806,13 @@
       "arquivo": "src/lib/financeiro/metas.ts"
     }
   },
+  "brizu_saldo_negativo_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/contestacoes-de-pagamento.tsx"
+    }
+  },
   "brizu_salvar_ficha": {
     "papeis": ["authenticated"],
     "chamador": {

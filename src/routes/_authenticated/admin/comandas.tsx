@@ -398,9 +398,13 @@ function ComandaDetail({
   // o que o atendimento já tem pago online: quem cobra pede só o que falta
   const temAtendimento = comanda?.status === "open" && !!comanda.appointment_id;
   const online = useQuery({
-    enabled: temAtendimento,
+    // a fechada também lê: devolver no balcão precisa saber da contestação
+    enabled: !!comanda?.appointment_id && comanda.status !== "canceled",
     queryKey: ["comanda-online", shopId, comandaId, acesso],
     queryFn: () => lerPagoOnline(shopId, comandaId),
+    // com o cliente na frente: falha uma vez e oferece "Tentar de novo", sem repetir sozinha nem esperar a internet
+    retry: false,
+    networkMode: "always",
   });
 
   const [serviceId, setServiceId] = useState<string>("");
@@ -739,6 +743,13 @@ function ComandaDetail({
           formaDaVenda={comanda.payment_method}
           pagoOnline={comanda.pago_online_cents}
           contestado={online.data?.contestado ?? false}
+          perdida={online.data?.perdida ?? false}
+          conferirContestacao={async () => {
+            if (!comanda.appointment_id) return { contestado: false, perdida: false };
+            const lido = await lerPagoOnline(shopId, comandaId);
+            qc.setQueryData(["comanda-online", shopId, comandaId, acesso], lido);
+            return lido;
+          }}
           fuso={fuso}
           acesso={acesso}
         />
@@ -856,7 +867,9 @@ function ComandaDetail({
             </div>
           ) : null}
           {online.data?.contestado ? (
-            <p className="text-sm text-muted-foreground">{TEXTOS_DO_ONLINE.contestado}</p>
+            <p className="text-sm text-muted-foreground">
+              {online.data.perdida ? TEXTOS_DO_ONLINE.perdida : TEXTOS_DO_ONLINE.contestado}
+            </p>
           ) : null}
           {pagoOnline > 0 ? (
             conta && previsto !== null ? (

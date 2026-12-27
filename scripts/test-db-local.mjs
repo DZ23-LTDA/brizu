@@ -290,6 +290,9 @@ const USUARIO = new Map([
   // contestacao-de-pagamento: uma linha por contestação, o status do pagamento acompanha, o livro não
   // muda, e Estornar e "Ficar com o valor" travam enquanto o banco decide (20261124003310)
   ["tests/sql/contestacao-de-pagamento.sql", "supabase_admin"],
+  // contestacao-perdida: com a regra ligada e os termos aceitos, a perdida sai do repasse uma vez e volta uma vez; a venda
+  // antiga nunca; a conversa fica guardada; quem vê; e "baixar meus dados" (20261124003396)
+  ["tests/sql/contestacao-perdida.sql", "supabase_admin"],
   // estorno-feito-no-painel: o que o cliente recebeu e o que saiu do estabelecimento são duas contas, e devolução que
   // falhou fica com a plataforma até o repasse ser refeito (20261124003311)
   ["tests/sql/estorno-feito-no-painel.sql", "supabase_admin"],

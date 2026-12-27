@@ -7,6 +7,8 @@ export const TEXTOS_DO_ONLINE = {
   mudou: "O pagamento online deste atendimento mudou. Confira o novo valor e feche de novo.",
   contestado:
     "Há um pagamento online contestado neste atendimento. Ele continua descontado: o valor segue com o estabelecimento durante a análise do banco.",
+  perdida:
+    "O banco devolveu ao cliente um pagamento online deste atendimento. Só é descontado aqui o que ainda está com o estabelecimento.",
   descontaAoFechar: (centavos: number) =>
     `${formatarReais(centavos)} já pagos online serão descontados ao fechar.`,
   sobra: (centavos: number) =>

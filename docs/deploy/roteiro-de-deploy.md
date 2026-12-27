@@ -2645,6 +2645,53 @@ falta vira valor retido pela varredura.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003311-desfaz-estorno-no-painel.sql`. O que foi
   registrado fica. Anote os ids que ele avisar: são os repasses a refazer à mão. Não devolva pelo painel até reaplicar.
 
+### 1.126 Contestação perdida sai do repasse, e o repasse volta quando é do estabelecimento (migração 003396)
+
+Decisão da dona (26/12): o prejuízo da contestação perdida é do estabelecimento, só em venda feita depois de ele aceitar os
+termos com a cláusula. Perdida, a varredura tira o repasse uma vez, devolve a taxa do Brizu e lança a despesa "Contestação
+perdida". Se o banco mudar a decisão, o valor volta uma vez. A mesma rotina manda de volta o repasse de uma devolução que
+saiu e falhou. A conversa do WhatsApp do cliente fica guardada enquanto a contestação está aberta. A plataforma acompanha
+tudo em **Contestações** (`/platform/contestacoes`).
+
+**Nasce com as duas chaves DESLIGADAS.** Desligadas, o prejuízo continua com o Brizu e nenhum repasse se move.
+
+- **Antes:** o passo 126 do pré-voo. Exige a 003311 e a 003367.
+- **Ordem:** a migração ANTES do app novo, na mesma subida da 003310 e da 003311.
+- **Provar na conta de TESTE da Stripe, antes de ligar qualquer chave.** O que segue foi lido na documentação e ainda é
+  HIPÓTESE:
+  - contestação perdida: a reversão do repasse com `refund_application_fee` tira o líquido e devolve a taxa na proporção;
+  - reversão sem saldo na conta do estabelecimento: recusa ou deixa a conta negativa? A tela trata os dois casos;
+  - perdida que vira ganha: o valor volta à plataforma, e o novo repasse chega ao estabelecimento uma vez;
+  - devolução que saiu e falhou: o valor fica com a plataforma, e o novo repasse chega ao estabelecimento uma vez;
+  - estorno pelo painel com a reversão marcada e SEM devolver a taxa, que depois falha: o estabelecimento tinha perdido o valor
+    cheio, e é o cheio que o novo repasse devolve;
+  - depois de um repasse refeito, "Estornar" de novo no mesmo pagamento: a Stripe pode recusar, porque o repasse novo não
+    pertence à cobrança original. Se recusar, a devolução é feita pela plataforma e o caso volta para o responsável.
+- **Ligar a regra da contestação** só com os termos aprovados pela dona e o aceite no ar. Troque N pela versão que traz a
+  cláusula. Vale para contestação perdida daí em diante, em venda que já tinha aquela versão aceita:
+
+  ```sql
+  update private.brizu_regra_da_contestacao set ligada = true, versao_dos_termos = N, ligada_em = now();
+  ```
+
+- **Ligar o repasse da devolução que falhou**, depois da prova na conta de teste. Os repasses a refazer que já existem entram
+  na fila na hora:
+
+  ```sql
+  update private.brizu_regra_da_contestacao set refazer_ligado = true;
+  ```
+
+- **Não ligue** o Workflow pronto da Stripe que reverte o repasse sozinho, nem `debit_negative_balances`: o valor sairia duas
+  vezes, ou da conta bancária do estabelecimento sem ele saber.
+- **Alertas internos** (`payment_provider_events`, `stripe_cliente_alerta`): `contestacao_prazo_proximo`, quando faltam 3 dias e
+  nenhuma prova foi enviada, e os do repasse que a Stripe recusou. O que pede uma pessoa vem marcado na tela.
+- **ACL do corte:** regerada; entram as funções `brizu_repasse*`, `brizu_saldo*`, `brizu_gravar_saldo`,
+  `brizu_anotar_contestacao`, `brizu_segurar_conversas_contestadas` e `brizu_plataforma_contestacoes`.
+- **Desligar sem desfazer:** `ligada = false, refazer_ligado = false`. O que está na fila espera, sem se perder.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003396-desfaz-contestacao-perdida.sql`, antes do da
+  003311. Os movimentos já feitos ficam gravados de propósito: sem eles, reaplicar poderia mover o mesmo valor outra vez.
+  Desfeita, a comanda volta a contar o valor que saiu; o arquivo avisa os pagamentos.
+
 ### 1.106 Ficha herdada: quem liga só pelo telefone não recebe o que é anterior (migração 003276)
 
 No "Baixar meus dados", conta ligada à ficha só pelo telefone recebe apenas o que é posterior à ligação (e o que

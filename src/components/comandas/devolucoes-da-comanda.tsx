@@ -40,6 +40,14 @@ import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 const FORMAS = ["cash", "pix", "credit", "debit", "other"];
 
 /**
+ * A leitura da contestação, feita toda vez que a janela abre: a da tela pode ser antiga. Confirmar espera por ela;
+ * se ela e a nova tentativa da pessoa falharem, a devolução é permitida com o aviso à vista: o estabelecimento não
+ * fica preso por uma leitura.
+ */
+type LeituraDaContestacao = "conferindo" | "falhou" | "falhou_de_novo" | "feita";
+type Contestacao = { contestado: boolean; perdida: boolean };
+
+/**
  * O que já foi devolvido ao cliente nesta comanda fechada e, para a dona e a sócia, devolver e desfazer
  * (migração 20261124003161). Quem pode, quanto resta e até quando se desfaz: tudo vem do banco.
  */
@@ -49,6 +57,8 @@ export function DevolucoesDaComanda({
   formaDaVenda,
   pagoOnline,
   contestado,
+  perdida,
+  conferirContestacao,
   fuso,
   acesso,
 }: {
@@ -59,6 +69,10 @@ export function DevolucoesDaComanda({
   pagoOnline: number;
   /** o cliente contestou no banco o que pagou online */
   contestado: boolean;
+  /** contestado, e o banco já deu razão ao cliente */
+  perdida: boolean;
+  /** lê a contestação agora; rejeita se não conseguir */
+  conferirContestacao: () => Promise<Contestacao>;
   /** o relógio do estabelecimento (shops.timezone) */
   fuso: string;
   /** pessoa e papel de quem lê: entra na chave do cache */
@@ -80,6 +94,24 @@ export function DevolucoesDaComanda({
   // Guarda só a chave: o motivo é texto livre e pode citar o cliente
   const envio = `brizu:devolucao:${comandaId}`;
   const semResposta = useRef(false);
+  const [leituraOnline, setLeituraOnline] = useState<LeituraDaContestacao>("conferindo");
+  const [lida, setLida] = useState<Contestacao | null>(null);
+  // só a leitura mais recente vale: fechar e abrir a janela no meio de uma começa outra
+  const vezDaLeitura = useRef(0);
+
+  async function conferir(novaTentativa: boolean) {
+    const vez = ++vezDaLeitura.current;
+    setLeituraOnline("conferindo");
+    let resultado: Contestacao | null = null;
+    try {
+      resultado = await conferirContestacao();
+    } catch {
+      // o aviso na janela diz que não deu
+    }
+    if (vez !== vezDaLeitura.current) return;
+    if (resultado) setLida(resultado);
+    setLeituraOnline(resultado ? "feita" : novaTentativa ? "falhou_de_novo" : "falhou");
+  }
 
   if (leitura.isError) {
     return (
@@ -96,6 +128,7 @@ export function DevolucoesDaComanda({
   if (!temSaldo && devolucoes.length === 0 && !(podeDevolver && pagoOnline > 0)) return null;
 
   const centavos = centavosDoCampo(valor);
+  const naJanela = lida ?? { contestado, perdida };
   const valorOk = centavos !== null && centavos > 0 && centavos <= saldo;
 
   function abrir() {
@@ -106,7 +139,9 @@ export function DevolucoesDaComanda({
       setMotivo("");
       setErro(null);
     }
+    setLida(null);
     setAberto(true);
+    void conferir(false);
   }
 
   async function devolver(e: FormEvent) {
@@ -188,7 +223,11 @@ export function DevolucoesDaComanda({
 
       {podeDevolver && pagoOnline > 0 ? (
         <p className="text-sm text-muted-foreground">
-          {contestado ? TEXTOS_DA_DEVOLUCAO.contestado : TEXTOS_DA_DEVOLUCAO.online(pagoOnline)}
+          {perdida
+            ? TEXTOS_DA_DEVOLUCAO.perdida
+            : contestado
+              ? TEXTOS_DA_DEVOLUCAO.contestado
+              : TEXTOS_DA_DEVOLUCAO.online(pagoOnline)}
         </p>
       ) : null}
 
@@ -207,6 +246,28 @@ export function DevolucoesDaComanda({
               venda continua no dia dela.
             </DialogDescription>
           </DialogHeader>
+          {naJanela.contestado ? (
+            <p role="note" className="rounded-md border border-destructive/40 p-3 text-sm">
+              {naJanela.perdida
+                ? TEXTOS_DA_DEVOLUCAO.perdida
+                : TEXTOS_DA_DEVOLUCAO.contestadoAoConfirmar}
+            </p>
+          ) : null}
+          {leituraOnline === "conferindo" ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {TEXTOS_DA_DEVOLUCAO.conferindoContestacao}
+            </p>
+          ) : leituraOnline !== "feita" ? (
+            <div
+              role="note"
+              className="space-y-2 rounded-md border border-destructive/40 p-3 text-sm"
+            >
+              <p>{TEXTOS_DA_DEVOLUCAO.contestacaoNaoConferida}</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => void conferir(true)}>
+                Tentar de novo
+              </Button>
+            </div>
+          ) : null}
           <form className="space-y-4" onSubmit={(e) => void devolver(e)} noValidate>
             <div className="space-y-1">
               <Label htmlFor="devolucao-valor">Valor (R$)</Label>
@@ -260,7 +321,11 @@ export function DevolucoesDaComanda({
               >
                 Voltar
               </Button>
-              <Button type="submit" disabled={enviando} aria-busy={enviando}>
+              <Button
+                type="submit"
+                disabled={enviando || leituraOnline === "conferindo" || leituraOnline === "falhou"}
+                aria-busy={enviando || leituraOnline === "conferindo"}
+              >
                 {enviando ? (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : null}

@@ -9,6 +9,8 @@
 # Contestação gravada ao mesmo tempo que outra, que Estornar ou que ficar com o valor (20261124003310).
 # Estorno do painel da Stripe junto com o mesmo aviso, cancelar e devolver, fechar a comanda e contestação; e pagamento
 # que chega depois da falta junto com desfazer a falta (20261124003311).
+# Repasse da contestação perdida confirmado junto com a mesma confirmação, a devolução no balcão, ficar com o valor, o banco
+# mudando de ideia, estornar e outra passada da varredura (20261124003396).
 # Rodar: sh tests/sql/receita-do-atendimento-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -38,6 +40,10 @@ pag() { echo "00000000-0000-4000-8000-0000000031c$1"; }
 AGS="'$AG1','$AG2','$AG3','$AG4','$AG5'"
 PAGS="'$PAG4','$PAG5'"
 for N in 6 7 8 9 a b c d e f 0; do AGS="$AGS,'$(ag $N)'"; PAGS="$PAGS,'$(pag $N)'"; done
+# os da contestação perdida: o atendimento ...31dN e o pagamento ...31eN
+agp() { echo "00000000-0000-4000-8000-0000000031d$1"; }
+pagp() { echo "00000000-0000-4000-8000-0000000031e$1"; }
+for N in 1 2 3 4 5; do AGS="$AGS,'$(agp $N)'"; PAGS="$PAGS,'$(pagp $N)'"; done
 SLUG=conc-atend-receita-teste
 EMAIL=conc-atend-receita@teste.invalid
 
@@ -56,6 +62,8 @@ apagar_sobras() {
   # a fila de eventos não sai com a loja: as linhas dos atendimentos saem pelo id; a devolução
   # segura o pagamento (RESTRICT), então sai antes da loja
   apagar_e_conferir "delete from public.outbox_events where aggregate_id in ($AGS);
+    update private.brizu_regra_da_contestacao set ligada=false, versao_dos_termos=null, ligada_em=null, refazer_ligado=false;
+    delete from private.brizu_repasses where payment_id in ($PAGS);
     delete from public.customer_payment_refunds where payment_id in ($PAGS);
     update public.customer_payment_disputes set situacao='encerrada', encerrada_em=now() where encerrada_em is null and payment_id in ($PAGS);
     delete from public.customer_payment_disputes where payment_id in ($PAGS);
@@ -175,6 +183,13 @@ INSERT INTO public.customer_payments
 SELECT ('00000000-0000-4000-8000-0000000031c' || n)::uuid, :'loja', ('00000000-0000-4000-8000-0000000031b' || n)::uuid, '$CLI',
        2000, 0, 0, 'CARD', 'PAID', 'STRIPE', 'pi_provacancela' || n
   FROM unnest(ARRAY['6','7','8','9','a','b','c','d','e','f','0']) AS n;
+INSERT INTO public.appointments (id, shop_id, client_id, professional_id, service_id, starts_at, ends_at, price, status)
+SELECT ('00000000-0000-4000-8000-0000000031d' || n)::uuid, :'loja', '$CLI', '$PROF', '$SERV', d, d + interval '30 minutes', 50, 'confirmed'
+  FROM (SELECT n, date_trunc('day', now()) - interval '1 day' + (10 + n) * interval '1 hour' AS d FROM generate_series(1, 5) AS n) AS x;
+INSERT INTO public.customer_payments
+  (id, shop_id, appointment_id, client_id, amount_cents, deposit_amount_cents, refunded_cents, method, status, provider, provider_payment_id)
+SELECT ('00000000-0000-4000-8000-0000000031e' || n)::uuid, :'loja', ('00000000-0000-4000-8000-0000000031d' || n)::uuid, '$CLI',
+       2000, 0, 0, 'CARD', 'PAID', 'STRIPE', 'pi_provaperdida' || n FROM generate_series(1, 5) AS n;
 SELECT :'loja';
 SQL
 )
@@ -431,6 +446,89 @@ segurar "$DONA" "$(desfazer)" instrucao
 no_meio "" "$(reter);" "reter durante o desfazer"
 espera_r f "reter durante o desfazer"
 espera_retrato 0 "confirmed|0:0|0|nada" "reter durante o desfazer"
+
+# 20) contestação perdida (20261124003396). A venda é de quem já tinha aceitado os termos: a versão só entra na venda paga, e
+#     aqui o aceite ainda não existe, então a prova a grava por fora do gatilho
+$DB -q -c "SET session_replication_role = replica; UPDATE public.customer_payments SET termos_versao = 1 WHERE id IN ('$(pagp 1)','$(pagp 2)','$(pagp 3)','$(pagp 4)','$(pagp 5)')" >/dev/null
+$DB -q -c "UPDATE private.brizu_regra_da_contestacao SET ligada = true, versao_dos_termos = 1, ligada_em = now() - interval '1 day'" >/dev/null
+fila() { printf "SELECT count(*) FROM public.brizu_repasses_a_fazer(100)"; }
+mov() { $DB -c "select id from private.brizu_repasses where payment_id = '$(pagp $1)' and tipo = '$2'"; }
+feito() { printf "SELECT public.brizu_repasse_feito('%s', 'tr_prova_%s', 2000, 0)" "$1" "$1"; }
+vai_sair() { printf "SELECT public.brizu_repasse_vai_sair('%s')" "$1"; }
+retrato_p() {
+  $DB -c "select coalesce((select string_agg(f.kind || ':' || f.amount_cents, ',' order by f.kind, f.amount_cents) from public.finance_entries f
+      where f.appointment_id = '$(agp $1)' or f.comanda_id in (select c.id from public.comandas c where c.appointment_id = '$(agp $1)')
+         or f.external_ref in (select 'contestacao_revertida:' || m.id from private.brizu_repasses m where m.payment_id = '$(pagp $1)')
+         or f.devolve_receita_id in (select i.id from public.finance_entries i where i.appointment_id = '$(agp $1)'
+              or i.comanda_id in (select c.id from public.comandas c where c.appointment_id = '$(agp $1)'))), 'nada')
+    || '|' || coalesce((select string_agg(m.tipo || ':' || m.situacao, ',' order by m.tipo desc) from private.brizu_repasses m where m.payment_id = '$(pagp $1)'), 'nada')"
+}
+espera_p() { L=$(retrato_p "$1"); [ "$L" = "$2" ] || { echo "FALHOU ($3): devia ser $2; tem $L"; exit 1; }; }
+perder() {
+  $DB -q -c "$(contestar "dp_perdida_$1" "$(pagp $1)" lost 10)" >/dev/null
+  $DB -q -c "$(fila)" >/dev/null
+}
+
+# a mesma confirmação pela resposta da Stripe e pela varredura seguinte
+$DB -q -c "$(concluir "$(agp 1)")" >/dev/null
+perder 1
+M1=$(mov 1 tirar)
+segurar "" "$(feito "$M1")" instrucao
+no_meio "" "$(feito "$M1");" "a mesma confirmação do repasse duas vezes"
+espera_r f "a mesma confirmação do repasse duas vezes"
+espera_p 1 "expense:2000,income:5000|tirar:feito" "a mesma confirmação do repasse duas vezes"
+
+# devolver no balcão a parte de balcão enquanto o repasse é confirmado: as duas saem, cada uma da sua parte
+CP=$(printf '%s\n%s;\n' "$DONA" "$(abrir "$(agp 2)")" | $DB -q | tail -1)
+printf '%s\n%s;\n' "$DONA" "$(fechar_com_sinal "$CP")" | $DB -q >/dev/null
+perder 2
+segurar "" "$(feito "$(mov 2 tirar)")" instrucao
+no_meio "$DONA" "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_devolver_no_balcao('$CP', 3000, 'pix', 'prova', gen_random_uuid()) AS r;" "devolver no balcão durante o repasse"
+espera_r ok "devolver no balcão durante o repasse"
+espera_p 2 "expense:2000,expense:3000,income:5000|tirar:feito" "devolver no balcão durante o repasse"
+
+# ficar com o valor de uma devolução que falhou, enquanto a contestação tira esse mesmo valor: ele não vira receita
+E4=$($DB -c "select id from public.brizu_reservar_estorno('$(pagp 3)', 2000, 'prova-perdida-3', '$DONO', true)")
+$DB -q -c "$(concluir "$(agp 3)")" >/dev/null
+$DB -q -c "SELECT public.brizu_aplicar_estorno('$E4', NULL, 'nao_criado', NULL, NULL, NULL)" >/dev/null
+perder 3
+segurar "" "$(feito "$(mov 3 tirar)")" instrucao
+no_meio "$DONA" "$(ficar);" "ficar com o valor durante o repasse"
+espera_p 3 "income:5000|tirar:feito" "ficar com o valor durante o repasse"
+
+# o banco muda de ideia enquanto a varredura confere, nas duas ordens
+perder 4
+M4=$(mov 4 tirar)
+segurar "" "$(contestar dp_perdida_4 "$(pagp 4)" won 20)" instrucao
+no_meio "" "$(vai_sair "$M4");" "a contestação virou ganha durante a conferência"
+espera_r f "a contestação virou ganha durante a conferência"
+espera_p 4 "nada|tirar:cancelado" "a contestação virou ganha durante a conferência"
+$DB -q -c "$(contestar dp_perdida_4 "$(pagp 4)" lost 30)" >/dev/null
+$DB -q -c "$(fila)" >/dev/null
+segurar "" "$(vai_sair "$M4")" instrucao
+no_meio "" "$(contestar dp_perdida_4 "$(pagp 4)" won 40);" "a contestação virou ganha depois da conferência"
+espera_r ganha "a contestação virou ganha depois da conferência"
+espera_p 4 "nada|tirar:enviado" "a contestação virou ganha depois da conferência"
+# estornar com a chamada a caminho: espera e é recusado; e, confirmada a volta, passa
+$DB -q -c "$(feito "$M4")" >/dev/null
+$DB -q -c "$(fila)" >/dev/null
+M4=$(mov 4 devolver)
+estornar_4() { printf "SELECT status FROM public.brizu_reservar_estorno('%s', 2000, 'prova-perdida-4', '%s', true)" "$(pagp 4)" "$DONO"; }
+segurar "" "$(vai_sair "$M4")" instrucao
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "" "$(estornar_4);" "estornar com o repasse voltando"
+NO_MEIO_EXIGE_SUCESSO=1
+case "$TUDO" in *REFUND_TRANSFER_PENDING*) ;; *) echo "FALHOU: estornar com o repasse voltando devia ser recusado; veio '$TUDO'"; exit 1 ;; esac
+segurar "" "$(feito "$M4")" instrucao
+no_meio "" "$(estornar_4);" "estornar enquanto a volta é confirmada"
+espera_r RESERVED "estornar enquanto a volta é confirmada"
+
+# duas passadas da varredura: a segunda não espera e não recebe o mesmo movimento
+$DB -q -c "$(contestar dp_perdida_5 "$(pagp 5)" lost 10)" >/dev/null
+segurar "" "$(fila)" instrucao
+no_meio "" "$(fila);" "duas varreduras" na-hora
+espera_r 0 "duas varreduras"
+espera_p 5 "nada|tirar:reservado" "duas varreduras"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

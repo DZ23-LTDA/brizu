@@ -93,6 +93,7 @@ const MODULOS = [
   "src/lib/plataforma/billing-override.functions.ts",
   "src/lib/loja/marketplace-import.functions.ts",
   "src/lib/plataforma/platform-centers.functions.ts",
+  "src/lib/plataforma/platform-contestacoes.functions.ts",
   "src/lib/plataforma/platform-errors.functions.ts",
   "src/lib/plataforma/platform-exclusoes.functions.ts",
   "src/lib/plataforma/platform-ops.functions.ts",

@@ -76,7 +76,7 @@ const le = (r: { pode?: boolean; saldo?: number | null; devolucoes?: unknown[] }
 const chamadas = (nome: string) => mocks.rpcs.filter((r) => r.nome === nome).map((r) => r.args);
 
 function renderizar(
-  props: { online?: number; contestado?: boolean; forma?: string | null } = {},
+  props: { online?: number; contestado?: boolean; perdida?: boolean; forma?: string | null } = {},
   Componente = DevolucoesDaComanda,
 ) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -88,6 +88,13 @@ function renderizar(
         formaDaVenda={props.forma === undefined ? "cash" : props.forma}
         pagoOnline={props.online ?? 0}
         contestado={props.contestado ?? false}
+        perdida={props.perdida ?? false}
+        conferirContestacao={() =>
+          Promise.resolve({
+            contestado: props.contestado ?? false,
+            perdida: props.perdida ?? false,
+          })
+        }
         fuso="America/Sao_Paulo"
         acesso="eu:owner"
       />
@@ -345,6 +352,34 @@ describe("quem vê o quê", () => {
     expect(screen.queryByText(/Estornar/)).toBeNull();
     // a parte paga no balcão continua podendo voltar
     expect(screen.getByRole("button", { name: /Devolver ao cliente/ })).toBeTruthy();
+  });
+
+  it("contestação perdida: o banco já devolveu, e a tela não diz que ele vai decidir", async () => {
+    mocks.respostas.brizu_devolucoes_da_comanda = le({ saldo: 3000 });
+    renderizar({ online: 2000, contestado: true, perdida: true });
+    expect(
+      await screen.findByText(/o banco já devolveu o valor a ele.*Não devolva essa parte de novo/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/vai decidir/)).toBeNull();
+  });
+
+  it.each([
+    [{ contestado: true }, /em contestação no cartão.*o valor sai duas vezes/],
+    [{ contestado: true, perdida: true }, /o banco já devolveu o valor a ele/],
+  ])("janela de confirmar com contestação %o: avisa antes, e não bloqueia", async (caso, texto) => {
+    mocks.respostas.brizu_devolucoes_da_comanda = le({ saldo: 3000 });
+    renderizar({ online: 2000, ...caso });
+    const janela = await abrir();
+    expect(within(janela).getByRole("note").textContent).toMatch(texto);
+    expect(
+      within(janela).getByRole<HTMLButtonElement>("button", { name: /^Devolver/ }).disabled,
+    ).toBe(false);
+  });
+
+  it("janela de confirmar sem contestação: nenhum aviso", async () => {
+    mocks.respostas.brizu_devolucoes_da_comanda = le({ saldo: 3000 });
+    renderizar({ online: 2000 });
+    expect(within(await abrir()).queryByRole("note")).toBeNull();
   });
 
   it("tudo online: sem botão, e a tela diz por onde volta", async () => {

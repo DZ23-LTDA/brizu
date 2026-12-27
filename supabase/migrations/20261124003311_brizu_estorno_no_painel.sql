@@ -19,7 +19,7 @@ BEGIN;
 SET LOCAL lock_timeout = '10s';
 
 -- troca um trecho da definição em vigor. Trecho ausente ou repetido: a migração para
-CREATE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
     LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_get_functiondef(_funcao);

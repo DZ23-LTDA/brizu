@@ -26,6 +26,9 @@ const COM_ALERTA = new Set(["consulta", "aberta", "perdida"]);
 /** Por passada: cada uma é uma chamada à Stripe, e a varredura roda a cada minuto. */
 const POR_PASSADA = 20;
 
+/** O estabelecimento manda as provas até 3 dias antes; daí em diante a plataforma responde com o que tem, ou aceita. */
+const ANTECEDENCIA_MS = 3 * 24 * 60 * 60 * 1000;
+
 type StripeDaContestacao = Pick<Stripe, "disputes" | "paymentIntents">;
 
 const idDe = (ref: string | { id: string } | null | undefined) =>
@@ -63,18 +66,40 @@ async function registrar(
     if (dono) throw new Error(`CONTESTACAO_SEM_PAGAMENTO:${dono}`);
     return false;
   }
-  if (COM_ALERTA.has(linha.situacao)) {
-    // a chave é a contestação e a situação: vários eventos (e a varredura) dão um alerta só
-    await alertar({ id: d.id, type: "charge.dispute" }, `contestacao_${linha.situacao}`, {
+  const provasEnviadas = (d.evidence_details?.submission_count ?? 0) > 0;
+  // o saldo das tarifas: a Stripe pode devolver a dela quando a contestação é ganha
+  const lancamentos = d.balance_transactions ?? [];
+  const tarifa = lancamentos.length
+    ? Math.max(
+        0,
+        lancamentos.reduce((soma, b) => soma + b.fee, 0),
+      )
+    : null;
+  if (tarifa !== null || provasEnviadas) {
+    const { error: e } = await supabaseAdmin.rpc("brizu_anotar_contestacao", {
+      _stripe_dispute_id: d.id,
+      _tarifa_cents: tarifa as number,
+      _provas_enviadas: provasEnviadas,
+    });
+    if (e) throw new Error(`CONTESTACAO_ANOTACAO_FALHOU:${e.message}`);
+  }
+  const prazo = d.evidence_details?.due_by ? dataDe(d.evidence_details.due_by) : null;
+  // a chave é a contestação e o motivo: vários eventos (e a varredura) dão um alerta só
+  const avisar = (motivo: string) =>
+    alertar({ id: d.id, type: "charge.dispute" }, motivo, {
       shopId: linha.loja_id,
       pagamento: linha.pagamento_id,
-      detalhe: {
-        contestacao: d.id,
-        valor: d.amount,
-        prazo: d.evidence_details?.due_by ? dataDe(d.evidence_details.due_by) : null,
-      },
+      detalhe: { contestacao: d.id, valor: d.amount, prazo },
     });
-  }
+  if (COM_ALERTA.has(linha.situacao)) await avisar(`contestacao_${linha.situacao}`);
+  const falta = prazo ? Date.parse(prazo) - Date.parse(lidaEm) : 0;
+  if (
+    falta > 0 &&
+    falta <= ANTECEDENCIA_MS &&
+    !provasEnviadas &&
+    d.status.endsWith("needs_response")
+  )
+    await avisar("contestacao_prazo_proximo");
   return true;
 }
 

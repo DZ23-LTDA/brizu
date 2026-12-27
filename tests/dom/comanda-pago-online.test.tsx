@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   itens: [] as Array<{ kind: string; total: number }>,
   online: null as unknown,
   fechar: vi.fn(),
+  segurar: Promise.resolve(),
   leituras: 0,
   erro: vi.fn(),
   aviso: vi.fn(),
@@ -83,7 +84,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (nome: string, args: Record<string, unknown>) => {
       if (nome === "brizu_pago_online_da_comanda") {
         mocks.leituras += 1;
-        return Promise.resolve(mocks.online);
+        return mocks.segurar.then(() => mocks.online);
       }
       return Promise.resolve(mocks.fechar(nome, args));
     },
@@ -123,14 +124,18 @@ function abrir() {
   const Tela = mocks.componente!;
   render(
     <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      client={
+        new QueryClient({
+          defaultOptions: { queries: { retry: 1, retryDelay: 0, refetchOnReconnect: true } },
+        })
+      }
     >
       <Tela />
     </QueryClientProvider>,
   );
 }
-const pago = (centavos: number, contestado = false) => ({
-  data: [{ pago_cents: centavos, contestado }],
+const pago = (centavos: number, contestado = false, perdida = false) => ({
+  data: [{ pago_cents: centavos, contestado, perdida }],
   error: null,
 });
 const fechou = (mais: Record<string, unknown> = {}) => ({
@@ -172,6 +177,7 @@ beforeEach(() => {
   mocks.itens = [{ kind: "service", total: 5000 }];
   mocks.online = pago(2000);
   mocks.leituras = 0;
+  mocks.segurar = Promise.resolve();
   mocks.fechar.mockReset().mockReturnValue(fechou());
   mocks.erro.mockReset();
   mocks.aviso.mockReset();
@@ -276,6 +282,13 @@ describe("Comanda: o que já foi pago online", () => {
     expect(mocks.sucesso).not.toHaveBeenCalled();
   });
 
+  it("contestação perdida: não diz que o banco ainda analisa nem que tudo segue descontado", async () => {
+    mocks.online = pago(0, true, true);
+    abrir();
+    expect(await screen.findByText(/O banco devolveu ao cliente um pagamento online/)).toBeTruthy();
+    expect(screen.queryByText(/durante a análise do banco/)).toBeNull();
+  });
+
   it("pagamento contestado: avisa que não desconta", async () => {
     mocks.online = pago(0, true);
     abrir();
@@ -298,6 +311,131 @@ describe("Comanda: o que já foi pago online", () => {
     };
     abrir();
     expect(await screen.findByText(/Pago online R\$\s*20,00, no local R\$\s*30,00/)).toBeTruthy();
-    expect(mocks.leituras).toBe(0);
+  });
+
+  it.each([
+    [() => pago(2000, true), /em contestação no cartão.*sai duas vezes/],
+    [
+      () => ({ data: null, error: { message: "caiu" } }),
+      /Não conseguimos conferir se há contestação no cartão/,
+    ],
+  ])("fechada, caso %#: a janela de devolver avisa da contestação", async (lido, texto) => {
+    mocks.comanda = {
+      ...mocks.comanda,
+      status: "closed",
+      payment_method: "cash",
+      pago_online_cents: 2000,
+    };
+    mocks.online = lido() as typeof mocks.online;
+    mocks.fechar.mockReturnValue({
+      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+      error: null,
+    });
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Devolver ao cliente" }));
+    const janela = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(janela).getByRole("note").textContent).toMatch(texto));
+  });
+
+  it("fechada, sem conseguir conferir: pede nova tentativa, e só libera se ela também falhar", async () => {
+    mocks.comanda = {
+      ...mocks.comanda,
+      status: "closed",
+      payment_method: "cash",
+      pago_online_cents: 2000,
+    };
+    mocks.online = { data: null, error: { message: "caiu" } } as typeof mocks.online;
+    mocks.fechar.mockReturnValue({
+      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+      error: null,
+    });
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Devolver ao cliente" }));
+    const janela = await screen.findByRole("dialog");
+    const confirmar = () =>
+      within(janela).getByRole<HTMLButtonElement>("button", { name: /^Devolver/ });
+    const tentar = () => within(janela).findByRole("button", { name: "Tentar de novo" });
+    await tentar();
+    // a da tela e a da janela; nenhuma repetição sozinha: quem está com o cliente na frente não espera duas vezes
+    expect(mocks.leituras).toBe(2);
+    expect(confirmar().disabled).toBe(true);
+    // a internet volta e a tela relê sozinha: não vale como a nova tentativa da pessoa
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => expect(mocks.leituras).toBe(3));
+    await act(async () => {});
+    expect(confirmar().disabled).toBe(true);
+    fireEvent.click(await tentar());
+    await waitFor(() => expect(confirmar().disabled).toBe(false));
+    expect(mocks.leituras).toBe(4);
+    expect(within(janela).getByRole("note").textContent).toMatch(/Não conseguimos conferir/);
+    // e a que dá certo tira o aviso
+    mocks.online = pago(2000);
+    fireEvent.click(await tentar());
+    await waitFor(() => expect(within(janela).queryByRole("note")).toBeNull());
+    expect(confirmar().disabled).toBe(false);
+  });
+
+  it.each([
+    ["surgiu uma contestação", () => pago(2000, true), /sai duas vezes/, false],
+    [
+      "a leitura caiu",
+      () => ({ data: null, error: { message: "caiu" } }),
+      /Não conseguimos conferir/,
+      true,
+    ],
+  ])(
+    "fechada: a tela leu sem contestação e depois %s; a janela lê de novo",
+    async (_caso, depois, texto, trava) => {
+      mocks.comanda = {
+        ...mocks.comanda,
+        status: "closed",
+        payment_method: "cash",
+        pago_online_cents: 2000,
+      };
+      mocks.fechar.mockReturnValue({
+        data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+        error: null,
+      });
+      abrir();
+      const devolver = await screen.findByRole("button", { name: "Devolver ao cliente" });
+      await waitFor(() => expect(mocks.leituras).toBe(1));
+      await act(async () => {});
+      mocks.online = depois();
+      fireEvent.click(devolver);
+      const janela = await screen.findByRole("dialog");
+      await waitFor(() => expect(within(janela).getByRole("note").textContent).toMatch(texto));
+      expect(
+        within(janela).getByRole<HTMLButtonElement>("button", { name: /^Devolver/ }).disabled,
+      ).toBe(trava);
+    },
+  );
+
+  it("fechada: confirmar a devolução espera a leitura da contestação voltar", async () => {
+    let soltar = () => {};
+    mocks.segurar = new Promise((r) => (soltar = r));
+    mocks.comanda = {
+      ...mocks.comanda,
+      status: "closed",
+      payment_method: "cash",
+      pago_online_cents: 2000,
+    };
+    mocks.online = pago(2000, true);
+    mocks.fechar.mockReturnValue({
+      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+      error: null,
+    });
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Devolver ao cliente" }));
+    const janela = await screen.findByRole("dialog");
+    const confirmar = () =>
+      within(janela).getByRole<HTMLButtonElement>("button", { name: /^Devolver/ });
+    expect(confirmar().disabled).toBe(true);
+    expect(within(janela).getByText("Conferindo se há contestação no cartão...")).toBeTruthy();
+    soltar();
+    await waitFor(() => expect(confirmar().disabled).toBe(false));
+    expect(within(janela).getByRole("note").textContent).toMatch(/sai duas vezes/);
   });
 });

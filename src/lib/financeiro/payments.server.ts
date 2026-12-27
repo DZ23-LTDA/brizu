@@ -756,7 +756,7 @@ async function conciliarReservasAbertas(
   return suspeitas;
 }
 
-function recusaDaStripe(e: unknown): boolean {
+export function recusaDaStripe(e: unknown): boolean {
   const erro = e as { type?: string; statusCode?: number };
   // SÓ a recusa de negócio da Stripe (pedido inválido, 400) pode fechar a reserva,
   // e ainda depois de conferir a lista (ex.: "charge already refunded" não prova

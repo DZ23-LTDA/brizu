@@ -856,6 +856,55 @@ describe("3310 — contestação de pagamento", () => {
     ).not.toBe(200);
   });
 
+  const anotadas = () =>
+    estado
+      .sb!.chamadasRpc.filter((c) => c.nome === "brizu_anotar_contestacao")
+      .map((c) => c.args as Record<string, unknown>);
+
+  it("anota a tarifa que o Brizu pagou e que as provas já foram; sem nenhuma das duas, não chama", async () => {
+    estado.registrar = doBrizu("aberta");
+    estado.contestacao = contestacao();
+    await enviar("charge.dispute.created", contestacao());
+    expect(anotadas()).toEqual([]);
+    estado.contestacao = contestacao({
+      balance_transactions: [{ fee: 1500 }, { fee: 0 }],
+      evidence_details: { due_by: 1_765_900_000, submission_count: 1 },
+    });
+    await enviar("charge.dispute.updated", contestacao(), { id: "evt_2" });
+    expect(anotadas()).toEqual([
+      { _stripe_dispute_id: "dp_1", _tarifa_cents: 1500, _provas_enviadas: true },
+    ]);
+    // ganha com a tarifa devolvida pela Stripe: a conta volta a zero, e não fica a antiga
+    estado.contestacao = contestacao({ balance_transactions: [{ fee: 1500 }, { fee: -1500 }] });
+    await enviar("charge.dispute.closed", contestacao(), { id: "evt_3" });
+    expect(anotadas()[1]).toMatchObject({ _tarifa_cents: 0 });
+  });
+
+  it("faltam 3 dias ou menos e nada foi enviado: avisa a plataforma. Com mais prazo ou com provas, não", async () => {
+    estado.registrar = doBrizu("aberta");
+    const dia = 86_400;
+    const agora = Math.floor(Date.now() / 1000);
+    const proximo = () =>
+      alertas().filter(
+        (c) =>
+          (c.dados as { processing_error: string }).processing_error ===
+          "contestacao_prazo_proximo",
+      ).length;
+    const chegar = async (
+      id: string,
+      evidence_details: Record<string, unknown>,
+      status?: string,
+    ) => {
+      estado.contestacao = contestacao({ evidence_details, ...(status ? { status } : {}) });
+      await enviar("charge.dispute.updated", contestacao(), { id });
+      return proximo();
+    };
+    expect(await chegar("evt_1", { due_by: agora + 4 * dia })).toBe(0);
+    expect(await chegar("evt_2", { due_by: agora + 2 * dia, submission_count: 1 })).toBe(0);
+    expect(await chegar("evt_3", { due_by: agora + 2 * dia }, "under_review")).toBe(0);
+    expect(await chegar("evt_4", { due_by: agora + 2 * dia, submission_count: 0 })).toBe(1);
+  });
+
   it("evento de subconta: ignorado (na cobrança de destino a contestação é da plataforma)", async () => {
     estado.contestacao = contestacao();
     const r = await enviar("charge.dispute.created", contestacao(), { conta: SUB });

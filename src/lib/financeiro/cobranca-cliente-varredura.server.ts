@@ -12,7 +12,8 @@
  *    → expira na Stripe e cancela; rodada antiga (sessão já morta) → encerra;
  * 3. reserva vencida sem pagamento → libera o horário (o banco ainda confere);
  * 1d. pago depois da falta → valor retido, no livro;
- * 4. contestação ou estorno do painel cujo aviso se perdeu → acha e relê na Stripe (contestacao.server.ts).
+ * 4. contestação ou estorno do painel cujo aviso se perdeu → acha e relê na Stripe (contestacao.server.ts);
+ * 5. contestação perdida, ou que virou ganha → acerta o repasse do estabelecimento (repasse.server.ts).
  *
  * A lista de trabalho vem do banco POR ESTADO (brizu_cobranca_pendencias), não
  * por janela de tempo: nada que precise de ação fica de fora para sempre. Uma
@@ -23,6 +24,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
 import { clienteStripeDaPlataforma } from "@/lib/financeiro/payments.server";
+import type { StripeDoRepasse } from "@/lib/financeiro/repasse.server";
 import {
   COLUNAS_DA_RODADA,
   encerrarRodadaAberta,
@@ -32,7 +34,7 @@ import {
   type RodadaDeCobranca,
 } from "@/lib/financeiro/cobranca-cliente.server";
 
-type ClienteStripe = Pick<Stripe, "checkout" | "paymentIntents" | "refunds" | "disputes">;
+type ClienteStripe = Pick<Stripe, "checkout" | "refunds" | "disputes"> & StripeDoRepasse;
 
 /**
  * O mesmo cliente da plataforma que cria as sessões (B11.4) e o Connect: uma
@@ -79,6 +81,7 @@ type ResumoVarredura = {
   retidos: number;
   estornosDoPainel: number;
   contestacoesConferidas: number;
+  repassesAcertados: number;
   rodadasEncerradas: number;
   pagamentosConciliados: number;
   reservasLiberadas: number;
@@ -406,6 +409,11 @@ async function executar(
   const c = await conferirContestacoes(stripe, agora, manter);
   resumo.contestacoesConferidas += c.conferidas;
   resumo.pendencias += c.falhas;
+  // depois da leitura: a perdida e a ganha que acabaram de chegar já entram nesta passada
+  const { acertarRepasses } = await import("@/lib/financeiro/repasse.server");
+  const m = await acertarRepasses(stripe, manter);
+  resumo.repassesAcertados += m.feitos;
+  resumo.pendencias += m.falhas;
 }
 
 export async function varrerCobrancasDoCliente(deps: {
@@ -421,6 +429,7 @@ export async function varrerCobrancasDoCliente(deps: {
     retidos: 0,
     estornosDoPainel: 0,
     contestacoesConferidas: 0,
+    repassesAcertados: 0,
     rodadasEncerradas: 0,
     pagamentosConciliados: 0,
     reservasLiberadas: 0,

@@ -5278,10 +5278,13 @@ export type Database = {
           lida_em: string
           payment_id: string
           prazo: string | null
+          provas_enviadas_em: string | null
+          sem_ficha_em: string | null
           shop_id: string
           situacao: string
           stripe_dispute_id: string
           stripe_status: string
+          tarifa_cents: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -5295,10 +5298,13 @@ export type Database = {
           lida_em: string
           payment_id: string
           prazo?: string | null
+          provas_enviadas_em?: string | null
+          sem_ficha_em?: string | null
           shop_id: string
           situacao: string
           stripe_dispute_id: string
           stripe_status: string
+          tarifa_cents?: number | null
           updated_at?: string
         }
         Update: {
@@ -5311,10 +5317,13 @@ export type Database = {
           lida_em?: string
           payment_id?: string
           prazo?: string | null
+          provas_enviadas_em?: string | null
+          sem_ficha_em?: string | null
           shop_id?: string
           situacao?: string
           stripe_dispute_id?: string
           stripe_status?: string
+          tarifa_cents?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -5479,6 +5488,7 @@ export type Database = {
           status: string
           stripe_checkout_params: Json | null
           stripe_destination_account: string | null
+          termos_versao: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -5508,6 +5518,7 @@ export type Database = {
           status?: string
           stripe_checkout_params?: Json | null
           stripe_destination_account?: string | null
+          termos_versao?: number | null
           updated_at?: string
         }
         Update: {
@@ -5536,6 +5547,7 @@ export type Database = {
           status?: string
           stripe_checkout_params?: Json | null
           stripe_destination_account?: string | null
+          termos_versao?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -17376,6 +17388,7 @@ export type Database = {
         Returns: {
           contestado: boolean
           pago_cents: number
+          perdida: boolean
         }[]
       }
       brizu_pode_enviar_oferta: {
@@ -17774,6 +17787,14 @@ export type Database = {
         Args: { _limite: number }
         Returns: string[]
       }
+      brizu_anotar_contestacao: {
+        Args: {
+          _provas_enviadas: boolean
+          _stripe_dispute_id: string
+          _tarifa_cents: number
+        }
+        Returns: undefined
+      }
       brizu_contestacoes_da_loja: {
         Args: { _shop_id: string }
         Returns: {
@@ -17781,12 +17802,89 @@ export type Database = {
           cliente: string | null
           contestacao_id: string
           inicio: string | null
+          liquido_cents: number | null
           pede_provas: boolean
           provas_ate: string | null
+          repasse: string
+          sai_do_repasse: boolean
           situacao: string
+          taxa_cents: number | null
           valor_cents: number
         }[]
       }
+      brizu_gravar_saldo: {
+        Args: { _negativo_cents: number; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_plataforma_contestacoes: {
+        Args: { _limite: number }
+        Returns: {
+          aberta_em: string
+          contestacao: string
+          encerrada_em: string | null
+          loja: string
+          loja_id: string
+          motivo: string | null
+          negativo_cents: number
+          negativo_lido_em: string | null
+          pede_pessoa: boolean
+          prazo: string | null
+          provas_enviadas_em: string | null
+          repasse: string
+          repasse_cents: number | null
+          sem_ficha: boolean
+          situacao: string
+          tarifa_cents: number | null
+          valor_cents: number
+        }[]
+      }
+      brizu_repasse_feito: {
+        Args: {
+          _bruto_cents: number
+          _repasse_id: string
+          _stripe_id: string
+          _taxa_cents: number
+        }
+        Returns: boolean
+      }
+      brizu_repasse_recusado: {
+        Args: { _motivo: string; _repasse_id: string }
+        Returns: undefined
+      }
+      brizu_repasse_vai_sair: {
+        Args: { _repasse_id: string }
+        Returns: boolean
+      }
+      brizu_repasses_a_fazer: {
+        Args: { _limite: number }
+        Returns: {
+          bruto_cents: number
+          contestacao: string | null
+          destino: string
+          estorno: string | null
+          payment_intent: string
+          recusas: number
+          repasse_id: string
+          taxa_cents: number | null
+          tipo: string
+        }[]
+      }
+      brizu_saldo_negativo_da_loja: {
+        Args: { _shop_id: string }
+        Returns: {
+          leitura_falhou: boolean
+          lido_em: string | null
+          negativo_cents: number
+        }[]
+      }
+      brizu_saldos_a_ler: {
+        Args: { _limite: number }
+        Returns: {
+          conta: string
+          loja_id: string
+        }[]
+      }
+      brizu_segurar_conversas_contestadas: { Args: never; Returns: string[] }
       brizu_devolucoes_que_falharam: {
         Args: { _shop_id: string }
         Returns: {

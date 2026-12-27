@@ -17,6 +17,16 @@ const estado = vi.hoisted(() => ({
   conciliacoes: 0,
   eventos: [] as Array<{ id: string; type: string }>,
   webhookSemEfeito: false,
+  repasses: { feitos: 0, falhas: 0 },
+  lidasAntesDoRepasse: [] as string[],
+}));
+vi.mock("@/lib/financeiro/repasse.server", () => ({
+  acertarRepasses: vi.fn(async () => {
+    estado.lidasAntesDoRepasse = estado
+      .sb!.chamadasRpc.filter((c) => c.nome === "brizu_registrar_contestacao")
+      .map((c) => (c.args as { _stripe_dispute_id: string })._stripe_dispute_id);
+    return estado.repasses;
+  }),
 }));
 vi.mock("@/lib/financeiro/cobranca-cliente-webhook.server", () => ({
   tratarEventoCobrancaCliente: vi.fn(
@@ -188,6 +198,7 @@ function montar(tabelas: {
   erros?: Record<string, { message: string }>;
 }) {
   rpcs.length = 0;
+  estado.repasses = { feitos: 0, falhas: 0 };
   estado.sb = makeSupabaseMock(
     {
       appointments: tabelas.appointments ?? [],
@@ -817,6 +828,15 @@ describe("varredura: contestações (3310)", () => {
       nome: "soltar",
       args: { p_nome: "contestacoes-novas", p_dono: "dono-busca" },
     });
+  });
+
+  it("depois de ler as contestações, acerta os repasses e soma o resultado", async () => {
+    montar({ aConferir: ["dp_boa"], buscaFeita: true });
+    estado.repasses = { feitos: 2, falhas: 1 };
+    const r = await varrer(stripeFalso({ contestacoes: [dp("dp_boa")] }).stripe);
+    expect(estado.lidasAntesDoRepasse).toEqual(["dp_boa"]);
+    expect(r.repassesAcertados).toBe(2);
+    expect(r.pendencias).toBe(1);
   });
 
   it("uma que falha não impede as outras", async () => {

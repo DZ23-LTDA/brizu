@@ -34,7 +34,7 @@ DROP FUNCTION public.brizu_reter_pagamento_tardio(uuid);
 DROP FUNCTION public.brizu_registrar_estorno_do_painel(text, text, integer, text, integer, text);
 
 -- as funções alteradas voltam pelo mesmo trecho, a partir da definição em vigor
-CREATE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
     LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_get_functiondef(_funcao);

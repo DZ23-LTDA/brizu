@@ -12,6 +12,8 @@
 -- devolver) e o que chegou depois de concluir ou cobrar, até a dona decidir.
 -- O estorno criado na Stripe que falha deixa o valor com a PLATAFORMA (docs.stripe.com/connect/destination-charges,
 -- "Failed refunds"): o livro não volta, e estornar de novo espera o repasse ser refeito (20261124003396).
+-- O passo "repasse" é a varredura: tira o repasse da contestação perdida, devolve o da que virou ganha e refaz o do estorno que
+-- falhou. Em parte das sementes as duas regras estão desligadas, e então nada disso pode acontecer.
 -- Fora do sorteio: pagamento que chega depois de cancelado, que a varredura devolve.
 -- Roda como supabase_admin, numa transação, e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
 BEGIN;
@@ -39,6 +41,16 @@ CREATE FUNCTION pg_temp.livro() RETURNS integer LANGUAGE sql STABLE AS $f$
     FROM public.finance_entries AS f WHERE f.shop_id = pg_temp.id('loja')
 $f$;
 CREATE TEMP TABLE feitos (passo text) ON COMMIT DROP;
+-- quanto da receita saiu com cada contestação
+CREATE TEMP TABLE tirados (dp text PRIMARY KEY, valor integer) ON COMMIT DROP;
+-- os termos aceitos, como a frente do aceite vai responder
+CREATE OR REPLACE FUNCTION private.brizu_termos_aceitos(_shop_id uuid, _quando timestamptz) RETURNS integer
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog'
+    AS $f$ SELECT nullif(current_setting('prova.termos', true), '')::integer $f$;
+-- o repasse deste pagamento ainda está na mão da varredura
+CREATE FUNCTION pg_temp.fora_de_casa(_pag uuid) RETURNS boolean LANGUAGE sql STABLE AS $f$
+  SELECT private.brizu_repasse_em_movimento(_pag)
+$f$;
 
 DO $$
 DECLARE
@@ -98,7 +110,11 @@ DECLARE
   v_feito text := ''; v_passo text; v_arg integer; v_i integer := 0; v_total_passos integer;
   v_valor integer; v_fora integer; v_total integer; v_saldo integer; v_falta_no_balcao integer; v_ok boolean; v_txt text;
   r record; v_devido integer; v_acertando boolean := false; v_deu text;
+  v_regra constant boolean := _semente % 4 <> 0; -- contestação perdida sai do estabelecimento
+  v_refaz constant boolean := _semente % 5 <> 0; -- o repasse do estorno que falhou volta
 BEGIN
+  PERFORM set_config('prova.termos', CASE WHEN v_regra THEN '1' ELSE '' END, true);
+  UPDATE private.brizu_regra_da_contestacao SET ligada = v_regra, versao_dos_termos = 1, ligada_em = now() - interval '1 day', refazer_ligado = v_refaz;
   SET LOCAL session_replication_role = replica;
   INSERT INTO public.appointments (id, shop_id, client_id, professional_id, service_id, starts_at, ends_at, price, status)
   VALUES (v_atend, pg_temp.id('loja'), pg_temp.id('cliente'), pg_temp.id('prof'), pg_temp.id('corte'),
@@ -117,7 +133,7 @@ BEGIN
         'concluir', 'fechar', 'fechar', 'produto', 'devolver', 'devolver', 'confirma', 'confirma', 'falha', 'falha', 'desfaz_devolucao',
         'desfaz_devolucao', 'ficar', 'ficar', 'cancelar_e_devolver', 'cancelar_e_devolver', 'devolver_no_balcao',
         'devolver_no_balcao', 'devolver_no_balcao', 'desfazer_no_balcao', 'contestar', 'contestar', 'contesta_ganha', 'contesta_ganha',
-        'contesta_perde', 'painel', 'painel', 'painel', 'pagar_tarde', 'pagar_tarde'])[1 + pg_temp.sorteia(_semente || ':' || v_i, 41)]);
+        'contesta_perde', 'painel', 'painel', 'painel', 'pagar_tarde', 'pagar_tarde', 'repasse', 'repasse', 'repasse'])[1 + pg_temp.sorteia(_semente || ':' || v_i, 44)]);
       -- a devolução desfeita pela Stripe depois de confirmada é rara no sorteio: metade das confirmadas passa por ela
       IF _roteiro IS NULL AND _semente % 2 = 0 AND v_feito LIKE '%confirma%' AND v_feito NOT LIKE '%desfaz_devolucao%' THEN
         v_passo := 'desfaz_devolucao';
@@ -130,11 +146,17 @@ BEGIN
     ELSE
       -- o acerto: cada valor pendente recebe uma decisão, até não sobrar nenhum
       v_acertando := true;
+      PERFORM pg_temp.servidor();
+      PERFORM public.brizu_repasses_a_fazer(500);
+      RESET ROLE;
       IF EXISTS (SELECT 1 FROM public.customer_payment_disputes d JOIN public.customer_payments p ON p.id = d.payment_id
                   WHERE p.appointment_id = v_atend AND d.situacao = 'aberta') THEN
         v_passo := CASE WHEN v_arg % 2 = 0 THEN 'contesta_ganha' ELSE 'contesta_perde' END;
       ELSIF v_voltando > 0 THEN
         v_passo := CASE WHEN v_arg % 2 = 0 THEN 'falha' ELSE 'confirma' END;
+      ELSIF EXISTS (SELECT 1 FROM private.brizu_repasses m JOIN public.customer_payments p ON p.id = m.payment_id
+                     WHERE p.appointment_id = v_atend AND m.situacao IN ('reservado', 'enviado')) THEN
+        v_passo := 'repasse';
       ELSIF EXISTS (SELECT 1 FROM public.customer_payment_refunds e JOIN public.customer_payments p ON p.id = e.payment_id
                      WHERE p.appointment_id = v_atend AND e.status IN ('FAILED', 'CANCELED') AND e.stripe_refund_id IS NULL AND e.conferida_em IS NULL) THEN
         v_passo := 'ficar';
@@ -144,7 +166,7 @@ BEGIN
         v_passo := 'fechar';
       ELSIF v_online > v_reconhecido AND EXISTS (SELECT 1 FROM public.customer_payments p
               WHERE p.appointment_id = v_atend AND p.status <> 'CHARGEBACK' AND p.amount_cents > p.refunded_cents
-                AND NOT EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id AND e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED'))) THEN
+                AND NOT EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id AND e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED') AND e.repasse_refeito_em IS NULL)) THEN
         v_passo := 'devolver'; v_arg := 999;
       ELSE
         EXIT;
@@ -206,7 +228,7 @@ BEGIN
       ELSE
         SELECT p.id, p.amount_cents - p.refunded_cents INTO v_pag, v_valor FROM public.customer_payments AS p
          WHERE p.appointment_id = v_atend AND p.amount_cents > p.refunded_cents AND p.status <> 'CHARGEBACK'
-           AND NOT EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id)
+           AND NOT EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id) AND NOT pg_temp.fora_de_casa(p.id)
          ORDER BY p.provider_payment_id LIMIT 1;
         CONTINUE WHEN v_pag IS NULL;
         PERFORM pg_temp.como(pg_temp.id('dona'));
@@ -287,7 +309,8 @@ BEGIN
       SELECT p.id, p.amount_cents - p.refunded_cents - coalesce((SELECT sum(e.amount_cents) FROM public.customer_payment_refunds e
                WHERE e.payment_id = p.id AND e.status IN ('RESERVED', 'PENDING')), 0) AS saldo
         INTO r FROM public.customer_payments AS p WHERE p.appointment_id = v_atend AND p.status <> 'CHARGEBACK'
-         AND NOT EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id AND e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED'))
+         AND NOT EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id AND e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED') AND e.repasse_refeito_em IS NULL)
+         AND NOT pg_temp.fora_de_casa(p.id)
        ORDER BY 2 DESC, p.provider_payment_id LIMIT 1;
       CONTINUE WHEN r.saldo IS NULL OR r.saldo <= 0;
       v_valor := CASE WHEN _roteiro IS NOT NULL AND NOT v_acertando THEN v_arg WHEN v_arg % 3 = 0 THEN r.saldo
@@ -349,7 +372,7 @@ BEGIN
     WHEN 'painel' THEN
       SELECT p.id, p.provider_payment_id AS pi, p.amount_cents - p.refunded_cents - coalesce((SELECT sum(e.amount_cents) FROM public.customer_payment_refunds e
                WHERE e.payment_id = p.id AND e.status IN ('RESERVED', 'PENDING')), 0) AS saldo
-        INTO r FROM public.customer_payments AS p WHERE p.appointment_id = v_atend AND p.status <> 'CHARGEBACK'
+        INTO r FROM public.customer_payments AS p WHERE p.appointment_id = v_atend AND p.status <> 'CHARGEBACK' AND NOT pg_temp.fora_de_casa(p.id)
        ORDER BY 3 DESC, p.provider_payment_id LIMIT 1;
       CONTINUE WHEN r.saldo IS NULL OR r.saldo <= 0;
       v_valor := CASE WHEN v_arg % 2 = 0 THEN r.saldo ELSE greatest(1, r.saldo * v_arg / 1000) END;
@@ -384,10 +407,11 @@ BEGIN
       v_deu := v_valor::text;
 
     WHEN 'contestar', 'contesta_ganha', 'contesta_perde' THEN
-      -- nenhum dos três mexe no dinheiro do estabelecimento: o repasse continua com ele
+      -- nenhum dos três mexe no dinheiro do estabelecimento: quem move o repasse é a varredura
       IF v_passo = 'contestar' THEN
         SELECT p.provider_payment_id AS pi, p.amount_cents AS valor, 'dp_' || replace(gen_random_uuid()::text, '-', '') AS dp INTO r
           FROM public.customer_payments AS p WHERE p.appointment_id = v_atend AND p.status IN ('PAID', 'PARTIALLY_REFUNDED')
+           AND NOT pg_temp.fora_de_casa(p.id)
          ORDER BY p.amount_cents, p.provider_payment_id LIMIT 1;
       ELSE
         -- a perdida que vira ganha semanas depois entra aqui
@@ -403,6 +427,51 @@ BEGIN
         NULL, now(), clock_timestamp()) AS x;
       RESET ROLE;
       v_deu := v_txt;
+
+    WHEN 'repasse' THEN
+      PERFORM pg_temp.servidor();
+      PERFORM public.brizu_repasses_a_fazer(500);
+      RESET ROLE;
+      SELECT m.id, m.tipo, m.bruto_cents AS valor, m.stripe_dispute_id AS dp INTO r
+        FROM private.brizu_repasses AS m JOIN public.customer_payments AS p ON p.id = m.payment_id
+       WHERE p.appointment_id = v_atend AND m.situacao IN ('reservado', 'enviado')
+       ORDER BY m.tipo DESC, m.bruto_cents, m.stripe_dispute_id NULLS LAST, m.id LIMIT 1;
+      CONTINUE WHEN NOT FOUND;
+      IF NOT (CASE WHEN r.dp IS NULL THEN v_refaz ELSE v_regra END) THEN
+        RAISE EXCEPTION 'FALHOU: semente %: repasse com a regra desligada, depois de %', _semente, v_feito;
+      END IF;
+      PERFORM pg_temp.servidor();
+      v_ok := public.brizu_repasse_vai_sair(r.id);
+      IF v_ok THEN
+        -- a confirmação chega duas vezes: a segunda não muda nada
+        IF NOT public.brizu_repasse_feito(r.id, 'tr_prova' || replace(r.id::text, '-', ''), r.valor, 0)
+           OR public.brizu_repasse_feito(r.id, 'tr_prova' || replace(r.id::text, '-', ''), r.valor, 0) THEN
+          RAISE EXCEPTION 'FALHOU: semente %: a confirmação do repasse não valeu uma vez só, depois de %', _semente, v_feito;
+        END IF;
+      END IF;
+      RESET ROLE;
+      -- o banco mudou de ideia antes de sair: nada se moveu
+      CONTINUE WHEN NOT v_ok;
+      v_online := v_online + CASE r.tipo WHEN 'tirar' THEN -r.valor ELSE r.valor END;
+      v_fora := v_reconhecido;
+      IF r.tipo = 'tirar' OR r.dp IS NULL THEN
+        IF v_receita <> 'nenhuma' THEN v_reconhecido := least(v_teto, v_online); END IF;
+        IF r.tipo = 'tirar' THEN INSERT INTO tirados VALUES (r.dp, v_fora - v_reconhecido); END IF;
+      ELSIF v_receita <> 'nenhuma' OR v_cobrado THEN
+        v_fora := greatest(least(r.valor, v_online - v_voltando - v_reconhecido), 0);
+        IF v_fora > 0 AND v_receita = 'nenhuma' THEN v_receita := 'mantido'; END IF;
+        v_teto := v_teto + v_fora; v_reconhecido := v_reconhecido + v_fora;
+        -- o que passa da despesa desta contestação e cabe no preço da conclusão foi pago online, e não no balcão
+        IF v_receita = 'conclusao' THEN
+          v_balcao := v_balcao - least(v_fora - least(v_fora, (SELECT x.valor FROM tirados AS x WHERE x.dp = r.dp)), v_balcao);
+        END IF;
+      END IF;
+      v_devido := v_teto - v_reconhecido;
+      IF r.tipo = 'devolver' AND v_situacao IN ('canceled', 'no_show') AND v_receita IN ('nenhuma', 'retido')
+         AND v_online - v_voltando + v_devido > v_teto THEN
+        v_receita := 'retido'; v_teto := v_online - v_voltando + v_devido; v_reconhecido := v_teto - v_devido;
+      END IF;
+      v_deu := r.tipo || ' ' || r.valor;
 
     WHEN 'devolver_no_balcao' THEN
       CONTINUE WHEN v_fechadas = '{}';
@@ -453,13 +522,17 @@ BEGIN
   -- a regra inteira, sem o que esta prova sabe sobre reconhecer: só o dinheiro
   IF v_i > 60 THEN RAISE EXCEPTION 'FALHOU: semente %: o acerto não terminou: %', _semente, v_feito; END IF;
   SELECT coalesce(sum(p.amount_cents - coalesce((SELECT sum(coalesce(e.repasse_cents, e.amount_cents)) FROM public.customer_payment_refunds e
-           WHERE e.payment_id = p.id AND (e.status = 'SUCCEEDED' OR (e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED')))), 0)), 0) INTO v_online
+           WHERE e.payment_id = p.id AND (e.status = 'SUCCEEDED' OR (e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED') AND e.repasse_refeito_em IS NULL))), 0)
+           - coalesce((SELECT sum(CASE m.tipo WHEN 'tirar' THEN m.bruto_cents ELSE -m.bruto_cents END) FROM private.brizu_repasses m
+                        WHERE m.payment_id = p.id AND m.stripe_dispute_id IS NOT NULL AND m.situacao = 'feito'), 0)), 0) INTO v_online
     FROM public.customer_payments AS p WHERE p.appointment_id = v_atend;
-  -- a sobra de um pagamento cuja contestação se perdeu ninguém consegue devolver: fica com a loja, fora do livro, até o
-  -- repasse ser revertido (20261124003396)
+  -- com a regra desligada, a sobra de um pagamento cuja contestação se perdeu ninguém consegue devolver: fica com a loja, fora
+  -- do livro. Com ela ligada, só sobra o que estava voltando ao cliente na hora da perda e acabou não saindo
   -- o mesmo vale para a sobra que o Brizu já devolveu ao cliente sem reverter o repasse, e para a que espera o repasse refeito
-  IF EXISTS (SELECT 1 FROM public.customer_payments p WHERE p.appointment_id = v_atend AND (p.status = 'CHARGEBACK'
-       OR EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id AND (e.origem = 'painel' OR e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED'))))) THEN
+  IF EXISTS (SELECT 1 FROM public.customer_payments p WHERE p.appointment_id = v_atend AND ((p.status = 'CHARGEBACK'
+         AND (NOT v_regra OR EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id AND e.status IN ('FAILED', 'CANCELED'))))
+       OR EXISTS (SELECT 1 FROM public.customer_payment_refunds e WHERE e.payment_id = p.id AND (e.origem = 'painel'
+            OR e.stripe_refund_id IS NOT NULL AND e.status IN ('FAILED', 'CANCELED') AND e.repasse_refeito_em IS NULL)))) THEN
     v_online := least(v_online, v_reconhecido);
   END IF;
   IF pg_temp.livro() - v_base <> v_online + v_balcao + v_avulso - v_saiu THEN
@@ -478,6 +551,16 @@ BEGIN
   PERFORM pg_temp.sequencia(100006, ARRAY['pagar 2000', 'contestar', 'abrir', 'fechar 0', 'contesta_perde']);
   PERFORM pg_temp.sequencia(100007, ARRAY['pagar 2000', 'devolver 2000', 'concluir', 'falha', 'contestar', 'contesta_perde', 'ficar']);
   PERFORM pg_temp.sequencia(100008, ARRAY['pagar 2000', 'contestar', 'faltar', 'desfazer', 'contesta_ganha', 'concluir']);
+  -- a contestação perdida sai do repasse e volta: concluído, ainda sinal, retido, na comanda, com sobra
+  PERFORM pg_temp.sequencia(100009, ARRAY['pagar 2000', 'concluir', 'contestar', 'contesta_perde', 'repasse', 'contesta_ganha', 'repasse']);
+  PERFORM pg_temp.sequencia(100011, ARRAY['pagar 2000', 'contestar', 'contesta_perde', 'repasse', 'concluir', 'contesta_ganha', 'repasse']);
+  PERFORM pg_temp.sequencia(100013, ARRAY['pagar 2000', 'cancelar', 'contestar', 'contesta_perde', 'repasse', 'contesta_ganha', 'repasse', 'reativar', 'concluir']);
+  PERFORM pg_temp.sequencia(100014, ARRAY['pagar 2000', 'contestar', 'contesta_perde', 'repasse', 'faltar', 'contesta_ganha', 'repasse', 'desfazer', 'abrir', 'fechar 0']);
+  PERFORM pg_temp.sequencia(100017, ARRAY['pagar 5999', 'abrir', 'fechar 0', 'contestar', 'contesta_perde', 'repasse', 'contesta_ganha', 'repasse']);
+  PERFORM pg_temp.sequencia(100018, ARRAY['pagar 2000', 'pagar 1000', 'concluir', 'contestar', 'contesta_perde', 'devolver 500', 'repasse', 'confirma', 'contesta_ganha', 'repasse']);
+  -- o estorno que saiu e falhou: o repasse volta uma vez, e o estabelecimento pode devolver de novo
+  PERFORM pg_temp.sequencia(100019, ARRAY['pagar 2000', 'concluir', 'devolver 2000', 'confirma', 'desfaz_devolucao', 'repasse', 'devolver 2000', 'confirma']);
+  PERFORM pg_temp.sequencia(100021, ARRAY['pagar 2000', 'cancelar_e_devolver', 'confirma', 'desfaz_devolucao', 'repasse', 'reativar', 'concluir']);
   PERFORM pg_temp.sequencia(100005, ARRAY['pagar 2000', 'abrir', 'fechar 5000', 'devolver 2000', 'falha', 'ficar']);
 END $$;
 
@@ -492,7 +575,7 @@ BEGIN
   SELECT string_agg(p || '=' || (SELECT count(*) FROM feitos WHERE passo = p), ' ') INTO v_pouco
     FROM unnest(ARRAY['pagar', 'abrir', 'produto', 'barba', 'cancelar', 'faltar', 'desfazer', 'reativar', 'concluir', 'fechar',
                       'devolver', 'confirma', 'falha', 'desfaz_devolucao', 'ficar', 'cancelar_e_devolver', 'devolver_no_balcao', 'desfazer_no_balcao',
-                      'contestar', 'contesta_ganha', 'contesta_perde', 'painel', 'pagar_tarde']) AS p
+                      'contestar', 'contesta_ganha', 'contesta_perde', 'painel', 'pagar_tarde', 'repasse']) AS p
    WHERE (SELECT count(*) FROM feitos WHERE passo = p) < 5;
   IF v_pouco IS NOT NULL THEN
     RAISE EXCEPTION 'FALHOU: o sorteio quase não passou por: %', v_pouco;

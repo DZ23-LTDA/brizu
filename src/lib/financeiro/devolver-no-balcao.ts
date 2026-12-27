@@ -33,6 +33,13 @@ export const TEXTOS_DA_DEVOLUCAO = {
     `${formatarReais(centavos)} foram pagos online: essa parte se devolve pela Agenda, em “Estornar”.`,
   contestado:
     "O cliente contestou este pagamento no cartão, e o banco vai decidir. Não devolva essa parte em dinheiro, para o cliente não receber duas vezes.",
+  contestadoAoConfirmar:
+    "Este atendimento tem um pagamento online em contestação no cartão. Se você devolver em dinheiro e o banco der razão ao cliente, o valor sai duas vezes.",
+  conferindoContestacao: "Conferindo se há contestação no cartão...",
+  contestacaoNaoConferida:
+    "Não conseguimos conferir se há contestação no cartão. Toque em Tentar de novo antes de devolver em dinheiro.",
+  perdida:
+    "O cliente contestou este pagamento, e o banco já devolveu o valor a ele. Não devolva essa parte de novo.",
   desfazer: (centavos: number, forma: string) =>
     forma === "cash"
       ? `A devolução de ${formatarReais(centavos)} sai do Financeiro, e o valor volta a contar na gaveta. Desfaça só se o dinheiro não saiu ou já voltou.`
