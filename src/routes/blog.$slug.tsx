@@ -19,6 +19,7 @@ import { handleBlogCoverError, getBlogCover } from "@/lib/conteudo/default-image
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { articleJsonLd, PUBLIC_BRANDS, trilhaJsonLd } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/infra/marca";
+import { imagemDaCasa } from "@/lib/media/imagem-da-casa";
 
 // renderizado nos dois lados: endereço fixo da marca (MARCA.origem), não o do
 // ambiente. Usado direto, sem constante local: uma constante que o head e o
@@ -73,7 +74,7 @@ export const Route = createFileRoute("/blog/$slug")({
     const url = `${MARCA.origem}/blog/${post.slug}`;
     const title = post.seo_title ?? post.title;
     const description = post.seo_description ?? post.excerpt ?? "Artigo do blog Brizu.";
-    const rawImage = getBlogCover(post.og_image_url ?? post.cover_url);
+    const rawImage = getBlogCover(imagemDaCasa(post.og_image_url) ?? post.cover_url);
     const image = new URL(rawImage, MARCA.origem).toString();
     // og:title e twitter:title repetem o <title> inteiro: o mesmo texto em todo cartão
     const tituloCompleto = `${title} — Blog Brizu`;

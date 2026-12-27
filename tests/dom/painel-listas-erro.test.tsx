@@ -57,6 +57,9 @@ vi.mock("@/lib/loja/professionals-core.functions", () => ({
   salvarValoresProprios: vi.fn(),
   syncProfessionalServices: vi.fn(),
 }));
+vi.mock("@/lib/loja/foto-do-profissional.functions", () => ({
+  salvarFotoDoProfissional: vi.fn(),
+}));
 vi.mock("@/lib/loja/acesso-do-profissional.functions", () => ({
   situacaoDoAcessoDoProfissional: vi.fn(async () => ({
     estado: "sem-acesso",

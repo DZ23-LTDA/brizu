@@ -107,7 +107,6 @@ export function declaracaoDoEnvio(
 export const professionalSchema = z.object({
   name: z.string().trim().min(2).max(80),
   specialty: z.string().trim().max(80).optional().or(z.literal("")),
-  photo_url: z.string().trim().optional().or(z.literal("")),
   commission_pct: z.number().min(0).max(100),
   active: z.boolean(),
   /**

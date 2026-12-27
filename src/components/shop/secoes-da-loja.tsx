@@ -35,9 +35,9 @@ import {
   filtrarEOrdenarServicos,
   formatarDuracao,
   formatarReais,
-  urlSegura,
 } from "@/lib/loja/vitrine-loja";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
+import { fotoDaGestao } from "@/lib/conteudo/default-images";
 
 /** Título de seção da página da loja: um tamanho só, com o ícone da seção. */
 export function TituloDaSecao({
@@ -257,7 +257,7 @@ export function ProfissionaisDaLoja({ profissionais }: { profissionais: unknown 
         nome,
         especialidade:
           typeof o.specialty === "string" && o.specialty.trim() ? o.specialty.trim() : null,
-        foto: urlDaFotoPropria(o.foto_propria) ?? urlSegura(o.photo_url),
+        foto: urlDaFotoPropria(o.foto_propria) ?? fotoDaGestao(o.photo_url),
       },
     ];
   });

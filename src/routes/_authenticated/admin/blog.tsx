@@ -1,6 +1,6 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useUserContexts } from "@/hooks/use-contexts";
 import {
@@ -48,6 +48,18 @@ import {
   type BlogPostStatus,
 } from "@/lib/contracts/blog.contract";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { CampoDeFoto, type FotoEscolhida } from "@/components/admin/campo-de-foto";
+import { enviarImagemDoBlog } from "@/lib/conteudo/imagem-do-blog.functions";
+import { FOTO_NAO_ACEITA, prepararFotoDaLoja } from "@/lib/loja/preparar-foto-da-loja";
+import { imagemDaCasa } from "@/lib/media/imagem-da-casa";
+
+async function prepararImagem(arquivo: File): Promise<string> {
+  try {
+    return (await prepararFotoDaLoja(arquivo)).fotoBase64;
+  } catch {
+    throw new Error(FOTO_NAO_ACEITA);
+  }
+}
 
 export const Route = createFileRoute("/_authenticated/admin/blog")({
   head: () => ({ meta: [{ title: "Blog — Admin Brizu" }] }),
@@ -465,14 +477,20 @@ function PostForm({
   const [slug, setSlug] = useState(initial?.slug ?? "");
   const [excerpt, setExcerpt] = useState(initial?.excerpt ?? "");
   const [content, setContent] = useState(initial?.content_md ?? "");
-  const [cover, setCover] = useState(initial?.cover_url ?? "");
+  const [capa, setCapa] = useState<FotoEscolhida>(undefined);
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? "");
   const [authorName, setAuthorName] = useState(initial?.author_name ?? defaultAuthor);
   const [status, setStatus] = useState<string>(initial?.status ?? "draft");
   const [seoTitle, setSeoTitle] = useState(initial?.seo_title ?? "");
   const [seoDesc, setSeoDesc] = useState(initial?.seo_description ?? "");
-  const [ogImage, setOgImage] = useState(initial?.og_image_url ?? "");
+  const [compartilhar, setCompartilhar] = useState<FotoEscolhida>(undefined);
   const [saving, setSaving] = useState(false);
+  // capa e compartilhar podem ser preparadas ao mesmo tempo
+  const [preparos, setPreparos] = useState(0);
+  const contarPreparo = (comecou: boolean) => setPreparos((n) => n + (comecou ? 1 : -1));
+
+  // já enviadas: se salvar o artigo falhar, a nova tentativa não manda (nem guarda) a mesma imagem de novo
+  const enviadas = useRef(new Map<string, string>());
 
   const autoSlug = useMemo(() => slugify(title), [title]);
   const finalSlug = slug.trim() || autoSlug;
@@ -482,12 +500,28 @@ function PostForm({
     if (!finalSlug) return toast.error("Informe o endereço do artigo");
     setSaving(true);
     try {
+      const enviar = async (foto: FotoEscolhida, gravada: string | null | undefined) => {
+        if (!foto) return foto === null ? null : (gravada ?? null);
+        const url =
+          enviadas.current.get(foto) ??
+          (await enviarImagemDoBlog({ data: { fotoBase64: foto } })).url;
+        enviadas.current.set(foto, url);
+        return url;
+      };
+      const coverUrl = await enviar(capa, initial?.cover_url);
+      // a de compartilhar costuma ser a própria capa: trocou a capa, ela vai junto
+      const eraACapa =
+        Boolean(initial?.og_image_url) && initial?.og_image_url === initial?.cover_url;
+      const ogUrl =
+        compartilhar === undefined && eraACapa
+          ? coverUrl
+          : await enviar(compartilhar, initial?.og_image_url);
       const payload = {
         title: title.trim(),
         slug: finalSlug,
         excerpt: excerpt.trim() || null,
         content_md: content,
-        cover_url: cover.trim() || null,
+        cover_url: coverUrl,
         category_id: categoryId || null,
         author_id: user?.id ?? null,
         author_name: authorName.trim() || null,
@@ -496,7 +530,7 @@ function PostForm({
           status === "published" ? (initial?.published_at ?? new Date().toISOString()) : null,
         seo_title: seoTitle.trim() || null,
         seo_description: seoDesc.trim() || null,
-        og_image_url: ogImage.trim() || null,
+        og_image_url: ogUrl,
         reading_minutes: readingMinutes(content),
       };
       if (initial) {
@@ -575,8 +609,18 @@ function PostForm({
           <Input value={authorName} onChange={(e) => setAuthorName(e.target.value)} />
         </div>
         <div className="md:col-span-2">
-          <Label>URL da capa</Label>
-          <Input value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://…" />
+          <CampoDeFoto
+            id="blog-capa"
+            rotulo="Capa"
+            ajuda="JPEG, PNG ou WebP, até 10 MB. Sem capa, aparece a imagem padrão do blog."
+            gravada={initial?.cover_url}
+            mostrar={imagemDaCasa}
+            escolhida={capa}
+            aoEscolher={setCapa}
+            preparar={prepararImagem}
+            aoPreparar={contarPreparo}
+            desativado={saving}
+          />
         </div>
         <div className="md:col-span-2">
           <Label>Resumo (excerpt)</Label>
@@ -605,8 +649,18 @@ function PostForm({
           <Input value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} maxLength={70} />
         </div>
         <div>
-          <Label>OG image URL</Label>
-          <Input value={ogImage} onChange={(e) => setOgImage(e.target.value)} />
+          <CampoDeFoto
+            id="blog-compartilhar"
+            rotulo="Imagem ao compartilhar o link"
+            ajuda="Sem ela, vai a capa."
+            gravada={initial?.og_image_url}
+            mostrar={imagemDaCasa}
+            escolhida={compartilhar}
+            aoEscolher={setCompartilhar}
+            preparar={prepararImagem}
+            aoPreparar={contarPreparo}
+            desativado={saving}
+          />
         </div>
         <div className="md:col-span-2">
           <Label>SEO description</Label>
@@ -623,7 +677,7 @@ function PostForm({
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
-        <Button onClick={handleSave} disabled={saving}>
+        <Button onClick={handleSave} disabled={saving || preparos > 0}>
           {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
           Salvar
         </Button>

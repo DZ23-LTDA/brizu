@@ -3464,7 +3464,11 @@ foto antes de guardar, e a migração impede o envio direto ao Storage, que pass
 - **Vídeo e áudio MP4 do WhatsApp:** o servidor também tira a localização e a trilha de GPS, sem recodificar.
 - **Limites conhecidos no WhatsApp:** PDF sai como está e pode revelar o autor e o programa que o criou. Vídeo WebM e áudio
   OGG, MP3 e WebM também. MOV só é aceito quando o aparelho o entrega como MP4, e aí é limpo.
-  MP4 em pedaços (gravador de tela, transmissão) é recusado, com pedido de outro arquivo.
+  MP4 em pedaços (gravador de tela, transmissão) é recusado, com pedido de outro arquivo. Num arquivo adulterado de
+  propósito, a localização pode ficar escondida em partes do vídeo onde celular nenhum a grava.
+- **Link de foto acabou:** foto do profissional, capa do blog e galeria só entram por envio de arquivo. O link de outro site
+  já gravado não é apagado, mas ninguém o vê: aparece o mesmo que aparece para quem não tem foto. O navegador já não
+  carregava essas imagens. O app antigo não mostra a foto de profissional enviada pelo app novo.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003438-desfaz-fotos-so-pelo-servidor.sql`. As fotos limpas continuam limpas.
 
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)

@@ -14,7 +14,6 @@ function PromocoesPage() {
       fields={[
         { name: "title", label: "Título", type: "text", required: true },
         { name: "body", label: "Conteúdo", type: "textarea" },
-        { name: "image_url", label: "Imagem (URL)", type: "url" },
         { name: "published_at", label: "Publicar em", type: "datetime" },
         { name: "expires_at", label: "Expira em", type: "datetime" },
         { name: "active", label: "Ativo", type: "boolean" },

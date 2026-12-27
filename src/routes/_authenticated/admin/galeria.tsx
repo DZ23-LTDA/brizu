@@ -1,14 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Loader2,
-  Plus,
-  Trash2,
-  Image as ImageIcon,
-  MapPin,
-  Upload,
-  GripVertical,
-} from "lucide-react";
+import { Loader2, Trash2, Image as ImageIcon, MapPin, Upload, GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import {
   DndContext,
@@ -29,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddressAutocomplete } from "@/components/shop/address-autocomplete";
 import { enviarFotoDaLoja, removerFotoDaGaleria } from "@/lib/loja/foto-da-loja.functions";
 import { FOTO_NAO_ACEITA, prepararFotoDaLoja } from "@/lib/loja/preparar-foto-da-loja";
@@ -101,9 +92,7 @@ function GaleriaPage() {
     ajustar: setPhotosDaLoja,
   } = useDadosDaLoja<Photo[]>(shop?.id ?? null, SEM_FOTOS);
   const [loading, setLoading] = useState(true);
-  const [externalUrl, setExternalUrl] = useState("");
   const [caption, setCaption] = useState("");
-  const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -217,23 +206,6 @@ function GaleriaPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function addExternal() {
-    if (!shop || !fotosCarregadas || !externalUrl.trim()) return;
-    setAdding(true);
-    const { error } = await supabase.from("shop_photos").insert({
-      shop_id: shop.id,
-      url: externalUrl.trim(),
-      caption: caption.trim() || null,
-      sort_order: photos.length,
-    });
-    setAdding(false);
-    if (error) return toast.error(mensagemDeErroParaTela(error));
-    setExternalUrl("");
-    setCaption("");
-    toast.success("Foto adicionada");
-    load();
-  }
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -439,74 +411,31 @@ function GaleriaPage() {
           <h2 className="font-semibold">Adicionar foto</h2>
         </div>
 
-        <Tabs defaultValue="upload">
-          <TabsList>
-            <TabsTrigger value="upload">Enviar arquivo</TabsTrigger>
-            <TabsTrigger value="url">Link externo</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="upload" className="space-y-3 pt-3">
-            <div>
-              <Label htmlFor="galeria-legenda-arquivo">Legenda (opcional)</Label>
-              <Input
-                id="galeria-legenda-arquivo"
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-              />
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/avif"
-              className="hidden"
-              onChange={handleUpload}
+        <div className="space-y-3">
+          <div>
+            <Label htmlFor="galeria-legenda-arquivo">Legenda (opcional)</Label>
+            <Input
+              id="galeria-legenda-arquivo"
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
             />
-            <Button
-              onClick={() => fileRef.current?.click()}
-              disabled={uploading || !fotosCarregadas}
-            >
-              {uploading ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4 mr-2" />
-              )}
-              Escolher imagem (até 5MB)
-            </Button>
-          </TabsContent>
-
-          <TabsContent value="url" className="space-y-3 pt-3">
-            <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-              <div>
-                <Label htmlFor="galeria-url">URL da imagem</Label>
-                <Input
-                  id="galeria-url"
-                  value={externalUrl}
-                  onChange={(e) => setExternalUrl(e.target.value)}
-                  placeholder="https://..."
-                />
-              </div>
-              <div>
-                <Label htmlFor="galeria-legenda-url">Legenda (opcional)</Label>
-                <Input
-                  id="galeria-legenda-url"
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                />
-              </div>
-              <Button
-                onClick={addExternal}
-                disabled={adding || !fotosCarregadas || !externalUrl.trim()}
-              >
-                {adding ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4 mr-1" />
-                )}
-                Adicionar
-              </Button>
-            </div>
-          </TabsContent>
-        </Tabs>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            className="hidden"
+            onChange={handleUpload}
+          />
+          <Button onClick={() => fileRef.current?.click()} disabled={uploading || !fotosCarregadas}>
+            {uploading ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Upload className="h-4 w-4 mr-2" />
+            )}
+            Escolher imagem (até 10 MB)
+          </Button>
+        </div>
       </Card>
 
       {loading ? (
@@ -570,12 +499,20 @@ function SortablePhoto({ photo, onRemove }: { photo: Photo; onRemove: () => void
   };
   return (
     <Card ref={setNodeRef} style={style} className="overflow-hidden group relative">
-      <img
-        src={photo.resolvedUrl}
-        alt={photo.caption ?? ""}
-        className="w-full aspect-square object-cover"
-        loading="lazy"
-      />
+      {photo.resolvedUrl ? (
+        <img
+          src={photo.resolvedUrl}
+          alt={photo.caption ?? ""}
+          className="w-full aspect-square object-cover"
+          loading="lazy"
+        />
+      ) : (
+        <p className="flex aspect-square w-full items-center justify-center bg-muted p-3 text-center text-xs text-muted-foreground">
+          {photo.storage_path
+            ? "Não foi possível carregar esta foto agora. Recarregue a página."
+            : "Era um link de outro site e não aparece para ninguém. Remova e envie o arquivo."}
+        </p>
+      )}
       {photo.caption && (
         <div className="p-2 text-xs text-muted-foreground truncate">{photo.caption}</div>
       )}

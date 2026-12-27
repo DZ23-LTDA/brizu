@@ -3,7 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ componente: null as null | (() => ReactNode) }));
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  enviar: vi.fn(),
+  inserir: vi.fn(),
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
@@ -21,6 +25,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
       select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }),
+      insert: mocks.inserir,
     }),
   },
 }));
@@ -28,6 +33,12 @@ vi.mock("@/lib/contracts/blog.contract", async (importarOriginal) => ({
   ...(await importarOriginal<typeof import("@/lib/contracts/blog.contract")>()),
   getBlogGenerationStatus: vi.fn().mockResolvedValue({ ok: false, message: "Indisponível" }),
   runBlogGeneration: vi.fn(),
+}));
+
+vi.mock("@/lib/conteudo/imagem-do-blog.functions", () => ({ enviarImagemDoBlog: mocks.enviar }));
+vi.mock("@/lib/loja/preparar-foto-da-loja", () => ({
+  FOTO_NAO_ACEITA: "não",
+  prepararFotoDaLoja: async () => ({ fotoBase64: "QUJD" }),
 }));
 
 await import("@/routes/_authenticated/admin/blog");
@@ -99,5 +110,29 @@ describe("Blog do admin: abas e categorias", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText(/^Desativada, última execução: nunca/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("salvar que falha e se repete envia a capa uma vez só, e grava o endereço dela", async () => {
+    mocks.enviar.mockResolvedValue({ url: "https://banco.test/capa.webp" });
+    mocks.inserir
+      .mockResolvedValueOnce({ error: { message: "rede" } })
+      .mockResolvedValueOnce({ error: null });
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Novo post" }));
+    fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "Corte" } });
+    fireEvent.change(screen.getByTestId("blog-capa-arquivo"), {
+      target: { files: [new File(["x"], "capa.jpg")] },
+    });
+    await screen.findByAltText("Foto escolhida, ainda não salva");
+    const salvar = screen.getByRole("button", { name: "Salvar" });
+    fireEvent.click(salvar);
+    await waitFor(() => expect(mocks.inserir).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(salvar).toBeEnabled());
+    fireEvent.click(salvar);
+    await waitFor(() => expect(mocks.inserir).toHaveBeenCalledTimes(2));
+    expect(mocks.enviar).toHaveBeenCalledTimes(1);
+    expect(mocks.inserir.mock.calls[1]![0]).toMatchObject({
+      cover_url: "https://banco.test/capa.webp",
+    });
   });
 });

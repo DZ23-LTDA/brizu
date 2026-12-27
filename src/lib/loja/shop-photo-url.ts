@@ -1,10 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
+import { imagemDaCasa } from "@/lib/media/imagem-da-casa";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
 
 /**
  * Resolve a stored image reference into a renderable URL.
  * - If storage_path is set, generate a signed URL against the private bucket.
- * - Otherwise return the legacy external URL.
+ * - Otherwise the legacy URL, only when it is ours: the browser blocks images from other sites.
  */
 async function resolvePhotoUrl(opts: {
   storage_path?: string | null;
@@ -19,7 +20,7 @@ async function resolvePhotoUrl(opts: {
     });
     if (signedUrl) return signedUrl;
   }
-  return opts.url ?? "";
+  return imagemDaCasa(opts.url) ?? "";
 }
 
 export async function resolveMany<T extends { storage_path?: string | null; url?: string | null }>(

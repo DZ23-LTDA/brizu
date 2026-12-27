@@ -15,7 +15,7 @@ import { lerAmbientePublico } from "@/lib/config/publico";
 import { BUCKET_DA_FOTO, CAMINHO_OPACO } from "@/lib/conta/foto-de-perfil";
 
 /** Raiz do Storage ("<url do Supabase>/storage/v1"), como o supabase-js monta. */
-function raizDoStorage(): string | null {
+export function raizDoStorage(): string | null {
   const url = import.meta.env.VITE_SUPABASE_URL || lerAmbientePublico("SUPABASE_URL");
   if (!url) return null;
   try {

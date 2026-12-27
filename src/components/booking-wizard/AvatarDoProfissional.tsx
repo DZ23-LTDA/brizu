@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { Professional } from "@/integrations/supabase/types-helpers";
+import { fotoDaGestao } from "@/lib/conteudo/default-images";
 
 /** "Ana Maria Souza" vira "AS"; um nome só vira uma letra. */
 function iniciais(nome: string): string {
@@ -21,7 +22,7 @@ export function AvatarDoProfissional({
   profissional: Professional;
   fotos: Record<string, string> | null;
 }) {
-  const url = fotos ? (fotos[profissional.id] ?? profissional.photo_url) : null;
+  const url = fotos ? (fotos[profissional.id] ?? fotoDaGestao(profissional.photo_url)) : null;
   const [quebrada, setQuebrada] = useState<string | null>(null);
   if (url && url !== quebrada) {
     return (

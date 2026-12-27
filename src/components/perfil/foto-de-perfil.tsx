@@ -20,65 +20,16 @@ import { enviarFotoDePerfil, removerFotoDePerfil } from "@/lib/conta/foto-de-per
 import {
   BUCKET_DA_FOTO,
   CAMINHO_OPACO,
-  LADO_DA_FOTO,
-  MAX_BYTES_DE_ENTRADA,
   TIPOS_DE_ENTRADA,
   textoAlternativoDaFoto,
-  webpSoComAImagem,
-  comprimirAteOAlvo,
   type TipoDeFoto,
 } from "@/lib/conta/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
+import { prepararFotoDePerfil } from "@/lib/conta/preparar-foto-de-perfil";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 /** Validade da URL assinada da foto do cliente (segundos). */
 const VALIDADE_URL_ASSINADA = 5 * 60;
-
-/** Quadrado central de 512 px em WebP, só com a imagem (sem metadado). */
-async function prepararFoto(arquivo: File): Promise<Uint8Array> {
-  if (!(TIPOS_DE_ENTRADA as readonly string[]).includes(arquivo.type))
-    throw new Error("Escolha uma foto JPEG, PNG ou WebP.");
-  if (arquivo.size > MAX_BYTES_DE_ENTRADA) throw new Error("A foto passa de 2 MB.");
-  const bitmap = await createImageBitmap(arquivo);
-  try {
-    const lado = Math.min(bitmap.width, bitmap.height);
-    const canvas = document.createElement("canvas");
-    canvas.width = LADO_DA_FOTO;
-    canvas.height = LADO_DA_FOTO;
-    const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) throw new Error("Seu navegador não conseguiu preparar a foto.");
-    ctx.drawImage(
-      bitmap,
-      (bitmap.width - lado) / 2,
-      (bitmap.height - lado) / 2,
-      lado,
-      lado,
-      0,
-      0,
-      LADO_DA_FOTO,
-      LADO_DA_FOTO,
-    );
-    const foto = await comprimirAteOAlvo(async (qualidade) => {
-      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", qualidade));
-      if (!blob || blob.type !== "image/webp")
-        throw new Error("Seu navegador não gera WebP. Tente outro navegador.");
-      const limpo = webpSoComAImagem(new Uint8Array(await blob.arrayBuffer()));
-      if (!limpo) throw new Error("Não conseguimos preparar a foto.");
-      return limpo;
-    });
-    if (!foto) throw new Error("Essa foto tem detalhes demais; tente outra.");
-    return foto;
-  } finally {
-    bitmap.close();
-  }
-}
-
-function base64(bytes: Uint8Array) {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
 
 type Props = {
   tipo: TipoDeFoto;
@@ -134,8 +85,7 @@ export function FotoDePerfil({ tipo, userId, nome }: Props) {
     if (!arquivo) return;
     setOcupado(true);
     try {
-      const bytes = await prepararFoto(arquivo);
-      await enviar({ data: { tipo, webpBase64: base64(bytes) } });
+      await enviar({ data: { tipo, webpBase64: await prepararFotoDePerfil(arquivo) } });
       toast.success("Foto atualizada.");
       setVersao((v) => v + 1);
     } catch (e) {

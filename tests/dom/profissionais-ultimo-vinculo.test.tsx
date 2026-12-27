@@ -21,10 +21,14 @@ const mocks = vi.hoisted(() => ({
     vinculos: unknown[];
   },
   atualizacoes: [] as unknown[],
+  criacoes: [] as unknown[],
+  leituras: 0,
   ativacoes: [] as unknown[],
   recusaDaAtivacao: null as null | { code: string; message: string },
   ativo: true,
   sync: vi.fn(),
+  foto: vi.fn(),
+  preparo: Promise.resolve("QUJD"),
 }));
 const fixos = vi.hoisted(() => ({
   loja: { id: "loja-a", timezone: "America/Sao_Paulo" },
@@ -68,6 +72,12 @@ vi.mock("@/lib/loja/professionals-core.functions", () => ({
   syncProfessionalServices: (...a: unknown[]) => mocks.sync(...a),
   salvarValoresProprios: (...a: unknown[]) => mocks.valores(...a),
 }));
+vi.mock("@/lib/loja/foto-do-profissional.functions", () => ({
+  salvarFotoDoProfissional: (...a: unknown[]) => mocks.foto(...a),
+}));
+vi.mock("@/lib/conta/preparar-foto-de-perfil", () => ({
+  prepararFotoDePerfil: () => mocks.preparo,
+}));
 vi.mock("@/lib/loja/acesso-do-profissional.functions", () => ({
   situacaoDoAcessoDoProfissional: () =>
     Promise.resolve({ estado: "sem-acesso", email: null, podeAgir: true }),
@@ -86,6 +96,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         mocks.ativacoes.push(args);
         return Promise.resolve({ data: null, error: mocks.recusaDaAtivacao });
       }
+      if (nome === "list_professionals_admin") mocks.leituras++;
       return Promise.resolve({
         data: nome === "list_professionals_admin" ? [{ ...ANA, active: mocks.ativo }] : [],
         error: null,
@@ -96,6 +107,10 @@ vi.mock("@/integrations/supabase/client", () => ({
       for (const m of ["select", "eq", "order", "in"]) q[m] = () => q;
       q.update = (v: unknown) => {
         mocks.atualizacoes.push(v);
+        return q;
+      };
+      q.insert = (v: unknown) => {
+        mocks.criacoes.push(v);
         return q;
       };
       q.single = () =>
@@ -140,6 +155,8 @@ beforeEach(() => {
     vinculos: [{ service_id: "a", professional_id: "p1" }],
   };
   mocks.atualizacoes = [];
+  mocks.criacoes = [];
+  mocks.leituras = 0;
   mocks.ativacoes = [];
   mocks.recusaDaAtivacao = null;
   mocks.ativo = true;
@@ -147,6 +164,8 @@ beforeEach(() => {
   vi.mocked(toast.success).mockClear();
   vi.mocked(toast.error).mockClear();
   mocks.sync.mockReset().mockResolvedValue({ ok: true });
+  mocks.foto.mockReset().mockResolvedValue({ ok: true });
+  mocks.preparo = Promise.resolve("QUJD");
 });
 afterEach(() => {
   cleanup();
@@ -186,6 +205,75 @@ describe("Profissionais: equipe que veio inativa do pré-cadastro", () => {
     abrir();
     await screen.findByRole("button", { name: "Editar Ana" });
     expect(screen.queryByText("Ninguém está ativo para atender")).toBeNull();
+  });
+});
+
+describe("Profissionais: foto", () => {
+  async function salvarComFoto(comFoto: boolean) {
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Ana" }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Corte/ })).toBeChecked());
+    if (comFoto) {
+      fireEvent.change(screen.getByTestId("prof-foto-arquivo"), {
+        target: { files: [new File(["x"], "ana.jpg")] },
+      });
+      await screen.findByAltText("Foto escolhida, ainda não salva");
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  }
+
+  it("sem mexer na foto, salvar não toca no que está gravado", async () => {
+    await salvarComFoto(false);
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(mocks.foto).not.toHaveBeenCalled();
+    expect(mocks.atualizacoes[0]).not.toHaveProperty("photo_url");
+  });
+
+  it("não deixa salvar enquanto a foto é preparada: ela se perderia sem aviso", async () => {
+    let pronta = (_: string) => {};
+    mocks.preparo = new Promise((r) => (pronta = r));
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Ana" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    fireEvent.change(screen.getByTestId("prof-foto-arquivo"), {
+      target: { files: [new File(["x"], "ana.jpg")] },
+    });
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    pronta("QUJD");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+  });
+
+  it("a foto escolhida vai pelo servidor, e a falha dela não esconde que o resto foi salvo", async () => {
+    mocks.foto.mockRejectedValue(new Error("Muitas fotos em pouco tempo."));
+    await salvarComFoto(true);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Profissional salvo, mas a foto não foi trocada. Muitas fotos em pouco tempo.",
+      ),
+    );
+    expect(mocks.foto).toHaveBeenCalledWith({
+      data: { shopId: "loja-a", professionalId: "p1", webpBase64: "QUJD" },
+    });
+    expect(toast.success).not.toHaveBeenCalled();
+    // o resto já foi gravado: a lista é relida mesmo sem a foto (a primeira leitura é a da abertura)
+    expect(mocks.leituras).toBeGreaterThan(1);
+  });
+
+  it("cadastro novo em que só a foto falha: salvar de novo não cria a pessoa duas vezes", async () => {
+    mocks.foto.mockRejectedValueOnce(new Error("Tente de novo."));
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Novo" }));
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Bia" } });
+    fireEvent.change(screen.getByTestId("prof-foto-arquivo"), {
+      target: { files: [new File(["x"], "bia.jpg")] },
+    });
+    await screen.findByAltText("Foto escolhida, ainda não salva");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(mocks.criacoes).toHaveLength(1);
+    expect(mocks.foto).toHaveBeenCalledTimes(2);
   });
 });
 

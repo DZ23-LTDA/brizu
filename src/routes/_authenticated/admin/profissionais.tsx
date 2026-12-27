@@ -1,7 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
+import {
+  fotoDaGestao,
+  getBarberAvatar,
+  handleBarberAvatarError,
+} from "@/lib/conteudo/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -21,6 +25,9 @@ import { DescricaoDeDesativar } from "@/components/admin/descricao-de-desativar"
 import { relogioDaLoja } from "@/lib/shop-clock";
 import { SaidasPedidas } from "@/components/admin/saidas-pedidas";
 import { GoogleDeQuemSaiu } from "@/components/admin/google-de-quem-saiu";
+import { CampoDeFoto, type FotoEscolhida } from "@/components/admin/campo-de-foto";
+import { prepararFotoDePerfil } from "@/lib/conta/preparar-foto-de-perfil";
+import { salvarFotoDoProfissional } from "@/lib/loja/foto-do-profissional.functions";
 import { AcessoDoProfissional } from "@/components/admin/acesso-do-profissional";
 import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
 
@@ -282,7 +289,11 @@ function ProfessionalsPage() {
               ramos={shop?.ramos}
               initial={editing}
               fotoPropria={editing ? (fotosProprias[editing.id] ?? null) : null}
-              onPersisted={refazerAvisos}
+              // a cada gravação, e não ao fechar: serviços ou foto podem falhar depois, com a janela já fechada
+              onPersisted={() => {
+                refazerAvisos();
+                load();
+              }}
               podeConectarGoogle={podeConectarGoogle}
               onSaved={() => {
                 setOpen(false);
@@ -525,7 +536,6 @@ function ProfessionalForm({
     defaultValues: {
       name: initial?.name ?? "",
       specialty: initial?.specialty ?? "",
-      photo_url: initial?.photo_url ?? "",
       commission_pct: initial?.commission_pct ?? 50,
       active: initial?.active ?? true,
       user_id: initial?.user_id ?? "",
@@ -542,6 +552,9 @@ function ProfessionalForm({
   );
 
   const [noLimite, setNoLimite] = useState(false);
+  const [foto, setFoto] = useState<FotoEscolhida>(undefined);
+  const [preparandoFoto, setPreparandoFoto] = useState(false);
+  const salvarFoto = useServerFn(salvarFotoDoProfissional);
 
   async function onSubmit(values: ProfessionalInput) {
     if (!shopId || servicesLoading || servicesError) return;
@@ -584,7 +597,6 @@ function ProfessionalForm({
       shop_id: shopId,
       name: values.name,
       specialty: values.specialty || null,
-      photo_url: values.photo_url || null,
       commission_pct: values.commission_pct,
       active: values.active,
     };
@@ -643,6 +655,18 @@ function ProfessionalForm({
       );
       return;
     }
+    if (foto !== undefined) {
+      try {
+        await salvarFoto({
+          data: { shopId, professionalId: professional.id, webpBase64: foto },
+        });
+        onPersisted();
+      } catch (e) {
+        const motivo = mensagemDeErroParaTela(e, "Tente de novo.");
+        toast.error(`Profissional salvo, mas a foto não foi trocada. ${motivo}`);
+        return;
+      }
+    }
     toast.success("Profissional e serviços salvos");
     onSaved();
   }
@@ -671,9 +695,9 @@ function ProfessionalForm({
             placeholder={exemploDeServicos(ramos)}
           />
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="prof-photo">URL da foto (opcional)</Label>
-          {fotoPropria ? (
+        {fotoPropria ? (
+          <div className="grid gap-1.5">
+            <span className="text-sm font-medium leading-none">Foto</span>
             <div className="flex items-center gap-3">
               <img
                 src={fotoPropria}
@@ -682,20 +706,26 @@ function ProfessionalForm({
                 height={48}
                 className="h-12 w-12 shrink-0 rounded-full object-cover"
               />
-              <p id="prof-photo-ajuda" className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 O profissional pôs a própria foto, e é ela que aparece. Só ele troca, em Meu perfil.
               </p>
             </div>
-          ) : null}
-          {/* readOnly, não disabled: disabled faria o formulário gravar photo_url vazia */}
-          <Input
-            id="prof-photo"
-            {...register("photo_url")}
-            placeholder="https://..."
-            readOnly={Boolean(fotoPropria)}
-            aria-describedby={fotoPropria ? "prof-photo-ajuda" : undefined}
+          </div>
+        ) : (
+          <CampoDeFoto
+            id="prof-foto"
+            rotulo="Foto (opcional)"
+            ajuda="JPEG, PNG ou WebP, até 2 MB. A foto é recortada em quadrado."
+            gravada={initial?.photo_url}
+            mostrar={fotoDaGestao}
+            escolhida={foto}
+            aoEscolher={setFoto}
+            preparar={prepararFotoDePerfil}
+            aoPreparar={setPreparandoFoto}
+            redonda
+            desativado={isSubmitting}
           />
-        </div>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="prof-commission">Comissão (%)</Label>
           <Input
@@ -790,7 +820,10 @@ function ProfessionalForm({
           </Link>
         </p>
       )}
-      <Button type="submit" disabled={isSubmitting || servicesLoading || servicesError}>
+      <Button
+        type="submit"
+        disabled={isSubmitting || preparandoFoto || servicesLoading || servicesError}
+      >
         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
         Salvar
       </Button>

@@ -9,6 +9,8 @@
  * expõe `getPictureSources()` para uso com <ResponsiveImage> / <picture>.
  */
 import type { SyntheticEvent } from "react";
+import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
+import { imagemDaCasa } from "@/lib/media/imagem-da-casa";
 
 export const DEFAULT_IMAGES = {
   BARBERSHOP_LOGO: "/defaults/barbershop-logo.png",
@@ -70,8 +72,13 @@ export function getShopBanner(shop: ShopLike): string {
   return pick(banner, DEFAULT_IMAGES.BARBERSHOP_BANNER);
 }
 
+/** `photo_url`: caminho da foto que a dona ou a sócia enviou; o que sobrou de link de outro site não aparece. */
+export function fotoDaGestao(photoUrl: unknown): string | null {
+  return urlDaFotoPropria(photoUrl) ?? imagemDaCasa(photoUrl);
+}
+
 export function getBarberAvatar(professional: PersonLike): string {
-  return pick(readPerson(professional), DEFAULT_IMAGES.BARBER_AVATAR);
+  return pick(fotoDaGestao(readPerson(professional)), DEFAULT_IMAGES.BARBER_AVATAR);
 }
 
 export function getCustomerAvatar(customer: PersonLike): string {
@@ -79,7 +86,7 @@ export function getCustomerAvatar(customer: PersonLike): string {
 }
 
 export function getBlogCover(cover: MaybeUrl): string {
-  return pick(cover, DEFAULT_IMAGES.BLOG_COVER);
+  return pick(imagemDaCasa(cover), DEFAULT_IMAGES.BLOG_COVER);
 }
 
 // ---------- onError fallbacks ----------

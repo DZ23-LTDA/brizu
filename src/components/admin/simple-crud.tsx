@@ -58,7 +58,7 @@ export type FieldDef =
   | {
       name: string;
       label: string;
-      type: "text" | "textarea" | "number" | "datetime" | "url";
+      type: "text" | "textarea" | "number" | "datetime";
       required?: boolean;
       placeholder?: string;
     }
@@ -151,10 +151,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   const pageSize = 20;
 
   const searchField = useMemo(
-    () =>
-      fields.find(
-        (field) => field.type === "text" || field.type === "textarea" || field.type === "url",
-      ),
+    () => fields.find((field) => field.type === "text" || field.type === "textarea"),
     [fields],
   );
 
@@ -350,7 +347,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
         v = c;
       }
       if (fd.type === "datetime") v = v ? campoParaInstante(v as string, fuso) : null;
-      if ((fd.type === "text" || fd.type === "textarea" || fd.type === "url") && v === "") v = null;
+      if ((fd.type === "text" || fd.type === "textarea") && v === "") v = null;
       payload[fd.name] = v;
     }
     try {

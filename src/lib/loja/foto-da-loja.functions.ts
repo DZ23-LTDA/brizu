@@ -9,15 +9,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { bytesDoBase64 } from "@/lib/conta/foto-de-perfil";
 import { logger } from "@/lib/infra/logger";
 import { extensaoDaFoto } from "@/lib/loja/fotos-assistente";
 import { fotoEmUso } from "@/lib/loja/onde-ha-foto";
-import {
-  MEDIA_BUCKET_UPLOAD_LIMIT_BYTES,
-  validateImageUploadBytes,
-} from "@/lib/media/image-upload-boundary";
-import { limparMetadados } from "@/lib/media/limpar-metadados";
+import { fotoLimpa } from "@/lib/media/foto-limpa";
+import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 const BUCKET = "shop-assets";
@@ -67,17 +63,7 @@ export const enviarFotoDaLoja = createServerFn({ method: "POST" })
     if (!limite.allowed)
       throw new Error("Muitas fotos em pouco tempo. Espere um pouco e tente de novo.");
 
-    let foto: Uint8Array;
-    let mime: string;
-    try {
-      const bytes = bytesDoBase64(data.fotoBase64) ?? new Uint8Array();
-      mime = validateImageUploadBytes(bytes, { maxBytes: MAX_BYTES }).mime;
-      foto = limparMetadados(bytes);
-    } catch (e) {
-      logger.warn("[foto-da-loja] envio recusado", { motivo: e instanceof Error ? e.message : "" });
-      throw new Error("Não conseguimos usar esta foto. Escolha outra, em JPEG, PNG ou WebP.");
-    }
-
+    const { foto, mime } = fotoLimpa(data.fotoBase64, MAX_BYTES);
     const caminho = `${data.shopId}/assistente/${data.destino}-${crypto.randomUUID()}.${extensaoDaFoto(mime)}`;
     const { error } = await supabaseAdmin.storage
       .from(BUCKET)
