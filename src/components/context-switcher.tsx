@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useUserContexts } from "@/hooks/use-contexts";
 import type { UserContext } from "@/lib/loja/active-context";
+import { cn } from "@/lib/utils";
 
 function kindIcon(kind: UserContext["kind"]) {
   switch (kind) {
@@ -25,7 +26,13 @@ function kindIcon(kind: UserContext["kind"]) {
   }
 }
 
-export function ContextSwitcher({ compact = false }: { compact?: boolean }) {
+type Props = {
+  compact?: boolean;
+  /** no cabeçalho do painel, que já mostra o nome: em tela estreita fica só o ícone, com alvo de 44 px */
+  soIconeNoEstreito?: boolean;
+};
+
+export function ContextSwitcher({ compact = false, soIconeNoEstreito = false }: Props) {
   const { contexts, active, setActive, loading } = useUserContexts();
   const navigate = useNavigate();
 
@@ -45,13 +52,22 @@ export function ContextSwitcher({ compact = false }: { compact?: boolean }) {
           variant="outline"
           size="sm"
           data-ctx
-          className={compact ? "gap-2 min-w-0 max-w-32 md:max-w-[260px]" : "gap-2 max-w-[260px]"}
+          className={cn(
+            "gap-2 max-w-[260px]",
+            compact && "min-w-0 max-w-32 md:max-w-[260px] any-pointer-coarse:min-w-11",
+            soIconeNoEstreito && "max-[389px]:w-11 max-[389px]:px-0",
+          )}
         >
           {kindIcon(current.kind)}
-          <span className="truncate text-xs">
+          <span className={cn("truncate text-xs", soIconeNoEstreito && "max-[389px]:sr-only")}>
             {compact ? (current.shopName ?? current.label) : current.label}
           </span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+          <ChevronDown
+            className={cn(
+              "h-3.5 w-3.5 opacity-60 shrink-0",
+              soIconeNoEstreito && "max-[389px]:hidden",
+            )}
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">

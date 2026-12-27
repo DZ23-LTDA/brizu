@@ -331,7 +331,7 @@ function AdminLayout() {
               <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-xs">Ctrl K</kbd>
             </Button>
 
-            <div className="ml-auto flex w-full lg:w-auto min-w-0 flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&>*]:shrink-0 max-md:[&>[data-ctx]]:shrink md:flex-wrap lg:flex-nowrap max-md:justify-start max-md:[&>:first-child]:ml-auto md:justify-end items-center gap-1">
+            <div className="ml-auto flex w-full lg:w-auto min-w-0 flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&>*]:shrink-0 max-md:[&>[data-ctx]]:shrink md:flex-wrap lg:flex-nowrap max-md:justify-start max-md:[&>:first-child]:ml-auto md:justify-end items-center gap-1 max-[359px]:gap-0">
               {/* F3: no celular a busca some junto com o botão largo; fica o ícone */}
               <Button
                 variant="ghost"
@@ -342,7 +342,7 @@ function AdminLayout() {
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
               </Button>
-              <ContextSwitcher compact />
+              <ContextSwitcher compact soIconeNoEstreito />
               {/* F3: havia dois atalhos (Inbox e Bot) para a mesma /admin/atendimento */}
               <Button
                 asChild
