@@ -106,6 +106,10 @@ export function aplicarEventos(
       }
       // troca que muda os parâmetros cria outra sobrecarga, como no banco; a antiga só sai com o DROP
       const nova = partes.join(e.troca.para);
+      const mesma = vigentes.get(assinatura(nova));
+      if (mesma !== undefined && saida(mesma) !== saida(nova)) {
+        throw new Error(`o Postgres não troca o retorno de ${nome}(${assinatura(nova)}) sem DROP`);
+      }
       vigentes.set(assinatura(nova), nova);
     } else if (e.apaga === null) vigentes.clear();
     else if (e.apaga !== undefined) vigentes.delete(e.apaga);
@@ -138,8 +142,19 @@ export function normalizarSearchPath(valor: string): string {
     .join(",");
 }
 
+/** O que a função devolve: os parâmetros OUT e o RETURNS. */
+function saida(bloco: string): string {
+  const cabeca = bloco.split(/\$[A-Za-z0-9_]*\$/)[0]!.replace(/\s+/g, " ");
+  const retorno = cabeca.match(
+    /\breturns (.*?)(?= (?:as|language|security|stable|immutable|volatile|strict|called|cost|rows|parallel|leakproof|set)\b|$)/i,
+  );
+  const parametros = [...cabeca.matchAll(/[(,] ?((?:in)?out [^,)]*)/gi)].map((m) => m[1]);
+  return [...parametros, retorno?.[1]].join(";").toLowerCase().trim();
+}
+
 /**
  * Assinatura normalizada (tipos dos argumentos, sem nomes, modos nem DEFAULT).
+ * Parâmetro OUT fica fora: no Postgres ele não distingue uma sobrecarga da outra.
  * Os nomes longos viram a forma curta ANTES de pegar a última palavra
  * (`timestamp with time zone` -> timestamptz, `timestamp without time zone` ->
  * timestamp), e os modificadores entre parênteses saem (`numeric(10,2)` ->
@@ -162,6 +177,7 @@ export function assinatura(bloco: string): string {
       // modificadores de tipo (numeric(10,2), varchar(20)) antes do split por vírgula
       .replace(/\([^()]*\)/g, "")
       .split(",")
+      .filter((a) => !/^\s*out\s/i.test(a))
       .map((a) => {
         const tipo = a
           .replace(/\bdefault\b[\s\S]*$/i, "")

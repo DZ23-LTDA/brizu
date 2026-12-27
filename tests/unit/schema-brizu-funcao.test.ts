@@ -154,6 +154,18 @@ SELECT pg_temp.trocar('public.x_teste(uuid, boolean)', 'select 1', 'select 4');`
       expect(v.get("uuid,boolean")).toContain("$$ select 4 $$");
     });
 
+    it("OUT não faz sobrecarga, e trocar o que a função devolve é erro, como no banco", () => {
+      const f = `create function public.x_teste(_a uuid, out _b text) language sql as $$ select 'x' $$;`;
+      const troca = (base: string, de: string, para: string) =>
+        vigente(
+          `${base}\nSELECT pg_temp.trocar('public.x_teste(uuid)', $d$${de}$d$, $d$${para}$d$);`,
+        );
+      expect([...vigente(f).keys()]).toEqual(["uuid"]);
+      expect(troca(f, "select 'x'", "select 'z'").get("uuid")).toContain("select 'z'");
+      expect(() => troca(f, "out _b text", "out _b bigint")).toThrow("sem DROP");
+      expect(() => troca(cria, "returns int", "returns text")).toThrow("sem DROP");
+    });
+
     it("com a guarda de reaplicar, troca do mesmo jeito", () => {
       const v = vigente(`${cria}
 SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'select 1 + marca')
