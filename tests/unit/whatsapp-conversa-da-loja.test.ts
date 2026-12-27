@@ -8,6 +8,8 @@
  * nada no Storage, nada ao provedor ou à IA).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { contem } from "../fixtures/fotos-com-localizacao";
+import { LUGAR, video } from "../fixtures/video-com-localizacao";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const estado = vi.hoisted(() => ({
@@ -450,6 +452,30 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
       );
       expect(estado.remover).not.toHaveBeenCalled();
     });
+
+    it.each(["video/mp4", "audio/mp4"] as const)(
+      "%s: sobe sem a localização; o que não dá para limpar é recusado sem subir",
+      async (mimeType) => {
+        const media_type = mimeType.split("/")[0];
+        const enviar = (bytes: Uint8Array) =>
+          chamar(
+            sendWhatsAppMedia,
+            { ...pedidoMidia, mimeType, dataBase64: Buffer.from(bytes).toString("base64") },
+            bancoComPosse("human_active", USUARIO, { media_type }),
+          );
+        estado.upload.mockResolvedValue({ error: null });
+
+        await expect(enviar(video().subarray(0, 200))).rejects.toThrow(
+          "Não conseguimos usar este arquivo.",
+        );
+        expect(estado.upload).not.toHaveBeenCalled();
+
+        await expect(enviar(video())).resolves.toMatchObject({ ok: true });
+        const subiu = (estado.upload.mock.calls[0] as unknown[])[1] as Uint8Array;
+        expect(contem(subiu, LUGAR)).toBe(false);
+        expect(contem(subiu, "IMAGEM-IMAGEM")).toBe(true);
+      },
+    );
 
     it("assumida por quem envia: sobe no caminho do pedido e vai para a fila (sem provedor na hora)", async () => {
       const sb = bancoComPosse("human_active", USUARIO);

@@ -21,6 +21,7 @@ import {
 } from "@/lib/atendimento/whatsapp-media-content";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 import { limparMetadados } from "@/lib/media/limpar-metadados";
+import { limparVideo } from "@/lib/media/limpar-video";
 import {
   ehRecusaPermanenteDaFila,
   MIDIA_RECUSADA_PELA_FILA,
@@ -43,6 +44,8 @@ export const MIDIA_OUTRO_ARQUIVO =
   "Este não é o arquivo deste envio. Escolha o mesmo arquivo ou descarte o envio.";
 export const MIDIA_FOTO_RECUSADA =
   "Não conseguimos usar esta foto. Escolha outra, em JPEG, PNG ou WebP.";
+export const MIDIA_VIDEO_RECUSADO =
+  "Não conseguimos usar este arquivo. Escolha outro vídeo ou áudio, em MP4, de até 8 MB.";
 const MIDIA_SEM_CONFIRMACAO = "Não foi possível confirmar o envio do arquivo agora. Tente de novo.";
 
 /** Tipo da mensagem como o provedor manda (o "audio" da tela fica áudio). */
@@ -272,6 +275,13 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
         buffer = limparMetadados(buffer);
       } catch {
         throw new Error(MIDIA_FOTO_RECUSADA);
+      }
+    } else if (mimeType === "video/mp4" || mimeType === "audio/mp4") {
+      // MOV com nome de MP4 também cai aqui
+      try {
+        buffer = limparVideo(buffer);
+      } catch {
+        throw new Error(MIDIA_VIDEO_RECUSADO);
       }
     }
 

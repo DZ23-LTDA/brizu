@@ -114,6 +114,7 @@ vi.mock("@/lib/atendimento/audio-recebido.functions", () => ({ buscarAudioRecebi
 vi.mock("@/lib/atendimento/whatsapp-media.functions", () => ({
   MIDIA_SEM_POSSE: "Assuma a conversa para enviar arquivos.",
   MIDIA_FOTO_RECUSADA: "Não conseguimos usar esta foto.",
+  MIDIA_VIDEO_RECUSADO: "Não conseguimos usar este arquivo.",
   MIDIA_CANCELADA: "Este envio foi descartado. Anexe o arquivo de novo para enviar.",
   MIDIA_PEDIDO_AUSENTE: "Este envio não existe mais. Anexe o arquivo de novo.",
   MIDIA_OUTRO_ARQUIVO:

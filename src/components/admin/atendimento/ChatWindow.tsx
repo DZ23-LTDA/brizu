@@ -16,6 +16,7 @@ import {
   MIDIA_OUTRO_ARQUIVO,
   MIDIA_PEDIDO_AUSENTE,
   MIDIA_SEM_POSSE,
+  MIDIA_VIDEO_RECUSADO,
   openWhatsAppMediaRequest,
   sendWhatsAppMedia,
 } from "@/lib/atendimento/whatsapp-media.functions";
@@ -127,6 +128,7 @@ function recusaDefinitiva(mensagem: string): boolean {
     MIDIA_PEDIDO_AUSENTE,
     MIDIA_OUTRO_ARQUIVO,
     MIDIA_RECUSADA_PELA_FILA,
+    MIDIA_VIDEO_RECUSADO,
   ].some((r) => mensagem.includes(r));
 }
 

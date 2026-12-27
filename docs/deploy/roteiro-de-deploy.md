@@ -3461,7 +3461,10 @@ foto antes de guardar, e a migração impede o envio direto ao Storage, que pass
   `--aplicar`. As linhas `SEM USO` são fotos que nenhum estabelecimento usa mais: ele limpa, mas não apaga.
   Cada linha `NÃO LIMPA` (AVIF, arquivo danificado) pede enviar a foto de novo ou apagar. Rode outra vez: tem de dizer
   `0 com metadados`. Cópias em cache somem quando o prazo delas vence.
-- **Limite conhecido:** PDF enviado pelo WhatsApp sai como está e pode revelar o autor e o programa que o criou.
+- **Vídeo e áudio MP4 do WhatsApp:** o servidor também tira a localização e a trilha de GPS, sem recodificar.
+- **Limites conhecidos no WhatsApp:** PDF sai como está e pode revelar o autor e o programa que o criou. Vídeo WebM e áudio
+  OGG, MP3 e WebM também. MOV só é aceito quando o aparelho o entrega como MP4, e aí é limpo.
+  MP4 em pedaços (gravador de tela, transmissão) é recusado, com pedido de outro arquivo.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003438-desfaz-fotos-so-pelo-servidor.sql`. As fotos limpas continuam limpas.
 
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
